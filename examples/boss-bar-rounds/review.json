@@ -1,0 +1,83 @@
+{
+ "review": "boss-bar",
+ "round": 3,
+ "title": "Boss health bar",
+ "question": "Last round: which trail, and do phase marks belong on every boss?",
+ "search": "A review page for a game's boss health bar: the current bar next to three proposals over a dark arena, in round 3 of the review, with a checklist of the notes from round 2 and how the agent closed each one, and a decision log of every round.",
+ "stage": {
+  "width": 1280,
+  "height": 720
+ },
+ "view": "grid",
+ "columns": 1,
+ "css": ".arena{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 70%,#3a2a4a 0,#120c18 60%,#07050a 100%);overflow:hidden}\n.arena:after{content:\"\";position:absolute;left:50%;top:58%;width:220px;height:260px;margin-left:-110px;border-radius:45% 45% 20% 20%;background:radial-gradient(circle at 40% 30%,#6c4f7d,#24172d 70%);box-shadow:0 0 80px #b06cff55}\n.boss{position:absolute;left:50%;top:var(--bar-y);transform:translateX(-50%);display:grid;justify-items:center;gap:6px;z-index:1}\n.bname{font:700 var(--name-size)/1 Georgia,serif;letter-spacing:.12em;color:#f1e6d0;text-shadow:0 2px 6px #000}\n.bbar{position:relative;width:var(--bar-width);height:var(--bar-height);background:var(--back);border:var(--frame) solid #0b0b0b;box-shadow:0 0 0 1px #ffffff22}\n.bbar i{position:absolute;left:0;top:0;bottom:0}\n.bbar .trail{background:var(--trail);animation:drain 4s infinite;animation-delay:var(--trail-ms)}\n.bbar .hp{background:var(--fill);animation:drain 4s infinite}\n.bbar .ph{position:absolute;top:-3px;bottom:-3px;width:2px;background:#f1e6d0;opacity:.8}\n@keyframes drain{0%,12%{width:100%}13%,37%{width:82%}38%,62%{width:61%}63%,90%{width:38%}100%{width:100%}}\n.phase{font:600 12px system-ui;color:#c9b8e0;letter-spacing:.08em;text-transform:uppercase}\n.hero{position:absolute;left:32px;bottom:28px;display:grid;gap:4px}\n.hero b{font:600 13px system-ui;color:#ddd}\n.hero div{width:260px;height:12px;background:#111;border:1px solid #000}.hero div i{display:block;height:100%;width:72%;background:#3fbf6f}",
+ "tokens": {
+  "bar-width": "px 240..1100 =520 @Bar :Width ~Assets/UI/BossBar.asset#width",
+  "bar-height": "px 6..48 =10 @Bar :Height ~Assets/UI/BossBar.asset#height",
+  "bar-y": "px 16..600 =36 @Bar :From the top ~Assets/UI/BossBar.asset#offsetY",
+  "frame": "px 0..6 =1 @Bar :Frame ~Assets/UI/BossBar.asset#frameWidth",
+  "trail-ms": "ms 0..1200/10 =0 @Bar :Trail delay ~Assets/UI/BossBar.asset#trailDelay",
+  "phases": "bool =false @Bar :Phase marks ~Assets/UI/BossBar.asset#showPhases",
+  "name-size": "px 12..40 =16 @Name :Name size ~Assets/UI/BossBar.asset#nameSize",
+  "fill": "color =#8e2420 @Colors :Health ~Assets/UI/BossBar.asset#fillColor",
+  "trail": "color =#8e2420 @Colors :Damage trail ~Assets/UI/BossBar.asset#trailColor",
+  "back": "color =#1d0e0e @Colors :Empty ~Assets/UI/BossBar.asset#backColor"
+ },
+ "panels": [
+  {
+   "html": "<div class=\"arena\"><div class=\"boss\" data-part=\"boss-bar\" data-label=\"Boss bar\"><b class=\"bname\" data-part=\"boss-name\" data-label=\"Boss name\">THE HOLLOW KING</b><div class=\"bbar\" data-part=\"bar\" data-label=\"Health bar\"><i class=\"trail\"></i><i class=\"hp\"></i><i class=\"ph\" data-show=\"phases\" style=\"left:66%\"></i><i class=\"ph\" data-show=\"phases\" style=\"left:33%\"></i></div><small class=\"phase\" data-part=\"phase\" data-show=\"phases\">Phase 2 of 3</small></div><div class=\"hero\" data-part=\"player-bar\" data-label=\"Player health\"><b>Wren</b><div><i></i></div></div></div>",
+   "part": "scene"
+  }
+ ],
+ "changes": [
+  "Today is now Trail (written into the game).",
+  "A: the trail drains after 250 ms, as you asked (mark A2).",
+  "B: phase marks as a per-boss setting, off by default. This answers my question on your mark B1.",
+  "C: new, a slimmer bar for minibosses."
+ ],
+ "options": [
+  {
+   "id": "today",
+   "label": "Today",
+   "summary": "Chunky with the gold trail, written into the game.",
+   "tokens": {
+    "bar-height": 22,
+    "frame": 3,
+    "name-size": 24,
+    "bar-width": 700,
+    "fill": "#d23b3b",
+    "trail": "#f2c94c",
+    "trail-ms": 400
+   }
+  },
+  {
+   "id": "a",
+   "label": "Quick trail",
+   "summary": "The trail drains after 250 ms instead of 400.",
+   "tokens": {
+    "trail-ms": 250
+   }
+  },
+  {
+   "id": "b",
+   "label": "Phases, some bosses",
+   "summary": "Phase marks, only on bosses that have phases (a per-boss setting, off by default).",
+   "tokens": {
+    "phases": true,
+    "trail-ms": 250
+   }
+  },
+  {
+   "id": "c",
+   "label": "Slim for minibosses",
+   "summary": "A slimmer bar for minibosses, with the same trail.",
+   "tokens": {
+    "bar-height": 12,
+    "frame": 2,
+    "name-size": 18,
+    "bar-width": 520,
+    "trail-ms": 250
+   }
+  }
+ ]
+}

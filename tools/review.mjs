@@ -240,6 +240,82 @@ export function withHistory(spec, prev) {
 }
 
 const histFile = (src, round) => join(dirname(resolve(src)), `review.r${round}.json`);
+const roundFile = (src, kind, round) => join(dirname(resolve(src)), `${kind}.r${round}.json`);
+
+// What a mark or note was, in a few words, for the next round's checklist and the decision log.
+const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow' };
+function markWhat(m) {
+  const on = m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
+  const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';
+  const at = m.t != null ? ` @${m.t}s` : '';
+  return `${m.meaning || ''} ${KIND_WORDS[m.kind] || m.kind || 'mark'} ${on}${to}${at}`.replace(/\s+/g, ' ').trim();
+}
+// A reply is text or { status, text }. From text alone: "done: …", "won't do: …", a question mark at the end.
+export function replyStatus(v) {
+  if (v && typeof v === 'object') return { status: ['done', 'question', 'wontdo', 'answered'].includes(v.status) ? v.status : v.text ? 'answered' : 'open', reply: String(v.text || '') };
+  const t = String(v || '').trim();
+  if (!t) return { status: 'open', reply: '' };
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  if (/^(done|fixed|changed)\b[:.,]?\s*/i.test(t)) return { status: 'done', reply: cap(t.replace(/^(done|fixed|changed)\b[:.,]?\s*/i, '')) || t };
+  if (/^(won'?t( do)?|not doing( it)?|skipped?|no)\b[:.,]?\s*/i.test(t)) return { status: 'wontdo', reply: cap(t.replace(/^(won'?t( do)?|not doing( it)?|skipped?|no)\b[:.,]?\s*/i, '')) || t };
+  if (/\?\s*$/.test(t)) return { status: 'question', reply: t };
+  return { status: 'answered', reply: t };
+}
+/**
+ * Round N's checklist on round N+1's page: every mark, option note and the overall note the developer wrote,
+ * each with the agent's answer from the reply file (status done, question, wontdo, answered or open).
+ */
+export function lastRoundOf(fb, reply = {}, round) {
+  fb = feedbackDoc(fb);
+  const rep = reply?.replies || {}, items = [];
+  for (const [id, f] of Object.entries(fb.options || {})) {
+    for (const m of f.marks || []) {
+      const key = `${id}#${m.n}`, r = replyStatus(rep[key] ?? (m.id && rep[m.id]));
+      items.push({ key, option: id, label: f.label || id, what: markWhat(m), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...r });
+    }
+    if (f.note) items.push({ key: `${id}#note`, option: id, label: f.label || id, what: 'note', said: f.note, ...replyStatus(rep[`${id}#note`] ?? reply?.notes?.[id]) });
+  }
+  if (fb.overall) items.push({ key: 'overall', option: '', label: 'Overall', what: '', said: fb.overall, ...replyStatus(rep.overall ?? reply?.message) });
+  return { round: fb.round || round, items };
+}
+/** The decision log: one entry per earlier round, from review.r<K>.json, feedback.r<K>.json and reply.r<K>.json. */
+export function historyOf(src, upTo) {
+  const out = [];
+  for (let k = 1; k < upTo; k++) {
+    const f = roundFile(src, 'feedback', k);
+    if (!existsSync(f)) continue;
+    let fb, spec = {}, reply = {}, after = {};
+    try { fb = feedbackDoc(readJson(f)); } catch { continue; }
+    try { spec = expandSweep(readJson(histFile(src, k))); } catch {}
+    try { reply = readJson(roundFile(src, 'reply', k)); } catch {}
+    try { after = k + 1 < upTo ? readJson(histFile(src, k + 1)) : readJson(src); } catch {}
+    const label = (id) => fb.options?.[id]?.label || (spec.options || []).find((o) => String(o.id) === String(id))?.label || id;
+    const stars = {};
+    for (const [id, o] of Object.entries(fb.options || {})) if (o.rating) stars[label(id)] = o.rating;
+    out.push({
+      round: k, date: fb.sentAt || fb.updatedAt || '', question: spec.question || fb.question || '',
+      pick: fb.pick || null, pickLabel: fb.pick ? label(fb.pick) : '', stars, overall: fb.overall || '',
+      reviewers: fb.reviewers || (fb.reviewer ? [fb.reviewer] : []),
+      message: reply.message || '', decision: reply.decision || '', changes: Array.isArray(after.changes) ? after.changes : [],
+    });
+  }
+  return out;
+}
+/** Round 2 and later: the checklist of last round's notes and the decision log, built into the page. */
+export function withRounds(spec, src) {
+  const round = +spec.round || 1;
+  if (round < 2) return spec;
+  const out = { ...spec };
+  const fbFile = roundFile(src, 'feedback', round - 1);
+  if (!out.lastRound && existsSync(fbFile)) {
+    let reply = {};
+    try { reply = readJson(roundFile(src, 'reply', round - 1)); } catch {}
+    try { out.lastRound = lastRoundOf(readJson(fbFile), reply, round - 1); } catch (e) { console.log(`warn: ${fbFile}: ${e.message}`); }
+    if (!out.lastRound?.items.length) delete out.lastRound;
+  }
+  if (!out.history) { const h = historyOf(src, round); if (h.length) out.history = h; }
+  return out;
+}
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 // A feedback file as the db or the local server returns it, or wrapped by a tool.
 const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x.data : x?.value?.review ? x.value : x?.doc?.review ? x.doc : x);
@@ -298,7 +374,12 @@ export function nextRound(spec, fb, applied = false) {
   }
   next.changes = changes;
   const reply = { review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
-  for (const [id, f] of Object.entries(fb.options || {})) for (const m of f.marks || []) reply.replies[`${id}#${m.n}`] = '';
+  for (const [id, f] of Object.entries(fb.options || {})) {
+    for (const m of f.marks || []) reply.replies[`${id}#${m.n}`] = '';
+    if (f.note) reply.replies[`${id}#note`] = '';
+  }
+  if (fb.overall) reply.replies.overall = '';
+  reply.decision = '';
   return { spec: next, reply, todo };
 }
 
@@ -485,12 +566,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   const { spec: next, reply, todo } = nextRound(spec, fb, applied);
   copyFileSync(src, keep);
   writeFileSync(src, compactJson(next));
+  // keep the feedback beside the round, for the next page's checklist and decision log
+  const fbKeep = roundFile(src, 'feedback', spec.round || 1);
+  if (resolve(fbFile) !== fbKeep) writeFileSync(fbKeep, JSON.stringify(feedbackDoc(fb), null, 1));
   const replyFile = join(dirname(resolve(src)), `reply.r${spec.round || 1}.json`);
   writeFileSync(replyFile, JSON.stringify(reply, null, 1));
   console.log(`round ${next.round}: ${src} (round ${spec.round || 1} kept as ${relative(process.cwd(), keep)}); reply skeleton ${relative(process.cwd(), replyFile)}`);
   for (const c of next.changes) console.log('changed: ' + c);
   for (const t of todo) console.log('to do: ' + t);
-  console.log('Then: change the options, build (it marks what changed against the kept round), and send the reply.');
+  console.log(`Then: change the options, answer each note in ${relative(process.cwd(), replyFile)} ("done: …", "won't do: …", or a question; add "decision"), and build: the page shows them as a checklist and keeps a decision log.`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'capture') {
   // node tools/review.mjs capture ReviewKit/inventory/review.json ReviewKit/inbox/capture.json ["Main Camera"]
   const [src, cmdFile, camera] = process.argv.slice(3);
@@ -538,6 +622,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   if (spec.sweepError) { console.log('error: ' + spec.sweepError); process.exit(1); }
   const prevFile = spec.round > 1 && histFile(src, spec.round - 1);
   if (prevFile && existsSync(prevFile)) try { spec = withHistory(spec, expandSweep(readJson(prevFile))); } catch (e) { console.log(`warn: ${prevFile}: ${e.message}`); }
+  spec = withRounds(spec, src);
   const html = specToHtml(spec);
   const { errors, warns, info } = check(specToHtml(spec, 'review-kit.js'));
   for (const w of warns) console.log('warn: ' + w);

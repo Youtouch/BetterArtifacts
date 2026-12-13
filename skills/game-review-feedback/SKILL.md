@@ -91,6 +91,8 @@ health: right next to it, or stacked above?").
     "replies": { "c#3": "Yes, moving it next to health in round 2.", "a#1": "Dropping the banner." },
     "notes": { "b": "Keeping its sound for the final mix." } }
   ```
+  Close each note: start a reply with `done:` or `won't do:`, or ask a question (end with `?`); add a
+  `"decision"` sentence. Next round's page shows them as a checklist the developer agrees with or reopens.
   `message` shows as a banner. `replies` answer marks one by one, keyed `<option>#<mark number>` as the
   digest numbers them (or by the mark's `id` from the feedback JSON); each reply shows under the mark on the
   picture and in the marks list. `notes` show at the top of that option's feedback. Answer the marks that

@@ -48,6 +48,8 @@ differs. `summary` is one line: the idea and why.
 **Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` keeps round 1 as
 `review.r1.json`, folds the developer's tweaks in, writes a reply skeleton and lists the notes and marks left.
 Change the options; the build marks what changed (`was`, `new`). Add `changes` lines for what you did.
+Answer every note in `reply.r1.json` (`"done: …"`, `"won't do: …"`, or a question) and write a `decision`: the
+build shows them on the page as a checklist of last round's notes, and a decision log of every round.
 
 ## Feedback, as you get it back
 

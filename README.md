@@ -81,6 +81,7 @@ node tools/review.mjs capture review.json ReviewKit/inbox/capture.json   # the e
 node tools/review.mjs review.json dist/my-review                  # JSON only: checks, builds, copies captures
 node tools/serve.mjs dist & node tools/review.mjs wait ReviewKit/db my-review   # local: ends on Send, prints the digest
 node tools/review.mjs next review.json feedback.json             # round 2: tweaks kept, was/new on build
+node tools/review.mjs apply feedback.json [--dry]               # no engine: write the pick into .json files
 node tools/check.mjs reviews/my-review/index.html              # validates, with "did you mean"
 node tools/build.mjs reviews/my-review/index.html dist/my-review  # inlines the kit, copies media
 ```

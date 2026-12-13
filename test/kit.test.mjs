@@ -943,9 +943,10 @@ test('review.mjs wait: says what to do next (apply only after a yes, then next r
   wf(pjoin(proj, 'ReviewKit', 'inv', 'review.json'), '{}');
   const file = pjoin(proj, 'ReviewKit', 'db', 'feedback', 'inv-r1-local.json');
   const db = pjoin(proj, 'ReviewKit', 'db');
-  const picked = nextSteps({ file, db, cwd: proj, doc: { review: 'inv', pick: 'b', digest: 'REVIEW inv r1\nAPPLY b: A#x=1', options: { b: { note: 'bigger', marks: [{ n: 1 }] } } } });
+  const picked = nextSteps({ file, db, cwd: proj, doc: { review: 'inv', pick: 'b', digest: 'REVIEW inv r1\nAPPLY b: Assets/UI/T.asset#x=1; ui/theme.json#y=2', options: { b: { note: 'bigger', marks: [{ n: 1 }] } } } });
   assert.match(picked.join('\n'), /Ask the developer before applying/);
-  assert.ok(picked.includes('  {"cmd":"apply","file":"ReviewKit/db/feedback/inv-r1-local.json"}'), picked.join('\n'));
+  assert.ok(picked.includes('  write ReviewKit/inbox/apply.json: {"cmd":"apply","file":"ReviewKit/db/feedback/inv-r1-local.json"}'), picked.join('\n'));
+  assert.ok(picked.some((l) => /JSON files: node .*review\.mjs apply ReviewKit\/db\/feedback\/inv-r1-local\.json/.test(l)), picked.join('\n'));
   assert.match(picked.join('\n'), /next ReviewKit\/inv\/review\.json ReviewKit\/db\/feedback\/inv-r1-local\.json --applied/);
   assert.match(picked.join('\n'), /2 notes and marks/);
   const none = nextSteps({ file, db, cwd: proj, doc: { review: 'inv', digest: 'REVIEW inv r1' } });
@@ -986,4 +987,28 @@ test('blind example: the music loop builds clean and opens with names hidden', {
   assert.deepEqual(errs, []);
   assert.ok([...d.querySelectorAll('.rk-tabs button span')].every((x) => /^Option \d$/.test(x.textContent)));
   w.close();
+});
+
+test('review.mjs apply: writes the pick into JSON files, keeps types and indent, skips what it can\'t do', async () => {
+  const { applyToFiles, applyList } = await import('../tools/review.mjs');
+  const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');
+  const root = mkdtempSync(pjoin(tmpdir(), 'rka-'));
+  md(pjoin(root, 'src', 'styles'), { recursive: true });
+  wf(pjoin(root, 'src', 'styles', 'theme.json'), '{\n    "color": { "accent": "#3b5bdb" },\n    "radius": { "input": 4 },\n    "flags": [ { "on": false } ]\n}\n');
+  const fb = { review: 'checkout', round: 1, pick: 'a', options: {},
+    digest: 'REVIEW checkout r1\nAPPLY a: src/styles/theme.json#color.accent=#2f9e44; #radius.input=8; #flags.0.on=true; #radius.missing=3; src/checkout/checkout.config.ts#guest=true; ../x.json#a=1' };
+  assert.equal(applyList(fb).set[1].src, 'src/styles/theme.json#radius.input', 'a # entry belongs to the file before it');
+  const dry = applyToFiles(fb, { root, dry: true });
+  assert.equal(dry.applied.length, 3);
+  assert.match(readFileSync(pjoin(root, 'src', 'styles', 'theme.json'), 'utf8'), /"input": 4/, 'dry run writes nothing');
+  const r = applyToFiles(fb, { root });
+  const text = readFileSync(pjoin(root, 'src', 'styles', 'theme.json'), 'utf8');
+  const doc = JSON.parse(text);
+  assert.equal(doc.color.accent, '#2f9e44'); assert.equal(doc.radius.input, 8); assert.equal(doc.flags[0].on, true);
+  assert.ok(text.startsWith('{\n    "color"') && text.endsWith('}\n'), 'same indent and final newline');
+  assert.deepEqual(r.skipped.map((x) => x.why), ['no such field', 'not a JSON file: change it by hand', 'outside the project']);
+  assert.equal(applyToFiles({ review: 'x', options: {}, digest: 'REVIEW x r1' }, { root }).ok, false);
+  // the block in the feedback document wins over the digest
+  const blk = applyList({ review: 'x', options: {}, apply: { option: 'b', set: [{ token: 'r', value: 6, src: 'a.json#r' }, { token: 'q', value: 'x' }] } });
+  assert.deepEqual(JSON.parse(JSON.stringify(blk)), { option: 'b', set: [{ src: 'a.json#r', value: '6' }], loose: ['q'] });
 });

@@ -279,9 +279,13 @@ export function nextSteps({ file, doc, db = 'ReviewKit/db', cwd = process.cwd() 
   const src = guess && existsSync(guess) ? rel(guess) : `<${review || 'review'}/review.json>`;
   const tool = rel(fileURLToPath(import.meta.url)), out = [];
   const n = Object.values(doc.options || {}).reduce((t, o) => t + (o.marks || []).length + (o.note ? 1 : 0), 0) + (doc.overall ? 1 : 0);
-  if (doc.pick && (doc.apply || /\nAPPLY /.test('\n' + (doc.digest || '')))) {
-    out.push(`pick: ${doc.pick}. Ask the developer before applying, then write ReviewKit/inbox/apply.json:`);
-    out.push(`  {"cmd":"apply","file":"${fbRel}"}`);
+  const list = doc.pick ? applyList(doc) : null;
+  if (list && list.set.length) {
+    const engine = list.set.some((x) => /^(Assets\/|Packages\/|\/Game\/|Scene\/)/.test(x.src)), json = list.set.some((x) => /\.json#/i.test(x.src));
+    out.push(`pick: ${doc.pick}. Ask the developer before applying, then:`);
+    if (engine) out.push(`  write ReviewKit/inbox/apply.json: {"cmd":"apply","file":"${fbRel}"}`);
+    if (json) out.push(`  JSON files: node ${tool} apply ${fbRel}   (add --dry to see the changes first)`);
+    if (!engine && !json) out.push('  no engine or JSON paths: make the changes in the APPLY line by hand.');
     out.push(`next round: node ${tool} next ${src} ${fbRel} --applied`);
   } else {
     out.push(doc.pick ? `pick: ${doc.pick} (nothing to apply: no engine paths).` : 'no pick yet: answer the notes and marks, nothing to apply.');
@@ -291,7 +295,83 @@ export function nextSteps({ file, doc, db = 'ReviewKit/db', cwd = process.cwd() 
   return out;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'wait') {
+/** The pick's values with where each lives: from the feedback's apply block, or its APPLY line. */
+export function applyList(fb) {
+  fb = feedbackDoc(fb);
+  if (fb?.apply?.set) return { option: fb.apply.option, set: fb.apply.set.filter((x) => x.src).map((x) => ({ src: x.src, value: String(x.value) })), loose: fb.apply.set.filter((x) => !x.src).map((x) => x.token) };
+  const line = String(fb?.digest ?? (typeof fb === 'string' ? fb : '')).split('\n').find((l) => l.startsWith('APPLY '));
+  if (!line) return null;
+  const m = /^APPLY ([\w-]+): (.*)$/.exec(line);
+  if (!m) return null;
+  let file = '';
+  const set = m[2].split('; ').map((e) => {
+    const eq = e.indexOf('=');
+    let src = e.slice(0, eq);
+    const hash = src.indexOf('#');
+    if (hash === 0) src = file + src; else if (hash > 0) file = src.slice(0, hash);
+    return { src, value: e.slice(eq + 1) };
+  });
+  return { option: m[1], set, loose: [] };
+}
+
+/**
+ * Writes the pick into JSON files in the project (for web and other projects with no engine bridge):
+ * `path/file.json#a.b.0.c`. Only fields that exist are changed, each to the type it has now.
+ * Anything else (other file types, missing fields) is skipped with why, for the agent to do by hand.
+ */
+export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
+  const list = applyList(fb);
+  if (!list) return { ok: false, error: 'no pick with values in this feedback' };
+  const applied = [], skipped = list.loose.map((t) => ({ token: t, why: 'no ~path: do it by hand' }));
+  const files = new Map();
+  for (const { src, value } of list.set) {
+    const hash = src.indexOf('#'), rel = hash < 0 ? src : src.slice(0, hash), field = hash < 0 ? '' : src.slice(hash + 1);
+    const full = resolve(root, rel);
+    if (relative(resolve(root), full).startsWith('..') || !rel) { skipped.push({ src, why: 'outside the project' }); continue; }
+    if (!/\.json$/i.test(rel)) { skipped.push({ src, why: 'not a JSON file: change it by hand' }); continue; }
+    if (!field) { skipped.push({ src, why: 'no #field' }); continue; }
+    if (!files.has(full)) {
+      try { const text = readFileSync(full, 'utf8'); files.set(full, { text, doc: JSON.parse(text), changed: false }); }
+      catch (e) { files.set(full, { error: existsSync(full) ? 'not valid JSON' : 'no such file' }); }
+    }
+    const f = files.get(full);
+    if (f.error) { skipped.push({ src, why: f.error }); continue; }
+    const keys = field.split('.'), last = keys.pop();
+    let obj = f.doc;
+    for (const k of keys) obj = obj != null && typeof obj === 'object' ? obj[k] : undefined;
+    if (obj == null || typeof obj !== 'object' || !(last in obj)) { skipped.push({ src, why: 'no such field' }); continue; }
+    const was = obj[last];
+    let now;
+    if (typeof was === 'number') { now = Number(value); if (!Number.isFinite(now)) { skipped.push({ src, why: `"${value}" is not a number` }); continue; } }
+    else if (typeof was === 'boolean') { if (value !== 'true' && value !== 'false') { skipped.push({ src, why: `"${value}" is not true or false` }); continue; } now = value === 'true'; }
+    else if (typeof was === 'string') now = value;
+    else { skipped.push({ src, why: 'the field is not a number, true/false or text' }); continue; }
+    if (now === was) continue;
+    obj[last] = now; f.changed = true;
+    applied.push({ src, was, now });
+  }
+  if (!dry) for (const [full, f] of files) {
+    if (!f.changed) continue;
+    const indent = /^[ \t]+(?=")/m.exec(f.text)?.[0] || 2;
+    writeFileSync(full + '.tmp', JSON.stringify(f.doc, null, indent) + (f.text.endsWith('\n') ? '\n' : ''));
+    renameSync(full + '.tmp', full);
+  }
+  return { ok: true, option: list.option, dry, applied, skipped };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'apply') {
+  // node tools/review.mjs apply feedback.json [--dry]   (JSON files only; run it after the developer said yes)
+  const args = process.argv.slice(3), dry = args.includes('--dry');
+  const [fbFile] = args.filter((a) => a !== '--dry');
+  if (!fbFile) { console.error('usage: node tools/review.mjs apply <feedback.json> [--dry]'); process.exit(2); }
+  let fb;
+  try { const t = readFileSync(fbFile, 'utf8'); try { fb = JSON.parse(t); } catch { fb = { digest: t }; } } catch (e) { console.error(`${fbFile}: ${e.message}`); process.exit(2); }
+  const r = applyToFiles(fb, { dry });
+  if (!r.ok) { console.error(r.error); process.exit(1); }
+  for (const a of r.applied) console.log(`${dry ? 'would set' : 'set'} ${a.src}: ${JSON.stringify(a.was)} -> ${JSON.stringify(a.now)}`);
+  for (const x of r.skipped) console.log(`skipped ${x.src || x.token}: ${x.why}`);
+  console.log(`${r.applied.length} ${dry ? 'to apply' : 'applied'}, ${r.skipped.length} skipped (option ${r.option}).`);
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'wait') {
   // node tools/review.mjs wait ReviewKit/db inventory [--round 1] [--timeout 1800]
   const args = process.argv.slice(3);
   const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; };
@@ -353,7 +433,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [src, outDir] = process.argv.slice(2);
-  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   new <folder> [export-answer.json]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   wait [db] [review] [--round N]'); process.exit(2); }
+  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   new <folder> [export-answer.json]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   wait [db] [review] [--round N]   |   apply <feedback.json> [--dry]'); process.exit(2); }
   let spec;
   try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   const prevFile = spec.round > 1 && histFile(src, spec.round - 1);

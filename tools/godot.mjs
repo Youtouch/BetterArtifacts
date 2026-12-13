@@ -3,6 +3,10 @@
 // `Health/Label`), a sub-resource id (`StyleBoxFlat_1`), or `resource` for a .tres file's own properties.
 // Godot reloads the file when its window gets focus.
 
+/** A token's ~path ends at the first space, so spaces are written %20 (and % as %25), as the Unity bridge does. */
+export const encPath = (p) => p.replace(/%/g, '%25').replace(/ /g, '%20');
+export const decPath = (p) => p.replace(/%20/g, ' ').replace(/%25/g, '%');
+
 const SECTION = /^\[(\w+)([^\]]*)\]\s*$/;
 const ATTR = /(\w+)=("(?:[^"\\]|\\.)*"|[^\s\]]+)/g;
 const PROP = /^([\w/]+)\s*=\s*(.*)$/;
@@ -69,7 +73,7 @@ export function godotTokens(text, rel, only = '', max = 40) {
     let name = kebab((p.target === '.' || p.target === 'resource' ? '' : p.target.split('/').pop() + '-') + p.key.split('/').pop());
     while (out[name]) name += '-2';
     const group = p.target === '.' || p.target === 'resource' ? '' : ` @${p.target.split('/').pop().replace(/\s+/g, '_')}`;
-    const where = ` ~${rel}#${p.target}:${p.key}`.replace(/(?!^) /g, '%20'); // a space would end the token
+    const where = ' ~' + encPath(`${rel}#${p.target}:${p.key}`);
     if (v.type === 'bool') out[name] = `bool =${v.value}${group}${where}`;
     else if (v.type === 'color') out[name] = `color =${v.value}${group}${where}`;
     else if (v.type === 'text') { if (v.value.length <= 60 && !/[\n_]/.test(v.value)) out[name] = `text =${v.value.replace(/\s/g, '_') || '_'}${group}${where}`; }

@@ -4,7 +4,8 @@ You are an agent working in a Unity project. The developer wants to **see** opti
 (UI layout or colors, VFX, camera, feel, balance, sound). You build one review page with **Today + 3 proposals**,
 the developer tweaks, draws and sends feedback, and you write their pick back into the project.
 
-Everything runs on the developer's computer. No account or MCP server is needed.
+The page is a web artifact. Nothing else is launched: the Unity side is one editor script, and the local
+server in step 5c is optional.
 
 ## 0. Setup (once)
 
@@ -70,27 +71,32 @@ It copies the captures next to the page. Fix every error and warning it prints.
 
 ## 5. Show it and get the feedback back
 
-```bash
-node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages      # leave it running
-```
+The page is one self-contained web page (`index.html` plus its captures). Show it the first way that works for you:
 
-Send the developer **http://localhost:4417/inventory/** and one line per proposal. They pick, tweak, draw and press
-Send. The feedback lands in `ReviewKit/db/feedback/inventory-r1-local.json`: read its `digest` first
-(a few lines, written for you), then `apply`, `marks` and `notes` only if you need them.
-Format: `../BetterArtifacts/docs/FEEDBACK.md`.
+**a. Publish it as a claude.ai artifact (the main way).** With the claude-artifacts tools, `publish_files` the folder
+`ReviewKit/pages/inventory` (`index.html` and `captures/…` at their relative paths), then `declare_capabilities` with
+`{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the developer the link and one line per
+proposal. When they press Send, read the feedback with `db_list` collection `feedback` (document
+`inventory-r1-<user>`), and reply on the page with `db_write` to `agent/inventory`.
 
-To answer on the page, write `ReviewKit/db/agent/inventory.json`:
+**b. No artifact tools: open the file.** The developer opens `ReviewKit/pages/inventory/index.html` in a browser.
+Send then copies the feedback; they paste it in your chat, or straight into Unity with
+*Tools > Review Kit > Apply Feedback From Clipboard*.
+
+**c. Optional, to skip the copy and paste:** `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` serves the
+same page at http://localhost:4417/inventory/ and saves Send as `ReviewKit/db/feedback/inventory-r1-local.json`.
+Reply on the page by writing `ReviewKit/db/agent/inventory.json`.
+
+Either way, read the feedback's `digest` first (a few lines, written for you), then `apply`, `marks` and `notes`
+only if you need them. Format: `../BetterArtifacts/docs/FEEDBACK.md`. A reply looks like
 `{"round":1, "message":"Going with B, details pane on the right.", "replies":{"b#1":"Done"}, "notes":{"a":"Too dense"}}`
 (a reply key is the option id, `#`, and the mark number from the digest).
-The page shows it within 2 seconds.
-
-(If you have the claude-artifacts tools instead, publish `ReviewKit/pages/inventory` as an artifact; the
-skill says how. The page is the same.)
 
 ## 6. Apply the pick
 
 ```json
-{"cmd":"apply", "file":"ReviewKit/db/feedback/inventory-r1-local.json"}
+{"cmd":"apply", "feedback":"<the feedback JSON, or the digest text the developer pasted>"}
+{"cmd":"apply", "file":"ReviewKit/db/feedback/inventory-r1-local.json"}          (way c)
 ```
 
 Unity asks the developer to confirm, writes every value as **one undo step**, saves the assets, and answers with
@@ -108,7 +114,7 @@ Unity -batchmode -projectPath . -executeMethod ReviewKitBridge.RunFromCommandLin
 
 Edit the same `review.json`: `"round": 2`, `changes` (a list of short lines on what you changed), and per option
 `was` (old values), `new: true` or its own `changes`. Example: `examples/jump-feel-round2`.
-Rebuild, and the page shows what changed. Feedback then lands in `inventory-r2-local.json`.
+Rebuild and publish again to the same artifact; the page shows what changed. Feedback is then round 2 (`…-r2-…`).
 
 ## Rules
 

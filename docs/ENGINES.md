@@ -68,9 +68,9 @@ Three ways in, all running the same JSON commands (`ping`, `export`, `capture`, 
 the feedback JSON, its `apply` block, the digest text or a file, writes the values as one undo step, saves, and
 answers with `applied` (`src`, `was`, `now`) and `skipped` with reasons.
 
-## Without claude.ai: the local server
+## Optional: the local server
 
-`node tools/serve.mjs <pages dir>` serves the built pages on http://localhost:4417 and gives them a small store:
+Not needed: a published artifact stores the feedback itself, and a page opened as a file copies it on Send. If you want to skip the copy and paste, `node tools/serve.mjs <pages dir>` serves the built pages on http://localhost:4417 and gives them a small store:
 Send writes `ReviewKit/db/feedback/<review>-r<round>-local.json`, and the page shows `ReviewKit/db/agent/<review>.json`
 (the agent's reply) within 2 seconds. It listens on 127.0.0.1 only and refuses requests from other sites. On
 claude.ai the same page uses the artifact database instead; nothing in the page changes.

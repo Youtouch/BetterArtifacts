@@ -29,15 +29,13 @@ Full guide: [docs/ENGINES.md](../../docs/ENGINES.md). Format: [format.md](../gam
    with its `summary`). Copy the closest of `examples/unity-inventory/review.json` and
    `examples/unreal-campfire/review.json`.
 6. **Build and check:** `node tools/review.mjs review.json dist/<review>`. Fix every error and warning.
-7. **Show it.** No claude-artifacts tools (an agent on the developer's computer): run
-   `node tools/serve.mjs <pages dir>` and send `http://localhost:4417/<review>/`; feedback lands in
-   `ReviewKit/db/feedback/<review>-r<round>-local.json`, your reply goes in `ReviewKit/db/agent/<review>.json`.
-   Otherwise **publish** `dist/<review>` with claude-artifacts `publish_files` (`index.html` and the captures at their
+7. **Publish** `dist/<review>` with claude-artifacts `publish_files` (`index.html` and the captures at their
    relative paths), then `declare_capabilities` with `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`.
-   Send the developer the link and one line per proposal.
-8. **Read the feedback** (skill `game-review-feedback`): the local file, or `db_list` collection `feedback`; read `digest`.
+   Send the developer the link and one line per proposal. Without artifact tools, the developer opens the built
+   `index.html` and Send copies the feedback for them to paste; `tools/serve.mjs` (optional) saves it as a file.
+8. **Read the feedback** (skill `game-review-feedback`): `db_list` collection `feedback` (or the pasted text, or the local file); read `digest`.
 9. **Apply.** The `apply` block holds the pick's values with their paths. Run it through the bridge
-   (Unity inbox `{"cmd":"apply","file":"…"}` or *Apply Feedback From Clipboard*; Unreal `apply_feedback(json)`): one undo step, assets saved. Then handle what it
+   (Unity inbox `{"cmd":"apply","feedback":"…"}` or *Apply Feedback From Clipboard*; Unreal `apply_feedback(json)`): one undo step, assets saved. Then handle what it
    can't: layout moves, marks, notes. Say what you applied and what you didn't. For round 2, edit the same
    `review.json` (`"round": 2`, `changes`, `was`, `new`).
 

@@ -14,8 +14,8 @@ agent: builds the page from a JSON config + templates  ─►  you: compare, twe
 ```
 
 **Agent in a Unity project?** Start with [docs/QUICKSTART-UNITY.md](docs/QUICKSTART-UNITY.md): one C# file in
-`Assets/Editor`, a JSON command inbox, `tools/review.mjs` to build the page and `tools/serve.mjs` to show it and
-collect the feedback on the developer's computer, no account needed.
+`Assets/Editor`, a JSON command inbox, and `tools/review.mjs` to build the page from one small JSON file. The page is
+published as a claude.ai artifact, or simply opened as a file (`tools/serve.mjs` is an optional extra).
 
 ## Examples
 

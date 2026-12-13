@@ -1201,4 +1201,9 @@ test('sweep: one line adds an option per value, labelled from the token', async 
   assert.deepEqual(check(toHtml({ ...base, sweep: 'height 10 14 18' }, 'review-kit.js')).errors, []);
   assert.equal(String(optionValues({ ...base, sweep: { token: 'height', values: [8, 16] } }).b['Assets/Player.asset#jump.height']), '16', 'captures see the sweep too');
   assert.throws(() => toHtml({ ...base, sweep: 'nope 1 2' }), /sweep: name a token/);
+  const { nextRound } = await import('../tools/review.mjs');
+  const fb = { review: 'jump', round: 1, pick: 'b', options: { b: { tokens: { height: [14, 15] } } } };
+  const n = nextRound({ ...base, sweep: 'height 10 14 18' }, fb).spec;
+  assert.equal(n.sweep, undefined, 'round 2 lists the swept options');
+  assert.equal(n.options.find((o) => o.id === 'b').tokens.height, 15, 'the tweak lands on the swept option');
 });

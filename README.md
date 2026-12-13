@@ -79,6 +79,9 @@ nothing.
 - **Close the loop:** from round 2, your notes from last round come back as a checklist, each closed by the agent
   (done, a question for you, won't do), shown where you made it; you agree or reopen each one. The **History** tab
   is a decision log of every round, carried inside the page.
+- **Print or share a summary:** Print summary (in Feedback, or the browser's own Print) gives one sheet: each
+  option's picture with your marks numbered on it, the pick, stars, notes, what you changed, and the text the
+  agent gets. Summary page saves the same as a page of its own, for a meeting or someone who doesn't review.
 - **Review as a team:** each reviewer saves a feedback file with their name. **Open file** puts a colleague's picks,
   stars, notes and marks beside yours (their marks in their initials), with the votes counted. The agent runs
   `node tools/review.mjs merge <folder>` to make one feedback file: votes, the pick with most votes, the spots more

@@ -1542,3 +1542,38 @@ test('part links: a part says where it lives in the game, on the page and in the
   assert.match(d.querySelector('.rk-marklist .rk-where').textContent, /CombatHUD\.prefab#Canvas\/Vitals\/HealthBar/);
   assert.deepEqual(errs, []);
 });
+
+test('printable summary: every option with its marks, the pick and notes, printed in place of the page or saved as a page', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  key(w, '2');
+  key(w, 'p');
+  const svg = d.querySelector('.rk-frame[data-opt="a"] .rk-marks');
+  ptr(w, svg, 'pointerdown', 300, 200); ptr(w, svg, 'pointerup', 300, 200);
+  const lab = d.querySelector('.rk-pop input, .rk-pop textarea');
+  if (lab) { lab.value = 'too thin'; lab.dispatchEvent(new w.Event('input', { bubbles: true })); }
+  key(w, 'Escape');
+  w.ReviewKit.state.marks[0].label = 'too thin';
+  let printed = 0;
+  w.print = () => { printed++; };
+  d.querySelector('[data-panel="feedback"]').click();
+  d.querySelector('[data-act="print"]').click();
+  assert.equal(printed, 1);
+  const box = d.querySelector('body > .rk-print');
+  assert.ok(box, 'the summary sits in the page, shown only in print');
+  assert.equal(box.querySelectorAll('section').length, w.ReviewKit.state.opts.length, 'a section per option');
+  assert.equal(box.querySelectorAll('.pic .rk-stage .rk-screen').length, w.ReviewKit.state.opts.length, 'each with its picture');
+  assert.ok(box.querySelector('.pic .rk-marks .rk-mark'), 'marks drawn on the picture');
+  assert.match(box.textContent, /too thin/);
+  assert.match(box.querySelector('pre').textContent, /^REVIEW combat-hud r1/);
+  assert.ok([...d.querySelectorAll('style')].some((s) => s.textContent.includes('@media print{html,body{height:auto;overflow:visible;background:#fff}body>:not(.rk-print){display:none!important}')));
+  // Summary page: the same, as a page of its own
+  let saved = null;
+  const click = w.HTMLAnchorElement.prototype.click;
+  w.HTMLAnchorElement.prototype.click = function () { saved = this.download; };
+  w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {};
+  d.querySelector('[data-act="save-summary"]').click();
+  w.HTMLAnchorElement.prototype.click = click;
+  assert.equal(saved, 'combat-hud-r1-summary.html');
+  assert.match(w.ReviewKit.summary(), /<h1>Combat HUD rework<\/h1>/);
+  assert.deepEqual(errs, []);
+});

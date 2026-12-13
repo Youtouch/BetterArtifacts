@@ -8,8 +8,8 @@ import { dirname, join } from 'node:path';
 // The kit's own short-token and expression code, so the check and the page read a config the same way.
 const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
 const region = kitSrc.slice(kitSrc.indexOf('/*<normalize>*/'), kitSrc.indexOf('/*</normalize>*/'));
-const { normalizeTokens, evalExpr, BLOCK_TOKENS, panelsHtml } = new Function(region + '\nreturn { normalizeTokens, evalExpr, BLOCK_TOKENS, panelsHtml };')();
-const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table'];
+const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, BLOCK_TOKENS, panelsHtml } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, BLOCK_TOKENS, panelsHtml };')();
+const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table', 'sequence', 'map'];
 
 export function check(html) {
   const errors = [], warns = [];
@@ -48,9 +48,12 @@ export function check(html) {
   // tokens read by built-in blocks (data-use="spark" reads spark-*) and by expressions in data-text, data-show and data-style
   const blockUses = [...html.matchAll(/data-use=["']([^"']+)["']/g)].map((x) => x[1]);
   for (const k of Object.keys(tokens)) if (blockUses.some((u) => k.startsWith(u + '-'))) usedVars.add(k);
-  const exprs = [...html.matchAll(/data-(text|show|style|src)=["']([^"']*)["']/g)].filter((x) => x[1] !== 'src' || x[2].includes('{')).map((x) => x[2]);
+  const exprs = [...html.matchAll(/data-(text|show|style|src|map)=["']([^"']*)["']/g)].filter((x) => (x[1] !== 'src' && x[1] !== 'map') || x[2].includes('{')).map((x) => x[2]);
   const tableExprs = Object.values(cfg.data || {}).flatMap((d) => [...(d.columns || []).map((c) => c.expr).filter(Boolean),
-    ...(d.rows || []).flatMap((r) => Object.values(r).filter((v) => typeof v === 'string' && v.startsWith('=')))]);
+    ...(d.rows || []).flatMap((r) => Object.values(r).filter((v) => typeof v === 'string' && v.startsWith('='))),
+    ...(d.beats || []).flatMap((b) => [typeof b.dur === 'string' ? b.dur : '', ...['label', 'say', 'bg', 'image'].flatMap((f) => [...String(b[f] ?? '').matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]))]).filter(Boolean),
+    ...(typeof d.fade === 'string' ? [d.fade] : []),
+    ...Object.values(d.legend || (d === cfg.data?.legend ? d : {})).flatMap((v) => [...String(v?.color ?? '').matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]))]);
   for (const k of Object.keys(tokens)) if ([...exprs, ...tableExprs].some((e) => new RegExp(`(?<![\\w-])${k.replace(/-/g, '\\-')}(?![\\w-])`).test(e))) usedVars.add(k);
   // Mounts read tokens in script, as t['name'] or t.name: count those as used too.
   const scripts = [...html.matchAll(/<script(?![^>]*application\/json)[^>]*>([\s\S]*?)<\/script>/g)].map((x) => x[1]).join('\n');
@@ -59,7 +62,7 @@ export function check(html) {
   for (const k of Object.keys(tokens)) if (!usedVars.has(k) && tokens[k].type !== 'bool' && !tokens[k].src && !inScript(k)) warns.push(`token "${k}" is never used as var(--${k}) or read by a mount`);
 
   if (cfg.view != null && !['single', 'side', 'wipe', 'grid'].includes(cfg.view)) errors.push('view must be single, side, wipe or grid');
-  if (cfg.loop != null && !(typeof cfg.loop === 'number' && cfg.loop > 0)) errors.push('loop must be a length in seconds, like 2.4');
+  if (cfg.loop != null && cfg.loop !== 'auto' && !(typeof cfg.loop === 'number' && cfg.loop > 0)) errors.push('loop must be a length in seconds, like 2.4, or "auto" (the longest sequence, map walk or music loop)');
   if (cfg.moments != null) {
     if (!Array.isArray(cfg.moments)) errors.push('moments must be a list of { "t": seconds, "label": "Contact" }');
     else for (const m of cfg.moments) {
@@ -116,11 +119,31 @@ export function check(html) {
     const [tag, name] = b;
     if (!BLOCKS.includes(name)) { errors.push(`data-block="${name}": built-in blocks are ${BLOCKS.join(', ')}`); continue; }
     const use = (tag.match(/data-use=["']([^"']+)["']/) || [])[1];
+    if (name === 'sequence') {
+      const q = (tag.match(/data-seq=["']([^"']+)["']/) || [])[1], spec = cfg.data?.[q];
+      if (!spec || !Array.isArray(spec.beats)) { errors.push(`data-block="sequence" needs data-seq naming an entry in config "data" with "beats"${q ? ` (no "${q}")` : ''}`); continue; }
+      for (const o of opts.length ? opts : [{ id: 'page', tokens: {} }]) {
+        const oe = { ...env, ...(o.tokens || {}) };
+        spec.beats.forEach((b, i) => { const d = typeof b.dur === 'number' ? b.dur : evalExpr(String(b.dur ?? 1), oe); if (!Number.isFinite(+d) || +d < 0) errors.push(`sequence "${q}", beat ${i + 1}: dur "${b.dur}" is not a number of seconds for option "${o.id}"`); });
+      }
+      if (cfg.loop !== 'auto' && !(+cfg.loop >= seqBeats(spec, env).total)) warns.push(`sequence "${q}" lasts ${seqBeats(spec, env).total.toFixed(1)} s: set "loop": "auto" so the loop fits the longest option`);
+      continue;
+    }
+    if (name === 'map') {
+      const m = (tag.match(/data-map=["']([^"']+)["']/) || [])[1] || '';
+      for (const o of opts.length ? opts : [{ id: 'page', tokens: {} }]) {
+        const k = fillText(m, { ...env, ...(o.tokens || {}) }), entry = cfg.data?.maps?.[k] ?? cfg.data?.[k];
+        if (!entry) { errors.push(`data-map="${m}" gives "${k}" for option "${o.id}": add it to config "data" (or "data.maps")`); continue; }
+        const info = mapInfo(Array.isArray(entry) ? entry : entry.rows, { ...(cfg.data?.legend || {}), ...(entry.legend || {}) });
+        if (info.start && info.goal && !info.route) warns.push(`map "${k}": no route from S to E`);
+      }
+      continue;
+    }
     if (name === 'table') { const t = (tag.match(/data-table=["']([^"']+)["']/) || [])[1]; if (!t || !cfg.data?.[t]) errors.push(`data-block="table" needs data-table naming an entry in config "data"${t ? ` (no "${t}")` : ''}`); }
     else if (!use) errors.push(`data-block="${name}" needs data-use naming its tokens, like data-use="spark" with "spark": "${name === 'curve' ? 'motion' : name}" in tokens`);
     else if (!uses[use]) errors.push(`data-use="${use}": add "${use}": "${name === 'curve' ? 'motion' : name}" to tokens`);
     else if (name === 'curve' ? uses[use] !== 'motion' : uses[use] !== name) errors.push(`data-use="${use}" is a ${uses[use]} set, not ${name === 'curve' ? 'motion' : name}`);
-    if (['particles', 'motion', 'curve'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);
+    if (['particles', 'motion', 'curve', 'music'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);
   }
   for (const e of exprs) for (const part of e.includes('{') ? [...e.matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]) : [e]) {
     const v = evalExpr(part, env);
@@ -128,7 +151,9 @@ export function check(html) {
   }
   const screens = [...new Set([...html.matchAll(/data-screen=["']([^"']+)["']/g)].map((x) => x[1]))];
   for (const g of html.matchAll(/data-go=["']([^"']+)["']/g)) if (g[1] !== 'back' && !screens.includes(g[1])) errors.push(`data-go="${g[1]}" names no data-screen${near(g[1], screens)}`);
+  const tables = new Set([...html.matchAll(/data-table=["']([^"']+)["']/g)].map((x) => x[1]));
   for (const [name, d] of Object.entries(cfg.data || {})) {
+    if (!tables.has(name)) continue; // sequences, maps and legends are checked with their blocks
     if (!Array.isArray(d.rows) || !d.rows.length) { errors.push(`data "${name}" needs rows`); continue; }
     for (const [ri, row] of d.rows.entries()) {
       const cells = { ...env };

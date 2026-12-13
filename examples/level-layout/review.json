@@ -1,0 +1,135 @@
+{
+  "review": "level-layout",
+  "title": "Cave level layout",
+  "question": "Which layout should the second cave level use? Each map shows the shortest route from start to exit and the enemies along it; draw where you'd change it.",
+  "search": "A level layout review: four top-down tile maps of a cave level with the shortest route from start to exit, enemies near the route, keys, health and secrets counted, and a walker timing the route.",
+  "view": "grid",
+  "loop": "auto",
+  "stage": {
+    "width": 1280,
+    "height": 720
+  },
+  "columns": 1,
+  "tokens": {
+    "layout": "linear|loop|hub|arena =linear @Layout :Map ~Assets/Levels/Cave02/Cave02Layout.asset#variant",
+    "wall": "color =#3a4152 @Look :Rock",
+    "floor": "color =#1b2029 @Look :Floor"
+  },
+  "data": {
+    "legend": {
+      "#": {
+        "label": "Rock",
+        "color": "{wall}",
+        "solid": true
+      },
+      ".": {
+        "label": "Floor",
+        "color": "{floor}"
+      }
+    },
+    "maps": {
+      "linear": [
+        "#######################",
+        "#S....#.......#.......#",
+        "#.....#...e...#...e...#",
+        "#.....#.......#.......#",
+        "###.#####.#######.#####",
+        "#.....#.......#.......#",
+        "#..h..d...e...d...k...#",
+        "#.....#.......#.......#",
+        "#####.#####.#####.#####",
+        "#.....#.......#.......#",
+        "#.e...#...e...d...e..E#",
+        "#.....#.......#.......#",
+        "#######################"
+      ],
+      "loop": [
+        "#######################",
+        "#S........e...........#",
+        "#.#######.#######.###.#",
+        "#.#.....#.#.....#.#s#.#",
+        "#.#..h..#...e.e.#.#.#.#",
+        "#.#.....#########.#.#.#",
+        "#.e...............#.e.#",
+        "#.#######.#######.###.#",
+        "#.#.....#.#..k..#.....#",
+        "#.#..c..#.#.....#..e..#",
+        "#...........e.........E",
+        "#.....................#",
+        "#######################"
+      ],
+      "hub": [
+        "#######################",
+        "#k....#.........#....s#",
+        "#..e..d.........d..e..#",
+        "#.....#.........#.....#",
+        "###d###....c....###d###",
+        "#.....#.........#.....#",
+        "#.....d....S....d.....#",
+        "#..h..#.........#..e..#",
+        "###d###....c....###d###",
+        "#.....#.........#.....#",
+        "#..e..d.........d..E..#",
+        "#.....#.........#.....#",
+        "#######################"
+      ],
+      "arena": [
+        "#######################",
+        "#S..#.............#...#",
+        "#...#..c.......c..#.k.#",
+        "#...d.............d...#",
+        "#...#....e...e....#...#",
+        "#####.............#####",
+        "#.h.d..c...e...c..d.s.#",
+        "#####.............#####",
+        "#...#....e...e....#...#",
+        "#...d.............d...#",
+        "#...#..c.......c..#.E.#",
+        "#...#.............#...#",
+        "#######################"
+      ]
+    }
+  },
+  "panels": [
+    {
+      "map": "{layout}",
+      "speed": 5,
+      "near": 2,
+      "title": "Top-down, route from S to the exit",
+      "part": "map",
+      "rows": 3
+    }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "Three rooms in a row joined by doors: one way through, easy to follow."
+    },
+    {
+      "id": "a",
+      "label": "Loop",
+      "summary": "One big loop with a side room and a secret: players choose which way round the enemies.",
+      "tokens": {
+        "layout": "loop"
+      }
+    },
+    {
+      "id": "b",
+      "label": "Hub",
+      "summary": "Start in the middle with four rooms around it: the exit is close, so the key, health and secret rooms are optional.",
+      "tokens": {
+        "layout": "hub"
+      }
+    },
+    {
+      "id": "c",
+      "label": "Arena",
+      "summary": "A central fight room with cover, flanked by two side rooms.",
+      "tokens": {
+        "layout": "arena",
+        "floor": "#221c19"
+      }
+    }
+  ]
+}

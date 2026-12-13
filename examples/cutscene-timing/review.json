@@ -1,0 +1,137 @@
+{
+  "review": "cutscene-timing",
+  "title": "Boss intro timing",
+  "question": "How long should the boss intro hold each shot? Scrub, drag a shot's length, or mark where it drags.",
+  "search": "A timing review of a boss introduction cutscene: a storyboard of shots on a shared timeline with shot lengths, crossfades and subtitle reading speed, comparing today's cut with three re-timings.",
+  "view": "grid",
+  "loop": "auto",
+  "stage": {
+    "width": 1280,
+    "height": 720
+  },
+  "columns": 3,
+  "tokens": {
+    "wide": "s 0..6/0.1 =3.5 @Shots :Wide, the arena ~Assets/Cutscenes/BossIntroTiming.asset#wide",
+    "gates": "s 0..6/0.1 =3 @Shots :Gates open ~Assets/Cutscenes/BossIntroTiming.asset#gates",
+    "hero": "s 0..6/0.1 =2.8 @Shots :Close-up, hero ~Assets/Cutscenes/BossIntroTiming.asset#hero",
+    "reveal": "s 0..6/0.1 =2.5 @Shots :Boss rises ~Assets/Cutscenes/BossIntroTiming.asset#reveal",
+    "roar": "s 0..6/0.1 =2 @Shots :Roar ~Assets/Cutscenes/BossIntroTiming.asset#roar",
+    "title": "s 0..6/0.1 =2.5 @Shots :Name card ~Assets/Cutscenes/BossIntroTiming.asset#title",
+    "handoff": "s 0..3/0.1 =1 @Shots :Back to play ~Assets/Cutscenes/BossIntroTiming.asset#handoff",
+    "xfade": "s 0..1.5/0.05 =0.5 @Cuts :Crossfade ~Assets/Cutscenes/BossIntroTiming.asset#crossfade"
+  },
+  "data": {
+    "intro": {
+      "fade": "xfade",
+      "beats": [
+        {
+          "label": "Wide: the arena at dusk",
+          "dur": "wide",
+          "bg": "linear-gradient(#2b3550, #1a1410)"
+        },
+        {
+          "label": "Push in: the gates open",
+          "dur": "gates",
+          "say": "The gates... they're opening.",
+          "bg": "linear-gradient(#3b2a20, #120c08)"
+        },
+        {
+          "label": "Close-up: the hero",
+          "dur": "hero",
+          "say": "Whatever is waiting in there, we finish it tonight.",
+          "bg": "radial-gradient(#5a4636, #15100c)"
+        },
+        {
+          "label": "Reveal: the boss rises",
+          "dur": "reveal",
+          "bg": "radial-gradient(#6b1c12, #120404)"
+        },
+        {
+          "label": "Roar",
+          "dur": "roar",
+          "say": "YOU SHOULD NOT HAVE COME.",
+          "bg": "radial-gradient(#8a2a10, #1a0502)"
+        },
+        {
+          "label": "Name card: Varkhul, the Ash King",
+          "dur": "title",
+          "bg": "#0b0b0e"
+        },
+        {
+          "label": "Back to play",
+          "dur": "handoff",
+          "bg": "linear-gradient(#24323a, #0e1418)"
+        }
+      ]
+    }
+  },
+  "panels": [
+    {
+      "sequence": "intro",
+      "title": "The cut",
+      "span": 2,
+      "rows": 2,
+      "part": "cut"
+    },
+    {
+      "text": "{fixed(wide + gates + hero, 1)} s before the boss appears",
+      "title": "Wait for the boss",
+      "size": 14
+    },
+    {
+      "text": "{fixed(wide + gates + hero + reveal + roar + title + handoff, 1)} s with no control",
+      "title": "Player hands off",
+      "size": 14
+    }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The first cut: 17.3 s, and the hero's line goes by a little too fast to read."
+    },
+    {
+      "id": "a",
+      "label": "Tight",
+      "summary": "Every shot trimmed: 12.3 s, and the boss shows up 3.7 s earlier. Both lines get too fast to read.",
+      "tokens": {
+        "wide": 2,
+        "gates": 2,
+        "hero": 2.2,
+        "reveal": 1.8,
+        "roar": 1.5,
+        "title": 1.8,
+        "xfade": 0.3
+      }
+    },
+    {
+      "id": "b",
+      "label": "Slow burn",
+      "summary": "Shorter build-up, a longer reveal and roar so the boss lands. Both lines readable, 17.4 s.",
+      "tokens": {
+        "wide": 2.5,
+        "gates": 2.2,
+        "hero": 3.6,
+        "reveal": 3.5,
+        "roar": 2.6,
+        "title": 2,
+        "xfade": 0.8
+      }
+    },
+    {
+      "id": "c",
+      "label": "Cold open",
+      "summary": "No arena or gates: open on the hero, then the boss. 9.5 s, made for the retry after a death.",
+      "tokens": {
+        "wide": 0,
+        "gates": 0,
+        "hero": 3.4,
+        "reveal": 2.2,
+        "roar": 1.8,
+        "title": 1.5,
+        "handoff": 0.6,
+        "xfade": 0.2
+      }
+    }
+  ]
+}

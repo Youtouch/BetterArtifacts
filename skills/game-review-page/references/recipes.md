@@ -13,6 +13,9 @@ value gets a slider for free:
 | Damage, fire rate, costs, drop rates | `table` block with `=expressions` | `weapon-balance` |
 | A flow of screens (title, settings, pause) | `data-screen` and `data-go` | `menu-flow` |
 | Captures from the engine | `image` token + `{ "image": "{shot}" }` panel | `unity-inventory` |
+| Cutscene, combo or tutorial timing, subtitle reading speed | `sequence` block, `"loop": "auto"` | `cutscene-timing` |
+| Level layout, routes, enemy placement | `map` block with a `layout` choice token | `level-layout` |
+| Music mood, tempo, key, layers | `music` block | `music-loop` |
 
 Write a mount only for what blocks can't show: a specific effect shape, real gameplay, a camera move.
 

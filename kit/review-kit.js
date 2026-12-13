@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.19.0';
+const VERSION = '0.20.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -101,6 +101,12 @@ const BLOCK_TOKENS = {
     attack: 'ms 0..300 =5', decay: 'ms 10..2000/10 =160', filter: 'hz 200..12000/100 =8000 :Brightness',
     volume: '0..1/0.05 =0.5', at: 's -1..10/0.01 =-1 :Plays at (-1: on click only)',
   },
+  model: {
+    mesh: 'text :Model', color: 'color =#b98a52 :Color 1', 'color-2': 'color =#6d7480 :Color 2', 'color-3': 'color =#e2b23c :Color 3',
+    light: 'deg -180..180 =35 :Light direction', height: 'deg -30..90 =40 :Light height', ambient: '0..1/0.05 =0.35 :Fill light',
+    shine: '0..1/0.05 =0.25', spin: 'deg 0..180 =30 :Turn speed (°/s)', tilt: 'deg -45..70 =18 :Camera tilt', zoom: '0.4..2/0.05 =1',
+    flat: 'bool =true :Flat shading', wire: 'bool =false :Wireframe', bg: 'color =#22262e :Background',
+  },
   music: {
     tempo: '50..200 =100 :Tempo (BPM)', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor',
     chords: 'i-VI-III-VII|i-iv-v-i|i-iv-VI-v|i-i-iv-iv|I-V-vi-IV|I-IV-V-IV|I-vi-IV-V =i-VI-III-VII', seed: '1..64 =7 :Melody',
@@ -166,12 +172,12 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 // Panels: a whole page from config, with no HTML. Each panel is one object; the kit lays them out in a grid.
 //   { "image": "{shot}" }  { "video": "{clip}", "rate": "speed" }  { "particles": ["smoke", "flame"], "origin": "0.5,0.9" }
 //   { "motion": "enter", "items": ["Play", "Settings"] }  { "curve": "enter" }  { "sfx": ["hover", "confirm"] }
-//   { "table": "weapons" }  { "sequence": "intro" }  { "map": "{layout}", "speed": 6 }  { "music": "score" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
+//   { "table": "weapons" }  { "sequence": "intro" }  { "map": "{layout}", "speed": 6 }  { "music": "score" }  { "model": "chest" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
 // Any panel can add "title", "part" (its name in feedback), "span" (columns), "rows", "bg", "color", "size", "show" (an expression).
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
-  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'text', 'swatches', 'html'];
+  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -191,6 +197,7 @@ function panelsHtml(c) {
     else if (kind === 'sequence') body = `<div class="rk-p-fill" data-block="sequence" data-seq="${pAttr(p.sequence)}"></div>`;
     else if (kind === 'map') body = `<div class="rk-p-fill" data-block="map" data-map="${pAttr(p.map)}"${p.near != null ? ` data-near="${pAttr(p.near)}"` : ''}${p.speed != null ? ` data-speed="${pAttr(p.speed)}"` : ''}${p.route === false ? ' data-route="false"' : ''}></div>`;
     else if (kind === 'music') body = `<div class="rk-p-fill" data-block="music" data-use="${pAttr(p.music)}"></div>`;
+    else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
     else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(k)}</b></div>`).join('')}</div>`;
     else body = String(p.html || '');
@@ -295,6 +302,44 @@ const EASE = {
 };
 const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
 const hexRgb = (h) => { const n = parseInt(String(h).slice(1, 7), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; };
+// 3D models: OBJ text (v, f, usemtl; faces of any size; negative indices), centred and scaled to a radius of 1.
+const MODEL_VIEW = { yaw: 0, pitch: 0, zoom: 1 }; // what the developer dragged, shared by every model on the page
+function objMesh(src) {
+  const v = [], raw = [], mats = [];
+  let cur = 0;
+  for (const line of String(src).split('\n')) {
+    const p = line.trim().split(/\s+/);
+    if (p[0] === 'v') v.push([+p[1] || 0, +p[2] || 0, +p[3] || 0]);
+    else if (p[0] === 'usemtl') { const i = mats.indexOf(p[1]); cur = i >= 0 ? i : mats.push(p[1] || 'material') - 1; }
+    else if (p[0] === 'f') {
+      const ids = p.slice(1).map((x) => { const n = parseInt(x, 10); return n < 0 ? v.length + n : n - 1; });
+      for (let i = 1; i + 1 < ids.length; i++) raw.push([ids[0], ids[i], ids[i + 1], Math.min(cur, 2)]);
+    }
+  }
+  const tris = raw.filter((f) => f.slice(0, 3).every((i) => i >= 0 && i < v.length));
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const p of v) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+  const c = lo.map((x, k) => (x + hi[k]) / 2);
+  let r = 1e-6;
+  for (const p of v) r = Math.max(r, Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]));
+  const n = tris.length, pos = new Float32Array(n * 9), flatN = new Float32Array(n * 9), smoothN = new Float32Array(n * 9), mat = new Float32Array(n * 3);
+  const acc = v.map(() => [0, 0, 0]), edges = new Map();
+  tris.forEach(([a, b, d, m], f) => {
+    const A = v[a], B = v[b], C = v[d];
+    const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], w = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    const nn = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], len = Math.hypot(...nn) || 1;
+    [a, b, d].forEach((i, k) => {
+      for (let q = 0; q < 3; q++) { pos[f * 9 + k * 3 + q] = (v[i][q] - c[q]) / r; flatN[f * 9 + k * 3 + q] = nn[q] / len; acc[i][q] += nn[q]; }
+      mat[f * 3 + k] = m;
+    });
+    for (const [x, y] of [[a, b], [b, d], [d, a]]) edges.set(x < y ? `${x},${y}` : `${y},${x}`, [x, y]);
+  });
+  tris.forEach(([a, b, d], f) => [a, b, d].forEach((i, k) => { const s = acc[i], l = Math.hypot(...s) || 1; for (let q = 0; q < 3; q++) smoothN[f * 9 + k * 3 + q] = s[q] / l; }));
+  const lines = new Float32Array(edges.size * 6);
+  let e = 0;
+  for (const [x, y] of edges.values()) for (const i of [x, y]) for (let q = 0; q < 3; q++) lines[e++] = (v[i][q] - c[q]) / r;
+  return { pos, flatN, smoothN, mat, lines, tris: n, verts: v.length, mats };
+}
 const blockTok = (el, t) => { const p = el.dataset.use || el.dataset.block; return (k) => t[`${p}-${k}`]; };
 const BLOCKS = {
   // Particles: deterministic, so every option shows the same moment and scrubbing works.
@@ -545,6 +590,119 @@ const BLOCKS = {
   },
   // Music: a four-bar loop written from the tokens (key, scale, chords, tempo, layers), played in step with the shared
   // clock on the option in focus, and drawn as a step grid of the bar that is playing.
+  // Model: a 3D model built into the page (OBJ text in config data.models), on a turntable in step with the shared
+  // clock. Drag to turn it (every option turns together), wheel to zoom. WebGL, with a flat-shaded 2D fallback.
+  model(el, tokens, ctx) {
+    let t = tokens, raf = 0, mesh = null, baseMesh = null, gl = null, prog = null, bufs = null, wireBuf = null, g2 = null;
+    el.innerHTML = '<div class="rk-model"><canvas></canvas><div class="rk-model-info"></div></div>';
+    const cv = $('canvas', el), out = $('.rk-model-info', el);
+    const tok = (k) => blockTok(el, t)(k);
+    const loadMesh = (name) => { const src = cfg.data?.models?.[name]; return typeof src === 'string' ? objMesh(src) : null; };
+    try { gl = cv.getContext('webgl', { preserveDrawingBuffer: true, antialias: true }) || null; } catch { gl = null; }
+    if (gl) {
+      try {
+        const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader'); return s; };
+        prog = gl.createProgram();
+        gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 n;attribute float m;uniform mat4 mvp;uniform mat3 rot;varying vec3 vn;varying float vm;void main(){vn=rot*n;vm=m;gl_Position=mvp*vec4(p,1.0);}'));
+        gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 vn;varying float vm;uniform vec3 c0;uniform vec3 c1;uniform vec3 c2;uniform vec3 L;uniform float amb;uniform float shine;uniform float wire;void main(){vec3 c=vm<0.5?c0:vm<1.5?c1:c2;if(wire>0.5){gl_FragColor=vec4(0.05,0.05,0.07,1.0);return;}vec3 N=normalize(vn);float d=max(dot(N,L),0.0);vec3 H=normalize(L+vec3(0.0,0.0,1.0));float s=pow(max(dot(N,H),0.0),8.0+shine*80.0)*shine;gl_FragColor=vec4(c*(amb+(1.0-amb)*d)+vec3(s),1.0);}'));
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link');
+      } catch { gl = null; }
+    }
+    if (!gl) try { g2 = cv.getContext('2d'); } catch { g2 = null; }
+    const upload = () => {
+      if (!gl || !mesh) return;
+      const flat = tok('flat') !== false && tok('flat') !== 'false';
+      const mk = (arr) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; };
+      if (bufs) for (const b of Object.values(bufs)) gl.deleteBuffer(b);
+      bufs = { p: mk(mesh.pos), n: mk(flat ? mesh.flatN : mesh.smoothN), m: mk(mesh.mat) };
+      if (wireBuf) gl.deleteBuffer(wireBuf);
+      wireBuf = mk(mesh.lines);
+    };
+    const build = () => {
+      const name = String(tok('mesh') || Object.keys(cfg.data?.models || {})[0] || '');
+      mesh = loadMesh(name);
+      baseMesh = ctx.option === ctx.baseline().id ? null : loadMesh(String(ctx.baseline().tokens[`${el.dataset.use}-mesh`] || ''));
+      const spin = +tok('spin');
+      if (spin > 0) autoLen[ctx.option] = Math.max(1, 360 / spin - 0.5); else delete autoLen[ctx.option];
+      if (!mesh) { out.textContent = `No model "${name}" in config data.models`; return; }
+      const cmp = (a, b) => (baseMesh && a !== b ? ` (${a > b ? '+' : '−'}${Math.abs(a - b).toLocaleString('en-US')} against ${ctx.baseline().label})` : '');
+      const mats = mesh.mats.map((m, i) => `${m} = color ${Math.min(i, 2) + 1}`).join(', ');
+      out.textContent = `${mesh.tris.toLocaleString('en-US')} triangles${cmp(mesh.tris, baseMesh?.tris)} · ${mesh.verts.toLocaleString('en-US')} vertices${cmp(mesh.verts, baseMesh?.verts)}${mats ? ` · ${mats}` : ''}${gl || !g2 ? '' : ' · flat preview (no WebGL here)'}`;
+      upload();
+    };
+    // the camera: turned by the clock, plus what the developer dragged (shared by every model on the page)
+    const view = () => {
+      const yaw = (ctx.time() * +tok('spin') + MODEL_VIEW.yaw) * Math.PI / 180, pitch = (+tok('tilt') + MODEL_VIEW.pitch) * Math.PI / 180;
+      return { yaw, pitch, zoom: +tok('zoom') * MODEL_VIEW.zoom };
+    };
+    const rotM = (yaw, pitch) => { const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      return [cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy]; }; // column-major 3x3: pitch(x) * yaw(y)
+    const lightDir = () => { const a = +tok('light') * Math.PI / 180, h = +tok('height') * Math.PI / 180; return [Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)]; };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const w = cv.clientWidth || 300, h = cv.clientHeight || 200, dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      const bg = hexRgb(tok('bg') || '#20242c').map((c) => c / 255), cols = [tok('color'), tok('color-2'), tok('color-3')].map((c) => hexRgb(c || '#999').map((x) => x / 255));
+      const { yaw, pitch, zoom } = view(), R = rotM(yaw, pitch), asp = cv.width / cv.height, s = 0.8 * zoom;
+      if (gl && mesh && bufs) {
+        gl.viewport(0, 0, cv.width, cv.height);
+        gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.useProgram(prog);
+        const sx = asp >= 1 ? s / asp : s, sy = asp >= 1 ? s : s * asp;
+        // orthographic-ish with a little depth for the depth test; z flipped so +z faces the camera
+        const mvp = [R[0] * sx, R[1] * sy, -R[2] * 0.5, 0, R[3] * sx, R[4] * sy, -R[5] * 0.5, 0, R[6] * sx, R[7] * sy, -R[8] * 0.5, 0, 0, 0, 0, 1];
+        const U = (n) => gl.getUniformLocation(prog, n), A = (n) => gl.getAttribLocation(prog, n);
+        gl.uniformMatrix4fv(U('mvp'), false, mvp); gl.uniformMatrix3fv(U('rot'), false, R);
+        gl.uniform3fv(U('c0'), cols[0]); gl.uniform3fv(U('c1'), cols[1]); gl.uniform3fv(U('c2'), cols[2]);
+        gl.uniform3fv(U('L'), lightDir()); gl.uniform1f(U('amb'), +tok('ambient')); gl.uniform1f(U('shine'), +tok('shine'));
+        const attr = (n, b, size) => { const a = A(n); if (a < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, size, gl.FLOAT, false, 0, 0); };
+        attr('p', bufs.p, 3); attr('n', bufs.n, 3); attr('m', bufs.m, 1);
+        gl.uniform1f(U('wire'), 0);
+        gl.drawArrays(gl.TRIANGLES, 0, mesh.tris * 3);
+        if (tok('wire') === true || tok('wire') === 'true') {
+          gl.uniform1f(U('wire'), 1);
+          attr('p', wireBuf, 3);
+          const a = A('n'); if (a >= 0) gl.disableVertexAttribArray(a);
+          const b = A('m'); if (b >= 0) gl.disableVertexAttribArray(b);
+          gl.depthFunc(gl.LEQUAL);
+          gl.drawArrays(gl.LINES, 0, mesh.lines.length / 3);
+          gl.depthFunc(gl.LESS);
+        }
+      } else if (g2 && mesh) {
+        const W2 = cv.width, H2 = cv.height, k = Math.min(W2, H2) / 2 * s, L = lightDir(), amb = +tok('ambient');
+        g2.fillStyle = `rgb(${bg.map((c) => c * 255)})`; g2.fillRect(0, 0, W2, H2);
+        const P = mesh.pos, N = mesh.flatN, faces = [];
+        const tr = (i) => [R[0] * P[i] + R[3] * P[i + 1] + R[6] * P[i + 2], R[1] * P[i] + R[4] * P[i + 1] + R[7] * P[i + 2], R[2] * P[i] + R[5] * P[i + 1] + R[8] * P[i + 2]];
+        for (let f = 0; f < mesh.tris; f++) {
+          const a = tr(f * 9), b = tr(f * 9 + 3), c = tr(f * 9 + 6), i = f * 9;
+          const n = [R[0] * N[i] + R[3] * N[i + 1] + R[6] * N[i + 2], R[1] * N[i] + R[4] * N[i + 1] + R[7] * N[i + 2], R[2] * N[i] + R[5] * N[i + 1] + R[8] * N[i + 2]];
+          if (n[2] < 0) continue;
+          faces.push([a[2] + b[2] + c[2], a, b, c, Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]), mesh.mat[f * 3]]);
+        }
+        faces.sort((x, y) => x[0] - y[0]);
+        const wire = tok('wire') === true || tok('wire') === 'true';
+        for (const [, a, b, c, d, m] of faces) {
+          const col = cols[Math.min(2, m)].map((x) => Math.round(255 * x * (amb + (1 - amb) * d)));
+          g2.fillStyle = g2.strokeStyle = `rgb(${col})`;
+          g2.beginPath(); g2.moveTo(W2 / 2 + a[0] * k, H2 / 2 - a[1] * k); g2.lineTo(W2 / 2 + b[0] * k, H2 / 2 - b[1] * k); g2.lineTo(W2 / 2 + c[0] * k, H2 / 2 - c[1] * k); g2.closePath();
+          g2.fill(); g2.lineWidth = 0.6; g2.stroke();
+          if (wire) { g2.strokeStyle = 'rgba(10,10,14,.9)'; g2.stroke(); }
+        }
+      }
+    };
+    // drag to turn, wheel to zoom: in the Look tool, and on every model at once so the options stay comparable
+    let drag = null;
+    cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, yaw: MODEL_VIEW.yaw, pitch: MODEL_VIEW.pitch }; try { cv.setPointerCapture(e.pointerId); } catch {} });
+    cv.addEventListener('pointermove', (e) => { if (!drag) return; MODEL_VIEW.yaw = drag.yaw + (e.clientX - drag.x) * 0.5; MODEL_VIEW.pitch = Math.max(-80, Math.min(80, drag.pitch + (e.clientY - drag.y) * 0.4)); });
+    const end = () => { drag = null; };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); MODEL_VIEW.zoom = Math.max(0.3, Math.min(4, MODEL_VIEW.zoom * Math.exp(-e.deltaY * 0.001))); }, { passive: false });
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
   music(el, tokens, ctx) {
     let t = tokens, raf = 0, prevStep = -1, song = null;
     const name = el.dataset.label || hum(el.dataset.use || 'music');
@@ -839,6 +997,11 @@ function loadConfig() {
   c.stage = Object.assign({ width: 1920, height: 1080 }, c.stage);
   const nt = normalizeTokens(c.tokens || {});
   c.tokens = nt.tokens; c.uses = nt.uses;
+  const models = Object.keys(c.data?.models || {});
+  for (const [k, b] of Object.entries(c.uses)) if (b === 'model' && models.length && c.tokens[`${k}-mesh`]) {
+    const d = c.tokens[`${k}-mesh`];
+    Object.assign(d, { type: 'select', options: models, default: models.includes(d.default) ? d.default : models[0] });
+  }
   for (const [k, d] of Object.entries(c.tokens)) {
     d.type = d.type || (/^#/.test(d.default) ? 'color' : typeof d.default === 'number' ? 'number' : 'text');
     d.label = d.label || humanize(k);
@@ -3427,6 +3590,8 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-map canvas{flex:1;min-height:0;width:100%}
 .rk-map-legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:4px 10px 8px;font-size:12px;opacity:.8}
 .rk-map-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.rk-model{position:absolute;inset:0;display:flex;flex-direction:column}.rk-model canvas{flex:1;width:100%;min-height:0;display:block;cursor:grab;touch-action:none}.rk-model canvas:active{cursor:grabbing}
+.rk-model-info{padding:6px 10px;font-size:13px;opacity:.8}
 .rk-music{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 14px}
 .rk-music-head{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .rk-music-head small{opacity:.7;font-size:12px}

@@ -170,11 +170,17 @@ export function check(html) {
       }
       continue;
     }
+    if (name === 'model' && use && uses[use] === 'model') {
+      const models = cfg.data?.models || {};
+      if (!Object.keys(models).length) errors.push('data-block="model" needs config "data.models": { "name": "OBJ text" } (review.mjs reads the .obj files named there)');
+      for (const [k, s] of Object.entries(models)) if (typeof s !== 'string' || !/^v\s/m.test(s) || !/^f\s/m.test(s)) errors.push(`data.models.${k}: not OBJ text with v and f lines${typeof s === 'string' && /\.obj$/i.test(s) ? ' (build with review.mjs, which reads the file)' : ''}`);
+      for (const o of opts) { const m = (o.tokens || {})[`${use}-mesh`]; if (m != null && !(m in models)) errors.push(`option "${o.id}": ${use}-mesh "${m}" is not in data.models${near(String(m), Object.keys(models))}`); }
+    }
     if (name === 'table') { const t = (tag.match(/data-table=["']([^"']+)["']/) || [])[1]; if (!t || !cfg.data?.[t]) errors.push(`data-block="table" needs data-table naming an entry in config "data"${t ? ` (no "${t}")` : ''}`); }
     else if (!use) errors.push(`data-block="${name}" needs data-use naming its tokens, like data-use="spark" with "spark": "${name === 'curve' ? 'motion' : name}" in tokens`);
     else if (!uses[use]) errors.push(`data-use="${use}": add "${use}": "${name === 'curve' ? 'motion' : name}" to tokens`);
     else if (name === 'curve' ? uses[use] !== 'motion' : uses[use] !== name) errors.push(`data-use="${use}" is a ${uses[use]} set, not ${name === 'curve' ? 'motion' : name}`);
-    if (['particles', 'motion', 'curve', 'music'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);
+    if (['particles', 'motion', 'curve', 'music', 'model'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);
   }
   for (const e of exprs) for (const part of e.includes('{') ? [...e.matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]) : [e]) {
     const v = evalExpr(part, env);

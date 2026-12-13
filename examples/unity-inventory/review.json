@@ -1,5 +1,6 @@
 {
   "review": "unity-inventory",
+  "theme": {"accent": "#e8b64c", "mode": "dark"},
   "title": "Inventory screen",
   "question": "Which inventory layout should we build? The pictures are Game view captures; change a value to tell me what you want and I'll capture it next round.",
   "search": "A review of four inventory screen layouts captured from a Unity project's Game view, with the theme's colors, slot size and grid as values bound to the UI theme asset, so the developer's picks write straight back into Unity.",

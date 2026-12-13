@@ -26,6 +26,10 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 | `tokens` | The knobs. See below. |
 | `options` | Today first, then proposals. See below. |
 
+- `theme`: the page in the game's look. `{ "accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif" }`.
+  `accent` colors the kit's buttons and selection (text on it turns dark or light by itself), `mode` fixes light or
+  dark, `stage` is the color behind the options, `font` the kit's own text.
+
 ### Tokens
 
 ```json

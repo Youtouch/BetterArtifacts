@@ -144,13 +144,13 @@ export function captureCommand(spec, outRel, camera) {
 }
 
 // ---------- rounds ----------
-// Every value an option shows, as text: Today's token defaults, then what it inherits, then its own tokens.
+// Every value an option shows: Today's token defaults, then what it inherits, then its own tokens.
 export function resolvedValues(spec) {
   const defs = {};
   for (const [k, v] of Object.entries(spec.tokens || {})) {
     const t = tokenParts(v);
     if (BLOCKS.includes(t.kind) || t.def === undefined) continue;
-    defs[k] = t.text ? t.def.replace(/_/g, ' ') : t.def;
+    defs[k] = t.text ? t.def.replace(/_/g, ' ') : /^-?\d+(\.\d+)?$/.test(t.def) ? Number(t.def) : t.def === 'true' || t.def === 'false' ? t.def === 'true' : t.def;
   }
   const opts = spec.options || [], byId = Object.fromEntries(opts.map((o) => [o.id, o]));
   const own = (o, seen = new Set()) => {
@@ -162,7 +162,7 @@ export function resolvedValues(spec) {
   const out = {};
   for (const o of opts) {
     const vals = { ...defs };
-    for (const [k, v] of Object.entries(own(o))) vals[k] = String(v);
+    Object.assign(vals, own(o)); // values keep their type, so "was" works in expressions
     out[o.id] = vals;
   }
   return out;

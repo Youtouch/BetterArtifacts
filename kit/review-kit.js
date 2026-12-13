@@ -2465,7 +2465,9 @@ function forAgent(doc) {
   return { kit, review, round, status, ...(sentAt ? { sentAt } : {}), updatedAt, pick, digest: dg, ...(apply ? { apply } : {}), overall, title, question, stage, options };
 }
 async function putFeedback(doc) {
-  await withTimeout(Promise.all([caps.db.doc(docPath()).set(forAgent(doc)), caps.db.doc(statePath()).set(doc.state)]), 15000);
+  await withTimeout(caps.db.doc(docPath()).set(forAgent(doc)), 15000);
+  // the session is a convenience: if it can't be saved, the feedback still went through
+  await withTimeout(caps.db.doc(statePath()).set(doc.state), 15000).catch((e) => console.warn('review kit: session not saved', e));
 }
 
 async function saveDb(status) {

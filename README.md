@@ -48,7 +48,8 @@ The live pages are private to the repository owner until shared.
 
 - **Compare:** tabs (1–9, or swipe), single, side by side with "vs", wipe (one over the other with a draggable
   line), or grid. Hold Space or the Hold button to flash Today. Pinch or Ctrl+wheel to zoom into details.
-- **Tweak:** a control for every token, grouped; a dropper to take any color from the picture; "use Sound from Arcane"; "Make my version"; "Ask Claude for a variant".
+- **Tweak:** a control for every token, grouped; a dropper to take any color from the picture; "use Sound from Arcane"; "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant".
+- **Judge blind:** with `"blind": true` names and order stay hidden until the pick, for feel and sound.
 - **Move:** drag, scale, hide, reorder any named part of the screen; nudge buttons for touch.
 - **Hear back:** the agent's replies show under each mark and on each option, so the conversation stays on the picture.
 - **Draw:** pin, pen, circle, arrow, cross, in four meanings (dislike, change, like, idea), each with a label and,
@@ -107,8 +108,10 @@ Measured on this repository (a token is about 4 bytes of English or JSON):
 
 | Step | Reads or writes | About |
 |---|---|---|
-| Start cold in Unity or Unreal | the quickstart + [REVIEW-JSON.md](docs/REVIEW-JSON.md) (8 to 9 KB, was 16.5 KB) | 2,100 to 2,300 tokens, once |
+| Start cold | the quickstart + [REVIEW-JSON.md](docs/REVIEW-JSON.md): 12.7 to 12.9 KB for Unity or Unreal, 9.5 to 10 KB for Godot or a web project | 3,200 tokens (engines) or 2,500, once |
+| Check the setup | `review.mjs doctor`: one line per check, ends with "ready" | 60 to 120 tokens |
 | Write a review | one `review.json`, 2 to 4 KB (`music-loop` 2.1 KB, `level-layout` 3.9 KB); `review.mjs new` writes the tokens, panels and captures from the export, so the agent adds the ideas | 300 to 1,000 tokens |
+| Sweep one value | `"sweep": "height 10 14 18"` in review.json replaces three option objects | 15 tokens |
 | Build and check | `tools/review.mjs` prints one line, or the errors to fix | 40 tokens |
 | Read the feedback | the `digest`: 0.4 to 0.6 KB with a pick, notes and tweaks (APPLY names each asset once, 30% shorter than before). The whole feedback document is 1.5 to 1.8 KB (was 2.3 to 2.8 KB: the page's session now lives apart) | 100 to 150 tokens |
 | Apply it | hand the digest or JSON to the engine bridge; it answers `applied` and `skipped` | 100 tokens |

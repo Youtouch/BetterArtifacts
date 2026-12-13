@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.18.0';
+const VERSION = '0.19.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -714,6 +714,7 @@ const ICONS = {
   spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
   save: 'M12 3v12M7 10l5 5 5-5M4 19h16',
   open: 'M3 6h6l2 2h10v11H3zM12 17v-6M9 14l3-3 3 3',
+  print: 'M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z',
 };
 const ico = (n) => `<svg class="rk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 const MARK_COLORS = [
@@ -816,6 +817,8 @@ function boot() {
   RK.agentReply = (m) => showAgent(m || {}); // preview what agent/<review> would show, without a database
   RK.open = (doc) => { const said = openDoc(typeof doc === 'string' ? JSON.parse(doc) : doc); renderAll(); return said; }; // what Open file does
   RK.saveFile = () => saveFile();
+  RK.summary = () => summaryHTML(); // what Print summary prints
+  window.addEventListener('beforeprint', () => { try { fillPrint(); } catch {} });
   RK.recording = () => (rec ? JSON.parse(JSON.stringify(rec)) : null);
   RK.others = () => others.map((r) => ({ name: r.name, pick: r.pick, marks: r.marks.length }));
   RK.votes = () => votes();
@@ -2256,6 +2259,7 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy">${ico('copy')}Copy feedback</button></div>
     <div class="rk-btns"><button class="rk-btn" data-act="save-file" title="Download your feedback as a file">${ico('save')}Save file</button><button class="rk-btn" data-act="open-file" title="Open a feedback file or your agent's reply (or drop it on the page)">${ico('open')}Open file</button></div>
+    <div class="rk-btns"><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print summary</button><button class="rk-btn" data-act="save-summary" title="Download the same summary as a page to share">${ico('save')}Summary page</button></div>
     <p class="rk-hint">${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in your chat and saves the same feedback as a file.'} Open takes your saved file, a colleague's, or your agent's reply.</p>
     <details><summary>Preview what the agent gets</summary><pre class="rk-digest"></pre></details></div>`;
   queueMicrotask(() => {
@@ -2521,6 +2525,8 @@ function onClick(e) {
   if (act === 'copy') return copyDigest();
   if (act === 'save-file') { const n = saveFile(); return toast(`Saved as ${n}`); }
   if (act === 'open-file') return els.jsonfile.click();
+  if (act === 'print') return printSummary();
+  if (act === 'save-summary') { const n = saveSummary(); return toast(`Saved as ${n}`); }
   if (act === 'dup') return duplicate(o);
   if (act === 'reset-opt') { pushUndo(); o.tokens = { ...o.base }; o.layout = {}; renderAll(); changed(); return; }
   if (act === 'del-opt') { pushUndo(); S.opts = S.opts.filter((x) => x !== o); S.marks = S.marks.filter((m) => m.opt !== o.id); if (S.pick === o.id) S.pick = null; S.cur = S.opts[0].id; renderAll(); changed(); }
@@ -3237,6 +3243,93 @@ const oneLine = (s) => String(s).replace(/\s+/g, ' ').trim().slice(0, 600);
 const fmtVal = (v) => (typeof v === 'number' ? r2(v) : String(v));
 const sgn = (n) => (n >= 0 ? '+' : '') + n;
 
+/* ---------- printable summary ---------- */
+// One sheet for a meeting or a producer: each option's picture with your marks numbered on it, the pick, stars,
+// notes and what you changed, then the text the agent gets. Print summary (or the browser's own Print) prints it in
+// place of the page; Summary page downloads it as a page of its own, which opens anywhere with no kit.
+const PRINT_W = 680;
+const SUMMARY_CSS = `.rk-print{font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#111;background:#fff;max-width:${PRINT_W + 40}px;margin:0 auto;padding:20px;color-scheme:light}
+.rk-print h1{font-size:22px;margin:0 0 4px}.rk-print h2{font-size:16px;margin:0 0 6px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rk-print .q{margin:0 0 4px;font-size:15px}.rk-print .meta{color:#555;margin:0}.rk-print .pick{font-size:15px;margin:14px 0 4px}
+.rk-print .overall{font-style:italic;margin:0 0 10px}.rk-print .stars{color:#b7791f;letter-spacing:1px}.rk-print .tag{background:#111;color:#fff;border-radius:4px;padding:0 6px;font-size:12px}
+.rk-print section{break-inside:avoid;margin:18px 0;padding-top:12px;border-top:1px solid #ddd}
+.rk-print .pic{position:relative;overflow:hidden;border:1px solid #ccc;border-radius:4px;margin:6px 0;background:#888}
+.rk-print .pic .rk-stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}
+.rk-print .rk-backdrop,.rk-print .rk-screen{position:absolute;inset:0}.rk-print .rk-backdrop{background-size:cover;background-position:center}
+.rk-print .rk-marks{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.rk-print .rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}
+.rk-print .rk-mlabel,.rk-print .rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}
+.rk-print ol{margin:6px 0;padding-left:22px}.rk-print li i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.rk-print code{font:12px ui-monospace,Menlo,Consolas,monospace;color:#444}.rk-print p{margin:4px 0}
+.rk-print pre{white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;background:#f4f4f4;padding:10px;border-radius:4px}
+.rk-print h3{font-size:14px;margin:18px 0 4px}`;
+function printPicture(o) {
+  const st = buildStage(o, true), s = PRINT_W / W, k = 1 / s;
+  // drawings in a canvas are copied from the option on screen, when it is there
+  const live = els.stages && $(`.rk-frame[data-opt="${cssEsc(o.id)}"] .rk-screen`, els.stages);
+  if (live) {
+    const from = $$('canvas', live);
+    $$('canvas', st).forEach((c, i) => {
+      try {
+        if (!from[i] || !from[i].width) return;
+        const img = document.createElement('img');
+        img.src = from[i].toDataURL();
+        img.className = c.className; img.style.cssText = c.style.cssText;
+        img.width = c.width; img.height = c.height;
+        c.replaceWith(img);
+      } catch {}
+    });
+  }
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'rk-marks');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = S.marks.filter((m) => m.opt === o.id).map((m) => markSvg(m, k, markNo(m))).join('');
+  st.append(svg);
+  st.style.transform = `scale(${s})`;
+  return `<div class="pic" style="width:${PRINT_W}px;height:${Math.round(H * s)}px">${st.outerHTML}</div>`;
+}
+function summaryHTML() {
+  const doc = feedback(lastSent ? 'sent' : 'draft');
+  const tl = Object.fromEntries(tokDefs().map(([k, d]) => [k, d.label || k]));
+  const stars = (n) => `<span class="stars" title="${n} of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
+  let h = `<header><h1>${esc(cfg.title)}</h1>${cfg.question ? `<p class="q">${esc(cfg.question)}</p>` : ''}<p class="meta">${esc(cfg.review)}, round ${esc(cfg.round)}${doc.reviewer ? `, from ${esc(doc.reviewer)}` : ''}, ${esc(new Date().toLocaleString())}</p></header>`;
+  h += `<p class="pick">${doc.pick ? `Pick: <b>${esc(realLabel(opt(doc.pick)))}</b>` : 'No pick yet'}</p>`;
+  if (doc.overall) h += `<p class="overall">"${esc(doc.overall)}"</p>`;
+  if (others.length) {
+    h += `<p><b>${esc(others.length + 1)} reviewers:</b> ${votes().map((v) => `${esc(realLabel(opt(v.id)) || v.label)}${v.by.length ? `, picked by ${esc(v.by.join(', '))}` : ''}${v.stars ? `, ${v.stars}★ average` : ''}`).join('; ') || 'no picks yet'}.</p>`;
+  }
+  for (const o of S.opts) {
+    const f = doc.options[o.id] || {}, n = S.ratings[o.id];
+    h += `<section${doc.pick === o.id ? ' class="picked"' : ''}><h2>${esc(realLabel(o))}${n ? ' ' + stars(n) : ''}${doc.pick === o.id ? ' <span class="tag">Picked</span>' : ''}</h2>`;
+    if (o.summary) h += `<p class="meta">${esc(o.summary)}</p>`;
+    h += printPicture(o);
+    if (f.note) h += `<p>"${esc(f.note)}"</p>`;
+    if (f.tokens) h += `<p><b>Changed:</b> ${Object.entries(f.tokens).map(([k, [a, b]]) => `${esc(tl[k] || k)} ${esc(fmtVal(a))} → ${esc(fmtVal(b))}`).join('; ')}</p>`;
+    if (f.layout) h += `<p><b>Layout:</b> ${Object.entries(f.layout).map(([p, e]) => `${esc(p)} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}`).join('; ')}</p>`;
+    const ms = S.marks.filter((m) => m.opt === o.id);
+    if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
+    h += `</section>`;
+  }
+  h += `<h3>What the agent gets</h3><pre>${esc(doc.digest)}</pre>`;
+  return h;
+}
+function fillPrint() {
+  let box = $('.rk-print', document.body);
+  if (!box) { box = document.createElement('div'); box.className = 'rk-print'; document.body.append(box); }
+  box.innerHTML = summaryHTML();
+  return box;
+}
+function printSummary() {
+  fillPrint();
+  try { window.print(); } catch { toast('This page can\'t print here. Use Summary page and print that.', 6000); }
+}
+function saveSummary() {
+  const page = $$('style').filter((s) => s.id !== 'rk-css').map((s) => s.textContent).join('\n');
+  const name = `${cfg.review}-r${cfg.round}${reviewerName() ? '-' + slug(reviewerName()) : ''}-summary.html`;
+  download(name, `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(cfg.title)}: review summary</title>\n<style>${page.replace(/<\/style/gi, '<\\/style')}\n${SUMMARY_CSS}\nbody{margin:0;background:#fff}</style></head>\n<body><div class="rk-print">${summaryHTML()}</div></body></html>\n`, 'text/html');
+  return name;
+}
+
 /* ---------- toast ---------- */
 let toastT = 0;
 function toast(msg, ms = 3000) {
@@ -3263,6 +3356,7 @@ function applyTheme(t) {
 /* ---------- styles ---------- */
 function injectCSS() {
   const css = document.createElement('style');
+  css.id = 'rk-css';
   css.textContent = `
 :root{color-scheme:light dark;--rk-bg:light-dark(#eef0f3,#111317);--rk-panel:light-dark(#fff,#1a1d23);--rk-ink:light-dark(#14171c,#e9ecf1);--rk-mute:light-dark(#5d6573,#9aa3b2);--rk-line:light-dark(#d9dde4,#2b3039);--rk-soft:light-dark(#f2f4f7,#22262e);--rk-acc:#5b5bf0;--rk-acc-ink:#fff;--rk-stage:light-dark(#d5d9e0,#08090b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -3493,6 +3587,9 @@ label.rk-row{grid-template-columns:96px minmax(0,1fr) auto}
 .rk-mic.rk-live{color:#fff;background:#d93025}
 .rk-marklist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
 .rk-marklist li{display:grid;grid-template-columns:10px 16px 64px minmax(0,1fr) 22px;gap:6px;align-items:center;font-size:12px}
+.rk-print{display:none}
+@media print{html,body{height:auto;overflow:visible;background:#fff}body>:not(.rk-print){display:none!important}.rk-print{display:block}}
+${SUMMARY_CSS}
 .rk-where{grid-column:2/-1;margin:2px 0 0;display:flex;gap:6px;align-items:center;color:var(--rk-mute);font-size:12px}.rk-where .rk-i{width:13px;height:13px}.rk-where code{overflow-wrap:anywhere;font:12px/1.3 ui-monospace,Menlo,Consolas,monospace}
 .rk-played{grid-column:2/-1;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--rk-mute);font-size:12px}
 .rk-marklist i{width:10px;height:10px;border-radius:50%}

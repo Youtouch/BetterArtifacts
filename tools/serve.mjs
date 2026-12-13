@@ -21,7 +21,7 @@ const TYPES = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4',
 };
-const DOC = /^(feedback|agent)\/[\w.-]{1,120}$/; // the only documents a page may read or write
+const DOC = /^(feedback|agent|state)\/[\w.-]{1,120}$/; // the only documents a page may read or write
 
 export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = console.log } = {}) {
   root = resolve(root);

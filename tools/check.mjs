@@ -74,6 +74,8 @@ export function check(html) {
 
   const opts = cfg.options || [];
   if (opts.length < 2) errors.push('give at least two options (today plus proposals)');
+  for (const f of ['title', 'question']) if (!String(cfg[f] ?? '').trim()) warns.push(`config "${f}" is empty: ${f === 'question' ? 'one sentence the developer answers' : 'a few words'}`);
+  for (const o of opts) if (o.id && !String(o.summary ?? '').trim()) warns.push(`option "${o.id}" has no summary: one line, the idea and why`);
   const ids = new Set();
   for (const o of opts) {
     if (!o.id) { errors.push('an option has no id'); continue; }
@@ -81,6 +83,7 @@ export function check(html) {
     ids.add(o.id);
     const tpl = o.template || (templates[o.id] ? o.id : cfg.template || Object.keys(templates)[0]);
     if (!o.media && !templates[tpl]) errors.push(`option "${o.id}": no <template data-template="${tpl ?? o.id}">`);
+    if (o !== opts[0] && !o.media && !o.extends && !o.template && !templates[o.id] && !Object.keys(o.tokens || {}).length) warns.push(`option "${o.id}" is the same as ${opts[0].id}: give it the values that change`);
     if (o.media && !['image', 'video', 'audio'].includes(o.media.type)) errors.push(`option "${o.id}": media.type must be image, video or audio`);
     for (const [k, v] of Object.entries(o.tokens || {})) {
       const d = tokens[k];

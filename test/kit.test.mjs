@@ -628,6 +628,15 @@ test('local server: the page saves feedback to files and shows the agent\'s repl
     assert.equal(fb.status, 'sent');
     assert.equal(fb.apply.option, 'b');
     assert.match(fb.digest, /^APPLY b: /m);
+    assert.equal(fb.state, undefined, 'the session is kept apart from what the agent reads');
+    assert.deepEqual(Object.keys(fb).slice(0, 8), ['kit', 'review', 'round', 'status', 'sentAt', 'updatedAt', 'pick', 'digest']);
+    const st = JSON.parse(readFileSync(pjoin(db, 'state', 'unity-inventory-r1-local.json'), 'utf8'));
+    assert.equal(st.pick, 'b');
+    // a reload picks up where the developer left off
+    const again = await load(specToHtml(s, 'review-kit.js'), (w) => { w.fetch = (u, o) => fetch(new URL(u, base), o); }, base + 'unity-inventory/');
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(again.w.ReviewKit.state.pick, 'b');
+    again.w.close();
     // the agent answers by writing a file; the page polls it
     await fetch(base + '__review/doc?path=agent/unity-inventory', { method: 'PUT', body: JSON.stringify({ round: 1, message: 'Going with the details pane.' }) });
     await new Promise((r) => setTimeout(r, 2600));
@@ -735,4 +744,20 @@ test('a non-game review: the web checkout shows and hides fields per option, cou
   assert.match(effort('b'), /Express pay buyer\s*1/);
   w.ReviewKit.state.pick = 'a';
   assert.match(w.ReviewKit.feedback().digest, /^APPLY a: src\/styles\/theme\.json#radius\.input=8; src\/checkout\/checkout\.config\.ts#guest=true; #addressLookup=true; #askPhone=false$/m);
+});
+
+test('review.mjs new: a starter from the export answer, with captures, that builds and lists what is left to fill', async () => {
+  const { starter, compactJson } = await import('../tools/review.mjs');
+  const exp = { ok: true, tokens: { flame: 'particles @Flame ~/Game/FX/DA_Fire.Flame', cols: '4..12 =6 @Grid ~Assets/UI/T.asset#columns', accent: 'color =#e8b64c ~Assets/UI/T.asset#accent', theme: 'music @Theme' } };
+  const s = starter('inv', exp, ['today', 'a', 'b']);
+  assert.equal(s.tokens.shot, 'image =captures/today.png');
+  assert.deepEqual(s.options.map((o) => o.tokens?.shot ?? null), [null, 'captures/a.png', 'captures/b.png', null]);
+  assert.deepEqual(s.panels.map((p) => Object.keys(p)[0]), ['image', 'particles', 'music', 'swatches', 'text']);
+  assert.equal(s.loop, 'auto');
+  const back = JSON.parse(compactJson(s));
+  assert.deepEqual(back, JSON.parse(JSON.stringify(s)));
+  assert.ok(compactJson(s).split('\n').length < 35, 'one line per token, panel and option');
+  const { errors, warns } = check(specToHtml(back, 'review-kit.js'));
+  assert.deepEqual(errors, []);
+  assert.ok(warns.some((w) => /"question" is empty/.test(w)) && warns.some((w) => /option "c" is the same as today/.test(w)), warns.join('\n'));
 });

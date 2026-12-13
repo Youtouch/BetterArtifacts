@@ -11,6 +11,7 @@ The developer's feedback reaches you one of two ways. Both carry the same conten
 1. **Pasted digest.** A block starting `REVIEW <id> r<n>:`. Everything you need is in it. Read it as is.
 2. **The page's database.** With the claude-artifacts tools:
    - `db_list` on the artifact's slug, collection `feedback`. Docs are named `<review>-r<round>-<user>`.
+     Skip the `state` collection: it is the page's own session, not feedback.
    - Prefer `status: "sent"`. A `draft` is work in progress: use it only if they say they're done.
      `sent-then-edited` means they changed things after sending; the latest version wins.
    - Read `digest` first. Open the structured fields only for what the digest leaves ambiguous

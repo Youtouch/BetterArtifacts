@@ -47,6 +47,13 @@ go back the same way.
 
 The live pages are private to the repository owner until shared.
 
+**All the examples on one page.** `node tools/site.mjs` builds every example into `site/` with a gallery page,
+`site/index.html`, that links them all and says what to try on each. It is plain files: open the gallery straight from
+disk, put the folder on any static host or in a pod, or let GitHub Pages publish it. When Pages is on for this
+repository (Settings > Pages > Source: GitHub Actions), `.github/workflows/pages.yml` rebuilds the gallery on every
+push to `main` at https://youtouch.github.io/BetterArtifacts/. While Pages is off the workflow builds it and publishes
+nothing.
+
 ## What the developer gets
 
 - **Compare:** tabs (1–9, or swipe), single, side by side with "vs", wipe (one over the other with a draggable
@@ -156,6 +163,7 @@ kit/review-kit.js     the kit: one file, no dependencies, inlined into each page
 kit/starter.html      a page to copy
 examples/             complete review pages
 tools/check.mjs       validator     tools/build.mjs   builder     tools/review.mjs   page from one JSON file
+tools/site.mjs        every example plus a gallery page, as plain files (site/)
 engines/              Unity (C# editor script) and Unreal (editor Python) bridges
 skills/               agent skills
 test/                 jsdom tests: npm test (needs jsdom: npm install); test/py: the Unreal bridge against a stand-in

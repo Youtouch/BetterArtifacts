@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+// Builds every example into one folder of plain files, with a gallery page that links them all:
+//   node tools/site.mjs [out]          (out defaults to site/)
+// Each page has the kit inside it, so the folder works opened from disk, on any static host, on GitHub Pages
+// or inside a pod. Nothing in it calls a server. Feedback and reply files that go with an example are copied
+// beside its page, so a visitor can try Open file with them.
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, copyFileSync, statSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const out = process.argv[2] || join(root, 'site');
+const unesc = (s) => String(s).replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// What to try on each page, and the order of the gallery: the newest features first. Examples not listed here
+// still get a card, after these, with their own description.
+const TRY = {
+  'team-review': ['Several reviewers', 'Three colleagues already reviewed this boss bar. Open Feedback: their picks, stars, notes and marks (in their initials) sit beside yours, with the votes counted. The three files and what the merge command made of them are under Files.'],
+  'boss-bar-rounds': ['Round 3: closed notes and the decision log', 'Open Feedback: last round\'s notes come back as a checklist, each closed by the agent (done, a question for you, won\'t do), and shown where they were made. Say Agreed or Not yet. The History tab is the log of every round.'],
+  'jump-feel': ['Play it, record your play, onion skin', 'Press Play on an option and use the arrows and Space. Then drop a pin: it keeps your last seconds of input, and Replay your input runs it on all four options at once. Press N for an onion-skin trail of the jump arc.'],
+  'unity-hud': ['Overlay and differences', 'Press L for the overlay view, drag the slider, then press Differences: everything that moved or changed color lights up, the rest goes black.'],
+  'dash-clips': ['Recorded clips', 'Four recorded dashes in sync, with the press marked on the timeline. Step frames, slow to 1/10, and press N for an onion-skin trail.'],
+  'torch-vfx': ['Particles', 'A wall torch from three particle layers. Tweak any of 57 values; press N to see the ember paths as a trail.'],
+};
+const ORDER = Object.keys(TRY);
+
+const dirs = readdirSync(join(root, 'examples')).filter((d) => statSync(join(root, 'examples', d)).isDirectory())
+  .sort((a, b) => (ORDER.includes(a) ? ORDER.indexOf(a) : 99) - (ORDER.includes(b) ? ORDER.indexOf(b) : 99) || a.localeCompare(b));
+const cards = [];
+mkdirSync(out, { recursive: true });
+for (const d of dirs) {
+  const src = join(root, 'examples', d), dest = join(out, 'examples', d);
+  const page = existsSync(join(src, 'index.html')) ? join(src, 'index.html') : existsSync(join(src, 'review.json')) ? join(src, 'review.json') : null;
+  if (!page) continue;
+  const tool = page.endsWith('.html') ? 'build.mjs' : 'review.mjs';
+  try {
+    execFileSync(process.execPath, [join(root, 'tools', tool), page, dest], { stdio: 'pipe' });
+  } catch (e) {
+    console.error(`error: ${d}: ${String(e.stdout || '') + String(e.stderr || '')}`.trim());
+    process.exitCode = 1;
+    continue;
+  }
+  // files that go with the example: feedback, merged and reply files a visitor can Open on the page
+  const files = [];
+  const take = (rel) => { mkdirSync(dirname(join(dest, rel)), { recursive: true }); copyFileSync(join(src, rel), join(dest, rel)); files.push(rel); };
+  for (const f of readdirSync(src)) if (/(feedback|merged|reply)[^/]*\.json$/i.test(f)) take(f);
+  if (existsSync(join(src, 'feedback'))) for (const f of readdirSync(join(src, 'feedback'))) if (f.endsWith('.json')) take(`feedback/${f}`);
+  const html = readFileSync(join(dest, 'index.html'), 'utf8');
+  const title = /<title>([^<]*)<\/title>/i.exec(html)?.[1] || d;
+  const about = unesc(/name="claude:search"\s+content="([^"]*)"/i.exec(html)?.[1] || '');
+  cards.push({ d, title, about, files, kb: Math.round(html.length / 1024) });
+  console.log(`built ${relative(process.cwd(), join(dest, 'index.html'))} (${Math.round(html.length / 1024)} KB)${files.length ? ' + ' + files.join(', ') : ''}`);
+}
+
+const card = (c) => {
+  const [what, hint] = TRY[c.d] || ['', ''];
+  return `<li class="card"><a class="open" href="examples/${esc(c.d)}/index.html"><h2>${esc(c.title)}</h2>${what ? `<b class="tag">${esc(what)}</b>` : ''}</a>
+  <p>${esc(hint || c.about)}</p>${hint && c.about ? `<details><summary>About this page</summary><p>${esc(c.about)}</p></details>` : ''}
+  ${c.files.length ? `<details><summary>Files (${c.files.length})</summary><ul class="files">${c.files.map((f) => `<li><a href="examples/${esc(c.d)}/${esc(f)}" download>${esc(f)}</a></li>`).join('')}</ul></details>` : ''}
+  <small>examples/${esc(c.d)} · ${c.kb} KB, one file</small></li>`;
+};
+const index = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BetterArtifacts examples</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#101216);--card:light-dark(#fff,#1a1d23);--ink:light-dark(#14171c,#e9ecf1);--mute:light-dark(#5d6573,#9aa3b2);--line:light-dark(#dde1e7,#2b3039);--acc:#5b5bf0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 20px 60px}h1{margin:0 0 6px;font-size:28px}
+.lead{color:var(--mute);max-width:760px;margin:0 0 8px}.how{max-width:760px;margin:0 0 24px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.how ol{margin:6px 0 0;padding-left:20px}
+ul.grid{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.card h2{font-size:17px;margin:0}.open{color:inherit;text-decoration:none}.open:hover h2{color:var(--acc)}
+.tag{display:inline-block;margin-top:4px;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--acc);color:#fff}
+.card p{margin:0}.card small{color:var(--mute);margin-top:auto}details summary{cursor:pointer;color:var(--mute);font-size:13px}
+details p{font-size:13px;color:var(--mute)}.files{margin:4px 0 0;padding-left:18px;font-size:13px}a{color:var(--acc)}
+</style></head><body><main>
+<h1>BetterArtifacts examples</h1>
+<p class="lead">Review pages for game work: Today next to a few proposals. Tweak values, draw on the picture, pick one, and send your feedback to the agent that made the page.</p>
+<div class="how"><b>How to look at one</b><ol>
+<li>Open a page. It runs in your browser; nothing is uploaded.</li>
+<li>Compare with the tabs and views at the top, mark things with the tools on the left, and open <b>Feedback</b> to rate and pick.</li>
+<li><b>Send</b> copies your feedback and saves it as a file (put your name in first). That file is what you'd hand back.</li>
+</ol></div>
+<ul class="grid">
+${cards.map(card).join('\n')}
+</ul>
+<p class="lead" style="margin-top:28px">Made with <a href="https://github.com/Youtouch/BetterArtifacts">BetterArtifacts</a>. Every page is one self-contained HTML file: it works opened from disk, on a static host or in a Claude Artifact.</p>
+</main></body></html>
+`;
+writeFileSync(join(out, 'index.html'), index);
+writeFileSync(join(out, '.nojekyll'), '');
+console.log(`gallery ${relative(process.cwd(), join(out, 'index.html'))}: ${cards.length} examples`);

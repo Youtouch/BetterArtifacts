@@ -1311,3 +1311,39 @@ test('ask: sends one command through the inbox and returns the answer, or takes 
   assert.equal(seen[0], 'export.json', 'named after the command, so review.mjs new reads ReviewKit/outbox/export.json');
   assert.ok(existsSync(join(root, 'ReviewKit/outbox/export.json')));
 });
+
+test('feedback as a file: Send with no server copies and saves a file; Open restores it and shows the agent\'s reply', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const saved = [];
+  const { w, d, errs } = await load(example, (w) => {
+    w.HTMLAnchorElement.prototype.click = function () { if (this.download) saved.push({ name: this.download, href: this.href }); };
+    Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async (t) => { saved.copied = t; } } });
+  });
+  assert.deepEqual(errs, []);
+  d.querySelector('[data-panel="feedback"]').click();
+  const who = d.querySelector('[data-reviewer]');
+  who.value = 'Sam'; who.dispatchEvent(new w.Event('input', { bubbles: true }));
+  d.querySelector('[data-pick="b"]').click();
+  d.querySelector('[data-pick="b"]').dispatchEvent(new w.Event('change', { bubbles: true }));
+  d.querySelector('.rk-send').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(saved.length, 1, 'Send saved a file');
+  assert.equal(saved[0].name, 'combat-hud-r1-sam.feedback.json');
+  const file = JSON.parse(decodeURIComponent(saved[0].href.replace(/^data:[^,]*,/, '')));
+  assert.equal(file.status, 'sent');
+  assert.equal(file.reviewer, 'Sam');
+  assert.equal(file.pick, 'b');
+  assert.ok(file.state && file.digest.startsWith('REVIEW combat-hud r1: Combat HUD rework (from Sam)'));
+  assert.equal(Object.keys(file).at(-1), 'state', 'the session comes last, after what the agent reads');
+  assert.equal(saved.copied, file.digest, 'the same text was copied');
+  // a new visit with nothing saved: Open brings the session back
+  w.localStorage.clear();
+  const again = await load(example);
+  assert.equal(again.w.ReviewKit.state.pick, null);
+  assert.match(again.w.ReviewKit.open(file), /back on the page/);
+  assert.equal(again.w.ReviewKit.state.pick, 'b');
+  assert.match(again.w.ReviewKit.open({ ...file, review: 'other' }), /for review "other"/);
+  // the agent's reply file, with no server: shown on the page and kept for the next visit
+  assert.match(again.w.ReviewKit.open({ review: 'combat-hud', round: 1, message: 'Trying B with a bigger health bar.', replies: {}, notes: { b: 'Going with this one.' } }), /reply is on the page/);
+  assert.match(again.d.querySelector('.rk-banner').textContent, /bigger health bar/);
+  assert.ok(again.w.localStorage.getItem('rk:combat-hud:r1:agent'));
+});

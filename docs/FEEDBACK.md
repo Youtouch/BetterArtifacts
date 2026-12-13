@@ -8,6 +8,13 @@ What a review page sends back. Two forms carry the same content:
 - **The feedback document**: JSON, saved to the page's database at `feedback/<review>-r<round>-<user>`
   when the developer works (status `draft`) and when they press Send (status `sent`). An agent with the
   claude-artifacts tools reads it with `db_list` / `db_get`. The digest is inside it, under `digest`.
+- **The feedback file**: the same document as a file, `<review>-r<round>[-<name>].feedback.json`. With no
+  database (a page opened from disk, a static host, a pod), Send copies the digest and saves this file in the
+  same press; on any page, **Save file** saves it. It ends with the page's session (`state`), so **Open file**
+  (or dropping the file on the page) puts the developer's work back, on any computer. No server is involved.
+
+`reviewer` is the name the developer typed under "Your name" (kept in the browser for every review page).
+The digest's first line says `(from <name>)` when there is one, so several reviewers' digests can be told apart.
 
 ## Digest
 
@@ -106,5 +113,12 @@ Write `agent/<review>` (claude-artifacts `db_write`). The page shows it live:
   the digest, or the mark's `id` from the feedback document.
 - `notes` show on that option's Feedback tab.
 - `round` limits replies and notes to that round, so a round-2 page doesn't show round-1 answers.
+
+### With no database: the reply as a file
+
+Write the same JSON, with `"review": "<review>"`, to a file (`review.mjs next` writes the skeleton as
+`reply.r<round>.json`) and give it to the developer. **Open file** on the page (or dropping it on the page) shows
+it exactly as above and keeps it in that browser for the next visit. This works for a page opened straight from
+disk, from any static host, or inside a pod: nothing listens anywhere.
 
 To preview replies without a database, call `ReviewKit.agentReply({...})` in the page's console.

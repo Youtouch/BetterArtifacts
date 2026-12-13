@@ -171,6 +171,21 @@ DISAGREE b bar-width: Lee 640, Ana 760
 
   A tie, or a `DISAGREE` line, is a question for the developer, not something to settle yourself.
 
+### Issues for a tracker
+
+```
+node tools/review.mjs issues boss-bar-team-r1.merged.json                 # a Markdown checklist
+node tools/review.mjs issues feedback.json --format csv --out issues.csv  # Jira, Linear, a sheet
+node tools/review.mjs issues feedback.json --format github                # [{ title, body, labels }]
+```
+
+One issue per mark that asks for something (dislike, change, idea; likes too with `--all`), per line of an
+option's note, and per last-round note marked "not yet". Each has a title from the note, the option and the part,
+a description with the mark, who made it, where the part lives in the game, the moment and the input before it,
+labels (`review` and the meaning) and the reference (`b#2`) that the reply file uses, so closing the issue and
+answering the note stay one thing. The page never talks to a tracker: the agent files them with its own tools,
+after the developer says yes. Sample: `examples/team-review/boss-bar-team-r1.issues.md` and `.csv`.
+
 ### With no database: the reply as a file
 
 Write the same JSON, with `"review": "<review>"`, to a file (`review.mjs next` writes the skeleton as

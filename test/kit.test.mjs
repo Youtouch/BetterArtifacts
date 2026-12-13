@@ -541,7 +541,7 @@ test('balance table: cells follow the sliders, computed columns, change against 
   assert.equal(d.querySelector('.rk-frame .bar span').textContent, '0.43 s');
 });
 
-import { specToHtml, filesOf } from '../tools/review.mjs';
+import { specToHtml, filesOf, feedbackIssues, issuesText } from '../tools/review.mjs';
 import { execFileSync } from 'node:child_process';
 const spec = (name) => JSON.parse(readFileSync(new URL(`../examples/${name}/review.json`, import.meta.url), 'utf8'));
 
@@ -1576,4 +1576,32 @@ test('printable summary: every option with its marks, the pick and notes, printe
   assert.equal(saved, 'combat-hud-r1-summary.html');
   assert.match(w.ReviewKit.summary(), /<h1>Combat HUD rework<\/h1>/);
   assert.deepEqual(errs, []);
+});
+
+test('issues: marks and notes become issues for a tracker, each with the reference the reply file uses', () => {
+  const merged = JSON.parse(readFileSync(new URL('../examples/team-review/boss-bar-team-r1.merged.json', import.meta.url), 'utf8'));
+  const list = feedbackIssues(merged);
+  assert.ok(!list.some((x) => x.labels.includes('like')), 'likes are left out');
+  assert.ok(list.length >= 5);
+  const b1 = list.find((x) => x.ref === 'b#1');
+  assert.equal(b1.title, 'Name still too small (Chunky, boss-name)');
+  assert.equal(b1.by, 'Sam');
+  assert.match(b1.body, /Reference: b#1/);
+  const notes = list.filter((x) => x.ref.startsWith('c:note'));
+  assert.deepEqual(notes.map((x) => x.by), ['Sam', 'Lee'], 'a merged note is split by reviewer');
+  assert.ok(feedbackIssues(merged, { all: true }).some((x) => x.labels.includes('like')));
+  // one reviewer's file, with where the part lives, input, and a reopened note
+  const doc = { review: 'hud', round: 2, title: 'HUD', reviewer: 'Alex', options: { a: { label: 'Focused', where: { minimap: 'Assets/UI/Minimap.prefab' },
+    marks: [{ n: 1, kind: 'pin', on: ['minimap'], meaning: 'dislike', label: 'covers the boss', t: 0.6, moment: 'Contact +0.05s', play: { seconds: 3, presses: [{ key: 'Space', at: 0.2, held: 0.1 }] } }] } },
+    lastRound: { 'b#2': { ok: false, text: 'still clips' } } };
+  const one = feedbackIssues(doc);
+  assert.equal(one[0].where, 'Assets/UI/Minimap.prefab');
+  assert.match(one[0].body, /In the game: Assets\/UI\/Minimap\.prefab\nAt 0\.6 s \(Contact \+0\.05s\)\.\nInput before the mark \(last 3 s\): Space at 0\.2 s for 0\.1 s\./);
+  assert.equal(one[1].title, 'Not settled yet: still clips');
+  const csv = issuesText(one, 'csv').split('\r\n');
+  assert.equal(csv[0], 'Title,Description,Labels,Reference,Option,Part,Where,Reviewer');
+  assert.ok(csv[1].startsWith('"Covers the boss (Focused, minimap)",'));
+  assert.deepEqual(JSON.parse(issuesText(one, 'github'))[0].labels, ['review', 'dislike']);
+  assert.match(issuesText(one, 'md', doc), /^# Issues from HUD, round 2\n\n- \[ \] \*\*Covers the boss \(Focused, minimap\)\*\* `a#1` #dislike/);
+  assert.throws(() => feedbackIssues({}), /not a feedback file/);
 });

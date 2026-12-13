@@ -1487,3 +1487,36 @@ test('record your play: a mark made after playing carries the last seconds of in
   assert.ok(a().sim.x > x0 + 10, 'the recorded run moves the player');
   assert.deepEqual(errs, []);
 });
+
+test('overlay view and onion skin: one option seen through another, and a trail of the last frames', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(jump, (win) => fakeMedia(win, []));
+  d.querySelector('[data-view="overlay"]').click();
+  assert.equal(w.ReviewKit.state.view, 'overlay');
+  assert.equal(d.querySelectorAll('.rk-frame').length, 1);
+  const over = d.querySelector('.rk-over .rk-screen'), under = d.querySelector('.rk-under .rk-screen');
+  assert.ok(over && under, 'two options stacked');
+  const fitNow = () => new Promise((r) => w.requestAnimationFrame(() => setTimeout(r, 0)));
+  const blend = d.querySelector('[data-blend]');
+  blend.value = '30'; blend.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(over.style.opacity, '0.3');
+  assert.equal(over.style.clipPath, '', 'no wipe cut in overlay');
+  d.querySelector('[data-diff]').click();
+  assert.equal(over.style.mixBlendMode, 'difference');
+  assert.equal(over.style.opacity, '1');
+  assert.equal(d.querySelector('[data-diff]').getAttribute('aria-pressed'), 'true');
+  key(w, 'l');
+  assert.equal(w.ReviewKit.state.view, 'single', 'L toggles the overlay');
+  key(w, 'l');
+  assert.equal(w.ReviewKit.state.view, 'overlay');
+  // onion skin: a trail canvas over a picture that has a canvas, when the clock runs
+  key(w, 'n');
+  assert.equal(w.ReviewKit.state.onion, true);
+  assert.equal(d.querySelector('[data-act="onion"]').getAttribute('aria-pressed'), 'true');
+  await fitNow(); await new Promise((r) => setTimeout(r, 150));
+  assert.ok(d.querySelector('.rk-over .rk-onion'), 'a trail canvas sits on the top picture');
+  assert.equal(d.querySelector('.rk-under .rk-onion'), null);
+  key(w, 'n');
+  assert.equal(w.ReviewKit.state.onion, false);
+  assert.ok(d.querySelector('.rk-onion').hidden);
+  assert.deepEqual(errs, []);
+});

@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.16.0';
+const VERSION = '0.17.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -703,6 +703,8 @@ const ICONS = {
   copy: 'M8 8h12v12H8zM4 16V4h12',
   single: 'M3 5h18v14H3z',
   wipe: 'M3 5h18v14H3zM12 3v18M9.5 12H7m10 0h-2.5',
+  overlay: 'M3 8h12v12H3zM9 4h12v12H9z',
+  onion: 'M3 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M15 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   stepb: 'M17 6v12l-8-6zM7 6v12',
   stepf: 'M7 6v12l8-6zM17 6v12',
   hold: 'M4 12h16M4 12l4-4M4 12l4 4M20 12l-4-4M20 12l-4 4',
@@ -751,7 +753,7 @@ const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'tweak',
   showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
-  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', speed: 1, verdicts: {}, showLast: true, showOthers: true,
+  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', speed: 1, verdicts: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
 };
 const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
@@ -790,7 +792,7 @@ function boot() {
   S.screen = S.screens[0] || '';
   S.cur = S.opts[Math.min(1, S.opts.length - 1)].id;
   S.cmp = S.opts[0].id;
-  S.view = ['single', 'side', 'wipe', 'grid'].includes(cfg.view) ? cfg.view : S.opts.length <= 4 && !narrow() ? 'grid' : 'single';
+  S.view = ['single', 'side', 'wipe', 'overlay', 'grid'].includes(cfg.view) ? cfg.view : S.opts.length <= 4 && !narrow() ? 'grid' : 'single';
   if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
   const saved = tryLS(() => JSON.parse(localStorage.getItem(KEY)));
   if (saved) restore(saved);
@@ -955,6 +957,7 @@ function buildShell() {
       <button data-view="single" title="One at a time (hold Space, or the Hold button, to see ${esc(baseline().label)})" aria-label="One at a time">${ico('single')}</button>
       <button data-view="side" title="Side by side (S)" aria-label="Side by side">${ico('side')}</button>
       <button data-view="wipe" title="Wipe: one over the other, drag the line (W)" aria-label="Wipe compare">${ico('wipe')}</button>
+      <button data-view="overlay" title="Overlay: one on top of the other, see-through, or only the differences (L)" aria-label="Overlay compare">${ico('overlay')}</button>
       <button data-view="grid" title="All options (G)" aria-label="All options">${ico('grid')}</button>
     </div>
     <label class="rk-cmp" title="Compare with"><span>vs</span><select aria-label="Compare with"></select></label>
@@ -971,6 +974,7 @@ function buildShell() {
       <button data-act="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">${ico('redo')}</button>
       <button data-act="marks" title="Show or hide marks (M)" aria-label="Show or hide marks">${ico('eye')}</button>
       <button data-act="backdrop" title="Put your own screenshot behind the options" aria-label="Backdrop image">${ico('image')}</button>
+      <button data-act="onion" title="Onion skin: a fading trail of the last frames, for anything that moves (N)" aria-label="Onion skin">${ico('onion')}</button>
       <button data-act="check" title="Check readability: values, blur, color blindness (C)" aria-label="Readability checks">${ico('check')}</button>
       <input type="file" accept="image/*,video/*" hidden class="rk-file">
       <input type="file" accept="application/json,.json" multiple hidden class="rk-jsonfile">
@@ -1099,6 +1103,7 @@ function renderTools() {
   $('[data-act="marks"]', els.tools).setAttribute('aria-pressed', S.showMarks);
   $('[data-act="backdrop"]', els.tools).setAttribute('aria-pressed', !!S.backdrop);
   $('[data-act="check"]', els.tools).setAttribute('aria-pressed', !!S.check);
+  $('[data-act="onion"]', els.tools)?.setAttribute('aria-pressed', !!S.onion);
 }
 
 function renderSendState() {
@@ -1115,7 +1120,7 @@ function shownIds() {
     const ids = [S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((o) => o.id !== S.cur)?.id, S.cur].filter(Boolean);
     return S.flash ? ids.map((id) => (id === S.cur ? baseline().id : id)) : ids;
   }
-  if (S.view === 'wipe') return [S.cur];
+  if (S.view === 'wipe' || S.view === 'overlay') return [S.cur];
   return S.opts.map((o) => o.id);
 }
 
@@ -1136,13 +1141,13 @@ function renderStages() {
     const f = document.createElement('section');
     f.className = 'rk-frame' + (id === S.cur ? ' rk-on' : '');
     f.dataset.opt = id;
-    const note = (S.view === 'single' || S.view === 'wipe') && o.summary ? `<span>${esc(o.summary)}</span>` : '';
+    const note = (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay') && o.summary ? `<span>${esc(o.summary)}</span>` : '';
     const base = baseline(), canHold = !blinded() && (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
-    const under = S.view === 'wipe' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
+    const under = S.view === 'wipe' || S.view === 'overlay' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
     const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
     f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
       + `${canHold ? `<button class="rk-hold" data-hold="${esc(id)}" title="Hold to see ${esc(base.label)} in its place (or hold Space)">${ico('hold')}<span>Hold for ${esc(base.label)}</span></button>` : ''}`
-      + `${o.was && !S.flash && (S.view === 'single' || S.view === 'wipe' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for round ${prevRound()}</span></button>` : ''}</header><div class="rk-vp"></div>`;
+      + `${o.was && !S.flash && (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for round ${prevRound()}</span></button>` : ''}</header><div class="rk-vp"></div>`;
     const vp = $('.rk-vp', f);
     if (under) {
       const bottom = buildStage(under, false);
@@ -1151,8 +1156,13 @@ function renderStages() {
       const top = buildStage(o, false);
       top.classList.add('rk-over');
       vp.append(top);
-      vp.insertAdjacentHTML('beforeend', `<div class="rk-wipe" role="slider" aria-label="Wipe position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(S.wipe * 100)}" tabindex="0"><i></i></div><span class="rk-wtag rk-wl">${esc(under.label)}</span><span class="rk-wtag rk-wr">${esc(o.label)}</span>`);
-      bindWipe(vp);
+      if (S.view === 'overlay') {
+        vp.insertAdjacentHTML('beforeend', `<div class="rk-olay"><span>${esc(under.label)}</span><input type="range" min="0" max="100" value="${Math.round(S.blend * 100)}" data-blend aria-label="How much of ${esc(o.label)} shows over ${esc(under.label)}"><span>${esc(o.label)}</span><button class="rk-chip" data-diff aria-pressed="${S.diff}" title="Black where both are the same: only the differences light up">Differences</button></div>`);
+        bindOverlay(vp);
+      } else {
+        vp.insertAdjacentHTML('beforeend', `<div class="rk-wipe" role="slider" aria-label="Wipe position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(S.wipe * 100)}" tabindex="0"><i></i></div><span class="rk-wtag rk-wl">${esc(under.label)}</span><span class="rk-wtag rk-wr">${esc(o.label)}</span>`);
+        bindWipe(vp);
+      }
     } else vp.append(buildStage(o, false));
     bindVp(vp);
     els.stages.append(f);
@@ -1345,7 +1355,17 @@ const partEl = (sc, part) => sc.querySelector(`[data-part="${cssEsc(part)}"]`);
 
 function fitAll() { $$('.rk-vp', els.stages).forEach(fit); }
 const zoomable = () => S.view !== 'grid';
+function styleOverlay(vp) {
+  const over = $(':scope > .rk-over', vp);
+  if (!over || S.view !== 'overlay') return;
+  for (const el of $$(':scope > .rk-backdrop, :scope > .rk-screen', over)) {
+    el.style.clipPath = '';
+    el.style.opacity = S.diff ? 1 : S.blend;
+    el.style.mixBlendMode = S.diff ? 'difference' : '';
+  }
+}
 function fit(vp) {
+  styleOverlay(vp);
   const sts = $$(':scope > .rk-stage', vp);
   if (!sts.length) return;
   const w = vp.clientWidth, h = vp.clientHeight;
@@ -1359,7 +1379,7 @@ function fit(vp) {
     st.dataset.ox = x; st.dataset.oy = y;
   }
   const over = $(':scope > .rk-over', vp);
-  if (over) {
+  if (over && S.view !== 'overlay') {
     const cut = `inset(0 0 0 ${S.wipe * 100}%)`;
     for (const el of $$(':scope > .rk-backdrop, :scope > .rk-screen', over)) el.style.clipPath = cut;
     const line = $('.rk-wipe', vp);
@@ -1387,7 +1407,7 @@ function restoreMedia(state) {
   }
 }
 function destroyMounts() {
-  S.keysTaken = null;
+  S.keysTaken = null; recStop();
   while (live.length) { const l = live.pop(); try { l.inst.destroy?.(); } catch (e) { console.error(e); } }
 }
 const SPEEDS = [1, 0.5, 0.25, 0.1];
@@ -1660,6 +1680,71 @@ function clampPan(vp) {
   S.z.x = clamp(S.z.x, -mx, mx); S.z.y = clamp(S.z.y, -my, my);
 }
 function resetZoom() { S.z = { k: 1, x: 0, y: 0 }; fitAll(); }
+
+function bindOverlay(vp) {
+  const box = $('.rk-olay', vp);
+  for (const ev of ['pointerdown', 'wheel']) box.addEventListener(ev, (e) => e.stopPropagation());
+  box.addEventListener('input', (e) => { if (e.target.dataset.blend != null) { S.blend = clamp(+e.target.value / 100, 0, 1); fit(vp); } });
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-diff]');
+    if (!b) return;
+    e.stopPropagation();
+    S.diff = !S.diff; b.setAttribute('aria-pressed', S.diff); fit(vp);
+  });
+}
+
+/* ---------- onion skin: a fading trail of the last frames of whatever is drawn in a canvas or a video ---------- */
+// Works on mounts that draw into a <canvas> and on clips; DOM animations can't be copied, so they get no trail.
+// The trail is drawn into a canvas over each picture, takes no clicks, and stops when the clock is paused.
+const onion = { raf: 0, last: 0 };
+const ONION_FRAMES = () => Math.max(2, Math.min(12, +cfg.onion?.frames || 6));
+const ONION_EVERY = () => Math.max(0.02, Math.min(0.5, +cfg.onion?.every || 0.06)); // seconds of game time between frames
+function onionSources(sc) { return $$('canvas, video', sc).filter((x) => !x.classList.contains('rk-onion')); }
+function setOnion(on) {
+  S.onion = on;
+  cancelAnimationFrame(onion.raf);
+  for (const c of $$('.rk-onion', els.stages)) c.hidden = true;
+  renderTools();
+  if (!on) return;
+  if (!$$('.rk-stage:not(.rk-under) .rk-screen', els.stages).some((sc) => onionSources(sc).length)) toast('Onion skin shows a trail for clips and canvas animations: none on this page');
+  onion.last = performance.now();
+  const tick = () => {
+    onion.raf = requestAnimationFrame(tick);
+    const now = performance.now();
+    if (!S.playing || (now - onion.last) / 1000 * (S.speed || 1) < ONION_EVERY()) return;
+    onion.last = now;
+    for (const st of $$('.rk-stage:not(.rk-under)', els.stages)) onionFrame(st);
+  };
+  onion.raf = requestAnimationFrame(tick);
+}
+function onionFrame(st) {
+  const sc = $('.rk-screen', st), srcs = sc ? onionSources(sc) : [];
+  if (!srcs.length) return;
+  let cv = $(':scope > .rk-onion', sc);
+  if (!cv) {
+    cv = document.createElement('canvas');
+    cv.className = 'rk-onion'; cv.width = W; cv.height = H; cv.setAttribute('aria-hidden', 'true');
+    cv._frames = [];
+    sc.append(cv);
+  }
+  cv.hidden = false;
+  const g = cv.getContext?.('2d');
+  if (!g) return;
+  // one frame: every source copied where it sits on the stage
+  const f = document.createElement('canvas'); f.width = W; f.height = H;
+  const fg = f.getContext('2d'), r0 = sc.getBoundingClientRect(), k = r0.width / W || 1;
+  for (const s of srcs) {
+    if (s.tagName === 'VIDEO' && s.readyState < 2) continue;
+    const r = s.getBoundingClientRect();
+    try { fg.drawImage(s, (r.left - r0.left) / k, (r.top - r0.top) / k, r.width / k, r.height / k); } catch {}
+  }
+  cv._frames.push(f);
+  while (cv._frames.length > ONION_FRAMES() + 1) cv._frames.shift();
+  g.clearRect(0, 0, W, H);
+  const old = cv._frames.slice(0, -1); // the newest is what's on screen now
+  old.forEach((x, i) => { g.globalAlpha = 0.12 + (0.38 * (i + 1)) / old.length; g.drawImage(x, 0, 0); });
+  g.globalAlpha = 1;
+}
 
 function bindWipe(vp) {
   const line = $('.rk-wipe', vp);
@@ -1999,7 +2084,7 @@ function toggleHelp(force) {
     const touch = coarse();
     els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close">×</button></header>
       <ol class="rk-steps">
-        <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} Side by side, wipe and grid views are at the top.</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
+        <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} Side by side, wipe, overlay and grid views are at the top. Overlay shows one through the other, or only what differs.</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
         <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, and you can take a whole group from another option or make your own version.</li>
         <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked.</li>
         <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
@@ -2010,7 +2095,7 @@ function toggleHelp(force) {
             : '<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li><li>Drag the line in wipe view</li><li>Shift while moving a part keeps it straight</li>'}
         </ul></section>
         <section><h4>Keys</h4><ul class="rk-kbd">
-          <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side <kbd>W</kbd> wipe <kbd>G</kbd> grid</li>
+          <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side <kbd>W</kbd> wipe <kbd>L</kbd> overlay <kbd>G</kbd> grid</li><li><kbd>N</kbd> onion skin</li>
           <li><kbd>H</kbd> look <kbd>V</kbd> move <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
           <li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step</li><li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>0</kbd> reset zoom</li>
         </ul></section>
@@ -2413,6 +2498,7 @@ function onClick(e) {
   if (act === 'news-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(els.coach.dataset.news, '1')); return; }
   if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(S.sheet === 'peek' ? 'half' : 'peek'); }
   if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
+  if (act === 'onion') return setOnion(!S.onion);
   if (act === 'check') { if (els.menu.hidden) openChecks(b); else els.menu.hidden = true; return; }
   if (act === 'backdrop') {
     if (S.backdrop) { URL.revokeObjectURL(S.backdrop.url); S.backdrop = null; renderTools(); renderStages(); return; }
@@ -2529,6 +2615,8 @@ function bindKeys() {
     if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
     if (k === 'r') return mediaAct('restart');
     if (k === 'w') { S.view = S.view === 'wipe' ? 'single' : 'wipe'; renderTop(); renderStages(); return; }
+    if (k === 'l') { S.view = S.view === 'overlay' ? 'single' : 'overlay'; renderTop(); renderStages(); return; }
+    if (k === 'n') return setOnion(!S.onion);
     if (k === 'k') return mediaAct('play');
     if (e.key === ',' || e.key === '.') return mediaAct(e.key === '.' ? 'step+' : 'step-');
     if (e.key === '?') return toggleHelp();
@@ -3420,7 +3508,11 @@ label.rk-row{grid-template-columns:96px minmax(0,1fr) auto}
 .rk-speed{font-variant-numeric:tabular-nums;min-width:44px;justify-content:center}
 .rk-vp{touch-action:none}
 .rk-v-grid .rk-vp{touch-action:pan-y}
-.rk-v-wipe{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.rk-v-wipe,.rk-v-overlay{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.rk-olay{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:#000b;color:#fff;font-size:12px;max-width:calc(100% - 20px)}
+.rk-olay span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:9em}.rk-olay input{width:min(180px,30vw);accent-color:#fff}
+.rk-olay .rk-chip{background:transparent;color:#fff;border-color:#fff8}.rk-olay .rk-chip[aria-pressed=true]{background:#fff;color:#000}
+.rk-onion{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:15}
 .rk-vp.rk-zoomed{cursor:grab}
 .rk-fhead i{font-style:normal;color:var(--rk-mute)}
 .rk-hold{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;border:1px solid var(--rk-line);background:var(--rk-soft);cursor:pointer;font-size:12px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}

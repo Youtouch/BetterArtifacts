@@ -18,7 +18,20 @@ const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
   mount(name, factory) { mounts[name] = factory; },
+  // One shared AudioContext for mounts. It starts suspended and resumes on the first click or key.
+  audio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+      const wake = () => audioCtx.state === 'suspended' && audioCtx.resume().catch(() => {});
+      addEventListener('pointerdown', wake, true);
+      addEventListener('keydown', wake, true);
+    }
+    return audioCtx;
+  },
 });
+let audioCtx = null;
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else setTimeout(boot);
 
@@ -49,6 +62,8 @@ const ICONS = {
   play: 'M7 5l12 7-12 7z',
   pause: 'M7 5h3v14H7zM14 5h3v14h-3z',
   restart: 'M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4',
+  sound: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11',
+  mute: 'M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6',
   loop: 'M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4',
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
   send: 'M3 11 21 3l-8 18-2-8z',
@@ -83,7 +98,7 @@ let cfg, W, H, KEY;
 const S = {
   opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'tweak',
-  showMarks: true, flash: false, loop: true, playing: false, backdrop: null, seq: 0,
+  showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
 };
 const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
@@ -213,6 +228,7 @@ function buildShell() {
       <button data-act="play" title="Play or pause everything">${ico('play')}</button>
       <button data-act="restart" title="Restart everything together (R)">${ico('restart')}</button>
       <button data-act="loop" title="Loop">${ico('loop')}</button>
+      <button data-act="mute" title="Sound on or off (only the option in focus plays sound)">${ico('sound')}</button>
     </div>
     <button class="rk-btn rk-primary rk-send" data-act="send">${ico('send')}<span>Send to agent</span></button>
   </claude-header>
@@ -290,6 +306,8 @@ function renderTop() {
   const play = $('[data-act="play"]', els.media);
   if (play) play.innerHTML = ico(S.playing ? 'pause' : 'play');
   $('[data-act="loop"]', els.media)?.setAttribute('aria-pressed', S.loop);
+  const mute = $('[data-act="mute"]', els.media);
+  if (mute) { mute.innerHTML = ico(S.muted ? 'mute' : 'sound'); mute.setAttribute('aria-pressed', !S.muted); }
 }
 
 function renderTools() {
@@ -359,9 +377,9 @@ function buildStage(o, measuring) {
   sc.dataset.option = o.id;
   sc.dataset.template = o.template;
   const t = findTemplate(o.template);
-  if (o.media) sc.append(mediaEl(o.media, measuring));
-  else if (t) sc.append(t.content.cloneNode(true));
-  else sc.innerHTML = `<p class="rk-missing">No template "${esc(o.template)}" for option ${esc(o.id)}</p>`;
+  if (o.media) sc.append(mediaEl(o.media, measuring)); // a template, if any, sits on top of the media
+  if (t) sc.append(t.content.cloneNode(true));
+  else if (!o.media) sc.innerHTML = `<p class="rk-missing">No template "${esc(o.template)}" for option ${esc(o.id)}</p>`;
   applyTokens(sc, o);
   applyLayout(sc, o);
   st.append(bd, sc);
@@ -375,7 +393,7 @@ function buildStage(o, measuring) {
       const fn = mounts[m.dataset.mount];
       if (!fn) { m.textContent = `No mount "${m.dataset.mount}"`; continue; }
       try {
-        const inst = fn(m, { ...o.tokens }, { option: o.id, label: o.label, stage: { width: W, height: H }, loop: S.loop, playing: S.playing }) || {};
+        const inst = fn(m, { ...o.tokens }, { option: o.id, label: o.label, stage: { width: W, height: H }, loop: S.loop, playing: S.playing, active: () => S.cur === o.id, sound: () => S.cur === o.id && !S.muted }) || {};
         live.push({ opt: o.id, inst, el: m });
       } catch (e) { m.textContent = 'Mount failed: ' + e.message; console.error(e); }
     }
@@ -498,10 +516,19 @@ function mediaAct(act) {
     S.loop = !S.loop;
     for (const m of ms) m.loop = S.loop;
     for (const l of live) try { l.inst.loop?.(S.loop); } catch {}
+  } else if (act === 'mute') {
+    S.muted = !S.muted;
+    for (const m of $$('audio', els.stages)) m.muted = S.muted;
   }
   renderTop();
 }
-const mediaTime = (st) => { const m = $('.rk-screen video,.rk-screen audio', st); return m ? r2(m.currentTime) : null; };
+const mediaTime = (st) => {
+  const m = $('.rk-screen video,.rk-screen audio', st);
+  if (m) return r2(m.currentTime);
+  const l = live.find((x) => st.contains(x.el) && typeof x.inst.time === 'function');
+  if (l) { const t = Number(l.inst.time()); return Number.isFinite(t) ? r2(t) : null; }
+  return null;
+};
 
 /* ---------- pointer: move, marks ---------- */
 function toStage(st, e) {
@@ -947,7 +974,7 @@ function onClick(e) {
     if (S.backdrop) { URL.revokeObjectURL(S.backdrop.url); S.backdrop = null; renderTools(); renderStages(); return; }
     return els.file.click();
   }
-  if (['play', 'restart', 'loop'].includes(act)) return mediaAct(act);
+  if (['play', 'restart', 'loop', 'mute'].includes(act)) return mediaAct(act);
   if (act === 'send') return send();
   if (act === 'copy') return copyDigest();
   if (act === 'dup') return duplicate(o);

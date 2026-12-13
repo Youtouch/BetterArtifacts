@@ -1,0 +1,79 @@
+# Feedback format
+
+What a review page sends back. Two forms carry the same content:
+
+- **The digest**: a few lines of plain text, made for an agent's context. The developer can copy it from the
+  page (Copy button) and paste it into any agent, any provider. This is the cheap path: a full round of
+  feedback is usually 10 to 40 lines.
+- **The feedback document**: JSON, saved to the page's database at `feedback/<review>-r<round>-<user>`
+  when the developer works (status `draft`) and when they press Send (status `sent`). An agent with the
+  claude-artifacts tools reads it with `db_list` / `db_get`. The digest is inside it, under `digest`.
+
+## Digest
+
+```
+REVIEW combat-hud r1: Combat HUD rework
+Q: How should the combat HUD be organized, and which color scheme fits the game?
+PICK c "Corners" | stars today=2 a=3 c=5/5
+OVERALL "Mix C layout with A colors?"
+[a] "Focused"
+  note: "Clean but the bars are too thin to read"
+[c] "Corners"
+  values: accent #ff9d47→#00ff88; hud-scale 1→1.2
+  layout: minimap moved -40,+300px → bottom-right (0.86,0.8); chat hidden
+  1. like pin [vitals] "love this cluster"
+  2. dislike cross out top-center (0.5,0.06)
+  3. change arrow [hotbar] → [vitals] "closer to health"
+[mine-1] "My version 1" (my version, from a)
+  values: accent #2ee6c5→#ffb21c
+[d] "Warmer" (Claude variant for "warmer, more contrast")
+```
+
+How to read it:
+
+- `PICK` is the option they chose. `stars` are 1 to 5. Options with only a rating are left out below.
+- `values: name before→after` are tokens the developer changed on that option. These are exact: apply them.
+- `layout:` parts moved (in stage px), scaled, hidden, or reordered, and where the part ended up.
+- Marks are numbered in the order drawn:
+  - meaning: `dislike` (red), `change` (amber), `like` (green), `idea` (blue)
+  - kind: `pin`, `stroke` (pen), `loop around` (a pen loop), `circle`, `cross out`, `arrow`
+  - target: `[part, part]` when the mark is on named parts, otherwise a region of a 3×3 grid
+    (`top-left` … `center` … `bottom-right`) and the position as fractions of the stage `(x,y)`
+  - arrows add `→` and where they point
+  - `"label"` is what the developer typed; `@0.62s` is the time in the loop for animated or media options
+- `(my version, from a)`: the developer duplicated option a and changed it. Values are against a.
+- `(Claude variant for "...")`: an option made by the page's "Ask Claude" box from that request.
+
+## Feedback document
+
+```json
+{
+  "kit": "betterartifacts/review-kit@0.1.0",
+  "review": "combat-hud", "round": 1, "title": "...", "question": "...",
+  "status": "sent",                       // draft | sent | sent-then-edited
+  "updatedAt": "2026-12-13T01:12:08Z", "sentAt": "...",
+  "stage": [1920, 1080],
+  "pick": "c", "overall": "Mix C layout with A colors?",
+  "options": {
+    "c": {
+      "label": "Corners", "rating": 5, "note": "...",
+      "tokens": { "accent": ["#ff9d47", "#00ff88"] },
+      "layout": { "minimap": { "moved": [-40, 300], "scale": 1.2, "hidden": true, "order": 2,
+                               "now": "bottom-right", "at": [0.86, 0.8], "box": [1580, 820, 230, 230] } },
+      "marks": [ { "n": 1, "kind": "pin", "on": ["vitals"], "region": "bottom-left", "at": [0.16, 0.83],
+                   "meaning": "like", "label": "love this cluster", "t": null,
+                   "to": { "part": "hotbar" } } ]
+    },
+    "mine-1": { "label": "My version 1", "from": "a", "values": { "accent": "#ffb21c", "...": "all tokens" } }
+  },
+  "digest": "REVIEW combat-hud r1: ...",
+  "state": { "...": "the page's own state, to restore the session; agents can ignore it" }
+}
+```
+
+`box` is `[x, y, width, height]` in stage px after the developer's changes. `at` is the center as fractions.
+
+## Replying on the page
+
+Write `agent/<review>` with `{ "message": "One or two sentences." }` (claude-artifacts `db_write`). The page shows
+it as a banner, live. Use it to say what you took from the feedback and what round 2 will change.

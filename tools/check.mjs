@@ -32,7 +32,10 @@ export function check(html) {
     if ((d.type === 'number' || d.type === 'px') && (d.min == null || d.max == null)) warns.push(`token "${k}": give min and max so the slider fits`);
   }
   const usedVars = new Set([...html.matchAll(/var\(--([\w-]+)/g)].map((x) => x[1]));
-  for (const k of Object.keys(tokens)) if (!usedVars.has(k) && tokens[k].type !== 'bool') warns.push(`token "${k}" is never used as var(--${k})`);
+  // Mounts read tokens in script, as t['name'] or t.name: count those as used too.
+  const scripts = [...html.matchAll(/<script(?![^>]*application\/json)[^>]*>([\s\S]*?)<\/script>/g)].map((x) => x[1]).join('\n');
+  const inScript = (k) => scripts.includes(`'${k}'`) || scripts.includes(`"${k}"`) || new RegExp(`\\.${k}\\b`).test(scripts);
+  for (const k of Object.keys(tokens)) if (!usedVars.has(k) && tokens[k].type !== 'bool' && !inScript(k)) warns.push(`token "${k}" is never used as var(--${k}) or read by a mount`);
 
   const opts = cfg.options || [];
   if (opts.length < 2) errors.push('give at least two options (today plus proposals)');
@@ -73,7 +76,7 @@ function near(k, list) {
   return best && best[1] <= 3 ? ` (did you mean "${best[0]}"?)` : '';
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const file = process.argv[2];
   if (!file) { console.error('usage: node tools/check.mjs page.html'); process.exit(2); }
   const { errors, warns, info } = check(readFileSync(file, 'utf8'));

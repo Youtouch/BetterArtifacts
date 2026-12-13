@@ -1,5 +1,5 @@
 // Smoke tests for the review kit in jsdom (no layout, so geometry is not checked here).
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,15 +11,23 @@ try { ({ JSDOM } = require('jsdom')); } catch { JSDOM = null; }
 const kit = readFileSync(new URL('../kit/review-kit.js', import.meta.url), 'utf8');
 const example = readFileSync(new URL('../examples/unity-hud/index.html', import.meta.url), 'utf8');
 
-async function load(html = example) {
-  const dom = new JSDOM(html.replace(/<script src="[^"]*review-kit\.js"><\/script>/, () => '<script>' + kit.replace(/<\/script/g, '<\\/script') + '</script>'), { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.test/' });
-  const w = dom.window;
-  w.ResizeObserver = class { observe() {} disconnect() {} };
-  w.Element.prototype.setPointerCapture = () => {};
-  if (!w.CSS) w.CSS = {};
-  w.CSS.escape ||= (s) => String(s).replace(/["\\]/g, '\\$&');
+const opened = [];
+after(() => { for (const w of opened) w.close(); });
+async function load(html = example, beforeParse = () => {}) {
   const errs = [];
-  w.addEventListener('error', (e) => errs.push(e.message));
+  const dom = new JSDOM(html.replace(/<script src="[^"]*review-kit\.js"><\/script>/, () => '<script>' + kit.replace(/<\/script/g, '<\\/script') + '</script>'), {
+    runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.test/',
+    beforeParse(w) {
+      w.ResizeObserver = class { observe() {} disconnect() {} };
+      w.Element.prototype.setPointerCapture = () => {};
+      if (!w.CSS) w.CSS = {};
+      w.CSS.escape ||= (s) => String(s).replace(/["\\]/g, '\\$&');
+      w.addEventListener('error', (e) => errs.push(e.message));
+      beforeParse(w);
+    },
+  });
+  const w = dom.window;
+  opened.push(w);
   await new Promise((r) => setTimeout(r, 50));
   return { w, d: w.document, errs };
 }
@@ -114,5 +122,59 @@ test('my version and layout edits are reported against the source option', { ski
   const dg = w.ReviewKit.digest();
   assert.match(dg, /\[mine-1\] "My version 1" \(my version, from a\)/);
   assert.match(dg, /layout: minimap moved -40,\+300px/);
+  assert.deepEqual(errs, []);
+});
+
+const fx = readFileSync(new URL('../examples/impact-fx/index.html', import.meta.url), 'utf8');
+// jsdom has no canvas or Web Audio: record calls on stand-ins instead.
+function fakeMedia(w, log) {
+  const noop = new Proxy(function () {}, { get: (_, k) => (k === 'canvas' ? { width: 1, height: 1 } : noop), apply: () => noop, set: () => true });
+  w.HTMLCanvasElement.prototype.getContext = function () { return noop; };
+  const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} });
+  const node = (kind) => { log.push(kind); return { connect: (n) => n, start() {}, stop() {}, frequency: param(), gain: param(), Q: param(), type: '', buffer: null }; };
+  w.AudioContext = class {
+    constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 8000; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+    createGain() { return node('gain'); } createOscillator() { return node('osc'); } createBiquadFilter() { return node('filter'); }
+    createConvolver() { return node('conv'); } createBufferSource() { return node('noise'); }
+    createBuffer(ch, len) { return { getChannelData: () => new Float32Array(len) }; }
+  };
+}
+
+test('effect page: mounts run in sync, only the option in focus makes sound, sound tweaks replay it', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  assert.deepEqual(check(fx).errors, []);
+  assert.deepEqual(check(fx).warns, []);
+  const log = [];
+  const { w, d, errs } = await load(fx, (win) => fakeMedia(win, log));
+  assert.equal(d.querySelectorAll('.rk-frame').length, 4);
+  assert.equal(d.querySelectorAll('.rk-screen canvas.fx').length, 4, 'one effect canvas per option');
+  assert.equal(d.querySelector('[data-act="mute"]').closest('.rk-media').hidden, false, 'media controls shown for mounts');
+  await new Promise((r) => setTimeout(r, 750)); // past the moment of contact
+  const osc = log.filter((k) => k === 'osc').length;
+  assert.equal(osc, 5, 'option a alone plays: a thump and four metal partials');
+  // a sound tweak on the option in focus plays the sound again
+  log.length = 0;
+  d.querySelector('[data-view="single"]').click();
+  const pitch = d.querySelector('.rk-pbody input[type=range][data-k="pitch"]');
+  pitch.value = '1.2';
+  pitch.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 320));
+  assert.ok(log.includes('osc'), 'audition after a sound tweak');
+  // muting stops it
+  d.querySelector('[data-act="mute"]').click();
+  log.length = 0;
+  pitch.value = '1.3';
+  pitch.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 320));
+  assert.equal(log.length, 0, 'muted');
+  // a mark records the time in the loop
+  key(w, 'p');
+  const svg = d.querySelector('.rk-marks');
+  ptr(w, svg, 'pointerdown', 640, 330); ptr(w, svg, 'pointerup', 640, 330);
+  key(w, 'Escape');
+  const m = w.ReviewKit.feedback().options.a.marks[0];
+  assert.equal(typeof m.t, 'number');
+  assert.match(w.ReviewKit.digest(), /values: pitch 0\.85→1\.3/);
+  assert.match(w.ReviewKit.digest(), /@\d+(\.\d+)?s/);
   assert.deepEqual(errs, []);
 });

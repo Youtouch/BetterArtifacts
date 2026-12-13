@@ -1,0 +1,66 @@
+---
+name: game-review-page
+description: Build a review page (a claude.ai artifact) that shows the game's current state next to your proposals, so the developer can compare, tweak, draw on and rate them, then send feedback back to you. Use whenever you would otherwise describe options in text for anything a developer has to see, hear or feel to decide - UI layout and color, HUD, menus, VFX, hit feel, sound, animation timing, camera, gameplay tuning, art direction, video.
+---
+
+# Game review page
+
+A review page is one HTML file built on the review kit (`kit/review-kit.js`). You write a JSON config,
+one template per option, and optionally a mount for anything that moves or makes sound. The kit gives
+the developer everything else for free:
+
+- Today plus your proposals, as tabs (keys 1-9), single, side by side (S) or grid (G). Hold Space to flash Today.
+- A Tweak panel with a control for every token, "use this group from another option", and "Make my version".
+- A move tool: drag, scale, hide or reorder any `data-part`.
+- Marks: pin, pen, circle, arrow, cross, in four meanings (dislike, change, like, idea), each with a label.
+- Stars, a pick, notes per option and overall, dictation, and "Ask Claude for a variant".
+- Play, pause, restart in sync, loop, sound on/off, for media and mounts. Marks record the time in the loop.
+- Send: saves the feedback to the page's database and gives a short text digest the developer can copy.
+
+You never build any of that UI. Spend your effort on the proposals.
+
+## Steps
+
+1. **Pin down the question.** One sentence the developer answers, like "How should the combat HUD be organized,
+   and which color scheme fits?". It goes in `question`.
+2. **Get Today right.** Rebuild the current state faithfully from the code, scene, screenshots or description.
+   Today is always the first option, id `today`. The developer judges every proposal against it.
+3. **Make 3 proposals that differ in idea, not in shade.** Each gets a 2-3 word `label` and a `summary` that says
+   the idea and why in one or two sentences. Three is the default; go to 2 or 5 only when the question calls for it.
+4. **Expose the right knobs as tokens.** 8-30 tokens, grouped (`group`) by what the developer thinks about:
+   Colors, Layout, Sparks, Feel, Sound. Every number gets `min`, `max`, `step`. Each option sets every token.
+   A token is a CSS variable `var(--name)` in templates, and `tokens['name']` in mounts.
+5. **Name every piece with `data-part`.** Names are how marks and moves come back to you ("cross out [minimap]").
+   Use the names from the game's code where they exist (`health-bar`, not `div3`). Nest parts for groups.
+6. **Write it from `kit/starter.html`** into `reviews/<review>/index.html` (or wherever the project keeps them).
+   Recipes for UI, VFX, sound, video, gameplay and images: [references/recipes.md](references/recipes.md).
+   Full config format: [references/format.md](references/format.md).
+7. **Check and build:**
+   ```bash
+   node tools/check.mjs reviews/<review>/index.html     # errors and warnings, with "did you mean"
+   node tools/build.mjs reviews/<review>/index.html dist/<review>
+   ```
+   Fix every error and warning. The build inlines the kit (artifacts can't load it from GitHub) and copies
+   local images, audio and video next to `index.html`.
+8. **Publish** with the claude-artifacts tools: `publish_files` with every file in `dist/<review>`
+   (`index.html` as `index.html`, others at their relative paths), then `declare_capabilities` with
+   `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Without db the page still works
+   and the developer copies the digest by hand.
+9. **Tell the developer** in two or three lines: the link, the question, and one line per proposal.
+   Then read feedback with the `game-review-feedback` skill when they say they've sent it.
+
+For round 2, copy the page, set `"round": 2`, make the developer's pick (or "my version") the new Today
+or one of the options, and change what their feedback asked for. Keep the same `review` id.
+
+## Rules that keep pages good
+
+- Same stage for every option (`stage.width/height` in game pixels: 1920x1080 for a HUD, smaller for a widget).
+- Build the stage like the game: absolute positions in stage pixels, the game's fonts where possible.
+- Show the context. A HUD over a scene, a button inside its menu, an effect hitting its target.
+  Use `stage.backdrop` for what stays the same in every option. The developer can also drop their own
+  screenshot or video behind the options.
+- Things that move must loop and restart together: drive animation from a shared clock (see recipes).
+- Sound plays only for the option in focus (`ctx.sound()`); replay it when a sound token changes.
+- Images, audio, video: local files next to the page, or `data:` URLs. No remote URLs, no `alert()`.
+- Scripts only inline or from cdnjs.cloudflare.com, cdn.jsdelivr.net/npm, unpkg.com.
+- Keep tokens honest: every token must visibly or audibly change something.

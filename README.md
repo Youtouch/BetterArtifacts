@@ -1,94 +1,70 @@
 # BetterArtifacts
 
-Vibe code games together, with less talking and more playing.
+Review pages for building games with an AI partner.
 
-Your agent proposes variants of how the game **feels, looks and sounds**. You play them live, switch between them
-with the 1, 2 and 3 keys, tweak any value with a slider, rate and pick. The agent gets your verdict back as **one line**.
-Nothing here depends on a particular AI provider: it is plain JSON files and a small CLI.
+You ask your agent for a change you can't judge from text: a HUD rework, a color scheme, a hit effect, a sound,
+a jump arc. The agent builds a **review page**, a web page (a claude.ai artifact, or any static page) that shows
+**Today** next to **three proposals**, running live, side by side. You compare them, tweak any value, move things
+around, draw on them, rate and pick. Then you press Send, and the agent gets your feedback as a short,
+exact text it can act on.
 
 ```
-agent: ba propose  ─►  you: play, compare, tweak, rate  ─►  agent: ba wait / ba feedback  ─►  ba apply
+agent: builds the page from a JSON config + templates  ─►  you: compare, tweak, move, draw, rate, pick
+                                                        ◄─  agent: reads the digest, applies it, replies
 ```
 
-## Quick start
+## Examples
 
-Requires Node 20 or newer. No dependencies.
+| Example | Shows | Live page |
+|---|---|---|
+| `examples/unity-hud` | A Unity combat HUD: layout and colors, 13 tokens, 14 named parts | [Combat HUD review](https://claude.ai/artifact/MD1p4wydSXgjbXTWEgxX6i) |
+| `examples/impact-fx` | A heavy sword hit: sparks, flash, ring, smoke, debris, shake, hit-stop, slow motion, damage numbers and a synthesized sound, all in sync | [Sword hit review](https://claude.ai/artifact/DPpSP5mKskD61WDfeScueo) |
+
+The live pages are private to the repository owner until shared.
+
+## What the developer gets
+
+- **Compare:** tabs (1–9), single, side by side with "vs", or grid. Hold Space to flash Today.
+- **Tweak:** a control for every token, grouped; "use Sound from Arcane"; "Make my version"; "Ask Claude for a variant".
+- **Move:** drag, scale, hide, reorder any named part of the screen.
+- **Draw:** pin, pen, circle, arrow, cross, in four meanings (dislike, change, like, idea), each with a label and,
+  for anything animated, the moment in the loop.
+- **Rate and say:** stars, a pick, notes per option and overall, with dictation.
+- **Play:** play, pause, restart everything together, loop, sound on/off.
+- **Send:** the feedback is saved to the page's database and shown as a digest to copy into any agent.
+
+## What the agent writes
+
+Only the proposals: a JSON config (tokens and options), one `<template>` per option with `data-part` names,
+and, for things that move or make sound, a small `ReviewKit.mount()` function. Start from `kit/starter.html`.
 
 ```bash
-git clone https://github.com/youtouch/betterartifacts && cd betterartifacts
-node bin/ba.js dev examples/jumper        # or: npm run example
+node tools/check.mjs reviews/my-review/index.html              # validates, with "did you mean"
+node tools/build.mjs reviews/my-review/index.html dist/my-review  # inlines the kit, copies media
 ```
 
-Open the Studio at http://127.0.0.1:5177/__ba/ and pick a proposal on the left:
+Then publish `dist/my-review` as an artifact (claude-artifacts `publish_files`) and declare
+`db`, `user`, `dictation`, `sample` and `ui` capabilities. Any static host works too; without the database the
+developer copies the digest by hand.
 
-- **Jump feel** (swap): one running game, press 1, 2, 3 to switch feel without restarting.
-- **Color palette** (grid): three copies side by side.
-- **Hero sprite** (gallery, blind): images compared with labels hidden.
-- **Jump sound** (gallery): press 1, 2, 3 to A/B the sounds, then hear the pick in the game below.
+## For agents
 
-Rate with stars, press **Pick**, drag sliders to adjust the variant you are on, write a note, then **Send to agent**.
-The verdict is saved and copied to your clipboard, so you can also paste it into any chat.
+Skills, in the Agent Skills format, usable by any agent that reads `SKILL.md` files:
 
-## Use it in your own game
+- [`skills/game-review-page`](skills/game-review-page/SKILL.md): build and publish a review page.
+  References: [format](skills/game-review-page/references/format.md), [recipes](skills/game-review-page/references/recipes.md) for UI, VFX, sound, video, images, gameplay.
+- [`skills/game-review-feedback`](skills/game-review-feedback/SKILL.md): read the feedback, decide, apply, reply.
+  Reference: [Unity mapping](skills/game-review-feedback/references/unity.md).
 
-1. Serve your web game with `node path/to/betterartifacts/bin/ba.js dev <your-game-folder>` (or `npm link` and use `ba`).
-2. Turn hard-coded values into knobs:
+Feedback format: [docs/FEEDBACK.md](docs/FEEDBACK.md).
 
-```js
-const P = ba.knobs('player', { jump: { default: 11, min: 4, max: 20 }, speed: [4, 1, 10] });
-const hero = ba.image('sprite.hero', 'assets/hero.png');
-const sfx = ba.sound('sfx.jump', 'assets/jump.wav');
-// in the loop: vy = -P.jump.v; ctx.drawImage(hero.img, x, y); sfx.play(); ba.track('death');
-```
-
-3. Give your agent the skills in [`skills/`](skills): copy the three folders into your agent's skills folder
-   (for Claude Code: `.claude/skills/`). For agents without skill support, add this to `AGENTS.md`:
-
-```md
-## Tuning with BetterArtifacts
-Tunable values are knobs (`ba knobs` lists them). To offer choices, write a proposal with `ba propose -`
-(2 to 4 variants as knob overrides, current version first), then run `ba wait` for the human's one-line verdict
-and `ba apply <id>` to save the pick. Never edit code just to change a tuned value. Format: docs/FORMAT.md.
-```
-
-## CLI
-
-| command | what it does |
-| - | - |
-| `ba dev [dir]` | serve the game, inject the runtime, host the Studio at `/__ba/`, live reload on file changes |
-| `ba knobs` | one line per knob: id, type, default, tuned value, range, note |
-| `ba propose <file \| ->` | validate a proposal against the knobs and save it; errors say what to fix |
-| `ba wait` | block until the human sends a verdict, then print it |
-| `ba feedback` | print new verdicts (`--peek`, `--all`, `--json`) |
-| `ba apply <id>` | write the pick and the user's tweaks into `ba.tuning.json` |
-| `ba status` | one-line summary |
-
-Every command takes `--dir <game folder>`. `ba dev` takes `--port` and `--host` (use `--host 0.0.0.0` to let your team
-open the Studio on your network; anyone who can reach it can write tuning and feedback).
-
-## Why it is cheap on tokens
-
-The agent never reads or edits source code to change a value: it writes a small JSON delta, waits without polling,
-reads one line back and runs `ba apply`. See [docs/PLAN.md](docs/PLAN.md) for the full strategy and roadmap,
-and [docs/FORMAT.md](docs/FORMAT.md) for the file format and API.
-
-## Repo layout
+## Repository
 
 ```
-bin/ba.js              CLI
-src/runtime/           browser runtime injected into the game (knobs, media slots, sync)
-src/server/            dev server, file store, validation, digest, apply
-src/studio/            the Studio (compare, tweak, rate, send)
-skills/                agent skills: ba-instrument, ba-propose, ba-feedback
-examples/jumper/       example platformer with sample proposals
-test/                  node --test
-```
-
-## Develop
-
-```bash
-npm test
-node scripts/make-example-assets.mjs        # regenerate the example's sprites and sounds
-node scripts/registry-from-game.mjs examples/jumper   # refresh the example's knob registry without a browser
-node scripts/studio-smoke.cjs jump-feel     # headless Studio check (needs jsdom, see the file header)
+kit/review-kit.js     the kit: one file, no dependencies, inlined into each page by the build
+kit/starter.html      a page to copy
+examples/             complete review pages
+tools/check.mjs       validator     tools/build.mjs   builder
+skills/               agent skills
+test/                 jsdom tests: npm test (needs jsdom: npm install)
 ```

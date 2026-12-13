@@ -1,0 +1,112 @@
+# BetterArtifacts
+
+Review pages for building games with an AI partner.
+
+You ask your agent for a change you can't judge from text: a HUD rework, a color scheme, a hit effect, a sound,
+a jump arc. The agent builds a **review page**, a web page (a claude.ai artifact, or any static page) that shows
+**Today** next to **three proposals**, running live, side by side. You compare them, tweak any value, move things
+around, draw on them, rate and pick. Then you press Send, and the agent gets your feedback as a short,
+exact text it can act on.
+
+```
+agent: builds the page from a JSON config + templates  ─►  you: compare, tweak, move, draw, rate, pick
+                                                        ◄─  agent: reads the digest, applies it, replies
+```
+
+**Agent in a Unity project?** Start with [docs/QUICKSTART-UNITY.md](docs/QUICKSTART-UNITY.md): one C# file in
+`Assets/Editor`, a JSON command inbox, and `tools/review.mjs` to build the page from one small JSON file. The page is
+published as a claude.ai artifact, or simply opened as a file (`tools/serve.mjs` is an optional extra).
+
+## Examples
+
+| Example | Shows | Live page |
+|---|---|---|
+| `examples/unity-hud` | A Unity combat HUD: layout and colors, 13 tokens, 14 named parts | [Combat HUD review](https://claude.ai/artifact/MD1p4wydSXgjbXTWEgxX6i) |
+| `examples/impact-fx` | A heavy sword hit: sparks, flash, ring, smoke, debris, shake, hit-stop, slow motion, damage numbers and a synthesized sound, all in sync | [Sword hit review](https://claude.ai/artifact/DPpSP5mKskD61WDfeScueo) |
+| `examples/jump-feel` | A platformer jump you can play: each option replays the same inputs in sync, then Play hands you the controls (keys or touch buttons); 18 tokens, draggable ledge | [Jump feel review](https://claude.ai/artifact/QrH6XSzZUDJ8PnJHPS5ndU) |
+| `examples/jump-feel-round2` | A sample second round on made-up feedback: changed and new options marked, old values beside each setting, hold B to see last round in place | [Jump feel round 2 sample](https://claude.ai/artifact/Qy6Zt9iYZThE8DsMFbrfEb) |
+| `examples/sprite-palette` | Pixel sprites and a palette, with readability checks: values only, blur, three kinds of color blindness, silhouettes | [Sprite palette review](https://claude.ai/artifact/1Bkxg5SN1J23qzqBEuGhNT) |
+| `examples/torch-vfx` | A wall torch from three particle layers (flame, embers, smoke), 57 values from 3 lines of config | [Wall torch review](https://claude.ai/artifact/XMEMUrxY7DRtrjnNXgtaQT) |
+| `examples/menu-flow` | A title, settings and pause menu you click through, with entrance timing, the easing curve and UI sounds | [Menu flow review](https://claude.ai/artifact/HFPx8zknvBvYEL2xkh2o7b) |
+| `examples/weapon-balance` | A weapon stats table: damage per second, shots and time to kill worked out from the sliders, changes against Today | [Weapon balance review](https://claude.ai/artifact/DnsFqNKP5pcDY2SGjiYvd4) |
+| `examples/unity-inventory` | **JSON only.** Game view captures of four inventory layouts, every value bound to the Unity theme asset it came from | [Inventory review](https://claude.ai/artifact/S7cAGNt6LjPbP4Har9QKMJ) |
+| `examples/unreal-campfire` | **JSON only.** A live campfire (flame, sparks, smoke) bound to an Unreal data asset, so the pick writes straight back | [Campfire review](https://claude.ai/artifact/8GypRw9qyCpPgyq2DSGGMb) |
+
+The live pages are private to the repository owner until shared.
+
+## What the developer gets
+
+- **Compare:** tabs (1–9, or swipe), single, side by side with "vs", wipe (one over the other with a draggable
+  line), or grid. Hold Space or the Hold button to flash Today. Pinch or Ctrl+wheel to zoom into details.
+- **Tweak:** a control for every token, grouped; a dropper to take any color from the picture; "use Sound from Arcane"; "Make my version"; "Ask Claude for a variant".
+- **Move:** drag, scale, hide, reorder any named part of the screen; nudge buttons for touch.
+- **Hear back:** the agent's replies show under each mark and on each option, so the conversation stays on the picture.
+- **Draw:** pin, pen, circle, arrow, cross, in four meanings (dislike, change, like, idea), each with a label and,
+  for anything animated, the moment in the loop.
+- **Rate and say:** stars, a pick, notes per option and overall, with dictation.
+- **Play it:** gameplay options can be played with the keyboard or on-screen buttons, not only watched.
+- **See what changed:** from round 2, changed and new options are marked, old values sit beside the new ones,
+  and holding B shows last round in place. Values put back are reported to the agent.
+- **Click through and listen:** flows of screens (title, settings, pause) with their entrance timing and UI sounds, balance tables that recompute as you drag, live particle previews, and captures from the engine.
+- **Play:** one timeline for every option: play, pause, scrub, frame step, slow motion down to 1/10, loop,
+  sound on/off, with the agent's key moments ("Contact") marked on it.
+- **Phone or computer:** on a phone the tools sit in a bottom bar and the panel is a sheet you pull up; drawing,
+  sliders and every action work by touch. The `?` button explains every tool and gesture.
+- **Send:** the feedback is saved to the page's database and shown as a digest to copy into any agent.
+
+## What the agent writes
+
+Only the proposals. Often that is one small JSON file (2-3 KB):
+
+```json
+{ "review": "unreal-campfire", "title": "Campfire effect", "question": "Which campfire should the camp use?",
+  "tokens": { "flame": "particles @Flame ~/Game/FX/Campfire/DA_Campfire.Flame", "night": "color =#0d1020" },
+  "panels": [ { "particles": ["flame"], "origin": "0.5,0.85", "title": "At the camp" } ],
+  "options": [ { "id": "today", "label": "Today", "tokens": { "flame-rate": 70 } },
+               { "id": "a", "label": "Crackling", "tokens": { "flame-rate": 110, "flame-shape": "spark" } } ] }
+```
+
+A value is one line (`"gap": "px 0..40 =12 @Layout"`), a particle layer, entrance animation or UI sound is one
+line, options say only what differs from Today, and `~path` says where a value lives in the game so the
+developer's pick can be written straight back. For custom screens, write `<template>`s with `data-part` names,
+and a small `ReviewKit.mount()` for anything the built-in blocks can't draw. Start from `kit/starter.html`.
+
+```bash
+node tools/review.mjs review.json dist/my-review                  # JSON only: checks, builds, copies captures
+node tools/check.mjs reviews/my-review/index.html              # validates, with "did you mean"
+node tools/build.mjs reviews/my-review/index.html dist/my-review  # inlines the kit, copies media
+```
+
+### From Unity or Unreal
+
+[docs/ENGINES.md](docs/ENGINES.md): scripts for both engines export the values in question as token lines,
+capture Today and each proposal, and write the developer's pick back into the assets in one undo step
+(`engines/unity`, `engines/unreal`).
+
+Then publish `dist/my-review` as an artifact (claude-artifacts `publish_files`) and declare
+`db`, `user`, `dictation`, `sample` and `ui` capabilities. Any static host works too; without the database the
+developer copies the digest by hand.
+
+## For agents
+
+Skills, in the Agent Skills format, usable by any agent that reads `SKILL.md` files:
+
+- [`skills/game-review-page`](skills/game-review-page/SKILL.md): build and publish a review page.
+  References: [format](skills/game-review-page/references/format.md), [recipes](skills/game-review-page/references/recipes.md) for UI, VFX, sound, video, images, gameplay.
+- [`skills/game-review-from-engine`](skills/game-review-from-engine/SKILL.md): the same from inside a Unity or Unreal project, from exported values to applying the pick.
+- [`skills/game-review-feedback`](skills/game-review-feedback/SKILL.md): read the feedback, decide, apply, reply.
+  Reference: [Unity mapping](skills/game-review-feedback/references/unity.md).
+
+Feedback format: [docs/FEEDBACK.md](docs/FEEDBACK.md).
+
+## Repository
+
+```
+kit/review-kit.js     the kit: one file, no dependencies, inlined into each page by the build
+kit/starter.html      a page to copy
+examples/             complete review pages
+tools/check.mjs       validator     tools/build.mjs   builder     tools/review.mjs   page from one JSON file
+engines/              Unity (C# editor script) and Unreal (editor Python) bridges
+skills/               agent skills
+test/                 jsdom tests: npm test (needs jsdom: npm install); test/py: the Unreal bridge against a stand-in
+```

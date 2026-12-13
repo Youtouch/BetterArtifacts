@@ -1,0 +1,172 @@
+#!/usr/bin/env node
+// Checks a review page before publishing. Prints one line per problem, then a short summary.
+// Usage: node tools/check.mjs path/to/index.html
+import { readFileSync } from 'node:fs';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+// The kit's own short-token and expression code, so the check and the page read a config the same way.
+const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
+const region = kitSrc.slice(kitSrc.indexOf('/*<normalize>*/'), kitSrc.indexOf('/*</normalize>*/'));
+const { normalizeTokens, evalExpr, BLOCK_TOKENS, panelsHtml } = new Function(region + '\nreturn { normalizeTokens, evalExpr, BLOCK_TOKENS, panelsHtml };')();
+const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table'];
+
+export function check(html) {
+  const errors = [], warns = [];
+  const m = html.match(/<script[^>]*id=["']rk-config["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!m) return { errors: ['no <script type="application/json" id="rk-config"> found'], warns, info: {} };
+  let cfg;
+  try { cfg = JSON.parse(m[1]); } catch (e) { return { errors: ['rk-config is not valid JSON: ' + e.message], warns, info: {} }; }
+  if (!/<title>[^<]+<\/title>/i.test(html)) errors.push('missing <title>');
+  // a page made of panels: check the template the kit will build from them
+  if (cfg.panels != null) {
+    if (!Array.isArray(cfg.panels) || !cfg.panels.length) errors.push('panels must be a list of panel objects');
+    else if (!/data-template=["']panels["']/.test(html)) html = html.replace(/<\/body>|$/i, (m) => `<template data-template="panels">${panelsHtml(cfg)}</template>${m}`);
+  }
+  if (!/<meta\s+name=["']claude:search["']/i.test(html)) warns.push('missing <meta name="claude:search"> after the title');
+  if (!/review-kit(\.min)?\.js/.test(html) && !/BetterArtifacts review kit/.test(html)) errors.push('the page does not load review-kit.js');
+
+  // templates and their parts
+  const templates = {};
+  for (const t of html.matchAll(/<template\s+[^>]*data-(?:template|option)=["']([^"']+)["'][^>]*>([\s\S]*?)<\/template>/gi)) {
+    templates[t[1]] = [...t[2].matchAll(/data-part=["']([^"']+)["']/g)].map((x) => x[1]);
+  }
+  for (const [id, parts] of Object.entries(templates)) {
+    const dup = parts.filter((p, i) => parts.indexOf(p) !== i);
+    if (dup.length) errors.push(`template "${id}" repeats data-part ${[...new Set(dup)].join(', ')}`);
+  }
+  let tokens, uses;
+  try { ({ tokens, uses } = normalizeTokens(cfg.tokens || {})); } catch (e) { errors.push('tokens: ' + e.message); tokens = {}; uses = {}; }
+  const types = ['color', 'number', 'px', 'select', 'bool', 'text', 'image'];
+  for (const [k, d] of Object.entries(tokens)) {
+    if (!/^[a-z][\w-]*$/i.test(k)) errors.push(`token "${k}": use letters, digits, - or _`);
+    if (d.type && !types.includes(d.type)) errors.push(`token "${k}": type must be one of ${types.join(', ')}`);
+    if (d.type === 'select' && !Array.isArray(d.options)) errors.push(`token "${k}": select needs options`);
+    if ((d.type === 'number' || d.type === 'px') && (d.min == null || d.max == null)) warns.push(`token "${k}": give min and max so the slider fits`);
+  }
+  const usedVars = new Set([...html.matchAll(/var\(--([\w-]+)/g)].map((x) => x[1]));
+  // tokens read by built-in blocks (data-use="spark" reads spark-*) and by expressions in data-text, data-show and data-style
+  const blockUses = [...html.matchAll(/data-use=["']([^"']+)["']/g)].map((x) => x[1]);
+  for (const k of Object.keys(tokens)) if (blockUses.some((u) => k.startsWith(u + '-'))) usedVars.add(k);
+  const exprs = [...html.matchAll(/data-(text|show|style|src)=["']([^"']*)["']/g)].filter((x) => x[1] !== 'src' || x[2].includes('{')).map((x) => x[2]);
+  const tableExprs = Object.values(cfg.data || {}).flatMap((d) => [...(d.columns || []).map((c) => c.expr).filter(Boolean),
+    ...(d.rows || []).flatMap((r) => Object.values(r).filter((v) => typeof v === 'string' && v.startsWith('=')))]);
+  for (const k of Object.keys(tokens)) if ([...exprs, ...tableExprs].some((e) => new RegExp(`(?<![\\w-])${k.replace(/-/g, '\\-')}(?![\\w-])`).test(e))) usedVars.add(k);
+  // Mounts read tokens in script, as t['name'] or t.name: count those as used too.
+  const scripts = [...html.matchAll(/<script(?![^>]*application\/json)[^>]*>([\s\S]*?)<\/script>/g)].map((x) => x[1]).join('\n');
+  const inScript = (k) => scripts.includes(`'${k}'`) || scripts.includes(`"${k}"`) || new RegExp(`\\.${k}\\b`).test(scripts);
+  // a token with ~src is bound to the game: it can be a value to write back even when the page does not draw it
+  for (const k of Object.keys(tokens)) if (!usedVars.has(k) && tokens[k].type !== 'bool' && !tokens[k].src && !inScript(k)) warns.push(`token "${k}" is never used as var(--${k}) or read by a mount`);
+
+  if (cfg.view != null && !['single', 'side', 'wipe', 'grid'].includes(cfg.view)) errors.push('view must be single, side, wipe or grid');
+  if (cfg.loop != null && !(typeof cfg.loop === 'number' && cfg.loop > 0)) errors.push('loop must be a length in seconds, like 2.4');
+  if (cfg.moments != null) {
+    if (!Array.isArray(cfg.moments)) errors.push('moments must be a list of { "t": seconds, "label": "Contact" }');
+    else for (const m of cfg.moments) {
+      if (typeof m?.t !== 'number' || !m.label) errors.push(`moment ${JSON.stringify(m)} needs a number t and a label`);
+      else if (cfg.loop && m.t > cfg.loop) warns.push(`moment "${m.label}" at ${m.t}s is after the end of the ${cfg.loop}s loop`);
+    }
+  }
+
+  const opts = cfg.options || [];
+  if (opts.length < 2) errors.push('give at least two options (today plus proposals)');
+  const ids = new Set();
+  for (const o of opts) {
+    if (!o.id) { errors.push('an option has no id'); continue; }
+    if (ids.has(o.id)) errors.push(`option id "${o.id}" is used twice`);
+    ids.add(o.id);
+    const tpl = o.template || (templates[o.id] ? o.id : cfg.template || Object.keys(templates)[0]);
+    if (!o.media && !templates[tpl]) errors.push(`option "${o.id}": no <template data-template="${tpl ?? o.id}">`);
+    if (o.media && !['image', 'video', 'audio'].includes(o.media.type)) errors.push(`option "${o.id}": media.type must be image, video or audio`);
+    for (const [k, v] of Object.entries(o.tokens || {})) {
+      const d = tokens[k];
+      if (!d) { errors.push(`option "${o.id}": unknown token "${k}"${near(k, Object.keys(tokens))}`); continue; }
+      const t = d.type || (/^#/.test(String(d.default)) ? 'color' : typeof d.default === 'number' ? 'number' : 'text');
+      if (t === 'color' && !/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) errors.push(`option "${o.id}": ${k} should be #rrggbb or #rrggbbaa, got ${v}`);
+      if ((t === 'number' || t === 'px') && typeof v !== 'number') errors.push(`option "${o.id}": ${k} should be a number`);
+      if ((t === 'number' || t === 'px') && typeof v === 'number' && ((d.min != null && v < d.min) || (d.max != null && v > d.max))) warns.push(`option "${o.id}": ${k}=${v} is outside ${d.min}..${d.max}`);
+      if (t === 'select' && !(d.options || []).some((x) => (typeof x === 'object' ? x.value : x) === v)) errors.push(`option "${o.id}": ${k} "${v}" is not one of its options`);
+    }
+    if (o === opts[0]) for (const [k, d] of Object.entries(tokens)) if (!(k in (o.tokens || {})) && d.default === undefined) warns.push(`option "${o.id}": no value for ${k} and no default`);
+    if (o.was != null) {
+      if (typeof o.was !== 'object' || Array.isArray(o.was)) errors.push(`option "${o.id}": was must be { token: last round's value }`);
+      else for (const [k, v] of Object.entries(o.was)) {
+        if (!tokens[k]) errors.push(`option "${o.id}": was names unknown token "${k}"${near(k, Object.keys(tokens))}`);
+        else if (String(v).toLowerCase() === String((o.tokens || {})[k]).toLowerCase()) warns.push(`option "${o.id}": was.${k} is the same as its value now: leave it out`);
+      }
+    }
+    if (o.changes != null && !(Array.isArray(o.changes) && o.changes.every((c) => typeof c === 'string'))) errors.push(`option "${o.id}": changes must be a list of short sentences`);
+    if (o.was && (cfg.round || 1) < 2) warns.push(`option "${o.id}": was is only shown from round 2`);
+  }
+  if (cfg.changes != null && !(Array.isArray(cfg.changes) && cfg.changes.every((c) => typeof c === 'string'))) errors.push('changes must be a list of short sentences');
+  if ((cfg.round || 1) >= 2 && !cfg.changes && !opts.some((o) => o.was || o.changes || o.new)) warns.push(`round ${cfg.round}: say what changed (top-level changes, and was/changes/new on options) so the developer sees it`);
+  if (opts.length > 6) warns.push('more than 6 options is hard to compare: keep today plus 3');
+
+  if (opts.length) {
+    const first = opts[0].tokens || {};
+    for (const o of opts.slice(1)) {
+      if (o.extends != null && !opts.some((x) => x.id === o.extends)) errors.push(`option "${o.id}": extends "${o.extends}", which is not an option`);
+      const same = Object.entries(o.tokens || {}).filter(([k, v]) => o.extends == null && k in first && String(first[k]) === String(v)).map(([k]) => k);
+      if (same.length > 3) warns.push(`option "${o.id}": ${same.length} tokens repeat the first option's values; options inherit them, so list only what differs`);
+    }
+  }
+  // built-in blocks, screens, expressions
+  const env = { ...Object.fromEntries(Object.entries(tokens).map(([k, d]) => [k, d.default])), ...(opts[0]?.tokens || {}) };
+  for (const b of html.matchAll(/<[^>]*data-block=["']([^"']+)["'][^>]*>/g)) {
+    const [tag, name] = b;
+    if (!BLOCKS.includes(name)) { errors.push(`data-block="${name}": built-in blocks are ${BLOCKS.join(', ')}`); continue; }
+    const use = (tag.match(/data-use=["']([^"']+)["']/) || [])[1];
+    if (name === 'table') { const t = (tag.match(/data-table=["']([^"']+)["']/) || [])[1]; if (!t || !cfg.data?.[t]) errors.push(`data-block="table" needs data-table naming an entry in config "data"${t ? ` (no "${t}")` : ''}`); }
+    else if (!use) errors.push(`data-block="${name}" needs data-use naming its tokens, like data-use="spark" with "spark": "${name === 'curve' ? 'motion' : name}" in tokens`);
+    else if (!uses[use]) errors.push(`data-use="${use}": add "${use}": "${name === 'curve' ? 'motion' : name}" to tokens`);
+    else if (name === 'curve' ? uses[use] !== 'motion' : uses[use] !== name) errors.push(`data-use="${use}" is a ${uses[use]} set, not ${name === 'curve' ? 'motion' : name}`);
+    if (['particles', 'motion', 'curve'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);
+  }
+  for (const e of exprs) for (const part of e.includes('{') ? [...e.matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]) : [e]) {
+    const v = evalExpr(part, env);
+    if (typeof v === 'number' && Number.isNaN(v)) errors.push(`expression "${part}" does not work: use token names, numbers, + - * / ( ) ? : and min max round clamp lerp fixed`);
+  }
+  const screens = [...new Set([...html.matchAll(/data-screen=["']([^"']+)["']/g)].map((x) => x[1]))];
+  for (const g of html.matchAll(/data-go=["']([^"']+)["']/g)) if (g[1] !== 'back' && !screens.includes(g[1])) errors.push(`data-go="${g[1]}" names no data-screen${near(g[1], screens)}`);
+  for (const [name, d] of Object.entries(cfg.data || {})) {
+    if (!Array.isArray(d.rows) || !d.rows.length) { errors.push(`data "${name}" needs rows`); continue; }
+    for (const [ri, row] of d.rows.entries()) {
+      const cells = { ...env };
+      for (const [k, v] of Object.entries(row)) {
+        cells[k] = typeof v === 'string' && v.startsWith('=') ? evalExpr(v.slice(1), env) : v;
+        if (typeof cells[k] === 'number' && Number.isNaN(cells[k])) errors.push(`data "${name}" row ${ri + 1}: ${k} "${v}" does not work`);
+      }
+      for (const c of d.columns || []) {
+        if (!c.key) { if (!ri) errors.push(`data "${name}": a column has no key`); continue; }
+        if (!c.expr) continue;
+        cells[c.key] = evalExpr(c.expr, cells);
+        if (typeof cells[c.key] === 'number' && Number.isNaN(cells[c.key])) errors.push(`data "${name}" row ${ri + 1}, column ${c.key}: "${c.expr}" does not work`);
+      }
+    }
+  }
+
+  const mountsUsed = new Set([...html.matchAll(/data-mount=["']([^"']+)["']/g)].map((x) => x[1]));
+  const mountsDef = new Set([...html.matchAll(/ReviewKit\.mount\(\s*["']([^"']+)["']/g)].map((x) => x[1]));
+  for (const n of mountsUsed) if (!mountsDef.has(n)) errors.push(`data-mount="${n}" has no ReviewKit.mount("${n}", ...)`);
+  if (/<script[^>]+src=["']https?:\/\/(?!cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com)/i.test(html)) warns.push('scripts may only load from cdnjs, jsdelivr or unpkg on claude.ai');
+  if (/<img[^>]+src=["']https?:/i.test(html)) warns.push('remote images do not load on claude.ai: ship them as files or data: URLs');
+
+  const parts = [...new Set(Object.values(templates).flat())];
+  return { errors, warns, info: { review: cfg.review, round: cfg.round || 1, options: opts.map((o) => o.id), tokens: Object.keys(tokens).length, parts, mounts: [...mountsDef], screens } };
+}
+
+function near(k, list) {
+  const d = (a, b) => { const m = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) m[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] !== b[j - 1])); return m[a.length][b.length]; };
+  const best = list.map((x) => [x, d(k, x)]).sort((a, b) => a[1] - b[1])[0];
+  return best && best[1] <= 3 ? ` (did you mean "${best[0]}"?)` : '';
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const file = process.argv[2];
+  if (!file) { console.error('usage: node tools/check.mjs page.html'); process.exit(2); }
+  const { errors, warns, info } = check(readFileSync(file, 'utf8'));
+  for (const e of errors) console.log('error: ' + e);
+  for (const w of warns) console.log('warn: ' + w);
+  if (info.options) console.log(`${errors.length ? 'FAIL' : 'OK'} ${info.review} r${info.round}: options ${info.options.join(',')} | ${info.tokens} tokens | parts ${info.parts.join(',') || 'none'}${info.mounts.length ? ' | mounts ' + info.mounts.join(',') : ''}${info.screens.length ? ' | screens ' + info.screens.join(',') : ''}`);
+  process.exit(errors.length ? 1 : 0);
+}

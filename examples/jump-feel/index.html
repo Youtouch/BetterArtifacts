@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player jump feel review</title>
+<meta name="claude:search" content="A playable review page for a platformer's jump: the current jump next to three proposals (Snappy, Weighty, Floaty air). Every option replays the same inputs in sync so the arcs can be compared, and the developer can press Play to control any option with the keyboard or touch buttons. Jump height, rise time, fall gravity, variable jump, coyote time, input buffer, run speed, air control, squash and sounds are tweakable, and the gap and ledge can be dragged to change the level.">
+<style>
+/* The level is plain DOM, so the move tool can drag the ledge and the gap, and the physics reads where they are. */
+.level{position:absolute;inset:0;overflow:hidden}
+.level canvas.play{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.solid{position:absolute;background:linear-gradient(#5f4a3a,#3b2d24);border-top:8px solid var(--grass)}
+.solid.thin{background:linear-gradient(#6c5848,#4a3a2e);border-top-width:6px;border-radius:4px}
+.gap-mark{position:absolute;border:2px dashed #ffffff40;border-top:0;border-radius:0 0 10px 10px}
+.flag{position:absolute;width:6px;height:70px;background:#d9dde4}
+.flag::after{content:"";position:absolute;left:6px;top:0;border:14px solid transparent;border-left:26px solid #ff5d5d;border-right:0}
+.stats{position:absolute;left:24px;top:20px;padding:10px 14px;border-radius:10px;background:#0b0e14cc;border:1px solid #ffffff1f;
+  color:#e8edf4;font:600 13px/1.5 system-ui,sans-serif;min-width:250px}
+.stats b{display:block;font-size:12px;opacity:.7;font-weight:600}
+.stats span{font-variant-numeric:tabular-nums}
+.ctrl{position:absolute;right:24px;top:20px;display:flex;gap:8px}
+.ctrl button,.pad button{font:700 15px/1 system-ui,sans-serif;color:#fff;background:#1e2533e6;border:1px solid #ffffff33;border-radius:12px;
+  padding:12px 16px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ctrl button.on{background:#5b5bf0;border-color:#5b5bf0}
+.pad{position:absolute;left:0;right:0;bottom:16px;display:none;justify-content:space-between;padding:0 24px;pointer-events:none}
+.pad.on{display:flex}
+.pad div{display:flex;gap:14px;pointer-events:auto}
+.pad button{width:92px;height:92px;font-size:30px;border-radius:50%;background:#1e2533b3}
+.pad button.down{background:#5b5bf0}
+.hint{position:absolute;right:24px;top:72px;color:#e8edf4;font:500 12px/1.4 system-ui,sans-serif;opacity:.75;text-align:right}
+</style>
+</head>
+<body>
+
+<script type="application/json" id="rk-config">
+{
+  "review": "jump-feel",
+  "round": 1,
+  "title": "Player jump feel",
+  "question": "Which jump should the main character have?",
+  "loop": 4.6,
+  "moments": [{ "t": 0.55, "label": "Short hop" }, { "t": 1.3, "label": "Gap jump" }],
+  "stage": { "width": 960, "height": 540, "backdrop": "sky" },
+  "tokens": {
+    "jump-height":  { "type": "px", "label": "Jump height", "min": 40, "max": 260, "step": 5, "group": "Jump", "hint": "Peak of a full jump, in pixels" },
+    "rise-time":    { "type": "number", "label": "Time to peak (s)", "min": 0.15, "max": 0.8, "step": 0.01, "group": "Jump" },
+    "fall-gravity": { "type": "number", "label": "Fall gravity ×", "min": 0.5, "max": 4, "step": 0.1, "group": "Jump", "hint": "How much faster you come down than you went up" },
+    "jump-cut":     { "type": "number", "label": "Release cut", "min": 0, "max": 1, "step": 0.05, "group": "Jump", "hint": "Speed kept when you let go early. 1 means the button length does not matter" },
+    "max-fall":     { "type": "px", "label": "Max fall speed", "min": 300, "max": 2000, "step": 50, "group": "Jump" },
+    "run-speed":    { "type": "px", "label": "Run speed", "min": 120, "max": 520, "step": 10, "group": "Run" },
+    "accel-time":   { "type": "number", "label": "Time to full speed (s)", "min": 0, "max": 0.6, "step": 0.01, "group": "Run" },
+    "air-control":  { "type": "number", "label": "Air control", "min": 0, "max": 1, "step": 0.05, "group": "Run" },
+    "coyote-ms":    { "type": "number", "label": "Coyote time (ms)", "min": 0, "max": 250, "step": 10, "group": "Forgiveness", "hint": "You can still jump this long after running off a ledge" },
+    "buffer-ms":    { "type": "number", "label": "Jump buffer (ms)", "min": 0, "max": 250, "step": 10, "group": "Forgiveness", "hint": "A press this long before landing still jumps" },
+    "player-color": { "type": "color", "label": "Player", "group": "Look" },
+    "grass":        { "type": "color", "label": "Grass", "group": "Look" },
+    "squash":       { "type": "number", "label": "Squash and stretch", "min": 0, "max": 0.5, "step": 0.05, "group": "Look" },
+    "dust":         { "type": "bool", "label": "Landing dust", "group": "Look" },
+    "trail":        { "type": "bool", "label": "Show the arc", "group": "Look" },
+    "jump-sfx":     { "type": "select", "label": "Jump sound", "options": ["blip", "whoosh", "none"], "group": "Sound" },
+    "land-sfx":     { "type": "bool", "label": "Landing thud", "group": "Sound" },
+    "volume":       { "type": "number", "label": "Volume", "min": 0, "max": 1, "step": 0.05, "group": "Sound" }
+  },
+  "options": [
+    { "id": "today", "label": "Today", "template": "level",
+      "summary": "What ships now: one fixed jump whatever the button length, the same gravity up and down, and no forgiveness at ledges. It can't reach the ledge.",
+      "tokens": { "jump-height": 105, "rise-time": 0.45, "fall-gravity": 1, "jump-cut": 1, "max-fall": 700, "run-speed": 240, "accel-time": 0.25, "air-control": 0.6,
+        "coyote-ms": 0, "buffer-ms": 0, "player-color": "#e8c547", "grass": "#6abf4b", "squash": 0, "dust": false, "trail": true, "jump-sfx": "blip", "land-sfx": false, "volume": 0.5 } },
+    { "id": "a", "label": "Snappy", "template": "level",
+      "summary": "Quick and precise: a fast rise, a hard fall, short taps make short hops, and generous ledge forgiveness. Good for a game about tight platforming.",
+      "tokens": { "jump-height": 135, "rise-time": 0.3, "fall-gravity": 2, "jump-cut": 0.4, "max-fall": 1100, "run-speed": 320, "accel-time": 0.06, "air-control": 0.9,
+        "coyote-ms": 100, "buffer-ms": 120, "player-color": "#5ad1ff", "squash": 0.25, "dust": true, "land-sfx": true } },
+    { "id": "b", "label": "Weighty", "template": "level",
+      "summary": "A heavy hero: slower to start, a strong drop with a thud and dust on every landing, and less steering in the air, so each jump is a commitment.",
+      "tokens": { "jump-height": 125, "rise-time": 0.36, "fall-gravity": 2.7, "jump-cut": 0.6, "max-fall": 1400, "run-speed": 270, "accel-time": 0.22, "air-control": 0.4,
+        "coyote-ms": 80, "buffer-ms": 80, "player-color": "#ff7a59", "squash": 0.4, "dust": true, "jump-sfx": "whoosh", "land-sfx": true, "volume": 0.6 } },
+    { "id": "c", "label": "Floaty air", "template": "level",
+      "summary": "Big, airy jumps with full steering and a slow fall, for exploring rather than precision. The most forgiving of the four.",
+      "tokens": { "jump-height": 150, "rise-time": 0.5, "fall-gravity": 1.3, "jump-cut": 0.5, "max-fall": 600, "run-speed": 280, "accel-time": 0.12, "air-control": 1,
+        "coyote-ms": 140, "buffer-ms": 150, "player-color": "#9be15d", "squash": 0.15, "jump-sfx": "whoosh" } }
+  ]
+}
+</script>
+
+<template data-template="sky">
+  <svg viewBox="0 0 960 540" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a5d9c"/><stop offset="1" stop-color="#9cc3e6"/></linearGradient></defs>
+    <rect width="960" height="540" fill="url(#sky)"/>
+    <g fill="#ffffff30"><ellipse cx="180" cy="110" rx="70" ry="18"/><ellipse cx="230" cy="98" rx="50" ry="16"/><ellipse cx="720" cy="150" rx="90" ry="20"/></g>
+    <path d="M0 400 120 330 230 390 360 300 480 380 600 320 740 390 860 310 960 360V540H0z" fill="#2f4d74" opacity=".55"/>
+  </svg>
+</template>
+
+<template data-template="level">
+  <div class="level" data-part="level" data-mount="jump">
+    <div class="solid" data-part="start-ground" data-solid style="left:0;top:440px;width:400px;height:100px"></div>
+    <div class="gap-mark" data-part="gap" style="left:400px;top:440px;width:140px;height:100px"></div>
+    <div class="solid" data-part="far-ground" data-solid style="left:540px;top:440px;width:420px;height:100px"></div>
+    <div class="solid thin" data-part="ledge" data-solid style="left:700px;top:325px;width:160px;height:22px"></div>
+    <div class="flag" data-part="goal" style="left:910px;top:370px"></div>
+    <div class="stats" data-part="stats"><b>Last jump</b><span class="s-jump">no jump yet</span><br><span class="s-run"></span></div>
+    <div class="ctrl" data-part="controls"><button data-control="play" title="Play this option yourself">▶ Play</button></div>
+    <div class="hint"></div>
+    <div class="pad" data-control="pad">
+      <div><button data-control="left" aria-label="Left">◀</button><button data-control="right" aria-label="Right">▶</button></div>
+      <div><button data-control="jump" aria-label="Jump">⤒</button></div>
+    </div>
+  </div>
+</template>
+
+<script src="../../kit/review-kit.js"></script>
+<script>
+/* Jump physics. One deterministic simulation, stepped at 240 Hz from time 0, so every option replays the same
+   inputs in sync with the page's timeline (ctx.time()). Press Play to take control of the option in focus. */
+(function () {
+  const DT = 1 / 240, PW = 26, PH = 34, START = { x: 70, y: 440 };
+  const FALLBACK = [{ x: 0, y: 440, w: 400, h: 100 }, { x: 540, y: 440, w: 420, h: 100 }, { x: 700, y: 325, w: 160, h: 22 }];
+
+  // The solids, read from the DOM so a part moved, scaled or hidden with the move tool changes the level.
+  function solids(el) {
+    const root = el.getBoundingClientRect(), k = root.width / 960;
+    if (!k) return FALLBACK;
+    const out = [];
+    for (const s of el.querySelectorAll('[data-solid]')) {
+      if (getComputedStyle(s).visibility === 'hidden') continue;
+      const r = s.getBoundingClientRect();
+      out.push({ x: (r.left - root.left) / k, y: (r.top - root.top) / k, w: r.width / k, h: r.height / k });
+    }
+    return out;
+  }
+
+  function physics(t) {
+    const H = t['jump-height'], T = t['rise-time'];
+    return { g: (2 * H) / (T * T), v0: (2 * H) / T };
+  }
+  const fresh = () => ({ x: START.x, y: START.y, vx: 0, vy: 0, ground: true, lastGround: 0, pressAt: -9, held: false, jumping: false,
+    landAt: -9, jumpAt: -9, t: 0, y0: 0, peak: 0, x0: 0, stat: null, events: [], trail: [], fell: false, face: 1 });
+
+  // One physics step. input: { left, right, jump } for this step.
+  function step(s, t, input, level) {
+    const P = physics(t), dt = DT;
+    s.t += dt;
+    if (input.jump && !s.held) s.pressAt = s.t;              // a new press
+    if (!input.jump && s.held && s.vy < 0 && s.jumping) s.vy *= t['jump-cut']; // released early
+    s.held = input.jump;
+    // run
+    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const acc = t['run-speed'] / Math.max(0.001, t['accel-time']) * (s.ground ? 1 : Math.max(0.02, t['air-control']));
+    const want = dir * t['run-speed'];
+    if (s.ground || dir) s.vx += Math.sign(want - s.vx) * Math.min(Math.abs(want - s.vx), acc * dt);
+    if (dir) s.face = dir;
+    // jump: coyote time after leaving ground, buffer before landing
+    const canJump = s.ground || s.t - s.lastGround <= t['coyote-ms'] / 1000;
+    if (canJump && !s.jumping && s.t - s.pressAt <= Math.max(DT, t['buffer-ms'] / 1000)) {
+      s.vy = -P.v0; s.ground = false; s.jumping = true; s.jumpAt = s.t; s.pressAt = -9;
+      s.y0 = s.y; s.peak = s.y; s.x0 = s.x; s.events.push({ t: s.t, kind: 'jump' });
+    }
+    // gravity, stronger when falling
+    s.vy += P.g * (s.vy > 0 ? t['fall-gravity'] : 1) * dt;
+    s.vy = Math.min(s.vy, t['max-fall']);
+    // move and collide, x then y
+    s.x += s.vx * dt;
+    for (const b of level) {
+      if (s.x + PW / 2 > b.x && s.x - PW / 2 < b.x + b.w && s.y > b.y + 1 && s.y - PH < b.y + b.h) {
+        s.x = s.vx > 0 ? b.x - PW / 2 : b.x + b.w + PW / 2; s.vx = 0;
+      }
+    }
+    s.x = Math.max(PW / 2, Math.min(960 - PW / 2, s.x));
+    const wasGround = s.ground;
+    s.y += s.vy * dt; s.ground = false;
+    for (const b of level) {
+      if (s.x + PW / 2 > b.x && s.x - PW / 2 < b.x + b.w && s.y > b.y && s.y - PH < b.y + b.h) {
+        if (s.vy >= 0 && s.y - s.vy * dt <= b.y + 0.5) { s.y = b.y; s.vy = 0; s.ground = true; }
+        else if (s.vy < 0) { s.y = b.y + b.h + PH; s.vy = 0; }
+      }
+    }
+    if (s.ground) {
+      s.lastGround = s.t;
+      if (!wasGround) {
+        s.landAt = s.t; s.events.push({ t: s.t, kind: 'land' });
+        if (s.jumping) s.stat = { high: Math.round(s.y0 - s.peak), air: s.t - s.jumpAt, long: Math.round(Math.abs(s.x - s.x0)) };
+      }
+      s.jumping = false;
+    }
+    if (!s.ground) s.peak = Math.min(s.peak, s.y);
+    if (s.y > 640) s.fell = true;
+    if ((Math.round(s.t / DT) & 7) === 0) { s.trail.push(s.x, s.y); if (s.trail.length > 2400) s.trail.splice(0, 2); }
+  }
+
+  // The demo: the same "ideal player" for every option. Run right, a short hop, a full jump at the gap's edge,
+  // a full jump timed to peak over the ledge, then stop at the flag. A full jump holds the button for the whole rise.
+  function demoInput(s, level, t) {
+    const time = s.t, ledge = level[2], gapEdge = level[0] ? level[0].x + level[0].w : 400, farStart = level[1] ? level[1].x : 540;
+    const d = s.demo || (s.demo = { gap: false, ledge: false, holdUntil: -1 });
+    const input = { left: false, right: time > 0.25 && s.x < 890, jump: false };
+    if (time >= 0.55 && time < 0.63) input.jump = true; // short hop
+    if (!d.gap && s.ground && s.x >= gapEdge - 10) { d.gap = true; d.holdUntil = time + t['rise-time']; }
+    const take = ledge && Math.max(farStart, ledge.x + 20 - t['run-speed'] * t['rise-time']);
+    // landed too close to the ledge to get on it: step back for a run-up first
+    if (ledge && d.gap && !d.ledge && s.ground && !d.back && s.x > take + 20 && s.x < ledge.x) d.back = true;
+    if (d.back) { input.right = false; input.left = true; if (s.x <= Math.max(farStart + 16, take - 30)) d.back = false; }
+    else if (ledge && d.gap && !d.ledge && s.ground && s.x >= take && s.x < ledge.x + ledge.w) { d.ledge = true; d.holdUntil = time + t['rise-time']; }
+    if (time < d.holdUntil) input.jump = true;
+    return input;
+  }
+
+  // sounds
+  function sfx(t, kind) {
+    const ac = window.ReviewKit.audio();
+    if (!ac || ac.state !== 'running' || !t.volume) return;
+    const now = ac.currentTime + 0.005, g = ac.createGain();
+    g.connect(ac.destination);
+    if (kind === 'jump' && t['jump-sfx'] === 'blip') {
+      const o = ac.createOscillator(); o.type = 'square';
+      o.frequency.setValueAtTime(320, now); o.frequency.exponentialRampToValueAtTime(820, now + 0.09);
+      g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.18 * t.volume, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      o.connect(g); o.start(now); o.stop(now + 0.15);
+    } else if (kind === 'jump' && t['jump-sfx'] === 'whoosh') {
+      const len = Math.floor(ac.sampleRate * 0.25), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const n = ac.createBufferSource(), f = ac.createBiquadFilter();
+      n.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(500, now); f.frequency.exponentialRampToValueAtTime(2400, now + 0.2);
+      g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.5 * t.volume, now + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+      n.connect(f).connect(g); n.start(now); n.stop(now + 0.25);
+    } else if (kind === 'land' && t['land-sfx']) {
+      const o = ac.createOscillator();
+      o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(45, now + 0.12);
+      g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.6 * t.volume, now + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      o.connect(g); o.start(now); o.stop(now + 0.2);
+    }
+  }
+
+  window.ReviewKit.mount('jump', (el, tokens, ctx) => {
+    let t = tokens, raf = 0, mode = 'demo', sim = null, simKey = '', prevT = 0, last = performance.now(), acc = 0;
+    const keys = { left: false, right: false, jump: false };
+    const cv = document.createElement('canvas');
+    cv.className = 'play'; cv.width = 960; cv.height = 540;
+    el.appendChild(cv);
+    const g = cv.getContext('2d');
+    const statJump = el.querySelector('.s-jump'), statRun = el.querySelector('.s-run');
+    const playBtn = el.querySelector('[data-control="play"]'), pad = el.querySelector('.pad'), hint = el.querySelector('.hint');
+
+    function setMode(m) {
+      mode = m;
+      ctx.takeKeys(m === 'play');
+      playBtn.textContent = m === 'play' ? '■ Stop' : '▶ Play';
+      playBtn.classList.toggle('on', m === 'play');
+      pad.classList.toggle('on', m === 'play' && ctx.coarse);
+      hint.textContent = m === 'play' ? (ctx.coarse ? 'Use the buttons below' : 'Arrows or A D to run, Space or W to jump, R to restart, Esc to stop') : '';
+      keys.left = keys.right = keys.jump = false;
+      if (m === 'play') { sim = fresh(); sim.events = []; } else { sim = null; simKey = ''; }
+    }
+    playBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (mode === 'play') return setMode('demo');
+      if (ctx.focus('play')) setMode('play'); // else the option was re-drawn in focus, and the new one starts playing
+    });
+    // touch pad: press and hold
+    for (const b of pad.querySelectorAll('button')) {
+      const k = b.dataset.control;
+      const on = (v) => (e) => { e.preventDefault(); e.stopPropagation(); keys[k] = v; b.classList.toggle('down', v); };
+      b.addEventListener('pointerdown', on(true)); b.addEventListener('pointerup', on(false));
+      b.addEventListener('pointercancel', on(false)); b.addEventListener('pointerleave', on(false));
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+    const KEYMAP = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ' ': 'jump', ArrowUp: 'jump', w: 'jump', W: 'jump', z: 'jump', Z: 'jump' };
+    const onKey = (down) => (e) => {
+      if (mode !== 'play' || !ctx.active() || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+      if (down && e.key === 'Escape') return setMode('demo');
+      if (down && (e.key === 'r' || e.key === 'R')) { sim = fresh(); return; }
+      const k = KEYMAP[e.key];
+      if (!k) return;
+      e.preventDefault(); keys[k] = down;
+    };
+    const kd = onKey(true), ku = onKey(false);
+    addEventListener('keydown', kd); addEventListener('keyup', ku);
+
+    function frame() {
+      raf = requestAnimationFrame(frame);
+      const now = performance.now(), wall = Math.min(0.1, (now - last) / 1000); last = now;
+      if (mode === 'play' && !ctx.active()) setMode('demo');
+      const level = solids(el);
+      if (mode === 'play') {
+        if (ctx.playing) {
+          const n0 = sim.events.length;
+          for (acc += wall * ctx.speed; acc >= DT; acc -= DT) step(sim, t, keys, level); // slow motion works here too
+          if (ctx.sound()) for (const e of sim.events.slice(n0)) sfx(t, e.kind);
+          if (sim.fell) sim = fresh();
+        }
+      } else {
+        // replay the demo up to the shared time, continuing from the last frame when time moved forward
+        const time = ctx.time(), key = JSON.stringify(level) + JSON.stringify(t);
+        if (!sim || key !== simKey || time < sim.t - DT) { sim = fresh(); simKey = key; }
+        const n0 = sim.events.length;
+        while (sim.t + DT <= time && !sim.fell) step(sim, t, demoInput(sim, level, t), level);
+        if (ctx.sound() && time > prevT) for (const e of sim.events.slice(n0)) if (e.t > prevT) sfx(t, e.kind);
+        prevT = time;
+      }
+      draw(sim, level);
+    }
+
+    function draw(s, level) {
+      g.clearRect(0, 0, 960, 540);
+      if (t.trail && s.trail.length > 3) {
+        g.save(); g.setLineDash([2, 7]); g.lineCap = 'round'; g.strokeStyle = t['player-color']; g.globalAlpha = 0.75; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(s.trail[0], s.trail[1] - PH / 2);
+        for (let i = 2; i < s.trail.length; i += 2) g.lineTo(s.trail[i], s.trail[i + 1] - PH / 2);
+        g.stroke(); g.restore();
+      }
+      // landing dust, from the time since landing
+      const since = s.t - s.landAt;
+      if (t.dust && since < 0.35) {
+        for (let i = 0; i < 8; i++) {
+          const side = i < 4 ? -1 : 1, k = since / 0.35, sp = 30 + (i % 4) * 18;
+          g.beginPath(); g.arc(s.x + side * (8 + sp * k), s.y - 4 - 10 * k * (1 + (i % 2)), 4 + 7 * k, 0, Math.PI * 2);
+          g.fillStyle = `rgba(235,225,205,${(0.55 * (1 - k)).toFixed(3)})`; g.fill();
+        }
+      }
+      // the player, with squash on landing and stretch while moving up or down
+      const sq = t.squash, land = since < 0.12 ? Math.sin((since / 0.12) * Math.PI) : 0;
+      const stretch = s.ground ? -land * sq : Math.min(1, Math.abs(s.vy) / 900) * sq;
+      const w = PW * (1 - stretch * 0.6), h = PH * (1 + stretch);
+      g.fillStyle = t['player-color']; g.strokeStyle = '#141820'; g.lineWidth = 3;
+      g.beginPath(); g.roundRect ? g.roundRect(s.x - w / 2, s.y - h, w, h, 6) : g.rect(s.x - w / 2, s.y - h, w, h); g.fill(); g.stroke();
+      g.fillStyle = '#141820'; g.fillRect(s.x + s.face * w * 0.12 - 2, s.y - h * 0.72, 4, 6);
+      if (s.fell) { g.font = '700 22px system-ui,sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText('fell in the gap', Math.min(880, Math.max(80, s.x)), 500); }
+      // stats
+      if (statJump) statJump.textContent = s.stat ? `${s.stat.high} px high, ${s.stat.air.toFixed(2)} s in the air, ${s.stat.long} px long` : 'no jump yet';
+      if (statRun) statRun.textContent = `${mode === 'play' ? 'You are playing' : 'Replaying the same inputs'} · speed ${Math.round(Math.abs(s.vx))} px/s`;
+    }
+
+    if (ctx.resumed === 'play') setMode('play');
+    el.__jump = { get sim() { return sim; }, get mode() { return mode; }, frame }; // read by the tests
+    window.ReviewKit.audio();
+    raf = requestAnimationFrame(frame);
+    return {
+      update(next) { t = next; simKey = ''; },
+      replay() { sim = null; prevT = 0; },
+      destroy() { cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); ctx.takeKeys(false); cv.remove(); },
+    };
+  });
+})();
+</script>
+</body>
+</html>

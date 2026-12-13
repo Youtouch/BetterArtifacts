@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combat HUD review</title>
+<meta name="claude:search" content="A review page for a game's combat HUD: the current layout next to three redesign proposals, drawn over a dusk battle scene. You switch between them, compare side by side, tweak colors, sizes and fonts, drag parts of the HUD around, draw circles, arrows and pins on it, rate each one and send the feedback back to the AI agent. Like a design review board or a Figma prototype for game UI.">
+<style>
+/* Shared HUD pieces. Every value that the reviewer may tweak is a token: var(--name). */
+.rk-screen{font-family:var(--font);color:var(--text)}
+.hud{position:absolute;inset:0;font-size:calc(18px * var(--hud-scale));line-height:1.2}
+.hud>*{position:absolute}
+.pnl{background:var(--panel);border:var(--border) solid var(--frame);border-radius:var(--radius);backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur))}
+.bar{position:relative;height:.85em;background:#0008;border-radius:calc(var(--radius) / 3);overflow:hidden;border:calc(var(--border) / 2) solid var(--frame)}
+.bar i{display:block;height:100%;width:var(--v);background:var(--c,var(--health));box-shadow:inset 0 -.25em 0 #0003}
+.bar b{display:none;position:absolute;inset:0;font-size:.7em;line-height:1.25;text-align:center;font-weight:700;text-shadow:0 1px 2px #000}
+.is-labels .bar b{display:block}
+.bar.st i{--c:var(--stamina)}
+.bar.xpb i{--c:var(--accent)}
+.bar.en i{--c:#c63c35}
+.portrait{width:4.6em;height:4.6em;border-radius:50%;border:var(--border) solid var(--accent);background:radial-gradient(circle at 50% 38%,#f0c9a0 0 22%,transparent 23%),radial-gradient(circle at 50% 95%,#6d3b2a 0 45%,transparent 46%),linear-gradient(#3b4a66,#1b2333);position:relative;flex:none}
+.portrait em{position:absolute;right:-.3em;bottom:-.2em;font:700 .7em/1 var(--font);font-style:normal;background:var(--accent);color:#111;border-radius:99px;padding:.25em .45em}
+.slot{width:3.3em;height:3.3em;border-radius:calc(var(--radius) * .8);background:var(--panel);border:var(--border) solid var(--frame);display:grid;place-items:center;position:relative;flex:none}
+.slot svg{width:1.8em;height:1.8em;color:var(--accent)}
+.slot kbd{position:absolute;left:.3em;top:.2em;font:700 .62em/1 var(--font);color:var(--text);opacity:.85}
+.slot[data-cd]::after{content:attr(data-cd);position:absolute;inset:0;display:grid;place-items:center;background:#000a;border-radius:inherit;font-weight:700;font-size:1.05em}
+.slot.ult{width:4.4em;height:4.4em;border-color:var(--accent);box-shadow:0 0 1.2em color-mix(in srgb,var(--accent) 45%,transparent)}
+.slot.ult svg{width:2.4em;height:2.4em}
+.slot.pot svg{color:var(--health)}.slot.pot.blue svg{color:var(--stamina)}
+.slot sup{position:absolute;right:.3em;bottom:.2em;font-size:.62em;font-weight:700}
+.row{display:flex;gap:.35em;align-items:center}
+.col{display:flex;flex-direction:column;gap:.35em}
+.buff{width:1.9em;height:1.9em;border-radius:calc(var(--radius) * .5);display:grid;place-items:center;background:var(--panel);border:1px solid var(--frame);position:relative}
+.buff svg{width:1.2em;height:1.2em;color:var(--accent)}
+.buff.bad svg{color:#b96cff}
+.buff small{position:absolute;bottom:-1.15em;font-size:.55em;opacity:.85}
+.map{width:12em;height:12em;overflow:hidden;position:relative;padding:0}
+.map svg{width:100%;height:100%;display:block}
+.round{border-radius:50%}
+.quest h5{margin:0 0 .25em;font-size:.8em;color:var(--accent);font-weight:700}
+.quest p{margin:.1em 0;font-size:.72em;opacity:.92}
+.quest p::before{content:"";display:inline-block;width:.5em;height:.5em;border:1px solid currentColor;margin-right:.4em;vertical-align:.05em}
+.quest p.done{opacity:.55;text-decoration:line-through}
+.cur{display:flex;gap:.8em;font-size:.8em;font-weight:700;padding:.35em .8em}
+.cur span{display:flex;gap:.3em;align-items:center}
+.cur i{width:.8em;height:.8em;border-radius:50%;background:var(--accent);display:inline-block}
+.cur i.gem{background:#8ad7ff;border-radius:2px;transform:rotate(45deg)}
+.target{width:22em;padding:.4em .7em;text-align:center}
+.target b{font-size:.85em}.target small{opacity:.75;font-size:.65em;margin-left:.4em}
+.target .bar{margin-top:.3em;height:.6em}
+.chat{width:22em;padding:.5em .7em;font-size:.7em;line-height:1.45}
+.chat p{margin:0}.chat b{color:var(--accent)}.chat i{color:#8ad7ff;font-style:normal}
+.vit .name{font-size:.78em;font-weight:700;margin-bottom:.1em}
+</style>
+</head>
+<body>
+<!-- Icon sprite used by every option -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sword" viewBox="0 0 24 24"><path d="M14.5 3H21v6.5L10 20.5 7 21l-.5-.5L3 17l3.5-3.5L14.5 3zM5 15l4 4M3 21l3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.8 7-6.8 0-4-3-6-4-10-2 2-2.5 4-2.5 5.5C11 9 9.5 7.2 9.5 5 6.5 8 5 11.3 5 15.2 5 19.2 8 22 12 22z" fill="currentColor"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></symbol>
+  <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z" fill="currentColor"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="currentColor"/><circle cx="12" cy="12" r="3" fill="#000"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 2h6M10 2v6L4.5 18A2.5 2.5 0 0 0 6.7 22h10.6a2.5 2.5 0 0 0 2.2-4L14 8V2" fill="currentColor" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 2C7 2 4 5.5 4 10c0 2.6 1.2 4.4 3 5.5V19h10v-3.5c1.8-1.1 3-2.9 3-5.5 0-4.5-3-8-8-8z" fill="currentColor"/><circle cx="9" cy="10.5" r="2" fill="#000"/><circle cx="15" cy="10.5" r="2" fill="#000"/></symbol>
+  <symbol id="i-minimap" viewBox="0 0 200 200">
+    <rect width="200" height="200" fill="#1c2a24"/>
+    <path d="M0 140 C40 120 60 150 100 130 S160 90 200 110 V200 H0z" fill="#22382e"/>
+    <path d="M-10 60 C30 70 50 40 90 55 S150 80 210 50" fill="none" stroke="#3d5a73" stroke-width="14"/>
+    <path d="M100 200 C100 150 80 120 110 90 S150 40 130 0" fill="none" stroke="#a08a62" stroke-width="5" stroke-dasharray="1 0"/>
+    <rect x="40" y="95" width="18" height="14" fill="#6b5a46"/><rect x="62" y="88" width="12" height="12" fill="#6b5a46"/>
+    <circle cx="150" cy="40" r="7" fill="currentColor"/><path d="M150 26v-10" stroke="currentColor" stroke-width="3"/>
+    <circle cx="70" cy="150" r="4" fill="#e5533d"/><circle cx="80" cy="160" r="4" fill="#e5533d"/>
+    <path d="M100 92l9 20-9-5-9 5z" fill="#fff"/>
+  </symbol>
+</svg>
+
+<script type="application/json" id="rk-config">
+{
+  "review": "combat-hud",
+  "round": 1,
+  "title": "Combat HUD rework",
+  "question": "How should the combat HUD be organized, and which color scheme fits the game?",
+  "stage": { "width": 1920, "height": 1080, "backdrop": "scene" },
+  "tokens": {
+    "accent":   { "type": "color", "label": "Accent", "group": "Colors" },
+    "panel":    { "type": "color", "label": "Panels", "alpha": true, "group": "Colors", "hint": "Background of HUD panels and slots" },
+    "frame":    { "type": "color", "label": "Borders", "alpha": true, "group": "Colors" },
+    "text":     { "type": "color", "label": "Text", "group": "Colors" },
+    "health":   { "type": "color", "label": "Health", "group": "Colors" },
+    "stamina":  { "type": "color", "label": "Stamina", "group": "Colors" },
+    "hud-scale":{ "type": "number", "label": "HUD size", "min": 0.6, "max": 1.5, "step": 0.05, "group": "Shape" },
+    "margin":   { "type": "px", "label": "Edge margin", "min": 0, "max": 120, "group": "Shape", "hint": "Distance from the screen edge, like a safe area" },
+    "radius":   { "type": "px", "label": "Roundness", "min": 0, "max": 28, "group": "Shape" },
+    "border":   { "type": "px", "label": "Border", "min": 0, "max": 5, "group": "Shape" },
+    "blur":     { "type": "px", "label": "Glass blur", "min": 0, "max": 24, "group": "Shape" },
+    "font":     { "type": "select", "label": "Font", "group": "Type", "options": [
+      { "value": "'Trebuchet MS', 'Segoe UI', sans-serif", "label": "Trebuchet" },
+      { "value": "'Segoe UI', system-ui, -apple-system, sans-serif", "label": "Clean sans" },
+      { "value": "Impact, 'Arial Narrow', 'Haettenschweiler', sans-serif", "label": "Condensed bold" },
+      { "value": "Georgia, 'Times New Roman', serif", "label": "Serif" },
+      { "value": "ui-monospace, Menlo, Consolas, monospace", "label": "Mono" } ] },
+    "labels":   { "type": "bool", "label": "Numbers on bars", "group": "Type" }
+  },
+  "options": [
+    { "id": "today", "label": "Today", "summary": "The HUD as it ships now: eleven elements spread along all four edges.",
+      "tokens": { "accent": "#e8b64c", "panel": "#1c2433cc", "frame": "#6b7a92ff", "text": "#e9eef5", "health": "#d9443a", "stamina": "#3fa7e0",
+        "hud-scale": 1, "margin": 24, "radius": 6, "border": 2, "blur": 0, "font": "'Trebuchet MS', 'Segoe UI', sans-serif", "labels": true } },
+    { "id": "a", "label": "Focused", "summary": "Less on screen. Health, stamina and abilities sit together at the bottom center, where your eyes already are in combat. Chat folds into a button.",
+      "tokens": { "accent": "#2ee6c5", "panel": "#0b0f1466", "frame": "#ffffff22", "text": "#f4f7fa", "health": "#ff5a5f", "stamina": "#2ee6c5",
+        "hud-scale": 0.9, "margin": 48, "radius": 14, "border": 1, "blur": 8, "font": "'Segoe UI', system-ui, -apple-system, sans-serif", "labels": false } },
+    { "id": "b", "label": "Arcade", "summary": "Big, loud and readable from the couch: thick outlines, large key hints and a segmented health bar for controller play.",
+      "tokens": { "accent": "#ffb21c", "panel": "#14101fe6", "frame": "#000000ff", "text": "#ffffff", "health": "#ff3d57", "stamina": "#34d1ff",
+        "hud-scale": 1.1, "margin": 28, "radius": 4, "border": 4, "font": "Impact, 'Arial Narrow', 'Haettenschweiler', sans-serif" } },
+    { "id": "c", "label": "Corners", "summary": "Three clusters: you at bottom left, your abilities at bottom right, the world at top right. The middle of the screen stays clear for the fight.",
+      "tokens": { "accent": "#ff9d47", "panel": "#1a120cb3", "frame": "#ff9d4755", "text": "#fbefe2", "health": "#e5533d", "stamina": "#e8c46a",
+        "margin": 40, "radius": 18, "border": 1, "blur": 12, "font": "Georgia, 'Times New Roman', serif" } }
+  ]
+}
+</script>
+
+<!-- Backdrop: a stand-in for the game scene. Reviewers can drop a real screenshot on top. -->
+<template data-template="scene">
+<svg viewBox="0 0 1920 1080" width="1920" height="1080" style="display:block">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17203a"/><stop offset=".55" stop-color="#5b3a55"/><stop offset=".8" stop-color="#c8694a"/><stop offset="1" stop-color="#e79a5a"/></linearGradient>
+    <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd59a"/><stop offset=".25" stop-color="#ff9e5e" stop-opacity=".6"/><stop offset="1" stop-color="#ff9e5e" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1d22"/><stop offset="1" stop-color="#0d0a0e"/></linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <circle cx="1180" cy="610" r="420" fill="url(#sun)"/>
+  <path d="M0 640 L160 520 280 590 430 450 560 560 700 480 860 600 1000 500 1150 590 1300 470 1480 580 1640 500 1780 570 1920 520 V1080 H0z" fill="#3a2639" opacity=".9"/>
+  <path d="M0 720 L200 640 380 700 520 630 760 720 980 650 1200 730 1420 660 1640 720 1920 650 V1080 H0z" fill="#291a28"/>
+  <path d="M0 800 C400 760 700 820 1000 790 S1600 760 1920 800 V1080 H0z" fill="url(#ground)"/>
+  <g fill="#120c10">
+    <path d="M300 800 v-230 h40 v-30 h30 v30 h40 v230 h-30 v-160 a25 25 0 0 0 -50 0 v160z"/>
+    <path d="M1580 790 l20 -260 l14 0 l10 -40 l10 40 l14 0 l20 260z"/>
+  </g>
+  <g transform="translate(860 640)">
+    <ellipse cx="80" cy="330" rx="140" ry="22" fill="#000" opacity=".5"/>
+    <path d="M40 330 l14 -130 -24 -10 10 -100 c4 -40 30 -60 50 -60 s46 20 50 60 l10 100 -24 10 14 130 -30 0 -10 -110 h-20 l-10 110z" fill="#0b0809"/>
+    <circle cx="80" cy="5" r="30" fill="#0b0809"/>
+    <path d="M140 110 l120 -150" stroke="#cfd6e0" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(1270 560)">
+    <path d="M0 300 c-20 -120 0 -220 70 -260 c70 40 90 140 70 260z" fill="#0e080b"/>
+    <path d="M10 120 l-60 60 M130 120 l60 50" stroke="#0e080b" stroke-width="26" stroke-linecap="round"/>
+    <circle cx="52" cy="80" r="6" fill="#ff6a3d"/><circle cx="88" cy="80" r="6" fill="#ff6a3d"/>
+  </g>
+  <g fill="#ffb36b" opacity=".8"><circle cx="1200" cy="520" r="3"/><circle cx="1330" cy="470" r="2"/><circle cx="1010" cy="560" r="2.5"/><circle cx="1420" cy="600" r="2"/><circle cx="930" cy="480" r="2"/></g>
+</svg>
+</template>
+
+<!-- TODAY -->
+<template data-template="today">
+<div class="hud">
+  <div class="row vit" data-part="vitals" data-label="Portrait and bars" style="left:var(--margin);top:var(--margin);gap:.6em;align-items:flex-start">
+    <div class="portrait" data-part="portrait"><em>34</em></div>
+    <div class="col" style="width:16em;padding-top:.3em">
+      <div class="name">Kaela</div>
+      <div class="bar" data-part="health" style="--v:72%"><i></i><b>720 / 1000</b></div>
+      <div class="bar st" data-part="stamina" style="--v:55%"><i></i><b>55 / 100</b></div>
+    </div>
+  </div>
+  <div class="row" data-part="buffs" style="left:calc(var(--margin) + 5.2em);top:calc(var(--margin) + 4.4em)">
+    <div class="buff"><svg><use href="#i-shield"/></svg><small>12s</small></div>
+    <div class="buff"><svg><use href="#i-bolt"/></svg><small>40s</small></div>
+    <div class="buff bad"><svg><use href="#i-skull"/></svg><small>5s</small></div>
+  </div>
+  <div class="pnl cur" data-part="currency" style="left:50%;translate:-50%;top:var(--margin)"><span><i></i>12,480</span><span><i class="gem"></i>36</span></div>
+  <div class="pnl target" data-part="target" data-label="Enemy frame" style="left:50%;margin-left:-11em;top:calc(var(--margin) + 2.6em)"><b>Ashen Warden</b><small>Lv 36 Elite</small><div class="bar en" style="--v:64%"><i></i><b>64%</b></div></div>
+  <div class="pnl map" data-part="minimap" style="right:var(--margin);top:var(--margin);color:var(--accent)"><svg><use href="#i-minimap"/></svg></div>
+  <div class="pnl quest" data-part="quest" data-label="Quest tracker" style="right:var(--margin);top:calc(var(--margin) + 12.8em);width:15em;padding:.6em .8em">
+    <h5>Embers of the Reach</h5><p class="done">Reach the old watchtower</p><p>Defeat the Ashen Warden</p><p>Collect cinder shards 3/8</p>
+    <h5 style="margin-top:.5em">A Smith's Favor</h5><p>Bring iron ore 2/5</p>
+    <h5 style="margin-top:.5em">Lost in the Dunes</h5><p>Find the missing scout</p>
+  </div>
+  <div class="pnl chat" data-part="chat" style="left:var(--margin);bottom:calc(var(--margin) + 1.2em)">
+    <p><b>[Guild] Rhun:</b> anyone up for the Warden?</p><p><b>[Party] Mira:</b> on my way</p><p><i>You received: Cinder Shard</i></p><p><b>[Trade] Olm:</b> WTS iron ore 5g each</p>
+  </div>
+  <div class="row" data-part="hotbar" data-label="Ability bar" style="left:50%;translate:-50%;bottom:calc(var(--margin) + 1.2em);gap:.25em">
+    <div class="slot"><kbd>1</kbd><svg><use href="#i-sword"/></svg></div>
+    <div class="slot" data-cd="3"><kbd>2</kbd><svg><use href="#i-flame"/></svg></div>
+    <div class="slot"><kbd>3</kbd><svg><use href="#i-shield"/></svg></div>
+    <div class="slot"><kbd>4</kbd><svg><use href="#i-bolt"/></svg></div>
+    <div class="slot"><kbd>5</kbd><svg><use href="#i-wind"/></svg></div>
+    <div class="slot"><kbd>6</kbd><svg><use href="#i-eye"/></svg></div>
+    <div class="slot"><kbd>7</kbd></div>
+    <div class="slot"><kbd>8</kbd></div>
+    <div class="slot"><kbd>9</kbd></div>
+    <div class="slot ult"><kbd>R</kbd><svg><use href="#i-star"/></svg></div>
+  </div>
+  <div class="row" data-part="potions" style="right:calc(var(--margin) + 2em);bottom:calc(var(--margin) + 1.2em);gap:.25em">
+    <div class="slot pot"><kbd>Q</kbd><svg><use href="#i-flask"/></svg><sup>4</sup></div>
+    <div class="slot pot blue"><kbd>E</kbd><svg><use href="#i-flask"/></svg><sup>2</sup></div>
+  </div>
+  <div class="bar xpb" data-part="xp" data-label="XP bar" style="left:var(--margin);right:var(--margin);bottom:calc(var(--margin) / 2);height:.55em;--v:38%"><i></i><b>XP 38%</b></div>
+</div>
+</template>
+
+<!-- A: FOCUSED -->
+<template data-template="a">
+<div class="hud">
+  <div class="pnl map round" data-part="minimap" style="right:var(--margin);top:var(--margin);width:9.5em;height:9.5em;color:var(--accent)"><svg><use href="#i-minimap"/></svg></div>
+  <div class="quest" data-part="quest" data-label="Quest tracker" style="right:var(--margin);top:calc(var(--margin) + 10.2em);width:13em;text-align:right;text-shadow:0 1px 3px #000">
+    <h5>Embers of the Reach</h5><p>Defeat the Ashen Warden</p>
+  </div>
+  <div class="cur" data-part="currency" style="right:calc(var(--margin) + 10em);top:var(--margin);text-shadow:0 1px 3px #000"><span><i></i>12,480</span></div>
+  <div class="target" data-part="target" data-label="Enemy frame" style="left:50%;translate:-50%;top:var(--margin);width:18em;text-shadow:0 1px 3px #000"><b>Ashen Warden</b><small>Lv 36</small><div class="bar en" style="--v:64%"><i></i></div></div>
+  <div class="col" data-part="vitals" data-label="Bars and abilities" style="left:50%;translate:-50%;bottom:var(--margin);align-items:center;gap:.5em">
+    <div class="row" data-part="buffs" style="gap:.3em;align-self:flex-start">
+      <div class="buff"><svg><use href="#i-shield"/></svg></div><div class="buff"><svg><use href="#i-bolt"/></svg></div><div class="buff bad"><svg><use href="#i-skull"/></svg></div>
+    </div>
+    <div class="col" style="width:24em;gap:.25em">
+      <div class="bar" data-part="health" style="--v:72%;height:.6em"><i></i><b>720</b></div>
+      <div class="bar st" data-part="stamina" style="--v:55%;height:.4em"><i></i><b>55</b></div>
+    </div>
+    <div class="row" style="gap:.3em">
+      <div class="slot pot" data-part="potions"><kbd>Q</kbd><svg><use href="#i-flask"/></svg><sup>4</sup></div>
+      <div class="pnl row" data-part="hotbar" data-label="Ability bar" style="gap:.3em;padding:.3em">
+        <div class="slot"><kbd>1</kbd><svg><use href="#i-sword"/></svg></div>
+        <div class="slot" data-cd="3"><kbd>2</kbd><svg><use href="#i-flame"/></svg></div>
+        <div class="slot"><kbd>3</kbd><svg><use href="#i-shield"/></svg></div>
+        <div class="slot"><kbd>4</kbd><svg><use href="#i-bolt"/></svg></div>
+        <div class="slot ult"><kbd>R</kbd><svg><use href="#i-star"/></svg></div>
+      </div>
+    </div>
+  </div>
+  <div class="pnl row" data-part="chat" style="left:var(--margin);bottom:var(--margin);padding:.45em .7em;font-size:.7em;gap:.4em"><b style="color:var(--accent)">Chat</b><span>2 new</span></div>
+  <div class="bar xpb" data-part="xp" data-label="XP bar" style="left:0;right:0;bottom:0;height:.25em;border:0;border-radius:0;--v:38%"><i></i></div>
+</div>
+</template>
+
+<!-- B: ARCADE -->
+<template data-template="b">
+<div class="hud">
+  <div class="row vit" data-part="vitals" data-label="Portrait and bars" style="left:var(--margin);top:var(--margin);gap:.7em;align-items:center">
+    <div class="portrait" data-part="portrait" style="width:6.4em;height:6.4em;border-radius:0;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);border-width:0;outline:var(--border) solid var(--accent)"><em style="right:1.2em;bottom:.3em">34</em></div>
+    <div class="col" style="width:20em;gap:.35em">
+      <div class="name" style="font-size:1em;text-transform:uppercase;letter-spacing:.04em">Kaela</div>
+      <div class="bar" data-part="health" style="--v:72%;height:1.5em;background:repeating-linear-gradient(90deg,#0009 0 9.6%,#000 9.6% 10%)"><i style="background:repeating-linear-gradient(90deg,var(--health) 0 9.6%,transparent 9.6% 10%)"></i><b style="font-size:.9em;line-height:1.6">720 / 1000</b></div>
+      <div class="bar st" data-part="stamina" style="--v:55%;height:.8em"><i></i></div>
+      <div class="row" data-part="buffs" style="gap:.3em;margin-top:.3em">
+        <div class="buff"><svg><use href="#i-shield"/></svg></div><div class="buff"><svg><use href="#i-bolt"/></svg></div><div class="buff bad"><svg><use href="#i-skull"/></svg></div>
+      </div>
+    </div>
+  </div>
+  <div class="pnl cur" data-part="currency" style="left:50%;translate:-50%;top:var(--margin);font-size:1em;padding:.4em 1em;border-radius:99px"><span><i></i>12,480</span><span><i class="gem"></i>36</span></div>
+  <div class="pnl target" data-part="target" data-label="Enemy frame" style="left:50%;translate:-50%;top:calc(var(--margin) + 2.8em);text-transform:uppercase"><b>Ashen Warden</b><small>Lv 36</small><div class="bar en" style="--v:64%;height:.9em"><i></i><b>64%</b></div></div>
+  <div class="pnl map" data-part="minimap" style="right:var(--margin);top:var(--margin);width:11em;height:11em;color:var(--accent);outline:3px solid var(--accent);outline-offset:-.5em"><svg><use href="#i-minimap"/></svg></div>
+  <div class="pnl quest" data-part="quest" data-label="Quest tracker" style="right:var(--margin);top:calc(var(--margin) + 11.8em);width:11em;padding:.6em .8em;text-transform:uppercase">
+    <h5>Embers of the Reach</h5><p>Defeat the Warden</p><p>Shards 3/8</p>
+  </div>
+  <div class="bar xpb" data-part="xp" data-label="XP bar" style="left:50%;translate:-50%;bottom:calc(var(--margin) + 5.4em);width:30em;height:.7em;--v:38%"><i></i><b>LV 34 · 38%</b></div>
+  <div class="row" data-part="hotbar" data-label="Ability bar" style="left:50%;translate:-50%;bottom:var(--margin);gap:.45em">
+    <div class="slot" style="width:4em;height:4em"><kbd>LB</kbd><svg><use href="#i-sword"/></svg></div>
+    <div class="slot" data-cd="3" style="width:4em;height:4em"><kbd>Y</kbd><svg><use href="#i-flame"/></svg></div>
+    <div class="slot ult" style="width:5.2em;height:5.2em"><kbd>RT</kbd><svg><use href="#i-star"/></svg></div>
+    <div class="slot" style="width:4em;height:4em"><kbd>X</kbd><svg><use href="#i-shield"/></svg></div>
+    <div class="slot" style="width:4em;height:4em"><kbd>RB</kbd><svg><use href="#i-bolt"/></svg></div>
+  </div>
+  <div class="row" data-part="potions" style="left:var(--margin);bottom:var(--margin);gap:.4em">
+    <div class="slot pot" style="width:4em;height:4em"><kbd>◀</kbd><svg><use href="#i-flask"/></svg><sup>4</sup></div>
+    <div class="slot pot blue" style="width:4em;height:4em"><kbd>▶</kbd><svg><use href="#i-flask"/></svg><sup>2</sup></div>
+  </div>
+</div>
+</template>
+
+<!-- C: CORNERS -->
+<template data-template="c">
+<div class="hud">
+  <div class="col" data-part="world" data-label="Map, quest and money" style="right:var(--margin);top:var(--margin);align-items:flex-end;gap:.5em">
+    <div class="pnl map round" data-part="minimap" style="width:10.5em;height:10.5em;color:var(--accent)"><svg><use href="#i-minimap"/></svg></div>
+    <div class="cur" data-part="currency" style="padding:0;text-shadow:0 1px 3px #000"><span><i></i>12,480</span><span><i class="gem"></i>36</span></div>
+    <div class="pnl quest" data-part="quest" data-label="Quest tracker" style="width:14em;padding:.6em .8em">
+      <h5>Embers of the Reach</h5><p>Defeat the Ashen Warden</p><p>Collect cinder shards 3/8</p>
+    </div>
+  </div>
+  <div class="target" data-part="target" data-label="Enemy frame" style="left:50%;translate:-50%;top:var(--margin);text-shadow:0 1px 3px #000"><b>Ashen Warden</b><small>Lv 36 Elite</small><div class="bar en" style="--v:64%"><i></i><b>64%</b></div></div>
+  <div class="col" data-part="vitals" data-label="You: portrait, bars, buffs" style="left:var(--margin);bottom:var(--margin);gap:.5em">
+    <div class="row" data-part="buffs" style="gap:.3em;margin-left:5.6em">
+      <div class="buff"><svg><use href="#i-shield"/></svg><small>12s</small></div><div class="buff"><svg><use href="#i-bolt"/></svg><small>40s</small></div><div class="buff bad"><svg><use href="#i-skull"/></svg><small>5s</small></div>
+    </div>
+    <div class="pnl row" style="padding:.6em .8em;gap:.8em;margin-top:.6em">
+      <div class="portrait" data-part="portrait" style="width:4.4em;height:4.4em"><em>34</em></div>
+      <div class="col" style="width:15em;gap:.3em">
+        <div class="name">Kaela</div>
+        <div class="bar" data-part="health" style="--v:72%;height:1em"><i></i><b>720 / 1000</b></div>
+        <div class="bar st" data-part="stamina" style="--v:55%;height:.55em"><i></i></div>
+        <div class="bar xpb" data-part="xp" data-label="XP bar" style="--v:38%;height:.3em;border:0"><i></i></div>
+      </div>
+      <div class="col" data-part="potions" style="gap:.3em">
+        <div class="slot pot" style="width:2.4em;height:2.4em"><svg><use href="#i-flask"/></svg><sup>4</sup></div>
+        <div class="slot pot blue" style="width:2.4em;height:2.4em"><svg><use href="#i-flask"/></svg><sup>2</sup></div>
+      </div>
+    </div>
+  </div>
+  <div class="row" data-part="hotbar" data-label="Ability bar" style="right:var(--margin);bottom:var(--margin);align-items:flex-end;gap:.5em">
+    <div class="col" style="gap:.3em">
+      <div class="row" style="gap:.3em"><div class="slot"><kbd>1</kbd><svg><use href="#i-sword"/></svg></div><div class="slot" data-cd="3"><kbd>2</kbd><svg><use href="#i-flame"/></svg></div><div class="slot"><kbd>3</kbd><svg><use href="#i-shield"/></svg></div></div>
+      <div class="row" style="gap:.3em"><div class="slot"><kbd>4</kbd><svg><use href="#i-bolt"/></svg></div><div class="slot"><kbd>5</kbd><svg><use href="#i-wind"/></svg></div><div class="slot"><kbd>6</kbd><svg><use href="#i-eye"/></svg></div></div>
+    </div>
+    <div class="slot ult" style="width:5.4em;height:5.4em;border-radius:50%"><kbd style="left:50%;translate:-50%">R</kbd><svg><use href="#i-star"/></svg></div>
+  </div>
+  <div class="row" data-part="chat" style="left:var(--margin);bottom:calc(var(--margin) + 10.4em);font-size:.68em;opacity:.8;flex-direction:column;align-items:flex-start;gap:.15em;text-shadow:0 1px 3px #000">
+    <span><b style="color:var(--accent)">Mira:</b> on my way</span><span><b style="color:var(--accent)">Rhun:</b> anyone up for the Warden?</span>
+  </div>
+</div>
+</template>
+
+<script src="../../kit/review-kit.js"></script>
+</body>
+</html>

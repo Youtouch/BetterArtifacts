@@ -1,0 +1,17 @@
+{
+  "name": "betterartifacts",
+  "version": "0.1.0",
+  "description": "A review kit for game dev: agents build web artifacts with today plus proposals, developers tweak, draw and send feedback back.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node tools/check.mjs",
+    "build": "node tools/build.mjs",
+    "review": "node tools/review.mjs",
+    "serve": "node tools/serve.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

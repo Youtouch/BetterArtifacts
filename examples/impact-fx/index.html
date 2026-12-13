@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sword hit effect and sound review</title>
+<meta name="claude:search" content="A review page for a game's heavy sword hit: the current spark effect and sound next to three proposals (Crunchy, Arcane, Gritty), all replaying in sync every 2.4 seconds. Sparks, flash, shockwave ring, smoke, debris, screen shake, hit-stop, slow motion, damage numbers and a synthesized impact sound are tweakable, with marks, ratings and notes sent back to the agent.">
+<style>
+/* The scene is shared by every option. Only the tokens differ. */
+.arena{position:absolute;inset:0}
+.arena canvas.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.target{position:absolute;left:520px;top:190px;width:240px;height:420px}
+.target svg{width:100%;height:100%;display:block;overflow:visible}
+.dmg{position:absolute;left:720px;top:250px;font:900 64px/1 Impact,'Arial Black',sans-serif;color:var(--number-color);
+  -webkit-text-stroke:3px #0009;paint-order:stroke;opacity:0;pointer-events:none;white-space:nowrap}
+.sound{position:absolute;left:40px;bottom:30px;width:520px;height:118px;border-radius:12px;background:#07090dcc;border:1px solid #ffffff1f;
+  color:#e8edf4;font:600 13px/1.2 system-ui,sans-serif;overflow:hidden}
+.sound header{position:absolute;left:14px;top:10px;right:14px;display:flex;gap:14px;align-items:center}
+.sound header b{font-size:14px;margin-right:auto}
+.sound header i{font-style:normal;display:flex;align-items:center;gap:5px;opacity:.85}
+.sound header i::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c)}
+.sound canvas{position:absolute;left:0;bottom:0;width:100%;height:84px}
+.caption{position:absolute;right:40px;bottom:34px;text-align:right;color:#e8edf4;font:600 14px/1.4 system-ui,sans-serif;opacity:.8}
+.caption small{display:block;font-weight:400;opacity:.8}
+</style>
+</head>
+<body>
+
+<script type="application/json" id="rk-config">
+{
+  "review": "sword-impact",
+  "loop": 2.4,
+  "moments": [{ "t": 0.39, "label": "Swing" }, { "t": 0.55, "label": "Contact" }],
+  "round": 1,
+  "title": "Heavy sword hit",
+  "question": "Which hit effect and sound make a heavy sword strike on armor feel right?",
+  "view": "grid",
+  "stage": { "width": 1280, "height": 720, "backdrop": "arena-bg" },
+  "tokens": {
+    "spark-color":  { "type": "color", "label": "Spark color", "group": "Sparks" },
+    "sparks":       { "type": "number", "label": "Count", "min": 0, "max": 300, "step": 1, "group": "Sparks" },
+    "spark-speed":  { "type": "number", "label": "Speed", "min": 100, "max": 2400, "step": 10, "group": "Sparks", "hint": "Pixels per second at launch" },
+    "spark-size":   { "type": "px", "label": "Thickness", "min": 1, "max": 12, "step": 0.5, "group": "Sparks" },
+    "spark-life":   { "type": "number", "label": "Life (s)", "min": 0.1, "max": 2, "step": 0.05, "group": "Sparks" },
+    "spread":       { "type": "number", "label": "Spread (deg)", "min": 10, "max": 360, "step": 5, "group": "Sparks" },
+    "gravity":      { "type": "number", "label": "Gravity", "min": 0, "max": 4000, "step": 50, "group": "Sparks" },
+    "core-color":   { "type": "color", "label": "Flash color", "group": "Impact" },
+    "flash":        { "type": "number", "label": "Flash", "min": 0, "max": 1, "step": 0.05, "group": "Impact" },
+    "glow":         { "type": "number", "label": "Glow", "min": 0, "max": 1, "step": 0.05, "group": "Impact" },
+    "ring":         { "type": "bool", "label": "Shockwave ring", "group": "Impact" },
+    "ring-size":    { "type": "number", "label": "Ring size", "min": 40, "max": 600, "step": 10, "group": "Impact" },
+    "smoke":        { "type": "number", "label": "Smoke", "min": 0, "max": 1, "step": 0.05, "group": "Aftermath" },
+    "debris":       { "type": "number", "label": "Debris", "min": 0, "max": 60, "step": 1, "group": "Aftermath" },
+    "shake":        { "type": "number", "label": "Screen shake (px)", "min": 0, "max": 40, "step": 1, "group": "Feel" },
+    "hitstop":      { "type": "number", "label": "Hit-stop (ms)", "min": 0, "max": 250, "step": 5, "group": "Feel", "hint": "Freeze right at contact" },
+    "slowmo":       { "type": "number", "label": "Slow motion", "min": 0.2, "max": 1, "step": 0.05, "group": "Feel", "hint": "Speed just after contact, 1 is none" },
+    "numbers":      { "type": "select", "label": "Damage number", "options": ["none", "float", "punch"], "group": "Feel" },
+    "number-color": { "type": "color", "label": "Number color", "group": "Feel" },
+    "volume":       { "type": "number", "label": "Volume", "min": 0, "max": 1, "step": 0.05, "group": "Sound" },
+    "pitch":        { "type": "number", "label": "Pitch", "min": 0.5, "max": 2, "step": 0.05, "group": "Sound" },
+    "thump":        { "type": "number", "label": "Thump (low body)", "min": 0, "max": 1, "step": 0.05, "group": "Sound" },
+    "clang":        { "type": "number", "label": "Clang (metal ring)", "min": 0, "max": 1, "step": 0.05, "group": "Sound" },
+    "ring-time":    { "type": "number", "label": "Ring time (s)", "min": 0.05, "max": 1.5, "step": 0.05, "group": "Sound" },
+    "noise":        { "type": "number", "label": "Grit (noise)", "min": 0, "max": 1, "step": 0.05, "group": "Sound" },
+    "noise-tone":   { "type": "number", "label": "Grit tone (Hz)", "min": 300, "max": 8000, "step": 50, "group": "Sound" },
+    "reverb":       { "type": "number", "label": "Room", "min": 0, "max": 1, "step": 0.05, "group": "Sound" }
+  },
+  "options": [
+    { "id": "today", "label": "Today", "template": "fx",
+      "summary": "What ships now: a small puff of yellow sparks and a thin tick. Nothing tells you the hit landed hard.",
+      "tokens": { "spark-color": "#ffd34d", "sparks": 28, "spark-speed": 520, "spark-size": 2, "spark-life": 0.35, "spread": 120, "gravity": 900,
+        "core-color": "#fff6c8", "flash": 0.25, "glow": 0.2, "ring": false, "ring-size": 120, "smoke": 0, "debris": 0,
+        "shake": 0, "hitstop": 0, "slowmo": 1, "numbers": "float", "number-color": "#ffffff",
+        "volume": 0.6, "pitch": 1.3, "thump": 0.15, "clang": 0.35, "ring-time": 0.2, "noise": 0.3, "noise-tone": 4000, "reverb": 0 } },
+    { "id": "a", "label": "Crunchy",
+      "template": "fx",
+      "summary": "Weight first: a 90 ms freeze at contact, a hard shake, a white-hot flash and a low thump. Short and punchy, so it stays readable in a crowd.",
+      "tokens": { "spark-color": "#ffae3d", "sparks": 140, "spark-speed": 1500, "spark-size": 3, "spark-life": 0.3, "spread": 80, "gravity": 1800,
+        "core-color": "#ffffff", "flash": 0.9, "glow": 0.45, "ring": true, "ring-size": 180, "smoke": 0.2, "debris": 6,
+        "shake": 18, "hitstop": 90, "numbers": "punch", "number-color": "#ffe14a",
+        "volume": 0.8, "pitch": 0.85, "thump": 0.9, "clang": 0.5, "ring-time": 0.35, "noise": 0.6, "noise-tone": 2600, "reverb": 0.15 } },
+    { "id": "b", "label": "Arcane",
+      "template": "fx",
+      "summary": "The blade is enchanted: cyan sparks that hang in a short slow motion, a wide violet ring and a bright, ringing chime.",
+      "tokens": { "spark-color": "#6ff0ff", "sparks": 110, "spark-speed": 900, "spark-size": 2.5, "spark-life": 0.9, "spread": 360, "gravity": 150,
+        "core-color": "#c9a6ff", "flash": 0.6, "glow": 0.9, "ring": true, "ring-size": 420, "shake": 6, "hitstop": 30, "slowmo": 0.35, "number-color": "#d9c2ff",
+        "volume": 0.7, "pitch": 1.4, "thump": 0.3, "clang": 0.85, "ring-time": 1.1, "noise": 0.15, "noise-tone": 6000, "reverb": 0.6 } },
+    { "id": "c", "label": "Gritty",
+      "template": "fx",
+      "summary": "Grounded and heavy: dull orange sparks that fall fast, chips of armor, a cloud of dust and a grinding scrape instead of a clean ring.",
+      "tokens": { "spark-color": "#ff7a1a", "sparks": 90, "spark-speed": 1100, "spark-life": 0.5, "spread": 100, "gravity": 2800,
+        "core-color": "#ffd9a8", "flash": 0.35, "glow": 0.1, "ring-size": 160, "smoke": 0.8, "debris": 24,
+        "shake": 10, "hitstop": 50, "slowmo": 0.8, "number-color": "#f2f2f2",
+        "volume": 0.75, "pitch": 0.7, "thump": 0.6, "clang": 0.25, "ring-time": 0.4, "noise": 0.9, "noise-tone": 1200, "reverb": 0.25 } }
+  ]
+}
+</script>
+
+<template data-template="arena-bg">
+  <svg viewBox="0 0 1280 720" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <radialGradient id="torch" cx="0.5" cy="0.3" r="0.7"><stop offset="0" stop-color="#5a3a22"/><stop offset="0.55" stop-color="#1d1620"/><stop offset="1" stop-color="#0b0a10"/></radialGradient>
+      <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2430"/><stop offset="1" stop-color="#0e0c12"/></linearGradient>
+    </defs>
+    <rect width="1280" height="720" fill="url(#torch)"/>
+    <g fill="#ffffff08">
+      <rect x="80" y="60" width="140" height="70"/><rect x="230" y="60" width="140" height="70"/><rect x="155" y="140" width="140" height="70"/>
+      <rect x="910" y="80" width="140" height="70"/><rect x="1060" y="80" width="140" height="70"/><rect x="985" y="160" width="140" height="70"/>
+    </g>
+    <rect y="560" width="1280" height="160" fill="url(#floor)"/>
+    <path d="M0 560H1280" stroke="#ffffff14" stroke-width="2"/>
+    <ellipse cx="640" cy="606" rx="150" ry="18" fill="#0008"/>
+  </svg>
+</template>
+
+<template data-template="fx">
+  <div class="arena" data-part="scene" data-mount="impact">
+    <div class="target" data-part="target">
+      <svg viewBox="0 0 240 420" aria-hidden="true">
+        <g fill="#4b5263" stroke="#1a1d24" stroke-width="4" stroke-linejoin="round">
+          <rect x="112" y="300" width="16" height="116" fill="#5b4532"/>
+          <path d="M60 120q60-34 120 0l-8 170q-52 22-104 0z"/>
+          <path d="M60 120 30 140l12 90 26-10zM180 120l30 20-12 90-26-10z" fill="#3e4452"/>
+          <path d="M84 40a36 36 0 1 1 72 0v40q-36 18-72 0z" fill="#59606f"/>
+          <path d="M92 58h56" stroke-width="6"/>
+          <path d="M120 140v120M84 190h72" stroke="#2a2f3a" stroke-width="3"/>
+        </g>
+      </svg>
+    </div>
+    <div class="dmg" data-part="damage">248</div>
+    <div class="sound" data-part="sound">
+      <header><b>Sound</b><i style="--c:#ff9d47">thump</i><i style="--c:#6ff0ff">clang</i><i style="--c:#d0d4dc">grit</i></header>
+      <canvas width="1040" height="168"></canvas>
+    </div>
+    <div class="caption">Heavy strike on armor<small>Plays every 2.4 s. Click once anywhere to turn sound on.</small></div>
+  </div>
+</template>
+
+<script src="../../kit/review-kit.js"></script>
+<script>
+/* The impact effect. Every frame is computed from the page's shared clock (ctx.time()),
+   so all options stay in step, and the timeline, slow motion and frame steps work for free. */
+(function () {
+  const REAL = 2.4, HIT = 0.55, SLOW = 0.35;         // one loop in real seconds; contact; slow-motion window in game seconds
+  const HX = 668, HY = 330, FLOOR = 600;             // contact point and floor, in stage px
+
+  function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
+  function hexRGB(h) { const n = parseInt(String(h).slice(1, 7), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; }
+  const rgba = (h, a) => { const [r, g, b] = hexRGB(h); return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a))})`; };
+  const ease = (u) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
+
+  // Real seconds in one cycle, and real time to game time: freeze at contact, then slow motion, then normal.
+  function timing(t) {
+    const hs = t.hitstop / 1000, k = Math.max(0.1, t.slowmo);
+    // Every option loops on the same 2.4 s, so contact lands at the same moment in all of them.
+    const real = REAL;
+    const game = (r) => {
+      if (r < HIT) return r;
+      if (r < HIT + hs) return HIT;
+      const s = r - HIT - hs;
+      return s < SLOW / k ? HIT + s * k : HIT + SLOW + (s - SLOW / k);
+    };
+    return { real, game, hs };
+  }
+
+  /* ---- sound: a hit built from a low thump, metal partials and filtered noise ---- */
+  let irCache = null;
+  function impulse(ac) {
+    if (irCache) return irCache;
+    const len = Math.floor(ac.sampleRate * 1.4), buf = ac.createBuffer(2, len, ac.sampleRate), r = rng(7);
+    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (r() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    return (irCache = buf);
+  }
+  function playHit(t) {
+    const ac = window.ReviewKit.audio();
+    if (!ac || ac.state !== 'running') return;
+    const now = ac.currentTime + 0.01, out = ac.createGain();
+    out.gain.value = t.volume;
+    const dry = ac.createGain(), wet = ac.createGain(), conv = ac.createConvolver();
+    conv.buffer = impulse(ac); wet.gain.value = t.reverb * 0.8; dry.gain.value = 1;
+    out.connect(dry).connect(ac.destination); out.connect(conv).connect(wet).connect(ac.destination);
+    const env = (g, peak, dur) => { g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), now + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, now + dur); };
+    if (t.thump > 0) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.setValueAtTime(150 * t.pitch, now); o.frequency.exponentialRampToValueAtTime(42 * t.pitch, now + 0.25);
+      env(g, t.thump * 0.9, 0.12 + t['ring-time'] * 0.5); o.connect(g).connect(out); o.start(now); o.stop(now + 1.6);
+    }
+    if (t.clang > 0) {
+      [[1, 1], [2.76, 0.7], [5.4, 0.5], [8.93, 0.35]].forEach(([ratio, life]) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine'; o.frequency.value = 520 * t.pitch * ratio;
+        env(g, t.clang * 0.22, 0.05 + t['ring-time'] * life); o.connect(g).connect(out); o.start(now); o.stop(now + 1.6);
+      });
+    }
+    if (t.noise > 0) {
+      const len = Math.floor(ac.sampleRate * 0.6), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0), r = rng(3);
+      for (let i = 0; i < len; i++) d[i] = r() * 2 - 1;
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = buf; f.type = 'bandpass'; f.frequency.value = t['noise-tone'] * t.pitch; f.Q.value = 0.9;
+      env(g, t.noise * 0.9, 0.06 + t['ring-time'] * 0.35); s.connect(f).connect(g).connect(out); s.start(now); s.stop(now + 0.6);
+    }
+  }
+
+  // The sound strip: one envelope per layer, so a change to the sound is visible as well as audible.
+  function drawSound(cv, t, since) {
+    const c = cv.getContext('2d'), w = cv.width, h = cv.height, span = 1.2;
+    c.clearRect(0, 0, w, h);
+    c.strokeStyle = '#ffffff14'; c.lineWidth = 1;
+    for (let s = 0; s <= span; s += 0.2) { const x = (s / span) * w; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+    const layer = (color, peak, dur) => {
+      if (peak <= 0) return;
+      c.beginPath(); c.moveTo(0, h);
+      for (let x = 0; x <= w; x += 4) { const s = (x / w) * span, a = s > dur ? 0 : peak * Math.pow(0.0001 / Math.max(peak, 0.0002), s / dur); c.lineTo(x, h - a * (h - 8) * t.volume); }
+      c.lineTo(w, h); c.closePath(); c.fillStyle = color + '55'; c.fill(); c.strokeStyle = color; c.lineWidth = 2; c.stroke();
+    };
+    layer('#d0d4dc', t.noise * 0.9, 0.06 + t['ring-time'] * 0.35);
+    layer('#6ff0ff', t.clang, 0.05 + t['ring-time']);
+    layer('#ff9d47', t.thump * 0.9, 0.12 + t['ring-time'] * 0.5);
+    if (since >= 0 && since <= span) { const x = (since / span) * w; c.fillStyle = '#fff'; c.fillRect(x - 1, 0, 3, h); }
+  }
+
+  window.ReviewKit.mount('impact', (el, tokens, ctx) => {
+    let t = tokens, raf = 0, prev = 0, audition = 0;
+    const cv = document.createElement('canvas');
+    cv.className = 'fx'; cv.width = ctx.stage.width; cv.height = ctx.stage.height;
+    el.appendChild(cv);
+    const g = cv.getContext('2d');
+    const target = el.querySelector('.target'), dmg = el.querySelector('.dmg'), snd = el.querySelector('.sound canvas');
+
+    function frame() {
+      raf = requestAnimationFrame(frame);
+      const T = timing(t), rt = Math.min(ctx.time(), T.real - 0.0001);
+      // the hit sound plays when playback passes contact (also after wrapping round the loop)
+      const crossed = (prev < HIT && rt >= HIT) || (rt < prev - 0.5 && rt >= HIT);
+      if (crossed && ctx.sound()) playHit(t);
+      prev = rt;
+      draw(T.game(rt), rt, T);
+    }
+
+    function draw(gt, rt, T) {
+      const W = cv.width, H = cv.height, u = gt - HIT; // game seconds since contact
+      g.clearRect(0, 0, W, H);
+      // shake applies to the whole scene, as a camera would
+      const sh = u > 0 && u < 0.4 ? t.shake * Math.exp(-u * 9) : 0;
+      el.style.transform = sh ? `translate(${(Math.sin(u * 97) * sh).toFixed(1)}px,${(Math.cos(u * 131) * sh * 0.7).toFixed(1)}px)` : '';
+      // the swing: a bright arc that sweeps across the target just before contact
+      const sw = (gt - (HIT - 0.16)) / 0.16;
+      if (sw > 0 && (sw <= 1 || u < 0.08)) {
+        const a0 = -2.3, a1 = 0.35, head = a0 + (a1 - a0) * Math.min(1, sw), tail = Math.max(a0, head - 1.1), fade = u > 0 ? 1 - u / 0.08 : 1;
+        g.save(); g.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 6; i++) {
+          g.beginPath(); g.arc(HX - 60, HY + 120, 230, tail + (head - tail) * (i / 6), head);
+          g.strokeStyle = rgba(t['core-color'], (0.08 + i * 0.05) * fade); g.lineWidth = 4 + i * 3; g.lineCap = 'round'; g.stroke();
+        }
+        g.restore();
+      }
+      if (target) target.style.filter = u > 0 && u < 0.09 ? `brightness(${1 + t.flash * 2.5})` : '';
+      // damage number
+      if (dmg) {
+        const show = t.numbers !== 'none' && u > 0 && u < 1;
+        dmg.style.opacity = show ? String(Math.min(1, (1 - u) * 3)) : '0';
+        if (show) {
+          const s = t.numbers === 'punch' ? 1 + 0.9 * Math.exp(-u * 14) * Math.cos(u * 30) : 1;
+          dmg.style.transform = `translateY(${(-u * (t.numbers === 'punch' ? 30 : 90)).toFixed(1)}px) scale(${s.toFixed(3)})`;
+        }
+      }
+      if (snd) drawSound(snd, t, u > 0 ? rt - HIT : -1);
+      if (u <= 0) return;
+
+      g.save(); g.globalCompositeOperation = 'lighter';
+      // flash
+      if (t.flash > 0 && u < 0.16) {
+        const k = 1 - u / 0.16, R = 60 + 260 * t.flash * (1 - k * k);
+        const gr = g.createRadialGradient(HX, HY, 0, HX, HY, R);
+        gr.addColorStop(0, rgba(t['core-color'], t.flash * k)); gr.addColorStop(0.35, rgba(t['core-color'], t.flash * k * 0.4)); gr.addColorStop(1, rgba(t['core-color'], 0));
+        g.fillStyle = gr; g.fillRect(HX - R, HY - R, R * 2, R * 2);
+      }
+      // shockwave ring
+      if (t.ring && u < 0.45) {
+        const k = u / 0.45, R = t['ring-size'] * ease(k);
+        g.beginPath(); g.ellipse(HX, HY, R, R * 0.8, 0, 0, Math.PI * 2);
+        g.strokeStyle = rgba(t['core-color'], (1 - k) * 0.9); g.lineWidth = 2 + 14 * (1 - k); g.stroke();
+      }
+      // sparks: launched in a cone pointing away from the blade, with drag and gravity
+      const r = rng(11), drag = 3.2, n = Math.round(t.sparks), spread = (t.spread * Math.PI) / 180, dir = -0.55;
+      const pos = (vx, vy, s) => { const e = (1 - Math.exp(-drag * s)) / drag; return [HX + vx * e, Math.min(FLOOR, HY + vy * e + 0.5 * t.gravity * s * s)]; };
+      g.lineCap = 'round';
+      for (let i = 0; i < n; i++) {
+        const ang = dir + (r() - 0.5) * spread, sp = t['spark-speed'] * (0.35 + 0.65 * r()), life = t['spark-life'] * (0.5 + 0.5 * r());
+        if (u > life) continue;
+        const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp, a = 1 - u / life;
+        const [x1, y1] = pos(vx, vy, u), [x0, y0] = pos(vx, vy, Math.max(0, u - 0.035));
+        if (t.glow > 0) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.strokeStyle = rgba(t['spark-color'], a * t.glow * 0.25); g.lineWidth = t['spark-size'] * 5; g.stroke(); }
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.strokeStyle = rgba(t['spark-color'], a); g.lineWidth = t['spark-size']; g.stroke();
+      }
+      g.restore();
+      // smoke and debris are drawn normally, not added as light
+      if (t.smoke > 0) {
+        const r2 = rng(5);
+        for (let i = 0; i < 14; i++) {
+          const ox = (r2() - 0.5) * 120, rise = 40 + r2() * 80, life = 0.9 + r2() * 0.6;
+          if (u > life) continue;
+          const k = u / life, R = 20 + 70 * ease(k) * (0.6 + r2() * 0.6);
+          g.beginPath(); g.arc(HX + ox * (0.3 + k), HY + 30 - rise * k, R, 0, Math.PI * 2);
+          g.fillStyle = `rgba(120,112,104,${(t.smoke * 0.32 * (1 - k)).toFixed(3)})`; g.fill();
+        }
+      }
+      if (t.debris > 0) {
+        const r3 = rng(9);
+        for (let i = 0; i < Math.round(t.debris); i++) {
+          const ang = -0.9 + (r3() - 0.5) * 2.4, sp = 300 + r3() * 700, spin = (r3() - 0.5) * 30, sz = 4 + r3() * 8;
+          let x = HX + Math.cos(ang) * sp * u, y = HY + Math.sin(ang) * sp * u + 0.5 * 2200 * u * u;
+          if (y > FLOOR) y = FLOOR;
+          g.save(); g.translate(x, y); g.rotate(spin * Math.min(u, 0.6));
+          g.fillStyle = '#6b7080'; g.strokeStyle = '#1a1d24'; g.lineWidth = 1.5;
+          g.fillRect(-sz / 2, -sz / 3, sz, sz * 0.66); g.strokeRect(-sz / 2, -sz / 3, sz, sz * 0.66); g.restore();
+        }
+      }
+    }
+
+    // a sound tweak plays the sound once, so the change can be heard straight away
+    const soundKeys = ['volume', 'pitch', 'thump', 'clang', 'ring-time', 'noise', 'noise-tone', 'reverb'];
+    window.ReviewKit.audio(); // sets up sound so the first click or key turns it on
+    raf = requestAnimationFrame(frame);
+    return {
+      update(next) {
+        const changedSound = soundKeys.some((k) => next[k] !== t[k]);
+        t = next;
+        if (changedSound && ctx.sound()) { clearTimeout(audition); audition = setTimeout(() => playHit(t), 250); }
+      },
+      replay() { prev = 0; },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(audition); cv.remove(); el.style.transform = ''; },
+    };
+  });
+})();
+</script>
+</body>
+</html>

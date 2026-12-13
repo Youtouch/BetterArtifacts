@@ -1,0 +1,44 @@
+---
+name: game-review-from-engine
+description: Run a visual review from inside a Unity or Unreal project - export the values in question from the project's assets, capture Today and each proposal, write one small review.json, build and publish the review page, then write the developer's pick back into the assets. Use when you work in a game engine project and the developer has to see, hear or play options to decide (UI theme or layout, VFX, camera, feel, balance, sound) rather than read them.
+---
+
+# Review from a game engine project
+
+You are in the project; the developer wants to see options before you change assets. Keep it to these steps.
+Full guide: [docs/ENGINES.md](../../docs/ENGINES.md). Format: [format.md](../game-review-page/references/format.md),
+"Short form".
+
+1. **Question.** One sentence the developer answers. Pick the asset(s) it touches.
+0. **Unity, from cold:** follow [docs/QUICKSTART-UNITY.md](../../docs/QUICKSTART-UNITY.md). With the editor open you send
+   the bridge JSON commands through `ReviewKit/inbox/` (export, capture, apply); with it closed, batch mode.
+2. **Export the values** with the bridge, don't read the asset yourself:
+   - Unity: `engines/unity/Editor/ReviewKitBridge.cs` (copy into an `Editor` folder), select the asset or object,
+     *Tools > Review Kit > Copy Tokens From Selection*, or call `ReviewKitBridge.ExportTokens(obj)`.
+   - Unreal: `review_kit_bridge.export_tokens("/Game/…/DA_X", {"Flame.Rate": (0, 400), ...})`.
+   You get lines like `"rate": "0..400 =60 @Flame ~/Game/FX/DA_X.Flame.Rate"`. Keep the 8-30 that matter.
+   A whole particle layer can be one line: `"flame": "particles @Flame ~/Game/FX/DA_X.Flame"`.
+3. **Decide 3 proposals that differ in idea.** For each, only the values that change (often 5-12).
+4. **Show them.** Pick what fits:
+   - Captures: set each option's values, capture, put them back (`CaptureVariants` / `capture_variants`).
+     Add `"shot": "image =captures/today.png"` and each option's `"shot": "captures/a.png"`, then a panel
+     `{ "image": "{shot}" }`.
+   - Live: `particles`, `motion`, `sfx` and `table` panels draw from the values, so every slider works.
+   - Both: a capture panel beside a live one.
+5. **Write `review.json`**: `review`, `title`, `question`, `search`, `tokens`, `panels`, `options` (Today first,
+   with its `summary`). Copy the closest of `examples/unity-inventory/review.json` and
+   `examples/unreal-campfire/review.json`.
+6. **Build and check:** `node tools/review.mjs review.json dist/<review>`. Fix every error and warning.
+7. **Publish** `dist/<review>` with claude-artifacts `publish_files` (`index.html` and the captures at their
+   relative paths), then `declare_capabilities` with `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`.
+   Send the developer the link and one line per proposal. Without artifact tools, the developer opens the built
+   `index.html` and Send copies the feedback for them to paste; `tools/serve.mjs` (optional) saves it as a file.
+8. **Read the feedback** (skill `game-review-feedback`): `db_list` collection `feedback` (or the pasted text, or the local file); read `digest`.
+9. **Apply.** The `apply` block holds the pick's values with their paths. Run it through the bridge
+   (Unity inbox `{"cmd":"apply","feedback":"…"}` or *Apply Feedback From Clipboard*; Unreal `apply_feedback(json)`): one undo step, assets saved. Then handle what it
+   can't: layout moves, marks, notes. Say what you applied and what you didn't. For round 2, edit the same
+   `review.json` (`"round": 2`, `changes`, `was`, `new`).
+
+Rules: values come from the project, never invented; a proposal that needs a new field says so in its summary;
+apply nothing before the developer picks; the bridges are untested inside the engines, so the first apply goes
+on assets under source control.

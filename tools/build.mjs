@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+// Builds a review page for publishing: checks it, inlines the kit, copies local files it uses.
+// Usage: node tools/build.mjs path/to/index.html out/dir
+// Then publish out/dir with the claude-artifacts publish_files tool (index.html plus any files).
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
+import { dirname, join, resolve, relative, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { check } from './check.mjs';
+
+const [src, out] = process.argv.slice(2);
+if (!src || !out) { console.error('usage: node tools/build.mjs page.html out/dir'); process.exit(2); }
+const root = dirname(fileURLToPath(import.meta.url));
+let html = readFileSync(src, 'utf8');
+const { errors, warns, info } = check(html);
+for (const w of warns) console.log('warn: ' + w);
+if (errors.length) { for (const e of errors) console.log('error: ' + e); process.exit(1); }
+
+const kit = readFileSync(join(root, '../kit/review-kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
+let inlined = false;
+html = html.replace(/<script\s+src=["'][^"']*review-kit(?:\.min)?\.js["'][^>]*>\s*<\/script>/i, () => { inlined = true; return `<script>\n${kit}\n</script>`; });
+if (!inlined) console.log('warn: no <script src=".../review-kit.js"> tag found, nothing inlined');
+
+mkdirSync(out, { recursive: true });
+const base = dirname(resolve(src));
+const copied = [];
+for (const m of html.matchAll(/\b(?:src|href)=["']([^"'#:?]+)["']/g)) {
+  const rel = m[1];
+  if (rel.startsWith('/') || rel.includes('review-kit')) continue;
+  const from = normalize(join(base, rel));
+  if (!from.startsWith(base) || !existsSync(from)) continue;
+  const to = join(out, rel);
+  mkdirSync(dirname(to), { recursive: true });
+  copyFileSync(from, to);
+  copied.push(rel);
+}
+writeFileSync(join(out, 'index.html'), html);
+console.log(`built ${relative(process.cwd(), join(out, 'index.html'))} (${Math.round(html.length / 1024)} KB)${copied.length ? ' + ' + copied.join(', ') : ''} | review ${info.review} r${info.round}`);

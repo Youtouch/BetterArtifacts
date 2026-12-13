@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+// Serves review pages on this computer and keeps their feedback in plain files, so an agent in the game project
+// reads the developer's feedback straight from disk: no artifact, no account, no copy and paste.
+//
+// Usage: node tools/serve.mjs <pages dir> [--db <dir>] [--port 4417]
+//   <pages dir>  a folder of built pages (dist/) or one page's folder (dist/my-review)
+//   --db         where feedback and agent replies live; default ReviewKit/db in the current folder
+//
+// Then open http://localhost:4417/<review>/ . The page saves to:
+//   <db>/feedback/<review>-r<round>-local.json   the developer's feedback (status "draft" while working, "sent" on Send)
+// and shows anything the agent writes to:
+//   <db>/agent/<review>.json                      { "round": 1, "message": "...", "replies": {"a#2": "..."}, "notes": {} }
+// Only this computer can reach it (it listens on 127.0.0.1).
+import { createServer } from 'node:http';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, renameSync, readdirSync } from 'node:fs';
+import { join, resolve, extname, sep, dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4',
+};
+const DOC = /^(feedback|agent)\/[\w.-]{1,120}$/; // the only documents a page may read or write
+
+export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = console.log } = {}) {
+  root = resolve(root);
+  db = resolve(db);
+  const docFile = (p) => join(db, ...p.split('/')) + '.json';
+  const server = createServer((req, res) => {
+    const u = new URL(req.url, 'http://localhost');
+    const send = (code, body, type = 'application/json') => {
+      res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' });
+      res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+    };
+    // only pages on this computer: another site can't write here, even by pointing its own name at 127.0.0.1
+    if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '')) return send(403, { error: 'open the page as http://localhost' });
+    const origin = req.headers.origin;
+    if (origin && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)) return send(403, { error: 'other sites cannot use this server' });
+    if (u.pathname === '/__review/ping') return send(200, { reviewKit: true, db });
+    if (u.pathname === '/__review/doc') {
+      const p = u.searchParams.get('path') || '';
+      if (!DOC.test(p) || p.includes('..')) return send(400, { error: 'path must be feedback/<id> or agent/<id>' });
+      const file = docFile(p);
+      if (req.method === 'GET') return existsSync(file) ? send(200, readFileSync(file)) : send(404, { error: 'not found' });
+      if (req.method === 'PUT') {
+        let body = '';
+        req.setEncoding('utf8');
+        req.on('data', (c) => { body += c; if (body.length > 5e6) req.destroy(); });
+        req.on('end', () => {
+          let doc;
+          try { doc = JSON.parse(body); } catch { return send(400, { error: 'not JSON' }); }
+          mkdirSync(dirname(file), { recursive: true });
+          writeFileSync(file + '.tmp', JSON.stringify(doc, null, 1));
+          renameSync(file + '.tmp', file); // readers never see half a file
+          if (doc.status === 'sent') log(`feedback sent: ${file}`);
+          send(200, { ok: true });
+        });
+        return;
+      }
+      return send(405, { error: 'GET or PUT' });
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, { error: 'GET only' });
+    let file = resolve(join(root, decodeURIComponent(u.pathname)));
+    if (file !== root && !file.startsWith(root + sep)) return send(403, { error: 'outside the pages folder' });
+    if (existsSync(file) && statSync(file).isDirectory()) {
+      if (!u.pathname.endsWith('/')) { res.writeHead(301, { location: u.pathname + '/' }); return res.end(); }
+      if (existsSync(join(file, 'index.html'))) file = join(file, 'index.html');
+      else {
+        const pages = readdirSync(file).filter((d) => existsSync(join(file, d, 'index.html')));
+        return send(200, `<!DOCTYPE html><meta charset="utf-8"><title>Review pages</title><body style="font:16px system-ui;padding:24px"><h1>Review pages</h1><ul>${pages.map((d) => `<li><a href="${encodeURIComponent(d)}/">${d.replace(/[<&]/g, '')}</a></li>`).join('')}</ul>`, TYPES['.html']);
+      }
+    }
+    if (!existsSync(file)) return send(404, { error: 'not found' });
+    send(200, readFileSync(file), TYPES[extname(file).toLowerCase()] || 'application/octet-stream');
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(port, '127.0.0.1', () => ok(server));
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const args = process.argv.slice(2);
+  const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; };
+  const db = opt('--db', 'ReviewKit/db'), port = +opt('--port', 4417);
+  const root = args[0];
+  if (!root || !existsSync(root)) { console.error('Usage: node tools/serve.mjs <pages dir> [--db ReviewKit/db] [--port 4417]'); process.exit(1); }
+  startServer({ root, db, port }).then(() => {
+    const one = existsSync(join(root, 'index.html'));
+    console.log(`Review pages: http://localhost:${port}/${one ? '' : '<review>/'}`);
+    console.log(`Feedback is saved in ${resolve(db, 'feedback')}; agent replies are read from ${resolve(db, 'agent')}.`);
+  }, (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is in use: pass --port 4418, or use the server already running.` : e.message); process.exit(1); });
+}

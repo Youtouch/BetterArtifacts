@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REPLACE: what is being reviewed</title>
+<meta name="claude:search" content="REPLACE: one or two sentences on what this review page shows and which proposals it compares.">
+<style>
+/* Shared styles. Every value the reviewer may tweak is a token, read here as var(--name). */
+.rk-screen{color:var(--text);font-family:system-ui,sans-serif}
+.panel{position:absolute;background:var(--panel);border-radius:var(--radius);color:var(--text)}
+</style>
+</head>
+<body>
+
+<script type="application/json" id="rk-config">
+{
+  "review": "replace-me",
+  "round": 1,
+  "title": "REPLACE: short title",
+  "question": "REPLACE: the one question the reviewer should answer",
+  "stage": { "width": 1920, "height": 1080, "backdrop": "scene" },
+  "tokens": {
+    "text":   { "type": "color", "label": "Text", "group": "Colors" },
+    "panel":  { "type": "color", "label": "Panel", "alpha": true, "group": "Colors" },
+    "radius": { "type": "px", "label": "Corner radius", "min": 0, "max": 40, "step": 1, "group": "Shape" }
+  },
+  "options": [
+    { "id": "today", "label": "Today", "summary": "What ships now.",
+      "tokens": { "text": "#ffffff", "panel": "#000000aa", "radius": 4 } },
+    { "id": "a", "label": "REPLACE", "summary": "REPLACE: the idea in one or two sentences, and why.",
+      "tokens": { "text": "#ffffff", "panel": "#10203088", "radius": 12 } },
+    { "id": "b", "label": "REPLACE", "summary": "REPLACE",
+      "tokens": { "text": "#111111", "panel": "#ffffffcc", "radius": 0 } },
+    { "id": "c", "label": "REPLACE", "summary": "REPLACE",
+      "tokens": { "text": "#ffe9b0", "panel": "#2a1a0acc", "radius": 20 } }
+  ]
+}
+</script>
+
+<!-- Drawn behind every option. Delete "backdrop" above if you don't need it. -->
+<template data-template="scene">
+  <div style="position:absolute;inset:0;background:linear-gradient(#26324a,#0c1018)"></div>
+</template>
+
+<!-- One template per option id (or give options a shared "template"). Name every piece with data-part. -->
+<template data-template="today"><div class="panel" data-part="box" style="left:80px;top:80px;width:400px;height:200px"></div></template>
+<template data-template="a"><div class="panel" data-part="box" style="left:760px;top:840px;width:400px;height:160px"></div></template>
+<template data-template="b"><div class="panel" data-part="box" style="left:1440px;top:80px;width:400px;height:300px"></div></template>
+<template data-template="c"><div class="panel" data-part="box" style="left:80px;top:800px;width:600px;height:200px"></div></template>
+
+<script src="../../kit/review-kit.js"></script>
+<!-- Mounts (canvas effects, sound, gameplay) go in a script after the kit:
+ReviewKit.mount(name, (el, tokens, ctx) => ({ update, replay, play, pause, loop, time, destroy })). See skills/game-review-page/references/recipes.md -->
+</body>
+</html>

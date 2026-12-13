@@ -1,0 +1,38 @@
+{
+  "review": "unreal-campfire",
+  "title": "Campfire effect",
+  "question": "Which campfire should the Niagara system use at the camp? Drag any value; your pick is written back to the data asset.",
+  "search": "A live particle review of a campfire effect for an Unreal Engine project: flame, sparks and smoke previews with sliders bound to the effect's data asset, so the developer's pick can be applied in the editor.",
+  "view": "grid",
+  "loop": 6,
+  "stage": { "width": 1280, "height": 720 },
+  "columns": 3,
+  "tokens": {
+    "flame": "particles @Flame ~/Game/FX/Campfire/DA_Campfire.Flame",
+    "sparks": "particles @Sparks ~/Game/FX/Campfire/DA_Campfire.Sparks",
+    "smoke": "particles @Smoke ~/Game/FX/Campfire/DA_Campfire.Smoke",
+    "night": "color =#0d1020 @Scene :Sky"
+  },
+  "panels": [
+    { "particles": ["smoke", "flame", "sparks"], "origin": "0.5,0.85", "title": "At the camp, night", "span": 2, "rows": 2, "bg": "radial-gradient(circle at 50% 85%, #3a1d0c, var(--night) 60%)", "part": "fire" },
+    { "particles": ["flame", "sparks"], "origin": "0.5,0.9", "title": "Close up, no smoke", "bg": "#000" },
+    { "text": "{flame-rate + sparks-rate + smoke-rate} particles a second, up to {round(flame-rate * flame-life + sparks-rate * sparks-life + smoke-rate * smoke-life)} on screen", "title": "Cost", "size": 13 }
+  ],
+  "options": [
+    { "id": "today", "label": "Today", "summary": "The placeholder fire: one flame layer, no sparks, no smoke.",
+      "tokens": { "flame-rate": 70, "flame-life": 0.7, "flame-speed": 120, "flame-spread": 25, "flame-gravity": -80, "flame-jitter": 26,
+        "flame-size": 40, "flame-size-end": 6, "flame-color": "#ff9a3c", "flame-color-end": "#a3200b",
+        "sparks-rate": 0, "smoke-rate": 0, "smoke-glow": false } },
+    { "id": "a", "label": "Crackling", "summary": "Same flame with bright sparks that pop up and fall back down.",
+      "tokens": { "sparks-rate": 18, "sparks-life": 1.4, "sparks-speed": 320, "sparks-spread": 60, "sparks-gravity": 380, "sparks-drag": 0.6,
+        "sparks-size": 3, "sparks-size-end": 1, "sparks-color": "#fff2b0", "sparks-color-end": "#ff6a1a", "sparks-shape": "streak", "sparks-jitter": 30 } },
+    { "id": "b", "label": "Smouldering", "summary": "A low, dark fire under a tall smoke column: cosy, cheap on particles.",
+      "tokens": { "flame-rate": 45, "flame-speed": 70, "flame-size": 34, "flame-color": "#ff7a2a", "flame-color-end": "#5a1405",
+        "smoke-rate": 6, "smoke-life": 5, "smoke-speed": 70, "smoke-spread": 20, "smoke-gravity": -20, "smoke-drag": 0.3, "smoke-size": 40, "smoke-size-end": 160,
+        "smoke-color": "#4a4650", "smoke-color-end": "#121116", "smoke-fade": 1 } },
+    { "id": "c", "label": "Bonfire", "summary": "A big festival bonfire: tall flame, lots of sparks, light smoke. Three times today's particles.",
+      "extends": "a",
+      "tokens": { "flame-rate": 180, "flame-speed": 220, "flame-size": 60, "flame-jitter": 60, "flame-color": "#ffd27a",
+        "sparks-rate": 45, "smoke-rate": 4, "smoke-life": 4, "smoke-speed": 90, "smoke-size": 50, "smoke-size-end": 140, "smoke-color": "#5a5560", "smoke-color-end": "#15141a" } }
+  ]
+}

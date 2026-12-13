@@ -1,0 +1,2761 @@
+/*! BetterArtifacts review kit v0.1.0 | Apache-2.0 | https://github.com/youtouch/betterartifacts
+ *
+ * A review page for game dev questions. The agent writes only:
+ *   1. <script type="application/json" id="rk-config"> with tokens and options
+ *   2. one <template data-template="..."> per option (or media files)
+ *   3. optional ReviewKit.mount("name", fn) for live canvas, VFX or audio
+ * The kit adds: option tabs, side by side and grid compare, hold Space to flash
+ * the baseline, a token tweak panel, layout edits (move, scale, hide, reorder),
+ * pins, pen, circle, arrow and cross marks, ratings, a pick, notes with dictation,
+ * "my version" duplicates, Claude-made variants, and feedback that goes back to
+ * the agent through the artifact database and as a copyable text digest.
+ * Works with mouse, keyboard and touch. See skills/game-review-page for the format.
+ */
+(() => {
+'use strict';
+const VERSION = '0.6.0';
+const mounts = {};
+const RK = (window.ReviewKit = {
+  version: VERSION,
+  mount(name, factory) { mounts[name] = factory; },
+  // Seconds into the review loop: the kit's shared clock. Mounts that draw from it stay in step,
+  // and follow play, pause, restart, scrubbing, frame steps and slow motion with no extra code.
+  time: () => loopTime(),
+  playing: () => S.playing,
+  // One shared AudioContext for mounts. It starts suspended and resumes on the first click or key.
+  audio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+      const wake = () => audioCtx.state === 'suspended' && audioCtx.resume().catch(() => {});
+      addEventListener('pointerdown', wake, true);
+      addEventListener('keydown', wake, true);
+    }
+    return audioCtx;
+  },
+});
+let audioCtx = null;
+const clock = { base: 0, t0: performance.now(), pausedAt: 0, rate: 1 };
+const clockNow = () => clock.base + ((clock.pausedAt || performance.now()) - clock.t0) / 1000 * clock.rate;
+function clockSet(t) { clock.base = Math.max(0, t); clock.t0 = clock.pausedAt || performance.now(); }
+function clockPause() { if (!clock.pausedAt) clock.pausedAt = performance.now(); }
+function clockPlay() { if (clock.pausedAt) { const t = clockNow(); clock.pausedAt = 0; clockSet(t); } }
+function clockRate(r) { const t = clockNow(); clock.rate = r; clockSet(t); }
+function mediaDuration() {
+  for (const m of document.querySelectorAll('.rk-stages video,.rk-stages audio')) if (Number.isFinite(m.duration) && m.duration > 0) return m.duration;
+  return 0;
+}
+const loopLen = () => (cfg && +cfg.loop) || mediaDuration() || 0;
+function loopTime() {
+  const t = clockNow(), L = loopLen();
+  if (!L) return t;
+  return S.loop ? t % L : Math.min(t, L);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else setTimeout(boot);
+
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const r2 = (n) => Math.round(n * 100) / 100;
+const humanize = (k) => k.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+const cssEsc = (v) => (window.CSS && CSS.escape ? CSS.escape(String(v)) : String(v).replace(/["\\\]]/g, '\\$&'));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const tryLS = (f) => { try { return f(); } catch { return null; } };
+
+/*<normalize>*/
+// Short token syntax, built-in token sets and safe expressions. tools/check.mjs runs this same code.
+//   "accent": "color"                       a color
+//   "gap": "px 0..40 =12 @Layout"           px from 0 to 40, default 12, in the Layout group
+//   "fade": "ms 0..800/10 =250 :Fade time"  a number in ms (step 10), with a label
+//   "mode": "slide|fade|pop =fade"          a choice
+//   "labels": "bool =true", "title": "text =Play"
+//   "spark": "particles @Sparks"            expands to spark-rate, spark-speed, ... (see BLOCK_TOKENS)
+//   "rate": "0..400 =40 ~Assets/FX/Torch.asset#flame.rate"   ~ says where the value lives in the game, for writing it back
+const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', '%': '%', hz: 'Hz', x: '×', db: 'dB' };
+const TYPE_WORDS = ['color', 'bool', 'text', 'number', 'select', 'image'];
+const BLOCK_TOKENS = {
+  particles: {
+    rate: '0..400 =40 :Per second', burst: '0..400 =0 :Burst at start', life: 's 0.05..5/0.05 =1.2 :Lifetime',
+    speed: 'px 0..1200 =180', spread: 'deg 0..360 =40', angle: 'deg -180..180 =-90 :Direction', gravity: 'px -1500..1500/10 =200',
+    drag: '0..8/0.1 =0.8', jitter: 'px 0..300 =12 :Emitter size', size: 'px 0..200/0.5 =8 :Start size', 'size-end': 'px 0..200/0.5 =1 :End size',
+    color: 'color =#ffd166 :Start color', 'color-end': 'color =#ef476f :End color', fade: '0..1/0.05 =1 :Fade out',
+    shape: 'dot|square|streak|spark =dot', glow: 'bool =true :Additive glow',
+    start: 's 0..10/0.05 =0 :Starts at', 'emit-for': 's 0..10/0.05 =0 :Emits for (0 = always)',
+  },
+  motion: {
+    duration: 's 0.05..2/0.01 =0.35', delay: 's 0..2/0.01 =0.1', stagger: 's 0..0.4/0.01 =0.05 :Stagger',
+    ease: 'linear|ease-out|ease-in-out|back-out|elastic-out|bounce-out|snap =ease-out', from: 'up|down|left|right|scale|fade =up',
+    distance: 'px 0..800 =60', fade: 'bool =true :Fade in',
+  },
+  sfx: {
+    wave: 'square|sine|triangle|saw|noise =square', pitch: 'hz 40..3000/10 =660', 'pitch-end': 'hz 40..3000/10 =990 :Pitch at end',
+    attack: 'ms 0..300 =5', decay: 'ms 10..2000/10 =160', filter: 'hz 200..12000/100 =8000 :Brightness',
+    volume: '0..1/0.05 =0.5', at: 's -1..10/0.01 =-1 :Plays at (-1: on click only)',
+  },
+};
+const hum = (k) => k.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+function parseSpec(spec) {
+  if (spec && typeof spec === 'object') return { ...spec };
+  let src = '';
+  let s = String(spec ?? '').replace(/(^|\s)~(\S+)/, (m, a, path) => { src = path; return a; }).trim(), label = '';
+  const li = s.startsWith(':') ? 0 : s.indexOf(' :');
+  if (li >= 0) { label = s.slice(li + (s.startsWith(':') ? 1 : 2)).trim(); s = s.slice(0, li).trim(); }
+  const d = {}; let def;
+  for (const w of s.split(/\s+/).filter(Boolean)) {
+    const lw = w.toLowerCase();
+    if (w.startsWith('@')) d.group = w.slice(1).replace(/_/g, ' ');
+
+    else if (w.startsWith('=')) def = w.slice(1);
+    else if (/^-?[\d.]+\.\.-?[\d.]+(\/[\d.]+)?$/.test(w)) {
+      const [range, step] = w.split('/'); const [a, b] = range.split('..');
+      d.min = +a; d.max = +b; if (step) d.step = +step;
+    } else if (w.includes('|')) { d.type = 'select'; d.options = w.split('|'); }
+    else if (TYPE_WORDS.includes(lw)) d.type = lw;
+    else if (lw in UNIT_WORDS) { d.type = lw === 'px' ? 'px' : 'number'; if (lw !== 'px') d.unit = UNIT_WORDS[lw]; }
+  }
+  if (label) d.label = label;
+  if (src) d.src = src;
+  if (!d.type) d.type = d.min != null ? 'number' : /^#/.test(def || '') ? 'color' : /^(true|false)$/.test(def || '') ? 'bool' : 'text';
+  if (def !== undefined) d.default = d.type === 'number' || d.type === 'px' ? +def : d.type === 'bool' ? def === 'true' : d.type === 'image' ? def : def.replace(/_/g, ' ');
+  if (d.type === 'select' && d.default === undefined) d.default = d.options[0];
+  if ((d.type === 'number' || d.type === 'px') && d.default === undefined) d.default = d.min ?? 0;
+  if ((d.type === 'number' || d.type === 'px') && d.step == null && d.min != null) {
+    const span = d.max - d.min; d.step = span <= 2 ? 0.01 : span <= 20 ? 0.1 : 1;
+  }
+  return d;
+}
+// Returns { tokens: {name: def}, uses: {prefix: block} }.
+function normalizeTokens(raw) {
+  const out = {}, uses = {};
+  for (const [k, spec] of Object.entries(raw || {})) {
+    const first = typeof spec === 'string' ? spec.trim().split(/\s+/)[0] : spec && spec.block;
+    if (first && BLOCK_TOKENS[first]) {
+      const extra = typeof spec === 'string' ? parseSpec(spec.trim().slice(first.length)) : {};
+      const group = (typeof spec === 'object' && spec.group) || extra.group || hum(k), defaults = (typeof spec === 'object' && spec.defaults) || {};
+      uses[k] = first;
+      for (const [sub, sspec] of Object.entries(BLOCK_TOKENS[first])) {
+        const d = parseSpec(sspec);
+        d.group = group; d.label = d.label || hum(sub);
+        if (extra.src) d.src = `${extra.src}.${sub.replace(/-(\w)/g, (m, c) => c.toUpperCase())}`; // ~Assets/FX/Torch.asset#flame → #flame.sizeEnd
+        if (sub in defaults) d.default = defaults[sub];
+        out[`${k}-${sub}`] = d;
+      }
+    } else out[k] = parseSpec(spec);
+  }
+  return { tokens: out, uses };
+}
+// Expressions in templates and tables: token names (with their dashes), row fields, numbers, + - * / % ( ) ? : < > = ! & |,
+// and min max round floor ceil abs sqrt pow clamp lerp. Anything else is refused.
+const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil, abs: Math.abs, sqrt: Math.sqrt, pow: Math.pow,
+  clamp: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => a + (b - a) * t, fixed: (v, n) => Number(v).toFixed(n ?? 1) };
+// Panels: a whole page from config, with no HTML. Each panel is one object; the kit lays them out in a grid.
+//   { "image": "{shot}" }  { "video": "clip.mp4" }  { "particles": ["smoke", "flame"], "origin": "0.5,0.9" }
+//   { "motion": "enter", "items": ["Play", "Settings"] }  { "curve": "enter" }  { "sfx": ["hover", "confirm"] }
+//   { "table": "weapons" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
+// Any panel can add "title", "part" (its name in feedback), "span" (columns), "rows", "bg", "color", "size", "show" (an expression).
+const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+function panelsHtml(c) {
+  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'text', 'swatches', 'html'];
+  const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
+  const used = new Set();
+  const cells = c.panels.map((p, i) => {
+    const kind = kinds.find((k) => k in p) || 'html';
+    let part = String(p.part || p.title || (kind === 'html' ? 'panel' : `${kind}-${pList(p[kind])[0] ?? i + 1}`)).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '');
+    while (used.has(part)) part += '-' + (i + 1);
+    used.add(part);
+    const st = [p.span && `grid-column:span ${p.span}`, p.rows && `grid-row:span ${p.rows}`, p.bg && `background:${p.bg}`, p.color && `color:${p.color}`, p.size && `font-size:${p.size}px`].filter(Boolean).join(';');
+    let body = '';
+    if (kind === 'image') body = `<img class="rk-p-img" data-src="${pAttr(p.image)}" alt="" style="object-fit:${p.fit === 'cover' ? 'cover' : 'contain'}">`;
+    else if (kind === 'video') body = `<video class="rk-p-img" data-src="${pAttr(p.video)}" muted playsinline loop autoplay></video>`;
+    else if (kind === 'particles') body = pList(p.particles).map((u) => `<div class="rk-p-fill" data-block="particles" data-use="${pAttr(u)}" data-origin="${pAttr(p.origin || '0.5,0.5')}"></div>`).join('');
+    else if (kind === 'motion') body = `<div class="rk-p-list" data-block="motion" data-use="${pAttr(p.motion)}">${pList(p.items || ['One', 'Two', 'Three']).map((t) => `<div class="rk-p-item" data-motion>${pAttr(t)}</div>`).join('')}</div>`;
+    else if (kind === 'curve') body = `<div class="rk-p-fill" data-block="curve" data-use="${pAttr(p.curve)}"></div>`;
+    else if (kind === 'sfx') body = `<div class="rk-p-row">${pList(p.sfx).map((u) => `<div data-block="sfx" data-use="${pAttr(u)}"></div>`).join('')}</div>`;
+    else if (kind === 'table') body = `<div data-block="table" data-table="${pAttr(p.table)}"></div>`;
+    else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
+    else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(k)}</b></div>`).join('')}</div>`;
+    else body = String(p.html || '');
+    return `<section class="rk-p rk-p-${kind}" data-part="${part}"${st ? ` style="${pAttr(st)}"` : ''}${p.show ? ` data-show="${pAttr(p.show)}"` : ''}>${p.title ? `<h3>${pAttr(p.title)}</h3>` : ''}<div class="rk-p-body">${body}</div></section>`;
+  });
+  return `<div class="rk-panels" data-part="page" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${cells.join('')}</div>`;
+}
+const exprCache = new Map();
+function compileExpr(src, names) {
+  const key = src + '\u0000' + names.join(',');
+  if (exprCache.has(key)) return exprCache.get(key);
+  // token names become $v["name"], outside quoted text only ("{details ? ', with details' : ''}")
+  const parts = String(src).split(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/);
+  // longest names first so "fire-rate" wins over "fire"
+  for (const n of [...names].sort((a, b) => b.length - a.length)) {
+    const re = new RegExp(`(?<![\\w$-])${n.replace(/[-]/g, '\\-')}(?![\\w$-])`, 'g');
+    for (let i = 0; i < parts.length; i += 2) parts[i] = parts[i].replace(re, `$v[${JSON.stringify(n)}]`);
+  }
+  const js = parts.join('');
+  const bare = parts.filter((_, i) => i % 2 === 0).join(' ').replace(/\$v\["[^"]*"\]/g, '');
+  const idents = bare.match(/[A-Za-z_][\w]*/g) || [];
+  let fn;
+  if (/[;{}\[\]`\\]|=>|\bnew\b|(^|[^=!<>])=($|[^=])/.test(bare) || idents.some((w) => !(w in EXPR_FNS) && w !== 'true' && w !== 'false')) fn = () => NaN;
+  else try { fn = new Function('$v', '$f', `with ($f) { return (${js}); }`).bind(null); } catch { fn = () => NaN; }
+  const run = (env) => { try { return fn(env, EXPR_FNS); } catch { return NaN; } };
+  exprCache.set(key, run);
+  return run;
+}
+const evalExpr = (src, env) => compileExpr(src, Object.keys(env))(env);
+// "HP {hp} of {max-hp}" → text with each {expression} filled in
+const fillText = (tpl, env, fmt = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100)) : String(v))) =>
+  String(tpl).replace(/\{([^{}]+)\}/g, (_, e) => fmt(evalExpr(e, env)));
+/*</normalize>*/
+
+/* ---------- built-in blocks: canvas particles, motion timing, easing curves, synth sounds, balance tables ---------- */
+// A block is a mount that ships with the kit: <div data-block="particles" data-use="spark"></div> reads spark-rate, spark-speed...
+const EASE = {
+  linear: (p) => p,
+  'ease-out': (p) => 1 - (1 - p) ** 3,
+  'ease-in-out': (p) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2),
+  'back-out': (p) => 1 + 2.70158 * (p - 1) ** 3 + 1.70158 * (p - 1) ** 2,
+  'elastic-out': (p) => (p === 0 || p === 1 ? p : 2 ** (-10 * p) * Math.sin((p * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1),
+  'bounce-out': (p) => { const n = 7.5625, d = 2.75; if (p < 1 / d) return n * p * p; if (p < 2 / d) return n * (p -= 1.5 / d) * p + 0.75; if (p < 2.5 / d) return n * (p -= 2.25 / d) * p + 0.9375; return n * (p -= 2.625 / d) * p + 0.984375; },
+  snap: (p) => (p === 1 ? 1 : 1 - 2 ** (-10 * p)),
+};
+const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+const hexRgb = (h) => { const n = parseInt(String(h).slice(1, 7), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; };
+const blockTok = (el, t) => { const p = el.dataset.use || el.dataset.block; return (k) => t[`${p}-${k}`]; };
+const BLOCKS = {
+  // Particles: deterministic, so every option shows the same moment and scrubbing works.
+  particles(el, tokens, ctx) {
+    let t = tokens, raf = 0;
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    const cv = document.createElement('canvas');
+    cv.className = 'rk-block-canvas';
+    el.append(cv);
+    const g = cv.getContext('2d');
+    const [ox, oy] = (el.dataset.origin || '0.5,0.5').split(',').map(Number);
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      if (!g) return;
+      const w = el.clientWidth || 300, h = el.clientHeight || 300;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      g.clearRect(0, 0, w, h);
+      const T = blockTok(el, t), time = ctx.time();
+      const life = Math.max(0.05, +T('life')), rate = +T('rate'), burst = Math.round(+T('burst')), k = +T('drag'), grav = +T('gravity');
+      const c0 = hexRgb(T('color')), c1 = hexRgb(T('color-end')), shape = T('shape');
+      g.globalCompositeOperation = T('glow') ? 'lighter' : 'source-over';
+      const draw = (i, age) => {
+        if (age < 0 || age > life) return;
+        const a = (+T('angle') + (rnd(i, 1) - 0.5) * +T('spread')) * Math.PI / 180, v = +T('speed') * (0.6 + 0.8 * rnd(i, 2));
+        const vx = Math.cos(a) * v, vy = Math.sin(a) * v, j = +T('jitter') * Math.sqrt(rnd(i, 3)), ja = rnd(i, 4) * Math.PI * 2;
+        const e = k > 0 ? (1 - Math.exp(-k * age)) / k : age;
+        const x = ox * w + Math.cos(ja) * j + vx * e, y = oy * h + Math.sin(ja) * j + vy * e + grav * (k > 0 ? (age - e) / k : 0.5 * age * age);
+        const p = age / life, sz = Math.max(0, +T('size') + (+T('size-end') - +T('size')) * p);
+        const col = c0.map((c, n) => Math.round(c + (c1[n] - c) * p));
+        g.globalAlpha = Math.max(0, 1 - +T('fade') * p);
+        g.fillStyle = g.strokeStyle = `rgb(${col})`;
+        if (shape === 'square') g.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+        else if (shape === 'streak') {
+          const sp = k > 0 ? Math.exp(-k * age) : 1, gx = vx * sp, gy = vy * sp + grav * (k > 0 ? (1 - sp) / k : age), len = Math.hypot(gx, gy) || 1;
+          g.lineWidth = Math.max(0.5, sz / 3); g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x - (gx / len) * sz * 3, y - (gy / len) * sz * 3); g.stroke();
+        } else if (shape === 'spark') {
+          g.beginPath(); g.moveTo(x, y - sz); g.lineTo(x + sz * 0.3, y); g.lineTo(x, y + sz); g.lineTo(x - sz * 0.3, y); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(x - sz, y); g.lineTo(x, y + sz * 0.3); g.lineTo(x + sz, y); g.lineTo(x, y - sz * 0.3); g.closePath(); g.fill();
+        } else { g.beginPath(); g.arc(x, y, sz / 2, 0, Math.PI * 2); g.fill(); }
+      };
+      const start = +T('start'), dur = +T('emit-for');
+      if (rate > 0) { // a stream; one that starts at 0 and never stops is already running when the loop begins
+        const from = start > 0 || dur > 0 ? Math.ceil(start * rate) : -Infinity, to = dur > 0 ? Math.floor((start + dur) * rate) : Infinity;
+        const i1 = Math.min(to, Math.floor(time * rate)), i0 = Math.max(from, i1 - 4000, Math.floor((time - life) * rate));
+        for (let i = i0; i <= i1; i++) draw(i, time - i / rate);
+      }
+      for (let i = 0; i < Math.min(burst, 2000); i++) draw(100000 + i, time - start);
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    };
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; }, destroy() { cancelAnimationFrame(raf); cv.remove(); } };
+  },
+  // Motion: children with data-motion (or all children) enter on the shared clock with the chosen easing.
+  motion(el, tokens, ctx) {
+    let t = tokens, raf = 0;
+    const items = () => { const m = [...el.querySelectorAll('[data-motion]')]; return m.length ? m : [...el.children]; };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const T = blockTok(el, t), time = ctx.time(), ease = EASE[T('ease')] || EASE.linear, dist = +T('distance');
+      items().forEach((it, i) => {
+        const p = Math.min(1, Math.max(0, (time - +T('delay') - i * +T('stagger')) / Math.max(0.01, +T('duration')))), e = ease(p), r = 1 - e;
+        const from = T('from');
+        it.style.transform = from === 'left' ? `translateX(${-r * dist}px)` : from === 'right' ? `translateX(${r * dist}px)`
+          : from === 'up' ? `translateY(${r * dist}px)` : from === 'down' ? `translateY(${-r * dist}px)` : from === 'scale' ? `scale(${1 - r * Math.min(0.95, dist / 200)})` : '';
+        it.style.opacity = T('fade') || from === 'fade' ? String(Math.min(1, Math.max(0, p < 1 ? Math.min(1, p * 1.6) : 1))) : '';
+      });
+    };
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; }, destroy() { cancelAnimationFrame(raf); for (const it of items()) { it.style.transform = ''; it.style.opacity = ''; } } };
+  },
+  // Curve: draws the easing of a motion set (data-use) and a dot riding it on the clock.
+  curve(el, tokens, ctx) {
+    let t = tokens, raf = 0;
+    el.innerHTML = '<svg class="rk-curve" viewBox="-6 -26 112 132" preserveAspectRatio="xMidYMid meet"><rect x="0" y="0" width="100" height="80"/><path class="rk-cpath"/><line class="rk-cnow" y1="-20" y2="100"/><circle r="3.5"/><text x="0" y="98"></text></svg>';
+    const path = el.querySelector('.rk-cpath'), dot = el.querySelector('circle'), now = el.querySelector('.rk-cnow'), label = el.querySelector('text');
+    let key = '';
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const T = blockTok(el, t), ease = EASE[T('ease')] || EASE.linear, dur = Math.max(0.01, +T('duration'));
+      if (key !== T('ease')) {
+        key = T('ease');
+        path.setAttribute('d', Array.from({ length: 61 }, (_, i) => `${i ? 'L' : 'M'}${(i / 60) * 100} ${80 - ease(i / 60) * 80}`).join(''));
+        label.textContent = `${T('ease')} · ${Math.round(dur * 1000)} ms`;
+      }
+      const p = Math.min(1, Math.max(0, (ctx.time() - +T('delay')) / dur));
+      dot.setAttribute('cx', p * 100); dot.setAttribute('cy', 80 - ease(p) * 80);
+      now.setAttribute('x1', p * 100); now.setAttribute('x2', p * 100);
+      label.textContent = `${T('ease')} · ${Math.round(dur * 1000)} ms`;
+    };
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; key = ''; }, destroy() { cancelAnimationFrame(raf); } };
+  },
+  // Sfx: a small synth sound that plays when the clock passes its time, on the option in focus. A button auditions it.
+  sfx(el, tokens, ctx) {
+    let t = tokens, raf = 0, prev = ctx.time();
+    const name = el.dataset.label || hum(el.dataset.use || 'sound');
+    el.innerHTML = `<button class="rk-sfx" data-control="play" type="button"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path/></svg><b></b><small></small></button>`;
+    const btn = el.querySelector('button'), path = el.querySelector('path');
+    const draw = () => {
+      const T = blockTok(el, t), atk = +T('attack') / 1000, dec = +T('decay') / 1000, tot = atk + dec || 1;
+      const x1 = (atk / tot) * 100, wave = T('wave');
+      let d = `M0 40 L${x1} ${40 - 36 * T('volume')}`;
+      for (let i = 1; i <= 20; i++) d += ` L${x1 + ((100 - x1) * i) / 20} ${40 - 36 * T('volume') * Math.exp((-4 * i) / 20)}`;
+      path.setAttribute('d', d);
+      btn.querySelector('b').textContent = name;
+      btn.querySelector('small').textContent = `${wave} ${Math.round(T('pitch'))}→${Math.round(T('pitch-end'))} Hz · ${Math.round(tot * 1000)} ms`;
+    };
+    let last = -1e9;
+    const play = () => {
+      const ac = RK.audio(), nowMs = performance.now();
+      if (nowMs - last < 120) return;
+      last = nowMs;
+      if (!ac || ac.state === 'closed') return;
+      if (ac.state === 'suspended') ac.resume?.().catch(() => {});
+      const T = blockTok(el, t), now = ac.currentTime + 0.01, atk = Math.max(0.001, +T('attack') / 1000), dec = Math.max(0.01, +T('decay') / 1000);
+      const gain = ac.createGain(), filt = ac.createBiquadFilter();
+      filt.type = 'lowpass'; filt.frequency.value = +T('filter');
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.4 * +T('volume')), now + atk);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + atk + dec);
+      filt.connect(gain); gain.connect(ac.destination);
+      let src;
+      if (T('wave') === 'noise') {
+        const len = Math.ceil(ac.sampleRate * (atk + dec)), buf = ac.createBuffer(1, len, ac.sampleRate), data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = rnd(i, 7) * 2 - 1;
+        src = ac.createBufferSource(); src.buffer = buf;
+        filt.frequency.setValueAtTime(+T('pitch') * 4, now); filt.frequency.exponentialRampToValueAtTime(Math.max(40, +T('pitch-end') * 4), now + atk + dec);
+      } else {
+        src = ac.createOscillator(); src.type = T('wave') === 'saw' ? 'sawtooth' : T('wave');
+        src.frequency.setValueAtTime(+T('pitch'), now); src.frequency.exponentialRampToValueAtTime(Math.max(20, +T('pitch-end')), now + atk + dec);
+      }
+      src.connect(filt); src.start(now); src.stop(now + atk + dec + 0.05);
+      el.classList.add('rk-on'); setTimeout(() => el.classList.remove('rk-on'), (atk + dec) * 1000);
+    };
+    btn.addEventListener('click', (e) => { e.stopPropagation(); ctx.focus?.(); play(); });
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const time = ctx.time(), at = +blockTok(el, t)('at');
+      if (at >= 0 && ctx.sound() && ((prev < at && time >= at) || (time < prev && at <= time))) play();
+      prev = time;
+    };
+    draw();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; draw(); if (ctx.active() && !ctx.playing) play(); }, destroy() { cancelAnimationFrame(raf); }, audition: play };
+  },
+  // Table: rows and computed columns from config data, with bars and the change against the baseline.
+  table(el, tokens, ctx) {
+    const spec = cfg.data?.[el.dataset.table];
+    if (!spec) { el.textContent = `No data "${el.dataset.table}" in config`; return {}; }
+    const cols = spec.columns || Object.keys(spec.rows?.[0] || {}).map((key) => ({ key }));
+    const compute = (tk) => (spec.rows || []).map((row) => {
+      const env = { ...tk }, out = {};
+      // a cell written "=rifle-dmg * 2" is worked out from the tokens, so a row can follow the sliders
+      for (const [k, v] of Object.entries(row)) env[k] = typeof v === 'string' && v.startsWith('=') ? evalExpr(v.slice(1), tk) : v;
+      for (const c of cols) { out[c.key] = c.expr ? evalExpr(c.expr, env) : env[c.key]; env[c.key] = out[c.key]; }
+      return out;
+    });
+    const fmt = (v, f) => (typeof v !== 'number' || !Number.isFinite(v) ? String(v ?? '') : f === '%' ? Math.round(v * 100) + '%' : f ? v.toFixed(+f) : String(Math.round(v * 100) / 100));
+    const render = (tk) => {
+      const rows = compute(tk), base = ctx.option === ctx.baseline().id ? null : compute(ctx.baseline().tokens);
+      const max = {};
+      for (const c of cols) if (c.bar) max[c.key] = c.max || Math.max(1e-9, ...rows.map((r) => +r[c.key] || 0), ...(base || []).map((r) => +r[c.key] || 0));
+      el.innerHTML = `<table class="rk-table"><thead><tr>${cols.map((c) => `<th>${esc(c.label || hum(c.key))}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr>${cols.map((c) => {
+        const v = r[c.key], b = base?.[i]?.[c.key], delta = typeof v === 'number' && typeof b === 'number' && Math.abs(v - b) > 1e-9 ? v - b : 0;
+        const bar = c.bar ? `<i class="rk-bar" style="width:${Math.max(0, Math.min(100, ((+v || 0) / max[c.key]) * 100))}%"></i>${b != null && delta ? `<i class="rk-bar0" style="left:${Math.max(0, Math.min(100, ((+b || 0) / max[c.key]) * 100))}%"></i>` : ''}` : '';
+        const d = delta ? `<small class="${(delta > 0) === !c.lowerIsBetter ? 'rk-up' : 'rk-down'}">${delta > 0 ? '▲' : '▼'}${fmt(Math.abs(delta), c.fmt)}</small>` : '';
+        return `<td${c.bar ? ' class="rk-barcell"' : typeof v === 'number' ? ' class="rk-num"' : ''}>${bar}<span>${esc(fmt(v, c.fmt))}</span>${d}</td>`;
+      }).join('')}</tr>`).join('')}</tbody></table>`;
+    };
+    render(tokens);
+    return { update: render };
+  },
+};
+
+const ICONS = {
+  look: 'M5 3l13 8-6 1.5L9.5 19z',
+  move: 'M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5',
+  pin: 'M12 21s-6-5.6-6-10.5a6 6 0 0 1 12 0C18 15.4 12 21 12 21zM12 8.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  pen: 'M4 20l4-1L19 8l-3-3L5 16zM14 6l3 3',
+  circle: 'M12 4.5c5 0 9 3.4 9 7.5s-4 7.5-9 7.5-9-3.4-9-7.5 4-7.5 9-7.5z',
+  arrow: 'M5 19 19 5M19 5h-8M19 5v8',
+  cross: 'M6 6l12 12M18 6 6 18',
+  erase: 'M15 4l5 5-10 10H6l-3-3zM9 10l5 5',
+  undo: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
+  redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
+  check: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18M12 3v18',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  dropper: 'M14.5 4.5l5 5M17 2l5 5-3 3-5-5zM14 8L5 17l-1 4 4-1 9-9',
+  reply: 'M4 5h16v10H9l-5 4z',
+  image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 8.5h.01',
+  play: 'M7 5l12 7-12 7z',
+  pause: 'M7 5h3v14H7zM14 5h3v14h-3z',
+  restart: 'M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4',
+  sound: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11',
+  mute: 'M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6',
+  loop: 'M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
+  send: 'M3 11 21 3l-8 18-2-8z',
+  copy: 'M8 8h12v12H8zM4 16V4h12',
+  single: 'M3 5h18v14H3z',
+  wipe: 'M3 5h18v14H3zM12 3v18M9.5 12H7m10 0h-2.5',
+  stepb: 'M17 6v12l-8-6zM7 6v12',
+  stepf: 'M7 6v12l8-6zM17 6v12',
+  hold: 'M4 12h16M4 12l4-4M4 12l4 4M20 12l-4-4M20 12l-4 4',
+  side: 'M3 5h8v14H3zM13 5h8v14h-8z',
+  grid: 'M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z',
+  plus: 'M12 5v14M5 12h14',
+  spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
+};
+const ico = (n) => `<svg class="rk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+const MARK_COLORS = [
+  { c: '#ff3b30', word: 'dislike', label: 'Red: problem or dislike' },
+  { c: '#ffb020', word: 'change', label: 'Amber: change this' },
+  { c: '#34c759', word: 'like', label: 'Green: keep or like' },
+  { c: '#2d9cff', word: 'idea', label: 'Blue: idea' },
+];
+const colorWord = (c) => MARK_COLORS.find((m) => m.c === c)?.word || c;
+const TOOLS = [
+  ['look', 'Look and play (H)', 'h'],
+  ['move', 'Move, scale or hide parts (V)', 'v'],
+  ['pin', 'Pin a comment (P)', 'p'],
+  ['pen', 'Draw freehand (D)', 'd'],
+  ['circle', 'Circle something (O)', 'o'],
+  ['arrow', 'Draw an arrow (A)', 'a'],
+  ['cross', 'Cross something out (X)', 'x'],
+  ['erase', 'Erase a mark (E)', 'e'],
+];
+
+// Ways to look at every option at once, for readability: values, blur, three kinds of color blindness, silhouettes.
+const CHECKS = [
+  ['', 'Normal colors'],
+  ['values', 'Values (greyscale): is it readable without color?'],
+  ['squint', 'Squint (blur): what stands out first?'],
+  ['protan', 'Red-blind (protanopia)'],
+  ['deutan', 'Green-blind (deuteranopia), the most common'],
+  ['tritan', 'Blue-blind (tritanopia)'],
+  ['silhouette', 'Silhouettes: can you tell the shapes apart?'],
+];
+const checkName = (c) => ({ values: 'values', squint: 'squint', protan: 'red-blind', deutan: 'green-blind', tritan: 'blue-blind', silhouette: 'silhouette' }[c] || '');
+const hasSilhouettes = () => !!document.querySelector('template') && [...document.querySelectorAll('template')].some((t) => t.content.querySelector('[data-silhouette]'));
+
+/* ---------- state ---------- */
+let cfg, W, H, KEY;
+const S = {
+  nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
+  marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'tweak',
+  showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
+  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', speed: 1,
+};
+const undoStack = [], redoStack = [];
+const live = []; // mounted instances {opt, inst}
+const els = {};
+const caps = { db: null, user: null, dictation: null, sample: null, uid: null };
+// What the agent wrote back on agent/<review>: a message, replies on marks ("a#2") and notes per option.
+const agentMsg = { message: '', replies: {}, notes: {} };
+let picking = null; // token name while the developer is taking a color from the picture
+let dirty = false, dbTimer = 0, dbBusy = false, dbAgain = false, lastSent = null;
+
+const opt = (id) => S.opts.find((o) => o.id === id);
+const narrow = () => !!window.matchMedia?.('(max-width: 760px)').matches;
+const coarse = () => !!window.matchMedia?.('(pointer: coarse)').matches;
+const baseline = () => S.opts[0];
+const prevRound = () => Math.max(1, (+cfg.round || 1) - 1);
+const hasChanges = (o) => !!(o.was || o.changes?.length);
+const tokDefs = () => Object.entries(cfg.tokens);
+
+function boot() {
+  try { cfg = loadConfig(); } catch (e) { return fatal(e.message); }
+  W = cfg.stage.width; H = cfg.stage.height;
+  KEY = `rk:${cfg.review}:r${cfg.round}`;
+  S.opts = cfg.options.map((o) => ({
+    id: String(o.id), label: o.label || String(o.id), summary: o.summary || '', template: o.template || String(o.id),
+    media: o.media || null, base: fullTokens(o.tokens), tokens: fullTokens(o.tokens), layout: {}, from: null, mine: false,
+    // what the agent changed since the last round: was = previous values of changed tokens, changes = its own words
+    was: o.was && typeof o.was === 'object' ? Object.fromEntries(Object.entries(o.was).filter(([k]) => k in cfg.tokens)) : null,
+    changes: Array.isArray(o.changes) ? o.changes.map(String) : [], isNew: !!o.new,
+  }));
+  for (const o of S.opts) if (o.was && !Object.keys(o.was).length) o.was = null;
+  S.screens = screensOf(); S.screenHist = [];
+  S.screen = S.screens[0] || '';
+  S.cur = S.opts[Math.min(1, S.opts.length - 1)].id;
+  S.cmp = S.opts[0].id;
+  S.view = ['single', 'side', 'wipe', 'grid'].includes(cfg.view) ? cfg.view : S.opts.length <= 4 && !narrow() ? 'grid' : 'single';
+  if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
+  const saved = tryLS(() => JSON.parse(localStorage.getItem(KEY)));
+  if (saved) restore(saved);
+  injectCSS();
+  buildShell();
+  renderAll();
+  bindKeys();
+  coach();
+  connect();
+  RK.state = S;
+  RK.digest = () => digest();
+  RK.feedback = () => feedback('draft');
+  RK.agentReply = (m) => showAgent(m || {}); // preview what agent/<review> would show, without a database
+}
+
+function fatal(msg) {
+  document.body.insertAdjacentHTML('afterbegin', `<pre style="color:#b00;padding:16px;white-space:pre-wrap">Review kit: ${esc(msg)}</pre>`);
+}
+
+function loadConfig() {
+  const el = document.getElementById('rk-config');
+  if (!el) throw new Error('missing <script type="application/json" id="rk-config">');
+  let c;
+  try { c = JSON.parse(el.textContent); } catch (e) { throw new Error('rk-config is not valid JSON: ' + e.message); }
+  c.review = String(c.review || 'review').replace(/[^\w-]/g, '-');
+  c.round = c.round || 1;
+  c.title = c.title || document.title || 'Review';
+  c.stage = Object.assign({ width: 1920, height: 1080 }, c.stage);
+  const nt = normalizeTokens(c.tokens || {});
+  c.tokens = nt.tokens; c.uses = nt.uses;
+  for (const [k, d] of Object.entries(c.tokens)) {
+    d.type = d.type || (/^#/.test(d.default) ? 'color' : typeof d.default === 'number' ? 'number' : 'text');
+    d.label = d.label || humanize(k);
+    d.group = d.group || ({ color: 'Colors', px: 'Sizes', number: 'Values' }[d.type] || 'Other');
+  }
+  if (!Array.isArray(c.options) || !c.options.length) throw new Error('rk-config needs an options array');
+  // Options inherit: each starts from the option named in "extends", else from the first option, and lists only what differs.
+  const resolved = {};
+  c.options.forEach((o, i) => {
+    const from = o.extends != null ? resolved[String(o.extends)] : i ? resolved[String(c.options[0].id)] : null;
+    o.tokens = { ...(from || {}), ...(o.tokens || {}) };
+    resolved[String(o.id)] = o.tokens;
+  });
+  // No HTML at all: "panels" builds the page's one template.
+  if (Array.isArray(c.panels) && c.panels.length && !document.querySelector('template[data-template="panels"]')) {
+    const t = document.createElement('template');
+    t.dataset.template = 'panels';
+    t.innerHTML = panelsHtml(c);
+    document.body.append(t);
+    c.template = c.template || 'panels';
+  }
+  // One template can serve every option: an option with no template of its own uses the first one on the page.
+  const first = document.querySelector('template[data-template]');
+  for (const o of c.options) if (!o.template && !o.media && !findTemplate(String(o.id)) && first) o.template = c.template || first.dataset.template;
+  return c;
+}
+
+function fullTokens(t) {
+  const out = {};
+  for (const [k, d] of tokDefsOf()) out[k] = t && k in t ? t[k] : d.default ?? (d.type === 'color' ? '#888888' : d.type === 'bool' ? false : d.min ?? 0);
+  return out;
+}
+const tokDefsOf = () => Object.entries(cfg.tokens);
+
+/* ---------- persistence ---------- */
+function snapshot() {
+  return {
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, ratings: S.ratings, pick: S.pick, notes: S.notes, overall: S.overall, seq: S.seq,
+    opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
+    at: Date.now(),
+  };
+}
+function restore(s) {
+  if (!s || s.v !== 1) return;
+  for (const so of s.opts || []) {
+    const o = opt(so.id);
+    if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
+    else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
+  }
+  for (const k of ['marks', 'ratings', 'pick', 'notes', 'overall', 'view', 'seq']) if (s[k] !== undefined) S[k] = s[k];
+  S.marks = (S.marks || []).filter((m) => opt(m.opt));
+  if (opt(s.cur)) S.cur = s.cur;
+  if (opt(s.cmp)) S.cmp = s.cmp;
+}
+function changed() {
+  dirty = true;
+  tryLS(() => localStorage.setItem(KEY, JSON.stringify(snapshot())));
+  clearTimeout(dbTimer);
+  dbTimer = setTimeout(() => saveDb('draft'), 4000);
+  renderSendState();
+}
+function pushUndo() {
+  undoStack.push(JSON.stringify(editable()));
+  if (undoStack.length > 80) undoStack.shift();
+  redoStack.length = 0;
+}
+const editable = () => ({ opts: S.opts.map((o) => ({ ...o })), marks: S.marks });
+function applyEditable(json) {
+  const e = JSON.parse(json);
+  S.opts = e.opts; S.marks = e.marks;
+  if (!opt(S.cur)) S.cur = S.opts[0].id;
+  if (!opt(S.cmp)) S.cmp = S.opts[0].id;
+}
+function undo(redo) {
+  const from = redo ? redoStack : undoStack, to = redo ? undoStack : redoStack;
+  if (!from.length) return toast(redo ? 'Nothing to redo' : 'Nothing to undo');
+  to.push(JSON.stringify(editable()));
+  applyEditable(from.pop());
+  renderAll(); changed();
+}
+
+/* ---------- shell ---------- */
+function buildShell() {
+  const root = document.createElement('div');
+  root.className = 'rk';
+  root.innerHTML = `
+  <claude-header class="rk-top">
+    <div class="rk-title"><b></b><span></span></div>
+    <div class="rk-tabs" role="tablist" aria-label="Options"></div>
+    <div class="rk-seg rk-views" role="group" aria-label="View">
+      <button data-view="single" title="One at a time (hold Space, or the Hold button, to see ${esc(baseline().label)})" aria-label="One at a time">${ico('single')}</button>
+      <button data-view="side" title="Side by side (S)" aria-label="Side by side">${ico('side')}</button>
+      <button data-view="wipe" title="Wipe: one over the other, drag the line (W)" aria-label="Wipe compare">${ico('wipe')}</button>
+      <button data-view="grid" title="All options (G)" aria-label="All options">${ico('grid')}</button>
+    </div>
+    <label class="rk-cmp" title="Compare with"><span>vs</span><select aria-label="Compare with"></select></label>
+    <button class="rk-icon rk-helpb" data-act="help" title="Tools, gestures and shortcuts (?)" aria-label="Help">?</button>
+    <button class="rk-btn rk-primary rk-send" data-act="send">${ico('send')}<span class="rk-long">Send to agent</span><span class="rk-short">Send</span></button>
+  </claude-header>
+  <div class="rk-body">
+    <div class="rk-tools" role="toolbar" aria-label="Tools">
+      ${TOOLS.map(([t, tip]) => `<button data-tool="${t}" title="${tip}" aria-label="${tip}">${ico(t)}</button>`).join('')}
+      <hr>
+      ${MARK_COLORS.map((m) => `<button class="rk-sw" data-color="${m.c}" title="${m.label}" aria-label="${m.label}" style="--c:${m.c}"></button>`).join('')}
+      <hr>
+      <button data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">${ico('undo')}</button>
+      <button data-act="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">${ico('redo')}</button>
+      <button data-act="marks" title="Show or hide marks (M)" aria-label="Show or hide marks">${ico('eye')}</button>
+      <button data-act="backdrop" title="Put your own screenshot behind the options" aria-label="Backdrop image">${ico('image')}</button>
+      <button data-act="check" title="Check readability: values, blur, color blindness (C)" aria-label="Readability checks">${ico('check')}</button>
+      <input type="file" accept="image/*,video/*" hidden class="rk-file">
+    </div>
+    <main class="rk-main">
+      <nav class="rk-screens" hidden></nav>
+      <div class="rk-stages"></div>
+      <div class="rk-transport rk-media" hidden>
+        <div class="rk-seg">
+          <button data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
+          <button data-act="restart" title="Restart everything together (R)" aria-label="Restart">${ico('restart')}</button>
+        </div>
+        <button class="rk-icon" data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button>
+        <div class="rk-scrub"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop"><div class="rk-moments"></div></div>
+        <button class="rk-icon" data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button>
+        <output class="rk-time">0.00 s</output>
+        <div class="rk-seg">
+          <button data-act="speed" class="rk-speed" title="Playback speed, for slow motion review" aria-label="Playback speed">1×</button>
+          <button data-act="loop" title="Loop" aria-label="Loop">${ico('loop')}</button>
+          <button data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
+        </div>
+      </div>
+    </main>
+    <aside class="rk-panel">
+      <button class="rk-grip" data-act="sheet" aria-label="Show or hide the panel"><i></i></button>
+      <div class="rk-seg rk-ptabs" role="tablist">
+        <button data-panel="tweak">Tweak</button><button data-panel="feedback">Feedback<span class="rk-count"></span></button>
+      </div>
+      <div class="rk-pbody"></div>
+    </aside>
+  </div>
+  <div class="rk-banner" hidden></div>
+  <div class="rk-toast" role="status" aria-live="polite"></div>
+  <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button class="rk-btn">Add</button></form>
+  <div class="rk-measure" aria-hidden="true"></div>
+  <div class="rk-help" role="dialog" aria-label="How to review" hidden></div>
+  <div class="rk-coach" hidden></div>
+  <div class="rk-menu" role="menu" hidden></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="rk-protan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.152286 1.052583 -0.204868 0 0 0.114503 0.786281 0.099216 0 0 -0.003882 -0.048116 1.051998 0 0 0 0 0 1 0"/></filter>
+    <filter id="rk-deutan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0 0.280085 0.672501 0.047413 0 0 -0.011820 0.042940 0.968881 0 0 0 0 0 1 0"/></filter>
+    <filter id="rk-tritan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="1.255528 -0.076749 -0.178779 0 0 -0.078411 0.930809 0.147602 0 0 0.004733 0.691367 0.303900 0 0 0 0 0 1 0"/></filter>
+  </defs></svg>`;
+  document.body.append(root);
+  Object.assign(els, {
+    root, title: $('.rk-title b', root), q: $('.rk-title span', root), tabs: $('.rk-tabs', root), cmp: $('.rk-cmp select', root),
+    cmpWrap: $('.rk-cmp', root), media: $('.rk-media', root), stages: $('.rk-stages', root), tools: $('.rk-tools', root),
+    pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
+    measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
+    scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help', root),
+    coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
+  });
+  els.title.textContent = cfg.title;
+  els.q.textContent = cfg.question || '';
+  root.addEventListener('click', onClick);
+  root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); });
+  els.cmp.addEventListener('change', () => { S.cmp = els.cmp.value; renderStages(); changed(); });
+  els.pbody.addEventListener('input', onPanelInput);
+  els.pbody.addEventListener('change', onPanelChange);
+  els.file.addEventListener('change', () => {
+    const f = els.file.files[0];
+    if (!f) return;
+    if (S.backdrop) URL.revokeObjectURL(S.backdrop.url);
+    S.backdrop = { url: URL.createObjectURL(f), video: f.type.startsWith('video') };
+    els.file.value = '';
+    renderStages();
+    toast('Backdrop set for this visit. Click the image button again to clear it.');
+  });
+  els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
+  els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
+  window.addEventListener('resize', () => { fitAll(); sheetApply(); });
+  bindTransport();
+  bindSheet();
+  bindHold();
+  bindPopViewport();
+  bindPick();
+}
+
+function renderAll() {
+  renderTop();
+  renderScreens();
+  renderTools();
+  renderStages();
+  renderPanel();
+  renderSendState();
+}
+
+function renderTop() {
+  els.tabs.innerHTML = S.opts.map((o, i) => {
+    const r = S.ratings[o.id];
+    return `<button role="tab" data-opt="${esc(o.id)}" aria-selected="${o.id === S.cur}" title="${esc(o.summary || o.label)} (${i + 1})">
+      <kbd>${i + 1}</kbd><span>${esc(o.label)}</span>${o.isNew ? `<em class="rk-badge" title="New this round">new</em>` : hasChanges(o) ? `<em class="rk-badge" title="Changed since round ${prevRound()}">changed</em>` : ''}${S.pick === o.id ? '<i class="rk-pickdot" title="Your pick"></i>' : ''}${r ? `<small>${'★'.repeat(r)}</small>` : ''}</button>`;
+  }).join('');
+  $$('[data-view]', els.root).forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === S.view));
+  els.cmpWrap.hidden = S.view !== 'side';
+  els.cmp.innerHTML = S.opts.filter((o) => o.id !== S.cur).map((o) => `<option value="${esc(o.id)}" ${o.id === S.cmp ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+  if (S.cmp === S.cur) { S.cmp = els.cmp.value; }
+  const hasMedia = S.opts.some((o) => o.media && o.media.type !== 'image') || Object.keys(mounts).length > 0 || S.backdrop?.video || !!cfg.loop;
+  const was = els.media.hidden;
+  els.media.hidden = !hasMedia;
+  if (was && hasMedia) requestAnimationFrame(fitAll);
+  const sp = $('[data-act="speed"]', els.media);
+  if (sp) { sp.textContent = S.speed + '×'; sp.setAttribute('aria-pressed', S.speed !== 1); }
+  renderMoments();
+  const play = $('[data-act="play"]', els.media);
+  if (play) play.innerHTML = ico(S.playing ? 'pause' : 'play');
+  $('[data-act="loop"]', els.media)?.setAttribute('aria-pressed', S.loop);
+  const mute = $('[data-act="mute"]', els.media);
+  if (mute) { mute.innerHTML = ico(S.muted ? 'mute' : 'sound'); mute.setAttribute('aria-pressed', !S.muted); }
+}
+
+function renderTools() {
+  els.root.dataset.tool = S.tool;
+  $$('[data-tool]', els.tools).forEach((b) => b.setAttribute('aria-pressed', b.dataset.tool === S.tool));
+  $$('[data-color]', els.tools).forEach((b) => b.setAttribute('aria-pressed', b.dataset.color === S.color));
+  $('[data-act="marks"]', els.tools).setAttribute('aria-pressed', S.showMarks);
+  $('[data-act="backdrop"]', els.tools).setAttribute('aria-pressed', !!S.backdrop);
+  $('[data-act="check"]', els.tools).setAttribute('aria-pressed', !!S.check);
+}
+
+function renderSendState() {
+  const n = S.marks.length + Object.values(S.notes).filter(Boolean).length + (S.overall ? 1 : 0) + Object.keys(S.ratings).length + (S.pick ? 1 : 0);
+  const c = $('.rk-count', els.root);
+  if (c) c.textContent = n ? ` ${n}` : '';
+  els.send.classList.toggle('rk-ready', n > 0 || S.opts.some(isEdited));
+}
+
+/* ---------- stages ---------- */
+function shownIds() {
+  if (S.view === 'single') return [S.flash ? baseline().id : S.cur];
+  if (S.view === 'side') {
+    const ids = [S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((o) => o.id !== S.cur)?.id, S.cur].filter(Boolean);
+    return S.flash ? ids.map((id) => (id === S.cur ? baseline().id : id)) : ids;
+  }
+  if (S.view === 'wipe') return [S.cur];
+  return S.opts.map((o) => o.id);
+}
+
+let ro;
+function renderStages() {
+  const media = captureMedia();
+  destroyMounts();
+  els.stages.className = `rk-stages rk-v-${S.view}`;
+  els.stages.dataset.check = S.check || '';
+  els.stages.style.setProperty('--rk-squint', `${Math.max(2, W / 240)}px`);
+  els.stages.style.setProperty('--n', S.opts.length);
+  els.stages.innerHTML = '';
+  ro?.disconnect();
+  ro = new ResizeObserver((ents) => ents.forEach((e) => fit(e.target)));
+  const ids = shownIds();
+  for (const [i, id] of ids.entries()) {
+    const o = opt(id);
+    const f = document.createElement('section');
+    f.className = 'rk-frame' + (id === S.cur ? ' rk-on' : '');
+    f.dataset.opt = id;
+    const note = (S.view === 'single' || S.view === 'wipe') && o.summary ? `<span>${esc(o.summary)}</span>` : '';
+    const base = baseline(), canHold = (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
+    const under = S.view === 'wipe' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
+    const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
+    f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
+      + `${canHold ? `<button class="rk-hold" data-hold="${esc(id)}" title="Hold to see ${esc(base.label)} in its place (or hold Space)">${ico('hold')}<span>Hold for ${esc(base.label)}</span></button>` : ''}`
+      + `${o.was && !S.flash && (S.view === 'single' || S.view === 'wipe' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for round ${prevRound()}</span></button>` : ''}</header><div class="rk-vp"></div>`;
+    const vp = $('.rk-vp', f);
+    if (under) {
+      const bottom = buildStage(under, false);
+      bottom.classList.add('rk-under');
+      vp.append(bottom);
+      const top = buildStage(o, false);
+      top.classList.add('rk-over');
+      vp.append(top);
+      vp.insertAdjacentHTML('beforeend', `<div class="rk-wipe" role="slider" aria-label="Wipe position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(S.wipe * 100)}" tabindex="0"><i></i></div><span class="rk-wtag rk-wl">${esc(under.label)}</span><span class="rk-wtag rk-wr">${esc(o.label)}</span>`);
+      bindWipe(vp);
+    } else vp.append(buildStage(o, false));
+    bindVp(vp);
+    els.stages.append(f);
+    ro.observe(vp);
+  }
+  restoreMedia(media);
+  requestAnimationFrame(() => fitAll());
+}
+
+function buildStage(o, measuring) {
+  if (!measuring && S.wasHold === o.id && o.was) o = { ...o, tokens: { ...o.tokens, ...o.was } };
+  const st = document.createElement('div');
+  st.className = 'rk-stage';
+  st.style.width = W + 'px';
+  st.style.height = H + 'px';
+  const bd = document.createElement('div');
+  bd.className = 'rk-backdrop';
+  if (S.backdrop && !measuring) {
+    if (S.backdrop.video) bd.innerHTML = `<video src="${S.backdrop.url}" muted playsinline ${S.loop ? 'loop' : ''}></video>`;
+    else bd.style.backgroundImage = `url("${S.backdrop.url}")`;
+  } else if (cfg.stage.backdrop) {
+    const t = findTemplate(cfg.stage.backdrop);
+    if (t) bd.append(t.content.cloneNode(true));
+    else bd.style.background = cfg.stage.backdrop;
+  }
+  const sc = document.createElement('div');
+  sc.className = 'rk-screen';
+  sc.dataset.option = o.id;
+  sc.dataset.template = o.template;
+  const t = findTemplate(o.template);
+  if (o.media) sc.append(mediaEl(o.media, measuring)); // a template, if any, sits on top of the media
+  if (t) sc.append(t.content.cloneNode(true));
+  else if (!o.media) sc.innerHTML = `<p class="rk-missing">No template "${esc(o.template)}" for option ${esc(o.id)}</p>`;
+  applyTokens(sc, o);
+  applyLayout(sc, o);
+  st.append(bd, sc);
+  if (!measuring) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'rk-marks');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    st.append(svg);
+    bindStage(st, o);
+    for (const m of $$('[data-mount],[data-block]', sc)) {
+      const name = m.dataset.mount || m.dataset.block, fn = m.dataset.mount ? mounts[name] : BLOCKS[name];
+      if (!fn) { m.textContent = `No ${m.dataset.mount ? 'mount' : 'block'} "${name}"`; continue; }
+      try {
+        const ctx = {
+          option: o.id, label: o.label, stage: { width: W, height: H }, loopLength: loopLen(),
+          get loop() { return S.loop; }, get playing() { return S.playing; }, get speed() { return S.speed; },
+          time: () => loopTime(), active: () => S.cur === o.id, sound: () => S.cur === o.id && !S.muted && S.playing && !scrubbing,
+          // a playable option: bring it into focus, and take the keyboard from the review shortcuts while playing
+          // focus(state) returns false when bringing the option into focus re-drew it: the new mount gets state as ctx.resumed
+          focus: (state) => {
+            if (S.cur === o.id) return true;
+            S.resume = { opt: o.id, state };
+            selectOpt(o.id);
+            S.resume = null;
+            return m.isConnected;
+          },
+          resumed: S.resume && S.resume.opt === o.id ? S.resume.state : undefined,
+          takeKeys: (on) => { S.keysTaken = on ? o.id : null; },
+          get coarse() { return coarse(); },
+          baseline: () => baseline(), // the option every other one is compared with: { id, label, tokens }
+          screen: () => S.screen,
+        };
+        const inst = fn(m, { ...o.tokens }, ctx) || {};
+        live.push({ opt: o.id, inst, el: m });
+      } catch (e) { m.textContent = 'Mount failed: ' + e.message; console.error(e); }
+    }
+  }
+  return st;
+}
+
+function findTemplate(id) {
+  return document.querySelector(`template[data-template="${cssEsc(String(id))}"]`)
+    || document.querySelector(`template[data-option="${cssEsc(String(id))}"]`);
+}
+
+/* ---------- screens: one template can hold a whole flow (menu, settings, pause), shown one screen at a time ---------- */
+function screensOf() {
+  const seen = [];
+  for (const t of $$('template')) for (const el of t.content.querySelectorAll('[data-screen]')) if (!seen.includes(el.dataset.screen)) seen.push(el.dataset.screen);
+  return seen;
+}
+function showScreen(sc) {
+  for (const el of $$('[data-screen]', sc)) el.classList.toggle('rk-off', el.dataset.screen !== S.screen);
+  for (const el of $$('[data-go]', sc)) el.classList.toggle('rk-here', el.dataset.go === S.screen);
+}
+function goScreen(name) {
+  if (name === 'back') name = S.screenHist.pop() || S.screens[0];
+  else if (name !== S.screen) S.screenHist.push(S.screen);
+  if (!S.screens.includes(name)) return;
+  S.screen = name;
+  $$('.rk-screen', els.stages).forEach(showScreen);
+  if (cfg.loop) { seek(0); if (!S.playing) setPlaying(true); }
+  renderScreens();
+  $$('.rk-stage', els.stages).forEach((st) => drawMarks(st));
+}
+// UI sounds: data-sfx="confirm" plays the sfx block that uses "confirm" on click, data-sfx-hover="hover" on pointer over.
+function playSfx(el, name) {
+  const optId = el.closest('.rk-screen')?.dataset.option;
+  const l = live.find((x) => x.opt === optId && x.el.dataset.block === 'sfx' && x.el.dataset.use === name);
+  if (l && !S.muted) l.inst.audition?.();
+}
+function renderScreens() {
+  if (!els.screens) return;
+  els.screens.hidden = S.screens.length < 2;
+  els.screens.innerHTML = `<span>Screen</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join('');
+}
+
+function mediaEl(m, measuring) {
+  const wrap = document.createElement('div');
+  wrap.className = 'rk-media-wrap rk-media-' + m.type;
+  if (m.type === 'image') wrap.innerHTML = `<img src="${esc(m.src)}" alt="">`;
+  else if (m.type === 'video') wrap.innerHTML = measuring ? '' : `<video src="${esc(m.src)}" playsinline muted ${S.loop ? 'loop' : ''} preload="auto"></video>`;
+  else if (m.type === 'audio') wrap.innerHTML = `<div class="rk-audio"><b>${esc(m.title || '')}</b>${measuring ? '' : `<audio src="${esc(m.src)}" controls preload="auto" ${S.loop ? 'loop' : ''}></audio>`}</div>`;
+  return wrap;
+}
+
+function tokenCss(d, v) {
+  if (d.type === 'px') return v + 'px';
+  if (d.type === 'bool') return v ? '1' : '0';
+  if (d.type === 'text') return JSON.stringify(String(v));
+  if (d.type === 'image') return `url(${JSON.stringify(String(v))})`;
+  if (d.unit && /^(ms|s|deg|%)$/.test(d.unit)) return v + d.unit; // so var(--fade) works in transition-duration, rotate()...
+  return String(v);
+}
+function applyTokens(sc, o) {
+  for (const [k, d] of tokDefs()) sc.style.setProperty('--' + k, tokenCss(d, o.tokens[k]));
+  for (const [k, d] of tokDefs()) if (d.type === 'bool') sc.classList.toggle('is-' + k, !!o.tokens[k]);
+  // bindings with no script: data-text="HP {hp} of {max-hp}", data-show="labels && size > 12", data-style="width: {hp / max-hp * 100}%"
+  const env = o.tokens;
+  for (const el of $$('[data-text]', sc)) el.textContent = fillText(el.dataset.text, env);
+  for (const el of $$('[data-show]', sc)) el.classList.toggle('rk-off', !evalExpr(el.dataset.show, env));
+  for (const el of $$('[data-src]', sc)) { const u = fillText(el.dataset.src, env); if (el.getAttribute('src') !== u) el.setAttribute('src', u); }
+  for (const el of $$('[data-style]', sc)) for (const decl of el.dataset.style.split(';')) {
+    const i = decl.indexOf(':');
+    if (i > 0) el.style.setProperty(decl.slice(0, i).trim(), fillText(decl.slice(i + 1).trim(), env));
+  }
+  showScreen(sc);
+  // media bindings: data-rk-rate / data-rk-volume name a number token
+  for (const el of $$('video,audio', sc)) {
+    const rate = el.dataset.rkRate || o.media?.rate, vol = el.dataset.rkVolume || o.media?.volume;
+    el.dataset.rkBase = rate && rate in o.tokens ? clamp(+o.tokens[rate], 0.1, 4) : 1;
+    el.playbackRate = clamp(+el.dataset.rkBase * S.speed, 0.0625, 16);
+    if (vol && vol in o.tokens) el.volume = clamp(+o.tokens[vol], 0, 1);
+  }
+}
+function applyLayout(sc, o) {
+  const L = o.layout || {};
+  const order = Object.entries(L).filter(([, v]) => v.idx != null);
+  for (const [part, v] of order) {
+    const el = partEl(sc, part);
+    if (!el?.parentElement) continue;
+    const sibs = [...el.parentElement.children].filter((c) => c.dataset.part && c !== el);
+    const at = clamp(v.idx, 0, sibs.length);
+    if (at >= sibs.length) sibs[sibs.length - 1]?.after(el);
+    else sibs[at].before(el);
+  }
+  for (const [part, v] of Object.entries(L)) {
+    const el = partEl(sc, part);
+    if (el) styleLayout(el, v);
+  }
+}
+// Moves compose with the part's own translate and scale (e.g. translate:-50% for centering).
+function splitTop(s) {
+  const out = []; let depth = 0, cur = '';
+  for (const ch of s.trim()) {
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (/\s/.test(ch) && !depth) { if (cur) out.push(cur); cur = ''; } else cur += ch;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+function styleLayout(el, v) {
+  if (el.dataset.rkT0 === undefined) {
+    const cs = getComputedStyle(el);
+    el.dataset.rkT0 = cs.translate && cs.translate !== 'none' ? cs.translate : '';
+    el.dataset.rkS0 = cs.scale && cs.scale !== 'none' ? cs.scale : '';
+  }
+  const t0 = splitTop(el.dataset.rkT0), x0 = t0[0] || '0px', y0 = t0[1] || '0px';
+  el.style.translate = v.dx || v.dy ? `calc(${x0} + ${v.dx || 0}px) calc(${y0} + ${v.dy || 0}px)` : el.dataset.rkT0;
+  const s0 = parseFloat(el.dataset.rkS0) || 1;
+  el.style.scale = v.s && v.s !== 1 ? String(r2(s0 * v.s)) : el.dataset.rkS0;
+  el.classList.toggle('rk-hide', !!v.hide);
+}
+const partEl = (sc, part) => sc.querySelector(`[data-part="${cssEsc(part)}"]`);
+
+function fitAll() { $$('.rk-vp', els.stages).forEach(fit); }
+const zoomable = () => S.view !== 'grid';
+function fit(vp) {
+  const sts = $$(':scope > .rk-stage', vp);
+  if (!sts.length) return;
+  const w = vp.clientWidth, h = vp.clientHeight;
+  if (!w || !h) return;
+  const s0 = Math.min(w / W, h / H), z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
+  const x = (w - W * s) / 2 + z.x, y = (h - H * s) / 2 + z.y;
+  vp.dataset.fit = s0;
+  for (const st of sts) {
+    st.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+    st.dataset.scale = s;
+    st.dataset.ox = x; st.dataset.oy = y;
+  }
+  const over = $(':scope > .rk-over', vp);
+  if (over) {
+    const cut = `inset(0 0 0 ${S.wipe * 100}%)`;
+    for (const el of $$(':scope > .rk-backdrop, :scope > .rk-screen', over)) el.style.clipPath = cut;
+    const line = $('.rk-wipe', vp);
+    line.style.left = `${x + W * s * S.wipe}px`;
+    line.setAttribute('aria-valuenow', Math.round(S.wipe * 100));
+  }
+  vp.classList.toggle('rk-zoomed', z.k > 1.001);
+  for (const st of sts) if (!st.classList.contains('rk-under')) drawMarks(st);
+}
+
+/* ---------- media and mounts ---------- */
+function captureMedia() {
+  const m = $('video,audio', els.stages);
+  return m ? { t: m.currentTime, playing: !m.paused } : null;
+}
+function restoreMedia(state) {
+  for (const m of $$('video,audio', els.stages)) {
+    m.loop = S.loop;
+    m.muted = m.tagName === 'VIDEO' || S.muted;
+    const go = () => {
+      if (state) try { m.currentTime = Math.min(state.t, (m.duration || state.t + 1) - 0.01); } catch {}
+      if (state ? state.playing : S.playing) m.play().catch(() => {});
+    };
+    if (m.readyState >= 1) go(); else m.addEventListener('loadedmetadata', go, { once: true });
+  }
+}
+function destroyMounts() {
+  S.keysTaken = null;
+  while (live.length) { const l = live.pop(); try { l.inst.destroy?.(); } catch (e) { console.error(e); } }
+}
+const SPEEDS = [1, 0.5, 0.25, 0.1];
+function setPlaying(on) {
+  S.playing = on;
+  on ? clockPlay() : clockPause();
+  for (const m of $$('video,audio', els.stages)) on ? m.play().catch(() => {}) : m.pause();
+  for (const l of live) try { on ? l.inst.play?.() : l.inst.pause?.(); } catch {}
+}
+function seek(t) {
+  const L = loopLen();
+  t = Math.max(0, L ? Math.min(t, L - 0.0005) : t);
+  clockSet(t);
+  for (const m of $$('video,audio', els.stages)) try { m.currentTime = m.duration ? t % m.duration : t; } catch {}
+  for (const l of live) try { l.inst.seek?.(t); } catch {}
+  tick(true);
+}
+function mediaAct(act) {
+  const ms = $$('video,audio', els.stages);
+  if (act === 'play') {
+    setPlaying(!S.playing);
+  } else if (act === 'restart') {
+    clockSet(0);
+    setPlaying(true);
+    for (const m of ms) { m.currentTime = 0; m.play().catch(() => {}); }
+    for (const l of live) try { l.inst.replay?.(); } catch (e) { console.error(e); }
+  } else if (act === 'step-' || act === 'step+') {
+    if (S.playing) setPlaying(false);
+    seek(loopTime() + (act === 'step+' ? 1 : -1) / 30);
+  } else if (act === 'speed') {
+    S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length];
+    clockRate(S.speed);
+    for (const m of ms) m.playbackRate = clamp((+m.dataset.rkBase || 1) * S.speed, 0.0625, 16);
+    for (const l of live) try { l.inst.rate?.(S.speed); } catch {}
+    toast(S.speed === 1 ? 'Normal speed' : `Slow motion: ${S.speed}×`, 1500);
+  } else if (act === 'loop') {
+    S.loop = !S.loop;
+    for (const m of ms) m.loop = S.loop;
+    for (const l of live) try { l.inst.loop?.(S.loop); } catch {}
+  } else if (act === 'mute') {
+    S.muted = !S.muted;
+    for (const m of $$('audio', els.stages)) m.muted = S.muted;
+  }
+  renderTop();
+  tick(true);
+}
+
+/* The transport: a scrub bar over the loop, with ticks for the config's key moments. */
+let scrubbing = false, scrubWasPlaying = false, tickRaf = 0;
+function bindTransport() {
+  const sc = els.scrub;
+  sc.addEventListener('pointerdown', () => { scrubbing = true; scrubWasPlaying = S.playing; if (S.playing) setPlaying(false); renderTop(); });
+  sc.addEventListener('input', () => { if (!scrubbing && S.playing) { setPlaying(false); renderTop(); } seek(+sc.value); });
+  const done = () => { if (!scrubbing) return; scrubbing = false; if (scrubWasPlaying) { setPlaying(true); renderTop(); } };
+  sc.addEventListener('pointerup', done);
+  sc.addEventListener('pointercancel', done);
+  sc.addEventListener('change', done);
+  const loop = () => { tickRaf = requestAnimationFrame(loop); tick(); };
+  tickRaf = requestAnimationFrame(loop);
+}
+function tick(force) {
+  if (els.media.hidden || (!force && !S.playing)) return;
+  const L = loopLen(), t = loopTime();
+  if (L) { els.scrub.max = String(r2(L)); if (!scrubbing || force) els.scrub.value = String(t); }
+  els.scrub.disabled = !L;
+  const m = momentOf(t);
+  els.time.textContent = `${t.toFixed(2)} s${m ? ` · ${m}` : ''}`;
+}
+function renderMoments() {
+  const L = loopLen(), list = Array.isArray(cfg.moments) ? cfg.moments : [];
+  els.moments.innerHTML = L ? list.filter((m) => m.t >= 0 && m.t <= L).map((m) =>
+    `<i style="left:${(m.t / L) * 100}%" title="${esc(m.label)} at ${m.t} s"><span>${esc(m.label)}</span></i>`).join('') : '';
+}
+// "Contact +0.07s": where a time sits relative to the nearest earlier key moment
+function momentOf(t) {
+  if (t == null || !Array.isArray(cfg.moments) || !cfg.moments.length) return '';
+  const before = cfg.moments.filter((m) => m.t <= t + 0.005).sort((a, b) => b.t - a.t)[0];
+  if (!before) return `${(t - cfg.moments[0].t).toFixed(2)}s before ${cfg.moments[0].label}`;
+  const d = t - before.t;
+  return Math.abs(d) < 0.005 ? String(before.label) : `${before.label} +${d.toFixed(2)}s`;
+}
+const mediaTime = (st) => {
+  const m = $('.rk-screen video,.rk-screen audio', st);
+  if (m) return r2(m.currentTime);
+  const l = live.find((x) => st.contains(x.el));
+  if (!l) return cfg.loop ? r2(loopTime()) : null;
+  const t = typeof l.inst.time === 'function' ? Number(l.inst.time()) : loopTime();
+  return Number.isFinite(t) ? r2(t) : null;
+};
+
+/* ---------- pointer: move, marks ---------- */
+function toStage(st, e) {
+  const r = st.getBoundingClientRect(), s = +st.dataset.scale || 1;
+  return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s };
+}
+function partsIn(sc) {
+  const base = sc.getBoundingClientRect(), st = sc.closest('.rk-stage'), s = +(st?.dataset.scale) || 1;
+  return $$('[data-part]', sc).map((el) => {
+    const r = el.getBoundingClientRect();
+    return { name: el.dataset.part, label: el.dataset.label || '', el, x: (r.left - base.left) / s, y: (r.top - base.top) / s, w: r.width / s, h: r.height / s };
+  });
+}
+function partAt(parts, x, y) {
+  let best = null;
+  for (const p of parts) if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h && (!best || p.w * p.h < best.w * best.h)) best = p;
+  return best;
+}
+
+function bindStage(st, o) {
+  const svg = $('.rk-marks', st);
+  let drag = null;
+  st._cancel = () => { if (drag) { if (drag.kind === 'move' && drag.moved) { drag.L.dx = drag.dx; drag.L.dy = drag.dy; styleLayout(drag.el, drag.L); } drag = null; drawMarks(st); } };
+  svg.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || S.tool === 'look' || G.pinch || G.pts.size > 1) return;
+    e.preventDefault();
+    popClose();
+    if (o.id !== S.cur) { S.cur = o.id; renderTop(); renderPanel(); $$('.rk-frame', els.stages).forEach((f) => f.classList.toggle('rk-on', f.dataset.opt === o.id)); }
+    const p = toStage(st, e), sc = $('.rk-screen', st);
+    if (S.tool === 'move') {
+      const all = partsIn(sc);
+      let hit = partAt(all, p.x, p.y);
+      if (hit && S.sel?.opt === o.id && S.sel.part === hit.name && !e.shiftKey) {
+        const up = hit.el.parentElement?.closest('[data-part]');
+        if (up && sc.contains(up)) hit = all.find((x) => x.el === up) || hit;
+      }
+      S.sel = hit ? { opt: o.id, part: hit.name } : null;
+      renderPanel(); drawMarks(st);
+      if (!hit) return;
+      const L = (o.layout[hit.name] ||= {});
+      drag = { kind: 'move', p0: p, dx: L.dx || 0, dy: L.dy || 0, el: hit.el, L, moved: false };
+    } else if (S.tool === 'erase') {
+      const m = nearestMark(o.id, p, 24 / (+st.dataset.scale || 1));
+      if (m) { pushUndo(); S.marks = S.marks.filter((x) => x !== m); drawMarks(st); renderPanel(); changed(); }
+      return;
+    } else if (S.tool === 'pin') {
+      drag = { kind: 'pin', p0: p, p1: p };
+    } else {
+      drag = { kind: S.tool, p0: p, pts: [[Math.round(p.x), Math.round(p.y)]], p1: p };
+    }
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (G.pinch) return;
+    if (!drag) {
+      if (S.tool === 'move' && e.pointerType === 'mouse') hoverPart(st, toStage(st, e));
+      return;
+    }
+    const p = toStage(st, e);
+    if (drag.kind === 'move') {
+      if (!drag.moved) { pushUndo(); drag.moved = true; }
+      let dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
+      if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0);
+      drag.L.dx = Math.round(drag.dx + dx); drag.L.dy = Math.round(drag.dy + dy);
+      styleLayout(drag.el, drag.L);
+      drawMarks(st);
+    } else if (drag.kind !== 'pin') {
+      drag.p1 = p;
+      if (drag.kind === 'pen') {
+        const l = drag.pts[drag.pts.length - 1];
+        if (Math.hypot(p.x - l[0], p.y - l[1]) > 4 / (+st.dataset.scale || 1)) drag.pts.push([Math.round(p.x), Math.round(p.y)]);
+      }
+      drawMarks(st, drag);
+    }
+  });
+  const end = (e) => {
+    if (!drag || G.pinch) return;
+    const d = drag; drag = null;
+    if (d.kind === 'pin') return addMark(o, st, { kind: 'pin', x: d.p0.x, y: d.p0.y }, e);
+    if (d.kind === 'move') {
+      if (d.moved) { cleanLayout(o); changed(); renderPanel(); }
+      drawMarks(st);
+      return;
+    }
+    const a = d.p0, b = d.p1, dist = Math.hypot(b.x - a.x, b.y - a.y);
+    let m;
+    if (d.kind === 'pen') { if (d.pts.length < 2) return drawMarks(st); m = { kind: 'pen', pts: simplify(d.pts, 2) }; }
+    else if (d.kind === 'arrow') { if (dist < 12) return drawMarks(st); m = { kind: 'arrow', x1: a.x, y1: a.y, x2: b.x, y2: b.y }; }
+    else {
+      const sz = 60;
+      m = dist < 10
+        ? { kind: d.kind, x: a.x - sz, y: a.y - sz, w: sz * 2, h: sz * 2 }
+        : { kind: d.kind, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+    }
+    addMark(o, st, m, e);
+  };
+  svg.addEventListener('pointerup', end);
+  svg.addEventListener('pointercancel', () => { drag = null; drawMarks(st); });
+}
+
+/* Gestures on a viewport: pinch or ctrl+wheel to zoom, drag to pan when zoomed (look tool) or with two fingers,
+   swipe to change option (touch, single view), double tap or double click to reset the zoom. Zoom is shared by
+   every frame, so side by side and wipe stay aligned. */
+const G = { pts: new Map(), pinch: null, one: null, lastTap: 0 };
+function bindVp(vp) {
+  vp.addEventListener('pointerdown', (e) => {
+    if (e.target.closest?.('.rk-wipe, [data-control]')) return; // the wipe line and game controls handle their own input
+    G.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (G.pts.size === 2 && zoomable()) {
+      for (const st of $$('.rk-stage', els.stages)) st._cancel?.();
+      G.one = null;
+      const [a, b] = [...G.pts.values()], r = vp.getBoundingClientRect();
+      G.pinch = { vp, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: S.z.k, x0: S.z.x, y0: S.z.y, m0: { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top } };
+      return;
+    }
+    if (G.pts.size === 1 && S.tool === 'look' && e.button === 0) {
+      G.one = { vp, x: e.clientX, y: e.clientY, t: performance.now(), zx: S.z.x, zy: S.z.y, type: e.pointerType, moved: false };
+    }
+  }, true);
+  vp.addEventListener('pointermove', (e) => {
+    if (!G.pts.has(e.pointerId)) return;
+    G.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (G.pinch && G.pts.size >= 2) {
+      const [a, b] = [...G.pts.values()], P = G.pinch, r = P.vp.getBoundingClientRect();
+      const d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+      zoomAround(P.vp, clamp(P.k0 * d / P.d0, 1, 8), P.m0, m, P);
+      return;
+    }
+    const o = G.one;
+    if (!o) return;
+    const dx = e.clientX - o.x, dy = e.clientY - o.y;
+    if (Math.hypot(dx, dy) > 6) o.moved = true;
+    if (S.z.k > 1.001) { S.z.x = o.zx + dx; S.z.y = o.zy + dy; clampPan(o.vp); fitAll(); }
+  }, true);
+  const up = (e) => {
+    G.pts.delete(e.pointerId);
+    if (G.pinch) { if (G.pts.size < 2) G.pinch = null; return; }
+    const o = G.one; G.one = null;
+    if (!o || e.type === 'pointercancel') return;
+    const dx = e.clientX - o.x, dy = e.clientY - o.y, dt = performance.now() - o.t;
+    if (S.z.k <= 1.001 && o.type !== 'mouse' && S.view === 'single' && Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && dt < 800) {
+      const i = S.opts.findIndex((x) => x.id === S.cur), n = S.opts.length;
+      return selectOpt(S.opts[(i + (dx < 0 ? 1 : -1) + n) % n].id);
+    }
+    if (!o.moved && o.type !== 'mouse') {
+      const now = performance.now();
+      if (now - G.lastTap < 320 && S.z.k > 1.001) { resetZoom(); G.lastTap = 0; return; }
+      G.lastTap = now;
+    }
+  };
+  vp.addEventListener('pointerup', up, true);
+  vp.addEventListener('pointercancel', up, true);
+  vp.addEventListener('lostpointercapture', (e) => G.pts.delete(e.pointerId), true);
+  vp.addEventListener('wheel', (e) => {
+    if (!zoomable()) return;
+    const r = vp.getBoundingClientRect(), m = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      zoomAround(vp, clamp(S.z.k * Math.exp(-e.deltaY * 0.01), 1, 8), m, m, { k0: S.z.k, x0: S.z.x, y0: S.z.y });
+    } else if (S.z.k > 1.001) {
+      e.preventDefault();
+      S.z.x -= e.deltaX; S.z.y -= e.deltaY; clampPan(vp); fitAll();
+    }
+  }, { passive: false });
+  vp.addEventListener('dblclick', (e) => { if (S.tool === 'look' && S.z.k > 1.001) { e.preventDefault(); resetZoom(); } });
+}
+// Keep the stage point that was under m0 at zoom k0 under m at zoom k.
+function zoomAround(vp, k, m0, m, P) {
+  const s0 = +vp.dataset.fit || 1, w = vp.clientWidth, h = vp.clientHeight;
+  const u = (m0.x - w / 2 - P.x0) / (s0 * P.k0), v = (m0.y - h / 2 - P.y0) / (s0 * P.k0);
+  S.z.k = k;
+  S.z.x = m.x - w / 2 - u * s0 * k;
+  S.z.y = m.y - h / 2 - v * s0 * k;
+  if (k <= 1.001) S.z = { k: 1, x: 0, y: 0 };
+  clampPan(vp);
+  fitAll();
+}
+function clampPan(vp) {
+  const s = (+vp.dataset.fit || 1) * S.z.k, mx = Math.max(0, (W * s - vp.clientWidth) / 2) + 40, my = Math.max(0, (H * s - vp.clientHeight) / 2) + 40;
+  S.z.x = clamp(S.z.x, -mx, mx); S.z.y = clamp(S.z.y, -my, my);
+}
+function resetZoom() { S.z = { k: 1, x: 0, y: 0 }; fitAll(); }
+
+function bindWipe(vp) {
+  const line = $('.rk-wipe', vp);
+  const set = (clientX) => {
+    const st = $(':scope > .rk-over', vp), r = vp.getBoundingClientRect(), s = +st.dataset.scale || 1, x0 = +st.dataset.ox || 0;
+    S.wipe = clamp((clientX - r.left - x0) / (W * s), 0, 1);
+    line.setAttribute('aria-valuenow', Math.round(S.wipe * 100));
+    fit(vp);
+  };
+  line.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); line.setPointerCapture(e.pointerId); line._drag = true; });
+  line.addEventListener('pointermove', (e) => { if (line._drag) set(e.clientX); });
+  const stop = () => { line._drag = false; };
+  line.addEventListener('pointerup', stop);
+  line.addEventListener('pointercancel', stop);
+  line.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); S.wipe = clamp(S.wipe + (e.key === 'ArrowLeft' ? -0.05 : 0.05), 0, 1); line.setAttribute('aria-valuenow', Math.round(S.wipe * 100)); fit(vp); }
+  });
+}
+
+// Hold a button (mouse or finger) to see the baseline in place of the option: the touch version of Space.
+function bindHold() {
+  const release = () => {
+    if (S.flash && S.flashBy === 'hold') { S.flash = false; S.flashBy = null; renderStages(); }
+    if (S.wasHold && S.wasBy === 'hold') { S.wasHold = null; S.wasBy = null; renderStages(); }
+  };
+  els.stages.addEventListener('pointerdown', (e) => {
+    const w = e.target.closest('[data-holdwas]');
+    if (w) { e.preventDefault(); S.wasHold = w.dataset.holdwas; S.wasBy = 'hold'; renderStages(); return; }
+    const b = e.target.closest('[data-hold]');
+    if (!b) return;
+    e.preventDefault();
+    S.flash = true; S.flashBy = 'hold';
+    renderStages();
+  });
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+  els.stages.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold],[data-holdwas]')) e.preventDefault(); });
+  els.stages.addEventListener('pointerover', (e) => {
+    const h = S.tool === 'look' && e.pointerType !== 'touch' && e.target.closest('.rk-screen [data-sfx-hover]');
+    if (h && !h.contains(e.relatedTarget)) playSfx(h, h.dataset.sfxHover);
+  });
+}
+
+function hoverPart(st, p) {
+  const hit = partAt(partsIn($('.rk-screen', st)), p.x, p.y);
+  const name = hit?.name || null;
+  if (st._hover !== name) { st._hover = name; drawMarks(st); }
+}
+
+function addMark(o, st, m, e) {
+  pushUndo();
+  for (const k of ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2']) if (m[k] != null) m[k] = Math.round(m[k]);
+  Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
+  if (S.check) m.check = S.check;
+  if (S.screens.length > 1) m.screen = S.screen;
+  S.marks.push(m);
+  drawMarks(st);
+  renderPanel();
+  changed();
+  if (m.kind !== 'pen') popOpen(m, e.clientX, e.clientY);
+}
+
+function nearestMark(optId, p, tol) {
+  let best = null, bd = tol;
+  for (const m of S.marks) {
+    if (m.opt !== optId) continue;
+    const d = markDist(m, p);
+    if (d < bd) { bd = d; best = m; }
+  }
+  return best;
+}
+function segDist(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1;
+  const t = clamp(((p.x - a[0]) * dx + (p.y - a[1]) * dy) / l, 0, 1);
+  return Math.hypot(p.x - (a[0] + t * dx), p.y - (a[1] + t * dy));
+}
+function markDist(m, p) {
+  if (m.kind === 'pin') return Math.hypot(p.x - m.x, p.y - m.y);
+  if (m.kind === 'pen') { let d = 1e9; for (let i = 1; i < m.pts.length; i++) d = Math.min(d, segDist(p, m.pts[i - 1], m.pts[i])); return d; }
+  if (m.kind === 'arrow') return segDist(p, [m.x1, m.y1], [m.x2, m.y2]);
+  const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
+  if (m.kind === 'circle') { const k = Math.hypot((p.x - cx) / (m.w / 2 || 1), (p.y - cy) / (m.h / 2 || 1)); return Math.abs(k - 1) * Math.min(m.w, m.h) / 2; }
+  return Math.min(segDist(p, [m.x, m.y], [m.x + m.w, m.y + m.h]), segDist(p, [m.x + m.w, m.y], [m.x, m.y + m.h]));
+}
+function simplify(pts, tol) { // Ramer-Douglas-Peucker
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let idx = -1, md = tol;
+    for (let i = a + 1; i < b; i++) { const d = segDist({ x: pts[i][0], y: pts[i][1] }, pts[a], pts[b]); if (d > md) { md = d; idx = i; } }
+    if (idx > 0) { keep[idx] = 1; stack.push([a, idx], [idx, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+const markNo = (m) => S.marks.filter((x) => x.opt === m.opt).indexOf(m) + 1;
+function drawMarks(st, temp) {
+  const svg = $('.rk-marks', st);
+  if (!svg) return;
+  const optId = $('.rk-screen', st).dataset.option;
+  const s = +st.dataset.scale || 1, k = 1 / s;
+  let out = '';
+  if (S.tool === 'move') {
+    const sc = $('.rk-screen', st);
+    for (const p of partsIn(sc)) {
+      const sel = S.sel?.opt === optId && S.sel.part === p.name, hov = st._hover === p.name;
+      out += `<rect class="rk-part${sel ? ' rk-sel' : ''}${hov ? ' rk-hov' : ''}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}"/>`;
+      if (sel || hov) out += `<text class="rk-plabel" x="${p.x}" y="${p.y - 6 * k}" font-size="${12 * k}">${esc(p.label || p.name)}</text>`;
+    }
+  }
+  if (S.showMarks) for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen)) out += markSvg(m, k, markNo(m));
+  if (temp) out += markSvg({ ...tempMark(temp), color: S.color }, k, 0);
+  svg.innerHTML = out;
+}
+function tempMark(d) {
+  const a = d.p0, b = d.p1;
+  if (d.kind === 'pen') return { kind: 'pen', pts: d.pts };
+  if (d.kind === 'arrow') return { kind: 'arrow', x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+  return { kind: d.kind, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+}
+function markSvg(m, k, n) {
+  const c = esc(m.color), sw = `stroke="${c}" stroke-width="${4 * k}"`;
+  let shape = '', lx = 0, ly = 0;
+  if (m.kind === 'pin') {
+    const r = 13 * k;
+    shape = `<path d="M${m.x} ${m.y} l${-r * 0.6} ${-r * 1.3} a${r} ${r} 0 1 1 ${r * 1.2} 0 z" fill="${c}" stroke="#fff" stroke-width="${1.5 * k}"/>`;
+    if (n) shape += `<text x="${m.x}" y="${m.y - r * 1.75}" font-size="${12 * k}" class="rk-num">${n}</text>`;
+    lx = m.x + r; ly = m.y - r * 2.2;
+  } else if (m.kind === 'pen') {
+    shape = `<polyline points="${m.pts.map((p) => p.join(',')).join(' ')}" fill="none" ${sw}/>`;
+    lx = m.pts[0][0]; ly = m.pts[0][1];
+  } else if (m.kind === 'arrow') {
+    const ang = Math.atan2(m.y2 - m.y1, m.x2 - m.x1), L = 22 * k;
+    const h1 = [m.x2 - L * Math.cos(ang - 0.45), m.y2 - L * Math.sin(ang - 0.45)], h2 = [m.x2 - L * Math.cos(ang + 0.45), m.y2 - L * Math.sin(ang + 0.45)];
+    shape = `<path d="M${m.x1} ${m.y1}L${m.x2} ${m.y2}M${h1}L${m.x2} ${m.y2}L${h2}" fill="none" ${sw}/>`;
+    lx = m.x1; ly = m.y1;
+  } else if (m.kind === 'circle') {
+    shape = `<ellipse cx="${m.x + m.w / 2}" cy="${m.y + m.h / 2}" rx="${m.w / 2}" ry="${m.h / 2}" fill="none" ${sw}/>`;
+    lx = m.x + m.w * 0.85; ly = m.y + m.h * 0.1;
+  } else if (m.kind === 'cross') {
+    shape = `<path d="M${m.x} ${m.y}L${m.x + m.w} ${m.y + m.h}M${m.x + m.w} ${m.y}L${m.x} ${m.y + m.h}" fill="none" ${sw}/>`;
+    lx = m.x + m.w; ly = m.y;
+  }
+  let tag = '';
+  if (n && m.kind !== 'pin') tag = `<circle cx="${lx}" cy="${ly}" r="${11 * k}" fill="${c}"/><text x="${lx}" y="${ly}" font-size="${12 * k}" class="rk-num">${n}</text>`;
+  const lab = m.label ? `<text x="${lx + 16 * k}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}">${esc(m.label.length > 60 ? m.label.slice(0, 58) + '…' : m.label)}</text>` : '';
+  const rep = n ? replyFor(m, n) : '';
+  const rtxt = rep ? `<text x="${lx + 16 * k}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}">↳ ${esc(rep.length > 70 ? rep.slice(0, 68) + '…' : rep)}</text>` : '';
+  return `<g class="rk-mark" data-id="${esc(m.id || '')}">${shape}${tag}${lab}${rtxt}</g>`;
+}
+
+// The agent's reply to a mark: by "<option>#<number>" as the digest numbers them, or by the mark's id.
+function replyFor(m, n) {
+  const r = agentMsg.replies;
+  return String(r[`${m.opt}#${n}`] || (m.id && r[m.id]) || '');
+}
+
+/* ---------- label popover ---------- */
+let popMark = null;
+function popOpen(m, x, y) {
+  popMark = m;
+  const f = els.pop, inp = $('input', f);
+  inp.value = m.label || '';
+  inp.placeholder = m.kind === 'pin' ? 'Your comment, Enter to save' : 'Optional note, Enter to save';
+  f.hidden = false;
+  const r = f.getBoundingClientRect();
+  f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
+  f.style.top = clamp(y + 12, 8, innerHeight - r.height - 8) + 'px';
+  setTimeout(() => inp.focus(), 0);
+}
+function popCommit() {
+  if (!popMark) return popClose();
+  const v = $('input', els.pop).value.trim();
+  if (v !== popMark.label) { popMark.label = v; changed(); }
+  popClose();
+  redrawAll(); renderPanel();
+}
+function popClose(discard) {
+  const v = $('input', els.pop).value.trim();
+  if (popMark && !discard && v && v !== popMark.label) { popMark.label = v; changed(); redrawAll(); renderPanel(); }
+  els.pop.hidden = true; popMark = null;
+}
+const redrawAll = () => $$('.rk-stage', els.stages).forEach((st) => drawMarks(st));
+
+/* ---------- panel ---------- */
+/* Take a color from the picture: the browser's own eyedropper where there is one (it reads real pixels anywhere
+   on screen), otherwise tap the stage and the kit reads the pixel of a canvas or image, or the color of the
+   element under the finger. */
+async function startPick(k) {
+  if (picking === k) return stopPick();
+  if (window.EyeDropper && !coarse()) {
+    try {
+      const r = await new window.EyeDropper().open();
+      if (r?.sRGBHex) applyPicked(k, r.sRGBHex);
+    } catch {}
+    return;
+  }
+  picking = k;
+  els.root.classList.add('rk-picking');
+  toast(`Tap the picture to take a color for ${cfg.tokens[k]?.label || k}. Tap the dropper again to stop.`, 5000);
+  renderPanel();
+}
+function stopPick() { picking = null; els.root.classList.remove('rk-picking'); renderPanel(); }
+function applyPicked(k, hex) {
+  const o = opt(S.cur), cur = String(o.tokens[k]);
+  hex = hex.toLowerCase().slice(0, 7) + (cur.length === 9 ? cur.slice(7) : '');
+  tokEditing = null;
+  setToken(o, k, hex);
+  tokEditing = null;
+  renderPanel();
+  toast(`${cfg.tokens[k]?.label || k} on ${o.label} is now ${hex}`);
+}
+const toHex = (r, g, b) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+function cssColorHex(c) {
+  const m = String(c).match(/rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/);
+  if (!m) return /^#[0-9a-f]{6}/i.test(c) ? c.slice(0, 7) : null;
+  const a = m[4] == null ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : +m[4];
+  return a < 0.05 ? null : toHex(+m[1], +m[2], +m[3]);
+}
+function colorAt(x, y) {
+  const stack = (document.elementsFromPoint?.(x, y) || []).filter((el) => el.closest('.rk-stage') && !el.closest('.rk-marks'));
+  for (const el of stack) {
+    if (el.tagName === 'CANVAS' || el.tagName === 'IMG' || el.tagName === 'VIDEO') {
+      try {
+        const r = el.getBoundingClientRect(), w = el.width || el.naturalWidth || el.videoWidth, h = el.height || el.naturalHeight || el.videoHeight;
+        const px = Math.floor(((x - r.left) / r.width) * w), py = Math.floor(((y - r.top) / r.height) * h);
+        let data;
+        if (el.tagName === 'CANVAS') data = el.getContext('2d')?.getImageData(px, py, 1, 1).data;
+        else { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(el, px, py, 1, 1, 0, 0, 1, 1); data = g.getImageData(0, 0, 1, 1).data; }
+        if (data && data[3] > 12) return toHex(data[0], data[1], data[2]);
+      } catch {}
+      continue;
+    }
+    const cs = getComputedStyle(el);
+    const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (ownText) { const c = cssColorHex(cs.color); if (c) return c; }
+    const bg = cssColorHex(cs.backgroundColor);
+    if (bg) return bg;
+    if (parseFloat(cs.borderTopWidth) > 0) { const c = cssColorHex(cs.borderTopColor); if (c) return c; }
+  }
+  return null;
+}
+function bindPick() {
+  els.stages.addEventListener('pointerdown', (e) => {
+    if (!picking || !e.target.closest('.rk-vp')) return;
+    e.preventDefault(); e.stopPropagation();
+    // the click that follows must not also select an option or start a mark
+    const eat = (c) => { if (c.target.closest?.('.rk-stages')) { c.stopPropagation(); c.preventDefault(); } els.root.removeEventListener('click', eat, { capture: true }); };
+    els.root.addEventListener('click', eat, { capture: true });
+    setTimeout(() => els.root.removeEventListener('click', eat, { capture: true }), 600);
+    const hex = colorAt(e.clientX, e.clientY), k = picking;
+    stopPick();
+    if (hex) applyPicked(k, hex); else toast('No solid color there. Try a filled area, or type the color.');
+  }, true);
+}
+
+// Nudge the selected part with buttons: the touch version of the arrow keys.
+function nudge(dir, sc) {
+  if (!S.sel) return;
+  const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {});
+  pushUndo();
+  if (dir) { const [dx, dy] = dir.split(',').map(Number); L.dx = (L.dx || 0) + dx * S.nstep; L.dy = (L.dy || 0) + dy * S.nstep; }
+  if (sc) L.s = r2(clamp((L.s || 1) + (+sc) * 0.05, 0.3, 2.5));
+  for (const el2 of $$(`.rk-screen[data-option="${cssEsc(o.id)}"]`, els.stages)) { const el = partEl(el2, S.sel.part); if (el) styleLayout(el, L); }
+  cleanLayout(o); redrawAll(); changed(); renderPanel();
+}
+
+/* On phones the panel is a bottom sheet: a peek strip with the tabs, half height to tweak while watching
+   the stage above it, or full height to write. Drag the grip or tap it. */
+const SHEET_PEEK = 54;
+function sheetHeights() {
+  const vh = window.visualViewport?.height || innerHeight;
+  return { peek: SHEET_PEEK, half: Math.round(vh * 0.46), full: Math.max(200, Math.round(vh - 150)) };
+}
+function sheetApply(px) {
+  if (!narrow()) { els.root.style.removeProperty('--rk-sheet'); delete els.root.dataset.sheet; return; }
+  const h = px ?? sheetHeights()[S.sheet];
+  els.root.style.setProperty('--rk-sheet', h + 'px');
+  els.root.dataset.sheet = px != null ? 'drag' : S.sheet;
+}
+function setSheet(state) { S.sheet = state; sheetApply(); }
+function bindSheet() {
+  const grip = $('.rk-grip', els.root);
+  let d = null;
+  grip.addEventListener('pointerdown', (e) => {
+    if (!narrow()) return;
+    grip.setPointerCapture(e.pointerId);
+    d = { y: e.clientY, h0: sheetHeights()[S.sheet], h: null };
+    grip._moved = false;
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (!d) return;
+    const dy = e.clientY - d.y;
+    if (Math.abs(dy) > 6) grip._moved = true;
+    if (!grip._moved) return;
+    const H3 = sheetHeights();
+    d.h = clamp(d.h0 - dy, H3.peek, H3.full);
+    sheetApply(d.h);
+  });
+  const end = () => {
+    if (!d) return;
+    if (grip._moved && d.h != null) {
+      const H3 = sheetHeights();
+      S.sheet = Object.entries(H3).sort((a, b) => Math.abs(a[1] - d.h) - Math.abs(b[1] - d.h))[0][0];
+      sheetApply();
+    }
+    d = null;
+  };
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+  window.visualViewport?.addEventListener('resize', () => { if (els.root.dataset.sheet !== 'drag') sheetApply(); });
+  sheetApply();
+}
+
+// Lift the label box above the on-screen keyboard on phones.
+function bindPopViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const place = () => { els.root.style.setProperty('--rk-kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'); };
+  vv.addEventListener('resize', place);
+  vv.addEventListener('scroll', place);
+  place();
+}
+
+/* Help: what every tool does, with the mouse and keyboard and with touch. Shown once as a short coach. */
+function toggleHelp(force) {
+  const show = force ?? els.help.hidden;
+  if (show) {
+    const touch = coarse();
+    els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close">×</button></header>
+      <ol class="rk-steps">
+        <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture. Press and hold' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs. Hold Space or'} <i>Hold for ${esc(baseline().label)}</i> to see it in place. Side by side, wipe and grid views are at the top.</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
+        <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, and you can take a whole group from another option or make your own version.</li>
+        <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked.</li>
+        <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
+      </ol>
+      <div class="rk-keys">
+        <section><h4>${touch ? 'Touch' : 'Mouse and trackpad'}</h4><ul>
+          ${touch ? '<li>Pinch to zoom, drag with two fingers to move around, double tap to reset</li><li>Swipe left or right to change option</li><li>Drag the line in wipe view</li><li>Pull the panel handle up or down</li>'
+            : '<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li><li>Drag the line in wipe view</li><li>Shift while moving a part keeps it straight</li>'}
+        </ul></section>
+        <section><h4>Keys</h4><ul class="rk-kbd">
+          <li><kbd>1</kbd>–<kbd>9</kbd> options</li><li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side <kbd>W</kbd> wipe <kbd>G</kbd> grid</li>
+          <li><kbd>H</kbd> look <kbd>V</kbd> move <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
+          <li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step</li><li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>0</kbd> reset zoom</li>
+        </ul></section>
+      </div></div>`;
+  }
+  els.help.hidden = !show;
+}
+function news() {
+  const nk = `rk:news:${cfg.review}:r${cfg.round}`;
+  const changedOpts = S.opts.filter((o) => hasChanges(o) || o.isNew);
+  const items = Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
+  if (+cfg.round < 2 || (!items.length && !changedOpts.length) || tryLS(() => localStorage.getItem(nk))) return false;
+  els.coach.innerHTML = `<p><b>Round ${esc(cfg.round)}: here's what changed since your feedback.</b></p>`
+    + (items.length ? `<ul class="rk-changes">${items.slice(0, 6).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '')
+    + (changedOpts.length ? `<p class="rk-hint">Marked on the tabs: ${changedOpts.map((o) => `${esc(o.label)} (${o.isNew ? 'new' : 'changed'})`).join(', ')}. The Tweak panel lists each one's changes${changedOpts.some((o) => o.was) ? `, and you can hold to see round ${prevRound()}` : ''}.</p>` : '')
+    + `<div class="rk-btns"><button class="rk-btn rk-primary" data-act="news-ok">Got it</button></div>`;
+  els.coach.dataset.news = nk;
+  els.coach.hidden = false;
+  return true;
+}
+function coach() {
+  if (tryLS(() => localStorage.getItem('rk:coach:1'))) return news();
+  const touch = coarse();
+  els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, open Tweak to try values, pick a color and a tool to point at things, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with the tools on the left, then Send.'}</p>
+    <div class="rk-btns"><button class="rk-btn" data-act="help">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok">Got it</button></div>`;
+  els.coach.hidden = false;
+}
+
+function renderPanel() {
+  $$('[data-panel]', els.panel).forEach((b) => b.setAttribute('aria-selected', b.dataset.panel === S.panel));
+  const o = opt(S.cur);
+  const active = document.activeElement;
+  const keep = active && els.pbody.contains(active) ? { id: active.dataset.k || active.dataset.note, s: active.selectionStart } : null;
+  els.pbody.innerHTML = S.panel === 'tweak' ? tweakPanel(o) : feedbackPanel(o);
+  if (keep?.id) {
+    const el = els.pbody.querySelector(`[data-k="${cssEsc(keep.id)}"],[data-note="${cssEsc(keep.id)}"]`);
+    if (el && el.tagName !== 'SELECT' && el.type !== 'range' && el.type !== 'color') { el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch {} }
+  }
+  renderSendState();
+}
+
+function tweakPanel(o) {
+  const groups = {};
+  for (const [k, d] of tokDefs()) if (d.type !== 'image') (groups[d.group] ||= []).push([k, d]);
+  let html = `<div class="rk-sec rk-about"><h3>${esc(o.label)}${o.from ? ` <small>from ${esc(opt(o.from)?.label || o.from)}</small>` : ''}</h3>`;
+  if (o.mine) html += `<label class="rk-row"><span>Name</span><input data-act-input="rename" value="${esc(o.label)}" maxlength="40"></label>`;
+  if (o.summary) html += `<p>${esc(o.summary)}</p>`;
+  html += `</div>`;
+  html += changesSection(o);
+  for (const [g, list] of Object.entries(groups)) {
+    const others = S.opts.filter((x) => x.id !== o.id);
+    html += `<div class="rk-sec"><h4>${esc(g)}</h4>`;
+    for (const [k, d] of list) html += tokenRow(o, k, d);
+    if (others.length) html += `<div class="rk-borrow"><span>Use ${esc(g.toLowerCase())} from</span>${others.map((x) => `<button class="rk-chip" data-borrow="${esc(x.id)}" data-group="${esc(g)}">${esc(x.label)}</button>`).join('')}</div>`;
+    html += `</div>`;
+  }
+  const parts = templateParts(o);
+  if (parts.length) {
+    html += `<div class="rk-sec"><h4>Layout</h4>`;
+    const sel = S.sel?.opt === o.id ? S.sel.part : null;
+    if (!sel) html += `<p class="rk-hint">${coarse() ? 'Pick the move tool, then drag any outlined part, or tap it and use the arrows here.' : 'Pick the move tool (V), then drag any outlined part. Shift locks the direction, arrow keys nudge.'}</p>`;
+    else {
+      const L = o.layout[sel] || {};
+      html += `<p class="rk-selname">${esc(parts.find((p) => p.name === sel)?.label || sel)} <small class="rk-hint">click again to select its group</small></p>
+      <div class="rk-nudge" role="group" aria-label="Nudge">
+        <button class="rk-icon" data-nudge="0,-1" aria-label="Up">↑</button>
+        <button class="rk-icon" data-nudge="-1,0" aria-label="Left">←</button>
+        <button class="rk-icon rk-nstep" data-act="nstep" title="Step size">${S.nstep}px</button>
+        <button class="rk-icon" data-nudge="1,0" aria-label="Right">→</button>
+        <button class="rk-icon" data-nudge="0,1" aria-label="Down">↓</button>
+        <button class="rk-icon" data-nscale="-1" aria-label="Smaller">−</button>
+        <button class="rk-icon" data-nscale="1" aria-label="Bigger">+</button>
+      </div>
+      <label class="rk-row"><span>Left / right</span><input type="number" data-lay="dx" value="${L.dx || 0}" step="1"></label>
+      <label class="rk-row"><span>Up / down</span><input type="number" data-lay="dy" value="${L.dy || 0}" step="1"></label>
+      <label class="rk-row"><span>Scale</span><input type="range" data-lay="s" min="0.3" max="2.5" step="0.05" value="${L.s || 1}"><output>${r2(L.s || 1)}</output></label>
+      <div class="rk-btns"><button class="rk-btn" data-lay-act="hide">${L.hide ? 'Show' : 'Hide'}</button><button class="rk-btn" data-lay-act="earlier" title="Move before the previous sibling">Earlier</button><button class="rk-btn" data-lay-act="later" title="Move after the next sibling">Later</button><button class="rk-btn" data-lay-act="reset">Reset</button></div>`;
+    }
+    const edited = Object.keys(o.layout);
+    if (edited.length) html += `<ul class="rk-list">${edited.map((p) => `<li><button class="rk-link" data-selpart="${esc(p)}">${esc(parts.find((x) => x.name === p)?.label || p)}</button><span>${esc(layoutWords(o.layout[p]))}</span></li>`).join('')}</ul>`;
+    html += `</div>`;
+  }
+  html += `<div class="rk-sec"><h4>Versions</h4><div class="rk-btns">
+    <button class="rk-btn" data-act="dup">${ico('plus')}Make my version</button>
+    ${isEdited(o) ? `<button class="rk-btn" data-act="reset-opt">Reset ${esc(o.label)}</button>` : ''}
+    ${o.mine ? `<button class="rk-btn rk-danger" data-act="del-opt">Delete</button>` : ''}</div>
+    <p class="rk-hint">Your version starts as a copy of ${esc(o.label)} with your tweaks, so you can compare it against the others.</p></div>`;
+  if (caps.sample) html += `<div class="rk-sec"><h4>Ask Claude for a variant</h4><form class="rk-ask" data-form="ask"><input placeholder="Warmer, higher contrast, less clutter…" maxlength="300" data-ask><button class="rk-btn">${ico('spark')}Make it</button></form><p class="rk-hint">Starts from ${esc(o.label)} and only changes the values above.</p></div>`;
+  return html;
+}
+
+function changesSection(o) {
+  if (!hasChanges(o) && !o.isNew) return '';
+  const r = prevRound();
+  let h = `<div class="rk-sec rk-since"><h4>${o.isNew ? 'New this round' : `Changed since round ${r}`}</h4>`;
+  if (o.changes.length) h += `<ul class="rk-changes">${o.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
+  const diffs = Object.entries(o.was || {}).filter(([k, v]) => !same(v, o.base[k]));
+  if (diffs.length) h += `<p class="rk-hint">${diffs.map(([k, v]) => `${esc(cfg.tokens[k].label)} ${esc(fmtVal(v))} → ${esc(fmtVal(o.base[k]))}`).join(' · ')}</p>`;
+  if (o.was) h += `<p class="rk-hint">${coarse() ? 'Press and hold' : 'Hold B, or press and hold'} “Hold for round ${r}” on the picture to see the old values.</p>`;
+  return h + `</div>`;
+}
+
+function tokenRow(o, k, d) {
+  const v = o.tokens[k], ch = !same(v, o.base[k]);
+  const was = o.was && k in o.was && !same(o.was[k], o.base[k]) ? `<small class="rk-was" title="Round ${prevRound()} value">was ${esc(fmtVal(o.was[k]))}</small>` : '';
+  const reset = ch ? `<button class="rk-reset" data-reset="${esc(k)}" title="Back to ${esc(String(o.base[k]))}">↺</button>` : '<i></i>';
+  let ctl = '';
+  if (d.type === 'color') {
+    const hex = String(v).slice(0, 7), a = alphaOf(v);
+    ctl = `<input type="color" data-k="${esc(k)}" value="${esc(hex)}"><input class="rk-hex" data-k="${esc(k)}" data-hex value="${esc(v)}" maxlength="9" spellcheck="false">`
+      + (d.alpha ? `<input type="range" data-k="${esc(k)}" data-alpha min="0" max="255" value="${a}" title="Opacity">` : '')
+      + `<button class="rk-dropper${picking === k ? ' rk-on' : ''}" data-pickcolor="${esc(k)}" title="Take this color from the picture" aria-label="Take ${esc(d.label)} from the picture">${ico('dropper')}</button>`;
+  } else if (d.type === 'px' || d.type === 'number') {
+    const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
+    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}">${d.unit ? `<small class="rk-unit">${esc(d.unit)}</small>` : ''}`;
+  } else if (d.type === 'select') {
+    ctl = `<select data-k="${esc(k)}">${(d.options || []).map((x) => { const val = typeof x === 'object' ? x.value : x, lab = typeof x === 'object' ? x.label : x; return `<option value="${esc(val)}" ${same(val, v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`;
+  } else if (d.type === 'bool') {
+    ctl = `<input type="checkbox" data-k="${esc(k)}" ${v ? 'checked' : ''}>`;
+  } else {
+    ctl = `<input data-k="${esc(k)}" value="${esc(v)}">`;
+  }
+  return `<div class="rk-row rk-tok${ch ? ' rk-changed' : ''}" title="${esc(d.hint || k)}"><span>${esc(d.label)}${was}</span><div class="rk-ctl">${ctl}</div>${reset}</div>`;
+}
+const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 255);
+
+function feedbackPanel(o) {
+  const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
+  let html = `<div class="rk-sec"><h4>Which way should we go?</h4><ul class="rk-rate">`;
+  for (const x of S.opts) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
+  html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.</p></div>`;
+  const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
+  html += newsSection();
+  if (agentMsg.notes[o.id]) html += `<div class="rk-sec"><p class="rk-reply rk-onote">${ico('reply')}<span><b>Your agent on ${esc(o.label)}:</b> ${esc(agentMsg.notes[o.id])}</span></p></div>`;
+  html += `<div class="rk-sec"><h4>Notes on ${esc(o.label)}</h4><div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" placeholder="What works, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
+  const ms = S.marks.filter((m) => m.opt === o.id);
+  html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>`;
+  html += ms.length
+    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
+    : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
+  html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div></div>`;
+  html += `<div class="rk-sec rk-out"><div class="rk-btns"><button class="rk-btn rk-primary" data-act="send">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy">${ico('copy')}Copy feedback</button></div>
+    <p class="rk-hint">Send saves it where Claude can read it. Copy gives a short text to paste into any agent's chat.</p>
+    <details><summary>Preview what the agent gets</summary><pre class="rk-digest"></pre></details></div>`;
+  queueMicrotask(() => {
+    const det = $('.rk-out details', els.pbody);
+    if (!det) return;
+    const fill = () => { S.digestOpen = det.open; if (det.open) $('.rk-digest', det).textContent = digest(); };
+    det.open = !!S.digestOpen; fill();
+    det.addEventListener('toggle', fill);
+  });
+  return html;
+}
+
+function newsSection() {
+  const items = Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
+  if (!items.length && !agentMsg.message) return '';
+  let h = `<div class="rk-sec rk-since"><h4>From your agent${+cfg.round > 1 ? ` for round ${esc(cfg.round)}` : ''}</h4>`;
+  if (agentMsg.message) h += `<p class="rk-reply">${ico('reply')}<span>${esc(agentMsg.message)}</span></p>`;
+  if (items.length) h += `<ul class="rk-changes">${items.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
+  return h + `</div>`;
+}
+
+function templateParts(o) {
+  const t = findTemplate(o.template);
+  return t ? $$('[data-part]', t.content).map((el) => ({ name: el.dataset.part, label: el.dataset.label || '' })) : [];
+}
+function isEdited(o) {
+  return Object.keys(o.layout || {}).length > 0 || tokDefs().some(([k]) => !same(o.tokens[k], o.base[k]));
+}
+function cleanLayout(o) {
+  for (const [p, v] of Object.entries(o.layout)) if (!v.dx && !v.dy && (!v.s || v.s === 1) && !v.hide && v.idx == null) delete o.layout[p];
+}
+function layoutWords(v) {
+  const w = [];
+  if (v.dx || v.dy) w.push(`moved ${v.dx >= 0 ? '+' : ''}${v.dx || 0}, ${v.dy >= 0 ? '+' : ''}${v.dy || 0}`);
+  if (v.s && v.s !== 1) w.push(`scale ${r2(v.s)}`);
+  if (v.hide) w.push('hidden');
+  if (v.idx != null) w.push(`order ${v.idx + 1}`);
+  return w.join(', ');
+}
+
+/* ---------- panel events ---------- */
+let tokEditing = null;
+function setToken(o, k, v) {
+  const d = cfg.tokens[k];
+  if (tokEditing !== k) { pushUndo(); tokEditing = k; }
+  if (d.type === 'px' || d.type === 'number') v = clamp(+v, d.min ?? -1e9, d.max ?? 1e9);
+  if (d.type === 'bool') v = !!v;
+  o.tokens[k] = v;
+  updateTokensLive(o);
+  changed();
+}
+function updateTokensLive(o) {
+  for (const sc of $$(`.rk-screen[data-option="${cssEsc(o.id)}"]`, els.stages)) applyTokens(sc, o);
+  for (const l of live) if (l.opt === o.id) try { l.inst.update?.({ ...o.tokens }); } catch (e) { console.error(e); }
+  requestAnimationFrame(redrawAll);
+}
+function onPanelInput(e) {
+  const t = e.target, o = opt(S.cur);
+  if (t.dataset.k) {
+    const k = t.dataset.k, d = cfg.tokens[k];
+    let v = t.type === 'checkbox' ? t.checked : t.value;
+    if (d.type === 'color') {
+      const cur = String(o.tokens[k]);
+      if (t.dataset.alpha != null) v = cur.slice(0, 7) + (+v).toString(16).padStart(2, '0');
+      else if (t.type === 'color') v = v + (cur.length === 9 ? cur.slice(7) : '');
+      else if (!/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) return;
+    }
+    setToken(o, k, v);
+    // sync sibling controls without a re-render
+    for (const s of $$(`[data-k="${cssEsc(k)}"]`, els.pbody)) {
+      if (s === t) continue;
+      if (d.type === 'color') s.value = s.dataset.alpha != null ? alphaOf(o.tokens[k]) : s.type === 'color' ? String(o.tokens[k]).slice(0, 7) : o.tokens[k];
+      else if (s.type !== 'checkbox') s.value = o.tokens[k];
+    }
+    t.closest('.rk-tok')?.classList.toggle('rk-changed', !same(o.tokens[k], o.base[k]));
+  } else if (t.dataset.lay) {
+    const sel = S.sel; if (!sel) return;
+    if (tokEditing !== 'lay:' + t.dataset.lay) { pushUndo(); tokEditing = 'lay:' + t.dataset.lay; }
+    const L = (o.layout[sel.part] ||= {});
+    L[t.dataset.lay] = +t.value;
+    if (t.nextElementSibling?.tagName === 'OUTPUT') t.nextElementSibling.textContent = r2(+t.value);
+    for (const sc of $$(`.rk-screen[data-option="${cssEsc(o.id)}"]`, els.stages)) { const el = partEl(sc, sel.part); if (el) styleLayout(el, L); }
+    redrawAll(); changed();
+  } else if (t.dataset.note != null) {
+    if (t.dataset.note === '*') S.overall = t.value; else S.notes[t.dataset.note] = t.value;
+    changed();
+  } else if (t.dataset.mlabel) {
+    const m = S.marks.find((x) => x.id === t.dataset.mlabel);
+    if (m) { m.label = t.value; redrawAll(); changed(); }
+  } else if (t.dataset.actInput === 'rename') {
+    o.label = t.value.trim() || o.label; renderTop(); changed();
+  }
+}
+function onPanelChange(e) {
+  const t = e.target;
+  tokEditing = null;
+  if (t.dataset.pick) { S.pick = t.dataset.pick; renderTop(); changed(); }
+  if (t.dataset.k || t.dataset.lay) { if (t.dataset.lay) cleanLayout(opt(S.cur)); renderPanel(); }
+  if (t.dataset.actInput === 'rename') renderStages();
+}
+
+const checkList = () => CHECKS.filter(([c]) => c !== 'silhouette' || hasSilhouettes());
+function openChecks(btn) {
+  els.menu.innerHTML = `<p>See every option as:</p>` + checkList().map(([c, label]) => `<button role="menuitemradio" data-check="${c}" aria-checked="${(S.check || '') === c}">${esc(label)}</button>`).join('');
+  const r = btn.getBoundingClientRect();
+  const left = narrow() ? 8 : r.right + 8, top = narrow() ? null : Math.min(r.top, innerHeight - 320);
+  Object.assign(els.menu.style, { left: left + 'px', top: top == null ? '' : top + 'px', bottom: top == null ? 'calc(var(--rk-bar, 56px) + 8px)' : '' });
+  els.menu.hidden = false;
+}
+function setCheck(c) {
+  S.check = c || '';
+  renderTools(); renderStages();
+  if (S.check) toast(`${CHECKS.find((x) => x[0] === S.check)[1]}. Marks you make now say so. Press C or the button to change.`);
+}
+
+function onClick(e) {
+  const fh = e.target.closest('.rk-fhead');
+  if (fh && !e.target.closest('button')) return selectOpt(fh.parentElement.dataset.opt);
+  const snd = S.tool === 'look' && e.target.closest('.rk-screen [data-sfx]');
+  if (snd) playSfx(snd, snd.dataset.sfx);
+  const go = S.tool === 'look' && e.target.closest('.rk-screen [data-go]');
+  if (go) { e.preventDefault(); return goScreen(go.dataset.go); }
+  const sp = e.target.closest('[data-screenpick]');
+  if (sp) return goScreen(sp.dataset.screenpick);
+  if (e.target.closest('[data-control]')) return; // buttons that belong to a playable option
+  const gv = S.view === 'grid' && S.tool === 'look' && e.target.closest('.rk-vp');
+  if (gv) {
+    const id = gv.parentElement.dataset.opt;
+    if (id === S.cur) { S.view = 'single'; renderTop(); renderStages(); changed(); return; }
+    return selectOpt(id);
+  }
+  const b = e.target.closest('button');
+  if (!els.menu.hidden && !e.target.closest('.rk-menu, [data-act="check"]')) els.menu.hidden = true;
+  if (!b || !els.root.contains(b)) return;
+  const d = b.dataset, o = opt(S.cur);
+  if ('check' in d && b.closest('.rk-menu')) { els.menu.hidden = true; return setCheck(d.check); }
+  if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
+  if (d.view) { S.view = d.view; renderTop(); renderStages(); changed(); return; }
+  if (d.tool) return setTool(d.tool);
+  if (d.color) { S.color = d.color; if (['look', 'move', 'erase'].includes(S.tool)) S.tool = 'pen'; renderTools(); redrawAll(); return; }
+  if (d.panel) {
+    if (narrow()) { if (S.sheet === 'peek') setSheet('half'); else if (S.panel === d.panel) setSheet('peek'); }
+    S.panel = d.panel; renderPanel(); return;
+  }
+  if (d.reset) { pushUndo(); o.tokens[d.reset] = o.base[d.reset]; updateTokensLive(o); renderPanel(); changed(); return; }
+  if (d.borrow) {
+    const src = opt(d.borrow); pushUndo();
+    for (const [k, def] of tokDefs()) if (def.group === d.group) o.tokens[k] = src.tokens[k];
+    updateTokensLive(o); renderPanel(); changed(); toast(`${d.group} from ${src.label} applied to ${o.label}`); return;
+  }
+  if (d.layAct && S.sel) return layoutAct(o, S.sel.part, d.layAct);
+  if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
+  if (d.rate) { const n = +d.n; S.ratings[d.rate] = S.ratings[d.rate] === n ? n - 1 : n; if (!S.ratings[d.rate]) delete S.ratings[d.rate]; renderPanel(); renderTop(); changed(); return; }
+  if (d.mdel) { pushUndo(); S.marks = S.marks.filter((m) => m.id !== d.mdel); redrawAll(); renderPanel(); changed(); return; }
+  if (d.mic) return dictate(b, d.mic);
+  if (b.classList.contains('rk-mic') && b.closest('.rk-pop')) return dictate(b, 'pop');
+  if (d.pickcolor) return startPick(d.pickcolor);
+  if (d.nudge || d.nscale) return nudge(d.nudge, d.nscale);
+  if (d.seek != null && d.seek !== '') { setPlaying(false); seek(+d.seek); renderTop(); tick(true); return; }
+  const act = d.act;
+  if (!act) return;
+  if (act === 'undo' || act === 'redo') return undo(act === 'redo');
+  if (act === 'nstep') { S.nstep = S.nstep === 1 ? 10 : 1; return renderPanel(); }
+  if (act === 'help') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return toggleHelp(); }
+  if (act === 'coach-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); news(); return; }
+  if (act === 'news-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(els.coach.dataset.news, '1')); return; }
+  if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(S.sheet === 'peek' ? 'half' : 'peek'); }
+  if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
+  if (act === 'check') { if (els.menu.hidden) openChecks(b); else els.menu.hidden = true; return; }
+  if (act === 'backdrop') {
+    if (S.backdrop) { URL.revokeObjectURL(S.backdrop.url); S.backdrop = null; renderTools(); renderStages(); return; }
+    return els.file.click();
+  }
+  if (['play', 'restart', 'loop', 'mute', 'speed', 'step-', 'step+'].includes(act)) return mediaAct(act);
+  if (act === 'send') return send();
+  if (act === 'copy') return copyDigest();
+  if (act === 'dup') return duplicate(o);
+  if (act === 'reset-opt') { pushUndo(); o.tokens = { ...o.base }; o.layout = {}; renderAll(); changed(); return; }
+  if (act === 'del-opt') { pushUndo(); S.opts = S.opts.filter((x) => x !== o); S.marks = S.marks.filter((m) => m.opt !== o.id); if (S.pick === o.id) S.pick = null; S.cur = S.opts[0].id; renderAll(); changed(); }
+}
+
+function selectOpt(id) {
+  if (!opt(id)) return;
+  S.cur = id;
+  if (S.cmp === id) S.cmp = S.opts.find((x) => x.id !== id)?.id;
+  renderTop();
+  if (S.view === 'grid') $$('.rk-frame', els.stages).forEach((f) => f.classList.toggle('rk-on', f.dataset.opt === id));
+  else renderStages();
+  renderPanel();
+}
+function setTool(t) {
+  S.tool = t;
+  if (t !== 'move') S.sel = null;
+  renderTools(); redrawAll(); renderPanel();
+}
+function layoutAct(o, part, act) {
+  pushUndo();
+  const L = (o.layout[part] ||= {});
+  if (act === 'hide') L.hide = !L.hide;
+  else if (act === 'reset') delete o.layout[part];
+  else {
+    const sc = $(`.rk-screen[data-option="${cssEsc(o.id)}"]`, els.stages);
+    const el = sc && partEl(sc, part);
+    if (el?.parentElement) {
+      const sibs = [...el.parentElement.children].filter((c) => c.dataset.part);
+      const i = sibs.indexOf(el);
+      L.idx = clamp(i + (act === 'earlier' ? -1 : 1), 0, sibs.length - 1);
+    }
+  }
+  cleanLayout(o);
+  renderStages(); renderPanel(); changed();
+}
+function duplicate(src) {
+  pushUndo();
+  S.seq = (S.seq || 0) + 1;
+  const o = { ...clone(src), id: `mine-${S.seq}`, label: `My version ${S.seq}`, mine: true, from: src.from || src.id, summary: '' };
+  if (!src.mine) o.base = { ...src.base };
+  S.opts.push(o);
+  S.cur = o.id;
+  renderAll(); changed();
+  toast(`${o.label} starts from ${src.label}. Tweak away.`);
+}
+
+/* ---------- keyboard ---------- */
+function bindKeys() {
+  const typing = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  addEventListener('keydown', (e) => {
+    if (typing(e.target)) return;
+    if (S.keysTaken && S.keysTaken === S.cur) return; // a playable option has the keyboard
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); return undo(e.shiftKey); }
+    if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return undo(true); }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[1-9]$/.test(e.key) && S.opts[+e.key - 1]) return selectOpt(S.opts[+e.key - 1].id);
+    if (e.key === ' ' && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
+      e.preventDefault();
+      if (!S.flash) { S.flash = true; renderStages(); }
+      return;
+    }
+    if (k === 'b' && opt(S.cur)?.was) { if (!e.repeat && !S.wasHold) { S.wasHold = S.cur; S.wasBy = 'key'; renderStages(); } return; }
+    const tool = TOOLS.find((t) => t[2] === k);
+    if (tool) return setTool(tool[0]);
+    if (k === 'g') { S.view = S.view === 'grid' ? 'single' : 'grid'; renderTop(); renderStages(); return; }
+    if (k === 's') { S.view = S.view === 'side' ? 'single' : 'side'; renderTop(); renderStages(); return; }
+    if (k === 'c') { const list = checkList(); return setCheck(list[(list.findIndex((c) => c[0] === (S.check || '')) + 1) % list.length][0]); }
+    if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
+    if (k === 'r') return mediaAct('restart');
+    if (k === 'w') { S.view = S.view === 'wipe' ? 'single' : 'wipe'; renderTop(); renderStages(); return; }
+    if (k === 'k') return mediaAct('play');
+    if (e.key === ',' || e.key === '.') return mediaAct(e.key === '.' ? 'step+' : 'step-');
+    if (e.key === '?') return toggleHelp();
+    if (e.key === '0') return resetZoom();
+    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
+      if (tokEditing !== 'nudge') { pushUndo(); tokEditing = 'nudge'; }
+      if (e.key === 'ArrowLeft') L.dx = (L.dx || 0) - n;
+      if (e.key === 'ArrowRight') L.dx = (L.dx || 0) + n;
+      if (e.key === 'ArrowUp') L.dy = (L.dy || 0) - n;
+      if (e.key === 'ArrowDown') L.dy = (L.dy || 0) + n;
+      for (const sc of $$(`.rk-screen[data-option="${cssEsc(o.id)}"]`, els.stages)) { const el = partEl(sc, S.sel.part); if (el) styleLayout(el, L); }
+      cleanLayout(o); redrawAll(); changed();
+    }
+  });
+  addEventListener('keyup', (e) => {
+    if (e.key === ' ' && S.flash) { S.flash = false; renderStages(); }
+    if (e.key.toLowerCase() === 'b' && S.wasHold && S.wasBy === 'key') { S.wasHold = null; S.wasBy = null; renderStages(); }
+    if (e.key.startsWith('Arrow') && tokEditing === 'nudge') { tokEditing = null; renderPanel(); }
+  });
+  addEventListener('blur', () => { if (S.flash || S.wasHold) { S.flash = false; S.wasHold = null; renderStages(); } });
+}
+
+/* ---------- capabilities ---------- */
+async function connect() {
+  let db;
+  if (window.claude?.use) {
+    const use = (n) => window.claude.use(n).catch(() => null);
+    use('dictation').then((d) => { caps.dictation = d; if (d) { setupDictation(d); renderPanel(); $('.rk-pop .rk-mic', els.root).hidden = false; } });
+    use('sample').then((s) => { caps.sample = s; if (s) { renderPanel(); bindAsk(); } });
+    let user;
+    [db, user] = await Promise.all([use('db'), use('user')]);
+    caps.user = user;
+    caps.uid = user ? await user.id().catch(() => null) : null;
+  } else {
+    // served by tools/serve.mjs on this computer: feedback goes to files the agent reads (ReviewKit/db/...)
+    db = await localDb();
+    if (db) caps.uid = 'local';
+  }
+  caps.db = db;
+  if (!db) return;
+  try {
+    const snap = await withTimeout(db.doc(docPath()).get(), 10000);
+    if (snap?.exists) {
+      const data = snap.data();
+      const local = tryLS(() => JSON.parse(localStorage.getItem(KEY)));
+      if (data.state && (!local || (data.state.at || 0) > (local.at || 0))) { restore(clone(data.state)); renderAll(); }
+      lastSent = data.status === 'sent' ? data.sentAt : null;
+    }
+  } catch (e) { console.warn('review kit: could not read saved feedback', e); }
+  try {
+    db.doc(`agent/${cfg.review}`).onSnapshot((snap) => {
+      if (!snap.exists) return;
+      const m = snap.data();
+      if (!m) return;
+      showAgent(m);
+      if (!m.message) return;
+      els.banner.hidden = false;
+      els.banner.textContent = '';
+      const b = document.createElement('b'); b.textContent = 'From your agent: ';
+      const sp = document.createElement('span'); sp.textContent = String(m.message);
+      const x = document.createElement('button'); x.textContent = '×'; x.className = 'rk-x'; x.setAttribute('aria-label', 'Hide');
+      x.onclick = () => { els.banner.hidden = true; };
+      els.banner.append(b, sp, x);
+    }, () => {});
+  } catch {}
+}
+// The same db interface as the artifact's, over tools/serve.mjs: doc(path).get(), .set(data), .onSnapshot(cb).
+async function localDb() {
+  if (!/^https?:$/.test(location.protocol) || !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || !window.fetch) return null;
+  try {
+    const r = await withTimeout(fetch('/__review/ping', { cache: 'no-store' }), 3000);
+    if (!r.ok || !(await r.json()).reviewKit) return null;
+  } catch { return null; }
+  const url = (p) => '/__review/doc?path=' + encodeURIComponent(p);
+  const snap = (d) => ({ exists: d != null, data: () => d });
+  return {
+    local: true,
+    doc: (p) => ({
+      async get() {
+        const r = await fetch(url(p), { cache: 'no-store' });
+        if (r.status === 404) return snap(null);
+        if (!r.ok) throw new Error('read failed: ' + r.status);
+        return snap(await r.json());
+      },
+      async set(d) {
+        const r = await fetch(url(p), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
+        if (!r.ok) throw new Error('save failed: ' + r.status);
+      },
+      onSnapshot(cb) {
+        let last = '';
+        const tick = async () => {
+          try {
+            const r = await fetch(url(p), { cache: 'no-store' });
+            if (!r.ok) return;
+            const t = await r.text();
+            if (t !== last) { last = t; cb(snap(JSON.parse(t))); }
+          } catch {}
+        };
+        tick();
+        const id = setInterval(tick, 2000);
+        return () => clearInterval(id);
+      },
+    }),
+  };
+}
+function showAgent(m) {
+  const forThisRound = m.round == null || +m.round === +cfg.round;
+  const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  agentMsg.message = String(m.message || '');
+  agentMsg.replies = forThisRound ? obj(m.replies) : {};
+  agentMsg.notes = forThisRound ? obj(m.notes) : {};
+  redrawAll(); renderPanel();
+}
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+const docPath = () => `feedback/${cfg.review}-r${cfg.round}-${(caps.uid || 'anon').replace(/[^\w-]/g, '').slice(0, 24) || 'anon'}`;
+
+async function saveDb(status) {
+  if (!caps.db) return false;
+  if (status === 'draft' && !dirty) return true;
+  if (dbBusy) { dbAgain = status; return true; }
+  dbBusy = true;
+  try {
+    const doc = feedback(status);
+    if (status === 'draft' && lastSent) { doc.status = 'sent-then-edited'; doc.sentAt = lastSent; }
+    await withTimeout(caps.db.doc(docPath()).set(doc), 15000);
+    dirty = false;
+    return true;
+  } catch (e) {
+    console.warn('review kit: save failed', e);
+    return false;
+  } finally {
+    dbBusy = false;
+    if (dbAgain) { const s = dbAgain; dbAgain = false; saveDb(s); }
+  }
+}
+
+async function send() {
+  if (!caps.db) {
+    await copyDigest(true);
+    return;
+  }
+  els.send.disabled = true;
+  toast('Sending…');
+  dirty = true;
+  const sentAt = new Date().toISOString();
+  lastSent = null;
+  const ok = await saveDbSent(sentAt);
+  els.send.disabled = false;
+  if (ok) { lastSent = sentAt; toast(`Sent. Tell your agent "feedback is in" (review ${cfg.review}, round ${cfg.round}).`, 6000); }
+  else { toast('Could not save it for the agent. Use Copy feedback and paste it in your chat instead.', 7000); }
+}
+async function saveDbSent(sentAt) {
+  try {
+    const doc = feedback('sent');
+    doc.sentAt = sentAt;
+    await withTimeout(caps.db.doc(docPath()).set(doc), 15000);
+    dirty = false;
+    return true;
+  } catch (e) { console.warn(e); return false; }
+}
+
+async function copyDigest(fromSend) {
+  const text = digest();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(fromSend ? 'This page cannot reach the agent here, so the feedback is copied. Paste it in your chat.' : 'Feedback copied. Paste it in any agent chat.', 6000);
+  } catch {
+    S.panel = 'feedback'; renderPanel();
+    S.digestOpen = true; renderPanel();
+    const pre = $('.rk-digest', els.pbody);
+    if (pre) pre.textContent = text;
+    if (pre) { const r = document.createRange(); r.selectNodeContents(pre); getSelection().removeAllRanges(); getSelection().addRange(r); }
+    toast('Copy was blocked. The text is selected below: press Ctrl+C or Cmd+C.', 6000);
+  }
+}
+
+/* ---------- dictation ---------- */
+let dictTarget = null;
+function setupDictation(d) {
+  d.onFinal?.(({ text }) => {
+    if (!dictTarget || !text) return;
+    if (dictTarget === 'pop') { const i = $('input', els.pop); i.value = (i.value ? i.value + ' ' : '') + text; return; }
+    const ta = $(`[data-note="${cssEsc(dictTarget)}"]`, els.pbody);
+    const cur = dictTarget === '*' ? S.overall : S.notes[dictTarget] || '';
+    const v = (cur ? cur.replace(/\s*$/, ' ') : '') + text;
+    if (dictTarget === '*') S.overall = v; else S.notes[dictTarget] = v;
+    if (ta) ta.value = v;
+    changed();
+  });
+  d.onState?.(({ state }) => {
+    $$('.rk-mic', els.root).forEach((b) => b.classList.toggle('rk-live', state === 'listening' && (b.dataset.mic || 'pop') === dictTarget));
+    if (state !== 'listening') dictTarget = null;
+  });
+}
+function dictate(btn, target) {
+  const d = caps.dictation;
+  if (!d) return;
+  if (dictTarget === target) { d.stop().catch(() => {}); return; }
+  dictTarget = target;
+  d.start().catch((err) => { dictTarget = null; if (err?.code === 'not_granted') { caps.dictation = null; renderPanel(); } });
+}
+
+/* ---------- Claude variants ---------- */
+function bindAsk() {
+  els.pbody.addEventListener('submit', async (e) => {
+    if (e.target.dataset.form !== 'ask') return;
+    e.preventDefault();
+    const inp = $('[data-ask]', e.target), want = inp.value.trim(), src = opt(S.cur);
+    if (!want || !caps.sample) return;
+    const btn = $('button', e.target);
+    btn.disabled = true; btn.textContent = 'Thinking…';
+    const defs = Object.fromEntries(tokDefs().map(([k, d]) => [k, { type: d.type, label: d.label, min: d.min, max: d.max, options: d.options, hint: d.hint }]));
+    const prompt = `You adjust design tokens for one option in a game dev review.\nQuestion: ${cfg.question || cfg.title}\nOption: ${src.label}. ${src.summary || ''}\nToken definitions: ${JSON.stringify(defs)}\nCurrent values: ${JSON.stringify(src.tokens)}\nRequest: ${want}\nReply with JSON only: {"label": "2 to 4 word name", "why": "one sentence", "tokens": {name: value}}. Use only the defined token names and change only what the request needs. Colors are #rrggbb or #rrggbbaa. Numbers stay within min and max. Select values come from options.`;
+    try {
+      const res = await caps.sample.json(prompt, { modelTier: 'quick' });
+      const t = (res && res.tokens) || {};
+      pushUndo();
+      S.seq = (S.seq || 0) + 1;
+      const o = { ...clone(src), id: `mine-${S.seq}`, label: String(res.label || 'Claude variant').slice(0, 40), mine: true, from: src.from || src.id, summary: String(res.why || want).slice(0, 200), byClaude: want };
+      if (!src.mine) o.base = { ...src.base };
+      for (const [k, v] of Object.entries(t)) {
+        const d = cfg.tokens[k];
+        if (!d) continue;
+        if (d.type === 'color' && !/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) continue;
+        if ((d.type === 'px' || d.type === 'number') && !Number.isFinite(+v)) continue;
+        if (d.type === 'select' && !(d.options || []).some((x) => same(typeof x === 'object' ? x.value : x, v))) continue;
+        o.tokens[k] = d.type === 'px' || d.type === 'number' ? clamp(+v, d.min ?? -1e9, d.max ?? 1e9) : d.type === 'bool' ? !!v : v;
+      }
+      S.opts.push(o); S.cur = o.id; inp.value = '';
+      renderAll(); changed();
+      toast(`${o.label} added. Compare it with the others.`);
+    } catch (err) {
+      if (err?.code === 'not_granted') { caps.sample = null; renderPanel(); }
+      toast(err?.code === 'rate_limited' ? 'Claude is busy. Try again in a minute.' : 'Could not make a variant just now.');
+    } finally { btn.disabled = false; btn.innerHTML = ico('spark') + 'Make it'; }
+  });
+}
+
+/* ---------- feedback output ---------- */
+function measure(o) {
+  const st = buildStage(o, true);
+  els.measure.innerHTML = '';
+  els.measure.append(st);
+  const sc = $('.rk-screen', st);
+  st.dataset.scale = 1;
+  const parts = partsIn(sc).map(({ el, ...p }) => p);
+  els.measure.innerHTML = '';
+  return parts;
+}
+function region(x, y) {
+  const fx = x / W, fy = y / H;
+  const v = fy < 0.34 ? 'top' : fy > 0.66 ? 'bottom' : 'middle', h = fx < 0.34 ? 'left' : fx > 0.66 ? 'right' : 'center';
+  return v === 'middle' && h === 'center' ? 'center' : `${v}-${h}`;
+}
+const pos = (x, y) => [r2(x / W), r2(y / H)];
+function markMeaning(m, parts) {
+  const names = (list) => [...new Set(list.filter(Boolean).map((p) => p.name))];
+  let on = [], at, to;
+  if (m.kind === 'pin') { on = names([partAt(parts, m.x, m.y)]); at = [m.x, m.y]; }
+  else if (m.kind === 'arrow') {
+    on = names([partAt(parts, m.x1, m.y1)]);
+    const end = partAt(parts, m.x2, m.y2);
+    to = end ? { part: end.name } : { region: region(m.x2, m.y2), at: pos(m.x2, m.y2) };
+    at = [m.x1, m.y1];
+  } else if (m.kind === 'pen') {
+    const xs = m.pts.map((p) => p[0]), ys = m.pts.map((p) => p[1]);
+    const bx = Math.min(...xs), by = Math.min(...ys), bw = Math.max(...xs) - bx, bh = Math.max(...ys) - by;
+    const a = m.pts[0], z = m.pts[m.pts.length - 1];
+    const closed = m.pts.length > 4 && Math.hypot(z[0] - a[0], z[1] - a[1]) < 0.25 * Math.hypot(bw, bh);
+    on = closed ? names(parts.filter((p) => inBox(p, bx, by, bw, bh))) : names(m.pts.map((p) => partAt(parts, p[0], p[1])));
+    if (closed && !on.length) on = names([partAt(parts, bx + bw / 2, by + bh / 2)]);
+    at = [bx + bw / 2, by + bh / 2];
+    if (closed) m = { ...m, loop: true };
+  } else {
+    const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
+    on = names(parts.filter((p) => inBox(p, m.x, m.y, m.w, m.h, m.kind === 'circle')));
+    if (!on.length) on = names([partAt(parts, cx, cy)]);
+    at = [cx, cy];
+  }
+  const out = { kind: m.loop ? 'loop' : m.kind, on: minimalParts(on, parts), region: region(at[0], at[1]), at: pos(at[0], at[1]), to, meaning: colorWord(m.color), label: m.label || '', t: m.t };
+  const mo = m.t != null ? momentOf(m.t) : '';
+  if (mo) out.moment = mo;
+  if (m.check) out.seenAs = checkName(m.check);
+  if (m.screen) out.screen = m.screen;
+  return out;
+}
+function inBox(p, x, y, w, h, ellipse) {
+  const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+  if (p.w > w * 1.15 || p.h > h * 1.15) return false;
+  if (ellipse) return ((cx - x - w / 2) / (w / 2 || 1)) ** 2 + ((cy - y - h / 2) / (h / 2 || 1)) ** 2 <= 1.05;
+  return cx >= x && cx <= x + w && cy >= y && cy <= y + h;
+}
+function minimalParts(names, parts) { // drop children whose parent is also listed
+  const byName = Object.fromEntries(parts.map((p) => [p.name, p]));
+  return names.filter((n) => !names.some((o) => o !== n && contains(byName[o], byName[n])));
+}
+const contains = (a, b) => a && b && a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h && a.w * a.h > b.w * b.h;
+
+function optionFeedback(o) {
+  const tokens = {};
+  for (const [k] of tokDefs()) if (!same(o.tokens[k], o.base[k])) tokens[k] = [o.base[k], o.tokens[k]];
+  const needParts = Object.keys(o.layout).length || S.marks.some((m) => m.opt === o.id);
+  const parts = needParts ? measure(o) : [];
+  const byName = Object.fromEntries(parts.map((p) => [p.name, p]));
+  const layout = {};
+  for (const [p, v] of Object.entries(o.layout)) {
+    const r = byName[p], e = {};
+    if (v.dx || v.dy) e.moved = [v.dx || 0, v.dy || 0];
+    if (v.s && v.s !== 1) e.scale = r2(v.s);
+    if (v.hide) e.hidden = true;
+    if (v.idx != null) e.order = v.idx + 1;
+    if (r && !v.hide) { e.now = region(r.x + r.w / 2, r.y + r.h / 2); e.at = pos(r.x + r.w / 2, r.y + r.h / 2); e.box = [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)]; }
+    layout[p] = e;
+  }
+  const marks = S.marks.filter((m) => m.opt === o.id).map((m, i) => ({ n: i + 1, id: m.id, ...markMeaning(m, parts) }));
+  const f = { label: o.label };
+  if (o.mine) f.from = o.from;
+  if (o.byClaude) f.askedClaude = o.byClaude;
+  if (S.ratings[o.id]) f.rating = S.ratings[o.id];
+  if (S.notes[o.id]) f.note = S.notes[o.id];
+  if (Object.keys(tokens).length) f.tokens = tokens;
+  const back = Object.entries(o.was || {}).filter(([k, v]) => !same(v, o.base[k]) && same(o.tokens[k], v)).map(([k]) => k);
+  if (back.length) f.backToLastRound = back;
+  if (Object.keys(layout).length) f.layout = layout;
+  if (marks.length) f.marks = marks;
+  if (o.mine) f.values = { ...o.tokens };
+  return f;
+}
+function feedback(status) {
+  const options = {};
+  for (const o of S.opts) {
+    const f = optionFeedback(o);
+    if (Object.keys(f).length > 1 || o.mine) options[o.id] = f;
+  }
+  const doc = {
+    kit: 'betterartifacts/review-kit@' + VERSION, review: cfg.review, round: cfg.round, title: cfg.title, question: cfg.question || '',
+    status, updatedAt: new Date().toISOString(), stage: [W, H], pick: S.pick, overall: S.overall, options,
+  };
+  // What to write back into the game: the picked option's values that differ from the first option, with where each lives.
+  const po = S.pick && opt(S.pick);
+  if (po) {
+    const set = tokDefs().filter(([k, d]) => d.type !== 'image' && !same(po.tokens[k], baseline().tokens[k]))
+      .map(([k, d]) => ({ token: k, value: String(po.tokens[k]), ...(d.src ? { src: d.src } : {}) }));
+    if (set.length || Object.keys(po.layout || {}).length) doc.apply = { option: po.id, set };
+  }
+  doc.digest = digest(doc);
+  doc.state = snapshot();
+  return doc;
+}
+
+function digest(doc) {
+  doc = doc || feedback('draft');
+  const L = [];
+  const lab = (id) => opt(id)?.label || id;
+  L.push(`REVIEW ${doc.review} r${doc.round}: ${doc.title}`);
+  if (doc.question) L.push(`Q: ${doc.question}`);
+  const rates = S.opts.filter((o) => S.ratings[o.id]).map((o) => `${o.id}=${S.ratings[o.id]}`).join(' ');
+  if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}`);
+  if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
+  for (const [id, f] of Object.entries(doc.options)) {
+    if (!f.from && Object.keys(f).every((k) => k === 'label' || k === 'rating')) continue;
+    L.push(`[${id}] "${f.label}"${f.from ? ` (my version, from ${f.from})` : ''}${f.askedClaude ? ` (Claude variant for "${oneLine(f.askedClaude)}")` : ''}`);
+    if (f.note) L.push(`  note: "${oneLine(f.note)}"`);
+    if (f.tokens) L.push(`  values: ${Object.entries(f.tokens).map(([k, [a, b]]) => `${k} ${fmtVal(a)}→${fmtVal(b)}`).join('; ')}`);
+    if (f.backToLastRound) L.push(`  put back to round ${prevRound()}: ${f.backToLastRound.join(', ')}`);
+    if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
+    for (const m of f.marks || []) {
+      const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow' }[m.kind] || m.kind;
+      const on = m.on.length ? `[${m.on.join(', ')}]` : `${m.region} (${m.at})`;
+      const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}`);
+    }
+  }
+  if (doc.apply?.set.length) L.push(`APPLY ${doc.apply.option}: ${doc.apply.set.map((x) => `${x.src || x.token}=${x.value}`).join('; ')}`);
+  if (L.length <= 2) L.push('(no feedback yet)');
+  return L.join('\n');
+}
+const oneLine = (s) => String(s).replace(/\s+/g, ' ').trim().slice(0, 600);
+const fmtVal = (v) => (typeof v === 'number' ? r2(v) : String(v));
+const sgn = (n) => (n >= 0 ? '+' : '') + n;
+
+/* ---------- toast ---------- */
+let toastT = 0;
+function toast(msg, ms = 3000) {
+  els.toast.textContent = msg;
+  els.toast.classList.add('rk-show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => els.toast.classList.remove('rk-show'), ms);
+}
+
+/* ---------- styles ---------- */
+function injectCSS() {
+  const css = document.createElement('style');
+  css.textContent = `
+:root{color-scheme:light dark;--rk-bg:light-dark(#eef0f3,#111317);--rk-panel:light-dark(#fff,#1a1d23);--rk-ink:light-dark(#14171c,#e9ecf1);--rk-mute:light-dark(#5d6573,#9aa3b2);--rk-line:light-dark(#d9dde4,#2b3039);--rk-soft:light-dark(#f2f4f7,#22262e);--rk-acc:#5b5bf0;--rk-acc-ink:#fff;--rk-stage:light-dark(#d5d9e0,#08090b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+html,body{margin:0;height:100%}
+body{background:var(--rk-bg);color:var(--rk-ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+template{display:none}
+.rk{display:grid;grid-template-rows:auto 1fr;height:100dvh}
+.rk *{box-sizing:border-box;min-width:0}
+.rk button{font:inherit;color:inherit}
+.rk-i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:var(--rk-panel);border-bottom:1px solid var(--rk-line)}
+.rk-title{display:grid;flex:1 1 200px;line-height:1.25}
+.rk-title b{font-size:16px}.rk-title span{color:var(--rk-mute);font-size:13px}
+.rk-tabs{display:flex;gap:4px;overflow-x:auto;flex:0 1 auto;scrollbar-width:thin}
+.rk-tabs button{display:flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;white-space:nowrap;min-height:38px}
+.rk-tabs button[aria-selected=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
+.rk-tabs kbd{font:11px/1 ui-monospace,monospace;opacity:.6}
+.rk-tabs small{font-size:10px;letter-spacing:-1px;color:#f5b400}
+.rk-tabs [aria-selected=true] small{color:#ffe08a}
+.rk-pickdot{width:8px;height:8px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px var(--rk-panel)}
+.rk-badge{font-style:normal;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:1px 5px;border-radius:6px;background:color-mix(in srgb,var(--rk-acc) 22%,transparent);color:var(--rk-acc)}
+.rk-was{display:block;font-size:11px;color:var(--rk-acc);font-weight:500}
+.rk-changes{margin:6px 0;padding-left:18px;display:grid;gap:4px}
+.rk-changes li{line-height:1.4}
+.rk-since{border-left:3px solid var(--rk-acc);padding-left:10px}
+.rk-off{display:none!important}
+.rk-panels{position:absolute;inset:0;display:grid;gap:16px;padding:20px;grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
+.rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:12px;background:#ffffff0a;overflow:hidden}
+.rk-p h3{margin:0;padding:10px 14px 0;font-size:14px;font-weight:600;opacity:.75}
+.rk-p-body{position:relative;flex:1;min-height:0;padding:10px 14px}
+.rk-p-image .rk-p-body,.rk-p-video .rk-p-body,.rk-p-particles .rk-p-body{padding:0}
+.rk-p-img{width:100%;height:100%;display:block}
+.rk-p-fill{position:absolute;inset:0}
+.rk-p-curve .rk-p-fill{inset:10px 14px}
+.rk-p-list{display:flex;flex-direction:column;gap:8px}
+.rk-p-item{padding:8px 12px;border-radius:8px;background:#ffffff14}
+.rk-p-row{display:flex;flex-wrap:wrap;gap:10px;height:100%}
+.rk-p-row>[data-block=sfx]{flex:1 1 140px;min-height:80px}
+.rk-p-text{margin:0;font-size:1.4em;font-weight:600}
+.rk-p-sw{display:flex;flex-direction:column;gap:6px;width:96px;font-size:12px}
+.rk-p-sw i{display:block;height:64px;border-radius:10px;border:1px solid #fff3}
+
+.rk-screens{display:flex;gap:4px;align-items:center;padding:6px 10px;overflow-x:auto;border-bottom:1px solid var(--rk-line);background:var(--rk-panel);font-size:13px}
+.rk-screens[hidden]{display:none}
+.rk-screens span{color:var(--rk-mute);margin-right:4px}
+.rk-screens button{border:1px solid var(--rk-line);background:none;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;white-space:nowrap}
+.rk-screens button[aria-pressed=true]{background:var(--rk-acc);border-color:var(--rk-acc);color:var(--rk-acc-ink)}
+.rk-screen [data-go]{cursor:pointer}
+.rk-unit{color:var(--rk-mute);font-size:11px;min-width:18px}
+.rk-block-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rk-curve{width:100%;height:100%;overflow:visible;font:9px system-ui,sans-serif}
+.rk-curve rect{fill:none;stroke:currentColor;opacity:.25}
+.rk-curve .rk-cpath{fill:none;stroke:currentColor;stroke-width:2}
+.rk-curve .rk-cnow{stroke:currentColor;opacity:.3;stroke-dasharray:2 2}
+.rk-curve circle{fill:currentColor}
+.rk-curve text{fill:currentColor;opacity:.8}
+.rk-sfx{all:unset;box-sizing:border-box;display:grid;grid-template-rows:1fr auto auto;width:100%;height:100%;padding:10px;border-radius:12px;border:1px solid currentColor;cursor:pointer;gap:2px;transition:background .1s}
+.rk-sfx svg{width:100%;height:100%;min-height:24px}
+.rk-sfx path{fill:none;stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}
+.rk-sfx small{opacity:.7}
+[data-block=sfx].rk-on .rk-sfx{background:color-mix(in srgb,currentColor 18%,transparent)}
+.rk-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.rk-table th{text-align:left;font-weight:600;opacity:.75;padding:6px 10px;border-bottom:1px solid currentColor}
+.rk-table td{padding:6px 10px;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.rk-table .rk-num,.rk-table .rk-barcell{text-align:right}
+.rk-table .rk-barcell{position:relative;min-width:120px}
+.rk-table .rk-bar{position:absolute;left:0;top:20%;bottom:20%;background:currentColor;opacity:.18;border-radius:3px}
+.rk-table .rk-bar0{position:absolute;top:10%;bottom:10%;width:2px;background:currentColor;opacity:.6}
+.rk-table td span{position:relative}
+.rk-table small{position:relative;margin-left:6px;font-size:.8em}
+.rk-table .rk-up{color:#3fb37f}.rk-table .rk-down{color:#e5534b}
+.rk-menu{position:fixed;z-index:60;min-width:240px;max-width:min(320px,calc(100vw - 16px));background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;padding:6px;box-shadow:0 12px 40px #0006;display:grid;gap:2px}
+.rk-menu p{margin:4px 8px 6px;font-size:12px;color:var(--rk-mute)}
+.rk-menu button{all:unset;cursor:pointer;padding:9px 10px;border-radius:8px;font-size:13px;line-height:1.3}
+.rk-menu button:hover,.rk-menu button:focus-visible{background:var(--rk-soft)}
+.rk-menu button[aria-checked="true"]{background:color-mix(in srgb,var(--rk-acc) 20%,transparent);font-weight:600}
+.rk-stages[data-check="values"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:grayscale(1)}
+.rk-stages[data-check="squint"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:blur(var(--rk-squint,6px))}
+.rk-stages[data-check="protan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-protan)}
+.rk-stages[data-check="deutan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-deutan)}
+.rk-stages[data-check="tritan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-tritan)}
+.rk-stages[data-check="silhouette"] [data-silhouette]{filter:brightness(0)}
+.rk-seg{display:flex;border:1px solid var(--rk-line);border-radius:9px;overflow:hidden;background:var(--rk-soft)}
+.rk-seg button{border:0;background:none;padding:8px 10px;cursor:pointer;min-height:38px;display:flex;align-items:center;gap:6px}
+.rk-seg button[aria-pressed=true],.rk-seg button[aria-selected=true]{background:var(--rk-panel);color:var(--rk-acc);box-shadow:inset 0 -2px 0 var(--rk-acc)}
+.rk-cmp{display:flex;align-items:center;gap:6px;color:var(--rk-mute)}
+.rk-cmp select,.rk select,.rk input,.rk textarea{font:inherit;color:var(--rk-ink);background:var(--rk-soft);border:1px solid var(--rk-line);border-radius:7px;padding:6px 8px}
+.rk-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;min-height:36px;border-radius:9px;border:1px solid var(--rk-line);background:var(--rk-soft);cursor:pointer}
+.rk-btn:hover{border-color:var(--rk-acc)}
+.rk-primary{background:var(--rk-acc);border-color:var(--rk-acc);color:var(--rk-acc-ink)!important}
+.rk-send{opacity:.75}.rk-send.rk-ready{opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(--rk-acc) 25%,transparent)}
+.rk-danger{color:#d93025!important}
+.rk :focus-visible{outline:2px solid var(--rk-acc);outline-offset:2px}
+.rk-body{display:grid;grid-template-columns:auto minmax(0,1fr) 320px;grid-template-rows:minmax(0,1fr);min-height:0}
+.rk-tools{display:flex;flex-direction:column;gap:3px;padding:8px 6px;background:var(--rk-panel);border-right:1px solid var(--rk-line);overflow-y:auto}
+.rk-tools button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:9px;background:none;cursor:pointer}
+.rk-tools button:hover{background:var(--rk-soft)}
+.rk-tools button[aria-pressed=true]{background:var(--rk-acc);color:var(--rk-acc-ink)}
+.rk-tools hr{width:70%;border:0;border-top:1px solid var(--rk-line);margin:4px auto}
+.rk-tools .rk-sw::before{content:"";width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--rk-panel)}
+.rk-tools .rk-sw[aria-pressed=true]{background:var(--rk-soft)!important}
+.rk-tools .rk-sw[aria-pressed=true]::before{box-shadow:0 0 0 2px var(--rk-panel),0 0 0 4px var(--c)}
+.rk-stages{display:grid;gap:10px;padding:10px;min-height:0;overflow:auto;background:var(--rk-bg)}
+.rk-v-single{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.rk-v-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+.rk-v-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-content:start}
+.rk-frame{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;border-radius:12px;background:var(--rk-panel);border:1px solid var(--rk-line);overflow:hidden}
+.rk-frame.rk-on{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
+.rk-fhead{display:flex;gap:8px;align-items:baseline;padding:6px 10px;font-size:13px;flex-wrap:wrap}
+.rk-fhead span{color:var(--rk-mute);flex:1 1 300px}
+.rk-fhead em{font-style:normal;color:var(--rk-mute);font-size:12px}
+.rk-fhead .rk-flash{color:var(--rk-acc)}
+.rk-v-grid .rk-fhead{cursor:pointer}
+.rk-vp{position:relative;overflow:hidden;background:var(--rk-stage);min-height:120px}
+.rk-v-grid .rk-vp{aspect-ratio:${W}/${H}}
+.rk-stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;isolation:isolate}
+.rk-backdrop{position:absolute;inset:0;background-size:cover;background-position:center}
+.rk-backdrop>video{width:100%;height:100%;object-fit:cover}
+.rk-screen{position:absolute;inset:0}
+.rk-media-wrap{position:absolute;inset:0;display:grid;place-items:center}
+.rk-media-wrap img,.rk-media-wrap video{width:100%;height:100%;object-fit:contain}
+.rk-audio{display:grid;gap:16px;justify-items:center;font-size:28px;color:#fff}
+.rk-audio audio{width:70%;min-width:300px;transform:scale(1.6)}
+.rk-missing{color:#fff;font-size:28px;padding:40px}
+.rk-marks{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:10}
+.rk[data-tool=look] .rk-marks{pointer-events:none}
+.rk[data-tool=pen] .rk-marks,.rk[data-tool=circle] .rk-marks,.rk[data-tool=arrow] .rk-marks,.rk[data-tool=cross] .rk-marks{cursor:crosshair}
+.rk[data-tool=pin] .rk-marks{cursor:copy}.rk[data-tool=erase] .rk-marks{cursor:not-allowed}.rk[data-tool=move] .rk-marks{cursor:move}
+.rk-marks polyline,.rk-marks path,.rk-marks ellipse{stroke-linecap:round;stroke-linejoin:round}
+.rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}
+.rk-mlabel{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}
+.rk-part{fill:none;stroke:#5b5bf0aa;stroke-dasharray:6 6;vector-effect:non-scaling-stroke;stroke-width:1}
+.rk-part.rk-hov{stroke:#8f8ff5;stroke-dasharray:none;stroke-width:1.5}
+.rk-part.rk-sel{stroke:#5b5bf0;stroke-dasharray:none;stroke-width:2.5;fill:#5b5bf022}
+.rk-plabel{fill:#fff;paint-order:stroke;stroke:#5b5bf0;stroke-width:4px;font-weight:600;font-family:system-ui,sans-serif}
+.rk-hide{visibility:hidden}
+.rk[data-tool=move] .rk-hide{visibility:visible;opacity:.25}
+.rk-panel{display:grid;grid-template-rows:auto 1fr;background:var(--rk-panel);border-left:1px solid var(--rk-line);min-height:0}
+.rk-ptabs{margin:8px;border-radius:9px}.rk-ptabs button{flex:1;justify-content:center}
+.rk-count{color:var(--rk-acc);font-weight:700}
+.rk-pbody{overflow-y:auto;padding:0 12px 20px;min-height:0}
+.rk-sec{padding:10px 0;border-bottom:1px solid var(--rk-line)}
+.rk-sec:last-child{border:0}
+.rk-sec h3{margin:4px 0;font-size:16px}.rk-sec h3 small{font-weight:400;color:var(--rk-mute);font-size:12px}
+.rk-sec h4{margin:0 0 8px;font-size:12px;color:var(--rk-mute);font-weight:600}
+.rk-sec p{margin:4px 0}
+.rk-hint{color:var(--rk-mute);font-size:12px}
+.rk-row{display:grid;grid-template-columns:96px minmax(0,1fr) 20px;align-items:center;gap:8px;margin:4px 0}
+.rk-row>span{font-size:13px}
+label.rk-row{grid-template-columns:96px minmax(0,1fr) auto}
+.rk-tok.rk-changed>span{font-weight:650}.rk-tok.rk-changed>span::after{content:" •";color:var(--rk-acc)}
+.rk-ctl{display:flex;align-items:center;gap:6px}
+.rk-ctl input[type=range]{flex:1;padding:0;accent-color:var(--rk-acc);min-height:28px}
+.rk-ctl input[type=color]{width:34px;height:30px;padding:2px;flex:none}
+.rk-hex{width:84px;font-family:ui-monospace,monospace!important;font-size:12px!important}
+.rk-num-in{width:64px}
+.rk-ctl select{flex:1}
+.rk-reset{border:0;background:none;cursor:pointer;color:var(--rk-acc);font-size:15px;padding:0}
+.rk-borrow{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12px;color:var(--rk-mute)}
+.rk-chip{border:1px solid var(--rk-line);background:var(--rk-soft);border-radius:99px;padding:3px 9px;cursor:pointer;font-size:12px!important}
+.rk-chip:hover{border-color:var(--rk-acc)}
+.rk-btns{display:flex;gap:6px;flex-wrap:wrap}
+.rk-selname{font-weight:650}
+.rk-list{list-style:none;padding:0;margin:8px 0 0;font-size:12px}
+.rk-list li{display:flex;gap:8px;justify-content:space-between;padding:3px 0}
+.rk-list span{color:var(--rk-mute)}
+.rk-link{border:0;background:none;color:var(--rk-acc);cursor:pointer;padding:0;text-align:start}
+.rk-rate{list-style:none;padding:0;margin:0}
+.rk-rate li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;border-radius:8px}
+.rk-rate li.rk-cur{background:var(--rk-soft)}
+.rk-rate label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.rk-rate input{accent-color:#34c759;width:18px;height:18px}
+.rk-star{border:0;background:none;cursor:pointer;font-size:18px;color:var(--rk-line);padding:0 1px;line-height:1}
+.rk-star[aria-pressed=true]{color:#f5b400}
+.rk-ta{position:relative}
+.rk-ta textarea{width:100%;resize:vertical;font-size:14px;padding-right:36px}
+.rk-mic{position:absolute;right:4px;top:4px;border:0;background:none;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:7px;color:var(--rk-mute)}
+.rk-mic.rk-live{color:#fff;background:#d93025}
+.rk-marklist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.rk-marklist li{display:grid;grid-template-columns:10px 16px 64px minmax(0,1fr) 22px;gap:6px;align-items:center;font-size:12px}
+.rk-marklist i{width:10px;height:10px;border-radius:50%}
+.rk-marklist input{font-size:13px!important;padding:4px 6px!important}
+.rk-x{border:0;background:none;cursor:pointer;font-size:18px;color:var(--rk-mute);line-height:1}
+.rk-out details{margin-top:10px}.rk-out summary{cursor:pointer;color:var(--rk-mute);font-size:12px}
+.rk-digest{white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;background:var(--rk-soft);padding:8px;border-radius:8px;max-height:320px;overflow:auto;user-select:text}
+.rk-ask{display:flex;gap:6px}.rk-ask input{flex:1}
+.rk-pop{position:fixed;z-index:50;display:flex;gap:6px;padding:8px;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:10px;box-shadow:0 8px 30px #0005;width:min(380px,90vw)}
+.rk-pop[hidden]{display:none}
+.rk-pop input{flex:1;font-size:16px!important}
+.rk-pop .rk-mic{position:static}
+.rk-toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:60;font-size:14px}
+.rk-toast.rk-show{opacity:1;transform:translate(-50%,0)}
+.rk-banner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:40;background:var(--rk-acc);color:#fff;padding:8px 12px;border-radius:10px;display:flex;gap:8px;align-items:center;max-width:min(640px,92vw)}
+.rk-banner[hidden]{display:none}.rk-banner .rk-x{color:#fff}
+.rk-measure{position:fixed;left:-200000px;top:0;visibility:hidden;pointer-events:none}
+.rk-measure .rk-stage{position:relative}
+.rk-main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
+.rk-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;padding:0}
+.rk-icon:hover{border-color:var(--rk-acc)}
+.rk-helpb{font-weight:700;font-size:16px}
+.rk-short{display:none}
+.rk-transport{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--rk-panel);border-top:1px solid var(--rk-line)}
+.rk-transport[hidden]{display:none}
+.rk-scrub{position:relative;flex:1 1 160px;display:grid;align-items:center;min-height:38px}
+.rk-scrub input{width:100%;margin:0;padding:0!important;border:0!important;background:none!important;accent-color:var(--rk-acc);height:28px;touch-action:none}
+.rk-moments{position:absolute;inset:0;pointer-events:none}
+.rk-moments i{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;background:#f5b400;border-radius:1px}
+.rk-moments span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:600 10px/1 system-ui,sans-serif;font-style:normal;color:#b98500;white-space:nowrap;padding-bottom:1px}
+.rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;text-align:right;white-space:nowrap}
+.rk-speed{font-variant-numeric:tabular-nums;min-width:44px;justify-content:center}
+.rk-vp{touch-action:none}
+.rk-v-grid .rk-vp{touch-action:pan-y}
+.rk-v-wipe{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.rk-vp.rk-zoomed{cursor:grab}
+.rk-fhead i{font-style:normal;color:var(--rk-mute)}
+.rk-hold{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;border:1px solid var(--rk-line);background:var(--rk-soft);cursor:pointer;font-size:12px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.rk-hold:active,.rk-hold.rk-holding{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
+.rk-hold .rk-i{width:15px;height:15px}
+.rk-wipe{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;z-index:20;cursor:ew-resize;touch-action:none;display:grid;place-items:center}
+.rk-wipe::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #0006}
+.rk-wipe i{position:relative;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0007}
+.rk-wipe i::before{content:"‹ ›";position:absolute;inset:0;display:grid;place-items:center;color:#14171c;font:700 14px/1 system-ui,sans-serif;letter-spacing:2px}
+.rk-wtag{position:absolute;top:8px;z-index:19;padding:3px 8px;border-radius:6px;background:#000a;color:#fff;font-size:12px;pointer-events:none}
+.rk-wl{left:8px}.rk-wr{right:8px}
+.rk-under .rk-marks{display:none}
+.rk-over .rk-marks{z-index:12}
+.rk-grip{display:none}
+.rk-dropper{flex:none;width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-soft);cursor:pointer;padding:0}
+.rk-dropper .rk-i{width:15px;height:15px}
+.rk-dropper.rk-on{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
+.rk-picking .rk-vp{cursor:crosshair;box-shadow:inset 0 0 0 3px var(--rk-acc)}
+.rk-nudge{display:grid;grid-template-columns:repeat(3,40px) 12px 40px 40px;grid-template-rows:repeat(3,40px);gap:4px;margin:8px 0}
+.rk-nudge [data-nudge="0,-1"]{grid-area:1/2}.rk-nudge [data-nudge="-1,0"]{grid-area:2/1}.rk-nudge .rk-nstep{grid-area:2/2;font-size:11px}
+.rk-nudge [data-nudge="1,0"]{grid-area:2/3}.rk-nudge [data-nudge="0,1"]{grid-area:3/2}
+.rk-nudge [data-nscale="-1"]{grid-area:2/5}.rk-nudge [data-nscale="1"]{grid-area:2/6}
+.rk-nudge .rk-icon{width:40px;height:40px;font-size:17px}
+.rk-reply{grid-column:2/-1;display:flex;gap:6px;align-items:flex-start;margin:0;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--rk-acc) 12%,transparent);color:var(--rk-ink);font-size:12px}
+.rk-reply .rk-i{width:14px;height:14px;color:var(--rk-acc);margin-top:1px}
+.rk-onote{font-size:13px}
+.rk-mreply{fill:#cfd2ff;paint-order:stroke;stroke:#000c;font-weight:500;font-family:system-ui,sans-serif}
+.rk-help{position:fixed;inset:0;z-index:70;background:#0008;display:grid;place-items:center;padding:16px}
+.rk-help[hidden]{display:none}
+.rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}
+.rk-helpcard header{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.rk-steps{padding-left:20px;margin:10px 0}.rk-steps li{margin:6px 0}
+.rk-steps i{font-style:normal;font-weight:600}
+.rk-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.rk-keys h4{margin:6px 0;font-size:12px;color:var(--rk-mute)}
+.rk-keys ul{margin:0;padding-left:16px;font-size:13px}.rk-keys li{margin:4px 0}
+.rk-kbd{list-style:none;padding:0!important}
+kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk-line);border-bottom-width:2px;border-radius:4px;background:var(--rk-soft)}
+.rk-coach{position:fixed;z-index:45;right:336px;bottom:16px;max-width:380px;background:var(--rk-panel);border:1px solid var(--rk-acc);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0005}
+.rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 10px}
+@media (max-width:1100px) and (min-width:761px){
+  .rk-body{grid-template-columns:auto minmax(0,1fr) 280px}
+  .rk-coach{right:296px}
+  .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .rk{--rk-bar:calc(56px + env(safe-area-inset-bottom,0px));grid-template-rows:auto minmax(0,1fr)}
+  claude-header.rk-top,.rk-top{gap:6px;padding:6px 8px}
+  .rk-title{flex:1 1 100%}
+  .rk-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rk-title span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px}
+  .rk-tabs{flex:1 1 100%;order:5;padding-bottom:2px}
+  .rk-tabs button{padding:6px 10px;min-height:40px}
+  .rk-tabs kbd,.rk-kbd{display:none}
+  .rk-views{order:1}.rk-cmp{order:2;flex:1 1 auto}.rk-cmp span{display:none}.rk-cmp select{width:100%;min-height:40px}
+  .rk-helpb{order:3}.rk-send{order:4}
+  .rk-long{display:none}.rk-short{display:inline}
+  .rk-seg button{min-height:40px;padding:8px 9px}
+  .rk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .rk-main{padding-bottom:calc(var(--rk-sheet,54px) + var(--rk-bar))}
+  .rk-tools{position:fixed;z-index:35;left:0;right:0;bottom:0;height:var(--rk-bar);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));flex-direction:row;align-items:center;border-right:0;border-top:1px solid var(--rk-line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .rk-tools button{width:44px;height:44px;flex:none}
+  .rk-tools hr{width:0;height:28px;margin:0 3px;border:0;border-left:1px solid var(--rk-line)}
+  .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;grid-template-rows:auto auto minmax(0,1fr);box-shadow:0 -8px 30px #0003;transition:height .22s ease}
+  .rk[data-sheet=drag] .rk-panel{transition:none}
+  .rk-grip{display:grid;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}
+  .rk-grip i{width:44px;height:5px;border-radius:3px;background:var(--rk-line)}
+  .rk-ptabs{margin:0 8px 6px}
+  .rk[data-sheet=peek] .rk-pbody{visibility:hidden}
+  .rk-stages{padding:6px;gap:6px}
+  .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+  .rk-v-grid{grid-template-columns:minmax(0,1fr)}
+  .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span{display:none}
+  .rk-transport{flex-wrap:wrap;gap:6px;padding:6px 8px}
+  .rk-scrub{order:-1;flex:1 1 100%}
+  .rk-time{margin-left:auto}
+  .rk input,.rk select,.rk textarea{font-size:16px!important}
+  .rk-row{grid-template-columns:84px minmax(0,1fr) 22px}
+  .rk-ctl input[type=range]{min-height:36px}
+  .rk-marklist li{grid-template-columns:10px 16px 56px minmax(0,1fr) 28px}
+  .rk-pop{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-kb,0px) + 8px);width:auto}
+  .rk-toast{bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}
+  .rk-banner{top:auto;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}
+  .rk-coach{left:8px;right:8px;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 8px);max-width:none}
+  .rk-wtag{font-size:11px}
+}
+@media (prefers-reduced-motion:reduce){.rk-toast{transition:none}}
+`;
+  document.head.prepend(css);
+}
+})();

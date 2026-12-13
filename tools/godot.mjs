@@ -69,7 +69,7 @@ export function godotTokens(text, rel, only = '', max = 40) {
     let name = kebab((p.target === '.' || p.target === 'resource' ? '' : p.target.split('/').pop() + '-') + p.key.split('/').pop());
     while (out[name]) name += '-2';
     const group = p.target === '.' || p.target === 'resource' ? '' : ` @${p.target.split('/').pop().replace(/\s+/g, '_')}`;
-    const where = ` ~${rel}#${p.target}:${p.key}`;
+    const where = ` ~${rel}#${p.target}:${p.key}`.replace(/(?!^) /g, '%20'); // a space would end the token
     if (v.type === 'bool') out[name] = `bool =${v.value}${group}${where}`;
     else if (v.type === 'color') out[name] = `color =${v.value}${group}${where}`;
     else if (v.type === 'text') { if (v.value.length <= 60 && !/[\n_]/.test(v.value)) out[name] = `text =${v.value.replace(/\s/g, '_') || '_'}${group}${where}`; }

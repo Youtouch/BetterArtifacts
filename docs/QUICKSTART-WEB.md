@@ -1,0 +1,75 @@
+# Quickstart for a web (or any non-engine) agent
+
+You work in a project whose look or behavior lives in config files: a web app's theme, a game's JSON tuning,
+feature flags. The developer wants to **see** options before you change anything. You build one review page with
+**Today + 3 proposals**; they compare, tweak, draw and send feedback; you write their pick back into the files.
+
+Read this file and `../BetterArtifacts/docs/REVIEW-JSON.md` (the page format, one page). Nothing else is needed.
+
+## 0. Setup (once)
+
+```bash
+git clone https://github.com/Youtouch/BetterArtifacts ../BetterArtifacts
+```
+
+Run everything from the project root. Node 18+. Add `ReviewKit/` to `.gitignore`.
+
+## 1. Start from the real values
+
+```bash
+node ../BetterArtifacts/tools/review.mjs new ReviewKit/checkout --from src/styles/theme.json --from config/app.json#checkout
+```
+
+Every number, true/false, `#color` and short text in those files (or under `#section`) becomes a token with its
+`~path`, so the pick can go back by itself. Delete the ones that don't matter (keep 8 to 30). Values that live in
+code (`.ts`, `.css`) can be tokens too: write their `~path` by hand; the developer's pick names them and you
+change them yourself.
+
+## 2. Draw it, then write the proposals
+
+The starter shows colors and values. To show the thing itself, replace its panels with an `html` panel: the
+real markup, simplified, styled by `css` at the top of review.json. Every token is a CSS variable on the panel
+(`var(--color-accent)`); put `px` in front of a number token that means pixels (`"px 0..12 =4 ..."`) so
+`var(--radius-input)` works. `data-show="motion-reduced"`, `data-style="font-family: {font-family}"` and
+`data-text="{font-body} px"` bind the rest. Copy the shape from `examples/web-checkout/review.json` (a checkout form at desktop and phone size).
+
+Fill `title`, `question`, `search`, each `summary`, and the values a, b and c change: three proposals that differ
+in idea. Build, and fix every error and warning:
+
+```bash
+node ../BetterArtifacts/tools/review.mjs ReviewKit/checkout/review.json ReviewKit/pages/checkout
+```
+
+## 3. Show it, get the feedback
+
+- **With the claude-artifacts tools** (`publish_files`): publish `ReviewKit/pages/checkout`, then
+  `declare_capabilities` with `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Feedback:
+  `db_list` collection `feedback`. Reply: `db_write` to `agent/checkout`.
+- **Otherwise:** start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the background, give the
+  developer http://localhost:4417/checkout/, and run `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db checkout`
+  in the background. It ends when they press Send and prints the digest and the commands for the next steps.
+
+## 4. Apply the pick (after the developer says yes)
+
+```bash
+node ../BetterArtifacts/tools/review.mjs apply ReviewKit/db/feedback/checkout-r1-local.json --dry   # see it
+node ../BetterArtifacts/tools/review.mjs apply ReviewKit/db/feedback/checkout-r1-local.json         # write it
+```
+
+It changes only fields that exist, keeps their types and the file's indent, and lists what it skipped (code
+files, missing fields) for you to do by hand, with layout moves, marks and notes. Tell the developer what changed.
+
+## 5. Next round
+
+```bash
+node ../BetterArtifacts/tools/review.mjs next ReviewKit/checkout/review.json ReviewKit/db/feedback/checkout-r1-local.json --applied
+```
+
+It keeps round 1, folds the developer's tweaks in, makes the pick the new Today and lists what's left to answer.
+Change the options, build, show it again, and send `reply.r1.json` filled in as the reply.
+
+## Rules
+
+- Values come from the project, never invented. A proposal that needs a new field says so.
+- Apply nothing before the developer picks and says yes, and only on files under source control.
+- For feel, motion or sound, where knowing which is Today sways the pick, add `"blind": true`.

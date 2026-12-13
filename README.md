@@ -17,6 +17,8 @@ agent: builds the page from a JSON config + templates  ─►  you: compare, twe
 [docs/QUICKSTART-UNREAL.md](docs/QUICKSTART-UNREAL.md): one editor file, a JSON command inbox, and `tools/review.mjs`
 to build the page from one small JSON file ([docs/REVIEW-JSON.md](docs/REVIEW-JSON.md), the whole format on one page).
 The page is published as a claude.ai artifact, or simply opened as a file (`tools/serve.mjs` is an optional extra).
+**Web app, or values in JSON config?** [docs/QUICKSTART-WEB.md](docs/QUICKSTART-WEB.md): no engine; the tokens come
+from the config files and `review.mjs apply` writes the pick back.
 
 ## Examples
 

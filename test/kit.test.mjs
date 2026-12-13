@@ -1012,3 +1012,35 @@ test('review.mjs apply: writes the pick into JSON files, keeps types and indent,
   const blk = applyList({ review: 'x', options: {}, apply: { option: 'b', set: [{ token: 'r', value: 6, src: 'a.json#r' }, { token: 'q', value: 'x' }] } });
   assert.deepEqual(JSON.parse(JSON.stringify(blk)), { option: 'b', set: [{ src: 'a.json#r', value: '6' }], loose: ['q'] });
 });
+
+test('no engine: new --from a JSON config, the page, then apply writes the pick back into the file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { jsonTokens, starter, applyToFiles } = await import('../tools/review.mjs');
+  const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');
+  const root = mkdtempSync(pjoin(tmpdir(), 'rkj-'));
+  md(pjoin(root, 'src'), { recursive: true });
+  const cfgText = '{\n  "color": { "accent": "#3B5BDB" },\n  "radius": { "input": 4 },\n  "space": { "scale": 1.25 },\n  "font": { "family": "Inter, sans-serif" },\n  "motion": { "reduced": false },\n  "list": [1, 2]\n}\n';
+  wf(pjoin(root, 'src', 'theme.json'), cfgText);
+  const toks = jsonTokens(JSON.parse(cfgText), 'src/theme.json');
+  assert.equal(toks['color-accent'], 'color =#3b5bdb @Color ~src/theme.json#color.accent');
+  assert.equal(toks['radius-input'], '0..12/1 =4 @Radius ~src/theme.json#radius.input');
+  assert.equal(toks['font-family'], 'text =Inter,_sans-serif @Font ~src/theme.json#font.family');
+  assert.equal(toks['list-0'], '0..10/1 =1 @List ~src/theme.json#list.0');
+  assert.deepEqual(Object.keys(jsonTokens(JSON.parse(cfgText), 'src/theme.json', 'radius')), ['input'], 'a section');
+  const spec = starter('theme', toks);
+  Object.assign(spec, { title: 'Theme', question: 'Which look?', search: 'Theme values.' });
+  spec.options.forEach((o) => { o.summary = o.label; });
+  spec.options[1].tokens = { 'radius-input': 8, 'color-accent': '#2f9e44', 'font-family': 'Georgia, serif', 'motion-reduced': true };
+  spec.options[2].tokens = { 'space-scale': 1.5 }; spec.options[3].tokens = { 'radius-input': 0 };
+  const html = specToHtml(spec, 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  const { w, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  w.ReviewKit.state.pick = 'a';
+  const fb = JSON.parse(JSON.stringify(w.ReviewKit.feedback('sent')));
+  w.close();
+  const r = applyToFiles(fb, { root });
+  assert.deepEqual(r.skipped, []);
+  const out = JSON.parse(readFileSync(pjoin(root, 'src', 'theme.json'), 'utf8'));
+  assert.equal(out.radius.input, 8); assert.equal(out.color.accent, '#2f9e44'); assert.equal(out.font.family, 'Georgia, serif'); assert.equal(out.motion.reduced, true);
+  assert.equal(out.space.scale, 1.25, 'untouched');
+});

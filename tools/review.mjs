@@ -69,6 +69,33 @@ export function compactJson(spec) {
 
 // A first review.json from the bridge's export: the tokens, panels that fit them, Today and three empty proposals.
 // tokens: the export answer ({"tokens": {...}}) or the tokens themselves. captures: option ids with a picture.
+/**
+ * Tokens from a JSON config file, for projects with no engine export: every number, true/false, #color and short
+ * text under `section` (a.b), each with its ~path so `review.mjs apply` can write the pick back. Keep the ones that matter.
+ */
+export function jsonTokens(doc, rel, section = '', max = 40) {
+  const out = {}, kebab = (p) => p.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+  const num = (v) => String(Math.round(v * 1e4) / 1e4);
+  let root = doc;
+  for (const k of section ? section.split('.') : []) root = root?.[k];
+  const walk = (v, path) => {
+    if (Object.keys(out).length >= max) return;
+    if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) walk(x, path ? `${path}.${k}` : k); return; }
+    const full = section ? `${section}.${path}` : path, where = `~${rel}#${full}`;
+    let name = kebab(path) || 'value';
+    while (out[name]) name += '-2';
+    const group = path.includes('.') ? ` @${path.split('.')[0].replace(/\s+/g, '_').replace(/^[a-z]/, (c) => c.toUpperCase())}` : '';
+    if (typeof v === 'boolean') out[name] = `bool =${v}${group} ${where}`;
+    else if (typeof v === 'number') {
+      const int = Number.isInteger(v), lo = Math.min(0, v * 2), hi = Math.max(int ? 10 : 1, Math.abs(v) * 3), span = hi - lo;
+      out[name] = `${num(lo)}..${num(int ? Math.round(hi) : hi)}/${int ? 1 : span <= 2 ? 0.01 : span <= 20 ? 0.1 : 1} =${num(v)}${group} ${where}`;
+    } else if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) out[name] = `color =${v.toLowerCase()}${group} ${where}`;
+    else if (typeof v === 'string' && v.length <= 60 && !/[\n_]/.test(v)) out[name] = `text =${v.replace(/\s/g, '_') || '_'}${group} ${where}`;
+  };
+  walk(root, '');
+  return out;
+}
+
 export function starter(id, tokens = {}, captures = []) {
   tokens = { ...(tokens.tokens || tokens) };
   const kind = (v) => String(v).trim().split(/\s+/)[0];
@@ -418,13 +445,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
     (wiredSpec ? `; added a "Game view" panel and the shot token to ${src}` : '') +
     (empty.length ? `\nwarn: option ${empty.join(', ')} changes no value that has a ~path, so its picture will look like Today` : ''));
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'new') {
-  // node tools/review.mjs new ReviewKit/inventory [export-answer.json]
-  const [dir, from] = process.argv.slice(3);
-  if (!dir) { console.error('usage: node tools/review.mjs new <folder> [export-answer.json]'); process.exit(2); }
+  // node tools/review.mjs new ReviewKit/inventory [export-answer.json] [--from config.json[#section]]...
+  const args = process.argv.slice(3), configs = [];
+  for (let i = args.indexOf('--from'); i >= 0; i = args.indexOf('--from')) configs.push(args.splice(i, 2)[1]);
+  const [dir, from] = args;
+  if (!dir || configs.some((c) => !c)) { console.error('usage: node tools/review.mjs new <folder> [export-answer.json] [--from config.json[#section]]'); process.exit(2); }
   const file = join(dir, 'review.json');
   if (existsSync(file)) { console.error(`error: ${file} exists; edit it instead`); process.exit(1); }
   let tokens = {};
   if (from) try { tokens = JSON.parse(readFileSync(from, 'utf8')); } catch (e) { console.error('error: ' + from + ': ' + e.message); process.exit(1); }
+  tokens = { ...(tokens.tokens || tokens) };
+  for (const c of configs) {
+    const [path, section = ''] = c.split('#');
+    try { Object.assign(tokens, jsonTokens(JSON.parse(readFileSync(path, 'utf8')), relative(process.cwd(), resolve(path)).split('\\').join('/'), section)); }
+    catch (e) { console.error('error: ' + path + ': ' + e.message); process.exit(1); }
+  }
   const capDir = join(dir, 'captures');
   const captures = existsSync(capDir) ? ['today', 'a', 'b', 'c'].filter((o) => existsSync(join(capDir, o + '.png'))) : [];
   const id = (dir.split(/[\\/]/).filter(Boolean).pop() || 'review').toLowerCase().replace(/[^\w-]+/g, '-');
@@ -433,7 +468,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [src, outDir] = process.argv.slice(2);
-  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   new <folder> [export-answer.json]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   wait [db] [review] [--round N]   |   apply <feedback.json> [--dry]'); process.exit(2); }
+  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   new <folder> [export-answer.json] [--from config.json[#section]]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   wait [db] [review] [--round N]   |   apply <feedback.json> [--dry]'); process.exit(2); }
   let spec;
   try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   const prevFile = spec.round > 1 && histFile(src, spec.round - 1);

@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -751,7 +751,7 @@ const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'tweak',
   showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
-  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', speed: 1, verdicts: {}, showLast: true,
+  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', speed: 1, verdicts: {}, showLast: true, showOthers: true,
 };
 const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
@@ -803,6 +803,10 @@ function boot() {
   coach();
   const ar = tryLS(() => JSON.parse(localStorage.getItem(KEY + ':agent')));
   if (ar) { showAgent(ar); showBanner(ar); }
+  const ot = tryLS(() => JSON.parse(localStorage.getItem(KEY + ':others')));
+  if (Array.isArray(ot)) others.push(...ot.filter((r) => r && r.name));
+  for (const d of Array.isArray(cfg.others) ? cfg.others : []) if (d && d.reviewer && !others.some((r) => r.name.toLowerCase() === String(d.reviewer).toLowerCase())) addReviewer(d, 'page', true);
+  if (others.length) renderAll();
   connect();
   RK.state = S;
   RK.digest = () => digest();
@@ -810,6 +814,8 @@ function boot() {
   RK.agentReply = (m) => showAgent(m || {}); // preview what agent/<review> would show, without a database
   RK.open = (doc) => { const said = openDoc(typeof doc === 'string' ? JSON.parse(doc) : doc); renderAll(); return said; }; // what Open file does
   RK.saveFile = () => saveFile();
+  RK.others = () => others.map((r) => ({ name: r.name, pick: r.pick, marks: r.marks.length }));
+  RK.votes = () => votes();
 }
 
 function fatal(msg) {
@@ -1767,6 +1773,7 @@ function drawMarks(st, temp) {
   }
   if (S.showMarks) for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen)) out += markSvg(m, k, markNo(m));
   out += lastSvg(optId, k);
+  out += othersSvg(optId, k);
   if (temp) out += markSvg({ ...tempMark(temp), color: S.color }, k, 0);
   svg.innerHTML = out;
 }
@@ -2143,6 +2150,7 @@ function feedbackPanel(o) {
   for (const x of S.opts) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
   html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.${blinded() ? ' Names are hidden until you pick.' : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal">Show the names</button>' : ''}</div>`;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
+  html += othersSection(o);
   html += newsSection();
   html += lastRoundSection();
   if (!blinded() && agentMsg.notes[o.id]) html += `<div class="rk-sec"><p class="rk-reply rk-onote">${ico('reply')}<span><b>Your agent on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p></div>`;
@@ -2310,6 +2318,8 @@ function onPanelInput(e) {
     v.text = t.value; changed();
   } else if (t.dataset.showlast != null) {
     S.showLast = t.checked; redrawAll();
+  } else if (t.dataset.showothers != null) {
+    S.showOthers = t.checked; redrawAll();
   } else if (t.dataset.reviewer != null) {
     setReviewer(t.value); changed();
   }
@@ -2380,6 +2390,7 @@ function onClick(e) {
     if (v.ok == null && !v.text) delete S.verdicts[d.verdict];
     renderPanel(); changed(); return;
   }
+  if (d.oremove) { const i = others.findIndex((r) => r.name === d.oremove); if (i >= 0) others.splice(i, 1); saveOthers(); redrawAll(); renderPanel(); return; }
   if (d.mdel) { pushUndo(); S.marks = S.marks.filter((m) => m.id !== d.mdel); redrawAll(); renderPanel(); changed(); return; }
   if (d.mic) return dictate(b, d.mic);
   if (b.classList.contains('rk-mic') && b.closest('.rk-pop')) return dictate(b, 'pop');
@@ -2750,12 +2761,13 @@ function openDoc(doc, name = 'file') {
   if (doc.review && String(doc.review) !== cfg.review) return `${name} is for review "${doc.review}", not this one`;
   if (doc.options && typeof doc.options === 'object') {
     const me = reviewerName(), theirs = String(doc.reviewer || '');
-    if (!theirs || !me || theirs.toLowerCase() === me.toLowerCase()) {
+    // no name in the file, or yours: it's your own; a named file while you have no name: a colleague's (they can set the name first)
+    if (!theirs || (me && theirs.toLowerCase() === me.toLowerCase())) {
       if (+doc.round !== +cfg.round) return `${name} is from round ${doc.round}; this page is round ${cfg.round}`;
       if (!doc.state) return `${name} has no session to restore`;
       pushUndo();
       restore(clone(doc.state));
-      if (theirs && !me) setReviewer(theirs);
+      if (theirs) { const i = others.findIndex((r) => r.name.toLowerCase() === theirs.toLowerCase()); if (i >= 0) { others.splice(i, 1); saveOthers(); } }
       changed();
       return `Your feedback from ${name} is back on the page`;
     }
@@ -2769,8 +2781,63 @@ function openDoc(doc, name = 'file') {
   return `${name}: not a feedback or reply file`;
 }
 // Other reviewers' feedback, opened from their files (shown in the Feedback panel; see "Several reviewers").
-function addReviewer(doc, name) {
-  return `${name} is from ${doc.reviewer}: open your own file, or use a page that shows other reviewers`;
+// Each one is kept in this browser (not in your own feedback): read-only, beside yours, until you take it off.
+const others = [];
+const meaningColor = (w) => MARK_COLORS.find((m) => m.word === w)?.c || '#8e8e93';
+function addReviewer(doc, name, baked = false) {
+  if (+doc.round !== +cfg.round) return `${name} is from round ${doc.round}; this page is round ${cfg.round}`;
+  const st = doc.state && typeof doc.state === 'object' ? doc.state : {}, fo = doc.options || {};
+  const per = (k) => Object.fromEntries(Object.entries(fo).filter(([, f]) => f && f[k]).map(([id, f]) => [id, f[k]]));
+  let marks = Array.isArray(st.marks) ? st.marks.filter((m) => m && m.opt && m.kind) : [];
+  if (!marks.length) // a file with no session: its marks become pins where they were made
+    for (const [id, f] of Object.entries(fo)) for (const m of f?.marks || []) if (Array.isArray(m.at))
+      marks.push({ id: `${id}#${m.n}`, opt: id, kind: 'pin', x: m.at[0] * W, y: m.at[1] * H, color: meaningColor(m.meaning), label: m.label || '', ...(m.screen ? { screen: m.screen } : {}) });
+  const r = {
+    name: String(doc.reviewer).trim().slice(0, 40), pick: doc.pick || null, overall: String(doc.overall || ''),
+    ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
+    marks: marks.map(({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t }) => ({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t })),
+  };
+  const i = others.findIndex((x) => x.name.toLowerCase() === r.name.toLowerCase());
+  if (i >= 0) others[i] = r; else others.push(r);
+  if (!baked) saveOthers();
+  return `${r.name}'s feedback is beside yours (${others.length + 1} reviewers)${baked || reviewerName() ? '' : `. If it's your own, put ${r.name} as your name and open it again`}`;
+}
+const saveOthers = () => tryLS(() => localStorage.setItem(KEY + ':others', JSON.stringify(others)));
+// Who picked what, you included: [{ id, label, by: [names], stars: average or null }], most picks first.
+function votes() {
+  const all = [{ name: reviewerName() || 'You', pick: S.pick, ratings: S.ratings }, ...others];
+  return S.opts.map((o) => {
+    const st = all.map((r) => +r.ratings?.[o.id] || 0).filter(Boolean);
+    return { id: o.id, label: o.label, by: all.filter((r) => r.pick === o.id).map((r) => r.name), stars: st.length ? Math.round((st.reduce((a, b) => a + b, 0) / st.length) * 10) / 10 : null };
+  }).filter((v) => v.by.length || v.stars).sort((a, b) => b.by.length - a.by.length || (b.stars || 0) - (a.stars || 0));
+}
+function othersSection(o) {
+  if (!others.length) return '';
+  if (blinded()) return `<div class="rk-sec rk-others"><p class="rk-hint">${others.length} other reviewer${others.length > 1 ? 's' : ''} opened. You see theirs once you pick.</p></div>`;
+  const lab = (id) => opt(id)?.label || id;
+  let h = `<div class="rk-sec rk-others"><h4>Other reviewers (${others.length})</h4>`;
+  const v = votes();
+  if (v.length) h += `<ul class="rk-votes">${v.map((x) => `<li><b>${esc(x.label)}</b><span>${x.by.length ? `${x.by.length} pick${x.by.length > 1 ? 's' : ''} (${esc(x.by.join(', '))})` : 'no picks'}${x.stars ? ` · ★ ${x.stars}` : ''}</span></li>`).join('')}</ul>`;
+  h += `<label class="rk-row rk-showlast"><span>Show their marks</span><input type="checkbox" data-showothers ${S.showOthers ? 'checked' : ''}></label><ul class="rk-olist">`;
+  for (const r of others) {
+    const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
+    h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b><span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off">×</button></div>`;
+    if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.label ? ` ${esc(m.label)}` : ''}</li>`).join('')}</ol>`;
+    if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
+    h += `</li>`;
+  }
+  return h + `</ul></div>`;
+}
+const initial = (n) => (String(n).trim()[0] || '?').toUpperCase();
+function othersSvg(optId, k) {
+  if (!others.length || !S.showOthers || !S.showMarks || blinded()) return '';
+  let out = '';
+  for (const r of others) {
+    const ms = r.marks.filter((m) => m.opt === optId);
+    ms.forEach((m, i) => { if (!m.screen || m.screen === S.screen) out += `<g class="rk-othermark">${markSvg(m, k, initial(r.name) + (i + 1))}</g>`; });
+  }
+  return out;
 }
 
 /* ---------- dictation ---------- */
@@ -3052,6 +3119,14 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-changes li{line-height:1.4}
 .rk-since{border-left:3px solid var(--rk-acc);padding-left:10px}
 .rk-last{border-left:3px solid #34c759;padding-left:10px}
+.rk-votes,.rk-olist,.rk-omarks{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}
+.rk-votes li{display:flex;justify-content:space-between;gap:8px;font-size:13px}.rk-votes span{color:var(--rk-mute)}
+.rk-olist{gap:10px}.rk-olist>li{border:1px solid var(--rk-line);border-radius:10px;padding:8px}
+.rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
+.rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
+.rk-omarks li{display:flex;gap:6px;align-items:center;font-size:13px}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-onote{margin:6px 0 0;font-size:13px}
+.rk-othermark{opacity:.6}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
 .rk-lastlist li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start}
 .rk-lastlist p{margin:0 0 4px}

@@ -131,6 +131,35 @@ from round n**, each with how you closed it (done, asks you, won't do), where th
 overall note, your decision and message, what changed next). Nothing is fetched: it is all inside the one HTML file.
 See `examples/boss-bar-rounds`.
 
+### Several reviewers
+
+Each reviewer types their name on the Feedback tab (kept for every review page in that browser), so their file is
+`<review>-r<round>-<name>.feedback.json` and its digest starts `(from <name>)`. Collect the files in one folder.
+
+- **On the page:** Open file with a colleague's file (or drop it on the page) shows it beside yours, read-only:
+  who picked what with the votes counted, their stars, their notes on the option you're on, and their marks on
+  the picture in their initial (S1, S2…). It stays in that browser until you take it off with ×. Your own file
+  (the same name as yours) puts your session back instead; with no name set, a named file counts as a colleague's.
+  Your own feedback never includes theirs.
+- **Built in:** `"others": ["feedback/<review>-r1-sam.feedback.json", …]` in `review.json` puts their feedback in
+  the page at build time, for a reviewer who joins late. See `examples/team-review`.
+- **For the agent:** `node tools/review.mjs merge <folder or files> [--out file]` writes `<review>-r<round>.merged.json`,
+  a feedback document like any other (`next` takes it as it is), with `reviewers`, `votes`
+  (`{ "<option>": { "picks": [names], "stars": { name: n }, "avg": 4.5 } }`), `pick` (most picks, then most stars;
+  none on a tie), every note as `Name: text`, every mark with `by` and numbered again so the reply file has one key
+  per mark, `conflicts` (a value two reviewers set differently: not applied) and `sameSpot` (a part marked by more
+  than one reviewer). Its digest:
+
+```
+REVIEW boss-bar-team r1: Boss health bar (team review) (3 reviewers: Sam, Lee, Ana)
+VOTES b "Chunky" 2 (Sam, Lee) ★4 | c "Minimal" 1 (Ana) ★3 | a "Wide" 0 ★2.5
+PICK b "Chunky" (most votes)
+SAME SPOT [boss-name] on b: marked by Sam, Ana
+DISAGREE b bar-width: Lee 640, Ana 760
+```
+
+  A tie, or a `DISAGREE` line, is a question for the developer, not something to settle yourself.
+
 ### With no database: the reply as a file
 
 Write the same JSON, with `"review": "<review>"`, to a file (`review.mjs next` writes the skeleton as

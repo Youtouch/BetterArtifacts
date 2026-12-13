@@ -1340,6 +1340,10 @@ test('feedback as a file: Send with no server copies and saves a file; Open rest
   w.localStorage.clear();
   const again = await load(example);
   assert.equal(again.w.ReviewKit.state.pick, null);
+  assert.match(again.w.ReviewKit.open(file), /Sam's feedback is beside yours.*put Sam as your name/, 'with no name, a named file is a colleague\'s');
+  again.d.querySelector('[data-panel="feedback"]').click();
+  const who2 = again.d.querySelector('[data-reviewer]');
+  who2.value = 'Sam'; who2.dispatchEvent(new again.w.Event('input', { bubbles: true }));
   assert.match(again.w.ReviewKit.open(file), /back on the page/);
   assert.equal(again.w.ReviewKit.state.pick, 'b');
   assert.match(again.w.ReviewKit.open({ ...file, review: 'other' }), /for review "other"/);
@@ -1390,4 +1394,48 @@ test('round 3: last round\'s notes come back as a checklist the agent closed, an
   assert.ok(text.indexOf('Round 2') < text.indexOf('Round 1'), 'newest first');
   assert.match(text, /Picked: Chunky/);
   assert.match(text, /Decided: Gold damage trail/);
+});
+
+test('several reviewers: colleagues\' files sit beside yours, and merge turns them into one feedback file with votes', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withOthers, mergeFeedback, nextRound, specToHtml } = await import('../tools/review.mjs');
+  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const files = ['sam', 'lee', 'ana'].map((n) => JSON.parse(readFileSync(new URL(`../examples/team-review/feedback/boss-bar-team-r1-${n}.feedback.json`, import.meta.url), 'utf8')));
+  // merge: votes, the pick, conflicts, the same spot marked twice, marks numbered once
+  const m = mergeFeedback(files);
+  assert.deepEqual(m.reviewers, ['Sam', 'Lee', 'Ana']);
+  assert.equal(m.pick, 'b');
+  assert.deepEqual(m.votes.b.picks, ['Sam', 'Lee']);
+  assert.equal(m.votes.b.avg, 4);
+  assert.deepEqual(m.conflicts, [{ option: 'b', token: 'bar-width', values: { Lee: 640, Ana: 760 } }]);
+  assert.deepEqual(m.options.b.marks.map((x) => `${x.n}${x.by}`), ['1Sam', '2Sam', '3Lee', '4Ana']);
+  assert.ok(!m.options.b.tokens, 'values two reviewers set differently are not applied');
+  assert.match(m.digest, /VOTES b "Chunky" 2 \(Sam, Lee\) ★4/);
+  assert.match(m.digest, /SAME SPOT \[boss-name\] on b: marked by Sam, Ana/);
+  assert.match(m.digest, /DISAGREE b bar-width: Lee 640, Ana 760/);
+  assert.equal(mergeFeedback([files[0], { ...files[1], pick: 'c' }]).pick, 'b', 'one pick each: stars decide');
+  const bare = (f, pick) => ({ ...f, pick, options: { b: { label: 'Chunky' }, c: { label: 'Minimal' } } });
+  const tie = mergeFeedback([bare(files[0], 'b'), bare(files[1], 'c')]);
+  assert.equal(tie.pick, null, 'a real tie picks nothing');
+  assert.match(tie.digest, /PICK none: a tie between b and c/);
+  assert.throws(() => mergeFeedback([files[0], { ...files[1], round: 2 }]), /different rounds/);
+  const { reply } = nextRound(JSON.parse(readFileSync(src, 'utf8')), m);
+  assert.deepEqual(Object.keys(reply.replies), ['a#1', 'b#1', 'b#2', 'b#3', 'b#4', 'c#1', 'c#note', 'overall']);
+  // the page: colleagues built in, and one opened from a file
+  const spec = withOthers(JSON.parse(readFileSync(src, 'utf8')), src);
+  assert.deepEqual(spec.others.map((x) => x.reviewer), ['Sam', 'Lee', 'Ana']);
+  const { w, d, errs } = await load(specToHtml(spec, '../../kit/review-kit.js'));
+  assert.deepEqual(errs, []);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.ReviewKit.others().map((r) => r.name))), ['Sam', 'Lee', 'Ana']);
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-others h4').textContent, /Other reviewers \(3\)/);
+  assert.match(d.querySelector('.rk-votes').textContent, /Chunky2 picks \(Sam, Lee\)/);
+  assert.ok(d.querySelectorAll('.rk-othermark').length > 0, 'their marks show on the picture');
+  const said = w.ReviewKit.open({ ...files[0], reviewer: 'Kim', pick: 'c' });
+  assert.match(said, /Kim's feedback is beside yours \(5 reviewers\)/);
+  assert.match(w.ReviewKit.open({ ...files[0], reviewer: 'Jo', round: 2 }), /from round 2/);
+  d.querySelector('[data-pick="c"]').click();
+  assert.deepEqual(JSON.parse(JSON.stringify(w.ReviewKit.votes().map((v) => [v.id, v.by.length]))), [['b', 2], ['c', 3], ['a', 0]].sort((x, y) => y[1] - x[1]));
+  d.querySelector('[data-oremove="Kim"]').click();
+  assert.equal(w.ReviewKit.others().length, 3);
+  assert.ok(!/Sam|Lee|Ana/.test(w.ReviewKit.feedback().digest), 'your own feedback stays yours');
 });

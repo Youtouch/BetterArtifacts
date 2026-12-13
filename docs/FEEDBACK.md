@@ -49,7 +49,7 @@ How to read it:
 
 ```json
 {
-  "kit": "betterartifacts/review-kit@0.3.0",
+  "kit": "betterartifacts/review-kit@0.4.0",
   "review": "combat-hud", "round": 1, "title": "...", "question": "...",
   "status": "sent",                       // draft | sent | sent-then-edited
   "updatedAt": "2026-12-13T01:12:08Z", "sentAt": "...",

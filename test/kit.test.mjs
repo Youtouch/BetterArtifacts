@@ -301,3 +301,54 @@ test('round 3: take a color from the picture, nudge parts with buttons, agent re
   assert.doesNotMatch(d.querySelector('.rk-pbody').textContent, /Moving it up/);
   assert.deepEqual(errs, []);
 });
+
+const jump = readFileSync(new URL('../examples/jump-feel/index.html', import.meta.url), 'utf8');
+test('playable page: the demo replays in sync, Play hands the keyboard to the option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  assert.deepEqual(check(jump).errors, []);
+  assert.deepEqual(check(jump).warns, []);
+  const { w, d, errs } = await load(jump, (win) => fakeMedia(win, []));
+  const sims = () => Object.fromEntries([...d.querySelectorAll('[data-mount="jump"]')].map((m) => { m.__jump.frame(); return [m.closest('[data-option]').dataset.option, m.__jump]; }));
+  assert.equal(Object.keys(sims()).length, 4);
+  // scrub near the end of the loop: the same inputs give each option its own arc
+  d.querySelector('[data-act="play"]').click();
+  const scrub = d.querySelector('input[aria-label="Time in the loop"]');
+  scrub.value = '3'; scrub.dispatchEvent(new w.Event('input', { bubbles: true }));
+  const s = sims();
+  const onLedge = (j) => j.sim.events.some((e, i) => e.kind === 'land' && j.sim.events[i - 1]?.kind === 'jump' && i >= 5);
+  assert.ok(onLedge(s.a) && onLedge(s.b), 'Snappy and Weighty land on the ledge');
+  assert.equal(s.today.sim.stat.high, 104, 'today jumps 104 px, short of the ledge');
+  assert.ok(s.today.sim.events.filter((e) => e.kind === 'jump').length >= 3);
+  assert.ok(s.a.sim.events[1].t - s.a.sim.events[0].t < 0.4, 'a short tap makes a short hop on Snappy');
+  assert.ok(s.today.sim.events[1].t - s.today.sim.events[0].t > 0.8, 'but not on today');
+  // Play on option a, from the grid
+  d.querySelector('[data-act="play"]').click();
+  const btn = d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]');
+  btn.click();
+  assert.equal(w.ReviewKit.state.cur, 'a');
+  const a = () => d.querySelector('.rk-frame[data-opt="a"] [data-mount="jump"]').__jump;
+  assert.equal(a().mode, 'play');
+  const view = d.querySelectorAll('.rk-frame').length;
+  key(w, 's'); key(w, '2');
+  assert.equal(d.querySelectorAll('.rk-frame').length, view, 'review shortcuts are off while playing');
+  assert.equal(w.ReviewKit.state.cur, 'a');
+  const x0 = a().sim.x;
+  key(w, 'ArrowRight');
+  await new Promise((r) => setTimeout(r, 250));
+  assert.ok(a().sim.x > x0 + 20, 'arrow keys run');
+  w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'ArrowRight' }));
+  key(w, 'Escape');
+  assert.equal(a().mode, 'demo');
+  key(w, '2');
+  assert.equal(w.ReviewKit.state.cur, 'a', 'kit keys back after Esc');
+  // side by side: Play on the compared option re-draws it in focus, already playing
+  d.querySelector('[data-view="side"]').click();
+  const other = [...d.querySelectorAll('.rk-frame')].find((f) => f.dataset.opt !== w.ReviewKit.state.cur);
+  other.querySelector('[data-control="play"]').click();
+  assert.equal(w.ReviewKit.state.cur, other.dataset.opt);
+  const now = d.querySelector(`.rk-frame[data-opt="${other.dataset.opt}"] [data-mount="jump"]`).__jump;
+  assert.equal(now.mode, 'play', 'the re-drawn option starts playing');
+  key(w, '1');
+  assert.equal(w.ReviewKit.state.cur, other.dataset.opt, 'and has the keyboard');
+  key(w, 'Escape');
+  assert.deepEqual(errs, []);
+});

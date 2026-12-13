@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -480,6 +480,18 @@ function buildStage(o, measuring) {
           option: o.id, label: o.label, stage: { width: W, height: H }, loopLength: loopLen(),
           get loop() { return S.loop; }, get playing() { return S.playing; }, get speed() { return S.speed; },
           time: () => loopTime(), active: () => S.cur === o.id, sound: () => S.cur === o.id && !S.muted && S.playing && !scrubbing,
+          // a playable option: bring it into focus, and take the keyboard from the review shortcuts while playing
+          // focus(state) returns false when bringing the option into focus re-drew it: the new mount gets state as ctx.resumed
+          focus: (state) => {
+            if (S.cur === o.id) return true;
+            S.resume = { opt: o.id, state };
+            selectOpt(o.id);
+            S.resume = null;
+            return m.isConnected;
+          },
+          resumed: S.resume && S.resume.opt === o.id ? S.resume.state : undefined,
+          takeKeys: (on) => { S.keysTaken = on ? o.id : null; },
+          get coarse() { return coarse(); },
         };
         const inst = fn(m, { ...o.tokens }, ctx) || {};
         live.push({ opt: o.id, inst, el: m });
@@ -605,6 +617,7 @@ function restoreMedia(state) {
   }
 }
 function destroyMounts() {
+  S.keysTaken = null;
   while (live.length) { const l = live.pop(); try { l.inst.destroy?.(); } catch (e) { console.error(e); } }
 }
 const SPEEDS = [1, 0.5, 0.25, 0.1];
@@ -800,7 +813,7 @@ function bindStage(st, o) {
 const G = { pts: new Map(), pinch: null, one: null, lastTap: 0 };
 function bindVp(vp) {
   vp.addEventListener('pointerdown', (e) => {
-    if (e.target.closest?.('.rk-wipe')) return; // the wipe line handles its own drag
+    if (e.target.closest?.('.rk-wipe, [data-control]')) return; // the wipe line and game controls handle their own input
     G.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (G.pts.size === 2 && zoomable()) {
       for (const st of $$('.rk-stage', els.stages)) st._cancel?.();
@@ -1421,6 +1434,7 @@ function onPanelChange(e) {
 function onClick(e) {
   const fh = e.target.closest('.rk-fhead');
   if (fh && !e.target.closest('button')) return selectOpt(fh.parentElement.dataset.opt);
+  if (e.target.closest('[data-control]')) return; // buttons that belong to a playable option
   const gv = S.view === 'grid' && S.tool === 'look' && e.target.closest('.rk-vp');
   if (gv) {
     const id = gv.parentElement.dataset.opt;
@@ -1520,6 +1534,7 @@ function bindKeys() {
   const typing = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   addEventListener('keydown', (e) => {
     if (typing(e.target)) return;
+    if (S.keysTaken && S.keysTaken === S.cur) return; // a playable option has the keyboard
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); return undo(e.shiftKey); }
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return undo(true); }

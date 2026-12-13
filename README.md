@@ -19,6 +19,7 @@ agent: builds the page from a JSON config + templates  ─►  you: compare, twe
 |---|---|---|
 | `examples/unity-hud` | A Unity combat HUD: layout and colors, 13 tokens, 14 named parts | [Combat HUD review](https://claude.ai/artifact/MD1p4wydSXgjbXTWEgxX6i) |
 | `examples/impact-fx` | A heavy sword hit: sparks, flash, ring, smoke, debris, shake, hit-stop, slow motion, damage numbers and a synthesized sound, all in sync | [Sword hit review](https://claude.ai/artifact/DPpSP5mKskD61WDfeScueo) |
+| `examples/jump-feel` | A platformer jump you can play: each option replays the same inputs in sync, then Play hands you the controls (keys or touch buttons); 18 tokens, draggable ledge | [Jump feel review](https://claude.ai/artifact/QrH6XSzZUDJ8PnJHPS5ndU) |
 
 The live pages are private to the repository owner until shared.
 

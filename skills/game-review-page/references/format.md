@@ -80,7 +80,8 @@ Mark every piece the developer might talk about with `data-part="name"`:
 ReviewKit.mount('impact', (el, tokens, ctx) => {
   // el: the element with data-mount="impact" (can also be a data-part)
   // tokens: this option's values
-  // ctx: { option, label, stage:{width,height}, loopLength, loop, playing, speed, time(), active(), sound() }
+  // ctx: { option, label, stage:{width,height}, loopLength, loop, playing, speed, time(), active(), sound(),
+  //        focus(state), resumed, takeKeys(on), coarse }  (the last four are for playable mounts)
   let t = tokens, raf = 0;
   const frame = () => { raf = requestAnimationFrame(frame); draw(t, ctx.time()); };
   raf = requestAnimationFrame(frame);
@@ -99,6 +100,17 @@ ReviewKit.mount('impact', (el, tokens, ctx) => {
 
 - `ctx.sound()` is true only for the option in focus with sound on. Check it every time before playing.
 - `ReviewKit.audio()` returns a shared `AudioContext` that starts on the developer's first click or key.
+- Playable mounts (the developer controls the option):
+  - Put buttons the mount handles itself under `data-control` (`<button data-control="play">`). The kit ignores
+    clicks, drags and zoom gestures that start on them.
+  - On Play, call `ctx.focus('play')`. It returns `false` when bringing the option into focus re-drew it (side or
+    wipe view); the new mount then gets `ctx.resumed === 'play'` and starts playing itself. Check `ctx.resumed` at
+    the end of the mount.
+  - `ctx.takeKeys(true)` turns the review shortcuts off while this option is in focus, so arrows, Space and digits
+    reach the game. `ctx.takeKeys(false)` on stop and in `destroy()`. Ignore keys typed into inputs.
+  - `ctx.coarse` is true on a touch screen: show on-screen buttons (press and hold with pointer events).
+  - Step the sim with real time × `ctx.speed` through an accumulator, and freeze it when `!ctx.playing`, so slow
+    motion and pause still work while playing. Stop playing when `!ctx.active()`.
 - Mounts are not run on the hidden measuring stage, so feedback positions are computed from the template alone.
 
 ## What the kit stores

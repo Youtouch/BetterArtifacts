@@ -39,6 +39,8 @@ You never build any of that UI. Spend your effort on the proposals.
    Use the names from the game's code where they exist (`health-bar`, not `div3`). Nest parts for groups.
 6. **Write it from `kit/starter.html`** into `reviews/<review>/index.html` (or wherever the project keeps them).
    Recipes for UI, VFX, sound, video, gameplay and images: [references/recipes.md](references/recipes.md).
+   Copy the closest example: `examples/unity-hud` (UI), `examples/impact-fx` (VFX and sound),
+   `examples/jump-feel` (playable gameplay).
    Full config format: [references/format.md](references/format.md).
 7. **Check and build:**
    ```bash

@@ -81,10 +81,22 @@ For palette work, draw the sprite as inline SVG with token colors so each color 
 
 ## Gameplay tuning (small playable mount)
 
-For jump arcs, movement, camera follow, recoil: write a tiny canvas sim in a mount that plays itself on a
-scripted input loop (same inputs every loop, so options compare fairly). Tokens are the tuning values
-(gravity, jump velocity, coyote time, acceleration). Optionally let the focused option take keyboard input
-when the developer clicks into it. Show ghost trails or the arc so differences are visible in a still frame.
+Full example: `examples/jump-feel` (a platformer jump with 18 tokens).
+
+- **Two modes.** A demo that replays the same scripted inputs on the kit clock, so every option is compared on the
+  same run and the timeline, slow motion and frame step work; and Play, where the developer controls the option in
+  focus (keyboard on desktop, on-screen buttons on touch). See "Playable mounts" in format.md.
+- **Deterministic sim.** Fixed step (1/240 s), simulate from 0 to `ctx.time()`, and cache: continue from the last
+  frame when time moved forward, restart when it went back or a token changed.
+- **Script an ideal player, not a recording.** Express inputs as rules ("jump at the gap edge, hold for the
+  rise time") so they still make sense after the developer changes speed or height. Let Today fail where it
+  fails today: that is what the developer needs to see.
+- **Level as parts.** Make platforms DOM elements with `data-part` and `data-solid`, and read their rects in the
+  mount, so the move tool can drag a ledge and the physics follows.
+- **Tokens in the designer's units.** Jump height in px and time to peak in s, not gravity and velocity
+  (`g = 2H/T²`, `v0 = 2H/T`). Add fall gravity ×, release cut, coyote ms, buffer ms, run speed, accel time,
+  air control, plus look and sound.
+- **Show it in a still frame.** Draw the arc, and print the last jump's height, air time and distance.
 
 ## Animation timing and easing
 

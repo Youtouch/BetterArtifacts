@@ -134,6 +134,10 @@ ReviewKit.mount('impact', (el, tokens, ctx) => {
   - `ctx.takeKeys(true)` turns the review shortcuts off while this option is in focus, so arrows, Space and digits
     reach the game. `ctx.takeKeys(false)` on stop and in `destroy()`. Ignore keys typed into inputs.
   - `ctx.coarse` is true on a touch screen: show on-screen buttons (press and hold with pointer events).
+  - While the option has the keys, the kit records them (and `[data-control]` button presses as `control:<name>`)
+    for the next mark. Return `playback(play)` to offer **Replay**: `play.presses` is `[{ key, at, held }]`
+    (keys by name: `ArrowRight`, `Space`, `D`; `at` and `held` in seconds of game time). Run them through the
+    same step as live play, from a fresh start. See `examples/jump-feel`.
   - Step the sim with real time × `ctx.speed` through an accumulator, and freeze it when `!ctx.playing`, so slow
     motion and pause still work while playing. Stop playing when `!ctx.active()`.
 - Mounts are not run on the hidden measuring stage, so feedback positions are computed from the template alone.

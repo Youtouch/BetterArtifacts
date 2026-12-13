@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.15.0';
+const VERSION = '0.16.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -814,6 +814,7 @@ function boot() {
   RK.agentReply = (m) => showAgent(m || {}); // preview what agent/<review> would show, without a database
   RK.open = (doc) => { const said = openDoc(typeof doc === 'string' ? JSON.parse(doc) : doc); renderAll(); return said; }; // what Open file does
   RK.saveFile = () => saveFile();
+  RK.recording = () => (rec ? JSON.parse(JSON.stringify(rec)) : null);
   RK.others = () => others.map((r) => ({ name: r.name, pick: r.pick, marks: r.marks.length }));
   RK.votes = () => votes();
 }
@@ -1212,7 +1213,7 @@ function buildStage(o, measuring) {
             return m.isConnected;
           },
           resumed: S.resume && S.resume.opt === o.id ? S.resume.state : undefined,
-          takeKeys: (on) => { S.keysTaken = on ? o.id : null; },
+          takeKeys: (on) => { if (on) { S.keysTaken = o.id; recStart(o.id); } else if (S.keysTaken === o.id) { S.keysTaken = null; recStop(); } },
           get coarse() { return coarse(); },
           baseline: () => baseline(), // the option every other one is compared with: { id, label, tokens }
           seek: (t) => seek(t), // move the shared clock
@@ -1714,6 +1715,8 @@ function addMark(o, st, m, e) {
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
   if (S.check) m.check = S.check;
   if (S.screens.length > 1) m.screen = S.screen;
+  const play = recFor(o.id);
+  if (play) m.play = play;
   S.marks.push(m);
   drawMarks(st);
   renderPanel();
@@ -2158,7 +2161,7 @@ function feedbackPanel(o) {
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}<span>${esc(playLine(m.play, 4))}</span></p>` : ''}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div></div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>
@@ -2391,6 +2394,7 @@ function onClick(e) {
     renderPanel(); changed(); return;
   }
   if (d.oremove) { const i = others.findIndex((r) => r.name === d.oremove); if (i >= 0) others.splice(i, 1); saveOthers(); redrawAll(); renderPanel(); return; }
+  if (d.replay) { const m = S.marks.find((x) => x.id === d.replay); if (m?.play) replayPlay(m.play); return; }
   if (d.mdel) { pushUndo(); S.marks = S.marks.filter((m) => m.id !== d.mdel); redrawAll(); renderPanel(); changed(); return; }
   if (d.mic) return dictate(b, d.mic);
   if (b.classList.contains('rk-mic') && b.closest('.rk-pop')) return dictate(b, 'pop');
@@ -2495,6 +2499,14 @@ function spread(src, k) {
 /* ---------- keyboard ---------- */
 function bindKeys() {
   const typing = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  // record your play: keys and on-screen controls of the playable option that has the keyboard
+  addEventListener('keydown', (e) => { if (S.keysTaken && !e.repeat && !typing(e.target) && e.key !== 'Escape') recDown(keyName(e)); }, true);
+  addEventListener('keyup', (e) => recUp(keyName(e)), true);
+  els.stages.addEventListener('pointerdown', (e) => {
+    const c = e.target.closest?.('[data-control]');
+    if (c && S.keysTaken && c.dataset.control !== 'play' && c.closest('.rk-screen')?.dataset.option === S.keysTaken) recDown('control:' + c.dataset.control);
+  }, true);
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { for (const k of Object.keys(rec?.down || {})) if (k.startsWith('control:')) recUp(k); }, true);
   addEventListener('keydown', (e) => {
     if (typing(e.target)) return;
     if (S.keysTaken && S.keysTaken === S.cur) return; // a playable option has the keyboard
@@ -2840,6 +2852,56 @@ function othersSvg(optId, k) {
   return out;
 }
 
+/* ---------- record your play ---------- */
+// While a playable option has the keyboard (ctx.takeKeys), the kit keeps its key presses and on-screen control
+// presses, in seconds of game time (slow motion counts slower). A mark made on that option while playing, or within
+// two minutes after, carries the last cfg.record seconds (default 10): { seconds, speed, presses: [{ key, at, held }] }.
+// A mount that returns playback(play) can play them again: Replay runs them on every option at once.
+let rec = null;
+const r3 = (x) => Math.round(x * 1000) / 1000;
+const recKeep = () => Math.max(2, Math.min(60, +cfg.record || 10));
+const keyName = (e) => (e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key);
+function recClock() {
+  const now = performance.now();
+  if (S.playing) rec.clock += ((now - rec.last) / 1000) * (S.speed || 1);
+  rec.last = now;
+  return r3(rec.clock);
+}
+function recStart(optId) { if (!rec || rec.opt !== optId || rec.endedAt) rec = { opt: optId, clock: 0, last: performance.now(), down: {}, presses: [] }; }
+function recStop() {
+  if (!rec || rec.endedAt) return;
+  const t = recClock();
+  for (const k of Object.keys(rec.down)) recUp(k, t);
+  rec.endedAt = Date.now();
+}
+function recDown(key) { if (rec && !rec.endedAt && S.keysTaken === rec.opt && !(key in rec.down)) rec.down[key] = recClock(); }
+function recUp(key, t) {
+  if (!rec || !(key in rec.down)) return;
+  const at = rec.down[key];
+  delete rec.down[key];
+  rec.presses.push({ key, at, held: r3((t ?? recClock()) - at) });
+  if (rec.presses.length > 500) rec.presses.splice(0, 100);
+}
+function recFor(optId) {
+  if (!rec || rec.opt !== optId || (rec.endedAt && Date.now() - rec.endedAt > 120000)) return null;
+  const end = rec.endedAt ? r3(rec.clock) : recClock(), from = Math.max(0, end - recKeep());
+  const all = [...rec.presses, ...Object.entries(rec.down).map(([key, at]) => ({ key, at, held: r3(end - at) }))];
+  const presses = all.filter((p) => p.at + p.held >= from).sort((a, b) => a.at - b.at)
+    .map((p) => ({ key: p.key, at: r3(Math.max(0, p.at - from)), held: r3(p.at + p.held - Math.max(from, p.at)) }));
+  return presses.length ? { seconds: r3(end - from), speed: S.speed || 1, presses } : null;
+}
+function playLine(p, max = 40) {
+  const ks = p.presses.slice(0, max).map((x) => `${x.key.replace(/^control:/, '')} @${x.at.toFixed(2)} for ${x.held.toFixed(2)}s`);
+  return `last ${p.seconds.toFixed(1)} s${p.speed !== 1 ? ` at ${p.speed}× speed` : ''}: ${ks.join(', ')}${p.presses.length > max ? `, and ${p.presses.length - max} more` : ''}`;
+}
+const canReplay = () => live.some((x) => typeof x.inst.playback === 'function');
+function replayPlay(play) {
+  const on = live.filter((x) => typeof x.inst.playback === 'function');
+  for (const x of on) try { x.inst.playback(clone(play)); } catch (e) { console.warn('review kit: playback failed', e); }
+  if (!S.playing) mediaAct('play');
+  toast(on.length > 1 ? `Your input is playing on ${new Set(on.map((x) => x.opt)).size} options at once` : 'Your input is playing again');
+}
+
 /* ---------- dictation ---------- */
 let dictTarget = null;
 function setupDictation(d) {
@@ -2948,6 +3010,7 @@ function markMeaning(m, parts) {
   if (mo) out.moment = mo;
   if (m.check) out.seenAs = checkName(m.check);
   if (m.screen) out.screen = m.screen;
+  if (m.play) out.play = m.play;
   return out;
 }
 function inBox(p, x, y, w, h, ellipse) {
@@ -3047,6 +3110,7 @@ function digest(doc) {
       const on = m.on.length ? `[${m.on.join(', ')}]` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
       L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}`);
+      if (m.play) L.push(`     play: ${playLine(m.play)}`);
     }
   }
   if (doc.apply?.set.length) L.push(`APPLY ${doc.apply.option}: ${applyLine(doc.apply.set)}`);
@@ -3323,6 +3387,7 @@ label.rk-row{grid-template-columns:96px minmax(0,1fr) auto}
 .rk-mic.rk-live{color:#fff;background:#d93025}
 .rk-marklist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
 .rk-marklist li{display:grid;grid-template-columns:10px 16px 64px minmax(0,1fr) 22px;gap:6px;align-items:center;font-size:12px}
+.rk-played{grid-column:2/-1;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--rk-mute);font-size:12px}
 .rk-marklist i{width:10px;height:10px;border-radius:50%}
 .rk-marklist input{font-size:13px!important;padding:4px 6px!important}
 .rk-x{border:0;background:none;cursor:pointer;font-size:18px;color:var(--rk-mute);line-height:1}

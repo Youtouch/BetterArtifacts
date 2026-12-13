@@ -946,7 +946,7 @@ test('review.mjs wait: says what to do next (apply only after a yes, then next r
   const picked = nextSteps({ file, db, cwd: proj, doc: { review: 'inv', pick: 'b', digest: 'REVIEW inv r1\nAPPLY b: Assets/UI/T.asset#x=1; ui/theme.json#y=2', options: { b: { note: 'bigger', marks: [{ n: 1 }] } } } });
   assert.match(picked.join('\n'), /Ask the developer before applying/);
   assert.ok(picked.includes('  write ReviewKit/inbox/apply.json: {"cmd":"apply","file":"ReviewKit/db/feedback/inv-r1-local.json"}'), picked.join('\n'));
-  assert.ok(picked.some((l) => /JSON files: node .*review\.mjs apply ReviewKit\/db\/feedback\/inv-r1-local\.json/.test(l)), picked.join('\n'));
+  assert.ok(picked.some((l) => /Godot files: node .*review\.mjs apply ReviewKit\/db\/feedback\/inv-r1-local\.json/.test(l)), picked.join('\n'));
   assert.match(picked.join('\n'), /next ReviewKit\/inv\/review\.json ReviewKit\/db\/feedback\/inv-r1-local\.json --applied/);
   assert.match(picked.join('\n'), /2 notes and marks/);
   const none = nextSteps({ file, db, cwd: proj, doc: { review: 'inv', digest: 'REVIEW inv r1' } });
@@ -1006,7 +1006,7 @@ test('review.mjs apply: writes the pick into JSON files, keeps types and indent,
   const doc = JSON.parse(text);
   assert.equal(doc.color.accent, '#2f9e44'); assert.equal(doc.radius.input, 8); assert.equal(doc.flags[0].on, true);
   assert.ok(text.startsWith('{\n    "color"') && text.endsWith('}\n'), 'same indent and final newline');
-  assert.deepEqual(r.skipped.map((x) => x.why), ['no such field', 'not a JSON file: change it by hand', 'outside the project']);
+  assert.deepEqual(r.skipped.map((x) => x.why), ['no such field', 'not a JSON or Godot file: change it by hand', 'outside the project']);
   assert.equal(applyToFiles({ review: 'x', options: {}, digest: 'REVIEW x r1' }, { root }).ok, false);
   // the block in the feedback document wins over the digest
   const blk = applyList({ review: 'x', options: {}, apply: { option: 'b', set: [{ token: 'r', value: 6, src: 'a.json#r' }, { token: 'q', value: 'x' }] } });
@@ -1065,4 +1065,40 @@ test('serve.mjs: the page list says where each review stands', async () => {
   assert.match(html, /Fire &lt;b>|Fire b>|Fire /);
   assert.ok(!html.includes('<b></a>'), 'titles are escaped');
   assert.match(html, /Round 1: in progress, not sent yet/);
+});
+
+test('Godot: tokens from a .tscn scene, and apply writes the pick back the way Godot writes it', async () => {
+  const { godotTokens, setGodot, readValue } = await import('../tools/godot.mjs');
+  const { applyToFiles } = await import('../tools/review.mjs');
+  const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');
+  const scene = '[gd_scene load_steps=3 format=3 uid="uid://b6x"]\n\n[ext_resource type="Script" path="res://ui/hud.gd" id="1_abc"]\n\n'
+    + '[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1"]\nbg_color = Color(0.1, 0.1, 0.12, 0.9)\ncorner_radius_top_left = 6\n\n'
+    + '[node name="HUD" type="CanvasLayer"]\nscript = ExtResource("1_abc")\nlayer = 2\n\n'
+    + '[node name="Health" type="ProgressBar" parent="."]\noffset_left = 24.0\nmodulate = Color(1, 0.3, 0.3, 1)\nshow_percentage = false\n\n'
+    + '[node name="Label" type="Label" parent="Health"]\ntext = "HP"\ntheme_override_font_sizes/font_size = 18\n';
+  const t = godotTokens(scene, 'ui/hud.tscn');
+  assert.equal(t['health-modulate'], 'color =#ff4d4d @Health ~ui/hud.tscn#Health:modulate');
+  assert.equal(t['health-offset-left'], '0..72/1 =24 @Health ~ui/hud.tscn#Health:offset_left');
+  assert.equal(t['label-font-size'], '0..54/1 =18 @Label ~ui/hud.tscn#Health/Label:theme_override_font_sizes/font_size');
+  assert.equal(t['label-text'], 'text =HP @Label ~ui/hud.tscn#Health/Label:text');
+  assert.equal(t.layer, '0..10/1 =2 ~ui/hud.tscn#.:layer');
+  assert.equal(t['styleboxflat-1-bg-color'], 'color =#1a1a1f @StyleBoxFlat_1 ~ui/hud.tscn#StyleBoxFlat_1:bg_color');
+  assert.ok(!Object.values(t).some((x) => /script/.test(x)), 'resources and references are left out');
+  assert.deepEqual(Object.keys(godotTokens(scene, 'ui/hud.tscn', 'Health')), ['health-offset-left', 'health-modulate', 'health-show-percentage']);
+  assert.equal(readValue('3.5e2').value, 350);
+  assert.equal(setGodot(scene, 'Health:offset_left', '30').now, '30.0', 'a float stays a float');
+  assert.equal(setGodot(scene, 'Health:modulate', '#ff0000').now, 'Color(1, 0, 0, 1)', 'alpha kept');
+  assert.match(setGodot(scene, 'Health:visible', 'false').why, /default/);
+  assert.match(setGodot(scene, 'Nope:visible', 'false').why, /no Nope/);
+  assert.match(setGodot(scene, '.:layer', 'abc').why, /doesn't fit/);
+  const root = mkdtempSync(pjoin(tmpdir(), 'rkg-'));
+  md(pjoin(root, 'ui'), { recursive: true });
+  wf(pjoin(root, 'ui', 'hud.tscn'), scene);
+  const r = applyToFiles({ review: 'hud', options: {}, pick: 'b', digest: 'APPLY b: ui/hud.tscn#Health:offset_left=40; #Health:modulate=#33cc66; #Health/Label:text=Health; #Health/Label:theme_override_font_sizes/font_size=22; #.:layer=2' }, { root });
+  assert.deepEqual(r.skipped, []);
+  assert.equal(r.applied.length, 4, 'layer was already 2');
+  const out = readFileSync(pjoin(root, 'ui', 'hud.tscn'), 'utf8');
+  assert.match(out, /\noffset_left = 40\.0\n/); assert.match(out, /\nmodulate = Color\(0\.2, 0\.8, 0\.4, 1\)\n/);
+  assert.match(out, /\ntext = "Health"\n/); assert.match(out, /\ntheme_override_font_sizes\/font_size = 22\n/);
+  assert.equal(out.split('\n').length, scene.split('\n').length, 'nothing else moved');
 });

@@ -20,6 +20,8 @@ agent: builds the page from a JSON config + templates  ─►  you: compare, twe
 to build the page from one small JSON file ([docs/REVIEW-JSON.md](docs/REVIEW-JSON.md), the whole format on one page).
 **Web app, or values in JSON config?** [docs/QUICKSTART-WEB.md](docs/QUICKSTART-WEB.md): no engine; the tokens come
 from the config files and `review.mjs apply` writes the pick back.
+**Godot?** [docs/QUICKSTART-GODOT.md](docs/QUICKSTART-GODOT.md): no plugin; values come from `.tscn` and `.tres` files and
+go back the same way.
 
 ## Examples
 

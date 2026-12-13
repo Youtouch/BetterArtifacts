@@ -1,6 +1,6 @@
 ---
 name: game-review-page
-description: Build a review page (a claude.ai artifact) that shows the game's current state next to your proposals, so the developer can compare, tweak, draw on and rate them, then send feedback back to you. Use whenever you would otherwise describe options in text for anything a developer has to see, hear or feel to decide - UI layout and color, HUD, menus, VFX, hit feel, sound, animation timing, camera, gameplay tuning, art direction, video, or a web app's screens and forms.
+description: Build a review page (a local web page by default, or a claude.ai artifact or hosted page) that shows the game's current state next to your proposals, so the developer can compare, tweak, draw on and rate them, then send feedback back to you. Use whenever you would otherwise describe options in text for anything a developer has to see, hear or feel to decide - UI layout and color, HUD, menus, VFX, hit feel, sound, animation timing, camera, gameplay tuning, art direction, video, or a web app's screens and forms.
 ---
 
 # Game review page
@@ -25,6 +25,10 @@ the developer everything else for free:
 You never build any of that UI. Spend your effort on the proposals.
 
 ## Steps
+
+`<kit>` is the BetterArtifacts checkout: two folders above this skill in the repository. If the skill was
+installed somewhere else, your project or role instructions name it; `tools/`, `docs/`, `kit/`, `engines/` and
+`examples/` below are inside it.
 
 1. **Pin down the question.** One sentence the developer answers, like "How should the combat HUD be organized,
    and which color scheme fits?". It goes in `question`.
@@ -60,12 +64,12 @@ You never build any of that UI. Spend your effort on the proposals.
    ```
    Fix every error and warning. The build inlines the kit (artifacts can't load it from GitHub) and copies
    local images, audio and video next to `index.html`.
-8. **Publish** with the claude-artifacts tools: `publish_files` with every file in `dist/<review>`
-   (`index.html` as `index.html`, others at their relative paths), then `declare_capabilities` with
-   `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Without db the page still works
-   and the developer copies the digest by hand.
-9. **Tell the developer** in two or three lines: the link, the question, and one line per proposal.
-   Then read feedback with the `game-review-feedback` skill when they say they've sent it.
+8. **Show it** through the pipeline the developer or the project names, **local** if none is named
+   ([docs/PIPELINES.md](../../docs/PIPELINES.md)). Local: the files stay in the output folder, nothing is uploaded.
+   claude: `publish_files` every file, then `declare_capabilities`. host: upload the folder, after they agree.
+9. **Tell the developer** in two or three lines: the full path or link, the question, and one line per proposal.
+   Local and host: ask them to press Send and paste what it copies. Then read it with the `game-review-feedback`
+   skill.
 
 For round 2, copy the page, set `"round": 2`, make the developer's pick (or "my version") one of the
 options, and change what their feedback asked for. Keep the same `review` id. Say what changed with

@@ -2,8 +2,8 @@
 
 You work in a Unity project. The developer wants to **see** options before you change anything (UI layout or
 colors, VFX, camera, feel, balance, sound). You build one review page with **Today + 3 proposals**, the developer
-tweaks, draws and sends feedback, and you write their pick back. The page is a web artifact; on the Unity side
-there is one editor script.
+tweaks, draws and sends feedback, and you write their pick back. By default the page is a file on the developer's
+computer (nothing hosted); on the Unity side there is one editor script.
 
 Read this file and `../BetterArtifacts/docs/REVIEW-JSON.md` (the page format, one page). Nothing else is needed.
 
@@ -72,18 +72,23 @@ node ../BetterArtifacts/tools/review.mjs ReviewKit/inventory/review.json ReviewK
 
 ## 5. Show it, get the feedback
 
-- **If you have the claude-artifacts tools** (`publish_files`): publish the folder `ReviewKit/pages/inventory`
-  (`index.html` and `captures/…` at their relative paths), then `declare_capabilities` (with the version publish
-  returned) and `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line
-  per proposal. Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from
+Use the pipeline the developer or the project names, and **local** if none is named
+([PIPELINES.md](PIPELINES.md)).
+
+- **local (default):** give the developer the full path to `ReviewKit/pages/inventory/index.html` and one line per
+  proposal. They open it, press Send (it copies the feedback) and paste it in your chat, or into Unity with
+  *Tools > Review Kit > Apply Feedback From Clipboard*.
+  Only if they ask to skip the pasting: start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the
+  background, give them http://localhost:4417/inventory/ (http://localhost:4417/ lists every review and where it
+  stands), and run `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db inventory` in the background: it ends
+  when they press Send and prints the digest and the commands for the next steps. The feedback is
+  `ReviewKit/db/feedback/inventory-r1-local.json`; reply by writing `ReviewKit/db/agent/inventory.json`.
+- **claude:** `publish_files` the folder `ReviewKit/pages/inventory` (media at their relative paths), then
+  `declare_capabilities` (with the version publish returned) and
+  `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line per
+  proposal. Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from
   review.json). Reply: `db_write` to `agent/inventory`.
-- **Otherwise (most local agents):** start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the
-  background and give the developer http://localhost:4417/inventory/ (http://localhost:4417/ lists every review and where it stands). Then run
-  `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db inventory` in the background: it ends when they press
-  Send and prints the digest, then the exact apply command and next-round command, so you don't poll. The feedback is `ReviewKit/db/feedback/inventory-r1-local.json`;
-  reply by writing `ReviewKit/db/agent/inventory.json` (the page shows it).
-- **No server:** the developer opens `index.html`; Send copies the feedback for them to paste to you, or
-  into Unity with *Tools > Review Kit > Apply Feedback From Clipboard*.
+- **host:** upload the folder to the developer's static host, after they agree; feedback comes back as in local.
 
 Read the feedback's `digest` (REVIEW-JSON.md shows one).
 
@@ -93,7 +98,8 @@ Save the feedback document you read as a file and point at it, or put it in the 
 string): `"feedback": {...}`. The digest text alone works too (`"feedback": "REVIEW ...\nAPPLY b: ..."`).
 
 ```json
-{"cmd":"apply", "file":"ReviewKit/db/feedback/inventory-r1-local.json"}
+{"cmd":"apply", "feedback":"<the digest text the developer pasted, or the feedback JSON>"}
+{"cmd":"apply", "file":"ReviewKit/db/feedback/inventory-r1-local.json"}          (a feedback file)
 ```
 
 Unity asks the developer to confirm, writes everything as **one undo step**, saves, and answers `applied`
@@ -112,7 +118,10 @@ node ../BetterArtifacts/tools/review.mjs next ReviewKit/inventory/review.json Re
 It keeps round 1 as `review.r1.json`, folds the developer's tweaks into their options (their own version becomes
 an option), and prints the notes and marks left to answer; `--applied` makes the pick the new Today. Change the
 options, add a `changes` line per thing you did, capture again if you capture, build (it marks what changed),
-publish to the same artifact, and send `reply.r1.json` filled in as the reply.
+show it again, and send `reply.r1.json` filled in as the reply.
+
+`next` needs the feedback as a file (serve.mjs, or the claude database saved to a file). With a pasted digest,
+edit `review.json` by hand: `"round": 2`, `changes`, and per option `was` or `"new": true`.
 
 ## If something goes wrong
 
@@ -125,7 +134,7 @@ publish to the same artifact, and send `reply.r1.json` filled in as the reply.
 | Captures all look the same | The values don't show from that camera: add `"Main Camera"` (or the right one) to `review.mjs capture`. |
 | `wait` exits 1 | The developer hasn't pressed Send yet: run it again. |
 | `the developer cancelled the apply` | They said no in Unity's dialog: ask them, don't send it again. |
-| Page says it "cannot reach the agent here" on Send | It was opened as a file: use `serve.mjs` and the localhost link. |
+| Page says it "cannot reach the agent here" on Send | Normal for a local file: the feedback was copied, ask them to paste it. |
 
 ## Rules
 

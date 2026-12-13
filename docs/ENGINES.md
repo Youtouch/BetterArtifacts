@@ -9,8 +9,8 @@ pick is written back into the project's assets.
 2 capture   a screenshot or clip of Today and of each proposal                                  (engine script)
 3 write     review.json: tokens, options (only what differs), panels                            (agent, ~2-3 KB)
 4 build     node tools/review.mjs review.json dist/<review>                                     (checks, inlines the kit)
-5 publish   claude-artifacts publish_files + declare_capabilities                               (agent)
-6 read      feedback/<review>-r<round>-<user>: the digest, and "apply" with each value's engine path   (agent)
+5 show      local file (default), claude.ai artifact or web host: see PIPELINES.md             (agent)
+6 read      the digest (pasted, or from the artifact database), with each value's engine path  (agent)
 7 apply     the bridge writes the picked values into the assets, in one undo step               (engine script)
 ```
 
@@ -70,7 +70,7 @@ answers with `applied` (`src`, `was`, `now`) and `skipped` with reasons.
 
 ## Optional: the local server
 
-Not needed: a published artifact stores the feedback itself, and a page opened as a file copies it on Send. If you want to skip the copy and paste, `node tools/serve.mjs <pages dir>` serves the built pages on http://localhost:4417 and gives them a small store:
+Not needed: the default [pipeline](PIPELINES.md) opens the page as a file, which copies the feedback on Send. If you want to skip the copy and paste, `node tools/serve.mjs <pages dir>` serves the built pages on http://localhost:4417 and gives them a small store:
 Send writes `ReviewKit/db/feedback/<review>-r<round>-local.json`, and the page shows `ReviewKit/db/agent/<review>.json`
 (the agent's reply) within 2 seconds. It listens on 127.0.0.1 only and refuses requests from other sites. On
 claude.ai the same page uses the artifact database instead; nothing in the page changes.

@@ -42,14 +42,26 @@ node ../BetterArtifacts/tools/review.mjs ReviewKit/checkout/review.json ReviewKi
 
 ## 3. Show it, get the feedback
 
-- **With the claude-artifacts tools** (`publish_files`): publish `ReviewKit/pages/checkout`, then
-  `declare_capabilities` with `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Feedback:
-  `db_list` collection `feedback`. Reply: `db_write` to `agent/checkout`.
-- **Otherwise:** start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the background, give the
-  developer http://localhost:4417/checkout/ (http://localhost:4417/ lists every review and where it stands), and run `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db checkout`
-  in the background. It ends when they press Send and prints the digest and the commands for the next steps.
+Use the pipeline the developer or the project names, and **local** if none is named
+([PIPELINES.md](PIPELINES.md)).
+
+- **local (default):** give the developer the full path to `ReviewKit/pages/checkout/index.html` and one line per
+  proposal. They open it, press Send (it copies the feedback) and paste it in your chat.
+  Only if they ask to skip the pasting: start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the
+  background, give them http://localhost:4417/checkout/ (http://localhost:4417/ lists every review and where it
+  stands), and run `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db checkout` in the background: it ends
+  when they press Send and prints the digest and the commands for the next steps. The feedback is
+  `ReviewKit/db/feedback/checkout-r1-local.json`; reply by writing `ReviewKit/db/agent/checkout.json`.
+- **claude:** `publish_files` the folder `ReviewKit/pages/checkout` (media at their relative paths), then
+  `declare_capabilities` (with the version publish returned) and
+  `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line per
+  proposal. Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from
+  review.json). Reply: `db_write` to `agent/checkout`.
+- **host:** upload the folder to the developer's static host, after they agree; feedback comes back as in local.
 
 ## 4. Apply the pick (after the developer says yes)
+
+`apply` reads a file. For a pasted digest, save it as `{"digest": "<the text>"}` and pass that.
 
 ```bash
 node ../BetterArtifacts/tools/review.mjs apply ReviewKit/db/feedback/checkout-r1-local.json --dry   # see it
@@ -67,6 +79,9 @@ node ../BetterArtifacts/tools/review.mjs next ReviewKit/checkout/review.json Rev
 
 It keeps round 1, folds the developer's tweaks in, makes the pick the new Today and lists what's left to answer.
 Change the options, build, show it again, and send `reply.r1.json` filled in as the reply.
+
+`next` needs the feedback as a file (serve.mjs, or the claude database saved to a file). With a pasted digest,
+edit `review.json` by hand: `"round": 2`, `changes`, and per option `was` or `"new": true`.
 
 ## Rules
 

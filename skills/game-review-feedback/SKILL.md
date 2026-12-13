@@ -8,7 +8,7 @@ description: Read and act on the feedback a developer sent from a review page (a
 The developer's feedback reaches you one of two ways. Both carry the same content
 (format: [docs/FEEDBACK.md](../../docs/FEEDBACK.md)).
 
-1. **Pasted digest.** A block starting `REVIEW <id> r<n>:`. Everything you need is in it. Read it as is.
+1. **Pasted digest** (the normal way for local and hosted pages). A block starting `REVIEW <id> r<n>:`. Everything you need is in it. Read it as is.
 2. **The page's database.** With the claude-artifacts tools:
    - `db_list` on the artifact's slug, collection `feedback`. Docs are named `<review>-r<round>-<user>`.
      Skip the `state` collection: it is the page's own session, not feedback.
@@ -67,10 +67,10 @@ health: right next to it, or stacked above?").
   - on a new option, `"new": true` and a `"changes"` line saying where it comes from.
   The page marks changed and new options on the tabs, shows "was 135" beside each changed value, and lets the
   developer hold B to see last round's values in place. See `examples/jump-feel-round2`.
-  With a `review.json`, `node tools/review.mjs next review.json feedback.json [--applied]` does the copying:
-  it keeps the old round as `review.r1.json`, folds their tweaks in, writes `reply.r1.json` with a slot per
-  mark, and the build works out `was` and `new` itself, so you write only the new ideas and `changes`.
-- **Reply on the page** so the developer sees you got it: `db_write` op `set` (or `merge` with `ifVersion`
+  With a `review.json` and the feedback as a file, `node tools/review.mjs next review.json feedback.json [--applied]`
+  does the copying: it keeps the old round as `review.r1.json`, folds their tweaks in, writes `reply.r1.json` with a
+  slot per mark, and the build works out `was` and `new` itself, so you write only the new ideas and `changes`.
+- **Local or hosted page:** answer in chat only. **claude.ai page: reply on the page** so the developer sees you got it: `db_write` op `set` (or `merge` with `ifVersion`
   if it exists) on `agent/<review>`:
   ```json
   { "round": 1,

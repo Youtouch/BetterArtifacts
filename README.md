@@ -3,10 +3,12 @@
 Review pages for building games with an AI partner.
 
 You ask your agent for a change you can't judge from text: a HUD rework, a color scheme, a hit effect, a sound,
-a jump arc. The agent builds a **review page**, a web page (a claude.ai artifact, or any static page) that shows
-**Today** next to **three proposals**, running live, side by side. You compare them, tweak any value, move things
-around, draw on them, rate and pick. Then you press Send, and the agent gets your feedback as a short,
-exact text it can act on.
+a jump arc. The agent builds a **review page**, a web page that shows **Today** next to **three proposals**,
+running live, side by side. You compare them, tweak any value, move things around, draw on them, rate and pick.
+Then you press Send, and the agent gets your feedback as a short, exact text it can act on.
+
+The page can stay **local** (a file on your computer, the default), be a **claude.ai artifact**, or go on **any
+static host**: [docs/PIPELINES.md](docs/PIPELINES.md).
 
 ```
 agent: builds the page from a JSON config + templates  ─►  you: compare, tweak, move, draw, rate, pick
@@ -16,7 +18,6 @@ agent: builds the page from a JSON config + templates  ─►  you: compare, twe
 **Agent in a game project?** Start with [docs/QUICKSTART-UNITY.md](docs/QUICKSTART-UNITY.md) or
 [docs/QUICKSTART-UNREAL.md](docs/QUICKSTART-UNREAL.md): one editor file, a JSON command inbox, and `tools/review.mjs`
 to build the page from one small JSON file ([docs/REVIEW-JSON.md](docs/REVIEW-JSON.md), the whole format on one page).
-The page is published as a claude.ai artifact, or simply opened as a file (`tools/serve.mjs` is an optional extra).
 **Web app, or values in JSON config?** [docs/QUICKSTART-WEB.md](docs/QUICKSTART-WEB.md): no engine; the tokens come
 from the config files and `review.mjs apply` writes the pick back.
 
@@ -81,7 +82,7 @@ and a small `ReviewKit.mount()` for anything the built-in blocks can't draw. Sta
 ```bash
 node tools/review.mjs capture review.json ReviewKit/inbox/capture.json   # the engine renders each option
 node tools/review.mjs review.json dist/my-review                  # JSON only: checks, builds, copies captures
-node tools/serve.mjs dist & node tools/review.mjs wait ReviewKit/db my-review   # local: ends on Send, prints the digest
+node tools/serve.mjs dist & node tools/review.mjs wait ReviewKit/db my-review   # optional, no pasting: ends on Send
 node tools/review.mjs next review.json feedback.json             # round 2: tweaks kept, was/new on build
 node tools/review.mjs apply feedback.json [--dry]               # no engine: write the pick into .json files
 node tools/check.mjs reviews/my-review/index.html              # validates, with "did you mean"
@@ -94,9 +95,8 @@ node tools/build.mjs reviews/my-review/index.html dist/my-review  # inlines the 
 capture Today and each proposal, and write the developer's pick back into the assets in one undo step
 (`engines/unity`, `engines/unreal`).
 
-Then publish `dist/my-review` as an artifact (claude-artifacts `publish_files`) and declare
-`db`, `user`, `dictation`, `sample` and `ui` capabilities. Any static host works too; without the database the
-developer copies the digest by hand.
+Then show it through one of the [pipelines](docs/PIPELINES.md). By default `dist/my-review/index.html` is
+opened as a file and Send copies the feedback. Nothing is uploaded unless you choose claude.ai or a host.
 
 ## What it costs an agent
 
@@ -117,7 +117,7 @@ The page itself (about 190 KB with the kit inside) is never read by the agent: `
 
 Skills, in the Agent Skills format, usable by any agent that reads `SKILL.md` files:
 
-- [`skills/game-review-page`](skills/game-review-page/SKILL.md): build and publish a review page.
+- [`skills/game-review-page`](skills/game-review-page/SKILL.md): build a review page and show it.
   References: [format](skills/game-review-page/references/format.md), [recipes](skills/game-review-page/references/recipes.md) for UI, VFX, sound, video, images, gameplay.
 - [`skills/game-review-from-engine`](skills/game-review-from-engine/SKILL.md): the same from inside a Unity or Unreal project, from exported values to applying the pick.
 - [`skills/game-review-feedback`](skills/game-review-feedback/SKILL.md): read the feedback, decide, apply, reply.

@@ -8,7 +8,7 @@
 // Files it names (captures, clips) are copied next to the page, keeping their relative paths.
 // Then publish out/dir with the claude-artifacts publish_files tool.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve, normalize, relative } from 'node:path';
+import { dirname, join, resolve, normalize, relative, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check } from './check.mjs';
 import { godotTokens, setGodot } from './godot.mjs';
@@ -82,7 +82,7 @@ export function jsonTokens(doc, rel, section = '', max = 40) {
   const walk = (v, path) => {
     if (Object.keys(out).length >= max) return;
     if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) walk(x, path ? `${path}.${k}` : k); return; }
-    const full = section ? `${section}.${path}` : path, where = `~${rel}#${full}`;
+    const full = section ? `${section}.${path}` : path, where = `~${rel}#${full}`.replace(/ /g, '%20'); // a space would end the token
     let name = kebab(path) || 'value';
     while (out[name]) name += '-2';
     const group = path.includes('.') ? ` @${path.split('.')[0].replace(/\s+/g, '_').replace(/^[a-z]/, (c) => c.toUpperCase())}` : '';
@@ -353,9 +353,9 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
   const applied = [], skipped = list.loose.map((t) => ({ token: t, why: 'no ~path: do it by hand' }));
   const files = new Map();
   for (const { src, value } of list.set) {
-    const hash = src.indexOf('#'), rel = hash < 0 ? src : src.slice(0, hash), field = hash < 0 ? '' : src.slice(hash + 1);
-    const full = resolve(root, rel);
-    if (relative(resolve(root), full).startsWith('..') || !rel) { skipped.push({ src, why: 'outside the project' }); continue; }
+    const hash = src.indexOf('#'), rel = (hash < 0 ? src : src.slice(0, hash)).replace(/%20/g, ' '), field = (hash < 0 ? '' : src.slice(hash + 1)).replace(/%20/g, ' ');
+    const full = resolve(root, rel), inside = relative(resolve(root), full);
+    if (inside.startsWith('..') || isAbsolute(inside) || !rel) { skipped.push({ src, why: 'outside the project' }); continue; }
     const godot = /\.(tres|tscn)$/i.test(rel);
     if (!godot && !/\.json$/i.test(rel)) { skipped.push({ src, why: 'not a JSON or Godot file: change it by hand' }); continue; }
     if (!field) { skipped.push({ src, why: 'no #field' }); continue; }

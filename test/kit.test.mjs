@@ -1102,3 +1102,28 @@ test('Godot: tokens from a .tscn scene, and apply writes the pick back the way G
   assert.match(out, /\ntext = "Health"\n/); assert.match(out, /\ntheme_override_font_sizes\/font_size = 22\n/);
   assert.equal(out.split('\n').length, scene.split('\n').length, 'nothing else moved');
 });
+
+test('names with spaces survive the trip: token, page, apply (JSON keys and Godot nodes)', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { jsonTokens, applyToFiles, starter } = await import('../tools/review.mjs');
+  const { godotTokens } = await import('../tools/godot.mjs');
+  const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');
+  const root = mkdtempSync(pjoin(tmpdir(), 'rksp-'));
+  md(pjoin(root, 'my ui'), { recursive: true });
+  wf(pjoin(root, 'my ui', 'theme.json'), '{ "main menu": { "gap size": 4 } }\n');
+  wf(pjoin(root, 'my ui', 'hud.tscn'), '[gd_scene format=3]\n\n[node name="HUD" type="Control"]\n\n[node name="Health Bar" type="Control" parent="."]\noffset_left = 24.0\n');
+  const t = { ...jsonTokens({ 'main menu': { 'gap size': 4 } }, 'my ui/theme.json'), ...godotTokens(readFileSync(pjoin(root, 'my ui', 'hud.tscn'), 'utf8'), 'my ui/hud.tscn') };
+  assert.ok(Object.values(t).every((x) => !/~\S*\s\S/.test(x.split(' ~')[1] ?? '')), JSON.stringify(t));
+  const spec = starter('sp', t);
+  Object.assign(spec, { title: 'T', question: 'Q', search: 'S' });
+  spec.options.forEach((o) => { o.summary = o.label; });
+  spec.options[1].tokens = { [Object.keys(t)[0]]: 8, [Object.keys(t)[1]]: 30 };
+  const { w, errs } = await load(specToHtml(spec, 'review-kit.js'), (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  w.ReviewKit.state.pick = 'a';
+  const fb = JSON.parse(JSON.stringify(w.ReviewKit.feedback('sent')));
+  w.close();
+  const r = applyToFiles(fb, { root });
+  assert.deepEqual(r.skipped, []);
+  assert.equal(JSON.parse(readFileSync(pjoin(root, 'my ui', 'theme.json'), 'utf8'))['main menu']['gap size'], 8);
+  assert.match(readFileSync(pjoin(root, 'my ui', 'hud.tscn'), 'utf8'), /offset_left = 30\.0/);
+});

@@ -13,9 +13,10 @@ agent: builds the page from a JSON config + templates  ─►  you: compare, twe
                                                         ◄─  agent: reads the digest, applies it, replies
 ```
 
-**Agent in a Unity project?** Start with [docs/QUICKSTART-UNITY.md](docs/QUICKSTART-UNITY.md): one C# file in
-`Assets/Editor`, a JSON command inbox, and `tools/review.mjs` to build the page from one small JSON file. The page is
-published as a claude.ai artifact, or simply opened as a file (`tools/serve.mjs` is an optional extra).
+**Agent in a game project?** Start with [docs/QUICKSTART-UNITY.md](docs/QUICKSTART-UNITY.md) or
+[docs/QUICKSTART-UNREAL.md](docs/QUICKSTART-UNREAL.md): one editor file, a JSON command inbox, and `tools/review.mjs`
+to build the page from one small JSON file ([docs/REVIEW-JSON.md](docs/REVIEW-JSON.md), the whole format on one page).
+The page is published as a claude.ai artifact, or simply opened as a file (`tools/serve.mjs` is an optional extra).
 
 ## Examples
 
@@ -34,6 +35,7 @@ published as a claude.ai artifact, or simply opened as a file (`tools/serve.mjs`
 | `examples/cutscene-timing` | **JSON only.** A boss intro cut: shots on a strip sized by length, crossfades, subtitles flagged when too fast to read, a cold-open option that drops two shots | [Boss intro timing review](https://claude.ai/artifact/QZ8PUU1dFe5y9BitPva1e8) |
 | `examples/level-layout` | **JSON only.** Four cave layouts drawn from rows of characters, each with its shortest route, enemies near it, item counts and a walker timing the route | [Cave level layout review](https://claude.ai/artifact/DyyaRFMDGVqFS7RrW6MMWZ) |
 | `examples/music-loop` | **JSON only.** An exploration theme synthesized in the page: key, scale, chords, tempo, melody and drum, bass, pad and lead layers, in four moods | [Exploration theme review](https://claude.ai/artifact/PVKYNnPvtBm7Z4Pt5HL1n8) |
+| `examples/web-checkout` | **Not a game, JSON only.** A web shop's checkout form at desktop and phone width: guest checkout, express pay, address lookup, one or two steps, with the fields and seconds it asks of a buyer worked out live. The pick comes back as edits to `theme.json` and `checkout.config.ts` | [Checkout form review](https://claude.ai/artifact/FEe8fYhRywco5mnKL6rivA) |
 
 The live pages are private to the repository owner until shared.
 
@@ -89,6 +91,21 @@ capture Today and each proposal, and write the developer's pick back into the as
 Then publish `dist/my-review` as an artifact (claude-artifacts `publish_files`) and declare
 `db`, `user`, `dictation`, `sample` and `ui` capabilities. Any static host works too; without the database the
 developer copies the digest by hand.
+
+## What it costs an agent
+
+Measured on this repository (a token is about 4 bytes of English or JSON):
+
+| Step | Reads or writes | About |
+|---|---|---|
+| Start cold in Unity or Unreal | the quickstart + [REVIEW-JSON.md](docs/REVIEW-JSON.md) (8 to 9 KB, was 16.5 KB) | 2,100 to 2,300 tokens, once |
+| Write a review | one `review.json`, 2 to 4 KB (`music-loop` 2.1 KB, `level-layout` 3.9 KB) | 500 to 1,000 tokens |
+| Build and check | `tools/review.mjs` prints one line, or the errors to fix | 40 tokens |
+| Read the feedback | the `digest`: 0.4 to 0.6 KB with a pick, notes and tweaks (APPLY names each asset once, 30% shorter than before) | 100 to 150 tokens |
+| Apply it | hand the digest or JSON to the engine bridge; it answers `applied` and `skipped` | 100 tokens |
+
+The page itself (about 190 KB with the kit inside) is never read by the agent: `review.mjs` writes it, and
+`publish_files` sends it from disk.
 
 ## For agents
 

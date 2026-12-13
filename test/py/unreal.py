@@ -70,6 +70,61 @@ class AutomationLibrary:
     @staticmethod
     def take_high_res_screenshot(w, h, f):
         LOG.append(("shot", f))
+        PENDING_SHOTS.append(f)  # the real one lands a frame or two later
+
+
+PENDING_SHOTS = []
+TICKS = []
+DIALOG = {"answer": "YES", "asked": []}
+
+
+def land_shots():
+    while PENDING_SHOTS:
+        with open(PENDING_SHOTS.pop(0), "wb") as f:
+            f.write(b"\x89PNG")
+
+
+class Paths:
+    ROOT = "/tmp"
+
+    @staticmethod
+    def project_dir():
+        return Paths.ROOT + "/"
+
+    @staticmethod
+    def convert_relative_path_to_full(p):
+        return p
+
+
+class SystemLibrary:
+    @staticmethod
+    def get_engine_version():
+        return "5.4.0-stand-in"
+
+
+class AppMsgType:
+    YES_NO = "YES_NO"
+
+
+class AppReturnType:
+    YES = "YES"
+    NO = "NO"
+
+
+class EditorDialog:
+    @staticmethod
+    def show_message(title, text, kind):
+        DIALOG["asked"].append(text)
+        return DIALOG["answer"]
+
+
+def register_slate_post_tick_callback(fn):
+    TICKS.append(fn)
+    return len(TICKS)
+
+
+def unregister_slate_post_tick_callback(handle):
+    TICKS[handle - 1] = None
 
 
 def log(m):

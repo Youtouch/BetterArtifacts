@@ -47,10 +47,10 @@ health: right next to it, or stacked above?").
 ## Acting on it
 
 - **Decided:** apply to the game.
-  - If the page's tokens had `~` paths, the feedback has an `apply` block (digest line `APPLY <option>: path=value; ...`):
+  - If the page's tokens had `~` paths, the feedback has an `apply` block (digest line `APPLY <option>: path=value; #next=value; ...`, where `#…` or `.…` continues the asset before it):
     the picked option's values that differ from Today, each with where it lives. Hand it to the engine bridge
     (`engines/unity/Editor/ReviewKitBridge.cs` *Apply Feedback From Clipboard*, or Unreal's
-    `review_kit_bridge.apply_feedback(json)`), or set the values yourself. Tweaks the developer made to the pick
+    `review_kit_bridge.apply_feedback(json or digest)`, or either inbox `{"cmd":"apply","feedback":…}`), or set the values yourself. Tweaks the developer made to the pick
     are already in it. See [docs/ENGINES.md](../../docs/ENGINES.md).
   - Values without a path, layout moves and marks still need you. For Unity, map tokens and parts as in
     [references/unity.md](references/unity.md). Keep token names as variable names in code, so the next

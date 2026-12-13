@@ -6,12 +6,12 @@ description: Run a visual review from inside a Unity or Unreal project - export 
 # Review from a game engine project
 
 You are in the project; the developer wants to see options before you change assets. Keep it to these steps.
-Full guide: [docs/ENGINES.md](../../docs/ENGINES.md). Format: [format.md](../game-review-page/references/format.md),
-"Short form".
+Format, one page: [docs/REVIEW-JSON.md](../../docs/REVIEW-JSON.md). Full guide, only if needed: [docs/ENGINES.md](../../docs/ENGINES.md).
 
 1. **Question.** One sentence the developer answers. Pick the asset(s) it touches.
-0. **Unity, from cold:** follow [docs/QUICKSTART-UNITY.md](../../docs/QUICKSTART-UNITY.md). With the editor open you send
-   the bridge JSON commands through `ReviewKit/inbox/` (export, capture, apply); with it closed, batch mode.
+0. **From cold:** follow [docs/QUICKSTART-UNITY.md](../../docs/QUICKSTART-UNITY.md) or
+   [docs/QUICKSTART-UNREAL.md](../../docs/QUICKSTART-UNREAL.md). With the editor open you send the bridge JSON
+   commands through `ReviewKit/inbox/` (ping, export, capture, apply); with it closed, one command line.
 2. **Export the values** with the bridge, don't read the asset yourself:
    - Unity: `engines/unity/Editor/ReviewKitBridge.cs` (copy into an `Editor` folder), select the asset or object,
      *Tools > Review Kit > Copy Tokens From Selection*, or call `ReviewKitBridge.ExportTokens(obj)`.

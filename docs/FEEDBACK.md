@@ -27,7 +27,7 @@ OVERALL "Mix C layout with A colors?"
 [mine-1] "My version 1" (my version, from a)
   values: accent #2ee6c5→#ffb21c
 [d] "Warmer" (Claude variant for "warmer, more contrast")
-APPLY c: Assets/UI/HudTheme.asset#accent=#00ff88; Assets/UI/HudTheme.asset#scale=1.2; corner-radius=12
+APPLY c: Assets/UI/HudTheme.asset#accent=#00ff88; #scale=1.2; corner-radius=12
 ```
 
 How to read it:
@@ -49,7 +49,8 @@ How to read it:
 - `(Claude variant for "...")`: an option made by the page's "Ask Claude" box from that request.
 - `APPLY`: the picked option's values that differ from Today, with the developer's tweaks, ready to write
   into the game. Each is `path=value` when the token has a `~path` (the engine field it came from), otherwise
-  `token=value`. Images are left out. This is the `apply` block of the document; the engine bridges in
+  `token=value`. An entry that starts with `#` (Unity) or `.` (Unreal) is in the same asset as the entry
+  before it, so each asset path is written once. Images are left out. This is the `apply` block of the document; the engine bridges in
   `engines/` take it as is (see [ENGINES.md](ENGINES.md)).
 - `[on the settings screen]`, `[seen in blue-blind check]`: where the mark was drawn, on pages with screens
   or readability checks.
@@ -58,7 +59,7 @@ How to read it:
 
 ```json
 {
-  "kit": "betterartifacts/review-kit@0.7.0",
+  "kit": "betterartifacts/review-kit@0.8.0",
   "review": "combat-hud", "round": 1, "title": "...", "question": "...",
   "status": "sent",                       // draft | sent | sent-then-edited
   "updatedAt": "2026-12-13T01:12:08Z", "sentAt": "...",

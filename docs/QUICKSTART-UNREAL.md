@@ -1,0 +1,108 @@
+# Quickstart for an Unreal agent
+
+You work in an Unreal Engine project. The developer wants to **see** options before you change anything (VFX,
+UI theme, camera, feel, balance, sound). You build one review page with **Today + 3 proposals**, the developer
+tweaks, draws and sends feedback, and you write their pick back into the assets. The page is a web artifact; on
+the Unreal side there is one editor Python file.
+
+Read this file and `../BetterArtifacts/docs/REVIEW-JSON.md` (the page format, one page). Nothing else is needed.
+
+## 0. Setup (once)
+
+```bash
+git clone https://github.com/Youtouch/BetterArtifacts ../BetterArtifacts
+mkdir -p Content/Python ReviewKit/inbox
+cp ../BetterArtifacts/engines/unreal/review_kit_bridge.py Content/Python/
+```
+
+Run everything from the folder that holds the `.uproject`. Node 18+. Add `ReviewKit/` to `.gitignore`.
+The **Python Editor Script Plugin** must be on (Edit > Plugins). Then, once per editor session, the developer
+(or you, if you can) types in the Output Log, Python mode:
+
+```python
+import review_kit_bridge as rk; rk.start_inbox()
+```
+
+To have it start by itself, add that line to `Content/Python/init_unreal.py` (Unreal runs it at startup).
+
+## 1. Talk to the editor
+
+Write a command to `ReviewKit/inbox/<name>.json` (write `.tmp`, then rename); the answer lands in
+`ReviewKit/outbox/<name>.json` within a second.
+
+```bash
+echo '{"cmd":"ping"}' > ReviewKit/inbox/ping.tmp && mv ReviewKit/inbox/ping.tmp ReviewKit/inbox/ping.json
+sleep 2; cat ReviewKit/outbox/ping.json     # {"ok":true,"summary":"pong","unreal":"5.x",...}
+```
+
+No answer: the inbox isn't started, or the Output Log shows a Python error. Editor closed: step 6.
+
+## 2. Export, 3. capture
+
+```json
+{"cmd":"export", "target":"/Game/FX/Campfire/DA_Campfire", "fields":{"Flame.Rate":[0,400], "Flame.Color":null}, "group":"Flame"}
+{"cmd":"capture", "out":"ReviewKit/campfire/captures", "width":1280, "height":720,
+ "options":{"today":{}, "a":{"/Game/FX/Campfire/DA_Campfire.Flame.Rate":"120"}, "b":{...}, "c":{...}}}
+```
+
+- `export`: Unreal Python can't list an asset's properties, so name the fields (a struct field with a dot) and,
+  for numbers, a `[min, max]` range (`null` = a guess). The answer's `tokens` go straight into `review.json`.
+- `capture`: sets each option's values, takes a high resolution shot of the active viewport as `<option>.png`,
+  puts the values back. It takes a few frames per option; the answer comes when every file exists.
+  Skip it when a panel can draw the thing live (`particles`, `motion`, `sfx`, `music`, `table`).
+- A whole particle layer can be one token: `"flame": "particles @Flame ~/Game/FX/Campfire/DA_Campfire.Flame"`.
+
+## 4. Write `ReviewKit/campfire/review.json` and build
+
+Three proposals that differ in idea, each a few values. Format: REVIEW-JSON.md. For captures: token
+`"shot": "image =captures/today.png"`, each option `"shot": "captures/a.png"`, panel `{"image":"{shot}"}`.
+
+```bash
+node ../BetterArtifacts/tools/review.mjs ReviewKit/campfire/review.json ReviewKit/pages/campfire
+```
+
+Fix every error and warning it prints. It copies the captures next to the page.
+
+## 5. Show it, get the feedback
+
+- **Main way, a claude.ai artifact:** `publish_files` the folder `ReviewKit/pages/campfire` (`index.html` and
+  `captures/…` at their relative paths), then `declare_capabilities` with
+  `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line per proposal.
+  Feedback: `db_list` collection `feedback` (document `campfire-r1-<user>`). Reply: `db_write` to `agent/campfire`.
+- **No artifact tools:** the developer opens `index.html`; Send copies the feedback for them to paste to you.
+- **Optional:** `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` serves http://localhost:4417/campfire/,
+  saves Send as `ReviewKit/db/feedback/campfire-r1-local.json`; reply by writing `ReviewKit/db/agent/campfire.json`.
+
+Read the feedback's `digest` (REVIEW-JSON.md shows one).
+
+## 6. Apply the pick
+
+```json
+{"cmd":"apply", "feedback":"<the feedback JSON, or the digest text>"}
+{"cmd":"apply", "file":"ReviewKit/db/feedback/campfire-r1-local.json"}
+```
+
+Unreal asks the developer to confirm, writes everything in **one transaction** (one Ctrl+Z), saves the assets it
+changed, and answers `applied` (`src`, `was`, `now`) and `skipped` (with why). Values are converted to each
+property's type (float, int, bool, enum, LinearColor from an sRGB hex, Color, Name, Text). Do by hand what values
+can't say, and tell the developer what you applied and what you didn't.
+
+Editor closed (no dialog, so only after the developer said yes; no captures):
+
+```bash
+UnrealEditor-Cmd MyGame.uproject -run=pythonscript \
+  -script="$PWD/Content/Python/review_kit_bridge.py --command ReviewKit/cmd.json --result ReviewKit/result.json"
+```
+
+If the arguments don't reach the script, set `REVIEW_KIT_COMMAND` and `REVIEW_KIT_RESULT` in the environment instead.
+
+## 7. Next round
+
+Same `review.json`: `"round": 2`, `changes`, per option `was` / `new`. Rebuild, publish to the same artifact.
+
+## Rules
+
+- Values come from the project (export), never invented. A proposal that needs a new field says so.
+- Apply nothing before the developer picks. The first apply goes on assets under source control.
+- The bridge is tested here only against a stand-in for the `unreal` module: report the exact outbox answer or
+  Output Log line if it fails inside the editor.

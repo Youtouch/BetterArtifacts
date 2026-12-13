@@ -142,7 +142,12 @@ export function digest(fb) {
   for (const [v, note] of Object.entries(fb.notes || {})) {
     if (note && note.trim()) parts.push(`${v} ${JSON.stringify(note.trim())}`);
   }
+  for (const [v, c] of Object.entries(fb.counters || {})) {
+    const t = Object.entries(c).map(([k, n]) => `${k}:${n}`).join(' ');
+    if (t) parts.push(`${v} played ${t}`);
+  }
   if (fb.note && fb.note.trim()) parts.push(JSON.stringify(fb.note.trim()));
+  if (fb.appliedAt) parts.push('applied');
   return parts.join(' | ');
 }
 

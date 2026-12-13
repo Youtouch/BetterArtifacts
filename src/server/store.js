@@ -125,7 +125,7 @@ export class Store {
     if (typeof ref !== 'string') return null;
     if (/^(https?:|data:|blob:)/.test(ref)) return ref;
     const file = path.resolve(this.root, ref.replace(/^\/+/, ''));
-    if (!file.startsWith(this.root)) return null;
+    if (file !== this.root && !file.startsWith(this.root + path.sep)) return null;
     return file;
   }
 

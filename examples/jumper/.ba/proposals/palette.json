@@ -1,0 +1,34 @@
+{
+  "id": "palette",
+  "title": "Color palette",
+  "question": "Which mood fits the game?",
+  "mode": "grid",
+  "blind": false,
+  "variants": [
+    {
+      "id": "A",
+      "label": "Night",
+      "set": {}
+    },
+    {
+      "id": "B",
+      "label": "Sunset",
+      "set": {
+        "ui.bg": "#2b1a2e",
+        "ui.accent": "#ff9a5c",
+        "ui.platform": "#5a3550"
+      }
+    },
+    {
+      "id": "C",
+      "label": "Forest",
+      "set": {
+        "ui.bg": "#12241b",
+        "ui.accent": "#9be37c",
+        "ui.platform": "#2f4a36"
+      }
+    }
+  ],
+  "createdAt": "2026-12-13T00:38:19.823Z",
+  "by": "agent"
+}

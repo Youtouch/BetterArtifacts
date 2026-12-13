@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Store } from './store.js';
-import { validateProposal, digest } from './proposals.js';
+import { validateProposal, digest, applyFeedback } from './proposals.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RUNTIME = path.join(HERE, '..', 'runtime', 'runtime.js');
@@ -34,6 +34,10 @@ const TYPES = {
   '.gltf': 'model/gltf+json',
   '.wasm': 'application/wasm',
 };
+
+function inside(dir, file) {
+  return file === dir || file.startsWith(dir + path.sep);
+}
 
 const IGNORE = /(^|[\\/])(\.git|node_modules|\.DS_Store)([\\/]|$)|\.tmp$/;
 
@@ -134,7 +138,13 @@ export function createDevServer({ root, log = console.log } = {}) {
         return send(res, 422, { errors: ['unknown proposal'] });
       }
       const saved = store.saveFeedback({ ...fb, id, at: stamp, consumed: false });
-      return send(res, 200, { ok: true, feedback: saved, digest: digest(saved) });
+      let applied = null;
+      if (data.apply) {
+        applied = applyFeedback(store, id).changed;
+        // The human already applied it; the agent still gets the verdict as news.
+        store.saveFeedback({ ...store.feedback(id), consumed: false });
+      }
+      return send(res, 200, { ok: true, feedback: saved, digest: digest(saved), applied });
     }
     return send(res, 404, { error: 'unknown api route' });
   }
@@ -145,7 +155,7 @@ export function createDevServer({ root, log = console.log } = {}) {
       if (err) return send(res, 404, 'not found', 'text/plain');
       const ext = path.extname(file).toLowerCase();
       const type = TYPES[ext] || 'application/octet-stream';
-      if (ext === '.html' && file.startsWith(store.root)) {
+      if (ext === '.html' && inside(store.root, file)) {
         const spec = url.searchParams.get('ba');
         const { overrides, variant } = overridesFor(store, spec);
         const boot = {
@@ -171,11 +181,11 @@ export function createDevServer({ root, log = console.log } = {}) {
       if (pathname === '/__ba' || pathname === '/__ba/') return serveFile(res, path.join(STUDIO, 'index.html'), url);
       if (pathname.startsWith('/__ba/')) {
         const file = path.resolve(STUDIO, '.' + pathname.slice('/__ba'.length));
-        if (!file.startsWith(STUDIO)) return send(res, 403, 'forbidden', 'text/plain');
+        if (!inside(STUDIO, file)) return send(res, 403, 'forbidden', 'text/plain');
         return serveFile(res, file, url);
       }
       const file = path.resolve(store.root, '.' + pathname);
-      if (!file.startsWith(store.root)) return send(res, 403, 'forbidden', 'text/plain');
+      if (!inside(store.root, file)) return send(res, 403, 'forbidden', 'text/plain');
       return serveFile(res, file, url);
     } catch (err) {
       send(res, err.status || 500, { error: err.message });

@@ -7,7 +7,7 @@
   "bin": { "ba": "bin/ba.js" },
   "engines": { "node": ">=20" },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "example": "node bin/ba.js dev examples/jumper"
   },
   "files": ["bin", "src", "skills", "docs"]

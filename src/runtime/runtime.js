@@ -203,5 +203,13 @@
     variant: boot.variant || null,
   };
 
-  if (inFrame) window.parent.postMessage({ ba: 'hello' }, '*');
+  if (inFrame) {
+    // Digits 1-9 switch variants in the Studio even while the game has focus.
+    window.addEventListener('keydown', function (e) {
+      if (/^Digit[1-9]$/.test(e.code) && !e.repeat && !(e.target && e.target.closest && e.target.closest('input, textarea'))) {
+        window.parent.postMessage({ ba: 'key', digit: Number(e.code.slice(5)) }, '*');
+      }
+    });
+    window.parent.postMessage({ ba: 'hello' }, '*');
+  }
 })();

@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -128,7 +128,7 @@ function parseSpec(spec) {
     else if (TYPE_WORDS.includes(lw)) d.type = lw;
     else if (lw in UNIT_WORDS) { d.type = lw === 'px' ? 'px' : 'number'; if (lw !== 'px') d.unit = UNIT_WORDS[lw]; }
   }
-  if (label) d.label = label;
+  if (label) d.label = label.replace(/_/g, ' '); // ':Corner_radius' and ':Corner radius' read the same
   if (src) d.src = src;
   if (!d.type) d.type = d.min != null ? 'number' : /^#/.test(def || '') ? 'color' : /^(true|false)$/.test(def || '') ? 'bool' : 'text';
   if (def !== undefined) d.default = d.type === 'number' || d.type === 'px' ? +def : d.type === 'bool' ? def === 'true' : d.type === 'image' ? def : def.replace(/_/g, ' ');
@@ -1969,7 +1969,7 @@ function toggleHelp(force) {
     els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close">×</button></header>
       <ol class="rk-steps">
         <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} Side by side, wipe and grid views are at the top.</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
-        <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, and you can take a whole group from another option or make your own version.</li>
+        <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, and you can take a whole group from another option or make your own version.</li>
         <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked.</li>
         <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
       </ol>
@@ -2100,7 +2100,8 @@ function tokenRow(o, k, d) {
       + `<button class="rk-dropper${picking === k ? ' rk-on' : ''}" data-pickcolor="${esc(k)}" title="Take this color from the picture" aria-label="Take ${esc(d.label)} from the picture">${ico('dropper')}</button>`;
   } else if (d.type === 'px' || d.type === 'number') {
     const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
-    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}">${d.unit ? `<small class="rk-unit">${esc(d.unit)}</small>` : ''}`;
+    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}">${d.unit ? `<small class="rk-unit">${esc(d.unit)}</small>` : ''}`
+      + `<button class="rk-spread" data-spread="${esc(k)}" title="Try 3 values of ${esc(d.label)} side by side" aria-label="Try 3 values of ${esc(d.label)} side by side">×3</button>`;
   } else if (d.type === 'select') {
     ctl = `<select data-k="${esc(k)}">${(d.options || []).map((x) => { const val = typeof x === 'object' ? x.value : x, lab = typeof x === 'object' ? x.label : x; return `<option value="${esc(val)}" ${same(val, v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`;
   } else if (d.type === 'bool') {
@@ -2287,6 +2288,7 @@ function onClick(e) {
   if (d.mic) return dictate(b, d.mic);
   if (b.classList.contains('rk-mic') && b.closest('.rk-pop')) return dictate(b, 'pop');
   if (d.pickcolor) return startPick(d.pickcolor);
+  if (d.spread) return spread(o, d.spread);
   if (d.nudge || d.nscale) return nudge(d.nudge, d.nscale);
   if (d.seek != null && d.seek !== '') { setPlaying(false); seek(+d.seek); renderTop(); tick(true); return; }
   const act = d.act;
@@ -2353,6 +2355,32 @@ function duplicate(src) {
   S.cur = o.id;
   renderAll(); changed();
   toast(`${o.label} starts from ${src.label}. Tweak away.`);
+}
+
+/** Three versions of `src` that differ only in token k (a sixth of its range apart), shown side by side. */
+function spread(src, k) {
+  const d = cfg.tokens[k]; if (!d) return;
+  const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
+  const snap = (x) => +(min + Math.round((clamp(x, min, max) - min) / step) * step).toFixed(6);
+  const sixth = (max - min) / 6, mag = 10 ** Math.floor(Math.log10(sixth || 1)); // a round gap: 1, 2 or 5 times a power of ten
+  const v = snap(+src.tokens[k]), gap = Math.max(step, [5, 2, 1].map((m) => m * mag).find((g) => g <= sixth) || mag);
+  const start = v - gap < min ? v : v + gap > max ? v - 2 * gap : v - gap;
+  const vals = [...new Set([0, 1, 2].map((i) => snap(start + i * gap)))];
+  if (vals.length < 2) return toast(`${d.label} has no room to spread`);
+  pushUndo();
+  const unit = d.unit || (d.type === 'px' ? 'px' : '');
+  const made = vals.map((val) => {
+    S.seq = (S.seq || 0) + 1;
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${d.label} ${val}${unit}`.slice(0, 40), mine: true, from: src.from || src.id, summary: `${src.label} with ${d.label} at ${val}${unit}`, real: undefined };
+    if (!src.mine) o.base = { ...src.base };
+    o.tokens = { ...o.tokens, [k]: val };
+    S.opts.push(o);
+    return o;
+  });
+  S.cur = (made.find((o) => o.tokens[k] === v) || made[0]).id;
+  if (!narrow()) S.view = 'grid';
+  renderAll(); changed();
+  toast(`${made.length} versions of ${src.label}: ${d.label} ${vals.join(' / ')}${unit}. Pick or star the best, delete the rest.`);
 }
 
 /* ---------- keyboard ---------- */
@@ -3070,6 +3098,7 @@ label.rk-row{grid-template-columns:96px minmax(0,1fr) auto}
 .rk-under .rk-marks{display:none}
 .rk-over .rk-marks{z-index:12}
 .rk-grip{display:none}
+.rk-spread{flex:none;height:30px;padding:0 7px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-soft);color:var(--rk-ink);font:inherit;font-size:11px;cursor:pointer}
 .rk-dropper{flex:none;width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-soft);cursor:pointer;padding:0}
 .rk-dropper .rk-i{width:15px;height:15px}
 .rk-dropper.rk-on{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}

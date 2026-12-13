@@ -13,7 +13,8 @@ the developer everything else for free:
   over the other with a draggable line) or grid (G). Hold Space, or the Hold for Today button, to flash Today.
   Pinch or Ctrl+wheel to zoom in on details.
 - A Tweak panel with a control for every token, a dropper to take any color from the picture, "use this group
-  from another option", and "Make my version".
+  from another option", "Make my version", and ×3 on any number (three versions a round step apart, side by
+  side), so one range on a token gives the developer a sweep for free.
 - A move tool: drag, scale, hide or reorder any `data-part`, or nudge it with arrow buttons on a phone.
 - Marks: pin, pen, circle, arrow, cross, in four meanings (dislike, change, like, idea), each with a label.
 - Stars, a pick, notes per option and overall, dictation, and "Ask Claude for a variant".

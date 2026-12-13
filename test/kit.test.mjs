@@ -1165,3 +1165,28 @@ test('doctor: finds what is missing, then pings the editor', async () => {
   const u = mkdtempSync(join(tmpdir(), 'doc-')); writeFileSync(join(u, 'Game.uproject'), '{}');
   assert.match(formatDoctor(await doctor({ root: u, ping: 0 })), /bridge missing: mkdir -p Content\/Python/);
 });
+
+test('×3 on a number: three versions side by side, one value apart, kept in the feedback', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('web-checkout'), 'review-kit.js');
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  const n0 = w.ReviewKit.state.opts.length;
+  d.querySelector('[data-panel="tweak"]').click();
+  const b = d.querySelector('[data-spread="radius"]');
+  assert.ok(b, 'a ×3 button on the number row');
+  b.click();
+  const made = w.ReviewKit.state.opts.slice(n0), v = made[1].tokens.radius;
+  assert.equal(JSON.stringify(made.map((o) => o.tokens.radius)), JSON.stringify([v - 2, v, v + 2]), 'a round gap: a sixth of 0..20, rounded down to 2');
+  assert.equal(made.map((o) => o.label).join('|'), [v - 2, v, v + 2].map((x) => `Corner radius ${x}px`).join('|'));
+  assert.equal(w.ReviewKit.state.cur, made[1].id, 'the current value stays selected');
+  assert.ok(made.every((o) => o.mine && o.tokens.pad === w.ReviewKit.state.opts[0].tokens.pad));
+  // at the top of the range the three go downwards
+  d.querySelector('[data-panel="tweak"]').click();
+  const top = w.ReviewKit.state.opts.find((o) => o.id === w.ReviewKit.state.cur);
+  top.tokens.font = 18;
+  d.querySelector('[data-spread="font"]').click();
+  assert.equal(w.ReviewKit.state.opts.slice(-3).map((o) => o.tokens.font).join(','), '16,17,18');
+  const fb = w.ReviewKit.feedback();
+  assert.ok(Object.keys(fb.options).filter((k) => k.startsWith('mine-')).length >= 6);
+  w.close();
+});

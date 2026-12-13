@@ -41,7 +41,7 @@ echo '{"cmd":"ping"}' > ReviewKit/inbox/ping.tmp && mv ReviewKit/inbox/ping.tmp 
 sleep 2; cat ReviewKit/outbox/ping.json     # {"ok":true,"summary":"pong","unreal":"5.x",...}
 ```
 
-No answer: the inbox isn't started, or the Output Log shows a Python error. Editor closed: step 6.
+No answer: `doctor` (step 0) says why. Editor closed: step 6.
 
 ## 2. Export the values
 

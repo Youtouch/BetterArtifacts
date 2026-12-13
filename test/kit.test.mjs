@@ -1190,3 +1190,15 @@ test('×3 on a number: three versions side by side, one value apart, kept in the
   assert.ok(Object.keys(fb.options).filter((k) => k.startsWith('mine-')).length >= 6);
   w.close();
 });
+
+test('sweep: one line adds an option per value, labelled from the token', async () => {
+  const { expandSweep, specToHtml: toHtml, optionValues } = await import('../tools/review.mjs');
+  const base = { review: 'jump', title: 'Jump', question: 'Which height?', tokens: { height: 'px 4..20 =12 @Jump :Jump_height ~Assets/Player.asset#jump.height', grav: '0.5..3 =1.6 :Gravity' },
+    panels: [{ text: '{height}' }], options: [{ id: 'today', label: 'Today', summary: 'Now.' }] };
+  const s = expandSweep({ ...base, sweep: 'height 10 14 18' });
+  assert.deepEqual(s.options.map((o) => [o.id, o.label, o.tokens?.height]), [['today', 'Today', undefined], ['a', 'Jump height 10px', 10], ['b', 'Jump height 14px', 14], ['c', 'Jump height 18px', 18]]);
+  assert.equal(s.sweep, undefined);
+  assert.deepEqual(check(toHtml({ ...base, sweep: 'height 10 14 18' }, 'review-kit.js')).errors, []);
+  assert.equal(String(optionValues({ ...base, sweep: { token: 'height', values: [8, 16] } }).b['Assets/Player.asset#jump.height']), '16', 'captures see the sweep too');
+  assert.throws(() => toHtml({ ...base, sweep: 'nope 1 2' }), /sweep: name a token/);
+});

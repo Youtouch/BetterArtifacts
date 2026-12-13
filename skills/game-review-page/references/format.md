@@ -224,6 +224,7 @@ Expressions use token names (dashes are fine), numbers, `+ - * / % ( ) ? : < > =
 ```json
 "panels": [
   { "image": "{shot}", "title": "Game view", "span": 2, "rows": 2, "part": "capture" },
+  { "video": "{clip}", "rate": "attack-speed", "title": "Recorded in game" },
   { "particles": ["smoke", "flame"], "origin": "0.5,0.9", "bg": "#000" },
   { "motion": "enter", "items": ["Play", "Settings", "Quit"] },
   { "curve": "enter" },
@@ -236,6 +237,7 @@ Expressions use token names (dashes are fine), numbers, `+ - * / % ( ) ? : < > =
 ```
 
 Every panel takes `title`, `part` (its name in feedback), `span`, `rows`, `bg`, `color`, `size` and `show`.
+A `video` panel plays in step with the timeline; its optional `rate` names a number token (0.1 to 4) for its playback speed.
 With panels, the page can be a single JSON file: `node tools/review.mjs review.json dist/<review>` writes the page
 (with the kit inside) and copies the pictures, clips and sounds it names. Add `"search"` (one or two sentences)
 and, if an `html` panel needs styles, `"css"`.

@@ -1,0 +1,31 @@
+{
+  "review": "dash-clips",
+  "round": 1,
+  "title": "Dash feel, from recorded clips",
+  "question": "Which dash should the player get? Scrub to the press, step frames, slow everything down, and mark the frame that feels wrong.",
+  "search": "A gameplay review from recorded clips: four takes of the same dash, recorded the same length with the press at the same moment, played in sync with slow motion and frame steps, next to the dash values each take was recorded with.",
+  "view": "grid",
+  "loop": 2,
+  "columns": 3,
+  "stage": { "width": 960, "height": 540 },
+  "moments": [ { "t": 0.5, "label": "Press" }, { "t": 0.8, "label": "Today ends" } ],
+  "tokens": {
+    "clip": "image =clips/today.mp4",
+    "distance": "px 80..400 =200 @Dash :Distance ~Assets/Player/DashSettings.asset#distance",
+    "duration": "s 0.05..0.6/0.01 =0.3 @Dash :Duration ~Assets/Player/DashSettings.asset#duration",
+    "easing": "linear|out|back =linear @Dash :Easing ~Assets/Player/DashSettings.asset#easing",
+    "cooldown": "s 0..2/0.05 =0.8 @Dash :Cooldown ~Assets/Player/DashSettings.asset#cooldown"
+  },
+  "panels": [
+    { "video": "{clip}", "title": "Recorded in game", "part": "clip", "span": 2, "rows": 2 },
+    { "text": "{distance} px in {fixed(duration, 2)} s", "title": "Dash", "part": "dash" },
+    { "text": "{round(distance / duration)} px/s on average", "title": "Speed", "part": "pace" },
+    { "text": "{fixed(cooldown, 2)} s before the next dash", "title": "Cooldown", "part": "cooldown" }
+  ],
+  "options": [
+    { "id": "today", "label": "Today", "summary": "Even speed for 0.30 s over 200 px. It reads as a slide more than a burst." },
+    { "id": "a", "label": "Snappy", "summary": "Almost all of the distance in the first frames, then a soft stop: the most responsive, a little shorter.", "tokens": { "clip": "clips/a.mp4", "distance": 180, "duration": 0.16, "easing": "out" } },
+    { "id": "b", "label": "Long glide", "summary": "A fast start and a long ease out: covers the most ground, but the player waits longest to act again.", "tokens": { "clip": "clips/b.mp4", "distance": 260, "duration": 0.42, "easing": "out", "cooldown": 1 } },
+    { "id": "c", "label": "Overshoot", "summary": "Today's distance, shorter, with a small overshoot and settle that sells the weight.", "tokens": { "clip": "clips/c.mp4", "duration": 0.22, "easing": "back" } }
+  ]
+}

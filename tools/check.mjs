@@ -56,6 +56,13 @@ export function check(html) {
     ...(typeof d.fade === 'string' ? [d.fade] : []),
     ...Object.values(d.legend || (d === cfg.data?.legend ? d : {})).flatMap((v) => [...String(v?.color ?? '').matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]))]);
   for (const k of Object.keys(tokens)) if ([...exprs, ...tableExprs].some((e) => new RegExp(`(?<![\\w-])${k.replace(/-/g, '\\-')}(?![\\w-])`).test(e))) usedVars.add(k);
+  // playback speed and volume of a video or sound: data-rk-rate / data-rk-volume, or an option's media.rate / media.volume
+  const mediaRefs = [...[...html.matchAll(/data-rk-(rate|volume)=(["'])(.*?)\2/g)].map((x) => [x[1], x[3]]),
+    ...(cfg.options || []).flatMap((o) => ['rate', 'volume'].filter((f) => o.media?.[f]).map((f) => [f, String(o.media[f])]))];
+  for (const [what, k] of mediaRefs) {
+    if (k in tokens) usedVars.add(k);
+    else errors.push(`${what === 'rate' ? 'playback speed' : 'volume'} names "${k}", which is not a token${near(k, Object.keys(tokens))}`);
+  }
   // Mounts read tokens in script, as t['name'] or t.name: count those as used too.
   const scripts = [...html.matchAll(/<script(?![^>]*application\/json)[^>]*>([\s\S]*?)<\/script>/g)].map((x) => x[1]).join('\n');
   const inScript = (k) => scripts.includes(`'${k}'`) || scripts.includes(`"${k}"`) || new RegExp(`\\.${k}\\b`).test(scripts);

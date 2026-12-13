@@ -38,7 +38,7 @@ answers), `search`, `view` (`grid` `side` `wipe` `single`), `loop` (seconds, or 
 differs. `summary` is one line: the idea and why.
 
 **Panels** (all take `title` `part` `span` `rows` `bg` `show`):
-`image`/`video` `"{shot}"` · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
+`image`/`video` `"{shot}"` (+ `rate` for a video) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
 `music` `"theme"` · `table` `"name"` · `sequence` `"name"` · `map` `"{layout}"` + `speed` `near` ·
 `swatches` `["accent"]` · `text` `"{expr}"` · `html`.
 `table`, `sequence` and `map` read `"data": { "name": {...} }`: copy the shape from `examples/weapon-balance`

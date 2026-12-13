@@ -271,6 +271,26 @@ export async function waitForFeedback({ db = 'ReviewKit/db', review = '', round,
   }
 }
 
+/** What to do with feedback that just came in: the apply command (only after the developer's yes) and the next round. */
+export function nextSteps({ file, doc, db = 'ReviewKit/db', cwd = process.cwd() }) {
+  const rel = (p) => relative(cwd, p).split('\\').join('/');
+  const fbRel = rel(file), review = doc.review || '';
+  const guess = review && resolve(db, '..', review, 'review.json');
+  const src = guess && existsSync(guess) ? rel(guess) : `<${review || 'review'}/review.json>`;
+  const tool = rel(fileURLToPath(import.meta.url)), out = [];
+  const n = Object.values(doc.options || {}).reduce((t, o) => t + (o.marks || []).length + (o.note ? 1 : 0), 0) + (doc.overall ? 1 : 0);
+  if (doc.pick && (doc.apply || /\nAPPLY /.test('\n' + (doc.digest || '')))) {
+    out.push(`pick: ${doc.pick}. Ask the developer before applying, then write ReviewKit/inbox/apply.json:`);
+    out.push(`  {"cmd":"apply","file":"${fbRel}"}`);
+    out.push(`next round: node ${tool} next ${src} ${fbRel} --applied`);
+  } else {
+    out.push(doc.pick ? `pick: ${doc.pick} (nothing to apply: no engine paths).` : 'no pick yet: answer the notes and marks, nothing to apply.');
+    out.push(`next round: node ${tool} next ${src} ${fbRel}`);
+  }
+  if (n) out.push(`${n} note${n > 1 ? 's' : ''} and marks to answer: next prints them and writes a reply skeleton.`);
+  return out;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'wait') {
   // node tools/review.mjs wait ReviewKit/db inventory [--round 1] [--timeout 1800]
   const args = process.argv.slice(3);
@@ -281,6 +301,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   waitForFeedback({ db, review, round: round == null ? null : +round, timeout }).then((got) => {
     if (!got) { console.log('no feedback yet: the developer hasn\'t pressed Send. Run this again, or ask them.'); process.exit(1); }
     console.log(`FEEDBACK ${relative(process.cwd(), got.file)}\n${got.doc.digest || JSON.stringify(got.doc)}`);
+    for (const l of nextSteps({ file: got.file, doc: got.doc, db })) console.log(l);
   });
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'next') {
   // node tools/review.mjs next ReviewKit/inventory/review.json feedback.json [--applied]

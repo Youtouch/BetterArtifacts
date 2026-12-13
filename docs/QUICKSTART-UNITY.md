@@ -80,7 +80,7 @@ node ../BetterArtifacts/tools/review.mjs ReviewKit/inventory/review.json ReviewK
 - **Otherwise (most local agents):** start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the
   background and give the developer http://localhost:4417/inventory/. Then run
   `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db inventory` in the background: it ends when they press
-  Send and prints the digest, so you don't poll. The feedback is `ReviewKit/db/feedback/inventory-r1-local.json`;
+  Send and prints the digest, then the exact apply command and next-round command, so you don't poll. The feedback is `ReviewKit/db/feedback/inventory-r1-local.json`;
   reply by writing `ReviewKit/db/agent/inventory.json` (the page shows it).
 - **No server:** the developer opens `index.html`; Send copies the feedback for them to paste to you, or
   into Unity with *Tools > Review Kit > Apply Feedback From Clipboard*.
@@ -113,6 +113,19 @@ It keeps round 1 as `review.r1.json`, folds the developer's tweaks into their op
 an option), and prints the notes and marks left to answer; `--applied` makes the pick the new Today. Change the
 options, add a `changes` line per thing you did, capture again if you capture, build (it marks what changed),
 publish to the same artifact, and send `reply.r1.json` filled in as the reply.
+
+## If something goes wrong
+
+| You see | Do |
+|---|---|
+| `ping.json` stays in `inbox/` | The script isn't running: read the Unity console. A compile error there: send it to the developer word for word and stop. |
+| Answers only when Unity is in front | Preferences > General > Interaction Mode: No Throttling. |
+| `no asset at …`, `no object at …` | Use the exact path export gave back: `Assets/…` with the extension, or `Scene/Root/Child`. |
+| `has no field "…"` | Use the field paths export printed, not the names shown in the Inspector. |
+| Captures all look the same | The values don't show from that camera: add `"Main Camera"` (or the right one) to `review.mjs capture`. |
+| `wait` exits 1 | The developer hasn't pressed Send yet: run it again. |
+| `the developer cancelled the apply` | They said no in Unity's dialog: ask them, don't send it again. |
+| Page says it "cannot reach the agent here" on Send | It was opened as a file: use `serve.mjs` and the localhost link. |
 
 ## Rules
 

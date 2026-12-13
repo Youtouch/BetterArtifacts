@@ -137,3 +137,94 @@ ReviewKit.mount('impact', (el, tokens, ctx) => {
 Feedback goes to the page database at `feedback/<review>-r<round>-<user>` as the feedback JSON documented in
 `docs/FEEDBACK.md`. The page also listens to `agent/<review>`: write `{ "message": "..." }` there to show a
 banner ("From your agent: ...").
+
+## Short form (kit 0.6): fewer tokens to write
+
+Everything above still works. This is the shorter way, and the one to use from a game engine.
+
+### One string per token
+
+```json
+"tokens": {
+  "gap":    "px 0..40 =12 @Layout :Slot gap ~Assets/UI/Theme.asset#grid.spacing",
+  "fade":   "ms 0..800/10 =250",
+  "mode":   "slide|fade|pop =fade",
+  "labels": "bool =true",
+  "title":  "text =Ember_Keep",
+  "accent": "color =#e8b64c @Colors",
+  "shot":   "image =captures/today.png"
+}
+```
+
+| Piece | Means |
+|---|---|
+| `0..40`, `0..1/0.05` | min..max, optional /step (a sensible step is picked if left out) |
+| `=12` | the default: every option gets it unless it says otherwise; `_` in text becomes a space |
+| `px` `ms` `s` `deg` `%` `hz` `x` `db` | the unit; ms, s, deg and % are added in CSS (`var(--fade)` is `250ms`) |
+| `slide\|fade\|pop` | a choice |
+| `color` `bool` `text` `image` | the type, when the default doesn't say it |
+| `@Group`, `:Label` | Tweak panel group and label (`_` is a space in groups; the label is the rest of the string) |
+| `~path` | where the value lives in the game, given back with the developer's pick so it can be written back |
+
+`image` tokens are not sliders: they switch a picture per option (`{shot}` in a panel or `data-src`), and in CSS
+they are `url(...)`.
+
+### Options list only what differs
+
+Options inherit every value from the first option (Today), or from the option named in `"extends"`. Write only
+what changes. `check.mjs` warns when an option repeats more than 3 values it would inherit.
+An option with no template of its own uses the first `<template data-template>`.
+
+### Built-in blocks: one line for a whole system
+
+`"flame": "particles @Flame ~/Game/FX/DA_Fire.Flame"` expands to `flame-rate`, `flame-life`, `flame-speed`… each
+with its range, label and group, and with `~/Game/FX/DA_Fire.Flame.rate`, `.sizeEnd` and so on as its source.
+Options set them as `"flame-rate": 120`. Put `<div data-block="particles" data-use="flame">` in a template, or use
+a panel.
+
+| Block | Values | Draws |
+|---|---|---|
+| `particles` | rate, burst, life, speed, spread, angle, gravity, drag, jitter, size, size-end, color, color-end, fade, shape (dot, square, streak, spark), glow, start, emit-for | a deterministic emitter on the shared clock (`data-origin="0.5,0.9"`) |
+| `motion` | duration, delay, stagger, ease, from, distance, fade | animates the `[data-motion]` children in on every loop |
+| `curve` | (reads a motion set: `data-use="enter"`) | the easing graph with a moving dot |
+| `sfx` | wave, pitch, pitch-end, attack, decay, filter, volume, at | a synthesized sound with a play button; `at` plays it at that loop time |
+| `table` | `"data": {"weapons": {"columns": [...], "rows": [...]}}` | a balance sheet: a cell written `"=dmg * rate"` is worked out from the values; columns take `expr`, `bar`, `fmt`, `lowerIsBetter`; arrows show the change against Today |
+
+### Bindings in templates
+
+- `data-text="{hp} of {max-hp}"`: text with `{expressions}` filled in.
+- `data-show="details && columns > 6"`: hidden when false.
+- `data-style="width: {hp / max-hp * 100}%"`: CSS from expressions.
+- `data-src="{shot}"`: an image or video source per option.
+
+Expressions use token names (dashes are fine), numbers, `+ - * / % ( ) ? : < > == != && || !`, quoted text, and
+`min max round floor ceil abs sqrt pow clamp lerp fixed`. Anything else is refused.
+
+### Screens and UI sounds
+
+- `<section data-screen="title">`, `<section data-screen="settings">`: one shows at a time, with a picker above the
+  stage. `<button data-go="settings">` and `data-go="back"` move between them. Marks remember their screen.
+- `data-sfx="confirm"` plays the `confirm` sfx block on click; `data-sfx-hover="hover"` on pointer over.
+
+### Panels: a page with no HTML
+
+`"panels"` builds the whole stage from the config, laid out in a grid (`"columns": 3`):
+
+```json
+"panels": [
+  { "image": "{shot}", "title": "Game view", "span": 2, "rows": 2, "part": "capture" },
+  { "particles": ["smoke", "flame"], "origin": "0.5,0.9", "bg": "#000" },
+  { "motion": "enter", "items": ["Play", "Settings", "Quit"] },
+  { "curve": "enter" },
+  { "sfx": ["hover", "confirm"] },
+  { "table": "weapons" },
+  { "swatches": ["accent", "panel"] },
+  { "text": "{columns} columns{details ? ', with details' : ''}", "size": 13 },
+  { "html": "<div class=\"my-widget\">…</div>" }
+]
+```
+
+Every panel takes `title`, `part` (its name in feedback), `span`, `rows`, `bg`, `color`, `size` and `show`.
+With panels, the page can be a single JSON file: `node tools/review.mjs review.json dist/<review>` writes the page
+(with the kit inside) and copies the pictures, clips and sounds it names. Add `"search"` (one or two sentences)
+and, if an `html` panel needs styles, `"css"`.

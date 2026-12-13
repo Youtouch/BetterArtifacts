@@ -1,0 +1,100 @@
+# Reviews from a Unity or Unreal project
+
+This is the loop for an agent working inside a game project. The developer asks for a change they need to see
+to judge. The agent shows Today and three proposals on a review page, the developer picks and tweaks, and the
+pick is written back into the project's assets.
+
+```
+1 export    the values the question is about, as one-line tokens bound to their engine fields   (engine script)
+2 capture   a screenshot or clip of Today and of each proposal                                  (engine script)
+3 write     review.json: tokens, options (only what differs), panels                            (agent, ~2-3 KB)
+4 build     node tools/review.mjs review.json dist/<review>                                     (checks, inlines the kit)
+5 publish   claude-artifacts publish_files + declare_capabilities                               (agent)
+6 read      feedback/<review>-r<round>-<user>: the digest, and "apply" with each value's engine path   (agent)
+7 apply     the bridge writes the picked values into the assets, in one undo step               (engine script)
+```
+
+The page itself costs the agent only step 3. Everything the developer uses (compare, tweak, draw, rate, play,
+phone layout) comes from the kit. Two complete examples are JSON only:
+[`examples/unity-inventory/review.json`](../examples/unity-inventory/review.json) (Game view captures and a UI theme
+asset) and [`examples/unreal-campfire/review.json`](../examples/unreal-campfire/review.json) (live particle
+previews bound to a data asset).
+
+## Why this is cheap on tokens
+
+- A value is one line: `"slot": "px 40..140 =56 @Grid :Slot size ~Assets/UI/InventoryTheme.asset#grid.slotSize"`.
+  The engine script writes these lines, so the agent doesn't read the asset at all.
+- A whole particle system is one line: `"flame": "particles @Flame ~/Game/FX/DA_Campfire.Flame"` gives 18 values.
+- Options say only what differs from Today. A proposal is usually 5-12 values.
+- Panels replace HTML: `{ "image": "{shot}" }` shows each option's capture.
+- Feedback comes back as a digest of a few lines, plus an `apply` list the bridge can run without the agent
+  reading anything else:
+
+```
+REVIEW unity-inventory r1: Inventory screen
+Q: Which inventory layout should we build? ...
+PICK b "Grid and details" | stars a=3 b=4/5
+...
+APPLY b: Assets/UI/InventoryTheme.asset#grid.columns=6; Assets/UI/InventoryTheme.asset#showDetails=true; ...
+```
+
+## What `~path` means
+
+`~` says where a value lives, so the pick can be written back. The kit doesn't read it; it hands it back in
+`apply.set[].src`. A block's path is extended per value: `~/Game/FX/DA_Campfire.Flame` gives
+`/Game/FX/DA_Campfire.Flame.sizeEnd`.
+
+| Engine | Path | Example |
+|---|---|---|
+| Unity asset | `Assets/…/File.asset#field.sub` | `Assets/UI/InventoryTheme.asset#grid.columns` |
+| Unity scene object | `Scene/Path/To/Object#Component.field` | `Scene/Canvas/Inventory#InventoryView.columns` |
+| Unreal asset | `/Game/…/Asset.Property.Sub` | `/Game/FX/Campfire/DA_Campfire.Flame.Rate` |
+
+Names are matched loosely: case, `m_`, `_` and dashes don't matter (`sizeEnd`, `size_end`, `m_SizeEnd`).
+
+## Unity: `engines/unity/Editor/ReviewKitBridge.cs`
+
+Copy it into any `Editor` folder.
+
+- **Export:** select an asset or a GameObject, then *Tools > Review Kit > Copy Tokens From Selection*. The clipboard
+  gets one token line per serialized field (numbers with their `[Range]`, colors, bools, enums, strings), each with
+  its `~` path. Keep the 8-30 the question is about.
+- **Capture:** `ReviewKitBridge.CaptureVariants(camera, "Review/captures", options)` sets each option's values,
+  renders the camera to a PNG, and puts the values back. `options` maps an option id to `{ src: value }`.
+  For UI on a Screen Space Overlay canvas, switch the canvas to Screen Space Camera for the capture, or use the
+  Game view screenshot (`ScreenCapture.CaptureScreenshot`) per option.
+- **Apply:** copy the feedback JSON (or the `apply` block), then *Tools > Review Kit > Apply Feedback From Clipboard*.
+  Values are written through `SerializedObject` with Undo, so one Ctrl+Z puts everything back.
+
+## Unreal: `engines/unreal/review_kit_bridge.py`
+
+Needs the Python Editor Script Plugin. In the Output Log's Python console:
+
+```python
+import review_kit_bridge as rk   # put the file in Content/Python, or py "path/to/review_kit_bridge.py"
+print(rk.export_tokens("/Game/FX/Campfire/DA_Campfire", {"Flame.Rate": (0, 400), "Flame.Color": None}, group="Flame"))
+rk.capture("Review/captures/today.png", 1280, 720)
+rk.apply_feedback(open("feedback.json").read())   # or a path to the .json
+```
+
+- Unreal Python can't list an asset's properties, so `export_tokens` takes the names (and ranges) to review.
+- `apply_feedback` converts each value to the property's current type (float, int, bool, enum, LinearColor from an
+  sRGB hex, Color, Name, Text), writes structs back level by level, wraps everything in one transaction and saves
+  the assets it changed. It returns the old values; `rk.restore(old)` puts them back.
+- `capture_variants` applies each option, queues a high resolution screenshot, and returns the old values: the
+  screenshot lands a frame later, so call `restore` after the files exist.
+
+Both bridges were written against the engines' documented editor APIs. The Unreal one's logic is tested here
+against a stand-in for the `unreal` module (`test/py`); neither has been run inside the engines yet, so try the
+first apply on assets under source control.
+
+## Things that don't come from an asset
+
+- **Gameplay feel** (jump, camera, recoil): build a playable mount (see `examples/jump-feel`) with the same
+  values as the character's movement component, each with its `~` path.
+- **Video** (a cutscene, a capture of an effect in motion): `{ "video": "{clip}" }` with an `image`-style token per
+  option, or `media` on each option. The timeline drives playback speed and scrubbing.
+- **Sound**: a capture of the real sound file per option (`media: { type: "audio" }`), or an `sfx` block to try
+  shapes before anyone makes the asset.
+- **Balance**: a `table` block with the stats and `=expressions` for what follows from them (damage per second,
+  time to kill), bound to the data table's rows.

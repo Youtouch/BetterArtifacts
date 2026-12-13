@@ -27,6 +27,7 @@ OVERALL "Mix C layout with A colors?"
 [mine-1] "My version 1" (my version, from a)
   values: accent #2ee6c5→#ffb21c
 [d] "Warmer" (Claude variant for "warmer, more contrast")
+APPLY c: Assets/UI/HudTheme.asset#accent=#00ff88; Assets/UI/HudTheme.asset#scale=1.2; corner-radius=12
 ```
 
 How to read it:
@@ -46,12 +47,18 @@ How to read it:
 - `put back to round 1: jump-height` (round 2 and later): the developer set a value you changed back to last
   round's value (`backToLastRound` in the JSON). Your change didn't work for them: keep the old value.
 - `(Claude variant for "...")`: an option made by the page's "Ask Claude" box from that request.
+- `APPLY`: the picked option's values that differ from Today, with the developer's tweaks, ready to write
+  into the game. Each is `path=value` when the token has a `~path` (the engine field it came from), otherwise
+  `token=value`. Images are left out. This is the `apply` block of the document; the engine bridges in
+  `engines/` take it as is (see [ENGINES.md](ENGINES.md)).
+- `[on the settings screen]`, `[seen in blue-blind check]`: where the mark was drawn, on pages with screens
+  or readability checks.
 
 ## Feedback document
 
 ```json
 {
-  "kit": "betterartifacts/review-kit@0.5.0",
+  "kit": "betterartifacts/review-kit@0.6.0",
   "review": "combat-hud", "round": 1, "title": "...", "question": "...",
   "status": "sent",                       // draft | sent | sent-then-edited
   "updatedAt": "2026-12-13T01:12:08Z", "sentAt": "...",
@@ -69,12 +76,15 @@ How to read it:
     },
     "mine-1": { "label": "My version 1", "from": "a", "values": { "accent": "#ffb21c", "...": "all tokens" } }
   },
+  "apply": { "option": "c", "set": [ { "token": "accent", "value": "#00ff88", "src": "Assets/UI/HudTheme.asset#accent" } ] },
   "digest": "REVIEW combat-hud r1: ...",
   "state": { "...": "the page's own state, to restore the session; agents can ignore it" }
 }
 ```
 
 `box` is `[x, y, width, height]` in stage px after the developer's changes. `at` is the center as fractions.
+`apply.set[].value` is always text (`"6"`, `"true"`, `"#00ff88"`); convert it to the field's type. `src` is there
+only when the token said where it lives.
 
 ## Replying on the page
 

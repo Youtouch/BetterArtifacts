@@ -1,0 +1,36 @@
+{
+  "review": "unity-inventory",
+  "title": "Inventory screen",
+  "question": "Which inventory layout should we build? The pictures are Game view captures; change a value to tell me what you want and I'll capture it next round.",
+  "search": "A review of four inventory screen layouts captured from a Unity project's Game view, with the theme's colors, slot size and grid as values bound to the UI theme asset, so the developer's picks write straight back into Unity.",
+  "view": "grid",
+  "stage": { "width": 1280, "height": 720 },
+  "columns": 3,
+  "tokens": {
+    "shot": "image =captures/today.svg",
+    "columns": "4..14 =14 @Grid ~Assets/UI/InventoryTheme.asset#grid.columns",
+    "slot": "px 40..140 =56 @Grid :Slot size ~Assets/UI/InventoryTheme.asset#grid.slotSize",
+    "gap": "px 0..24 =10 @Grid :Slot gap ~Assets/UI/InventoryTheme.asset#grid.spacing",
+    "corner": "px 0..24 =3 @Grid :Corner radius ~Assets/UI/InventoryTheme.asset#grid.cornerRadius",
+    "tabs": "bool =false @Layout :Category tabs ~Assets/UI/InventoryTheme.asset#showTabs",
+    "details": "bool =false @Layout :Details pane ~Assets/UI/InventoryTheme.asset#showDetails",
+    "rarity": "bool =false @Layout :Rarity colors ~Assets/UI/InventoryTheme.asset#rarityFrames",
+    "accent": "color =#e8b64c @Colors ~Assets/UI/InventoryTheme.asset#accent",
+    "panel": "color =#1c2433 @Colors ~Assets/UI/InventoryTheme.asset#panel",
+    "frame": "color =#6b7a92 @Colors ~Assets/UI/InventoryTheme.asset#frame"
+  },
+  "panels": [
+    { "image": "{shot}", "title": "Game view, 1280 × 720", "span": 2, "rows": 2, "part": "capture" },
+    { "swatches": ["accent", "panel", "frame"], "title": "Theme" },
+    { "text": "{columns} columns of {slot} px slots, {gap} px apart{tabs ? ', with category tabs' : ''}{details ? ', with a details pane' : ''}", "title": "Layout", "size": 13 }
+  ],
+  "options": [
+    { "id": "today", "label": "Today", "summary": "The prototype screen: 84 small slots, grey frames, no way to sort or read an item." },
+    { "id": "a", "label": "Bigger slots and tabs", "summary": "Eight columns of big slots, category tabs and rarity colors. Weight bar at the bottom.",
+      "tokens": { "shot": "captures/a.svg", "columns": 8, "slot": 104, "gap": 14, "corner": 10, "tabs": true, "rarity": true, "panel": "#141a26", "frame": "#38445a" } },
+    { "id": "b", "label": "Grid and details", "summary": "A smaller grid with a details pane that shows the selected item's stats and actions.",
+      "tokens": { "shot": "captures/b.svg", "columns": 6, "slot": 80, "corner": 8, "details": true, "rarity": true, "accent": "#2ee6c5", "panel": "#10141c", "frame": "#2e384a" } },
+    { "id": "c", "label": "Satchel and hotbar", "summary": "A warm satchel with large tiles and a numbered hotbar below for quick use.",
+      "tokens": { "shot": "captures/c.svg", "columns": 6, "slot": 120, "gap": 16, "corner": 18, "rarity": true, "accent": "#ff9d47", "panel": "#1a120c", "frame": "#5a3d26" } }
+  ]
+}

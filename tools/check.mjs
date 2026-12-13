@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 // The kit's own short-token and expression code, so the check and the page read a config the same way.
 const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
 const region = kitSrc.slice(kitSrc.indexOf('/*<normalize>*/'), kitSrc.indexOf('/*</normalize>*/'));
-const { normalizeTokens, evalExpr, BLOCK_TOKENS } = new Function(region + '\nreturn { normalizeTokens, evalExpr, BLOCK_TOKENS };')();
+const { normalizeTokens, evalExpr, BLOCK_TOKENS, panelsHtml } = new Function(region + '\nreturn { normalizeTokens, evalExpr, BLOCK_TOKENS, panelsHtml };')();
 const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table'];
 
 export function check(html) {
@@ -18,6 +18,11 @@ export function check(html) {
   let cfg;
   try { cfg = JSON.parse(m[1]); } catch (e) { return { errors: ['rk-config is not valid JSON: ' + e.message], warns, info: {} }; }
   if (!/<title>[^<]+<\/title>/i.test(html)) errors.push('missing <title>');
+  // a page made of panels: check the template the kit will build from them
+  if (cfg.panels != null) {
+    if (!Array.isArray(cfg.panels) || !cfg.panels.length) errors.push('panels must be a list of panel objects');
+    else if (!/data-template=["']panels["']/.test(html)) html = html.replace(/<\/body>|$/i, (m) => `<template data-template="panels">${panelsHtml(cfg)}</template>${m}`);
+  }
   if (!/<meta\s+name=["']claude:search["']/i.test(html)) warns.push('missing <meta name="claude:search"> after the title');
   if (!/review-kit(\.min)?\.js/.test(html) && !/BetterArtifacts review kit/.test(html)) errors.push('the page does not load review-kit.js');
 
@@ -32,7 +37,7 @@ export function check(html) {
   }
   let tokens, uses;
   try { ({ tokens, uses } = normalizeTokens(cfg.tokens || {})); } catch (e) { errors.push('tokens: ' + e.message); tokens = {}; uses = {}; }
-  const types = ['color', 'number', 'px', 'select', 'bool', 'text'];
+  const types = ['color', 'number', 'px', 'select', 'bool', 'text', 'image'];
   for (const [k, d] of Object.entries(tokens)) {
     if (!/^[a-z][\w-]*$/i.test(k)) errors.push(`token "${k}": use letters, digits, - or _`);
     if (d.type && !types.includes(d.type)) errors.push(`token "${k}": type must be one of ${types.join(', ')}`);
@@ -43,14 +48,15 @@ export function check(html) {
   // tokens read by built-in blocks (data-use="spark" reads spark-*) and by expressions in data-text, data-show and data-style
   const blockUses = [...html.matchAll(/data-use=["']([^"']+)["']/g)].map((x) => x[1]);
   for (const k of Object.keys(tokens)) if (blockUses.some((u) => k.startsWith(u + '-'))) usedVars.add(k);
-  const exprs = [...html.matchAll(/data-(?:text|show|style)=["']([^"']*)["']/g)].map((x) => x[1]);
+  const exprs = [...html.matchAll(/data-(text|show|style|src)=["']([^"']*)["']/g)].filter((x) => x[1] !== 'src' || x[2].includes('{')).map((x) => x[2]);
   const tableExprs = Object.values(cfg.data || {}).flatMap((d) => [...(d.columns || []).map((c) => c.expr).filter(Boolean),
     ...(d.rows || []).flatMap((r) => Object.values(r).filter((v) => typeof v === 'string' && v.startsWith('=')))]);
   for (const k of Object.keys(tokens)) if ([...exprs, ...tableExprs].some((e) => new RegExp(`(?<![\\w-])${k.replace(/-/g, '\\-')}(?![\\w-])`).test(e))) usedVars.add(k);
   // Mounts read tokens in script, as t['name'] or t.name: count those as used too.
   const scripts = [...html.matchAll(/<script(?![^>]*application\/json)[^>]*>([\s\S]*?)<\/script>/g)].map((x) => x[1]).join('\n');
   const inScript = (k) => scripts.includes(`'${k}'`) || scripts.includes(`"${k}"`) || new RegExp(`\\.${k}\\b`).test(scripts);
-  for (const k of Object.keys(tokens)) if (!usedVars.has(k) && tokens[k].type !== 'bool' && !inScript(k)) warns.push(`token "${k}" is never used as var(--${k}) or read by a mount`);
+  // a token with ~src is bound to the game: it can be a value to write back even when the page does not draw it
+  for (const k of Object.keys(tokens)) if (!usedVars.has(k) && tokens[k].type !== 'bool' && !tokens[k].src && !inScript(k)) warns.push(`token "${k}" is never used as var(--${k}) or read by a mount`);
 
   if (cfg.view != null && !['single', 'side', 'wipe', 'grid'].includes(cfg.view)) errors.push('view must be single, side, wipe or grid');
   if (cfg.loop != null && !(typeof cfg.loop === 'number' && cfg.loop > 0)) errors.push('loop must be a length in seconds, like 2.4');

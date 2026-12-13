@@ -540,3 +540,55 @@ test('balance table: cells follow the sliders, computed columns, change against 
   assert.deepEqual(JSON.stringify(badge()), '[true,false]', 'sniper one-shots at 110 damage');
   assert.equal(d.querySelector('.rk-frame .bar span').textContent, '0.43 s');
 });
+
+import { specToHtml, filesOf } from '../tools/review.mjs';
+import { execFileSync } from 'node:child_process';
+const spec = (name) => JSON.parse(readFileSync(new URL(`../examples/${name}/review.json`, import.meta.url), 'utf8'));
+
+test('a page from one JSON file: panels, image captures per option, values bound to engine fields', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = spec('unity-inventory');
+  const html = specToHtml(s, 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(JSON.stringify(filesOf(s, new URL('../examples/unity-inventory/', import.meta.url).pathname).sort()),
+    JSON.stringify(['captures/a.svg', 'captures/b.svg', 'captures/c.svg', 'captures/today.svg']));
+  const { w, d, errs } = await load(html);
+  assert.deepEqual(errs, []);
+  const img = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-panels img`);
+  const text = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-panels`).textContent;
+  assert.match(img('today').getAttribute('src'), /captures\/today\.svg$/);
+  assert.match(text('today'), /14 columns of 56 px slots/);
+  assert.match(img('b').getAttribute('src'), /captures\/b\.svg$/, 'each option shows its own capture');
+  assert.match(text('b'), /with a details pane/);
+  assert.doesNotMatch(text('today'), /details pane/);
+  assert.equal(d.querySelector('.rk-pbody [data-k="shot"]'), null, 'image tokens are not sliders');
+  // pick option b: the feedback says what to write back, and where
+  w.ReviewKit.state.pick = 'b';
+  const fb = w.ReviewKit.feedback();
+  assert.equal(fb.apply.option, 'b');
+  const cols = fb.apply.set.find((x) => x.token === 'columns');
+  assert.equal(JSON.stringify(cols), JSON.stringify({ token: 'columns', value: '6', src: 'Assets/UI/InventoryTheme.asset#grid.columns' }));
+  assert.ok(!fb.apply.set.some((x) => x.token === 'shot'), 'captures are not written back');
+  assert.ok(!fb.apply.set.some((x) => x.token === 'gap'), 'unchanged values are left out');
+  assert.match(fb.digest, /APPLY b: .*Assets\/UI\/InventoryTheme\.asset#showDetails=true/);
+});
+
+test('particle panels from JSON: block sets carry their asset path to every value', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = spec('unreal-campfire');
+  const html = specToHtml(s, 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  assert.equal(d.querySelectorAll('.rk-frame').length, 4);
+  key(w, '1');
+  assert.ok(d.querySelectorAll('.rk-frame .rk-panels canvas').length >= 2, 'both particle panels mount');
+  w.ReviewKit.state.pick = 'a';
+  const set = w.ReviewKit.feedback().apply.set;
+  const rate = set.find((x) => x.token === 'sparks-rate');
+  assert.equal(rate.src, '/Game/FX/Campfire/DA_Campfire.Sparks.rate');
+  assert.equal(set.find((x) => x.token === 'sparks-color-end').src, '/Game/FX/Campfire/DA_Campfire.Sparks.colorEnd');
+});
+
+test('the Unreal bridge turns a pick into typed property writes (stand-in for the editor)', { skip: (() => { try { execFileSync('python3', ['--version']); return false; } catch { return 'python3 not installed'; } })() }, () => {
+  const out = execFileSync('python3', [new URL('./py/test_unreal_bridge.py', import.meta.url).pathname], { encoding: 'utf8' });
+  assert.match(out, /unreal bridge logic ok/);
+});

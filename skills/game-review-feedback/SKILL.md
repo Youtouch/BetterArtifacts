@@ -46,10 +46,16 @@ health: right next to it, or stacked above?").
 
 ## Acting on it
 
-- **Decided:** apply to the game. For Unity, map tokens and parts as in
-  [references/unity.md](references/unity.md). Keep token names as variable names in code, so the next
-  review can be generated from the game's own values.
-- **Not decided yet:** make round 2. Copy the page, `"round": 2`, same `review` id. Today stays the shipped
+- **Decided:** apply to the game.
+  - If the page's tokens had `~` paths, the feedback has an `apply` block (digest line `APPLY <option>: path=value; ...`):
+    the picked option's values that differ from Today, each with where it lives. Hand it to the engine bridge
+    (`engines/unity/Editor/ReviewKitBridge.cs` *Apply Feedback From Clipboard*, or Unreal's
+    `review_kit_bridge.apply_feedback(json)`), or set the values yourself. Tweaks the developer made to the pick
+    are already in it. See [docs/ENGINES.md](../../docs/ENGINES.md).
+  - Values without a path, layout moves and marks still need you. For Unity, map tokens and parts as in
+    [references/unity.md](references/unity.md). Keep token names as variable names in code, so the next
+    review can be generated from the game's own values.
+- **Not decided yet:** make round 2. Copy the page (or the `review.json`), `"round": 2`, same `review` id. Today stays the shipped
   state; the pick (with their values applied) becomes option `a`; add 1 or 2 new options that answer their
   marks and notes. Fewer options each round. Say what changed, so the developer doesn't have to hunt for it:
   - top level `"changes"`: two to four short sentences about the round ("You picked Snappy, so both new

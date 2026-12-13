@@ -21,6 +21,12 @@ agent: builds the page from a JSON config + templates  ─►  you: compare, twe
 | `examples/impact-fx` | A heavy sword hit: sparks, flash, ring, smoke, debris, shake, hit-stop, slow motion, damage numbers and a synthesized sound, all in sync | [Sword hit review](https://claude.ai/artifact/DPpSP5mKskD61WDfeScueo) |
 | `examples/jump-feel` | A platformer jump you can play: each option replays the same inputs in sync, then Play hands you the controls (keys or touch buttons); 18 tokens, draggable ledge | [Jump feel review](https://claude.ai/artifact/QrH6XSzZUDJ8PnJHPS5ndU) |
 | `examples/jump-feel-round2` | A sample second round on made-up feedback: changed and new options marked, old values beside each setting, hold B to see last round in place | [Jump feel round 2 sample](https://claude.ai/artifact/Qy6Zt9iYZThE8DsMFbrfEb) |
+| `examples/sprite-palette` | Pixel sprites and a palette, with readability checks: values only, blur, three kinds of color blindness, silhouettes | [Sprite palette review](https://claude.ai/artifact/1Bkxg5SN1J23qzqBEuGhNT) |
+| `examples/torch-vfx` | A wall torch from three particle layers (flame, embers, smoke), 57 values from 3 lines of config | TORCH |
+| `examples/menu-flow` | A title, settings and pause menu you click through, with entrance timing, the easing curve and UI sounds | MENU |
+| `examples/weapon-balance` | A weapon stats table: damage per second, shots and time to kill worked out from the sliders, changes against Today | BALANCE |
+| `examples/unity-inventory` | **JSON only.** Game view captures of four inventory layouts, every value bound to the Unity theme asset it came from | INVENTORY |
+| `examples/unreal-campfire` | **JSON only.** A live campfire (flame, sparks, smoke) bound to an Unreal data asset, so the pick writes straight back | CAMPFIRE |
 
 The live pages are private to the repository owner until shared.
 
@@ -37,6 +43,7 @@ The live pages are private to the repository owner until shared.
 - **Play it:** gameplay options can be played with the keyboard or on-screen buttons, not only watched.
 - **See what changed:** from round 2, changed and new options are marked, old values sit beside the new ones,
   and holding B shows last round in place. Values put back are reported to the agent.
+- **Click through and listen:** flows of screens (title, settings, pause) with their entrance timing and UI sounds, balance tables that recompute as you drag, live particle previews, and captures from the engine.
 - **Play:** one timeline for every option: play, pause, scrub, frame step, slow motion down to 1/10, loop,
   sound on/off, with the agent's key moments ("Contact") marked on it.
 - **Phone or computer:** on a phone the tools sit in a bottom bar and the panel is a sheet you pull up; drawing,
@@ -45,13 +52,32 @@ The live pages are private to the repository owner until shared.
 
 ## What the agent writes
 
-Only the proposals: a JSON config (tokens and options), one `<template>` per option with `data-part` names,
-and, for things that move or make sound, a small `ReviewKit.mount()` function. Start from `kit/starter.html`.
+Only the proposals. Often that is one small JSON file (2-3 KB):
+
+```json
+{ "review": "unreal-campfire", "title": "Campfire effect", "question": "Which campfire should the camp use?",
+  "tokens": { "flame": "particles @Flame ~/Game/FX/Campfire/DA_Campfire.Flame", "night": "color =#0d1020" },
+  "panels": [ { "particles": ["flame"], "origin": "0.5,0.85", "title": "At the camp" } ],
+  "options": [ { "id": "today", "label": "Today", "tokens": { "flame-rate": 70 } },
+               { "id": "a", "label": "Crackling", "tokens": { "flame-rate": 110, "flame-shape": "spark" } } ] }
+```
+
+A value is one line (`"gap": "px 0..40 =12 @Layout"`), a particle layer, entrance animation or UI sound is one
+line, options say only what differs from Today, and `~path` says where a value lives in the game so the
+developer's pick can be written straight back. For custom screens, write `<template>`s with `data-part` names,
+and a small `ReviewKit.mount()` for anything the built-in blocks can't draw. Start from `kit/starter.html`.
 
 ```bash
+node tools/review.mjs review.json dist/my-review                  # JSON only: checks, builds, copies captures
 node tools/check.mjs reviews/my-review/index.html              # validates, with "did you mean"
 node tools/build.mjs reviews/my-review/index.html dist/my-review  # inlines the kit, copies media
 ```
+
+### From Unity or Unreal
+
+[docs/ENGINES.md](docs/ENGINES.md): scripts for both engines export the values in question as token lines,
+capture Today and each proposal, and write the developer's pick back into the assets in one undo step
+(`engines/unity`, `engines/unreal`).
 
 Then publish `dist/my-review` as an artifact (claude-artifacts `publish_files`) and declare
 `db`, `user`, `dictation`, `sample` and `ui` capabilities. Any static host works too; without the database the
@@ -63,6 +89,7 @@ Skills, in the Agent Skills format, usable by any agent that reads `SKILL.md` fi
 
 - [`skills/game-review-page`](skills/game-review-page/SKILL.md): build and publish a review page.
   References: [format](skills/game-review-page/references/format.md), [recipes](skills/game-review-page/references/recipes.md) for UI, VFX, sound, video, images, gameplay.
+- [`skills/game-review-from-engine`](skills/game-review-from-engine/SKILL.md): the same from inside a Unity or Unreal project, from exported values to applying the pick.
 - [`skills/game-review-feedback`](skills/game-review-feedback/SKILL.md): read the feedback, decide, apply, reply.
   Reference: [Unity mapping](skills/game-review-feedback/references/unity.md).
 
@@ -74,7 +101,8 @@ Feedback format: [docs/FEEDBACK.md](docs/FEEDBACK.md).
 kit/review-kit.js     the kit: one file, no dependencies, inlined into each page by the build
 kit/starter.html      a page to copy
 examples/             complete review pages
-tools/check.mjs       validator     tools/build.mjs   builder
+tools/check.mjs       validator     tools/build.mjs   builder     tools/review.mjs   page from one JSON file
+engines/              Unity (C# editor script) and Unreal (editor Python) bridges
 skills/               agent skills
-test/                 jsdom tests: npm test (needs jsdom: npm install)
+test/                 jsdom tests: npm test (needs jsdom: npm install); test/py: the Unreal bridge against a stand-in
 ```

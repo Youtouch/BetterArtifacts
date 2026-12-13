@@ -1,7 +1,20 @@
 # Recipes
 
-Working examples live in `examples/`: `unity-hud` (UI, layout, colors) and `impact-fx` (VFX, sound, hit feel).
-Copy the closest one rather than starting from nothing.
+Working examples live in `examples/`. Copy the closest one rather than starting from nothing.
+
+**Try a built-in block before writing a mount** (format.md, "Short form"). They cost one line each and every
+value gets a slider for free:
+
+| Need | Use | Example |
+|---|---|---|
+| Fire, smoke, sparks, magic, dust, rain | `particles` block (one per layer) | `torch-vfx`, `unreal-campfire` |
+| Menu or HUD entrance timing, easing | `motion` + `curve` blocks | `menu-flow` |
+| Click, hover, confirm, pickup sounds | `sfx` block, `data-sfx` on buttons | `menu-flow` |
+| Damage, fire rate, costs, drop rates | `table` block with `=expressions` | `weapon-balance` |
+| A flow of screens (title, settings, pause) | `data-screen` and `data-go` | `menu-flow` |
+| Captures from the engine | `image` token + `{ "image": "{shot}" }` panel | `unity-inventory` |
+
+Write a mount only for what blocks can't show: a specific effect shape, real gameplay, a camera move.
 
 ## UI, HUD, menus, layout, color (no script)
 

@@ -32,15 +32,23 @@ You never build any of that UI. Spend your effort on the proposals.
    Today is always the first option, id `today`. The developer judges every proposal against it.
 3. **Make 3 proposals that differ in idea, not in shade.** Each gets a 2-3 word `label` and a `summary` that says
    the idea and why in one or two sentences. Three is the default; go to 2 or 5 only when the question calls for it.
-4. **Expose the right knobs as tokens.** 8-30 tokens, grouped (`group`) by what the developer thinks about:
-   Colors, Layout, Sparks, Feel, Sound. Every number gets `min`, `max`, `step`. Each option sets every token.
-   A token is a CSS variable `var(--name)` in templates, and `tokens['name']` in mounts.
+4. **Expose the right knobs as tokens.** 8-30 tokens, grouped by what the developer thinks about:
+   Colors, Layout, Sparks, Feel, Sound. Write each as one line: `"gap": "px 0..40 =12 @Layout"`, and add
+   `~path` when the value lives in a game asset, so the pick can be written back. A whole particle layer,
+   entrance animation or UI sound is one line (`"flame": "particles @Flame"`). Options list only what differs
+   from Today. A token is a CSS variable `var(--name)` in templates, and `tokens['name']` in mounts.
+   Format: [references/format.md](references/format.md), "Short form".
 5. **Name every piece with `data-part`.** Names are how marks and moves come back to you ("cross out [minimap]").
    Use the names from the game's code where they exist (`health-bar`, not `div3`). Nest parts for groups.
-6. **Write it from `kit/starter.html`** into `reviews/<review>/index.html` (or wherever the project keeps them).
+6. **Write it.** If panels can show it (captures, video, particles, motion, curves, sounds, tables, swatches,
+   text), write only a `review.json` and build it with `node tools/review.mjs review.json dist/<review>`: no HTML.
+   From Unity or Unreal, follow the `game-review-from-engine` skill. Otherwise write it from `kit/starter.html`
+   into `reviews/<review>/index.html` (or wherever the project keeps them).
    Recipes for UI, VFX, sound, video, gameplay and images: [references/recipes.md](references/recipes.md).
    Copy the closest example: `examples/unity-hud` (UI), `examples/impact-fx` (VFX and sound),
-   `examples/jump-feel` (playable gameplay).
+   `examples/jump-feel` (playable gameplay), `examples/torch-vfx` (particles), `examples/menu-flow` (screens,
+   animation timing, UI sounds), `examples/weapon-balance` (a stats table), `examples/sprite-palette`
+   (readability checks), `examples/unity-inventory` and `examples/unreal-campfire` (JSON only).
    Full config format: [references/format.md](references/format.md).
 7. **Check and build:**
    ```bash

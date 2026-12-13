@@ -75,8 +75,9 @@ const tryLS = (f) => { try { return f(); } catch { return null; } };
 //   "mode": "slide|fade|pop =fade"          a choice
 //   "labels": "bool =true", "title": "text =Play"
 //   "spark": "particles @Sparks"            expands to spark-rate, spark-speed, ... (see BLOCK_TOKENS)
+//   "rate": "0..400 =40 ~Assets/FX/Torch.asset#flame.rate"   ~ says where the value lives in the game, for writing it back
 const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', '%': '%', hz: 'Hz', x: '×', db: 'dB' };
-const TYPE_WORDS = ['color', 'bool', 'text', 'number', 'select'];
+const TYPE_WORDS = ['color', 'bool', 'text', 'number', 'select', 'image'];
 const BLOCK_TOKENS = {
   particles: {
     rate: '0..400 =40 :Per second', burst: '0..400 =0 :Burst at start', life: 's 0.05..5/0.05 =1.2 :Lifetime',
@@ -100,13 +101,15 @@ const BLOCK_TOKENS = {
 const hum = (k) => k.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 function parseSpec(spec) {
   if (spec && typeof spec === 'object') return { ...spec };
-  let s = String(spec ?? '').trim(), label = '';
+  let src = '';
+  let s = String(spec ?? '').replace(/(^|\s)~(\S+)/, (m, a, path) => { src = path; return a; }).trim(), label = '';
   const li = s.startsWith(':') ? 0 : s.indexOf(' :');
   if (li >= 0) { label = s.slice(li + (s.startsWith(':') ? 1 : 2)).trim(); s = s.slice(0, li).trim(); }
   const d = {}; let def;
   for (const w of s.split(/\s+/).filter(Boolean)) {
     const lw = w.toLowerCase();
     if (w.startsWith('@')) d.group = w.slice(1).replace(/_/g, ' ');
+
     else if (w.startsWith('=')) def = w.slice(1);
     else if (/^-?[\d.]+\.\.-?[\d.]+(\/[\d.]+)?$/.test(w)) {
       const [range, step] = w.split('/'); const [a, b] = range.split('..');
@@ -116,8 +119,9 @@ function parseSpec(spec) {
     else if (lw in UNIT_WORDS) { d.type = lw === 'px' ? 'px' : 'number'; if (lw !== 'px') d.unit = UNIT_WORDS[lw]; }
   }
   if (label) d.label = label;
+  if (src) d.src = src;
   if (!d.type) d.type = d.min != null ? 'number' : /^#/.test(def || '') ? 'color' : /^(true|false)$/.test(def || '') ? 'bool' : 'text';
-  if (def !== undefined) d.default = d.type === 'number' || d.type === 'px' ? +def : d.type === 'bool' ? def === 'true' : def.replace(/_/g, ' ');
+  if (def !== undefined) d.default = d.type === 'number' || d.type === 'px' ? +def : d.type === 'bool' ? def === 'true' : d.type === 'image' ? def : def.replace(/_/g, ' ');
   if (d.type === 'select' && d.default === undefined) d.default = d.options[0];
   if ((d.type === 'number' || d.type === 'px') && d.default === undefined) d.default = d.min ?? 0;
   if ((d.type === 'number' || d.type === 'px') && d.step == null && d.min != null) {
@@ -137,6 +141,7 @@ function normalizeTokens(raw) {
       for (const [sub, sspec] of Object.entries(BLOCK_TOKENS[first])) {
         const d = parseSpec(sspec);
         d.group = group; d.label = d.label || hum(sub);
+        if (extra.src) d.src = `${extra.src}.${sub.replace(/-(\w)/g, (m, c) => c.toUpperCase())}`; // ~Assets/FX/Torch.asset#flame → #flame.sizeEnd
         if (sub in defaults) d.default = defaults[sub];
         out[`${k}-${sub}`] = d;
       }
@@ -148,18 +153,51 @@ function normalizeTokens(raw) {
 // and min max round floor ceil abs sqrt pow clamp lerp. Anything else is refused.
 const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil, abs: Math.abs, sqrt: Math.sqrt, pow: Math.pow,
   clamp: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => a + (b - a) * t, fixed: (v, n) => Number(v).toFixed(n ?? 1) };
+// Panels: a whole page from config, with no HTML. Each panel is one object; the kit lays them out in a grid.
+//   { "image": "{shot}" }  { "video": "clip.mp4" }  { "particles": ["smoke", "flame"], "origin": "0.5,0.9" }
+//   { "motion": "enter", "items": ["Play", "Settings"] }  { "curve": "enter" }  { "sfx": ["hover", "confirm"] }
+//   { "table": "weapons" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
+// Any panel can add "title", "part" (its name in feedback), "span" (columns), "rows", "bg", "color", "size", "show" (an expression).
+const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+function panelsHtml(c) {
+  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'text', 'swatches', 'html'];
+  const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
+  const used = new Set();
+  const cells = c.panels.map((p, i) => {
+    const kind = kinds.find((k) => k in p) || 'html';
+    let part = String(p.part || p.title || (kind === 'html' ? 'panel' : `${kind}-${pList(p[kind])[0] ?? i + 1}`)).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '');
+    while (used.has(part)) part += '-' + (i + 1);
+    used.add(part);
+    const st = [p.span && `grid-column:span ${p.span}`, p.rows && `grid-row:span ${p.rows}`, p.bg && `background:${p.bg}`, p.color && `color:${p.color}`, p.size && `font-size:${p.size}px`].filter(Boolean).join(';');
+    let body = '';
+    if (kind === 'image') body = `<img class="rk-p-img" data-src="${pAttr(p.image)}" alt="" style="object-fit:${p.fit === 'cover' ? 'cover' : 'contain'}">`;
+    else if (kind === 'video') body = `<video class="rk-p-img" data-src="${pAttr(p.video)}" muted playsinline loop autoplay></video>`;
+    else if (kind === 'particles') body = pList(p.particles).map((u) => `<div class="rk-p-fill" data-block="particles" data-use="${pAttr(u)}" data-origin="${pAttr(p.origin || '0.5,0.5')}"></div>`).join('');
+    else if (kind === 'motion') body = `<div class="rk-p-list" data-block="motion" data-use="${pAttr(p.motion)}">${pList(p.items || ['One', 'Two', 'Three']).map((t) => `<div class="rk-p-item" data-motion>${pAttr(t)}</div>`).join('')}</div>`;
+    else if (kind === 'curve') body = `<div class="rk-p-fill" data-block="curve" data-use="${pAttr(p.curve)}"></div>`;
+    else if (kind === 'sfx') body = `<div class="rk-p-row">${pList(p.sfx).map((u) => `<div data-block="sfx" data-use="${pAttr(u)}"></div>`).join('')}</div>`;
+    else if (kind === 'table') body = `<div data-block="table" data-table="${pAttr(p.table)}"></div>`;
+    else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
+    else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(k)}</b></div>`).join('')}</div>`;
+    else body = String(p.html || '');
+    return `<section class="rk-p rk-p-${kind}" data-part="${part}"${st ? ` style="${pAttr(st)}"` : ''}${p.show ? ` data-show="${pAttr(p.show)}"` : ''}>${p.title ? `<h3>${pAttr(p.title)}</h3>` : ''}<div class="rk-p-body">${body}</div></section>`;
+  });
+  return `<div class="rk-panels" data-part="page" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${cells.join('')}</div>`;
+}
 const exprCache = new Map();
 function compileExpr(src, names) {
   const key = src + '\u0000' + names.join(',');
   if (exprCache.has(key)) return exprCache.get(key);
-  let js = String(src);
-  const vars = [];
+  // token names become $v["name"], outside quoted text only ("{details ? ', with details' : ''}")
+  const parts = String(src).split(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/);
   // longest names first so "fire-rate" wins over "fire"
   for (const n of [...names].sort((a, b) => b.length - a.length)) {
     const re = new RegExp(`(?<![\\w$-])${n.replace(/[-]/g, '\\-')}(?![\\w$-])`, 'g');
-    if (re.test(js)) { vars.push(n); js = js.replace(re, `$v[${JSON.stringify(n)}]`); }
+    for (let i = 0; i < parts.length; i += 2) parts[i] = parts[i].replace(re, `$v[${JSON.stringify(n)}]`);
   }
-  const bare = js.replace(/\$v\["[^"]*"\]/g, '').replace(/"[^"]*"|'[^']*'/g, '');
+  const js = parts.join('');
+  const bare = parts.filter((_, i) => i % 2 === 0).join(' ').replace(/\$v\["[^"]*"\]/g, '');
   const idents = bare.match(/[A-Za-z_][\w]*/g) || [];
   let fn;
   if (/[;{}\[\]`\\]|=>|\bnew\b|(^|[^=!<>])=($|[^=])/.test(bare) || idents.some((w) => !(w in EXPR_FNS) && w !== 'true' && w !== 'false')) fn = () => NaN;
@@ -513,6 +551,14 @@ function loadConfig() {
     o.tokens = { ...(from || {}), ...(o.tokens || {}) };
     resolved[String(o.id)] = o.tokens;
   });
+  // No HTML at all: "panels" builds the page's one template.
+  if (Array.isArray(c.panels) && c.panels.length && !document.querySelector('template[data-template="panels"]')) {
+    const t = document.createElement('template');
+    t.dataset.template = 'panels';
+    t.innerHTML = panelsHtml(c);
+    document.body.append(t);
+    c.template = c.template || 'panels';
+  }
   // One template can serve every option: an option with no template of its own uses the first one on the page.
   const first = document.querySelector('template[data-template]');
   for (const o of c.options) if (!o.template && !o.media && !findTemplate(String(o.id)) && first) o.template = c.template || first.dataset.template;
@@ -895,6 +941,7 @@ function tokenCss(d, v) {
   if (d.type === 'px') return v + 'px';
   if (d.type === 'bool') return v ? '1' : '0';
   if (d.type === 'text') return JSON.stringify(String(v));
+  if (d.type === 'image') return `url(${JSON.stringify(String(v))})`;
   if (d.unit && /^(ms|s|deg|%)$/.test(d.unit)) return v + d.unit; // so var(--fade) works in transition-duration, rotate()...
   return String(v);
 }
@@ -905,6 +952,7 @@ function applyTokens(sc, o) {
   const env = o.tokens;
   for (const el of $$('[data-text]', sc)) el.textContent = fillText(el.dataset.text, env);
   for (const el of $$('[data-show]', sc)) el.classList.toggle('rk-off', !evalExpr(el.dataset.show, env));
+  for (const el of $$('[data-src]', sc)) { const u = fillText(el.dataset.src, env); if (el.getAttribute('src') !== u) el.setAttribute('src', u); }
   for (const el of $$('[data-style]', sc)) for (const decl of el.dataset.style.split(';')) {
     const i = decl.indexOf(':');
     if (i > 0) el.style.setProperty(decl.slice(0, i).trim(), fillText(decl.slice(i + 1).trim(), env));
@@ -1663,7 +1711,7 @@ function renderPanel() {
 
 function tweakPanel(o) {
   const groups = {};
-  for (const [k, d] of tokDefs()) (groups[d.group] ||= []).push([k, d]);
+  for (const [k, d] of tokDefs()) if (d.type !== 'image') (groups[d.group] ||= []).push([k, d]);
   let html = `<div class="rk-sec rk-about"><h3>${esc(o.label)}${o.from ? ` <small>from ${esc(opt(o.from)?.label || o.from)}</small>` : ''}</h3>`;
   if (o.mine) html += `<label class="rk-row"><span>Name</span><input data-act-input="rename" value="${esc(o.label)}" maxlength="40"></label>`;
   if (o.summary) html += `<p>${esc(o.summary)}</p>`;
@@ -2306,6 +2354,13 @@ function feedback(status) {
     kit: 'betterartifacts/review-kit@' + VERSION, review: cfg.review, round: cfg.round, title: cfg.title, question: cfg.question || '',
     status, updatedAt: new Date().toISOString(), stage: [W, H], pick: S.pick, overall: S.overall, options,
   };
+  // What to write back into the game: the picked option's values that differ from the first option, with where each lives.
+  const po = S.pick && opt(S.pick);
+  if (po) {
+    const set = tokDefs().filter(([k, d]) => d.type !== 'image' && !same(po.tokens[k], baseline().tokens[k]))
+      .map(([k, d]) => ({ token: k, value: String(po.tokens[k]), ...(d.src ? { src: d.src } : {}) }));
+    if (set.length || Object.keys(po.layout || {}).length) doc.apply = { option: po.id, set };
+  }
   doc.digest = digest(doc);
   doc.state = snapshot();
   return doc;
@@ -2334,6 +2389,7 @@ function digest(doc) {
       L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}`);
     }
   }
+  if (doc.apply?.set.length) L.push(`APPLY ${doc.apply.option}: ${doc.apply.set.map((x) => `${x.src || x.token}=${x.value}`).join('; ')}`);
   if (L.length <= 2) L.push('(no feedback yet)');
   return L.join('\n');
 }
@@ -2379,6 +2435,22 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-changes li{line-height:1.4}
 .rk-since{border-left:3px solid var(--rk-acc);padding-left:10px}
 .rk-off{display:none!important}
+.rk-panels{position:absolute;inset:0;display:grid;gap:16px;padding:20px;grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
+.rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:12px;background:#ffffff0a;overflow:hidden}
+.rk-p h3{margin:0;padding:10px 14px 0;font-size:14px;font-weight:600;opacity:.75}
+.rk-p-body{position:relative;flex:1;min-height:0;padding:10px 14px}
+.rk-p-image .rk-p-body,.rk-p-video .rk-p-body,.rk-p-particles .rk-p-body{padding:0}
+.rk-p-img{width:100%;height:100%;display:block}
+.rk-p-fill{position:absolute;inset:0}
+.rk-p-curve .rk-p-fill{inset:10px 14px}
+.rk-p-list{display:flex;flex-direction:column;gap:8px}
+.rk-p-item{padding:8px 12px;border-radius:8px;background:#ffffff14}
+.rk-p-row{display:flex;flex-wrap:wrap;gap:10px;height:100%}
+.rk-p-row>[data-block=sfx]{flex:1 1 140px;min-height:80px}
+.rk-p-text{margin:0;font-size:1.4em;font-weight:600}
+.rk-p-sw{display:flex;flex-direction:column;gap:6px;width:96px;font-size:12px}
+.rk-p-sw i{display:block;height:64px;border-radius:10px;border:1px solid #fff3}
+
 .rk-screens{display:flex;gap:4px;align-items:center;padding:6px 10px;overflow-x:auto;border-bottom:1px solid var(--rk-line);background:var(--rk-panel);font-size:13px}
 .rk-screens[hidden]{display:none}
 .rk-screens span{color:var(--rk-mute);margin-right:4px}

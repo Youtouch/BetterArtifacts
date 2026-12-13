@@ -27,7 +27,7 @@ go back the same way.
 
 | Example | Shows | Live page |
 |---|---|---|
-| `examples/unity-hud` | A Unity combat HUD: layout and colors, 13 tokens, 14 named parts. Try overlay (L) with Differences to see exactly what moved | [Combat HUD review](https://claude.ai/artifact/MD1p4wydSXgjbXTWEgxX6i) |
+| `examples/unity-hud` | A Unity combat HUD: layout and colors, 13 tokens, 14 named parts, each with the prefab it lives in. Try overlay (L) with Differences to see exactly what moved | [Combat HUD review](https://claude.ai/artifact/MD1p4wydSXgjbXTWEgxX6i) |
 | `examples/impact-fx` | A heavy sword hit: sparks, flash, ring, smoke, debris, shake, hit-stop, slow motion, damage numbers and a synthesized sound, all in sync | [Sword hit review](https://claude.ai/artifact/DPpSP5mKskD61WDfeScueo) |
 | `examples/jump-feel` | A platformer jump you can play: each option replays the same inputs in sync, then Play hands you the controls (keys or touch buttons); a mark after playing keeps your input, and Replay runs it on all four options; 18 tokens, draggable ledge | [Jump feel review](https://claude.ai/artifact/QrH6XSzZUDJ8PnJHPS5ndU) |
 | `examples/jump-feel-round2` | A sample second round on made-up feedback: changed and new options marked, old values beside each setting, hold B to see last round in place | [Jump feel round 2 sample](https://claude.ai/artifact/Qy6Zt9iYZThE8DsMFbrfEb) |
@@ -61,6 +61,8 @@ nothing.
 - **Tweak:** a control for every token, grouped; a dropper to take any color from the picture; "use Sound from Arcane"; "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant".
 - **Judge blind:** with `"blind": true` names and order stay hidden until the pick, for feel and sound.
 - **Move:** drag, scale, hide, reorder any named part of the screen; nudge buttons for touch.
+- **Know where it lives:** each part can say where it is in the game (a prefab, a node, a source file). The page
+  shows it under your marks and the selected part, and the agent gets a `WHERE` line, so it opens the right file.
 - **Hear back:** the agent's replies show under each mark and on each option, so the conversation stays on the picture.
 - **Draw:** pin, pen, circle, arrow, cross, in four meanings (dislike, change, like, idea), each with a label and,
   for anything animated, the moment in the loop.

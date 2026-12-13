@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.17.0';
+const VERSION = '0.18.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -1802,6 +1802,9 @@ function addMark(o, st, m, e) {
   if (S.screens.length > 1) m.screen = S.screen;
   const play = recFor(o.id);
   if (play) m.play = play;
+  const ax = m.x ?? m.x1 ?? m.pts?.[0]?.[0], ay = m.y ?? m.y1 ?? m.pts?.[0]?.[1], sc = $('.rk-screen', st);
+  const hit = sc && ax != null ? partAt(partsIn(sc), m.w ? ax + m.w / 2 : ax, m.h ? ay + m.h / 2 : ay) : null;
+  if (hit) m.part = hit.name;
   S.marks.push(m);
   drawMarks(st);
   renderPanel();
@@ -2167,7 +2170,8 @@ function tweakPanel(o) {
     if (!sel) html += `<p class="rk-hint">${coarse() ? 'Pick the move tool, then drag any outlined part, or tap it and use the arrows here.' : 'Pick the move tool (V), then drag any outlined part. Shift locks the direction, arrow keys nudge.'}</p>`;
     else {
       const L = o.layout[sel] || {};
-      html += `<p class="rk-selname">${esc(parts.find((p) => p.name === sel)?.label || sel)} <small class="rk-hint">click again to select its group</small></p>
+      const selSrc = parts.find((p) => p.name === sel)?.src;
+      html += `<p class="rk-selname">${esc(parts.find((p) => p.name === sel)?.label || sel)} <small class="rk-hint">click again to select its group</small></p>${selSrc ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(selSrc)}</code></p>` : ''}
       <div class="rk-nudge" role="group" aria-label="Nudge">
         <button class="rk-icon" data-nudge="0,-1" aria-label="Up">↑</button>
         <button class="rk-icon" data-nudge="-1,0" aria-label="Left">←</button>
@@ -2246,7 +2250,7 @@ function feedbackPanel(o) {
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}<span>${esc(playLine(m.play, 4))}</span></p>` : ''}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}<span>${esc(playLine(m.play, 4))}</span></p>` : ''}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div></div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>
@@ -2333,7 +2337,15 @@ function historyPanel() {
 
 function templateParts(o) {
   const t = findTemplate(o.template);
-  return t ? $$('[data-part]', t.content).map((el) => ({ name: el.dataset.part, label: el.dataset.label || '' })) : [];
+  return t ? $$('[data-part]', t.content).map((el) => ({ name: el.dataset.part, label: el.dataset.label || '', src: partSrc(o, el.dataset.part) })) : [];
+}
+// Where a part lives in the game or the code: data-src="Assets/UI/HUD.prefab#Canvas/Health" on the part in the
+// option's template, else "where": { "health": "..." } in the config. Shown on the page, written into the feedback.
+function partSrc(o, name) {
+  if (!name) return '';
+  const t = o && findTemplate(o.template), el = t && t.content.querySelector(`[data-part="${cssEsc(name)}"][data-src]`);
+  const s = el?.dataset.src || (cfg.where && typeof cfg.where === 'object' ? cfg.where[name] : '');
+  return typeof s === 'string' ? s.slice(0, 300) : '';
 }
 function isEdited(o) {
   return Object.keys(o.layout || {}).length > 0 || tokDefs().some(([k]) => !same(o.tokens[k], o.base[k]));
@@ -3141,6 +3153,9 @@ function optionFeedback(o) {
   if (Object.keys(layout).length) f.layout = layout;
   if (marks.length) f.marks = marks;
   if (o.mine) f.values = { ...o.tokens };
+  const named = new Set([...Object.keys(layout), ...marks.flatMap((m) => [...m.on, m.to?.part].filter(Boolean))]);
+  const where = Object.fromEntries([...named].map((p) => [p, partSrc(o, p)]).filter(([, s]) => s));
+  if (Object.keys(where).length) f.where = where;
   return f;
 }
 function feedback(status) {
@@ -3201,6 +3216,9 @@ function digest(doc) {
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
     }
   }
+  const where = {};
+  for (const f of Object.values(doc.options)) Object.assign(where, f.where || {});
+  if (Object.keys(where).length) L.push(`WHERE ${Object.entries(where).map(([p, s]) => `${p}=${s}`).join('; ')}`);
   if (doc.apply?.set.length) L.push(`APPLY ${doc.apply.option}: ${applyLine(doc.apply.set)}`);
   if (L.length <= 2) L.push('(no feedback yet)');
   return L.join('\n');
@@ -3475,6 +3493,7 @@ label.rk-row{grid-template-columns:96px minmax(0,1fr) auto}
 .rk-mic.rk-live{color:#fff;background:#d93025}
 .rk-marklist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
 .rk-marklist li{display:grid;grid-template-columns:10px 16px 64px minmax(0,1fr) 22px;gap:6px;align-items:center;font-size:12px}
+.rk-where{grid-column:2/-1;margin:2px 0 0;display:flex;gap:6px;align-items:center;color:var(--rk-mute);font-size:12px}.rk-where .rk-i{width:13px;height:13px}.rk-where code{overflow-wrap:anywhere;font:12px/1.3 ui-monospace,Menlo,Consolas,monospace}
 .rk-played{grid-column:2/-1;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--rk-mute);font-size:12px}
 .rk-marklist i{width:10px;height:10px;border-radius:50%}
 .rk-marklist input{font-size:13px!important;padding:4px 6px!important}

@@ -1520,3 +1520,25 @@ test('overlay view and onion skin: one option seen through another, and a trail 
   assert.ok(d.querySelector('.rk-onion').hidden);
   assert.deepEqual(errs, []);
 });
+
+test('part links: a part says where it lives in the game, on the page and in the feedback', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  assert.deepEqual(check(example.replace('"chat":     "Assets/Scripts/UI/ChatLog.cs"', '"chats": "x"')).warns.filter((x) => x.startsWith('where')), ['where.chats: no data-part="chats" in any template (did you mean "chat"?)']);
+  const { w, d, errs } = await load(example, (win) => {
+    const zero = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 };
+    win.Element.prototype.getBoundingClientRect = function () {
+      return this.dataset?.part === 'health' ? { ...zero, left: 100, top: 100, width: 300, height: 40, right: 400, bottom: 140 } : zero;
+    };
+  });
+  const st = d.querySelector('.rk-frame[data-opt="a"] .rk-stage'), s = +st.dataset.scale || 1;
+  key(w, 'p');
+  const svg = d.querySelector('.rk-frame[data-opt="a"] .rk-marks');
+  ptr(w, svg, 'pointerdown', 150 * s, 120 * s); ptr(w, svg, 'pointerup', 150 * s, 120 * s);
+  key(w, 'Escape');
+  assert.equal(w.ReviewKit.state.marks[0].part, 'health');
+  const f = w.ReviewKit.feedback();
+  assert.deepEqual(JSON.parse(JSON.stringify(f.options.a.where)), { health: 'Assets/UI/HUD/CombatHUD.prefab#Canvas/Vitals/HealthBar' });
+  assert.match(f.digest, /\nWHERE health=Assets\/UI\/HUD\/CombatHUD\.prefab#Canvas\/Vitals\/HealthBar/);
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-marklist .rk-where').textContent, /CombatHUD\.prefab#Canvas\/Vitals\/HealthBar/);
+  assert.deepEqual(errs, []);
+});

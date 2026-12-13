@@ -35,6 +35,14 @@ export function check(html) {
     const dup = parts.filter((p, i) => parts.indexOf(p) !== i);
     if (dup.length) errors.push(`template "${id}" repeats data-part ${[...new Set(dup)].join(', ')}`);
   }
+  if (cfg.where != null) {
+    const all = new Set(Object.values(templates).flat());
+    if (typeof cfg.where !== 'object' || Array.isArray(cfg.where)) errors.push('where: give an object, { "part": "where it lives in the game" }');
+    else for (const [p, s] of Object.entries(cfg.where)) {
+      if (typeof s !== 'string' || !s.trim()) errors.push(`where.${p}: give the place as text, like a prefab path or a source file`);
+      else if (all.size && !all.has(p)) warns.push(`where.${p}: no data-part="${p}" in any template${near(p, [...all])}`);
+    }
+  }
   let tokens, uses;
   try { ({ tokens, uses } = normalizeTokens(cfg.tokens || {})); } catch (e) { errors.push('tokens: ' + e.message); tokens = {}; uses = {}; }
   const types = ['color', 'number', 'px', 'select', 'bool', 'text', 'image'];

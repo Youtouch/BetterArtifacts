@@ -84,6 +84,21 @@
   "title": "Combat HUD rework",
   "question": "How should the combat HUD be organized, and which color scheme fits the game?",
   "stage": { "width": 1920, "height": 1080, "backdrop": "scene" },
+  "where": {
+    "vitals":   "Assets/UI/HUD/CombatHUD.prefab#Canvas/Vitals",
+    "portrait": "Assets/UI/HUD/CombatHUD.prefab#Canvas/Vitals/Portrait",
+    "health":   "Assets/UI/HUD/CombatHUD.prefab#Canvas/Vitals/HealthBar",
+    "stamina":  "Assets/UI/HUD/CombatHUD.prefab#Canvas/Vitals/StaminaBar",
+    "buffs":    "Assets/UI/HUD/CombatHUD.prefab#Canvas/Vitals/Buffs",
+    "currency": "Assets/UI/HUD/CombatHUD.prefab#Canvas/Currency",
+    "target":   "Assets/UI/HUD/EnemyFrame.prefab",
+    "minimap":  "Assets/UI/HUD/Minimap.prefab",
+    "quest":    "Assets/UI/HUD/QuestTracker.prefab",
+    "chat":     "Assets/Scripts/UI/ChatLog.cs",
+    "hotbar":   "Assets/UI/HUD/AbilityBar.prefab",
+    "potions":  "Assets/UI/HUD/AbilityBar.prefab#Potions",
+    "xp":       "Assets/UI/HUD/CombatHUD.prefab#Canvas/XPBar"
+  },
   "tokens": {
     "accent":   { "type": "color", "label": "Accent", "group": "Colors" },
     "panel":    { "type": "color", "label": "Panels", "alpha": true, "group": "Colors", "hint": "Background of HUD panels and slots" },

@@ -20,7 +20,7 @@ const TRY = {
   'team-review': ['Several reviewers', 'Three colleagues already reviewed this boss bar. Open Feedback: their picks, stars, notes and marks (in their initials) sit beside yours, with the votes counted. The three files and what the merge command made of them are under Files.'],
   'boss-bar-rounds': ['Round 3: closed notes and the decision log', 'Open Feedback: last round\'s notes come back as a checklist, each closed by the agent (done, a question for you, won\'t do), and shown where they were made. Say Agreed or Not yet. The History tab is the log of every round.'],
   'jump-feel': ['Play it, record your play, onion skin', 'Press Play on an option and use the arrows and Space. Then drop a pin: it keeps your last seconds of input, and Replay your input runs it on all four options at once. Press N for an onion-skin trail of the jump arc.'],
-  'unity-hud': ['Overlay and differences', 'Press L for the overlay view, drag the slider, then press Differences: everything that moved or changed color lights up, the rest goes black.'],
+  'unity-hud': ['Overlay, differences, where parts live', 'Press L for the overlay view, drag the slider, then press Differences: everything that moved or changed color lights up, the rest goes black. Pin a note on a part: the page shows which prefab it lives in.'],
   'dash-clips': ['Recorded clips', 'Four recorded dashes in sync, with the press marked on the timeline. Step frames, slow to 1/10, and press N for an onion-skin trail.'],
   'torch-vfx': ['Particles', 'A wall torch from three particle layers. Tweak any of 57 values; press N to see the ember paths as a trail.'],
 };

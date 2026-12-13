@@ -5,9 +5,9 @@ and how the feedback comes back.
 
 | Pipeline | The page lives | Feedback comes back | Agent's replies |
 |---|---|---|---|
-| **local** (default) | in a folder on the developer's computer | Send copies it; the developer pastes it to the agent | in chat |
+| **local** (default) | in a folder on the developer's computer | Send copies it and saves a file | in chat, or a reply file they open |
 | **claude** | a claude.ai artifact | saved in the artifact's database | on the page |
-| **host** | any static web host | Send copies it; the developer pastes it to the agent | in chat |
+| **host** | any static web host, a pod, a shared drive | Send copies it and saves a file | in chat, or a reply file they open |
 
 **Which one:** the one the developer or the project's instructions name. If none is named, use **local**.
 Never publish or upload a page under **local**, and ask before the first upload to a host: the page can contain
@@ -20,7 +20,10 @@ game captures and values.
    node <kit>/tools/review.mjs review.json <out>      # or: node <kit>/tools/build.mjs page.html <out>
    ```
 2. Give the developer the full path to `<out>/index.html`. They open it in a browser; nothing has to run.
-3. They press **Send**, which copies the feedback, and paste it to you. It starts `REVIEW <id> r<n>:`.
+3. They press **Send**, which copies the feedback and saves it as a file (`<review>-r<n>-<name>.feedback.json`,
+   usually in Downloads). They paste the text to you (it starts `REVIEW <id> r<n>:`) or give you the file.
+4. To answer on the page, write your reply as a file (format in [FEEDBACK.md](FEEDBACK.md#with-no-database-the-reply-as-a-file))
+   and give it to them; **Open file** shows it under their marks.
 
 The page keeps their draft in the browser, so closing the tab loses nothing.
 

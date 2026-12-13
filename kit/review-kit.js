@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.12.0';
+const VERSION = '0.13.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -710,6 +710,8 @@ const ICONS = {
   grid: 'M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z',
   plus: 'M12 5v14M5 12h14',
   spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
+  save: 'M12 3v12M7 10l5 5 5-5M4 19h16',
+  open: 'M3 6h6l2 2h10v11H3zM12 17v-6M9 14l3-3 3 3',
 };
 const ico = (n) => `<svg class="rk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 const MARK_COLORS = [
@@ -799,11 +801,15 @@ function boot() {
   renderAll();
   bindKeys();
   coach();
+  const ar = tryLS(() => JSON.parse(localStorage.getItem(KEY + ':agent')));
+  if (ar) { showAgent(ar); showBanner(ar); }
   connect();
   RK.state = S;
   RK.digest = () => digest();
   RK.feedback = () => feedback('draft');
   RK.agentReply = (m) => showAgent(m || {}); // preview what agent/<review> would show, without a database
+  RK.open = (doc) => { const said = openDoc(typeof doc === 'string' ? JSON.parse(doc) : doc); renderAll(); return said; }; // what Open file does
+  RK.saveFile = () => saveFile();
 }
 
 function fatal(msg) {
@@ -959,6 +965,7 @@ function buildShell() {
       <button data-act="backdrop" title="Put your own screenshot behind the options" aria-label="Backdrop image">${ico('image')}</button>
       <button data-act="check" title="Check readability: values, blur, color blindness (C)" aria-label="Readability checks">${ico('check')}</button>
       <input type="file" accept="image/*,video/*" hidden class="rk-file">
+      <input type="file" accept="application/json,.json" multiple hidden class="rk-jsonfile">
     </div>
     <main class="rk-main">
       <nav class="rk-screens" hidden></nav>
@@ -1007,6 +1014,16 @@ function buildShell() {
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
     scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help', root),
     coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
+    jsonfile: $('.rk-jsonfile', root),
+  });
+  els.jsonfile.addEventListener('change', () => { openFiles([...els.jsonfile.files]); els.jsonfile.value = ''; });
+  // Drop feedback or reply files anywhere on the page to open them.
+  root.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+  root.addEventListener('drop', (e) => {
+    const fs = [...(e.dataTransfer?.files || [])].filter((f) => /json/.test(f.type) || /\.json$/i.test(f.name));
+    if (!fs.length) return;
+    e.preventDefault();
+    openFiles(fs);
   });
   els.title.textContent = cfg.title;
   els.q.textContent = cfg.question || '';
@@ -2129,8 +2146,10 @@ function feedbackPanel(o) {
     ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div></div>`;
-  html += `<div class="rk-sec rk-out"><div class="rk-btns"><button class="rk-btn rk-primary" data-act="send">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy">${ico('copy')}Copy feedback</button></div>
-    <p class="rk-hint">Send saves it where Claude can read it. Copy gives a short text to paste into any agent's chat.</p>
+  html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>
+    <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy">${ico('copy')}Copy feedback</button></div>
+    <div class="rk-btns"><button class="rk-btn" data-act="save-file" title="Download your feedback as a file">${ico('save')}Save file</button><button class="rk-btn" data-act="open-file" title="Open a feedback file or your agent's reply (or drop it on the page)">${ico('open')}Open file</button></div>
+    <p class="rk-hint">${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in your chat and saves the same feedback as a file.'} Open takes your saved file, a colleague's, or your agent's reply.</p>
     <details><summary>Preview what the agent gets</summary><pre class="rk-digest"></pre></details></div>`;
   queueMicrotask(() => {
     const det = $('.rk-out details', els.pbody);
@@ -2222,6 +2241,8 @@ function onPanelInput(e) {
     if (m) { m.label = t.value; redrawAll(); changed(); }
   } else if (t.dataset.actInput === 'rename') {
     o.label = t.value.trim() || o.label; renderTop(); changed();
+  } else if (t.dataset.reviewer != null) {
+    setReviewer(t.value); changed();
   }
 }
 function onPanelChange(e) {
@@ -2310,6 +2331,8 @@ function onClick(e) {
   if (['play', 'restart', 'loop', 'mute', 'speed', 'step-', 'step+'].includes(act)) return mediaAct(act);
   if (act === 'send') return send();
   if (act === 'copy') return copyDigest();
+  if (act === 'save-file') { const n = saveFile(); return toast(`Saved as ${n}`); }
+  if (act === 'open-file') return els.jsonfile.click();
   if (act === 'dup') return duplicate(o);
   if (act === 'reset-opt') { pushUndo(); o.tokens = { ...o.base }; o.layout = {}; renderAll(); changed(); return; }
   if (act === 'del-opt') { pushUndo(); S.opts = S.opts.filter((x) => x !== o); S.marks = S.marks.filter((m) => m.opt !== o.id); if (S.pick === o.id) S.pick = null; S.cur = S.opts[0].id; renderAll(); changed(); }
@@ -2467,16 +2490,19 @@ async function connect() {
       const m = snap.data();
       if (!m) return;
       showAgent(m);
-      if (!m.message) return;
-      els.banner.hidden = false;
-      els.banner.textContent = '';
-      const b = document.createElement('b'); b.textContent = 'From your agent: ';
-      const sp = document.createElement('span'); sp.textContent = String(m.message);
-      const x = document.createElement('button'); x.textContent = '×'; x.className = 'rk-x'; x.setAttribute('aria-label', 'Hide');
-      x.onclick = () => { els.banner.hidden = true; };
-      els.banner.append(b, sp, x);
+      showBanner(m);
     }, () => {});
   } catch {}
+}
+function showBanner(m) {
+  if (!m.message) return;
+  els.banner.hidden = false;
+  els.banner.textContent = '';
+  const b = document.createElement('b'); b.textContent = 'From your agent: ';
+  const sp = document.createElement('span'); sp.textContent = String(m.message);
+  const x = document.createElement('button'); x.textContent = '×'; x.className = 'rk-x'; x.setAttribute('aria-label', 'Hide');
+  x.onclick = () => { els.banner.hidden = true; };
+  els.banner.append(b, sp, x);
 }
 // The same db interface as the artifact's, over tools/serve.mjs: doc(path).get(), .set(data), .onSnapshot(cb).
 async function localDb() {
@@ -2531,8 +2557,9 @@ const docPath = () => `feedback/${cfg.review}-r${cfg.round}-${(caps.uid || 'anon
 const statePath = () => docPath().replace(/^feedback\//, 'state/');
 // What the agent reads, short things first: the digest is near the top.
 function forAgent(doc) {
-  const { kit, review, round, status, sentAt, updatedAt, pick, digest: dg, apply, overall, title, question, stage, options } = doc;
-  return { kit, review, round, status, ...(sentAt ? { sentAt } : {}), updatedAt, pick, digest: dg, ...(apply ? { apply } : {}), overall, title, question, stage, options };
+  const { kit, review, round, status, sentAt, updatedAt, reviewer, pick, digest: dg, apply, overall, title, question, stage, options, blind, ...more } = doc;
+  delete more.state;
+  return { kit, review, round, status, ...(sentAt ? { sentAt } : {}), updatedAt, ...(reviewer ? { reviewer } : {}), pick, digest: dg, ...(apply ? { apply } : {}), overall, title, question, stage, ...(blind ? { blind } : {}), ...more, options };
 }
 async function putFeedback(doc) {
   await withTimeout(caps.db.doc(docPath()).set(forAgent(doc)), 15000);
@@ -2562,7 +2589,13 @@ async function saveDb(status) {
 
 async function send() {
   if (!caps.db) {
-    await copyDigest(true);
+    // No database here (a file, a static host, a pod): the feedback leaves as text to paste and as a file.
+    const doc = feedback('sent');
+    doc.sentAt = new Date().toISOString();
+    const name = saveFile(doc);
+    const copied = await copyText(doc.digest);
+    if (copied) toast(`Feedback copied and saved as ${name}. Paste it in your chat, or give your agent the file.`, 7000);
+    else { showDigestSelected(doc.digest); toast(`Saved as ${name}. Copy was blocked: the text is selected below, press Ctrl+C or Cmd+C.`, 7000); }
     return;
   }
   els.send.disabled = true;
@@ -2585,19 +2618,84 @@ async function saveDbSent(sentAt) {
   } catch (e) { console.warn(e); return false; }
 }
 
-async function copyDigest(fromSend) {
+async function copyDigest() {
   const text = digest();
-  try {
-    await navigator.clipboard.writeText(text);
-    toast(fromSend ? 'This page cannot reach the agent here, so the feedback is copied. Paste it in your chat.' : 'Feedback copied. Paste it in any agent chat.', 6000);
-  } catch {
-    S.panel = 'feedback'; renderPanel();
-    S.digestOpen = true; renderPanel();
-    const pre = $('.rk-digest', els.pbody);
-    if (pre) pre.textContent = text;
-    if (pre) { const r = document.createRange(); r.selectNodeContents(pre); getSelection().removeAllRanges(); getSelection().addRange(r); }
-    toast('Copy was blocked. The text is selected below: press Ctrl+C or Cmd+C.', 6000);
+  if (await copyText(text)) return toast('Feedback copied. Paste it in any agent chat.', 6000);
+  showDigestSelected(text);
+  toast('Copy was blocked. The text is selected below: press Ctrl+C or Cmd+C.', 6000);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+function showDigestSelected(text) {
+  S.panel = 'feedback'; S.digestOpen = true; renderPanel();
+  const pre = $('.rk-digest', els.pbody);
+  if (!pre) return;
+  pre.textContent = text;
+  const r = document.createRange(); r.selectNodeContents(pre); getSelection().removeAllRanges(); getSelection().addRange(r);
+}
+
+/* ---------- feedback as a file: works with no server at all ---------- */
+// The reviewer's name, shared by every review page in this browser, so several reviewers' files can be told apart.
+let reviewer = null;
+const reviewerName = () => (reviewer ??= String(tryLS(() => localStorage.getItem('rk:reviewer')) || '').trim().slice(0, 40));
+const setReviewer = (n) => { reviewer = String(n).trim().slice(0, 40); tryLS(() => localStorage.setItem('rk:reviewer', reviewer)); };
+const slug = (s) => String(s).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
+const fileName = (doc) => `${cfg.review}-r${cfg.round}${doc.reviewer ? '-' + slug(doc.reviewer) : ''}.feedback.json`;
+// The file holds what the agent reads (digest first) and, last, the page's session, so Open can pick up where it stopped.
+function saveFile(doc) {
+  doc = doc || feedback(lastSent ? 'sent' : 'draft');
+  const name = fileName(doc);
+  download(name, JSON.stringify({ ...forAgent(doc), state: doc.state }, null, 1));
+  return name;
+}
+function download(name, text, type = 'application/json') {
+  const blob = URL.createObjectURL && window.Blob;
+  const url = blob ? URL.createObjectURL(new Blob([text], { type })) : `data:${type};charset=utf-8,${encodeURIComponent(text)}`;
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.hidden = true;
+  document.body.append(a);
+  try { a.click(); } catch {}
+  setTimeout(() => { a.remove(); if (blob) URL.revokeObjectURL(url); }, 1000);
+}
+// Open: a feedback file (yours: picks up where you were; someone else's: shown beside yours), or the agent's reply file.
+async function openFiles(files) {
+  const said = [];
+  for (const f of files) {
+    let doc;
+    try { doc = JSON.parse(await f.text()); } catch { said.push(`${f.name} is not a JSON file`); continue; }
+    said.push(openDoc(doc, f.name));
   }
+  renderAll();
+  if (said.length) toast(said.filter(Boolean).join(' · '), 7000);
+}
+function openDoc(doc, name = 'file') {
+  doc = doc && (doc.review || doc.options || doc.replies) ? doc : doc?.data || doc?.value || doc?.doc || doc;
+  if (!doc || typeof doc !== 'object') return `${name}: nothing to open`;
+  if (doc.review && String(doc.review) !== cfg.review) return `${name} is for review "${doc.review}", not this one`;
+  if (doc.options && typeof doc.options === 'object') {
+    const me = reviewerName(), theirs = String(doc.reviewer || '');
+    if (!theirs || !me || theirs.toLowerCase() === me.toLowerCase()) {
+      if (+doc.round !== +cfg.round) return `${name} is from round ${doc.round}; this page is round ${cfg.round}`;
+      if (!doc.state) return `${name} has no session to restore`;
+      pushUndo();
+      restore(clone(doc.state));
+      if (theirs && !me) setReviewer(theirs);
+      changed();
+      return `Your feedback from ${name} is back on the page`;
+    }
+    return addReviewer(doc, name);
+  }
+  if (doc.replies || doc.message || doc.notes) {
+    tryLS(() => localStorage.setItem(KEY + ':agent', JSON.stringify(doc)));
+    showAgent(doc); showBanner(doc);
+    return `Your agent's reply is on the page`;
+  }
+  return `${name}: not a feedback or reply file`;
+}
+// Other reviewers' feedback, opened from their files (shown in the Feedback panel; see "Several reviewers").
+function addReviewer(doc, name) {
+  return `${name} is from ${doc.reviewer}: open your own file, or use a page that shows other reviewers`;
 }
 
 /* ---------- dictation ---------- */
@@ -2762,6 +2860,7 @@ function feedback(status) {
     kit: 'betterartifacts/review-kit@' + VERSION, review: cfg.review, round: cfg.round, title: cfg.title, question: cfg.question || '',
     status, updatedAt: new Date().toISOString(), stage: [W, H], pick: S.pick, overall: S.overall, options,
   };
+  if (reviewerName()) doc.reviewer = reviewerName();
   if (cfg.blind) doc.blind = { revealed: !blinded(), pickedBlind: !!S.pick && S.blindPick === S.pick };
   // What to write back into the game: the picked option's values that differ from the first option, with where each lives.
   const po = S.pick && opt(S.pick);
@@ -2779,7 +2878,7 @@ function digest(doc) {
   doc = doc || feedback('draft');
   const L = [];
   const lab = (id) => realLabel(opt(id)) || id;
-  L.push(`REVIEW ${doc.review} r${doc.round}: ${doc.title}`);
+  L.push(`REVIEW ${doc.review} r${doc.round}: ${doc.title}${doc.reviewer ? ` (from ${doc.reviewer})` : ''}`);
   if (doc.question) L.push(`Q: ${doc.question}`);
   const rates = S.opts.filter((o) => S.ratings[o.id]).map((o) => `${o.id}=${S.ratings[o.id]}`).join(' ');
   if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);

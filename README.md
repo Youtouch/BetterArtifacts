@@ -64,7 +64,9 @@ The live pages are private to the repository owner until shared.
   sound on/off, with the agent's key moments ("Contact") marked on it.
 - **Phone or computer:** on a phone the tools sit in a bottom bar and the panel is a sheet you pull up; drawing,
   sliders and every action work by touch. The `?` button explains every tool and gesture.
-- **Send:** the feedback is saved to the page's database and shown as a digest to copy into any agent.
+- **Send:** the feedback is saved to the page's database and shown as a digest to copy into any agent. With no
+  database (opened from disk, a static host, a pod) Send also saves it as a file; **Open file** puts it back, or
+  shows the agent's reply file under your marks. Nothing needs a server.
 
 ## What the agent writes
 
@@ -101,7 +103,7 @@ capture Today and each proposal, and write the developer's pick back into the as
 (`engines/unity`, `engines/unreal`).
 
 Then show it through one of the [pipelines](docs/PIPELINES.md). By default `dist/my-review/index.html` is
-opened as a file and Send copies the feedback. Nothing is uploaded unless you choose claude.ai or a host.
+opened as a file and Send copies the feedback and saves it as a file. Nothing is uploaded unless you choose claude.ai or a host.
 
 ## What it costs an agent
 

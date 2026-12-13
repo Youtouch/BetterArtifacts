@@ -8,7 +8,9 @@ description: Read and act on the feedback a developer sent from a review page (a
 The developer's feedback reaches you one of three ways. The first two carry the same content
 (format: [docs/FEEDBACK.md](../../docs/FEEDBACK.md)).
 
-1. **Pasted digest** (the normal way for local and hosted pages). A block starting `REVIEW <id> r<n>:`. Everything you need is in it. Read it as is.
+1. **Pasted digest or the feedback file** (the normal way for local and hosted pages). A block starting `REVIEW <id> r<n>:`,
+   or a file `<review>-r<n>[-<name>].feedback.json` (usually in their Downloads): read its `digest` first, the rest only
+   when needed, and skip its last field, `state` (the page's own session). Everything you need is in either.
 2. **The page's database.** With the claude-artifacts tools:
    - `db_list` on the artifact's slug, collection `feedback`. Docs are named `<review>-r<round>-<user>`.
      Skip the `state` collection: it is the page's own session, not feedback.
@@ -80,7 +82,8 @@ health: right next to it, or stacked above?").
   With a `review.json` and the feedback as a file, `node tools/review.mjs next review.json feedback.json [--applied]`
   does the copying: it keeps the old round as `review.r1.json`, folds their tweaks in, writes `reply.r1.json` with a
   slot per mark, and the build works out `was` and `new` itself, so you write only the new ideas and `changes`.
-- **Local or hosted page:** answer in chat only. **claude.ai page: reply on the page** so the developer sees you got it: `db_write` op `set` (or `merge` with `ifVersion`
+- **Local or hosted page:** answer in chat. To answer on the page too, fill `reply.r<n>.json` (below, with
+  `"review"`) and tell them to open it with **Open file** on the page. **claude.ai page: reply on the page** so the developer sees you got it: `db_write` op `set` (or `merge` with `ifVersion`
   if it exists) on `agent/<review>`:
   ```json
   { "round": 1,

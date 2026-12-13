@@ -297,7 +297,7 @@ export function nextRound(spec, fb, applied = false) {
     todo.unshift(`option ${picked.id} now equals Today: give it a new idea, or remove it`);
   }
   next.changes = changes;
-  const reply = { round: round - 1, message: '', replies: {}, notes: {} };
+  const reply = { review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
   for (const [id, f] of Object.entries(fb.options || {})) for (const m of f.marks || []) reply.replies[`${id}#${m.n}`] = '';
   return { spec: next, reply, todo };
 }

@@ -1,46 +1,36 @@
-# Builds the examples gallery (node tools/site.mjs) and publishes it with GitHub Pages.
-# It does nothing until Pages is turned on for this repository with "GitHub Actions" as its source:
-# the check step looks first and skips the upload while Pages is off.
+# Builds the examples gallery (node tools/site.mjs) on every push to main and keeps it on the gh-pages branch.
+# The branch is ready to share at any time: turn on GitHub Pages with Settings > Pages > Source: Deploy from a branch,
+# Branch: gh-pages, folder / (root), and the gallery is live at https://<owner>.github.io/<repo>/ within a minute or two.
+# Until then nothing is published, and anyone can still download the branch as a zip and open index.html from disk.
 name: Examples site
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 concurrency:
-  group: pages
+  group: examples-site
   cancel-in-progress: true
 jobs:
   site:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Is Pages on?
-        id: pages
+      - name: Build the gallery
+        run: node tools/site.mjs site
+      - name: Put it on the gh-pages branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh api "repos/${{ github.repository }}/pages" --jq .build_type > build_type.txt 2>/dev/null && grep -q workflow build_type.txt; then
-            echo "on=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "on=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GitHub Pages is off (or not set to GitHub Actions), so the site was built but not published."
-          fi
-      - name: Build the gallery
-        run: node tools/site.mjs site
-      - if: steps.pages.outputs.on == 'true'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - if: steps.pages.outputs.on == 'true'
-        id: deploy
-        uses: actions/deploy-pages@v4
+          cd site
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Examples gallery built from ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          echo "::notice::Gallery is on the gh-pages branch. To share it, turn on Pages: Settings > Pages > Deploy from a branch > gh-pages."

@@ -19,7 +19,9 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 | `review` | Stable id for this question, like `combat-hud`. Letters, digits, `-`. Same id across rounds. |
 | `round` | 1, 2, 3… Feedback is stored per round. |
 | `title`, `question` | Shown in the top bar. The question is what the developer answers. |
-| `view` | `single`, `side` or `grid`. Default: grid when there are 4 options or fewer. |
+| `view` | `single`, `side`, `wipe` or `grid`. Default: grid when there are 4 options or fewer. Phones always start in single. |
+| `loop` | Length of one loop in seconds, for mounts (media use their own length). Turns on the timeline. |
+| `moments` | `[{ "t": 0.55, "label": "Contact" }]`: key beats shown on the timeline and named in marks' times. |
 | `stage` | `{ width, height, backdrop }` in game pixels. The page scales it to fit. `backdrop` is a template id drawn behind every option, or a CSS background. |
 | `tokens` | The knobs. See below. |
 | `options` | Today first, then proposals. See below. |
@@ -77,16 +79,23 @@ Mark every piece the developer might talk about with `data-part="name"`:
 ```js
 ReviewKit.mount('impact', (el, tokens, ctx) => {
   // el: the element with data-mount="impact" (can also be a data-part)
-  // tokens: this option's values; ctx: { option, label, stage:{width,height}, loop, playing, active(), sound() }
+  // tokens: this option's values
+  // ctx: { option, label, stage:{width,height}, loopLength, loop, playing, speed, time(), active(), sound() }
+  let t = tokens, raf = 0;
+  const frame = () => { raf = requestAnimationFrame(frame); draw(t, ctx.time()); };
+  raf = requestAnimationFrame(frame);
   return {
-    update(tokens) {},   // a token changed: redraw, and replay sound if a sound token changed
-    replay() {},         // restart from 0, every option at once
-    play() {}, pause() {}, loop(on) {},
-    time() { return 0 }, // seconds into the loop; marks record it as @1.25s
-    destroy() {},        // stop animation frames and timers
+    update(tokens) { t = tokens; }, // a token changed: replay sound if a sound token changed
+    destroy() { cancelAnimationFrame(raf); },
+    // optional: replay(), play(), pause(), loop(on), rate(r)
   };
 });
 ```
+
+- Draw every frame from `ctx.time()`: seconds into the page's shared loop. The kit owns play, pause, scrub,
+  frame step and slow motion, so a mount that draws from `ctx.time()` gets all of them, in sync with every
+  other option, without any code of its own. Set `"loop"` in the config so the kit knows the length.
+- Play a one-shot sound when `ctx.time()` crosses its moment, not on a timer, so scrubbing and slow motion stay right.
 
 - `ctx.sound()` is true only for the option in focus with sound on. Check it every time before playing.
 - `ReviewKit.audio()` returns a shared `AudioContext` that starts on the developer's first click or key.

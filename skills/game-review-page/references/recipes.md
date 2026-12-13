@@ -21,14 +21,17 @@ See `examples/impact-fx`. The rules that make it work:
 - **Compute every frame from time, never step a simulation.** Position = start + velocity·t + ½·gravity·t².
   Seed a small random generator the same way each loop. Then every option replays identically, restarts
   together and stays in sync in grid view.
-- **One shared clock** in your script (`clock.t0`), reset by `replay()` and held by `pause()`.
+- **Use the kit's clock:** set `"loop": 2.4` in the config and draw from `ctx.time()`. The developer then gets
+  scrubbing, frame steps and slow motion (down to 1/10) for free, every option in step.
 - **Same loop length for every option**, with the key moment (contact, cast, explosion) at the same time,
   so the grid shows them side by side at the same instant. Hit-stop and slow motion map real time to game
   time inside that fixed loop.
 - Draw additive light with `globalCompositeOperation = 'lighter'`; draw smoke and debris normally.
 - Screen shake: set `el.style.transform` on the mount element. The move tool uses `translate`, so they combine.
 - Put DOM parts (target, damage number) inside the mount element with `data-part`, so marks land on names.
-- Return `time()`: marks then carry `@0.62s`, which tells you exactly which moment the developer means.
+- Name the key beats in `"moments"` (`[{"t":0.55,"label":"Contact"}]`). They show on the timeline, and marks
+  then carry `@0.62s (Contact +0.07s)`, which tells you exactly which moment the developer means.
+- Trigger one-shot sounds when `ctx.time()` crosses their moment (see `examples/impact-fx`), not with timers.
 
 Good tokens for effects: color, count, speed, size, life, spread, gravity, flash, glow, ring, smoke, debris,
 shake, hit-stop (ms), slow motion, damage number style.

@@ -24,13 +24,17 @@ The live pages are private to the repository owner until shared.
 
 ## What the developer gets
 
-- **Compare:** tabs (1–9), single, side by side with "vs", or grid. Hold Space to flash Today.
+- **Compare:** tabs (1–9, or swipe), single, side by side with "vs", wipe (one over the other with a draggable
+  line), or grid. Hold Space or the Hold button to flash Today. Pinch or Ctrl+wheel to zoom into details.
 - **Tweak:** a control for every token, grouped; "use Sound from Arcane"; "Make my version"; "Ask Claude for a variant".
 - **Move:** drag, scale, hide, reorder any named part of the screen.
 - **Draw:** pin, pen, circle, arrow, cross, in four meanings (dislike, change, like, idea), each with a label and,
   for anything animated, the moment in the loop.
 - **Rate and say:** stars, a pick, notes per option and overall, with dictation.
-- **Play:** play, pause, restart everything together, loop, sound on/off.
+- **Play:** one timeline for every option: play, pause, scrub, frame step, slow motion down to 1/10, loop,
+  sound on/off, with the agent's key moments ("Contact") marked on it.
+- **Phone or computer:** on a phone the tools sit in a bottom bar and the panel is a sheet you pull up; drawing,
+  sliders and every action work by touch. The `?` button explains every tool and gesture.
 - **Send:** the feedback is saved to the page's database and shown as a digest to copy into any agent.
 
 ## What the agent writes

@@ -40,7 +40,8 @@ How to read it:
   - target: `[part, part]` when the mark is on named parts, otherwise a region of a 3×3 grid
     (`top-left` … `center` … `bottom-right`) and the position as fractions of the stage `(x,y)`
   - arrows add `→` and where they point
-  - `"label"` is what the developer typed; `@0.62s` is the time in the loop for animated or media options
+  - `"label"` is what the developer typed; `@0.62s` is the time in the loop for animated or media options,
+    followed by the nearest key moment from the page's `moments`, like `(Contact +0.07s)`
 - `(my version, from a)`: the developer duplicated option a and changed it. Values are against a.
 - `(Claude variant for "...")`: an option made by the page's "Ask Claude" box from that request.
 
@@ -48,7 +49,7 @@ How to read it:
 
 ```json
 {
-  "kit": "betterartifacts/review-kit@0.1.0",
+  "kit": "betterartifacts/review-kit@0.2.0",
   "review": "combat-hud", "round": 1, "title": "...", "question": "...",
   "status": "sent",                       // draft | sent | sent-then-edited
   "updatedAt": "2026-12-13T01:12:08Z", "sentAt": "...",
@@ -61,7 +62,7 @@ How to read it:
       "layout": { "minimap": { "moved": [-40, 300], "scale": 1.2, "hidden": true, "order": 2,
                                "now": "bottom-right", "at": [0.86, 0.8], "box": [1580, 820, 230, 230] } },
       "marks": [ { "n": 1, "kind": "pin", "on": ["vitals"], "region": "bottom-left", "at": [0.16, 0.83],
-                   "meaning": "like", "label": "love this cluster", "t": null,
+                   "meaning": "like", "label": "love this cluster", "t": null, // or 0.62, with "moment": "Contact +0.07s"
                    "to": { "part": "hotbar" } } ]
     },
     "mine-1": { "label": "My version 1", "from": "a", "values": { "accent": "#ffb21c", "...": "all tokens" } }

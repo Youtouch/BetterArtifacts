@@ -9,12 +9,16 @@ A review page is one HTML file built on the review kit (`kit/review-kit.js`). Yo
 one template per option, and optionally a mount for anything that moves or makes sound. The kit gives
 the developer everything else for free:
 
-- Today plus your proposals, as tabs (keys 1-9), single, side by side (S) or grid (G). Hold Space to flash Today.
+- Today plus your proposals, as tabs (keys 1-9, or swipe on a phone): single, side by side (S), wipe (W, one
+  over the other with a draggable line) or grid (G). Hold Space, or the Hold for Today button, to flash Today.
+  Pinch or Ctrl+wheel to zoom in on details.
 - A Tweak panel with a control for every token, "use this group from another option", and "Make my version".
 - A move tool: drag, scale, hide or reorder any `data-part`.
 - Marks: pin, pen, circle, arrow, cross, in four meanings (dislike, change, like, idea), each with a label.
 - Stars, a pick, notes per option and overall, dictation, and "Ask Claude for a variant".
-- Play, pause, restart in sync, loop, sound on/off, for media and mounts. Marks record the time in the loop.
+- A timeline for media and mounts: play, pause, scrub, frame step, slow motion (½, ¼, 1/10), loop, sound on/off,
+  with your key moments marked on it ("Contact"). Marks record the time and the nearest moment: `@0.62s (Contact +0.07s)`.
+- Works the same on a phone: tools in a bottom bar, the panel as a sheet, touch drawing, help on the `?` button.
 - Send: saves the feedback to the page's database and gives a short text digest the developer can copy.
 
 You never build any of that UI. Spend your effort on the proposals.
@@ -59,7 +63,8 @@ or one of the options, and change what their feedback asked for. Keep the same `
 - Show the context. A HUD over a scene, a button inside its menu, an effect hitting its target.
   Use `stage.backdrop` for what stays the same in every option. The developer can also drop their own
   screenshot or video behind the options.
-- Things that move must loop and restart together: drive animation from a shared clock (see recipes).
+- Things that move must loop and restart together: set `"loop"` (seconds) and draw every frame from `ctx.time()`.
+  Name the beats that matter in `"moments"` so the developer can jump to them and their marks say "Contact +0.07s".
 - Sound plays only for the option in focus (`ctx.sound()`); replay it when a sound token changes.
 - Images, audio, video: local files next to the page, or `data:` URLs. No remote URLs, no `alert()`.
 - Scripts only inline or from cdnjs.cloudflare.com, cdn.jsdelivr.net/npm, unpkg.com.

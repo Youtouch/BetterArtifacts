@@ -823,13 +823,13 @@ test('review.mjs next: round 2 from the feedback, the developer\'s tweaks kept, 
   assert.deepEqual(reply.replies, { 'b#1': '' });
   assert.ok(todo.some((t) => /Slots feel big/.test(t) && /b#1/.test(t)));
   const built = withHistory(r2, r1);
-  assert.deepEqual(built.options.find((o) => o.id === 'b').was, { slot: '80' });
+  assert.deepEqual(built.options.find((o) => o.id === 'b').was, { slot: 80 });
   assert.equal(built.options.find((o) => o.id === 'a').was, undefined, 'an option nobody touched is not marked changed');
   assert.equal(built.options.find((o) => o.id === 'mine1').new, true);
   // the pick written into the game: Today takes its values, the pick is free for a new idea
   const { spec: r2a, todo: todoA } = nextRound(r1, fb, true);
   assert.match(r2a.tokens.accent, / =#2ee6c5 /); assert.match(r2a.tokens.slot, / =72 /, 'their tweak on the pick went into the game too'); assert.match(r2a.tokens.details, / =true /);
-  assert.equal(resolvedValues(r2a).today.columns, '6');
+  assert.equal(resolvedValues(r2a).today.columns, 6);
   assert.deepEqual(Object.keys(r2a.options.find((o) => o.id === 'b').tokens), ['shot']);
   assert.match(todoA[0], /option b now equals Today/);
   const todayWas = withHistory(r2a, r1).options[0].was;
@@ -851,4 +851,83 @@ test('review.mjs wait: returns when the developer presses Send, not on drafts or
   setTimeout(() => wf(pjoin(db, 'feedback', 'inv-r2-local.json'), JSON.stringify({ review: 'inv', round: 2, status: 'sent', digest: 'REVIEW inv r2' })), 200);
   const got = await later;
   assert.equal(got.doc.digest, 'REVIEW inv r2');
+});
+
+test('the Unity quickstart end to end with the tools: new, capture, build, serve, wait, next, build', async () => {
+  const { spawn } = await import('node:child_process');
+  const fs = await import('node:fs');
+  const tool = (f) => new URL(`../tools/${f}`, import.meta.url).pathname;
+  const proj = mkdtempSync(pjoin(tmpdir(), 'rk-unity-'));
+  const run = (...a) => execFileSync('node', [tool('review.mjs'), ...a], { cwd: proj, encoding: 'utf8' });
+  const inv = JSON.parse(readFileSync(new URL('../examples/unity-inventory/review.json', import.meta.url), 'utf8'));
+  const { shot, ...tokens } = inv.tokens;
+  fs.mkdirSync(pjoin(proj, 'ReviewKit/outbox'), { recursive: true });
+  fs.writeFileSync(pjoin(proj, 'ReviewKit/outbox/export.json'), JSON.stringify({ ok: true, summary: '10 tokens', tokens }));
+  // step 3: starter, then the agent fills it
+  assert.match(run('new', 'ReviewKit/inventory', 'ReviewKit/outbox/export.json'), /wrote ReviewKit[\\/]inventory[\\/]review\.json/);
+  const rf = pjoin(proj, 'ReviewKit/inventory/review.json');
+  const spec = JSON.parse(fs.readFileSync(rf, 'utf8'));
+  assert.equal(spec.review, 'inventory');
+  Object.assign(spec, { title: 'Inventory', question: 'Which layout?', search: 'Four inventory layouts.' });
+  spec.options[0].summary = 'Ships now.';
+  const ideas = { a: { columns: 8, slot: 104 }, b: { columns: 6, details: true, accent: '#2ee6c5' }, c: { slot: 120, corner: 18 } };
+  for (const o of spec.options.slice(1)) Object.assign(o, { summary: 'Idea ' + o.id, tokens: ideas[o.id] });
+  fs.writeFileSync(rf, JSON.stringify(spec));
+  // step 4: the capture command, and the engine's answer (stand-in pictures)
+  run('capture', 'ReviewKit/inventory/review.json', 'ReviewKit/inbox/capture.json', 'Main Camera');
+  const cmd = JSON.parse(fs.readFileSync(pjoin(proj, 'ReviewKit/inbox/capture.json'), 'utf8'));
+  assert.equal(cmd.out, 'ReviewKit/inventory/captures');
+  assert.equal(cmd.options.b['Assets/UI/InventoryTheme.asset#showDetails'], 'true');
+  fs.mkdirSync(pjoin(proj, cmd.out), { recursive: true });
+  for (const id of Object.keys(cmd.options)) fs.writeFileSync(pjoin(proj, cmd.out, id + '.png'), Buffer.from('89504e470d0a1a0a', 'hex'));
+  const built = run('ReviewKit/inventory/review.json', 'ReviewKit/pages/inventory');
+  assert.ok(!/warn:|error:/.test(built), built);
+  assert.ok(fs.existsSync(pjoin(proj, 'ReviewKit/pages/inventory/captures/c.png')));
+  // step 5: local server, wait in the background, the developer sends
+  const db = pjoin(proj, 'ReviewKit/db');
+  const server = await startServer({ root: pjoin(proj, 'ReviewKit/pages'), db, port: 0, log: () => {} });
+  const port = server.address().port;
+  const waiter = spawn('node', [tool('review.mjs'), 'wait', 'ReviewKit/db', 'inventory', '--timeout', '20'], { cwd: proj });
+  let out = '';
+  waiter.stdout.on('data', (d) => { out += d; });
+  await new Promise((r) => setTimeout(r, 300));
+  const fb = { review: 'inventory', round: 1, status: 'sent', pick: 'b', options: { b: { label: 'B', tokens: { slot: [56, 64] }, marks: [{ n: 1, kind: 'pin', meaning: 'change', on: ['accent'], label: 'softer' }] } },
+    digest: 'REVIEW inventory r1: Inventory\nPICK b "B"\nAPPLY b: Assets/UI/InventoryTheme.asset#grid.columns=6; #grid.slotSize=64' };
+  const res = await fetch(`http://localhost:${port}/__review/doc?path=feedback/inventory-r1-local`, { method: 'PUT', body: JSON.stringify(fb) });
+  assert.equal(res.status, 200);
+  const code = await new Promise((r) => waiter.on('close', r));
+  server.close();
+  assert.equal(code, 0);
+  assert.match(out, /FEEDBACK ReviewKit[\\/]db[\\/]feedback[\\/]inventory-r1-local\.json\nREVIEW inventory r1/);
+  // step 7: next round from that file, then the build marks what changed
+  const nx = run('next', 'ReviewKit/inventory/review.json', 'ReviewKit/db/feedback/inventory-r1-local.json');
+  assert.match(nx, /round 2/); assert.match(nx, /to do: \[b\].*b#1/);
+  const r2 = JSON.parse(fs.readFileSync(rf, 'utf8'));
+  r2.options[3].tokens.corner = 12; r2.changes.push('C has softer corners.');
+  fs.writeFileSync(rf, JSON.stringify(r2));
+  run('ReviewKit/inventory/review.json', 'ReviewKit/pages/inventory');
+  const html = fs.readFileSync(pjoin(proj, 'ReviewKit/pages/inventory/index.html'), 'utf8');
+  const cfg = JSON.parse(html.match(/<script type="application\/json" id="rk-config">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(cfg.round, 2);
+  assert.deepEqual(cfg.options.find((o) => o.id === 'b').was, { slot: 56 });
+  assert.deepEqual(cfg.options.find((o) => o.id === 'c').was, { corner: 18 });
+  assert.equal(cfg.options.find((o) => o.id === 'a').was, undefined);
+});
+
+test('theme: the page takes the game\'s accent, mode, stage color and font; check.mjs catches bad values', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = { ...spec('web-checkout'), theme: { accent: '#f2d34b', mode: 'dark', stage: '#000000', font: 'Inter, sans-serif' } };
+  const html = specToHtml(s, 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  const st = d.documentElement.style;
+  assert.equal(d.documentElement.dataset.theme, 'dark');
+  assert.equal(st.getPropertyValue('--rk-acc'), '#f2d34b');
+  assert.equal(st.getPropertyValue('--rk-acc-ink'), '#111', 'dark text on a light accent');
+  assert.equal(st.getPropertyValue('--rk-stage'), '#000000');
+  assert.equal(st.getPropertyValue('--rk-font'), 'Inter, sans-serif');
+  const bad = check(specToHtml({ ...s, theme: { accent: 'gold', mode: 'dim', font: 'x;}body{', acent: '#fff' } }, 'review-kit.js'));
+  assert.equal(bad.errors.filter((e) => /^theme/.test(e)).length, 3);
+  assert.ok(bad.warns.some((x) => /theme\.acent.*accent/.test(x)));
+  w.close();
 });

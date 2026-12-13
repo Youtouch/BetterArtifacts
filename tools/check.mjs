@@ -62,6 +62,16 @@ export function check(html) {
   // a token with ~src is bound to the game: it can be a value to write back even when the page does not draw it
   for (const k of Object.keys(tokens)) if (!usedVars.has(k) && tokens[k].type !== 'bool' && !tokens[k].src && !inScript(k)) warns.push(`token "${k}" is never used as var(--${k}) or read by a mount`);
 
+  if (cfg.theme != null) {
+    const t = cfg.theme;
+    if (typeof t !== 'object' || Array.isArray(t)) errors.push('theme must be { "accent": "#rrggbb", "mode": "dark", "stage": "#rrggbb", "font": "Inter, sans-serif" }');
+    else {
+      for (const k of Object.keys(t)) if (!['accent', 'mode', 'stage', 'font'].includes(k)) warns.push(`theme.${k} is not used${near(k, ['accent', 'mode', 'stage', 'font'])}`);
+      for (const k of ['accent', 'stage']) if (t[k] != null && !/^#[0-9a-f]{6}$/i.test(t[k])) errors.push(`theme.${k} should be #rrggbb`);
+      if (t.mode != null && !['light', 'dark'].includes(t.mode)) errors.push('theme.mode should be light or dark');
+      if (t.font != null && !/^[\w\s,"'-]{1,120}$/.test(t.font)) errors.push('theme.font: font names only, like "Inter, sans-serif"');
+    }
+  }
   if (cfg.view != null && !['single', 'side', 'wipe', 'grid'].includes(cfg.view)) errors.push('view must be single, side, wipe or grid');
   if (cfg.loop != null && cfg.loop !== 'auto' && !(typeof cfg.loop === 'number' && cfg.loop > 0)) errors.push('loop must be a length in seconds, like 2.4, or "auto" (the longest sequence, map walk or music loop)');
   if (cfg.moments != null) {

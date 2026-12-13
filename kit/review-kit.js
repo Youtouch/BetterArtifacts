@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -789,6 +789,7 @@ function boot() {
   const saved = tryLS(() => JSON.parse(localStorage.getItem(KEY)));
   if (saved) restore(saved);
   injectCSS();
+  applyTheme(cfg.theme);
   buildShell();
   renderAll();
   bindKeys();
@@ -2754,6 +2755,20 @@ function toast(msg, ms = 3000) {
   toastT = setTimeout(() => els.toast.classList.remove('rk-show'), ms);
 }
 
+// "theme": { "accent": "#e8b64c", "mode": "dark", "stage": "#000", "font": "Inter, sans-serif" }: the page in the game's colors.
+function applyTheme(t) {
+  if (!t || typeof t !== 'object') return;
+  const r = document.documentElement, hex = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+  if (t.mode === 'light' || t.mode === 'dark') r.dataset.theme = t.mode;
+  if (hex(t.accent)) {
+    const [R, G, B] = [1, 3, 5].map((i) => parseInt(t.accent.slice(i, i + 2), 16) / 255);
+    r.style.setProperty('--rk-acc', t.accent);
+    r.style.setProperty('--rk-acc-ink', 0.2126 * R + 0.7152 * G + 0.0722 * B > 0.55 ? '#111' : '#fff');
+  }
+  if (hex(t.stage)) r.style.setProperty('--rk-stage', t.stage);
+  if (typeof t.font === 'string' && /^[\w\s,"'-]{1,120}$/.test(t.font)) r.style.setProperty('--rk-font', t.font);
+}
+
 /* ---------- styles ---------- */
 function injectCSS() {
   const css = document.createElement('style');
@@ -2761,7 +2776,7 @@ function injectCSS() {
 :root{color-scheme:light dark;--rk-bg:light-dark(#eef0f3,#111317);--rk-panel:light-dark(#fff,#1a1d23);--rk-ink:light-dark(#14171c,#e9ecf1);--rk-mute:light-dark(#5d6573,#9aa3b2);--rk-line:light-dark(#d9dde4,#2b3039);--rk-soft:light-dark(#f2f4f7,#22262e);--rk-acc:#5b5bf0;--rk-acc-ink:#fff;--rk-stage:light-dark(#d5d9e0,#08090b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 html,body{margin:0;height:100%}
-body{background:var(--rk-bg);color:var(--rk-ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+body{background:var(--rk-bg);color:var(--rk-ink);font:14px/1.45 var(--rk-font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);overflow:hidden}
 template{display:none}
 .rk{display:grid;grid-template-rows:auto 1fr;height:100dvh}
 .rk *{box-sizing:border-box;min-width:0}

@@ -26,7 +26,8 @@ Full reference, if this isn't enough: `skills/game-review-page/references/format
 
 **Top:** `review` (id, same every round; names the feedback), `round`, `title`, `question` (what the developer
 answers), `search`, `view` (`grid` `side` `wipe` `single`), `loop` (seconds, or `"auto"`; turns on the timeline),
-`columns` (panel grid), `stage` (game pixels; scaled to fit).
+`columns` (panel grid), `stage` (game pixels; scaled to fit), `theme` (the page in the game's look:
+`{"accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif"}`).
 
 **Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives`
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.

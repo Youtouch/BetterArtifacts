@@ -1,5 +1,6 @@
 {
   "review": "unreal-campfire",
+  "theme": {"accent": "#ff8a3d", "mode": "dark", "stage": "#05070a"},
   "title": "Campfire effect",
   "question": "Which campfire should the Niagara system use at the camp? Drag any value; your pick is written back to the data asset.",
   "search": "A live particle review of a campfire effect for an Unreal Engine project: flame, sparks and smoke previews with sliders bound to the effect's data asset, so the developer's pick can be applied in the editor.",

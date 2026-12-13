@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -763,7 +763,10 @@ let dirty = false, dbTimer = 0, dbBusy = false, dbAgain = false, lastSent = null
 const opt = (id) => S.opts.find((o) => o.id === id);
 const narrow = () => !!window.matchMedia?.('(max-width: 760px)').matches;
 const coarse = () => !!window.matchMedia?.('(pointer: coarse)').matches;
-const baseline = () => S.opts[0];
+const baseline = () => opt(S.baseId) || S.opts[0];
+// Blind compare: names, summaries and what changed stay hidden, in a shuffled order, until the developer picks.
+const blinded = () => !!cfg.blind && !S.revealed;
+const realLabel = (o) => (o ? o.real?.label ?? o.label : '');
 const prevRound = () => Math.max(1, (+cfg.round || 1) - 1);
 const hasChanges = (o) => !!(o.was || o.changes?.length);
 const tokDefs = () => Object.entries(cfg.tokens);
@@ -780,6 +783,7 @@ function boot() {
     changes: Array.isArray(o.changes) ? o.changes.map(String) : [], isNew: !!o.new,
   }));
   for (const o of S.opts) if (o.was && !Object.keys(o.was).length) o.was = null;
+  S.baseId = S.opts[0].id;
   S.screens = screensOf(); S.screenHist = [];
   S.screen = S.screens[0] || '';
   S.cur = S.opts[Math.min(1, S.opts.length - 1)].id;
@@ -788,6 +792,7 @@ function boot() {
   if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
   const saved = tryLS(() => JSON.parse(localStorage.getItem(KEY)));
   if (saved) restore(saved);
+  if (blinded()) hideNames(saved);
   injectCSS();
   applyTheme(cfg.theme);
   buildShell();
@@ -853,10 +858,37 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, ratings: S.ratings, pick: S.pick, notes: S.notes, overall: S.overall, seq: S.seq,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, ratings: S.ratings, pick: S.pick, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
+}
+function hideNames(saved) {
+  const own = S.opts.filter((o) => !o.mine), mine = S.opts.filter((o) => o.mine);
+  let order = tryLS(() => JSON.parse(localStorage.getItem(KEY + ':order')));
+  if (!Array.isArray(order) || order.length !== own.length || !own.every((o) => order.includes(o.id))) {
+    order = own.map((o) => o.id);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    tryLS(() => localStorage.setItem(KEY + ':order', JSON.stringify(order)));
+  }
+  S.opts = [...order.map((id) => own.find((o) => o.id === id)), ...mine];
+  S.opts.forEach((o, i) => {
+    if (o.mine) return;
+    o.real = { label: o.label, summary: o.summary, was: o.was, changes: o.changes, isNew: o.isNew };
+    Object.assign(o, { label: `Option ${i + 1}`, summary: '', was: null, changes: [], isNew: false });
+  });
+  if (!saved || !opt(saved.cur)) S.cur = S.opts[0].id;
+  if (!saved || !opt(saved.cmp)) S.cmp = S.opts[1]?.id || S.opts[0].id;
+}
+function showNames() {
+  if (!blinded()) return;
+  const names = S.opts.filter((o) => o.real).map((o) => `${o.label} is ${o.real.label}`);
+  for (const o of S.opts) if (o.real) { Object.assign(o, o.real); delete o.real; }
+  const own = cfg.options.map((c) => opt(String(c.id))).filter(Boolean);
+  S.opts = [...own, ...S.opts.filter((o) => !own.includes(o))];
+  S.revealed = true;
+  renderAll(); changed();
+  toast(names.join(' · '), 8000);
 }
 function restore(s) {
   if (!s || s.v !== 1) return;
@@ -865,7 +897,7 @@ function restore(s) {
     if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
-  for (const k of ['marks', 'ratings', 'pick', 'notes', 'overall', 'view', 'seq']) if (s[k] !== undefined) S[k] = s[k];
+  for (const k of ['marks', 'ratings', 'pick', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick']) if (s[k] !== undefined) S[k] = s[k];
   S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
   if (opt(s.cmp)) S.cmp = s.cmp;
@@ -1080,7 +1112,7 @@ function renderStages() {
     f.className = 'rk-frame' + (id === S.cur ? ' rk-on' : '');
     f.dataset.opt = id;
     const note = (S.view === 'single' || S.view === 'wipe') && o.summary ? `<span>${esc(o.summary)}</span>` : '';
-    const base = baseline(), canHold = (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
+    const base = baseline(), canHold = !blinded() && (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
     const under = S.view === 'wipe' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
     const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
     f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
@@ -1936,7 +1968,7 @@ function toggleHelp(force) {
     const touch = coarse();
     els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close">×</button></header>
       <ol class="rk-steps">
-        <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture. Press and hold' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs. Hold Space or'} <i>Hold for ${esc(baseline().label)}</i> to see it in place. Side by side, wipe and grid views are at the top.</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
+        <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} Side by side, wipe and grid views are at the top.</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
         <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, and you can take a whole group from another option or make your own version.</li>
         <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked.</li>
         <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
@@ -1947,7 +1979,7 @@ function toggleHelp(force) {
             : '<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li><li>Drag the line in wipe view</li><li>Shift while moving a part keeps it straight</li>'}
         </ul></section>
         <section><h4>Keys</h4><ul class="rk-kbd">
-          <li><kbd>1</kbd>–<kbd>9</kbd> options</li><li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side <kbd>W</kbd> wipe <kbd>G</kbd> grid</li>
+          <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side <kbd>W</kbd> wipe <kbd>G</kbd> grid</li>
           <li><kbd>H</kbd> look <kbd>V</kbd> move <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
           <li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step</li><li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>0</kbd> reset zoom</li>
         </ul></section>
@@ -1959,7 +1991,7 @@ function news() {
   const nk = `rk:news:${cfg.review}:r${cfg.round}`;
   const changedOpts = S.opts.filter((o) => hasChanges(o) || o.isNew);
   const items = Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
-  if (+cfg.round < 2 || (!items.length && !changedOpts.length) || tryLS(() => localStorage.getItem(nk))) return false;
+  if (blinded() || +cfg.round < 2 || (!items.length && !changedOpts.length) || tryLS(() => localStorage.getItem(nk))) return false;
   els.coach.innerHTML = `<p><b>Round ${esc(cfg.round)}: here's what changed since your feedback.</b></p>`
     + (items.length ? `<ul class="rk-changes">${items.slice(0, 6).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '')
     + (changedOpts.length ? `<p class="rk-hint">Marked on the tabs: ${changedOpts.map((o) => `${esc(o.label)} (${o.isNew ? 'new' : 'changed'})`).join(', ')}. The Tweak panel lists each one's changes${changedOpts.some((o) => o.was) ? `, and you can hold to see round ${prevRound()}` : ''}.</p>` : '')
@@ -1969,6 +2001,12 @@ function news() {
   return true;
 }
 function coach() {
+  if (blinded() && !tryLS(() => localStorage.getItem(KEY + ':blind-ok'))) {
+    els.coach.innerHTML = `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one ships today. Pick one in Feedback and the names show.</p>
+    <div class="rk-btns"><button class="rk-btn" data-act="help">All tools and gestures</button><button class="rk-btn rk-primary" data-act="blind-ok">Got it</button></div>`;
+    els.coach.hidden = false;
+    return;
+  }
   if (tryLS(() => localStorage.getItem('rk:coach:1'))) return news();
   const touch = coarse();
   els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, open Tweak to try values, pick a color and a tool to point at things, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with the tools on the left, then Send.'}</p>
@@ -2079,10 +2117,10 @@ function feedbackPanel(o) {
   const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
   let html = `<div class="rk-sec"><h4>Which way should we go?</h4><ul class="rk-rate">`;
   for (const x of S.opts) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
-  html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.</p></div>`;
+  html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.${blinded() ? ' Names are hidden until you pick.' : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal">Show the names</button>' : ''}</div>`;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
   html += newsSection();
-  if (agentMsg.notes[o.id]) html += `<div class="rk-sec"><p class="rk-reply rk-onote">${ico('reply')}<span><b>Your agent on ${esc(o.label)}:</b> ${esc(agentMsg.notes[o.id])}</span></p></div>`;
+  if (!blinded() && agentMsg.notes[o.id]) html += `<div class="rk-sec"><p class="rk-reply rk-onote">${ico('reply')}<span><b>Your agent on ${esc(o.label)}:</b> ${esc(agentMsg.notes[o.id])}</span></p></div>`;
   html += `<div class="rk-sec"><h4>Notes on ${esc(o.label)}</h4><div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" placeholder="What works, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>`;
@@ -2104,6 +2142,7 @@ function feedbackPanel(o) {
 }
 
 function newsSection() {
+  if (blinded()) return '';
   const items = Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
   if (!items.length && !agentMsg.message) return '';
   let h = `<div class="rk-sec rk-since"><h4>From your agent${+cfg.round > 1 ? ` for round ${esc(cfg.round)}` : ''}</h4>`;
@@ -2187,7 +2226,7 @@ function onPanelInput(e) {
 function onPanelChange(e) {
   const t = e.target;
   tokEditing = null;
-  if (t.dataset.pick) { S.pick = t.dataset.pick; renderTop(); changed(); }
+  if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
   if (t.dataset.k || t.dataset.lay) { if (t.dataset.lay) cleanLayout(opt(S.cur)); renderPanel(); }
   if (t.dataset.actInput === 'rename') renderStages();
 }
@@ -2253,6 +2292,8 @@ function onClick(e) {
   const act = d.act;
   if (!act) return;
   if (act === 'undo' || act === 'redo') return undo(act === 'redo');
+  if (act === 'reveal') return showNames();
+  if (act === 'blind-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(KEY + ':blind-ok', '1')); return; }
   if (act === 'nstep') { S.nstep = S.nstep === 1 ? 10 : 1; return renderPanel(); }
   if (act === 'help') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return toggleHelp(); }
   if (act === 'coach-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); news(); return; }
@@ -2306,7 +2347,7 @@ function layoutAct(o, part, act) {
 function duplicate(src) {
   pushUndo();
   S.seq = (S.seq || 0) + 1;
-  const o = { ...clone(src), id: `mine-${S.seq}`, label: `My version ${S.seq}`, mine: true, from: src.from || src.id, summary: '' };
+  const o = { ...clone(src), id: `mine-${S.seq}`, label: `My version ${S.seq}`, mine: true, from: src.from || src.id, summary: '', real: undefined };
   if (!src.mine) o.base = { ...src.base };
   S.opts.push(o);
   S.cur = o.id;
@@ -2325,7 +2366,7 @@ function bindKeys() {
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return undo(true); }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[1-9]$/.test(e.key) && S.opts[+e.key - 1]) return selectOpt(S.opts[+e.key - 1].id);
-    if (e.key === ' ' && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
+    if (e.key === ' ' && !blinded() && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
       e.preventDefault();
       if (!S.flash) { S.flash = true; renderStages(); }
       return;
@@ -2573,7 +2614,7 @@ function bindAsk() {
       const t = (res && res.tokens) || {};
       pushUndo();
       S.seq = (S.seq || 0) + 1;
-      const o = { ...clone(src), id: `mine-${S.seq}`, label: String(res.label || 'Claude variant').slice(0, 40), mine: true, from: src.from || src.id, summary: String(res.why || want).slice(0, 200), byClaude: want };
+      const o = { ...clone(src), id: `mine-${S.seq}`, label: String(res.label || 'Claude variant').slice(0, 40), mine: true, real: undefined, from: src.from || src.id, summary: String(res.why || want).slice(0, 200), byClaude: want };
       if (!src.mine) o.base = { ...src.base };
       for (const [k, v] of Object.entries(t)) {
         const d = cfg.tokens[k];
@@ -2670,7 +2711,7 @@ function optionFeedback(o) {
     layout[p] = e;
   }
   const marks = S.marks.filter((m) => m.opt === o.id).map((m, i) => ({ n: i + 1, id: m.id, ...markMeaning(m, parts) }));
-  const f = { label: o.label };
+  const f = { label: realLabel(o) };
   if (o.mine) f.from = o.from;
   if (o.byClaude) f.askedClaude = o.byClaude;
   if (S.ratings[o.id]) f.rating = S.ratings[o.id];
@@ -2693,6 +2734,7 @@ function feedback(status) {
     kit: 'betterartifacts/review-kit@' + VERSION, review: cfg.review, round: cfg.round, title: cfg.title, question: cfg.question || '',
     status, updatedAt: new Date().toISOString(), stage: [W, H], pick: S.pick, overall: S.overall, options,
   };
+  if (cfg.blind) doc.blind = { revealed: !blinded(), pickedBlind: !!S.pick && S.blindPick === S.pick };
   // What to write back into the game: the picked option's values that differ from the first option, with where each lives.
   const po = S.pick && opt(S.pick);
   if (po) {
@@ -2708,11 +2750,11 @@ function feedback(status) {
 function digest(doc) {
   doc = doc || feedback('draft');
   const L = [];
-  const lab = (id) => opt(id)?.label || id;
+  const lab = (id) => realLabel(opt(id)) || id;
   L.push(`REVIEW ${doc.review} r${doc.round}: ${doc.title}`);
   if (doc.question) L.push(`Q: ${doc.question}`);
   const rates = S.opts.filter((o) => S.ratings[o.id]).map((o) => `${o.id}=${S.ratings[o.id]}`).join(' ');
-  if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}`);
+  if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
   for (const [id, f] of Object.entries(doc.options)) {
     if (!f.from && Object.keys(f).every((k) => k === 'label' || k === 'rating')) continue;

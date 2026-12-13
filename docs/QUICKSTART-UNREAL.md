@@ -11,11 +11,11 @@ Read this file and `../BetterArtifacts/docs/REVIEW-JSON.md` (the page format, on
 
 ```bash
 git clone https://github.com/Youtouch/BetterArtifacts ../BetterArtifacts
-mkdir -p Content/Python ReviewKit/inbox
-cp ../BetterArtifacts/engines/unreal/review_kit_bridge.py Content/Python/
+node ../BetterArtifacts/tools/review.mjs doctor --fix   # installs Content/Python/review_kit_bridge.py, pings Unreal
 ```
 
-Run everything from the folder that holds the `.uproject`. Node 18+. Add `ReviewKit/` to `.gitignore`.
+Run everything from the folder that holds the `.uproject`. Node 18+. `--fix` also makes `ReviewKit/inbox` and adds
+`ReviewKit/` to `.gitignore`.
 The **Python Editor Script Plugin** must be on (Edit > Plugins). Then, once per editor session, the developer
 (or you, if you can) types in the Output Log, Python mode:
 
@@ -25,11 +25,8 @@ import review_kit_bridge as rk; rk.start_inbox()
 
 To have it start by itself, add that line to `Content/Python/init_unreal.py` (Unreal runs it at startup).
 
-Check the setup with one command (it also pings the editor and says what to fix, line by line):
-
-```bash
-node ../BetterArtifacts/tools/review.mjs doctor      # ends with "ready" or the things to fix
-```
+Then run `node ../BetterArtifacts/tools/review.mjs doctor` again: one line per check, ending with "ready" or the
+things to fix.
 
 ## 1. Talk to the editor
 

@@ -250,7 +250,8 @@ const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x
 export function nextRound(spec, fb, applied = false) {
   fb = feedbackDoc(fb);
   const round = (spec.round || 1) + 1;
-  const next = JSON.parse(JSON.stringify(spec));
+  const next = JSON.parse(JSON.stringify(expandSweep(spec))); // round 2 lists the swept options, so tweaks land on them
+  delete next.sweepError;
   next.round = round;
   delete next.changes;
   next.options = (next.options || []).map(({ was, new: isNew, changes, ...o }) => o);

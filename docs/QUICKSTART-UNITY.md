@@ -10,7 +10,7 @@ server in step 5c is optional.
 ## 0. Setup (once)
 
 ```bash
-git clone -b claude/project-thread-6zxnvf https://github.com/Youtouch/BetterArtifacts ../BetterArtifacts
+git clone https://github.com/Youtouch/BetterArtifacts ../BetterArtifacts
 mkdir -p Assets/Editor ReviewKit/inbox
 cp ../BetterArtifacts/engines/unity/Editor/ReviewKitBridge.cs Assets/Editor/
 ```

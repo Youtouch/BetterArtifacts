@@ -53,7 +53,7 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
           mkdirSync(dirname(file), { recursive: true });
           writeFileSync(file + '.tmp', JSON.stringify(doc, null, 1));
           renameSync(file + '.tmp', file); // readers never see half a file
-          if (doc.status === 'sent') log(`feedback sent: ${file}`);
+          if (doc.status === 'sent') log(`feedback sent: ${file}${doc.digest ? '\n' + doc.digest : ''}`);
           send(200, { ok: true });
         });
         return;

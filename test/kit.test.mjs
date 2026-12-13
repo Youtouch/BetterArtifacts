@@ -835,3 +835,20 @@ test('review.mjs next: round 2 from the feedback, the developer\'s tweaks kept, 
   const todayWas = withHistory(r2a, r1).options[0].was;
   assert.equal(todayWas.accent, '#e8b64c');
 });
+
+test('review.mjs wait: returns when the developer presses Send, not on drafts or older feedback', async () => {
+  const { waitForFeedback } = await import('../tools/review.mjs');
+  const { writeFileSync: wf, mkdirSync: md, utimesSync } = await import('node:fs');
+  const db = mkdtempSync(pjoin(tmpdir(), 'rkw-'));
+  md(pjoin(db, 'feedback'), { recursive: true });
+  const old = pjoin(db, 'feedback', 'inv-r1-local.json');
+  wf(old, JSON.stringify({ review: 'inv', round: 1, status: 'sent', digest: 'REVIEW inv r1' }));
+  utimesSync(old, new Date(Date.now() - 60000), new Date(Date.now() - 60000));
+  assert.equal((await waitForFeedback({ db, review: 'inv', round: 1, timeout: 1, every: 20 }))?.doc.round, 1, 'asked for round 1: it is already there');
+  assert.equal(await waitForFeedback({ db, review: 'inv', timeout: 0.2, every: 20 }), null, 'feedback sent before the wait does not count');
+  const later = waitForFeedback({ db, review: 'inv', timeout: 3, every: 20 });
+  setTimeout(() => wf(pjoin(db, 'feedback', 'inv-r2-local.json'), JSON.stringify({ review: 'inv', round: 2, status: 'draft' })), 50);
+  setTimeout(() => wf(pjoin(db, 'feedback', 'inv-r2-local.json'), JSON.stringify({ review: 'inv', round: 2, status: 'sent', digest: 'REVIEW inv r2' })), 200);
+  const got = await later;
+  assert.equal(got.doc.digest, 'REVIEW inv r2');
+});

@@ -77,13 +77,17 @@ node ../BetterArtifacts/tools/review.mjs ReviewKit/campfire/review.json ReviewKi
 
 ## 5. Show it, get the feedback
 
-- **Main way, a claude.ai artifact:** `publish_files` the folder `ReviewKit/pages/campfire` (`index.html` and
-  `captures/…` at their relative paths), then `declare_capabilities` (with the version publish returned) and
-  `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line per proposal.
-  Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from review.json). Reply: `db_write` to `agent/campfire`.
-- **No artifact tools:** the developer opens `index.html`; Send copies the feedback for them to paste to you.
-- **Optional:** `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` serves http://localhost:4417/campfire/,
-  saves Send as `ReviewKit/db/feedback/campfire-r1-local.json`; reply by writing `ReviewKit/db/agent/campfire.json`.
+- **If you have the claude-artifacts tools** (`publish_files`): publish the folder `ReviewKit/pages/campfire`
+  (`index.html` and `captures/…` at their relative paths), then `declare_capabilities` (with the version publish
+  returned) and `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line
+  per proposal. Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from
+  review.json). Reply: `db_write` to `agent/campfire`.
+- **Otherwise (most local agents):** start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the
+  background and give the developer http://localhost:4417/campfire/. Then run
+  `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db campfire` in the background: it ends when they press
+  Send and prints the digest, so you don't poll. The feedback is `ReviewKit/db/feedback/campfire-r1-local.json`;
+  reply by writing `ReviewKit/db/agent/campfire.json` (the page shows it).
+- **No server:** the developer opens `index.html`; Send copies the feedback for them to paste to you.
 
 Read the feedback's `digest` (REVIEW-JSON.md shows one).
 
@@ -93,7 +97,7 @@ Save the feedback document you read as a file and point at it, or put it in the 
 string): `"feedback": {...}`. The digest text alone works too.
 
 ```json
-{"cmd":"apply", "file":"ReviewKit/feedback/campfire-r1.json"}
+{"cmd":"apply", "file":"ReviewKit/db/feedback/campfire-r1-local.json"}
 ```
 
 Unreal asks the developer to confirm, writes everything in **one transaction** (one Ctrl+Z), saves the assets it
@@ -113,7 +117,7 @@ If the arguments don't reach the script, set `REVIEW_KIT_COMMAND` and `REVIEW_KI
 ## 7. Next round
 
 ```bash
-node ../BetterArtifacts/tools/review.mjs next ReviewKit/campfire/review.json ReviewKit/feedback/campfire-r1.json   # add --applied after step 6
+node ../BetterArtifacts/tools/review.mjs next ReviewKit/campfire/review.json ReviewKit/db/feedback/campfire-r1-local.json   # add --applied after step 6
 ```
 
 It keeps round 1 as `review.r1.json`, folds the developer's tweaks into their options (their own version becomes

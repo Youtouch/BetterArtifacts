@@ -72,14 +72,18 @@ node ../BetterArtifacts/tools/review.mjs ReviewKit/inventory/review.json ReviewK
 
 ## 5. Show it, get the feedback
 
-- **Main way, a claude.ai artifact:** `publish_files` the folder `ReviewKit/pages/inventory` (`index.html` and
-  `captures/…` at their relative paths), then `declare_capabilities` (with the version publish returned) and
-  `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line per proposal.
-  Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from review.json). Reply: `db_write` to `agent/inventory`.
-- **No artifact tools:** the developer opens `index.html`; Send copies the feedback for them to paste to you, or
+- **If you have the claude-artifacts tools** (`publish_files`): publish the folder `ReviewKit/pages/inventory`
+  (`index.html` and `captures/…` at their relative paths), then `declare_capabilities` (with the version publish
+  returned) and `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line
+  per proposal. Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from
+  review.json). Reply: `db_write` to `agent/inventory`.
+- **Otherwise (most local agents):** start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the
+  background and give the developer http://localhost:4417/inventory/. Then run
+  `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db inventory` in the background: it ends when they press
+  Send and prints the digest, so you don't poll. The feedback is `ReviewKit/db/feedback/inventory-r1-local.json`;
+  reply by writing `ReviewKit/db/agent/inventory.json` (the page shows it).
+- **No server:** the developer opens `index.html`; Send copies the feedback for them to paste to you, or
   into Unity with *Tools > Review Kit > Apply Feedback From Clipboard*.
-- **Optional:** `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` serves http://localhost:4417/inventory/,
-  saves Send as `ReviewKit/db/feedback/inventory-r1-local.json`; reply by writing `ReviewKit/db/agent/inventory.json`.
 
 Read the feedback's `digest` (REVIEW-JSON.md shows one).
 
@@ -89,7 +93,7 @@ Save the feedback document you read as a file and point at it, or put it in the 
 string): `"feedback": {...}`. The digest text alone works too (`"feedback": "REVIEW ...\nAPPLY b: ..."`).
 
 ```json
-{"cmd":"apply", "file":"ReviewKit/feedback/inventory-r1.json"}
+{"cmd":"apply", "file":"ReviewKit/db/feedback/inventory-r1-local.json"}
 ```
 
 Unity asks the developer to confirm, writes everything as **one undo step**, saves, and answers `applied`
@@ -102,7 +106,7 @@ Unity closed (no dialog, so only after the developer said yes; the editor binary
 ## 7. Next round
 
 ```bash
-node ../BetterArtifacts/tools/review.mjs next ReviewKit/inventory/review.json ReviewKit/feedback/inventory-r1.json   # add --applied after step 6
+node ../BetterArtifacts/tools/review.mjs next ReviewKit/inventory/review.json ReviewKit/db/feedback/inventory-r1-local.json   # add --applied after step 6
 ```
 
 It keeps round 1 as `review.r1.json`, folds the developer's tweaks into their options (their own version becomes

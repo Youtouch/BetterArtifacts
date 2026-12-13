@@ -4,14 +4,22 @@ Moves values between an Unreal project and a review page:
   export_tokens(asset_path, fields)  -> one-line tokens bound back to the asset with ~/Game/...Asset.Field
   capture(file, width, height)        -> a high resolution screenshot of the active viewport
   capture_variants(options, out_dir)  -> applies each option's values, captures, puts the values back
-  apply_feedback(feedback_json)       -> writes the developer's pick ("apply" in the feedback JSON) into the assets,
-                                         in one undoable transaction, and saves them
+  apply_feedback(feedback)            -> writes the developer's pick (the feedback JSON, its "apply" block, or the digest
+                                         text with its APPLY line) into the assets, in one undoable transaction, and saves them
+  start_inbox()                       -> answers JSON commands dropped in <project>/ReviewKit/inbox/<name>.json
+                                         (ping, export, capture, apply) in ReviewKit/outbox/<name>.json, while the editor runs
+  run_command(cmd)                    -> the same commands, called directly
 
-Run from the editor's Python console or with:  py "path/to/review_kit_bridge.py"  then call the functions.
+From the editor's Python console:  import review_kit_bridge as rk; rk.start_inbox()
+Editor closed (no inbox, no captures):
+  UnrealEditor-Cmd Project.uproject -run=pythonscript -script="<path>/review_kit_bridge.py --command ReviewKit/cmd.json --result ReviewKit/result.json"
 Untested outside the BetterArtifacts docs: try the first apply on assets under source control.
 """
 import json
+import os
 import re
+import sys
+import time
 
 import unreal
 
@@ -183,25 +191,68 @@ def apply_values(values, save=True, transaction="Apply review feedback"):
     return old
 
 
-def apply_feedback(feedback):
-    """feedback: the JSON text (or a dict, or a .json file path) that the review page saved. Applies its "apply" list."""
-    if isinstance(feedback, str) and feedback.strip().endswith(".json"):
-        with open(feedback, encoding="utf-8") as f:
-            feedback = json.load(f)
-    elif isinstance(feedback, str):
-        feedback = json.loads(feedback)
-    block = feedback.get("apply") or {}
-    values = {}
-    for item in block.get("set", []):
+def parse_apply_line(text):
+    """The digest's APPLY line -> (review, option, {src: value}, [token=value without a src]).
+
+    "APPLY b: /Game/FX/DA_X.Flame.Rate=120; .Flame.SizeEnd=3" - an entry that starts with "." (or "#", Unity's form)
+    is in the asset of the entry before it.
+    """
+    review = next((l.split()[1] for l in text.splitlines() if l.startswith("REVIEW ") and len(l.split()) > 1), None)
+    line = next((l.strip() for l in text.splitlines() if l.strip().startswith("APPLY ")), None)
+    m = re.match(r"^APPLY (\S+): (.*)$", line or "")
+    if not m:
+        return review, None, {}, []
+    values, loose, asset = {}, [], None
+    for raw in m.group(2).split("; "):
+        key, eq, value = raw.partition("=")
+        if not eq or not key:
+            continue
+        if key[0] in ".#" and asset:
+            key = asset + key
+        if key.startswith("/"):
+            asset = key.split("#")[0] if "#" in key else _split_src(key)[0]
+            values[key] = value
+        elif "#" in key:
+            asset = key.split("#")[0]
+            values[key] = value
+        else:
+            loose.append(raw)
+    return review, m.group(1), values, loose
+
+
+def _feedback_values(feedback):
+    """Any form of feedback -> (review, option, {src: value}, [loose])."""
+    if isinstance(feedback, str):
+        text = feedback.strip()
+        if text.endswith(".json") and "\n" not in text:
+            with open(text, encoding="utf-8") as f:
+                text = f.read()
+        try:
+            feedback = json.loads(text)
+        except ValueError:
+            return parse_apply_line(text)
+    block = feedback.get("apply") if "apply" in feedback else feedback if "set" in feedback else {}
+    values, loose = {}, []
+    for item in (block or {}).get("set", []):
         if item.get("src"):
             values[item["src"]] = item["value"]
         else:
-            unreal.log(f"Review Kit: {item['token']} = {item['value']} has no ~src, left for you or the agent")
+            loose.append(f"{item.get('token')}={item.get('value')}")
+    if not values and feedback.get("digest"):
+        return parse_apply_line(feedback["digest"])
+    return feedback.get("review"), (block or {}).get("option"), values, loose
+
+
+def apply_feedback(feedback):
+    """feedback: the JSON the review page saved (text, dict or .json path), its "apply" block, or the digest text."""
+    review, option, values, loose = _feedback_values(feedback)
+    for item in loose:
+        unreal.log(f"Review Kit: {item} has no ~src, left for you or the agent")
     if not values:
         unreal.log("Review Kit: this feedback has no pick with values to apply")
         return {}
     old = apply_values(values)
-    unreal.log(f"Review Kit: applied option {block.get('option')} of {feedback.get('review')}: {len(values)} values")
+    unreal.log(f"Review Kit: applied option {option} of {review}: {len(values)} values")
     return old
 
 
@@ -227,3 +278,176 @@ def capture_variants(options, out_dir, width=1280, height=720):
 
 def restore(old):
     apply_values(old, save=False, transaction="Review capture restore")
+
+
+# ---------- commands: inbox (editor open) and command line (editor closed) ----------
+
+_JOBS = []        # running commands that span frames (captures)
+_INBOX = {}       # root, handle, last poll
+
+
+def _root():
+    return _INBOX.get("root") or unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+
+
+def _abs(path):
+    return path if os.path.isabs(path) else os.path.join(_root(), path)
+
+
+def _cmd_apply(cmd):
+    fb = cmd.get("feedback")
+    if fb is None and cmd.get("file"):
+        with open(_abs(cmd["file"]), encoding="utf-8") as f:
+            fb = f.read()
+    review, option, values, loose = _feedback_values(fb if fb is not None else {})
+    if not values:
+        return {"ok": False, "error": "no values with a ~path to apply" + (f" (no path: {', '.join(loose)})" if loose else
+                                                                         ". The developer has to pick an option on the page.")}
+    if cmd.get("confirm", True) and not _confirm(review, option, values):
+        return {"ok": False, "error": "the developer cancelled the apply in the editor"}
+    old = apply_values(values)
+    applied = [{"src": k, "was": old[k], "now": values[k]} for k in values if k in old]
+    skipped = [{"src": k, "why": "no such asset or field, or the value doesn't fit its type"} for k in values if k not in old]
+    return {"ok": True, "summary": f"applied option {option} of {review}: {len(applied)} values, {len(skipped)} skipped",
+            "applied": applied, "skipped": skipped + [{"token": t, "why": "no ~path"} for t in loose]}
+
+
+def _confirm(review, option, values):
+    """Asks the developer in the editor before writing (skipped on the command line, where they already said yes)."""
+    lines = "\n".join(f"{k.rsplit('/', 1)[-1]} = {v}" for k, v in list(values.items())[:12])
+    more = f"\n...and {len(values) - 12} more" if len(values) > 12 else ""
+    text = f"Write option {option}{f' of {review}' if review else ''} into the project?\n\n{lines}{more}\n\nOne undo puts it all back."
+    try:
+        answer = unreal.EditorDialog.show_message("Apply review feedback", text, unreal.AppMsgType.YES_NO)
+        return answer == unreal.AppReturnType.YES
+    except Exception:  # no dialog available: the agent was told to apply only after the developer's yes
+        return True
+
+
+def _cmd_export(cmd):
+    fields = cmd.get("fields") or {}
+    if isinstance(fields, list):
+        fields = {f: None for f in fields}
+    fields = {k: (tuple(v) if v else None) for k, v in fields.items()}
+    tokens = json.loads(export_tokens(cmd["target"], fields, cmd.get("prefix", ""), cmd.get("group")))
+    return {"ok": True, "summary": f"{len(tokens)} tokens from {cmd['target']}", "tokens": tokens}
+
+
+def _capture_job(cmd, answer):
+    """A generator, one step per editor frame: apply an option, ask for the shot, wait for the file, put values back."""
+    out = _abs(cmd.get("out", "ReviewKit/captures"))
+    os.makedirs(out, exist_ok=True)
+    w, h = int(cmd.get("width", 1280)), int(cmd.get("height", 720))
+    files, failed = [], []
+    for option_id, values in (cmd.get("options") or {"today": {}}).items():
+        old = apply_values(values or {}, save=False, transaction=f"Review capture {option_id}") if values else {}
+        path = os.path.join(out, f"{option_id}.png")
+        if os.path.exists(path):
+            os.remove(path)
+        yield  # let the change reach the viewport
+        capture(path, w, h)
+        waited = 0
+        while not os.path.exists(path) and waited < 300:
+            waited += 1
+            yield
+        if old:
+            restore(old)
+        (files if os.path.exists(path) else failed).append(path)
+    answer({"ok": not failed, "summary": f"{len(files)} captures in {out}", "files": files,
+            **({"error": "no file for " + ", ".join(failed)} if failed else {})})
+
+
+def run_command(cmd, answer=None):
+    """cmd: {"cmd": "ping" | "export" | "capture" | "apply", ...}. Returns the answer, or None for a capture,
+    which answers later through answer(result) once its files exist (the editor has to keep running)."""
+    name = cmd.get("cmd")
+    try:
+        if name == "ping":
+            return {"ok": True, "summary": "pong", "unreal": unreal.SystemLibrary.get_engine_version(), "root": _root()}
+        if name == "export":
+            return _cmd_export(cmd)
+        if name == "apply":
+            return _cmd_apply(cmd)
+        if name == "capture":
+            if answer is None:
+                return {"ok": False, "error": "capture needs the editor running: use the inbox (start_inbox())"}
+            _JOBS.append(_capture_job(cmd, answer))
+            return None
+        return {"ok": False, "error": f"unknown cmd {name!r}: use ping, export, capture or apply"}
+    except Exception as e:  # report it, never crash the editor's tick
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+
+def _write(path, result):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=1)
+    os.replace(tmp, path)
+
+
+def _tick(_delta=0.0):
+    for job in list(_JOBS):
+        try:
+            next(job)
+        except StopIteration:
+            _JOBS.remove(job)
+        except Exception as e:
+            _JOBS.remove(job)
+            unreal.log_warning(f"Review Kit: capture failed: {e}")
+    now = time.time()
+    if now - _INBOX.get("polled", 0) < 0.5:
+        return
+    _INBOX["polled"] = now
+    inbox, outbox = os.path.join(_root(), "ReviewKit", "inbox"), os.path.join(_root(), "ReviewKit", "outbox")
+    if not os.path.isdir(inbox):
+        return
+    for name in sorted(os.listdir(inbox)):
+        if not name.endswith(".json"):
+            continue
+        src = os.path.join(inbox, name)
+        try:
+            with open(src, encoding="utf-8") as f:
+                cmd = json.load(f)
+        except ValueError:
+            continue  # half written: next poll
+        os.remove(src)
+        target = os.path.join(outbox, name)
+        result = run_command(cmd, lambda r, target=target: _write(target, r))
+        if result is not None:
+            _write(target, result)
+        unreal.log(f"Review Kit: {name} -> {(result or {}).get('summary') or (result or {}).get('error') or 'capturing'}")
+
+
+def start_inbox(root=None):
+    """Answers ReviewKit/inbox/<name>.json in ReviewKit/outbox/<name>.json about every half second."""
+    stop_inbox()
+    if root:
+        _INBOX["root"] = root
+    os.makedirs(os.path.join(_root(), "ReviewKit", "inbox"), exist_ok=True)
+    _INBOX["handle"] = unreal.register_slate_post_tick_callback(_tick)
+    unreal.log(f"Review Kit: inbox open at {os.path.join(_root(), 'ReviewKit', 'inbox')}")
+
+
+def stop_inbox():
+    if _INBOX.get("handle") is not None:
+        unreal.unregister_slate_post_tick_callback(_INBOX.pop("handle"))
+
+
+def main(argv=None):
+    """Command line: --command cmd.json --result result.json (or REVIEW_KIT_COMMAND / REVIEW_KIT_RESULT)."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    get = lambda flag, env: argv[argv.index(flag) + 1] if flag in argv[:-1] else os.environ.get(env)
+    cmd_file, result_file = get("--command", "REVIEW_KIT_COMMAND"), get("--result", "REVIEW_KIT_RESULT")
+    if not cmd_file:
+        return None
+    with open(_abs(cmd_file), encoding="utf-8") as f:
+        cmd = json.load(f)
+    cmd.setdefault("confirm", False)  # no editor window to ask in: only run this after the developer's yes
+    result = run_command(cmd)
+    _write(_abs(result_file or "ReviewKit/result.json"), result)
+    return result
+
+
+if __name__ == "__main__":
+    main()

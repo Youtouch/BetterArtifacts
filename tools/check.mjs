@@ -48,7 +48,8 @@ export function check(html) {
   // tokens read by built-in blocks (data-use="spark" reads spark-*) and by expressions in data-text, data-show and data-style
   const blockUses = [...html.matchAll(/data-use=["']([^"']+)["']/g)].map((x) => x[1]);
   for (const k of Object.keys(tokens)) if (blockUses.some((u) => k.startsWith(u + '-'))) usedVars.add(k);
-  const exprs = [...html.matchAll(/data-(text|show|style|src|map)=["']([^"']*)["']/g)].filter((x) => (x[1] !== 'src' && x[1] !== 'map') || x[2].includes('{')).map((x) => x[2]);
+  // the attribute ends at its own quote, so data-show="steps == 'two-step'" keeps its quoted text
+  const exprs = [...html.matchAll(/data-(text|show|style|src|map)=(["'])(.*?)\2/g)].filter((x) => (x[1] !== 'src' && x[1] !== 'map') || x[3].includes('{')).map((x) => x[3]);
   const tableExprs = Object.values(cfg.data || {}).flatMap((d) => [...(d.columns || []).map((c) => c.expr).filter(Boolean),
     ...(d.rows || []).flatMap((r) => Object.values(r).filter((v) => typeof v === 'string' && v.startsWith('='))),
     ...(d.beats || []).flatMap((b) => [typeof b.dur === 'string' ? b.dur : '', ...['label', 'say', 'bg', 'image'].flatMap((f) => [...String(b[f] ?? '').matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]))]).filter(Boolean),

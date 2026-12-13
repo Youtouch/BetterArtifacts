@@ -1,0 +1,51 @@
+{
+  "review": "web-checkout",
+  "title": "Checkout form",
+  "question": "Which checkout should the web shop ship? Change any value; your pick comes back as edits to theme.json and checkout.config.ts.",
+  "search": "A review of a web shop's checkout form, not a game: three proposals beside today's form, at desktop and phone width, with the number of fields and the time to fill it worked out live.",
+  "view": "grid",
+  "columns": 3,
+  "stage": { "width": 1280, "height": 760 },
+  "tokens": {
+    "accent": "color =#3b5bdb @Look :Accent ~src/styles/theme.json#color.accent",
+    "radius": "px 0..20 =4 @Look :Corner_radius ~src/styles/theme.json#radius.input",
+    "pad": "px 6..20 =10 @Look :Field_padding ~src/styles/theme.json#space.field",
+    "font": "px 12..18 =14 @Look :Text_size ~src/styles/theme.json#font.body",
+    "steps": "one-page|two-step =one-page @Flow :Layout ~src/checkout/checkout.config.ts#layout",
+    "express": "bool =false @Flow :Express_pay_buttons ~src/checkout/checkout.config.ts#expressPay",
+    "guest": "bool =false @Flow :Guest_checkout ~src/checkout/checkout.config.ts#guest",
+    "lookup": "bool =false @Flow :Address_lookup ~src/checkout/checkout.config.ts#addressLookup",
+    "phone": "bool =true @Flow :Ask_for_phone ~src/checkout/checkout.config.ts#askPhone",
+    "cta": "text =Place_order @Words :Button ~src/checkout/strings.json#cta"
+  },
+  "css": ".co{font:var(--font)/1.35 system-ui,sans-serif;color:#1d2330;background:#fff;height:100%;padding:18px 20px;box-sizing:border-box;overflow:hidden}.co h4{margin:0 0 8px;font-size:1.05em}.co .step{color:#7a8294;font-size:.8em;margin-bottom:6px}.co .f{border:1px solid #cfd5e1;border-radius:var(--radius);padding:var(--pad);margin:0 0 7px;color:#8a92a3;font-size:.9em}.co .row{display:flex;gap:7px}.co .row .f{flex:1}.co .btn{background:var(--accent);color:#fff;border-radius:var(--radius);padding:calc(var(--pad) + 2px);text-align:center;font-weight:600;margin-top:4px}.co .ex{display:flex;gap:7px;margin-bottom:8px}.co .ex b{flex:1;background:#111;color:#fff;border-radius:var(--radius);padding:var(--pad);text-align:center;font-size:.85em}.co .or{text-align:center;color:#9aa1b0;font-size:.75em;margin:2px 0 7px}.co .lnk{color:var(--accent);font-size:.85em;margin-bottom:8px}.co.narrow{font-size:calc(var(--font) - 1px)}",
+  "panels": [
+    { "title": "Desktop", "span": 2, "rows": 2, "part": "desktop", "html": "<div class=\"co\"><div class=\"step\" data-show=\"steps == 'two-step'\">Step 1 of 2: contact and delivery</div><h4>Checkout</h4><div class=\"lnk\" data-show=\"guest\">Have an account? Sign in, or continue as a guest</div><div class=\"ex\" data-show=\"express\"><b>Apple Pay</b><b>Google Pay</b><b>PayPal</b></div><div class=\"or\" data-show=\"express\">or pay with a card</div><div class=\"f\">Email</div><div class=\"row\"><div class=\"f\">First name</div><div class=\"f\">Last name</div></div><div class=\"f\" data-show=\"lookup\">Start typing your address…</div><div class=\"f\" data-show=\"!lookup\">Street address</div><div class=\"row\" data-show=\"!lookup\"><div class=\"f\">City</div><div class=\"f\">Postcode</div><div class=\"f\">Country</div></div><div class=\"f\" data-show=\"phone\">Phone</div><div data-show=\"steps == 'one-page'\"><div class=\"f\">Card number</div><div class=\"row\"><div class=\"f\">MM / YY</div><div class=\"f\">CVC</div></div></div><div class=\"btn\" data-text=\"{steps == 'two-step' ? 'Continue to payment' : cta}\"></div></div>" },
+    { "title": "Phone", "rows": 2, "part": "phone", "html": "<div class=\"co narrow\"><h4>Checkout</h4><div class=\"ex\" data-show=\"express\"><b>Pay</b><b>G Pay</b></div><div class=\"f\">Email</div><div class=\"f\">Full name</div><div class=\"f\" data-show=\"lookup\">Address…</div><div class=\"f\" data-show=\"!lookup\">Street</div><div class=\"f\" data-show=\"!lookup\">City, postcode</div><div class=\"f\" data-show=\"phone\">Phone</div><div class=\"f\" data-show=\"steps == 'one-page'\">Card</div><div class=\"btn\" data-text=\"{steps == 'two-step' ? 'Continue' : cta}\"></div></div>" },
+    { "table": "effort", "title": "What it asks of the buyer", "span": 2, "part": "effort" },
+    { "swatches": ["accent"], "title": "Colors" }
+  ],
+  "data": {
+    "effort": {
+      "rows": [
+        { "what": "Card buyer", "fields": "=3 + (lookup ? 1 : 4) + (phone ? 1 : 0) + 3", "screens": "=steps == 'two-step' ? 2 : 1" },
+        { "what": "Express pay buyer", "fields": "=express ? 1 : 3 + (lookup ? 1 : 4) + (phone ? 1 : 0) + 3", "screens": "=express ? 1 : steps == 'two-step' ? 2 : 1" }
+      ],
+      "columns": [
+        { "key": "what" },
+        { "key": "fields", "label": "Fields to fill", "lowerIsBetter": true, "bar": true },
+        { "key": "screens", "label": "Screens", "lowerIsBetter": true },
+        { "key": "secs", "label": "About, seconds", "expr": "fields * 4 + screens * 3 + (guest ? 0 : 6)", "lowerIsBetter": true, "bar": true }
+      ]
+    }
+  },
+  "options": [
+    { "id": "today", "label": "Today", "summary": "One long page, 11 fields, and buyers must sign in before paying." },
+    { "id": "a", "label": "Fewer fields", "summary": "Address lookup and no phone: 7 fields, guest checkout, still one page.",
+      "tokens": { "lookup": true, "phone": false, "guest": true, "radius": 8 } },
+    { "id": "b", "label": "Express first", "summary": "Wallet buttons on top, so most phone buyers pay in one tap; the card form stays below.",
+      "tokens": { "express": true, "guest": true, "lookup": true, "accent": "#0b7a5a", "radius": 10, "pad": 12, "cta": "Pay now" } },
+    { "id": "c", "label": "Two steps", "summary": "Contact and delivery first, payment on a second screen: calmer, one screen more.",
+      "tokens": { "steps": "two-step", "guest": true, "pad": 14, "font": 15, "radius": 6, "accent": "#5f3dc4" } }
+  ]
+}

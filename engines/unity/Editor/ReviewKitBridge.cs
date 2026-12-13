@@ -393,13 +393,15 @@ public static class ReviewKitBridge
             option = m.Groups[1].Value;
             var r = Regex.Match(t, @"^REVIEW (\S+)", RegexOptions.Multiline);
             if (r.Success) review = r.Groups[1].Value;
-            foreach (var pair in m.Groups[2].Value.Split(new[] { "; " }, StringSplitOptions.RemoveEmptyEntries))
+            string asset = null; // "A#x=1; #y=2": an entry that starts with # is in the asset before it
+            foreach (var raw in m.Groups[2].Value.Split(new[] { "; " }, StringSplitOptions.RemoveEmptyEntries))
             {
-                var hash = pair.IndexOf('#');
-                var eq = pair.IndexOf('=', hash < 0 ? 0 : hash);
+                var pair = raw.StartsWith("#") && asset != null ? asset + raw : raw;
+                var eq = pair.IndexOf('=');
                 if (eq <= 0) continue;
                 var key = pair.Substring(0, eq); var value = pair.Substring(eq + 1);
-                if (hash < 0) noSrc.Add(pair); else values[key] = value;
+                var hash = key.IndexOf('#'); // a value may hold # too (colors), so look only before the =
+                if (hash > 0) { asset = key.Substring(0, hash); values[key] = value; } else noSrc.Add(pair);
             }
         }
         if (values.Count == 0)

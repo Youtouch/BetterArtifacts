@@ -1,11 +1,11 @@
 # Quickstart for a Unity agent
 
-You are an agent working in a Unity project. The developer wants to **see** options before you change anything
-(UI layout or colors, VFX, camera, feel, balance, sound). You build one review page with **Today + 3 proposals**,
-the developer tweaks, draws and sends feedback, and you write their pick back into the project.
+You work in a Unity project. The developer wants to **see** options before you change anything (UI layout or
+colors, VFX, camera, feel, balance, sound). You build one review page with **Today + 3 proposals**, the developer
+tweaks, draws and sends feedback, and you write their pick back. The page is a web artifact; on the Unity side
+there is one editor script.
 
-The page is a web artifact. Nothing else is launched: the Unity side is one editor script, and the local
-server in step 5c is optional.
+Read this file and `../BetterArtifacts/docs/REVIEW-JSON.md` (the page format, one page). Nothing else is needed.
 
 ## 0. Setup (once)
 
@@ -15,109 +15,77 @@ mkdir -p Assets/Editor ReviewKit/inbox
 cp ../BetterArtifacts/engines/unity/Editor/ReviewKitBridge.cs Assets/Editor/
 ```
 
-Run every command below **from the Unity project root**. Node 18 or newer is needed. Add `ReviewKit/` to `.gitignore`.
+Run everything from the Unity project root. Node 18+. Add `ReviewKit/` to `.gitignore`.
 
-Read, in this order and nothing else: `../BetterArtifacts/skills/game-review-from-engine/SKILL.md` (the steps),
-then the "Short form" section of `../BetterArtifacts/skills/game-review-page/references/format.md` (the JSON).
+## 1. Talk to the editor
 
-## 1. Check the bridge (with the Unity editor open)
-
-The bridge reads commands from `ReviewKit/inbox/<name>.json` and answers in `ReviewKit/outbox/<name>.json`
-about a second later. Write to a `.tmp` file and rename it, so Unity never reads half a file.
+Write a command to `ReviewKit/inbox/<name>.json` (write `.tmp`, then rename); the answer lands in
+`ReviewKit/outbox/<name>.json` about a second later.
 
 ```bash
 echo '{"cmd":"ping"}' > ReviewKit/inbox/ping.tmp && mv ReviewKit/inbox/ping.tmp ReviewKit/inbox/ping.json
-sleep 2; cat ReviewKit/outbox/ping.json     # {"ok":true,"summary":"pong","unity":"...",...}
+sleep 2; cat ReviewKit/outbox/ping.json     # {"ok":true,"summary":"pong",...}
 ```
 
-No answer: look at the Unity console. If the script didn't compile, the error names the line; fix it there.
-Unity closed: use batch mode instead (step 6 shows it).
+No answer: read the Unity console (a compile error names the line). Unity closed: batch mode, step 6.
 
-## 2. Export the values in question
+## 2. Export, 3. capture
 
 ```json
 {"cmd":"export", "target":"Assets/UI/InventoryTheme.asset", "fields":["grid.columns","grid.slotSize","accent"]}
-```
-
-`target` is an asset path, or a scene object like `"Scene/Canvas/Inventory"` with `"component":"InventoryView"`.
-Leave out `fields` to get every visible field. The answer's `tokens` go straight into `review.json`:
-`"slot": "px 40..140 =56 @Grid ~Assets/UI/InventoryTheme.asset#grid.slotSize"`. Keep the 8 to 30 that matter.
-
-## 3. Capture Today and each proposal
-
-Decide 3 proposals that differ in idea, each a few values. Then:
-
-```json
 {"cmd":"capture", "camera":"Main Camera", "out":"ReviewKit/inventory/captures", "width":1280, "height":720,
  "options":{"today":{}, "a":{"Assets/UI/InventoryTheme.asset#grid.columns":"8"}, "b":{...}, "c":{...}}}
 ```
 
-It sets each option's values, renders `<option>.png`, and puts every value back. Overlay canvases are captured too.
-Skip captures when the page can draw the thing live (`particles`, `motion`, `curve`, `sfx`, `table` panels).
+- `export`: `target` is an asset, or a scene object (`"Scene/Canvas/Inventory"` with `"component":"InventoryView"`).
+  No `fields` = every visible field. The answer's `tokens` go straight into `review.json`. Keep the 8 to 30 that matter.
+- `capture`: sets each option's values, renders `<option>.png` (overlay canvases too), puts every value back.
+  Skip it when a panel can draw the thing live (`particles`, `motion`, `sfx`, `music`, `table`).
 
-## 4. Write `review.json` and build the page
+## 4. Write `ReviewKit/inventory/review.json` and build
 
-Copy `../BetterArtifacts/examples/unity-inventory/review.json` to `ReviewKit/inventory/review.json` (next to
-its `captures/` folder) and change it: `review` (the id; use `inventory` here, it names the feedback file), `title`,
-`question`, `tokens`, `panels`, `options` (Today first, then a, b, c with only the values that differ, each with
-a one-line `summary`). For captures: token `"shot": "image =captures/today.png"`, each option `"shot": "captures/a.png"`,
-panel `{"image":"{shot}"}`.
+Three proposals that differ in idea, each a few values. Format: REVIEW-JSON.md. For captures: token
+`"shot": "image =captures/today.png"`, each option `"shot": "captures/a.png"`, panel `{"image":"{shot}"}`.
 
 ```bash
 node ../BetterArtifacts/tools/review.mjs ReviewKit/inventory/review.json ReviewKit/pages/inventory
 ```
 
-It copies the captures next to the page. Fix every error and warning it prints.
+Fix every error and warning it prints. It copies the captures next to the page.
 
-## 5. Show it and get the feedback back
+## 5. Show it, get the feedback
 
-The page is one self-contained web page (`index.html` plus its captures). Show it the first way that works for you:
+- **Main way, a claude.ai artifact:** `publish_files` the folder `ReviewKit/pages/inventory` (`index.html` and
+  `captures/…` at their relative paths), then `declare_capabilities` with
+  `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line per proposal.
+  Feedback: `db_list` collection `feedback` (document `inventory-r1-<user>`). Reply: `db_write` to `agent/inventory`.
+- **No artifact tools:** the developer opens `index.html`; Send copies the feedback for them to paste to you, or
+  into Unity with *Tools > Review Kit > Apply Feedback From Clipboard*.
+- **Optional:** `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` serves http://localhost:4417/inventory/,
+  saves Send as `ReviewKit/db/feedback/inventory-r1-local.json`; reply by writing `ReviewKit/db/agent/inventory.json`.
 
-**a. Publish it as a claude.ai artifact (the main way).** With the claude-artifacts tools, `publish_files` the folder
-`ReviewKit/pages/inventory` (`index.html` and `captures/…` at their relative paths), then `declare_capabilities` with
-`{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the developer the link and one line per
-proposal. When they press Send, read the feedback with `db_list` collection `feedback` (document
-`inventory-r1-<user>`), and reply on the page with `db_write` to `agent/inventory`.
-
-**b. No artifact tools: open the file.** The developer opens `ReviewKit/pages/inventory/index.html` in a browser.
-Send then copies the feedback; they paste it in your chat, or straight into Unity with
-*Tools > Review Kit > Apply Feedback From Clipboard*.
-
-**c. Optional, to skip the copy and paste:** `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` serves the
-same page at http://localhost:4417/inventory/ and saves Send as `ReviewKit/db/feedback/inventory-r1-local.json`.
-Reply on the page by writing `ReviewKit/db/agent/inventory.json`.
-
-Either way, read the feedback's `digest` first (a few lines, written for you), then `apply`, `marks` and `notes`
-only if you need them. Format: `../BetterArtifacts/docs/FEEDBACK.md`. A reply looks like
-`{"round":1, "message":"Going with B, details pane on the right.", "replies":{"b#1":"Done"}, "notes":{"a":"Too dense"}}`
-(a reply key is the option id, `#`, and the mark number from the digest).
+Read the feedback's `digest` (REVIEW-JSON.md shows one).
 
 ## 6. Apply the pick
 
 ```json
-{"cmd":"apply", "feedback":"<the feedback JSON, or the digest text the developer pasted>"}
-{"cmd":"apply", "file":"ReviewKit/db/feedback/inventory-r1-local.json"}          (way c)
+{"cmd":"apply", "feedback":"<the feedback JSON, or the digest text>"}
+{"cmd":"apply", "file":"ReviewKit/db/feedback/inventory-r1-local.json"}
 ```
 
-Unity asks the developer to confirm, writes every value as **one undo step**, saves the assets, and answers with
-`applied` (`src`, `was`, `now`) and `skipped` (with the reason). Then do by hand what values can't say: layout
-moves, drawn marks, notes. Tell the developer what you applied and what you didn't.
+Unity asks the developer to confirm, writes everything as **one undo step**, saves, and answers `applied`
+(`src`, `was`, `now`) and `skipped` (with why). Do by hand what values can't say (layout moves, marks, notes), and
+tell the developer what you applied and what you didn't.
 
-Batch mode, with Unity closed (no confirmation dialog, so only after the developer said yes):
-
-```bash
-Unity -batchmode -projectPath . -executeMethod ReviewKitBridge.RunFromCommandLine \
-  -reviewCommand ReviewKit/cmd.json -reviewResult ReviewKit/result.json
-```
+Unity closed (no dialog, so only after the developer said yes):
+`Unity -batchmode -projectPath . -executeMethod ReviewKitBridge.RunFromCommandLine -reviewCommand ReviewKit/cmd.json -reviewResult ReviewKit/result.json`
 
 ## 7. Next round
 
-Edit the same `review.json`: `"round": 2`, `changes` (a list of short lines on what you changed), and per option
-`was` (old values), `new: true` or its own `changes`. Example: `examples/jump-feel-round2`.
-Rebuild and publish again to the same artifact; the page shows what changed. Feedback is then round 2 (`…-r2-…`).
+Same `review.json`: `"round": 2`, `changes`, per option `was` / `new`. Rebuild, publish to the same artifact.
 
 ## Rules
 
 - Values come from the project (export), never invented. A proposal that needs a new field says so.
-- Apply nothing before the developer picks. Put the first apply on assets under source control.
-- The bridge has not yet been run inside Unity. If something fails, report the exact outbox answer or console error.
+- Apply nothing before the developer picks. The first apply goes on assets under source control.
+- The bridge has not been run inside Unity yet: report the exact outbox answer or console error if it fails.

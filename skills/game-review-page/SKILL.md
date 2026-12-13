@@ -1,6 +1,6 @@
 ---
 name: game-review-page
-description: Build a review page (a claude.ai artifact) that shows the game's current state next to your proposals, so the developer can compare, tweak, draw on and rate them, then send feedback back to you. Use whenever you would otherwise describe options in text for anything a developer has to see, hear or feel to decide - UI layout and color, HUD, menus, VFX, hit feel, sound, animation timing, camera, gameplay tuning, art direction, video.
+description: Build a review page (a claude.ai artifact) that shows the game's current state next to your proposals, so the developer can compare, tweak, draw on and rate them, then send feedback back to you. Use whenever you would otherwise describe options in text for anything a developer has to see, hear or feel to decide - UI layout and color, HUD, menus, VFX, hit feel, sound, animation timing, camera, gameplay tuning, art direction, video, or a web app's screens and forms.
 ---
 
 # Game review page
@@ -37,7 +37,8 @@ You never build any of that UI. Spend your effort on the proposals.
    `~path` when the value lives in a game asset, so the pick can be written back. A whole particle layer,
    entrance animation or UI sound is one line (`"flame": "particles @Flame"`). Options list only what differs
    from Today. A token is a CSS variable `var(--name)` in templates, and `tokens['name']` in mounts.
-   Format: [references/format.md](references/format.md), "Short form".
+   Format on one page: [docs/REVIEW-JSON.md](../../docs/REVIEW-JSON.md); everything else in
+   [references/format.md](references/format.md), "Short form".
 5. **Name every piece with `data-part`.** Names are how marks and moves come back to you ("cross out [minimap]").
    Use the names from the game's code where they exist (`health-bar`, not `div3`). Nest parts for groups.
 6. **Write it.** If panels can show it (captures, video, particles, motion, curves, sounds, tables, swatches,
@@ -49,7 +50,8 @@ You never build any of that UI. Spend your effort on the proposals.
    `examples/jump-feel` (playable gameplay), `examples/torch-vfx` (particles), `examples/menu-flow` (screens,
    animation timing, UI sounds), `examples/weapon-balance` (a stats table), `examples/sprite-palette`
    (readability checks), and, JSON only: `examples/unity-inventory`, `examples/unreal-campfire`,
-   `examples/cutscene-timing` (sequence), `examples/level-layout` (map) and `examples/music-loop` (music).
+   `examples/cutscene-timing` (sequence), `examples/level-layout` (map), `examples/music-loop` (music), and, not a
+   game, `examples/web-checkout` (a web form from `html` panels with bindings, and a `table`).
    Full config format: [references/format.md](references/format.md).
 7. **Check and build:**
    ```bash

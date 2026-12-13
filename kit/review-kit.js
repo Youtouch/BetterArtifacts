@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -2714,9 +2714,19 @@ function digest(doc) {
       L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}`);
     }
   }
-  if (doc.apply?.set.length) L.push(`APPLY ${doc.apply.option}: ${doc.apply.set.map((x) => `${x.src || x.token}=${x.value}`).join('; ')}`);
+  if (doc.apply?.set.length) L.push(`APPLY ${doc.apply.option}: ${applyLine(doc.apply.set)}`);
   if (L.length <= 2) L.push('(no feedback yet)');
   return L.join('\n');
+}
+// "A#x=1; A#y=2" is written "A#x=1; #y=2": an entry that starts with # (Unity) or . (Unreal) is in the asset before it.
+const srcAsset = (src) => { const h = src.indexOf('#'); if (h > 0) return src.slice(0, h); const m = /^(\/[^.]*)\./.exec(src); return m ? m[1] : null; };
+function applyLine(set) {
+  let prev = null;
+  return set.map((x) => {
+    if (!x.src) { prev = null; return `${x.token}=${x.value}`; }
+    const a = srcAsset(x.src), short = a && a === prev ? x.src.slice(a.length) : x.src;
+    prev = a; return `${short}=${x.value}`;
+  }).join('; ');
 }
 const oneLine = (s) => String(s).replace(/\s+/g, ' ').trim().slice(0, 600);
 const fmtVal = (v) => (typeof v === 'number' ? r2(v) : String(v));

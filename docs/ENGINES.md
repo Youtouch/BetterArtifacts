@@ -35,7 +35,7 @@ REVIEW unity-inventory r1: Inventory screen
 Q: Which inventory layout should we build? ...
 PICK b "Grid and details" | stars a=3 b=4/5
 ...
-APPLY b: Assets/UI/InventoryTheme.asset#grid.columns=6; Assets/UI/InventoryTheme.asset#showDetails=true; ...
+APPLY b: Assets/UI/InventoryTheme.asset#grid.columns=6; #showDetails=true; ...
 ```
 
 ## What `~path` means
@@ -77,13 +77,16 @@ claude.ai the same page uses the artifact database instead; nothing in the page 
 
 ## Unreal: `engines/unreal/review_kit_bridge.py`
 
-Needs the Python Editor Script Plugin. In the Output Log's Python console:
+Needs the Python Editor Script Plugin. Step by step for an agent: [QUICKSTART-UNREAL.md](QUICKSTART-UNREAL.md).
+`rk.start_inbox()` answers the same JSON commands as the Unity bridge (`ping`, `export`, `capture`, `apply`)
+through `ReviewKit/inbox` and `ReviewKit/outbox`; the editor closed, `-run=pythonscript -script="… --command
+cmd.json --result result.json"` runs one. Or call it from the Output Log's Python console:
 
 ```python
-import review_kit_bridge as rk   # put the file in Content/Python, or py "path/to/review_kit_bridge.py"
+import review_kit_bridge as rk   # put the file in Content/Python
 print(rk.export_tokens("/Game/FX/Campfire/DA_Campfire", {"Flame.Rate": (0, 400), "Flame.Color": None}, group="Flame"))
 rk.capture("Review/captures/today.png", 1280, 720)
-rk.apply_feedback(open("feedback.json").read())   # or a path to the .json
+rk.apply_feedback(open("feedback.json").read())   # or a path to the .json, or the digest text
 ```
 
 - Unreal Python can't list an asset's properties, so `export_tokens` takes the names (and ranges) to review.

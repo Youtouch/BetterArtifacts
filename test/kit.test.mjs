@@ -569,7 +569,10 @@ test('a page from one JSON file: panels, image captures per option, values bound
   assert.equal(JSON.stringify(cols), JSON.stringify({ token: 'columns', value: '6', src: 'Assets/UI/InventoryTheme.asset#grid.columns' }));
   assert.ok(!fb.apply.set.some((x) => x.token === 'shot'), 'captures are not written back');
   assert.ok(!fb.apply.set.some((x) => x.token === 'gap'), 'unchanged values are left out');
-  assert.match(fb.digest, /APPLY b: .*Assets\/UI\/InventoryTheme\.asset#showDetails=true/);
+  // The asset path is written once; later entries of the same asset start with #.
+  assert.match(fb.digest, /^APPLY b: Assets\/UI\/InventoryTheme\.asset#[\w.]+=[^;]+(; #[\w.]+=[^;]+)*$/m);
+  assert.match(fb.digest, /; #showDetails=true/);
+  assert.equal(fb.digest.match(/InventoryTheme\.asset/g).length, 1);
 });
 
 test('particle panels from JSON: block sets carry their asset path to every value', { skip: !JSDOM && 'jsdom not installed' }, async () => {
@@ -591,6 +594,11 @@ test('particle panels from JSON: block sets carry their asset path to every valu
 test('the Unreal bridge turns a pick into typed property writes (stand-in for the editor)', { skip: (() => { try { execFileSync('python3', ['--version']); return false; } catch { return 'python3 not installed'; } })() }, () => {
   const out = execFileSync('python3', [new URL('./py/test_unreal_bridge.py', import.meta.url).pathname], { encoding: 'utf8' });
   assert.match(out, /unreal bridge logic ok/);
+});
+
+test('the Unreal inbox answers ping, export, capture and apply, and the digest APPLY line parses (stand-in)', { skip: (() => { try { execFileSync('python3', ['--version']); return false; } catch { return 'python3 not installed'; } })() }, () => {
+  const out = execFileSync('python3', [new URL('./py/test_unreal_inbox.py', import.meta.url).pathname], { encoding: 'utf8' });
+  assert.match(out, /unreal inbox ok/);
 });
 
 import { startServer } from '../tools/serve.mjs';
@@ -695,5 +703,36 @@ test('music: the loop plays from its tokens in step with the clock, on the optio
   assert.ok(d.querySelector('.rk-frame[data-opt="c"] .rk-music-row[data-row="drums"]').classList.contains('rk-off'));
   assert.equal(d.querySelector('.rk-scrub input').max, String(Math.round((960 / 72 + 0.5) * 100) / 100), 'the loop fits the slowest tempo');
   w.ReviewKit.state.pick = 'c';
-  assert.match(w.ReviewKit.feedback().digest, /APPLY c: .*Assets\/Audio\/ForestTheme\.asset#theme\.tempo=72/);
+  assert.match(w.ReviewKit.feedback().digest, /APPLY c: Assets\/Audio\/ForestTheme\.asset#theme\.\w+=[^;]+.*; #theme\.tempo=72|APPLY c: Assets\/Audio\/ForestTheme\.asset#theme\.tempo=72/);
+});
+
+test('docs/REVIEW-JSON.md: its example builds clean, and the one-page reference stays small', () => {
+  const md = readFileSync(new URL('../docs/REVIEW-JSON.md', import.meta.url), 'utf8');
+  const spec = JSON.parse(md.split('```json')[1].split('```')[0]);
+  const { errors, warns } = check(specToHtml(spec, 'review-kit.js'));
+  assert.deepEqual(errors, []);
+  assert.deepEqual(warns, []);
+  assert.ok(md.length < 4500, `REVIEW-JSON.md is ${md.length} bytes; agents read all of it, keep it under 4.5 KB`);
+});
+
+test('a non-game review: the web checkout shows and hides fields per option, counts them, and hands back config edits', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('web-checkout'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const shown = (id, text) => [...frame(id).querySelectorAll('[data-part="desktop"] .f')].filter((e) => !e.closest('.rk-off') && e.textContent === text).length;
+  assert.equal(shown('today', 'Phone'), 1);
+  assert.equal(shown('a', 'Phone'), 0, 'option a drops the phone field');
+  assert.equal(shown('c', 'Card number'), 0, 'two steps: the card is on the second screen');
+  assert.equal(frame('c').querySelector('[data-part="desktop"] .btn').textContent, 'Continue to payment');
+  assert.equal(frame('b').querySelector('[data-part="desktop"] .btn').textContent, 'Pay now');
+  const effort = (id) => frame(id).querySelector('[data-part="effort"]').textContent;
+  assert.match(effort('today'), /Card buyer\s*11/);
+  assert.match(effort('a'), /Card buyer\s*7/);
+  assert.match(effort('b'), /Express pay buyer\s*1/);
+  w.ReviewKit.state.pick = 'a';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY a: src\/styles\/theme\.json#radius\.input=8; src\/checkout\/checkout\.config\.ts#guest=true; #addressLookup=true; #askPhone=false$/m);
 });

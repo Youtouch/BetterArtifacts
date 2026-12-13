@@ -16,6 +16,7 @@ value gets a slider for free:
 | Cutscene, combo or tutorial timing, subtitle reading speed | `sequence` block, `"loop": "auto"` | `cutscene-timing` |
 | Level layout, routes, enemy placement | `map` block with a `layout` choice token | `level-layout` |
 | Music mood, tempo, key, layers | `music` block | `music-loop` |
+| Not a game: a web form, settings page or dashboard | `html` panels using `var(--token)`, `data-show`, `data-text`; a `table` for what it costs the user | `web-checkout` |
 
 Write a mount only for what blocks can't show: a specific effect shape, real gameplay, a camera move.
 

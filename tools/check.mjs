@@ -37,6 +37,16 @@ export function check(html) {
   const inScript = (k) => scripts.includes(`'${k}'`) || scripts.includes(`"${k}"`) || new RegExp(`\\.${k}\\b`).test(scripts);
   for (const k of Object.keys(tokens)) if (!usedVars.has(k) && tokens[k].type !== 'bool' && !inScript(k)) warns.push(`token "${k}" is never used as var(--${k}) or read by a mount`);
 
+  if (cfg.view != null && !['single', 'side', 'wipe', 'grid'].includes(cfg.view)) errors.push('view must be single, side, wipe or grid');
+  if (cfg.loop != null && !(typeof cfg.loop === 'number' && cfg.loop > 0)) errors.push('loop must be a length in seconds, like 2.4');
+  if (cfg.moments != null) {
+    if (!Array.isArray(cfg.moments)) errors.push('moments must be a list of { "t": seconds, "label": "Contact" }');
+    else for (const m of cfg.moments) {
+      if (typeof m?.t !== 'number' || !m.label) errors.push(`moment ${JSON.stringify(m)} needs a number t and a label`);
+      else if (cfg.loop && m.t > cfg.loop) warns.push(`moment "${m.label}" at ${m.t}s is after the end of the ${cfg.loop}s loop`);
+    }
+  }
+
   const opts = cfg.options || [];
   if (opts.length < 2) errors.push('give at least two options (today plus proposals)');
   const ids = new Set();

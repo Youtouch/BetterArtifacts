@@ -178,3 +178,81 @@ test('effect page: mounts run in sync, only the option in focus makes sound, sou
   assert.match(w.ReviewKit.digest(), /@\d+(\.\d+)?s/);
   assert.deepEqual(errs, []);
 });
+
+test('round 2: timeline, frame steps, key moments, wipe, hold, help and the phone layout', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const log = [];
+  const { w, d, errs } = await load(fx, (win) => fakeMedia(win, log));
+  // the timeline shows the key moments from the config
+  const ticks = [...d.querySelectorAll('.rk-moments i')].map((i) => i.textContent);
+  assert.deepEqual(ticks, ['Swing', 'Contact']);
+  // pause, then scrub to just after contact: every option reads the same time
+  d.querySelector('[data-act="play"]').click();
+  assert.equal(w.ReviewKit.playing(), false);
+  const scrub = d.querySelector('.rk-scrub input');
+  scrub.value = '0.62';
+  scrub.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.ok(Math.abs(w.ReviewKit.time() - 0.62) < 0.01, 'seek moves the shared clock');
+  d.querySelector('[data-act="step+"]').click();
+  assert.ok(w.ReviewKit.time() > 0.64 && w.ReviewKit.time() < 0.67, 'one frame forward');
+  d.querySelector('[data-act="step-"]').click();
+  // slow motion
+  d.querySelector('[data-act="speed"]').click();
+  assert.equal(d.querySelector('.rk-speed').textContent, '0.5×');
+  // a pin while paused records the time and the nearest key moment
+  d.querySelector('[data-view="single"]').click();
+  key(w, 'p');
+  const svg = d.querySelector('.rk-marks');
+  ptr(w, svg, 'pointerdown', 640, 330); ptr(w, svg, 'pointerup', 640, 330);
+  const inp = d.querySelector('.rk-pop input');
+  inp.value = 'sparks die too fast';
+  d.querySelector('.rk-pop').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  assert.match(w.ReviewKit.digest(), /@0\.62s \(Contact \+0\.07s\)/);
+  // wipe view: two stages in one frame, a draggable line, marks only on the top one
+  key(w, 'w');
+  const vp = d.querySelector('.rk-vp');
+  assert.equal(vp.querySelectorAll(':scope > .rk-stage').length, 2);
+  assert.ok(vp.querySelector('.rk-under') && vp.querySelector('.rk-over') && vp.querySelector('.rk-wipe'));
+  const line = vp.querySelector('.rk-wipe');
+  line.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  assert.ok(+line.getAttribute('aria-valuenow') < 50, 'arrow keys move the wipe line');
+  // hold for today, by touch or mouse
+  key(w, 'w');
+  key(w, '3');
+  const hold = d.querySelector('[data-hold]');
+  assert.ok(hold, 'hold button in single view');
+  hold.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true }));
+  assert.equal(d.querySelector('.rk-frame').dataset.opt, 'today');
+  w.dispatchEvent(new w.MouseEvent('pointerup', { bubbles: true }));
+  assert.equal(d.querySelector('.rk-frame').dataset.opt, 'b');
+  // help opens and closes
+  d.querySelector('.rk-helpb').click();
+  assert.equal(d.querySelector('.rk-help').hidden, false);
+  assert.match(d.querySelector('.rk-help').textContent, /Hold for Today|hold for Today/i);
+  key(w, 'Escape');
+  assert.equal(d.querySelector('.rk-help').hidden, true);
+  assert.deepEqual(errs, []);
+});
+
+test('phone layout: one option at a time, swipe to change, bottom sheet opens from the tabs', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const phone = (win) => {
+    win.matchMedia = (q) => ({ matches: /max-width: 760px|pointer: coarse/.test(q), addEventListener() {}, removeEventListener() {} });
+  };
+  const { w, d, errs } = await load(example, phone);
+  assert.equal(d.querySelectorAll('.rk-frame').length, 1, 'single view on a phone even when the page asks for a grid');
+  const root = d.querySelector('.rk');
+  assert.equal(root.dataset.sheet, 'peek');
+  d.querySelector('[data-panel="tweak"]').click();
+  assert.equal(root.dataset.sheet, 'half', 'tapping a panel tab opens the sheet');
+  d.querySelector('.rk-grip').click();
+  assert.equal(root.dataset.sheet, 'peek');
+  // a one-finger swipe changes option
+  const vp = d.querySelector('.rk-vp');
+  const first = d.querySelector('.rk-frame').dataset.opt;
+  const P = (type, x) => vp.dispatchEvent(new w.MouseEvent(type, { clientX: x, clientY: 200, bubbles: true }));
+  const touch = (type, x) => { const e = new w.MouseEvent(type, { clientX: x, clientY: 200, bubbles: true }); Object.defineProperty(e, 'pointerType', { value: 'touch' }); Object.defineProperty(e, 'pointerId', { value: 7 }); vp.dispatchEvent(e); };
+  touch('pointerdown', 300); touch('pointermove', 200); touch('pointerup', 150);
+  assert.notEqual(d.querySelector('.rk-frame').dataset.opt, first, 'swipe moved to the next option');
+  void P;
+  assert.match(d.querySelector('.rk-coach').textContent, /Swipe/);
+  assert.deepEqual(errs, []);
+});

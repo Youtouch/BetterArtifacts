@@ -9,15 +9,19 @@
  * pins, pen, circle, arrow and cross marks, ratings, a pick, notes with dictation,
  * "my version" duplicates, Claude-made variants, and feedback that goes back to
  * the agent through the artifact database and as a copyable text digest.
- * See docs/AUTHORING.md for the format.
+ * Works with mouse, keyboard and touch. See skills/game-review-page for the format.
  */
 (() => {
 'use strict';
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
   mount(name, factory) { mounts[name] = factory; },
+  // Seconds into the review loop: the kit's shared clock. Mounts that draw from it stay in step,
+  // and follow play, pause, restart, scrubbing, frame steps and slow motion with no extra code.
+  time: () => loopTime(),
+  playing: () => S.playing,
   // One shared AudioContext for mounts. It starts suspended and resumes on the first click or key.
   audio() {
     if (!audioCtx) {
@@ -32,6 +36,22 @@ const RK = (window.ReviewKit = {
   },
 });
 let audioCtx = null;
+const clock = { base: 0, t0: performance.now(), pausedAt: 0, rate: 1 };
+const clockNow = () => clock.base + ((clock.pausedAt || performance.now()) - clock.t0) / 1000 * clock.rate;
+function clockSet(t) { clock.base = Math.max(0, t); clock.t0 = clock.pausedAt || performance.now(); }
+function clockPause() { if (!clock.pausedAt) clock.pausedAt = performance.now(); }
+function clockPlay() { if (clock.pausedAt) { const t = clockNow(); clock.pausedAt = 0; clockSet(t); } }
+function clockRate(r) { const t = clockNow(); clock.rate = r; clockSet(t); }
+function mediaDuration() {
+  for (const m of document.querySelectorAll('.rk-stages video,.rk-stages audio')) if (Number.isFinite(m.duration) && m.duration > 0) return m.duration;
+  return 0;
+}
+const loopLen = () => (cfg && +cfg.loop) || mediaDuration() || 0;
+function loopTime() {
+  const t = clockNow(), L = loopLen();
+  if (!L) return t;
+  return S.loop ? t % L : Math.min(t, L);
+}
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else setTimeout(boot);
 
@@ -69,6 +89,10 @@ const ICONS = {
   send: 'M3 11 21 3l-8 18-2-8z',
   copy: 'M8 8h12v12H8zM4 16V4h12',
   single: 'M3 5h18v14H3z',
+  wipe: 'M3 5h18v14H3zM12 3v18M9.5 12H7m10 0h-2.5',
+  stepb: 'M17 6v12l-8-6zM7 6v12',
+  stepf: 'M7 6v12l8-6zM17 6v12',
+  hold: 'M4 12h16M4 12l4-4M4 12l4 4M20 12l-4-4M20 12l-4 4',
   side: 'M3 5h8v14H3zM13 5h8v14h-8z',
   grid: 'M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z',
   plus: 'M12 5v14M5 12h14',
@@ -99,6 +123,7 @@ const S = {
   opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'tweak',
   showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
+  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', speed: 1,
 };
 const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
@@ -107,6 +132,8 @@ const caps = { db: null, user: null, dictation: null, sample: null, uid: null };
 let dirty = false, dbTimer = 0, dbBusy = false, dbAgain = false, lastSent = null;
 
 const opt = (id) => S.opts.find((o) => o.id === id);
+const narrow = () => !!window.matchMedia?.('(max-width: 760px)').matches;
+const coarse = () => !!window.matchMedia?.('(pointer: coarse)').matches;
 const baseline = () => S.opts[0];
 const tokDefs = () => Object.entries(cfg.tokens);
 
@@ -120,13 +147,15 @@ function boot() {
   }));
   S.cur = S.opts[Math.min(1, S.opts.length - 1)].id;
   S.cmp = S.opts[0].id;
-  S.view = ['single', 'side', 'grid'].includes(cfg.view) ? cfg.view : S.opts.length <= 4 ? 'grid' : 'single';
+  S.view = ['single', 'side', 'wipe', 'grid'].includes(cfg.view) ? cfg.view : S.opts.length <= 4 && !narrow() ? 'grid' : 'single';
+  if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
   const saved = tryLS(() => JSON.parse(localStorage.getItem(KEY)));
   if (saved) restore(saved);
   injectCSS();
   buildShell();
   renderAll();
   bindKeys();
+  coach();
   connect();
   RK.state = S;
   RK.digest = () => digest();
@@ -219,18 +248,14 @@ function buildShell() {
     <div class="rk-title"><b></b><span></span></div>
     <div class="rk-tabs" role="tablist" aria-label="Options"></div>
     <div class="rk-seg rk-views" role="group" aria-label="View">
-      <button data-view="single" title="One at a time (hold Space to flash ${esc(baseline().label)})">${ico('single')}</button>
-      <button data-view="side" title="Side by side">${ico('side')}</button>
-      <button data-view="grid" title="All options (G)">${ico('grid')}</button>
+      <button data-view="single" title="One at a time (hold Space, or the Hold button, to see ${esc(baseline().label)})" aria-label="One at a time">${ico('single')}</button>
+      <button data-view="side" title="Side by side (S)" aria-label="Side by side">${ico('side')}</button>
+      <button data-view="wipe" title="Wipe: one over the other, drag the line (W)" aria-label="Wipe compare">${ico('wipe')}</button>
+      <button data-view="grid" title="All options (G)" aria-label="All options">${ico('grid')}</button>
     </div>
-    <label class="rk-cmp" title="Compare with"><span>vs</span><select></select></label>
-    <div class="rk-seg rk-media" hidden>
-      <button data-act="play" title="Play or pause everything">${ico('play')}</button>
-      <button data-act="restart" title="Restart everything together (R)">${ico('restart')}</button>
-      <button data-act="loop" title="Loop">${ico('loop')}</button>
-      <button data-act="mute" title="Sound on or off (only the option in focus plays sound)">${ico('sound')}</button>
-    </div>
-    <button class="rk-btn rk-primary rk-send" data-act="send">${ico('send')}<span>Send to agent</span></button>
+    <label class="rk-cmp" title="Compare with"><span>vs</span><select aria-label="Compare with"></select></label>
+    <button class="rk-icon rk-helpb" data-act="help" title="Tools, gestures and shortcuts (?)" aria-label="Help">?</button>
+    <button class="rk-btn rk-primary rk-send" data-act="send">${ico('send')}<span class="rk-long">Send to agent</span><span class="rk-short">Send</span></button>
   </claude-header>
   <div class="rk-body">
     <div class="rk-tools" role="toolbar" aria-label="Tools">
@@ -244,8 +269,26 @@ function buildShell() {
       <button data-act="backdrop" title="Put your own screenshot behind the options" aria-label="Backdrop image">${ico('image')}</button>
       <input type="file" accept="image/*,video/*" hidden class="rk-file">
     </div>
-    <main class="rk-stages"></main>
+    <main class="rk-main">
+      <div class="rk-stages"></div>
+      <div class="rk-transport rk-media" hidden>
+        <div class="rk-seg">
+          <button data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
+          <button data-act="restart" title="Restart everything together (R)" aria-label="Restart">${ico('restart')}</button>
+        </div>
+        <button class="rk-icon" data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button>
+        <div class="rk-scrub"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop"><div class="rk-moments"></div></div>
+        <button class="rk-icon" data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button>
+        <output class="rk-time">0.00 s</output>
+        <div class="rk-seg">
+          <button data-act="speed" class="rk-speed" title="Playback speed, for slow motion review" aria-label="Playback speed">1×</button>
+          <button data-act="loop" title="Loop" aria-label="Loop">${ico('loop')}</button>
+          <button data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
+        </div>
+      </div>
+    </main>
     <aside class="rk-panel">
+      <button class="rk-grip" data-act="sheet" aria-label="Show or hide the panel"><i></i></button>
       <div class="rk-seg rk-ptabs" role="tablist">
         <button data-panel="tweak">Tweak</button><button data-panel="feedback">Feedback<span class="rk-count"></span></button>
       </div>
@@ -255,17 +298,22 @@ function buildShell() {
   <div class="rk-banner" hidden></div>
   <div class="rk-toast" role="status" aria-live="polite"></div>
   <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button class="rk-btn">Add</button></form>
-  <div class="rk-measure" aria-hidden="true"></div>`;
+  <div class="rk-measure" aria-hidden="true"></div>
+  <div class="rk-help" role="dialog" aria-label="How to review" hidden></div>
+  <div class="rk-coach" hidden></div>`;
   document.body.append(root);
   Object.assign(els, {
     root, title: $('.rk-title b', root), q: $('.rk-title span', root), tabs: $('.rk-tabs', root), cmp: $('.rk-cmp select', root),
     cmpWrap: $('.rk-cmp', root), media: $('.rk-media', root), stages: $('.rk-stages', root), tools: $('.rk-tools', root),
     pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
+    scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help', root),
+    coach: $('.rk-coach', root), main: $('.rk-main', root),
   });
   els.title.textContent = cfg.title;
   els.q.textContent = cfg.question || '';
   root.addEventListener('click', onClick);
+  root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); });
   els.cmp.addEventListener('change', () => { S.cmp = els.cmp.value; renderStages(); changed(); });
   els.pbody.addEventListener('input', onPanelInput);
   els.pbody.addEventListener('change', onPanelChange);
@@ -280,7 +328,11 @@ function buildShell() {
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
-  window.addEventListener('resize', () => fitAll());
+  window.addEventListener('resize', () => { fitAll(); sheetApply(); });
+  bindTransport();
+  bindSheet();
+  bindHold();
+  bindPopViewport();
 }
 
 function renderAll() {
@@ -301,8 +353,13 @@ function renderTop() {
   els.cmpWrap.hidden = S.view !== 'side';
   els.cmp.innerHTML = S.opts.filter((o) => o.id !== S.cur).map((o) => `<option value="${esc(o.id)}" ${o.id === S.cmp ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
   if (S.cmp === S.cur) { S.cmp = els.cmp.value; }
-  const hasMedia = S.opts.some((o) => o.media) || Object.keys(mounts).length > 0 || S.backdrop?.video;
+  const hasMedia = S.opts.some((o) => o.media && o.media.type !== 'image') || Object.keys(mounts).length > 0 || S.backdrop?.video || !!cfg.loop;
+  const was = els.media.hidden;
   els.media.hidden = !hasMedia;
+  if (was && hasMedia) requestAnimationFrame(fitAll);
+  const sp = $('[data-act="speed"]', els.media);
+  if (sp) { sp.textContent = S.speed + '×'; sp.setAttribute('aria-pressed', S.speed !== 1); }
+  renderMoments();
   const play = $('[data-act="play"]', els.media);
   if (play) play.innerHTML = ico(S.playing ? 'pause' : 'play');
   $('[data-act="loop"]', els.media)?.setAttribute('aria-pressed', S.loop);
@@ -328,7 +385,11 @@ function renderSendState() {
 /* ---------- stages ---------- */
 function shownIds() {
   if (S.view === 'single') return [S.flash ? baseline().id : S.cur];
-  if (S.view === 'side') return [S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((o) => o.id !== S.cur)?.id, S.cur].filter(Boolean);
+  if (S.view === 'side') {
+    const ids = [S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((o) => o.id !== S.cur)?.id, S.cur].filter(Boolean);
+    return S.flash ? ids.map((id) => (id === S.cur ? baseline().id : id)) : ids;
+  }
+  if (S.view === 'wipe') return [S.cur];
   return S.opts.map((o) => o.id);
 }
 
@@ -341,15 +402,30 @@ function renderStages() {
   els.stages.innerHTML = '';
   ro?.disconnect();
   ro = new ResizeObserver((ents) => ents.forEach((e) => fit(e.target)));
-  for (const id of shownIds()) {
+  const ids = shownIds();
+  for (const [i, id] of ids.entries()) {
     const o = opt(id);
     const f = document.createElement('section');
     f.className = 'rk-frame' + (id === S.cur ? ' rk-on' : '');
     f.dataset.opt = id;
-    const note = S.view === 'single' && o.summary ? `<span>${esc(o.summary)}</span>` : '';
-    f.innerHTML = `<header class="rk-fhead"><b>${esc(o.label)}</b>${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? '<em class="rk-flash">holding Space</em>' : ''}${note}</header><div class="rk-vp"></div>`;
+    const note = (S.view === 'single' || S.view === 'wipe') && o.summary ? `<span>${esc(o.summary)}</span>` : '';
+    const base = baseline(), canHold = (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
+    const under = S.view === 'wipe' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
+    const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
+    f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${note}`
+      + `${canHold ? `<button class="rk-hold" data-hold="${esc(id)}" title="Hold to see ${esc(base.label)} in its place (or hold Space)">${ico('hold')}<span>Hold for ${esc(base.label)}</span></button>` : ''}</header><div class="rk-vp"></div>`;
     const vp = $('.rk-vp', f);
-    vp.append(buildStage(o, false));
+    if (under) {
+      const bottom = buildStage(under, false);
+      bottom.classList.add('rk-under');
+      vp.append(bottom);
+      const top = buildStage(o, false);
+      top.classList.add('rk-over');
+      vp.append(top);
+      vp.insertAdjacentHTML('beforeend', `<div class="rk-wipe" role="slider" aria-label="Wipe position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(S.wipe * 100)}" tabindex="0"><i></i></div><span class="rk-wtag rk-wl">${esc(under.label)}</span><span class="rk-wtag rk-wr">${esc(o.label)}</span>`);
+      bindWipe(vp);
+    } else vp.append(buildStage(o, false));
+    bindVp(vp);
     els.stages.append(f);
     ro.observe(vp);
   }
@@ -393,7 +469,12 @@ function buildStage(o, measuring) {
       const fn = mounts[m.dataset.mount];
       if (!fn) { m.textContent = `No mount "${m.dataset.mount}"`; continue; }
       try {
-        const inst = fn(m, { ...o.tokens }, { option: o.id, label: o.label, stage: { width: W, height: H }, loop: S.loop, playing: S.playing, active: () => S.cur === o.id, sound: () => S.cur === o.id && !S.muted }) || {};
+        const ctx = {
+          option: o.id, label: o.label, stage: { width: W, height: H }, loopLength: loopLen(),
+          get loop() { return S.loop; }, get playing() { return S.playing; }, get speed() { return S.speed; },
+          time: () => loopTime(), active: () => S.cur === o.id, sound: () => S.cur === o.id && !S.muted && S.playing && !scrubbing,
+        };
+        const inst = fn(m, { ...o.tokens }, ctx) || {};
         live.push({ opt: o.id, inst, el: m });
       } catch (e) { m.textContent = 'Mount failed: ' + e.message; console.error(e); }
     }
@@ -427,7 +508,8 @@ function applyTokens(sc, o) {
   // media bindings: data-rk-rate / data-rk-volume name a number token
   for (const el of $$('video,audio', sc)) {
     const rate = el.dataset.rkRate || o.media?.rate, vol = el.dataset.rkVolume || o.media?.volume;
-    if (rate && rate in o.tokens) el.playbackRate = clamp(+o.tokens[rate], 0.1, 4);
+    el.dataset.rkBase = rate && rate in o.tokens ? clamp(+o.tokens[rate], 0.1, 4) : 1;
+    el.playbackRate = clamp(+el.dataset.rkBase * S.speed, 0.0625, 16);
     if (vol && vol in o.tokens) el.volume = clamp(+o.tokens[vol], 0, 1);
   }
 }
@@ -473,15 +555,30 @@ function styleLayout(el, v) {
 const partEl = (sc, part) => sc.querySelector(`[data-part="${cssEsc(part)}"]`);
 
 function fitAll() { $$('.rk-vp', els.stages).forEach(fit); }
+const zoomable = () => S.view !== 'grid';
 function fit(vp) {
-  const st = vp.firstElementChild;
-  if (!st) return;
+  const sts = $$(':scope > .rk-stage', vp);
+  if (!sts.length) return;
   const w = vp.clientWidth, h = vp.clientHeight;
   if (!w || !h) return;
-  const s = Math.min(w / W, h / H);
-  st.style.transform = `translate(${(w - W * s) / 2}px, ${(h - H * s) / 2}px) scale(${s})`;
-  st.dataset.scale = s;
-  drawMarks(st);
+  const s0 = Math.min(w / W, h / H), z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
+  const x = (w - W * s) / 2 + z.x, y = (h - H * s) / 2 + z.y;
+  vp.dataset.fit = s0;
+  for (const st of sts) {
+    st.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+    st.dataset.scale = s;
+    st.dataset.ox = x; st.dataset.oy = y;
+  }
+  const over = $(':scope > .rk-over', vp);
+  if (over) {
+    const cut = `inset(0 0 0 ${S.wipe * 100}%)`;
+    for (const el of $$(':scope > .rk-backdrop, :scope > .rk-screen', over)) el.style.clipPath = cut;
+    const line = $('.rk-wipe', vp);
+    line.style.left = `${x + W * s * S.wipe}px`;
+    line.setAttribute('aria-valuenow', Math.round(S.wipe * 100));
+  }
+  vp.classList.toggle('rk-zoomed', z.k > 1.001);
+  for (const st of sts) if (!st.classList.contains('rk-under')) drawMarks(st);
 }
 
 /* ---------- media and mounts ---------- */
@@ -492,6 +589,7 @@ function captureMedia() {
 function restoreMedia(state) {
   for (const m of $$('video,audio', els.stages)) {
     m.loop = S.loop;
+    m.muted = m.tagName === 'VIDEO' || S.muted;
     const go = () => {
       if (state) try { m.currentTime = Math.min(state.t, (m.duration || state.t + 1) - 0.01); } catch {}
       if (state ? state.playing : S.playing) m.play().catch(() => {});
@@ -502,16 +600,39 @@ function restoreMedia(state) {
 function destroyMounts() {
   while (live.length) { const l = live.pop(); try { l.inst.destroy?.(); } catch (e) { console.error(e); } }
 }
+const SPEEDS = [1, 0.5, 0.25, 0.1];
+function setPlaying(on) {
+  S.playing = on;
+  on ? clockPlay() : clockPause();
+  for (const m of $$('video,audio', els.stages)) on ? m.play().catch(() => {}) : m.pause();
+  for (const l of live) try { on ? l.inst.play?.() : l.inst.pause?.(); } catch {}
+}
+function seek(t) {
+  const L = loopLen();
+  t = Math.max(0, L ? Math.min(t, L - 0.0005) : t);
+  clockSet(t);
+  for (const m of $$('video,audio', els.stages)) try { m.currentTime = m.duration ? t % m.duration : t; } catch {}
+  for (const l of live) try { l.inst.seek?.(t); } catch {}
+  tick(true);
+}
 function mediaAct(act) {
   const ms = $$('video,audio', els.stages);
   if (act === 'play') {
-    S.playing = !S.playing;
-    for (const m of ms) S.playing ? m.play().catch(() => {}) : m.pause();
-    for (const l of live) try { S.playing ? l.inst.play?.() : l.inst.pause?.(); } catch {}
+    setPlaying(!S.playing);
   } else if (act === 'restart') {
-    S.playing = true;
+    clockSet(0);
+    setPlaying(true);
     for (const m of ms) { m.currentTime = 0; m.play().catch(() => {}); }
     for (const l of live) try { l.inst.replay?.(); } catch (e) { console.error(e); }
+  } else if (act === 'step-' || act === 'step+') {
+    if (S.playing) setPlaying(false);
+    seek(loopTime() + (act === 'step+' ? 1 : -1) / 30);
+  } else if (act === 'speed') {
+    S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length];
+    clockRate(S.speed);
+    for (const m of ms) m.playbackRate = clamp((+m.dataset.rkBase || 1) * S.speed, 0.0625, 16);
+    for (const l of live) try { l.inst.rate?.(S.speed); } catch {}
+    toast(S.speed === 1 ? 'Normal speed' : `Slow motion: ${S.speed}×`, 1500);
   } else if (act === 'loop') {
     S.loop = !S.loop;
     for (const m of ms) m.loop = S.loop;
@@ -521,13 +642,50 @@ function mediaAct(act) {
     for (const m of $$('audio', els.stages)) m.muted = S.muted;
   }
   renderTop();
+  tick(true);
+}
+
+/* The transport: a scrub bar over the loop, with ticks for the config's key moments. */
+let scrubbing = false, scrubWasPlaying = false, tickRaf = 0;
+function bindTransport() {
+  const sc = els.scrub;
+  sc.addEventListener('pointerdown', () => { scrubbing = true; scrubWasPlaying = S.playing; if (S.playing) setPlaying(false); renderTop(); });
+  sc.addEventListener('input', () => { if (!scrubbing && S.playing) { setPlaying(false); renderTop(); } seek(+sc.value); });
+  const done = () => { if (!scrubbing) return; scrubbing = false; if (scrubWasPlaying) { setPlaying(true); renderTop(); } };
+  sc.addEventListener('pointerup', done);
+  sc.addEventListener('pointercancel', done);
+  sc.addEventListener('change', done);
+  const loop = () => { tickRaf = requestAnimationFrame(loop); tick(); };
+  tickRaf = requestAnimationFrame(loop);
+}
+function tick(force) {
+  if (els.media.hidden || (!force && !S.playing)) return;
+  const L = loopLen(), t = loopTime();
+  if (L) { els.scrub.max = String(r2(L)); if (!scrubbing || force) els.scrub.value = String(t); }
+  els.scrub.disabled = !L;
+  const m = momentOf(t);
+  els.time.textContent = `${t.toFixed(2)} s${m ? ` · ${m}` : ''}`;
+}
+function renderMoments() {
+  const L = loopLen(), list = Array.isArray(cfg.moments) ? cfg.moments : [];
+  els.moments.innerHTML = L ? list.filter((m) => m.t >= 0 && m.t <= L).map((m) =>
+    `<i style="left:${(m.t / L) * 100}%" title="${esc(m.label)} at ${m.t} s"><span>${esc(m.label)}</span></i>`).join('') : '';
+}
+// "Contact +0.07s": where a time sits relative to the nearest earlier key moment
+function momentOf(t) {
+  if (t == null || !Array.isArray(cfg.moments) || !cfg.moments.length) return '';
+  const before = cfg.moments.filter((m) => m.t <= t + 0.005).sort((a, b) => b.t - a.t)[0];
+  if (!before) return `${(t - cfg.moments[0].t).toFixed(2)}s before ${cfg.moments[0].label}`;
+  const d = t - before.t;
+  return Math.abs(d) < 0.005 ? String(before.label) : `${before.label} +${d.toFixed(2)}s`;
 }
 const mediaTime = (st) => {
   const m = $('.rk-screen video,.rk-screen audio', st);
   if (m) return r2(m.currentTime);
-  const l = live.find((x) => st.contains(x.el) && typeof x.inst.time === 'function');
-  if (l) { const t = Number(l.inst.time()); return Number.isFinite(t) ? r2(t) : null; }
-  return null;
+  const l = live.find((x) => st.contains(x.el));
+  if (!l) return cfg.loop ? r2(loopTime()) : null;
+  const t = typeof l.inst.time === 'function' ? Number(l.inst.time()) : loopTime();
+  return Number.isFinite(t) ? r2(t) : null;
 };
 
 /* ---------- pointer: move, marks ---------- */
@@ -551,8 +709,9 @@ function partAt(parts, x, y) {
 function bindStage(st, o) {
   const svg = $('.rk-marks', st);
   let drag = null;
+  st._cancel = () => { if (drag) { if (drag.kind === 'move' && drag.moved) { drag.L.dx = drag.dx; drag.L.dy = drag.dy; styleLayout(drag.el, drag.L); } drag = null; drawMarks(st); } };
   svg.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || S.tool === 'look') return;
+    if (e.button !== 0 || S.tool === 'look' || G.pinch || G.pts.size > 1) return;
     e.preventDefault();
     popClose();
     if (o.id !== S.cur) { S.cur = o.id; renderTop(); renderPanel(); $$('.rk-frame', els.stages).forEach((f) => f.classList.toggle('rk-on', f.dataset.opt === o.id)); }
@@ -574,16 +733,16 @@ function bindStage(st, o) {
       if (m) { pushUndo(); S.marks = S.marks.filter((x) => x !== m); drawMarks(st); renderPanel(); changed(); }
       return;
     } else if (S.tool === 'pin') {
-      addMark(o, st, { kind: 'pin', x: p.x, y: p.y }, e);
-      return;
+      drag = { kind: 'pin', p0: p, p1: p };
     } else {
       drag = { kind: S.tool, p0: p, pts: [[Math.round(p.x), Math.round(p.y)]], p1: p };
     }
     svg.setPointerCapture(e.pointerId);
   });
   svg.addEventListener('pointermove', (e) => {
+    if (G.pinch) return;
     if (!drag) {
-      if (S.tool === 'move') hoverPart(st, toStage(st, e));
+      if (S.tool === 'move' && e.pointerType === 'mouse') hoverPart(st, toStage(st, e));
       return;
     }
     const p = toStage(st, e);
@@ -594,7 +753,7 @@ function bindStage(st, o) {
       drag.L.dx = Math.round(drag.dx + dx); drag.L.dy = Math.round(drag.dy + dy);
       styleLayout(drag.el, drag.L);
       drawMarks(st);
-    } else {
+    } else if (drag.kind !== 'pin') {
       drag.p1 = p;
       if (drag.kind === 'pen') {
         const l = drag.pts[drag.pts.length - 1];
@@ -604,8 +763,9 @@ function bindStage(st, o) {
     }
   });
   const end = (e) => {
-    if (!drag) return;
+    if (!drag || G.pinch) return;
     const d = drag; drag = null;
+    if (d.kind === 'pin') return addMark(o, st, { kind: 'pin', x: d.p0.x, y: d.p0.y }, e);
     if (d.kind === 'move') {
       if (d.moved) { cleanLayout(o); changed(); renderPanel(); }
       drawMarks(st);
@@ -625,6 +785,122 @@ function bindStage(st, o) {
   };
   svg.addEventListener('pointerup', end);
   svg.addEventListener('pointercancel', () => { drag = null; drawMarks(st); });
+}
+
+/* Gestures on a viewport: pinch or ctrl+wheel to zoom, drag to pan when zoomed (look tool) or with two fingers,
+   swipe to change option (touch, single view), double tap or double click to reset the zoom. Zoom is shared by
+   every frame, so side by side and wipe stay aligned. */
+const G = { pts: new Map(), pinch: null, one: null, lastTap: 0 };
+function bindVp(vp) {
+  vp.addEventListener('pointerdown', (e) => {
+    if (e.target.closest?.('.rk-wipe')) return; // the wipe line handles its own drag
+    G.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (G.pts.size === 2 && zoomable()) {
+      for (const st of $$('.rk-stage', els.stages)) st._cancel?.();
+      G.one = null;
+      const [a, b] = [...G.pts.values()], r = vp.getBoundingClientRect();
+      G.pinch = { vp, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: S.z.k, x0: S.z.x, y0: S.z.y, m0: { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top } };
+      return;
+    }
+    if (G.pts.size === 1 && S.tool === 'look' && e.button === 0) {
+      G.one = { vp, x: e.clientX, y: e.clientY, t: performance.now(), zx: S.z.x, zy: S.z.y, type: e.pointerType, moved: false };
+    }
+  }, true);
+  vp.addEventListener('pointermove', (e) => {
+    if (!G.pts.has(e.pointerId)) return;
+    G.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (G.pinch && G.pts.size >= 2) {
+      const [a, b] = [...G.pts.values()], P = G.pinch, r = P.vp.getBoundingClientRect();
+      const d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+      zoomAround(P.vp, clamp(P.k0 * d / P.d0, 1, 8), P.m0, m, P);
+      return;
+    }
+    const o = G.one;
+    if (!o) return;
+    const dx = e.clientX - o.x, dy = e.clientY - o.y;
+    if (Math.hypot(dx, dy) > 6) o.moved = true;
+    if (S.z.k > 1.001) { S.z.x = o.zx + dx; S.z.y = o.zy + dy; clampPan(o.vp); fitAll(); }
+  }, true);
+  const up = (e) => {
+    G.pts.delete(e.pointerId);
+    if (G.pinch) { if (G.pts.size < 2) G.pinch = null; return; }
+    const o = G.one; G.one = null;
+    if (!o || e.type === 'pointercancel') return;
+    const dx = e.clientX - o.x, dy = e.clientY - o.y, dt = performance.now() - o.t;
+    if (S.z.k <= 1.001 && o.type !== 'mouse' && S.view === 'single' && Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && dt < 800) {
+      const i = S.opts.findIndex((x) => x.id === S.cur), n = S.opts.length;
+      return selectOpt(S.opts[(i + (dx < 0 ? 1 : -1) + n) % n].id);
+    }
+    if (!o.moved && o.type !== 'mouse') {
+      const now = performance.now();
+      if (now - G.lastTap < 320 && S.z.k > 1.001) { resetZoom(); G.lastTap = 0; return; }
+      G.lastTap = now;
+    }
+  };
+  vp.addEventListener('pointerup', up, true);
+  vp.addEventListener('pointercancel', up, true);
+  vp.addEventListener('lostpointercapture', (e) => G.pts.delete(e.pointerId), true);
+  vp.addEventListener('wheel', (e) => {
+    if (!zoomable()) return;
+    const r = vp.getBoundingClientRect(), m = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      zoomAround(vp, clamp(S.z.k * Math.exp(-e.deltaY * 0.01), 1, 8), m, m, { k0: S.z.k, x0: S.z.x, y0: S.z.y });
+    } else if (S.z.k > 1.001) {
+      e.preventDefault();
+      S.z.x -= e.deltaX; S.z.y -= e.deltaY; clampPan(vp); fitAll();
+    }
+  }, { passive: false });
+  vp.addEventListener('dblclick', (e) => { if (S.tool === 'look' && S.z.k > 1.001) { e.preventDefault(); resetZoom(); } });
+}
+// Keep the stage point that was under m0 at zoom k0 under m at zoom k.
+function zoomAround(vp, k, m0, m, P) {
+  const s0 = +vp.dataset.fit || 1, w = vp.clientWidth, h = vp.clientHeight;
+  const u = (m0.x - w / 2 - P.x0) / (s0 * P.k0), v = (m0.y - h / 2 - P.y0) / (s0 * P.k0);
+  S.z.k = k;
+  S.z.x = m.x - w / 2 - u * s0 * k;
+  S.z.y = m.y - h / 2 - v * s0 * k;
+  if (k <= 1.001) S.z = { k: 1, x: 0, y: 0 };
+  clampPan(vp);
+  fitAll();
+}
+function clampPan(vp) {
+  const s = (+vp.dataset.fit || 1) * S.z.k, mx = Math.max(0, (W * s - vp.clientWidth) / 2) + 40, my = Math.max(0, (H * s - vp.clientHeight) / 2) + 40;
+  S.z.x = clamp(S.z.x, -mx, mx); S.z.y = clamp(S.z.y, -my, my);
+}
+function resetZoom() { S.z = { k: 1, x: 0, y: 0 }; fitAll(); }
+
+function bindWipe(vp) {
+  const line = $('.rk-wipe', vp);
+  const set = (clientX) => {
+    const st = $(':scope > .rk-over', vp), r = vp.getBoundingClientRect(), s = +st.dataset.scale || 1, x0 = +st.dataset.ox || 0;
+    S.wipe = clamp((clientX - r.left - x0) / (W * s), 0, 1);
+    line.setAttribute('aria-valuenow', Math.round(S.wipe * 100));
+    fit(vp);
+  };
+  line.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); line.setPointerCapture(e.pointerId); line._drag = true; });
+  line.addEventListener('pointermove', (e) => { if (line._drag) set(e.clientX); });
+  const stop = () => { line._drag = false; };
+  line.addEventListener('pointerup', stop);
+  line.addEventListener('pointercancel', stop);
+  line.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); S.wipe = clamp(S.wipe + (e.key === 'ArrowLeft' ? -0.05 : 0.05), 0, 1); line.setAttribute('aria-valuenow', Math.round(S.wipe * 100)); fit(vp); }
+  });
+}
+
+// Hold a button (mouse or finger) to see the baseline in place of the option: the touch version of Space.
+function bindHold() {
+  const release = () => { if (S.flash && S.flashBy === 'hold') { S.flash = false; S.flashBy = null; renderStages(); } };
+  els.stages.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('[data-hold]');
+    if (!b) return;
+    e.preventDefault();
+    S.flash = true; S.flashBy = 'hold';
+    renderStages();
+  });
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+  els.stages.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
 }
 
 function hoverPart(st, p) {
@@ -761,6 +1037,97 @@ function popClose(discard) {
 const redrawAll = () => $$('.rk-stage', els.stages).forEach((st) => drawMarks(st));
 
 /* ---------- panel ---------- */
+/* On phones the panel is a bottom sheet: a peek strip with the tabs, half height to tweak while watching
+   the stage above it, or full height to write. Drag the grip or tap it. */
+const SHEET_PEEK = 54;
+function sheetHeights() {
+  const vh = window.visualViewport?.height || innerHeight;
+  return { peek: SHEET_PEEK, half: Math.round(vh * 0.46), full: Math.max(200, Math.round(vh - 150)) };
+}
+function sheetApply(px) {
+  if (!narrow()) { els.root.style.removeProperty('--rk-sheet'); delete els.root.dataset.sheet; return; }
+  const h = px ?? sheetHeights()[S.sheet];
+  els.root.style.setProperty('--rk-sheet', h + 'px');
+  els.root.dataset.sheet = px != null ? 'drag' : S.sheet;
+}
+function setSheet(state) { S.sheet = state; sheetApply(); }
+function bindSheet() {
+  const grip = $('.rk-grip', els.root);
+  let d = null;
+  grip.addEventListener('pointerdown', (e) => {
+    if (!narrow()) return;
+    grip.setPointerCapture(e.pointerId);
+    d = { y: e.clientY, h0: sheetHeights()[S.sheet], h: null };
+    grip._moved = false;
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (!d) return;
+    const dy = e.clientY - d.y;
+    if (Math.abs(dy) > 6) grip._moved = true;
+    if (!grip._moved) return;
+    const H3 = sheetHeights();
+    d.h = clamp(d.h0 - dy, H3.peek, H3.full);
+    sheetApply(d.h);
+  });
+  const end = () => {
+    if (!d) return;
+    if (grip._moved && d.h != null) {
+      const H3 = sheetHeights();
+      S.sheet = Object.entries(H3).sort((a, b) => Math.abs(a[1] - d.h) - Math.abs(b[1] - d.h))[0][0];
+      sheetApply();
+    }
+    d = null;
+  };
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+  window.visualViewport?.addEventListener('resize', () => { if (els.root.dataset.sheet !== 'drag') sheetApply(); });
+  sheetApply();
+}
+
+// Lift the label box above the on-screen keyboard on phones.
+function bindPopViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const place = () => { els.root.style.setProperty('--rk-kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'); };
+  vv.addEventListener('resize', place);
+  vv.addEventListener('scroll', place);
+  place();
+}
+
+/* Help: what every tool does, with the mouse and keyboard and with touch. Shown once as a short coach. */
+function toggleHelp(force) {
+  const show = force ?? els.help.hidden;
+  if (show) {
+    const touch = coarse();
+    els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close">×</button></header>
+      <ol class="rk-steps">
+        <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture. Press and hold' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs. Hold Space or'} <i>Hold for ${esc(baseline().label)}</i> to see it in place. Side by side, wipe and grid views are at the top.</li>
+        <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, and you can take a whole group from another option or make your own version.</li>
+        <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked.</li>
+        <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send.</li>
+      </ol>
+      <div class="rk-keys">
+        <section><h4>${touch ? 'Touch' : 'Mouse and trackpad'}</h4><ul>
+          ${touch ? '<li>Pinch to zoom, drag with two fingers to move around, double tap to reset</li><li>Swipe left or right to change option</li><li>Drag the line in wipe view</li><li>Pull the panel handle up or down</li>'
+            : '<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li><li>Drag the line in wipe view</li><li>Shift while moving a part keeps it straight</li>'}
+        </ul></section>
+        <section><h4>Keys</h4><ul class="rk-kbd">
+          <li><kbd>1</kbd>–<kbd>9</kbd> options</li><li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li><li><kbd>S</kbd> side <kbd>W</kbd> wipe <kbd>G</kbd> grid</li>
+          <li><kbd>H</kbd> look <kbd>V</kbd> move <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
+          <li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step</li><li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>0</kbd> reset zoom</li>
+        </ul></section>
+      </div></div>`;
+  }
+  els.help.hidden = !show;
+}
+function coach() {
+  if (tryLS(() => localStorage.getItem('rk:coach:1'))) return;
+  const touch = coarse();
+  els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, open Tweak to try values, pick a color and a tool to point at things, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with the tools on the left, then Send.'}</p>
+    <div class="rk-btns"><button class="rk-btn" data-act="help">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok">Got it</button></div>`;
+  els.coach.hidden = false;
+}
+
 function renderPanel() {
   $$('[data-panel]', els.panel).forEach((b) => b.setAttribute('aria-selected', b.dataset.panel === S.panel));
   const o = opt(S.cur);
@@ -945,7 +1312,13 @@ function onPanelChange(e) {
 
 function onClick(e) {
   const fh = e.target.closest('.rk-fhead');
-  if (fh) return selectOpt(fh.parentElement.dataset.opt);
+  if (fh && !e.target.closest('button')) return selectOpt(fh.parentElement.dataset.opt);
+  const gv = S.view === 'grid' && S.tool === 'look' && e.target.closest('.rk-vp');
+  if (gv) {
+    const id = gv.parentElement.dataset.opt;
+    if (id === S.cur) { S.view = 'single'; renderTop(); renderStages(); changed(); return; }
+    return selectOpt(id);
+  }
   const b = e.target.closest('button');
   if (!b || !els.root.contains(b)) return;
   const d = b.dataset, o = opt(S.cur);
@@ -953,7 +1326,10 @@ function onClick(e) {
   if (d.view) { S.view = d.view; renderTop(); renderStages(); changed(); return; }
   if (d.tool) return setTool(d.tool);
   if (d.color) { S.color = d.color; if (['look', 'move', 'erase'].includes(S.tool)) S.tool = 'pen'; renderTools(); redrawAll(); return; }
-  if (d.panel) { S.panel = d.panel; renderPanel(); return; }
+  if (d.panel) {
+    if (narrow()) { if (S.sheet === 'peek') setSheet('half'); else if (S.panel === d.panel) setSheet('peek'); }
+    S.panel = d.panel; renderPanel(); return;
+  }
   if (d.reset) { pushUndo(); o.tokens[d.reset] = o.base[d.reset]; updateTokensLive(o); renderPanel(); changed(); return; }
   if (d.borrow) {
     const src = opt(d.borrow); pushUndo();
@@ -969,12 +1345,15 @@ function onClick(e) {
   const act = d.act;
   if (!act) return;
   if (act === 'undo' || act === 'redo') return undo(act === 'redo');
+  if (act === 'help') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return toggleHelp(); }
+  if (act === 'coach-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return; }
+  if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(S.sheet === 'peek' ? 'half' : 'peek'); }
   if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
   if (act === 'backdrop') {
     if (S.backdrop) { URL.revokeObjectURL(S.backdrop.url); S.backdrop = null; renderTools(); renderStages(); return; }
     return els.file.click();
   }
-  if (['play', 'restart', 'loop', 'mute'].includes(act)) return mediaAct(act);
+  if (['play', 'restart', 'loop', 'mute', 'speed', 'step-', 'step+'].includes(act)) return mediaAct(act);
   if (act === 'send') return send();
   if (act === 'copy') return copyDigest();
   if (act === 'dup') return duplicate(o);
@@ -1034,7 +1413,7 @@ function bindKeys() {
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return undo(true); }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[1-9]$/.test(e.key) && S.opts[+e.key - 1]) return selectOpt(S.opts[+e.key - 1].id);
-    if (e.key === ' ' && S.view === 'single' && S.cur !== baseline().id) {
+    if (e.key === ' ' && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
       e.preventDefault();
       if (!S.flash) { S.flash = true; renderStages(); }
       return;
@@ -1045,7 +1424,12 @@ function bindKeys() {
     if (k === 's') { S.view = S.view === 'side' ? 'single' : 'side'; renderTop(); renderStages(); return; }
     if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
     if (k === 'r') return mediaAct('restart');
-    if (k === 'escape') { S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'w') { S.view = S.view === 'wipe' ? 'single' : 'wipe'; renderTop(); renderStages(); return; }
+    if (k === 'k') return mediaAct('play');
+    if (e.key === ',' || e.key === '.') return mediaAct(e.key === '.' ? 'step+' : 'step-');
+    if (e.key === '?') return toggleHelp();
+    if (e.key === '0') return resetZoom();
+    if (k === 'escape') { if (!els.help.hidden) return toggleHelp(false); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -1266,7 +1650,10 @@ function markMeaning(m, parts) {
     if (!on.length) on = names([partAt(parts, cx, cy)]);
     at = [cx, cy];
   }
-  return { kind: m.loop ? 'loop' : m.kind, on: minimalParts(on, parts), region: region(at[0], at[1]), at: pos(at[0], at[1]), to, meaning: colorWord(m.color), label: m.label || '', t: m.t };
+  const out = { kind: m.loop ? 'loop' : m.kind, on: minimalParts(on, parts), region: region(at[0], at[1]), at: pos(at[0], at[1]), to, meaning: colorWord(m.color), label: m.label || '', t: m.t };
+  const mo = m.t != null ? momentOf(m.t) : '';
+  if (mo) out.moment = mo;
+  return out;
 }
 function inBox(p, x, y, w, h, ellipse) {
   const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
@@ -1342,7 +1729,7 @@ function digest(doc) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow' }[m.kind] || m.kind;
       const on = m.on.length ? `[${m.on.join(', ')}]` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.t != null ? ` @${m.t}s` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}`);
     }
   }
   if (L.length <= 2) L.push('(no feedback yet)');
@@ -1498,14 +1885,95 @@ label.rk-row{grid-template-columns:96px minmax(0,1fr) auto}
 .rk-banner[hidden]{display:none}.rk-banner .rk-x{color:#fff}
 .rk-measure{position:fixed;left:-200000px;top:0;visibility:hidden;pointer-events:none}
 .rk-measure .rk-stage{position:relative}
-@media (max-width:900px){
-  body{overflow:auto}
-  .rk{height:auto;min-height:100dvh}
-  .rk-body{grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(56vh,auto) auto}
-  .rk-panel{grid-column:1/-1;border-left:0;border-top:1px solid var(--rk-line)}
-  .rk-v-side{grid-template-columns:minmax(0,1fr)}
-  .rk-v-single .rk-vp,.rk-v-side .rk-vp{aspect-ratio:${W}/${H}}
-  .rk-title{flex-basis:100%}
+.rk-main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
+.rk-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;padding:0}
+.rk-icon:hover{border-color:var(--rk-acc)}
+.rk-helpb{font-weight:700;font-size:16px}
+.rk-short{display:none}
+.rk-transport{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--rk-panel);border-top:1px solid var(--rk-line)}
+.rk-transport[hidden]{display:none}
+.rk-scrub{position:relative;flex:1 1 160px;display:grid;align-items:center;min-height:38px}
+.rk-scrub input{width:100%;margin:0;padding:0!important;border:0!important;background:none!important;accent-color:var(--rk-acc);height:28px;touch-action:none}
+.rk-moments{position:absolute;inset:0;pointer-events:none}
+.rk-moments i{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;background:#f5b400;border-radius:1px}
+.rk-moments span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:600 10px/1 system-ui,sans-serif;font-style:normal;color:#b98500;white-space:nowrap;padding-bottom:1px}
+.rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;text-align:right;white-space:nowrap}
+.rk-speed{font-variant-numeric:tabular-nums;min-width:44px;justify-content:center}
+.rk-vp{touch-action:none}
+.rk-v-grid .rk-vp{touch-action:pan-y}
+.rk-v-wipe{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.rk-vp.rk-zoomed{cursor:grab}
+.rk-fhead i{font-style:normal;color:var(--rk-mute)}
+.rk-hold{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;border:1px solid var(--rk-line);background:var(--rk-soft);cursor:pointer;font-size:12px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.rk-hold:active,.rk-hold.rk-holding{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
+.rk-hold .rk-i{width:15px;height:15px}
+.rk-wipe{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;z-index:20;cursor:ew-resize;touch-action:none;display:grid;place-items:center}
+.rk-wipe::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #0006}
+.rk-wipe i{position:relative;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0007}
+.rk-wipe i::before{content:"‹ ›";position:absolute;inset:0;display:grid;place-items:center;color:#14171c;font:700 14px/1 system-ui,sans-serif;letter-spacing:2px}
+.rk-wtag{position:absolute;top:8px;z-index:19;padding:3px 8px;border-radius:6px;background:#000a;color:#fff;font-size:12px;pointer-events:none}
+.rk-wl{left:8px}.rk-wr{right:8px}
+.rk-under .rk-marks{display:none}
+.rk-over .rk-marks{z-index:12}
+.rk-grip{display:none}
+.rk-help{position:fixed;inset:0;z-index:70;background:#0008;display:grid;place-items:center;padding:16px}
+.rk-help[hidden]{display:none}
+.rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}
+.rk-helpcard header{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.rk-steps{padding-left:20px;margin:10px 0}.rk-steps li{margin:6px 0}
+.rk-steps i{font-style:normal;font-weight:600}
+.rk-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.rk-keys h4{margin:6px 0;font-size:12px;color:var(--rk-mute)}
+.rk-keys ul{margin:0;padding-left:16px;font-size:13px}.rk-keys li{margin:4px 0}
+.rk-kbd{list-style:none;padding:0!important}
+kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk-line);border-bottom-width:2px;border-radius:4px;background:var(--rk-soft)}
+.rk-coach{position:fixed;z-index:45;right:336px;bottom:16px;max-width:380px;background:var(--rk-panel);border:1px solid var(--rk-acc);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0005}
+.rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 10px}
+@media (max-width:1100px) and (min-width:761px){
+  .rk-body{grid-template-columns:auto minmax(0,1fr) 280px}
+  .rk-coach{right:296px}
+  .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .rk{--rk-bar:calc(56px + env(safe-area-inset-bottom,0px));grid-template-rows:auto minmax(0,1fr)}
+  claude-header.rk-top,.rk-top{gap:6px;padding:6px 8px}
+  .rk-title{flex:1 1 100%}
+  .rk-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rk-title span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px}
+  .rk-tabs{flex:1 1 100%;order:5;padding-bottom:2px}
+  .rk-tabs button{padding:6px 10px;min-height:40px}
+  .rk-tabs kbd,.rk-kbd{display:none}
+  .rk-views{order:1}.rk-cmp{order:2;flex:1 1 auto}.rk-cmp span{display:none}.rk-cmp select{width:100%;min-height:40px}
+  .rk-helpb{order:3}.rk-send{order:4}
+  .rk-long{display:none}.rk-short{display:inline}
+  .rk-seg button{min-height:40px;padding:8px 9px}
+  .rk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .rk-main{padding-bottom:calc(var(--rk-sheet,54px) + var(--rk-bar))}
+  .rk-tools{position:fixed;z-index:35;left:0;right:0;bottom:0;height:var(--rk-bar);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));flex-direction:row;align-items:center;border-right:0;border-top:1px solid var(--rk-line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .rk-tools button{width:44px;height:44px;flex:none}
+  .rk-tools hr{width:0;height:28px;margin:0 3px;border:0;border-left:1px solid var(--rk-line)}
+  .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;grid-template-rows:auto auto minmax(0,1fr);box-shadow:0 -8px 30px #0003;transition:height .22s ease}
+  .rk[data-sheet=drag] .rk-panel{transition:none}
+  .rk-grip{display:grid;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}
+  .rk-grip i{width:44px;height:5px;border-radius:3px;background:var(--rk-line)}
+  .rk-ptabs{margin:0 8px 6px}
+  .rk[data-sheet=peek] .rk-pbody{visibility:hidden}
+  .rk-stages{padding:6px;gap:6px}
+  .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+  .rk-v-grid{grid-template-columns:minmax(0,1fr)}
+  .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span{display:none}
+  .rk-transport{flex-wrap:wrap;gap:6px;padding:6px 8px}
+  .rk-scrub{order:-1;flex:1 1 100%}
+  .rk-time{margin-left:auto}
+  .rk input,.rk select,.rk textarea{font-size:16px!important}
+  .rk-row{grid-template-columns:84px minmax(0,1fr) 22px}
+  .rk-ctl input[type=range]{min-height:36px}
+  .rk-marklist li{grid-template-columns:10px 16px 56px minmax(0,1fr) 28px}
+  .rk-pop{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-kb,0px) + 8px);width:auto}
+  .rk-toast{bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}
+  .rk-banner{top:auto;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}
+  .rk-coach{left:8px;right:8px;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 8px);max-width:none}
+  .rk-wtag{font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){.rk-toast{transition:none}}
 `;

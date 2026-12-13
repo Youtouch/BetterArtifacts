@@ -29,6 +29,8 @@
 <script type="application/json" id="rk-config">
 {
   "review": "sword-impact",
+  "loop": 2.4,
+  "moments": [{ "t": 0.39, "label": "Swing" }, { "t": 0.55, "label": "Contact" }],
   "round": 1,
   "title": "Heavy sword hit",
   "question": "Which hit effect and sound make a heavy sword strike on armor feel right?",
@@ -137,12 +139,11 @@
 
 <script src="../../kit/review-kit.js"></script>
 <script>
-/* The impact effect. Every frame is computed from the time since the cycle began,
-   so all options stay in step, restart together and look the same on every loop. */
+/* The impact effect. Every frame is computed from the page's shared clock (ctx.time()),
+   so all options stay in step, and the timeline, slow motion and frame steps work for free. */
 (function () {
   const REAL = 2.4, HIT = 0.55, SLOW = 0.35;         // one loop in real seconds; contact; slow-motion window in game seconds
   const HX = 668, HY = 330, FLOOR = 600;             // contact point and floor, in stage px
-  const clock = { t0: performance.now(), paused: 0 }; // shared by every option
 
   function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
   function hexRGB(h) { const n = parseInt(String(h).slice(1, 7), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; }
@@ -220,23 +221,20 @@
   }
 
   window.ReviewKit.mount('impact', (el, tokens, ctx) => {
-    let t = tokens, loop = ctx.loop, playing = ctx.playing, raf = 0, lastCycle = -1, audition = 0;
+    let t = tokens, raf = 0, prev = 0, audition = 0;
     const cv = document.createElement('canvas');
     cv.className = 'fx'; cv.width = ctx.stage.width; cv.height = ctx.stage.height;
     el.appendChild(cv);
     const g = cv.getContext('2d');
     const target = el.querySelector('.target'), dmg = el.querySelector('.dmg'), snd = el.querySelector('.sound canvas');
 
-    function realNow() { return ((clock.paused || performance.now()) - clock.t0) / 1000; }
     function frame() {
       raf = requestAnimationFrame(frame);
-      const T = timing(t), r = realNow();
-      const cycle = Math.floor(r / T.real);
-      const rt = loop || cycle === 0 ? r - cycle * T.real : T.real - 0.0001;
-      if (cycle !== lastCycle && rt >= HIT && (loop || cycle === 0)) {
-        lastCycle = cycle;
-        if (ctx.sound() && !clock.paused) playHit(t);
-      }
+      const T = timing(t), rt = Math.min(ctx.time(), T.real - 0.0001);
+      // the hit sound plays when playback passes contact (also after wrapping round the loop)
+      const crossed = (prev < HIT && rt >= HIT) || (rt < prev - 0.5 && rt >= HIT);
+      if (crossed && ctx.sound()) playHit(t);
+      prev = rt;
       draw(T.game(rt), rt, T);
     }
 
@@ -331,11 +329,7 @@
         t = next;
         if (changedSound && ctx.sound()) { clearTimeout(audition); audition = setTimeout(() => playHit(t), 250); }
       },
-      replay() { clock.t0 = performance.now(); clock.paused = 0; lastCycle = -1; },
-      play() { if (clock.paused) { clock.t0 += performance.now() - clock.paused; clock.paused = 0; } },
-      pause() { if (!clock.paused) clock.paused = performance.now(); },
-      loop(on) { loop = on; if (on) lastCycle = -1; },
-      time() { const r = realNow(); return Math.round((loop ? r % REAL : Math.min(r, REAL)) * 100) / 100; },
+      replay() { prev = 0; },
       destroy() { cancelAnimationFrame(raf); clearTimeout(audition); cv.remove(); el.style.transform = ''; },
     };
   });

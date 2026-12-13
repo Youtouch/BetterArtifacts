@@ -945,7 +945,8 @@ test('review.mjs wait: says what to do next (apply only after a yes, then next r
   const db = pjoin(proj, 'ReviewKit', 'db');
   const picked = nextSteps({ file, db, cwd: proj, doc: { review: 'inv', pick: 'b', digest: 'REVIEW inv r1\nAPPLY b: Assets/UI/T.asset#x=1; ui/theme.json#y=2', options: { b: { note: 'bigger', marks: [{ n: 1 }] } } } });
   assert.match(picked.join('\n'), /Ask the developer before applying/);
-  assert.ok(picked.includes('  write ReviewKit/inbox/apply.json: {"cmd":"apply","file":"ReviewKit/db/feedback/inv-r1-local.json"}'), picked.join('\n'));
+  assert.ok(picked.includes('  write ReviewKit/apply.json: {"cmd":"apply","file":"ReviewKit/db/feedback/inv-r1-local.json"}'), picked.join('\n'));
+  assert.ok(picked.some((l) => /then: node \S+review\.mjs ask ReviewKit\/apply\.json --timeout 300/.test(l)), picked.join('\n'));
   assert.ok(picked.some((l) => /Godot files: node .*review\.mjs apply ReviewKit\/db\/feedback\/inv-r1-local\.json/.test(l)), picked.join('\n'));
   assert.match(picked.join('\n'), /next ReviewKit\/inv\/review\.json ReviewKit\/db\/feedback\/inv-r1-local\.json --applied/);
   assert.match(picked.join('\n'), /2 notes and marks/);
@@ -1216,4 +1217,29 @@ test('sweep: one line adds an option per value, labelled from the token', async 
   const n = nextRound({ ...base, sweep: 'height 10 14 18' }, fb).spec;
   assert.equal(n.sweep, undefined, 'round 2 lists the swept options');
   assert.equal(n.options.find((o) => o.id === 'b').tokens.height, 15, 'the tweak lands on the swept option');
+});
+
+test('ask: sends one command through the inbox and returns the answer, or takes it back', async () => {
+  const { askEditor, noAnswer } = await import('../tools/doctor.mjs');
+  const { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync, renameSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = mkdtempSync(join(tmpdir(), 'ask-'));
+  let r = await askEditor({ root, cmd: { cmd: 'export', target: 'Assets/X.asset' }, timeout: 300 });
+  assert.equal(r.timeout, true); assert.equal(r.unread, true);
+  assert.deepEqual(readdirSync(join(root, 'ReviewKit/inbox')), [], 'an unread command is taken back');
+  assert.match(noAnswer('unity', true), /click into the Unity window/);
+  const seen = [];
+  const fake = setInterval(() => {
+    for (const f of readdirSync(join(root, 'ReviewKit/inbox')).filter((f) => f.endsWith('.json'))) {
+      const c = JSON.parse(readFileSync(join(root, 'ReviewKit/inbox', f), 'utf8')); seen.push(f);
+      renameSync(join(root, 'ReviewKit/inbox', f), join(root, 'ReviewKit/inbox', f + '.done'));
+      mkdirSync(join(root, 'ReviewKit/outbox'), { recursive: true });
+      writeFileSync(join(root, 'ReviewKit/outbox', f), JSON.stringify({ ok: true, summary: c.cmd, tokens: { a: 'px =1' } }));
+    }
+  }, 50);
+  try { r = await askEditor({ root, cmd: { cmd: 'export', target: 'Assets/X.asset' }, timeout: 3000 }); } finally { clearInterval(fake); }
+  assert.equal(r.answer.summary, 'export');
+  assert.equal(seen[0], 'export.json', 'named after the command, so review.mjs new reads ReviewKit/outbox/export.json');
+  assert.ok(existsSync(join(root, 'ReviewKit/outbox/export.json')));
 });

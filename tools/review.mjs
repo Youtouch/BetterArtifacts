@@ -7,8 +7,8 @@
 //   "css":    optional styles, if a panel's "html" needs them
 // Files it names (captures, clips) are copied next to the page, keeping their relative paths.
 // Then open out/dir/index.html, or publish the folder: docs/PIPELINES.md.
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve, normalize, relative, isAbsolute } from 'node:path';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync, readdirSync, unlinkSync } from 'node:fs';
+import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check } from './check.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
@@ -336,7 +336,7 @@ export function nextSteps({ file, doc, db = 'ReviewKit/db', cwd = process.cwd() 
   if (list && list.set.length) {
     const engine = list.set.some((x) => /^(Assets\/|Packages\/|\/Game\/|Scene\/)/.test(x.src)), json = list.set.some((x) => /\.(json|tres|tscn)#/i.test(x.src));
     out.push(`pick: ${doc.pick}. Ask the developer before applying, then:`);
-    if (engine) out.push(`  write ReviewKit/inbox/apply.json: {"cmd":"apply","file":"${fbRel}"}`);
+    if (engine) out.push(`  write ReviewKit/apply.json: {"cmd":"apply","file":"${fbRel}"}`, `  then: node ${tool} ask ReviewKit/apply.json --timeout 300   (the developer confirms in the editor)`);
     if (json) out.push(`  JSON and Godot files: node ${tool} apply ${fbRel}   (add --dry to see the changes first)`);
     if (!engine && !json) out.push('  no engine, JSON or Godot paths: make the changes in the APPLY line by hand.');
     out.push(`next round: node ${tool} next ${src} ${fbRel} --applied`);
@@ -425,7 +425,25 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
   return { ok: true, option: list.option, dry, applied, skipped };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'doctor') {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'ask') {
+  // node tools/review.mjs ask <ping | command.json | '{"cmd":...}'> [--timeout s] : send one command to the editor, print the answer
+  const { askEditor, detectEngine, noAnswer } = await import('./doctor.mjs');
+  const args = process.argv.slice(3), ti = args.indexOf('--timeout'), what = args.find((a, i) => !a.startsWith('--') && i !== ti + 1);
+  const timeout = ti >= 0 ? +args[ti + 1] * 1000 : 30000;
+  if (!what) { console.error('usage: node tools/review.mjs ask <ping | command.json | \'{"cmd":"export",...}\'> [--timeout seconds]'); process.exit(2); }
+  let cmd, name;
+  if (/^\s*\{/.test(what)) cmd = JSON.parse(what);
+  else if (existsSync(what)) { cmd = JSON.parse(readFileSync(what, 'utf8')); name = basename(what); }
+  else cmd = { cmd: what };
+  if (name && resolve(dirname(what)) === resolve('ReviewKit/inbox')) {
+    // already in the inbox (review.mjs capture writes it there): take it back and send it again, so the answer is fresh
+    try { unlinkSync(what); } catch {}
+  }
+  const r = await askEditor({ cmd, name: name || cmd.cmd, timeout });
+  if (r.answer) { console.log(`${relative(process.cwd(), r.file).split('\\').join('/')}: ${JSON.stringify(r.answer)}`); process.exit(r.answer.ok ? 0 : 1); }
+  console.log(`no answer in ${timeout / 1000} s: ${noAnswer(detectEngine(process.cwd()), r.unread)}`);
+  process.exit(1);
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'doctor') {
   // node tools/review.mjs doctor [--fix] [--no-ping] : run from the game project's root
   const { doctor, formatDoctor } = await import('./doctor.mjs');
   const r = await doctor({ ping: process.argv.includes('--no-ping') ? 0 : 6000, fixIt: process.argv.includes('--fix') });
@@ -514,7 +532,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [src, outDir] = process.argv.slice(2);
-  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   doctor [--fix] [--no-ping]   |   new <folder> [export-answer.json] [--from config.json[#section]]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   wait [db] [review] [--round N]   |   apply <feedback.json> [--dry]'); process.exit(2); }
+  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   doctor [--fix] [--no-ping]   |   ask <ping | command.json | json> [--timeout s]   |   new <folder> [export-answer.json] [--from config.json[#section]]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   wait [db] [review] [--round N]   |   apply <feedback.json> [--dry]'); process.exit(2); }
   let spec;
   try { spec = expandSweep(JSON.parse(readFileSync(src, 'utf8'))); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   if (spec.sweepError) { console.log('error: ' + spec.sweepError); process.exit(1); }

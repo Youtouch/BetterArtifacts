@@ -30,15 +30,14 @@ things to fix.
 
 ## 1. Talk to the editor
 
-Write a command to `ReviewKit/inbox/<name>.json` (write `.tmp`, then rename); the answer lands in
-`ReviewKit/outbox/<name>.json` within a second.
-
 ```bash
-echo '{"cmd":"ping"}' > ReviewKit/inbox/ping.tmp && mv ReviewKit/inbox/ping.tmp ReviewKit/inbox/ping.json
-sleep 2; cat ReviewKit/outbox/ping.json     # {"ok":true,"summary":"pong","unreal":"5.x",...}
+node ../BetterArtifacts/tools/review.mjs ask ping       # ReviewKit/outbox/ping.json: {"ok":true,"summary":"pong",...}
 ```
 
-No answer: `doctor` (step 0) says why. Editor closed: step 6.
+`ask` takes `ping`, a command file, or inline JSON; it drops the command in `ReviewKit/inbox`, waits for the answer
+in `ReviewKit/outbox/<name>.json` (30 s, `--timeout` to change), prints it, and says why when none comes.
+Any language can do the same by hand: write `inbox/<name>.tmp`, rename it to `.json`, read `outbox/<name>.json`.
+Editor closed: step 6.
 
 ## 2. Export the values
 
@@ -47,8 +46,9 @@ No answer: `doctor` (step 0) says why. Editor closed: step 6.
 ```
 
 Unreal Python can't list an asset's properties, so name the fields (a struct field with a dot) and, for numbers,
-a `[min, max]` range (`null` = a guess). The answer's `tokens` carry each value's `~path`. Name this command
-`export.json`. A whole particle layer can be one token: `"flame": "particles @Flame ~/Game/FX/Campfire/DA_Campfire.Flame"`.
+a `[min, max]` range (`null` = a guess). The answer's `tokens` carry each value's `~path`. Save it as
+`ReviewKit/export.json` and send it: `review.mjs ask ReviewKit/export.json` (answer in
+`ReviewKit/outbox/export.json`). A whole particle layer can be one token: `"flame": "particles @Flame ~/Game/FX/Campfire/DA_Campfire.Flame"`.
 
 ## 3. Write the page
 
@@ -63,8 +63,8 @@ in idea, each a few values. Format: REVIEW-JSON.md.
 ## 4. Capture each option (when the thing shows in the viewport)
 
 ```bash
-node ../BetterArtifacts/tools/review.mjs capture ReviewKit/campfire/review.json ReviewKit/inbox/capture.json
-sleep 10; cat ReviewKit/outbox/capture.json     # "files": [".../today.png", ".../a.png", ...]
+node ../BetterArtifacts/tools/review.mjs capture ReviewKit/campfire/review.json ReviewKit/capture.json
+node ../BetterArtifacts/tools/review.mjs ask ReviewKit/capture.json --timeout 120     # "files": [".../today.png", ".../a.png", ...]
 ```
 
 It writes the capture command from review.json (each option's values by `~path`, so you never type them twice)
@@ -108,6 +108,9 @@ string): `"feedback": {...}`. The digest text alone works too.
 {"cmd":"apply", "file":"ReviewKit/db/feedback/campfire-r1-local.json"}
 ```
 
+Save it as `ReviewKit/apply.json` and send it with `review.mjs ask ReviewKit/apply.json --timeout 300` (the
+developer confirms in the editor first).
+
 Unreal asks the developer to confirm, writes everything in **one transaction** (one Ctrl+Z), saves the assets it
 changed, and answers `applied` (`src`, `was`, `now`) and `skipped` (with why). Values are converted to each
 property's type (float, int, bool, enum, LinearColor from an sRGB hex, Color, Name, Text). Do by hand what values
@@ -142,7 +145,7 @@ Run `node ../BetterArtifacts/tools/review.mjs doctor` first: it names most of th
 
 | You see | Do |
 |---|---|
-| `ping.json` stays in `inbox/` | The inbox isn't started: run `rk.start_inbox()` in the Output Log (Python), or turn on the Python Editor Script Plugin. |
+| `ask` says Unreal did not read the command | The inbox isn't started: run `rk.start_inbox()` in the Output Log (Python), or turn on the Python Editor Script Plugin. |
 | Output Log shows a Python error | Send it to the developer word for word and stop. |
 | `no asset at …` | Use the exact path export gave back (`/Game/…`, no extension). |
 | export fails on a field | Use the C++ property name (hover it in the Details panel), with `.` into structs. |

@@ -15,7 +15,8 @@ mkdir -p Assets/Editor ReviewKit/inbox
 cp ../BetterArtifacts/engines/unity/Editor/ReviewKitBridge.cs Assets/Editor/
 ```
 
-Run everything from the Unity project root. Node 18+. Add `ReviewKit/` to `.gitignore`.
+Run everything from the Unity project root. Node 18+. Add `ReviewKit/` to `.gitignore`. Unity compiles the new
+script only when its window gets focus: ask the developer to click into Unity once (or press Ctrl+R / Cmd+R).
 
 ## 1. Talk to the editor
 
@@ -27,45 +28,54 @@ echo '{"cmd":"ping"}' > ReviewKit/inbox/ping.tmp && mv ReviewKit/inbox/ping.tmp 
 sleep 2; cat ReviewKit/outbox/ping.json     # {"ok":true,"summary":"pong",...}
 ```
 
-No answer: read the Unity console (a compile error names the line). Unity closed: batch mode, step 6.
+No answer after 5 seconds: the ping file is still in `inbox/` means the script isn't running (read the Unity
+console: a compile error names the line); answers that come only when Unity is in front mean the editor sleeps in
+the background (Preferences > General > Interaction Mode: No Throttling). Unity closed: batch mode, step 6.
 
-## 2. Export, 3. capture
+## 2. Export the values
 
 ```json
 {"cmd":"export", "target":"Assets/UI/InventoryTheme.asset", "fields":["grid.columns","grid.slotSize","accent"]}
-{"cmd":"capture", "camera":"Main Camera", "out":"ReviewKit/inventory/captures", "width":1280, "height":720,
- "options":{"today":{}, "a":{"Assets/UI/InventoryTheme.asset#grid.columns":"8"}, "b":{...}, "c":{...}}}
 ```
 
-- `export`: `target` is an asset, or a scene object (`"Scene/Canvas/Inventory"` with `"component":"InventoryView"`).
-  No `fields` = every visible field. The answer's `tokens` go straight into `review.json`. Keep the 8 to 30 that matter.
-- `capture`: sets each option's values, renders `<option>.png` (overlay canvases too), puts every value back.
-  Skip it when a panel can draw the thing live (`particles`, `motion`, `sfx`, `music`, `table`).
+`target` is an asset (path with its extension), or a scene object written from its root, `"Scene/Canvas/Inventory"`,
+with `"component":"InventoryView"`. No `fields` = every visible field (numbers, bools, colors, enums, text). The
+answer's `tokens` carry each value's `~path`. Keep the 8 to 30 that matter. Name this command `export.json`.
 
-## 4. Write `ReviewKit/inventory/review.json` and build
-
-Get a starter from the export answer (if you named that command `export.json`): tokens, panels that fit
-them, the captures in `ReviewKit/inventory/captures`, Today and three empty proposals.
+## 3. Write the page
 
 ```bash
 node ../BetterArtifacts/tools/review.mjs new ReviewKit/inventory ReviewKit/outbox/export.json
 ```
 
+This writes `ReviewKit/inventory/review.json`: the tokens, panels that fit them, Today and three empty proposals.
 Fill `title`, `question`, `search`, each `summary`, and the values a, b and c change: three proposals that differ
 in idea, each a few values. Format: REVIEW-JSON.md.
+
+## 4. Capture each option (when the thing shows in a camera)
+
+```bash
+node ../BetterArtifacts/tools/review.mjs capture ReviewKit/inventory/review.json ReviewKit/inbox/capture.json "Main Camera"
+sleep 5; cat ReviewKit/outbox/capture.json     # "files": [".../today.png", ".../a.png", ...]
+```
+
+It writes the capture command from review.json (each option's values by `~path`, so you never type them twice)
+and adds a "Game view" panel that shows `captures/<option>.png`. Unity sets each option's values, renders the
+camera (overlay canvases too), puts every value back. Skip this step when a panel draws the thing live
+(`particles`, `motion`, `sfx`, `music`, `table`). Changed the values later? Run it again.
+
+Then build, and fix every error and warning it prints (it copies the captures next to the page):
 
 ```bash
 node ../BetterArtifacts/tools/review.mjs ReviewKit/inventory/review.json ReviewKit/pages/inventory
 ```
 
-Fix every error and warning it prints. It copies the captures next to the page.
-
 ## 5. Show it, get the feedback
 
 - **Main way, a claude.ai artifact:** `publish_files` the folder `ReviewKit/pages/inventory` (`index.html` and
-  `captures/…` at their relative paths), then `declare_capabilities` with
+  `captures/…` at their relative paths), then `declare_capabilities` (with the version publish returned) and
   `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line per proposal.
-  Feedback: `db_list` collection `feedback` (document `inventory-r1-<user>`). Reply: `db_write` to `agent/inventory`.
+  Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from review.json). Reply: `db_write` to `agent/inventory`.
 - **No artifact tools:** the developer opens `index.html`; Send copies the feedback for them to paste to you, or
   into Unity with *Tools > Review Kit > Apply Feedback From Clipboard*.
 - **Optional:** `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` serves http://localhost:4417/inventory/,
@@ -75,16 +85,18 @@ Read the feedback's `digest` (REVIEW-JSON.md shows one).
 
 ## 6. Apply the pick
 
+Save the feedback document you read as a file and point at it, or put it in the command as an object (not a
+string): `"feedback": {...}`. The digest text alone works too (`"feedback": "REVIEW ...\nAPPLY b: ..."`).
+
 ```json
-{"cmd":"apply", "feedback":"<the feedback JSON, or the digest text>"}
-{"cmd":"apply", "file":"ReviewKit/db/feedback/inventory-r1-local.json"}
+{"cmd":"apply", "file":"ReviewKit/feedback/inventory-r1.json"}
 ```
 
 Unity asks the developer to confirm, writes everything as **one undo step**, saves, and answers `applied`
 (`src`, `was`, `now`) and `skipped` (with why). Do by hand what values can't say (layout moves, marks, notes), and
 tell the developer what you applied and what you didn't.
 
-Unity closed (no dialog, so only after the developer said yes):
+Unity closed (no dialog, so only after the developer said yes; the editor binary's path is in Unity Hub):
 `Unity -batchmode -projectPath . -executeMethod ReviewKitBridge.RunFromCommandLine -reviewCommand ReviewKit/cmd.json -reviewResult ReviewKit/result.json`
 
 ## 7. Next round

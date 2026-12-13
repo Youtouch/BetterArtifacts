@@ -37,45 +37,50 @@ sleep 2; cat ReviewKit/outbox/ping.json     # {"ok":true,"summary":"pong","unrea
 
 No answer: the inbox isn't started, or the Output Log shows a Python error. Editor closed: step 6.
 
-## 2. Export, 3. capture
+## 2. Export the values
 
 ```json
 {"cmd":"export", "target":"/Game/FX/Campfire/DA_Campfire", "fields":{"Flame.Rate":[0,400], "Flame.Color":null}, "group":"Flame"}
-{"cmd":"capture", "out":"ReviewKit/campfire/captures", "width":1280, "height":720,
- "options":{"today":{}, "a":{"/Game/FX/Campfire/DA_Campfire.Flame.Rate":"120"}, "b":{...}, "c":{...}}}
 ```
 
-- `export`: Unreal Python can't list an asset's properties, so name the fields (a struct field with a dot) and,
-  for numbers, a `[min, max]` range (`null` = a guess). The answer's `tokens` go straight into `review.json`.
-- `capture`: sets each option's values, takes a high resolution shot of the active viewport as `<option>.png`,
-  puts the values back. It takes a few frames per option; the answer comes when every file exists.
-  Skip it when a panel can draw the thing live (`particles`, `motion`, `sfx`, `music`, `table`).
-- A whole particle layer can be one token: `"flame": "particles @Flame ~/Game/FX/Campfire/DA_Campfire.Flame"`.
+Unreal Python can't list an asset's properties, so name the fields (a struct field with a dot) and, for numbers,
+a `[min, max]` range (`null` = a guess). The answer's `tokens` carry each value's `~path`. Name this command
+`export.json`. A whole particle layer can be one token: `"flame": "particles @Flame ~/Game/FX/Campfire/DA_Campfire.Flame"`.
 
-## 4. Write `ReviewKit/campfire/review.json` and build
-
-Get a starter from the export answer (if you named that command `export.json`): tokens, panels that fit
-them, the captures in `ReviewKit/campfire/captures`, Today and three empty proposals.
+## 3. Write the page
 
 ```bash
 node ../BetterArtifacts/tools/review.mjs new ReviewKit/campfire ReviewKit/outbox/export.json
 ```
 
+This writes `ReviewKit/campfire/review.json`: the tokens, panels that fit them, Today and three empty proposals.
 Fill `title`, `question`, `search`, each `summary`, and the values a, b and c change: three proposals that differ
 in idea, each a few values. Format: REVIEW-JSON.md.
+
+## 4. Capture each option (when the thing shows in the viewport)
+
+```bash
+node ../BetterArtifacts/tools/review.mjs capture ReviewKit/campfire/review.json ReviewKit/inbox/capture.json
+sleep 10; cat ReviewKit/outbox/capture.json     # "files": [".../today.png", ".../a.png", ...]
+```
+
+It writes the capture command from review.json (each option's values by `~path`, so you never type them twice)
+and adds a "Game view" panel that shows `captures/<option>.png`. Unreal sets each option's values, takes a high
+resolution shot of the active viewport, puts the values back; a few frames per option, and the answer comes when
+every file exists. Skip this step when a panel draws the thing live (`particles`, `motion`, `sfx`, `music`, `table`).
+
+Then build, and fix every error and warning it prints (it copies the captures next to the page):
 
 ```bash
 node ../BetterArtifacts/tools/review.mjs ReviewKit/campfire/review.json ReviewKit/pages/campfire
 ```
 
-Fix every error and warning it prints. It copies the captures next to the page.
-
 ## 5. Show it, get the feedback
 
 - **Main way, a claude.ai artifact:** `publish_files` the folder `ReviewKit/pages/campfire` (`index.html` and
-  `captures/…` at their relative paths), then `declare_capabilities` with
+  `captures/…` at their relative paths), then `declare_capabilities` (with the version publish returned) and
   `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line per proposal.
-  Feedback: `db_list` collection `feedback` (document `campfire-r1-<user>`). Reply: `db_write` to `agent/campfire`.
+  Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from review.json). Reply: `db_write` to `agent/campfire`.
 - **No artifact tools:** the developer opens `index.html`; Send copies the feedback for them to paste to you.
 - **Optional:** `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` serves http://localhost:4417/campfire/,
   saves Send as `ReviewKit/db/feedback/campfire-r1-local.json`; reply by writing `ReviewKit/db/agent/campfire.json`.
@@ -84,9 +89,11 @@ Read the feedback's `digest` (REVIEW-JSON.md shows one).
 
 ## 6. Apply the pick
 
+Save the feedback document you read as a file and point at it, or put it in the command as an object (not a
+string): `"feedback": {...}`. The digest text alone works too.
+
 ```json
-{"cmd":"apply", "feedback":"<the feedback JSON, or the digest text>"}
-{"cmd":"apply", "file":"ReviewKit/db/feedback/campfire-r1-local.json"}
+{"cmd":"apply", "file":"ReviewKit/feedback/campfire-r1.json"}
 ```
 
 Unreal asks the developer to confirm, writes everything in **one transaction** (one Ctrl+Z), saves the assets it

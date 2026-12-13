@@ -256,3 +256,48 @@ test('phone layout: one option at a time, swipe to change, bottom sheet opens fr
   assert.match(d.querySelector('.rk-coach').textContent, /Swipe/);
   assert.deepEqual(errs, []);
 });
+
+test('round 3: take a color from the picture, nudge parts with buttons, agent replies on marks', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(example, (win) => {
+    win.document.elementsFromPoint = () => [...win.document.querySelectorAll('.rk-frame[data-opt="b"] [data-part="hotbar"]')];
+  });
+  key(w, '3'); // option b
+  d.querySelector('[data-view="single"]').click();
+  // the hotbar's own background becomes the accent
+  d.querySelector('[data-panel="tweak"]').click();
+  const hot = d.querySelector('[data-part="hotbar"]');
+  hot.style.backgroundColor = 'rgb(18, 52, 86)';
+  d.querySelector('[data-pickcolor="accent"]').click();
+  assert.ok(d.querySelector('.rk').classList.contains('rk-picking'));
+  ptr(w, d.querySelector('.rk-marks'), 'pointerdown', 300, 300);
+  assert.equal(w.ReviewKit.feedback().options.b.tokens.accent[1], '#123456');
+  assert.ok(!d.querySelector('.rk').classList.contains('rk-picking'));
+  // select a part with the move tool, then nudge it with the pad
+  key(w, 'v');
+  const marks = d.querySelector('.rk-marks');
+  // jsdom has no layout to hit-test, so select the part the way the move tool does
+  w.ReviewKit.state.sel = { opt: 'b', part: 'hotbar' };
+  d.querySelector('[data-panel="tweak"]').click();
+  d.querySelector('[data-act="nstep"]').click();
+  d.querySelector('[data-nudge="1,0"]').click();
+  d.querySelector('[data-nscale="1"]').click();
+  const lay = w.ReviewKit.feedback().options.b.layout.hotbar;
+  assert.equal(JSON.stringify(lay.moved), '[10,0]');
+  assert.equal(lay.scale, 1.05);
+  // a pin, then the agent answers it and leaves a note on the option
+  key(w, 'p');
+  ptr(w, marks, 'pointerdown', 200, 200); ptr(w, marks, 'pointerup', 200, 200);
+  key(w, 'Escape');
+  const fb = w.ReviewKit.feedback().options.b.marks[0];
+  assert.equal(fb.n, 1);
+  assert.ok(fb.id, 'marks carry a stable id');
+  w.ReviewKit.agentReply({ round: 1, message: 'Thanks', replies: { 'b#1': 'Moving it up in round 2' }, notes: { b: 'Keeping this layout' } });
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-marklist').textContent, /Moving it up in round 2/);
+  assert.match(d.querySelector('.rk-pbody').textContent, /Keeping this layout/);
+  assert.match(d.querySelector('.rk-marks').innerHTML, /Moving it up/);
+  // replies meant for another round are not shown
+  w.ReviewKit.agentReply({ round: 2, replies: { 'b#1': 'old' } });
+  assert.doesNotMatch(d.querySelector('.rk-pbody').textContent, /Moving it up/);
+  assert.deepEqual(errs, []);
+});

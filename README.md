@@ -26,8 +26,9 @@ The live pages are private to the repository owner until shared.
 
 - **Compare:** tabs (1–9, or swipe), single, side by side with "vs", wipe (one over the other with a draggable
   line), or grid. Hold Space or the Hold button to flash Today. Pinch or Ctrl+wheel to zoom into details.
-- **Tweak:** a control for every token, grouped; "use Sound from Arcane"; "Make my version"; "Ask Claude for a variant".
-- **Move:** drag, scale, hide, reorder any named part of the screen.
+- **Tweak:** a control for every token, grouped; a dropper to take any color from the picture; "use Sound from Arcane"; "Make my version"; "Ask Claude for a variant".
+- **Move:** drag, scale, hide, reorder any named part of the screen; nudge buttons for touch.
+- **Hear back:** the agent's replies show under each mark and on each option, so the conversation stays on the picture.
 - **Draw:** pin, pen, circle, arrow, cross, in four meanings (dislike, change, like, idea), each with a label and,
   for anything animated, the moment in the loop.
 - **Rate and say:** stars, a pick, notes per option and overall, with dictation.

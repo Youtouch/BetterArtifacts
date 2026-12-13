@@ -49,7 +49,7 @@ How to read it:
 
 ```json
 {
-  "kit": "betterartifacts/review-kit@0.2.0",
+  "kit": "betterartifacts/review-kit@0.3.0",
   "review": "combat-hud", "round": 1, "title": "...", "question": "...",
   "status": "sent",                       // draft | sent | sent-then-edited
   "updatedAt": "2026-12-13T01:12:08Z", "sentAt": "...",
@@ -61,7 +61,7 @@ How to read it:
       "tokens": { "accent": ["#ff9d47", "#00ff88"] },
       "layout": { "minimap": { "moved": [-40, 300], "scale": 1.2, "hidden": true, "order": 2,
                                "now": "bottom-right", "at": [0.86, 0.8], "box": [1580, 820, 230, 230] } },
-      "marks": [ { "n": 1, "kind": "pin", "on": ["vitals"], "region": "bottom-left", "at": [0.16, 0.83],
+      "marks": [ { "n": 1, "id": "m7", "kind": "pin", "on": ["vitals"], "region": "bottom-left", "at": [0.16, 0.83],
                    "meaning": "like", "label": "love this cluster", "t": null, // or 0.62, with "moment": "Contact +0.07s"
                    "to": { "part": "hotbar" } } ]
     },
@@ -76,5 +76,19 @@ How to read it:
 
 ## Replying on the page
 
-Write `agent/<review>` with `{ "message": "One or two sentences." }` (claude-artifacts `db_write`). The page shows
-it as a banner, live. Use it to say what you took from the feedback and what round 2 will change.
+Write `agent/<review>` (claude-artifacts `db_write`). The page shows it live:
+
+```json
+{ "round": 1,
+  "message": "One or two sentences: what you took and what round 2 will change.",
+  "replies": { "c#3": "Answer to mark 3 on option c", "<mark id>": "also accepted" },
+  "notes": { "b": "A note shown at the top of option b's feedback" } }
+```
+
+- `message` is a banner at the top.
+- `replies` show under each mark, on the picture and in the marks list. Keys are `<option>#<n>` as numbered in
+  the digest, or the mark's `id` from the feedback document.
+- `notes` show on that option's Feedback tab.
+- `round` limits replies and notes to that round, so a round-2 page doesn't show round-1 answers.
+
+To preview replies without a database, call `ReviewKit.agentReply({...})` in the page's console.

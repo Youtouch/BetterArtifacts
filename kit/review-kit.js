@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -78,6 +78,8 @@ const ICONS = {
   undo: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
   redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  dropper: 'M14.5 4.5l5 5M17 2l5 5-3 3-5-5zM14 8L5 17l-1 4 4-1 9-9',
+  reply: 'M4 5h16v10H9l-5 4z',
   image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 8.5h.01',
   play: 'M7 5l12 7-12 7z',
   pause: 'M7 5h3v14H7zM14 5h3v14h-3z',
@@ -120,7 +122,7 @@ const TOOLS = [
 /* ---------- state ---------- */
 let cfg, W, H, KEY;
 const S = {
-  opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
+  nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'tweak',
   showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
   wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', speed: 1,
@@ -129,6 +131,9 @@ const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
 const els = {};
 const caps = { db: null, user: null, dictation: null, sample: null, uid: null };
+// What the agent wrote back on agent/<review>: a message, replies on marks ("a#2") and notes per option.
+const agentMsg = { message: '', replies: {}, notes: {} };
+let picking = null; // token name while the developer is taking a color from the picture
 let dirty = false, dbTimer = 0, dbBusy = false, dbAgain = false, lastSent = null;
 
 const opt = (id) => S.opts.find((o) => o.id === id);
@@ -160,6 +165,7 @@ function boot() {
   RK.state = S;
   RK.digest = () => digest();
   RK.feedback = () => feedback('draft');
+  RK.agentReply = (m) => showAgent(m || {}); // preview what agent/<review> would show, without a database
 }
 
 function fatal(msg) {
@@ -333,6 +339,7 @@ function buildShell() {
   bindSheet();
   bindHold();
   bindPopViewport();
+  bindPick();
 }
 
 function renderAll() {
@@ -1006,7 +1013,15 @@ function markSvg(m, k, n) {
   let tag = '';
   if (n && m.kind !== 'pin') tag = `<circle cx="${lx}" cy="${ly}" r="${11 * k}" fill="${c}"/><text x="${lx}" y="${ly}" font-size="${12 * k}" class="rk-num">${n}</text>`;
   const lab = m.label ? `<text x="${lx + 16 * k}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}">${esc(m.label.length > 60 ? m.label.slice(0, 58) + '…' : m.label)}</text>` : '';
-  return `<g class="rk-mark" data-id="${esc(m.id || '')}">${shape}${tag}${lab}</g>`;
+  const rep = n ? replyFor(m, n) : '';
+  const rtxt = rep ? `<text x="${lx + 16 * k}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}">↳ ${esc(rep.length > 70 ? rep.slice(0, 68) + '…' : rep)}</text>` : '';
+  return `<g class="rk-mark" data-id="${esc(m.id || '')}">${shape}${tag}${lab}${rtxt}</g>`;
+}
+
+// The agent's reply to a mark: by "<option>#<number>" as the digest numbers them, or by the mark's id.
+function replyFor(m, n) {
+  const r = agentMsg.replies;
+  return String(r[`${m.opt}#${n}`] || (m.id && r[m.id]) || '');
 }
 
 /* ---------- label popover ---------- */
@@ -1037,6 +1052,88 @@ function popClose(discard) {
 const redrawAll = () => $$('.rk-stage', els.stages).forEach((st) => drawMarks(st));
 
 /* ---------- panel ---------- */
+/* Take a color from the picture: the browser's own eyedropper where there is one (it reads real pixels anywhere
+   on screen), otherwise tap the stage and the kit reads the pixel of a canvas or image, or the color of the
+   element under the finger. */
+async function startPick(k) {
+  if (picking === k) return stopPick();
+  if (window.EyeDropper && !coarse()) {
+    try {
+      const r = await new window.EyeDropper().open();
+      if (r?.sRGBHex) applyPicked(k, r.sRGBHex);
+    } catch {}
+    return;
+  }
+  picking = k;
+  els.root.classList.add('rk-picking');
+  toast(`Tap the picture to take a color for ${cfg.tokens[k]?.label || k}. Tap the dropper again to stop.`, 5000);
+  renderPanel();
+}
+function stopPick() { picking = null; els.root.classList.remove('rk-picking'); renderPanel(); }
+function applyPicked(k, hex) {
+  const o = opt(S.cur), cur = String(o.tokens[k]);
+  hex = hex.toLowerCase().slice(0, 7) + (cur.length === 9 ? cur.slice(7) : '');
+  tokEditing = null;
+  setToken(o, k, hex);
+  tokEditing = null;
+  renderPanel();
+  toast(`${cfg.tokens[k]?.label || k} on ${o.label} is now ${hex}`);
+}
+const toHex = (r, g, b) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+function cssColorHex(c) {
+  const m = String(c).match(/rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/);
+  if (!m) return /^#[0-9a-f]{6}/i.test(c) ? c.slice(0, 7) : null;
+  const a = m[4] == null ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : +m[4];
+  return a < 0.05 ? null : toHex(+m[1], +m[2], +m[3]);
+}
+function colorAt(x, y) {
+  const stack = (document.elementsFromPoint?.(x, y) || []).filter((el) => el.closest('.rk-stage') && !el.closest('.rk-marks'));
+  for (const el of stack) {
+    if (el.tagName === 'CANVAS' || el.tagName === 'IMG' || el.tagName === 'VIDEO') {
+      try {
+        const r = el.getBoundingClientRect(), w = el.width || el.naturalWidth || el.videoWidth, h = el.height || el.naturalHeight || el.videoHeight;
+        const px = Math.floor(((x - r.left) / r.width) * w), py = Math.floor(((y - r.top) / r.height) * h);
+        let data;
+        if (el.tagName === 'CANVAS') data = el.getContext('2d')?.getImageData(px, py, 1, 1).data;
+        else { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(el, px, py, 1, 1, 0, 0, 1, 1); data = g.getImageData(0, 0, 1, 1).data; }
+        if (data && data[3] > 12) return toHex(data[0], data[1], data[2]);
+      } catch {}
+      continue;
+    }
+    const cs = getComputedStyle(el);
+    const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (ownText) { const c = cssColorHex(cs.color); if (c) return c; }
+    const bg = cssColorHex(cs.backgroundColor);
+    if (bg) return bg;
+    if (parseFloat(cs.borderTopWidth) > 0) { const c = cssColorHex(cs.borderTopColor); if (c) return c; }
+  }
+  return null;
+}
+function bindPick() {
+  els.stages.addEventListener('pointerdown', (e) => {
+    if (!picking || !e.target.closest('.rk-vp')) return;
+    e.preventDefault(); e.stopPropagation();
+    // the click that follows must not also select an option or start a mark
+    const eat = (c) => { if (c.target.closest?.('.rk-stages')) { c.stopPropagation(); c.preventDefault(); } els.root.removeEventListener('click', eat, { capture: true }); };
+    els.root.addEventListener('click', eat, { capture: true });
+    setTimeout(() => els.root.removeEventListener('click', eat, { capture: true }), 600);
+    const hex = colorAt(e.clientX, e.clientY), k = picking;
+    stopPick();
+    if (hex) applyPicked(k, hex); else toast('No solid color there. Try a filled area, or type the color.');
+  }, true);
+}
+
+// Nudge the selected part with buttons: the touch version of the arrow keys.
+function nudge(dir, sc) {
+  if (!S.sel) return;
+  const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {});
+  pushUndo();
+  if (dir) { const [dx, dy] = dir.split(',').map(Number); L.dx = (L.dx || 0) + dx * S.nstep; L.dy = (L.dy || 0) + dy * S.nstep; }
+  if (sc) L.s = r2(clamp((L.s || 1) + (+sc) * 0.05, 0.3, 2.5));
+  for (const el2 of $$(`.rk-screen[data-option="${cssEsc(o.id)}"]`, els.stages)) { const el = partEl(el2, S.sel.part); if (el) styleLayout(el, L); }
+  cleanLayout(o); redrawAll(); changed(); renderPanel();
+}
+
 /* On phones the panel is a bottom sheet: a peek strip with the tabs, half height to tweak while watching
    the stage above it, or full height to write. Drag the grip or tap it. */
 const SHEET_PEEK = 54;
@@ -1102,9 +1199,9 @@ function toggleHelp(force) {
     els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close">×</button></header>
       <ol class="rk-steps">
         <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture. Press and hold' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs. Hold Space or'} <i>Hold for ${esc(baseline().label)}</i> to see it in place. Side by side, wipe and grid views are at the top.</li>
-        <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, and you can take a whole group from another option or make your own version.</li>
+        <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, and you can take a whole group from another option or make your own version.</li>
         <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked.</li>
-        <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send.</li>
+        <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
       </ol>
       <div class="rk-keys">
         <section><h4>${touch ? 'Touch' : 'Mouse and trackpad'}</h4><ul>
@@ -1159,10 +1256,19 @@ function tweakPanel(o) {
   if (parts.length) {
     html += `<div class="rk-sec"><h4>Layout</h4>`;
     const sel = S.sel?.opt === o.id ? S.sel.part : null;
-    if (!sel) html += `<p class="rk-hint">Pick the move tool (V), then drag any outlined part. Shift locks the direction, arrow keys nudge.</p>`;
+    if (!sel) html += `<p class="rk-hint">${coarse() ? 'Pick the move tool, then drag any outlined part, or tap it and use the arrows here.' : 'Pick the move tool (V), then drag any outlined part. Shift locks the direction, arrow keys nudge.'}</p>`;
     else {
       const L = o.layout[sel] || {};
       html += `<p class="rk-selname">${esc(parts.find((p) => p.name === sel)?.label || sel)} <small class="rk-hint">click again to select its group</small></p>
+      <div class="rk-nudge" role="group" aria-label="Nudge">
+        <button class="rk-icon" data-nudge="0,-1" aria-label="Up">↑</button>
+        <button class="rk-icon" data-nudge="-1,0" aria-label="Left">←</button>
+        <button class="rk-icon rk-nstep" data-act="nstep" title="Step size">${S.nstep}px</button>
+        <button class="rk-icon" data-nudge="1,0" aria-label="Right">→</button>
+        <button class="rk-icon" data-nudge="0,1" aria-label="Down">↓</button>
+        <button class="rk-icon" data-nscale="-1" aria-label="Smaller">−</button>
+        <button class="rk-icon" data-nscale="1" aria-label="Bigger">+</button>
+      </div>
       <label class="rk-row"><span>Left / right</span><input type="number" data-lay="dx" value="${L.dx || 0}" step="1"></label>
       <label class="rk-row"><span>Up / down</span><input type="number" data-lay="dy" value="${L.dy || 0}" step="1"></label>
       <label class="rk-row"><span>Scale</span><input type="range" data-lay="s" min="0.3" max="2.5" step="0.05" value="${L.s || 1}"><output>${r2(L.s || 1)}</output></label>
@@ -1188,7 +1294,8 @@ function tokenRow(o, k, d) {
   if (d.type === 'color') {
     const hex = String(v).slice(0, 7), a = alphaOf(v);
     ctl = `<input type="color" data-k="${esc(k)}" value="${esc(hex)}"><input class="rk-hex" data-k="${esc(k)}" data-hex value="${esc(v)}" maxlength="9" spellcheck="false">`
-      + (d.alpha ? `<input type="range" data-k="${esc(k)}" data-alpha min="0" max="255" value="${a}" title="Opacity">` : '');
+      + (d.alpha ? `<input type="range" data-k="${esc(k)}" data-alpha min="0" max="255" value="${a}" title="Opacity">` : '')
+      + `<button class="rk-dropper${picking === k ? ' rk-on' : ''}" data-pickcolor="${esc(k)}" title="Take this color from the picture" aria-label="Take ${esc(d.label)} from the picture">${ico('dropper')}</button>`;
   } else if (d.type === 'px' || d.type === 'number') {
     const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
     ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}">`;
@@ -1210,11 +1317,12 @@ function feedbackPanel(o) {
   for (const x of S.opts) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
   html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.</p></div>`;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
+  if (agentMsg.notes[o.id]) html += `<div class="rk-sec"><p class="rk-reply rk-onote">${ico('reply')}<span><b>Your agent on ${esc(o.label)}:</b> ${esc(agentMsg.notes[o.id])}</span></p></div>`;
   html += `<div class="rk-sec"><h4>Notes on ${esc(o.label)}</h4><div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" placeholder="What works, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m, i) => `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${esc(m.kind)}${m.t != null ? ` at ${m.t}s` : ''}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button></li>`).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div></div>`;
   html += `<div class="rk-sec rk-out"><div class="rk-btns"><button class="rk-btn rk-primary" data-act="send">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy">${ico('copy')}Copy feedback</button></div>
@@ -1342,9 +1450,13 @@ function onClick(e) {
   if (d.mdel) { pushUndo(); S.marks = S.marks.filter((m) => m.id !== d.mdel); redrawAll(); renderPanel(); changed(); return; }
   if (d.mic) return dictate(b, d.mic);
   if (b.classList.contains('rk-mic') && b.closest('.rk-pop')) return dictate(b, 'pop');
+  if (d.pickcolor) return startPick(d.pickcolor);
+  if (d.nudge || d.nscale) return nudge(d.nudge, d.nscale);
+  if (d.seek != null && d.seek !== '') { setPlaying(false); seek(+d.seek); renderTop(); tick(true); return; }
   const act = d.act;
   if (!act) return;
   if (act === 'undo' || act === 'redo') return undo(act === 'redo');
+  if (act === 'nstep') { S.nstep = S.nstep === 1 ? 10 : 1; return renderPanel(); }
   if (act === 'help') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return toggleHelp(); }
   if (act === 'coach-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return; }
   if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(S.sheet === 'peek' ? 'half' : 'peek'); }
@@ -1429,7 +1541,7 @@ function bindKeys() {
     if (e.key === ',' || e.key === '.') return mediaAct(e.key === '.' ? 'step+' : 'step-');
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
-    if (k === 'escape') { if (!els.help.hidden) return toggleHelp(false); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -1473,7 +1585,9 @@ async function connect() {
     db.doc(`agent/${cfg.review}`).onSnapshot((snap) => {
       if (!snap.exists) return;
       const m = snap.data();
-      if (!m || !m.message) return;
+      if (!m) return;
+      showAgent(m);
+      if (!m.message) return;
       els.banner.hidden = false;
       els.banner.textContent = '';
       const b = document.createElement('b'); b.textContent = 'From your agent: ';
@@ -1483,6 +1597,14 @@ async function connect() {
       els.banner.append(b, sp, x);
     }, () => {});
   } catch {}
+}
+function showAgent(m) {
+  const forThisRound = m.round == null || +m.round === +cfg.round;
+  const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  agentMsg.message = String(m.message || '');
+  agentMsg.replies = forThisRound ? obj(m.replies) : {};
+  agentMsg.notes = forThisRound ? obj(m.notes) : {};
+  redrawAll(); renderPanel();
 }
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 const docPath = () => `feedback/${cfg.review}-r${cfg.round}-${(caps.uid || 'anon').replace(/[^\w-]/g, '').slice(0, 24) || 'anon'}`;
@@ -1683,7 +1805,7 @@ function optionFeedback(o) {
     if (r && !v.hide) { e.now = region(r.x + r.w / 2, r.y + r.h / 2); e.at = pos(r.x + r.w / 2, r.y + r.h / 2); e.box = [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)]; }
     layout[p] = e;
   }
-  const marks = S.marks.filter((m) => m.opt === o.id).map((m, i) => ({ n: i + 1, ...markMeaning(m, parts) }));
+  const marks = S.marks.filter((m) => m.opt === o.id).map((m, i) => ({ n: i + 1, id: m.id, ...markMeaning(m, parts) }));
   const f = { label: o.label };
   if (o.mine) f.from = o.from;
   if (o.byClaude) f.askedClaude = o.byClaude;
@@ -1916,6 +2038,19 @@ label.rk-row{grid-template-columns:96px minmax(0,1fr) auto}
 .rk-under .rk-marks{display:none}
 .rk-over .rk-marks{z-index:12}
 .rk-grip{display:none}
+.rk-dropper{flex:none;width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-soft);cursor:pointer;padding:0}
+.rk-dropper .rk-i{width:15px;height:15px}
+.rk-dropper.rk-on{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
+.rk-picking .rk-vp{cursor:crosshair;box-shadow:inset 0 0 0 3px var(--rk-acc)}
+.rk-nudge{display:grid;grid-template-columns:repeat(3,40px) 12px 40px 40px;grid-template-rows:repeat(3,40px);gap:4px;margin:8px 0}
+.rk-nudge [data-nudge="0,-1"]{grid-area:1/2}.rk-nudge [data-nudge="-1,0"]{grid-area:2/1}.rk-nudge .rk-nstep{grid-area:2/2;font-size:11px}
+.rk-nudge [data-nudge="1,0"]{grid-area:2/3}.rk-nudge [data-nudge="0,1"]{grid-area:3/2}
+.rk-nudge [data-nscale="-1"]{grid-area:2/5}.rk-nudge [data-nscale="1"]{grid-area:2/6}
+.rk-nudge .rk-icon{width:40px;height:40px;font-size:17px}
+.rk-reply{grid-column:2/-1;display:flex;gap:6px;align-items:flex-start;margin:0;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--rk-acc) 12%,transparent);color:var(--rk-ink);font-size:12px}
+.rk-reply .rk-i{width:14px;height:14px;color:var(--rk-acc);margin-top:1px}
+.rk-onote{font-size:13px}
+.rk-mreply{fill:#cfd2ff;paint-order:stroke;stroke:#000c;font-weight:500;font-family:system-ui,sans-serif}
 .rk-help{position:fixed;inset:0;z-index:70;background:#0008;display:grid;place-items:center;padding:16px}
 .rk-help[hidden]{display:none}
 .rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}

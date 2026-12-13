@@ -12,8 +12,9 @@ the developer everything else for free:
 - Today plus your proposals, as tabs (keys 1-9, or swipe on a phone): single, side by side (S), wipe (W, one
   over the other with a draggable line) or grid (G). Hold Space, or the Hold for Today button, to flash Today.
   Pinch or Ctrl+wheel to zoom in on details.
-- A Tweak panel with a control for every token, "use this group from another option", and "Make my version".
-- A move tool: drag, scale, hide or reorder any `data-part`.
+- A Tweak panel with a control for every token, a dropper to take any color from the picture, "use this group
+  from another option", and "Make my version".
+- A move tool: drag, scale, hide or reorder any `data-part`, or nudge it with arrow buttons on a phone.
 - Marks: pin, pen, circle, arrow, cross, in four meanings (dislike, change, like, idea), each with a label.
 - Stars, a pick, notes per option and overall, dictation, and "Ask Claude for a variant".
 - A timeline for media and mounts: play, pause, scrub, frame step, slow motion (½, ¼, 1/10), loop, sound on/off,

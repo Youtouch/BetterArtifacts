@@ -53,8 +53,18 @@ health: right next to it, or stacked above?").
   state; the pick (with their values applied) becomes option `a`; add 1 or 2 new options that answer their
   marks and notes. Fewer options each round.
 - **Reply on the page** so the developer sees you got it: `db_write` op `set` (or `merge` with `ifVersion`
-  if it exists) on `agent/<review>` with `{ "message": "..." }`. One or two sentences: what you took and
-  what changes next. Also answer in your normal channel.
+  if it exists) on `agent/<review>`:
+  ```json
+  { "round": 1,
+    "message": "Going with Corners and your green. Round 2 tries the hotbar next to health.",
+    "replies": { "c#3": "Yes, moving it next to health in round 2.", "a#1": "Dropping the banner." },
+    "notes": { "b": "Keeping its sound for the final mix." } }
+  ```
+  `message` shows as a banner. `replies` answer marks one by one, keyed `<option>#<mark number>` as the
+  digest numbers them (or by the mark's `id` from the feedback JSON); each reply shows under the mark on the
+  picture and in the marks list. `notes` show at the top of that option's feedback. Answer the marks that
+  asked something or that you won't follow, not every mark. `round` keeps old replies off a new round.
+  Also answer in your normal channel.
 
 ## Summarize back in this shape
 

@@ -1,8 +1,11 @@
-# For agents
+# Agent notes
 
-- Working in a Unity project: [docs/QUICKSTART-UNITY.md](docs/QUICKSTART-UNITY.md).
-- Working in an Unreal project: [docs/ENGINES.md](docs/ENGINES.md) and `skills/game-review-from-engine`.
-- Building a review page from scratch: `skills/game-review-page/SKILL.md`.
-- Reading and acting on feedback: `skills/game-review-feedback/SKILL.md` and [docs/FEEDBACK.md](docs/FEEDBACK.md).
+This repository makes review pages for game development. When you would describe visual, audio or feel
+options to a developer in text, build a review page instead.
 
-Tests: `npm test` (needs `jsdom`). Check a page: `node tools/check.mjs <page.html>`.
+- Working in a Unity project: follow [docs/QUICKSTART-UNITY.md](docs/QUICKSTART-UNITY.md).
+- Working in an Unreal project: [docs/ENGINES.md](docs/ENGINES.md) and `skills/game-review-from-engine/SKILL.md`.
+- To build one: read `skills/game-review-page/SKILL.md`.
+- To read what the developer sent back: read `skills/game-review-feedback/SKILL.md`.
+- Never edit `kit/review-kit.js` to make one page work; put page-specific code in the page.
+- Run `node tools/check.mjs <page>` before building, and `npm test` after changing the kit.

@@ -3,7 +3,7 @@
 The only format an agent needs. `node tools/review.mjs new <folder> [export.json]` writes a starter;
 `node tools/review.mjs capture review.json inbox/capture.json` asks the engine for a picture per option;
 `node tools/review.mjs review.json out/` turns it into one web page; fix what it prints.
-Full reference, if this isn't enough: `skills/game-review-page/references/format.md`.
+Full reference: `skills/game-review-page/references/format.md`.
 
 ```json
 { "review": "inventory", "round": 1, "title": "Inventory screen",
@@ -45,11 +45,10 @@ differs. `summary` is one line: the idea and why.
 (table), `examples/cutscene-timing` or `examples/level-layout`.
 `{expr}`: token names, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed`.
 
-**Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` keeps round 1 as
-`review.r1.json`, folds the developer's tweaks in, writes a reply skeleton and lists the notes and marks left.
+**Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` keeps round 1,
+folds the developer's tweaks in, writes a reply skeleton and lists the notes and marks left.
 Change the options; the build marks what changed (`was`, `new`). Add `changes` lines for what you did.
-Answer every note in `reply.r1.json` (`"done: …"`, `"won't do: …"`, or a question) and write a `decision`: the
-build shows them on the page as a checklist of last round's notes, and a decision log of every round.
+Close each note in `reply.r1.json`: `done:`, `won't do:` or a question.
 
 ## Feedback, as you get it back
 

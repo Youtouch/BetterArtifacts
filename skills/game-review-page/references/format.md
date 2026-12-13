@@ -19,7 +19,7 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 | `review` | Stable id for this question, like `combat-hud`. Letters, digits, `-`. Same id across rounds. |
 | `round` | 1, 2, 3… Feedback is stored per round. |
 | `title`, `question` | Shown in the top bar. The question is what the developer answers. |
-| `view` | `single`, `side`, `wipe` or `grid`. Default: grid when there are 4 options or fewer. Phones always start in single. |
+| `view` | `single`, `side`, `wipe`, `overlay` (one over the other, see-through or differences only) or `grid`. Default: grid when there are 4 options or fewer. Phones always start in single. |
 | `loop` | Length of one loop in seconds, for mounts (media use their own length). Turns on the timeline. |
 | `moments` | `[{ "t": 0.55, "label": "Contact" }]`: key beats shown on the timeline and named in marks' times. |
 | `stage` | `{ width, height, backdrop }` in game pixels. The page scales it to fit. `backdrop` is a template id drawn behind every option, or a CSS background. |
@@ -27,6 +27,8 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 | `options` | Today first, then proposals. See below. |
 
 - `theme`: the page in the game's look. `{ "accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif" }`.
+- `onion`: `{ "frames": 6, "every": 0.06 }`: the onion skin's trail length and the game time between its frames. The developer turns it on (N); it trails canvases and clips.
+- `record`: seconds of input a mark keeps after the developer played a playable option (default 10).
 - `blind`: `true` hides option names, summaries and what changed, and shuffles the order (Today too), until the developer picks or presses Show the names. Use it for feel, timing and sound, where knowing which is Today biases the pick. The digest says `picked blind`.
 - `sweep`: `"height 10 14 18"` (or `{"token": "height", "values": [10, 14, 18]}`) adds one option per value, Today with only that token changed, labelled from the token ("Jump height 14px"). For tuning one feel value; the developer's ×3 button does the same on the page.
   `accent` colors the kit's buttons and selection (text on it turns dark or light by itself), `mode` fixes light or

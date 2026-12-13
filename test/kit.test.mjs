@@ -575,6 +575,43 @@ test('a page from one JSON file: panels, image captures per option, values bound
   assert.equal(fb.digest.match(/InventoryTheme\.asset/g).length, 1);
 });
 
+test('recorded clips: a video per option in sync with the timeline, the dash values go back to the asset', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = spec('dash-clips');
+  const html = specToHtml(s, 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  assert.deepEqual(filesOf(s, new URL('../examples/dash-clips/', import.meta.url).pathname).sort(), ['clips/a.mp4', 'clips/b.mp4', 'clips/c.mp4', 'clips/today.mp4']);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  const video = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-panels video`);
+  for (const id of ['today', 'a', 'b', 'c']) assert.match(video(id).getAttribute('src'), new RegExp(`clips/${id}\\.mp4$`), 'each option plays its own clip');
+  assert.ok(!d.querySelector('.rk-media').hidden, 'the timeline shows: play, scrub, frame step, slow motion');
+  assert.equal(d.querySelectorAll('.rk-moments i').length, 2, 'Press and Today ends on the timeline');
+  assert.match(d.querySelector('.rk-frame[data-opt="a"] .rk-panels').textContent, /180 px in 0\.16 s.*1125 px\/s on average/s);
+  w.ReviewKit.state.pick = 'a';
+  const fb = w.ReviewKit.feedback();
+  assert.equal(JSON.stringify(fb.apply.set.map((x) => x.token).sort()), '["distance","duration","easing"]', 'the clip itself is not written back');
+  assert.ok(fb.apply.set.every((x) => x.src.startsWith('Assets/Player/DashSettings.asset#')));
+});
+
+test('a video panel\'s rate names a number token: the clip plays at that speed, and check.mjs catches a wrong name', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = spec('dash-clips');
+  s.tokens.attack = 'x 0.25..2/0.05 =1 @Playback :Attack speed';
+  s.panels[0].rate = 'attack';
+  s.options[1].tokens.attack = 0.5;
+  const html = specToHtml(s, 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, [], 'the token counts as used through the rate');
+  const { d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  const video = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-panels video`);
+  assert.equal(video('a').dataset.rkRate, 'attack');
+  assert.equal(video('a').playbackRate, 0.5);
+  assert.equal(video('today').playbackRate, 1);
+  s.panels[0].rate = 'atack';
+  assert.match(check(specToHtml(s, 'review-kit.js')).errors.join('\n'), /playback speed names "atack", which is not a token \(did you mean "attack"\?\)/);
+});
+
 test('particle panels from JSON: block sets carry their asset path to every value', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const s = spec('unreal-campfire');
   const html = specToHtml(s, 'review-kit.js');

@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -164,7 +164,7 @@ function normalizeTokens(raw) {
 const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil, abs: Math.abs, sqrt: Math.sqrt, pow: Math.pow,
   clamp: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => a + (b - a) * t, fixed: (v, n) => Number(v).toFixed(n ?? 1) };
 // Panels: a whole page from config, with no HTML. Each panel is one object; the kit lays them out in a grid.
-//   { "image": "{shot}" }  { "video": "clip.mp4" }  { "particles": ["smoke", "flame"], "origin": "0.5,0.9" }
+//   { "image": "{shot}" }  { "video": "{clip}", "rate": "speed" }  { "particles": ["smoke", "flame"], "origin": "0.5,0.9" }
 //   { "motion": "enter", "items": ["Play", "Settings"] }  { "curve": "enter" }  { "sfx": ["hover", "confirm"] }
 //   { "table": "weapons" }  { "sequence": "intro" }  { "map": "{layout}", "speed": 6 }  { "music": "score" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
 // Any panel can add "title", "part" (its name in feedback), "span" (columns), "rows", "bg", "color", "size", "show" (an expression).
@@ -182,7 +182,7 @@ function panelsHtml(c) {
     const st = [p.span && `grid-column:span ${p.span}`, p.rows && `grid-row:span ${p.rows}`, p.bg && `background:${p.bg}`, p.color && `color:${p.color}`, p.size && `font-size:${p.size}px`].filter(Boolean).join(';');
     let body = '';
     if (kind === 'image') body = `<img class="rk-p-img" data-src="${pAttr(p.image)}" alt="" style="object-fit:${p.fit === 'cover' ? 'cover' : 'contain'}">`;
-    else if (kind === 'video') body = `<video class="rk-p-img" data-src="${pAttr(p.video)}" muted playsinline loop autoplay></video>`;
+    else if (kind === 'video') body = `<video class="rk-p-img" data-src="${pAttr(p.video)}"${p.rate ? ` data-rk-rate="${pAttr(p.rate)}"` : ''} muted playsinline loop autoplay></video>`;
     else if (kind === 'particles') body = pList(p.particles).map((u) => `<div class="rk-p-fill" data-block="particles" data-use="${pAttr(u)}" data-origin="${pAttr(p.origin || '0.5,0.5')}"></div>`).join('');
     else if (kind === 'motion') body = `<div class="rk-p-list" data-block="motion" data-use="${pAttr(p.motion)}">${pList(p.items || ['One', 'Two', 'Three']).map((t) => `<div class="rk-p-item" data-motion>${pAttr(t)}</div>`).join('')}</div>`;
     else if (kind === 'curve') body = `<div class="rk-p-fill" data-block="curve" data-use="${pAttr(p.curve)}"></div>`;

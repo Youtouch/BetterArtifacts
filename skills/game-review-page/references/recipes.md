@@ -79,7 +79,9 @@ o.connect(g).connect(out); o.start(now); o.stop(now + 2);
 
 ## Video and recorded clips
 
-Capture the game (OBS, Unity Recorder) and review clips side by side:
+Capture the game (OBS, Unity Recorder) and review clips side by side. From one JSON file, a `video` panel and an
+image-type token per clip (`"clip": "image =clips/today.mp4"`, each option sets its own): see `examples/dash-clips`.
+In an HTML page, per option:
 
 ```json
 { "id": "a", "label": "Faster roll", "media": { "type": "video", "src": "clips/roll-a.mp4", "rate": "speed" } }

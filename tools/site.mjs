@@ -22,6 +22,7 @@ const TRY = {
   'jump-feel': ['Play it, record your play, onion skin', 'Press Play on an option and use the arrows and Space. Then drop a pin: it keeps your last seconds of input, and Replay your input runs it on all four options at once. Press N for an onion-skin trail of the jump arc.'],
   'unity-hud': ['Overlay, differences, where parts live', 'Press L for the overlay view, drag the slider, then press Differences: everything that moved or changed color lights up, the rest goes black. Pin a note on a part: the page shows which prefab it lives in.'],
   'dash-clips': ['Recorded clips', 'Four recorded dashes in sync, with the press marked on the timeline. Step frames, slow to 1/10, and press N for an onion-skin trail.'],
+  'chest-model': ['A 3D model', 'Four treasure chests turning in sync, from .obj files built into the page. Drag one to turn them all, wheel to zoom, and compare the triangle counts under each. Try Wire in the tweaks to see the mesh.'],
   'torch-vfx': ['Particles', 'A wall torch from three particle layers. Tweak any of 57 values; press N to see the ember paths as a trail.'],
 };
 const ORDER = Object.keys(TRY);

@@ -305,6 +305,22 @@ export function historyOf(src, upTo) {
  * "others": ["feedback/sam.feedback.json", ...] puts colleagues' feedback for this round in the page, beside the
  * reviewer's own (read-only): what each picked, their stars, notes and marks. Only what the page shows is kept.
  */
+/* "data": { "models": { "chest": "models/chest.obj" } }: each .obj file is read into the page at build, so the
+ * page holds its models and needs no server to load them. */
+export function withModels(spec, src) {
+  const models = spec?.data?.models;
+  if (!models || typeof models !== 'object') return spec;
+  const base = dirname(resolve(src)), out = {};
+  for (const [k, v] of Object.entries(models)) {
+    if (typeof v === 'string' && /^[\w./ -]+\.obj$/i.test(v.trim()) && !v.includes('..')) {
+      const f = join(base, v.trim());
+      if (!existsSync(f)) throw new Error(`data.models.${k}: no file ${v}`);
+      out[k] = readFileSync(f, 'utf8').split('\n').filter((l) => /^(v|f|usemtl)\s/.test(l)).map((l) => l.trim().replace(/\s+/g, ' ')).join('\n');
+    } else out[k] = v;
+  }
+  return { ...spec, data: { ...spec.data, models: out } };
+}
+
 export function withOthers(spec, src) {
   if (!Array.isArray(spec.others) || !spec.others.some((x) => typeof x === 'string')) return spec;
   const base = dirname(resolve(src)), others = [];
@@ -823,6 +839,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   if (spec.sweepError) { console.log('error: ' + spec.sweepError); process.exit(1); }
   const prevFile = spec.round > 1 && histFile(src, spec.round - 1);
   if (prevFile && existsSync(prevFile)) try { spec = withHistory(spec, expandSweep(readJson(prevFile))); } catch (e) { console.log(`warn: ${prevFile}: ${e.message}`); }
+  try { spec = withModels(spec, src); } catch (e) { console.log('error: ' + e.message); process.exit(1); }
   spec = withRounds(withOthers(spec, src), src);
   const html = specToHtml(spec);
   const { errors, warns, info } = check(specToHtml(spec, 'review-kit.js'));

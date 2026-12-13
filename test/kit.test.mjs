@@ -541,7 +541,7 @@ test('balance table: cells follow the sliders, computed columns, change against 
   assert.equal(d.querySelector('.rk-frame .bar span').textContent, '0.43 s');
 });
 
-import { specToHtml, filesOf, feedbackIssues, issuesText } from '../tools/review.mjs';
+import { specToHtml, filesOf, feedbackIssues, issuesText, withModels } from '../tools/review.mjs';
 import { execFileSync } from 'node:child_process';
 const spec = (name) => JSON.parse(readFileSync(new URL(`../examples/${name}/review.json`, import.meta.url), 'utf8'));
 
@@ -1604,4 +1604,46 @@ test('issues: marks and notes become issues for a tracker, each with the referen
   assert.deepEqual(JSON.parse(issuesText(one, 'github'))[0].labels, ['review', 'dislike']);
   assert.match(issuesText(one, 'md', doc), /^# Issues from HUD, round 2\n\n- \[ \] \*\*Covers the boss \(Focused, minimap\)\*\* `a#1` #dislike/);
   assert.throws(() => feedbackIssues({}), /not a feedback file/);
+});
+
+test('3D model panel: the models are read into the page, each option turns its mesh, counts are told against Today', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const src = new URL('../examples/chest-model/review.json', import.meta.url).pathname;
+  const s = withModels(spec('chest-model'), src);
+  assert.match(s.data.models.heavy, /^v /m, 'the .obj file is inlined');
+  assert.doesNotMatch(s.data.models.heavy, /^(#|vn|vt|o) /m, 'only v, f and usemtl lines are kept');
+  const html = specToHtml(s, 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  // check.mjs: an unknown mesh, and a model left as a path, are errors
+  const bad = JSON.parse(JSON.stringify(s));
+  bad.options[1].tokens['chest-mesh'] = 'archd';
+  bad.data.models.flat = 'models/chest_flat.obj';
+  const errs0 = check(specToHtml(bad, 'review-kit.js')).errors;
+  assert.ok(errs0.some((e) => /chest-mesh "archd" is not in data\.models \(did you mean "arched"\?\)/.test(e)), errs0.join('\n'));
+  assert.ok(errs0.some((e) => /data\.models\.flat: not OBJ text.*build with review\.mjs/.test(e)), errs0.join('\n'));
+  assert.throws(() => withModels({ data: { models: { x: 'models/none.obj' } } }, src), /data\.models\.x: no file/);
+  // the page: jsdom has no WebGL and no 2D canvas, so only the info line and the controls are checked
+  const { w, d, errs } = await load(html);
+  assert.deepEqual(errs, []);
+  const info = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-model-info`).textContent;
+  assert.match(info('today'), /^60 triangles · \d+ vertices · wood = color 1, iron = color 2/);
+  assert.doesNotMatch(info('today'), /against/);
+  assert.match(info('b'), /^770 triangles \(\+710 against Today\)/);
+  assert.match(info('c'), /^42 triangles \(−18 against Today\)/);
+  const sel = d.querySelector('select[data-k="chest-mesh"]');
+  assert.deepEqual([...sel.options].map((o) => o.value), ['flat', 'arched', 'heavy', 'lowpoly'], 'the mesh is a choice of the models in the page');
+  // no WebGL but a 2D canvas: a flat-shaded preview, drawn back to front
+  let fills = 0;
+  const two = await load(html, (win) => {
+    const g = new Proxy({}, { get: (o, k) => (k === 'fill' ? () => { fills++; } : k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    win.HTMLCanvasElement.prototype.getContext = (type) => (type === '2d' ? g : null);
+  });
+  await new Promise((r) => setTimeout(r, 120));
+  assert.deepEqual(two.errs, []);
+  assert.match(two.d.querySelector('.rk-frame[data-opt="a"] .rk-model-info').textContent, /flat preview \(no WebGL here\)$/);
+  assert.ok(fills > 100, `faces drawn: ${fills}`);
+  // the pick goes back to the asset
+  w.ReviewKit.state.pick = 'b';
+  const fb = w.ReviewKit.feedback();
+  assert.equal(fb.apply.set.find((x) => x.token === 'chest-mesh').value, 'heavy');
+  assert.match(fb.digest, /Assets\/Props\/Chest\/ChestLook\.asset#chest/);
 });

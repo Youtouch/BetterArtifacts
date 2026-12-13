@@ -1,0 +1,31 @@
+{
+  "review": "chest-model",
+  "title": "Treasure chest model",
+  "question": "Which chest should go in the dungeon? Look at the silhouette, the materials and the triangle count. Drag a model to turn every option at once.",
+  "search": "A 3D model review of a treasure chest built into the page: today's flat-lid box against an arched lid, a heavy iron-bound chest and a low-poly version, turning in sync, with triangle counts against today and wood, iron and gold colors to tweak.",
+  "view": "grid",
+  "loop": "auto",
+  "columns": 1,
+  "stage": { "width": 1280, "height": 900 },
+  "tokens": {
+    "chest": "model @Chest ~Assets/Props/Chest/ChestLook.asset#chest"
+  },
+  "data": {
+    "models": {
+      "flat": "models/chest_flat.obj",
+      "arched": "models/chest_arched.obj",
+      "heavy": "models/chest_heavy.obj",
+      "lowpoly": "models/chest_lowpoly.obj"
+    }
+  },
+  "where": { "chest": "Assets/Props/Chest/Chest.prefab" },
+  "panels": [
+    { "model": "chest", "part": "chest", "rows": 3 }
+  ],
+  "options": [
+    { "id": "today", "label": "Today", "summary": "The placeholder box with a flat lid and two bands.", "tokens": { "chest-mesh": "flat" } },
+    { "id": "a", "label": "Arched", "summary": "The classic arched lid, bands over the top. Reads as a treasure chest from any angle.", "tokens": { "chest-mesh": "arched" } },
+    { "id": "b", "label": "Heavy", "summary": "Four bands, corner brackets, studs and feet: a boss-room chest. Costs the most triangles.", "tokens": { "chest-mesh": "heavy", "chest-color": "#8a5a32", "chest-color-2": "#4f5560", "chest-shine": 0.4 } },
+    { "id": "c", "label": "Low poly", "summary": "Five-sided lid, no lid bands: for far away and for phones.", "tokens": { "chest-mesh": "lowpoly", "chest-color": "#c0894f" } }
+  ]
+}

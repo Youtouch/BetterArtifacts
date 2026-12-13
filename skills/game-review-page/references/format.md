@@ -28,6 +28,7 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 
 - `theme`: the page in the game's look. `{ "accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif" }`.
 - `blind`: `true` hides option names, summaries and what changed, and shuffles the order (Today too), until the developer picks or presses Show the names. Use it for feel, timing and sound, where knowing which is Today biases the pick. The digest says `picked blind`.
+- `sweep`: `"height 10 14 18"` (or `{"token": "height", "values": [10, 14, 18]}`) adds one option per value, Today with only that token changed, labelled from the token ("Jump height 14px"). For tuning one feel value; the developer's ×3 button does the same on the page.
   `accent` colors the kit's buttons and selection (text on it turns dark or light by itself), `mode` fixes light or
   dark, `stage` is the color behind the options, `font` the kit's own text.
 

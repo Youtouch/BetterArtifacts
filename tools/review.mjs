@@ -17,8 +17,31 @@ const root = dirname(fileURLToPath(import.meta.url));
 const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // kit: 'inline' puts the kit in the page (for publishing), or a path for a page that loads it.
+// "sweep": "jump 10 12 14" (or {"token":"jump","values":[10,12,14]}) adds one option per value, Today with only
+// that value changed: a tuning sweep in one line instead of three options.
+export function expandSweep(spec) {
+  if (!spec?.sweep) return spec;
+  const sw = typeof spec.sweep === 'string' ? (([token, ...values]) => ({ token, values }))(spec.sweep.trim().split(/\s+/)) : spec.sweep;
+  const def = String(spec.tokens?.[sw.token] ?? '');
+  if (!sw.token || !(sw.token in (spec.tokens || {})) || !Array.isArray(sw.values) || !sw.values.length) return { ...spec, sweepError: `sweep: name a token from "tokens" and at least one value ("sweep": "${sw.token || 'token'} 10 12 14")` };
+  const num = /^(px|ms|s|deg|%|hz|x|db)$/i.test(def.split(/\s+/)[0]) || /^-?[\d.]+\.\./.test(def.split(/\s+/)[0]);
+  const unit = (def.match(/^(px|ms|s|deg|%|hz|x|db)\b/i) || [])[1] || '';
+  const label = ((def.match(/(?:^|\s):(.+?)(?=\s~|$)/) || [])[1] || sw.token).replace(/_/g, ' ');
+  const { sweep, ...rest } = spec, opts = [...(spec.options || [])], used = new Set(opts.map((o) => o.id));
+  for (const raw of sw.values) {
+    const v = num && typeof raw === 'string' && /^-?[\d.]+$/.test(raw) ? +raw : raw;
+    const id = 'abcdefghijklmnopqrstuvwxyz'.split('').find((c) => !used.has(c)) || `s${used.size}`;
+    used.add(id);
+    const shown = `${typeof v === 'string' ? v.replace(/_/g, ' ') : v}${unit}`;
+    opts.push({ id, label: `${label} ${shown}`.slice(0, 40), summary: `${opts[0]?.label || 'Today'} with ${label} at ${shown}.`, tokens: { [sw.token]: v } });
+  }
+  return { ...rest, options: opts };
+}
+
 export function specToHtml(spec, kit = 'inline') {
-  const { search = '', css = '', ...cfg } = spec;
+  spec = expandSweep(spec);
+  const { search = '', css = '', sweepError, ...cfg } = spec;
+  if (sweepError) throw new Error(sweepError);
   const json = JSON.stringify(cfg, null, 1).replace(/<\//g, '<\\/');
   const kitTag = kit === 'inline'
     ? `<script>\n${readFileSync(join(root, '../kit/review-kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script')}\n</script>`
@@ -135,6 +158,7 @@ const tokenParts = (v) => {
 const valueText = (v) => String(v);
 
 export function optionValues(spec) {
+  spec = expandSweep(spec);
   const opts = spec.options || [], byId = Object.fromEntries(opts.map((o) => [o.id, o]));
   const first = opts[0]?.id;
   const own = (o, seen = new Set()) => {
@@ -491,9 +515,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   const [src, outDir] = process.argv.slice(2);
   if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   doctor [--no-ping]   |   new <folder> [export-answer.json] [--from config.json[#section]]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   wait [db] [review] [--round N]   |   apply <feedback.json> [--dry]'); process.exit(2); }
   let spec;
-  try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
+  try { spec = expandSweep(JSON.parse(readFileSync(src, 'utf8'))); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
+  if (spec.sweepError) { console.log('error: ' + spec.sweepError); process.exit(1); }
   const prevFile = spec.round > 1 && histFile(src, spec.round - 1);
-  if (prevFile && existsSync(prevFile)) try { spec = withHistory(spec, readJson(prevFile)); } catch (e) { console.log(`warn: ${prevFile}: ${e.message}`); }
+  if (prevFile && existsSync(prevFile)) try { spec = withHistory(spec, expandSweep(readJson(prevFile))); } catch (e) { console.log(`warn: ${prevFile}: ${e.message}`); }
   const html = specToHtml(spec);
   const { errors, warns, info } = check(specToHtml(spec, 'review-kit.js'));
   for (const w of warns) console.log('warn: ' + w);

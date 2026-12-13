@@ -1439,3 +1439,51 @@ test('several reviewers: colleagues\' files sit beside yours, and merge turns th
   assert.equal(w.ReviewKit.others().length, 3);
   assert.ok(!/Sam|Lee|Ana/.test(w.ReviewKit.feedback().digest), 'your own feedback stays yours');
 });
+
+test('record your play: a mark made after playing carries the last seconds of input, and Replay plays them on every option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(jump, (win) => fakeMedia(win, []));
+  d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();
+  const a = () => d.querySelector('.rk-frame[data-opt="a"] [data-mount="jump"]').__jump;
+  assert.equal(a().mode, 'play');
+  const up = (k) => w.dispatchEvent(new w.KeyboardEvent('keyup', { key: k, bubbles: true }));
+  key(w, 'ArrowRight');
+  await new Promise((r) => setTimeout(r, 120));
+  key(w, ' ');
+  key(w, ' ', { repeat: true });
+  await new Promise((r) => setTimeout(r, 80));
+  up(' ');
+  await new Promise((r) => setTimeout(r, 60));
+  up('ArrowRight');
+  key(w, 'Escape');
+  const rec = w.ReviewKit.recording();
+  assert.deepEqual(JSON.parse(JSON.stringify(rec.presses.map((p) => p.key))), ['Space', 'ArrowRight'], 'held keys, once each; Escape is not input');
+  assert.ok(rec.presses[1].held > rec.presses[0].held, 'the run was held longer than the jump');
+  // a pin on option a, just after playing
+  key(w, 'p');
+  const svg = d.querySelector('.rk-frame[data-opt="a"] .rk-marks');
+  ptr(w, svg, 'pointerdown', 400, 300); ptr(w, svg, 'pointerup', 400, 300);
+  key(w, 'Escape');
+  const m = w.ReviewKit.feedback().options.a.marks[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(m.play.presses.map((p) => p.key))), ['ArrowRight', 'Space']);
+  assert.ok(m.play.presses[1].at > 0.05 && m.play.presses[1].held < m.play.presses[0].held);
+  assert.match(w.ReviewKit.digest(), /\n {5}play: last \d\.\d s: ArrowRight @0\.00 for 0\.\d\ds, Space @0\.\d\d for 0\.\d\ds/);
+  // a mark on another option gets none
+  const svgB = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
+  ptr(w, svgB, 'pointerdown', 400, 300); ptr(w, svgB, 'pointerup', 400, 300);
+  key(w, 'Escape');
+  assert.equal(w.ReviewKit.feedback().options.b.marks[0].play, undefined);
+  // Replay: every option plays the same input
+  d.querySelector('[data-panel="feedback"]').click();
+  key(w, '2');
+  assert.equal(w.ReviewKit.state.cur, 'a');
+  assert.match(d.querySelector('.rk-played').textContent, /ArrowRight @0\.00/);
+  const rb = d.querySelector('[data-replay]');
+  assert.ok(rb, 'the mark offers Replay, because the mount can play input back');
+  rb.click();
+  const modes = JSON.parse(JSON.stringify([...d.querySelectorAll('[data-mount="jump"]')].map((x) => x.__jump.mode)));
+  assert.deepEqual(modes, ['replay', 'replay', 'replay', 'replay']);
+  const x0 = a().sim.x;
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(a().sim.x > x0 + 10, 'the recorded run moves the player');
+  assert.deepEqual(errs, []);
+});

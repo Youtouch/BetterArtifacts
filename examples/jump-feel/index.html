@@ -232,7 +232,7 @@
   }
 
   window.ReviewKit.mount('jump', (el, tokens, ctx) => {
-    let t = tokens, raf = 0, mode = 'demo', sim = null, simKey = '', prevT = 0, last = performance.now(), acc = 0;
+    let t = tokens, raf = 0, mode = 'demo', sim = null, simKey = '', prevT = 0, last = performance.now(), acc = 0, script = null;
     const keys = { left: false, right: false, jump: false };
     const cv = document.createElement('canvas');
     cv.className = 'play'; cv.width = 960; cv.height = 540;
@@ -244,12 +244,17 @@
     function setMode(m) {
       mode = m;
       ctx.takeKeys(m === 'play');
-      playBtn.textContent = m === 'play' ? '■ Stop' : '▶ Play';
-      playBtn.classList.toggle('on', m === 'play');
+      playBtn.textContent = m !== 'demo' ? '■ Stop' : '▶ Play';
+      playBtn.classList.toggle('on', m !== 'demo');
       pad.classList.toggle('on', m === 'play' && ctx.coarse);
-      hint.textContent = m === 'play' ? (ctx.coarse ? 'Use the buttons below' : 'Arrows or A D to run, Space or W to jump, R to restart, Esc to stop') : '';
+      hint.textContent = m === 'play' ? (ctx.coarse ? 'Use the buttons below' : 'Arrows or A D to run, Space or W to jump, R to restart, Esc to stop') : m === 'replay' ? 'Your recorded input, on this option' : '';
       keys.left = keys.right = keys.jump = false;
-      if (m === 'play') { sim = fresh(); sim.events = []; } else { sim = null; simKey = ''; }
+      if (m !== 'demo') { sim = fresh(); sim.events = []; } else { sim = null; simKey = ''; script = null; }
+    }
+    // the kit records keys by name ("ArrowRight", "Space", "D", "control:jump"); these are the game's
+    const PLAYKEYS = { ArrowLeft: 'left', A: 'left', 'control:left': 'left', ArrowRight: 'right', D: 'right', 'control:right': 'right', Space: 'jump', ArrowUp: 'jump', W: 'jump', Z: 'jump', 'control:jump': 'jump' };
+    function scriptKeys(s, at) {
+      for (const k of ['left', 'right', 'jump']) keys[k] = s.presses.some((p) => p.k === k && at >= p.at && at < p.at + p.held);
     }
     playBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -281,12 +286,16 @@
       const now = performance.now(), wall = Math.min(0.1, (now - last) / 1000); last = now;
       if (mode === 'play' && !ctx.active()) setMode('demo');
       const level = solids(el);
-      if (mode === 'play') {
+      if (mode === 'play' || mode === 'replay') {
         if (ctx.playing) {
           const n0 = sim.events.length;
-          for (acc += wall * ctx.speed; acc >= DT; acc -= DT) step(sim, t, keys, level); // slow motion works here too
-          if (ctx.sound()) for (const e of sim.events.slice(n0)) sfx(t, e.kind);
-          if (sim.fell) sim = fresh();
+          for (acc += wall * ctx.speed; acc >= DT; acc -= DT) {
+            if (mode === 'replay') { if (sim.fell || sim.t > script.end) break; scriptKeys(script, sim.t); }
+            step(sim, t, keys, level); // slow motion works here too
+          }
+          if (ctx.sound() && (mode === 'play' || ctx.active())) for (const e of sim.events.slice(n0)) sfx(t, e.kind);
+          if (mode === 'play' && sim.fell) sim = fresh();
+          if (mode === 'replay' && sim.t > script.end) setMode('demo');
         }
       } else {
         // replay the demo up to the shared time, continuing from the last frame when time moved forward
@@ -327,7 +336,7 @@
       if (s.fell) { g.font = '700 22px system-ui,sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText('fell in the gap', Math.min(880, Math.max(80, s.x)), 500); }
       // stats
       if (statJump) statJump.textContent = s.stat ? `${s.stat.high} px high, ${s.stat.air.toFixed(2)} s in the air, ${s.stat.long} px long` : 'no jump yet';
-      if (statRun) statRun.textContent = `${mode === 'play' ? 'You are playing' : 'Replaying the same inputs'} · speed ${Math.round(Math.abs(s.vx))} px/s`;
+      if (statRun) statRun.textContent = `${mode === 'play' ? 'You are playing' : mode === 'replay' ? 'Replaying your input' : 'Replaying the same inputs'} · speed ${Math.round(Math.abs(s.vx))} px/s`;
     }
 
     if (ctx.resumed === 'play') setMode('play');
@@ -337,6 +346,13 @@
     return {
       update(next) { t = next; simKey = ''; },
       replay() { sim = null; prevT = 0; },
+      // the kit's Replay: a mark's recorded input ({ seconds, presses: [{ key, at, held }] }) played on this option
+      playback(play) {
+        const presses = (play.presses || []).map((p) => ({ k: PLAYKEYS[p.key], at: +p.at, held: +p.held })).filter((p) => p.k);
+        if (mode === 'play') setMode('demo');
+        script = { presses, end: (+play.seconds || 0) + 1 };
+        setMode('replay');
+      },
       destroy() { cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); ctx.takeKeys(false); cv.remove(); },
     };
   });

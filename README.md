@@ -29,7 +29,7 @@ go back the same way.
 |---|---|---|
 | `examples/unity-hud` | A Unity combat HUD: layout and colors, 13 tokens, 14 named parts | [Combat HUD review](https://claude.ai/artifact/MD1p4wydSXgjbXTWEgxX6i) |
 | `examples/impact-fx` | A heavy sword hit: sparks, flash, ring, smoke, debris, shake, hit-stop, slow motion, damage numbers and a synthesized sound, all in sync | [Sword hit review](https://claude.ai/artifact/DPpSP5mKskD61WDfeScueo) |
-| `examples/jump-feel` | A platformer jump you can play: each option replays the same inputs in sync, then Play hands you the controls (keys or touch buttons); 18 tokens, draggable ledge | [Jump feel review](https://claude.ai/artifact/QrH6XSzZUDJ8PnJHPS5ndU) |
+| `examples/jump-feel` | A platformer jump you can play: each option replays the same inputs in sync, then Play hands you the controls (keys or touch buttons); a mark after playing keeps your input, and Replay runs it on all four options; 18 tokens, draggable ledge | [Jump feel review](https://claude.ai/artifact/QrH6XSzZUDJ8PnJHPS5ndU) |
 | `examples/jump-feel-round2` | A sample second round on made-up feedback: changed and new options marked, old values beside each setting, hold B to see last round in place | [Jump feel round 2 sample](https://claude.ai/artifact/Qy6Zt9iYZThE8DsMFbrfEb) |
 | `examples/sprite-palette` | Pixel sprites and a palette, with readability checks: values only, blur, three kinds of color blindness, silhouettes | [Sprite palette review](https://claude.ai/artifact/1Bkxg5SN1J23qzqBEuGhNT) |
 | `examples/torch-vfx` | A wall torch from three particle layers (flame, embers, smoke), 57 values from 3 lines of config | [Wall torch review](https://claude.ai/artifact/XMEMUrxY7DRtrjnNXgtaQT) |
@@ -59,6 +59,9 @@ The live pages are private to the repository owner until shared.
   for anything animated, the moment in the loop.
 - **Rate and say:** stars, a pick, notes per option and overall, with dictation.
 - **Play it:** gameplay options can be played with the keyboard or on-screen buttons, not only watched.
+- **Record your play:** a mark made while or just after playing carries the last seconds of input (which keys,
+  when, how long held), so the agent can reproduce what you felt. **Replay your input** plays it again on every
+  option at once.
 - **See what changed:** from round 2, changed and new options are marked, old values sit beside the new ones,
   and holding B shows last round in place. Values put back are reported to the agent.
 - **Close the loop:** from round 2, your notes from last round come back as a checklist, each closed by the agent

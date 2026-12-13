@@ -62,6 +62,11 @@ How to read it:
   `token=value`. An entry that starts with `#` (Unity) or `.` (Unreal) is in the same asset as the entry
   before it, so each asset path is written once. Images are left out. This is the `apply` block of the document; the engine bridges in
   `engines/` take it as is (see [ENGINES.md](ENGINES.md)).
+- `play: last 6.2 s: ArrowRight @0.00 for 2.10s, Space @1.40 for 0.12s` under a mark: on a playable option, the
+  input the developer gave in the last seconds before making the mark (10 by default, `"record": 20` in the
+  config for more), in seconds of game time from the start of that window, with how long each was held
+  (`control:jump` is an on-screen button). Reproduce it in the engine before you fix it: a "jump too short" with
+  a 0.08 s tap is about the short-hop, not the jump height. In the JSON: `"play": { "seconds", "speed", "presses": [{ "key", "at", "held" }] }`.
 - `[on the settings screen]`, `[seen in blue-blind check]`: where the mark was drawn, on pages with screens
   or readability checks.
 - `LAST ROUND r1: 6 notes; agreed a#1, c#3; not yet b#2 "still clips"; unanswered a#4` (round 2 and later):

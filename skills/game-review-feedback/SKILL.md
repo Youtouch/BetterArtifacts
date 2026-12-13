@@ -66,6 +66,9 @@ health: right next to it, or stacked above?").
   - on a new option, `"new": true` and a `"changes"` line saying where it comes from.
   The page marks changed and new options on the tabs, shows "was 135" beside each changed value, and lets the
   developer hold B to see last round's values in place. See `examples/jump-feel-round2`.
+  With a `review.json`, `node tools/review.mjs next review.json feedback.json [--applied]` does the copying:
+  it keeps the old round as `review.r1.json`, folds their tweaks in, writes `reply.r1.json` with a slot per
+  mark, and the build works out `was` and `new` itself, so you write only the new ideas and `changes`.
 - **Reply on the page** so the developer sees you got it: `db_write` op `set` (or `merge` with `ifVersion`
   if it exists) on `agent/<review>`:
   ```json

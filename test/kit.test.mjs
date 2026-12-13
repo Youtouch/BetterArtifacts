@@ -13,10 +13,10 @@ const example = readFileSync(new URL('../examples/unity-hud/index.html', import.
 
 const opened = [];
 after(() => { for (const w of opened) w.close(); });
-async function load(html = example, beforeParse = () => {}) {
+async function load(html = example, beforeParse = () => {}, url = 'https://example.test/') {
   const errs = [];
   const dom = new JSDOM(html.replace(/<script src="[^"]*review-kit\.js"><\/script>/, () => '<script>' + kit.replace(/<\/script/g, '<\\/script') + '</script>'), {
-    runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.test/',
+    runScripts: 'dangerously', pretendToBeVisual: true, url,
     beforeParse(w) {
       w.ResizeObserver = class { observe() {} disconnect() {} };
       w.Element.prototype.setPointerCapture = () => {};
@@ -591,4 +591,38 @@ test('particle panels from JSON: block sets carry their asset path to every valu
 test('the Unreal bridge turns a pick into typed property writes (stand-in for the editor)', { skip: (() => { try { execFileSync('python3', ['--version']); return false; } catch { return 'python3 not installed'; } })() }, () => {
   const out = execFileSync('python3', [new URL('./py/test_unreal_bridge.py', import.meta.url).pathname], { encoding: 'utf8' });
   assert.match(out, /unreal bridge logic ok/);
+});
+
+import { startServer } from '../tools/serve.mjs';
+import { mkdtempSync, existsSync as exists } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as pjoin } from 'node:path';
+
+test('local server: the page saves feedback to files and shows the agent\'s reply from a file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const db = mkdtempSync(pjoin(tmpdir(), 'rk-db-'));
+  const server = await startServer({ root: new URL('../examples', import.meta.url).pathname, db, port: 0, log: () => {} });
+  const base = `http://localhost:${server.address().port}/`;
+  try {
+    // the server refuses other sites and paths outside its two collections
+    assert.equal((await fetch(base + '__review/doc?path=feedback/x', { method: 'PUT', body: '{}', headers: { origin: 'https://evil.test' } })).status, 403);
+    assert.equal((await fetch(base + '__review/doc?path=../secrets')).status, 400);
+    const s = spec('unity-inventory');
+    const { w, d, errs } = await load(specToHtml(s, 'review-kit.js'), (w) => { w.fetch = (u, o) => fetch(new URL(u, base), o); }, base + 'unity-inventory/');
+    assert.deepEqual(errs, []);
+    await new Promise((r) => setTimeout(r, 300));
+    w.ReviewKit.state.pick = 'b';
+    d.querySelector('[data-panel="feedback"]').click();
+    d.querySelector('[data-act="send"]').click();
+    const file = pjoin(db, 'feedback', 'unity-inventory-r1-local.json');
+    for (let i = 0; i < 30 && !exists(file); i++) await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 200));
+    const fb = JSON.parse(readFileSync(file, 'utf8'));
+    assert.equal(fb.status, 'sent');
+    assert.equal(fb.apply.option, 'b');
+    assert.match(fb.digest, /^APPLY b: /m);
+    // the agent answers by writing a file; the page polls it
+    await fetch(base + '__review/doc?path=agent/unity-inventory', { method: 'PUT', body: JSON.stringify({ round: 1, message: 'Going with the details pane.' }) });
+    await new Promise((r) => setTimeout(r, 2600));
+    assert.match(d.querySelector('.rk-banner')?.textContent || d.body.textContent, /Going with the details pane/);
+  } finally { server.close(); }
 });

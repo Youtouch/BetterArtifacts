@@ -2086,13 +2086,20 @@ function bindKeys() {
 
 /* ---------- capabilities ---------- */
 async function connect() {
-  if (!window.claude?.use) return;
-  const use = (n) => window.claude.use(n).catch(() => null);
-  use('dictation').then((d) => { caps.dictation = d; if (d) { setupDictation(d); renderPanel(); $('.rk-pop .rk-mic', els.root).hidden = false; } });
-  use('sample').then((s) => { caps.sample = s; if (s) { renderPanel(); bindAsk(); } });
-  const [db, user] = await Promise.all([use('db'), use('user')]);
-  caps.user = user;
-  caps.uid = user ? await user.id().catch(() => null) : null;
+  let db;
+  if (window.claude?.use) {
+    const use = (n) => window.claude.use(n).catch(() => null);
+    use('dictation').then((d) => { caps.dictation = d; if (d) { setupDictation(d); renderPanel(); $('.rk-pop .rk-mic', els.root).hidden = false; } });
+    use('sample').then((s) => { caps.sample = s; if (s) { renderPanel(); bindAsk(); } });
+    let user;
+    [db, user] = await Promise.all([use('db'), use('user')]);
+    caps.user = user;
+    caps.uid = user ? await user.id().catch(() => null) : null;
+  } else {
+    // served by tools/serve.mjs on this computer: feedback goes to files the agent reads (ReviewKit/db/...)
+    db = await localDb();
+    if (db) caps.uid = 'local';
+  }
   caps.db = db;
   if (!db) return;
   try {
@@ -2120,6 +2127,45 @@ async function connect() {
       els.banner.append(b, sp, x);
     }, () => {});
   } catch {}
+}
+// The same db interface as the artifact's, over tools/serve.mjs: doc(path).get(), .set(data), .onSnapshot(cb).
+async function localDb() {
+  if (!/^https?:$/.test(location.protocol) || !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || !window.fetch) return null;
+  try {
+    const r = await withTimeout(fetch('/__review/ping', { cache: 'no-store' }), 3000);
+    if (!r.ok || !(await r.json()).reviewKit) return null;
+  } catch { return null; }
+  const url = (p) => '/__review/doc?path=' + encodeURIComponent(p);
+  const snap = (d) => ({ exists: d != null, data: () => d });
+  return {
+    local: true,
+    doc: (p) => ({
+      async get() {
+        const r = await fetch(url(p), { cache: 'no-store' });
+        if (r.status === 404) return snap(null);
+        if (!r.ok) throw new Error('read failed: ' + r.status);
+        return snap(await r.json());
+      },
+      async set(d) {
+        const r = await fetch(url(p), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
+        if (!r.ok) throw new Error('save failed: ' + r.status);
+      },
+      onSnapshot(cb) {
+        let last = '';
+        const tick = async () => {
+          try {
+            const r = await fetch(url(p), { cache: 'no-store' });
+            if (!r.ok) return;
+            const t = await r.text();
+            if (t !== last) { last = t; cb(snap(JSON.parse(t))); }
+          } catch {}
+        };
+        tick();
+        const id = setInterval(tick, 2000);
+        return () => clearInterval(id);
+      },
+    }),
+  };
 }
 function showAgent(m) {
   const forThisRound = m.round == null || +m.round === +cfg.round;

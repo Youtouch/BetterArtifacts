@@ -8,7 +8,8 @@
     "test": "node --test test/*.test.mjs",
     "check": "node tools/check.mjs",
     "build": "node tools/build.mjs",
-    "review": "node tools/review.mjs"
+    "review": "node tools/review.mjs",
+    "serve": "node tools/serve.mjs"
   },
   "devDependencies": {
     "jsdom": "^26.1.0"

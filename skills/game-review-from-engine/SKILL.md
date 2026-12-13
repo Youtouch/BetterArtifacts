@@ -10,6 +10,8 @@ Full guide: [docs/ENGINES.md](../../docs/ENGINES.md). Format: [format.md](../gam
 "Short form".
 
 1. **Question.** One sentence the developer answers. Pick the asset(s) it touches.
+0. **Unity, from cold:** follow [docs/QUICKSTART-UNITY.md](../../docs/QUICKSTART-UNITY.md). With the editor open you send
+   the bridge JSON commands through `ReviewKit/inbox/` (export, capture, apply); with it closed, batch mode.
 2. **Export the values** with the bridge, don't read the asset yourself:
    - Unity: `engines/unity/Editor/ReviewKitBridge.cs` (copy into an `Editor` folder), select the asset or object,
      *Tools > Review Kit > Copy Tokens From Selection*, or call `ReviewKitBridge.ExportTokens(obj)`.
@@ -27,12 +29,15 @@ Full guide: [docs/ENGINES.md](../../docs/ENGINES.md). Format: [format.md](../gam
    with its `summary`). Copy the closest of `examples/unity-inventory/review.json` and
    `examples/unreal-campfire/review.json`.
 6. **Build and check:** `node tools/review.mjs review.json dist/<review>`. Fix every error and warning.
-7. **Publish** `dist/<review>` with claude-artifacts `publish_files` (`index.html` and the captures at their
+7. **Show it.** No claude-artifacts tools (an agent on the developer's computer): run
+   `node tools/serve.mjs <pages dir>` and send `http://localhost:4417/<review>/`; feedback lands in
+   `ReviewKit/db/feedback/<review>-r<round>-local.json`, your reply goes in `ReviewKit/db/agent/<review>.json`.
+   Otherwise **publish** `dist/<review>` with claude-artifacts `publish_files` (`index.html` and the captures at their
    relative paths), then `declare_capabilities` with `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`.
    Send the developer the link and one line per proposal.
-8. **Read the feedback** (skill `game-review-feedback`): `db_list` collection `feedback`, read `digest`.
+8. **Read the feedback** (skill `game-review-feedback`): the local file, or `db_list` collection `feedback`; read `digest`.
 9. **Apply.** The `apply` block holds the pick's values with their paths. Run it through the bridge
-   (*Apply Feedback From Clipboard* / `apply_feedback(json)`): one undo step, assets saved. Then handle what it
+   (Unity inbox `{"cmd":"apply","file":"…"}` or *Apply Feedback From Clipboard*; Unreal `apply_feedback(json)`): one undo step, assets saved. Then handle what it
    can't: layout moves, marks, notes. Say what you applied and what you didn't. For round 2, edit the same
    `review.json` (`"round": 2`, `changes`, `was`, `new`).
 

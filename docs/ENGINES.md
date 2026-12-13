@@ -54,17 +54,26 @@ Names are matched loosely: case, `m_`, `_` and dashes don't matter (`sizeEnd`, `
 
 ## Unity: `engines/unity/Editor/ReviewKitBridge.cs`
 
-Copy it into any `Editor` folder.
+Copy it into any `Editor` folder. Step by step for an agent: [QUICKSTART-UNITY.md](QUICKSTART-UNITY.md).
+Three ways in, all running the same JSON commands (`ping`, `export`, `capture`, `apply`, each optionally with `scene`):
 
-- **Export:** select an asset or a GameObject, then *Tools > Review Kit > Copy Tokens From Selection*. The clipboard
-  gets one token line per serialized field (numbers with their `[Range]`, colors, bools, enums, strings), each with
-  its `~` path. Keep the 8-30 the question is about.
-- **Capture:** `ReviewKitBridge.CaptureVariants(camera, "Review/captures", options)` sets each option's values,
-  renders the camera to a PNG, and puts the values back. `options` maps an option id to `{ src: value }`.
-  For UI on a Screen Space Overlay canvas, switch the canvas to Screen Space Camera for the capture, or use the
-  Game view screenshot (`ScreenCapture.CaptureScreenshot`) per option.
-- **Apply:** copy the feedback JSON (or the `apply` block), then *Tools > Review Kit > Apply Feedback From Clipboard*.
-  Values are written through `SerializedObject` with Undo, so one Ctrl+Z puts everything back.
+- **Inbox (editor open):** write `ReviewKit/inbox/<name>.json` (via a `.tmp` file and a rename), read
+  `ReviewKit/outbox/<name>.json` about a second later.
+- **Batch (editor closed):** `Unity -batchmode -projectPath . -executeMethod ReviewKitBridge.RunFromCommandLine
+  -reviewCommand cmd.json -reviewResult result.json`.
+- **Menu (the developer):** *Tools > Review Kit > Copy Tokens From Selection*, *Apply Feedback From Clipboard*,
+  *Apply Feedback From File...*, *Ask Before Applying*.
+
+`capture` switches Screen Space Overlay canvases to the camera while it renders, then puts them back. `apply` takes
+the feedback JSON, its `apply` block, the digest text or a file, writes the values as one undo step, saves, and
+answers with `applied` (`src`, `was`, `now`) and `skipped` with reasons.
+
+## Without claude.ai: the local server
+
+`node tools/serve.mjs <pages dir>` serves the built pages on http://localhost:4417 and gives them a small store:
+Send writes `ReviewKit/db/feedback/<review>-r<round>-local.json`, and the page shows `ReviewKit/db/agent/<review>.json`
+(the agent's reply) within 2 seconds. It listens on 127.0.0.1 only and refuses requests from other sites. On
+claude.ai the same page uses the artifact database instead; nothing in the page changes.
 
 ## Unreal: `engines/unreal/review_kit_bridge.py`
 

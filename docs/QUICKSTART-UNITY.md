@@ -78,7 +78,7 @@ node ../BetterArtifacts/tools/review.mjs ReviewKit/inventory/review.json ReviewK
   per proposal. Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from
   review.json). Reply: `db_write` to `agent/inventory`.
 - **Otherwise (most local agents):** start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the
-  background and give the developer http://localhost:4417/inventory/. Then run
+  background and give the developer http://localhost:4417/inventory/ (http://localhost:4417/ lists every review and where it stands). Then run
   `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db inventory` in the background: it ends when they press
   Send and prints the digest, then the exact apply command and next-round command, so you don't poll. The feedback is `ReviewKit/db/feedback/inventory-r1-local.json`;
   reply by writing `ReviewKit/db/agent/inventory.json` (the page shows it).

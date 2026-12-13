@@ -1044,3 +1044,25 @@ test('no engine: new --from a JSON config, the page, then apply writes the pick 
   assert.equal(out.radius.input, 8); assert.equal(out.color.accent, '#2f9e44'); assert.equal(out.font.family, 'Georgia, serif'); assert.equal(out.motion.reduced, true);
   assert.equal(out.space.scale, 1.25, 'untouched');
 });
+
+test('serve.mjs: the page list says where each review stands', async () => {
+  const { startServer, reviewStatus } = await import('../tools/serve.mjs');
+  const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');
+  const root = mkdtempSync(pjoin(tmpdir(), 'rks-'));
+  const pages = pjoin(root, 'pages'), db = pjoin(root, 'db');
+  for (const d of ['hud', 'fire', 'menu']) { md(pjoin(pages, d), { recursive: true }); wf(pjoin(pages, d, 'index.html'), '<p>x</p>'); }
+  md(pjoin(db, 'feedback'), { recursive: true }); md(pjoin(db, 'agent'), { recursive: true });
+  wf(pjoin(db, 'feedback', 'hud-r1-local.json'), JSON.stringify({ review: 'hud', round: 1, status: 'sent', pick: 'b', title: 'Combat HUD' }));
+  wf(pjoin(db, 'feedback', 'hud-r2-local.json'), JSON.stringify({ review: 'hud', round: 2, status: 'sent', pick: 'a', title: 'Combat HUD' }));
+  wf(pjoin(db, 'agent', 'hud.json'), JSON.stringify({ round: 2, message: 'ok' }));
+  wf(pjoin(db, 'feedback', 'fire-r1-local.json'), JSON.stringify({ review: 'fire', round: 1, status: 'draft', title: 'Fire <b>' }));
+  assert.equal(reviewStatus(db, 'hud').text, 'Round 2: sent, picked a. The agent replied.');
+  assert.equal(reviewStatus(db, 'menu').text, 'Not opened yet');
+  const server = await startServer({ root: pages, db, port: 0, log: () => {} });
+  const html = await (await fetch(`http://localhost:${server.address().port}/`)).text();
+  server.close();
+  assert.match(html, /Combat HUD<\/a><br><small[^>]*>Round 2: sent, picked a\. The agent replied\./);
+  assert.match(html, /Fire &lt;b>|Fire b>|Fire /);
+  assert.ok(!html.includes('<b></a>'), 'titles are escaped');
+  assert.match(html, /Round 1: in progress, not sent yet/);
+});

@@ -35,7 +35,7 @@ The page is published as a claude.ai artifact, or simply opened as a file (`tool
 | `examples/cutscene-timing` | **JSON only.** A boss intro cut: shots on a strip sized by length, crossfades, subtitles flagged when too fast to read, a cold-open option that drops two shots | [Boss intro timing review](https://claude.ai/artifact/QZ8PUU1dFe5y9BitPva1e8) |
 | `examples/level-layout` | **JSON only.** Four cave layouts drawn from rows of characters, each with its shortest route, enemies near it, item counts and a walker timing the route | [Cave level layout review](https://claude.ai/artifact/DyyaRFMDGVqFS7RrW6MMWZ) |
 | `examples/music-loop` | **JSON only.** An exploration theme synthesized in the page: key, scale, chords, tempo, melody and drum, bass, pad and lead layers, in four moods | [Exploration theme review](https://claude.ai/artifact/PVKYNnPvtBm7Z4Pt5HL1n8) |
-| `examples/web-checkout` | **Not a game, JSON only.** A web shop's checkout form at desktop and phone width: guest checkout, express pay, address lookup, one or two steps, with the fields and seconds it asks of a buyer worked out live. The pick comes back as edits to `theme.json` and `checkout.config.ts` | WEB_CHECKOUT_LINK |
+| `examples/web-checkout` | **Not a game, JSON only.** A web shop's checkout form at desktop and phone width: guest checkout, express pay, address lookup, one or two steps, with the fields and seconds it asks of a buyer worked out live. The pick comes back as edits to `theme.json` and `checkout.config.ts` | [Checkout form review](https://claude.ai/artifact/FEe8fYhRywco5mnKL6rivA) |
 
 The live pages are private to the repository owner until shared.
 

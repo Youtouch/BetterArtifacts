@@ -28,6 +28,7 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 
 - `theme`: the page in the game's look. `{ "accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif" }`.
 - `onion`: `{ "frames": 6, "every": 0.06 }`: the onion skin's trail length and the game time between its frames. The developer turns it on (N); it trails canvases and clips.
+- `where`: `{ "part": "where it lives in the game" }`, see Templates below.
 - `record`: seconds of input a mark keeps after the developer played a playable option (default 10).
 - `blind`: `true` hides option names, summaries and what changed, and shuffles the order (Today too), until the developer picks or presses Show the names. Use it for feel, timing and sound, where knowing which is Today biases the pick. The digest says `picked blind`.
 - `sweep`: `"height 10 14 18"` (or `{"token": "height", "values": [10, 14, 18]}`) adds one option per value, Today with only that token changed, labelled from the token ("Jump height 14px"). For tuning one feel value; the developer's ×3 button does the same on the page.
@@ -98,6 +99,10 @@ Mark every piece the developer might talk about with `data-part="name"`:
 - Names come back in feedback: `dislike cross out [minimap]`, `layout: chat hidden`. Use the game's own names.
 - Parts can nest (`vitals` holds `health` and `stamina`). Clicking a selected part with the move tool selects its parent.
 - A part name must be unique within a template. Use the same name for the same thing across options.
+- Say where each part lives in the game, so feedback on it lands in the right file: `"where": { "minimap":
+  "Assets/UI/HUD/Minimap.prefab", "chat": "Assets/Scripts/UI/ChatLog.cs" }` in the config (any text: a prefab
+  path, a node path, a source file and line), or `data-src="..."` on the part when one option differs. The page
+  shows it under the mark and the selected part, and the digest adds a `WHERE` line.
 - The move tool composes with your own `translate`/`scale`, so `translate:-50% 0` centering is safe.
   It does not touch `transform`, which mounts may use for shake.
 

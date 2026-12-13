@@ -34,6 +34,7 @@ OVERALL "Mix C layout with A colors?"
 [mine-1] "My version 1" (my version, from a)
   values: accent #2ee6c5→#ffb21c
 [d] "Warmer" (Claude variant for "warmer, more contrast")
+WHERE vitals=Assets/UI/HUD/CombatHUD.prefab#Canvas/Vitals; hotbar=Assets/UI/HUD/AbilityBar.prefab; minimap=Assets/UI/HUD/Minimap.prefab
 APPLY c: Assets/UI/HudTheme.asset#accent=#00ff88; #scale=1.2; corner-radius=12
 ```
 
@@ -67,6 +68,10 @@ How to read it:
   config for more), in seconds of game time from the start of that window, with how long each was held
   (`control:jump` is an on-screen button). Reproduce it in the engine before you fix it: a "jump too short" with
   a 0.08 s tap is about the short-hop, not the jump height. In the JSON: `"play": { "seconds", "speed", "presses": [{ "key", "at", "held" }] }`.
+- `WHERE part=place; …`: where each part the feedback names (marks and layout) lives in the game or the code,
+  when the page knows: `data-src="Assets/UI/HUD/Minimap.prefab"` on the part, or `"where": { "minimap": "..." }`
+  in the config. Go straight there instead of searching for the part. In the JSON, per option: `"where": { "minimap": "..." }`.
+  The page shows the same place under the mark and under a selected part.
 - `[on the settings screen]`, `[seen in blue-blind check]`: where the mark was drawn, on pages with screens
   or readability checks.
 - `LAST ROUND r1: 6 notes; agreed a#1, c#3; not yet b#2 "still clips"; unanswered a#4` (round 2 and later):
@@ -92,7 +97,8 @@ How to read it:
                                "now": "bottom-right", "at": [0.86, 0.8], "box": [1580, 820, 230, 230] } },
       "marks": [ { "n": 1, "id": "m7", "kind": "pin", "on": ["vitals"], "region": "bottom-left", "at": [0.16, 0.83],
                    "meaning": "like", "label": "love this cluster", "t": null, // or 0.62, with "moment": "Contact +0.07s"
-                   "to": { "part": "hotbar" } } ]
+                   "to": { "part": "hotbar" } } ],
+      "where": { "minimap": "Assets/UI/HUD/Minimap.prefab", "vitals": "Assets/UI/HUD/CombatHUD.prefab#Canvas/Vitals" }
     },
     "mine-1": { "label": "My version 1", "from": "a", "values": { "accent": "#ffb21c", "...": "all tokens" } }
   },

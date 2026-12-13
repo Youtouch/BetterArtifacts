@@ -85,7 +85,7 @@ node ../BetterArtifacts/tools/review.mjs ReviewKit/campfire/review.json ReviewKi
 - **Otherwise (most local agents):** start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the
   background and give the developer http://localhost:4417/campfire/. Then run
   `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db campfire` in the background: it ends when they press
-  Send and prints the digest, so you don't poll. The feedback is `ReviewKit/db/feedback/campfire-r1-local.json`;
+  Send and prints the digest, then the exact apply command and next-round command, so you don't poll. The feedback is `ReviewKit/db/feedback/campfire-r1-local.json`;
   reply by writing `ReviewKit/db/agent/campfire.json` (the page shows it).
 - **No server:** the developer opens `index.html`; Send copies the feedback for them to paste to you.
 
@@ -124,6 +124,19 @@ It keeps round 1 as `review.r1.json`, folds the developer's tweaks into their op
 an option), and prints the notes and marks left to answer; `--applied` makes the pick the new Today. Change the
 options, add a `changes` line per thing you did, capture again if you capture, build (it marks what changed),
 publish to the same artifact, and send `reply.r1.json` filled in as the reply.
+
+## If something goes wrong
+
+| You see | Do |
+|---|---|
+| `ping.json` stays in `inbox/` | The inbox isn't started: run `rk.start_inbox()` in the Output Log (Python), or turn on the Python Editor Script Plugin. |
+| Output Log shows a Python error | Send it to the developer word for word and stop. |
+| `no asset at …` | Use the exact path export gave back (`/Game/…`, no extension). |
+| export fails on a field | Use the C++ property name (hover it in the Details panel), with `.` into structs. |
+| apply `skipped` a value | Its `~path` doesn't match: use the paths export printed. |
+| `wait` exits 1 | The developer hasn't pressed Send yet: run it again. |
+| `cancelled` | They said no in Unreal's dialog: ask them, don't send it again. |
+| Page says it "cannot reach the agent here" on Send | It was opened as a file: use `serve.mjs` and the localhost link. |
 
 ## Rules
 

@@ -899,6 +899,8 @@ test('the Unity quickstart end to end with the tools: new, capture, build, serve
   server.close();
   assert.equal(code, 0);
   assert.match(out, /FEEDBACK ReviewKit[\\/]db[\\/]feedback[\\/]inventory-r1-local\.json\nREVIEW inventory r1/);
+  assert.ok(out.includes('{"cmd":"apply","file":"ReviewKit/db/feedback/inventory-r1-local.json"}'), out);
+  assert.match(out, /next ReviewKit\/inventory\/review\.json ReviewKit\/db\/feedback\/inventory-r1-local\.json --applied/);
   // step 7: next round from that file, then the build marks what changed
   const nx = run('next', 'ReviewKit/inventory/review.json', 'ReviewKit/db/feedback/inventory-r1-local.json');
   assert.match(nx, /round 2/); assert.match(nx, /to do: \[b\].*b#1/);
@@ -930,4 +932,23 @@ test('theme: the page takes the game\'s accent, mode, stage color and font; chec
   assert.equal(bad.errors.filter((e) => /^theme/.test(e)).length, 3);
   assert.ok(bad.warns.some((x) => /theme\.acent.*accent/.test(x)));
   w.close();
+});
+
+test('review.mjs wait: says what to do next (apply only after a yes, then next round)', async () => {
+  const { nextSteps } = await import('../tools/review.mjs');
+  const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');
+  const proj = mkdtempSync(pjoin(tmpdir(), 'rkn-'));
+  md(pjoin(proj, 'ReviewKit', 'db', 'feedback'), { recursive: true });
+  md(pjoin(proj, 'ReviewKit', 'inv'), { recursive: true });
+  wf(pjoin(proj, 'ReviewKit', 'inv', 'review.json'), '{}');
+  const file = pjoin(proj, 'ReviewKit', 'db', 'feedback', 'inv-r1-local.json');
+  const db = pjoin(proj, 'ReviewKit', 'db');
+  const picked = nextSteps({ file, db, cwd: proj, doc: { review: 'inv', pick: 'b', digest: 'REVIEW inv r1\nAPPLY b: A#x=1', options: { b: { note: 'bigger', marks: [{ n: 1 }] } } } });
+  assert.match(picked.join('\n'), /Ask the developer before applying/);
+  assert.ok(picked.includes('  {"cmd":"apply","file":"ReviewKit/db/feedback/inv-r1-local.json"}'), picked.join('\n'));
+  assert.match(picked.join('\n'), /next ReviewKit\/inv\/review\.json ReviewKit\/db\/feedback\/inv-r1-local\.json --applied/);
+  assert.match(picked.join('\n'), /2 notes and marks/);
+  const none = nextSteps({ file, db, cwd: proj, doc: { review: 'inv', digest: 'REVIEW inv r1' } });
+  assert.match(none[0], /no pick yet/);
+  assert.ok(!none.join('\n').includes('apply.json') && !none.join('\n').includes('--applied'));
 });

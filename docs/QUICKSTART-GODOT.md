@@ -1,0 +1,81 @@
+# Quickstart for a Godot agent
+
+You work in a Godot 4 project. The developer wants to **see** options before you change anything (UI layout or
+colors, feel, balance, effects, sound). Godot keeps scenes (`.tscn`) and resources (`.tres`) as text, so no plugin
+is needed: the tools read values from those files and write the pick back. You build one review page with
+**Today + 3 proposals**; they compare, tweak, draw and send feedback; you write their pick back into the files.
+
+Read this file and `../BetterArtifacts/docs/REVIEW-JSON.md` (the page format, one page). Nothing else is needed.
+
+## 0. Setup (once)
+
+```bash
+git clone https://github.com/Youtouch/BetterArtifacts ../BetterArtifacts
+```
+
+Run everything from the folder that holds `project.godot`. Node 18+. Add `ReviewKit/` to `.gitignore`.
+
+## 1. Start from the real values
+
+```bash
+node ../BetterArtifacts/tools/review.mjs new ReviewKit/hud --from ui/hud.tscn#Health --from ui/theme.tres
+```
+
+Every number, true/false, `Color(...)` and short text set in those files becomes a token with its `~path`:
+`ui/hud.tscn#Health/Label:text` is the `text` of node `Health/Label` (`.` is the scene's root, a sub-resource goes
+by its id, a `.tres` file's own values by `resource`). `#Health` keeps one node. Properties Godot leaves at their
+default aren't in the file, so they can't be tokens: set them in the scene once, or change them by hand later.
+Delete the tokens that don't matter (keep 8 to 30). Values in GDScript: write their `~path` by hand.
+
+## 2. Draw it, then write the proposals
+
+The starter shows colors and values. To show the thing itself, add an `html` panel that redraws it: boxes and
+text at their positions in `stage` pixels (the game's viewport size), styled by `css` at the top of review.json.
+Every token is a CSS variable on the panel (`background: var(--health-modulate)`); put `px` in front of a number
+token that means pixels (`"px 0..72 =24 ..."`) so `left: var(--health-offset-left)` works.
+`data-show="health-show-percentage"` and `data-text="{label-text}"` bind the rest. Copy the panel's shape from
+`examples/web-checkout/review.json`. Effects, motion, sound and music have built-in panels that draw them live
+(REVIEW-JSON.md). The developer can also drop a screenshot of the game behind the options.
+
+Fill `title`, `question`, `search`, each `summary`, and the values a, b and c change: three proposals that differ
+in idea. Build, and fix every error and warning:
+
+```bash
+node ../BetterArtifacts/tools/review.mjs ReviewKit/hud/review.json ReviewKit/pages/hud
+```
+
+## 3. Show it, get the feedback
+
+- **With the claude-artifacts tools** (`publish_files`): publish `ReviewKit/pages/hud`, then
+  `declare_capabilities` with `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Feedback:
+  `db_list` collection `feedback`. Reply: `db_write` to `agent/hud`.
+- **Otherwise:** start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the background, give the
+  developer http://localhost:4417/hud/ (http://localhost:4417/ lists every review and where it stands), and run `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db hud`
+  in the background. It ends when they press Send and prints the digest and the commands for the next steps.
+
+## 4. Apply the pick (after the developer says yes)
+
+```bash
+node ../BetterArtifacts/tools/review.mjs apply ReviewKit/db/feedback/hud-r1-local.json --dry   # see it
+node ../BetterArtifacts/tools/review.mjs apply ReviewKit/db/feedback/hud-r1-local.json         # write it
+```
+
+Ask the developer to save the scene in Godot first: the tool changes only the lines of the values, the way Godot
+writes them (`40.0`, `Color(1, 0, 0, 1)`, alpha kept), and Godot reloads the file when its window gets focus. It
+lists what it skipped (defaults, scripts) for you to do by hand, with layout moves, marks and notes. Tell the
+developer what changed.
+
+## 5. Next round
+
+```bash
+node ../BetterArtifacts/tools/review.mjs next ReviewKit/hud/review.json ReviewKit/db/feedback/hud-r1-local.json --applied
+```
+
+It keeps round 1, folds the developer's tweaks in, makes the pick the new Today and lists what's left to answer.
+Change the options, build, show it again, and send `reply.r1.json` filled in as the reply.
+
+## Rules
+
+- Values come from the project, never invented. A proposal that needs a new field says so.
+- Apply nothing before the developer picks and says yes, and only on files under source control.
+- For feel, motion or sound, where knowing which is Today sways the pick, add `"blind": true`.

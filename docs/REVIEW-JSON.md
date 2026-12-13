@@ -67,6 +67,6 @@ APPLY b: Assets/UI/Inv.asset#grid.columns=6; #grid.slotSize=72; #accent=#2ee6c5
 `values` are the developer's own tweaks (Today's value → theirs). `APPLY` is what to write: the pick's values
 that differ from Today; an entry starting `#` (Unity) or `.` (Unreal) is in the asset before it. The engine
 bridges take this text as is; with no engine, `node tools/review.mjs apply feedback.json` writes it into `.json`
-files (`~src/theme.json#a.b`), the rest by hand. Reply on the page with
+files (`~src/theme.json#a.b`) and Godot `.tscn`/`.tres` (`~ui/hud.tscn#Health:modulate`), the rest by hand. Reply on the page with
 `{"round":1, "message":"Going with B.", "replies":{"b#1":"Done"}, "notes":{"a":"Too dense"}}`
 (`b#1` is option b's mark 1).

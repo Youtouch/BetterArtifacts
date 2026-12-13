@@ -77,6 +77,7 @@ const ICONS = {
   erase: 'M15 4l5 5-10 10H6l-3-3zM9 10l5 5',
   undo: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
   redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
+  check: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18M12 3v18',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   dropper: 'M14.5 4.5l5 5M17 2l5 5-3 3-5-5zM14 8L5 17l-1 4 4-1 9-9',
   reply: 'M4 5h16v10H9l-5 4z',
@@ -118,6 +119,19 @@ const TOOLS = [
   ['cross', 'Cross something out (X)', 'x'],
   ['erase', 'Erase a mark (E)', 'e'],
 ];
+
+// Ways to look at every option at once, for readability: values, blur, three kinds of color blindness, silhouettes.
+const CHECKS = [
+  ['', 'Normal colors'],
+  ['values', 'Values (greyscale): is it readable without color?'],
+  ['squint', 'Squint (blur): what stands out first?'],
+  ['protan', 'Red-blind (protanopia)'],
+  ['deutan', 'Green-blind (deuteranopia), the most common'],
+  ['tritan', 'Blue-blind (tritanopia)'],
+  ['silhouette', 'Silhouettes: can you tell the shapes apart?'],
+];
+const checkName = (c) => ({ values: 'values', squint: 'squint', protan: 'red-blind', deutan: 'green-blind', tritan: 'blue-blind', silhouette: 'silhouette' }[c] || '');
+const hasSilhouettes = () => !!document.querySelector('template') && [...document.querySelectorAll('template')].some((t) => t.content.querySelector('[data-silhouette]'));
 
 /* ---------- state ---------- */
 let cfg, W, H, KEY;
@@ -279,6 +293,7 @@ function buildShell() {
       <button data-act="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">${ico('redo')}</button>
       <button data-act="marks" title="Show or hide marks (M)" aria-label="Show or hide marks">${ico('eye')}</button>
       <button data-act="backdrop" title="Put your own screenshot behind the options" aria-label="Backdrop image">${ico('image')}</button>
+      <button data-act="check" title="Check readability: values, blur, color blindness (C)" aria-label="Readability checks">${ico('check')}</button>
       <input type="file" accept="image/*,video/*" hidden class="rk-file">
     </div>
     <main class="rk-main">
@@ -312,7 +327,13 @@ function buildShell() {
   <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button class="rk-btn">Add</button></form>
   <div class="rk-measure" aria-hidden="true"></div>
   <div class="rk-help" role="dialog" aria-label="How to review" hidden></div>
-  <div class="rk-coach" hidden></div>`;
+  <div class="rk-coach" hidden></div>
+  <div class="rk-menu" role="menu" hidden></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="rk-protan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.152286 1.052583 -0.204868 0 0 0.114503 0.786281 0.099216 0 0 -0.003882 -0.048116 1.051998 0 0 0 0 0 1 0"/></filter>
+    <filter id="rk-deutan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0 0.280085 0.672501 0.047413 0 0 -0.011820 0.042940 0.968881 0 0 0 0 0 1 0"/></filter>
+    <filter id="rk-tritan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="1.255528 -0.076749 -0.178779 0 0 -0.078411 0.930809 0.147602 0 0 0.004733 0.691367 0.303900 0 0 0 0 0 1 0"/></filter>
+  </defs></svg>`;
   document.body.append(root);
   Object.assign(els, {
     root, title: $('.rk-title b', root), q: $('.rk-title span', root), tabs: $('.rk-tabs', root), cmp: $('.rk-cmp select', root),
@@ -320,7 +341,7 @@ function buildShell() {
     pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
     scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help', root),
-    coach: $('.rk-coach', root), main: $('.rk-main', root),
+    coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root),
   });
   els.title.textContent = cfg.title;
   els.q.textContent = cfg.question || '';
@@ -386,6 +407,7 @@ function renderTools() {
   $$('[data-color]', els.tools).forEach((b) => b.setAttribute('aria-pressed', b.dataset.color === S.color));
   $('[data-act="marks"]', els.tools).setAttribute('aria-pressed', S.showMarks);
   $('[data-act="backdrop"]', els.tools).setAttribute('aria-pressed', !!S.backdrop);
+  $('[data-act="check"]', els.tools).setAttribute('aria-pressed', !!S.check);
 }
 
 function renderSendState() {
@@ -411,6 +433,8 @@ function renderStages() {
   const media = captureMedia();
   destroyMounts();
   els.stages.className = `rk-stages rk-v-${S.view}`;
+  els.stages.dataset.check = S.check || '';
+  els.stages.style.setProperty('--rk-squint', `${Math.max(2, W / 240)}px`);
   els.stages.style.setProperty('--n', S.opts.length);
   els.stages.innerHTML = '';
   ro?.disconnect();
@@ -425,7 +449,7 @@ function renderStages() {
     const base = baseline(), canHold = (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
     const under = S.view === 'wipe' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
     const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
-    f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${note}`
+    f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
       + `${canHold ? `<button class="rk-hold" data-hold="${esc(id)}" title="Hold to see ${esc(base.label)} in its place (or hold Space)">${ico('hold')}<span>Hold for ${esc(base.label)}</span></button>` : ''}`
       + `${o.was && !S.flash && (S.view === 'single' || S.view === 'wipe' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for round ${prevRound()}</span></button>` : ''}</header><div class="rk-vp"></div>`;
     const vp = $('.rk-vp', f);
@@ -946,6 +970,7 @@ function addMark(o, st, m, e) {
   pushUndo();
   for (const k of ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2']) if (m[k] != null) m[k] = Math.round(m[k]);
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
+  if (S.check) m.check = S.check;
   S.marks.push(m);
   drawMarks(st);
   renderPanel();
@@ -1480,6 +1505,20 @@ function onPanelChange(e) {
   if (t.dataset.actInput === 'rename') renderStages();
 }
 
+const checkList = () => CHECKS.filter(([c]) => c !== 'silhouette' || hasSilhouettes());
+function openChecks(btn) {
+  els.menu.innerHTML = `<p>See every option as:</p>` + checkList().map(([c, label]) => `<button role="menuitemradio" data-check="${c}" aria-checked="${(S.check || '') === c}">${esc(label)}</button>`).join('');
+  const r = btn.getBoundingClientRect();
+  const left = narrow() ? 8 : r.right + 8, top = narrow() ? null : Math.min(r.top, innerHeight - 320);
+  Object.assign(els.menu.style, { left: left + 'px', top: top == null ? '' : top + 'px', bottom: top == null ? 'calc(var(--rk-bar, 56px) + 8px)' : '' });
+  els.menu.hidden = false;
+}
+function setCheck(c) {
+  S.check = c || '';
+  renderTools(); renderStages();
+  if (S.check) toast(`${CHECKS.find((x) => x[0] === S.check)[1]}. Marks you make now say so. Press C or the button to change.`);
+}
+
 function onClick(e) {
   const fh = e.target.closest('.rk-fhead');
   if (fh && !e.target.closest('button')) return selectOpt(fh.parentElement.dataset.opt);
@@ -1491,8 +1530,10 @@ function onClick(e) {
     return selectOpt(id);
   }
   const b = e.target.closest('button');
+  if (!els.menu.hidden && !e.target.closest('.rk-menu, [data-act="check"]')) els.menu.hidden = true;
   if (!b || !els.root.contains(b)) return;
   const d = b.dataset, o = opt(S.cur);
+  if ('check' in d && b.closest('.rk-menu')) { els.menu.hidden = true; return setCheck(d.check); }
   if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
   if (d.view) { S.view = d.view; renderTop(); renderStages(); changed(); return; }
   if (d.tool) return setTool(d.tool);
@@ -1525,6 +1566,7 @@ function onClick(e) {
   if (act === 'news-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(els.coach.dataset.news, '1')); return; }
   if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(S.sheet === 'peek' ? 'half' : 'peek'); }
   if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
+  if (act === 'check') { if (els.menu.hidden) openChecks(b); else els.menu.hidden = true; return; }
   if (act === 'backdrop') {
     if (S.backdrop) { URL.revokeObjectURL(S.backdrop.url); S.backdrop = null; renderTools(); renderStages(); return; }
     return els.file.click();
@@ -1600,6 +1642,7 @@ function bindKeys() {
     if (tool) return setTool(tool[0]);
     if (k === 'g') { S.view = S.view === 'grid' ? 'single' : 'grid'; renderTop(); renderStages(); return; }
     if (k === 's') { S.view = S.view === 'side' ? 'single' : 'side'; renderTop(); renderStages(); return; }
+    if (k === 'c') { const list = checkList(); return setCheck(list[(list.findIndex((c) => c[0] === (S.check || '')) + 1) % list.length][0]); }
     if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
     if (k === 'r') return mediaAct('restart');
     if (k === 'w') { S.view = S.view === 'wipe' ? 'single' : 'wipe'; renderTop(); renderStages(); return; }
@@ -1607,7 +1650,7 @@ function bindKeys() {
     if (e.key === ',' || e.key === '.') return mediaAct(e.key === '.' ? 'step+' : 'step-');
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
-    if (k === 'escape') { if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -1842,6 +1885,7 @@ function markMeaning(m, parts) {
   const out = { kind: m.loop ? 'loop' : m.kind, on: minimalParts(on, parts), region: region(at[0], at[1]), at: pos(at[0], at[1]), to, meaning: colorWord(m.color), label: m.label || '', t: m.t };
   const mo = m.t != null ? momentOf(m.t) : '';
   if (mo) out.moment = mo;
+  if (m.check) out.seenAs = checkName(m.check);
   return out;
 }
 function inBox(p, x, y, w, h, ellipse) {
@@ -1921,7 +1965,7 @@ function digest(doc) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow' }[m.kind] || m.kind;
       const on = m.on.length ? `[${m.on.join(', ')}]` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}`);
     }
   }
   if (L.length <= 2) L.push('(no feedback yet)');
@@ -1968,6 +2012,17 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-changes{margin:6px 0;padding-left:18px;display:grid;gap:4px}
 .rk-changes li{line-height:1.4}
 .rk-since{border-left:3px solid var(--rk-acc);padding-left:10px}
+.rk-menu{position:fixed;z-index:60;min-width:240px;max-width:min(320px,calc(100vw - 16px));background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;padding:6px;box-shadow:0 12px 40px #0006;display:grid;gap:2px}
+.rk-menu p{margin:4px 8px 6px;font-size:12px;color:var(--rk-mute)}
+.rk-menu button{all:unset;cursor:pointer;padding:9px 10px;border-radius:8px;font-size:13px;line-height:1.3}
+.rk-menu button:hover,.rk-menu button:focus-visible{background:var(--rk-soft)}
+.rk-menu button[aria-checked="true"]{background:color-mix(in srgb,var(--rk-acc) 20%,transparent);font-weight:600}
+.rk-stages[data-check="values"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:grayscale(1)}
+.rk-stages[data-check="squint"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:blur(var(--rk-squint,6px))}
+.rk-stages[data-check="protan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-protan)}
+.rk-stages[data-check="deutan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-deutan)}
+.rk-stages[data-check="tritan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-tritan)}
+.rk-stages[data-check="silhouette"] [data-silhouette]{filter:brightness(0)}
 .rk-seg{display:flex;border:1px solid var(--rk-line);border-radius:9px;overflow:hidden;background:var(--rk-soft)}
 .rk-seg button{border:0;background:none;padding:8px 10px;cursor:pointer;min-height:38px;display:flex;align-items:center;gap:6px}
 .rk-seg button[aria-pressed=true],.rk-seg button[aria-selected=true]{background:var(--rk-panel);color:var(--rk-acc);box-shadow:inset 0 -2px 0 var(--rk-acc)}

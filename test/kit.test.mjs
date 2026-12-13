@@ -401,3 +401,33 @@ test('round 2: what changed is marked, old values show on hold, putting one back
   assert.match(d.querySelector('.rk-pbody .rk-since').textContent, /From your agent for round 2.*Round 2 is ready.*You picked Snappy/s);
   assert.deepEqual(errs, []);
 });
+
+const sprite = readFileSync(new URL('../examples/sprite-palette/index.html', import.meta.url), 'utf8');
+test('readability checks: values, blur, color blindness, silhouettes; marks say which check they were made in', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  assert.deepEqual(check(sprite).errors, []);
+  assert.deepEqual(check(sprite).warns, []);
+  const { w, d, errs } = await load(sprite);
+  d.querySelector('[data-act="check"]').click();
+  const items = [...d.querySelectorAll('.rk-menu [data-check]')].map((b) => b.dataset.check);
+  assert.deepEqual(JSON.stringify(items), JSON.stringify(['', 'values', 'squint', 'protan', 'deutan', 'tritan', 'silhouette']));
+  d.querySelector('.rk-menu [data-check="deutan"]').click();
+  assert.equal(d.querySelector('.rk-menu').hidden, true);
+  assert.equal(d.querySelector('.rk-stages').dataset.check, 'deutan');
+  assert.equal(d.querySelector('[data-act="check"]').getAttribute('aria-pressed'), 'true');
+  assert.match(d.querySelector('.rk-fhead').textContent, /green-blind check/);
+  key(w, 'c');
+  assert.equal(d.querySelector('.rk-stages').dataset.check, 'tritan', 'C steps through the checks');
+  // a mark made during a check says so
+  key(w, '2'); d.querySelector('[data-view="single"]').click();
+  key(w, 'p');
+  const svg = d.querySelector('.rk-marks');
+  ptr(w, svg, 'pointerdown', 300, 300); ptr(w, svg, 'pointerup', 300, 300);
+  key(w, 'Escape');
+  assert.equal(w.ReviewKit.feedback().options.a.marks[0].seenAs, 'blue-blind');
+  assert.match(w.ReviewKit.digest(), /\[seen in blue-blind check\]/);
+  // pages without silhouette parts don't offer that check
+  const { d: d2 } = await load();
+  d2.querySelector('[data-act="check"]').click();
+  assert.equal(d2.querySelector('.rk-menu [data-check="silhouette"]'), null);
+  assert.deepEqual(errs, []);
+});

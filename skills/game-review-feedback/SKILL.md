@@ -51,7 +51,14 @@ health: right next to it, or stacked above?").
   review can be generated from the game's own values.
 - **Not decided yet:** make round 2. Copy the page, `"round": 2`, same `review` id. Today stays the shipped
   state; the pick (with their values applied) becomes option `a`; add 1 or 2 new options that answer their
-  marks and notes. Fewer options each round.
+  marks and notes. Fewer options each round. Say what changed, so the developer doesn't have to hunt for it:
+  - top level `"changes"`: two to four short sentences about the round ("You picked Snappy, so both new
+    options are variations of it").
+  - on a changed option, `"was": { token: last round's value }` for each value you changed, and `"changes"`:
+    one sentence per change, naming the mark or note it answers ("Jumps 10 px higher (your mark 1)").
+  - on a new option, `"new": true` and a `"changes"` line saying where it comes from.
+  The page marks changed and new options on the tabs, shows "was 135" beside each changed value, and lets the
+  developer hold B to see last round's values in place. See `examples/jump-feel-round2`.
 - **Reply on the page** so the developer sees you got it: `db_write` op `set` (or `merge` with `ifVersion`
   if it exists) on `agent/<review>`:
   ```json

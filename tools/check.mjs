@@ -67,7 +67,18 @@ export function check(html) {
       if (t === 'select' && !(d.options || []).some((x) => (typeof x === 'object' ? x.value : x) === v)) errors.push(`option "${o.id}": ${k} "${v}" is not one of its options`);
     }
     for (const [k, d] of Object.entries(tokens)) if (!(k in (o.tokens || {})) && d.default === undefined) warns.push(`option "${o.id}": no value for ${k} and no default`);
+    if (o.was != null) {
+      if (typeof o.was !== 'object' || Array.isArray(o.was)) errors.push(`option "${o.id}": was must be { token: last round's value }`);
+      else for (const [k, v] of Object.entries(o.was)) {
+        if (!tokens[k]) errors.push(`option "${o.id}": was names unknown token "${k}"${near(k, Object.keys(tokens))}`);
+        else if (String(v).toLowerCase() === String((o.tokens || {})[k]).toLowerCase()) warns.push(`option "${o.id}": was.${k} is the same as its value now: leave it out`);
+      }
+    }
+    if (o.changes != null && !(Array.isArray(o.changes) && o.changes.every((c) => typeof c === 'string'))) errors.push(`option "${o.id}": changes must be a list of short sentences`);
+    if (o.was && (cfg.round || 1) < 2) warns.push(`option "${o.id}": was is only shown from round 2`);
   }
+  if (cfg.changes != null && !(Array.isArray(cfg.changes) && cfg.changes.every((c) => typeof c === 'string'))) errors.push('changes must be a list of short sentences');
+  if ((cfg.round || 1) >= 2 && !cfg.changes && !opts.some((o) => o.was || o.changes || o.new)) warns.push(`round ${cfg.round}: say what changed (top-level changes, and was/changes/new on options) so the developer sees it`);
   if (opts.length > 6) warns.push('more than 6 options is hard to compare: keep today plus 3');
 
   const mountsUsed = new Set([...html.matchAll(/data-mount=["']([^"']+)["']/g)].map((x) => x[1]));

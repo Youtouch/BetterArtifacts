@@ -63,6 +63,25 @@ or `.is-labels .bar b { display:block }` for bools. Mounts get them as `tokens['
   name number tokens that drive playback speed and volume. A template, if there is one, sits on top of the media,
   so you can draw UI over a video.
 
+### Round 2 and later: say what changed
+
+```json
+{ "round": 2,
+  "changes": ["You picked Snappy, so both new options are variations of it.", "Weighty and Floaty air are gone."],
+  "options": [
+    { "id": "today", "...": "unchanged" },
+    { "id": "a", "label": "Snappy", "tokens": { "jump-height": 145, "...": "every token" },
+      "was": { "jump-height": 135 }, "changes": ["Jumps 10 px higher (your mark 1)."] },
+    { "id": "b", "label": "Snappy, heavy landing", "new": true, "changes": ["Takes the landing from Weighty."], "...": "" }
+  ] }
+```
+
+- `changes` (top level): shown once as a card when the developer opens the round, and in the Feedback tab.
+- `was`: the previous value of each token you changed on that option. The tab says "changed", each changed
+  value shows "was 135", and Hold for round 1 (or holding B) shows the old values in place.
+- `new: true`: the tab says "new". `changes` on an option: listed at the top of its Tweak panel.
+- `check.mjs` warns on round 2+ pages that say nothing about what changed.
+
 ## Templates and parts
 
 Templates are absolutely positioned in stage pixels inside `.rk-screen` (which is `position:absolute; inset:0`).

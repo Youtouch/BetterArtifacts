@@ -352,3 +352,52 @@ test('playable page: the demo replays in sync, Play hands the keyboard to the op
   key(w, 'Escape');
   assert.deepEqual(errs, []);
 });
+
+const jump2 = readFileSync(new URL('../examples/jump-feel-round2/index.html', import.meta.url), 'utf8');
+test('round 2: what changed is marked, old values show on hold, putting one back is reported', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  assert.deepEqual(check(jump2).errors, []);
+  assert.deepEqual(check(jump2).warns, []);
+  assert.match(check(jump.replace('"round": 1', '"round": 2')).warns.join('\n'), /say what changed/);
+  const { w, d, errs } = await load(jump2, (win) => { fakeMedia(win, []); win.localStorage.setItem('rk:coach:1', '1'); });
+  // a one-time card lists the round's changes
+  const coach = d.querySelector('.rk-coach');
+  assert.equal(coach.hidden, false);
+  assert.match(coach.textContent, /Round 2: here's what changed/);
+  assert.match(coach.textContent, /Snappy \(changed\).*Snappy, heavy landing \(new\)/);
+  coach.querySelector('[data-act="news-ok"]').click();
+  assert.equal(coach.hidden, true);
+  assert.equal(w.localStorage.getItem('rk:news:jump-feel-sample:r2'), '1');
+  // tabs
+  const tabs = [...d.querySelectorAll('.rk-tabs button')].map((b) => b.querySelector('.rk-badge')?.textContent || '');
+  assert.deepEqual(tabs, ['', 'changed', 'new', 'new']);
+  // the Tweak panel of the changed option lists the changes and the old values
+  key(w, '2');
+  d.querySelector('[data-view="single"]').click();
+  d.querySelector('[data-panel="tweak"]').click();
+  const body = d.querySelector('.rk-pbody');
+  assert.match(body.querySelector('.rk-since').textContent, /Changed since round 1.*10 px higher.*Jump height 135 → 145/s);
+  assert.equal(body.querySelector('[data-k="jump-height"]').closest('.rk-tok').querySelector('.rk-was').textContent, 'was 135');
+  // hold B (or the button) to see last round's values in place
+  const screen = () => d.querySelector('.rk-frame[data-opt="a"] .rk-screen');
+  assert.equal(screen().style.getPropertyValue('--jump-height'), '145px');
+  assert.ok(d.querySelector('[data-holdwas="a"]'), 'hold button');
+  key(w, 'b');
+  assert.equal(screen().style.getPropertyValue('--jump-height'), '135px');
+  assert.match(d.querySelector('.rk-fhead').textContent, /showing round 1/);
+  w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'b' }));
+  assert.equal(screen().style.getPropertyValue('--jump-height'), '145px');
+  d.querySelector('[data-holdwas="a"]').dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true }));
+  assert.equal(screen().style.getPropertyValue('--jump-height'), '135px');
+  w.dispatchEvent(new w.MouseEvent('pointerup', { bubbles: true }));
+  assert.equal(screen().style.getPropertyValue('--jump-height'), '145px');
+  // putting a value back is reported to the agent
+  const r = d.querySelector('.rk-pbody input[type=range][data-k="jump-height"]');
+  r.value = '135'; r.dispatchEvent(new w.Event('input', { bubbles: true })); r.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.deepEqual(JSON.stringify(w.ReviewKit.feedback().options.a.backToLastRound), '["jump-height"]');
+  assert.match(w.ReviewKit.digest(), /put back to round 1: jump-height/);
+  // the Feedback tab shows the round's changes and the agent's message
+  w.ReviewKit.agentReply({ round: 2, message: 'Round 2 is ready.' });
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-pbody .rk-since').textContent, /From your agent for round 2.*Round 2 is ready.*You picked Snappy/s);
+  assert.deepEqual(errs, []);
+});

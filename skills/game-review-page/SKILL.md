@@ -56,8 +56,9 @@ You never build any of that UI. Spend your effort on the proposals.
 9. **Tell the developer** in two or three lines: the link, the question, and one line per proposal.
    Then read feedback with the `game-review-feedback` skill when they say they've sent it.
 
-For round 2, copy the page, set `"round": 2`, make the developer's pick (or "my version") the new Today
-or one of the options, and change what their feedback asked for. Keep the same `review` id.
+For round 2, copy the page, set `"round": 2`, make the developer's pick (or "my version") one of the
+options, and change what their feedback asked for. Keep the same `review` id. Say what changed with
+`changes`, `was` and `new` (format.md, "Round 2 and later"), so the page can mark it for the developer.
 
 ## Rules that keep pages good
 

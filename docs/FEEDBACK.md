@@ -43,13 +43,15 @@ How to read it:
   - `"label"` is what the developer typed; `@0.62s` is the time in the loop for animated or media options,
     followed by the nearest key moment from the page's `moments`, like `(Contact +0.07s)`
 - `(my version, from a)`: the developer duplicated option a and changed it. Values are against a.
+- `put back to round 1: jump-height` (round 2 and later): the developer set a value you changed back to last
+  round's value (`backToLastRound` in the JSON). Your change didn't work for them: keep the old value.
 - `(Claude variant for "...")`: an option made by the page's "Ask Claude" box from that request.
 
 ## Feedback document
 
 ```json
 {
-  "kit": "betterartifacts/review-kit@0.4.0",
+  "kit": "betterartifacts/review-kit@0.5.0",
   "review": "combat-hud", "round": 1, "title": "...", "question": "...",
   "status": "sent",                       // draft | sent | sent-then-edited
   "updatedAt": "2026-12-13T01:12:08Z", "sentAt": "...",

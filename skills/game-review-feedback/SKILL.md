@@ -64,6 +64,10 @@ Several reviewers' files for one round: run `node tools/review.mjs merge <folder
 file. Trust `VOTES` and `SAME SPOT` (several people marked it); ask the developer about a tie or a `DISAGREE` line
 instead of picking a side. Name who said what when you reply ("Sam and Ana both want a bigger name").
 
+The developer wants the notes in their tracker: `node tools/review.mjs issues <feedback or merged file> --format
+md|csv|github` turns each mark and note that asks for something into an issue (title, description, labels, the
+`b#2` reference, the place in the game). Show the list and ask before you file them with your own tracker tools.
+
 ## Acting on it
 
 - **Decided:** apply to the game.

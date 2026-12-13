@@ -17,7 +17,7 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 // What to try on each page, and the order of the gallery: the newest features first. Examples not listed here
 // still get a card, after these, with their own description.
 const TRY = {
-  'team-review': ['Several reviewers', 'Three colleagues already reviewed this boss bar. Open Feedback: their picks, stars, notes and marks (in their initials) sit beside yours, with the votes counted. The three files and what the merge command made of them are under Files. Print summary makes one sheet of it all.'],
+  'team-review': ['Several reviewers', 'Three colleagues already reviewed this boss bar. Open Feedback: their picks, stars, notes and marks (in their initials) sit beside yours, with the votes counted. The three files and what the merge command made of them are under Files. Print summary makes one sheet of it all; the issues files are what the agent would file in a tracker.'],
   'boss-bar-rounds': ['Round 3: closed notes and the decision log', 'Open Feedback: last round\'s notes come back as a checklist, each closed by the agent (done, a question for you, won\'t do), and shown where they were made. Say Agreed or Not yet. The History tab is the log of every round.'],
   'jump-feel': ['Play it, record your play, onion skin', 'Press Play on an option and use the arrows and Space. Then drop a pin: it keeps your last seconds of input, and Replay your input runs it on all four options at once. Press N for an onion-skin trail of the jump arc.'],
   'unity-hud': ['Overlay, differences, where parts live', 'Press L for the overlay view, drag the slider, then press Differences: everything that moved or changed color lights up, the rest goes black. Pin a note on a part: the page shows which prefab it lives in.'],
@@ -45,7 +45,7 @@ for (const d of dirs) {
   // files that go with the example: feedback, merged and reply files a visitor can Open on the page
   const files = [];
   const take = (rel) => { mkdirSync(dirname(join(dest, rel)), { recursive: true }); copyFileSync(join(src, rel), join(dest, rel)); files.push(rel); };
-  for (const f of readdirSync(src)) if (/(feedback|merged|reply)[^/]*\.json$/i.test(f)) take(f);
+  for (const f of readdirSync(src)) if (/(feedback|merged|reply|issues)[^/]*\.(json|md|csv)$/i.test(f)) take(f);
   if (existsSync(join(src, 'feedback'))) for (const f of readdirSync(join(src, 'feedback'))) if (f.endsWith('.json')) take(`feedback/${f}`);
   const html = readFileSync(join(dest, 'index.html'), 'utf8');
   const title = /<title>([^<]*)<\/title>/i.exec(html)?.[1] || d;

@@ -342,6 +342,60 @@ const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
  * note and mark with who made it (marks numbered again, so the reply file has one key per mark), values two reviewers
  * set differently listed as conflicts, and parts that more than one reviewer marked. `next` takes the result as it is.
  */
+/* Issues for a tracker, from a feedback file or a merged one: one per mark that asks for something (dislike,
+ * change, idea; likes only with all), one per option note line, one per last-round note marked "not yet".
+ * The page never talks to a tracker: the agent turns these into issues with its own tools, after the developer
+ * says yes. Each keeps its reference (b#2), the one the reply file uses, so the agent can close the loop. */
+export function feedbackIssues(doc, { all = false } = {}) {
+  if (!doc || typeof doc.options !== 'object') throw new Error('not a feedback file: no "options"');
+  const one = (s, n = 80) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow' };
+  const from = `From the review "${doc.title || doc.review}" (${doc.review}, round ${doc.round})`;
+  const out = [];
+  for (const [id, f] of Object.entries(doc.options)) {
+    const where = f.where || {}, opt = `option ${id} "${f.label || id}"`;
+    for (const m of f.marks || []) {
+      if (m.meaning === 'like' && !all) continue;
+      const on = m.on?.length ? m.on.join(', ') : m.region || 'the picture';
+      const place = (m.on || []).map((p) => where[p]).find(Boolean) || '';
+      const what = m.label ? cap(m.label) : `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}`;
+      const by = m.by || doc.reviewer || '';
+      const body = [
+        `${from}, ${opt}.`,
+        `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}${m.at ? ` at (${m.at.join(', ')}) of the screen` : ''}${m.to ? `, pointing to ${m.to.part || m.to.region}` : ''}.`,
+        m.label ? `"${m.label}"${by ? ` (${by})` : ''}` : by ? `From ${by}.` : '',
+        place ? `In the game: ${place}` : '',
+        m.t != null ? `At ${m.t} s${m.moment ? ` (${m.moment})` : ''}.` : '',
+        m.play?.presses?.length ? `Input before the mark (last ${m.play.seconds} s): ${m.play.presses.map((p) => `${p.key} at ${p.at} s for ${p.held} s`).join(', ')}.` : '',
+        m.screen ? `On the ${m.screen} screen.` : '', m.seenAs ? `Seen in the ${m.seenAs} check.` : '',
+        `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
+      ].filter(Boolean).join('\n');
+      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, labels: ['review', m.meaning || 'note'], option: id, part: on, where: place, by });
+    }
+    if (f.note) String(f.note).split('\n').filter((s) => s.trim()).forEach((line, i) => {
+      const mm = doc.reviewers && /^([^:]{1,40}): (.*)$/.exec(line), by = mm ? mm[1] : doc.reviewer || '', text = mm ? mm[2] : line;
+      out.push({ ref: `${id}:note${i ? i + 1 : ''}`, title: one(`${cap(text)} (${f.label || id})`), body: `${from}, note on ${opt}${by ? ` from ${by}` : ''}:\n"${text}"`, labels: ['review', 'note'], option: id, part: '', where: '', by });
+    });
+  }
+  for (const [k, v] of Object.entries(doc.lastRound || {})) if (v?.ok === false) {
+    out.push({ ref: k, title: one(`Not settled yet: ${v.text || k}`), body: `${from}: the developer says your answer to last round's note ${k} didn't settle it${v.text ? `:\n"${v.text}"` : '.'}`, labels: ['review', 'reopened'], option: k.split('#')[0], part: '', where: '', by: doc.reviewer || '' });
+  }
+  if (all && doc.overall) out.push({ ref: 'overall', title: one(`Overall: ${doc.overall}`), body: `${from}, overall:\n${doc.overall}`, labels: ['review', 'note'], option: '', part: '', where: '', by: doc.reviewer || '' });
+  return out;
+}
+export function issuesText(list, format = 'md', doc = {}) {
+  if (format === 'json' || format === 'github') return JSON.stringify(list.map(({ title, body, labels }) => ({ title, body, labels })), null, 1) + '\n';
+  if (format === 'csv') {
+    const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+    return ['Title,Description,Labels,Reference,Option,Part,Where,Reviewer', ...list.map((x) => [x.title, x.body, x.labels.join(' '), x.ref, x.option, x.part, x.where, x.by].map(q).join(','))].join('\r\n') + '\r\n';
+  }
+  const L = [`# Issues from ${doc.title || doc.review || 'the review'}${doc.round ? `, round ${doc.round}` : ''}`, ''];
+  for (const x of list) L.push(`- [ ] **${x.title}** \`${x.ref}\` ${x.labels.filter((l) => l !== 'review').map((l) => `#${l}`).join(' ')}`, ...x.body.split('\n').map((s) => `  ${s}`), '');
+  if (!list.length) L.push('Nothing to file: no notes or marks that ask for a change.');
+  return L.join('\n');
+}
+
 export function mergeFeedback(list) {
   const docs = list.map(feedbackDoc).filter((d) => d && d.options && d.status !== 'merged');
   if (!docs.length) throw new Error('no feedback files to merge');
@@ -711,6 +765,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   writeFileSync(dest, JSON.stringify(doc, null, 1));
   console.log(`merged ${files.length} file${files.length > 1 ? 's' : ''} (${doc.reviewers.join(', ')}) into ${relative(process.cwd(), dest)}\n${doc.digest}`);
   console.log(`Then: node tools/review.mjs next <review.json> ${relative(process.cwd(), dest)}  (the reply file gets one line per mark, numbered as above)`);
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'issues') {
+  // node tools/review.mjs issues <feedback or merged .json> [--format md|csv|github] [--all] [--out file]
+  const args = process.argv.slice(3), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : null; };
+  const out = take('--out'), format = take('--format') || (out && /\.csv$/i.test(out) ? 'csv' : out && /\.json$/i.test(out) ? 'github' : 'md'), all = args.includes('--all');
+  const src = args.find((a) => !a.startsWith('--'));
+  if (!src || !['md', 'csv', 'github', 'json'].includes(format)) { console.error('usage: node tools/review.mjs issues <feedback.json | merged.json> [--format md|csv|github] [--all] [--out file]'); process.exit(2); }
+  let doc, list;
+  try { doc = readJson(src); list = feedbackIssues(doc, { all }); } catch (e) { console.error(`error: ${src}: ${e.message}`); process.exit(1); }
+  const text = issuesText(list, format, doc);
+  if (out) { writeFileSync(out, text); console.log(`${list.length} issue${list.length === 1 ? '' : 's'} in ${relative(process.cwd(), out)} (${format}). Ask the developer before filing them in a tracker.`); }
+  else process.stdout.write(text);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'capture') {
   // node tools/review.mjs capture ReviewKit/inventory/review.json ReviewKit/inbox/capture.json ["Main Camera"]
   const [src, cmdFile, camera] = process.argv.slice(3);

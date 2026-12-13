@@ -21,15 +21,14 @@ then run `doctor` again until it says "ready".
 
 ## 1. Talk to the editor
 
-Write a command to `ReviewKit/inbox/<name>.json` (write `.tmp`, then rename); the answer lands in
-`ReviewKit/outbox/<name>.json` about a second later.
-
 ```bash
-echo '{"cmd":"ping"}' > ReviewKit/inbox/ping.tmp && mv ReviewKit/inbox/ping.tmp ReviewKit/inbox/ping.json
-sleep 2; cat ReviewKit/outbox/ping.json     # {"ok":true,"summary":"pong",...}
+node ../BetterArtifacts/tools/review.mjs ask ping       # ReviewKit/outbox/ping.json: {"ok":true,"summary":"pong",...}
 ```
 
-No answer after 5 seconds: `doctor` (step 0) says why. Unity closed: batch mode, step 6.
+`ask` takes `ping`, a command file, or inline JSON; it drops the command in `ReviewKit/inbox`, waits for the answer
+in `ReviewKit/outbox/<name>.json` (30 s, `--timeout` to change), prints it, and says why when none comes.
+Any language can do the same by hand: write `inbox/<name>.tmp`, rename it to `.json`, read `outbox/<name>.json`.
+Unity closed: batch mode, step 6.
 
 ## 2. Export the values
 
@@ -39,7 +38,8 @@ No answer after 5 seconds: `doctor` (step 0) says why. Unity closed: batch mode,
 
 `target` is an asset (path with its extension), or a scene object written from its root, `"Scene/Canvas/Inventory"`,
 with `"component":"InventoryView"`. No `fields` = every visible field (numbers, bools, colors, enums, text). The
-answer's `tokens` carry each value's `~path`. Keep the 8 to 30 that matter. Name this command `export.json`.
+answer's `tokens` carry each value's `~path`. Keep the 8 to 30 that matter. Save it as `ReviewKit/export.json` and send it:
+`review.mjs ask ReviewKit/export.json` (answer in `ReviewKit/outbox/export.json`).
 
 ## 3. Write the page
 
@@ -54,8 +54,8 @@ in idea, each a few values. Format: REVIEW-JSON.md.
 ## 4. Capture each option (when the thing shows in a camera)
 
 ```bash
-node ../BetterArtifacts/tools/review.mjs capture ReviewKit/inventory/review.json ReviewKit/inbox/capture.json "Main Camera"
-sleep 5; cat ReviewKit/outbox/capture.json     # "files": [".../today.png", ".../a.png", ...]
+node ../BetterArtifacts/tools/review.mjs capture ReviewKit/inventory/review.json ReviewKit/capture.json "Main Camera"
+node ../BetterArtifacts/tools/review.mjs ask ReviewKit/capture.json --timeout 120     # "files": [".../today.png", ".../a.png", ...]
 ```
 
 It writes the capture command from review.json (each option's values by `~path`, so you never type them twice)
@@ -101,6 +101,9 @@ string): `"feedback": {...}`. The digest text alone works too (`"feedback": "REV
 {"cmd":"apply", "file":"ReviewKit/db/feedback/inventory-r1-local.json"}          (a feedback file)
 ```
 
+Save it as `ReviewKit/apply.json` and send it with `review.mjs ask ReviewKit/apply.json --timeout 300` (the
+developer confirms in the editor first).
+
 Unity asks the developer to confirm, writes everything as **one undo step**, saves, and answers `applied`
 (`src`, `was`, `now`) and `skipped` (with why). Do by hand what values can't say (layout moves, marks, notes), and
 tell the developer what you applied and what you didn't.
@@ -128,7 +131,7 @@ Run `node ../BetterArtifacts/tools/review.mjs doctor` first: it names most of th
 
 | You see | Do |
 |---|---|
-| `ping.json` stays in `inbox/` | The script isn't running: read the Unity console. A compile error there: send it to the developer word for word and stop. |
+| `ask` says Unity did not read the command | The script isn't running: read the Unity console. A compile error there: send it to the developer word for word and stop. |
 | Answers only when Unity is in front | Preferences > General > Interaction Mode: No Throttling. |
 | `no asset at …`, `no object at …` | Use the exact path export gave back: `Assets/…` with the extension, or `Scene/Root/Child`. |
 | `has no field "…"` | Use the field paths export printed, not the names shown in the Inspector. |

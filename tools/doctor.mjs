@@ -30,6 +30,39 @@ function findAll(dir, name, depth = 8, out = []) {
 }
 
 /**
+ * Sends one JSON command to the editor through ReviewKit/inbox and waits for ReviewKit/outbox/<name>.json.
+ * Returns { answer } or { timeout: true, unread } (unread: the command is still in the inbox, so nothing read it;
+ * it is taken back so the editor doesn't run it later).
+ */
+export async function askEditor({ root = process.cwd(), cmd, name = cmd?.cmd || 'command', timeout = 30000, keepAnswer = true } = {}) {
+  const inbox = join(root, 'ReviewKit/inbox'), outbox = join(root, 'ReviewKit/outbox');
+  const file = name.replace(/\.json$/, '').replace(/[^\w.-]/g, '_') + '.json', ans = join(outbox, file), cmdFile = join(inbox, file);
+  mkdirSync(inbox, { recursive: true });
+  try { unlinkSync(ans); } catch {}
+  writeFileSync(cmdFile.replace(/\.json$/, '.tmp'), JSON.stringify(cmd));
+  renameSync(cmdFile.replace(/\.json$/, '.tmp'), cmdFile);
+  for (let t = 0; t < timeout; t += 250) {
+    await sleep(250);
+    let answer = null;
+    try { answer = JSON.parse(readFileSync(ans, 'utf8')); } catch {}
+    if (answer) { if (!keepAnswer) try { unlinkSync(ans); } catch {} return { answer, file: ans }; }
+  }
+  const unread = existsSync(cmdFile);
+  if (unread) try { unlinkSync(cmdFile); } catch {}
+  return { timeout: true, unread };
+}
+
+const NO_ANSWER = {
+  unity: (unread) => unread
+    ? 'Unity did not read the command: is the editor open on this project? Ask the developer to click into the Unity window once (it compiles new scripts only with focus), then read the Console for a red compile error naming ReviewKitBridge.cs. Answers only while Unity is in front: Preferences > General > Interaction Mode: No Throttling. Editor closed: use batch mode (quickstart step 6).'
+    : 'Unity took the command but wrote no answer yet: read the Unity Console for an error, or wait longer (--timeout)',
+  unreal: (unread) => unread
+    ? 'Unreal did not read the command: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  (Python Editor Script Plugin must be on). Editor closed: use the command line (quickstart step 6).'
+    : 'Unreal took the command but wrote no answer yet: read the Output Log for a Python error, or wait longer (--timeout)',
+};
+export const noAnswer = (engine, unread) => (NO_ANSWER[engine] || NO_ANSWER.unity)(unread);
+
+/**
  * Checks the project at `root`. ping: milliseconds to wait for the editor (0 skips it).
  * Returns { engine, lines: [{kind:'ok'|'fix'|'note', text}], ready }.
  */
@@ -79,29 +112,11 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
     const stale = readdirSync(inbox).filter((f) => f.endsWith('.json') && now - statSync(join(inbox, f)).mtimeMs > 10000);
     if (stale.length) note(`${stale.length} command(s) waiting in ReviewKit/inbox for more than 10 s (${stale.slice(0, 3).join(', ')}): the editor isn't reading the inbox`);
     if (ping > 0) {
-      const name = 'doctor-ping.json', ans = join(outbox, name);
-      try { unlinkSync(ans); } catch {}
-      writeFileSync(join(inbox, 'doctor-ping.tmp'), '{"cmd":"ping"}');
-      renameSync(join(inbox, 'doctor-ping.tmp'), join(inbox, name));
-      let got = null;
-      for (let t = 0; t < ping && !got; t += 250) {
-        await sleep(250);
-        try { got = JSON.parse(readFileSync(ans, 'utf8')); } catch {}
-      }
-      if (got && got.ok) {
-        ok(`editor answered: ${engine === 'unity' ? 'Unity ' + (got.unity || '?') : 'Unreal ' + (got.unreal || '?')}${got.scene ? ', scene ' + got.scene : ''}`);
-        try { unlinkSync(ans); } catch {}
-      } else if (got) fix(`editor answered with an error: ${got.error || JSON.stringify(got).slice(0, 200)}`);
-      else {
-        const waiting = existsSync(join(inbox, name));
-        try { if (waiting) unlinkSync(join(inbox, name)); } catch {}
-        if (engine === 'unity') fix(waiting
-          ? 'Unity did not read the ping: is the editor open on this project? Ask the developer to click into the Unity window once (it compiles new scripts only with focus), then read the Console for a red compile error naming ReviewKitBridge.cs. Answers only while Unity is in front: Preferences > General > Interaction Mode: No Throttling. Editor closed: use batch mode (quickstart step 6).'
-          : 'Unity took the ping but wrote no answer: read the Unity Console for an error');
-        else fix(waiting
-          ? 'Unreal did not read the ping: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  (Python Editor Script Plugin must be on). Editor closed: use the command line (quickstart step 6).'
-          : 'Unreal took the ping but wrote no answer: read the Output Log for a Python error');
-      }
+      const r = await askEditor({ root, cmd: { cmd: 'ping' }, name: 'doctor-ping', timeout: ping, keepAnswer: false });
+      const got = r.answer;
+      if (got && got.ok) ok(`editor answered: ${engine === 'unity' ? 'Unity ' + (got.unity || '?') : 'Unreal ' + (got.unreal || '?')}${got.scene ? ', scene ' + got.scene : ''}`);
+      else if (got) fix(`editor answered with an error: ${got.error || JSON.stringify(got).slice(0, 200)}`);
+      else fix(noAnswer(engine, r.unread));
     } else note('ping skipped');
   }
   const ready = !lines.some((l) => l.kind === 'fix');

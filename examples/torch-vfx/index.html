@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wall torch effect review</title>
+<meta name="claude:search" content="A particle effect review for a dungeon wall torch: flame, embers and smoke layers with live sliders for rate, speed, spread, gravity, drag, size, color and glow. Today's torch against three proposals, built from the review kit's particle blocks with no custom code.">
+<style>
+.room{position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 52%, color-mix(in srgb, var(--light) 28%, var(--wall)) 0, var(--wall) var(--light-size), #08070a 100%)}
+.bricks{position:absolute;inset:0;opacity:.35;background:
+  repeating-linear-gradient(0deg, #0000 0 58px, #000a 58px 62px),
+  repeating-linear-gradient(90deg, #0000 0 118px, #0008 118px 122px)}
+.floor{position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(#0000,#000c)}
+.bracket{position:absolute;left:610px;top:420px;width:60px;height:150px;background:linear-gradient(90deg,#3a2b1d,#6b4a2c 45%,#2a1d12);clip-path:polygon(15% 0,85% 0,62% 100%,38% 100%);border-radius:4px}
+.cup{position:absolute;left:592px;top:404px;width:96px;height:30px;border-radius:0 0 40px 40px;background:#2c2c33;box-shadow:inset 0 -6px 0 #0006}
+.fx{position:absolute;left:340px;top:0;width:600px;height:440px}
+.label{position:absolute;left:24px;bottom:20px;color:#fff9;font:600 14px system-ui,sans-serif}
+</style>
+</head>
+<body>
+
+<script type="application/json" id="rk-config">
+{
+  "review": "torch-vfx",
+  "title": "Wall torch",
+  "question": "Which torch reads as warm and alive without stealing attention from the player?",
+  "view": "grid",
+  "loop": 4,
+  "stage": { "width": 1280, "height": 720 },
+  "tokens": {
+    "flame": "particles @Flame",
+    "embers": "particles @Embers",
+    "smoke": "particles @Smoke",
+    "light": "color =#ff9a3c @Light",
+    "light-size": "px 100..900 =420 @Light :Light reach",
+    "wall": "color =#2a2630 @Light :Wall color"
+  },
+  "options": [
+    { "id": "today", "label": "Today", "summary": "The torch in the build: a thin orange flame, few embers, no smoke.",
+      "tokens": {
+        "flame-rate": 60, "flame-life": 0.5, "flame-speed": 110, "flame-spread": 30, "flame-gravity": -60, "flame-drag": 1, "flame-jitter": 10,
+        "flame-size": 26, "flame-size-end": 4, "flame-color": "#ff8a2a", "flame-color-end": "#b8200a", "flame-shape": "dot",
+        "embers-rate": 6, "embers-life": 1.2, "embers-speed": 90, "embers-spread": 50, "embers-gravity": -40, "embers-size": 3, "embers-size-end": 1,
+        "embers-color": "#ffd166", "embers-color-end": "#ff4d1a", "embers-shape": "square",
+        "smoke-rate": 0, "smoke-color": "#3a3a40", "smoke-color-end": "#3a3a40", "smoke-glow": false
+      } },
+    { "id": "a", "label": "Lively", "summary": "Fuller flame with a hot core and more embers that drift and twinkle.",
+      "tokens": { "flame-rate": 140, "flame-life": 0.6, "flame-speed": 150, "flame-size": 34, "flame-color": "#ffd27a", "flame-color-end": "#d1340f",
+        "embers-rate": 22, "embers-speed": 160, "embers-spread": 70, "embers-drag": 1.4, "embers-jitter": 20, "embers-shape": "spark", "embers-size": 5,
+        "light-size": 520 } },
+    { "id": "b", "label": "Smoky and dim", "summary": "Lower, darker flame with a slow smoke column. Moodier, less light on the wall.",
+      "tokens": { "flame-rate": 90, "flame-speed": 90, "flame-color": "#ff7a1a", "flame-color-end": "#7a1505",
+        "smoke-rate": 14, "smoke-life": 3, "smoke-speed": 50, "smoke-spread": 25, "smoke-angle": -90, "smoke-gravity": -30, "smoke-drag": 0.4,
+        "smoke-size": 30, "smoke-size-end": 110, "smoke-fade": 1, "smoke-color": "#55505a", "smoke-color-end": "#1d1b20",
+        "light": "#e0651f", "light-size": 330 } },
+    { "id": "c", "label": "Magic blue", "summary": "A cursed torch: blue fire and streaking sparks, for the late-game crypt.",
+      "tokens": { "flame-rate": 120, "flame-color": "#9ee7ff", "flame-color-end": "#3a2bff", "flame-speed": 140,
+        "embers-rate": 30, "embers-shape": "streak", "embers-speed": 260, "embers-spread": 40, "embers-gravity": 80, "embers-color": "#e0f7ff", "embers-color-end": "#5b5bf0",
+        "light": "#4fb2ff", "wall": "#1f2333" } }
+  ]
+}
+</script>
+
+<template data-template="room">
+  <div class="room" data-part="room">
+    <div class="bricks"></div>
+    <div class="floor"></div>
+    <div class="bracket" data-part="bracket"></div>
+    <div class="fx" data-part="smoke" data-block="particles" data-use="smoke" data-origin="0.5,0.9"></div>
+    <div class="fx" data-part="flame" data-block="particles" data-use="flame" data-origin="0.5,0.95"></div>
+    <div class="fx" data-part="embers" data-block="particles" data-use="embers" data-origin="0.5,0.9"></div>
+    <div class="cup"></div>
+    <p class="label" data-text="{flame-rate + embers-rate + smoke-rate} particles a second"></p>
+  </div>
+</template>
+
+<script src="../../kit/review-kit.js"></script>
+</body>
+</html>

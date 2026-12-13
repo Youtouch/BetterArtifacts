@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -66,6 +66,301 @@ const humanize = (k) => k.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpper
 const cssEsc = (v) => (window.CSS && CSS.escape ? CSS.escape(String(v)) : String(v).replace(/["\\\]]/g, '\\$&'));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const tryLS = (f) => { try { return f(); } catch { return null; } };
+
+/*<normalize>*/
+// Short token syntax, built-in token sets and safe expressions. tools/check.mjs runs this same code.
+//   "accent": "color"                       a color
+//   "gap": "px 0..40 =12 @Layout"           px from 0 to 40, default 12, in the Layout group
+//   "fade": "ms 0..800/10 =250 :Fade time"  a number in ms (step 10), with a label
+//   "mode": "slide|fade|pop =fade"          a choice
+//   "labels": "bool =true", "title": "text =Play"
+//   "spark": "particles @Sparks"            expands to spark-rate, spark-speed, ... (see BLOCK_TOKENS)
+const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', '%': '%', hz: 'Hz', x: '×', db: 'dB' };
+const TYPE_WORDS = ['color', 'bool', 'text', 'number', 'select'];
+const BLOCK_TOKENS = {
+  particles: {
+    rate: '0..400 =40 :Per second', burst: '0..400 =0 :Burst at start', life: 's 0.05..5/0.05 =1.2 :Lifetime',
+    speed: 'px 0..1200 =180', spread: 'deg 0..360 =40', angle: 'deg -180..180 =-90 :Direction', gravity: 'px -1500..1500/10 =200',
+    drag: '0..8/0.1 =0.8', jitter: 'px 0..300 =12 :Emitter size', size: 'px 0..200/0.5 =8 :Start size', 'size-end': 'px 0..200/0.5 =1 :End size',
+    color: 'color =#ffd166 :Start color', 'color-end': 'color =#ef476f :End color', fade: '0..1/0.05 =1 :Fade out',
+    shape: 'dot|square|streak|spark =dot', glow: 'bool =true :Additive glow',
+    start: 's 0..10/0.05 =0 :Starts at', 'emit-for': 's 0..10/0.05 =0 :Emits for (0 = always)',
+  },
+  motion: {
+    duration: 's 0.05..2/0.01 =0.35', delay: 's 0..2/0.01 =0.1', stagger: 's 0..0.4/0.01 =0.05 :Stagger',
+    ease: 'linear|ease-out|ease-in-out|back-out|elastic-out|bounce-out|snap =ease-out', from: 'up|down|left|right|scale|fade =up',
+    distance: 'px 0..800 =60', fade: 'bool =true :Fade in',
+  },
+  sfx: {
+    wave: 'square|sine|triangle|saw|noise =square', pitch: 'hz 40..3000/10 =660', 'pitch-end': 'hz 40..3000/10 =990 :Pitch at end',
+    attack: 'ms 0..300 =5', decay: 'ms 10..2000/10 =160', filter: 'hz 200..12000/100 =8000 :Brightness',
+    volume: '0..1/0.05 =0.5', at: 's -1..10/0.01 =-1 :Plays at (-1: on click only)',
+  },
+};
+const hum = (k) => k.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+function parseSpec(spec) {
+  if (spec && typeof spec === 'object') return { ...spec };
+  let s = String(spec ?? '').trim(), label = '';
+  const li = s.startsWith(':') ? 0 : s.indexOf(' :');
+  if (li >= 0) { label = s.slice(li + (s.startsWith(':') ? 1 : 2)).trim(); s = s.slice(0, li).trim(); }
+  const d = {}; let def;
+  for (const w of s.split(/\s+/).filter(Boolean)) {
+    const lw = w.toLowerCase();
+    if (w.startsWith('@')) d.group = w.slice(1).replace(/_/g, ' ');
+    else if (w.startsWith('=')) def = w.slice(1);
+    else if (/^-?[\d.]+\.\.-?[\d.]+(\/[\d.]+)?$/.test(w)) {
+      const [range, step] = w.split('/'); const [a, b] = range.split('..');
+      d.min = +a; d.max = +b; if (step) d.step = +step;
+    } else if (w.includes('|')) { d.type = 'select'; d.options = w.split('|'); }
+    else if (TYPE_WORDS.includes(lw)) d.type = lw;
+    else if (lw in UNIT_WORDS) { d.type = lw === 'px' ? 'px' : 'number'; if (lw !== 'px') d.unit = UNIT_WORDS[lw]; }
+  }
+  if (label) d.label = label;
+  if (!d.type) d.type = d.min != null ? 'number' : /^#/.test(def || '') ? 'color' : /^(true|false)$/.test(def || '') ? 'bool' : 'text';
+  if (def !== undefined) d.default = d.type === 'number' || d.type === 'px' ? +def : d.type === 'bool' ? def === 'true' : def.replace(/_/g, ' ');
+  if (d.type === 'select' && d.default === undefined) d.default = d.options[0];
+  if ((d.type === 'number' || d.type === 'px') && d.default === undefined) d.default = d.min ?? 0;
+  if ((d.type === 'number' || d.type === 'px') && d.step == null && d.min != null) {
+    const span = d.max - d.min; d.step = span <= 2 ? 0.01 : span <= 20 ? 0.1 : 1;
+  }
+  return d;
+}
+// Returns { tokens: {name: def}, uses: {prefix: block} }.
+function normalizeTokens(raw) {
+  const out = {}, uses = {};
+  for (const [k, spec] of Object.entries(raw || {})) {
+    const first = typeof spec === 'string' ? spec.trim().split(/\s+/)[0] : spec && spec.block;
+    if (first && BLOCK_TOKENS[first]) {
+      const extra = typeof spec === 'string' ? parseSpec(spec.trim().slice(first.length)) : {};
+      const group = (typeof spec === 'object' && spec.group) || extra.group || hum(k), defaults = (typeof spec === 'object' && spec.defaults) || {};
+      uses[k] = first;
+      for (const [sub, sspec] of Object.entries(BLOCK_TOKENS[first])) {
+        const d = parseSpec(sspec);
+        d.group = group; d.label = d.label || hum(sub);
+        if (sub in defaults) d.default = defaults[sub];
+        out[`${k}-${sub}`] = d;
+      }
+    } else out[k] = parseSpec(spec);
+  }
+  return { tokens: out, uses };
+}
+// Expressions in templates and tables: token names (with their dashes), row fields, numbers, + - * / % ( ) ? : < > = ! & |,
+// and min max round floor ceil abs sqrt pow clamp lerp. Anything else is refused.
+const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil, abs: Math.abs, sqrt: Math.sqrt, pow: Math.pow,
+  clamp: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => a + (b - a) * t, fixed: (v, n) => Number(v).toFixed(n ?? 1) };
+const exprCache = new Map();
+function compileExpr(src, names) {
+  const key = src + '\u0000' + names.join(',');
+  if (exprCache.has(key)) return exprCache.get(key);
+  let js = String(src);
+  const vars = [];
+  // longest names first so "fire-rate" wins over "fire"
+  for (const n of [...names].sort((a, b) => b.length - a.length)) {
+    const re = new RegExp(`(?<![\\w$-])${n.replace(/[-]/g, '\\-')}(?![\\w$-])`, 'g');
+    if (re.test(js)) { vars.push(n); js = js.replace(re, `$v[${JSON.stringify(n)}]`); }
+  }
+  const bare = js.replace(/\$v\["[^"]*"\]/g, '').replace(/"[^"]*"|'[^']*'/g, '');
+  const idents = bare.match(/[A-Za-z_][\w]*/g) || [];
+  let fn;
+  if (/[;{}\[\]`\\]|=>|\bnew\b|(^|[^=!<>])=($|[^=])/.test(bare) || idents.some((w) => !(w in EXPR_FNS) && w !== 'true' && w !== 'false')) fn = () => NaN;
+  else try { fn = new Function('$v', '$f', `with ($f) { return (${js}); }`).bind(null); } catch { fn = () => NaN; }
+  const run = (env) => { try { return fn(env, EXPR_FNS); } catch { return NaN; } };
+  exprCache.set(key, run);
+  return run;
+}
+const evalExpr = (src, env) => compileExpr(src, Object.keys(env))(env);
+// "HP {hp} of {max-hp}" → text with each {expression} filled in
+const fillText = (tpl, env, fmt = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100)) : String(v))) =>
+  String(tpl).replace(/\{([^{}]+)\}/g, (_, e) => fmt(evalExpr(e, env)));
+/*</normalize>*/
+
+/* ---------- built-in blocks: canvas particles, motion timing, easing curves, synth sounds, balance tables ---------- */
+// A block is a mount that ships with the kit: <div data-block="particles" data-use="spark"></div> reads spark-rate, spark-speed...
+const EASE = {
+  linear: (p) => p,
+  'ease-out': (p) => 1 - (1 - p) ** 3,
+  'ease-in-out': (p) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2),
+  'back-out': (p) => 1 + 2.70158 * (p - 1) ** 3 + 1.70158 * (p - 1) ** 2,
+  'elastic-out': (p) => (p === 0 || p === 1 ? p : 2 ** (-10 * p) * Math.sin((p * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1),
+  'bounce-out': (p) => { const n = 7.5625, d = 2.75; if (p < 1 / d) return n * p * p; if (p < 2 / d) return n * (p -= 1.5 / d) * p + 0.75; if (p < 2.5 / d) return n * (p -= 2.25 / d) * p + 0.9375; return n * (p -= 2.625 / d) * p + 0.984375; },
+  snap: (p) => (p === 1 ? 1 : 1 - 2 ** (-10 * p)),
+};
+const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+const hexRgb = (h) => { const n = parseInt(String(h).slice(1, 7), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; };
+const blockTok = (el, t) => { const p = el.dataset.use || el.dataset.block; return (k) => t[`${p}-${k}`]; };
+const BLOCKS = {
+  // Particles: deterministic, so every option shows the same moment and scrubbing works.
+  particles(el, tokens, ctx) {
+    let t = tokens, raf = 0;
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    const cv = document.createElement('canvas');
+    cv.className = 'rk-block-canvas';
+    el.append(cv);
+    const g = cv.getContext('2d');
+    const [ox, oy] = (el.dataset.origin || '0.5,0.5').split(',').map(Number);
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      if (!g) return;
+      const w = el.clientWidth || 300, h = el.clientHeight || 300;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      g.clearRect(0, 0, w, h);
+      const T = blockTok(el, t), time = ctx.time();
+      const life = Math.max(0.05, +T('life')), rate = +T('rate'), burst = Math.round(+T('burst')), k = +T('drag'), grav = +T('gravity');
+      const c0 = hexRgb(T('color')), c1 = hexRgb(T('color-end')), shape = T('shape');
+      g.globalCompositeOperation = T('glow') ? 'lighter' : 'source-over';
+      const draw = (i, age) => {
+        if (age < 0 || age > life) return;
+        const a = (+T('angle') + (rnd(i, 1) - 0.5) * +T('spread')) * Math.PI / 180, v = +T('speed') * (0.6 + 0.8 * rnd(i, 2));
+        const vx = Math.cos(a) * v, vy = Math.sin(a) * v, j = +T('jitter') * Math.sqrt(rnd(i, 3)), ja = rnd(i, 4) * Math.PI * 2;
+        const e = k > 0 ? (1 - Math.exp(-k * age)) / k : age;
+        const x = ox * w + Math.cos(ja) * j + vx * e, y = oy * h + Math.sin(ja) * j + vy * e + grav * (k > 0 ? (age - e) / k : 0.5 * age * age);
+        const p = age / life, sz = Math.max(0, +T('size') + (+T('size-end') - +T('size')) * p);
+        const col = c0.map((c, n) => Math.round(c + (c1[n] - c) * p));
+        g.globalAlpha = Math.max(0, 1 - +T('fade') * p);
+        g.fillStyle = g.strokeStyle = `rgb(${col})`;
+        if (shape === 'square') g.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+        else if (shape === 'streak') {
+          const sp = k > 0 ? Math.exp(-k * age) : 1, gx = vx * sp, gy = vy * sp + grav * (k > 0 ? (1 - sp) / k : age), len = Math.hypot(gx, gy) || 1;
+          g.lineWidth = Math.max(0.5, sz / 3); g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x - (gx / len) * sz * 3, y - (gy / len) * sz * 3); g.stroke();
+        } else if (shape === 'spark') {
+          g.beginPath(); g.moveTo(x, y - sz); g.lineTo(x + sz * 0.3, y); g.lineTo(x, y + sz); g.lineTo(x - sz * 0.3, y); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(x - sz, y); g.lineTo(x, y + sz * 0.3); g.lineTo(x + sz, y); g.lineTo(x, y - sz * 0.3); g.closePath(); g.fill();
+        } else { g.beginPath(); g.arc(x, y, sz / 2, 0, Math.PI * 2); g.fill(); }
+      };
+      const start = +T('start'), dur = +T('emit-for');
+      if (rate > 0) { // a stream; one that starts at 0 and never stops is already running when the loop begins
+        const from = start > 0 || dur > 0 ? Math.ceil(start * rate) : -Infinity, to = dur > 0 ? Math.floor((start + dur) * rate) : Infinity;
+        const i1 = Math.min(to, Math.floor(time * rate)), i0 = Math.max(from, i1 - 4000, Math.floor((time - life) * rate));
+        for (let i = i0; i <= i1; i++) draw(i, time - i / rate);
+      }
+      for (let i = 0; i < Math.min(burst, 2000); i++) draw(100000 + i, time - start);
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    };
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; }, destroy() { cancelAnimationFrame(raf); cv.remove(); } };
+  },
+  // Motion: children with data-motion (or all children) enter on the shared clock with the chosen easing.
+  motion(el, tokens, ctx) {
+    let t = tokens, raf = 0;
+    const items = () => { const m = [...el.querySelectorAll('[data-motion]')]; return m.length ? m : [...el.children]; };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const T = blockTok(el, t), time = ctx.time(), ease = EASE[T('ease')] || EASE.linear, dist = +T('distance');
+      items().forEach((it, i) => {
+        const p = Math.min(1, Math.max(0, (time - +T('delay') - i * +T('stagger')) / Math.max(0.01, +T('duration')))), e = ease(p), r = 1 - e;
+        const from = T('from');
+        it.style.transform = from === 'left' ? `translateX(${-r * dist}px)` : from === 'right' ? `translateX(${r * dist}px)`
+          : from === 'up' ? `translateY(${r * dist}px)` : from === 'down' ? `translateY(${-r * dist}px)` : from === 'scale' ? `scale(${1 - r * Math.min(0.95, dist / 200)})` : '';
+        it.style.opacity = T('fade') || from === 'fade' ? String(Math.min(1, Math.max(0, p < 1 ? Math.min(1, p * 1.6) : 1))) : '';
+      });
+    };
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; }, destroy() { cancelAnimationFrame(raf); for (const it of items()) { it.style.transform = ''; it.style.opacity = ''; } } };
+  },
+  // Curve: draws the easing of a motion set (data-use) and a dot riding it on the clock.
+  curve(el, tokens, ctx) {
+    let t = tokens, raf = 0;
+    el.innerHTML = '<svg class="rk-curve" viewBox="-6 -26 112 132" preserveAspectRatio="xMidYMid meet"><rect x="0" y="0" width="100" height="80"/><path class="rk-cpath"/><line class="rk-cnow" y1="-20" y2="100"/><circle r="3.5"/><text x="0" y="98"></text></svg>';
+    const path = el.querySelector('.rk-cpath'), dot = el.querySelector('circle'), now = el.querySelector('.rk-cnow'), label = el.querySelector('text');
+    let key = '';
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const T = blockTok(el, t), ease = EASE[T('ease')] || EASE.linear, dur = Math.max(0.01, +T('duration'));
+      if (key !== T('ease')) {
+        key = T('ease');
+        path.setAttribute('d', Array.from({ length: 61 }, (_, i) => `${i ? 'L' : 'M'}${(i / 60) * 100} ${80 - ease(i / 60) * 80}`).join(''));
+        label.textContent = `${T('ease')} · ${Math.round(dur * 1000)} ms`;
+      }
+      const p = Math.min(1, Math.max(0, (ctx.time() - +T('delay')) / dur));
+      dot.setAttribute('cx', p * 100); dot.setAttribute('cy', 80 - ease(p) * 80);
+      now.setAttribute('x1', p * 100); now.setAttribute('x2', p * 100);
+      label.textContent = `${T('ease')} · ${Math.round(dur * 1000)} ms`;
+    };
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; key = ''; }, destroy() { cancelAnimationFrame(raf); } };
+  },
+  // Sfx: a small synth sound that plays when the clock passes its time, on the option in focus. A button auditions it.
+  sfx(el, tokens, ctx) {
+    let t = tokens, raf = 0, prev = ctx.time();
+    const name = el.dataset.label || hum(el.dataset.use || 'sound');
+    el.innerHTML = `<button class="rk-sfx" data-control="play" type="button"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path/></svg><b></b><small></small></button>`;
+    const btn = el.querySelector('button'), path = el.querySelector('path');
+    const draw = () => {
+      const T = blockTok(el, t), atk = +T('attack') / 1000, dec = +T('decay') / 1000, tot = atk + dec || 1;
+      const x1 = (atk / tot) * 100, wave = T('wave');
+      let d = `M0 40 L${x1} ${40 - 36 * T('volume')}`;
+      for (let i = 1; i <= 20; i++) d += ` L${x1 + ((100 - x1) * i) / 20} ${40 - 36 * T('volume') * Math.exp((-4 * i) / 20)}`;
+      path.setAttribute('d', d);
+      btn.querySelector('b').textContent = name;
+      btn.querySelector('small').textContent = `${wave} ${Math.round(T('pitch'))}→${Math.round(T('pitch-end'))} Hz · ${Math.round(tot * 1000)} ms`;
+    };
+    let last = -1e9;
+    const play = () => {
+      const ac = RK.audio(), nowMs = performance.now();
+      if (nowMs - last < 120) return;
+      last = nowMs;
+      if (!ac || ac.state === 'closed') return;
+      if (ac.state === 'suspended') ac.resume?.().catch(() => {});
+      const T = blockTok(el, t), now = ac.currentTime + 0.01, atk = Math.max(0.001, +T('attack') / 1000), dec = Math.max(0.01, +T('decay') / 1000);
+      const gain = ac.createGain(), filt = ac.createBiquadFilter();
+      filt.type = 'lowpass'; filt.frequency.value = +T('filter');
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.4 * +T('volume')), now + atk);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + atk + dec);
+      filt.connect(gain); gain.connect(ac.destination);
+      let src;
+      if (T('wave') === 'noise') {
+        const len = Math.ceil(ac.sampleRate * (atk + dec)), buf = ac.createBuffer(1, len, ac.sampleRate), data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = rnd(i, 7) * 2 - 1;
+        src = ac.createBufferSource(); src.buffer = buf;
+        filt.frequency.setValueAtTime(+T('pitch') * 4, now); filt.frequency.exponentialRampToValueAtTime(Math.max(40, +T('pitch-end') * 4), now + atk + dec);
+      } else {
+        src = ac.createOscillator(); src.type = T('wave') === 'saw' ? 'sawtooth' : T('wave');
+        src.frequency.setValueAtTime(+T('pitch'), now); src.frequency.exponentialRampToValueAtTime(Math.max(20, +T('pitch-end')), now + atk + dec);
+      }
+      src.connect(filt); src.start(now); src.stop(now + atk + dec + 0.05);
+      el.classList.add('rk-on'); setTimeout(() => el.classList.remove('rk-on'), (atk + dec) * 1000);
+    };
+    btn.addEventListener('click', (e) => { e.stopPropagation(); ctx.focus?.(); play(); });
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const time = ctx.time(), at = +blockTok(el, t)('at');
+      if (at >= 0 && ctx.sound() && ((prev < at && time >= at) || (time < prev && at <= time))) play();
+      prev = time;
+    };
+    draw();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; draw(); if (ctx.active() && !ctx.playing) play(); }, destroy() { cancelAnimationFrame(raf); }, audition: play };
+  },
+  // Table: rows and computed columns from config data, with bars and the change against the baseline.
+  table(el, tokens, ctx) {
+    const spec = cfg.data?.[el.dataset.table];
+    if (!spec) { el.textContent = `No data "${el.dataset.table}" in config`; return {}; }
+    const cols = spec.columns || Object.keys(spec.rows?.[0] || {}).map((key) => ({ key }));
+    const compute = (tk) => (spec.rows || []).map((row) => {
+      const env = { ...tk }, out = {};
+      // a cell written "=rifle-dmg * 2" is worked out from the tokens, so a row can follow the sliders
+      for (const [k, v] of Object.entries(row)) env[k] = typeof v === 'string' && v.startsWith('=') ? evalExpr(v.slice(1), tk) : v;
+      for (const c of cols) { out[c.key] = c.expr ? evalExpr(c.expr, env) : env[c.key]; env[c.key] = out[c.key]; }
+      return out;
+    });
+    const fmt = (v, f) => (typeof v !== 'number' || !Number.isFinite(v) ? String(v ?? '') : f === '%' ? Math.round(v * 100) + '%' : f ? v.toFixed(+f) : String(Math.round(v * 100) / 100));
+    const render = (tk) => {
+      const rows = compute(tk), base = ctx.option === ctx.baseline().id ? null : compute(ctx.baseline().tokens);
+      const max = {};
+      for (const c of cols) if (c.bar) max[c.key] = c.max || Math.max(1e-9, ...rows.map((r) => +r[c.key] || 0), ...(base || []).map((r) => +r[c.key] || 0));
+      el.innerHTML = `<table class="rk-table"><thead><tr>${cols.map((c) => `<th>${esc(c.label || hum(c.key))}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr>${cols.map((c) => {
+        const v = r[c.key], b = base?.[i]?.[c.key], delta = typeof v === 'number' && typeof b === 'number' && Math.abs(v - b) > 1e-9 ? v - b : 0;
+        const bar = c.bar ? `<i class="rk-bar" style="width:${Math.max(0, Math.min(100, ((+v || 0) / max[c.key]) * 100))}%"></i>${b != null && delta ? `<i class="rk-bar0" style="left:${Math.max(0, Math.min(100, ((+b || 0) / max[c.key]) * 100))}%"></i>` : ''}` : '';
+        const d = delta ? `<small class="${(delta > 0) === !c.lowerIsBetter ? 'rk-up' : 'rk-down'}">${delta > 0 ? '▲' : '▼'}${fmt(Math.abs(delta), c.fmt)}</small>` : '';
+        return `<td${c.bar ? ' class="rk-barcell"' : typeof v === 'number' ? ' class="rk-num"' : ''}>${bar}<span>${esc(fmt(v, c.fmt))}</span>${d}</td>`;
+      }).join('')}</tr>`).join('')}</tbody></table>`;
+    };
+    render(tokens);
+    return { update: render };
+  },
+};
+
 const ICONS = {
   look: 'M5 3l13 8-6 1.5L9.5 19z',
   move: 'M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5',
@@ -170,6 +465,8 @@ function boot() {
     changes: Array.isArray(o.changes) ? o.changes.map(String) : [], isNew: !!o.new,
   }));
   for (const o of S.opts) if (o.was && !Object.keys(o.was).length) o.was = null;
+  S.screens = screensOf(); S.screenHist = [];
+  S.screen = S.screens[0] || '';
   S.cur = S.opts[Math.min(1, S.opts.length - 1)].id;
   S.cmp = S.opts[0].id;
   S.view = ['single', 'side', 'wipe', 'grid'].includes(cfg.view) ? cfg.view : S.opts.length <= 4 && !narrow() ? 'grid' : 'single';
@@ -201,13 +498,24 @@ function loadConfig() {
   c.round = c.round || 1;
   c.title = c.title || document.title || 'Review';
   c.stage = Object.assign({ width: 1920, height: 1080 }, c.stage);
-  c.tokens = c.tokens || {};
+  const nt = normalizeTokens(c.tokens || {});
+  c.tokens = nt.tokens; c.uses = nt.uses;
   for (const [k, d] of Object.entries(c.tokens)) {
     d.type = d.type || (/^#/.test(d.default) ? 'color' : typeof d.default === 'number' ? 'number' : 'text');
     d.label = d.label || humanize(k);
     d.group = d.group || ({ color: 'Colors', px: 'Sizes', number: 'Values' }[d.type] || 'Other');
   }
   if (!Array.isArray(c.options) || !c.options.length) throw new Error('rk-config needs an options array');
+  // Options inherit: each starts from the option named in "extends", else from the first option, and lists only what differs.
+  const resolved = {};
+  c.options.forEach((o, i) => {
+    const from = o.extends != null ? resolved[String(o.extends)] : i ? resolved[String(c.options[0].id)] : null;
+    o.tokens = { ...(from || {}), ...(o.tokens || {}) };
+    resolved[String(o.id)] = o.tokens;
+  });
+  // One template can serve every option: an option with no template of its own uses the first one on the page.
+  const first = document.querySelector('template[data-template]');
+  for (const o of c.options) if (!o.template && !o.media && !findTemplate(String(o.id)) && first) o.template = c.template || first.dataset.template;
   return c;
 }
 
@@ -297,6 +605,7 @@ function buildShell() {
       <input type="file" accept="image/*,video/*" hidden class="rk-file">
     </div>
     <main class="rk-main">
+      <nav class="rk-screens" hidden></nav>
       <div class="rk-stages"></div>
       <div class="rk-transport rk-media" hidden>
         <div class="rk-seg">
@@ -341,7 +650,7 @@ function buildShell() {
     pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
     scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help', root),
-    coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root),
+    coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
   });
   els.title.textContent = cfg.title;
   els.q.textContent = cfg.question || '';
@@ -371,6 +680,7 @@ function buildShell() {
 
 function renderAll() {
   renderTop();
+  renderScreens();
   renderTools();
   renderStages();
   renderPanel();
@@ -504,9 +814,9 @@ function buildStage(o, measuring) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     st.append(svg);
     bindStage(st, o);
-    for (const m of $$('[data-mount]', sc)) {
-      const fn = mounts[m.dataset.mount];
-      if (!fn) { m.textContent = `No mount "${m.dataset.mount}"`; continue; }
+    for (const m of $$('[data-mount],[data-block]', sc)) {
+      const name = m.dataset.mount || m.dataset.block, fn = m.dataset.mount ? mounts[name] : BLOCKS[name];
+      if (!fn) { m.textContent = `No ${m.dataset.mount ? 'mount' : 'block'} "${name}"`; continue; }
       try {
         const ctx = {
           option: o.id, label: o.label, stage: { width: W, height: H }, loopLength: loopLen(),
@@ -524,6 +834,8 @@ function buildStage(o, measuring) {
           resumed: S.resume && S.resume.opt === o.id ? S.resume.state : undefined,
           takeKeys: (on) => { S.keysTaken = on ? o.id : null; },
           get coarse() { return coarse(); },
+          baseline: () => baseline(), // the option every other one is compared with: { id, label, tokens }
+          screen: () => S.screen,
         };
         const inst = fn(m, { ...o.tokens }, ctx) || {};
         live.push({ opt: o.id, inst, el: m });
@@ -536,6 +848,38 @@ function buildStage(o, measuring) {
 function findTemplate(id) {
   return document.querySelector(`template[data-template="${cssEsc(String(id))}"]`)
     || document.querySelector(`template[data-option="${cssEsc(String(id))}"]`);
+}
+
+/* ---------- screens: one template can hold a whole flow (menu, settings, pause), shown one screen at a time ---------- */
+function screensOf() {
+  const seen = [];
+  for (const t of $$('template')) for (const el of t.content.querySelectorAll('[data-screen]')) if (!seen.includes(el.dataset.screen)) seen.push(el.dataset.screen);
+  return seen;
+}
+function showScreen(sc) {
+  for (const el of $$('[data-screen]', sc)) el.classList.toggle('rk-off', el.dataset.screen !== S.screen);
+  for (const el of $$('[data-go]', sc)) el.classList.toggle('rk-here', el.dataset.go === S.screen);
+}
+function goScreen(name) {
+  if (name === 'back') name = S.screenHist.pop() || S.screens[0];
+  else if (name !== S.screen) S.screenHist.push(S.screen);
+  if (!S.screens.includes(name)) return;
+  S.screen = name;
+  $$('.rk-screen', els.stages).forEach(showScreen);
+  if (cfg.loop) { seek(0); if (!S.playing) setPlaying(true); }
+  renderScreens();
+  $$('.rk-stage', els.stages).forEach((st) => drawMarks(st));
+}
+// UI sounds: data-sfx="confirm" plays the sfx block that uses "confirm" on click, data-sfx-hover="hover" on pointer over.
+function playSfx(el, name) {
+  const optId = el.closest('.rk-screen')?.dataset.option;
+  const l = live.find((x) => x.opt === optId && x.el.dataset.block === 'sfx' && x.el.dataset.use === name);
+  if (l && !S.muted) l.inst.audition?.();
+}
+function renderScreens() {
+  if (!els.screens) return;
+  els.screens.hidden = S.screens.length < 2;
+  els.screens.innerHTML = `<span>Screen</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join('');
 }
 
 function mediaEl(m, measuring) {
@@ -551,11 +895,21 @@ function tokenCss(d, v) {
   if (d.type === 'px') return v + 'px';
   if (d.type === 'bool') return v ? '1' : '0';
   if (d.type === 'text') return JSON.stringify(String(v));
+  if (d.unit && /^(ms|s|deg|%)$/.test(d.unit)) return v + d.unit; // so var(--fade) works in transition-duration, rotate()...
   return String(v);
 }
 function applyTokens(sc, o) {
   for (const [k, d] of tokDefs()) sc.style.setProperty('--' + k, tokenCss(d, o.tokens[k]));
   for (const [k, d] of tokDefs()) if (d.type === 'bool') sc.classList.toggle('is-' + k, !!o.tokens[k]);
+  // bindings with no script: data-text="HP {hp} of {max-hp}", data-show="labels && size > 12", data-style="width: {hp / max-hp * 100}%"
+  const env = o.tokens;
+  for (const el of $$('[data-text]', sc)) el.textContent = fillText(el.dataset.text, env);
+  for (const el of $$('[data-show]', sc)) el.classList.toggle('rk-off', !evalExpr(el.dataset.show, env));
+  for (const el of $$('[data-style]', sc)) for (const decl of el.dataset.style.split(';')) {
+    const i = decl.indexOf(':');
+    if (i > 0) el.style.setProperty(decl.slice(0, i).trim(), fillText(decl.slice(i + 1).trim(), env));
+  }
+  showScreen(sc);
   // media bindings: data-rk-rate / data-rk-volume name a number token
   for (const el of $$('video,audio', sc)) {
     const rate = el.dataset.rkRate || o.media?.rate, vol = el.dataset.rkVolume || o.media?.volume;
@@ -958,6 +1312,10 @@ function bindHold() {
   addEventListener('pointerup', release);
   addEventListener('pointercancel', release);
   els.stages.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold],[data-holdwas]')) e.preventDefault(); });
+  els.stages.addEventListener('pointerover', (e) => {
+    const h = S.tool === 'look' && e.pointerType !== 'touch' && e.target.closest('.rk-screen [data-sfx-hover]');
+    if (h && !h.contains(e.relatedTarget)) playSfx(h, h.dataset.sfxHover);
+  });
 }
 
 function hoverPart(st, p) {
@@ -971,6 +1329,7 @@ function addMark(o, st, m, e) {
   for (const k of ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2']) if (m[k] != null) m[k] = Math.round(m[k]);
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
   if (S.check) m.check = S.check;
+  if (S.screens.length > 1) m.screen = S.screen;
   S.marks.push(m);
   drawMarks(st);
   renderPanel();
@@ -1028,7 +1387,7 @@ function drawMarks(st, temp) {
       if (sel || hov) out += `<text class="rk-plabel" x="${p.x}" y="${p.y - 6 * k}" font-size="${12 * k}">${esc(p.label || p.name)}</text>`;
     }
   }
-  if (S.showMarks) for (const m of S.marks) if (m.opt === optId) out += markSvg(m, k, markNo(m));
+  if (S.showMarks) for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen)) out += markSvg(m, k, markNo(m));
   if (temp) out += markSvg({ ...tempMark(temp), color: S.color }, k, 0);
   svg.innerHTML = out;
 }
@@ -1375,7 +1734,7 @@ function tokenRow(o, k, d) {
       + `<button class="rk-dropper${picking === k ? ' rk-on' : ''}" data-pickcolor="${esc(k)}" title="Take this color from the picture" aria-label="Take ${esc(d.label)} from the picture">${ico('dropper')}</button>`;
   } else if (d.type === 'px' || d.type === 'number') {
     const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
-    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}">`;
+    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}">${d.unit ? `<small class="rk-unit">${esc(d.unit)}</small>` : ''}`;
   } else if (d.type === 'select') {
     ctl = `<select data-k="${esc(k)}">${(d.options || []).map((x) => { const val = typeof x === 'object' ? x.value : x, lab = typeof x === 'object' ? x.label : x; return `<option value="${esc(val)}" ${same(val, v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`;
   } else if (d.type === 'bool') {
@@ -1522,6 +1881,12 @@ function setCheck(c) {
 function onClick(e) {
   const fh = e.target.closest('.rk-fhead');
   if (fh && !e.target.closest('button')) return selectOpt(fh.parentElement.dataset.opt);
+  const snd = S.tool === 'look' && e.target.closest('.rk-screen [data-sfx]');
+  if (snd) playSfx(snd, snd.dataset.sfx);
+  const go = S.tool === 'look' && e.target.closest('.rk-screen [data-go]');
+  if (go) { e.preventDefault(); return goScreen(go.dataset.go); }
+  const sp = e.target.closest('[data-screenpick]');
+  if (sp) return goScreen(sp.dataset.screenpick);
   if (e.target.closest('[data-control]')) return; // buttons that belong to a playable option
   const gv = S.view === 'grid' && S.tool === 'look' && e.target.closest('.rk-vp');
   if (gv) {
@@ -1886,6 +2251,7 @@ function markMeaning(m, parts) {
   const mo = m.t != null ? momentOf(m.t) : '';
   if (mo) out.moment = mo;
   if (m.check) out.seenAs = checkName(m.check);
+  if (m.screen) out.screen = m.screen;
   return out;
 }
 function inBox(p, x, y, w, h, ellipse) {
@@ -1965,7 +2331,7 @@ function digest(doc) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow' }[m.kind] || m.kind;
       const on = m.on.length ? `[${m.on.join(', ')}]` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}`);
     }
   }
   if (L.length <= 2) L.push('(no feedback yet)');
@@ -2012,6 +2378,36 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-changes{margin:6px 0;padding-left:18px;display:grid;gap:4px}
 .rk-changes li{line-height:1.4}
 .rk-since{border-left:3px solid var(--rk-acc);padding-left:10px}
+.rk-off{display:none!important}
+.rk-screens{display:flex;gap:4px;align-items:center;padding:6px 10px;overflow-x:auto;border-bottom:1px solid var(--rk-line);background:var(--rk-panel);font-size:13px}
+.rk-screens[hidden]{display:none}
+.rk-screens span{color:var(--rk-mute);margin-right:4px}
+.rk-screens button{border:1px solid var(--rk-line);background:none;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;white-space:nowrap}
+.rk-screens button[aria-pressed=true]{background:var(--rk-acc);border-color:var(--rk-acc);color:var(--rk-acc-ink)}
+.rk-screen [data-go]{cursor:pointer}
+.rk-unit{color:var(--rk-mute);font-size:11px;min-width:18px}
+.rk-block-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rk-curve{width:100%;height:100%;overflow:visible;font:9px system-ui,sans-serif}
+.rk-curve rect{fill:none;stroke:currentColor;opacity:.25}
+.rk-curve .rk-cpath{fill:none;stroke:currentColor;stroke-width:2}
+.rk-curve .rk-cnow{stroke:currentColor;opacity:.3;stroke-dasharray:2 2}
+.rk-curve circle{fill:currentColor}
+.rk-curve text{fill:currentColor;opacity:.8}
+.rk-sfx{all:unset;box-sizing:border-box;display:grid;grid-template-rows:1fr auto auto;width:100%;height:100%;padding:10px;border-radius:12px;border:1px solid currentColor;cursor:pointer;gap:2px;transition:background .1s}
+.rk-sfx svg{width:100%;height:100%;min-height:24px}
+.rk-sfx path{fill:none;stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}
+.rk-sfx small{opacity:.7}
+[data-block=sfx].rk-on .rk-sfx{background:color-mix(in srgb,currentColor 18%,transparent)}
+.rk-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.rk-table th{text-align:left;font-weight:600;opacity:.75;padding:6px 10px;border-bottom:1px solid currentColor}
+.rk-table td{padding:6px 10px;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.rk-table .rk-num,.rk-table .rk-barcell{text-align:right}
+.rk-table .rk-barcell{position:relative;min-width:120px}
+.rk-table .rk-bar{position:absolute;left:0;top:20%;bottom:20%;background:currentColor;opacity:.18;border-radius:3px}
+.rk-table .rk-bar0{position:absolute;top:10%;bottom:10%;width:2px;background:currentColor;opacity:.6}
+.rk-table td span{position:relative}
+.rk-table small{position:relative;margin-left:6px;font-size:.8em}
+.rk-table .rk-up{color:#3fb37f}.rk-table .rk-down{color:#e5534b}
 .rk-menu{position:fixed;z-index:60;min-width:240px;max-width:min(320px,calc(100vw - 16px));background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;padding:6px;box-shadow:0 12px 40px #0006;display:grid;gap:2px}
 .rk-menu p{margin:4px 8px 6px;font-size:12px;color:var(--rk-mute)}
 .rk-menu button{all:unset;cursor:pointer;padding:9px 10px;border-radius:8px;font-size:13px;line-height:1.3}

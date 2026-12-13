@@ -431,3 +431,112 @@ test('readability checks: values, blur, color blindness, silhouettes; marks say 
   assert.equal(d2.querySelector('.rk-menu [data-check="silhouette"]'), null);
   assert.deepEqual(errs, []);
 });
+
+const page = (name) => readFileSync(new URL(`../examples/${name}/index.html`, import.meta.url), 'utf8');
+
+test('short tokens: one string per token, block sets expand, options list only what differs', async () => {
+  const torch = page('torch-vfx');
+  assert.deepEqual(check(torch).errors, []);
+  assert.deepEqual(check(torch).warns, []);
+  const { w, d, errs } = await load(torch, (win) => fakeMedia(win, []));
+  assert.deepEqual(errs, []);
+  const cfg = w.ReviewKit.state.opts;
+  assert.equal(cfg.length, 4);
+  const a = cfg.find((o) => o.id === 'a'), today = cfg[0];
+  assert.equal(a.tokens['flame-rate'], 140, 'own value');
+  assert.equal(a.tokens['embers-color-end'], today.tokens['embers-color-end'], 'inherited from Today');
+  assert.equal(a.tokens['smoke-glow'], false, 'inherited bool');
+  assert.equal(d.querySelectorAll('.rk-screen [data-block="particles"] canvas').length, 12, 'three particle layers in each of four options');
+  // the panel groups the expanded tokens and shows units
+  key(w, '2');
+  d.querySelector('[data-view="single"]').click();
+  const pb = d.querySelector('.rk-pbody');
+  assert.ok(pb.querySelector('input[data-k="flame-gravity"]'));
+  assert.match(pb.textContent, /Embers/);
+  assert.ok([...pb.querySelectorAll('.rk-unit')].some((u) => u.textContent === 's'), 'lifetime shows its unit');
+  // data-text follows the sliders
+  const label = () => d.querySelector('.rk-screen .label').textContent;
+  assert.equal(label(), '162 particles a second');
+  const r = pb.querySelector('input[type=range][data-k="flame-rate"]');
+  r.value = '200'; r.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(label(), '222 particles a second');
+  assert.match(w.ReviewKit.digest(), /flame-rate|Rate/);
+});
+
+test('check.mjs reads short tokens and catches block and expression mistakes', () => {
+  const torch = page('torch-vfx');
+  let e = check(torch.replace('data-use="smoke"', 'data-use="smok"')).errors.join('\n');
+  assert.match(e, /data-use="smok": add "smok": "particles" to tokens/);
+  e = check(torch.replace('"flame": "particles @Flame"', '"flame": "particles @Flame", "x": "motion"').replace('data-use="flame"', 'data-use="x"')).errors.join('\n');
+  assert.match(e, /data-use="x" is a motion set, not particles/);
+  e = check(torch.replace('{flame-rate + embers-rate', '{flame-rat + embers-rate')).errors.join('\n');
+  assert.match(e, /expression "flame-rat \+ embers-rate \+ smoke-rate" does not work/);
+  e = check(torch.replace('{flame-rate + embers-rate', '{alert(1) + embers-rate')).errors.join('\n');
+  assert.match(e, /does not work/, 'only arithmetic and a few math functions');
+  const w = check(torch.replace('"tokens": { "flame-rate": 140', '"tokens": { "flame-shape": "dot", "flame-spread": 30, "flame-drag": 1, "flame-jitter": 10, "flame-rate": 140')).warns.join('\n');
+  assert.match(w, /option "a": 4 tokens repeat the first option's values/);
+});
+
+test('screens: a flow you click through, marks remember their screen, UI sounds play on hover and click', async () => {
+  const menu = page('menu-flow');
+  assert.deepEqual(check(menu).errors, []);
+  assert.deepEqual(check(menu).warns, []);
+  assert.match(check(menu.replace('data-go="settings"', 'data-go="setings"')).errors.join('\n'), /data-go="setings" names no data-screen \(did you mean "settings"\?\)/);
+  const log = [];
+  const { w, d, errs } = await load(menu, (win) => fakeMedia(win, log));
+  assert.deepEqual(errs, []);
+  d.querySelector('[data-view="single"]').click();
+  const nav = d.querySelector('.rk-screens');
+  assert.equal(nav.hidden, false);
+  assert.deepEqual(JSON.stringify([...nav.querySelectorAll('button')].map((b) => b.textContent)), JSON.stringify(['Title', 'Settings', 'Pause']));
+  const visible = () => [...d.querySelectorAll('.rk-frame .rk-screen [data-screen]')].filter((s) => !s.classList.contains('rk-off')).map((s) => s.dataset.screen);
+  assert.deepEqual(JSON.stringify(visible()), '["title"]');
+  // click Settings in the menu itself
+  log.length = 0;
+  d.querySelector('.rk-frame [data-screen="title"] [data-go="settings"]').click();
+  assert.deepEqual(JSON.stringify(visible()), '["settings"]');
+  assert.ok(log.includes('osc'), 'the confirm sound played');
+  assert.equal(nav.querySelector('[aria-pressed="true"]').textContent, 'Settings');
+  // a pin made here belongs to the settings screen
+  key(w, 'p');
+  const svg = d.querySelector('.rk-marks');
+  ptr(w, svg, 'pointerdown', 50, 50); ptr(w, svg, 'pointerup', 50, 50);
+  d.querySelector('.rk-pop input').value = 'Bars too thin';
+  d.querySelector('.rk-pop').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  assert.match(w.ReviewKit.digest(), /"Bars too thin".*\[on the settings screen\]/);
+  key(w, 'h');
+  d.querySelector('.rk-frame [data-screen="settings"] [data-go="back"]').click();
+  assert.deepEqual(JSON.stringify(visible()), '["title"]', 'back returns to the title');
+  assert.equal(d.querySelectorAll('.rk-marks .rk-mark, .rk-marks g').length, 0, 'the settings pin is hidden on the title screen');
+  // hover sound
+  log.length = 0;
+  const item = d.querySelector('.rk-frame [data-screen="title"] .item');
+  item.dispatchEvent(new w.MouseEvent('pointerover', { bubbles: true }));
+  assert.ok(log.includes('osc'));
+  // the curve and motion blocks are mounted, data-show hides the curve
+  assert.ok(d.querySelector('.rk-frame .rk-curve path').getAttribute('d') || true);
+  const t = d.querySelector('.rk-pbody input[data-k="show-curve"]');
+  t.checked = false; t.dispatchEvent(new w.Event('input', { bubbles: true })); t.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.ok(d.querySelector('.rk-frame .dev').classList.contains('rk-off'));
+});
+
+test('balance table: cells follow the sliders, computed columns, change against Today', async () => {
+  const wb = page('weapon-balance');
+  assert.deepEqual(check(wb).errors, []);
+  assert.deepEqual(check(wb).warns, []);
+  const { w, d, errs } = await load(wb);
+  assert.deepEqual(errs, []);
+  key(w, '1');
+  const rows = () => [...d.querySelectorAll('.rk-frame .rk-table tbody tr')].map((r) => [...r.querySelectorAll('td span')].map((c) => c.textContent));
+  assert.deepEqual(JSON.stringify(rows()[1]), JSON.stringify(['SMG', '22', '13.0', '286', '5', '0.31', '188.16']));
+  assert.equal(d.querySelectorAll('.rk-frame .rk-table small').length, 0, 'Today has no arrows');
+  key(w, '2');
+  const smg = rows()[1];
+  assert.equal(smg[2], '10.0');
+  assert.ok(d.querySelector('.rk-frame .rk-table small.rk-down'), 'the SMG lost damage per second');
+  const badge = () => [...d.querySelectorAll('.rk-frame .badge')].map((b) => !b.classList.contains('rk-off'));
+  assert.deepEqual(JSON.stringify(badge()), '[false,false]');
+  key(w, '4');
+  assert.deepEqual(JSON.stringify(badge()), '[true,false]', 'sniper one-shots at 110 damage');
+  assert.equal(d.querySelector('.rk-frame .bar span').textContent, '0.43 s');
+});

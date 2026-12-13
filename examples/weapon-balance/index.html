@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weapon balance review</title>
+<meta name="claude:search" content="A balance review for four shooter weapons (rifle, SMG, shotgun, sniper): damage, fire rate, magazine and reload as sliders, with damage per second, time to kill and sustained damage worked out live in a table and a time-to-kill chart, compared against today's numbers.">
+<style>
+.sheet{position:absolute;inset:0;padding:36px 44px;background:#12151b;color:#e6e9ef;font:16px system-ui,sans-serif;display:grid;grid-template-columns:1fr 380px;grid-template-rows:auto 1fr;gap:20px 36px}
+.sheet h1{grid-column:1 / -1;margin:0;font-size:26px;font-weight:700}
+.sheet h1 small{display:block;font-size:14px;font-weight:400;color:#9aa3b2;margin-top:4px}
+.tbl{align-self:start;font-size:17px}
+.chart{align-self:start;background:#1a1e26;border-radius:14px;padding:18px 20px}
+.chart h2{margin:0 0 14px;font-size:15px;color:#9aa3b2;font-weight:600}
+.bar{margin:0 0 14px}
+.bar b{display:flex;justify-content:space-between;font-weight:600;margin-bottom:5px}
+.bar b span{color:#9aa3b2;font-weight:400}
+.track{height:14px;border-radius:7px;background:#262c37;overflow:hidden}
+.track i{display:block;height:100%;border-radius:7px;background:var(--bar)}
+.target{margin-top:18px;padding-top:14px;border-top:1px solid #2b3039;color:#9aa3b2;font-size:14px}
+.badge{display:inline-block;margin-top:10px;padding:4px 10px;border-radius:999px;background:#e5534b22;color:#ff8a80;font-weight:600;font-size:13px}
+.note{grid-column:1;align-self:end;color:#9aa3b2;font-size:13px;margin:0}
+</style>
+</head>
+<body>
+
+<script type="application/json" id="rk-config">
+{
+  "review": "weapon-balance",
+  "title": "Weapon balance",
+  "question": "Which numbers make all four weapons worth picking, with the SMG no longer the best at every range?",
+  "view": "single",
+  "stage": { "width": 1280, "height": 720 },
+  "tokens": {
+    "enemy-hp": "50..400 =100 @Target :Enemy health",
+    "bar": "color =#5b8cff @Chart :Bar color",
+    "rifle-dmg": "1..200 =30 @Rifle :Damage",
+    "rifle-rate": "0.2..20/0.1 =7 @Rifle :Shots per second",
+    "rifle-mag": "1..100 =30 @Rifle :Magazine",
+    "rifle-reload": "s 0.5..5/0.1 =2.2 @Rifle :Reload",
+    "smg-dmg": "1..200 =22 @SMG :Damage",
+    "smg-rate": "0.2..20/0.1 =13 @SMG :Shots per second",
+    "smg-mag": "1..100 =40 @SMG :Magazine",
+    "smg-reload": "s 0.5..5/0.1 =1.6 @SMG :Reload",
+    "shotgun-dmg": "1..200 =90 @Shotgun :Damage at close range",
+    "shotgun-rate": "0.2..20/0.1 =1.2 @Shotgun :Shots per second",
+    "shotgun-mag": "1..100 =6 @Shotgun :Magazine",
+    "shotgun-reload": "s 0.5..5/0.1 =3.5 @Shotgun :Reload",
+    "sniper-dmg": "1..200 =95 @Sniper :Damage",
+    "sniper-rate": "0.2..20/0.1 =0.8 @Sniper :Shots per second",
+    "sniper-mag": "1..100 =5 @Sniper :Magazine",
+    "sniper-reload": "s 0.5..5/0.1 =3 @Sniper :Reload"
+  },
+  "data": {
+    "weapons": {
+      "rows": [
+        { "weapon": "Rifle", "dmg": "=rifle-dmg", "rate": "=rifle-rate", "mag": "=rifle-mag", "reload": "=rifle-reload" },
+        { "weapon": "SMG", "dmg": "=smg-dmg", "rate": "=smg-rate", "mag": "=smg-mag", "reload": "=smg-reload" },
+        { "weapon": "Shotgun", "dmg": "=shotgun-dmg", "rate": "=shotgun-rate", "mag": "=shotgun-mag", "reload": "=shotgun-reload" },
+        { "weapon": "Sniper", "dmg": "=sniper-dmg", "rate": "=sniper-rate", "mag": "=sniper-mag", "reload": "=sniper-reload" }
+      ],
+      "columns": [
+        { "key": "weapon" },
+        { "key": "dmg", "label": "Damage" },
+        { "key": "rate", "label": "Shots/s", "fmt": "1" },
+        { "key": "dps", "label": "DPS", "expr": "dmg * rate", "bar": true },
+        { "key": "shots", "label": "Shots to kill", "expr": "ceil(enemy-hp / dmg)", "lowerIsBetter": true },
+        { "key": "ttk", "label": "Time to kill", "expr": "(shots - 1) / rate", "fmt": "2", "bar": true, "lowerIsBetter": true },
+        { "key": "sustained", "label": "DPS with reloads", "expr": "dmg * mag / (mag / rate + reload)", "bar": true }
+      ]
+    }
+  },
+  "options": [
+    { "id": "today", "label": "Today", "summary": "The live numbers: the SMG kills fastest and has the best damage with reloads, so nobody picks the rifle." },
+    { "id": "a", "label": "Slower SMG", "summary": "SMG fires slower and reloads longer; the rifle gets a little more damage. The SMG stays best up close.",
+      "tokens": { "smg-rate": 10, "smg-reload": 2.2, "rifle-dmg": 34 } },
+    { "id": "b", "label": "Tougher enemies", "summary": "Enemies get 150 health, which stretches every time to kill and rewards accuracy over spray.",
+      "tokens": { "enemy-hp": 150, "smg-dmg": 20, "sniper-dmg": 150 } },
+    { "id": "c", "label": "Sniper one-shot", "summary": "Sniper kills in one hit but fires slower; shotgun reloads faster to own close range.",
+      "tokens": { "sniper-dmg": 110, "sniper-rate": 0.6, "shotgun-reload": 2.6, "smg-rate": 11 } }
+  ]
+}
+</script>
+
+<template data-template="sheet">
+  <div class="sheet" data-part="sheet">
+    <h1>Weapons against a <span data-text="{enemy-hp}"></span> HP enemy<small>Every number follows the sliders. Arrows show the change from Today.</small></h1>
+    <div class="tbl" data-part="table" data-block="table" data-table="weapons"></div>
+    <div class="chart" data-part="chart">
+      <h2>Time to kill (shorter bar is faster)</h2>
+      <div class="bar"><b>Rifle <span data-text="{fixed((ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate * 50)}%"></i></div></div>
+      <div class="bar"><b>SMG <span data-text="{fixed((ceil(enemy-hp / smg-dmg) - 1) / smg-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / smg-dmg) - 1) / smg-rate * 50)}%"></i></div></div>
+      <div class="bar"><b>Shotgun <span data-text="{fixed((ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate * 50)}%"></i></div></div>
+      <div class="bar"><b>Sniper <span data-text="{fixed((ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate * 50)}%"></i></div></div>
+      <div class="target">A full bar is 2 seconds.
+        <div class="badge" data-show="sniper-dmg >= enemy-hp">Sniper kills in one shot</div>
+        <div class="badge" data-show="shotgun-dmg >= enemy-hp">Shotgun kills in one shot up close</div>
+      </div>
+    </div>
+    <p class="note">Time to kill counts from the first shot, with every shot hitting. Damage with reloads is the average over a full magazine and its reload.</p>
+  </div>
+</template>
+
+<script src="../../kit/review-kit.js"></script>
+</body>
+</html>

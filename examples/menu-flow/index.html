@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Main menu flow review</title>
+<meta name="claude:search" content="A main menu review for a fantasy game: title, settings and pause screens you can click through, with live controls for typography, colors, layout, the menu's entrance animation and its easing curve, and the hover and confirm sounds. Today's plain menu against three proposals.">
+<style>
+.menu{position:absolute;inset:0;overflow:hidden;background:linear-gradient(160deg,var(--bg-top),var(--bg-bottom));color:var(--text);font-family:var(--font),system-ui,sans-serif}
+.menu .vignette{position:absolute;inset:0;background:radial-gradient(circle at 70% 40%,#0000 0,#0008 75%)}
+.menu .peaks{position:absolute;left:0;right:0;bottom:0;width:100%;height:300px;fill:#0005}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 var(--pad);align-items:var(--align)}
+.title{margin:0 0 calc(var(--gap) * 3);font-size:var(--title-size);font-weight:800;letter-spacing:var(--tracking);text-transform:var(--case);color:var(--text);text-shadow:0 4px 30px color-mix(in srgb,var(--accent) 40%,transparent)}
+.items{display:flex;flex-direction:column;gap:var(--gap);align-items:var(--align)}
+.item{font-size:var(--item-size);letter-spacing:var(--tracking);text-transform:var(--case);padding:8px 18px;border-radius:var(--radius);background:var(--panel);border-left:4px solid transparent;min-width:260px;text-align:var(--text-align)}
+.item:hover,.item.sel{border-left-color:var(--accent);color:var(--accent)}
+.item small{display:block;font-size:.55em;opacity:.65;letter-spacing:0;text-transform:none}
+.row{display:flex;justify-content:space-between;gap:24px;align-items:center}
+.bar{width:180px;height:10px;border-radius:5px;background:#fff2;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.screen>:not(.game){position:relative}
+.game{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#26303a 0 80px,#2b3742 80px 160px);filter:blur(3px) brightness(.6)}
+.sounds{position:absolute;right:24px;bottom:24px;display:grid;grid-template-columns:150px 150px;gap:8px;color:#fff;font:12px system-ui,sans-serif}
+.sounds>div{height:92px}
+.dev{position:absolute;right:24px;top:24px;width:170px;height:150px;padding:8px;border-radius:10px;background:#0009;color:#fff}
+</style>
+</head>
+<body>
+
+<script type="application/json" id="rk-config">
+{
+  "review": "menu-flow",
+  "title": "Main menu",
+  "question": "Which menu feels right for the game, and does it stay clear on the settings and pause screens?",
+  "loop": 2.5,
+  "stage": { "width": 1280, "height": 720 },
+  "tokens": {
+    "game-title": "text =Ember_Keep @Type :Game title",
+    "font": "system-ui|Georgia|Impact|monospace @Type",
+    "title-size": "px 24..160 =64 @Type",
+    "item-size": "px 12..48 =22 @Type",
+    "tracking": "px -4..12/0.5 =0 @Type :Letter spacing",
+    "case": "none|uppercase|lowercase @Type",
+    "text": "color =#e8e8e8 @Colors",
+    "accent": "color =#ffcc33 @Colors",
+    "panel": "color =#00000000 @Colors :Item background",
+    "bg-top": "color =#1d2430 @Colors",
+    "bg-bottom": "color =#0b0d12 @Colors",
+    "align": "flex-start|center|flex-end @Layout",
+    "text-align": "left|center|right @Layout",
+    "pad": "px 0..400 =120 @Layout :Side margin",
+    "gap": "px 0..40 =6 @Layout :Item spacing",
+    "radius": "px 0..30 =0 @Layout :Corner radius",
+    "enter": "motion @Entrance",
+    "show-curve": "bool =true @Entrance :Show the easing curve",
+    "hover": "sfx @Hover_sound",
+    "confirm": "sfx @Confirm_sound"
+  },
+  "options": [
+    { "id": "today", "label": "Today", "summary": "The placeholder menu: left aligned, no animation, a square-wave blip.",
+      "tokens": { "enter-duration": 0.05, "enter-delay": 0, "enter-stagger": 0, "enter-distance": 0, "enter-fade": false,
+        "hover-pitch": 880, "hover-pitch-end": 880, "hover-decay": 60, "hover-volume": 0.3,
+        "confirm-pitch": 660, "confirm-pitch-end": 990, "confirm-decay": 160 } },
+    { "id": "a", "label": "Clean slide", "summary": "Uppercase, spaced out, items slide in from the left one after another. Soft clicks.",
+      "tokens": { "case": "uppercase", "tracking": 4, "title-size": 72, "item-size": 20, "gap": 10, "accent": "#5ee0c1", "panel": "#ffffff0d", "radius": 4,
+        "enter-duration": 0.45, "enter-stagger": 0.07, "enter-from": "left", "enter-distance": 80, "enter-ease": "ease-out",
+        "hover-wave": "sine", "hover-pitch": 1400, "hover-pitch-end": 1200, "hover-decay": 40, "hover-volume": 0.25,
+        "confirm-wave": "sine", "confirm-pitch": 700, "confirm-pitch-end": 1400, "confirm-decay": 220 } },
+    { "id": "b", "label": "Bold center", "summary": "Big centered title in a heavy face; items pop in with an overshoot. Punchy sounds.",
+      "tokens": { "font": "Impact", "title-size": 128, "item-size": 28, "align": "center", "text-align": "center", "pad": 0, "gap": 8, "accent": "#ff5a36",
+        "bg-top": "#2a1410", "panel": "#00000066", "radius": 12,
+        "enter-duration": 0.5, "enter-stagger": 0.05, "enter-from": "scale", "enter-distance": 120, "enter-ease": "back-out",
+        "hover-wave": "saw", "hover-pitch": 300, "hover-pitch-end": 200, "hover-decay": 70, "hover-filter": 2500,
+        "confirm-wave": "noise", "confirm-pitch": 900, "confirm-pitch-end": 120, "confirm-decay": 300, "confirm-filter": 4000 } },
+    { "id": "c", "label": "Storybook", "summary": "Serif type, warm parchment colors, items drift up slowly. Gentle chimes.",
+      "tokens": { "font": "Georgia", "title-size": 84, "item-size": 24, "text": "#f3e6c8", "accent": "#e8b04b", "bg-top": "#3a2a1c", "bg-bottom": "#1a120c",
+        "gap": 12, "pad": 160,
+        "enter-duration": 0.9, "enter-stagger": 0.12, "enter-from": "up", "enter-distance": 30, "enter-ease": "ease-in-out",
+        "hover-wave": "triangle", "hover-pitch": 1760, "hover-pitch-end": 1760, "hover-decay": 300, "hover-volume": 0.2,
+        "confirm-wave": "triangle", "confirm-pitch": 1320, "confirm-pitch-end": 1980, "confirm-decay": 600 } }
+  ]
+}
+</script>
+
+<template data-template="menu">
+  <div class="menu" data-part="menu">
+    <svg class="peaks" viewBox="0 0 1280 300" preserveAspectRatio="none"><path d="M0 300 L0 210 L160 120 L300 220 L470 60 L640 200 L820 110 L990 230 L1130 140 L1280 200 L1280 300Z"/></svg>
+    <div class="vignette"></div>
+
+    <section class="screen" data-screen="title" data-part="title-screen">
+      <h1 class="title" data-part="title" data-text="{game-title}"></h1>
+      <nav class="items" data-part="items" data-block="motion" data-use="enter">
+        <div class="item sel" data-motion data-sfx-hover="hover" data-sfx="confirm">Continue<small>Chapter 3, 2 h 14 min</small></div>
+        <div class="item" data-motion data-sfx-hover="hover" data-sfx="confirm">New game</div>
+        <div class="item" data-motion data-sfx-hover="hover" data-sfx="confirm" data-go="settings">Settings</div>
+        <div class="item" data-motion data-sfx-hover="hover" data-sfx="confirm">Quit</div>
+      </nav>
+    </section>
+
+    <section class="screen" data-screen="settings" data-part="settings-screen">
+      <h1 class="title" data-part="settings-title" style="font-size:calc(var(--title-size) * .6)">Settings</h1>
+      <nav class="items" data-part="settings-items" data-block="motion" data-use="enter">
+        <div class="item row" data-motion data-sfx-hover="hover">Music <span class="bar"><i style="width:70%"></i></span></div>
+        <div class="item row" data-motion data-sfx-hover="hover">Effects <span class="bar"><i style="width:85%"></i></span></div>
+        <div class="item row" data-motion data-sfx-hover="hover">Subtitles <b>On</b></div>
+        <div class="item" data-motion data-sfx-hover="hover" data-sfx="confirm" data-go="back">Back</div>
+      </nav>
+    </section>
+
+    <section class="screen" data-screen="pause" data-part="pause-screen">
+      <div class="game"></div>
+      <h1 class="title" data-part="pause-title" style="font-size:calc(var(--title-size) * .7)">Paused</h1>
+      <nav class="items" data-part="pause-items" data-block="motion" data-use="enter">
+        <div class="item sel" data-motion data-sfx-hover="hover" data-sfx="confirm">Resume</div>
+        <div class="item" data-motion data-sfx-hover="hover" data-sfx="confirm" data-go="settings">Settings</div>
+        <div class="item" data-motion data-sfx-hover="hover" data-sfx="confirm" data-go="title">Quit to title</div>
+      </nav>
+    </section>
+
+    <div class="dev" data-part="curve" data-show="show-curve"><div data-block="curve" data-use="enter" style="width:100%;height:100%"></div></div>
+    <div class="sounds" data-part="sounds">
+      <div data-block="sfx" data-use="hover" data-label="Hover"></div>
+      <div data-block="sfx" data-use="confirm" data-label="Confirm"></div>
+    </div>
+  </div>
+</template>
+
+<script src="../../kit/review-kit.js"></script>
+</body>
+</html>

@@ -20,9 +20,9 @@ Format, one page: [docs/REVIEW-JSON.md](../../docs/REVIEW-JSON.md). Full guide, 
    A whole particle layer can be one line: `"flame": "particles @Flame ~/Game/FX/DA_X.Flame"`.
 3. **Decide 3 proposals that differ in idea.** For each, only the values that change (often 5-12).
 4. **Show them.** Pick what fits:
-   - Captures: set each option's values, capture, put them back (`CaptureVariants` / `capture_variants`).
-     Add `"shot": "image =captures/today.png"` and each option's `"shot": "captures/a.png"`, then a panel
-     `{ "image": "{shot}" }`.
+   - Captures: once review.json holds the proposals, `node tools/review.mjs capture <review.json>
+     ReviewKit/inbox/capture.json [camera]` writes the engine's capture command from it (values by `~path`,
+     never typed twice) and adds the `shot` token and a `{ "image": "{shot}" }` panel to the page.
    - Live: `particles`, `motion`, `sfx` and `table` panels draw from the values, so every slider works.
    - Both: a capture panel beside a live one.
 5. **Write `review.json`**: `node tools/review.mjs new <folder> <export answer>` writes a starter; fill in `review`, `title`, `question`, `search`, `tokens`, `panels`, `options` (Today first,

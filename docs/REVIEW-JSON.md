@@ -1,6 +1,7 @@
 # review.json in one page
 
 The only format an agent needs. `node tools/review.mjs new <folder> [export.json]` writes a starter;
+`node tools/review.mjs capture review.json inbox/capture.json` asks the engine for a picture per option;
 `node tools/review.mjs review.json out/` turns it into one web page; fix what it prints.
 Full reference, if this isn't enough: `skills/game-review-page/references/format.md`.
 

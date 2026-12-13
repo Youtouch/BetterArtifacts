@@ -7,7 +7,7 @@
 //   "css":    optional styles, if a panel's "html" needs them
 // Files it names (captures, clips) are copied next to the page, keeping their relative paths.
 // Then publish out/dir with the claude-artifacts publish_files tool.
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync } from 'node:fs';
 import { dirname, join, resolve, normalize, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check } from './check.mjs';
@@ -95,7 +95,71 @@ export function starter(id, tokens = {}, captures = []) {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'new') {
+// The engine's capture command for a review.json: each option's values, by the ~path they live at, so the values
+// are written once (in review.json) and the pictures always match the page. Simple tokens only: blocks
+// (particles, motion, sfx, music) are drawn live by the page.
+const BLOCKS = ['particles', 'motion', 'sfx', 'music', 'curve', 'image', 'video'];
+const tokenParts = (v) => {
+  const s = String(v).trim();
+  const def = s.match(/(?:^|\s)=(\S+)/), where = s.match(/(?:^|\s)~(\S+)/);
+  return { kind: s.split(/\s+/)[0], def: def ? def[1] : undefined, where: where ? where[1] : undefined, text: /^text\b/.test(s) };
+};
+const valueText = (v) => String(v);
+
+export function optionValues(spec) {
+  const opts = spec.options || [], byId = Object.fromEntries(opts.map((o) => [o.id, o]));
+  const first = opts[0]?.id;
+  const own = (o, seen = new Set()) => {
+    if (!o || seen.has(o.id)) return {};
+    seen.add(o.id);
+    const base = o.extends ? own(byId[o.extends], seen) : o.id === first ? {} : own(byId[first], seen);
+    return { ...base, ...(o.tokens || {}) };
+  };
+  const out = {};
+  for (const o of opts) {
+    const vals = {}, set = own(o);
+    for (const [name, v] of Object.entries(spec.tokens || {})) {
+      const t = tokenParts(v);
+      if (!t.where || BLOCKS.includes(t.kind) || !(name in set)) continue;
+      const now = valueText(set[name]), was = t.def === undefined ? undefined : t.text ? t.def.replace(/_/g, ' ') : t.def;
+      if (now !== was) vals[t.where] = now;
+    }
+    out[o.id] = vals;
+  }
+  return out;
+}
+
+// Writes the capture command and, if the page has no game view yet, adds one that shows captures/<option>.png.
+export function captureCommand(spec, outRel, camera) {
+  const cmd = { cmd: 'capture', ...(camera ? { camera } : {}), out: outRel,
+    width: spec.stage?.width || 1280, height: spec.stage?.height || 720, options: optionValues(spec) };
+  const next = JSON.parse(JSON.stringify(spec));
+  const wired = Object.values(next.tokens || {}).some((v) => /captures\//.test(String(v)));
+  if (!wired) {
+    next.tokens = { shot: `image =captures/${next.options?.[0]?.id || 'today'}.png`, ...(next.tokens || {}) };
+    next.panels = [{ image: '{shot}', title: 'Game view', span: 2, rows: 2, part: 'capture' }, ...(next.panels || [])];
+    next.options = (next.options || []).map((o, i) => (i === 0 ? o : { ...o, tokens: { shot: `captures/${o.id}.png`, ...(o.tokens || {}) } }));
+  }
+  return { cmd, spec: wired ? null : next };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'capture') {
+  // node tools/review.mjs capture ReviewKit/inventory/review.json ReviewKit/inbox/capture.json ["Main Camera"]
+  const [src, cmdFile, camera] = process.argv.slice(3);
+  if (!src || !cmdFile) { console.error('usage: node tools/review.mjs capture <review.json> <inbox/command.json> [camera]'); process.exit(2); }
+  let spec;
+  try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
+  const outRel = relative(process.cwd(), join(dirname(resolve(src)), 'captures')).split('\\').join('/');
+  const { cmd, spec: wiredSpec } = captureCommand(spec, outRel, camera);
+  const empty = Object.entries(cmd.options).filter(([id, v]) => id !== spec.options?.[0]?.id && !Object.keys(v).length).map(([id]) => id);
+  mkdirSync(dirname(resolve(cmdFile)), { recursive: true });
+  writeFileSync(cmdFile + '.tmp', JSON.stringify(cmd, null, 1));
+  renameSync(cmdFile + '.tmp', cmdFile); // the editor never reads half a command
+  if (wiredSpec) writeFileSync(src, compactJson(wiredSpec));
+  console.log(`wrote ${cmdFile}: ${Object.keys(cmd.options).length} options -> ${outRel}/<option>.png` +
+    (wiredSpec ? `; added a "Game view" panel and the shot token to ${src}` : '') +
+    (empty.length ? `\nwarn: option ${empty.join(', ')} changes no value that has a ~path, so its picture will look like Today` : ''));
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'new') {
   // node tools/review.mjs new ReviewKit/inventory [export-answer.json]
   const [dir, from] = process.argv.slice(3);
   if (!dir) { console.error('usage: node tools/review.mjs new <folder> [export-answer.json]'); process.exit(2); }
@@ -111,7 +175,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [src, outDir] = process.argv.slice(2);
-  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   or   node tools/review.mjs new <folder> [export-answer.json]'); process.exit(2); }
+  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   new <folder> [export-answer.json]   |   capture <review.json> <inbox/command.json> [camera]'); process.exit(2); }
   let spec;
   try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   const html = specToHtml(spec);

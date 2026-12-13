@@ -761,3 +761,48 @@ test('review.mjs new: a starter from the export answer, with captures, that buil
   assert.deepEqual(errors, []);
   assert.ok(warns.some((w) => /"question" is empty/.test(w)) && warns.some((w) => /option "c" is the same as today/.test(w)), warns.join('\n'));
 });
+
+test('review.mjs capture: the engine command comes from review.json, by ~path, and the page gets a game view', async () => {
+  const { optionValues, captureCommand } = await import('../tools/review.mjs');
+  const spec = {
+    review: 'inv', stage: { width: 960, height: 540 },
+    tokens: {
+      cols: '4..12 =6 @Grid ~Assets/UI/My%20Inv.asset#grid.columns',
+      accent: 'color =#e8b64c ~Assets/UI/My%20Inv.asset#accent',
+      label: 'text =Bag_of_holding ~Assets/UI/Strings.asset#title',
+      dense: 'bool =false ~Assets/UI/My%20Inv.asset#dense',
+      local: '0..1 =0.5',
+      fire: 'particles @Fire ~/Game/FX/DA_Fire.Flame',
+    },
+    panels: [{ text: '{cols}' }],
+    options: [
+      { id: 'today', label: 'Today', summary: 'now' },
+      { id: 'a', label: 'A', summary: 'x', tokens: { cols: 10, local: 0.9, label: 'Bag of holding' } },
+      { id: 'b', label: 'B', summary: 'y', extends: 'a', tokens: { accent: '#2ee6c5', dense: true } },
+      { id: 'c', label: 'C', summary: 'z', tokens: { cols: 6 } },
+    ],
+  };
+  const v = optionValues(spec);
+  assert.deepEqual(v.today, {});
+  assert.deepEqual(v.a, { 'Assets/UI/My%20Inv.asset#grid.columns': '10' }, 'same text as Today (underscores are spaces) and values with no ~path are left out');
+  assert.deepEqual(v.b, { 'Assets/UI/My%20Inv.asset#grid.columns': '10', 'Assets/UI/My%20Inv.asset#accent': '#2ee6c5', 'Assets/UI/My%20Inv.asset#dense': 'true' }, 'extends carries a\'s values');
+  assert.deepEqual(v.c, {});
+  const { cmd, spec: wired } = captureCommand(spec, 'ReviewKit/inv/captures', 'Main Camera');
+  assert.equal(cmd.cmd, 'capture'); assert.equal(cmd.camera, 'Main Camera'); assert.equal(cmd.width, 960); assert.equal(cmd.height, 540);
+  assert.equal(wired.tokens.shot, 'image =captures/today.png');
+  assert.equal(wired.panels[0].image, '{shot}');
+  assert.equal(wired.options[2].tokens.shot, 'captures/b.png');
+  assert.equal(wired.options[0].tokens, undefined);
+  assert.equal(captureCommand(wired, 'x').spec, null, 'a page that already shows captures is left as it is');
+  assert.deepEqual(captureCommand(wired, 'x').cmd.options.b, v.b, 'the shot token never goes to the engine');
+});
+
+test('the Unity script stays balanced and avoids names that older C# compilers reject', () => {
+  const cs = readFileSync(new URL('../engines/unity/Editor/ReviewKitBridge.cs', import.meta.url), 'utf8');
+  // strip strings, chars and comments, then count brackets
+  const code = cs.replace(/\/\/[^\n]*/g, '').replace(/@"(?:[^"]|"")*"/g, '""').replace(/\$?"(?:[^"\\\n]|\\.)*"/g, '""').replace(/'(?:[^'\\]|\\.)'/g, "''");
+  for (const [o, c] of [['{', '}'], ['(', ')'], ['[', ']']]) assert.equal(code.split(o).length, code.split(c).length, `${o}${c} balance`);
+  // a lambda parameter reusing the name of the foreach variable it sits in (CS0136 before C# 8)
+  for (const m of cs.matchAll(/foreach \(var (\w+) in [^\n]*\(\s*\1\s*=>/g)) assert.fail('foreach and lambda share a name: ' + m[0]);
+  assert.ok(!/UnityEngine\.Object\.FindObjectsOfType\b|FindObjectsOfType</.test(cs), 'FindObjectsOfType is obsolete in Unity 6');
+});

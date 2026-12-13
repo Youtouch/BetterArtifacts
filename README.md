@@ -77,6 +77,7 @@ developer's pick can be written straight back. For custom screens, write `<templ
 and a small `ReviewKit.mount()` for anything the built-in blocks can't draw. Start from `kit/starter.html`.
 
 ```bash
+node tools/review.mjs capture review.json ReviewKit/inbox/capture.json   # the engine renders each option
 node tools/review.mjs review.json dist/my-review                  # JSON only: checks, builds, copies captures
 node tools/check.mjs reviews/my-review/index.html              # validates, with "did you mean"
 node tools/build.mjs reviews/my-review/index.html dist/my-review  # inlines the kit, copies media

@@ -294,10 +294,10 @@ public static class ReviewKitBridge
         var files = new List<string>();
         var overlays = Resources.FindObjectsOfTypeAll<Canvas>()
             .Where(c => c.gameObject.scene.IsValid() && c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay).ToList();
-        var saved = overlays.Select(c => (c, c.worldCamera, c.planeDistance)).ToList();
+        var saved = overlays.Select(cv => (canvas: cv, camera: cv.worldCamera, distance: cv.planeDistance)).ToList();
         try
         {
-            foreach (var c in overlays) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = cam; c.planeDistance = cam.nearClipPlane + 0.5f; }
+            foreach (var ov in overlays) { ov.renderMode = RenderMode.ScreenSpaceCamera; ov.worldCamera = cam; ov.planeDistance = cam.nearClipPlane + 0.5f; }
             foreach (var kv in options)
             {
                 var skipped = new List<string>();
@@ -314,7 +314,7 @@ public static class ReviewKitBridge
         }
         finally
         {
-            foreach (var (c, wc, pd) in saved) { c.renderMode = RenderMode.ScreenSpaceOverlay; c.worldCamera = wc; c.planeDistance = pd; }
+            foreach (var sv in saved) { sv.canvas.renderMode = RenderMode.ScreenSpaceOverlay; sv.canvas.worldCamera = sv.camera; sv.canvas.planeDistance = sv.distance; }
             AssetDatabase.Refresh();
         }
         return files;
@@ -479,11 +479,13 @@ public static class ReviewKitBridge
         var dot = path.IndexOf('.');
         if (dot > 0)
         {
-            var comp = go.GetComponents<Component>().FirstOrDefault(c => c != null && c.GetType().Name == path.Substring(0, dot));
+            var compName = path.Substring(0, dot);
+            var comp = go.GetComponents<Component>().FirstOrDefault(x => x != null && x.GetType().Name == compName);
             if (comp != null) return (comp, path.Substring(dot + 1), null);
         }
-        foreach (var c in go.GetComponents<Component>().Where(c => c != null))
+        foreach (var c in go.GetComponents<Component>())
         {
+            if (c == null) continue; // a missing script
             var so = new SerializedObject(c);
             if (so.FindProperty(path) != null || FindLoose(so, path) != null) return (c, path, null);
         }
@@ -813,26 +815,26 @@ public static class ReviewKitBridge
 
         static void Write(StringBuilder sb, object v, bool pretty, int depth)
         {
-            string Nl(int d) => pretty ? "\n" + new string(' ', d * 2) : "";
+            string Nl(int level) => pretty ? "\n" + new string(' ', level * 2) : "";
             switch (v)
             {
                 case null: sb.Append("null"); break;
                 case bool b: sb.Append(b ? "true" : "false"); break;
                 case string s: sb.Append(Quote(s)); break;
-                case double d: sb.Append(d.ToString("R", CultureInfo.InvariantCulture)); break;
+                case double dbl: sb.Append(dbl.ToString("R", CultureInfo.InvariantCulture)); break;
                 case float f: sb.Append(f.ToString("R", CultureInfo.InvariantCulture)); break;
                 case int n: sb.Append(n.ToString(CultureInfo.InvariantCulture)); break;
-                case IDictionary<string, object> d:
+                case IDictionary<string, object> map:
                 {
                     sb.Append('{'); var first = true;
-                    foreach (var kv in d) { sb.Append(first ? "" : ",").Append(Nl(depth + 1)).Append(Quote(kv.Key)).Append(pretty ? ": " : ":"); Write(sb, kv.Value, pretty, depth + 1); first = false; }
+                    foreach (var kv in map) { sb.Append(first ? "" : ",").Append(Nl(depth + 1)).Append(Quote(kv.Key)).Append(pretty ? ": " : ":"); Write(sb, kv.Value, pretty, depth + 1); first = false; }
                     if (!first) sb.Append(Nl(depth));
                     sb.Append('}'); break;
                 }
-                case IEnumerable<object> l:
+                case IEnumerable<object> list:
                 {
                     sb.Append('['); var first = true;
-                    foreach (var x in l) { sb.Append(first ? "" : ",").Append(Nl(depth + 1)); Write(sb, x, pretty, depth + 1); first = false; }
+                    foreach (var x in list) { sb.Append(first ? "" : ",").Append(Nl(depth + 1)); Write(sb, x, pretty, depth + 1); first = false; }
                     if (!first) sb.Append(Nl(depth));
                     sb.Append(']'); break;
                 }

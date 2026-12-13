@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+// Checks a review page before publishing. Prints one line per problem, then a short summary.
+// Usage: node tools/check.mjs path/to/index.html
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+export function check(html) {
+  const errors = [], warns = [];
+  const m = html.match(/<script[^>]*id=["']rk-config["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!m) return { errors: ['no <script type="application/json" id="rk-config"> found'], warns, info: {} };
+  let cfg;
+  try { cfg = JSON.parse(m[1]); } catch (e) { return { errors: ['rk-config is not valid JSON: ' + e.message], warns, info: {} }; }
+  if (!/<title>[^<]+<\/title>/i.test(html)) errors.push('missing <title>');
+  if (!/<meta\s+name=["']claude:search["']/i.test(html)) warns.push('missing <meta name="claude:search"> after the title');
+  if (!/review-kit(\.min)?\.js/.test(html) && !/BetterArtifacts review kit/.test(html)) errors.push('the page does not load review-kit.js');
+
+  // templates and their parts
+  const templates = {};
+  for (const t of html.matchAll(/<template\s+[^>]*data-(?:template|option)=["']([^"']+)["'][^>]*>([\s\S]*?)<\/template>/gi)) {
+    templates[t[1]] = [...t[2].matchAll(/data-part=["']([^"']+)["']/g)].map((x) => x[1]);
+  }
+  for (const [id, parts] of Object.entries(templates)) {
+    const dup = parts.filter((p, i) => parts.indexOf(p) !== i);
+    if (dup.length) errors.push(`template "${id}" repeats data-part ${[...new Set(dup)].join(', ')}`);
+  }
+  const tokens = cfg.tokens || {};
+  const types = ['color', 'number', 'px', 'select', 'bool', 'text'];
+  for (const [k, d] of Object.entries(tokens)) {
+    if (!/^[a-z][\w-]*$/i.test(k)) errors.push(`token "${k}": use letters, digits, - or _`);
+    if (d.type && !types.includes(d.type)) errors.push(`token "${k}": type must be one of ${types.join(', ')}`);
+    if (d.type === 'select' && !Array.isArray(d.options)) errors.push(`token "${k}": select needs options`);
+    if ((d.type === 'number' || d.type === 'px') && (d.min == null || d.max == null)) warns.push(`token "${k}": give min and max so the slider fits`);
+  }
+  const usedVars = new Set([...html.matchAll(/var\(--([\w-]+)/g)].map((x) => x[1]));
+  for (const k of Object.keys(tokens)) if (!usedVars.has(k) && tokens[k].type !== 'bool') warns.push(`token "${k}" is never used as var(--${k})`);
+
+  const opts = cfg.options || [];
+  if (opts.length < 2) errors.push('give at least two options (today plus proposals)');
+  const ids = new Set();
+  for (const o of opts) {
+    if (!o.id) { errors.push('an option has no id'); continue; }
+    if (ids.has(o.id)) errors.push(`option id "${o.id}" is used twice`);
+    ids.add(o.id);
+    const tpl = o.template || o.id;
+    if (!o.media && !templates[tpl]) errors.push(`option "${o.id}": no <template data-template="${tpl}">`);
+    if (o.media && !['image', 'video', 'audio'].includes(o.media.type)) errors.push(`option "${o.id}": media.type must be image, video or audio`);
+    for (const [k, v] of Object.entries(o.tokens || {})) {
+      const d = tokens[k];
+      if (!d) { errors.push(`option "${o.id}": unknown token "${k}"${near(k, Object.keys(tokens))}`); continue; }
+      const t = d.type || (/^#/.test(String(d.default)) ? 'color' : typeof d.default === 'number' ? 'number' : 'text');
+      if (t === 'color' && !/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) errors.push(`option "${o.id}": ${k} should be #rrggbb or #rrggbbaa, got ${v}`);
+      if ((t === 'number' || t === 'px') && typeof v !== 'number') errors.push(`option "${o.id}": ${k} should be a number`);
+      if ((t === 'number' || t === 'px') && typeof v === 'number' && ((d.min != null && v < d.min) || (d.max != null && v > d.max))) warns.push(`option "${o.id}": ${k}=${v} is outside ${d.min}..${d.max}`);
+      if (t === 'select' && !(d.options || []).some((x) => (typeof x === 'object' ? x.value : x) === v)) errors.push(`option "${o.id}": ${k} "${v}" is not one of its options`);
+    }
+    for (const [k, d] of Object.entries(tokens)) if (!(k in (o.tokens || {})) && d.default === undefined) warns.push(`option "${o.id}": no value for ${k} and no default`);
+  }
+  if (opts.length > 6) warns.push('more than 6 options is hard to compare: keep today plus 3');
+
+  const mountsUsed = new Set([...html.matchAll(/data-mount=["']([^"']+)["']/g)].map((x) => x[1]));
+  const mountsDef = new Set([...html.matchAll(/ReviewKit\.mount\(\s*["']([^"']+)["']/g)].map((x) => x[1]));
+  for (const n of mountsUsed) if (!mountsDef.has(n)) errors.push(`data-mount="${n}" has no ReviewKit.mount("${n}", ...)`);
+  if (/<script[^>]+src=["']https?:\/\/(?!cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com)/i.test(html)) warns.push('scripts may only load from cdnjs, jsdelivr or unpkg on claude.ai');
+  if (/<img[^>]+src=["']https?:/i.test(html)) warns.push('remote images do not load on claude.ai: ship them as files or data: URLs');
+
+  const parts = [...new Set(Object.values(templates).flat())];
+  return { errors, warns, info: { review: cfg.review, round: cfg.round || 1, options: opts.map((o) => o.id), tokens: Object.keys(tokens).length, parts, mounts: [...mountsDef] } };
+}
+
+function near(k, list) {
+  const d = (a, b) => { const m = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) m[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] !== b[j - 1])); return m[a.length][b.length]; };
+  const best = list.map((x) => [x, d(k, x)]).sort((a, b) => a[1] - b[1])[0];
+  return best && best[1] <= 3 ? ` (did you mean "${best[0]}"?)` : '';
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const file = process.argv[2];
+  if (!file) { console.error('usage: node tools/check.mjs page.html'); process.exit(2); }
+  const { errors, warns, info } = check(readFileSync(file, 'utf8'));
+  for (const e of errors) console.log('error: ' + e);
+  for (const w of warns) console.log('warn: ' + w);
+  if (info.options) console.log(`${errors.length ? 'FAIL' : 'OK'} ${info.review} r${info.round}: options ${info.options.join(',')} | ${info.tokens} tokens | parts ${info.parts.join(',') || 'none'}${info.mounts.length ? ' | mounts ' + info.mounts.join(',') : ''}`);
+  process.exit(errors.length ? 1 : 0);
+}

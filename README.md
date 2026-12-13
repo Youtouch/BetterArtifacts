@@ -22,11 +22,11 @@ agent: builds the page from a JSON config + templates  ─►  you: compare, twe
 | `examples/jump-feel` | A platformer jump you can play: each option replays the same inputs in sync, then Play hands you the controls (keys or touch buttons); 18 tokens, draggable ledge | [Jump feel review](https://claude.ai/artifact/QrH6XSzZUDJ8PnJHPS5ndU) |
 | `examples/jump-feel-round2` | A sample second round on made-up feedback: changed and new options marked, old values beside each setting, hold B to see last round in place | [Jump feel round 2 sample](https://claude.ai/artifact/Qy6Zt9iYZThE8DsMFbrfEb) |
 | `examples/sprite-palette` | Pixel sprites and a palette, with readability checks: values only, blur, three kinds of color blindness, silhouettes | [Sprite palette review](https://claude.ai/artifact/1Bkxg5SN1J23qzqBEuGhNT) |
-| `examples/torch-vfx` | A wall torch from three particle layers (flame, embers, smoke), 57 values from 3 lines of config | TORCH |
-| `examples/menu-flow` | A title, settings and pause menu you click through, with entrance timing, the easing curve and UI sounds | MENU |
-| `examples/weapon-balance` | A weapon stats table: damage per second, shots and time to kill worked out from the sliders, changes against Today | BALANCE |
-| `examples/unity-inventory` | **JSON only.** Game view captures of four inventory layouts, every value bound to the Unity theme asset it came from | INVENTORY |
-| `examples/unreal-campfire` | **JSON only.** A live campfire (flame, sparks, smoke) bound to an Unreal data asset, so the pick writes straight back | CAMPFIRE |
+| `examples/torch-vfx` | A wall torch from three particle layers (flame, embers, smoke), 57 values from 3 lines of config | [Wall torch review](https://claude.ai/artifact/XMEMUrxY7DRtrjnNXgtaQT) |
+| `examples/menu-flow` | A title, settings and pause menu you click through, with entrance timing, the easing curve and UI sounds | [Menu flow review](https://claude.ai/artifact/HFPx8zknvBvYEL2xkh2o7b) |
+| `examples/weapon-balance` | A weapon stats table: damage per second, shots and time to kill worked out from the sliders, changes against Today | [Weapon balance review](https://claude.ai/artifact/DnsFqNKP5pcDY2SGjiYvd4) |
+| `examples/unity-inventory` | **JSON only.** Game view captures of four inventory layouts, every value bound to the Unity theme asset it came from | [Inventory review](https://claude.ai/artifact/S7cAGNt6LjPbP4Har9QKMJ) |
+| `examples/unreal-campfire` | **JSON only.** A live campfire (flame, sparks, smoke) bound to an Unreal data asset, so the pick writes straight back | [Campfire review](https://claude.ai/artifact/8GypRw9qyCpPgyq2DSGGMb) |
 
 The live pages are private to the repository owner until shared.
 

@@ -34,9 +34,7 @@ echo '{"cmd":"ping"}' > ReviewKit/inbox/ping.tmp && mv ReviewKit/inbox/ping.tmp 
 sleep 2; cat ReviewKit/outbox/ping.json     # {"ok":true,"summary":"pong",...}
 ```
 
-No answer after 5 seconds: the ping file is still in `inbox/` means the script isn't running (read the Unity
-console: a compile error names the line); answers that come only when Unity is in front mean the editor sleeps in
-the background (Preferences > General > Interaction Mode: No Throttling). Unity closed: batch mode, step 6.
+No answer after 5 seconds: `doctor` (step 0) says why. Unity closed: batch mode, step 6.
 
 ## 2. Export the values
 

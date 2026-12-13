@@ -41,6 +41,7 @@ go back the same way.
 | `examples/level-layout` | **JSON only.** Four cave layouts drawn from rows of characters, each with its shortest route, enemies near it, item counts and a walker timing the route | [Cave level layout review](https://claude.ai/artifact/DyyaRFMDGVqFS7RrW6MMWZ) |
 | `examples/music-loop` | **JSON only.** An exploration theme synthesized in the page: key, scale, chords, tempo, melody and drum, bass, pad and lead layers, in four moods | [Exploration theme review](https://claude.ai/artifact/PVKYNnPvtBm7Z4Pt5HL1n8) |
 | `examples/dash-clips` | **JSON only.** Recorded gameplay clips of one dash, four ways, played in sync with the press marked on the timeline, frame steps and slow motion, next to the dash values each clip was recorded with. The clips are stand-ins drawn by `make-clips.sh` | not published yet |
+| `examples/boss-bar-rounds` | **JSON only, round 3.** A boss health bar after two rounds: last round's notes as a checklist the agent closed (done, a question, won't do), shown where they were made, and the decision log of rounds 1 and 2 | not published yet |
 | `examples/web-checkout` | **Not a game, JSON only.** A web shop's checkout form at desktop and phone width: guest checkout, express pay, address lookup, one or two steps, with the fields and seconds it asks of a buyer worked out live. The pick comes back as edits to `theme.json` and `checkout.config.ts` | [Checkout form review](https://claude.ai/artifact/FEe8fYhRywco5mnKL6rivA) |
 
 The live pages are private to the repository owner until shared.
@@ -59,6 +60,9 @@ The live pages are private to the repository owner until shared.
 - **Play it:** gameplay options can be played with the keyboard or on-screen buttons, not only watched.
 - **See what changed:** from round 2, changed and new options are marked, old values sit beside the new ones,
   and holding B shows last round in place. Values put back are reported to the agent.
+- **Close the loop:** from round 2, your notes from last round come back as a checklist, each closed by the agent
+  (done, a question for you, won't do), shown where you made it; you agree or reopen each one. The **History** tab
+  is a decision log of every round, carried inside the page.
 - **Click through and listen:** flows of screens (title, settings, pause) with their entrance timing and UI sounds, balance tables that recompute as you drag, live particle previews, and captures from the engine.
 - **Play:** one timeline for every option: play, pause, scrub, frame step, slow motion down to 1/10, loop,
   sound on/off, with the agent's key moments ("Contact") marked on it.

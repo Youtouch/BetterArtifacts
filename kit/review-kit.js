@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.13.0';
+const VERSION = '0.14.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -751,7 +751,7 @@ const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'tweak',
   showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
-  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', speed: 1,
+  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', speed: 1, verdicts: {}, showLast: true,
 };
 const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
@@ -864,7 +864,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, ratings: S.ratings, pick: S.pick, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -903,7 +903,8 @@ function restore(s) {
     if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
-  for (const k of ['marks', 'ratings', 'pick', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick']) if (s[k] !== undefined) S[k] = s[k];
+  for (const k of ['marks', 'ratings', 'pick', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
+  S.verdicts ||= {};
   S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
   if (opt(s.cmp)) S.cmp = s.cmp;
@@ -989,7 +990,7 @@ function buildShell() {
     <aside class="rk-panel">
       <button class="rk-grip" data-act="sheet" aria-label="Show or hide the panel"><i></i></button>
       <div class="rk-seg rk-ptabs" role="tablist">
-        <button data-panel="tweak">Tweak</button><button data-panel="feedback">Feedback<span class="rk-count"></span></button>
+        <button data-panel="tweak">Tweak</button><button data-panel="feedback">Feedback<span class="rk-count"></span></button><button data-panel="history" hidden>History</button>
       </div>
       <div class="rk-pbody"></div>
     </aside>
@@ -1094,7 +1095,7 @@ function renderTools() {
 }
 
 function renderSendState() {
-  const n = S.marks.length + Object.values(S.notes).filter(Boolean).length + (S.overall ? 1 : 0) + Object.keys(S.ratings).length + (S.pick ? 1 : 0);
+  const n = S.marks.length + Object.values(S.notes).filter(Boolean).length + (S.overall ? 1 : 0) + Object.keys(S.ratings).length + (S.pick ? 1 : 0) + Object.keys(S.verdicts || {}).length;
   const c = $('.rk-count', els.root);
   if (c) c.textContent = n ? ` ${n}` : '';
   els.send.classList.toggle('rk-ready', n > 0 || S.opts.some(isEdited));
@@ -1765,6 +1766,7 @@ function drawMarks(st, temp) {
     }
   }
   if (S.showMarks) for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen)) out += markSvg(m, k, markNo(m));
+  out += lastSvg(optId, k);
   if (temp) out += markSvg({ ...tempMark(temp), color: S.color }, k, 0);
   svg.innerHTML = out;
 }
@@ -1808,8 +1810,10 @@ function markSvg(m, k, n) {
 // The agent's reply to a mark: by "<option>#<number>" as the digest numbers them, or by the mark's id.
 function replyFor(m, n) {
   const r = agentMsg.replies;
-  return String(r[`${m.opt}#${n}`] || (m.id && r[m.id]) || '');
+  return replyText(r[`${m.opt}#${n}`] || (m.id && r[m.id]) || '');
 }
+// A reply is text, or { "status": "done" | "question" | "wontdo", "text": "..." }.
+const replyText = (v) => String((v && typeof v === 'object' ? v.text : v) || '');
 
 /* ---------- label popover ---------- */
 let popMark = null;
@@ -2036,7 +2040,9 @@ function renderPanel() {
   const o = opt(S.cur);
   const active = document.activeElement;
   const keep = active && els.pbody.contains(active) ? { id: active.dataset.k || active.dataset.note, s: active.selectionStart } : null;
-  els.pbody.innerHTML = S.panel === 'tweak' ? tweakPanel(o) : feedbackPanel(o);
+  $('[data-panel="history"]', els.panel).hidden = !historyList().length;
+  if (S.panel === 'history' && !historyList().length) S.panel = 'feedback';
+  els.pbody.innerHTML = S.panel === 'tweak' ? tweakPanel(o) : S.panel === 'history' ? historyPanel() : feedbackPanel(o);
   if (keep?.id) {
     const el = els.pbody.querySelector(`[data-k="${cssEsc(keep.id)}"],[data-note="${cssEsc(keep.id)}"]`);
     if (el && el.tagName !== 'SELECT' && el.type !== 'range' && el.type !== 'color') { el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch {} }
@@ -2138,7 +2144,8 @@ function feedbackPanel(o) {
   html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.${blinded() ? ' Names are hidden until you pick.' : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal">Show the names</button>' : ''}</div>`;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
   html += newsSection();
-  if (!blinded() && agentMsg.notes[o.id]) html += `<div class="rk-sec"><p class="rk-reply rk-onote">${ico('reply')}<span><b>Your agent on ${esc(o.label)}:</b> ${esc(agentMsg.notes[o.id])}</span></p></div>`;
+  html += lastRoundSection();
+  if (!blinded() && agentMsg.notes[o.id]) html += `<div class="rk-sec"><p class="rk-reply rk-onote">${ico('reply')}<span><b>Your agent on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p></div>`;
   html += `<div class="rk-sec"><h4>Notes on ${esc(o.label)}</h4><div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" placeholder="What works, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>`;
@@ -2169,6 +2176,63 @@ function newsSection() {
   if (agentMsg.message) h += `<p class="rk-reply">${ico('reply')}<span>${esc(agentMsg.message)}</span></p>`;
   if (items.length) h += `<ul class="rk-changes">${items.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
   return h + `</div>`;
+}
+
+/* ---------- last round, closed by the agent; and the decision log. review.mjs builds both into the page. ---------- */
+// cfg.lastRound = { round, items: [{ key: "c#3", option: "c", label: "Corners", what: "change arrow [hotbar]", said: "closer",
+//   at: [0.4, 0.8], status: "done" | "question" | "wontdo" | "answered" | "open", reply: "Moved it." }] }
+const STATUS = {
+  done: ['Done', '#34c759', '✓'], question: ['Asks you', '#ffb020', '?'], wontdo: ["Won't do", '#8e8e93', '×'],
+  answered: ['Answered', '#2d9cff', '↩'], open: ['No answer yet', '#ff3b30', '○'],
+};
+const lastItems = () => (cfg.lastRound && Array.isArray(cfg.lastRound.items) ? cfg.lastRound.items.filter((x) => x && x.key) : []);
+const lastStatus = (x) => (STATUS[x.status] ? x.status : x.reply ? 'answered' : 'open');
+function lastRoundSection() {
+  const items = lastItems();
+  if (!items.length || blinded()) return '';
+  const r = cfg.lastRound.round || prevRound(), n = (s) => items.filter((x) => lastStatus(x) === s).length;
+  const closed = items.length - n('open'), agreed = items.filter((x) => S.verdicts[x.key]?.ok === true).length;
+  let h = `<div class="rk-sec rk-last"><h4>Your notes from round ${esc(r)}</h4>
+    <p class="rk-hint">Your agent closed ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}. ${agreed ? `You agreed with ${agreed}.` : 'Say whether each one is settled.'}</p>
+    <label class="rk-row rk-showlast"><span>Show them on the picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label><ol class="rk-lastlist">`;
+  for (const x of items) {
+    const st = lastStatus(x), [word, c, g] = STATUS[st], v = S.verdicts[x.key] || {};
+    const ask = st === 'question' || v.ok === false;
+    h += `<li data-st="${st}"><i class="rk-st" style="--c:${c}" title="${esc(word)}">${g}</i><div>
+      <p><b>${esc(x.label || x.option || '')}</b> ${esc(x.what || '')}${x.said ? ` “${esc(x.said)}”` : ''}</p>
+      ${x.reply ? `<p class="rk-reply">${ico('reply')}<span><b>${esc(word)}:</b> ${esc(x.reply)}</span></p>` : `<p class="rk-hint">${esc(word)}</p>`}
+      <div class="rk-verdict"><button class="rk-chip" data-verdict="${esc(x.key)}" data-v="ok" aria-pressed="${v.ok === true}">Agreed</button><button class="rk-chip" data-verdict="${esc(x.key)}" data-v="no" aria-pressed="${v.ok === false}">Not yet</button></div>
+      ${ask ? `<input data-vtext="${esc(x.key)}" value="${esc(v.text || '')}" maxlength="300" placeholder="${st === 'question' && v.ok !== false ? 'Your answer' : 'What is still not right?'}">` : ''}
+    </div></li>`;
+  }
+  return h + `</ol></div>`;
+}
+// Round markers from last round, on the option they were made on, at the spot they were made.
+function lastSvg(optId, k) {
+  if (!S.showLast || S.panel !== 'feedback' || blinded()) return '';
+  return lastItems().filter((x) => x.option === optId && Array.isArray(x.at)).map((x) => {
+    const [, c, g] = STATUS[lastStatus(x)], cx = x.at[0] * W, cy = x.at[1] * H, r = 14 * k;
+    return `<g class="rk-lastmark"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" fill-opacity=".85" stroke="#fff" stroke-width="${2 * k}" stroke-dasharray="${4 * k} ${3 * k}"/><text x="${cx}" y="${cy}" font-size="${14 * k}" class="rk-num">${esc(g)}</text></g>`;
+  }).join('');
+}
+// The decision log: one entry per earlier round, oldest first, carried inside the page.
+// cfg.history = [{ round, date, pick, pickLabel, stars, overall, reviewers, message, decision, changes }]
+const historyList = () => (Array.isArray(cfg.history) ? cfg.history.filter((x) => x && x.round != null) : []);
+function historyPanel() {
+  const list = historyList();
+  let h = `<div class="rk-sec"><h4>Decision log</h4><p class="rk-hint">What was picked and decided in each round so far. This page is round ${esc(cfg.round)}.</p></div>`;
+  if (Array.isArray(cfg.changes) && cfg.changes.length) h += `<div class="rk-sec rk-hist rk-hnow"><h4>Round ${esc(cfg.round)} (this page)</h4><ul class="rk-changes">${cfg.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`;
+  for (const x of [...list].reverse()) {
+    h += `<div class="rk-sec rk-hist"><h4>Round ${esc(x.round)}${x.date ? ` <small>${esc(String(x.date).slice(0, 10))}</small>` : ''}</h4>`;
+    if (x.question) h += `<p class="rk-hint">${esc(x.question)}</p>`;
+    h += `<p><b>Picked:</b> ${x.pick ? esc(x.pickLabel || x.pick) : 'nothing'}${x.stars && Object.keys(x.stars).length ? ` <small>(${Object.entries(x.stars).map(([k, v]) => `${esc(k)} ${'★'.repeat(+v || 0)}`).join(', ')})</small>` : ''}${x.reviewers?.length ? ` <small>by ${esc(x.reviewers.join(', '))}</small>` : ''}</p>`;
+    if (x.overall) h += `<p>“${esc(x.overall)}”</p>`;
+    if (x.decision) h += `<p class="rk-reply">${ico('reply')}<span><b>Decided:</b> ${esc(x.decision)}</span></p>`;
+    if (x.message) h += `<p class="rk-reply">${ico('reply')}<span><b>Agent:</b> ${esc(x.message)}</span></p>`;
+    if (Array.isArray(x.changes) && x.changes.length) h += `<p class="rk-hint">Then, for round ${esc(+x.round + 1)}:</p><ul class="rk-changes">${x.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
+    h += `</div>`;
+  }
+  return h;
 }
 
 function templateParts(o) {
@@ -2241,6 +2305,11 @@ function onPanelInput(e) {
     if (m) { m.label = t.value; redrawAll(); changed(); }
   } else if (t.dataset.actInput === 'rename') {
     o.label = t.value.trim() || o.label; renderTop(); changed();
+  } else if (t.dataset.vtext) {
+    const v = (S.verdicts[t.dataset.vtext] ||= {});
+    v.text = t.value; changed();
+  } else if (t.dataset.showlast != null) {
+    S.showLast = t.checked; redrawAll();
   } else if (t.dataset.reviewer != null) {
     setReviewer(t.value); changed();
   }
@@ -2294,7 +2363,7 @@ function onClick(e) {
   if (d.color) { S.color = d.color; if (['look', 'move', 'erase'].includes(S.tool)) S.tool = 'pen'; renderTools(); redrawAll(); return; }
   if (d.panel) {
     if (narrow()) { if (S.sheet === 'peek') setSheet('half'); else if (S.panel === d.panel) setSheet('peek'); }
-    S.panel = d.panel; renderPanel(); return;
+    S.panel = d.panel; renderPanel(); redrawAll(); return;
   }
   if (d.reset) { pushUndo(); o.tokens[d.reset] = o.base[d.reset]; updateTokensLive(o); renderPanel(); changed(); return; }
   if (d.borrow) {
@@ -2305,6 +2374,12 @@ function onClick(e) {
   if (d.layAct && S.sel) return layoutAct(o, S.sel.part, d.layAct);
   if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
   if (d.rate) { const n = +d.n; S.ratings[d.rate] = S.ratings[d.rate] === n ? n - 1 : n; if (!S.ratings[d.rate]) delete S.ratings[d.rate]; renderPanel(); renderTop(); changed(); return; }
+  if (d.verdict) {
+    const v = (S.verdicts[d.verdict] ||= {}), ok = d.v === 'ok';
+    if (v.ok === ok) delete v.ok; else v.ok = ok;
+    if (v.ok == null && !v.text) delete S.verdicts[d.verdict];
+    renderPanel(); changed(); return;
+  }
   if (d.mdel) { pushUndo(); S.marks = S.marks.filter((m) => m.id !== d.mdel); redrawAll(); renderPanel(); changed(); return; }
   if (d.mic) return dictate(b, d.mic);
   if (b.classList.contains('rk-mic') && b.closest('.rk-pop')) return dictate(b, 'pop');
@@ -2861,6 +2936,9 @@ function feedback(status) {
     status, updatedAt: new Date().toISOString(), stage: [W, H], pick: S.pick, overall: S.overall, options,
   };
   if (reviewerName()) doc.reviewer = reviewerName();
+  const verd = Object.fromEntries(Object.entries(S.verdicts || {}).filter(([k, v]) => lastItems().some((x) => x.key === k) && (v.ok != null || v.text))
+    .map(([k, v]) => [k, { ...(v.ok != null ? { ok: v.ok } : {}), ...(v.text ? { text: v.text } : {}) }]));
+  if (Object.keys(verd).length) doc.lastRound = verd;
   if (cfg.blind) doc.blind = { revealed: !blinded(), pickedBlind: !!S.pick && S.blindPick === S.pick };
   // What to write back into the game: the picked option's values that differ from the first option, with where each lives.
   const po = S.pick && opt(S.pick);
@@ -2883,6 +2961,13 @@ function digest(doc) {
   const rates = S.opts.filter((o) => S.ratings[o.id]).map((o) => `${o.id}=${S.ratings[o.id]}`).join(' ');
   if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
+  if (lastItems().length) {
+    const items = lastItems(), v = doc.lastRound || {}, keys = (f) => items.filter((x) => f(v[x.key] || {}, x)).map((x) => x.key);
+    const agreed = keys((y) => y.ok === true), notYet = items.filter((x) => v[x.key]?.ok === false), said = items.filter((x) => v[x.key]?.ok !== false && v[x.key]?.text);
+    const open = keys((y, x) => y.ok == null && !y.text && ['question', 'open'].includes(lastStatus(x)));
+    L.push(`LAST ROUND r${cfg.lastRound.round || prevRound()}: ${items.length} notes; agreed ${agreed.length ? agreed.join(', ') : 'none'}${notYet.length ? `; not yet ${notYet.map((x) => `${x.key}${v[x.key].text ? ` "${oneLine(v[x.key].text)}"` : ''}`).join(', ')}` : ''}${open.length ? `; unanswered ${open.join(', ')}` : ''}`);
+    for (const x of said) L.push(`  ${x.key} answer: "${oneLine(v[x.key].text)}"`);
+  }
   for (const [id, f] of Object.entries(doc.options)) {
     if (!f.from && Object.keys(f).every((k) => k === 'label' || k === 'rating')) continue;
     L.push(`[${id}] "${f.label}"${f.from ? ` (my version, from ${f.from})` : ''}${f.askedClaude ? ` (Claude variant for "${oneLine(f.askedClaude)}")` : ''}`);
@@ -2966,6 +3051,19 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-changes{margin:6px 0;padding-left:18px;display:grid;gap:4px}
 .rk-changes li{line-height:1.4}
 .rk-since{border-left:3px solid var(--rk-acc);padding-left:10px}
+.rk-last{border-left:3px solid #34c759;padding-left:10px}
+.rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
+.rk-lastlist li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start}
+.rk-lastlist p{margin:0 0 4px}
+.rk-lastlist input{width:100%;margin-top:4px;padding:6px 8px;border:1px solid var(--rk-line);border-radius:8px;background:var(--rk-soft);color:inherit;font:inherit}
+.rk-st{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-style:normal;font-weight:700;font-size:13px}
+.rk-verdict{display:flex;gap:6px;flex-wrap:wrap}
+.rk-verdict .rk-chip[aria-pressed=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
+.rk-showlast{margin:4px 0}
+.rk-lastmark text{fill:#fff}
+.rk-hist p{margin:4px 0}.rk-hist h4 small{font-weight:400;color:var(--rk-mute)}
+.rk-hnow{border-left:3px solid var(--rk-acc);padding-left:10px}
+.rk-who input{width:100%}
 .rk-off{display:none!important}
 .rk-panels{position:absolute;inset:0;display:grid;gap:16px;padding:20px;grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
 .rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:12px;background:#ffffff0a;overflow:hidden}

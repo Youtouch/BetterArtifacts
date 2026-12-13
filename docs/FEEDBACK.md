@@ -64,6 +64,10 @@ How to read it:
   `engines/` take it as is (see [ENGINES.md](ENGINES.md)).
 - `[on the settings screen]`, `[seen in blue-blind check]`: where the mark was drawn, on pages with screens
   or readability checks.
+- `LAST ROUND r1: 6 notes; agreed a#1, c#3; not yet b#2 "still clips"; unanswered a#4` (round 2 and later):
+  the developer's verdict on how you closed each of their notes from last round (the page's checklist). `not yet`
+  means your answer didn't settle it: deal with it again. `  c#2 answer: "…"` lines answer the questions you asked.
+  In the JSON: `"lastRound": { "b#2": { "ok": false, "text": "still clips" } }`.
 
 ## Feedback document
 
@@ -113,6 +117,19 @@ Write `agent/<review>` (claude-artifacts `db_write`). The page shows it live:
   the digest, or the mark's `id` from the feedback document.
 - `notes` show on that option's Feedback tab.
 - `round` limits replies and notes to that round, so a round-2 page doesn't show round-1 answers.
+- A reply can close a note: `"done: moved it 40 px up"`, `"won't do: it hides the minimap"`, or a question
+  (ends with `?`). Or write it as `{ "status": "done" | "question" | "wontdo", "text": "…" }`. Answer a note with
+  `<option>#note`, the overall note with `overall`.
+- `decision`: one or two sentences on what this round settled. It goes into the decision log.
+
+### Closing the notes, carried into the next round
+
+With `review.json`, `review.mjs next` keeps `feedback.r<n>.json` and writes `reply.r<n>.json` with a slot for every
+mark and note. Fill it in. The next round's build puts both into the page: the Feedback tab opens with **Your notes
+from round n**, each with how you closed it (done, asks you, won't do), where the developer says **Agreed** or
+**Not yet** and answers your questions; the **History** tab is the decision log of every earlier round (pick, stars,
+overall note, your decision and message, what changed next). Nothing is fetched: it is all inside the one HTML file.
+See `examples/boss-bar-rounds`.
 
 ### With no database: the reply as a file
 

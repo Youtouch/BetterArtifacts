@@ -857,7 +857,8 @@ test('review.mjs next: round 2 from the feedback, the developer\'s tweaks kept, 
   const mine = r2.options.find((o) => o.id === 'mine1');
   assert.deepEqual([mine.extends, mine.tokens.columns], ['a', 10]);
   assert.ok(r2.changes.some((c) => /slot 80→72/.test(c)) && r2.changes.some((c) => /Your version/.test(c)));
-  assert.deepEqual(reply.replies, { 'b#1': '' });
+  assert.deepEqual(reply.replies, { 'b#1': '', 'b#note': '' });
+  assert.equal(reply.review, r1.review);
   assert.ok(todo.some((t) => /Slots feel big/.test(t) && /b#1/.test(t)));
   const built = withHistory(r2, r1);
   assert.deepEqual(built.options.find((o) => o.id === 'b').was, { slot: 80 });
@@ -1346,4 +1347,47 @@ test('feedback as a file: Send with no server copies and saves a file; Open rest
   assert.match(again.w.ReviewKit.open({ review: 'combat-hud', round: 1, message: 'Trying B with a bigger health bar.', replies: {}, notes: { b: 'Going with this one.' } }), /reply is on the page/);
   assert.match(again.d.querySelector('.rk-banner').textContent, /bigger health bar/);
   assert.ok(again.w.localStorage.getItem('rk:combat-hud:r1:agent'));
+});
+
+test('round 3: last round\'s notes come back as a checklist the agent closed, and every round is in the decision log', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withRounds, replyStatus, specToHtml } = await import('../tools/review.mjs');
+  assert.deepEqual(replyStatus('done: moved it'), { status: 'done', reply: 'Moved it' });
+  assert.equal(replyStatus("won't do: clashes with subtitles").status, 'wontdo');
+  assert.equal(replyStatus('Per boss?').status, 'question');
+  assert.equal(replyStatus({ status: 'question', text: 'Which one?' }).status, 'question');
+  assert.equal(replyStatus('').status, 'open');
+  const src = new URL('../examples/boss-bar-rounds/review.json', import.meta.url).pathname;
+  const spec = withRounds(JSON.parse(readFileSync(src, 'utf8')), src);
+  assert.deepEqual(spec.lastRound.items.map((x) => `${x.key}:${x.status}`), ['a#1:done', 'a#2:done', 'b#1:question', 'overall:answered']);
+  assert.deepEqual(spec.history.map((x) => [x.round, x.pickLabel]), [[1, 'Chunky'], [2, 'Trail']]);
+  assert.match(spec.history[0].decision, /24 px name/);
+  assert.equal(spec.history[0].changes.length, 4, 'what round 2 changed sits under round 1');
+  const html = specToHtml(spec, '../../kit/review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  const { w, d, errs } = await load(html);
+  assert.deepEqual(errs, []);
+  d.querySelector('[data-panel="feedback"]').click();
+  const items = d.querySelectorAll('.rk-lastlist li');
+  assert.equal(items.length, 4);
+  assert.match(d.querySelector('.rk-last .rk-hint').textContent, /closed 4 of 4: 2 done, 1 asks you, 1 answered/);
+  assert.ok(items[2].querySelector('[data-vtext="b#1"]'), 'a question gets an answer box');
+  assert.ok(d.querySelector('.rk-lastmark'), 'last round\'s spots show on the picture');
+  d.querySelector('[data-verdict="a#2"][data-v="no"]').click();
+  const why = d.querySelector('[data-vtext="a#2"]');
+  why.value = 'still slow'; why.dispatchEvent(new w.Event('input', { bubbles: true }));
+  d.querySelector('[data-verdict="a#1"][data-v="ok"]').click();
+  const ans = d.querySelector('[data-vtext="b#1"]');
+  ans.value = 'yes, off by default'; ans.dispatchEvent(new w.Event('input', { bubbles: true }));
+  const fb = w.ReviewKit.feedback();
+  assert.deepEqual(JSON.parse(JSON.stringify(fb.lastRound)), { 'a#2': { ok: false, text: 'still slow' }, 'a#1': { ok: true }, 'b#1': { text: 'yes, off by default' } });
+  assert.match(fb.digest, /LAST ROUND r2: 4 notes; agreed a#1; not yet a#2 "still slow"/);
+  assert.match(fb.digest, /b#1 answer: "yes, off by default"/);
+  // the decision log
+  const tab = d.querySelector('[data-panel="history"]');
+  assert.equal(tab.hidden, false);
+  tab.click();
+  const text = d.querySelector('.rk-pbody').textContent;
+  assert.ok(text.indexOf('Round 2') < text.indexOf('Round 1'), 'newest first');
+  assert.match(text, /Picked: Chunky/);
+  assert.match(text, /Decided: Gold damage trail/);
 });

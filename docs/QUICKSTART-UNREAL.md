@@ -112,7 +112,14 @@ If the arguments don't reach the script, set `REVIEW_KIT_COMMAND` and `REVIEW_KI
 
 ## 7. Next round
 
-Same `review.json`: `"round": 2`, `changes`, per option `was` / `new`. Rebuild, publish to the same artifact.
+```bash
+node ../BetterArtifacts/tools/review.mjs next ReviewKit/campfire/review.json ReviewKit/feedback/campfire-r1.json   # add --applied after step 6
+```
+
+It keeps round 1 as `review.r1.json`, folds the developer's tweaks into their options (their own version becomes
+an option), and prints the notes and marks left to answer; `--applied` makes the pick the new Today. Change the
+options, add a `changes` line per thing you did, capture again if you capture, build (it marks what changed),
+publish to the same artifact, and send `reply.r1.json` filled in as the reply.
 
 ## Rules
 

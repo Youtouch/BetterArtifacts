@@ -143,7 +143,131 @@ export function captureCommand(spec, outRel, camera) {
   return { cmd, spec: wired ? null : next };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'capture') {
+// ---------- rounds ----------
+// Every value an option shows, as text: Today's token defaults, then what it inherits, then its own tokens.
+export function resolvedValues(spec) {
+  const defs = {};
+  for (const [k, v] of Object.entries(spec.tokens || {})) {
+    const t = tokenParts(v);
+    if (BLOCKS.includes(t.kind) || t.def === undefined) continue;
+    defs[k] = t.text ? t.def.replace(/_/g, ' ') : t.def;
+  }
+  const opts = spec.options || [], byId = Object.fromEntries(opts.map((o) => [o.id, o]));
+  const own = (o, seen = new Set()) => {
+    if (!o || seen.has(o.id)) return {};
+    seen.add(o.id);
+    const base = o.extends ? own(byId[o.extends], seen) : o === opts[0] ? {} : own(opts[0], seen);
+    return { ...base, ...(o.tokens || {}) };
+  };
+  const out = {};
+  for (const o of opts) {
+    const vals = { ...defs };
+    for (const [k, v] of Object.entries(own(o))) vals[k] = String(v);
+    out[o.id] = vals;
+  }
+  return out;
+}
+
+// Round N+1 marks what changed since round N by itself: "was" holds last round's value of each value that moved,
+// options that weren't there get "new". Options that already say was/new keep what they say.
+export function withHistory(spec, prev) {
+  if (!prev || !(spec.round > 1)) return spec;
+  const now = resolvedValues(spec), then = resolvedValues(prev);
+  const media = (k) => /^(image|video)\b/.test(String(spec.tokens?.[k] ?? prev.tokens?.[k] ?? '')) || k === 'shot';
+  const options = (spec.options || []).map((o) => {
+    if (o.was || o.new) return o;
+    if (!then[o.id]) return { ...o, new: true };
+    const was = {};
+    for (const k of new Set([...Object.keys(now[o.id]), ...Object.keys(then[o.id])])) {
+      if (media(k) || !(k in now[o.id]) || !(k in then[o.id])) continue;
+      if (String(now[o.id][k]).toLowerCase() !== String(then[o.id][k]).toLowerCase()) was[k] = then[o.id][k];
+    }
+    return Object.keys(was).length ? { ...o, was } : o;
+  });
+  return { ...spec, options };
+}
+
+const histFile = (src, round) => join(dirname(resolve(src)), `review.r${round}.json`);
+const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
+// A feedback file as the db or the local server returns it, or wrapped by a tool.
+const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x.data : x?.value?.review ? x.value : x?.doc?.review ? x.doc : x);
+
+// Starts round N+1 from round N's feedback: keeps round N as review.r<N>.json, folds the developer's own tweaks
+// into the options they made them on, turns "my version" into an option, and (applied=true, once the pick was
+// written into the game) makes the pick the new Today. Returns the new spec, a reply skeleton and what's left to do.
+export function nextRound(spec, fb, applied = false) {
+  fb = feedbackDoc(fb);
+  const round = (spec.round || 1) + 1;
+  const next = JSON.parse(JSON.stringify(spec));
+  next.round = round;
+  delete next.changes;
+  next.options = (next.options || []).map(({ was, new: isNew, changes, ...o }) => o);
+  const todo = [], changes = [];
+  const byId = () => Object.fromEntries(next.options.map((o) => [o.id, o]));
+  const fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
+  for (const [id, f] of Object.entries(fb.options || {})) {
+    const tweaks = Object.entries(f.tokens || {});
+    if (f.from) {
+      // the developer's own version: keep it as an option of its own
+      const nid = byId()[id] ? id : id.replace(/[^\w-]/g, '') || 'mine';
+      if (!byId()[nid]) {
+        next.options.push({ id: nid, label: f.label || 'Your version', summary: `Your version of ${byId()[f.from]?.label || f.from}, from round ${round - 1}.`,
+          extends: f.from, tokens: Object.fromEntries(tweaks.map(([k, [, b]]) => [k, b])) });
+        changes.push(`Your version of ${byId()[f.from]?.label || f.from} is an option now.`);
+      }
+    } else if (tweaks.length && byId()[id]) {
+      const o = byId()[id];
+      o.tokens = { ...(o.tokens || {}), ...Object.fromEntries(tweaks.map(([k, [, b]]) => [k, b])) };
+      changes.push(`${o.label}: your tweaks kept (${tweaks.map(([k, [a, b]]) => `${k} ${fv(a)}→${fv(b)}`).join(', ')}).`);
+    }
+    const left = [];
+    if (f.note) left.push(`note: "${f.note}"`);
+    for (const m of f.marks || []) left.push(`${id}#${m.n} ${m.meaning || ''} ${m.kind || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}${m.label ? ` "${m.label}"` : ''}`.replace(/\s+/g, ' '));
+    if (f.layout) left.push(`layout: ${Object.keys(f.layout).join(', ')} (moved, scaled or hidden on the page)`);
+    if (left.length) todo.push(`[${id}] ${f.label || id}: ${left.join(' | ')}`);
+  }
+  if (applied && fb.pick && byId()[fb.pick]) {
+    const vals = resolvedValues(next)[fb.pick], first = next.options[0]; // with their tweaks, as the page applied it
+    const extra = {};
+    for (const [k, v] of Object.entries(vals)) {
+      const t = next.tokens?.[k];
+      if (typeof t === 'string' && / =\S+/.test(' ' + t.trim())) {
+        const parts = tokenParts(t), val = parts.text ? String(v).replace(/ /g, '_') : String(v);
+        next.tokens[k] = (' ' + t.trim()).replace(/ =\S+/, ' =' + val).trim();
+      } else if (k !== 'shot' && !/^(image|video)\b/.test(String(t ?? ''))) extra[k] = v; // block values stay on Today itself
+    }
+    if (Object.keys(extra).length) first.tokens = { ...(first.tokens || {}), ...extra };
+    const picked = byId()[fb.pick];
+    first.summary = `${picked.label}, applied after round ${round - 1}.`;
+    picked.tokens = Object.fromEntries(Object.entries(picked.tokens || {}).filter(([k]) => k === 'shot'));
+    changes.unshift(`Today is now ${picked.label} (written into the game).`);
+    todo.unshift(`option ${picked.id} now equals Today: give it a new idea, or remove it`);
+  }
+  next.changes = changes;
+  const reply = { round: round - 1, message: '', replies: {}, notes: {} };
+  for (const [id, f] of Object.entries(fb.options || {})) for (const m of f.marks || []) reply.replies[`${id}#${m.n}`] = '';
+  return { spec: next, reply, todo };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'next') {
+  // node tools/review.mjs next ReviewKit/inventory/review.json feedback.json [--applied]
+  const args = process.argv.slice(3), applied = args.includes('--applied');
+  const [src, fbFile] = args.filter((a) => a !== '--applied');
+  if (!src || !fbFile) { console.error('usage: node tools/review.mjs next <review.json> <feedback.json> [--applied]'); process.exit(2); }
+  let spec, fb;
+  try { spec = readJson(src); fb = readJson(fbFile); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+  const keep = histFile(src, spec.round || 1);
+  if (existsSync(keep)) { console.error(`error: ${keep} exists: round ${spec.round || 1} was already moved on`); process.exit(1); }
+  const { spec: next, reply, todo } = nextRound(spec, fb, applied);
+  copyFileSync(src, keep);
+  writeFileSync(src, compactJson(next));
+  const replyFile = join(dirname(resolve(src)), `reply.r${spec.round || 1}.json`);
+  writeFileSync(replyFile, JSON.stringify(reply, null, 1));
+  console.log(`round ${next.round}: ${src} (round ${spec.round || 1} kept as ${relative(process.cwd(), keep)}); reply skeleton ${relative(process.cwd(), replyFile)}`);
+  for (const c of next.changes) console.log('changed: ' + c);
+  for (const t of todo) console.log('to do: ' + t);
+  console.log('Then: change the options, build (it marks what changed against the kept round), and send the reply.');
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'capture') {
   // node tools/review.mjs capture ReviewKit/inventory/review.json ReviewKit/inbox/capture.json ["Main Camera"]
   const [src, cmdFile, camera] = process.argv.slice(3);
   if (!src || !cmdFile) { console.error('usage: node tools/review.mjs capture <review.json> <inbox/command.json> [camera]'); process.exit(2); }
@@ -175,9 +299,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [src, outDir] = process.argv.slice(2);
-  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   new <folder> [export-answer.json]   |   capture <review.json> <inbox/command.json> [camera]'); process.exit(2); }
+  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   new <folder> [export-answer.json]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]'); process.exit(2); }
   let spec;
   try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
+  const prevFile = spec.round > 1 && histFile(src, spec.round - 1);
+  if (prevFile && existsSync(prevFile)) try { spec = withHistory(spec, readJson(prevFile)); } catch (e) { console.log(`warn: ${prevFile}: ${e.message}`); }
   const html = specToHtml(spec);
   const { errors, warns, info } = check(specToHtml(spec, 'review-kit.js'));
   for (const w of warns) console.log('warn: ' + w);

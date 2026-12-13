@@ -101,7 +101,14 @@ Unity closed (no dialog, so only after the developer said yes; the editor binary
 
 ## 7. Next round
 
-Same `review.json`: `"round": 2`, `changes`, per option `was` / `new`. Rebuild, publish to the same artifact.
+```bash
+node ../BetterArtifacts/tools/review.mjs next ReviewKit/inventory/review.json ReviewKit/feedback/inventory-r1.json   # add --applied after step 6
+```
+
+It keeps round 1 as `review.r1.json`, folds the developer's tweaks into their options (their own version becomes
+an option), and prints the notes and marks left to answer; `--applied` makes the pick the new Today. Change the
+options, add a `changes` line per thing you did, capture again if you capture, build (it marks what changed),
+publish to the same artifact, and send `reply.r1.json` filled in as the reply.
 
 ## Rules
 

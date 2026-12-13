@@ -44,8 +44,9 @@ differs. `summary` is one line: the idea and why.
 (table), `examples/cutscene-timing` or `examples/level-layout`.
 `{expr}`: token names, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed`.
 
-**Round 2:** same file, `"round": 2`, `"changes": ["one line per change"]`; per option `"was": {old values}`
-and `"new": true` or its own `changes`.
+**Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` keeps round 1 as
+`review.r1.json`, folds the developer's tweaks in, writes a reply skeleton and lists the notes and marks left.
+Change the options; the build marks what changed (`was`, `new`). Add `changes` lines for what you did.
 
 ## Feedback, as you get it back
 

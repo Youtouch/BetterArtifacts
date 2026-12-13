@@ -806,3 +806,32 @@ test('the Unity script stays balanced and avoids names that older C# compilers r
   for (const m of cs.matchAll(/foreach \(var (\w+) in [^\n]*\(\s*\1\s*=>/g)) assert.fail('foreach and lambda share a name: ' + m[0]);
   assert.ok(!/UnityEngine\.Object\.FindObjectsOfType\b|FindObjectsOfType</.test(cs), 'FindObjectsOfType is obsolete in Unity 6');
 });
+
+test('review.mjs next: round 2 from the feedback, the developer\'s tweaks kept, "was" worked out on build', async () => {
+  const { nextRound, withHistory, resolvedValues } = await import('../tools/review.mjs');
+  const r1 = JSON.parse(readFileSync(new URL('../examples/unity-inventory/review.json', import.meta.url), 'utf8'));
+  const fb = { data: { review: r1.review, round: 1, pick: 'b', options: {
+    b: { label: r1.options[2].label, tokens: { slot: [80, 72] }, note: 'Slots feel big.', marks: [{ n: 1, kind: 'pin', meaning: 'change', on: ['details'], label: 'wider' }] },
+    mine1: { label: 'My grid', from: 'a', tokens: { columns: [8, 10] } },
+  } } };
+  const { spec: r2, reply, todo } = nextRound(r1, fb);
+  assert.equal(r2.round, 2);
+  assert.equal(r2.options.find((o) => o.id === 'b').tokens.slot, 72, 'the tweak lands on the option it was made on');
+  const mine = r2.options.find((o) => o.id === 'mine1');
+  assert.deepEqual([mine.extends, mine.tokens.columns], ['a', 10]);
+  assert.ok(r2.changes.some((c) => /slot 80→72/.test(c)) && r2.changes.some((c) => /Your version/.test(c)));
+  assert.deepEqual(reply.replies, { 'b#1': '' });
+  assert.ok(todo.some((t) => /Slots feel big/.test(t) && /b#1/.test(t)));
+  const built = withHistory(r2, r1);
+  assert.deepEqual(built.options.find((o) => o.id === 'b').was, { slot: '80' });
+  assert.equal(built.options.find((o) => o.id === 'a').was, undefined, 'an option nobody touched is not marked changed');
+  assert.equal(built.options.find((o) => o.id === 'mine1').new, true);
+  // the pick written into the game: Today takes its values, the pick is free for a new idea
+  const { spec: r2a, todo: todoA } = nextRound(r1, fb, true);
+  assert.match(r2a.tokens.accent, / =#2ee6c5 /); assert.match(r2a.tokens.slot, / =72 /, 'their tweak on the pick went into the game too'); assert.match(r2a.tokens.details, / =true /);
+  assert.equal(resolvedValues(r2a).today.columns, '6');
+  assert.deepEqual(Object.keys(r2a.options.find((o) => o.id === 'b').tokens), ['shot']);
+  assert.match(todoA[0], /option b now equals Today/);
+  const todayWas = withHistory(r2a, r1).options[0].was;
+  assert.equal(todayWas.accent, '#e8b64c');
+});

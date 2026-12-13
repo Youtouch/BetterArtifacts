@@ -7,7 +7,7 @@
 //   "css":    optional styles, if a panel's "html" needs them
 // Files it names (captures, clips) are copied next to the page, keeping their relative paths.
 // Then publish out/dir with the claude-artifacts publish_files tool.
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve, normalize, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check } from './check.mjs';
@@ -249,7 +249,40 @@ export function nextRound(spec, fb, applied = false) {
   return { spec: next, reply, todo };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'next') {
+// Waits until the developer presses Send on a page served by tools/serve.mjs, then prints the digest: an agent
+// runs it in the background and is told when it ends, instead of polling the folder itself.
+export async function waitForFeedback({ db = 'ReviewKit/db', review = '', round, timeout = 1800, every = 1000, since = Date.now() } = {}) {
+  const dir = join(resolve(db), 'feedback');
+  const deadline = Date.now() + timeout * 1000;
+  const want = (f) => f.endsWith('.json') && (!review || f.startsWith(review + '-r')) && (round == null || f.startsWith(`${review}-r${round}-`));
+  for (;;) {
+    if (existsSync(dir)) {
+      for (const f of readdirSync(dir).filter(want)) {
+        const file = join(dir, f);
+        let doc;
+        try { doc = readJson(file); } catch { continue; } // being written
+        if (doc.status !== 'sent') continue;
+        if (round == null && statSync(file).mtimeMs < since) continue; // sent before we started waiting
+        return { file, doc };
+      }
+    }
+    if (Date.now() > deadline) return null;
+    await new Promise((r) => setTimeout(r, every));
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'wait') {
+  // node tools/review.mjs wait ReviewKit/db inventory [--round 1] [--timeout 1800]
+  const args = process.argv.slice(3);
+  const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; };
+  const round = opt('--round', null), timeout = +opt('--timeout', 1800);
+  const [db = 'ReviewKit/db', review = ''] = args;
+  console.log(`waiting for ${review || 'any review'}${round != null ? ` round ${round}` : ''} feedback in ${resolve(db, 'feedback')} (up to ${timeout} s)`);
+  waitForFeedback({ db, review, round: round == null ? null : +round, timeout }).then((got) => {
+    if (!got) { console.log('no feedback yet: the developer hasn\'t pressed Send. Run this again, or ask them.'); process.exit(1); }
+    console.log(`FEEDBACK ${relative(process.cwd(), got.file)}\n${got.doc.digest || JSON.stringify(got.doc)}`);
+  });
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'next') {
   // node tools/review.mjs next ReviewKit/inventory/review.json feedback.json [--applied]
   const args = process.argv.slice(3), applied = args.includes('--applied');
   const [src, fbFile] = args.filter((a) => a !== '--applied');
@@ -299,7 +332,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [src, outDir] = process.argv.slice(2);
-  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   new <folder> [export-answer.json]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]'); process.exit(2); }
+  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   new <folder> [export-answer.json]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   wait [db] [review] [--round N]'); process.exit(2); }
   let spec;
   try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   const prevFile = spec.round > 1 && histFile(src, spec.round - 1);

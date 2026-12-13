@@ -163,6 +163,17 @@ Skills, in the Agent Skills format, usable by any agent that reads `SKILL.md` fi
 
 Feedback format: [docs/FEEDBACK.md](docs/FEEDBACK.md).
 
+**Optional MCP server.** `tools/mcp.mjs` gives an agent five read-only tools over the feedback on disk:
+`list_feedback`, `read_feedback`, `merge_feedback`, `feedback_issues` and `review_format`. It is a separate process
+the agent's client starts; pages never talk to it, and nothing else needs it. Point it at the project and at the
+folder where saved files land:
+
+```
+claude mcp add betterartifacts -- node <kit>/tools/mcp.mjs --root . --root ~/Downloads
+```
+
+or in `.mcp.json`: `{ "mcpServers": { "betterartifacts": { "command": "node", "args": ["<kit>/tools/mcp.mjs", "--root", "."] } } }`.
+
 ## Repository
 
 ```
@@ -171,6 +182,7 @@ kit/starter.html      a page to copy
 examples/             complete review pages
 tools/check.mjs       validator     tools/build.mjs   builder     tools/review.mjs   page from one JSON file
 tools/site.mjs        every example plus a gallery page, as plain files (site/)
+tools/mcp.mjs         optional MCP server: reads feedback files for an agent (stdio, no dependencies)
 engines/              Unity (C# editor script) and Unreal (editor Python) bridges
 skills/               agent skills
 test/                 jsdom tests: npm test (needs jsdom: npm install); test/py: the Unreal bridge against a stand-in

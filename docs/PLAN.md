@@ -18,12 +18,23 @@ the developer experiments, and the result goes back to the agent cheaply and exa
 - Examples: Unity combat HUD; sword hit effect and sound.
 - check and build tools, jsdom tests, two agent skills, feedback format.
 
+## Done since (rounds 2 to 15, PRs #1 to #26)
+
+- Examples: jump feel you can play, with a round-2 sample; sprite palette with readability checks; torch VFX;
+  menu flow; weapon balance table; JSON-only inventory, campfire, cutscene timing, level layout, music loop, and a
+  non-game web checkout.
+- review.json: a whole page from one small JSON file (`tools/review.mjs`), with `new` (starter from an engine
+  export or a JSON config), `capture`, `next` (round 2 from the feedback), `wait`, `apply`, `doctor [--fix]`,
+  `ask`, and `sweep`.
+- Engines: Unity and Unreal bridges with a JSON command inbox; Godot and JSON config files with no plugin.
+- Pipelines: local (default) with `serve.mjs`, claude.ai artifacts, any static host.
+- Kit up to 0.11: theme, blind compare, ×3 on numbers, round-2 marks of what changed.
+- Kit 0.12 (#27, #28): recorded clips from one review.json (`examples/dash-clips`, video panels with a speed token),
+  and the local page list shows every round of a review and Today's capture.
+
 ## Next
 
-1. Look at both examples in a browser and fix what doesn't look right (not checked yet: no browser here).
-2. A video example (recorded gameplay clips side by side, slow motion, frame marks).
-3. A small gameplay tuning example (jump arc or movement, scripted input loop).
-4. Read feedback back into round 2 automatically: a tool that turns a sent feedback document into the next
-   page's config (pick becomes option a, values applied).
-5. Unity side: export the game's USS variables or ScriptableObject theme as the review's Today tokens.
-6. Thumbnails for the gallery, and a per-review index page listing rounds.
+1. Look at every example in a real browser, desktop and phone width, and fix what doesn't look right. Still not
+   done: the cloud sessions so far had no browser. The jsdom tests check behaviour, not layout.
+2. Thumbnails in the README's examples table, and a live page for `examples/dash-clips`.
+3. Real recorded clips for `examples/dash-clips` in place of the drawn stand-ins.

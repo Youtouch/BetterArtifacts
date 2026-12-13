@@ -54,7 +54,7 @@ export async function askEditor({ root = process.cwd(), cmd, name = cmd?.cmd || 
 
 const NO_ANSWER = {
   unity: (unread) => unread
-    ? 'Unity did not read the command: is the editor open on this project? Ask the developer to click into the Unity window once (it compiles new scripts only with focus), then read the Console for a red compile error naming ReviewKitBridge.cs. Answers only while Unity is in front: Preferences > General > Interaction Mode: No Throttling. Editor closed: use batch mode (quickstart step 6).'
+    ? 'Unity did not read the command: is the editor open on this project? Ask the developer to click into the Unity window once (it compiles new scripts only with focus), then read the Console for a red compile error naming ReviewKitBridge.cs. In Play mode it waits for Edit mode. Answers only while Unity is in front: Preferences > General > Interaction Mode: No Throttling. Editor closed: use batch mode (quickstart step 6).'
     : 'Unity took the command but wrote no answer yet: read the Unity Console for an error, or wait longer (--timeout)',
   unreal: (unread) => unread
     ? 'Unreal did not read the command: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  (Python Editor Script Plugin must be on). Editor closed: use the command line (quickstart step 6).'

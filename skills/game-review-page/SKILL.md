@@ -48,7 +48,8 @@ You never build any of that UI. Spend your effort on the proposals.
    Copy the closest example: `examples/unity-hud` (UI), `examples/impact-fx` (VFX and sound),
    `examples/jump-feel` (playable gameplay), `examples/torch-vfx` (particles), `examples/menu-flow` (screens,
    animation timing, UI sounds), `examples/weapon-balance` (a stats table), `examples/sprite-palette`
-   (readability checks), `examples/unity-inventory` and `examples/unreal-campfire` (JSON only).
+   (readability checks), and, JSON only: `examples/unity-inventory`, `examples/unreal-campfire`,
+   `examples/cutscene-timing` (sequence), `examples/level-layout` (map) and `examples/music-loop` (music).
    Full config format: [references/format.md](references/format.md).
 7. **Check and build:**
    ```bash

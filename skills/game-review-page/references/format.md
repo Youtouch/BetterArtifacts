@@ -189,6 +189,11 @@ a panel.
 | `curve` | (reads a motion set: `data-use="enter"`) | the easing graph with a moving dot |
 | `sfx` | wave, pitch, pitch-end, attack, decay, filter, volume, at | a synthesized sound with a play button; `at` plays it at that loop time |
 | `table` | `"data": {"weapons": {"columns": [...], "rows": [...]}}` | a balance sheet: a cell written `"=dmg * rate"` is worked out from the values; columns take `expr`, `bar`, `fmt`, `lowerIsBetter`; arrows show the change against Today |
+| `sequence` | `"data": {"intro": {"fade": "xfade", "beats": [{"label": "Wide: the arena", "dur": "wide", "say": "...", "bg": "#223", "image": "{board}"}]}}` | a cutscene or any run of timed beats: the shot on screen, its subtitle, and a strip of beats sized by length (click one to jump to it). `dur` is seconds, a token or an expression; a beat at 0 s is cut from that option; a line faster than `wps` words a second (3) is flagged. Today's beats become the key moments |
+| `map` | `"data": {"maps": {"loop": ["#####", "#S.E#", "#####"]}, "legend": {"#": {"color": "{wall}", "solid": true}}}` | a level layout from rows of characters, with the shortest route from `S` to `E`, enemies (`e`) near it, item counts, and a walker at `speed` tiles a second. Panel: `{"map": "{layout}", "speed": 5, "near": 2}`. Built-in legend: `#` wall, `.` floor, `e` enemy, `k` key, `h` health, `c` cover, `d` door, `~` water, `^` hazard, `s` secret |
+| `music` | tempo, key, scale (minor, major, dorian, phrygian, lydian, pentatonic), chords (`i-VI-III-VII`, `I-V-vi-IV`…), seed, density, drums (off, soft, groove, driving), bass, pad, lead, swing, bright, volume | a four-bar loop synthesized in the page, in step with the shared clock, drawn as a step grid |
+
+`"loop": "auto"` makes the review loop as long as the longest sequence, map walk or music loop among the options.
 
 ### Bindings in templates
 

@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -46,7 +46,11 @@ function mediaDuration() {
   for (const m of document.querySelectorAll('.rk-stages video,.rk-stages audio')) if (Number.isFinite(m.duration) && m.duration > 0) return m.duration;
   return 0;
 }
-const loopLen = () => (cfg && +cfg.loop) || mediaDuration() || 0;
+// "loop": "auto" takes the longest sequence, map walk or music loop among the options
+const autoLen = {};
+let autoMoments = [];
+const loopLen = () => (cfg && +cfg.loop) || mediaDuration() || (Object.keys(autoLen).length ? r2(Math.max(...Object.values(autoLen)) + 0.5) : 0);
+const moments = () => (Array.isArray(cfg.moments) ? cfg.moments : autoMoments);
 function loopTime() {
   const t = clockNow(), L = loopLen();
   if (!L) return t;
@@ -96,6 +100,12 @@ const BLOCK_TOKENS = {
     wave: 'square|sine|triangle|saw|noise =square', pitch: 'hz 40..3000/10 =660', 'pitch-end': 'hz 40..3000/10 =990 :Pitch at end',
     attack: 'ms 0..300 =5', decay: 'ms 10..2000/10 =160', filter: 'hz 200..12000/100 =8000 :Brightness',
     volume: '0..1/0.05 =0.5', at: 's -1..10/0.01 =-1 :Plays at (-1: on click only)',
+  },
+  music: {
+    tempo: '50..200 =100 :Tempo (BPM)', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor',
+    chords: 'i-VI-III-VII|i-iv-v-i|i-iv-VI-v|i-i-iv-iv|I-V-vi-IV|I-IV-V-IV|I-vi-IV-V =i-VI-III-VII', seed: '1..64 =7 :Melody',
+    density: '0..1/0.05 =0.45 :Melody notes', drums: 'off|soft|groove|driving =groove', bass: 'bool =true', pad: 'bool =true', lead: 'bool =true',
+    swing: '% 0..60 =0', bright: 'hz 300..8000/100 =2200 :Brightness', volume: '0..1/0.05 =0.6',
   },
 };
 const hum = (k) => k.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
@@ -156,12 +166,12 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 // Panels: a whole page from config, with no HTML. Each panel is one object; the kit lays them out in a grid.
 //   { "image": "{shot}" }  { "video": "clip.mp4" }  { "particles": ["smoke", "flame"], "origin": "0.5,0.9" }
 //   { "motion": "enter", "items": ["Play", "Settings"] }  { "curve": "enter" }  { "sfx": ["hover", "confirm"] }
-//   { "table": "weapons" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
+//   { "table": "weapons" }  { "sequence": "intro" }  { "map": "{layout}", "speed": 6 }  { "music": "score" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
 // Any panel can add "title", "part" (its name in feedback), "span" (columns), "rows", "bg", "color", "size", "show" (an expression).
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
-  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'text', 'swatches', 'html'];
+  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -178,6 +188,9 @@ function panelsHtml(c) {
     else if (kind === 'curve') body = `<div class="rk-p-fill" data-block="curve" data-use="${pAttr(p.curve)}"></div>`;
     else if (kind === 'sfx') body = `<div class="rk-p-row">${pList(p.sfx).map((u) => `<div data-block="sfx" data-use="${pAttr(u)}"></div>`).join('')}</div>`;
     else if (kind === 'table') body = `<div data-block="table" data-table="${pAttr(p.table)}"></div>`;
+    else if (kind === 'sequence') body = `<div class="rk-p-fill" data-block="sequence" data-seq="${pAttr(p.sequence)}"></div>`;
+    else if (kind === 'map') body = `<div class="rk-p-fill" data-block="map" data-map="${pAttr(p.map)}"${p.near != null ? ` data-near="${pAttr(p.near)}"` : ''}${p.speed != null ? ` data-speed="${pAttr(p.speed)}"` : ''}${p.route === false ? ' data-route="false"' : ''}></div>`;
+    else if (kind === 'music') body = `<div class="rk-p-fill" data-block="music" data-use="${pAttr(p.music)}"></div>`;
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
     else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(k)}</b></div>`).join('')}</div>`;
     else body = String(p.html || '');
@@ -210,6 +223,63 @@ const evalExpr = (src, env) => compileExpr(src, Object.keys(env))(env);
 // "HP {hp} of {max-hp}" → text with each {expression} filled in
 const fillText = (tpl, env, fmt = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100)) : String(v))) =>
   String(tpl).replace(/\{([^{}]+)\}/g, (_, e) => fmt(evalExpr(e, env)));
+// Sequences (cutscenes, combos, tutorials): beats with durations that can follow tokens.
+// "data": { "intro": { "fade": "xfade", "beats": [ { "label": "Wide: the valley", "dur": "wide", "say": "We made it.", "bg": "#223", "image": "{board}" } ] } }
+// dur is seconds: a number, a token name or an expression. label, say, bg and image can hold {expressions}.
+const seqNum = (v, env) => (typeof v === 'number' ? v : evalExpr(String(v ?? 0), env));
+function seqBeats(spec, env) {
+  let at = 0;
+  const wps = +spec?.wps || 3; // words a player can read per second
+  const beats = (spec?.beats || []).map((b, i) => {
+    const dur = Math.max(0, +seqNum(b.dur ?? 1, env) || 0);
+    const say = b.say != null ? fillText(b.say, env) : '';
+    const words = say.trim() ? say.trim().split(/\s+/).length : 0;
+    const beat = { i, start: at, dur, label: fillText(b.label ?? `Beat ${i + 1}`, env), say, bg: b.bg != null ? fillText(b.bg, env) : '',
+      image: b.image != null ? fillText(b.image, env) : '', words, fast: words > 0 && dur > 0 && words / dur > wps };
+    at += dur;
+    return beat;
+  }).filter((b) => b.dur > 0); // a beat at 0 s is cut from this option
+  const fade = Math.max(0, +seqNum(spec?.fade ?? 0, env) || 0);
+  return { beats, total: at, fade, wps };
+}
+// Maps (level layout): rows of characters and a legend. The route is the shortest walk from S to E.
+//   "data": { "maps": { "loop": ["#######", "#S..e.#", "#..#..#", "#....E#", "#######"] }, "legend": { "e": { "label": "Enemy", "color": "#e55" } } }
+const MAP_LEGEND = {
+  '#': { label: 'Wall', color: '#3a4152', solid: true }, '.': { label: 'Floor', color: '#1b2029' }, ' ': { label: 'Floor', color: '#1b2029' },
+  S: { label: 'Start', color: '#4cc38a' }, E: { label: 'Goal', color: '#f2c94c' }, e: { label: 'Enemy', color: '#eb5757' },
+  k: { label: 'Key', color: '#56ccf2' }, h: { label: 'Health', color: '#6fcf97' }, c: { label: 'Cover', color: '#6b6f7a' },
+  d: { label: 'Door', color: '#b07a4b' }, '~': { label: 'Water', color: '#2d6cdf', solid: true }, '^': { label: 'Hazard', color: '#d35400' },
+  s: { label: 'Secret', color: '#bb6bd9' },
+};
+function mapInfo(rows, legend = {}, near = 2) {
+  const L = { ...MAP_LEGEND, ...legend }, grid = (rows || []).map((r) => String(r)), H = grid.length, W = Math.max(0, ...grid.map((r) => r.length));
+  const at = (x, y) => (grid[y] || '')[x] ?? '#', solid = (x, y) => !!(L[at(x, y)] || {}).solid;
+  let S = null, E = null;
+  const counts = {};
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = at(x, y);
+    if (c === 'S') S = [x, y]; else if (c === 'E') E = [x, y];
+    if (c !== '#' && c !== '.' && c !== ' ') counts[c] = (counts[c] || 0) + 1;
+  }
+  let route = null;
+  if (S && E) {
+    const prev = new Map(), key = (x, y) => y * W + x, q = [S];
+    prev.set(key(...S), null);
+    for (let qi = 0; qi < q.length; qi++) {
+      const [x, y] = q[qi];
+      if (x === E[0] && y === E[1]) break;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H || solid(nx, ny) || prev.has(key(nx, ny))) continue;
+        prev.set(key(nx, ny), [x, y]); q.push([nx, ny]);
+      }
+    }
+    if (prev.has(key(...E))) { route = []; for (let p = E; p; p = prev.get(key(...p))) route.unshift(p); }
+  }
+  // enemies (e) within `near` tiles of the route: what the player has to face on the way
+  const onRoute = route ? grid.flatMap((r, y) => [...r].map((c, x) => [c, x, y])).filter(([c, x, y]) => c === 'e' && route.some(([rx, ry]) => Math.abs(rx - x) + Math.abs(ry - y) <= near)).length : 0;
+  return { grid, W, H, legend: L, start: S, goal: E, route, steps: route ? route.length - 1 : null, counts, onRoute };
+}
 /*</normalize>*/
 
 /* ---------- built-in blocks: canvas particles, motion timing, easing curves, synth sounds, balance tables ---------- */
@@ -370,6 +440,143 @@ const BLOCKS = {
     raf = requestAnimationFrame(frame);
     return { update(n) { t = n; draw(); if (ctx.active() && !ctx.playing) play(); }, destroy() { cancelAnimationFrame(raf); }, audition: play };
   },
+  // Sequence: a cutscene (or any run of timed beats) on the shared clock: the shot on screen, its line, and a strip of
+  // every beat sized by its duration. Lines too fast to read are flagged. Click a beat to jump to it.
+  sequence(el, tokens, ctx) {
+    const spec = cfg.data?.[el.dataset.seq];
+    if (!spec) { el.textContent = `No data "${el.dataset.seq}" in config`; return {}; }
+    let t = tokens, raf = 0, seq = null, base = null, key = '';
+    el.innerHTML = `<div class="rk-seq"><div class="rk-seq-screen"><div class="rk-seq-layer"></div><div class="rk-seq-layer"></div><p class="rk-seq-say"></p><span class="rk-seq-tag"></span></div><div class="rk-seq-strip"></div><div class="rk-seq-info"></div></div>`;
+    const [la, lb] = $$('.rk-seq-layer', el), say = $('.rk-seq-say', el), tag = $('.rk-seq-tag', el), strip = $('.rk-seq-strip', el), info = $('.rk-seq-info', el);
+    const paint = (layer, b) => {
+      if (layer._beat === b) return;
+      layer._beat = b;
+      layer.style.background = b ? (b.bg || '#11151c') : '#000';
+      layer.style.backgroundImage = b?.image ? `url("${b.image.replace(/["\\]/g, '')}")` : '';
+      layer.innerHTML = b && !b.image ? `<b>${esc(b.label)}</b>` : '';
+    };
+    const build = () => {
+      seq = seqBeats(spec, t);
+      base = ctx.option === ctx.baseline().id ? null : seqBeats(spec, ctx.baseline().tokens);
+      autoLen[ctx.option] = seq.total;
+      if (!base && !Array.isArray(cfg.moments)) { autoMoments = seq.beats.map((b) => ({ t: r2(b.start), label: b.label.split(':')[0] })); renderMoments(); }
+      const k = JSON.stringify(seq);
+      if (k === key) return;
+      key = k;
+      strip.innerHTML = seq.beats.map((b) => `<button type="button" class="rk-seq-beat${b.fast ? ' rk-seq-fast' : ''}" data-control="seek" style="flex:${Math.max(0.05, b.dur)} 1 0" title="${esc(`${b.label}: ${b.dur.toFixed(2)} s${b.words ? `, ${b.words} words${b.fast ? ', too fast to read' : ''}` : ''}`)}"><b>${esc(b.label.split(':')[0])}</b><small>${b.dur.toFixed(1)} s${b.fast ? ' · fast' : ''}</small></button>`).join('') + '<i class="rk-seq-head"></i>';
+      $$('.rk-seq-beat', strip).forEach((btn, i) => btn.addEventListener('click', (e) => { e.stopPropagation(); ctx.focus?.(); ctx.seek?.(seq.beats[i].start + 0.001); }));
+      const fast = seq.beats.filter((b) => b.fast).length;
+      const d = base ? seq.total - base.total : 0;
+      info.textContent = `${seq.total.toFixed(1)} s, ${seq.beats.length} beats${base && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} s against ${ctx.baseline().label})` : ''}${fast ? ` · ${fast} line${fast > 1 ? 's' : ''} too fast to read` : ''}`;
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const time = ctx.time(), bs = seq.beats;
+      let i = bs.findIndex((b) => time >= b.start && time < b.start + b.dur);
+      const cur = i < 0 ? null : bs[i], next = cur ? bs[i + 1] : null;
+      paint(la, cur);
+      const left = cur ? cur.start + cur.dur - time : 0, p = next && seq.fade > 0 && left < seq.fade ? 1 - left / seq.fade : 0;
+      paint(lb, p > 0 ? next : null);
+      lb.style.opacity = String(p);
+      say.textContent = cur?.say || '';
+      say.hidden = !cur?.say;
+      tag.textContent = cur ? `${i + 1}/${bs.length} · ${(time - cur.start).toFixed(1)} of ${cur.dur.toFixed(1)} s` : time >= seq.total ? 'End' : '';
+      const head = $('.rk-seq-head', strip);
+      if (head) head.style.left = `${Math.min(100, (time / Math.max(0.01, seq.total)) * 100)}%`;
+      strip.querySelectorAll('.rk-seq-beat').forEach((b, n) => b.classList.toggle('rk-on', n === i));
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Map: a level layout from rows of characters, with the shortest route from S to E, what lies near it, and a walker
+  // that takes the route at the panel's speed (tiles per second) on the shared clock.
+  map(el, tokens, ctx) {
+    let t = tokens, raf = 0, info = null, base = null;
+    el.innerHTML = '<div class="rk-map"><canvas></canvas><div class="rk-map-info"></div><div class="rk-map-legend"></div></div>';
+    const cv = $('canvas', el), g = cv.getContext('2d'), out = $('.rk-map-info', el), leg = $('.rk-map-legend', el);
+    const near = +el.dataset.near || 2, speed = +el.dataset.speed || 0, showRoute = el.dataset.route !== 'false';
+    const load = (tk) => {
+      const name = fillText(el.dataset.map || '', tk), entry = cfg.data?.maps?.[name] ?? cfg.data?.[name];
+      if (!entry) return null;
+      const rows = Array.isArray(entry) ? entry : entry.rows, lg = { ...(cfg.data?.legend || {}), ...(entry.legend || {}) };
+      for (const [c, v] of Object.entries(lg)) if (v && typeof v.color === 'string') lg[c] = { ...v, color: fillText(v.color, tk) };
+      return { name, ...mapInfo(rows, lg, near) };
+    };
+    const build = () => {
+      info = load(t);
+      base = ctx.option === ctx.baseline().id ? null : load(ctx.baseline().tokens);
+      if (!info) { out.textContent = `No map "${fillText(el.dataset.map || '', t)}" in config data`; leg.innerHTML = ''; return; }
+      if (speed > 0 && info.steps) autoLen[ctx.option] = info.steps / speed + 1;
+      const cmp = (a, b, unit) => (base && b != null && a !== b ? ` (${a > b ? '+' : '−'}${Math.abs(a - b)}${unit} against ${ctx.baseline().label})` : '');
+      const parts = [info.steps == null ? 'No route from S to E' : `Route ${info.steps} tiles${cmp(info.steps, base?.steps, '')}`];
+      if (info.steps != null && speed > 0) parts.push(`about ${(info.steps / speed).toFixed(1)} s to walk`);
+      if (info.counts.e) parts.push(`${info.onRoute} of ${info.counts.e} enemies near the route${cmp(info.onRoute, base?.onRoute, '')}`);
+      out.textContent = parts.join(' · ');
+      const shown = Object.keys(info.counts).filter((c) => info.legend[c]);
+      leg.innerHTML = ['#', ...shown].map((c) => `<span><i style="background:${esc(info.legend[c].color)}"></i>${esc(info.legend[c].label || c)}${info.counts[c] ? ` ${info.counts[c]}` : ''}</span>`).join('');
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      if (!g || !info) return;
+      const w = cv.clientWidth || 300, h = cv.clientHeight || 200;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      const s = Math.max(2, Math.floor(Math.min(w / info.W, h / info.H))), ox = Math.floor((w - s * info.W) / 2), oy = Math.floor((h - s * info.H) / 2);
+      const floor = info.legend['.'].color;
+      g.clearRect(0, 0, w, h);
+      info.grid.forEach((row, y) => [...row.padEnd(info.W, '#')].forEach((c, x) => {
+        const d = info.legend[c] || info.legend['.'];
+        g.fillStyle = d.solid || c === '.' || c === ' ' || c === '#' ? d.color : floor;
+        g.fillRect(ox + x * s, oy + y * s, s, s);
+        if (!d.solid && c !== '.' && c !== ' ') { g.fillStyle = d.color; g.beginPath(); g.arc(ox + (x + 0.5) * s, oy + (y + 0.5) * s, s * 0.32, 0, Math.PI * 2); g.fill(); }
+      }));
+      if (info.route && showRoute) {
+        g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1.5, s * 0.14); g.lineJoin = g.lineCap = 'round'; g.setLineDash([s * 0.3, s * 0.25]);
+        g.beginPath(); info.route.forEach(([x, y], n) => g[n ? 'lineTo' : 'moveTo'](ox + (x + 0.5) * s, oy + (y + 0.5) * s)); g.stroke(); g.setLineDash([]);
+        if (speed > 0) {
+          const f = Math.min(info.route.length - 1, ctx.time() * speed), n = Math.floor(f), a = info.route[n], b = info.route[Math.min(n + 1, info.route.length - 1)], k = f - n;
+          g.fillStyle = '#fff'; g.beginPath(); g.arc(ox + (a[0] + (b[0] - a[0]) * k + 0.5) * s, oy + (a[1] + (b[1] - a[1]) * k + 0.5) * s, s * 0.28, 0, Math.PI * 2); g.fill();
+        }
+      }
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Music: a four-bar loop written from the tokens (key, scale, chords, tempo, layers), played in step with the shared
+  // clock on the option in focus, and drawn as a step grid of the bar that is playing.
+  music(el, tokens, ctx) {
+    let t = tokens, raf = 0, prevStep = -1, song = null;
+    const name = el.dataset.label || hum(el.dataset.use || 'music');
+    el.innerHTML = `<div class="rk-music"><button type="button" class="rk-music-head" data-control="play"><b>${esc(name)}</b><small></small></button><div class="rk-music-grid"></div></div>`;
+    const small = $('small', el), grid = $('.rk-music-grid', el);
+    const build = () => {
+      song = musicSong(blockTok(el, t));
+      autoLen[ctx.option] = (64 * 15) / song.tempo;
+      grid.innerHTML = ['lead', 'pad', 'bass', 'drums'].map((r) => `<div class="rk-music-row" data-row="${r}"><span>${hum(r)}</span>${Array.from({ length: 16 }, () => '<i></i>').join('')}</div>`).join('');
+    };
+    const draw = (step) => {
+      const bar = Math.floor(step / 16) % 4, s = ((step % 16) + 16) % 16;
+      small.textContent = `${song.key} ${song.scale} · ${Math.round(song.tempo)} BPM · ${song.chords.join('–')} · bar ${bar + 1}, ${song.chords[bar]}`;
+      for (const row of $$('.rk-music-row', grid)) {
+        const r = row.dataset.row, cells = $$('i', row);
+        cells.forEach((c, n) => { c.className = (song.on[r] && song.steps(bar, n)[r]?.length ? 'rk-hit' : '') + (n === s ? ' rk-now' : ''); });
+        row.classList.toggle('rk-off', !song.on[r]);
+      }
+    };
+    $('.rk-music-head', el).addEventListener('click', (e) => { e.stopPropagation(); ctx.focus?.(); RK.audio(); });
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const step = Math.floor((ctx.time() * song.tempo) / 15);
+      if (step === prevStep) return;
+      if (ctx.sound() && step > prevStep && step - prevStep <= 2) try { musicPlay(song, step, blockTok(el, t)); } catch (e) { console.warn(e); }
+      prevStep = step;
+      draw(step);
+    };
+    build(); draw(0);
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); prevStep = -1; }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
   // Table: rows and computed columns from config data, with bars and the change against the baseline.
   table(el, tokens, ctx) {
     const spec = cfg.data?.[el.dataset.table];
@@ -398,6 +605,76 @@ const BLOCKS = {
     return { update: render };
   },
 };
+
+/* ---------- music: a small deterministic four-bar loop from a few tokens ---------- */
+const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10],
+  lydian: [0, 2, 4, 6, 7, 9, 11], pentatonic: [0, 2, 3, 5, 7, 8, 10] };
+const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
+const DRUMS = {
+  off: {}, soft: { kick: 'x.......x.......', hat: 'x...x...x...x...' },
+  groove: { kick: 'x.....x.x.......', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' },
+  driving: { kick: 'x...x...x...x...', snare: '....x.......x..x', hat: 'xxxxxxxxxxxxxxxx' },
+};
+function musicSong(T) {
+  const scale = SCALES[T('scale')] ? T('scale') : 'minor', iv = SCALES[scale], key = KEYS.includes(T('key')) ? T('key') : 'A';
+  const root = 48 + KEYS.indexOf(key), tempo = clamp(+T('tempo') || 100, 30, 300), seed = Math.round(+T('seed') || 1), density = clamp(+T('density') || 0, 0, 1);
+  const chords = String(T('chords') || 'i-VI-III-VII').split('-').slice(0, 4);
+  while (chords.length < 4) chords.push(chords[chords.length - 1] || 'i');
+  const degs = chords.map((c) => Math.max(0, ROMAN.indexOf(c.toLowerCase())));
+  const note = (deg, oct) => root + iv[((deg % 7) + 7) % 7] + 12 * (oct + Math.floor(deg / 7));
+  const penta = scale === 'pentatonic' ? [0, 2, 3, 4, 6] : null; // melody from the five-note subset
+  const drums = DRUMS[T('drums')] || DRUMS.groove;
+  const steps = (bar, s) => {
+    const d = degs[bar], out = {};
+    if (s === 0) out.pad = [note(d, 0), note(d + 2, 0), note(d + 4, 0)];
+    if ('x.....x.x.....x.'[s] === 'x') out.bass = [note(d, -1)];
+    const r = rnd(seed * 131 + (bar % 2) * 16 + s, 3);
+    if (r < density * 0.7 && (s % 2 === 0 || r < density * 0.2)) {
+      const pick = rnd(seed * 17 + (bar % 2) * 16 + s, 5);
+      let deg = pick < 0.6 ? d + [0, 2, 4][Math.floor(pick / 0.2)] : d + Math.floor(pick * 7);
+      if (penta) deg = penta[((deg % 5) + 5) % 5] + 7 * Math.floor(deg / 5);
+      out.lead = [note(deg, 1)];
+    }
+    const dr = Object.keys(drums).filter((k) => drums[k][s] === 'x');
+    if (dr.length) out.drums = dr;
+    return out;
+  };
+  return { key, scale, tempo, chords, steps, on: { lead: !!T('lead'), pad: !!T('pad'), bass: !!T('bass'), drums: Object.keys(drums).length > 0 } };
+}
+const midiHz = (m) => 440 * 2 ** ((m - 69) / 12);
+function musicPlay(song, step, T) {
+  const ac = RK.audio();
+  if (!ac || ac.state === 'closed') return;
+  if (ac.state === 'suspended') ac.resume?.().catch(() => {});
+  const bar = Math.floor(step / 16) % 4, s = step % 16, ev = song.steps(bar, s), sd = 15 / song.tempo;
+  const now = ac.currentTime + 0.02 + (s % 2 ? (clamp(+T('swing') || 0, 0, 60) / 100) * sd * 0.66 : 0), vol = 0.35 * clamp(+T('volume') || 0, 0, 1);
+  const out = ac.createBiquadFilter(); out.type = 'lowpass'; out.frequency.value = clamp(+T('bright') || 2200, 100, 16000);
+  const master = ac.createGain(); master.gain.value = vol; out.connect(master); master.connect(ac.destination);
+  const tone = (hz, type, len, level, at = now) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(hz, at);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(level, at + Math.min(0.04, len / 4)); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    o.connect(g); g.connect(out); o.start(at); o.stop(at + len + 0.05);
+  };
+  const noise = (len, hp, level) => {
+    const n = Math.ceil(ac.sampleRate * len), buf = ac.createBuffer(1, n, ac.sampleRate), data = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) data[i] = rnd(i, 9) * 2 - 1;
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = buf; f.type = 'highpass'; f.frequency.value = hp;
+    g.gain.setValueAtTime(level, now); g.gain.exponentialRampToValueAtTime(0.0001, now + len);
+    src.connect(f); f.connect(g); g.connect(master); src.start(now); src.stop(now + len + 0.02);
+  };
+  if (song.on.pad && ev.pad) for (const m of ev.pad) tone(midiHz(m), 'sawtooth', sd * 16, 0.08);
+  if (song.on.bass && ev.bass) for (const m of ev.bass) tone(midiHz(m), 'triangle', sd * 2.5, 0.5);
+  if (song.on.lead && ev.lead) for (const m of ev.lead) tone(midiHz(m), 'square', sd * 1.8, 0.12);
+  for (const d of ev.drums || []) {
+    if (d === 'kick') { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+      g.gain.setValueAtTime(0.9, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25); o.connect(g); g.connect(master); o.start(now); o.stop(now + 0.3); }
+    else if (d === 'snare') noise(0.16, 1200, 0.45);
+    else noise(0.04, 7000, 0.18);
+  }
+}
 
 const ICONS = {
   look: 'M5 3l13 8-6 1.5L9.5 19z',
@@ -881,6 +1158,7 @@ function buildStage(o, measuring) {
           takeKeys: (on) => { S.keysTaken = on ? o.id : null; },
           get coarse() { return coarse(); },
           baseline: () => baseline(), // the option every other one is compared with: { id, label, tokens }
+          seek: (t) => seek(t), // move the shared clock
           screen: () => S.screen,
         };
         const inst = fn(m, { ...o.tokens }, ctx) || {};
@@ -1121,15 +1399,16 @@ function tick(force) {
   els.time.textContent = `${t.toFixed(2)} s${m ? ` · ${m}` : ''}`;
 }
 function renderMoments() {
-  const L = loopLen(), list = Array.isArray(cfg.moments) ? cfg.moments : [];
+  const L = loopLen(), list = moments();
   els.moments.innerHTML = L ? list.filter((m) => m.t >= 0 && m.t <= L).map((m) =>
     `<i style="left:${(m.t / L) * 100}%" title="${esc(m.label)} at ${m.t} s"><span>${esc(m.label)}</span></i>`).join('') : '';
 }
 // "Contact +0.07s": where a time sits relative to the nearest earlier key moment
 function momentOf(t) {
-  if (t == null || !Array.isArray(cfg.moments) || !cfg.moments.length) return '';
-  const before = cfg.moments.filter((m) => m.t <= t + 0.005).sort((a, b) => b.t - a.t)[0];
-  if (!before) return `${(t - cfg.moments[0].t).toFixed(2)}s before ${cfg.moments[0].label}`;
+  const ms = moments();
+  if (t == null || !ms.length) return '';
+  const before = ms.filter((m) => m.t <= t + 0.005).sort((a, b) => b.t - a.t)[0];
+  if (!before) return `${(t - ms[0].t).toFixed(2)}s before ${ms[0].label}`;
   const d = t - before.t;
   return Math.abs(d) < 0.005 ? String(before.label) : `${before.label} +${d.toFixed(2)}s`;
 }
@@ -2485,7 +2764,36 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:12px;background:#ffffff0a;overflow:hidden}
 .rk-p h3{margin:0;padding:10px 14px 0;font-size:14px;font-weight:600;opacity:.75}
 .rk-p-body{position:relative;flex:1;min-height:0;padding:10px 14px}
-.rk-p-image .rk-p-body,.rk-p-video .rk-p-body,.rk-p-particles .rk-p-body{padding:0}
+.rk-p-image .rk-p-body,.rk-p-video .rk-p-body,.rk-p-particles .rk-p-body,.rk-p-sequence .rk-p-body,.rk-p-map .rk-p-body{padding:0}
+.rk-seq{position:absolute;inset:0;display:flex;flex-direction:column;background:#000}
+.rk-seq-screen{position:relative;flex:1;min-height:0;overflow:hidden}
+.rk-seq-layer{position:absolute;inset:0;display:grid;place-items:center;background-size:cover;background-position:center;text-align:center;padding:16px}
+.rk-seq-layer b{font-size:clamp(14px,3vw,28px);font-weight:600;opacity:.85;max-width:80%}
+.rk-seq-say{position:absolute;left:8%;right:8%;bottom:8%;margin:0;text-align:center;font-size:clamp(13px,2.2vw,22px);color:#fff;text-shadow:0 1px 3px #000,0 0 8px #000}
+.rk-seq-tag{position:absolute;top:8px;left:10px;font:12px ui-monospace,monospace;color:#fffa;background:#0008;padding:2px 6px;border-radius:6px}
+.rk-seq-strip{position:relative;display:flex;gap:2px;height:44px;padding:4px;background:#0b0d12}
+.rk-seq-beat{all:unset;box-sizing:border-box;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:2px 6px;border-radius:5px;background:#ffffff14;font-size:11px;overflow:hidden;white-space:nowrap;cursor:pointer}
+.rk-seq-beat b{overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.rk-seq-beat small{opacity:.7}
+.rk-seq-beat.rk-on{background:color-mix(in srgb,var(--rk-acc) 45%,transparent)}
+.rk-seq-fast{box-shadow:inset 0 -3px 0 #f2994a}
+.rk-seq-head{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+.rk-seq-info,.rk-map-info{padding:4px 10px;font-size:12px;opacity:.8;background:#0b0d12}
+.rk-map{position:absolute;inset:0;display:flex;flex-direction:column}
+.rk-map canvas{flex:1;min-height:0;width:100%}
+.rk-map-legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:4px 10px 8px;font-size:12px;opacity:.8}
+.rk-map-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.rk-music{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 14px}
+.rk-music-head{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.rk-music-head small{opacity:.7;font-size:12px}
+.rk-music-grid{flex:1;display:flex;flex-direction:column;gap:4px;min-height:0}
+.rk-music-row{flex:1;display:grid;grid-template-columns:52px repeat(16,1fr);gap:2px;align-items:stretch;font-size:11px}
+.rk-music-row span{align-self:center;opacity:.7}
+.rk-music-row i{border-radius:3px;background:#ffffff0d}
+.rk-music-row i:nth-of-type(4n+1){background:#ffffff18}
+.rk-music-row i.rk-hit{background:color-mix(in srgb,var(--rk-acc) 70%,transparent)}
+.rk-music-row i.rk-now{outline:1px solid #fff}
+.rk-music-row.rk-off{opacity:.3}
 .rk-p-img{width:100%;height:100%;display:block}
 .rk-p-fill{position:absolute;inset:0}
 .rk-p-curve .rk-p-fill{inset:10px 14px}

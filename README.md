@@ -31,6 +31,9 @@ published as a claude.ai artifact, or simply opened as a file (`tools/serve.mjs`
 | `examples/weapon-balance` | A weapon stats table: damage per second, shots and time to kill worked out from the sliders, changes against Today | [Weapon balance review](https://claude.ai/artifact/DnsFqNKP5pcDY2SGjiYvd4) |
 | `examples/unity-inventory` | **JSON only.** Game view captures of four inventory layouts, every value bound to the Unity theme asset it came from | [Inventory review](https://claude.ai/artifact/S7cAGNt6LjPbP4Har9QKMJ) |
 | `examples/unreal-campfire` | **JSON only.** A live campfire (flame, sparks, smoke) bound to an Unreal data asset, so the pick writes straight back | [Campfire review](https://claude.ai/artifact/8GypRw9qyCpPgyq2DSGGMb) |
+| `examples/cutscene-timing` | **JSON only.** A boss intro cut: shots on a strip sized by length, crossfades, subtitles flagged when too fast to read, a cold-open option that drops two shots | [Boss intro timing review](https://claude.ai/artifact/QZ8PUU1dFe5y9BitPva1e8) |
+| `examples/level-layout` | **JSON only.** Four cave layouts drawn from rows of characters, each with its shortest route, enemies near it, item counts and a walker timing the route | [Cave level layout review](https://claude.ai/artifact/DyyaRFMDGVqFS7RrW6MMWZ) |
+| `examples/music-loop` | **JSON only.** An exploration theme synthesized in the page: key, scale, chords, tempo, melody and drum, bass, pad and lead layers, in four moods | [Exploration theme review](https://claude.ai/artifact/PVKYNnPvtBm7Z4Pt5HL1n8) |
 
 The live pages are private to the repository owner until shared.
 

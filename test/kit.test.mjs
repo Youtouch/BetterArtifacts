@@ -626,3 +626,74 @@ test('local server: the page saves feedback to files and shows the agent\'s repl
     assert.match(d.querySelector('.rk-banner')?.textContent || d.body.textContent, /Going with the details pane/);
   } finally { server.close(); }
 });
+
+test('cutscene timing: beats follow the shot tokens, slow lines are flagged, a beat at 0 s is cut, the loop fits', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('cutscene-timing'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  assert.equal(frame('today').querySelectorAll('.rk-seq-beat').length, 7);
+  assert.equal(frame('c').querySelectorAll('.rk-seq-beat').length, 5, 'the cold open cuts the two opening shots');
+  assert.match(frame('today').querySelector('.rk-seq-info').textContent, /^17\.3 s, 7 beats · 1 line too fast to read/);
+  assert.match(frame('b').querySelector('.rk-seq-info').textContent, /\+0\.1 s against Today/);
+  assert.match(frame('c').querySelector('.rk-seq-info').textContent, /−7\.8 s against Today/);
+  assert.equal(d.querySelector('.rk-scrub input').max, '17.9', 'loop "auto" fits the longest option');
+  assert.ok(d.querySelector('.rk-moments').textContent.includes('Reveal'), 'beats of Today become key moments');
+  assert.match(frame('today').textContent, /Close-up/);
+  // a longer close-up makes the hero's line readable
+  d.querySelector('[data-view="single"]').click();
+  key(w, '1');
+  const hero = d.querySelector('.rk-pbody input[type=range][data-k="hero"]');
+  hero.value = '3.5'; hero.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 80));
+  assert.match(d.querySelector('.rk-frame[data-opt="today"] .rk-seq-info').textContent, /^18\.0 s, 7 beats$/);
+  // clicking a beat moves the clock to it
+  d.querySelectorAll('.rk-frame[data-opt="today"] .rk-seq-beat')[3].click();
+  assert.ok(Math.abs(w.ReviewKit.time() - 10) < 0.1, `clock at the reveal (3.5 + 3 + 3.5 s), got ${w.ReviewKit.time()}`);
+});
+
+test('level layout: each option draws its map with the route, and says how it compares', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('level-layout'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const info = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-map-info`).textContent;
+  assert.match(info('today'), /^Route 29 tiles · about 5\.8 s to walk · 2 of 6 enemies near the route$/);
+  assert.match(info('a'), /Route 30 tiles \(\+1 against Today\)/);
+  assert.match(info('b'), /Route 12 tiles \(−17 against Today\)/);
+  assert.match(d.querySelector('.rk-frame[data-opt="today"] .rk-map-legend').textContent, /Rock.*Enemy 6.*Key 1/);
+  d.querySelector('[data-view="single"]').click();
+  key(w, '1');
+  const sel = d.querySelector('.rk-pbody select[data-k="layout"]');
+  sel.value = 'arena'; sel.dispatchEvent(new w.Event('input', { bubbles: true })); sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 80));
+  assert.match(d.querySelector('.rk-frame[data-opt="today"] .rk-map-info').textContent, /^Route 28 tiles/);
+  w.ReviewKit.state.pick = 'a';
+  assert.match(w.ReviewKit.feedback().digest, /APPLY a: Assets\/Levels\/Cave02\/Cave02Layout\.asset#variant=loop/);
+});
+
+test('music: the loop plays from its tokens in step with the clock, on the option in focus only', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('music-loop'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const log = [];
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, log));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 700));
+  assert.ok(log.filter((k) => k === 'osc').length > 3, 'the option in focus plays');
+  const head = () => d.querySelector('.rk-frame .rk-music-head small').textContent;
+  key(w, '1'); await new Promise((r) => setTimeout(r, 30));
+  assert.match(head(), /^A minor · 100 BPM · i–VI–III–VII · bar \d, /);
+  key(w, '3'); await new Promise((r) => setTimeout(r, 30));
+  assert.match(head(), /^D major · 116 BPM · I–V–vi–IV/);
+  key(w, '4'); await new Promise((r) => setTimeout(r, 30));
+  assert.ok(d.querySelector('.rk-frame[data-opt="c"] .rk-music-row[data-row="drums"]').classList.contains('rk-off'));
+  assert.equal(d.querySelector('.rk-scrub input').max, String(Math.round((960 / 72 + 0.5) * 100) / 100), 'the loop fits the slowest tempo');
+  w.ReviewKit.state.pick = 'c';
+  assert.match(w.ReviewKit.feedback().digest, /APPLY c: .*Assets\/Audio\/ForestTheme\.asset#theme\.tempo=72/);
+});

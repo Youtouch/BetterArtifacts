@@ -1,0 +1,73 @@
+{
+  "review": "music-loop",
+  "title": "Exploration theme",
+  "question": "Which mood should the forest exploration loop have? Play it, then change the key, tempo, chords or layers.",
+  "search": "A music review of a four-bar exploration loop synthesized in the page: key, scale, chord progression, tempo, melody and drum, bass, pad and lead layers, comparing today's theme with three moods.",
+  "view": "single",
+  "loop": "auto",
+  "columns": 1,
+  "tokens": {
+    "theme": "music @Theme ~Assets/Audio/ForestTheme.asset#theme"
+  },
+  "panels": [
+    {
+      "music": "theme",
+      "title": "Forest exploration loop",
+      "part": "theme",
+      "rows": 2
+    }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The placeholder: A minor, 100 BPM, every layer on."
+    },
+    {
+      "id": "a",
+      "label": "Calm",
+      "summary": "Dorian, slower and softer, sparse melody. Keeps the forest quiet.",
+      "tokens": {
+        "theme-scale": "dorian",
+        "theme-tempo": 84,
+        "theme-chords": "i-iv-VI-v",
+        "theme-drums": "soft",
+        "theme-density": 0.3,
+        "theme-bright": 1400,
+        "theme-seed": 12
+      }
+    },
+    {
+      "id": "b",
+      "label": "Adventurous",
+      "summary": "D major, a pop progression and a driving beat. Reads as a journey starting.",
+      "tokens": {
+        "theme-key": "D",
+        "theme-scale": "major",
+        "theme-tempo": 116,
+        "theme-chords": "I-V-vi-IV",
+        "theme-drums": "driving",
+        "theme-density": 0.55,
+        "theme-swing": 10,
+        "theme-bright": 3200,
+        "theme-seed": 3
+      }
+    },
+    {
+      "id": "c",
+      "label": "Mysterious",
+      "summary": "E phrygian with no drums or bass: slow pads and a sparse lead that hint at danger.",
+      "tokens": {
+        "theme-key": "E",
+        "theme-scale": "phrygian",
+        "theme-tempo": 72,
+        "theme-chords": "i-i-iv-iv",
+        "theme-drums": "off",
+        "theme-bass": false,
+        "theme-density": 0.35,
+        "theme-bright": 1100,
+        "theme-seed": 29
+      }
+    }
+  ]
+}

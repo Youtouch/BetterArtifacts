@@ -1,6 +1,6 @@
 // `node tools/review.mjs doctor` : one command that tells an agent what's missing before a review.
 // Run it from the game project's root. Each line starts with ok, fix or note; a fix line says what to run.
-import { existsSync, readFileSync, readdirSync, statSync, mkdirSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, mkdirSync, writeFileSync, renameSync, unlinkSync, copyFileSync, appendFileSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,9 +33,10 @@ function findAll(dir, name, depth = 8, out = []) {
  * Checks the project at `root`. ping: milliseconds to wait for the editor (0 skips it).
  * Returns { engine, lines: [{kind:'ok'|'fix'|'note', text}], ready }.
  */
-export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now() } = {}) {
+export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now(), fixIt = false } = {}) {
   const lines = [], ok = (t) => lines.push({ kind: 'ok', text: t }), fix = (t) => lines.push({ kind: 'fix', text: t }), note = (t) => lines.push({ kind: 'note', text: t });
-  const rel = relative(root, KIT) || '.', kit = (rel.match(/\.\.[\\/]/g) || []).length > 2 ? KIT : rel;
+  const at = (p) => relative(root, p).split('\\').join('/'); // forward slashes on Windows too, as the quickstarts write them
+  const rel = at(KIT) || '.', kit = (rel.match(/\.\.\//g) || []).length > 2 ? KIT.split('\\').join('/') : rel;
   const major = +process.versions.node.split('.')[0];
   major >= 18 ? ok(`node ${process.versions.node}`) : fix(`node ${process.versions.node} is too old: install Node 18 or newer`);
   const engine = detectEngine(root);
@@ -45,15 +46,19 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
   if (engine === 'unity') {
     const repo = join(KIT, 'engines/unity/Editor/ReviewKitBridge.cs'), want = join(root, 'Assets/Editor/ReviewKitBridge.cs');
     const copies = findAll(join(root, 'Assets'), 'ReviewKitBridge.cs');
-    if (!copies.length) fix(`bridge missing: mkdir -p Assets/Editor && cp ${kit}/engines/unity/Editor/ReviewKitBridge.cs Assets/Editor/`);
-    else if (copies.length > 1) fix(`${copies.length} copies of ReviewKitBridge.cs (Unity won't compile two): keep only Assets/Editor/ReviewKitBridge.cs, remove ${copies.map((c) => relative(root, c)).filter((c) => c !== 'Assets/Editor/ReviewKitBridge.cs').join(', ')}`);
-    else if (!copies[0].includes(join('Assets', 'Editor')) && !/[\\/]Editor[\\/]/.test(copies[0])) fix(`ReviewKitBridge.cs must sit in a folder named Editor (it is at ${relative(root, copies[0])})`);
-    else { bridge = true; same(copies[0], repo) ? ok('bridge installed and current') : fix(`bridge is an older copy: cp ${kit}/engines/unity/Editor/ReviewKitBridge.cs ${relative(root, copies[0])}`); }
-    if (!existsSync(want) && copies.length === 1) note(`bridge found at ${relative(root, copies[0])}`);
+    const inEditor = (p) => /[\\/]Editor[\\/]/.test(p);
+    if (!copies.length && fixIt) { mkdirSync(dirname(want), { recursive: true }); copyFileSync(repo, want); copies.push(want); ok('installed Assets/Editor/ReviewKitBridge.cs (Unity compiles it when its window gets focus)'); }
+    else if (copies.length === 1 && fixIt && inEditor(copies[0]) && !same(copies[0], repo)) { copyFileSync(repo, copies[0]); ok(`updated ${at(copies[0])} to the current bridge`); }
+    if (!copies.length) fix(`bridge missing: run doctor --fix, or: mkdir -p Assets/Editor && cp ${kit}/engines/unity/Editor/ReviewKitBridge.cs Assets/Editor/`);
+    else if (copies.length > 1) fix(`${copies.length} copies of ReviewKitBridge.cs (Unity won't compile two): keep only Assets/Editor/ReviewKitBridge.cs, remove ${copies.map(at).filter((c) => c !== 'Assets/Editor/ReviewKitBridge.cs').join(', ')}`);
+    else if (!inEditor(copies[0])) fix(`ReviewKitBridge.cs must sit in a folder named Editor (it is at ${at(copies[0])})`);
+    else { bridge = true; same(copies[0], repo) ? ok('bridge installed and current') : fix(`bridge is an older copy: run doctor --fix, or: cp ${kit}/engines/unity/Editor/ReviewKitBridge.cs ${at(copies[0])}`); }
+    if (!existsSync(want) && copies.length === 1) note(`bridge found at ${at(copies[0])}`);
   } else if (engine === 'unreal') {
     const repo = join(KIT, 'engines/unreal/review_kit_bridge.py'), have = join(root, 'Content/Python/review_kit_bridge.py');
-    if (!existsSync(have)) fix(`bridge missing: mkdir -p Content/Python && cp ${kit}/engines/unreal/review_kit_bridge.py Content/Python/`);
-    else { bridge = true; same(have, repo) ? ok('bridge installed and current') : fix(`bridge is an older copy: cp ${kit}/engines/unreal/review_kit_bridge.py Content/Python/`); }
+    if (fixIt && !same(have, repo)) { const was = existsSync(have); mkdirSync(dirname(have), { recursive: true }); copyFileSync(repo, have); ok(`${was ? 'updated' : 'installed'} Content/Python/review_kit_bridge.py`); }
+    if (!existsSync(have)) fix(`bridge missing: run doctor --fix, or: mkdir -p Content/Python && cp ${kit}/engines/unreal/review_kit_bridge.py Content/Python/`);
+    else { bridge = true; same(have, repo) ? ok('bridge installed and current') : fix(`bridge is an older copy: run doctor --fix, or: cp ${kit}/engines/unreal/review_kit_bridge.py Content/Python/`); }
     const init = join(root, 'Content/Python/init_unreal.py');
     existsSync(init) && /start_inbox/.test(readFileSync(init, 'utf8')) ? ok('init_unreal.py starts the inbox')
       : note('the inbox starts only by hand: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  or add that line to Content/Python/init_unreal.py');
@@ -63,7 +68,9 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
 
   const gi = join(root, '.gitignore');
   if (existsSync(join(root, '.git')) || existsSync(gi)) {
-    existsSync(gi) && /^\/?ReviewKit\/?\s*$/m.test(readFileSync(gi, 'utf8')) ? ok('ReviewKit/ is in .gitignore') : note('add ReviewKit/ to .gitignore (pages, captures and feedback stay local)');
+    const has = existsSync(gi) && /^\/?ReviewKit\/?\s*$/m.test(readFileSync(gi, 'utf8'));
+    if (!has && fixIt) { const t = existsSync(gi) ? readFileSync(gi, 'utf8') : ''; appendFileSync(gi, (t && !t.endsWith('\n') ? '\n' : '') + 'ReviewKit/\n'); ok('added ReviewKit/ to .gitignore'); }
+    else has ? ok('ReviewKit/ is in .gitignore') : note('add ReviewKit/ to .gitignore (pages, captures and feedback stay local), or run doctor --fix');
   }
 
   if (bridge) {

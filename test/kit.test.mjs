@@ -1138,7 +1138,7 @@ test('doctor: finds what is missing, then pings the editor', async () => {
   assert.equal(detectEngine(root), 'unity');
   let r = await doctor({ root, ping: 0 });
   assert.equal(r.ready, false);
-  assert.match(formatDoctor(r), /bridge missing: mkdir -p Assets\/Editor && cp .*ReviewKitBridge\.cs Assets\/Editor\//);
+  assert.match(formatDoctor(r), /bridge missing: run doctor --fix, or: mkdir -p Assets\/Editor && cp .*ReviewKitBridge\.cs Assets\/Editor\//);
   copyFileSync(new URL('../engines/unity/Editor/ReviewKitBridge.cs', import.meta.url), join(root, 'Assets/Editor/ReviewKitBridge.cs'));
   // nobody answers: the fix names the Unity window and the Console
   r = await doctor({ root, ping: 600 });
@@ -1159,11 +1159,21 @@ test('doctor: finds what is missing, then pings the editor', async () => {
   assert.equal(r.ready, true, formatDoctor(r));
   assert.match(formatDoctor(r), /editor answered: Unity 6000\.0\.1f1, scene Assets\/Scenes\/Main\.unity/);
   assert.match(formatDoctor(r), /ready: next, quickstart step 2/);
+  // --fix installs the bridge and the .gitignore line, and keeps a second copy for the developer to remove
+  const f = mkdtempSync(join(tmpdir(), 'doc-'));
+  mkdirSync(join(f, 'Assets'), { recursive: true }); mkdirSync(join(f, 'ProjectSettings')); writeFileSync(join(f, '.gitignore'), 'Library/');
+  r = await doctor({ root: f, ping: 0, fixIt: true });
+  assert.equal(r.ready, true, formatDoctor(r));
+  assert.ok(existsSync(join(f, 'Assets/Editor/ReviewKitBridge.cs')));
+  assert.equal(readFileSync(join(f, '.gitignore'), 'utf8'), 'Library/\nReviewKit/\n');
+  writeFileSync(join(f, 'Assets/Editor/ReviewKitBridge.cs'), '// old');
+  assert.match(formatDoctor(await doctor({ root: f, ping: 0 })), /older copy: run doctor --fix/);
+  assert.match(formatDoctor(await doctor({ root: f, ping: 0, fixIt: true })), /updated Assets\/Editor\/ReviewKitBridge\.cs/);
   // other engines
   const g = mkdtempSync(join(tmpdir(), 'doc-')); writeFileSync(join(g, 'project.godot'), '');
   assert.equal((await doctor({ root: g, ping: 0 })).ready, true);
   const u = mkdtempSync(join(tmpdir(), 'doc-')); writeFileSync(join(u, 'Game.uproject'), '{}');
-  assert.match(formatDoctor(await doctor({ root: u, ping: 0 })), /bridge missing: mkdir -p Content\/Python/);
+  assert.match(formatDoctor(await doctor({ root: u, ping: 0 })), /bridge missing: run doctor --fix, or: mkdir -p Content\/Python/);
 });
 
 test('×3 on a number: three versions side by side, one value apart, kept in the feedback', { skip: !JSDOM && 'jsdom not installed' }, async () => {

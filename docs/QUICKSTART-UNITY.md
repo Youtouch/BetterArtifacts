@@ -11,18 +11,13 @@ Read this file and `../BetterArtifacts/docs/REVIEW-JSON.md` (the page format, on
 
 ```bash
 git clone https://github.com/Youtouch/BetterArtifacts ../BetterArtifacts
-mkdir -p Assets/Editor ReviewKit/inbox
-cp ../BetterArtifacts/engines/unity/Editor/ReviewKitBridge.cs Assets/Editor/
+node ../BetterArtifacts/tools/review.mjs doctor --fix   # installs Assets/Editor/ReviewKitBridge.cs, pings Unity
 ```
 
-Run everything from the Unity project root. Node 18+. Add `ReviewKit/` to `.gitignore`. Unity compiles the new
-script only when its window gets focus: ask the developer to click into Unity once (or press Ctrl+R / Cmd+R).
-
-Check the setup with one command (it also pings the editor and says what to fix, line by line):
-
-```bash
-node ../BetterArtifacts/tools/review.mjs doctor      # ends with "ready" or the things to fix
-```
+Run everything from the Unity project root. Node 18+. `doctor` prints one line per check and ends with "ready" or
+the things to fix; `--fix` also makes `ReviewKit/inbox` and adds `ReviewKit/` to `.gitignore`. Unity compiles the
+new script only when its window gets focus: ask the developer to click into Unity once (or press Ctrl+R / Cmd+R),
+then run `doctor` again until it says "ready".
 
 ## 1. Talk to the editor
 

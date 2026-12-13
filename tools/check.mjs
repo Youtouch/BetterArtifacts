@@ -62,6 +62,8 @@ export function check(html) {
   // a token with ~src is bound to the game: it can be a value to write back even when the page does not draw it
   for (const k of Object.keys(tokens)) if (!usedVars.has(k) && tokens[k].type !== 'bool' && !tokens[k].src && !inScript(k)) warns.push(`token "${k}" is never used as var(--${k}) or read by a mount`);
 
+  if (cfg.blind != null && typeof cfg.blind !== 'boolean') errors.push('blind must be true or false');
+  if (cfg.blind && (cfg.options || []).length < 3) warns.push('blind: with fewer than 3 options the names are easy to guess');
   if (cfg.theme != null) {
     const t = cfg.theme;
     if (typeof t !== 'object' || Array.isArray(t)) errors.push('theme must be { "accent": "#rrggbb", "mode": "dark", "stage": "#rrggbb", "font": "Inter, sans-serif" }');

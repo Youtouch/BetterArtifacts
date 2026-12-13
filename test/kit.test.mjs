@@ -695,7 +695,7 @@ test('level layout: each option draws its map with the route, and says how it co
 });
 
 test('music: the loop plays from its tokens in step with the clock, on the option in focus only', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const html = specToHtml(spec('music-loop'), 'review-kit.js');
+  const html = specToHtml({ ...spec('music-loop'), blind: false }, 'review-kit.js');
   assert.deepEqual(check(html).errors, []);
   assert.deepEqual(check(html).warns, []);
   const log = [];
@@ -951,4 +951,39 @@ test('review.mjs wait: says what to do next (apply only after a yes, then next r
   const none = nextSteps({ file, db, cwd: proj, doc: { review: 'inv', digest: 'REVIEW inv r1' } });
   assert.match(none[0], /no pick yet/);
   assert.ok(!none.join('\n').includes('apply.json') && !none.join('\n').includes('--applied'));
+});
+
+test('blind: names and order hidden until the pick, then shown; the digest says the pick was blind', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = { ...spec('web-checkout'), blind: true };
+  const html = specToHtml(s, 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  const tabs = () => [...d.querySelectorAll('.rk-tabs button span')].map((x) => x.textContent);
+  assert.deepEqual(tabs(), s.options.map((_, i) => `Option ${i + 1}`));
+  { const c = d.body.cloneNode(true); c.querySelectorAll('script').forEach((x) => x.remove()); const t = c.textContent, i = t.indexOf(s.options[1].label); assert.ok(i < 0, 'real name on the page: ' + t.slice(Math.max(0, i - 160), i + 60)); }
+  assert.ok(!d.querySelector('[data-hold]'), 'no hold for Today: it would give Today away');
+  assert.equal(w.ReviewKit.state.opts.length, s.options.length);
+  const target = w.ReviewKit.state.opts[0].id;
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(w.ReviewKit.digest(), /names still hidden|^REVIEW/m);
+  const pick = d.querySelector(`[data-pick="${target}"]`);
+  pick.checked = true; pick.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.deepEqual(tabs(), s.options.map((o) => o.label), 'names back, in the agent\'s order');
+  const fb = w.ReviewKit.feedback();
+  assert.equal(JSON.stringify(fb.blind), '{"revealed":true,"pickedBlind":true}');
+  assert.match(fb.digest, new RegExp(`PICK ${target} "${s.options.find((o) => o.id === target).label}" \\| picked blind`));
+  assert.equal(fb.apply?.option ?? target, target);
+  if (target !== 'today') assert.ok(fb.apply, 'APPLY still compares against Today, wherever it was shuffled');
+  assert.ok(check(specToHtml({ ...s, blind: 'yes' }, 'review-kit.js')).errors.some((e) => /blind/.test(e)));
+  w.close();
+});
+
+test('blind example: the music loop builds clean and opens with names hidden', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('music-loop'), 'review-kit.js');
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  assert.ok([...d.querySelectorAll('.rk-tabs button span')].every((x) => /^Option \d$/.test(x.textContent)));
+  w.close();
 });

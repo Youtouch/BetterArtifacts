@@ -84,3 +84,5 @@ options, and change what their feedback asked for. Keep the same `review` id. Sa
 - Images, audio, video: local files next to the page, or `data:` URLs. No remote URLs, no `alert()`.
 - Scripts only inline or from cdnjs.cloudflare.com, cdn.jsdelivr.net/npm, unpkg.com.
 - Keep tokens honest: every token must visibly or audibly change something.
+- For feel, timing and sound, where knowing which option is Today sways the pick, set `"blind": true`:
+  names and order stay hidden until the developer picks.

@@ -18,6 +18,12 @@ cp ../BetterArtifacts/engines/unity/Editor/ReviewKitBridge.cs Assets/Editor/
 Run everything from the Unity project root. Node 18+. Add `ReviewKit/` to `.gitignore`. Unity compiles the new
 script only when its window gets focus: ask the developer to click into Unity once (or press Ctrl+R / Cmd+R).
 
+Check the setup with one command (it also pings the editor and says what to fix, line by line):
+
+```bash
+node ../BetterArtifacts/tools/review.mjs doctor      # ends with "ready" or the things to fix
+```
+
 ## 1. Talk to the editor
 
 Write a command to `ReviewKit/inbox/<name>.json` (write `.tmp`, then rename); the answer lands in
@@ -124,6 +130,8 @@ show it again, and send `reply.r1.json` filled in as the reply.
 edit `review.json` by hand: `"round": 2`, `changes`, and per option `was` or `"new": true`.
 
 ## If something goes wrong
+
+Run `node ../BetterArtifacts/tools/review.mjs doctor` first: it names most of these.
 
 | You see | Do |
 |---|---|

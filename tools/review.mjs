@@ -400,7 +400,13 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
   return { ok: true, option: list.option, dry, applied, skipped };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'apply') {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'doctor') {
+  // node tools/review.mjs doctor [--no-ping] : run from the game project's root
+  const { doctor, formatDoctor } = await import('./doctor.mjs');
+  const r = await doctor({ ping: process.argv.includes('--no-ping') ? 0 : 6000 });
+  console.log(formatDoctor(r));
+  process.exit(r.ready ? 0 : 1);
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'apply') {
   // node tools/review.mjs apply feedback.json [--dry]   (JSON files only; run it after the developer said yes)
   const args = process.argv.slice(3), dry = args.includes('--dry');
   const [fbFile] = args.filter((a) => a !== '--dry');
@@ -483,7 +489,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [src, outDir] = process.argv.slice(2);
-  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   new <folder> [export-answer.json] [--from config.json[#section]]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   wait [db] [review] [--round N]   |   apply <feedback.json> [--dry]'); process.exit(2); }
+  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   doctor [--no-ping]   |   new <folder> [export-answer.json] [--from config.json[#section]]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   wait [db] [review] [--round N]   |   apply <feedback.json> [--dry]'); process.exit(2); }
   let spec;
   try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   const prevFile = spec.round > 1 && histFile(src, spec.round - 1);

@@ -1127,3 +1127,41 @@ test('names with spaces survive the trip: token, page, apply (JSON keys and Godo
   assert.equal(JSON.parse(readFileSync(pjoin(root, 'my ui', 'theme.json'), 'utf8'))['main menu']['gap size'], 8);
   assert.match(readFileSync(pjoin(root, 'my ui', 'hud.tscn'), 'utf8'), /offset_left = 30\.0/);
 });
+
+test('doctor: finds what is missing, then pings the editor', async () => {
+  const { doctor, formatDoctor, detectEngine } = await import('../tools/doctor.mjs');
+  const { mkdtempSync, mkdirSync, copyFileSync, readdirSync, readFileSync, writeFileSync, existsSync, renameSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = mkdtempSync(join(tmpdir(), 'doc-'));
+  mkdirSync(join(root, 'Assets/Editor'), { recursive: true }); mkdirSync(join(root, 'ProjectSettings'));
+  assert.equal(detectEngine(root), 'unity');
+  let r = await doctor({ root, ping: 0 });
+  assert.equal(r.ready, false);
+  assert.match(formatDoctor(r), /bridge missing: mkdir -p Assets\/Editor && cp .*ReviewKitBridge\.cs Assets\/Editor\//);
+  copyFileSync(new URL('../engines/unity/Editor/ReviewKitBridge.cs', import.meta.url), join(root, 'Assets/Editor/ReviewKitBridge.cs'));
+  // nobody answers: the fix names the Unity window and the Console
+  r = await doctor({ root, ping: 600 });
+  assert.equal(r.ready, false);
+  assert.match(formatDoctor(r), /click into the Unity window/);
+  assert.ok(!existsSync(join(root, 'ReviewKit/inbox/doctor-ping.json')), 'the unanswered ping is taken back');
+  // a fake editor answers the ping
+  const fake = setInterval(() => {
+    const inbox = join(root, 'ReviewKit/inbox');
+    for (const f of readdirSync(inbox).filter((f) => f.endsWith('.json'))) {
+      JSON.parse(readFileSync(join(inbox, f), 'utf8'));
+      mkdirSync(join(root, 'ReviewKit/outbox'), { recursive: true });
+      writeFileSync(join(root, 'ReviewKit/outbox', f), JSON.stringify({ ok: true, summary: 'pong', unity: '6000.0.1f1', scene: 'Assets/Scenes/Main.unity' }));
+      renameSync(join(inbox, f), join(inbox, f + '.done'));
+    }
+  }, 100);
+  try { r = await doctor({ root, ping: 3000 }); } finally { clearInterval(fake); }
+  assert.equal(r.ready, true, formatDoctor(r));
+  assert.match(formatDoctor(r), /editor answered: Unity 6000\.0\.1f1, scene Assets\/Scenes\/Main\.unity/);
+  assert.match(formatDoctor(r), /ready: next, quickstart step 2/);
+  // other engines
+  const g = mkdtempSync(join(tmpdir(), 'doc-')); writeFileSync(join(g, 'project.godot'), '');
+  assert.equal((await doctor({ root: g, ping: 0 })).ready, true);
+  const u = mkdtempSync(join(tmpdir(), 'doc-')); writeFileSync(join(u, 'Game.uproject'), '{}');
+  assert.match(formatDoctor(await doctor({ root: u, ping: 0 })), /bridge missing: mkdir -p Content\/Python/);
+});

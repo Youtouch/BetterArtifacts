@@ -56,9 +56,62 @@ export function filesOf(spec, base) {
   return [...out];
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// One line per token, panel and option: short to write back, easy to edit.
+export function compactJson(spec) {
+  const one = (v) => JSON.stringify(v).replace(/,"/g, ', "').replace(/":/g, '": ');
+  const lines = Object.entries(spec).map(([k, v]) => {
+    if (k === 'tokens' || k === 'data') return `  "${k}": {\n${Object.entries(v).map(([t, d]) => `    ${JSON.stringify(t)}: ${one(d)}`).join(',\n')}\n  }`;
+    if (Array.isArray(v) && v.length && typeof v[0] === 'object') return `  "${k}": [\n${v.map((x) => '    ' + one(x)).join(',\n')}\n  ]`;
+    return `  "${k}": ${one(v)}`;
+  });
+  return `{\n${lines.join(',\n')}\n}\n`;
+}
+
+// A first review.json from the bridge's export: the tokens, panels that fit them, Today and three empty proposals.
+// tokens: the export answer ({"tokens": {...}}) or the tokens themselves. captures: option ids with a picture.
+export function starter(id, tokens = {}, captures = []) {
+  tokens = { ...(tokens.tokens || tokens) };
+  const kind = (v) => String(v).trim().split(/\s+/)[0];
+  const blocks = (k) => Object.keys(tokens).filter((t) => kind(tokens[t]) === k);
+  const panels = [];
+  if (captures.length) {
+    tokens.shot = `image =captures/${captures.includes('today') ? 'today' : captures[0]}.png`;
+    panels.push({ image: '{shot}', title: 'Game view', span: 2, rows: 2, part: 'capture' });
+  }
+  if (blocks('particles').length) panels.push({ particles: blocks('particles'), origin: '0.5,0.85', bg: '#000', span: captures.length ? 1 : 2, rows: 2 });
+  for (const m of blocks('motion')) panels.push({ motion: m, items: ['One', 'Two', 'Three'] }, { curve: m });
+  if (blocks('sfx').length) panels.push({ sfx: blocks('sfx') });
+  for (const m of blocks('music')) panels.push({ music: m, span: 2 });
+  const colors = Object.keys(tokens).filter((t) => kind(tokens[t]) === 'color');
+  if (colors.length) panels.push({ swatches: colors.slice(0, 8), title: 'Colors' });
+  const plain = Object.keys(tokens).filter((t) => t !== 'shot' && !['particles', 'motion', 'sfx', 'music', 'color', 'image'].includes(kind(tokens[t])));
+  if (plain.length) panels.push({ text: plain.slice(0, 6).map((t) => `${t} {${t}}`).join(' · '), title: 'Values', size: 13 });
+  const opt = (o, label) => ({ id: o, label, summary: '', tokens: captures.includes(o) && o !== 'today' ? { shot: `captures/${o}.png` } : {} });
+  return {
+    review: id, round: 1, title: '', question: '', search: '', view: 'grid', columns: 3,
+    ...(blocks('particles').length + blocks('motion').length + blocks('music').length ? { loop: blocks('music').length ? 'auto' : 4 } : {}),
+    tokens, panels,
+    options: [{ id: 'today', label: 'Today', summary: '' }, opt('a', 'A'), opt('b', 'B'), opt('c', 'C')],
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'new') {
+  // node tools/review.mjs new ReviewKit/inventory [export-answer.json]
+  const [dir, from] = process.argv.slice(3);
+  if (!dir) { console.error('usage: node tools/review.mjs new <folder> [export-answer.json]'); process.exit(2); }
+  const file = join(dir, 'review.json');
+  if (existsSync(file)) { console.error(`error: ${file} exists; edit it instead`); process.exit(1); }
+  let tokens = {};
+  if (from) try { tokens = JSON.parse(readFileSync(from, 'utf8')); } catch (e) { console.error('error: ' + from + ': ' + e.message); process.exit(1); }
+  const capDir = join(dir, 'captures');
+  const captures = existsSync(capDir) ? ['today', 'a', 'b', 'c'].filter((o) => existsSync(join(capDir, o + '.png'))) : [];
+  const id = (dir.split(/[\\/]/).filter(Boolean).pop() || 'review').toLowerCase().replace(/[^\w-]+/g, '-');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, compactJson(starter(id, tokens, captures)));
+  console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [src, outDir] = process.argv.slice(2);
-  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir'); process.exit(2); }
+  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   or   node tools/review.mjs new <folder> [export-answer.json]'); process.exit(2); }
   let spec;
   try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   const html = specToHtml(spec);

@@ -99,9 +99,9 @@ Measured on this repository (a token is about 4 bytes of English or JSON):
 | Step | Reads or writes | About |
 |---|---|---|
 | Start cold in Unity or Unreal | the quickstart + [REVIEW-JSON.md](docs/REVIEW-JSON.md) (8 to 9 KB, was 16.5 KB) | 2,100 to 2,300 tokens, once |
-| Write a review | one `review.json`, 2 to 4 KB (`music-loop` 2.1 KB, `level-layout` 3.9 KB) | 500 to 1,000 tokens |
+| Write a review | one `review.json`, 2 to 4 KB (`music-loop` 2.1 KB, `level-layout` 3.9 KB); `review.mjs new` writes the tokens, panels and captures from the export, so the agent adds the ideas | 300 to 1,000 tokens |
 | Build and check | `tools/review.mjs` prints one line, or the errors to fix | 40 tokens |
-| Read the feedback | the `digest`: 0.4 to 0.6 KB with a pick, notes and tweaks (APPLY names each asset once, 30% shorter than before) | 100 to 150 tokens |
+| Read the feedback | the `digest`: 0.4 to 0.6 KB with a pick, notes and tweaks (APPLY names each asset once, 30% shorter than before). The whole feedback document is 1.5 to 1.8 KB (was 2.3 to 2.8 KB: the page's session now lives apart) | 100 to 150 tokens |
 | Apply it | hand the digest or JSON to the engine bridge; it answers `applied` and `skipped` | 100 tokens |
 
 The page itself (about 190 KB with the kit inside) is never read by the agent: `review.mjs` writes it, and

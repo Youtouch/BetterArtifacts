@@ -25,7 +25,7 @@ Format, one page: [docs/REVIEW-JSON.md](../../docs/REVIEW-JSON.md). Full guide, 
      `{ "image": "{shot}" }`.
    - Live: `particles`, `motion`, `sfx` and `table` panels draw from the values, so every slider works.
    - Both: a capture panel beside a live one.
-5. **Write `review.json`**: `review`, `title`, `question`, `search`, `tokens`, `panels`, `options` (Today first,
+5. **Write `review.json`**: `node tools/review.mjs new <folder> <export answer>` writes a starter; fill in `review`, `title`, `question`, `search`, `tokens`, `panels`, `options` (Today first,
    with its `summary`). Copy the closest of `examples/unity-inventory/review.json` and
    `examples/unreal-campfire/review.json`.
 6. **Build and check:** `node tools/review.mjs review.json dist/<review>`. Fix every error and warning.

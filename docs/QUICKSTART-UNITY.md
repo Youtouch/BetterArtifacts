@@ -44,8 +44,15 @@ No answer: read the Unity console (a compile error names the line). Unity closed
 
 ## 4. Write `ReviewKit/inventory/review.json` and build
 
-Three proposals that differ in idea, each a few values. Format: REVIEW-JSON.md. For captures: token
-`"shot": "image =captures/today.png"`, each option `"shot": "captures/a.png"`, panel `{"image":"{shot}"}`.
+Get a starter from the export answer (if you named that command `export.json`): tokens, panels that fit
+them, the captures in `ReviewKit/inventory/captures`, Today and three empty proposals.
+
+```bash
+node ../BetterArtifacts/tools/review.mjs new ReviewKit/inventory ReviewKit/outbox/export.json
+```
+
+Fill `title`, `question`, `search`, each `summary`, and the values a, b and c change: three proposals that differ
+in idea, each a few values. Format: REVIEW-JSON.md.
 
 ```bash
 node ../BetterArtifacts/tools/review.mjs ReviewKit/inventory/review.json ReviewKit/pages/inventory

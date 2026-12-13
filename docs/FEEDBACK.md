@@ -30,6 +30,9 @@ OVERALL "Mix C layout with A colors?"
 APPLY c: Assets/UI/HudTheme.asset#accent=#00ff88; #scale=1.2; corner-radius=12
 ```
 
+The document in `feedback/` holds only what the agent reads, the digest near the top. The page keeps the
+developer's session (to pick up where they left off) apart, in `state/` under the same id: never needed by the agent.
+
 How to read it:
 
 - `PICK` is the option they chose. `stars` are 1 to 5. Options with only a rating are left out below.

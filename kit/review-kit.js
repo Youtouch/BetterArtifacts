@@ -2382,11 +2382,12 @@ async function connect() {
   caps.db = db;
   if (!db) return;
   try {
-    const snap = await withTimeout(db.doc(docPath()).get(), 10000);
+    const [snap, st] = await withTimeout(Promise.all([db.doc(docPath()).get(), db.doc(statePath()).get().catch(() => null)]), 10000);
     if (snap?.exists) {
       const data = snap.data();
+      const saved = st?.exists ? st.data() : data.state; // pages before 0.8 kept the session inside the feedback
       const local = tryLS(() => JSON.parse(localStorage.getItem(KEY)));
-      if (data.state && (!local || (data.state.at || 0) > (local.at || 0))) { restore(clone(data.state)); renderAll(); }
+      if (saved && (!local || (saved.at || 0) > (local.at || 0))) { restore(clone(saved)); renderAll(); }
       lastSent = data.status === 'sent' ? data.sentAt : null;
     }
   } catch (e) { console.warn('review kit: could not read saved feedback', e); }
@@ -2456,6 +2457,16 @@ function showAgent(m) {
 }
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 const docPath = () => `feedback/${cfg.review}-r${cfg.round}-${(caps.uid || 'anon').replace(/[^\w-]/g, '').slice(0, 24) || 'anon'}`;
+// The page's own session (to pick up where the developer left off) lives apart, so the agent's document stays small.
+const statePath = () => docPath().replace(/^feedback\//, 'state/');
+// What the agent reads, short things first: the digest is near the top.
+function forAgent(doc) {
+  const { kit, review, round, status, sentAt, updatedAt, pick, digest: dg, apply, overall, title, question, stage, options } = doc;
+  return { kit, review, round, status, ...(sentAt ? { sentAt } : {}), updatedAt, pick, digest: dg, ...(apply ? { apply } : {}), overall, title, question, stage, options };
+}
+async function putFeedback(doc) {
+  await withTimeout(Promise.all([caps.db.doc(docPath()).set(forAgent(doc)), caps.db.doc(statePath()).set(doc.state)]), 15000);
+}
 
 async function saveDb(status) {
   if (!caps.db) return false;
@@ -2465,7 +2476,7 @@ async function saveDb(status) {
   try {
     const doc = feedback(status);
     if (status === 'draft' && lastSent) { doc.status = 'sent-then-edited'; doc.sentAt = lastSent; }
-    await withTimeout(caps.db.doc(docPath()).set(doc), 15000);
+    await putFeedback(doc);
     dirty = false;
     return true;
   } catch (e) {
@@ -2496,7 +2507,7 @@ async function saveDbSent(sentAt) {
   try {
     const doc = feedback('sent');
     doc.sentAt = sentAt;
-    await withTimeout(caps.db.doc(docPath()).set(doc), 15000);
+    await putFeedback(doc);
     dirty = false;
     return true;
   } catch (e) { console.warn(e); return false; }

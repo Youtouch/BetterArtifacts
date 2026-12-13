@@ -54,8 +54,15 @@ No answer: the inbox isn't started, or the Output Log shows a Python error. Edit
 
 ## 4. Write `ReviewKit/campfire/review.json` and build
 
-Three proposals that differ in idea, each a few values. Format: REVIEW-JSON.md. For captures: token
-`"shot": "image =captures/today.png"`, each option `"shot": "captures/a.png"`, panel `{"image":"{shot}"}`.
+Get a starter from the export answer (if you named that command `export.json`): tokens, panels that fit
+them, the captures in `ReviewKit/campfire/captures`, Today and three empty proposals.
+
+```bash
+node ../BetterArtifacts/tools/review.mjs new ReviewKit/campfire ReviewKit/outbox/export.json
+```
+
+Fill `title`, `question`, `search`, each `summary`, and the values a, b and c change: three proposals that differ
+in idea, each a few values. Format: REVIEW-JSON.md.
 
 ```bash
 node ../BetterArtifacts/tools/review.mjs ReviewKit/campfire/review.json ReviewKit/pages/campfire

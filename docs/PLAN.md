@@ -5,7 +5,7 @@ the developer experiments, and the result goes back to the agent cheaply and exa
 
 ## Decisions
 
-- The review surface is a web page (an artifact), not a separate app or server. One HTML file per review.
+- The review surface is a web page (a local file, a claude.ai artifact or a hosted page), not a separate app or server. One HTML file per review.
 - Agents write configuration and templates, never UI. The kit provides every review tool.
 - Today is always shown, plus normally three proposals.
 - Feedback has a text digest (cheap for any agent's context) and a JSON document (for tools).

@@ -3,10 +3,12 @@
 Review pages for building games with an AI partner.
 
 You ask your agent for a change you can't judge from text: a HUD rework, a color scheme, a hit effect, a sound,
-a jump arc. The agent builds a **review page**, a web page (a claude.ai artifact, or any static page) that shows
-**Today** next to **three proposals**, running live, side by side. You compare them, tweak any value, move things
-around, draw on them, rate and pick. Then you press Send, and the agent gets your feedback as a short,
-exact text it can act on.
+a jump arc. The agent builds a **review page**, a web page that shows **Today** next to **three proposals**,
+running live, side by side. You compare them, tweak any value, move things around, draw on them, rate and pick.
+Then you press Send, and the agent gets your feedback as a short, exact text it can act on.
+
+The page can stay **local** (a file on your computer, the default), be a **claude.ai artifact**, or go on **any
+static host**: [docs/PIPELINES.md](docs/PIPELINES.md).
 
 ```
 agent: builds the page from a JSON config + templates  ─►  you: compare, tweak, move, draw, rate, pick
@@ -14,8 +16,7 @@ agent: builds the page from a JSON config + templates  ─►  you: compare, twe
 ```
 
 **Agent in a Unity project?** Start with [docs/QUICKSTART-UNITY.md](docs/QUICKSTART-UNITY.md): one C# file in
-`Assets/Editor`, a JSON command inbox, and `tools/review.mjs` to build the page from one small JSON file. The page is
-published as a claude.ai artifact, or simply opened as a file (`tools/serve.mjs` is an optional extra).
+`Assets/Editor`, a JSON command inbox, and `tools/review.mjs` to build the page from one small JSON file.
 
 ## Examples
 
@@ -86,15 +87,14 @@ node tools/build.mjs reviews/my-review/index.html dist/my-review  # inlines the 
 capture Today and each proposal, and write the developer's pick back into the assets in one undo step
 (`engines/unity`, `engines/unreal`).
 
-Then publish `dist/my-review` as an artifact (claude-artifacts `publish_files`) and declare
-`db`, `user`, `dictation`, `sample` and `ui` capabilities. Any static host works too; without the database the
-developer copies the digest by hand.
+Then show it through one of the [pipelines](docs/PIPELINES.md). By default `dist/my-review/index.html` is
+opened as a file and Send copies the feedback. Nothing is uploaded unless you choose claude.ai or a host.
 
 ## For agents
 
 Skills, in the Agent Skills format, usable by any agent that reads `SKILL.md` files:
 
-- [`skills/game-review-page`](skills/game-review-page/SKILL.md): build and publish a review page.
+- [`skills/game-review-page`](skills/game-review-page/SKILL.md): build a review page and show it.
   References: [format](skills/game-review-page/references/format.md), [recipes](skills/game-review-page/references/recipes.md) for UI, VFX, sound, video, images, gameplay.
 - [`skills/game-review-from-engine`](skills/game-review-from-engine/SKILL.md): the same from inside a Unity or Unreal project, from exported values to applying the pick.
 - [`skills/game-review-feedback`](skills/game-review-feedback/SKILL.md): read the feedback, decide, apply, reply.

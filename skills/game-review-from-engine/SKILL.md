@@ -1,9 +1,13 @@
 ---
 name: game-review-from-engine
-description: Run a visual review from inside a Unity or Unreal project - export the values in question from the project's assets, capture Today and each proposal, write one small review.json, build and publish the review page, then write the developer's pick back into the assets. Use when you work in a game engine project and the developer has to see, hear or play options to decide (UI theme or layout, VFX, camera, feel, balance, sound) rather than read them.
+description: Run a visual review from inside a Unity or Unreal project - export the values in question from the project's assets, capture Today and each proposal, write one small review.json, build and show the review page (local by default), then write the developer's pick back into the assets. Use when you work in a game engine project and the developer has to see, hear or play options to decide (UI theme or layout, VFX, camera, feel, balance, sound) rather than read them.
 ---
 
 # Review from a game engine project
+
+`<kit>` is the BetterArtifacts checkout: two folders above this skill in the repository. If the skill was
+installed somewhere else, your project or role instructions name it; `tools/`, `docs/`, `kit/`, `engines/` and
+`examples/` below are inside it.
 
 You are in the project; the developer wants to see options before you change assets. Keep it to these steps.
 Full guide: [docs/ENGINES.md](../../docs/ENGINES.md). Format: [format.md](../game-review-page/references/format.md),
@@ -29,11 +33,10 @@ Full guide: [docs/ENGINES.md](../../docs/ENGINES.md). Format: [format.md](../gam
    with its `summary`). Copy the closest of `examples/unity-inventory/review.json` and
    `examples/unreal-campfire/review.json`.
 6. **Build and check:** `node tools/review.mjs review.json dist/<review>`. Fix every error and warning.
-7. **Publish** `dist/<review>` with claude-artifacts `publish_files` (`index.html` and the captures at their
-   relative paths), then `declare_capabilities` with `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`.
-   Send the developer the link and one line per proposal. Without artifact tools, the developer opens the built
-   `index.html` and Send copies the feedback for them to paste; `tools/serve.mjs` (optional) saves it as a file.
-8. **Read the feedback** (skill `game-review-feedback`): `db_list` collection `feedback` (or the pasted text, or the local file); read `digest`.
+7. **Show it** through the pipeline the developer or the project names, **local** if none is named
+   ([docs/PIPELINES.md](../../docs/PIPELINES.md)). Local: give the full path to `dist/<review>/index.html`.
+8. **Read the feedback** (skill `game-review-feedback`): the text they paste, or on claude `db_list` collection
+   `feedback`; read `digest`.
 9. **Apply.** The `apply` block holds the pick's values with their paths. Run it through the bridge
    (Unity inbox `{"cmd":"apply","feedback":"…"}` or *Apply Feedback From Clipboard*; Unreal `apply_feedback(json)`): one undo step, assets saved. Then handle what it
    can't: layout moves, marks, notes. Say what you applied and what you didn't. For round 2, edit the same

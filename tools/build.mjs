@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Builds a review page for publishing: checks it, inlines the kit, copies local files it uses.
+// Builds a self-contained review page: checks it, inlines the kit, copies local files it uses.
 // Usage: node tools/build.mjs path/to/index.html out/dir
-// Then publish out/dir with the claude-artifacts publish_files tool (index.html plus any files).
+// Then open out/dir/index.html, or publish the folder: docs/PIPELINES.md.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve, relative, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';

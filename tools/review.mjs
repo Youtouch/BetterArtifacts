@@ -6,7 +6,7 @@
 //   "search": one or two sentences that say what the page shows (for the claude:search tag)
 //   "css":    optional styles, if a panel's "html" needs them
 // Files it names (captures, clips) are copied next to the page, keeping their relative paths.
-// Then publish out/dir with the claude-artifacts publish_files tool.
+// Then open out/dir/index.html, or publish the folder: docs/PIPELINES.md.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve, normalize, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

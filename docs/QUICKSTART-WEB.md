@@ -46,7 +46,7 @@ node ../BetterArtifacts/tools/review.mjs ReviewKit/checkout/review.json ReviewKi
   `declare_capabilities` with `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Feedback:
   `db_list` collection `feedback`. Reply: `db_write` to `agent/checkout`.
 - **Otherwise:** start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the background, give the
-  developer http://localhost:4417/checkout/, and run `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db checkout`
+  developer http://localhost:4417/checkout/ (http://localhost:4417/ lists every review and where it stands), and run `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db checkout`
   in the background. It ends when they press Send and prints the digest and the commands for the next steps.
 
 ## 4. Apply the pick (after the developer says yes)

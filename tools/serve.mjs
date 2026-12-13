@@ -23,6 +23,21 @@ const TYPES = {
 };
 const DOC = /^(feedback|agent|state)\/[\w.-]{1,120}$/; // the only documents a page may read or write
 
+/** Where a review stands, from the files in the db: the newest round's feedback and the agent's reply. */
+export function reviewStatus(db, review) {
+  const dir = join(db, 'feedback');
+  const read = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+  const mine = existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith(review + '-r') && f.endsWith('.json')) : [];
+  const docs = mine.map((f) => read(join(dir, f))).filter((x) => x && x.review === review)
+    .sort((a, b) => (+b.round || 0) - (+a.round || 0) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  const fb = docs[0], reply = read(join(db, 'agent', review + '.json'));
+  const replied = reply && fb && +reply.round === +fb.round;
+  const text = !fb ? 'Not opened yet'
+    : fb.status === 'sent' ? `Round ${fb.round}: sent${fb.pick ? `, picked ${fb.pick}` : ''}${replied ? '. The agent replied.' : '. Waiting for the agent.'}`
+      : `Round ${fb.round}: in progress, not sent yet`;
+  return { title: fb?.title || '', round: fb?.round || null, status: fb?.status || 'new', replied: !!replied, text };
+}
+
 export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = console.log } = {}) {
   root = resolve(root);
   db = resolve(db);
@@ -68,7 +83,11 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
       if (existsSync(join(file, 'index.html'))) file = join(file, 'index.html');
       else {
         const pages = readdirSync(file).filter((d) => existsSync(join(file, d, 'index.html')));
-        return send(200, `<!DOCTYPE html><meta charset="utf-8"><title>Review pages</title><body style="font:16px system-ui;padding:24px"><h1>Review pages</h1><ul>${pages.map((d) => `<li><a href="${encodeURIComponent(d)}/">${d.replace(/[<&]/g, '')}</a></li>`).join('')}</ul>`, TYPES['.html']);
+        const clean = (t) => String(t).replace(/[<&]/g, '');
+        return send(200, `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Review pages</title><body style="font:16px system-ui;padding:24px;max-width:640px"><h1>Review pages</h1><ul style="padding:0;list-style:none">${pages.map((d) => {
+          const st = reviewStatus(db, d);
+          return `<li style="margin:0 0 14px"><a href="${encodeURIComponent(d)}/" style="font-weight:600">${clean(st.title || d)}</a><br><small style="color:#667">${clean(st.text)}</small></li>`;
+        }).join('')}</ul>`, TYPES['.html']);
       }
     }
     if (!existsSync(file)) return send(404, { error: 'not found' });

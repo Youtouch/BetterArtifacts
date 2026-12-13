@@ -83,7 +83,7 @@ node ../BetterArtifacts/tools/review.mjs ReviewKit/campfire/review.json ReviewKi
   per proposal. Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from
   review.json). Reply: `db_write` to `agent/campfire`.
 - **Otherwise (most local agents):** start `node ../BetterArtifacts/tools/serve.mjs ReviewKit/pages` in the
-  background and give the developer http://localhost:4417/campfire/. Then run
+  background and give the developer http://localhost:4417/campfire/ (http://localhost:4417/ lists every review and where it stands). Then run
   `node ../BetterArtifacts/tools/review.mjs wait ReviewKit/db campfire` in the background: it ends when they press
   Send and prints the digest, then the exact apply command and next-round command, so you don't poll. The feedback is `ReviewKit/db/feedback/campfire-r1-local.json`;
   reply by writing `ReviewKit/db/agent/campfire.json` (the page shows it).

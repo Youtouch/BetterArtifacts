@@ -1,0 +1,14 @@
+{
+  "name": "betterartifacts",
+  "version": "0.1.0",
+  "description": "Live knobs, variant proposals and compact feedback for vibe coding games with agents.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": { "ba": "bin/ba.js" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/",
+    "example": "node bin/ba.js dev examples/jumper"
+  },
+  "files": ["bin", "src", "skills", "docs"]
+}

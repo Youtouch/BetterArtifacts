@@ -1066,6 +1066,37 @@ test('serve.mjs: the page list says where each review stands', async () => {
   assert.match(html, /Fire &lt;b>|Fire b>|Fire /);
   assert.ok(!html.includes('<b></a>'), 'titles are escaped');
   assert.match(html, /Round 1: in progress, not sent yet/);
+  assert.match(html, /Round 1: picked b<\/small>/, 'earlier rounds are listed under the newest');
+});
+
+test('serve.mjs: earlier rounds by the newest document of each, and Today\'s capture as the picture', async () => {
+  const { startServer, reviewStatus } = await import('../tools/serve.mjs');
+  const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');
+  const root = mkdtempSync(pjoin(tmpdir(), 'rks-'));
+  const pages = pjoin(root, 'pages'), db = pjoin(root, 'db');
+  md(pjoin(pages, 'inv', 'captures'), { recursive: true }); md(pjoin(pages, 'menu'), { recursive: true });
+  wf(pjoin(pages, 'inv', 'index.html'), '<p>x</p>'); wf(pjoin(pages, 'menu', 'index.html'), '<p>x</p>');
+  wf(pjoin(pages, 'inv', 'captures', 'a.svg'), '<svg/>'); wf(pjoin(pages, 'inv', 'captures', 'today.svg'), '<svg/>');
+  md(pjoin(db, 'feedback'), { recursive: true });
+  const doc = (round, status, pick, at, label) => JSON.stringify({ review: 'inv', round, status, pick, updatedAt: at, title: 'Inventory',
+    options: pick ? { [pick]: { label } } : {} });
+  wf(pjoin(db, 'feedback', 'inv-r1-local.json'), doc(1, 'sent', 'c', '2026-12-01T10:00:00Z', 'Tabs'));
+  wf(pjoin(db, 'feedback', 'inv-r1-claude.json'), doc(1, 'draft', null, '2026-12-01T09:00:00Z'));
+  wf(pjoin(db, 'feedback', 'inv-r2-local.json'), doc(2, 'draft', null, '2026-12-02T10:00:00Z'));
+  wf(pjoin(db, 'feedback', 'inv-r3-local.json'), doc(3, 'sent', 'a', '2026-12-03T10:00:00Z', 'Grid'));
+  const st = reviewStatus(db, 'inv');
+  assert.equal(st.text, 'Round 3: sent, picked a (Grid). Waiting for the agent.');
+  assert.deepEqual(st.earlier.map((r) => r.text), ['Round 2: not sent', 'Round 1: picked c (Tabs)']);
+  assert.deepEqual(reviewStatus(db, 'menu').earlier, []);
+  const server = await startServer({ root: pages, db, port: 0, log: () => {} });
+  const base = `http://localhost:${server.address().port}/`;
+  const html = await (await fetch(base)).text();
+  const img = await fetch(base + 'inv/captures/today.svg');
+  server.close();
+  assert.match(html, /<img src="inv\/captures\/today\.svg"/);
+  assert.equal(img.status, 200);
+  assert.equal((html.match(/<img /g) || []).length, 1, 'no picture for a page without a capture of Today');
+  assert.match(html, /Round 2: not sent · Round 1: picked c \(Tabs\)/);
 });
 
 test('Godot: tokens from a .tscn scene, and apply writes the pick back the way Godot writes it', async () => {

@@ -27,7 +27,8 @@ The page keeps their draft in the browser, so closing the tab loses nothing.
 Optional, only if the developer asks to skip the pasting: `node <kit>/tools/serve.mjs <pages dir>` serves the
 folder on this computer only (http://localhost:4417), saves Send as
 `ReviewKit/db/feedback/<review>-r<round>-local.json` and shows the replies you write to
-`ReviewKit/db/agent/<review>.json`.
+`ReviewKit/db/agent/<review>.json`. Opened at its top, it lists every page with where it stands: the newest round,
+what was picked in each earlier round, and the page's capture of Today (`captures/today.*`) as a picture when it has one.
 
 ## claude
 

@@ -23,7 +23,8 @@ const TYPES = {
 };
 const DOC = /^(feedback|agent|state)\/[\w.-]{1,120}$/; // the only documents a page may read or write
 
-/** Where a review stands, from the files in the db: the newest round's feedback and the agent's reply. */
+/** Where a review stands, from the files in the db: the newest round's feedback, the agent's reply, and one line
+ *  per earlier round (newest first), so the list reads as the review's history. */
 export function reviewStatus(db, review) {
   const dir = join(db, 'feedback');
   const read = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
@@ -32,10 +33,25 @@ export function reviewStatus(db, review) {
     .sort((a, b) => (+b.round || 0) - (+a.round || 0) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   const fb = docs[0], reply = read(join(db, 'agent', review + '.json'));
   const replied = reply && fb && +reply.round === +fb.round;
+  const picked = (d) => (d.pick ? `picked ${d.pick}${d.options?.[d.pick]?.label ? ` (${d.options[d.pick].label})` : ''}` : '');
   const text = !fb ? 'Not opened yet'
-    : fb.status === 'sent' ? `Round ${fb.round}: sent${fb.pick ? `, picked ${fb.pick}` : ''}${replied ? '. The agent replied.' : '. Waiting for the agent.'}`
+    : fb.status === 'sent' ? `Round ${fb.round}: sent${fb.pick ? ', ' + picked(fb) : ''}${replied ? '. The agent replied.' : '. Waiting for the agent.'}`
       : `Round ${fb.round}: in progress, not sent yet`;
-  return { title: fb?.title || '', round: fb?.round || null, status: fb?.status || 'new', replied: !!replied, text };
+  const seen = new Set([+fb?.round]), earlier = [];
+  for (const d of docs) {
+    if (seen.has(+d.round)) continue; // the newest document of each round speaks for it
+    seen.add(+d.round);
+    earlier.push({ round: +d.round || null, status: d.status || 'draft', pick: d.pick || null,
+      text: `Round ${d.round}: ${d.status === 'draft' ? 'not sent' : d.pick ? picked(d) : 'sent, no pick'}` });
+  }
+  return { title: fb?.title || '', round: fb?.round || null, status: fb?.status || 'new', replied: !!replied, text, earlier };
+}
+
+/** A picture for the page list: the page's own capture of Today, if it has one (captures/today.*). */
+export function pageThumb(pageDir) {
+  const dir = join(pageDir, 'captures');
+  if (!existsSync(dir)) return '';
+  return readdirSync(dir).find((f) => /^today\.(png|jpe?g|webp|gif|svg)$/i.test(f)) || '';
 }
 
 export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = console.log } = {}) {
@@ -85,8 +101,10 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
         const pages = readdirSync(file).filter((d) => existsSync(join(file, d, 'index.html')));
         const clean = (t) => String(t).replace(/[<&]/g, '');
         return send(200, `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Review pages</title><body style="font:16px system-ui;padding:24px;max-width:640px"><h1>Review pages</h1><ul style="padding:0;list-style:none">${pages.map((d) => {
-          const st = reviewStatus(db, d);
-          return `<li style="margin:0 0 14px"><a href="${encodeURIComponent(d)}/" style="font-weight:600">${clean(st.title || d)}</a><br><small style="color:#667">${clean(st.text)}</small></li>`;
+          const st = reviewStatus(db, d), thumb = pageThumb(join(file, d)), href = encodeURIComponent(d) + '/';
+          const pic = thumb ? `<a href="${href}" tabindex="-1"><img src="${href}captures/${encodeURIComponent(thumb)}" alt="" width="96" height="54" style="object-fit:cover;border-radius:4px;background:#eef;flex:none"></a>` : '';
+          const before = st.earlier.length ? `<br><small style="color:#889">${st.earlier.map((r) => clean(r.text)).join(' · ')}</small>` : '';
+          return `<li style="margin:0 0 14px;display:flex;gap:12px;align-items:flex-start">${pic}<span><a href="${href}" style="font-weight:600">${clean(st.title || d)}</a><br><small style="color:#667">${clean(st.text)}</small>${before}</span></li>`;
         }).join('')}</ul>`, TYPES['.html']);
       }
     }

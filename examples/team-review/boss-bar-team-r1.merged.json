@@ -1,0 +1,198 @@
+{
+ "kit": "betterartifacts/review.mjs merge",
+ "review": "boss-bar-team",
+ "round": 1,
+ "title": "Boss health bar (team review)",
+ "question": "How should the boss health bar look?",
+ "status": "merged",
+ "updatedAt": "2026-12-13T16:05:00Z",
+ "reviewers": [
+  "Sam",
+  "Lee",
+  "Ana"
+ ],
+ "pick": "b",
+ "votes": {
+  "a": {
+   "label": "Wide",
+   "picks": [],
+   "stars": {
+    "Sam": 3,
+    "Lee": 2
+   },
+   "avg": 2.5
+  },
+  "b": {
+   "label": "Chunky",
+   "picks": [
+    "Sam",
+    "Lee"
+   ],
+   "stars": {
+    "Sam": 5,
+    "Lee": 4,
+    "Ana": 3
+   },
+   "avg": 4
+  },
+  "c": {
+   "label": "Minimal",
+   "picks": [
+    "Ana"
+   ],
+   "stars": {
+    "Sam": 2,
+    "Lee": 3,
+    "Ana": 4
+   },
+   "avg": 3
+  }
+ },
+ "overall": "Sam: Chunky reads best from the couch. The name needs to be bigger.\nLee: Chunky, but check it on the Steam Deck screen.\nAna: I like Minimal for a calm boss, Chunky for the big ones.",
+ "options": {
+  "a": {
+   "label": "Wide",
+   "marks": [
+    {
+     "n": 1,
+     "id": "m1",
+     "kind": "cross",
+     "on": [
+      "phase"
+     ],
+     "region": "top-center",
+     "at": [
+      0.5,
+      0.13
+     ],
+     "meaning": "dislike",
+     "label": "phase text fights the bar",
+     "by": "Lee"
+    }
+   ],
+   "rating": 3
+  },
+  "b": {
+   "label": "Chunky",
+   "marks": [
+    {
+     "n": 1,
+     "id": "m1",
+     "kind": "circle",
+     "on": [
+      "boss-name"
+     ],
+     "region": "top-center",
+     "at": [
+      0.5,
+      0.04
+     ],
+     "meaning": "change",
+     "label": "name still too small",
+     "by": "Sam"
+    },
+    {
+     "n": 2,
+     "id": "m2",
+     "kind": "pin",
+     "on": [
+      "bar"
+     ],
+     "region": "top-center",
+     "at": [
+      0.56,
+      0.085
+     ],
+     "meaning": "like",
+     "label": "this thickness is right",
+     "by": "Sam"
+    },
+    {
+     "n": 3,
+     "id": "m1",
+     "kind": "pin",
+     "on": [
+      "bar"
+     ],
+     "region": "top-center",
+     "at": [
+      0.72,
+      0.085
+     ],
+     "meaning": "change",
+     "label": "a touch too wide on a small screen",
+     "by": "Lee"
+    },
+    {
+     "n": 4,
+     "id": "m1",
+     "kind": "circle",
+     "on": [
+      "boss-name"
+     ],
+     "region": "top-center",
+     "at": [
+      0.5,
+      0.04
+     ],
+     "meaning": "change",
+     "label": "bigger name, more space above it",
+     "by": "Ana"
+    }
+   ],
+   "rating": 4
+  },
+  "c": {
+   "label": "Minimal",
+   "note": "Sam: Too thin to read in a fight.\nLee: Clean, but it disappears in the fire phase.",
+   "marks": [
+    {
+     "n": 1,
+     "id": "m1",
+     "kind": "pin",
+     "on": [
+      "bar"
+     ],
+     "region": "top-center",
+     "at": [
+      0.5,
+      0.08
+     ],
+     "meaning": "dislike",
+     "label": "vanishes against the fire, needs a dark frame",
+     "by": "Ana"
+    }
+   ],
+   "rating": 3
+  }
+ },
+ "conflicts": [
+  {
+   "option": "b",
+   "token": "bar-width",
+   "values": {
+    "Lee": 640,
+    "Ana": 760
+   }
+  }
+ ],
+ "sameSpot": [
+  {
+   "option": "b",
+   "part": "boss-name",
+   "by": [
+    "Sam",
+    "Ana"
+   ]
+  },
+  {
+   "option": "b",
+   "part": "bar",
+   "by": [
+    "Sam",
+    "Lee"
+   ]
+  }
+ ],
+ "digest": "REVIEW boss-bar-team r1: Boss health bar (team review) (3 reviewers: Sam, Lee, Ana)\nQ: How should the boss health bar look?\nVOTES b \"Chunky\" 2 (Sam, Lee) ★4 | c \"Minimal\" 1 (Ana) ★3 | a \"Wide\" 0 ★2.5\nPICK b \"Chunky\" (most votes)\nSAME SPOT [boss-name] on b: marked by Sam, Ana\nSAME SPOT [bar] on b: marked by Sam, Lee\nDISAGREE b bar-width: Lee 640, Ana 760\nOVERALL Sam: \"Chunky reads best from the couch. The name needs to be bigger.\"\nOVERALL Lee: \"Chunky, but check it on the Steam Deck screen.\"\nOVERALL Ana: \"I like Minimal for a calm boss, Chunky for the big ones.\"\n[a] \"Wide\"\n  1. dislike cross out on phase \"phase text fights the bar\" (Lee)\n[b] \"Chunky\"\n  1. change circle on boss-name \"name still too small\" (Sam)\n  2. like pin on bar \"this thickness is right\" (Sam)\n  3. change pin on bar \"a touch too wide on a small screen\" (Lee)\n  4. change circle on boss-name \"bigger name, more space above it\" (Ana)\n[c] \"Minimal\"\n  note Sam: \"Too thin to read in a fight.\"\n  note Lee: \"Clean, but it disappears in the fire phase.\"\n  1. dislike pin on bar \"vanishes against the fire, needs a dark frame\" (Ana)"
+}

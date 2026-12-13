@@ -1,0 +1,72 @@
+{
+ "kit": "betterartifacts/review-kit@0.15.0",
+ "review": "boss-bar-team",
+ "round": 1,
+ "status": "sent",
+ "sentAt": "2026-12-13T15:42:00Z",
+ "updatedAt": "2026-12-13T15:42:00Z",
+ "reviewer": "Lee",
+ "pick": "b",
+ "overall": "Chunky, but check it on the Steam Deck screen.",
+ "title": "Boss health bar (team review)",
+ "question": "How should the boss health bar look?",
+ "stage": [
+  1280,
+  720
+ ],
+ "options": {
+  "a": {
+   "label": "Wide",
+   "rating": 2,
+   "marks": [
+    {
+     "n": 1,
+     "id": "m1",
+     "kind": "cross",
+     "on": [
+      "phase"
+     ],
+     "region": "top-center",
+     "at": [
+      0.5,
+      0.13
+     ],
+     "meaning": "dislike",
+     "label": "phase text fights the bar"
+    }
+   ]
+  },
+  "b": {
+   "label": "Chunky",
+   "rating": 4,
+   "tokens": {
+    "bar-width": [
+     700,
+     640
+    ]
+   },
+   "marks": [
+    {
+     "n": 1,
+     "id": "m1",
+     "kind": "pin",
+     "on": [
+      "bar"
+     ],
+     "region": "top-center",
+     "at": [
+      0.72,
+      0.085
+     ],
+     "meaning": "change",
+     "label": "a touch too wide on a small screen"
+    }
+   ]
+  },
+  "c": {
+   "label": "Minimal",
+   "rating": 3,
+   "note": "Clean, but it disappears in the fire phase."
+  }
+ }
+}

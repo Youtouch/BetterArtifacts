@@ -57,6 +57,10 @@ If two signals conflict (a 5-star option with a crossed-out part), the specific 
 If something is unclear and matters, ask one short question, quoting the mark number ("Mark 3, closer to
 health: right next to it, or stacked above?").
 
+Several reviewers' files for one round: run `node tools/review.mjs merge <folder>` first and work from the merged
+file. Trust `VOTES` and `SAME SPOT` (several people marked it); ask the developer about a tie or a `DISAGREE` line
+instead of picking a side. Name who said what when you reply ("Sam and Ana both want a bigger name").
+
 ## Acting on it
 
 - **Decided:** apply to the game.

@@ -22,6 +22,8 @@ game captures and values.
 2. Give the developer the full path to `<out>/index.html`. They open it in a browser; nothing has to run.
 3. They press **Send**, which copies the feedback and saves it as a file (`<review>-r<n>-<name>.feedback.json`,
    usually in Downloads). They paste the text to you (it starts `REVIEW <id> r<n>:`) or give you the file.
+   Several reviewers: put their files in one folder and run `node <kit>/tools/review.mjs merge <folder>`
+   ([FEEDBACK.md](FEEDBACK.md#several-reviewers)).
 4. To answer on the page, write your reply as a file (format in [FEEDBACK.md](FEEDBACK.md#with-no-database-the-reply-as-a-file))
    and give it to them; **Open file** shows it under their marks.
 

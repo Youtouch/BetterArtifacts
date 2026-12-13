@@ -1631,16 +1631,27 @@ test('3D model panel: the models are read into the page, each option turns its m
   assert.match(info('c'), /^42 triangles \(−18 against Today\)/);
   const sel = d.querySelector('select[data-k="chest-mesh"]');
   assert.deepEqual([...sel.options].map((o) => o.value), ['flat', 'arched', 'heavy', 'lowpoly'], 'the mesh is a choice of the models in the page');
-  // no WebGL but a 2D canvas: a flat-shaded preview, drawn back to front
-  let fills = 0;
+  // no WebGL but a 2D canvas: a software preview with a depth buffer
+  const shown = new Map();
   const two = await load(html, (win) => {
-    const g = new Proxy({}, { get: (o, k) => (k === 'fill' ? () => { fills++; } : k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
-    win.HTMLCanvasElement.prototype.getContext = (type) => (type === '2d' ? g : null);
+    win.HTMLCanvasElement.prototype.getContext = function (type) {
+      if (type !== '2d') return null;
+      const cv = this;
+      return new Proxy({}, { get: (o, k) => (k === 'createImageData' ? (w2, h2) => ({ width: w2, height: h2, data: new Uint8ClampedArray(w2 * h2 * 4) })
+        : k === 'putImageData' ? (img) => shown.set(cv, img) : k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    };
   });
-  await new Promise((r) => setTimeout(r, 120));
+  await new Promise((r) => setTimeout(r, 150));
   assert.deepEqual(two.errs, []);
-  assert.match(two.d.querySelector('.rk-frame[data-opt="a"] .rk-model-info').textContent, /flat preview \(no WebGL here\)$/);
-  assert.ok(fills > 100, `faces drawn: ${fills}`);
+  const at = (id) => two.d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  assert.match(at('a').querySelector('.rk-model-info').textContent, /flat preview \(no WebGL here\)$/);
+  // colors follow the material, not its place in one file: the low-poly chest has no iron, and its gold is still color 3
+  assert.match(at('c').querySelector('.rk-model-info').textContent, /wood = color 1, gold = color 3/);
+  const img = shown.get(at('today').querySelector('canvas'));
+  assert.ok(img, 'a frame was drawn');
+  const px = (x, y) => [...img.data.slice((y * img.width + x) * 4, (y * img.width + x) * 4 + 3)];
+  assert.deepEqual(px(0, 0), [0x22, 0x26, 0x2e], 'the corner is the background');
+  assert.notDeepEqual(px(img.width >> 1, img.height >> 1), [0x22, 0x26, 0x2e], 'the chest is in the middle');
   // the pick goes back to the asset
   w.ReviewKit.state.pick = 'b';
   const fb = w.ReviewKit.feedback();

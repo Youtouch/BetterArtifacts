@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.20.0';
+const VERSION = '0.20.1';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -304,24 +304,50 @@ const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.545
 const hexRgb = (h) => { const n = parseInt(String(h).slice(1, 7), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; };
 // 3D models: OBJ text (v, f, usemtl; faces of any size; negative indices), centred and scaled to a radius of 1.
 const MODEL_VIEW = { yaw: 0, pitch: 0, zoom: 1 }; // what the developer dragged, shared by every model on the page
-function objMesh(src) {
-  const v = [], raw = [], mats = [];
-  let cur = 0;
+// OBJ text -> vertices and triangles, with each triangle's material by name.
+function objParse(src) {
+  const v = [], raw = [];
+  let cur = '';
   for (const line of String(src).split('\n')) {
     const p = line.trim().split(/\s+/);
     if (p[0] === 'v') v.push([+p[1] || 0, +p[2] || 0, +p[3] || 0]);
-    else if (p[0] === 'usemtl') { const i = mats.indexOf(p[1]); cur = i >= 0 ? i : mats.push(p[1] || 'material') - 1; }
+    else if (p[0] === 'usemtl') cur = p[1] || 'material';
     else if (p[0] === 'f') {
       const ids = p.slice(1).map((x) => { const n = parseInt(x, 10); return n < 0 ? v.length + n : n - 1; });
-      for (let i = 1; i + 1 < ids.length; i++) raw.push([ids[0], ids[i], ids[i + 1], Math.min(cur, 2)]);
+      for (let i = 1; i + 1 < ids.length; i++) raw.push([ids[0], ids[i], ids[i + 1], cur]);
     }
   }
-  const tris = raw.filter((f) => f.slice(0, 3).every((i) => i >= 0 && i < v.length));
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const p of v) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
   const c = lo.map((x, k) => (x + hi[k]) / 2);
   let r = 1e-6;
   for (const p of v) r = Math.max(r, Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]));
+  return { v, tris: raw.filter((f) => f.slice(0, 3).every((i) => i >= 0 && i < v.length)), c, r };
+}
+// What every model on the page shares: one material order (color 1, 2, 3 mean the same material on every option)
+// and one scale (a bigger model looks bigger).
+let modelSet = null;
+function modelsShared() {
+  const src = cfg.data?.models || {};
+  const key = Object.keys(src).join('|');
+  if (modelSet?.key === key) return modelSet;
+  const mats = [];
+  let r = 1e-6;
+  for (const s of Object.values(src)) {
+    if (typeof s !== 'string') continue;
+    const m = objParse(s);
+    r = Math.max(r, m.r);
+    for (const f of m.tris) if (f[3] && !mats.includes(f[3])) mats.push(f[3]);
+  }
+  return (modelSet = { key, mats, r });
+}
+function objMesh(src, shared = { mats: [], r: 0 }) {
+  const o = objParse(src), { v, c } = o, r = shared.r || o.r;
+  const mats = [], slot = (name) => { const g = shared.mats.indexOf(name); return Math.min(2, g >= 0 ? g : Math.max(0, mats.indexOf(name))); };
+  const tris = o.tris.map(([a, b, d, name]) => {
+    if (name && !mats.includes(name)) mats.push(name);
+    return [a, b, d, slot(name)];
+  });
   const n = tris.length, pos = new Float32Array(n * 9), flatN = new Float32Array(n * 9), smoothN = new Float32Array(n * 9), mat = new Float32Array(n * 3);
   const acc = v.map(() => [0, 0, 0]), edges = new Map();
   tris.forEach(([a, b, d, m], f) => {
@@ -338,7 +364,7 @@ function objMesh(src) {
   const lines = new Float32Array(edges.size * 6);
   let e = 0;
   for (const [x, y] of edges.values()) for (const i of [x, y]) for (let q = 0; q < 3; q++) lines[e++] = (v[i][q] - c[q]) / r;
-  return { pos, flatN, smoothN, mat, lines, tris: n, verts: v.length, mats };
+  return { pos, flatN, smoothN, mat, lines, tris: n, verts: v.length, mats: mats.map((m) => [m, slot(m)]) };
 }
 const blockTok = (el, t) => { const p = el.dataset.use || el.dataset.block; return (k) => t[`${p}-${k}`]; };
 const BLOCKS = {
@@ -593,11 +619,11 @@ const BLOCKS = {
   // Model: a 3D model built into the page (OBJ text in config data.models), on a turntable in step with the shared
   // clock. Drag to turn it (every option turns together), wheel to zoom. WebGL, with a flat-shaded 2D fallback.
   model(el, tokens, ctx) {
-    let t = tokens, raf = 0, mesh = null, baseMesh = null, gl = null, prog = null, bufs = null, wireBuf = null, g2 = null;
+    let t = tokens, raf = 0, mesh = null, baseMesh = null, gl = null, prog = null, bufs = null, wireBuf = null, g2 = null, soft = null;
     el.innerHTML = '<div class="rk-model"><canvas></canvas><div class="rk-model-info"></div></div>';
     const cv = $('canvas', el), out = $('.rk-model-info', el);
     const tok = (k) => blockTok(el, t)(k);
-    const loadMesh = (name) => { const src = cfg.data?.models?.[name]; return typeof src === 'string' ? objMesh(src) : null; };
+    const loadMesh = (name) => { const src = cfg.data?.models?.[name]; return typeof src === 'string' ? objMesh(src, modelsShared()) : null; };
     try { gl = cv.getContext('webgl', { preserveDrawingBuffer: true, antialias: true }) || null; } catch { gl = null; }
     if (gl) {
       try {
@@ -627,7 +653,7 @@ const BLOCKS = {
       if (spin > 0) autoLen[ctx.option] = Math.max(1, 360 / spin - 0.5); else delete autoLen[ctx.option];
       if (!mesh) { out.textContent = `No model "${name}" in config data.models`; return; }
       const cmp = (a, b) => (baseMesh && a !== b ? ` (${a > b ? '+' : '−'}${Math.abs(a - b).toLocaleString('en-US')} against ${ctx.baseline().label})` : '');
-      const mats = mesh.mats.map((m, i) => `${m} = color ${Math.min(i, 2) + 1}`).join(', ');
+      const mats = mesh.mats.map(([m, i]) => `${m} = color ${i + 1}`).join(', ');
       out.textContent = `${mesh.tris.toLocaleString('en-US')} triangles${cmp(mesh.tris, baseMesh?.tris)} · ${mesh.verts.toLocaleString('en-US')} vertices${cmp(mesh.verts, baseMesh?.verts)}${mats ? ` · ${mats}` : ''}${gl || !g2 ? '' : ' · flat preview (no WebGL here)'}`;
       upload();
     };
@@ -671,25 +697,42 @@ const BLOCKS = {
           gl.depthFunc(gl.LESS);
         }
       } else if (g2 && mesh) {
+        // No WebGL: a small software renderer with a depth buffer, so bands and studs on a surface stay in front of it.
         const W2 = cv.width, H2 = cv.height, k = Math.min(W2, H2) / 2 * s, L = lightDir(), amb = +tok('ambient');
-        g2.fillStyle = `rgb(${bg.map((c) => c * 255)})`; g2.fillRect(0, 0, W2, H2);
-        const P = mesh.pos, N = mesh.flatN, faces = [];
-        const tr = (i) => [R[0] * P[i] + R[3] * P[i + 1] + R[6] * P[i + 2], R[1] * P[i] + R[4] * P[i + 1] + R[7] * P[i + 2], R[2] * P[i] + R[5] * P[i + 1] + R[8] * P[i + 2]];
+        if (!soft || soft.w !== W2 || soft.h !== H2) {
+          soft = { w: W2, h: H2, z: new Float32Array(W2 * H2) };
+          try { soft.img = g2.createImageData(W2, H2); } catch { soft.img = null; }
+        }
+        const img = soft.img;
+        if (!img) return;
+        const px = img.data, zb = soft.z, B = bg.map((c) => Math.round(c * 255));
+        for (let p = 0, q = 0; p < zb.length; p++, q += 4) { zb[p] = -Infinity; px[q] = B[0]; px[q + 1] = B[1]; px[q + 2] = B[2]; px[q + 3] = 255; }
+        const P = mesh.pos, N = mesh.flatN, wire = tok('wire') === true || tok('wire') === 'true';
+        const tr = (i) => [W2 / 2 + (R[0] * P[i] + R[3] * P[i + 1] + R[6] * P[i + 2]) * k, H2 / 2 - (R[1] * P[i] + R[4] * P[i + 1] + R[7] * P[i + 2]) * k, R[2] * P[i] + R[5] * P[i + 1] + R[8] * P[i + 2]];
         for (let f = 0; f < mesh.tris; f++) {
-          const a = tr(f * 9), b = tr(f * 9 + 3), c = tr(f * 9 + 6), i = f * 9;
-          const n = [R[0] * N[i] + R[3] * N[i + 1] + R[6] * N[i + 2], R[1] * N[i] + R[4] * N[i + 1] + R[7] * N[i + 2], R[2] * N[i] + R[5] * N[i + 1] + R[8] * N[i + 2]];
-          if (n[2] < 0) continue;
-          faces.push([a[2] + b[2] + c[2], a, b, c, Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]), mesh.mat[f * 3]]);
+          const i = f * 9, nz = R[2] * N[i] + R[5] * N[i + 1] + R[8] * N[i + 2];
+          if (nz < 0) continue;
+          const a = tr(i), b = tr(i + 3), c = tr(i + 6);
+          const nx = R[0] * N[i] + R[3] * N[i + 1] + R[6] * N[i + 2], ny = R[1] * N[i] + R[4] * N[i + 1] + R[7] * N[i + 2];
+          const d = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]), lit = amb + (1 - amb) * d, col = cols[Math.min(2, mesh.mat[f * 3])];
+          const cr = Math.round(255 * Math.min(1, col[0] * lit)), cg = Math.round(255 * Math.min(1, col[1] * lit)), cb = Math.round(255 * Math.min(1, col[2] * lit));
+          const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+          if (Math.abs(area) < 1e-9) continue;
+          const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))), x1 = Math.min(W2 - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+          const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]))), y1 = Math.min(H2 - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+          for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+            const X = x + 0.5, Y = y + 0.5;
+            const w0 = ((b[0] - X) * (c[1] - Y) - (b[1] - Y) * (c[0] - X)) / area, w1 = ((c[0] - X) * (a[1] - Y) - (c[1] - Y) * (a[0] - X)) / area, w2 = 1 - w0 - w1;
+            if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
+            const z = w0 * a[2] + w1 * b[2] + w2 * c[2], p = y * W2 + x;
+            if (z <= zb[p]) continue;
+            zb[p] = z;
+            const edge = wire && Math.min(w0, w1, w2) * Math.abs(area) / Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1]), Math.hypot(a[0] - c[0], a[1] - c[1])) < 0.6;
+            const q = p * 4;
+            px[q] = edge ? 13 : cr; px[q + 1] = edge ? 13 : cg; px[q + 2] = edge ? 18 : cb;
+          }
         }
-        faces.sort((x, y) => x[0] - y[0]);
-        const wire = tok('wire') === true || tok('wire') === 'true';
-        for (const [, a, b, c, d, m] of faces) {
-          const col = cols[Math.min(2, m)].map((x) => Math.round(255 * x * (amb + (1 - amb) * d)));
-          g2.fillStyle = g2.strokeStyle = `rgb(${col})`;
-          g2.beginPath(); g2.moveTo(W2 / 2 + a[0] * k, H2 / 2 - a[1] * k); g2.lineTo(W2 / 2 + b[0] * k, H2 / 2 - b[1] * k); g2.lineTo(W2 / 2 + c[0] * k, H2 / 2 - c[1] * k); g2.closePath();
-          g2.fill(); g2.lineWidth = 0.6; g2.stroke();
-          if (wire) { g2.strokeStyle = 'rgba(10,10,14,.9)'; g2.stroke(); }
-        }
+        g2.putImageData(img, 0, 0);
       }
     };
     // drag to turn, wheel to zoom: in the Look tool, and on every model at once so the options stay comparable

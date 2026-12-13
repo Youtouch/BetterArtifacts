@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statS
 import { dirname, join, resolve, normalize, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check } from './check.mjs';
+import { godotTokens, setGodot } from './godot.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -308,11 +309,11 @@ export function nextSteps({ file, doc, db = 'ReviewKit/db', cwd = process.cwd() 
   const n = Object.values(doc.options || {}).reduce((t, o) => t + (o.marks || []).length + (o.note ? 1 : 0), 0) + (doc.overall ? 1 : 0);
   const list = doc.pick ? applyList(doc) : null;
   if (list && list.set.length) {
-    const engine = list.set.some((x) => /^(Assets\/|Packages\/|\/Game\/|Scene\/)/.test(x.src)), json = list.set.some((x) => /\.json#/i.test(x.src));
+    const engine = list.set.some((x) => /^(Assets\/|Packages\/|\/Game\/|Scene\/)/.test(x.src)), json = list.set.some((x) => /\.(json|tres|tscn)#/i.test(x.src));
     out.push(`pick: ${doc.pick}. Ask the developer before applying, then:`);
     if (engine) out.push(`  write ReviewKit/inbox/apply.json: {"cmd":"apply","file":"${fbRel}"}`);
-    if (json) out.push(`  JSON files: node ${tool} apply ${fbRel}   (add --dry to see the changes first)`);
-    if (!engine && !json) out.push('  no engine or JSON paths: make the changes in the APPLY line by hand.');
+    if (json) out.push(`  JSON and Godot files: node ${tool} apply ${fbRel}   (add --dry to see the changes first)`);
+    if (!engine && !json) out.push('  no engine, JSON or Godot paths: make the changes in the APPLY line by hand.');
     out.push(`next round: node ${tool} next ${src} ${fbRel} --applied`);
   } else {
     out.push(doc.pick ? `pick: ${doc.pick} (nothing to apply: no engine paths).` : 'no pick yet: answer the notes and marks, nothing to apply.');
@@ -355,8 +356,20 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
     const hash = src.indexOf('#'), rel = hash < 0 ? src : src.slice(0, hash), field = hash < 0 ? '' : src.slice(hash + 1);
     const full = resolve(root, rel);
     if (relative(resolve(root), full).startsWith('..') || !rel) { skipped.push({ src, why: 'outside the project' }); continue; }
-    if (!/\.json$/i.test(rel)) { skipped.push({ src, why: 'not a JSON file: change it by hand' }); continue; }
+    const godot = /\.(tres|tscn)$/i.test(rel);
+    if (!godot && !/\.json$/i.test(rel)) { skipped.push({ src, why: 'not a JSON or Godot file: change it by hand' }); continue; }
     if (!field) { skipped.push({ src, why: 'no #field' }); continue; }
+    if (godot) {
+      if (!files.has(full)) files.set(full, existsSync(full) ? { text: readFileSync(full, 'utf8'), godot: true, changed: false } : { error: 'no such file' });
+      const f = files.get(full);
+      if (f.error) { skipped.push({ src, why: f.error }); continue; }
+      const r = setGodot(f.text, field, value);
+      if (r.why) { skipped.push({ src, why: r.why }); continue; }
+      if (r.same) continue;
+      f.text = r.text; f.changed = true;
+      applied.push({ src, was: r.was, now: r.now });
+      continue;
+    }
     if (!files.has(full)) {
       try { const text = readFileSync(full, 'utf8'); files.set(full, { text, doc: JSON.parse(text), changed: false }); }
       catch (e) { files.set(full, { error: existsSync(full) ? 'not valid JSON' : 'no such file' }); }
@@ -379,6 +392,7 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
   }
   if (!dry) for (const [full, f] of files) {
     if (!f.changed) continue;
+    if (f.godot) { writeFileSync(full + '.tmp', f.text); renameSync(full + '.tmp', full); continue; }
     const indent = /^[ \t]+(?=")/m.exec(f.text)?.[0] || 2;
     writeFileSync(full + '.tmp', JSON.stringify(f.doc, null, indent) + (f.text.endsWith('\n') ? '\n' : ''));
     renameSync(full + '.tmp', full);
@@ -457,7 +471,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   tokens = { ...(tokens.tokens || tokens) };
   for (const c of configs) {
     const [path, section = ''] = c.split('#');
-    try { Object.assign(tokens, jsonTokens(JSON.parse(readFileSync(path, 'utf8')), relative(process.cwd(), resolve(path)).split('\\').join('/'), section)); }
+    const rel = relative(process.cwd(), resolve(path)).split('\\').join('/');
+    try { Object.assign(tokens, /\.(tres|tscn)$/i.test(path) ? godotTokens(readFileSync(path, 'utf8'), rel, section) : jsonTokens(JSON.parse(readFileSync(path, 'utf8')), rel, section)); }
     catch (e) { console.error('error: ' + path + ': ' + e.message); process.exit(1); }
   }
   const capDir = join(dir, 'captures');

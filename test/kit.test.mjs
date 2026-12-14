@@ -1847,3 +1847,23 @@ test('3D model panel: the models stop turning while you drag or zoom, and carry 
   shift += 1500;
   assert.deepEqual(spin(), { at: zoomed, held: true }, 'zooming with the wheel holds it too');
 });
+
+test('All options view: dragging a model turns it and does not open or pick that option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const src = new URL('../examples/chest-model/review.json', import.meta.url).pathname;
+  const html = specToHtml(withModels(spec('chest-model'), src), 'review-kit.js');
+  const { w, d, errs } = await load(html);
+  assert.deepEqual(errs, []);
+  const view = () => d.querySelector('[data-view][aria-pressed="true"]')?.dataset.view;
+  const cur = () => d.querySelector('.rk-tabs [aria-selected="true"]')?.dataset.opt;
+  d.querySelector('[data-view="grid"]').click();
+  assert.equal(view(), 'grid');
+  const first = cur();
+  const other = [...d.querySelectorAll('.rk-frame')].find((f) => f.dataset.opt !== first);
+  const cv = () => d.querySelector(`.rk-frame[data-opt="${other.dataset.opt}"] canvas`);
+  const ev = (type, x) => cv().dispatchEvent(new w.MouseEvent(type, { bubbles: true, clientX: x, clientY: 40 }));
+  ev('pointerdown', 40); ev('pointermove', 140); ev('pointerup', 140); ev('click', 140);
+  assert.equal(view(), 'grid', 'still showing all options after a drag');
+  assert.equal(cur(), first, 'a drag does not pick the option it ends on');
+  ev('pointerdown', 40); ev('pointerup', 41); ev('click', 41);
+  assert.equal(cur(), other.dataset.opt, 'a plain click still picks it');
+});

@@ -7,6 +7,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+- Tokens can be in metres (`m`), so a distance in a 3D game shows its unit beside the slider; the Review Format
+  lists `deg/s`, `bpm` and `m` as 1.1 units. The dash-clips example uses it.
 - Two examples now use a real open-source game instead of drawn stand-ins: dash-clips plays four takes rendered
   from the models and animations of Kenney's Starter Kit 3D Platformer (CC0 art), and cutscene-timing is a level
   intro with stills shot in that kit's own level. Credits are in `examples/CREDITS.md` and NOTICE; the scripts that

@@ -179,7 +179,7 @@ Everything above still works. This is the shorter way, and the one to use from a
 |---|---|
 | `0..40`, `0..1/0.05` | min..max, optional /step (a sensible step is picked if left out) |
 | `=12` | the default: every option gets it unless it says otherwise; `_` in text becomes a space |
-| `px` `ms` `s` `deg` `deg/s` `%` `hz` `x` `db` `bpm` | the unit; ms, s, deg and % are added in CSS (`var(--fade)` is `250ms`); deg shows as ° and deg/s as °/s beside the value |
+| `px` `ms` `s` `deg` `deg/s` `%` `hz` `x` `db` `bpm` `m` | the unit (`m` is metres, for distances in a 3D game); ms, s, deg and % are added in CSS (`var(--fade)` is `250ms`); deg shows as ° and deg/s as °/s beside the value |
 | `slide\|fade\|pop` | a choice |
 | `color` `bool` `text` `image` | the type, when the default doesn't say it |
 | `@Group`, `:Label` | Tweak panel group and label (`_` is a space in groups; the label runs to the next `~` or `?`) |

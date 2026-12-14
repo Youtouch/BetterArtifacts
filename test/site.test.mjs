@@ -14,6 +14,22 @@ let JSDOM;
 try { ({ JSDOM } = require('jsdom')); } catch { JSDOM = null; }
 const root = fileURLToPath(new URL('..', import.meta.url));
 
+// Controls the kit should show, or keep out of the way, on each example: a tool that can't act on a page
+// only gets in the way (move with nothing to move, sound on a silent page, picture tools on a music page).
+const CONTROLS = { move: '[data-tool="move"]', sound: '[data-act="mute"]', backdrop: '[data-act="backdrop"]', checks: '[data-act="check"]', wipe: '[data-view="wipe"]', overlay: '[data-view="overlay"]', onion: '[data-act="onion"]', play: '.rk-media', history: '[data-panel="history"]' };
+const EXPECT = {
+  'music-loop': { shown: ['sound', 'play'], hidden: ['move', 'backdrop', 'checks', 'wipe', 'overlay', 'onion', 'history'] },
+  'cutscene-timing': { shown: ['play', 'checks'], hidden: ['sound', 'move', 'backdrop', 'onion'] },
+  'chest-model': { shown: ['play', 'onion'], hidden: ['sound', 'move', 'backdrop'] },
+  'weapon-balance': { shown: ['move'], hidden: ['sound', 'play', 'onion', 'history'] },
+  'web-checkout': { shown: ['checks'], hidden: ['move', 'backdrop', 'onion', 'play'] },
+  'unity-hud': { shown: ['move', 'backdrop'], hidden: ['history', 'onion', 'play'] },
+  'menu-flow': { shown: ['sound', 'move'], hidden: ['onion'] },
+  'jump-feel': { shown: ['sound', 'move', 'onion', 'play'] },
+  'dash-clips': { shown: ['sound', 'onion', 'play'], hidden: ['move', 'backdrop'] },
+  'boss-bar-rounds': { shown: ['move', 'history'], hidden: ['play'] },
+};
+
 test('site.mjs builds every example and a gallery; each page boots from disk with no errors', { skip: !JSDOM && 'jsdom not installed', timeout: 120000 }, async () => {
   const out = mkdtempSync(join(tmpdir(), 'ba-site-'));
   execFileSync(process.execPath, [join(root, 'tools/site.mjs'), out], { stdio: 'pipe' });
@@ -51,6 +67,9 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
     assert.deepEqual(errs, [], `${d}: no script errors`);
     assert.ok(d0.querySelectorAll('.rk-tabs [role="tab"], .rk-tabs button').length >= 2, `${d}: options are on the page`);
     assert.equal(d0.querySelector('pre')?.textContent.startsWith('Review kit:') ? d0.querySelector('pre').textContent : '', '', `${d}: no kit error`);
+    const visible = (el) => !!el && !el.closest('[hidden]') && dom.window.getComputedStyle(el).display !== 'none';
+    for (const c of EXPECT[d]?.shown || []) assert.ok(visible(d0.querySelector(CONTROLS[c])), `${d}: shows ${c}`);
+    for (const c of EXPECT[d]?.hidden || []) assert.ok(!visible(d0.querySelector(CONTROLS[c])), `${d}: keeps ${c} out of the way`);
     dom.window.close();
   }
 });

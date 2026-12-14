@@ -28,6 +28,7 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 
 - `theme`: the page in the game's look. `{ "accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif" }`.
 - `onion`: `{ "frames": 6, "every": 0.06 }`: the onion skin's trail length and the game time between its frames. The developer turns it on (N); it trails canvases and clips.
+- `controls`: `{ "move": true, "sound": false, "backdrop": true, "onion": true }`: the kit shows a control only where the page has something for it (move for parts smaller than a whole panel, Sound where anything can play a sound, backdrop on pages drawn over the stage, onion skin when a canvas or clip moves; music-only pages drop the picture tools). Set one here to force it on or off.
 - `where`: `{ "part": "where it lives in the game" }`, see Templates below.
 - `record`: seconds of input a mark keeps after the developer played a playable option (default 10).
 - `blind`: `true` hides option names, summaries and what changed, and shuffles the order (Today too), until the developer picks or presses Show the names. Use it for feel, timing and sound, where knowing which is Today biases the pick. The digest says `picked blind`.

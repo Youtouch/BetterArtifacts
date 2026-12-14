@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.22.9';
+const VERSION = '0.23.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -1452,9 +1452,9 @@ function tabsRoom() {
   if (!top) return;
   top.classList.remove('rk-tabrow');
   if (innerWidth <= 760 || !top.clientWidth) return;
-  top.classList.add('rk-measure');
+  top.classList.add('rk-tabmeasure');
   const need = els.tabs.scrollWidth;
-  top.classList.remove('rk-measure');
+  top.classList.remove('rk-tabmeasure');
   const cs = getComputedStyle(top), gap = parseFloat(cs.columnGap) || 10;
   let room = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 220 - gap;
   for (const c of top.children) if (c !== els.tabs && !c.classList.contains('rk-title') && c.getClientRects().length) room -= c.getBoundingClientRect().width + gap;
@@ -3844,7 +3844,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-tabs button[aria-selected=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
 .rk-tabs kbd{font:11px/1 ui-monospace,monospace;opacity:.6}
 .rk-tabs button{min-width:0;flex:0 1 auto}.rk-tabs button>*{flex:none}
-.rk-measure .rk-tabs button{flex:none}
+.rk-tabmeasure .rk-tabs button{flex:none}
 .rk-top.rk-tabrow{flex-wrap:wrap}.rk-tabrow .rk-tabs{order:5;flex:1 1 100%}
 .rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
 .rk-tabs [aria-selected=true] .rk-badge{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit}
@@ -4101,6 +4101,16 @@ ${SUMMARY_CSS}
 .rk-measure .rk-stage{position:relative}
 .rk-main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
 .rk-main.rk-with-screens{grid-template-rows:auto minmax(0,1fr) auto}
+/* the play area answers to its own width, not the window's: the side panel and the tool bar take room too */
+.rk-main{container-type:inline-size}
+.rk-transport>*{flex:none}.rk-transport>.rk-scrub{flex:1 1 160px;min-width:80px}
+@container (max-width:700px){
+  .rk-transport{flex-wrap:wrap;row-gap:2px}
+  .rk-transport>.rk-scrub{order:-1;flex:1 1 100%}
+  .rk-transport>.rk-time{margin-left:auto}
+  /* one option per row: each keeps its full picture and the column scrolls, instead of four slivers squeezed into the window */
+  .rk-v-grid{grid-auto-rows:max-content}
+}
 .rk-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;padding:0}
 .rk-icon:hover{border-color:var(--rk-acc)}
 .rk-helpb{font-weight:700;font-size:16px}

@@ -1,0 +1,44 @@
+// Releases: one version for the kit, npm and the Unity package; the CLI; doctor with the Unity package installed.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const read = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
+
+test('release: the kit version is the npm and Unity package version', async () => {
+  const { kitVersion } = await import('../tools/version.mjs');
+  const v = kitVersion();
+  assert.match(v, /^\d+\.\d+\.\d+$/);
+  // Between releases a kit change may bump VERSION before package.json follows; the release workflow refuses that.
+  assert.equal(read('engines/unity/package.json').version, read('package.json').version);
+  assert.equal(read('engines/unity/package.json').name, 'io.github.youtouch.betterartifacts');
+  assert.throws(() => execFileSync(process.execPath, [join(root, 'tools/version.mjs'), '--check', 'v0.0.1'], { stdio: 'pipe' }));
+});
+
+test('release: the betterartifacts command', () => {
+  const cli = join(root, 'bin/betterartifacts.mjs');
+  const run = (...a) => execFileSync(process.execPath, [cli, ...a], { encoding: 'utf8', cwd: root });
+  assert.equal(run('--version').trim(), kit());
+  assert.match(run('help'), /validate/);
+  assert.match(run('validate', 'examples/boss-bar-rounds'), /ok|valid/i);
+});
+function kit() { return readFileSync(join(root, 'kit/review-kit.js'), 'utf8').match(/const VERSION = '([^']+)'/)[1]; }
+
+test('doctor: a Unity project with the bridge installed as a package', async () => {
+  const { doctor, formatDoctor } = await import('../tools/doctor.mjs');
+  const p = mkdtempSync(join(tmpdir(), 'upm-'));
+  mkdirSync(join(p, 'Assets'), { recursive: true }); mkdirSync(join(p, 'ProjectSettings')); mkdirSync(join(p, 'Packages'));
+  writeFileSync(join(p, 'Packages/manifest.json'), JSON.stringify({ dependencies: { 'io.github.youtouch.betterartifacts': 'https://github.com/Youtouch/BetterArtifacts.git?path=/engines/unity#v1.0.0' } }));
+  let t = formatDoctor(await doctor({ root: p, ping: 0, fixIt: true }));
+  assert.match(t, /bridge installed as the Unity package io\.github\.youtouch\.betterartifacts/);
+  assert.doesNotMatch(t, /bridge missing|installed Assets\/Editor/, '--fix copies no second bridge into Assets');
+  mkdirSync(join(p, 'Assets/Editor'));
+  copyFileSync(join(root, 'engines/unity/Editor/ReviewKitBridge.cs'), join(p, 'Assets/Editor/ReviewKitBridge.cs'));
+  t = formatDoctor(await doctor({ root: p, ping: 0 }));
+  assert.match(t, /remove Assets\/Editor\/ReviewKitBridge\.cs \(Unity won't compile two\)/);
+});

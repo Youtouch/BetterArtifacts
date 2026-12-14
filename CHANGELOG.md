@@ -1,0 +1,40 @@
+# Changes
+
+All notable changes to BetterArtifacts. Versions follow [Semantic Versioning](https://semver.org/): the version
+is the kit's (`kit/review-kit.js`), and `package.json` and the Unity package follow it. Before 1.0.0, a minor
+version can change how pages look and behave; the files that go between agent and page are versioned on their
+own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1.x.
+
+## Unreleased
+
+## 0.24.0 (2026-12-14)
+
+The first tagged release. Everything below was built between 2026-12-13 and 2026-12-14 (pull requests 1 to 61).
+
+### The format
+- Review Format 1.0: a versioned spec for `review.json`, the feedback document and the reply file, with JSON
+  Schemas, `validate` and `migrate` (#58).
+- A conformance suite with a runner for readers in any language (#60), and a second reader in plain Python (#61).
+
+### Review pages
+- One self-contained HTML file per review: Today next to proposals, side by side, grid, wipe and overlay views,
+  hold to flash the baseline, a Tweak panel for every value, layout edits, marks (pin, pen, circle, arrow,
+  cross), stars, a pick, notes (#1, #34).
+- Blocks for game work: particles, motion and easing curves, synthesized sound effects, music loops, cutscene
+  sequences, tile maps with routes, balance tables (#3), recorded clips (#28), 3D models (#40, #41).
+- Blind compare (#11) and tuning sweeps (#19, #20).
+- Feedback as a file with no server, saved and opened on any page (#30); the agent closes each note and a
+  decision log lives in the page (#31); several reviewers side by side, and a merge with votes (#32).
+- Record your play: marks carry the last seconds of input, and Replay runs it on every option (#33).
+- Part links to where each part lives in the game (#36), a printable summary (#37), issue export (#38).
+- Pages show only the controls they can use, fit text in narrow layouts, and pass a layout audit (#44 to #57).
+
+### Tools and engines
+- `review.mjs`: a page from one `review.json` (#5), the capture command (#6), next round (#7), wait for Send
+  (#8), apply the pick to JSON and Godot files (#12, #15), doctor and doctor --fix (#18, #23), ask (#24).
+- Unity and Unreal editor bridges, Godot with no plugin, web and config-file projects (#1, #4, #13, #15).
+- An optional MCP server that reads feedback from disk for an agent (#39).
+- The examples gallery on GitHub Pages (#35, #42).
+
+### Project
+- README for outside readers, CONTRIBUTING, SECURITY, CODEOWNERS and tests on every pull request (#43).

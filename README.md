@@ -40,6 +40,13 @@ from the config files and `review.mjs apply` writes the pick back.
 **Godot?** [docs/QUICKSTART-GODOT.md](docs/QUICKSTART-GODOT.md): no plugin; values come from `.tscn` and `.tres` files and
 go back the same way.
 
+**Releases.** Each version is a tag with a [GitHub release](https://github.com/Youtouch/BetterArtifacts/releases): the
+kit file, the examples, the schemas, an npm tarball, SHA256 checksums and a build provenance attestation
+([docs/RELEASING.md](docs/RELEASING.md), changes in [CHANGELOG.md](CHANGELOG.md)). The package carries one command,
+`betterartifacts` (`build`, `check`, `validate`, `conformance`, `doctor` and the rest; `betterartifacts help`); install
+it from a release tarball or with `npm install github:Youtouch/BetterArtifacts#v0.24.0`. Unity can install the bridge
+as a package from a git URL (see the Unity quickstart).
+
 ## Examples
 
 | Example | Shows | Open it |
@@ -205,16 +212,18 @@ tools/check.mjs       validator     tools/build.mjs   builder     tools/review.m
 tools/site.mjs        every example plus a gallery page, as plain files (site/)
 tools/mcp.mjs         optional MCP server: reads feedback files for an agent (stdio, no dependencies)
 tools/format.mjs      Review Format: validate files against the schemas, migrate older files
+bin/betterartifacts.mjs  one command for all the tools     tools/version.mjs  keeps package versions on the kit's
 spec/                 Review Format 1.0 specification (CC BY 4.0)     schemas/   its JSON Schemas
 conformance/          sample documents and a runner that checks any reader of the format
 readers/python/       a second reader of the format in standard-library Python
-engines/              Unity (C# editor script) and Unreal (editor Python) bridges
+engines/              Unity (C# editor script, also a Unity package) and Unreal (editor Python) bridges
 skills/               agent skills
 test/                 jsdom tests: npm test (needs jsdom: npm install); test/py: the Unreal bridge against a stand-in
 ```
 
 The tests run on every pull request (`.github/workflows/test.yml`). The examples gallery is rebuilt on every push to
-`main` by `.github/workflows/pages.yml` and published from the `gh-pages` branch.
+`main` by `.github/workflows/pages.yml` and published from the `gh-pages` branch. Pushing a tag `vX.Y.Z` runs
+`.github/workflows/release.yml`, which tests, packs and publishes the GitHub release.
 
 ## Contributing
 

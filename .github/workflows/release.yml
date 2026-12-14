@@ -1,0 +1,45 @@
+# Builds a release when a tag vX.Y.Z is pushed: tests, the npm package, the kit file, the examples and the
+# format files as zips, SHA256SUMS, and a signed build provenance attestation for each file. See docs/RELEASING.md.
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # create the GitHub release
+      id-token: write      # sign the provenance attestations
+      attestations: write  # store them
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: The tag matches the kit's version
+        run: node tools/version.mjs --check "$GITHUB_REF_NAME"
+      - run: npm test
+      - name: Build the release files
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          npm pack --pack-destination dist
+          cp kit/review-kit.js "dist/review-kit-$V.js"
+          node tools/site.mjs site
+          (cd site && zip -qr "../dist/betterartifacts-examples-$V.zip" .)
+          zip -qr "dist/betterartifacts-schemas-$V.zip" spec schemas conformance readers LICENSE
+          (cd dist && sha256sum * > SHA256SUMS)
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'dist/*'
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          printf '\n---\nVerify a download: `gh attestation verify <file> --repo %s` and `sha256sum -c SHA256SUMS`.\n' "$GITHUB_REPOSITORY" >> notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --title "BetterArtifacts $V" --notes-file notes.md --verify-tag

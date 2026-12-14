@@ -40,7 +40,7 @@ until an agent or `node tools/review.mjs doctor --fix` creates it.
 |---|---|
 | `{"cmd":"ping"}` | Answers with the Godot version and the open scene. |
 | `{"cmd":"export","target":"ui/hud.tscn#Health"}` | Review tokens for a scene, a node, a `.tres` resource or a sub-resource. |
-| `{"cmd":"capture","options":{...}}` | A picture of the scene per option, with that option's values, to `ReviewKit/captures/<option>.png`. The scene in the editor stays as it is. |
+| `{"cmd":"capture","options":{...}}` | A picture of the scene per option, with that option's values, to `ReviewKit/captures/<option>.png`. The scene in the editor stays as it is. Needs an editor with a window: a headless one answers with an error. |
 | `{"cmd":"apply","feedback":{...}}` or `{"cmd":"apply","file":"..."}` | Writes the pick, after the developer's yes in the editor. |
 
 Paths look like `ui/hud.tscn#Health/Bar:color`: the file from `res://`, then the node path (`.` is the scene's

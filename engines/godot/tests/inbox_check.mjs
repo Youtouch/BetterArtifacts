@@ -65,7 +65,8 @@ try {
   assert.match(readFileSync(join(project, HUD), 'utf8'), /text = "LOW"/);
 
   // Headless Godot draws nothing, so a capture may fail here: it must still answer.
-  await ask({ cmd: 'capture', scene: `res://${HUD}`, out: 'ReviewKit/captures', width: 320, height: 180, options: { today: {} } }, 'capture', 60000);
+  const cap = await ask({ cmd: 'capture', scene: `res://${HUD}`, out: 'ReviewKit/captures', width: 320, height: 180, options: { today: {} } }, 'capture', 60000);
+  assert.ok(cap.ok || /headless/.test(cap.error), JSON.stringify(cap));
 
   assert.doesNotMatch(log, /SCRIPT ERROR|Parse Error/, log);
   console.log('godot inbox ok');

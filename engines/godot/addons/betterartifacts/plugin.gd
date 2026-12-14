@@ -506,6 +506,9 @@ func _cmd_capture(cmd: Dictionary) -> Dictionary:
 		int(cmd.get("width", ProjectSettings.get_setting("display/window/size/viewport_width", 1152))),
 		int(cmd.get("height", ProjectSettings.get_setting("display/window/size/viewport_height", 648)))
 	)
+	if DisplayServer.get_name() == "headless":
+		# The headless editor has no renderer: frames are never drawn, so a capture would wait forever.
+		return {"ok": false, "error": "this editor runs headless and draws nothing: open it with a window to capture"}
 	var edited := EditorInterface.get_edited_scene_root()
 	if edited == null:
 		return {"ok": false, "error": 'open a scene in the editor first (or add "scene": "res://...tscn")'}
@@ -555,8 +558,9 @@ func _cmd_capture(cmd: Dictionary) -> Dictionary:
 		for _i in 3:
 			await RenderingServer.frame_post_draw
 		var path := out.path_join("%s.png" % id)
-		var img := view.get_texture().get_image()
-		var err := img.save_png(path) if img != null else ERR_CANT_CREATE
+		var tex := view.get_texture()
+		var img: Image = tex.get_image() if tex != null else null
+		var err := img.save_png(path) if img != null and not img.is_empty() else ERR_CANT_CREATE
 		for r in restore:
 			r[0].set(r[1], r[2])
 		view.queue_free()

@@ -48,7 +48,8 @@ node ../BetterArtifacts/tools/review.mjs ask ReviewKit/capture.json --timeout 12
 ```
 
 Add `"scene": "res://ui/hud.tscn"` to `ReviewKit/capture.json` if that scene isn't the one open in the editor; a 3D
-scene uses its first Camera3D (or `"camera": "Name"`).
+scene uses its first Camera3D (or `"camera": "Name"`). Captures need the editor open with a window: a headless
+editor draws nothing, so it answers with an error instead.
 
 Without the add-on, the starter shows colors and values. To show the thing itself, add an `html` panel that redraws it: boxes and
 text at their positions in `stage` pixels (the game's viewport size), styled by `css` at the top of review.json.

@@ -13,16 +13,16 @@
  "columns": 1,
  "css": ".arena{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 70%,#3a2a4a 0,#120c18 60%,#07050a 100%);overflow:hidden}\n.arena:after{content:\"\";position:absolute;left:50%;top:58%;width:220px;height:260px;margin-left:-110px;border-radius:45% 45% 20% 20%;background:radial-gradient(circle at 40% 30%,#6c4f7d,#24172d 70%);box-shadow:0 0 80px #b06cff55}\n.boss{position:absolute;left:50%;top:var(--bar-y);transform:translateX(-50%);display:grid;justify-items:center;gap:6px;z-index:1}\n.bname{font:700 var(--name-size)/1 Georgia,serif;letter-spacing:.12em;color:#f1e6d0;text-shadow:0 2px 6px #000}\n.bbar{position:relative;width:var(--bar-width);height:var(--bar-height);background:var(--back);border:var(--frame) solid #0b0b0b;box-shadow:0 0 0 1px #ffffff22}\n.bbar i{position:absolute;left:0;top:0;bottom:0}\n.bbar .trail{background:var(--trail);animation:drain 4s infinite;animation-delay:var(--trail-ms)}\n.bbar .hp{background:var(--fill);animation:drain 4s infinite}\n.bbar .ph{position:absolute;top:-3px;bottom:-3px;width:2px;background:#f1e6d0;opacity:.8}\n@keyframes drain{0%,12%{width:100%}13%,37%{width:82%}38%,62%{width:61%}63%,90%{width:38%}100%{width:100%}}\n.phase{font:600 12px system-ui;color:#c9b8e0;letter-spacing:.08em;text-transform:uppercase}\n.hero{position:absolute;left:32px;bottom:28px;display:grid;gap:4px}\n.hero b{font:600 13px system-ui;color:#ddd}\n.hero div{width:260px;height:12px;background:#111;border:1px solid #000}.hero div i{display:block;height:100%;width:72%;background:#3fbf6f}",
  "tokens": {
-  "bar-width": "px 240..1100 =520 @Bar :Width ~Assets/UI/BossBar.asset#width",
-  "bar-height": "px 6..48 =10 @Bar :Height ~Assets/UI/BossBar.asset#height",
-  "bar-y": "px 16..600 =36 @Bar :From the top ~Assets/UI/BossBar.asset#offsetY",
-  "frame": "px 0..6 =1 @Bar :Frame ~Assets/UI/BossBar.asset#frameWidth",
-  "trail-ms": "ms 0..1200/10 =0 @Bar :Trail delay ~Assets/UI/BossBar.asset#trailDelay",
-  "phases": "bool =false @Bar :Phase marks ~Assets/UI/BossBar.asset#showPhases",
-  "name-size": "px 12..40 =16 @Name :Name size ~Assets/UI/BossBar.asset#nameSize",
-  "fill": "color =#8e2420 @Colors :Health ~Assets/UI/BossBar.asset#fillColor",
-  "trail": "color =#8e2420 @Colors :Damage trail ~Assets/UI/BossBar.asset#trailColor",
-  "back": "color =#1d0e0e @Colors :Empty ~Assets/UI/BossBar.asset#backColor"
+  "bar-width": "px 240..1100 =520 @Bar :Width ~Assets/UI/BossBar.asset#width ?How long the bar is",
+  "bar-height": "px 6..48 =10 @Bar :Height ~Assets/UI/BossBar.asset#height ?How thick the bar is",
+  "bar-y": "px 16..600 =36 @Bar :From the top ~Assets/UI/BossBar.asset#offsetY ?Distance from the top of the screen",
+  "frame": "px 0..6 =1 @Bar :Frame ~Assets/UI/BossBar.asset#frameWidth ?Width of the outline around the bar. 0 has none",
+  "trail-ms": "ms 0..1200/10 =0 @Bar :Trail delay ~Assets/UI/BossBar.asset#trailDelay ?How long the damage trail waits before it catches up. 0 has no trail",
+  "phases": "bool =false @Bar :Phase marks ~Assets/UI/BossBar.asset#showPhases ?Ticks on the bar where the boss changes phase",
+  "name-size": "px 12..40 =16 @Name :Name size ~Assets/UI/BossBar.asset#nameSize ?Size of the boss name above the bar",
+  "fill": "color =#8e2420 @Colors :Health ~Assets/UI/BossBar.asset#fillColor ?Color of the health that is left",
+  "trail": "color =#8e2420 @Colors :Damage trail ~Assets/UI/BossBar.asset#trailColor ?Color of the health just lost, before the trail catches up",
+  "back": "color =#1d0e0e @Colors :Empty ~Assets/UI/BossBar.asset#backColor ?Color of the empty part of the bar"
  },
  "panels": [
   {

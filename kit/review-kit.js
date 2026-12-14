@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.24.0';
+const VERSION = '0.25.0';
 const FORMAT = '1.0'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -78,7 +78,8 @@ const tryLS = (f) => { try { return f(); } catch { return null; } };
 //   "accent": "color"                       a color
 //   "gap": "px 0..40 =12 @Layout"           px from 0 to 40, default 12, in the Layout group
 //   "fade": "ms 0..800/10 =250 :Fade time"  a number in ms (step 10), with a label
-//   "mode": "slide|fade|pop =fade"          a choice
+//   "mode": "slide|fade|pop =fade"          a choice; "flex-start=Left|center|flex-end=Right" names a value (_ for spaces)
+//   "gap": "px 0..40 =12 ?Space between items"   ? starts a hint, the tooltip on the row; it runs to the end
 //   "labels": "bool =true", "title": "text =Play"
 //   "spark": "particles @Sparks"            expands to spark-rate, spark-speed, ... (see BLOCK_TOKENS)
 //   "rate": "0..400 =40 ~Assets/FX/Torch.asset#flame.rate"   ~ says where the value lives in the game, for writing it back
@@ -87,41 +88,52 @@ const unitText = (u) => (u === 'deg' ? '°' : u || ''); // how a unit reads besi
 const TYPE_WORDS = ['color', 'bool', 'text', 'number', 'select', 'image'];
 const BLOCK_TOKENS = {
   particles: {
-    rate: '0..400 =40 :Per second', burst: '0..400 =0 :Burst at start', life: 's 0.05..5/0.05 =1.2 :Lifetime',
-    speed: 'px 0..1200 =180', spread: 'deg 0..360 =40', angle: 'deg -180..180 =-90 :Direction', gravity: 'px -1500..1500/10 =200',
-    drag: '0..8/0.1 =0.8', jitter: 'px 0..300 =12 :Emitter size', size: 'px 0..200/0.5 =8 :Start size', 'size-end': 'px 0..200/0.5 =1 :End size',
-    color: 'color =#ffd166 :Start color', 'color-end': 'color =#ef476f :End color', fade: '0..1/0.05 =1 :Fade out',
-    shape: 'dot|square|streak|spark =dot', glow: 'bool =true :Additive glow',
-    start: 's 0..10/0.05 =0 :Starts at', 'emit-for': 's 0..10/0.05 =0 :Emits for (0 = always)',
+    rate: '0..400 =40 :Per second ?New particles each second while it emits', burst: '0..400 =0 :Burst at start ?Particles all at once when it starts',
+    life: 's 0.05..5/0.05 =1.2 :Lifetime ?How long each particle lives',
+    speed: 'px 0..1200 =180 ?Starting speed, in pixels per second', spread: 'deg 0..360 =40 ?How wide the cone of directions is',
+    angle: 'deg -180..180 =-90 :Direction ?Where the cone points. -90 is straight up', gravity: 'px -1500..1500/10 =200 ?Pull down per second. Below 0 it rises',
+    drag: '0..8/0.1 =0.8 ?How fast particles slow down', jitter: 'px 0..300 =12 :Emitter size ?Width of the area particles start from',
+    size: 'px 0..200/0.5 =8 :Start size ?Size when a particle is born', 'size-end': 'px 0..200/0.5 =1 :End size ?Size when it dies',
+    color: 'color =#ffd166 :Start color ?Color when a particle is born', 'color-end': 'color =#ef476f :End color ?Color it fades to over its life',
+    fade: '0..1/0.05 =1 :Fade out ?How much it turns see-through by the end of its life',
+    shape: 'dot|square|streak|spark =dot ?What each particle looks like. Streaks stretch along their motion', glow: 'bool =true :Additive glow ?Overlapping particles add up to a brighter glow',
+    start: 's 0..10/0.05 =0 :Starts at ?Seconds into the loop before it starts', 'emit-for': 's 0..10/0.05 =0 :Emits for ?Seconds it keeps emitting. 0 never stops',
   },
   motion: {
-    duration: 's 0.05..2/0.01 =0.35', delay: 's 0..2/0.01 =0.1', stagger: 's 0..0.4/0.01 =0.05 :Stagger',
-    ease: 'linear|ease-out|ease-in-out|back-out|elastic-out|bounce-out|snap =ease-out', from: 'up|down|left|right|scale|fade =up',
-    distance: 'px 0..800 =60', fade: 'bool =true :Fade in',
+    duration: 's 0.05..2/0.01 =0.35 ?How long the animation takes', delay: 's 0..2/0.01 =0.1 ?Wait before it starts', stagger: 's 0..0.4/0.01 =0.05 :Stagger ?Extra wait for each next item',
+    ease: 'linear|ease-out|ease-in-out|back-out=Overshoot|elastic-out=Elastic|bounce-out=Bounce|snap =ease-out ?How the speed changes along the way', from: 'up|down|left|right|scale|fade =up ?Where items come in from',
+    distance: 'px 0..800 =60 ?How far items travel', fade: 'bool =true :Fade in ?Items also fade in as they move',
   },
   sfx: {
-    wave: 'square|sine|triangle|saw|noise =square', pitch: 'hz 40..3000/10 =660', 'pitch-end': 'hz 40..3000/10 =990 :Pitch at end',
-    attack: 'ms 0..300 =5', decay: 'ms 10..2000/10 =160', filter: 'hz 200..12000/100 =8000 :Brightness',
-    volume: '0..1/0.05 =0.5', at: 's -1..10/0.01 =-1 :Plays at (−1: only on click)',
+    wave: 'square|sine|triangle|saw|noise =square ?The basic tone: sine is soft, square and saw buzz, noise hisses', pitch: 'hz 40..3000/10 =660 ?How high it starts', 'pitch-end': 'hz 40..3000/10 =990 :Pitch at end ?How high it ends; the sound slides between the two',
+    attack: 'ms 0..300 =5 ?Time to reach full volume', decay: 'ms 10..2000/10 =160 ?Time to fade out', filter: 'hz 200..12000/100 =8000 :Brightness ?Lower sounds duller',
+    volume: '0..1/0.05 =0.5 ?Loudness of this sound', at: 's -1..10/0.01 =-1 :Plays at ?Seconds into the loop. -1 plays it only on click',
   },
   model: {
-    mesh: 'text :Model', color: 'color =#b98a52 :Color 1', 'color-2': 'color =#6d7480 :Color 2', 'color-3': 'color =#e2b23c :Color 3',
-    light: 'deg -180..180 =35 :Light direction', height: 'deg -30..90 =40 :Light height', ambient: '0..1/0.05 =0.35 :Fill light',
-    shine: '0..1/0.05 =0.25', spin: 'deg/s 0..180 =30 :Turn speed', tilt: 'deg -45..70 =18 :Camera tilt', zoom: '0.4..2/0.05 =1',
-    flat: 'bool =true :Flat shading', wire: 'bool =false :Wireframe', bg: 'color =#22262e :Background',
+    mesh: 'text :Model ?Which mesh to show', color: 'color =#b98a52 :Color 1 ?Color of the first material', 'color-2': 'color =#6d7480 :Color 2 ?Color of the second material', 'color-3': 'color =#e2b23c :Color 3 ?Color of the third material',
+    light: 'deg -180..180 =35 :Light direction ?Where the main light comes from, around the model', height: 'deg -30..90 =40 :Light height ?How high the main light sits', ambient: '0..1/0.05 =0.35 :Fill light ?Light on the shadow side',
+    shine: '0..1/0.05 =0.25 ?Strength of the highlights', spin: 'deg/s 0..180 =30 :Turn speed ?How fast the model turns', tilt: 'deg -45..70 =18 :Camera tilt ?How far the camera looks down', zoom: '0.4..2/0.05 =1 ?How close the camera is',
+    flat: 'bool =true :Flat shading ?Shade each face in one tone, showing the polygons', wire: 'bool =false :Wireframe ?Draw the edges of every triangle', bg: 'color =#22262e :Background ?Color behind the model',
   },
   music: {
-    tempo: 'bpm 50..200 =100 :Tempo', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor',
-    chords: 'i-VI-III-VII|i-iv-v-i|i-iv-VI-v|i-i-iv-iv|I-V-vi-IV|I-IV-V-IV|I-vi-IV-V =i-VI-III-VII', seed: '1..64 =7 :Melody',
-    density: '0..1/0.05 =0.45 :Melody notes', drums: 'off|soft|groove|driving =groove', bass: 'bool =true', pad: 'bool =true', lead: 'bool =true',
-    swing: '% 0..60 =0', bright: 'hz 300..8000/100 =2200 :Brightness', volume: '0..1/0.05 =0.6',
+    tempo: 'bpm 50..200 =100 :Tempo ?Beats per minute', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A ?The note the music is built on', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor ?The set of notes the melody uses, which sets the mood',
+    chords: 'i-VI-III-VII|i-iv-v-i|i-iv-VI-v|i-i-iv-iv|I-V-vi-IV|I-IV-V-IV|I-vi-IV-V =i-VI-III-VII ?The four chords of the loop, one per bar', seed: '1..64 =7 :Melody ?Picks a different tune with the same settings',
+    density: '0..1/0.05 =0.45 :Melody notes ?How busy the melody is', drums: 'off|soft|groove|driving =groove ?Drum pattern', bass: 'bool =true ?Play the bass line', pad: 'bool =true ?Play the held chords', lead: 'bool =true ?Play the melody',
+    swing: '% 0..60 =0 ?Delays every second note for a shuffled feel', bright: 'hz 300..8000/100 =2200 :Brightness ?Lower sounds warmer and duller', volume: '0..1/0.05 =0.6 ?Overall loudness',
   },
 };
 const hum = (k) => k.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+// A choice's value and the words shown for it. Plain lowercase words read as words ("ease-out" → "Ease out");
+// codes like C#, i-VI-III-VII or #fff stay as written.
+const optVal = (x) => (x && typeof x === 'object' ? x.value : x);
+const optLabel = (x) => (x && typeof x === 'object' ? String(x.label ?? x.value) : /^[a-z]{2,}([-_][a-z]{2,})*$/.test(String(x)) ? hum(String(x)) : String(x));
 function parseSpec(spec) {
   if (spec && typeof spec === 'object') return { ...spec };
   let src = '';
-  let s = String(spec ?? '').replace(/(^|\s)~(\S+)/, (m, a, path) => { src = path; return a; }).trim(), label = '';
+  let s = String(spec ?? ''), hint = '', label = '';
+  s = s.replace(/(^|\s)~(\S+)/, (m, a, path) => { src = path; return a; }).trim();
+  const hi = s.startsWith('?') ? 0 : s.indexOf(' ?');
+  if (hi >= 0) { hint = s.slice(hi + (s.startsWith('?') ? 1 : 2)).trim(); s = s.slice(0, hi).trim(); }
   const li = s.startsWith(':') ? 0 : s.indexOf(' :');
   if (li >= 0) { label = s.slice(li + (s.startsWith(':') ? 1 : 2)).trim(); s = s.slice(0, li).trim(); }
   const d = {}; let def;
@@ -133,15 +145,16 @@ function parseSpec(spec) {
     else if (/^-?[\d.]+\.\.-?[\d.]+(\/[\d.]+)?$/.test(w)) {
       const [range, step] = w.split('/'); const [a, b] = range.split('..');
       d.min = +a; d.max = +b; if (step) d.step = +step;
-    } else if (w.includes('|')) { d.type = 'select'; d.options = w.split('|'); }
+    } else if (w.includes('|')) { d.type = 'select'; d.options = w.split('|').map((x) => { const i = x.indexOf('='); return i > 0 ? { value: x.slice(0, i), label: x.slice(i + 1).replace(/_/g, ' ') } : x; }); }
     else if (TYPE_WORDS.includes(lw)) d.type = lw;
     else if (lw in UNIT_WORDS) { d.type = lw === 'px' ? 'px' : 'number'; if (lw !== 'px') d.unit = UNIT_WORDS[lw]; }
   }
   if (label) d.label = label.replace(/_/g, ' '); // ':Corner_radius' and ':Corner radius' read the same
   if (src) d.src = src;
+  if (hint) d.hint = hint;
   if (!d.type) d.type = d.min != null ? 'number' : /^#/.test(def || '') ? 'color' : /^(true|false)$/.test(def || '') ? 'bool' : 'text';
   if (def !== undefined) d.default = d.type === 'number' || d.type === 'px' ? +def : d.type === 'bool' ? def === 'true' : d.type === 'image' ? def : def.replace(/_/g, ' ');
-  if (d.type === 'select' && d.default === undefined) d.default = d.options[0];
+  if (d.type === 'select' && d.default === undefined) d.default = optVal(d.options[0]);
   if ((d.type === 'number' || d.type === 'px') && d.default === undefined) d.default = d.min ?? 0;
   if ((d.type === 'number' || d.type === 'px') && d.step == null && d.min != null) {
     const span = d.max - d.min; d.step = span <= 2 ? 0.01 : span <= 20 ? 0.1 : 1;
@@ -1183,7 +1196,7 @@ function loadConfig() {
       const t = c.tokens[`${k}-${sub}`];
       if (!t) return;
       if (i && i >= Math.max(1, mats.length)) { delete c.tokens[`${k}-${sub}`]; return; }
-      if (mats[i] && /^Color \d$/.test(t.label || '')) t.label = `${hum(mats[i])} color`;
+      if (mats[i] && /^Color \d$/.test(t.label || '')) { t.label = `${hum(mats[i])} color`; t.hint = `Color of the ${mats[i].replace(/[-_]+/g, ' ').toLowerCase()} parts`; }
     });
   }
   // A sound's "Plays at" row only where an option plays it on the clock; otherwise it plays on click and the row means nothing
@@ -2669,7 +2682,7 @@ function changesSection(o) {
   let h = `<div class="rk-sec rk-since"><h4>${o.isNew ? 'New this round' : `Changed since round ${r}`}</h4>`;
   if (o.changes.length) h += `<ul class="rk-changes">${o.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
   const diffs = Object.entries(o.was || {}).filter(([k, v]) => !same(v, o.base[k]));
-  if (diffs.length) h += `<p class="rk-hint">${diffs.map(([k, v]) => `${esc(cfg.tokens[k].label)} ${esc(fmtVal(v))} → ${esc(fmtVal(o.base[k]))}`).join(' · ')}</p>`;
+  if (diffs.length) h += `<p class="rk-hint">${diffs.map(([k, v]) => `${esc(cfg.tokens[k].label)} ${esc(tokVal(k, v))} → ${esc(tokVal(k, o.base[k]))}`).join(' · ')}</p>`;
   if (o.was) h += `<p class="rk-hint">${coarse() ? 'Press and hold' : 'Hold B, or press and hold'} “Hold for round ${r}” on the picture to see the old values.</p>`;
   return h + `</div>`;
 }
@@ -2684,7 +2697,7 @@ const numRowsOf = (o) => tokDefs().filter(([kk, x]) =>
   x && (x.type === 'number' || x.type === 'px') && kk in o.tokens);
 function tokenRow(o, k, d) {
   const v = o.tokens[k], ch = !same(v, o.base[k]);
-  const was = o.was && k in o.was && !same(o.was[k], o.base[k]) ? `<small class="rk-was" title="Round ${prevRound()} value">was ${esc(fmtVal(o.was[k]))}</small>` : '';
+  const was = o.was && k in o.was && !same(o.was[k], o.base[k]) ? `<small class="rk-was" title="Round ${prevRound()} value">was ${esc(tokVal(k, o.was[k]))}</small>` : '';
   const reset = ch ? `<button class="rk-reset" data-reset="${esc(k)}" title="Back to ${esc(String(o.base[k]))}">↺</button>` : '<i></i>';
   let ctl = '';
   if (d.type === 'color') {
@@ -2702,13 +2715,13 @@ function tokenRow(o, k, d) {
     ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"${wide}>${slot}`
       + `<button class="rk-spread" data-spread="${esc(k)}" title="Try 3 values of ${esc(d.label)} side by side" aria-label="Try 3 values of ${esc(d.label)} side by side">×3</button>`;
   } else if (d.type === 'select') {
-    ctl = `<select data-k="${esc(k)}">${(d.options || []).map((x) => { const val = typeof x === 'object' ? x.value : x, lab = typeof x === 'object' ? x.label : x; return `<option value="${esc(val)}" ${same(val, v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`;
+    ctl = `<select data-k="${esc(k)}">${(d.options || []).map((x) => `<option value="${esc(optVal(x))}" ${same(optVal(x), v) ? 'selected' : ''}>${esc(optLabel(x))}</option>`).join('')}</select>`;
   } else if (d.type === 'bool') {
     ctl = `<input type="checkbox" data-k="${esc(k)}" ${v ? 'checked' : ''}>`;
   } else {
     ctl = `<input data-k="${esc(k)}" value="${esc(v)}">`;
   }
-  return `<div class="rk-row rk-tok${ch ? ' rk-changed' : ''}" title="${esc(d.hint || k)}"><span>${esc(d.label)}${was}</span><div class="rk-ctl">${ctl}</div>${reset}</div>`;
+  return `<div class="rk-row rk-tok${ch ? ' rk-changed' : ''}"${d.hint ? ` title="${esc(d.hint)}"` : ''}><span>${esc(d.label)}${was}</span><div class="rk-ctl">${ctl}</div>${reset}</div>`;
 }
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 255);
@@ -3717,6 +3730,7 @@ function applyLine(set) {
 }
 const oneLine = (s) => String(s).replace(/\s+/g, ' ').trim().slice(0, 600);
 const fmtVal = (v) => (typeof v === 'number' ? r2(v) : String(v));
+const tokVal = (k, v) => { const x = (cfg.tokens[k]?.options || []).find((o) => same(optVal(o), v)); return x !== undefined ? optLabel(x) : fmtVal(v); }; // a value as the page shows it
 const sgn = (n) => (n >= 0 ? '+' : '') + n;
 
 /* ---------- printable summary ---------- */

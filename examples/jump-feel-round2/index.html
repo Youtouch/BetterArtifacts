@@ -70,7 +70,7 @@
       "min": 0.15,
       "max": 0.8,
       "step": 0.01,
-      "group": "Jump"
+      "group": "Jump", "hint": "Time from leaving the ground to the top of the jump"
     },
     "fall-gravity": {
       "type": "number",
@@ -96,7 +96,7 @@
       "min": 300,
       "max": 2000,
       "step": 50,
-      "group": "Jump"
+      "group": "Jump", "hint": "Fastest you can fall, in pixels per second"
     },
     "run-speed": {
       "type": "px",
@@ -104,7 +104,7 @@
       "min": 120,
       "max": 520,
       "step": 10,
-      "group": "Run"
+      "group": "Run", "hint": "Top running speed, in pixels per second"
     },
     "accel-time": {
       "type": "number",
@@ -112,7 +112,7 @@
       "min": 0,
       "max": 0.6,
       "step": 0.01,
-      "group": "Run"
+      "group": "Run", "hint": "Time from standing to full speed. 0 is instant"
     },
     "air-control": {
       "type": "number",
@@ -120,7 +120,7 @@
       "min": 0,
       "max": 1,
       "step": 0.05,
-      "group": "Run"
+      "group": "Run", "hint": "How much you can steer in the air. 1 is the same as on the ground"
     },
     "coyote-ms": {
       "type": "number",
@@ -143,12 +143,12 @@
     "player-color": {
       "type": "color",
       "label": "Player",
-      "group": "Look"
+      "group": "Look", "hint": "Color of the player"
     },
     "grass": {
       "type": "color",
       "label": "Grass",
-      "group": "Look"
+      "group": "Look", "hint": "Color of the grass on top of the ground"
     },
     "squash": {
       "type": "number",
@@ -156,17 +156,17 @@
       "min": 0,
       "max": 0.5,
       "step": 0.05,
-      "group": "Look"
+      "group": "Look", "hint": "How much the player squashes on landing and stretches on take-off"
     },
     "dust": {
       "type": "bool",
       "label": "Landing dust",
-      "group": "Look"
+      "group": "Look", "hint": "A puff of dust when you land"
     },
     "trail": {
       "type": "bool",
       "label": "Show the arc",
-      "group": "Look"
+      "group": "Look", "hint": "Draw the path of the last jump"
     },
     "jump-sfx": {
       "type": "select",
@@ -176,12 +176,12 @@
         "whoosh",
         "none"
       ],
-      "group": "Sound"
+      "group": "Sound", "hint": "Sound when you jump"
     },
     "land-sfx": {
       "type": "bool",
       "label": "Landing thud",
-      "group": "Sound"
+      "group": "Sound", "hint": "A low thud when you land"
     },
     "volume": {
       "type": "number",
@@ -189,7 +189,7 @@
       "min": 0,
       "max": 1,
       "step": 0.05,
-      "group": "Sound"
+      "group": "Sound", "hint": "Loudness of all the sounds"
     }
   },
   "options": [

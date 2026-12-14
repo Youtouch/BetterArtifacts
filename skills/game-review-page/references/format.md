@@ -182,7 +182,9 @@ Everything above still works. This is the shorter way, and the one to use from a
 | `px` `ms` `s` `deg` `deg/s` `%` `hz` `x` `db` `bpm` | the unit; ms, s, deg and % are added in CSS (`var(--fade)` is `250ms`); deg shows as ° and deg/s as °/s beside the value |
 | `slide\|fade\|pop` | a choice |
 | `color` `bool` `text` `image` | the type, when the default doesn't say it |
-| `@Group`, `:Label` | Tweak panel group and label (`_` is a space in groups; the label is the rest of the string) |
+| `@Group`, `:Label` | Tweak panel group and label (`_` is a space in groups; the label runs to the next `~` or `?`) |
+| `flex-start=Left\|center` | a choice with a display name: the value before `=`, the name after it (`_` is a space) |
+| `?Where it sits` | the hint shown as a tooltip; every setting should have one |
 | `~path` | where the value lives in the game, given back with the developer's pick so it can be written back |
 
 `image` tokens are not sliders: they switch a picture per option (`{shot}` in a panel or `data-src`), and in CSS

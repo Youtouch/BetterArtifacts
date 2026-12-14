@@ -100,24 +100,24 @@
     "xp":       "Assets/UI/HUD/CombatHUD.prefab#Canvas/XPBar"
   },
   "tokens": {
-    "accent":   { "type": "color", "label": "Accent", "group": "Colors" },
+    "accent":   { "type": "color", "label": "Accent", "group": "Colors", "hint": "Color of highlights and the selected slot" },
     "panel":    { "type": "color", "label": "Panels", "alpha": true, "group": "Colors", "hint": "Background of HUD panels and slots" },
-    "frame":    { "type": "color", "label": "Borders", "alpha": true, "group": "Colors" },
-    "text":     { "type": "color", "label": "Text", "group": "Colors" },
-    "health":   { "type": "color", "label": "Health", "group": "Colors" },
-    "stamina":  { "type": "color", "label": "Stamina", "group": "Colors" },
-    "hud-scale":{ "type": "number", "label": "HUD size", "min": 0.6, "max": 1.5, "step": 0.05, "group": "Shape" },
+    "frame":    { "type": "color", "label": "Borders", "alpha": true, "group": "Colors", "hint": "Color of the borders around panels and slots" },
+    "text":     { "type": "color", "label": "Text", "group": "Colors", "hint": "Color of all HUD text" },
+    "health":   { "type": "color", "label": "Health", "group": "Colors", "hint": "Color of the health bar" },
+    "stamina":  { "type": "color", "label": "Stamina", "group": "Colors", "hint": "Color of the stamina bar" },
+    "hud-scale":{ "type": "number", "label": "HUD size", "min": 0.6, "max": 1.5, "step": 0.05, "group": "Shape", "hint": "Size of the whole HUD. 1 is as built" },
     "margin":   { "type": "px", "label": "Edge margin", "min": 0, "max": 120, "group": "Shape", "hint": "Distance from the screen edge, like a safe area" },
-    "radius":   { "type": "px", "label": "Roundness", "min": 0, "max": 28, "group": "Shape" },
-    "border":   { "type": "px", "label": "Border", "min": 0, "max": 5, "group": "Shape" },
-    "blur":     { "type": "px", "label": "Glass blur", "min": 0, "max": 24, "group": "Shape" },
+    "radius":   { "type": "px", "label": "Roundness", "min": 0, "max": 28, "group": "Shape", "hint": "How round the corners of panels and slots are" },
+    "border":   { "type": "px", "label": "Border", "min": 0, "max": 5, "group": "Shape", "hint": "Thickness of the borders" },
+    "blur":     { "type": "px", "label": "Glass blur", "min": 0, "max": 24, "group": "Shape", "hint": "How much the game behind the panels is blurred" },
     "font":     { "type": "select", "label": "Font", "group": "Type", "options": [
       { "value": "'Trebuchet MS', 'Segoe UI', sans-serif", "label": "Trebuchet" },
       { "value": "'Segoe UI', system-ui, -apple-system, sans-serif", "label": "Clean sans" },
       { "value": "Impact, 'Arial Narrow', 'Haettenschweiler', sans-serif", "label": "Condensed bold" },
       { "value": "Georgia, 'Times New Roman', serif", "label": "Serif" },
-      { "value": "ui-monospace, Menlo, Consolas, monospace", "label": "Mono" } ] },
-    "labels":   { "type": "bool", "label": "Numbers on bars", "group": "Type" }
+      { "value": "ui-monospace, Menlo, Consolas, monospace", "label": "Mono" } ], "hint": "Typeface for all HUD text" },
+    "labels":   { "type": "bool", "label": "Numbers on bars", "group": "Type", "hint": "Show the numbers on the health and stamina bars" }
   },
   "options": [
     { "id": "today", "label": "Today", "summary": "The HUD as it ships now: eleven elements spread along all four edges.",

@@ -12,14 +12,14 @@
   },
   "columns": 3,
   "tokens": {
-    "wide": "s 0..6/0.1 =3.5 @Shots :Wide, the arena ~Assets/Cutscenes/BossIntroTiming.asset#wide",
-    "gates": "s 0..6/0.1 =3 @Shots :Gates open ~Assets/Cutscenes/BossIntroTiming.asset#gates",
-    "hero": "s 0..6/0.1 =2.8 @Shots :Close-up, hero ~Assets/Cutscenes/BossIntroTiming.asset#hero",
-    "reveal": "s 0..6/0.1 =2.5 @Shots :Boss rises ~Assets/Cutscenes/BossIntroTiming.asset#reveal",
-    "roar": "s 0..6/0.1 =2 @Shots :Roar ~Assets/Cutscenes/BossIntroTiming.asset#roar",
-    "title": "s 0..6/0.1 =2.5 @Shots :Name card ~Assets/Cutscenes/BossIntroTiming.asset#title",
-    "handoff": "s 0..3/0.1 =1 @Shots :Back to play ~Assets/Cutscenes/BossIntroTiming.asset#handoff",
-    "xfade": "s 0..1.5/0.05 =0.5 @Cuts :Crossfade ~Assets/Cutscenes/BossIntroTiming.asset#crossfade"
+    "wide": "s 0..6/0.1 =3.5 @Shots :Wide, the arena ~Assets/Cutscenes/BossIntroTiming.asset#wide ?How long the opening wide shot of the arena holds",
+    "gates": "s 0..6/0.1 =3 @Shots :Gates open ~Assets/Cutscenes/BossIntroTiming.asset#gates ?How long the gates take to open on screen",
+    "hero": "s 0..6/0.1 =2.8 @Shots :Close-up, hero ~Assets/Cutscenes/BossIntroTiming.asset#hero ?How long the close-up on the hero holds",
+    "reveal": "s 0..6/0.1 =2.5 @Shots :Boss rises ~Assets/Cutscenes/BossIntroTiming.asset#reveal ?How long the boss takes to rise",
+    "roar": "s 0..6/0.1 =2 @Shots :Roar ~Assets/Cutscenes/BossIntroTiming.asset#roar ?How long the roar shot holds",
+    "title": "s 0..6/0.1 =2.5 @Shots :Name card ~Assets/Cutscenes/BossIntroTiming.asset#title ?How long the boss name card stays up",
+    "handoff": "s 0..3/0.1 =1 @Shots :Back to play ~Assets/Cutscenes/BossIntroTiming.asset#handoff ?Time from the last shot back to player control",
+    "xfade": "s 0..1.5/0.05 =0.5 @Cuts :Crossfade ~Assets/Cutscenes/BossIntroTiming.asset#crossfade ?How long each cut blends into the next. 0 is a hard cut"
   },
   "data": {
     "intro": {

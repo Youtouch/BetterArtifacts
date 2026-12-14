@@ -12,9 +12,9 @@
   },
   "columns": 1,
   "tokens": {
-    "layout": "linear|loop|hub|arena =linear @Layout :Map ~Assets/Levels/Cave02/Cave02Layout.asset#variant",
-    "wall": "color =#3a4152 @Look :Rock",
-    "floor": "color =#1b2029 @Look :Floor"
+    "layout": "linear|loop|hub|arena =linear @Layout :Map ~Assets/Levels/Cave02/Cave02Layout.asset#variant ?Which cave layout to show",
+    "wall": "color =#3a4152 @Look :Rock ?Color of the rock walls",
+    "floor": "color =#1b2029 @Look :Floor ?Color of the floor you can walk on"
   },
   "data": {
     "legend": {

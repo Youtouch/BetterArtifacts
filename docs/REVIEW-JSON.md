@@ -29,8 +29,10 @@ answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (se
 `columns` (panel grid), `stage` (game pixels; scaled to fit), `theme` (the page in the game's look:
 `{"accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif"}`), `blind` (`true`: names and order hidden until the pick; for feel and sound). `sweep` (`"height 10 14 18"`: an option per value, only that token changed).
 
-**Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives`
+**Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?hint`
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.
+- a choice can carry a display name: `flex-start=Left|center|flex-end=Right` (the value is kept, the name is shown).
+- `?hint` is the tooltip for that setting; give every setting one so no internal key shows.
 - `~path` comes back with the pick: Unity `Assets/X.asset#field.sub`, Unreal `/Game/Dir/Asset.Field.Sub`.
 - A block name expands to a whole set (`fire-rate`, `fire-color`…): `particles` `motion` `sfx` `music`.
 

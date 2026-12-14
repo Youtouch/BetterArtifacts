@@ -9,7 +9,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## 0.26.1 (2026-12-14)
 
-The first tagged release. Everything below was built between 2026-12-13 and 2026-12-14 (pull requests 1 to 63).
+The first tagged release. Everything below was built between 2026-12-13 and 2026-12-14 (pull requests 1 to 64).
 
 ### The format
 - Review Format 1.0: a versioned spec for `review.json`, the feedback document and the reply file, with JSON
@@ -41,4 +41,4 @@ The first tagged release. Everything below was built between 2026-12-13 and 2026
 - Releases: one version for the kit, npm and the Unity package, a `betterartifacts` command, a Unity package
   install by git URL, and a release workflow with checksums and build provenance (#62).
 - Provenance: NOTICE, a name-use policy (TRADEMARKS.md), a `generator` mark in every built page and a kit header
-  naming the official repository (#63).
+  naming the official repository (#64).

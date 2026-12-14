@@ -1,7 +1,7 @@
 {
 	"FileVersion": 3,
-	"Version": 2704,
-	"VersionName": "0.27.4",
+	"Version": 2705,
+	"VersionName": "0.27.5",
 	"FriendlyName": "BetterArtifacts Review Bridge",
 	"Description": "Editor bridge for BetterArtifacts review pages: writes the option a developer picked on a review page back into your assets as one undo step, and answers a review agent's export, capture and apply requests while the editor runs. Editor only: nothing ships in your game.",
 	"Category": "Editor",

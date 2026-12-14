@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.21.0';
+const VERSION = '0.22.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -791,16 +791,17 @@ const BLOCKS = {
       for (const c of cols) { out[c.key] = c.expr ? evalExpr(c.expr, env) : env[c.key]; env[c.key] = out[c.key]; }
       return out;
     });
-    const fmt = (v, f) => (typeof v !== 'number' || !Number.isFinite(v) ? String(v ?? '') : f === '%' ? Math.round(v * 100) + '%' : f ? v.toFixed(+f) : String(Math.round(v * 100) / 100));
+    const fmt = (v, f) => (typeof v !== 'number' || !Number.isFinite(v) ? String(v ?? '') : f === '%' ? Math.round(v * 100) + '%' : f ? v.toFixed(+f) : String(Math.abs(v) >= 100 ? Math.round(v) : Math.abs(v) >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100));
     const render = (tk) => {
       const rows = compute(tk), base = ctx.option === ctx.baseline().id ? null : compute(ctx.baseline().tokens);
       const max = {};
       for (const c of cols) if (c.bar) max[c.key] = c.max || Math.max(1e-9, ...rows.map((r) => +r[c.key] || 0), ...(base || []).map((r) => +r[c.key] || 0));
       el.innerHTML = `<table class="rk-table"><thead><tr>${cols.map((c) => `<th>${esc(c.label || hum(c.key))}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr>${cols.map((c) => {
         const v = r[c.key], b = base?.[i]?.[c.key], delta = typeof v === 'number' && typeof b === 'number' && Math.abs(v - b) > 1e-9 ? v - b : 0;
-        const bar = c.bar ? `<i class="rk-bar" style="width:${Math.max(0, Math.min(100, ((+v || 0) / max[c.key]) * 100))}%"></i>${b != null && delta ? `<i class="rk-bar0" style="left:${Math.max(0, Math.min(100, ((+b || 0) / max[c.key]) * 100))}%"></i>` : ''}` : '';
+        const bar = c.bar ? `<span class="rk-btrack" aria-hidden="true"><i class="rk-bar" style="width:${Math.max(0, Math.min(100, ((+v || 0) / max[c.key]) * 100))}%"></i>${b != null && delta ? `<i class="rk-bar0" style="left:${Math.max(0, Math.min(100, ((+b || 0) / max[c.key]) * 100))}%"></i>` : ''}</span>` : '';
         const d = delta ? `<small class="${(delta > 0) === !c.lowerIsBetter ? 'rk-up' : 'rk-down'}">${delta > 0 ? '▲' : '▼'}${fmt(Math.abs(delta), c.fmt)}</small>` : '';
-        return `<td${c.bar ? ' class="rk-barcell"' : typeof v === 'number' ? ' class="rk-num"' : ''}>${bar}<span>${esc(fmt(v, c.fmt))}</span>${d}</td>`;
+        return c.bar ? `<td class="rk-barcell"><div class="rk-bcell">${bar}<span class="rk-bval">${esc(fmt(v, c.fmt))}</span>${d}</div></td>`
+          : `<td${typeof v === 'number' ? ' class="rk-num"' : ''}><span>${esc(fmt(v, c.fmt))}</span>${d}</td>`;
       }).join('')}</tr>`).join('')}</tbody></table>`;
     };
     render(tokens);
@@ -997,6 +998,7 @@ function pageNeeds() {
   need.sound = media.some((m) => m === 'video' || m === 'audio') || soundRe.test(html) || soundRe.test(scripts) || Object.values(cfg.tokens).some((d) => d.type === 'sfx');
   need.audioOnly = kinds.length > 0 && kinds.every((k) => k === 'music' || k === 'sfx') && !media.some((m) => m !== 'audio');
   need.backdrop = !panelPage && !need.audioOnly;
+  need.panels = panelPage;
   for (const k of ['move', 'sound', 'backdrop']) if (forced(k) !== null) need[k] = forced(k);
   if (!need.move && S.tool === 'move') S.tool = 'look';
   if (need.audioOnly && (S.view === 'wipe' || S.view === 'overlay')) S.view = 'single';
@@ -1037,6 +1039,11 @@ function boot() {
   pageNeeds();
   injectCSS();
   applyTheme(cfg.theme);
+  // panels fill the picture with the page's own background, so the space around them matches it, not the light stage
+  if (need.panels && !/^#[0-9a-f]{6}$/i.test(String(cfg.theme?.stage || ''))) {
+    const bg = S.opts[0].tokens['page-bg'];
+    document.documentElement.style.setProperty('--rk-stage', typeof bg === 'string' && /^#[0-9a-f]{6}$/i.test(bg) ? bg : '#14171d');
+  }
   buildShell();
   applyNeeds();
   renderAll();
@@ -1060,6 +1067,79 @@ function boot() {
   RK.recording = () => (rec ? JSON.parse(JSON.stringify(rec)) : null);
   RK.others = () => others.map((r) => ({ name: r.name, pick: r.pick, marks: r.marks.length }));
   RK.votes = () => votes();
+  RK.audit = () => audit();
+  if (/(^|[#&])rk-audit\b/.test(location.hash)) setTimeout(showAudit, 600);
+}
+
+/* ---------- layout audit: words cut off, words on top of each other, controls hidden under the coach card ---------- */
+// ReviewKit.audit() lists what it finds; open the page with #rk-audit at the end of its address to see the list
+// on the page and the problems outlined. Needs a real browser (it measures the layout).
+function audit() {
+  const found = [], seen = new Set();
+  const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]');
+  const name = (el) => {
+    const t = (el.value ?? el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 50);
+    const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
+    return { where, text: t };
+  };
+  const add = (kind, el, extra = '') => {
+    const key = kind + ':' + (el.dataset.rkAudit ||= Math.random().toString(36).slice(2, 8));
+    if (seen.has(key)) return;
+    seen.add(key);
+    found.push({ kind, ...name(el), ...(extra ? { detail: extra } : {}), el });
+  };
+  const chrome = $$('.rk-top, .rk-tools, .rk-media, .rk-panel, .rk-fhead, .rk-coach', els.root).filter(shown);
+  const textEls = [];
+  for (const box of chrome) for (const el of $$('*', box)) {
+    if (!shown(el) || el.closest('svg')) continue;
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (own) textEls.push(el);
+    const cs = getComputedStyle(el);
+    // cut off: more text than room, where the page didn't ask for an ellipsis or a line limit
+    if (own && cs.overflow !== 'visible' && cs.textOverflow !== 'ellipsis' && cs.webkitLineClamp === 'none'
+      && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2)) add('cut off', el);
+    if (el.matches('input[type=text], input[type=number], input:not([type])') && el.value) {
+      const g = (audit.g ||= document.createElement('canvas').getContext('2d'));
+      if (!g) continue;
+      g.font = cs.font;
+      const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (g.measureText(el.value).width > room + 1) add('cut off', el, 'value wider than its box');
+    }
+  }
+  // on top of each other: two pieces of text in the kit's own controls whose boxes cross
+  const boxes = textEls.map((el) => {
+    const r = document.createRange(); r.selectNodeContents(el);
+    return { el, r: r.getBoundingClientRect ? r.getBoundingClientRect() : el.getBoundingClientRect() };
+  }).filter((b) => b.r.width && b.r.height);
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+    if (w > 2 && h > 2) add('overlaps', a.el, `with “${name(b.el).text}”`);
+  }
+  // the coach card or a message covering a control
+  for (const cover of $$('.rk-coach, .rk-banner', els.root).filter(shown)) {
+    const c = cover.getBoundingClientRect();
+    for (const btn of $$('button, input, select', els.root).filter((x) => shown(x) && !cover.contains(x))) {
+      const r = btn.getBoundingClientRect();
+      if (r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom) { add('covered', btn, 'under the ' + (cover.classList.contains('rk-coach') ? 'tips card' : 'message')); }
+    }
+  }
+  // panels: content taller or wider than the panel, so part of it can't be seen
+  for (const p of $$('.rk-stages .rk-p', els.root).filter(shown)) {
+    if (p.scrollHeight > p.clientHeight + 4 || p.scrollWidth > p.clientWidth + 4) add('cut off', p, `panel shows ${p.clientHeight} of ${p.scrollHeight} px`);
+  }
+  return found;
+}
+function showAudit() {
+  const list = audit();
+  for (const f of list) f.el.style.outline = '2px solid #e5534b';
+  let box = $('.rk-audit', els.root);
+  if (!box) { box = document.createElement('div'); box.className = 'rk-audit'; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Layout audit'); els.root.append(box); }
+  box.innerHTML = `<b>Layout audit: ${list.length ? list.length + ' problem' + (list.length > 1 ? 's' : '') : 'nothing found'}</b> <button class="rk-x" aria-label="Close">×</button>`
+    + (list.length ? `<ol>${list.map((f) => `<li>${esc(f.kind)} · ${esc(f.where)} · “${esc(f.text)}”${f.detail ? ' · ' + esc(f.detail) : ''}</li>`).join('')}</ol>` : '');
+  $('.rk-x', box).onclick = () => box.remove();
+  return list;
 }
 
 function fatal(msg) {
@@ -1285,6 +1365,8 @@ function buildShell() {
   });
   els.title.textContent = cfg.title;
   els.q.textContent = cfg.question || '';
+  els.q.title = cfg.question || '';
+  els.title.title = cfg.title || '';
   root.addEventListener('click', onClick);
   root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); });
   els.cmp.addEventListener('change', () => { S.cmp = els.cmp.value; renderStages(); changed(); });
@@ -1301,7 +1383,7 @@ function buildShell() {
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
-  window.addEventListener('resize', () => { fitAll(); sheetApply(); transportRoom(); });
+  window.addEventListener('resize', () => { fitAll(); sheetApply(); transportRoom(); fitMoments(); });
   bindTransport();
   bindSheet();
   bindHold();
@@ -1735,6 +1817,24 @@ function renderMoments() {
   const L = loopLen(), list = moments();
   els.moments.innerHTML = L ? list.filter((m) => m.t >= 0 && m.t <= L).map((m) =>
     `<i style="left:${(m.t / L) * 100}%" title="${esc(m.label)} at ${m.t} s"><span>${esc(m.label)}</span></i>`).join('') : '';
+  requestAnimationFrame(fitMoments);
+}
+// Moment names sit over their marks, slide aside to stay clear of the one before and of the ends,
+// and drop their text (the mark keeps its tooltip) when there is no room.
+function fitMoments() {
+  const box = els.moments.getBoundingClientRect();
+  if (!box.width) return;
+  let right = -Infinity;
+  for (const i of $$('i', els.moments)) {
+    const sp = $('span', i);
+    sp.hidden = false; sp.style.left = ''; sp.style.transform = '';
+    const x = i.getBoundingClientRect().left + 1 - box.left, w = sp.getBoundingClientRect().width;
+    let l = Math.max(0, Math.min(box.width - w, x - w / 2));
+    if (l < right + 6) l = right + 6;
+    if (l + w > box.width || l > x + 2 || l + w < x - 2) { sp.hidden = true; continue; }
+    sp.style.left = (l - x) + 'px'; sp.style.transform = 'none';
+    right = l + w;
+  }
 }
 // "Contact +0.07s": where a time sits relative to the nearest earlier key moment
 function momentOf(t) {
@@ -2133,10 +2233,10 @@ function markSvg(m, k, n) {
   const c = esc(m.color), sw = `stroke="${c}" stroke-width="${4 * k}"`;
   let shape = '', lx = 0, ly = 0;
   if (m.kind === 'pin') {
-    const r = 13 * k;
-    shape = `<path d="M${m.x} ${m.y} l${-r * 0.6} ${-r * 1.3} a${r} ${r} 0 1 1 ${r * 1.2} 0 z" fill="${c}" stroke="#fff" stroke-width="${1.5 * k}"/>`;
-    if (n) shape += `<text x="${m.x}" y="${m.y - r * 1.75}" font-size="${12 * k}" class="rk-num">${n}</text>`;
-    lx = m.x + r; ly = m.y - r * 2.2;
+    const r = 13 * k, up = m.y > r * 2.8 ? 1 : -1; // a pin near the top edge hangs down so its head stays on the picture
+    shape = `<path d="M${m.x} ${m.y} l${-r * 0.6} ${-r * 1.3 * up} a${r} ${r} 0 1 ${up > 0 ? 1 : 0} ${r * 1.2} 0 z" fill="${c}" stroke="#fff" stroke-width="${1.5 * k}"/>`;
+    if (n) shape += `<text x="${m.x}" y="${m.y - r * 1.75 * up}" font-size="${12 * k}" class="rk-num">${n}</text>`;
+    lx = m.x + r; ly = m.y - r * 2.2 * up;
   } else if (m.kind === 'pen') {
     shape = `<polyline points="${m.pts.map((p) => p.join(',')).join(' ')}" fill="none" ${sw}/>`;
     lx = m.pts[0][0]; ly = m.pts[0][1];
@@ -2154,9 +2254,16 @@ function markSvg(m, k, n) {
   }
   let tag = '';
   if (n && m.kind !== 'pin') tag = `<circle cx="${lx}" cy="${ly}" r="${11 * k}" fill="${c}"/><text x="${lx}" y="${ly}" font-size="${12 * k}" class="rk-num">${n}</text>`;
-  const lab = m.label ? `<text x="${lx + 16 * k}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}">${esc(m.label.length > 60 ? m.label.slice(0, 58) + '…' : m.label)}</text>` : '';
+  const ltext = m.label ? (m.label.length > 60 ? m.label.slice(0, 58) + '…' : m.label) : '';
   const rep = n ? replyFor(m, n) : '';
-  const rtxt = rep ? `<text x="${lx + 16 * k}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}">↳ ${esc(rep.length > 70 ? rep.slice(0, 68) + '…' : rep)}</text>` : '';
+  const rtext = rep ? '↳ ' + (rep.length > 70 ? rep.slice(0, 68) + '…' : rep) : '';
+  // Labels stay on the picture: they go left of the mark near the right edge, and below the top edge.
+  const wide = Math.max(ltext.length * 14, rtext.length * 12) * 0.56 * k;
+  const left = ltext || rtext ? lx + 16 * k + wide > W && lx - 16 * k - wide >= 0 : false;
+  const tx = left ? lx - 16 * k : lx + 16 * k, anchor = left ? ' text-anchor="end"' : '';
+  ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k);
+  const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(ltext)}</text>` : '';
+  const rtxt = rtext ? `<text x="${tx}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}"${anchor}>${esc(rtext)}</text>` : '';
   return `<g class="rk-mark" data-id="${esc(m.id || '')}">${shape}${tag}${lab}${rtxt}</g>`;
 }
 
@@ -3622,6 +3729,13 @@ template{display:none}
 claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:var(--rk-panel);border-bottom:1px solid var(--rk-line)}
 .rk-title{display:grid;flex:1 1 200px;line-height:1.25}
 .rk-title b{font-size:16px}.rk-title span{color:var(--rk-mute);font-size:13px}
+@media (min-width:761px){
+  claude-header.rk-top,.rk-top{flex-wrap:nowrap}
+  .rk-title{flex:1 1 180px;min-width:150px}
+  .rk-title b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rk-title span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .rk-top>*:not(.rk-title):not(.rk-tabs){flex:none}
+}
 .rk-tabs{display:flex;gap:4px;overflow-x:auto;flex:0 1 auto;scrollbar-width:thin}
 .rk-tabs button{display:flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;white-space:nowrap;min-height:38px}
 .rk-tabs button[aria-selected=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
@@ -3727,11 +3841,14 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-table th{text-align:left;font-weight:600;opacity:.75;padding:6px 10px;border-bottom:1px solid currentColor}
 .rk-table td{padding:6px 10px;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent)}
 .rk-table .rk-num,.rk-table .rk-barcell{text-align:right}
-.rk-table .rk-barcell{position:relative;min-width:120px}
-.rk-table .rk-bar{position:absolute;left:0;top:20%;bottom:20%;background:currentColor;opacity:.18;border-radius:3px}
-.rk-table .rk-bar0{position:absolute;top:10%;bottom:10%;width:2px;background:currentColor;opacity:.6}
-.rk-table td span{position:relative}
-.rk-table small{position:relative;margin-left:6px;font-size:.8em}
+.rk-table .rk-barcell{min-width:150px}
+.rk-bcell{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.rk-btrack{position:relative;flex:1 1 40px;min-width:32px;height:1.1em;border-radius:3px;background:color-mix(in srgb,currentColor 7%,transparent)}
+.rk-table .rk-bar{position:absolute;left:0;top:0;bottom:0;background:currentColor;opacity:.22;border-radius:3px}
+.rk-table .rk-bar0{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:currentColor;opacity:.7}
+.rk-bval{white-space:nowrap}
+.rk-table small{margin-left:6px;font-size:.8em;white-space:nowrap}
+.rk-bcell small{margin-left:0;min-width:3.6em;text-align:left}
 .rk-table .rk-up{color:#3fb37f}.rk-table .rk-down{color:#e5534b}
 .rk-menu{position:fixed;z-index:60;min-width:240px;max-width:min(320px,calc(100vw - 16px));background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;padding:6px;box-shadow:0 12px 40px #0006;display:grid;gap:2px}
 .rk-menu p{margin:4px 8px 6px;font-size:12px;color:var(--rk-mute)}
@@ -3770,7 +3887,8 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-v-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-content:start}
 .rk-frame{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;border-radius:12px;background:var(--rk-panel);border:1px solid var(--rk-line);overflow:hidden}
 .rk-frame.rk-on{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
-.rk-fhead{display:flex;gap:8px;align-items:baseline;padding:6px 10px;font-size:13px;flex-wrap:wrap}
+.rk-fhead{display:flex;gap:8px;align-items:center;padding:4px 10px;font-size:13px;flex-wrap:wrap;min-height:38px}
+.rk-v-grid .rk-hold,.rk-v-side .rk-hold{padding:3px 9px}
 .rk-fhead span{color:var(--rk-mute);flex:1 1 300px}
 .rk-fhead em{font-style:normal;color:var(--rk-mute);font-size:12px}
 .rk-fhead .rk-flash{color:var(--rk-acc)}
@@ -3802,25 +3920,30 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-panel{display:grid;grid-template-rows:auto 1fr;background:var(--rk-panel);border-left:1px solid var(--rk-line);min-height:0}
 .rk-ptabs{margin:8px;border-radius:9px}.rk-ptabs button{flex:1;justify-content:center}
 .rk-count{color:var(--rk-acc);font-weight:700}
-.rk-pbody{overflow-y:auto;padding:0 12px 20px;min-height:0}
+.rk-pbody{overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
 .rk-sec{padding:10px 0;border-bottom:1px solid var(--rk-line)}
 .rk-sec:last-child{border:0}
 .rk-sec h3{margin:4px 0;font-size:16px}.rk-sec h3 small{font-weight:400;color:var(--rk-mute);font-size:12px}
 .rk-sec h4{margin:0 0 8px;font-size:12px;color:var(--rk-mute);font-weight:600}
 .rk-sec p{margin:4px 0}
 .rk-hint{color:var(--rk-mute);font-size:12px}
-.rk-row{display:grid;grid-template-columns:80px minmax(0,1fr) 18px;align-items:center;gap:6px;margin:4px 0}
-.rk-row>span{font-size:13px}
-label.rk-row{grid-template-columns:80px minmax(0,1fr) auto}
+.rk-row{display:grid;grid-template-columns:104px minmax(0,1fr) 18px;align-items:center;gap:6px;margin:4px 0}
+.rk-row>span{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
+/* a narrow panel puts each name over its control, so sliders keep their length */
+@container (max-width:290px){
+  .rk-row,label.rk-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
+  .rk-row>span{grid-column:1/-1}
+}
 .rk-tok.rk-changed>span{font-weight:650}.rk-tok.rk-changed>span::after{content:" •";color:var(--rk-acc)}
 /* a slider never shrinks below a usable width: when the panel is narrow, the number and ×3 wrap under it */
-.rk-ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;row-gap:4px;min-width:0}
-.rk-ctl input[type=range]{flex:1 1 72px;min-width:72px;padding:0;accent-color:var(--rk-acc);min-height:28px}
+.rk-ctl{display:flex;align-items:center;gap:4px;flex-wrap:wrap;row-gap:4px;min-width:0}
+.rk-ctl input[type=range]{flex:1 1 56px;min-width:56px;padding:0;accent-color:var(--rk-acc);min-height:28px}
 .rk-ctl input[type=range][data-alpha]{flex-basis:32px;min-width:32px}
-.rk-ctl:has([data-alpha]) .rk-hex{width:76px;font-size:11px!important}
+.rk-ctl:has([data-alpha]) .rk-hex{width:84px;font-size:11px!important;padding-left:4px!important;padding-right:4px!important}
 .rk-ctl input[type=color]{width:34px;height:30px;padding:2px;flex:none}
 .rk-hex{width:82px;font-family:ui-monospace,monospace!important;font-size:12px!important}
-.rk-num-in{width:58px;-moz-appearance:textfield;appearance:textfield}
+.rk-num-in{width:50px;-moz-appearance:textfield;appearance:textfield}
 .rk-num-in::-webkit-inner-spin-button,.rk-num-in::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .rk-unit{align-self:center}
 .rk-ctl select{flex:1}
@@ -3929,6 +4052,8 @@ ${SUMMARY_CSS}
 .rk-kbd{list-style:none;padding:0!important}
 kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk-line);border-bottom-width:2px;border-radius:4px;background:var(--rk-soft)}
 .rk [hidden]{display:none!important}
+.rk-audit{position:fixed;z-index:90;left:12px;top:64px;max-width:min(520px,90vw);max-height:60vh;overflow:auto;background:#1b1f27;color:#f2f4f7;border:2px solid #e5534b;border-radius:10px;padding:10px 12px;font-size:12px;box-shadow:0 12px 40px #0007}
+.rk-audit ol{margin:6px 0 0;padding-left:18px}.rk-audit .rk-x{float:right}
 .rk-coach{position:fixed;z-index:45;right:352px;bottom:calc(16px + var(--rk-tp,0px));max-width:380px;background:var(--rk-panel);border:1px solid var(--rk-acc);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0005}
 .rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 10px}
 @media (min-width:1280px){

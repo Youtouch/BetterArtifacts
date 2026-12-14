@@ -3770,9 +3770,9 @@ label.rk-row{grid-template-columns:88px minmax(0,1fr) auto}
 /* a slider never shrinks below a usable width: when the panel is narrow, the number and ×3 wrap under it */
 .rk-ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;row-gap:4px;min-width:0}
 .rk-ctl input[type=range]{flex:1 1 72px;min-width:72px;padding:0;accent-color:var(--rk-acc);min-height:28px}
-.rk-ctl input[type=range][data-alpha]{flex-basis:44px;min-width:44px}
+.rk-ctl input[type=range][data-alpha]{flex-basis:40px;min-width:40px}
 .rk-ctl input[type=color]{width:34px;height:30px;padding:2px;flex:none}
-.rk-hex{width:76px;font-family:ui-monospace,monospace!important;font-size:12px!important}
+.rk-hex{width:82px;font-family:ui-monospace,monospace!important;font-size:12px!important}
 .rk-num-in{width:58px;-moz-appearance:textfield;appearance:textfield}
 .rk-num-in::-webkit-inner-spin-button,.rk-num-in::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .rk-unit{align-self:center}

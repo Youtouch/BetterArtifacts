@@ -1777,3 +1777,42 @@ test('3D model panel: the models are read into the page, each option turns its m
   assert.equal(fb.apply.set.find((x) => x.token === 'chest-mesh').value, 'heavy');
   assert.match(fb.digest, /Assets\/Props\/Chest\/ChestLook\.asset#chest/);
 });
+
+test('notes of marks close together do not print over each other or over a pin', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withOthers, specToHtml } = await import('../tools/review.mjs');
+  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const spec = withOthers(JSON.parse(readFileSync(src, 'utf8')), src);
+  // jsdom has no layout: give text and pins boxes the way a browser lays them out (text 0.56 em per letter).
+  const bbox = (el) => {
+    const n = (a) => +el.getAttribute(a) || 0, fs = n('font-size') || 12;
+    if (el.tagName === 'text') {
+      const wd = el.textContent.length * fs * 0.56, a = el.getAttribute('text-anchor');
+      return { x: n('x') - (a === 'end' ? wd : a === 'middle' ? wd / 2 : 0), y: n('y') - fs * 0.8, width: wd, height: fs };
+    }
+    const d = el.getAttribute('d') || '', mm = /M\s*([-\d.e]+)[ ,]([-\d.e]+)\s*l\s*([-\d.e]+)[ ,]([-\d.e]+)/.exec(d);
+    if (mm) { const [x, y, lx, ly] = mm.slice(1).map(Number), r = -lx / 0.6, up = ly < 0 ? 1 : -1; return { x: x - r, y: up > 0 ? y - 2.8 * r : y, width: 2 * r, height: 2.8 * r }; }
+    return { x: 0, y: 0, width: 0, height: 0 };
+  };
+  const { w, d, errs } = await load(specToHtml(spec, '../../kit/review-kit.js'), (win) => {
+    win.SVGElement.prototype.getBBox = function () { return bbox(this); };
+    // each picture as small as a card in the All options view, so notes are big next to it
+    Object.defineProperty(win.HTMLElement.prototype, 'clientWidth', { get() { return 400; } });
+    Object.defineProperty(win.HTMLElement.prototype, 'clientHeight', { get() { return 250; } });
+  });
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 300));
+  d.querySelector('[data-panel="feedback"]').click();
+  const moved = (t) => { const m = /translate\(([-\d.e]+) ([-\d.e]+)\)/.exec(t.getAttribute('transform') || ''); const b = bbox(t); return m ? { ...b, x: b.x + +m[1], y: b.y + +m[2] } : b; };
+  const meets = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  let notes = 0;
+  for (const svg of d.querySelectorAll('svg.rk-marks')) {
+    const labels = [...svg.querySelectorAll('.rk-mlabel')].map((t) => ({ g: t.closest('.rk-mark'), b: moved(t), text: t.textContent }));
+    const pins = [...svg.querySelectorAll('.rk-mark[data-kind="pin"] > path')].map((p) => ({ g: p.closest('.rk-mark'), b: bbox(p) }));
+    notes += labels.length;
+    labels.forEach((l, i) => {
+      for (const o of labels.slice(i + 1)) assert.ok(!meets(l.b, o.b), `“${l.text}” and “${o.text}” overlap`);
+      for (const p of pins) assert.ok(!meets(l.b, p.b), `“${l.text}” covers a pin${p.g === l.g ? ' (its own)' : ''}`);
+    });
+  }
+  assert.ok(notes >= 4, 'the colleagues\' notes are on the pictures');
+});

@@ -7,6 +7,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+- Notes of marks close together no longer print over each other or over a pin: a note on the left of its pin ends
+  before the pin's head, and a note that would cover another sits on the other side of its mark when that is free,
+  before it steps down.
 - Recorded clips stay on the page clock, so the frame on screen matches the time and the moments on the bar;
   options can carry their own moments (Review Format 1.1); the time readout keeps one width, so the play bar no
   longer shifts as a clip plays. The dash-clips example lights a DASH key on the press and has no ghosting.

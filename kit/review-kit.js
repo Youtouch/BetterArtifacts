@@ -14,7 +14,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.27.0';
+const VERSION = '0.27.1';
 const FORMAT = '1.0'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -2336,9 +2336,9 @@ function drawMarks(st, temp) {
   svg.innerHTML = out;
   unstackLabels(svg, k);
 }
-// Notes of marks close together would print over each other: each one that would moves down below the last.
+// Notes of marks close together would print over each other. A note that would sits on the other side of its own
+// mark if that side is free, and otherwise steps down below the last, with a thin line back to its mark.
 function unstackLabels(svg, k) {
-  // Pin notes that would sit on another note or on another pin step down, with a thin line back to their pin.
   const box = (els) => {
     try {
       const b = els.map((t) => t.getBBox()).reduce((a, c) => ({ x: Math.min(a.x, c.x), y: Math.min(a.y, c.y), r: Math.max(a.r, c.x + c.width), b: Math.max(a.b, c.y + c.height) }), { x: Infinity, y: Infinity, r: -Infinity, b: -Infinity });
@@ -2354,24 +2354,32 @@ function unstackLabels(svg, k) {
     if (!m.texts.length) continue;
     const b = box(m.texts);
     if (!b) continue;
-    let dy = 0;
-    for (let tries = 0; tries < 16; tries++) {
-      const hit = placed.find((p) => p.own !== m && b.x - pad < p.r && b.r + pad > p.x && b.y + dy - pad < p.b && b.b + dy + pad > p.y);
-      if (!hit) break;
-      dy = hit.b - b.y + pad;
+    // the same note mirrored to the other side of its mark, when that stays on the picture
+    const sides = [0];
+    if (m.shape) {
+      const wd = b.r - b.x, onLeft = b.x + b.r < m.shape.x + m.shape.r;
+      const nx = onLeft ? m.shape.r + 6 * k : m.shape.x - 6 * k - wd;
+      if (nx >= 0 && nx + wd <= W) sides.push(nx - b.x);
     }
+    const hitAt = (dx, dy) => placed.find((p) => p.own !== m && b.x + dx - pad < p.r && b.r + dx + pad > p.x && b.y + dy - pad < p.b && b.b + dy + pad > p.y);
+    let dx = 0, dy = 0;
+    for (let tries = 0; tries < 16; tries++) {
+      const free = sides.find((sx) => !hitAt(sx, dy));
+      if (free !== undefined) { dx = free; break; }
+      dy = hitAt(0, dy).b - b.y + pad;
+    }
+    if (dx || dy) for (const t of m.texts) t.setAttribute('transform', `translate(${dx} ${dy})`);
     if (dy) {
-      for (const t of m.texts) t.setAttribute('transform', `translate(0 ${dy})`);
       if (m.shape) {
         const sx = (m.shape.x + m.shape.r) / 2, sy = (m.shape.y + m.shape.b) / 2, ty = b.y + dy + (b.b - b.y) / 2;
-        const tx = Math.abs(b.x - sx) < Math.abs(b.r - sx) ? b.x - 2 * k : b.r + 2 * k;
+        const tx = Math.abs(b.x + dx - sx) < Math.abs(b.r + dx - sx) ? b.x + dx - 2 * k : b.r + dx + 2 * k;
         const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
         line.setAttribute('class', 'rk-mlead');
         Object.entries({ x1: sx, y1: sy, x2: tx, y2: ty, stroke: '#fffc', 'stroke-width': 1.2 * k, 'stroke-dasharray': `${3 * k} ${2 * k}` }).forEach(([a, v]) => line.setAttribute(a, v));
         m.g.insertBefore(line, m.g.firstChild);
       }
     }
-    placed.push({ x: b.x, y: b.y + dy, r: b.r, b: b.b + dy, own: m });
+    placed.push({ x: b.x + dx, y: b.y + dy, r: b.r + dx, b: b.b + dy, own: m });
   }
 }
 function tempMark(d) {
@@ -2410,11 +2418,13 @@ function markSvg(m, k, n) {
   let rtext = rep ? '↳ ' + (rep.length > 70 ? rep.slice(0, 68) + '…' : rep) : '';
   // Labels stay on the picture: they go left of the mark near the right edge, and below the top edge.
   const wide = Math.max(ltext.length * 14, rtext.length * 12) * 0.56 * k;
-  const roomR = W - lx - 16 * k, roomL = lx - 16 * k;
+  // a pin's note on its left ends before the pin's head (lx is the head's right edge), not over it
+  const gapL = (m.kind === 'pin' ? 32 : 16) * k;
+  const roomR = W - lx - 16 * k, roomL = lx - gapL;
   const left = wide > roomR && roomL > roomR;
   const room = left ? roomL : roomR, fit = (t, size) => { const n = Math.max(8, Math.floor(room / (size * 0.56 * k))); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   if (wide > room) { ltext = fit(ltext, 14); rtext = fit(rtext, 12); }
-  const tx = left ? lx - 16 * k : lx + 16 * k, anchor = left ? ' text-anchor="end"' : '';
+  const tx = left ? lx - gapL : lx + 16 * k, anchor = left ? ' text-anchor="end"' : '';
   ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k);
   const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(ltext)}</text>` : '';
   const rtxt = rtext ? `<text x="${tx}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}"${anchor}>${esc(rtext)}</text>` : '';

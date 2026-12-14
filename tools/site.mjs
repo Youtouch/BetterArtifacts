@@ -24,6 +24,17 @@ const TRY = {
   'dash-clips': ['Recorded clips', 'Four recorded dashes in sync, with the press marked on the timeline. Step frames, slow to 1/10, and press N for an onion-skin trail.'],
   'chest-model': ['A 3D model', 'Four treasure chests turning in sync, from .obj files built into the page. Drag one to turn them all, wheel to zoom, and compare the triangle counts under each. Try Wire in the tweaks to see the mesh.'],
   'torch-vfx': ['Particles', 'A wall torch from three particle layers. Tweak any of 57 values; press N to see the ember paths as a trail.'],
+  'weapon-balance': ['Numbers and a live table', 'Drag damage, fire rate, magazine and reload: damage per second and time to kill update in the table and the chart, with the change from today beside each number.'],
+  'impact-fx': ['Effect and sound together', 'A sword hit with sparks, shake, hit-stop and a sound made in the page, replaying in sync on all four options. Press Play, then try the tweaks; M mutes.'],
+  'menu-flow': ['Screens you click through', 'Click through the title, settings and pause screens. The tweaks cover type, colors, layout, the entrance animation and its easing curve, and the hover sounds.'],
+  'sprite-palette': ['Readability checks', 'Press C for the readability checks: value, blur and color-blindness views show whether the hero still stands out from the world.'],
+  'cutscene-timing': ['A timeline', 'Each shot on one timeline, with crossfades and how long each subtitle stays up. Press Play to watch the cut, or drag along the timeline.'],
+  'level-layout': ['Tile maps and a route', 'Four cave layouts with the shortest route drawn and the enemies, keys and secrets counted. Press Play to send a walker along the route.'],
+  'music-loop': ['Music made in the page', 'A four-bar loop played by the page itself. Press 1 to 4 to hear each mood, then change the key, chords, tempo or layers.'],
+  'jump-feel-round2': ['What changed since last round', 'A sample second round: the tabs mark what changed, each setting shows last round\'s value, and holding a button shows last round\'s jump in place.'],
+  'unity-inventory': ['Values bound to a Unity asset', 'Screenshots from a Unity Game view, with each color and size tied to the UI theme asset, so a pick goes straight back into the project.'],
+  'unreal-campfire': ['Values bound to an Unreal asset', 'Flame, sparks and smoke you can tune, each value tied to the effect\'s data asset in the Unreal project.'],
+  'web-checkout': ['Not only for games', 'A web shop checkout at desktop and phone width, with the number of fields and the time to fill it worked out live.'],
 };
 const ORDER = Object.keys(TRY);
 

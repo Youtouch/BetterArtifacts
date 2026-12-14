@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.23.1';
+const VERSION = '0.23.2';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -1113,7 +1113,7 @@ function audit() {
   // only the part a reader can see counts: text scrolled out of a scrolling area sits under its neighbours without overlapping anything
   const clipTo = (el, r) => {
     let { left, top, right, bottom } = r;
-    for (let a = el.parentElement; a && a !== els.root; a = a.parentElement) {
+    for (let a = el; a && a !== els.root; a = a.parentElement) {
       const cs = getComputedStyle(a);
       if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
       const c = a.getBoundingClientRect();

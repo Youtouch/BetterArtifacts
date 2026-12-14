@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.22.0';
+const VERSION = '0.22.1';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -1098,13 +1098,8 @@ function audit() {
     // cut off: more text than room, where the page didn't ask for an ellipsis or a line limit
     if (own && cs.overflow !== 'visible' && cs.textOverflow !== 'ellipsis' && cs.webkitLineClamp === 'none'
       && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2)) add('cut off', el);
-    if (el.matches('input[type=text], input[type=number], input:not([type])') && el.value) {
-      const g = (audit.g ||= document.createElement('canvas').getContext('2d'));
-      if (!g) continue;
-      g.font = cs.font;
-      const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      if (g.measureText(el.value).width > room + 1) add('cut off', el, 'value wider than its box');
-    }
+    // a value wider than its box: the browser scrolls the text inside the box, so it can be measured without a canvas
+    if (el.matches('input[type=text], input[type=number], input:not([type])') && el.value && el.scrollWidth > el.clientWidth + 1) add('cut off', el, 'value wider than its box');
   }
   // on top of each other: two pieces of text in the kit's own controls whose boxes cross
   const boxes = textEls.map((el) => {
@@ -1504,9 +1499,23 @@ function renderStages() {
     ro.observe(vp);
   }
   restoreMedia(media);
+  if (!need.stageSet) stageFromPage();
   const onionOk = forced('onion') ?? (hasClock() && $$('.rk-screen', els.stages).some((sc) => onionSources(sc).length > 0));
   if (onionOk !== need.onion) { need.onion = onionOk; if (!onionOk && S.onion) setOnion(false); applyNeeds(); }
   requestAnimationFrame(() => fitAll());
+}
+
+// A page drawn edge to edge in one solid color gets that color around it too, so letterboxing doesn't frame it in grey.
+function stageFromPage() {
+  need.stageSet = true;
+  if (/^#[0-9a-f]{6}$/i.test(String(cfg.theme?.stage || '')) || need.panels) return;
+  const top = $('.rk-screen > *', els.stages);
+  const bg = top && getComputedStyle(top).backgroundColor;
+  const m = bg && bg.match(/^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/);
+  if (!m || (m[4] != null && +m[4] < 1)) return;
+  const r = top.getBoundingClientRect(), sc = top.parentElement.getBoundingClientRect();
+  if (r.width < sc.width * 0.95 || r.height < sc.height * 0.95) return;
+  document.documentElement.style.setProperty('--rk-stage', `rgb(${m[1]}, ${m[2]}, ${m[3]})`);
 }
 
 function buildStage(o, measuring) {
@@ -2222,6 +2231,26 @@ function drawMarks(st, temp) {
   out += othersSvg(optId, k);
   if (temp) out += markSvg({ ...tempMark(temp), color: S.color }, k, 0);
   svg.innerHTML = out;
+  unstackLabels(svg, k);
+}
+// Notes of marks close together would print over each other: each one that would moves down below the last.
+function unstackLabels(svg, k) {
+  const placed = [];
+  for (const g of $$('g.rk-mark', svg)) {
+    const texts = $$('.rk-mlabel, .rk-mreply', g);
+    if (!texts.length || typeof texts[0].getBBox !== 'function') continue;
+    let box;
+    try { box = texts.map((t) => t.getBBox()).reduce((a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), r: Math.max(a.r, b.x + b.width), b: Math.max(a.b, b.y + b.height) }), { x: Infinity, y: Infinity, r: -Infinity, b: -Infinity }); } catch { continue; }
+    if (!Number.isFinite(box.x) || box.r <= box.x) continue;
+    let dy = 0;
+    for (let tries = 0; tries < 12; tries++) {
+      const hit = placed.find((p) => box.x < p.r && box.r > p.x && box.y + dy < p.b && box.b + dy > p.y);
+      if (!hit) break;
+      dy = hit.b - box.y + 4 * k;
+    }
+    if (dy) for (const t of texts) t.setAttribute('transform', `translate(0 ${dy})`);
+    placed.push({ x: box.x, y: box.y + dy, r: box.r, b: box.b + dy });
+  }
 }
 function tempMark(d) {
   const a = d.p0, b = d.p1;
@@ -2254,12 +2283,15 @@ function markSvg(m, k, n) {
   }
   let tag = '';
   if (n && m.kind !== 'pin') tag = `<circle cx="${lx}" cy="${ly}" r="${11 * k}" fill="${c}"/><text x="${lx}" y="${ly}" font-size="${12 * k}" class="rk-num">${n}</text>`;
-  const ltext = m.label ? (m.label.length > 60 ? m.label.slice(0, 58) + '…' : m.label) : '';
+  let ltext = m.label ? (m.label.length > 60 ? m.label.slice(0, 58) + '…' : m.label) : '';
   const rep = n ? replyFor(m, n) : '';
-  const rtext = rep ? '↳ ' + (rep.length > 70 ? rep.slice(0, 68) + '…' : rep) : '';
+  let rtext = rep ? '↳ ' + (rep.length > 70 ? rep.slice(0, 68) + '…' : rep) : '';
   // Labels stay on the picture: they go left of the mark near the right edge, and below the top edge.
   const wide = Math.max(ltext.length * 14, rtext.length * 12) * 0.56 * k;
-  const left = ltext || rtext ? lx + 16 * k + wide > W && lx - 16 * k - wide >= 0 : false;
+  const roomR = W - lx - 16 * k, roomL = lx - 16 * k;
+  const left = wide > roomR && roomL > roomR;
+  const room = left ? roomL : roomR, fit = (t, size) => { const n = Math.max(8, Math.floor(room / (size * 0.56 * k))); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  if (wide > room) { ltext = fit(ltext, 14); rtext = fit(rtext, 12); }
   const tx = left ? lx - 16 * k : lx + 16 * k, anchor = left ? ' text-anchor="end"' : '';
   ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k);
   const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(ltext)}</text>` : '';

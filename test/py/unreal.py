@@ -104,6 +104,7 @@ class SystemLibrary:
 
 class AppMsgType:
     YES_NO = "YES_NO"
+    OK = "OK"
 
 
 class AppReturnType:

@@ -1,0 +1,60 @@
+# BetterArtifacts Review Bridge for Unreal Engine
+
+An editor plugin for [BetterArtifacts](https://github.com/Youtouch/BetterArtifacts) review pages. A review page
+shows how a thing looks today next to three proposals (colors, sizes, timings, effects), live and side by side. The
+developer tweaks, draws, picks one and sends the feedback. This plugin writes that pick back into your assets, as
+one undo step, and answers a review agent's requests while the editor runs.
+
+Unreal Engine 5. Editor only: nothing in it ships in your game. No server, no account, nothing leaves your computer.
+It needs the **Python Editor Script Plugin** (Unreal turns it on with this plugin).
+
+## Install
+
+- **From Fab:** add it to your library, then install it to your engine from the Epic Games Launcher.
+- **By hand:** copy this folder to `<your project>/Plugins/BetterArtifacts` and open the project. Unreal builds the
+  plugin when the project opens; a Blueprint-only project needs a C++ compiler for that (Visual Studio on Windows,
+  Xcode on Mac).
+
+Then check it is on: **Edit > Plugins**, search "BetterArtifacts".
+
+## Use it from the menu
+
+**Tools > Review Kit**
+
+- **Apply Feedback From Clipboard** writes the option picked on a review page into your assets. On the page, press
+  Send (it copies the feedback), then pick this. It lists the values and asks first.
+- **Apply Feedback From File...** does the same from the feedback file a page saved.
+- **Start Review Inbox** makes `ReviewKit/inbox` in the project, so a review agent can talk to the editor.
+- **Open the Guide** opens the Unreal guide in your web browser.
+
+The apply is one transaction (one **Ctrl+Z**) and saves the assets it changed. Values are converted to each
+property's type: float, int, bool, enum, LinearColor from an sRGB hex, Color, Name, Text. Anything it could not
+set is listed in the dialog and the Output Log.
+
+## Use it from an agent
+
+When the editor opens, the plugin starts the review inbox. It answers JSON commands an agent writes to
+`<project>/ReviewKit/inbox/<name>.json` in `ReviewKit/outbox/<name>.json`, once that folder exists (it never makes
+the folder by itself):
+
+| Command | What it does |
+|---|---|
+| `{"cmd":"ping"}` | Answers with the engine version. |
+| `{"cmd":"export","target":"/Game/FX/DA_Campfire","fields":{"Flame.Rate":[0,400]}}` | Review tokens for the named properties of an asset. |
+| `{"cmd":"capture","options":{...}}` | A high resolution shot of the viewport per option, with that option's values; the values are put back after. |
+| `{"cmd":"apply","feedback":{...}}` or `{"cmd":"apply","file":"..."}` | Writes the pick, after the developer's yes in the editor. |
+
+From Python: `import review_kit_bridge as rk`, then `rk.apply_feedback(...)`, `rk.export_tokens(...)`,
+`rk.capture_variants(...)`. The full guide for agents is
+[QUICKSTART-UNREAL.md](https://github.com/Youtouch/BetterArtifacts/blob/main/docs/QUICKSTART-UNREAL.md).
+
+## What is inside
+
+- `Source/BetterArtifactsEditor`: the editor module (C++) that adds the Tools menu.
+- `Content/Python/review_kit_bridge.py`: the bridge itself, the same file the repository's guides use.
+- `Content/Python/init_unreal.py`: starts the inbox when the editor opens.
+
+## License
+
+Apache License 2.0. Copyright the BetterArtifacts authors. See `LICENSE.txt` and `NOTICE.txt`.
+Issues: https://github.com/Youtouch/BetterArtifacts/issues

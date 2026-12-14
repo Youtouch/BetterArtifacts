@@ -1,8 +1,8 @@
 # Changes
 
 All notable changes to BetterArtifacts. Versions follow [Semantic Versioning](https://semver.org/): the version
-is the kit's (`kit/review-kit.js`), and `package.json` and the Unity package follow it. Before 1.0.0, a minor
-version can change how pages look and behave; the files that go between agent and page are versioned on their
+is the kit's (`kit/review-kit.js`), and `package.json`, the Unity package, the Godot add-on and the Unreal plugin
+follow it. Before 1.0.0, a minor version can change how pages look and behave; the files that go between agent and page are versioned on their
 own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1.x.
 
 ## Unreleased
@@ -13,6 +13,19 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   from the models and animations of Kenney's Starter Kit 3D Platformer (CC0 art), and cutscene-timing is a level
   intro with stills shot in that kit's own level. Credits are in `examples/CREDITS.md` and NOTICE; the scripts that
   make the files are next to each example.
+- A Godot add-on (`engines/godot/addons/betterartifacts`, Godot 4.2+): Project > Tools > Review Kit copies a
+  node's or resource's values as tokens and applies a review's pick from the clipboard or a feedback file, as one
+  undo step per file; while the editor runs it answers the same inbox commands as the Unity and Unreal bridges
+  (ping, export, capture, apply), and capture renders each option of a scene to a picture without changing the
+  scene in the editor. It comes with a demo scene and its review page, and is laid out for the Godot Asset Library
+  (a `godot-addon` branch holds the add-on alone, with its license). `doctor --fix` installs it in a Godot project.
+- An Unreal plugin (`engines/unreal/BetterArtifacts`): a Tools > Review Kit menu (apply from the clipboard or a
+  file, start the inbox, open the guide), the Python bridge in its `Content/Python`, and the inbox started when the
+  editor opens, without making any folder. Laid out for Fab's code plugin rules. `doctor` knows it.
+- The Unreal bridge gains `apply_from_menu()` and `start_inbox(create=False)`.
+- `node tools/version.mjs` keeps the add-on's and the plugin's versions with the kit's; `node tools/engines.mjs`
+  builds the engine packages, and each release now carries `betterartifacts-godot-X.Y.Z.zip` and
+  `betterartifacts-unreal-X.Y.Z-UE5.8.zip`. A new Engines workflow runs the add-on in real Godot editors, headless.
 - Dragging a model no longer scrolls its card, which hid the card's name.
 - In the All options view, dragging a model to turn it no longer opens or picks the option where the drag ends.
 - 3D models stop turning by themselves while you drag or zoom them, and carry on from the same angle three seconds

@@ -37,15 +37,18 @@ Python, [passes it too](readers/python/README.md).
 to build the page from one small JSON file ([docs/REVIEW-JSON.md](docs/REVIEW-JSON.md), the whole format on one page).
 **Web app, or values in JSON config?** [docs/QUICKSTART-WEB.md](docs/QUICKSTART-WEB.md): no engine; the tokens come
 from the config files and `review.mjs apply` writes the pick back.
-**Godot?** [docs/QUICKSTART-GODOT.md](docs/QUICKSTART-GODOT.md): no plugin; values come from `.tscn` and `.tres` files and
-go back the same way.
+**Godot?** [docs/QUICKSTART-GODOT.md](docs/QUICKSTART-GODOT.md): values come from `.tscn` and `.tres` files and go back
+the same way, with no plugin. The optional [Godot add-on](engines/godot/README.md) adds captures, an inbox and a
+Project > Tools > Review Kit menu. Unreal has an [editor plugin](engines/unreal/BetterArtifacts/README.md) with a
+Tools > Review Kit menu.
 
 **Releases.** Each version is a tag with a [GitHub release](https://github.com/Youtouch/BetterArtifacts/releases): the
 kit file, the examples, the schemas, an npm tarball, SHA256 checksums and a build provenance attestation
 ([docs/RELEASING.md](docs/RELEASING.md), changes in [CHANGELOG.md](CHANGELOG.md)). The package carries one command,
 `betterartifacts` (`build`, `check`, `validate`, `conformance`, `doctor` and the rest; `betterartifacts help`); install
 it from a release tarball or with `npm install github:Youtouch/BetterArtifacts#v0.26.1`. Unity can install the bridge
-as a package from a git URL (see the Unity quickstart).
+as a package from a git URL (see the Unity quickstart). Each release also carries the Godot add-on and the Unreal
+plugin as zips.
 
 ## Examples
 

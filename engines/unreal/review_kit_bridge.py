@@ -1,3 +1,4 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """BetterArtifacts review kit: Unreal Engine side (editor Python, Python Editor Script Plugin on).
 
 Moves values between an Unreal project and a review page:
@@ -6,9 +7,13 @@ Moves values between an Unreal project and a review page:
   capture_variants(options, out_dir)  -> applies each option's values, captures, puts the values back
   apply_feedback(feedback)            -> writes the developer's pick (the feedback JSON, its "apply" block, or the digest
                                          text with its APPLY line) into the assets, in one undoable transaction, and saves them
-  start_inbox()                       -> answers JSON commands dropped in <project>/ReviewKit/inbox/<name>.json
+  start_inbox(create=True)            -> answers JSON commands dropped in <project>/ReviewKit/inbox/<name>.json
                                          (ping, export, capture, apply) in ReviewKit/outbox/<name>.json, while the editor runs
   run_command(cmd)                    -> the same commands, called directly
+  apply_from_menu(text)               -> apply_feedback with the editor's yes/no dialog and a result dialog
+
+The BetterArtifacts plugin (engines/unreal/BetterArtifacts) ships this file in Content/Python, adds a Tools > Review Kit
+menu and starts the inbox when the editor opens. Without the plugin, copy this file into Content/Python yourself.
 
 From the editor's Python console:  import review_kit_bridge as rk; rk.start_inbox()
 Editor closed (no inbox, no captures):
@@ -419,14 +424,34 @@ def _tick(_delta=0.0):
         unreal.log(f"Review Kit: {name} -> {(result or {}).get('summary') or (result or {}).get('error') or 'capturing'}")
 
 
-def start_inbox(root=None):
-    """Answers ReviewKit/inbox/<name>.json in ReviewKit/outbox/<name>.json about every half second."""
+def start_inbox(root=None, create=True):
+    """Answers ReviewKit/inbox/<name>.json in ReviewKit/outbox/<name>.json about every half second.
+
+    create=False (what the BetterArtifacts plugin does at editor start) leaves the folder alone: the inbox
+    only answers once an agent or the review tools make ReviewKit/inbox, and costs nothing until then.
+    """
     stop_inbox()
     if root:
         _INBOX["root"] = root
-    os.makedirs(os.path.join(_root(), "ReviewKit", "inbox"), exist_ok=True)
+    inbox = os.path.join(_root(), "ReviewKit", "inbox")
+    if create:
+        os.makedirs(inbox, exist_ok=True)
     _INBOX["handle"] = unreal.register_slate_post_tick_callback(_tick)
-    unreal.log(f"Review Kit: inbox open at {os.path.join(_root(), 'ReviewKit', 'inbox')}")
+    unreal.log(f"Review Kit: inbox {'open' if os.path.isdir(inbox) else 'waiting for the folder'} at {inbox}")
+
+
+def apply_from_menu(feedback):
+    """The plugin's Tools > Review Kit menu: apply pasted or loaded feedback after the developer's yes, and say how it went."""
+    result = _cmd_apply({"feedback": feedback, "confirm": True})
+    text = result.get("summary") or result.get("error")
+    for item in result.get("skipped", []):
+        text += f"\nskipped {item.get('src') or item.get('token')}: {item['why']}"
+    unreal.log(f"Review Kit: {text}")
+    try:
+        unreal.EditorDialog.show_message("Review Kit", text, unreal.AppMsgType.OK)
+    except Exception:  # no dialog: the log has it
+        pass
+    return result
 
 
 def stop_inbox():

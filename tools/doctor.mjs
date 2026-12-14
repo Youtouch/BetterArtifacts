@@ -1,12 +1,15 @@
 // `node tools/review.mjs doctor` : one command that tells an agent what's missing before a review.
 // Run it from the game project's root. Each line starts with ok, fix or note; a fix line says what to run.
-import { existsSync, readFileSync, readdirSync, statSync, mkdirSync, writeFileSync, renameSync, unlinkSync, copyFileSync, appendFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, mkdirSync, writeFileSync, renameSync, unlinkSync, copyFileSync, appendFileSync, cpSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const KIT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const UNITY_PACKAGE = 'io.github.youtouch.betterartifacts'; // engines/unity/package.json
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const GODOT_ADDON = join(KIT, 'engines/godot/addons/betterartifacts'); // the Godot add-on, as the Asset Library ships it
+const UNREAL_PLUGIN = join(KIT, 'engines/unreal/BetterArtifacts'); // the Unreal plugin, as Fab ships it
+const cfgVersion = (file) => { try { return readFileSync(file, 'utf8').match(/^version="([^"]*)"/m)?.[1] ?? null; } catch { return null; } };
 const same = (a, b) => { try { return readFileSync(a, 'utf8').replace(/\r\n/g, '\n') === readFileSync(b, 'utf8').replace(/\r\n/g, '\n'); } catch { return false; } };
 
 /** Which engine the folder holds: unity, unreal, godot or web. */
@@ -58,8 +61,11 @@ const NO_ANSWER = {
     ? 'Unity did not read the command: is the editor open on this project? Ask the developer to click into the Unity window once (it compiles new scripts only with focus), then read the Console for a red compile error naming ReviewKitBridge.cs. In Play mode it waits for Edit mode. Answers only while Unity is in front: Preferences > General > Interaction Mode: No Throttling. Editor closed: use batch mode (quickstart step 6).'
     : 'Unity took the command but wrote no answer yet: read the Unity Console for an error, or wait longer (--timeout)',
   unreal: (unread) => unread
-    ? 'Unreal did not read the command: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  (Python Editor Script Plugin must be on). Editor closed: use the command line (quickstart step 6).'
+    ? 'Unreal did not read the command: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  (Python Editor Script Plugin must be on), or with the BetterArtifacts plugin pick Tools > Review Kit > Start Review Inbox. Editor closed: use the command line (quickstart step 6).'
     : 'Unreal took the command but wrote no answer yet: read the Output Log for a Python error, or wait longer (--timeout)',
+  godot: (unread) => unread
+    ? 'Godot did not read the command: is the editor open on this project, with BetterArtifacts Review Bridge on in Project > Project Settings > Plugins? Read the Output panel for an error. Editor closed: review.mjs new --from and apply work on the files without it.'
+    : 'Godot took the command but wrote no answer yet: read the Output panel for an error, or wait longer (--timeout)',
 };
 export const noAnswer = (engine, unread) => (NO_ANSWER[engine] || NO_ANSWER.unity)(unread);
 
@@ -96,14 +102,38 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
     if (pkg == null && !existsSync(want) && copies.length === 1) note(`bridge found at ${at(copies[0])}`);
   } else if (engine === 'unreal') {
     const repo = join(KIT, 'engines/unreal/review_kit_bridge.py'), have = join(root, 'Content/Python/review_kit_bridge.py');
-    if (fixIt && !same(have, repo)) { const was = existsSync(have); mkdirSync(dirname(have), { recursive: true }); copyFileSync(repo, have); ok(`${was ? 'updated' : 'installed'} Content/Python/review_kit_bridge.py`); }
-    if (!existsSync(have)) fix(`bridge missing: run doctor --fix, or: mkdir -p Content/Python && cp ${kit}/engines/unreal/review_kit_bridge.py Content/Python/`);
-    else { bridge = true; same(have, repo) ? ok('bridge installed and current') : fix(`bridge is an older copy: run doctor --fix, or: cp ${kit}/engines/unreal/review_kit_bridge.py Content/Python/`); }
-    const init = join(root, 'Content/Python/init_unreal.py');
-    existsSync(init) && /start_inbox/.test(readFileSync(init, 'utf8')) ? ok('init_unreal.py starts the inbox')
-      : note('the inbox starts only by hand: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  or add that line to Content/Python/init_unreal.py');
+    const plugins = findAll(join(root, 'Plugins'), 'BetterArtifacts.uplugin');
+    if (plugins.length) {
+      // The plugin ships the bridge in its own Content/Python, adds Tools > Review Kit and starts the inbox itself.
+      const dir = dirname(plugins[0]), theirs = join(dir, 'Content/Python/review_kit_bridge.py');
+      bridge = true;
+      if (fixIt && !same(theirs, repo)) { cpSync(UNREAL_PLUGIN, dir, { recursive: true }); ok(`updated the BetterArtifacts plugin at ${at(dir)} (the editor rebuilds it when it opens)`); }
+      same(theirs, repo) ? ok(`BetterArtifacts plugin at ${at(dir)}, current; it starts the inbox when the editor opens`)
+        : fix(`the BetterArtifacts plugin at ${at(dir)} is an older version: run doctor --fix, or copy ${kit}/engines/unreal/BetterArtifacts over it`);
+      if (plugins.length > 1) fix(`${plugins.length} copies of the BetterArtifacts plugin: keep one, remove ${plugins.slice(1).map((p) => at(dirname(p))).join(', ')}`);
+      if (existsSync(have)) fix('remove Content/Python/review_kit_bridge.py: the plugin ships its own, and with two on the Python path the first one found wins');
+    } else {
+      if (fixIt && !same(have, repo)) { const was = existsSync(have); mkdirSync(dirname(have), { recursive: true }); copyFileSync(repo, have); ok(`${was ? 'updated' : 'installed'} Content/Python/review_kit_bridge.py`); }
+      if (!existsSync(have)) fix(`bridge missing: run doctor --fix, or: mkdir -p Content/Python && cp ${kit}/engines/unreal/review_kit_bridge.py Content/Python/`);
+      else { bridge = true; same(have, repo) ? ok('bridge installed and current') : fix(`bridge is an older copy: run doctor --fix, or: cp ${kit}/engines/unreal/review_kit_bridge.py Content/Python/`); }
+      const init = join(root, 'Content/Python/init_unreal.py');
+      existsSync(init) && /start_inbox/.test(readFileSync(init, 'utf8')) ? ok('init_unreal.py starts the inbox')
+        : note('the inbox starts only by hand: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  or add that line to Content/Python/init_unreal.py');
+      note(`for a Tools > Review Kit menu, copy ${kit}/engines/unreal/BetterArtifacts into Plugins/ instead (it is C++: the project needs a compiler) and remove Content/Python/review_kit_bridge.py`);
+    }
   } else if (engine === 'godot') {
-    ok('Godot needs no plugin: review.mjs reads and writes .tscn/.tres files');
+    // Optional: review.mjs reads and writes .tscn/.tres on its own. The add-on adds captures, the inbox and a menu.
+    const cfg = join(root, 'addons/betterartifacts/plugin.cfg'), want = cfgVersion(join(GODOT_ADDON, 'plugin.cfg'));
+    if (fixIt && cfgVersion(cfg) !== want) { const was = existsSync(cfg); cpSync(GODOT_ADDON, dirname(cfg), { recursive: true }); ok(`${was ? 'updated' : 'installed'} addons/betterartifacts (version ${want})`); }
+    if (!existsSync(cfg)) ok('Godot works without an add-on: review.mjs reads and writes .tscn/.tres files. For captures, the inbox and an editor menu, run doctor --fix (installs addons/betterartifacts)');
+    else {
+      const have = cfgVersion(cfg);
+      have === want ? ok(`add-on addons/betterartifacts installed and current (${have})`) : fix(`add-on addons/betterartifacts is version ${have}, this kit has ${want}: run doctor --fix`);
+      let on = false;
+      try { on = /^enabled=.*res:\/\/addons\/betterartifacts\/plugin\.cfg/m.test(readFileSync(join(root, 'project.godot'), 'utf8')); } catch {}
+      if (on) bridge = true;
+      else fix('turn the add-on on: in Godot, Project > Project Settings > Plugins, tick BetterArtifacts Review Bridge');
+    }
   } else ok('no engine bridge needed: review.mjs reads and writes .json config files');
 
   const gi = join(root, '.gitignore');
@@ -121,7 +151,7 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
     if (ping > 0) {
       const r = await askEditor({ root, cmd: { cmd: 'ping' }, name: 'doctor-ping', timeout: ping, keepAnswer: false });
       const got = r.answer;
-      if (got && got.ok) ok(`editor answered: ${engine === 'unity' ? 'Unity ' + (got.unity || '?') : 'Unreal ' + (got.unreal || '?')}${got.scene ? ', scene ' + got.scene : ''}`);
+      if (got && got.ok) ok(`editor answered: ${engine === 'unity' ? 'Unity ' + (got.unity || '?') : engine === 'godot' ? 'Godot ' + (got.godot || '?') : 'Unreal ' + (got.unreal || '?')}${got.scene ? ', scene ' + got.scene : ''}`);
       else if (got) fix(`editor answered with an error: ${got.error || JSON.stringify(got).slice(0, 200)}`);
       else fix(noAnswer(engine, r.unread));
     } else note('ping skipped');

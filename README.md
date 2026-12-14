@@ -27,7 +27,8 @@ agent: builds the page from a JSON config + templates  ─►  you: compare, twe
 **An open format.** What goes back and forth is the [Review Format 1.0](spec/README.md): three small JSON documents
 (`review.json`, the feedback, the reply) with [JSON Schemas](schemas/) and a version field, so any agent, engine
 plugin or tracker can read and write them without this kit. `node tools/format.mjs validate <file>` checks one, and
-the [conformance suite](conformance/README.md) checks a reader written in any language.
+the [conformance suite](conformance/README.md) checks a reader written in any language. A second reader, in plain
+Python, [passes it too](readers/python/README.md).
 
 ## Get started
 
@@ -206,6 +207,7 @@ tools/mcp.mjs         optional MCP server: reads feedback files for an agent (st
 tools/format.mjs      Review Format: validate files against the schemas, migrate older files
 spec/                 Review Format 1.0 specification (CC BY 4.0)     schemas/   its JSON Schemas
 conformance/          sample documents and a runner that checks any reader of the format
+readers/python/       a second reader of the format in standard-library Python
 engines/              Unity (C# editor script) and Unreal (editor Python) bridges
 skills/               agent skills
 test/                 jsdom tests: npm test (needs jsdom: npm install); test/py: the Unreal bridge against a stand-in

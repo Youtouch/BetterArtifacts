@@ -36,6 +36,9 @@ for the maintainer's approval before they run.
   A kit change needs a test in `test/` and a bump of `VERSION` in the kit, then `node tools/version.mjs` so
   `package.json` and the Unity package follow it.
 - **Examples are documentation.** A new feature comes with an example or a change to one, and a line in the README.
+- **Each example has a picture.** `examples/<name>/preview.webp` is the still on its gallery card: a 1280 × 800
+  screenshot of the page in a browser, scaled to 960 × 600 and saved as WebP (about 30 KB). Take a new one when
+  the page's look changes.
 - Agent-facing instructions live in [AGENTS.md](AGENTS.md) and `skills/`; keep them short and in step with the code.
 
 ## Sign your commits (DCO)

@@ -39,6 +39,12 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
   assert.ok(existsSync(join(out, '.nojekyll')));
   assert.ok(existsSync(join(out, 'examples/team-review/feedback/boss-bar-team-r1-sam.feedback.json')), 'files that go with an example are copied');
   assert.ok(existsSync(join(out, 'examples/dash-clips/clips/a.mp4')), 'clips are copied');
+  // every gallery card shows a still picture of its page, kept next to the example so the gallery needs no server
+  for (const d of examples) {
+    assert.ok(existsSync(join(root, 'examples', d, 'preview.webp')), `${d} has a preview.webp for its gallery card`);
+    assert.ok(existsSync(join(out, 'examples', d, 'preview.webp')), `${d}: the preview is copied`);
+    assert.ok(gallery.includes(`src="examples/${d}/preview.webp"`), `${d}: the gallery card shows its preview`);
+  }
   for (const d of examples) {
     const file = join(out, 'examples', d, 'index.html');
     const html = readFileSync(file, 'utf8');

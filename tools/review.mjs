@@ -774,7 +774,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   // node tools/review.mjs merge <folder | feedback files...> [--out merged.json]
   const args = process.argv.slice(3), oi = args.indexOf('--out'), out = oi >= 0 ? args.splice(oi, 2)[1] : null;
   if (!args.length) { console.error('usage: node tools/review.mjs merge <folder | *.feedback.json ...> [--out merged.json]'); process.exit(2); }
-  const files = args.flatMap((a) => (existsSync(a) && statSync(a).isDirectory() ? readdirSync(a).filter((f) => /\.feedback\.json$/i.test(f)).map((f) => join(a, f)) : [a]));
+  const files = args.flatMap((a) => (existsSync(a) && statSync(a).isDirectory() ? readdirSync(a).filter((f) => /\.feedback\.json$/i.test(f)).sort().map((f) => join(a, f)) : [a]));
   let doc;
   try { doc = mergeFeedback(files.map((f) => { try { return readJson(f); } catch (e) { throw new Error(`${f}: ${e.message}`); } })); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
   const dest = out || join(dirname(resolve(files[0])), `${doc.review}-r${doc.round}.merged.json`);

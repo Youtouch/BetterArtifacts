@@ -35,7 +35,7 @@ export function feedbackDocs(roots, { depth = 6, max = 2000 } = {}) {
     }
   };
   for (const r of roots) walk(resolve(r), 0);
-  return found.sort((a, b) => b.mtime - a.mtime);
+  return found.sort((a, b) => b.mtime - a.mtime || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
 }
 
 const summary = (x, roots) => {
@@ -85,7 +85,7 @@ export function callTool(name, args = {}, roots = [process.cwd()]) {
     const docs = feedbackDocs(roots).filter((x) => x.doc.review === args.review && x.doc.status !== 'merged' && x.doc.reviewer && (args.round == null || +x.doc.round === +args.round));
     if (!docs.length) return fail(`No feedback files with a reviewer name for ${args.review}.`);
     const round = args.round ?? Math.max(...docs.map((x) => +x.doc.round || 1));
-    try { return text(mergeFeedback(docs.filter((x) => +x.doc.round === +round).map((x) => x.doc)).digest); } catch (e) { return fail(e.message); }
+    try { return text(mergeFeedback(docs.filter((x) => +x.doc.round === +round).sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0)).map((x) => x.doc)).digest); } catch (e) { return fail(e.message); }
   }
   if (name === 'review_format') {
     const f = join(here, '..', 'docs', args.doc === 'feedback' ? 'FEEDBACK.md' : 'REVIEW-JSON.md');

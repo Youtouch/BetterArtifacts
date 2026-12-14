@@ -26,7 +26,7 @@ const EXPECT = {
   'unity-hud': { shown: ['move', 'backdrop'], hidden: ['history', 'onion', 'play'] },
   'menu-flow': { shown: ['sound', 'move'], hidden: ['onion'] },
   'jump-feel': { shown: ['sound', 'move', 'onion', 'play'] },
-  'dash-clips': { shown: ['sound', 'onion', 'play'], hidden: ['move', 'backdrop'] },
+  'dash-clips': { shown: ['onion', 'play'], hidden: ['move', 'backdrop', 'sound'] },
   'boss-bar-rounds': { shown: ['move', 'history'], hidden: ['play'] },
 };
 

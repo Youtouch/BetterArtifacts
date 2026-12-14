@@ -27,7 +27,7 @@ The first tagged release. Everything below was built between 2026-12-13 and 2026
   decision log lives in the page (#31); several reviewers side by side, and a merge with votes (#32).
 - Record your play: marks carry the last seconds of input, and Replay runs it on every option (#33).
 - Part links to where each part lives in the game (#36), a printable summary (#37), issue export (#38).
-- Pages show only the controls they can use, fit text in narrow layouts, and pass a layout audit (#44 to #57).
+- Pages show only the controls they can use, fit text in narrow layouts, and pass a layout audit (#44 to #57); every control has a tooltip and the side panel folds on narrow windows (#59, #63).
 
 ### Tools and engines
 - `review.mjs`: a page from one `review.json` (#5), the capture command (#6), next round (#7), wait for Send

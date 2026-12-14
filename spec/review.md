@@ -56,10 +56,15 @@ A token is a value that can change between options and that the person can tweak
 (`{ "type": "color", "label": "Accent", "group": "Colors" }`) or a one-line string:
 
 ```
-[unit|type|choice|choice…] [min..max[/step]] [=default] [@Group] [:Label] [~where/it/lives]
+[unit|type|choice|choice…] [min..max[/step]] [=default] [@Group] [:Label] [~where/it/lives] [?hint]
 ```
 
 - unit: `px` `ms` `s` `deg` `%` `hz` `x` `db`; type: `color` `bool` `text` `image`; `a|b|c` is a choice.
+- Since 1.1, a choice can have a display name after `=`: `flex-start=Left|center|flex-end=Right`. The value
+  before `=` is what options set and what comes back; the name is what the person sees (`_` is a space).
+  In the object form, `options` items can be `{ "value": "flex-start", "label": "Left" }`.
+- Since 1.1, `?hint` ends the string: a sentence the page shows as the token's tooltip (the object form's
+  `hint`). Writers **SHOULD** give every token a hint, so no internal name is all the person sees.
 - `=default` is the value every option gets unless it says otherwise. In text, `_` is a space.
 - `~path` is where the value lives in the game (Unity `Assets/X.asset#field.sub`, Unreal `/Game/Dir/Asset.Field`,
   JSON `src/theme.json#a.b`, Godot `ui/hud.tscn#Node:property`). It comes back in the feedback's `apply`.

@@ -1,5 +1,5 @@
 {
-  "format": "betterartifacts.review/1.0",
+  "format": "betterartifacts.review/1.1",
   "review": "unity-inventory",
   "theme": {"accent": "#e8b64c", "mode": "dark"},
   "title": "Inventory screen",

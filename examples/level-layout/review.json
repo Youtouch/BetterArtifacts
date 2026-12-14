@@ -1,5 +1,5 @@
 {
-  "format": "betterartifacts.review/1.0",
+  "format": "betterartifacts.review/1.1",
   "review": "level-layout",
   "title": "Cave level layout",
   "question": "Which layout should the second cave level use? Each map shows the shortest route from start to exit and the enemies along it; draw where you'd change it.",

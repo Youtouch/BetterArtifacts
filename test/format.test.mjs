@@ -19,7 +19,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
 const jsonFiles = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? jsonFiles(join(dir, n)) : n.endsWith('.json') ? [join(dir, n)] : []));
 
-test('every example file is a valid Review Format 1.0 document and says which one it is', () => {
+test('every example file is a valid Review Format 1.x document and says which one it is', () => {
   const files = jsonFiles(join(root, 'examples'));
   const kinds = {};
   for (const f of files) {
@@ -62,7 +62,8 @@ test('readers accept 1.x, warn on a newer minor, refuse another major', () => {
   assert.deepEqual(formatCheck({ format: 'betterartifacts.feedback/1.0', ...doc }), { kind: 'feedback', version: '1.0', errors: [], warnings: [] });
   const newer = formatCheck({ format: 'betterartifacts.feedback/1.4', ...doc, futureField: true });
   assert.deepEqual(newer.errors, []);
-  assert.match(newer.warnings[0], /newer than 1\.0/);
+  assert.match(newer.warnings[0], /newer than 1\.1/);
+  assert.deepEqual(formatCheck({ format: 'betterartifacts.feedback/1.1', ...doc }).warnings, [], '1.1 is known');
   assert.match(formatCheck({ format: 'betterartifacts.feedback/2.0', ...doc }).errors[0], /reads version 1 only/);
   assert.match(formatCheck({ format: 'feedback-v1', ...doc }).errors[0], /is not betterartifacts/);
   assert.match(formatCheck(doc).warnings[0], /no "format" field/);

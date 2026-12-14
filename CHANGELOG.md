@@ -7,6 +7,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+- Dragging a model no longer scrolls its card, which hid the card's name.
 - In the All options view, dragging a model to turn it no longer opens or picks the option where the drag ends.
 - 3D models stop turning by themselves while you drag or zoom them, and carry on from the same angle three seconds
   after you let go.

@@ -76,6 +76,9 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
       assert.ok(d0.querySelector('[data-k="hover-pitch"]'), 'the tweaks are open');
       assert.ok(!d0.querySelector('[data-k="hover-at"]'), 'no "Plays at" row for sounds that only play on hover or click');
       assert.match(d0.querySelector('input.rk-num-in[data-k="hover-filter"]').getAttribute('style') || '', /width:calc\(5ch/, 'a box for values up to 12000 is wide enough for them');
+      const box = (k) => d0.querySelector(`input.rk-num-in[data-k="${k}"]`).getAttribute('style');
+      assert.equal(box('hover-attack'), box('hover-filter'), 'number boxes in one group share a width so the sliders line up');
+      assert.ok(d0.querySelector('[data-k="hover-volume"]').closest('.rk-row').querySelector('.rk-unit'), 'a row with no unit keeps the unit slot when its group has units');
     }
     dom.window.close();
   }

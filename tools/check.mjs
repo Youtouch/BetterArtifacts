@@ -91,13 +91,16 @@ export function check(html) {
   }
   if (cfg.view != null && !['single', 'side', 'wipe', 'overlay', 'grid'].includes(cfg.view)) errors.push('view must be single, side, wipe, overlay or grid');
   if (cfg.loop != null && cfg.loop !== 'auto' && !(typeof cfg.loop === 'number' && cfg.loop > 0)) errors.push('loop must be a length in seconds, like 2.4, or "auto" (the longest sequence, map walk or music loop)');
-  if (cfg.moments != null) {
-    if (!Array.isArray(cfg.moments)) errors.push('moments must be a list of { "t": seconds, "label": "Contact" }');
-    else for (const m of cfg.moments) {
-      if (typeof m?.t !== 'number' || !m.label) errors.push(`moment ${JSON.stringify(m)} needs a number t and a label`);
-      else if (cfg.loop && m.t > cfg.loop) warns.push(`moment "${m.label}" at ${m.t}s is after the end of the ${cfg.loop}s loop`);
+  const checkMoments = (list, where) => {
+    if (list == null) return;
+    if (!Array.isArray(list)) return errors.push(`${where}moments must be a list of { "t": seconds, "label": "Contact" }`);
+    for (const m of list) {
+      if (typeof m?.t !== 'number' || !m.label) errors.push(`${where}moment ${JSON.stringify(m)} needs a number t and a label`);
+      else if (+cfg.loop && m.t > cfg.loop) warns.push(`${where}moment "${m.label}" at ${m.t}s is after the end of the ${cfg.loop}s loop`);
     }
-  }
+  };
+  checkMoments(cfg.moments, '');
+  for (const o of cfg.options || []) checkMoments(o?.moments, `option "${o?.id}": `);
 
   const opts = cfg.options || [];
   if (opts.length < 2) errors.push('give at least two options (today plus proposals)');

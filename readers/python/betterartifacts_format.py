@@ -19,7 +19,8 @@ import os
 import re
 import sys
 
-FORMAT_VERSION = "1.0"
+FORMAT_VERSION = "1.0"  # what this reader writes
+READS = "1.1"  # the newest minor it knows: options may carry their own moments
 KINDS = ("review", "feedback", "reply")
 SCHEMA_DIR = os.environ.get("BETTERARTIFACTS_SCHEMAS") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "schemas")
 _FORMAT_RE = re.compile(r"betterartifacts\.([a-z]+)/(\d+)\.(\d+)\Z")
@@ -234,8 +235,8 @@ def check(doc):
             version = "%d.%d" % (f[1], f[2])
             if f[1] != 1:
                 return {"kind": kind, "version": version, "errors": ["format version %s: this reader reads version 1 only" % version], "warnings": []}
-            if f[2] > 0:
-                warnings.append("format version %s is newer than %s: fields this reader does not know are ignored" % (version, FORMAT_VERSION))
+            if f[2] > int(READS.split(".")[1]):
+                warnings.append("format version %s is newer than %s: fields this reader does not know are ignored" % (version, READS))
     else:
         warnings.append('no "format" field: read as betterartifacts.%s/%s' % (kind, FORMAT_VERSION))
     errors += ["%s %s" % (p or "(top)", m) for p, m in validator(kind).errors(doc)]

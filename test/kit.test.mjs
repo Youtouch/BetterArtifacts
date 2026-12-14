@@ -654,12 +654,60 @@ test('recorded clips: a video per option in sync with the timeline, the dash val
   const video = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-panels video`);
   for (const id of ['today', 'a', 'b', 'c']) assert.match(video(id).getAttribute('src'), new RegExp(`clips/${id}\\.mp4$`), 'each option plays its own clip');
   assert.ok(!d.querySelector('.rk-media').hidden, 'the timeline shows: play, scrub, frame step, slow motion');
-  assert.equal(d.querySelectorAll('.rk-moments i').length, 2, 'Press and Today ends on the timeline');
+  assert.deepEqual([...d.querySelectorAll('.rk-moments i')].map((i) => i.title), ['Press at 0.5 s', 'Dash ends at 0.66 s'], 'the option in focus shows its own moments');
   assert.match(d.querySelector('.rk-frame[data-opt="a"] .rk-panels').textContent, /180 px in 0\.16 s.*1125 px\/s on average/s);
   w.ReviewKit.state.pick = 'a';
   const fb = w.ReviewKit.feedback();
   assert.equal(JSON.stringify(fb.apply.set.map((x) => x.token).sort()), '["distance","duration","easing"]', 'the clip itself is not written back');
   assert.ok(fb.apply.set.every((x) => x.src.startsWith('Assets/Player/DashSettings.asset#')));
+});
+
+test('clips follow the page clock, each option has its own moments, and the time readout keeps one width', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('dash-clips'), 'review-kit.js');
+  const { w, d, errs } = await load(html, (w) => {
+    fakeMedia(w, []);
+    const P = w.HTMLMediaElement.prototype;
+    Object.defineProperty(P, 'duration', { get: () => 2, configurable: true });
+    Object.defineProperty(P, 'readyState', { get: () => 4, configurable: true });
+    Object.defineProperty(P, 'seeking', { get: () => false, configurable: true });
+    Object.defineProperty(P, 'currentTime', { get() { return this._t || 0; }, set(v) { this._t = v; }, configurable: true });
+    P.play = function () { return Promise.resolve(); }; P.pause = function () {};
+  });
+  assert.deepEqual(errs, []);
+  const vids = () => [...d.querySelectorAll('.rk-panels video')];
+  const time = d.querySelector('.rk-time'), width = time.style.width;
+  assert.match(width, /^\d+ch$/, 'the readout has a fixed width');
+  // a clip that started late is put back on the clock, and a paused clip shows the clock's frame
+  vids()[0].currentTime = 0.1;
+  if (w.ReviewKit.state.playing) d.querySelector('[data-act="play"]').click();
+  d.querySelector('[data-act="step+"]').click();
+  const t = +d.querySelector('.rk-scrub input').value;
+  for (const v of vids()) assert.ok(Math.abs(v.currentTime - t) < 0.01, `clip at ${v.currentTime}, clock at ${t}`);
+  for (const at of [0.1, 0.55, 1.95]) {
+    const sc = d.querySelector('.rk-scrub input'); sc.value = String(at); sc.dispatchEvent(new w.Event('input', { bubbles: true }));
+    assert.equal(time.style.width, width, `same width at ${at} s (${time.textContent})`);
+    for (const v of vids()) assert.ok(Math.abs(v.currentTime - at) < 0.01, `clip follows the scrub to ${at}`);
+  }
+  key(w, '4');
+  assert.deepEqual([...d.querySelectorAll('.rk-moments i')].map((i) => i.title), ['Press at 0.5 s', 'Furthest at 0.63 s', 'Settles at 0.72 s'], 'Overshoot shows its own moments');
+  key(w, '1');
+  assert.deepEqual([...d.querySelectorAll('.rk-moments i')].map((i) => i.title), ['Press at 0.5 s', 'Dash ends at 0.8 s']);
+});
+
+test('dash-clips: the moments match the clips (make-clips.sh draws what review.json says)', () => {
+  const s = spec('dash-clips'), sh = readFileSync(new URL('../examples/dash-clips/make-clips.sh', import.meta.url), 'utf8');
+  const today = s.options[0].tokens || {}, defs = (k) => String(s.tokens[k]).match(/(?:^|\s)=(\S+)/)[1], def = (k) => +defs(k);
+  const lines = [...sh.matchAll(/^clip (\w+) '[^']*' (\d+) ([\d.]+) (\w+)$/gm)];
+  assert.equal(lines.length, s.options.length, 'one clip per option');
+  for (const [, id, dist, dur, ease] of lines) {
+    const o = s.options.find((x) => x.id === id), v = { ...today, ...(o.tokens || {}) };
+    assert.equal(+dist, v.distance ?? def('distance'), `${id}: distance`);
+    assert.equal(+dur, v.duration ?? def('duration'), `${id}: duration`);
+    assert.equal(ease, v.easing ?? defs('easing'), `${id}: easing`);
+    const m = Object.fromEntries(o.moments.map((x) => [x.label, x.t]));
+    assert.equal(m.Press, 0.5, `${id}: the press is at 0.5 s in every clip`);
+    assert.equal(m['Dash ends'] ?? m.Settles, Math.round((0.5 + +dur) * 100) / 100, `${id}: the dash ends at 0.5 + duration`);
+  }
 });
 
 test('a video panel\'s rate names a number token: the clip plays at that speed, and check.mjs catches a wrong name', { skip: !JSDOM && 'jsdom not installed' }, async () => {

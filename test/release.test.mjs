@@ -14,7 +14,9 @@ test('release: the kit version is the npm and Unity package version', async () =
   const { kitVersion } = await import('../tools/version.mjs');
   const v = kitVersion();
   assert.match(v, /^\d+\.\d+\.\d+$/);
-  // Between releases a kit change may bump VERSION before package.json follows; the release workflow refuses that.
+  // A kit change that bumps VERSION runs `node tools/version.mjs` too, so any commit on main can be released.
+  const off = Object.entries((await import('../tools/version.mjs')).versions()).filter(([, x]) => x !== v);
+  assert.deepEqual(off, [], `the kit is ${v}: run node tools/version.mjs to bring package.json and the Unity package along`);
   assert.equal(read('engines/unity/package.json').version, read('package.json').version);
   assert.equal(read('engines/unity/package.json').name, 'io.github.youtouch.betterartifacts');
   assert.throws(() => execFileSync(process.execPath, [join(root, 'tools/version.mjs'), '--check', 'v0.0.1'], { stdio: 'pipe' }));

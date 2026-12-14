@@ -62,6 +62,15 @@ test('kit boots, renders all options and switches views', { skip: !JSDOM && 'jsd
   assert.equal(d.querySelector('.rk-frame').dataset.opt, 'b');
 });
 
+test('nothing hidden shows: every hidden kit element computes to display none', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const hidden = [...d.querySelectorAll('[class*="rk-"][hidden]')];
+  assert.ok(hidden.some((el) => el.classList.contains('rk-menu')), 'the closed menu is hidden');
+  const shown = hidden.filter((el) => w.getComputedStyle(el).display !== 'none').map((el) => el.className);
+  assert.deepEqual(shown, [], 'hidden but still drawn (an empty box on screen)');
+  assert.deepEqual(errs, []);
+});
+
 test('tweaks, marks, notes and ratings end up in the digest and feedback', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load();
   d.querySelector('[data-view="single"]').click();

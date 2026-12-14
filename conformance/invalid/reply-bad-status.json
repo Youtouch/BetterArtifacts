@@ -1,0 +1,16 @@
+{
+ "format": "betterartifacts.reply/1.0",
+ "review": "hud",
+ "round": 1,
+ "message": "Going with Bigger.",
+ "replies": {
+  "a#1": {
+   "status": "maybe",
+   "text": "?"
+  }
+ },
+ "notes": {
+  "a": "Now the default."
+ },
+ "decision": "Bigger text, 28 px."
+}

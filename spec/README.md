@@ -86,7 +86,9 @@ The version is `MAJOR.MINOR`. Each document has its own, but they move together 
 - A **conforming page** reads `review.json` 1.x and writes a valid feedback document with the reference that
   replies use (`<option>#<n>`) for every mark.
 
-Every example in `examples/` is a valid 1.0 document, and the tests check that on every change.
+The [conformance suite](../conformance/README.md) has valid and invalid documents with the expected result, and
+a runner that checks any reader, in any language. A reader that passes it can say it reads Review Format 1.0.
+Every example in `examples/` is also a valid 1.0 document, checked on every change.
 
 ## Pages
 

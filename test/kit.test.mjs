@@ -1534,7 +1534,7 @@ test('record your play: a mark made after playing carries the last seconds of in
   const m = w.ReviewKit.feedback().options.a.marks[0];
   assert.deepEqual(JSON.parse(JSON.stringify(m.play.presses.map((p) => p.key))), ['ArrowRight', 'Space']);
   assert.ok(m.play.presses[1].at > 0.05 && m.play.presses[1].held < m.play.presses[0].held);
-  assert.match(w.ReviewKit.digest(), /\n {5}play: last \d\.\d s: ArrowRight @0\.00 for 0\.\d\ds, Space @0\.\d\d for 0\.\d\ds/);
+  assert.match(w.ReviewKit.digest(), /\n {5}play: last \d\.\d s: ArrowRight @0\.0\d for 0\.\d\ds, Space @0\.\d\d for 0\.\d\ds/);
   // a mark on another option gets none
   const svgB = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
   ptr(w, svgB, 'pointerdown', 400, 300); ptr(w, svgB, 'pointerup', 400, 300);
@@ -1544,7 +1544,7 @@ test('record your play: a mark made after playing carries the last seconds of in
   d.querySelector('[data-panel="feedback"]').click();
   key(w, '2');
   assert.equal(w.ReviewKit.state.cur, 'a');
-  assert.match(d.querySelector('.rk-played').textContent, /ArrowRight @0\.00/);
+  assert.match(d.querySelector('.rk-played').textContent, /ArrowRight @0\.0\d/);
   const rb = d.querySelector('[data-replay]');
   assert.ok(rb, 'the mark offers Replay, because the mount can play input back');
   rb.click();

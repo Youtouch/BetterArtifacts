@@ -27,12 +27,11 @@ Full reference: `skills/game-review-page/references/format.md`.
 **Top:** `review` (id, same every round; names the feedback), `round`, `title`, `question` (what the developer
 answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds, or `"auto"`; turns on the timeline),
 `columns` (panel grid), `stage` (game pixels; scaled to fit), `theme` (the page in the game's look:
-`{"accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif"}`), `blind` (`true`: names and order hidden until the pick; for feel and sound). `sweep` (`"height 10 14 18"`: an option per value, only that token changed).
+`{"accent": "#e8b64c", "mode": "dark", "stage": "#000"}`), `blind` (`true`: names and order hidden until the pick). `sweep` (`"height 10 14 18"`: an option per value, only that token changed).
 
-**Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?hint`
+**Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?tooltip`
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.
-- a choice can carry a display name: `flex-start=Left|center|flex-end=Right` (the value is kept, the name is shown).
-- `?hint` is the tooltip for that setting; give every setting one so no internal key shows.
+- `start=Left|center` names a choice. Give every token a `?tooltip`.
 - `~path` comes back with the pick: Unity `Assets/X.asset#field.sub`, Unreal `/Game/Dir/Asset.Field.Sub`.
 - A block name expands to a whole set (`fire-rate`, `fire-color`…): `particles` `motion` `sfx` `music`.
 
@@ -54,7 +53,7 @@ Close each note in `reply.r1.json`: `done:`, `won't do:` or a question.
 
 ## Feedback, as you get it back
 
-Read `digest` only; open the JSON's `options`, `marks` and `apply` when the digest isn't enough.
+Read `digest`; open `options`, `marks` and `apply` only when it isn't enough.
 
 ```
 REVIEW inventory r1: Inventory screen

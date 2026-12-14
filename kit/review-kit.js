@@ -478,7 +478,7 @@ const BLOCKS = {
   sfx(el, tokens, ctx) {
     let t = tokens, raf = 0, prev = ctx.time();
     const name = el.dataset.label || hum(el.dataset.use || 'sound');
-    el.innerHTML = `<button class="rk-sfx" data-control="play" type="button"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path/></svg><b></b><small></small></button>`;
+    el.innerHTML = `<button class="rk-sfx" data-control="play" type="button" title="Play this sound"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path/></svg><b></b><small></small></button>`;
     const btn = el.querySelector('button'), path = el.querySelector('path');
     const draw = () => {
       const T = blockTok(el, t), atk = +T('attack') / 1000, dec = +T('decay') / 1000, tot = atk + dec || 1;
@@ -767,7 +767,7 @@ const BLOCKS = {
   music(el, tokens, ctx) {
     let t = tokens, raf = 0, prevStep = -1, song = null;
     const name = el.dataset.label || hum(el.dataset.use || 'music');
-    el.innerHTML = `<div class="rk-music"><button type="button" class="rk-music-head" data-control="play"><b>${esc(name)}</b><small></small></button><div class="rk-music-grid"></div></div>`;
+    el.innerHTML = `<div class="rk-music"><button type="button" class="rk-music-head" data-control="play" title="Play or stop this music"><b>${esc(name)}</b><small></small></button><div class="rk-music-grid"></div></div>`;
     const small = $('small', el), grid = $('.rk-music-grid', el);
     const build = () => {
       song = musicSong(blockTok(el, t));
@@ -1164,7 +1164,7 @@ function showAudit() {
   for (const f of list) f.el.style.outline = '2px solid #e5534b';
   let box = $('.rk-audit', els.root);
   if (!box) { box = document.createElement('div'); box.className = 'rk-audit'; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Layout audit'); els.root.append(box); }
-  box.innerHTML = `<b>Layout audit: ${list.length ? list.length + ' problem' + (list.length > 1 ? 's' : '') : 'nothing found'}</b> <button class="rk-x" aria-label="Close">×</button>`
+  box.innerHTML = `<b>Layout audit: ${list.length ? list.length + ' problem' + (list.length > 1 ? 's' : '') : 'nothing found'}</b> <button class="rk-x" aria-label="Close" title="Close">×</button>`
     + (list.length ? `<ol>${list.map((f) => `<li>${esc(f.kind)} · ${esc(f.where)} · “${esc(f.text)}”${f.detail ? ' · ' + esc(f.detail) : ''}</li>`).join('')}</ol>` : '');
   $('.rk-x', box).onclick = () => box.remove();
   return list;
@@ -1330,7 +1330,7 @@ function buildShell() {
     </div>
     <label class="rk-cmp" title="Compare with"><span>vs</span><select aria-label="Compare with"></select></label>
     <button class="rk-icon rk-helpb" data-act="help" title="Tools, gestures and shortcuts (?)" aria-label="Help">?</button>
-    <button class="rk-btn rk-primary rk-send" data-act="send">${ico('send')}<span class="rk-long">Send to agent</span><span class="rk-short">Send</span></button>
+    <button class="rk-btn rk-primary rk-send" data-act="send" title="Send your pick, stars, notes and marks to the agent">${ico('send')}<span class="rk-long">Send to agent</span><span class="rk-short">Send</span></button>
   </claude-header>
   <div class="rk-body">
     <div class="rk-tools" role="toolbar" aria-label="Tools">
@@ -1356,7 +1356,7 @@ function buildShell() {
           <button data-act="restart" title="Restart everything together (R)" aria-label="Restart">${ico('restart')}</button>
         </div>
         <button class="rk-icon" data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button>
-        <div class="rk-scrub"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop"><div class="rk-moments"></div></div>
+        <div class="rk-scrub"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
         <button class="rk-icon" data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button>
         <output class="rk-time">0.00 s</output>
         <div class="rk-seg">
@@ -1367,9 +1367,9 @@ function buildShell() {
       </div>
     </main>
     <aside class="rk-panel">
-      <button class="rk-grip" data-act="sheet" aria-label="Show or hide the panel"><i></i></button>
+      <button class="rk-grip" data-act="sheet" aria-label="Show or hide the panel" title="Show or hide the panel"><i></i></button>
       <div class="rk-seg rk-ptabs" role="tablist">
-        <button data-panel="tweak">Tweak</button><button data-panel="feedback">Feedback<span class="rk-count"></span></button><button data-panel="history" hidden>History</button>
+        <button data-panel="tweak" title="Change the values of the option you see">Tweak</button><button data-panel="feedback" title="Pick an option, rate them and write notes">Feedback<span class="rk-count"></span></button><button data-panel="history" title="Earlier rounds and what came of each note" hidden>History</button>
       </div>
       <div class="rk-pbody"></div>
     </aside>
@@ -1397,6 +1397,17 @@ function buildShell() {
     jsonfile: $('.rk-jsonfile', root),
   });
   els.jsonfile.addEventListener('change', () => { openFiles([...els.jsonfile.files]); els.jsonfile.value = ''; });
+  // Every control explains itself on hover: a control with no tooltip of its own, or from its row, takes its
+  // spoken name or its placeholder, so nothing a reviewer can press or type in is left without one.
+  const tipAll = () => {
+    for (const c of $$('button, select, input:not([type=hidden]), textarea, summary, [role=button], [role=tab]', root)) {
+      if (c.closest('[title]')) continue;
+      const t = c.getAttribute('aria-label') || c.getAttribute('placeholder') || (c.tagName === 'BUTTON' || c.tagName === 'SUMMARY' ? c.textContent.trim() : '');
+      if (t) c.title = t;
+    }
+  };
+  if (typeof MutationObserver === 'function') { let q = false; new MutationObserver(() => { if (!q) { q = true; queueMicrotask(() => { q = false; tipAll(); }); } }).observe(root, { childList: true, subtree: true }); }
+  tipAll();
   // Drop feedback or reply files anywhere on the page to open them.
   root.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
   root.addEventListener('drop', (e) => {
@@ -1550,7 +1561,7 @@ function renderStages() {
       top.classList.add('rk-over');
       vp.append(top);
       if (S.view === 'overlay') {
-        vp.insertAdjacentHTML('beforeend', `<div class="rk-olay"><span>${esc(under.label)}</span><input type="range" min="0" max="100" value="${Math.round(S.blend * 100)}" data-blend aria-label="How much of ${esc(o.label)} shows over ${esc(under.label)}"><span>${esc(o.label)}</span><button class="rk-chip" data-diff aria-pressed="${S.diff}" title="Black where both are the same: only the differences light up">Differences</button></div>`);
+        vp.insertAdjacentHTML('beforeend', `<div class="rk-olay"><span>${esc(under.label)}</span><input type="range" min="0" max="100" value="${Math.round(S.blend * 100)}" data-blend aria-label="How much of ${esc(o.label)} shows over ${esc(under.label)}" title="How much of ${esc(o.label)} shows over ${esc(under.label)}"><span>${esc(o.label)}</span><button class="rk-chip" data-diff aria-pressed="${S.diff}" title="Black where both are the same: only the differences light up">Differences</button></div>`);
         bindOverlay(vp);
       } else {
         vp.insertAdjacentHTML('beforeend', `<div class="rk-wipe" role="slider" aria-label="Wipe position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(S.wipe * 100)}" tabindex="0"><i></i></div><span class="rk-wtag rk-wl">${esc(under.label)}</span><span class="rk-wtag rk-wr">${esc(o.label)}</span>`);
@@ -1681,7 +1692,7 @@ function renderScreens() {
   if (!els.screens) return;
   els.screens.hidden = S.screens.length < 2;
   els.main?.classList.toggle('rk-with-screens', !els.screens.hidden); // the screen picker gets its own row above the stages
-  els.screens.innerHTML = `<span>Screen</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join('');
+  els.screens.innerHTML = `<span>Screen</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" title="Show the ${esc(humanize(n).toLowerCase())} screen" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join('');
 }
 
 function mediaEl(m, measuring) {
@@ -2562,7 +2573,7 @@ function toggleHelp(force) {
   const show = force ?? els.help.hidden;
   if (show) {
     const touch = coarse();
-    els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close">×</button></header>
+    els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close" title="Close">×</button></header>
       <ol class="rk-steps">
         <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and grid views are at the top.' : 'Side by side, wipe, overlay and grid views are at the top. Overlay shows one through the other, or only what differs.'}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
         <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, and you can take a whole group from another option or make your own version.</li>
@@ -2591,7 +2602,7 @@ function news() {
   els.coach.innerHTML = `<p><b>Round ${esc(cfg.round)}: here's what changed since your feedback.</b></p>`
     + (items.length ? `<ul class="rk-changes">${items.slice(0, 6).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '')
     + (changedOpts.length ? `<p class="rk-hint">Marked on the tabs: ${changedOpts.map((o) => `${esc(o.label)} (${o.isNew ? 'new' : 'changed'})`).join(', ')}. The Tweak panel lists each one's changes${changedOpts.some((o) => o.was) ? `, and you can hold to see round ${prevRound()}` : ''}.</p>` : '')
-    + `<div class="rk-btns"><button class="rk-btn rk-primary" data-act="news-ok">Got it</button></div>`;
+    + `<div class="rk-btns"><button class="rk-btn rk-primary" data-act="news-ok" title="Close this">Got it</button></div>`;
   els.coach.dataset.news = nk;
   els.coach.hidden = false;
   return true;
@@ -2599,14 +2610,14 @@ function news() {
 function coach() {
   if (blinded() && !tryLS(() => localStorage.getItem(KEY + ':blind-ok'))) {
     els.coach.innerHTML = `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one ships today. Pick one in Feedback and the names show.</p>
-    <div class="rk-btns"><button class="rk-btn" data-act="help">All tools and gestures</button><button class="rk-btn rk-primary" data-act="blind-ok">Got it</button></div>`;
+    <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="blind-ok" title="Close this and start">Got it</button></div>`;
     els.coach.hidden = false;
     return;
   }
   if (tryLS(() => localStorage.getItem('rk:coach:1'))) return news();
   const touch = coarse();
   els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, open Tweak to try values, pick a color and a tool to point at things, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with the tools on the left, then Send.'}</p>
-    <div class="rk-btns"><button class="rk-btn" data-act="help">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok">Got it</button></div>`;
+    <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></div>`;
   els.coach.hidden = false;
 }
 
@@ -2637,7 +2648,7 @@ function tweakPanel(o) {
     const others = S.opts.filter((x) => x.id !== o.id);
     html += `<div class="rk-sec"><h4>${esc(g)}</h4>`;
     for (const [k, d] of list) html += tokenRow(o, k, d);
-    if (others.length) html += `<div class="rk-borrow"><span>Use ${esc(g.toLowerCase())} from</span>${others.map((x) => `<button class="rk-chip" data-borrow="${esc(x.id)}" data-group="${esc(g)}">${esc(x.label)}</button>`).join('')}</div>`;
+    if (others.length) html += `<div class="rk-borrow"><span>Use ${esc(g.toLowerCase())} from</span>${others.map((x) => `<button class="rk-chip" data-borrow="${esc(x.id)}" data-group="${esc(g)}" title="Copy the ${esc(g.toLowerCase())} values from ${esc(x.label)} into this option">${esc(x.label)}</button>`).join('')}</div>`;
     html += `</div>`;
   }
   const parts = need.move ? templateParts(o) : [];
@@ -2650,13 +2661,13 @@ function tweakPanel(o) {
       const selSrc = parts.find((p) => p.name === sel)?.src;
       html += `<p class="rk-selname">${esc(parts.find((p) => p.name === sel)?.label || sel)} <small class="rk-hint">click again to select its group</small></p>${selSrc ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(selSrc)}</code></p>` : ''}
       <div class="rk-nudge" role="group" aria-label="Nudge">
-        <button class="rk-icon" data-nudge="0,-1" aria-label="Up">↑</button>
-        <button class="rk-icon" data-nudge="-1,0" aria-label="Left">←</button>
-        <button class="rk-icon rk-nstep" data-act="nstep" title="Step size">${S.nstep}px</button>
-        <button class="rk-icon" data-nudge="1,0" aria-label="Right">→</button>
-        <button class="rk-icon" data-nudge="0,1" aria-label="Down">↓</button>
-        <button class="rk-icon" data-nscale="-1" aria-label="Smaller">−</button>
-        <button class="rk-icon" data-nscale="1" aria-label="Bigger">+</button>
+        <button class="rk-icon" data-nudge="0,-1" aria-label="Up" title="Move the part up by one step">↑</button>
+        <button class="rk-icon" data-nudge="-1,0" aria-label="Left" title="Move the part left by one step">←</button>
+        <button class="rk-icon rk-nstep" data-act="nstep" title="Step size: click to change how far one move goes">${S.nstep}px</button>
+        <button class="rk-icon" data-nudge="1,0" aria-label="Right" title="Move the part right by one step">→</button>
+        <button class="rk-icon" data-nudge="0,1" aria-label="Down" title="Move the part down by one step">↓</button>
+        <button class="rk-icon" data-nscale="-1" aria-label="Smaller" title="Make the part smaller">−</button>
+        <button class="rk-icon" data-nscale="1" aria-label="Bigger" title="Make the part bigger">+</button>
       </div>
       <label class="rk-row"><span>Left / right</span><input type="number" data-lay="dx" value="${L.dx || 0}" step="1"></label>
       <label class="rk-row"><span>Up / down</span><input type="number" data-lay="dy" value="${L.dy || 0}" step="1"></label>
@@ -2668,9 +2679,9 @@ function tweakPanel(o) {
     html += `</div>`;
   }
   html += `<div class="rk-sec"><h4>Versions</h4><div class="rk-btns">
-    <button class="rk-btn" data-act="dup">${ico('plus')}Make my version</button>
-    ${isEdited(o) ? `<button class="rk-btn" data-act="reset-opt">Reset ${esc(o.label)}</button>` : ''}
-    ${o.mine ? `<button class="rk-btn rk-danger" data-act="del-opt">Delete</button>` : ''}</div>
+    <button class="rk-btn" data-act="dup" title="Copy this option so you can change it and send it as your own">${ico('plus')}Make my version</button>
+    ${isEdited(o) ? `<button class="rk-btn" data-act="reset-opt" title="Undo your changes to this option">Reset ${esc(o.label)}</button>` : ''}
+    ${o.mine ? `<button class="rk-btn rk-danger" data-act="del-opt" title="Delete your version">Delete</button>` : ''}</div>
     <p class="rk-hint">Your version starts as a copy of ${esc(o.label)} with your tweaks, so you can compare it against the others.</p></div>`;
   if (caps.sample) html += `<div class="rk-sec"><h4>Ask Claude for a variant</h4><form class="rk-ask" data-form="ask"><input placeholder="Warmer, higher contrast, less clutter…" maxlength="300" data-ask><button class="rk-btn">${ico('spark')}Make it</button></form><p class="rk-hint">Starts from ${esc(o.label)} and only changes the values above.</p></div>`;
   return html;
@@ -2727,28 +2738,28 @@ const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 255);
 
 function feedbackPanel(o) {
-  const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
+  const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" title="${n} of 5: how close it is" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
   let html = `<div class="rk-sec"><h4>Which way should we go?</h4><ul class="rk-rate">`;
-  for (const x of S.opts) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
-  html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.${blinded() ? ' Names are hidden until you pick.' : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal">Show the names</button>' : ''}</div>`;
+  for (const x of S.opts) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
+  html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.${blinded() ? ' Names are hidden until you pick.' : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
   html += othersSection(o);
   html += newsSection();
   html += lastRoundSection();
   if (!blinded() && agentMsg.notes[o.id]) html += `<div class="rk-sec"><p class="rk-reply rk-onote">${ico('reply')}<span><b>Your agent on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p></div>`;
-  html += `<div class="rk-sec"><h4>Notes on ${esc(o.label)}</h4><div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" placeholder="What works, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
+  html += `<div class="rk-sec"><h4>Notes on ${esc(o.label)}</h4><div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>`;
   html += ms.length
     ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}<span>${esc(playLine(m.play, 4))}</span></p>` : ''}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
-  html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div></div>`;
+  html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div></div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>
-    <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy">${ico('copy')}Copy feedback</button></div>
+    <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks to the agent">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy" title="Copy the feedback as text to paste anywhere">${ico('copy')}Copy feedback</button></div>
     <div class="rk-btns"><button class="rk-btn" data-act="save-file" title="Download your feedback as a file">${ico('save')}Save file</button><button class="rk-btn" data-act="open-file" title="Open a feedback file or your agent's reply (or drop it on the page)">${ico('open')}Open file</button></div>
     <div class="rk-btns"><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print summary</button><button class="rk-btn" data-act="save-summary" title="Download the same summary as a page to share">${ico('save')}Summary page</button></div>
     <p class="rk-hint">${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in your chat and saves the same feedback as a file.'} Open takes your saved file, a colleague's, or your agent's reply.</p>
-    <details><summary>Preview what the agent gets</summary><pre class="rk-digest"></pre></details></div>`;
+    <details><summary title="See the text that will be sent">Preview what the agent gets</summary><pre class="rk-digest"></pre></details></div>`;
   queueMicrotask(() => {
     const det = $('.rk-out details', els.pbody);
     if (!det) return;
@@ -2785,15 +2796,15 @@ function lastRoundSection() {
   const closed = items.length - n('open'), agreed = items.filter((x) => S.verdicts[x.key]?.ok === true).length;
   let h = `<div class="rk-sec rk-last"><h4>Your notes from round ${esc(r)}</h4>
     <p class="rk-hint">Your agent closed ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}. ${agreed ? `You agreed with ${agreed}.` : 'Say whether each one is settled.'}</p>
-    <label class="rk-row rk-showlast"><span>Show them on the picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label><ol class="rk-lastlist">`;
+    <label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>Show them on the picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label><ol class="rk-lastlist">`;
   for (const x of items) {
     const st = lastStatus(x), [word, c, g] = STATUS[st], v = S.verdicts[x.key] || {};
     const ask = st === 'question' || v.ok === false;
     h += `<li data-st="${st}"><i class="rk-st" style="--c:${c}" title="${esc(word)}">${g}</i><div>
       <p><b>${esc(x.label || x.option || '')}</b> ${esc(x.what || '')}${x.said ? ` “${esc(x.said)}”` : ''}</p>
       ${x.reply ? `<p class="rk-reply">${ico('reply')}<span><b>${esc(word)}:</b> ${esc(x.reply)}</span></p>` : `<p class="rk-hint">${esc(word)}</p>`}
-      <div class="rk-verdict"><button class="rk-chip" data-verdict="${esc(x.key)}" data-v="ok" aria-pressed="${v.ok === true}">Agreed</button><button class="rk-chip" data-verdict="${esc(x.key)}" data-v="no" aria-pressed="${v.ok === false}">Not yet</button></div>
-      ${ask ? `<input data-vtext="${esc(x.key)}" value="${esc(v.text || '')}" maxlength="300" placeholder="${st === 'question' && v.ok !== false ? 'Your answer' : 'What is still not right?'}">` : ''}
+      <div class="rk-verdict"><button class="rk-chip" data-verdict="${esc(x.key)}" data-v="ok" aria-pressed="${v.ok === true}" title="This change is done right">Agreed</button><button class="rk-chip" data-verdict="${esc(x.key)}" data-v="no" aria-pressed="${v.ok === false}" title="Still not right, say what is missing">Not yet</button></div>
+      ${ask ? `<input data-vtext="${esc(x.key)}" value="${esc(v.text || '')}" maxlength="300" title="${st === 'question' && v.ok !== false ? 'Your answer' : 'What is still not right?'}" placeholder="${st === 'question' && v.ok !== false ? 'Your answer' : 'What is still not right?'}">` : ''}
     </div></li>`;
   }
   return h + `</ol></div>`;
@@ -3191,7 +3202,7 @@ function showBanner(m) {
   els.banner.textContent = '';
   const b = document.createElement('b'); b.textContent = 'From your agent: ';
   const sp = document.createElement('span'); sp.textContent = String(m.message);
-  const x = document.createElement('button'); x.textContent = '×'; x.className = 'rk-x'; x.setAttribute('aria-label', 'Hide');
+  const x = document.createElement('button'); x.textContent = '×'; x.className = 'rk-x'; x.setAttribute('aria-label', 'Hide'); x.title = 'Hide';
   x.onclick = () => { els.banner.hidden = true; };
   els.banner.append(b, sp, x);
 }
@@ -3425,10 +3436,10 @@ function othersSection(o) {
   let h = `<div class="rk-sec rk-others"><h4>Other reviewers (${others.length})</h4>`;
   const v = votes();
   if (v.length) h += `<ul class="rk-votes">${v.map((x) => `<li><b>${esc(x.label)}</b><span>${x.by.length ? `${x.by.length} pick${x.by.length > 1 ? 's' : ''} (${esc(x.by.join(', '))})` : 'no picks'}${x.stars ? ` · ★ ${x.stars}` : ''}</span></li>`).join('')}</ul>`;
-  h += `<label class="rk-row rk-showlast"><span>Show their marks</span><input type="checkbox" data-showothers ${S.showOthers ? 'checked' : ''}></label><ul class="rk-olist">`;
+  h += `<label class="rk-row rk-showlast" title="Show the other reviewers' marks on the picture"><span>Show their marks</span><input type="checkbox" data-showothers ${S.showOthers ? 'checked' : ''}></label><ul class="rk-olist">`;
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
-    h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b><span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off">×</button></div>`;
+    h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b><span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
     if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.label ? ` ${esc(m.label)}` : ''}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;

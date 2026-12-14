@@ -105,6 +105,17 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
       assert.ok(row.title && row.title !== k && !/^[a-z0-9-]+$/.test(row.title), `${d}: ${k} has a hint`);
     }
     for (const o of d0.querySelectorAll('.rk-pbody .rk-tok select option')) assert.ok(!/^[a-z]{2,}([-_][a-z]{2,})*$/.test(o.textContent), `${d}: choice ${o.value} reads as words, not "${o.textContent}"`);
+    // Everything a reviewer can press or type in has a tooltip, in every panel.
+    for (const p of ['tweak', 'feedback', 'history', 'tweak']) {
+      const tab = d0.querySelector(`[data-panel="${p}"]`);
+      if (!tab || tab.hidden) continue;
+      tab.click();
+      await new Promise((r) => setTimeout(r, 10));
+      for (const c of d0.querySelectorAll('.rk button, .rk select, .rk input:not([type=hidden]), .rk textarea, .rk summary')) {
+        if (c.hidden || c.closest('[hidden]')) continue;
+        assert.ok(c.closest('[title]')?.title, `${d}: ${c.outerHTML.slice(0, 90)} has a tooltip`);
+      }
+    }
     dom.window.close();
   }
 });

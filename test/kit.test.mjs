@@ -1816,3 +1816,34 @@ test('notes of marks close together do not print over each other or over a pin',
   }
   assert.ok(notes >= 4, 'the colleagues\' notes are on the pictures');
 });
+
+test('3D model panel: the models stop turning while you drag or zoom, and carry on from there a few seconds after', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const src = new URL('../examples/chest-model/review.json', import.meta.url).pathname;
+  const html = specToHtml(withModels(spec('chest-model'), src), 'review-kit.js');
+  let shift = 0; // moves the page's clock forward without waiting
+  const { w, d, errs } = await load(html, (win) => { const now = win.performance.now.bind(win.performance); win.performance.now = () => now() + shift; });
+  assert.deepEqual(errs, []);
+  const spin = () => JSON.parse(JSON.stringify(w.ReviewKit.modelSpin()));
+  const cv = d.querySelector('.rk-frame canvas');
+  const ev = (type, init = {}) => cv.dispatchEvent(new w.MouseEvent(type, { bubbles: true, clientX: 10, clientY: 10, ...init }));
+  const a = spin();
+  shift += 500;
+  assert.ok(spin().at > a.at, 'the models turn by themselves');
+  assert.equal(spin().held, false);
+  ev('pointerdown');
+  const held = spin().at;
+  shift += 2000;
+  ev('pointermove', { clientX: 60 });
+  assert.equal(spin().at, held, 'still while dragging');
+  ev('pointerup');
+  shift += 2500;
+  assert.deepEqual(spin(), { at: held, held: true }, 'still for a few seconds after letting go');
+  shift += 1000;
+  const back = spin();
+  assert.equal(back.held, false, 'turning again');
+  assert.ok(back.at - held >= 0 && back.at - held < 0.6, `carries on from where it stopped, not ahead by the time held (${back.at - held})`);
+  cv.dispatchEvent(new w.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100 }));
+  const zoomed = spin().at;
+  shift += 1500;
+  assert.deepEqual(spin(), { at: zoomed, held: true }, 'zooming with the wheel holds it too');
+});

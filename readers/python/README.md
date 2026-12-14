@@ -1,7 +1,7 @@
 # Review Format reader for Python
 
 One file, standard library only, Python 3.8 or newer: [`betterartifacts_format.py`](betterartifacts_format.py).
-It is a second, independent reader of [Review Format 1.0](../../spec/README.md): its own JSON Schema validator
+It is a second, independent reader of [Review Format 1.1](../../spec/README.md): its own JSON Schema validator
 over the same [schemas](../../schemas), and it passes the [conformance suite](../../conformance/README.md).
 
 ```

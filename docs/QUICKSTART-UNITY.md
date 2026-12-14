@@ -21,7 +21,7 @@ then run `doctor` again until it says "ready".
 
 The bridge can also come in as a Unity package instead of a copy in `Assets/Editor`: Window > Package Manager >
 + > Install package from git URL, and paste
-`https://github.com/Youtouch/BetterArtifacts.git?path=/engines/unity#v0.24.0` (any release tag works). `doctor` sees
+`https://github.com/Youtouch/BetterArtifacts.git?path=/engines/unity#v0.26.1` (any release tag works). `doctor` sees
 the package in `Packages/manifest.json` and copies nothing; keep only one of the two, Unity won't compile both.
 
 ## 1. Talk to the editor

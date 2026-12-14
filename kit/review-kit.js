@@ -1,4 +1,5 @@
-/*! BetterArtifacts review kit v0.1.0 | Apache-2.0 | https://github.com/youtouch/betterartifacts
+/*! BetterArtifacts review kit | Copyright the BetterArtifacts authors | Apache-2.0 (keep this notice and NOTICE)
+ *  Official source and signed releases: https://github.com/Youtouch/BetterArtifacts (renamed forks: TRADEMARKS.md)
  *
  * A review page for game dev questions. The agent writes only:
  *   1. <script type="application/json" id="rk-config"> with tokens and options
@@ -13,7 +14,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.26.0';
+const VERSION = '0.26.1';
 const FORMAT = '1.0'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {

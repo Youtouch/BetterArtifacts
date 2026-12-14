@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, copyFi
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { generatorTag } from './version.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2] || join(root, 'site');
@@ -102,7 +103,7 @@ ${cards.map(card).join('\n')}
 <p class="lead" style="margin-top:28px">Made with <a href="https://github.com/Youtouch/BetterArtifacts">BetterArtifacts</a>. Every page is one self-contained HTML file: it works opened from disk, on a static host or in a Claude Artifact.</p>
 </main></body></html>
 `;
-writeFileSync(join(out, 'index.html'), index);
+writeFileSync(join(out, 'index.html'), generatorTag(index));
 writeFileSync(join(out, '.nojekyll'), '');
 // The Review Format schemas, at the address their $id names (https://youtouch.github.io/BetterArtifacts/schemas/1.0/...)
 mkdirSync(join(out, 'schemas', '1.0'), { recursive: true });

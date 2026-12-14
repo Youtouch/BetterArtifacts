@@ -42,3 +42,20 @@ test('doctor: a Unity project with the bridge installed as a package', async () 
   t = formatDoctor(await doctor({ root: p, ping: 0 }));
   assert.match(t, /remove Assets\/Editor\/ReviewKitBridge\.cs \(Unity won't compile two\)/);
 });
+
+test('provenance: every built page names the kit and the official repository', async () => {
+  const { specToHtml } = await import('../tools/review.mjs');
+  const { generator, CANONICAL, generatorTag } = await import('../tools/version.mjs');
+  assert.equal(CANONICAL, 'https://github.com/Youtouch/BetterArtifacts');
+  const html = specToHtml(read('examples/boss-bar-rounds/review.json'));
+  assert.ok(html.includes(`<meta name="generator" content="${generator()}">`));
+  assert.match(html, /\/\*! BetterArtifacts review kit \| Copyright the BetterArtifacts authors \| Apache-2\.0[^\n]*\n[^\n]*https:\/\/github\.com\/Youtouch\/BetterArtifacts/);
+  assert.equal(generatorTag(html), html, 'a page that has the mark gets no second one');
+  assert.match(generatorTag('<html><head><meta charset="utf-8"><title>x</title></head></html>'), /<meta charset="utf-8">\n<meta name="generator" content="BetterArtifacts \d+\.\d+\.\d+ \(https:\/\/github\.com\/Youtouch\/BetterArtifacts\)">/);
+  // build.mjs adds the mark to hand-written pages
+  const out = mkdtempSync(join(tmpdir(), 'prov-'));
+  execFileSync(process.execPath, [join(root, 'tools/build.mjs'), join(root, 'kit/starter.html'), out], { stdio: 'pipe' });
+  assert.match(readFileSync(join(out, 'index.html'), 'utf8'), /<meta name="generator" content="BetterArtifacts /);
+  for (const f of ['NOTICE', 'TRADEMARKS.md']) assert.ok(read('package.json').files.includes(f), f + ' ships in the package');
+  assert.match(readFileSync(join(root, 'NOTICE'), 'utf8'), /Youtouch\/BetterArtifacts/);
+});

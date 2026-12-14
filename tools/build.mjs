@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from
 import { dirname, join, resolve, relative, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from './check.mjs';
+import { generatorTag } from './version.mjs';
 
 const [src, out] = process.argv.slice(2);
 if (!src || !out) { console.error('usage: node tools/build.mjs page.html out/dir'); process.exit(2); }
@@ -18,6 +19,7 @@ if (errors.length) { for (const e of errors) console.log('error: ' + e); process
 const kit = readFileSync(join(root, '../kit/review-kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
 let inlined = false;
 html = html.replace(/<script\s+src=["'][^"']*review-kit(?:\.min)?\.js["'][^>]*>\s*<\/script>/i, () => { inlined = true; return `<script>\n${kit}\n</script>`; });
+html = generatorTag(html);
 if (!inlined) console.log('warn: no <script src=".../review-kit.js"> tag found, nothing inlined');
 
 mkdirSync(out, { recursive: true });

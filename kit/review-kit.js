@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.20.1';
+const VERSION = '0.20.2';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -3580,6 +3580,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-tabs button{display:flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;white-space:nowrap;min-height:38px}
 .rk-tabs button[aria-selected=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
 .rk-tabs kbd{font:11px/1 ui-monospace,monospace;opacity:.6}
+.rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
 .rk-tabs small{font-size:10px;letter-spacing:-1px;color:#f5b400}
 .rk-tabs [aria-selected=true] small{color:#ffe08a}
 .rk-pickdot{width:8px;height:8px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px var(--rk-panel)}
@@ -3708,7 +3709,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-send{opacity:.75}.rk-send.rk-ready{opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(--rk-acc) 25%,transparent)}
 .rk-danger{color:#d93025!important}
 .rk :focus-visible{outline:2px solid var(--rk-acc);outline-offset:2px}
-.rk-body{display:grid;grid-template-columns:auto minmax(0,1fr) 320px;grid-template-rows:minmax(0,1fr);min-height:0}
+.rk-body{display:grid;grid-template-columns:auto minmax(0,1fr) 336px;grid-template-rows:minmax(0,1fr);min-height:0}
 .rk-tools{display:flex;flex-direction:column;gap:3px;padding:8px 6px;background:var(--rk-panel);border-right:1px solid var(--rk-line);overflow-y:auto}
 .rk-tools button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:9px;background:none;cursor:pointer}
 .rk-tools button:hover{background:var(--rk-soft)}
@@ -3762,15 +3763,17 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-sec h4{margin:0 0 8px;font-size:12px;color:var(--rk-mute);font-weight:600}
 .rk-sec p{margin:4px 0}
 .rk-hint{color:var(--rk-mute);font-size:12px}
-.rk-row{display:grid;grid-template-columns:96px minmax(0,1fr) 20px;align-items:center;gap:8px;margin:4px 0}
+.rk-row{display:grid;grid-template-columns:88px minmax(0,1fr) 18px;align-items:center;gap:6px;margin:4px 0}
 .rk-row>span{font-size:13px}
-label.rk-row{grid-template-columns:96px minmax(0,1fr) auto}
+label.rk-row{grid-template-columns:88px minmax(0,1fr) auto}
 .rk-tok.rk-changed>span{font-weight:650}.rk-tok.rk-changed>span::after{content:" •";color:var(--rk-acc)}
-.rk-ctl{display:flex;align-items:center;gap:6px}
-.rk-ctl input[type=range]{flex:1;padding:0;accent-color:var(--rk-acc);min-height:28px}
+/* a slider never shrinks below a usable width: when the panel is narrow, the number and ×3 wrap under it */
+.rk-ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;row-gap:4px;min-width:0}
+.rk-ctl input[type=range]{flex:1 1 72px;min-width:72px;padding:0;accent-color:var(--rk-acc);min-height:28px}
+.rk-ctl input[type=range][data-alpha]{flex-basis:44px;min-width:44px}
 .rk-ctl input[type=color]{width:34px;height:30px;padding:2px;flex:none}
-.rk-hex{width:84px;font-family:ui-monospace,monospace!important;font-size:12px!important}
-.rk-num-in{width:64px}
+.rk-hex{width:76px;font-family:ui-monospace,monospace!important;font-size:12px!important}
+.rk-num-in{width:56px}
 .rk-ctl select{flex:1}
 .rk-reset{border:0;background:none;cursor:pointer;color:var(--rk-acc);font-size:15px;padding:0}
 .rk-borrow{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12px;color:var(--rk-mute)}
@@ -3876,7 +3879,7 @@ ${SUMMARY_CSS}
 .rk-keys ul{margin:0;padding-left:16px;font-size:13px}.rk-keys li{margin:4px 0}
 .rk-kbd{list-style:none;padding:0!important}
 kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk-line);border-bottom-width:2px;border-radius:4px;background:var(--rk-soft)}
-.rk-coach{position:fixed;z-index:45;right:336px;bottom:16px;max-width:380px;background:var(--rk-panel);border:1px solid var(--rk-acc);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0005}
+.rk-coach{position:fixed;z-index:45;right:352px;bottom:16px;max-width:380px;background:var(--rk-panel);border:1px solid var(--rk-acc);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0005}
 .rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 10px}
 @media (max-width:1100px) and (min-width:761px){
   .rk-body{grid-template-columns:auto minmax(0,1fr) 280px}
@@ -3925,6 +3928,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-wtag{font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){.rk-toast{transition:none}}
+/* hidden always wins, and comes last, over a kit class that sets display (an empty menu once showed as a pill at the top left) */
+[class^="rk-"][hidden],[class*=" rk-"][hidden]{display:none!important}
 `;
   document.head.prepend(css);
 }

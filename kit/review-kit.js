@@ -14,7 +14,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.27.3';
+const VERSION = '0.27.4';
 const FORMAT = '1.0'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -4022,7 +4022,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-map canvas{flex:1;min-height:0;width:100%}
 .rk-map-legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:4px 10px 8px;font-size:12px;opacity:.8}
 .rk-map-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
-.rk-model{position:absolute;inset:0;display:flex;flex-direction:column}.rk-model canvas{flex:1;width:100%;min-height:0;display:block;cursor:grab;touch-action:none}.rk-model canvas:active{cursor:grabbing}
+.rk-model{position:absolute;inset:0;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}.rk-model canvas{flex:1;width:100%;min-height:0;display:block;cursor:grab;touch-action:none}.rk-model canvas:active{cursor:grabbing}
 .rk-model-info{padding:6px 10px;font-size:13px;opacity:.8}
 .rk-music{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 14px}
 .rk-music-head{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px}
@@ -4113,7 +4113,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-v-single{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .rk-v-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
 .rk-v-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-content:start}
-.rk-frame{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;border-radius:12px;background:var(--rk-panel);border:1px solid var(--rk-line);overflow:hidden}
+.rk-frame{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;border-radius:12px;background:var(--rk-panel);border:1px solid var(--rk-line);overflow:hidden;overflow:clip}
 .rk-frame.rk-on{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
 .rk-fhead{display:flex;gap:8px;align-items:center;padding:4px 10px;font-size:13px;flex-wrap:wrap;min-height:38px}
 .rk-v-grid .rk-hold,.rk-v-side .rk-hold{padding:3px 9px}

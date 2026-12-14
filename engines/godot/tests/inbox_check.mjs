@@ -56,8 +56,8 @@ try {
   assert.ok(ap.skipped.some((s) => s.src === `${HUD}#Nope:visible`), JSON.stringify(ap));
   const saved = readFileSync(join(project, HUD), 'utf8');
   assert.match(saved, /warn_below = 0\.5/, saved);
-  assert.match(saved, /color = Color\(1, 0\.12549/, saved);
-  assert.match(saved, /bg_color = Color\(0\.12549, 0\.188235, 0\.25098, 0\.9\)/, 'the alpha of the frame is kept\n' + saved);
+  assert.match(saved, /\ncolor = Color\(1, 0\.12549\d*, 0\.12549\d*, 1\)/, saved);
+  assert.match(saved, /bg_color = Color\(0\.12549\d*, 0\.18823\d*, 0\.2509\d*, 0\.9\)/, 'the alpha of the frame is kept\n' + saved);
 
   const digest = `REVIEW godot-hud r1: x\nAPPLY c: ${HUD}#.:pulse_speed=4; #Health/Label:text=LOW`;
   const ap2 = await ask({ cmd: 'apply', confirm: false, feedback: digest }, 'apply-digest');

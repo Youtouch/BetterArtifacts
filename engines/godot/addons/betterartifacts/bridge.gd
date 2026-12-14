@@ -9,6 +9,8 @@ extends RefCounted
 const MAX_TOKENS := 40
 const TYPES := [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_COLOR, TYPE_STRING, TYPE_STRING_NAME]
 
+static var _defaults := {}  # class -> {property: default}, for Godot 4.2 (see default_value)
+
 # ---------- names and paths ----------
 
 
@@ -224,11 +226,30 @@ static func candidates(obj: Object) -> Array:
 		if usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			out.append(info)
 			continue
-		var def: Variant = ClassDB.class_get_property_default_value(obj.get_class(), name)
+		var def: Variant = default_value(obj.get_class(), name)
 		if def != null and typeof(def) == typeof(obj.get(name)) and def == obj.get(name):
 			continue
 		out.append(info)
 	return out
+
+
+## The engine's default for a property of a built-in class. ClassDB has it from Godot 4.3; on 4.2 a fresh object of
+## the class is asked, once per class.
+static func default_value(cls: String, prop: String) -> Variant:
+	if ClassDB.has_method("class_get_property_default_value"):
+		return ClassDB.call("class_get_property_default_value", cls, prop)
+	if not _defaults.has(cls):
+		var values := {}
+		if ClassDB.can_instantiate(cls):
+			var fresh: Object = ClassDB.instantiate(cls)
+			for info in fresh.get_property_list():
+				var n: String = info.get("name", "")
+				if typeof(fresh.get(n)) in TYPES:
+					values[n] = fresh.get(n)
+			if not (fresh is RefCounted):
+				fresh.free()
+		_defaults[cls] = values
+	return _defaults[cls].get(prop)
 
 
 static func find_property(obj: Object, key: String) -> Dictionary:

@@ -46,7 +46,7 @@ Tools > Review Kit menu.
 kit file, the examples, the schemas, an npm tarball, SHA256 checksums and a build provenance attestation
 ([docs/RELEASING.md](docs/RELEASING.md), changes in [CHANGELOG.md](CHANGELOG.md)). The package carries one command,
 `betterartifacts` (`build`, `check`, `validate`, `conformance`, `doctor` and the rest; `betterartifacts help`); install
-it from a release tarball or with `npm install github:Youtouch/BetterArtifacts#v0.26.1`. Unity can install the bridge
+it from a release tarball or with `npm install github:Youtouch/BetterArtifacts#v0.27.5`. Unity can install the bridge
 as a package from a git URL (see the Unity quickstart). Each release also carries the Godot add-on and the Unreal
 plugin as zips.
 

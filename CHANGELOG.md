@@ -7,6 +7,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+## 0.27.5 (2026-12-14)
+
+The first tagged release. Everything below was built between 2026-12-13 and 2026-12-14.
+
+### Latest
 - Tokens can be in metres (`m`), so a distance in a 3D game shows its unit beside the slider; the Review Format
   lists `deg/s`, `bpm` and `m` as 1.1 units. The dash-clips example uses it.
 - Two examples now use a real open-source game instead of drawn stand-ins: dash-clips plays four takes rendered
@@ -38,10 +43,6 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   longer shifts as a clip plays. The dash-clips example lights a DASH key on the press and has no ghosting.
 - The examples gallery shows a picture of each page on its card. The pictures are files next to each example, so
   the gallery still works opened from disk or from the offline zip.
-
-## 0.26.1 (2026-12-14)
-
-The first tagged release. Everything below was built between 2026-12-13 and 2026-12-14.
 
 ### The format
 - Review Format 1.0: a versioned spec for `review.json`, the feedback document and the reply file, with JSON

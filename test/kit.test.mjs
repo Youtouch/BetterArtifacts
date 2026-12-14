@@ -213,6 +213,12 @@ test('round 2: timeline, frame steps, key moments, wipe, hold, help and the phon
   d.querySelector('[data-act="step+"]').click();
   assert.ok(w.ReviewKit.time() > 0.64 && w.ReviewKit.time() < 0.67, 'one frame forward');
   d.querySelector('[data-act="step-"]').click();
+  // before the first key moment the time reads as a plain distance, not a negative one
+  scrub.value = '0.1';
+  scrub.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.match(d.querySelector('.rk-time').textContent, /^0\.10 s · \d\.\d\ds before Swing$/);
+  scrub.value = '0.62';
+  scrub.dispatchEvent(new w.Event('input', { bubbles: true }));
   // slow motion
   d.querySelector('[data-act="speed"]').click();
   assert.equal(d.querySelector('.rk-speed').textContent, '0.5×');

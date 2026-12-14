@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.22.4';
+const VERSION = '0.22.6';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -1868,7 +1868,7 @@ function momentOf(t) {
   const ms = moments();
   if (t == null || !ms.length) return '';
   const before = ms.filter((m) => m.t <= t + 0.005).sort((a, b) => b.t - a.t)[0];
-  if (!before) return `${(t - ms[0].t).toFixed(2)}s before ${ms[0].label}`;
+  if (!before) return `${(ms[0].t - t).toFixed(2)}s before ${ms[0].label}`;
   const d = t - before.t;
   return Math.abs(d) < 0.005 ? String(before.label) : `${before.label} +${d.toFixed(2)}s`;
 }
@@ -2641,6 +2641,14 @@ function changesSection(o) {
   return h + `</div>`;
 }
 
+// how many characters the number box needs for the longest value a token can hold ("12000", "-0.25")
+function numChars(d, v) {
+  const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
+  const dec = (String(step).split('.')[1] || '').length;
+  return Math.max(...[min, max, v].map((x) => (Number.isFinite(+x) ? (+x).toFixed(dec).length : 0)));
+}
+const numRowsOf = (group, o) => tokDefs().filter(([kk, x]) =>
+  x && (x.type === 'number' || x.type === 'px') && (x.group || '') === (group || '') && kk in o.tokens);
 function tokenRow(o, k, d) {
   const v = o.tokens[k], ch = !same(v, o.base[k]);
   const was = o.was && k in o.was && !same(o.was[k], o.base[k]) ? `<small class="rk-was" title="Round ${prevRound()} value">was ${esc(fmtVal(o.was[k]))}</small>` : '';
@@ -2654,9 +2662,11 @@ function tokenRow(o, k, d) {
   } else if (d.type === 'px' || d.type === 'number') {
     const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
     // the number box is as wide as the longest value it can hold ("12000", "-0.25"), so no digit is cut off
-    const dec = (String(step).split('.')[1] || '').length, chars = Math.max(...[min, max, v].map((x) => (+x).toFixed(dec).length));
+    // every number row in a group shares the widest box and keeps a unit slot when any row has a unit, so the sliders line up
+    const kin = numRowsOf(d.group, o), chars = Math.max(numChars(d, v), ...kin.map(([kk, x]) => numChars(x, o.tokens[kk])));
     const wide = chars > 3 ? ` style="width:calc(${chars}ch + 24px)"` : '';
-    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"${wide}>${d.unit ? `<small class="rk-unit">${esc(unitText(d.unit))}</small>` : ''}`
+    const slot = d.unit || kin.some(([, x]) => x.unit) ? `<small class="rk-unit">${esc(unitText(d.unit))}</small>` : '';
+    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"${wide}>${slot}`
       + `<button class="rk-spread" data-spread="${esc(k)}" title="Try 3 values of ${esc(d.label)} side by side" aria-label="Try 3 values of ${esc(d.label)} side by side">×3</button>`;
   } else if (d.type === 'select') {
     ctl = `<select data-k="${esc(k)}">${(d.options || []).map((x) => { const val = typeof x === 'object' ? x.value : x, lab = typeof x === 'object' ? x.label : x; return `<option value="${esc(val)}" ${same(val, v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`;

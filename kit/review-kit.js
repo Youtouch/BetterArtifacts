@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.20.3';
+const VERSION = '0.20.4';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -3763,14 +3763,15 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-sec h4{margin:0 0 8px;font-size:12px;color:var(--rk-mute);font-weight:600}
 .rk-sec p{margin:4px 0}
 .rk-hint{color:var(--rk-mute);font-size:12px}
-.rk-row{display:grid;grid-template-columns:88px minmax(0,1fr) 18px;align-items:center;gap:6px;margin:4px 0}
+.rk-row{display:grid;grid-template-columns:80px minmax(0,1fr) 18px;align-items:center;gap:6px;margin:4px 0}
 .rk-row>span{font-size:13px}
-label.rk-row{grid-template-columns:88px minmax(0,1fr) auto}
+label.rk-row{grid-template-columns:80px minmax(0,1fr) auto}
 .rk-tok.rk-changed>span{font-weight:650}.rk-tok.rk-changed>span::after{content:" •";color:var(--rk-acc)}
 /* a slider never shrinks below a usable width: when the panel is narrow, the number and ×3 wrap under it */
 .rk-ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;row-gap:4px;min-width:0}
 .rk-ctl input[type=range]{flex:1 1 72px;min-width:72px;padding:0;accent-color:var(--rk-acc);min-height:28px}
-.rk-ctl input[type=range][data-alpha]{flex-basis:40px;min-width:40px}
+.rk-ctl input[type=range][data-alpha]{flex-basis:32px;min-width:32px}
+.rk-ctl:has([data-alpha]) .rk-hex{width:76px;font-size:11px!important}
 .rk-ctl input[type=color]{width:34px;height:30px;padding:2px;flex:none}
 .rk-hex{width:82px;font-family:ui-monospace,monospace!important;font-size:12px!important}
 .rk-num-in{width:58px;-moz-appearance:textfield;appearance:textfield}

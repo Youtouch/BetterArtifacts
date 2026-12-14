@@ -70,6 +70,13 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
     const visible = (el) => !!el && !el.closest('[hidden]') && dom.window.getComputedStyle(el).display !== 'none';
     for (const c of EXPECT[d]?.shown || []) assert.ok(visible(d0.querySelector(CONTROLS[c])), `${d}: shows ${c}`);
     for (const c of EXPECT[d]?.hidden || []) assert.ok(!visible(d0.querySelector(CONTROLS[c])), `${d}: keeps ${c} out of the way`);
+    if (d === 'menu-flow') {
+      assert.ok(d0.querySelector('.rk-main').classList.contains('rk-with-screens'), 'the screen picker gets a row of its own');
+      d0.querySelector('[data-panel="tweak"]')?.click();
+      assert.ok(d0.querySelector('[data-k="hover-pitch"]'), 'the tweaks are open');
+      assert.ok(!d0.querySelector('[data-k="hover-at"]'), 'no "Plays at" row for sounds that only play on hover or click');
+      assert.match(d0.querySelector('input.rk-num-in[data-k="hover-filter"]').getAttribute('style') || '', /width:calc\(5ch/, 'a box for values up to 12000 is wide enough for them');
+    }
     dom.window.close();
   }
 });

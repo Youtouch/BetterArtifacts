@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.22.3';
+const VERSION = '0.22.4';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -101,7 +101,7 @@ const BLOCK_TOKENS = {
   sfx: {
     wave: 'square|sine|triangle|saw|noise =square', pitch: 'hz 40..3000/10 =660', 'pitch-end': 'hz 40..3000/10 =990 :Pitch at end',
     attack: 'ms 0..300 =5', decay: 'ms 10..2000/10 =160', filter: 'hz 200..12000/100 =8000 :Brightness',
-    volume: '0..1/0.05 =0.5', at: 's -1..10/0.01 =-1 :Plays at (-1: on click only)',
+    volume: '0..1/0.05 =0.5', at: 's -1..10/0.01 =-1 :Plays at (−1: only on click)',
   },
   model: {
     mesh: 'text :Model', color: 'color =#b98a52 :Color 1', 'color-2': 'color =#6d7480 :Color 2', 'color-3': 'color =#e2b23c :Color 3',
@@ -655,7 +655,9 @@ const BLOCKS = {
       if (spin > 0) autoLen[ctx.option] = Math.max(1, 360 / spin - 0.5); else delete autoLen[ctx.option];
       if (!mesh) { out.textContent = `No model "${name}" in config data.models`; return; }
       const cmp = (a, b) => (baseMesh && a !== b ? ` (${a > b ? '+' : '−'}${Math.abs(a - b).toLocaleString('en-US')} against ${ctx.baseline().label})` : '');
-      const mats = mesh.mats.map(([m, i]) => `${m} = color ${i + 1}`).join(', ');
+      const slotLabel = (i) => cfg.tokens[`${el.dataset.use}-${['color', 'color-2', 'color-3'][i]}`]?.label || `color ${i + 1}`;
+      // the color rows are named after the materials; say which row a material uses only where the name doesn't already
+      const mats = mesh.mats.filter(([m, i]) => !slotLabel(i).toLowerCase().startsWith(hum(m).toLowerCase())).map(([m, i]) => `${m} uses ${slotLabel(i)}`).join(', ');
       out.textContent = `${mesh.tris.toLocaleString('en-US')} triangles${cmp(mesh.tris, baseMesh?.tris)} · ${mesh.verts.toLocaleString('en-US')} vertices${cmp(mesh.verts, baseMesh?.verts)}${mats ? ` · ${mats}` : ''}${gl || !g2 ? '' : ' · flat preview (no WebGL here)'}`;
       upload();
     };
@@ -1167,6 +1169,11 @@ function loadConfig() {
       if (mats[i] && /^Color \d$/.test(t.label || '')) t.label = `${hum(mats[i])} color`;
     });
   }
+  // A sound's "Plays at" row only where an option plays it on the clock; otherwise it plays on click and the row means nothing
+  for (const [k, b] of Object.entries(c.uses)) if (b === 'sfx' && c.tokens[`${k}-at`]) {
+    const timed = [c.tokens[`${k}-at`].default, ...(c.options || []).map((o) => o.tokens?.[`${k}-at`])].some((v) => v != null && +v >= 0);
+    if (!timed) delete c.tokens[`${k}-at`];
+  }
   for (const [k, d] of Object.entries(c.tokens)) {
     d.type = d.type || (/^#/.test(d.default) ? 'color' : typeof d.default === 'number' ? 'number' : 'text');
     d.label = d.label || humanize(k);
@@ -1627,6 +1634,7 @@ function playSfx(el, name) {
 function renderScreens() {
   if (!els.screens) return;
   els.screens.hidden = S.screens.length < 2;
+  els.main?.classList.toggle('rk-with-screens', !els.screens.hidden); // the screen picker gets its own row above the stages
   els.screens.innerHTML = `<span>Screen</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join('');
 }
 
@@ -2645,7 +2653,10 @@ function tokenRow(o, k, d) {
       + `<button class="rk-dropper${picking === k ? ' rk-on' : ''}" data-pickcolor="${esc(k)}" title="Take this color from the picture" aria-label="Take ${esc(d.label)} from the picture">${ico('dropper')}</button>`;
   } else if (d.type === 'px' || d.type === 'number') {
     const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
-    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}">${d.unit ? `<small class="rk-unit">${esc(unitText(d.unit))}</small>` : ''}`
+    // the number box is as wide as the longest value it can hold ("12000", "-0.25"), so no digit is cut off
+    const dec = (String(step).split('.')[1] || '').length, chars = Math.max(...[min, max, v].map((x) => (+x).toFixed(dec).length));
+    const wide = chars > 3 ? ` style="width:calc(${chars}ch + 24px)"` : '';
+    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"${wide}>${d.unit ? `<small class="rk-unit">${esc(unitText(d.unit))}</small>` : ''}`
       + `<button class="rk-spread" data-spread="${esc(k)}" title="Try 3 values of ${esc(d.label)} side by side" aria-label="Try 3 values of ${esc(d.label)} side by side">×3</button>`;
   } else if (d.type === 'select') {
     ctl = `<select data-k="${esc(k)}">${(d.options || []).map((x) => { const val = typeof x === 'object' ? x.value : x, lab = typeof x === 'object' ? x.label : x; return `<option value="${esc(val)}" ${same(val, v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`;
@@ -4053,6 +4064,7 @@ ${SUMMARY_CSS}
 .rk-measure{position:fixed;left:-200000px;top:0;visibility:hidden;pointer-events:none}
 .rk-measure .rk-stage{position:relative}
 .rk-main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
+.rk-main.rk-with-screens{grid-template-rows:auto minmax(0,1fr) auto}
 .rk-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;padding:0}
 .rk-icon:hover{border-color:var(--rk-acc)}
 .rk-helpb{font-weight:700;font-size:16px}

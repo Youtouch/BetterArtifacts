@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.25.0';
+const VERSION = '0.26.0';
 const FORMAT = '1.0'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -935,6 +935,7 @@ const ICONS = {
   save: 'M12 3v12M7 10l5 5 5-5M4 19h16',
   open: 'M3 6h6l2 2h10v11H3zM12 17v-6M9 14l3-3 3 3',
   print: 'M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z',
+  fold: 'M3 4h18v16H3zM15 4v16M8 9l3 3-3 3',
 };
 const ico = (n) => `<svg class="rk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 const MARK_COLORS = [
@@ -974,7 +975,7 @@ const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'tweak',
   showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
-  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', speed: 1, verdicts: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
+  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', fold: false, speed: 1, verdicts: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
 };
 const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
@@ -1368,9 +1369,9 @@ function buildShell() {
     </main>
     <aside class="rk-panel">
       <button class="rk-grip" data-act="sheet" aria-label="Show or hide the panel" title="Show or hide the panel"><i></i></button>
-      <div class="rk-seg rk-ptabs" role="tablist">
+      <div class="rk-phead"><div class="rk-seg rk-ptabs" role="tablist">
         <button data-panel="tweak" title="Change the values of the option you see">Tweak</button><button data-panel="feedback" title="Pick an option, rate them and write notes">Feedback<span class="rk-count"></span></button><button data-panel="history" title="Earlier rounds and what came of each note" hidden>History</button>
-      </div>
+      </div><button class="rk-icon rk-fold" data-act="fold" aria-pressed="false" title="Hide the panel so the pictures get the whole width (F)" aria-label="Hide the panel">${ico('fold')}</button></div>
       <div class="rk-pbody"></div>
     </aside>
   </div>
@@ -1397,6 +1398,8 @@ function buildShell() {
     jsonfile: $('.rk-jsonfile', root),
   });
   els.jsonfile.addEventListener('change', () => { openFiles([...els.jsonfile.files]); els.jsonfile.value = ''; });
+  S.fold = tryLS(() => localStorage.getItem('rk:fold')) === '1';
+  foldApply();
   // Every control explains itself on hover: a control with no tooltip of its own, or from its row, takes its
   // spoken name or its placeholder, so nothing a reviewer can press or type in is left without one.
   const tipAll = () => {
@@ -1436,7 +1439,7 @@ function buildShell() {
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
-  window.addEventListener('resize', () => { tabsRoom(); fitAll(); sheetApply(); transportRoom(); fitMoments(); });
+  window.addEventListener('resize', () => { tabsRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
   document.fonts?.ready?.then(() => { tabsRoom(); fitAll(); });
   bindTransport();
   bindSheet();
@@ -2511,6 +2514,24 @@ function nudge(dir, sc) {
   cleanLayout(o); redrawAll(); changed(); renderPanel();
 }
 
+/* On a computer the panel can fold into a thin strip so the pictures get the whole width (F, or the button
+   beside the tabs). The choice is kept for the next visit; phones keep their bottom sheet instead. */
+function setFold(v) {
+  S.fold = !!v;
+  tryLS(() => localStorage.setItem('rk:fold', S.fold ? '1' : ''));
+  foldApply();
+}
+function foldApply() {
+  const on = S.fold && !narrow();
+  if (on) els.root.dataset.fold = ''; else delete els.root.dataset.fold;
+  const b = $('.rk-fold', els.root);
+  if (b) {
+    b.setAttribute('aria-pressed', String(on));
+    b.title = on ? 'Show the panel again (F)' : 'Hide the panel so the pictures get the whole width (F)';
+    b.setAttribute('aria-label', on ? 'Show the panel' : 'Hide the panel');
+  }
+  requestAnimationFrame(() => { fitAll(); transportRoom(); });
+}
 /* On phones the panel is a bottom sheet: a peek strip with the tabs, half height to tweak while watching
    the stage above it, or full height to write. Drag the grip or tap it. */
 const SHEET_PEEK = 54;
@@ -2588,7 +2609,7 @@ function toggleHelp(force) {
         <section><h4>Keys</h4><ul class="rk-kbd">
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
-          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>0</kbd> reset zoom</li>
+          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
         </ul></section>
       </div></div>`;
   }
@@ -2973,7 +2994,9 @@ function onClick(e) {
   if (d.view) { S.view = d.view; renderTop(); renderStages(); changed(); return; }
   if (d.tool) return setTool(d.tool);
   if (d.color) { S.color = d.color; if (['look', 'move', 'erase'].includes(S.tool)) S.tool = 'pen'; renderTools(); redrawAll(); return; }
+  if (d.act === 'fold') return setFold(!S.fold);
   if (d.panel) {
+    if (S.fold && !narrow()) setFold(false);
     if (narrow()) { if (S.sheet === 'peek') setSheet('half'); else if (S.panel === d.panel) setSheet('peek'); }
     S.panel = d.panel; renderPanel(); redrawAll(); return;
   }
@@ -3129,6 +3152,7 @@ function bindKeys() {
     if (k === 's') { S.view = S.view === 'side' ? 'single' : 'side'; renderTop(); renderStages(); return; }
     if (k === 'c' && !need.audioOnly) { const list = checkList(); return setCheck(list[(list.findIndex((c) => c[0] === (S.check || '')) + 1) % list.length][0]); }
     if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
+    if (k === 'f' && !narrow()) return setFold(!S.fold);
     if (k === 'r') return mediaAct('restart');
     if (k === 'w' && !need.audioOnly) { S.view = S.view === 'wipe' ? 'single' : 'wipe'; renderTop(); renderStages(); return; }
     if (k === 'l' && !need.audioOnly) { S.view = S.view === 'overlay' ? 'single' : 'overlay'; renderTop(); renderStages(); return; }
@@ -3330,7 +3354,7 @@ async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 function showDigestSelected(text) {
-  S.panel = 'feedback'; S.digestOpen = true; renderPanel();
+  S.panel = 'feedback'; S.digestOpen = true; if (S.fold) setFold(false); renderPanel();
   const pre = $('.rk-digest', els.pbody);
   if (!pre) return;
   pre.textContent = text;
@@ -4065,7 +4089,15 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-hide{visibility:hidden}
 .rk[data-tool=move] .rk-hide{visibility:visible;opacity:.25}
 .rk-panel{display:grid;grid-template-rows:auto 1fr;background:var(--rk-panel);border-left:1px solid var(--rk-line);min-height:0}
-.rk-ptabs{margin:8px;border-radius:9px}.rk-ptabs button{flex:1;justify-content:center}
+.rk-phead{display:flex;align-items:center;gap:6px;margin:8px}.rk-ptabs{flex:1;min-width:0;border-radius:9px}.rk-ptabs button{flex:1;justify-content:center}
+.rk-fold{flex:none}
+.rk[data-fold] .rk-body{grid-template-columns:auto minmax(0,1fr) 46px}
+.rk[data-fold] .rk-phead{flex-direction:column-reverse;justify-content:flex-end;margin:8px 4px}
+.rk[data-fold] .rk-ptabs{flex:none;flex-direction:column;width:36px}
+.rk[data-fold] .rk-ptabs button{writing-mode:vertical-rl;padding:10px 0;flex:none}
+.rk[data-fold] .rk-fold .rk-i{transform:scaleX(-1)}
+.rk[data-fold] .rk-pbody{display:none}
+.rk[data-fold] .rk-coach{right:62px}
 .rk-count{color:var(--rk-acc);font-weight:700}
 .rk-pbody{overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
 .rk-sec{padding:10px 0;border-bottom:1px solid var(--rk-line)}
@@ -4245,7 +4277,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk[data-sheet=drag] .rk-panel{transition:none}
   .rk-grip{display:grid;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}
   .rk-grip i{width:44px;height:5px;border-radius:3px;background:var(--rk-line)}
-  .rk-ptabs{margin:0 8px 6px}
+  .rk-phead{margin:0 8px 6px}.rk-fold{display:none}
   .rk[data-sheet=peek] .rk-pbody{visibility:hidden}
   .rk-stages{padding:6px;gap:6px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}

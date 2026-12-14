@@ -14,6 +14,15 @@ export function kitVersion() {
   if (!m) throw new Error('no VERSION in kit/review-kit.js');
   return m[1];
 }
+export const CANONICAL = 'https://github.com/Youtouch/BetterArtifacts';
+// The provenance mark every built page carries: which kit made it and where the official one lives.
+export function generator() { return `BetterArtifacts ${kitVersion()} (${CANONICAL})`; }
+export function generatorTag(html) {
+  if (/<meta\s+name=["']generator["']/i.test(html)) return html;
+  const tag = `<meta name="generator" content="${generator()}">`;
+  return /<meta\s+charset[^>]*>/i.test(html) ? html.replace(/<meta\s+charset[^>]*>/i, (m) => `${m}\n${tag}`)
+    : /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => `${m}\n${tag}`) : html;
+}
 export function versions() { return Object.fromEntries(FILES.map((f) => [f, JSON.parse(readFileSync(join(root, f), 'utf8')).version])); }
 
 const main = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];

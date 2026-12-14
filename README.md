@@ -44,7 +44,7 @@ go back the same way.
 kit file, the examples, the schemas, an npm tarball, SHA256 checksums and a build provenance attestation
 ([docs/RELEASING.md](docs/RELEASING.md), changes in [CHANGELOG.md](CHANGELOG.md)). The package carries one command,
 `betterartifacts` (`build`, `check`, `validate`, `conformance`, `doctor` and the rest; `betterartifacts help`); install
-it from a release tarball or with `npm install github:Youtouch/BetterArtifacts#v0.24.0`. Unity can install the bridge
+it from a release tarball or with `npm install github:Youtouch/BetterArtifacts#v0.26.1`. Unity can install the bridge
 as a package from a git URL (see the Unity quickstart).
 
 ## Examples
@@ -230,6 +230,12 @@ The tests run on every pull request (`.github/workflows/test.yml`). The examples
 Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem,
 see [SECURITY.md](SECURITY.md).
 
+## Official version
+
+The official BetterArtifacts lives at https://github.com/Youtouch/BetterArtifacts. Releases there come with checksums
+and a build provenance attestation ([docs/RELEASING.md](docs/RELEASING.md)). Forks are welcome under the license. A
+modified version needs its own name, though "based on BetterArtifacts" is fine: see [TRADEMARKS.md](TRADEMARKS.md).
+
 ## License
 
-Apache 2.0, see [LICENSE](LICENSE). The specification text in `spec/` is CC BY 4.0, see [spec/LICENSE.md](spec/LICENSE.md).
+Apache 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The specification text in `spec/` is CC BY 4.0, see [spec/LICENSE.md](spec/LICENSE.md).

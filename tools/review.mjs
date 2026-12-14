@@ -8,6 +8,7 @@
 // Files it names (captures, clips) are copied next to the page, keeping their relative paths.
 // Then open out/dir/index.html, or publish the folder: docs/PIPELINES.md.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync, readdirSync, unlinkSync } from 'node:fs';
+import { generator } from './version.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check } from './check.mjs';
@@ -52,6 +53,7 @@ export function specToHtml(spec, kit = 'inline') {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="${escHtml(generator())}">
 <title>${escHtml(cfg.title || cfg.review || 'Review')}</title>
 <meta name="claude:search" content="${escHtml(search || cfg.question || cfg.title || '')}">
 ${css ? `<style>\n${css}\n</style>\n` : ''}</head>

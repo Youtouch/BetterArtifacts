@@ -7,13 +7,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
-## 0.24.0 (2026-12-14)
+## 0.26.1 (2026-12-14)
 
-The first tagged release. Everything below was built between 2026-12-13 and 2026-12-14 (pull requests 1 to 61).
+The first tagged release. Everything below was built between 2026-12-13 and 2026-12-14 (pull requests 1 to 63).
 
 ### The format
 - Review Format 1.0: a versioned spec for `review.json`, the feedback document and the reply file, with JSON
-  Schemas, `validate` and `migrate` (#58).
+  Schemas, `validate` and `migrate` (#58). Review Format 1.1 adds hints and display names for choices (#59).
 - A conformance suite with a runner for readers in any language (#60), and a second reader in plain Python (#61).
 
 ### Review pages
@@ -38,3 +38,7 @@ The first tagged release. Everything below was built between 2026-12-13 and 2026
 
 ### Project
 - README for outside readers, CONTRIBUTING, SECURITY, CODEOWNERS and tests on every pull request (#43).
+- Releases: one version for the kit, npm and the Unity package, a `betterartifacts` command, a Unity package
+  install by git URL, and a release workflow with checksums and build provenance (#62).
+- Provenance: NOTICE, a name-use policy (TRADEMARKS.md), a `generator` mark in every built page and a kit header
+  naming the official repository (#63).

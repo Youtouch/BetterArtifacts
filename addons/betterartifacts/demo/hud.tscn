@@ -1,0 +1,51 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://addons/betterartifacts/demo/hud.gd" id="1_hud"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_frame"]
+bg_color = Color(0.0784, 0.0941, 0.1333, 0.9)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.4196, 0.4784, 0.5725, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="HUD" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_hud")
+health = 24
+warn_below = 0.3
+pulse_speed = 2.0
+
+[node name="Health" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 344.0
+offset_bottom = 72.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_frame")
+
+[node name="Bar" type="ColorRect" parent="Health"]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 6.0
+offset_right = 236.0
+offset_bottom = 42.0
+color = Color(0.8863, 0.2431, 0.2431, 1)
+
+[node name="Label" type="Label" parent="Health"]
+layout_mode = 0
+offset_left = 246.0
+offset_top = 12.0
+offset_right = 314.0
+offset_bottom = 38.0
+text = "24 HP"

@@ -62,6 +62,29 @@ test('kit boots, renders all options and switches views', { skip: !JSDOM && 'jsd
   assert.equal(d.querySelector('.rk-frame').dataset.opt, 'b');
 });
 
+test('the panel folds away so the pictures get the whole width, and comes back from its tabs', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  assert.deepEqual(errs, []);
+  const root = d.querySelector('.rk'), btn = d.querySelector('.rk-fold');
+  assert.ok(btn && btn.title, 'a fold button with a tooltip sits beside the panel tabs');
+  assert.equal(root.dataset.fold, undefined, 'the panel starts open');
+  btn.click();
+  assert.equal(root.dataset.fold, '', 'the button folds it');
+  assert.equal(btn.getAttribute('aria-pressed'), 'true');
+  assert.match(btn.title, /Show the panel/);
+  assert.equal(w.getComputedStyle(d.querySelector('.rk-pbody')).display, 'none', 'the panel body hides');
+  assert.equal(w.localStorage.getItem('rk:fold'), '1', 'the choice is kept for the next visit');
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.equal(root.dataset.fold, undefined, 'a tab opens it again, on that tab');
+  assert.ok(d.querySelector('.rk-pbody textarea'), 'feedback shows');
+  key(w, 'f');
+  assert.equal(root.dataset.fold, '', 'F folds it');
+  key(w, 'f');
+  assert.equal(root.dataset.fold, undefined, 'and F opens it');
+  const again = await load(undefined, (w2) => w2.localStorage.setItem('rk:fold', '1'));
+  assert.equal(again.d.querySelector('.rk').dataset.fold, '', 'a folded panel stays folded on the next visit');
+});
+
 test('nothing hidden shows: every hidden kit element computes to display none', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load();
   const hidden = [...d.querySelectorAll('.rk [hidden]')];

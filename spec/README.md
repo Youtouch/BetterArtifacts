@@ -22,6 +22,8 @@ The reference implementation is this repository: `kit/review-kit.js` reads `revi
 `tools/review.mjs` builds pages, merges feedback and writes reply skeletons. The format does not depend on it:
 any tool that follows this spec can take either side.
 
+Changes to the format follow [PROPOSALS.md](PROPOSALS.md).
+
 ## Words used here
 
 **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are used as in

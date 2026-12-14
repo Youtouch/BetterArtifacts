@@ -37,4 +37,20 @@ for the maintainer's approval before they run.
 - **Examples are documentation.** A new feature comes with an example or a change to one, and a line in the README.
 - Agent-facing instructions live in [AGENTS.md](AGENTS.md) and `skills/`; keep them short and in step with the code.
 
-By contributing, you agree that your contribution is licensed under the [Apache License 2.0](LICENSE).
+## Sign your commits (DCO)
+
+Each commit needs a `Signed-off-by:` line with your name and email, which `git commit -s` adds. By signing off you
+confirm the [Developer Certificate of Origin](https://developercertificate.org/): you wrote the change, or have the
+right to submit it, under the project's license. There is no separate agreement to sign. Your contribution is
+licensed under the [Apache License 2.0](LICENSE), or under [CC BY 4.0](spec/LICENSE.md) for text in `spec/`.
+
+**The Unity bridge (`engines/unity/`).** The maintainer may also want to offer this folder on the Unity Asset Store,
+whose terms don't fit Apache 2.0's attribution rules for code from others. For now, changes there come as issues or
+suggestions, and the maintainer writes the code. If you send a pull request for that folder, it may be rewritten
+rather than merged as is.
+
+## Changing the format
+
+Changes to the Review Format (`spec/`, `schemas/`, `conformance/`) follow [spec/PROPOSALS.md](spec/PROPOSALS.md).
+How the project is run is in [GOVERNANCE.md](GOVERNANCE.md), and where it's heading is in [ROADMAP.md](ROADMAP.md).
+Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).

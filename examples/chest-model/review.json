@@ -16,7 +16,7 @@
       "flat": "models/chest_flat.obj",
       "arched": "models/chest_arched.obj",
       "heavy": "models/chest_heavy.obj",
-      "lowpoly": "models/chest_lowpoly.obj"
+      "low-poly": "models/chest_lowpoly.obj"
     }
   },
   "where": { "chest": "Assets/Props/Chest/Chest.prefab" },
@@ -27,6 +27,6 @@
     { "id": "today", "label": "Today", "summary": "The placeholder box with a flat lid and two bands.", "tokens": { "chest-mesh": "flat" } },
     { "id": "a", "label": "Arched", "summary": "The classic arched lid, bands over the top. Reads as a treasure chest from any angle.", "tokens": { "chest-mesh": "arched" } },
     { "id": "b", "label": "Heavy", "summary": "Four bands, corner brackets, studs and feet: a boss-room chest. Costs the most triangles.", "tokens": { "chest-mesh": "heavy", "chest-color": "#8a5a32", "chest-color-2": "#4f5560", "chest-shine": 0.4 } },
-    { "id": "c", "label": "Low poly", "summary": "Five-sided lid, no lid bands: for far away and for phones.", "tokens": { "chest-mesh": "lowpoly", "chest-color": "#c0894f" } }
+    { "id": "c", "label": "Low poly", "summary": "Five-sided lid, no lid bands: for far away and for phones.", "tokens": { "chest-mesh": "low-poly", "chest-color": "#c0894f" } }
   ]
 }

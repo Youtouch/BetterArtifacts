@@ -1,5 +1,5 @@
 {
-  "format": "betterartifacts.review/1.0",
+  "format": "betterartifacts.review/1.1",
   "review": "dash-clips",
   "round": 1,
   "title": "Dash feel, from recorded clips",
@@ -13,10 +13,10 @@
   "moments": [ { "t": 0.5, "label": "Press" }, { "t": 0.8, "label": "Today ends" } ],
   "tokens": {
     "clip": "image =clips/today.mp4",
-    "distance": "px 80..400 =200 @Dash :Distance ~Assets/Player/DashSettings.asset#distance",
-    "duration": "s 0.05..0.6/0.01 =0.3 @Dash :Duration ~Assets/Player/DashSettings.asset#duration",
-    "easing": "linear|out|back =linear @Dash :Easing ~Assets/Player/DashSettings.asset#easing",
-    "cooldown": "s 0..2/0.05 =0.8 @Dash :Cooldown ~Assets/Player/DashSettings.asset#cooldown"
+    "distance": "px 80..400 =200 @Dash :Distance ~Assets/Player/DashSettings.asset#distance ?How far one dash travels",
+    "duration": "s 0.05..0.6/0.01 =0.3 @Dash :Duration ~Assets/Player/DashSettings.asset#duration ?How long one dash takes",
+    "easing": "linear=Steady|out=Ease_out|back=Overshoot =linear @Dash :Easing ~Assets/Player/DashSettings.asset#easing ?How the speed changes during the dash",
+    "cooldown": "s 0..2/0.05 =0.8 @Dash :Cooldown ~Assets/Player/DashSettings.asset#cooldown ?Wait before you can dash again"
   },
   "panels": [
     { "video": "{clip}", "title": "Recorded in game", "part": "clip", "span": 2, "rows": 3 },

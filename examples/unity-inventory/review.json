@@ -1,5 +1,5 @@
 {
-  "format": "betterartifacts.review/1.0",
+  "format": "betterartifacts.review/1.1",
   "review": "unity-inventory",
   "theme": {"accent": "#e8b64c", "mode": "dark"},
   "title": "Inventory screen",
@@ -10,16 +10,16 @@
   "columns": 3,
   "tokens": {
     "shot": "image =captures/today.svg",
-    "columns": "4..14 =14 @Grid ~Assets/UI/InventoryTheme.asset#grid.columns",
-    "slot": "px 40..140 =56 @Grid :Slot size ~Assets/UI/InventoryTheme.asset#grid.slotSize",
-    "gap": "px 0..24 =10 @Grid :Slot gap ~Assets/UI/InventoryTheme.asset#grid.spacing",
-    "corner": "px 0..24 =3 @Grid :Corner radius ~Assets/UI/InventoryTheme.asset#grid.cornerRadius",
-    "tabs": "bool =false @Layout :Category tabs ~Assets/UI/InventoryTheme.asset#showTabs",
-    "details": "bool =false @Layout :Details pane ~Assets/UI/InventoryTheme.asset#showDetails",
-    "rarity": "bool =false @Layout :Rarity colors ~Assets/UI/InventoryTheme.asset#rarityFrames",
-    "accent": "color =#e8b64c @Colors ~Assets/UI/InventoryTheme.asset#accent",
-    "panel": "color =#1c2433 @Colors ~Assets/UI/InventoryTheme.asset#panel",
-    "frame": "color =#6b7a92 @Colors ~Assets/UI/InventoryTheme.asset#frame"
+    "columns": "4..14 =14 @Grid ~Assets/UI/InventoryTheme.asset#grid.columns ?How many slots in each row",
+    "slot": "px 40..140 =56 @Grid :Slot size ~Assets/UI/InventoryTheme.asset#grid.slotSize ?Width and height of each slot",
+    "gap": "px 0..24 =10 @Grid :Slot gap ~Assets/UI/InventoryTheme.asset#grid.spacing ?Space between slots",
+    "corner": "px 0..24 =3 @Grid :Corner radius ~Assets/UI/InventoryTheme.asset#grid.cornerRadius ?How round the slot corners are",
+    "tabs": "bool =false @Layout :Category tabs ~Assets/UI/InventoryTheme.asset#showTabs ?Tabs along the top to filter by category",
+    "details": "bool =false @Layout :Details pane ~Assets/UI/InventoryTheme.asset#showDetails ?A pane that describes the selected item",
+    "rarity": "bool =false @Layout :Rarity colors ~Assets/UI/InventoryTheme.asset#rarityFrames ?Color each slot frame by item rarity",
+    "accent": "color =#e8b64c @Colors ~Assets/UI/InventoryTheme.asset#accent ?Color of the selected slot and highlights",
+    "panel": "color =#1c2433 @Colors ~Assets/UI/InventoryTheme.asset#panel ?Background color of the inventory",
+    "frame": "color =#6b7a92 @Colors ~Assets/UI/InventoryTheme.asset#frame ?Color of the slot frames"
   },
   "panels": [
     { "image": "{shot}", "title": "Game view, 1280 × 720", "span": 2, "rows": 2, "part": "capture" },

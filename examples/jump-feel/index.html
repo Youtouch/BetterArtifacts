@@ -43,23 +43,23 @@
   "stage": { "width": 960, "height": 540, "backdrop": "sky" },
   "tokens": {
     "jump-height":  { "type": "px", "label": "Jump height", "min": 40, "max": 260, "step": 5, "group": "Jump", "hint": "Peak of a full jump, in pixels" },
-    "rise-time":    { "type": "number", "label": "Time to peak", "unit": "s", "min": 0.15, "max": 0.8, "step": 0.01, "group": "Jump" },
+    "rise-time":    { "type": "number", "label": "Time to peak", "unit": "s", "min": 0.15, "max": 0.8, "step": 0.01, "group": "Jump", "hint": "Time from leaving the ground to the top of the jump" },
     "fall-gravity": { "type": "number", "label": "Fall gravity ×", "min": 0.5, "max": 4, "step": 0.1, "group": "Jump", "hint": "How much faster you come down than you went up" },
     "jump-cut":     { "type": "number", "label": "Release cut", "min": 0, "max": 1, "step": 0.05, "group": "Jump", "hint": "Speed kept when you let go early. 1 means the button length does not matter" },
-    "max-fall":     { "type": "px", "label": "Max fall speed", "min": 300, "max": 2000, "step": 50, "group": "Jump" },
-    "run-speed":    { "type": "px", "label": "Run speed", "min": 120, "max": 520, "step": 10, "group": "Run" },
-    "accel-time":   { "type": "number", "label": "Time to full speed", "unit": "s", "min": 0, "max": 0.6, "step": 0.01, "group": "Run" },
-    "air-control":  { "type": "number", "label": "Air control", "min": 0, "max": 1, "step": 0.05, "group": "Run" },
+    "max-fall":     { "type": "px", "label": "Max fall speed", "min": 300, "max": 2000, "step": 50, "group": "Jump", "hint": "Fastest you can fall, in pixels per second" },
+    "run-speed":    { "type": "px", "label": "Run speed", "min": 120, "max": 520, "step": 10, "group": "Run", "hint": "Top running speed, in pixels per second" },
+    "accel-time":   { "type": "number", "label": "Time to full speed", "unit": "s", "min": 0, "max": 0.6, "step": 0.01, "group": "Run", "hint": "Time from standing to full speed. 0 is instant" },
+    "air-control":  { "type": "number", "label": "Air control", "min": 0, "max": 1, "step": 0.05, "group": "Run", "hint": "How much you can steer in the air. 1 is the same as on the ground" },
     "coyote-ms":    { "type": "number", "label": "Coyote time", "unit": "ms", "min": 0, "max": 250, "step": 10, "group": "Forgiveness", "hint": "You can still jump this long after running off a ledge" },
     "buffer-ms":    { "type": "number", "label": "Jump buffer", "unit": "ms", "min": 0, "max": 250, "step": 10, "group": "Forgiveness", "hint": "A press this long before landing still jumps" },
-    "player-color": { "type": "color", "label": "Player", "group": "Look" },
-    "grass":        { "type": "color", "label": "Grass", "group": "Look" },
-    "squash":       { "type": "number", "label": "Squash and stretch", "min": 0, "max": 0.5, "step": 0.05, "group": "Look" },
-    "dust":         { "type": "bool", "label": "Landing dust", "group": "Look" },
-    "trail":        { "type": "bool", "label": "Show the arc", "group": "Look" },
-    "jump-sfx":     { "type": "select", "label": "Jump sound", "options": ["blip", "whoosh", "none"], "group": "Sound" },
-    "land-sfx":     { "type": "bool", "label": "Landing thud", "group": "Sound" },
-    "volume":       { "type": "number", "label": "Volume", "min": 0, "max": 1, "step": 0.05, "group": "Sound" }
+    "player-color": { "type": "color", "label": "Player", "group": "Look", "hint": "Color of the player" },
+    "grass":        { "type": "color", "label": "Grass", "group": "Look", "hint": "Color of the grass on top of the ground" },
+    "squash":       { "type": "number", "label": "Squash and stretch", "min": 0, "max": 0.5, "step": 0.05, "group": "Look", "hint": "How much the player squashes on landing and stretches on take-off" },
+    "dust":         { "type": "bool", "label": "Landing dust", "group": "Look", "hint": "A puff of dust when you land" },
+    "trail":        { "type": "bool", "label": "Show the arc", "group": "Look", "hint": "Draw the path of the last jump" },
+    "jump-sfx":     { "type": "select", "label": "Jump sound", "options": ["blip", "whoosh", "none"], "group": "Sound", "hint": "Sound when you jump" },
+    "land-sfx":     { "type": "bool", "label": "Landing thud", "group": "Sound", "hint": "A low thud when you land" },
+    "volume":       { "type": "number", "label": "Volume", "min": 0, "max": 1, "step": 0.05, "group": "Sound", "hint": "Loudness of all the sounds" }
   },
   "options": [
     { "id": "today", "label": "Today", "template": "level",
@@ -102,8 +102,8 @@
     <div class="ctrl" data-part="controls"><button data-control="play" title="Play this option yourself">▶ Play</button></div>
     <div class="hint"></div>
     <div class="pad" data-control="pad">
-      <div><button data-control="left" aria-label="Left">◀</button><button data-control="right" aria-label="Right">▶</button></div>
-      <div><button data-control="jump" aria-label="Jump">⤒</button></div>
+      <div><button data-control="left" aria-label="Left" title="Run left (Left arrow or A)">◀</button><button data-control="right" aria-label="Right" title="Run right (Right arrow or D)">▶</button></div>
+      <div><button data-control="jump" aria-label="Jump" title="Jump (Space or W)">⤒</button></div>
     </div>
   </div>
 </template>

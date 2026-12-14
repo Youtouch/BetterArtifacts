@@ -96,6 +96,25 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
       assert.equal(box('pad'), box('hover-filter'), 'and every number box in the panel shares it, so the columns line up between groups');
       assert.ok(d0.querySelector('[data-k="gap"]').closest('.rk-row').querySelector('.rk-unit'), 'rows in other groups keep the unit slot too');
       assert.ok(d0.querySelector('[data-k="hover-volume"]').closest('.rk-row').querySelector('.rk-unit'), 'a row with no unit keeps the unit slot when its group has units');
+      assert.deepEqual([...d0.querySelector('select[data-k="align"]').options].map((o) => [o.value, o.textContent]), [['flex-start', 'Left'], ['center', 'Center'], ['flex-end', 'Right']], 'named choices show their names and keep their values');
+    }
+    // Every setting explains itself on hover, and no tooltip or choice shows a raw key.
+    if (!d0.querySelector('.rk-pbody .rk-tok')) d0.querySelector('[data-panel="tweak"]')?.click();
+    for (const row of d0.querySelectorAll('.rk-pbody .rk-tok')) {
+      const k = row.querySelector('[data-k]')?.dataset.k;
+      assert.ok(row.title && row.title !== k && !/^[a-z0-9-]+$/.test(row.title), `${d}: ${k} has a hint`);
+    }
+    for (const o of d0.querySelectorAll('.rk-pbody .rk-tok select option')) assert.ok(!/^[a-z]{2,}([-_][a-z]{2,})*$/.test(o.textContent), `${d}: choice ${o.value} reads as words, not "${o.textContent}"`);
+    // Everything a reviewer can press or type in has a tooltip, in every panel.
+    for (const p of ['tweak', 'feedback', 'history', 'tweak']) {
+      const tab = d0.querySelector(`[data-panel="${p}"]`);
+      if (!tab || tab.hidden) continue;
+      tab.click();
+      await new Promise((r) => setTimeout(r, 10));
+      for (const c of d0.querySelectorAll('.rk button, .rk select, .rk input:not([type=hidden]), .rk textarea, .rk summary')) {
+        if (c.hidden || c.closest('[hidden]')) continue;
+        assert.ok(c.closest('[title]')?.title, `${d}: ${c.outerHTML.slice(0, 90)} has a tooltip`);
+      }
     }
     dom.window.close();
   }

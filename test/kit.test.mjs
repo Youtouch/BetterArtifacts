@@ -484,6 +484,8 @@ test('short tokens: one string per token, block sets expand, options list only w
   assert.ok(pb.querySelector('input[data-k="flame-gravity"]'));
   assert.match(pb.textContent, /Embers/);
   assert.ok([...pb.querySelectorAll('.rk-unit')].some((u) => u.textContent === 's'), 'lifetime shows its unit');
+  assert.equal(pb.querySelector('[data-k="flame-angle"]').closest('.rk-row').title, 'Where the cone points. -90 is straight up', 'block tokens bring their hints');
+  assert.deepEqual([...pb.querySelector('select[data-k="flame-shape"]').options].slice(0, 2).map((o) => [o.value, o.textContent]), [['dot', 'Dot'], ['square', 'Square']], 'plain values read as words');
   // data-text follows the sliders
   const label = () => d.querySelector('.rk-screen .label').textContent;
   assert.equal(label(), '162 particles a second');
@@ -491,6 +493,19 @@ test('short tokens: one string per token, block sets expand, options list only w
   r.value = '200'; r.dispatchEvent(new w.Event('input', { bubbles: true }));
   assert.equal(label(), '222 particles a second');
   assert.match(w.ReviewKit.digest(), /flame-rate|Rate/);
+});
+
+test('short tokens take a hint after ? and names for choices after =', async () => {
+  const html = page('torch-vfx').replace('"wall": "color =#2a2630 @Light :Wall color', '"look": "flex-start=Left_edge|center|C#|i-iv-v-i =center @Light :Place ?Where it sits ~Assets/X.asset#place", "wall": "color =#2a2630 @Light :Wall color');
+  assert.deepEqual(check(html).errors, []);
+  const { w, d } = await load(html, (win) => fakeMedia(win, []));
+  key(w, '2');
+  d.querySelector('[data-view="single"]').click();
+  const sel = d.querySelector('.rk-pbody select[data-k="look"]');
+  assert.deepEqual([...sel.options].map((o) => [o.value, o.textContent]), [['flex-start', 'Left edge'], ['center', 'Center'], ['C#', 'C#'], ['i-iv-v-i', 'i-iv-v-i']], 'names, plain words, and codes left as written');
+  assert.equal(sel.value, 'center');
+  assert.equal(sel.closest('.rk-row').title, 'Where it sits');
+  assert.equal(sel.closest('.rk-row').querySelector('span').textContent, 'Place');
 });
 
 test('check.mjs reads short tokens and catches block and expression mistakes', () => {
@@ -1663,7 +1678,7 @@ test('3D model panel: the models are read into the page, each option turns its m
   assert.match(info('b'), /^770 triangles \(\+710 against Today\)/);
   assert.match(info('c'), /^42 triangles \(−18 against Today\)/);
   const sel = d.querySelector('select[data-k="chest-mesh"]');
-  assert.deepEqual([...sel.options].map((o) => o.value), ['flat', 'arched', 'heavy', 'lowpoly'], 'the mesh is a choice of the models in the page');
+  assert.deepEqual([...sel.options].map((o) => o.value), ['flat', 'arched', 'heavy', 'low-poly'], 'the mesh is a choice of the models in the page');
   // no WebGL but a 2D canvas: a software preview with a depth buffer
   const shown = new Map();
   const two = await load(html, (win) => {

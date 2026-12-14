@@ -12,6 +12,8 @@ import { validate } from './schema.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 export const KINDS = ['review', 'feedback', 'reply'];
 export const VERSION = '1.0';
+// The newest minor this reader knows: 1.1 added hints and choice names in token strings (spec/CHANGELOG.md).
+export const READS = '1.1';
 export const formatId = (kind) => `betterartifacts.${kind}/${VERSION}`;
 
 let cache;
@@ -57,7 +59,7 @@ export function check(doc, kind) {
       if (!KINDS.includes(f.kind)) errors.push(`format "${doc.format}": unknown document "${f.kind}"`);
       else if (kind && f.kind !== kind) errors.push(`format says ${f.kind}, but this was read as ${kind}`);
       if (f.major !== 1) { errors.push(`format version ${version}: this reader reads version 1 only`); return { kind: k, version, errors, warnings }; }
-      if (f.minor > 0) warnings.push(`format version ${version} is newer than ${VERSION}: fields this reader does not know are ignored`);
+      if (f.minor > +READS.split('.')[1]) warnings.push(`format version ${version} is newer than ${READS}: fields this reader does not know are ignored`);
     }
   } else warnings.push(`no "format" field: read as ${formatId(k)} (node tools/format.mjs migrate adds it)`);
   if (KINDS.includes(k)) for (const e of validate(schemas()[k], doc)) errors.push(`${e.path || '(top)'} ${e.message}`);

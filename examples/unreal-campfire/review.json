@@ -1,5 +1,5 @@
 {
-  "format": "betterartifacts.review/1.0",
+  "format": "betterartifacts.review/1.1",
   "review": "unreal-campfire",
   "theme": {"accent": "#ff8a3d", "mode": "dark", "stage": "#05070a"},
   "title": "Campfire effect",
@@ -13,7 +13,7 @@
     "flame": "particles @Flame ~/Game/FX/Campfire/DA_Campfire.Flame",
     "sparks": "particles @Sparks ~/Game/FX/Campfire/DA_Campfire.Sparks",
     "smoke": "particles @Smoke ~/Game/FX/Campfire/DA_Campfire.Smoke",
-    "night": "color =#0d1020 @Scene :Sky"
+    "night": "color =#0d1020 @Scene :Sky ?Color of the night sky behind the fire"
   },
   "panels": [
     { "particles": ["smoke", "flame", "sparks"], "origin": "0.5,0.85", "title": "At the camp, night", "span": 2, "rows": 2, "bg": "radial-gradient(circle at 50% 85%, #3a1d0c, var(--night) 60%)", "part": "fire" },

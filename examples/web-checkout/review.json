@@ -1,5 +1,5 @@
 {
-  "format": "betterartifacts.review/1.0",
+  "format": "betterartifacts.review/1.1",
   "review": "web-checkout",
   "title": "Checkout form",
   "question": "Which checkout should the web shop ship? Change any value; your pick comes back as edits to theme.json and checkout.config.ts.",
@@ -8,16 +8,16 @@
   "columns": 3,
   "stage": { "width": 1280, "height": 880 },
   "tokens": {
-    "accent": "color =#3b5bdb @Look :Accent ~src/styles/theme.json#color.accent",
-    "radius": "px 0..20 =4 @Look :Corner_radius ~src/styles/theme.json#radius.input",
-    "pad": "px 6..20 =10 @Look :Field_padding ~src/styles/theme.json#space.field",
-    "font": "px 12..18 =14 @Look :Text_size ~src/styles/theme.json#font.body",
-    "steps": "one-page|two-step =one-page @Flow :Layout ~src/checkout/checkout.config.ts#layout",
-    "express": "bool =false @Flow :Express_pay_buttons ~src/checkout/checkout.config.ts#expressPay",
-    "guest": "bool =false @Flow :Guest_checkout ~src/checkout/checkout.config.ts#guest",
-    "lookup": "bool =false @Flow :Address_lookup ~src/checkout/checkout.config.ts#addressLookup",
-    "phone": "bool =true @Flow :Ask_for_phone ~src/checkout/checkout.config.ts#askPhone",
-    "cta": "text =Place_order @Words :Button ~src/checkout/strings.json#cta"
+    "accent": "color =#3b5bdb @Look :Accent ~src/styles/theme.json#color.accent ?Color of the button and links",
+    "radius": "px 0..20 =4 @Look :Corner_radius ~src/styles/theme.json#radius.input ?How round the fields and button are",
+    "pad": "px 6..20 =10 @Look :Field_padding ~src/styles/theme.json#space.field ?Space inside each field around the text",
+    "font": "px 12..18 =14 @Look :Text_size ~src/styles/theme.json#font.body ?Size of the body text",
+    "steps": "one-page=One_page|two-step=Two_steps =one-page @Flow :Layout ~src/checkout/checkout.config.ts#layout ?All fields on one page, or contact and delivery first and payment on a second page",
+    "express": "bool =false @Flow :Express_pay_buttons ~src/checkout/checkout.config.ts#expressPay ?Apple Pay, Google Pay and PayPal buttons at the top",
+    "guest": "bool =false @Flow :Guest_checkout ~src/checkout/checkout.config.ts#guest ?Let buyers check out without an account",
+    "lookup": "bool =false @Flow :Address_lookup ~src/checkout/checkout.config.ts#addressLookup ?One field that finds the address as you type, instead of separate address fields",
+    "phone": "bool =true @Flow :Ask_for_phone ~src/checkout/checkout.config.ts#askPhone ?Ask for a phone number",
+    "cta": "text =Place_order @Words :Button ~src/checkout/strings.json#cta ?Words on the final button"
   },
   "css": ".co{font:var(--font)/1.35 system-ui,sans-serif;color:#1d2330;background:#fff;height:100%;padding:18px 20px;box-sizing:border-box;overflow:hidden}.co h4{margin:0 0 8px;font-size:1.05em}.co .step{color:#7a8294;font-size:.8em;margin-bottom:6px}.co .f{border:1px solid #cfd5e1;border-radius:var(--radius);padding:var(--pad);margin:0 0 7px;color:#8a92a3;font-size:.9em}.co .row{display:flex;gap:7px}.co .row .f{flex:1}.co .btn{background:var(--accent);color:#fff;border-radius:var(--radius);padding:calc(var(--pad) + 2px);text-align:center;font-weight:600;margin-top:4px}.co .ex{display:flex;gap:7px;margin-bottom:8px}.co .ex b{flex:1;background:#111;color:#fff;border-radius:var(--radius);padding:var(--pad);text-align:center;font-size:.85em}.co .or{text-align:center;color:#9aa1b0;font-size:.75em;margin:2px 0 7px}.co .lnk{color:var(--accent);font-size:.85em;margin-bottom:8px}.co.narrow{font-size:calc(var(--font) - 1px)}",
   "panels": [

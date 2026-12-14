@@ -1643,7 +1643,10 @@ test('3D model panel: the models are read into the page, each option turns its m
   const { w, d, errs } = await load(html);
   assert.deepEqual(errs, []);
   const info = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-model-info`).textContent;
-  assert.match(info('today'), /^60 triangles · \d+ vertices · wood = color 1, iron = color 2/);
+  assert.match(info('today'), /^60 triangles · \d+ vertices$/, 'the color rows name the materials, so the info line needs no key');
+  const rowLabel = (k) => d.querySelector(`.rk-tok [data-k="${k}"]`)?.closest('.rk-tok')?.querySelector('span')?.textContent;
+  assert.deepEqual(['chest-color', 'chest-color-2', 'chest-color-3'].map(rowLabel), ['Wood color', 'Iron color', 'Gold color']);
+  assert.equal(rowLabel('chest-spin') && d.querySelector('.rk-tok [data-k="chest-spin"]').closest('.rk-tok').querySelector('.rk-unit').textContent, '°/s');
   assert.doesNotMatch(info('today'), /against/);
   assert.match(info('b'), /^770 triangles \(\+710 against Today\)/);
   assert.match(info('c'), /^42 triangles \(−18 against Today\)/);
@@ -1664,7 +1667,7 @@ test('3D model panel: the models are read into the page, each option turns its m
   const at = (id) => two.d.querySelector(`.rk-frame[data-opt="${id}"]`);
   assert.match(at('a').querySelector('.rk-model-info').textContent, /flat preview \(no WebGL here\)$/);
   // colors follow the material, not its place in one file: the low-poly chest has no iron, and its gold is still color 3
-  assert.match(at('c').querySelector('.rk-model-info').textContent, /wood = color 1, gold = color 3/);
+  assert.doesNotMatch(at('c').querySelector('.rk-model-info').textContent, /uses|color \d/);
   const img = shown.get(at('today').querySelector('canvas'));
   assert.ok(img, 'a frame was drawn');
   const px = (x, y) => [...img.data.slice((y * img.width + x) * 4, (y * img.width + x) * 4 + 3)];

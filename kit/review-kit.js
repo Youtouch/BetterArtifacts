@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.23.0';
+const VERSION = '0.23.1';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -1081,7 +1081,7 @@ function audit() {
   const found = [], seen = new Set();
   const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]');
   const name = (el) => {
-    const t = (el.value ?? el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 50);
+    const t = ((el.matches('input, select, textarea') ? el.value : el.textContent) ?? '').trim().replace(/\s+/g, ' ').slice(0, 50);
     const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
     return { where, text: t };
   };
@@ -1110,9 +1110,20 @@ function audit() {
     if (kids.length > 1 && Math.max(...kids.map((r) => r.top)) > Math.min(...kids.map((r) => r.bottom)) - 2) add('wrapped', ctl.closest('.rk-row') || ctl, 'control row on two lines');
   }
   // on top of each other: two pieces of text in the kit's own controls whose boxes cross
+  // only the part a reader can see counts: text scrolled out of a scrolling area sits under its neighbours without overlapping anything
+  const clipTo = (el, r) => {
+    let { left, top, right, bottom } = r;
+    for (let a = el.parentElement; a && a !== els.root; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const c = a.getBoundingClientRect();
+      left = Math.max(left, c.left); top = Math.max(top, c.top); right = Math.min(right, c.right); bottom = Math.min(bottom, c.bottom);
+    }
+    return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  };
   const boxes = textEls.map((el) => {
     const r = document.createRange(); r.selectNodeContents(el);
-    return { el, r: r.getBoundingClientRect ? r.getBoundingClientRect() : el.getBoundingClientRect() };
+    return { el, r: clipTo(el, r.getBoundingClientRect ? r.getBoundingClientRect() : el.getBoundingClientRect()) };
   }).filter((b) => b.r.width && b.r.height);
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
     const a = boxes[i], b = boxes[j];
@@ -4107,7 +4118,7 @@ ${SUMMARY_CSS}
 @container (max-width:700px){
   .rk-transport{flex-wrap:wrap;row-gap:2px}
   .rk-transport>.rk-scrub{order:-1;flex:1 1 100%}
-  .rk-transport>.rk-time{margin-left:auto}
+  .rk-transport>.rk-time{flex:1 1 0;min-width:4.5em;overflow:hidden;text-overflow:ellipsis}
   /* one option per row: each keeps its full picture and the column scrolls, instead of four slivers squeezed into the window */
   .rk-v-grid{grid-auto-rows:max-content}
 }

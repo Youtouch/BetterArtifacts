@@ -14,7 +14,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.27.2';
+const VERSION = '0.27.3';
 const FORMAT = '1.0'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -1443,6 +1443,7 @@ function buildShell() {
   els.q.textContent = cfg.question || '';
   els.q.title = cfg.question || '';
   els.title.title = cfg.title || '';
+  root.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; }, true);
   root.addEventListener('click', onClick);
   root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); });
   els.cmp.addEventListener('change', () => { S.cmp = els.cmp.value; renderStages(); changed(); });
@@ -3021,6 +3022,7 @@ function setCheck(c) {
   if (S.check) toast(`${CHECKS.find((x) => x[0] === S.check)[1]}. Marks you make now say so. Press C or the button to change.`);
 }
 
+let downAt = null; // where the last press started, so a drag that ends on an option does not count as a click on it
 function onClick(e) {
   const fh = e.target.closest('.rk-fhead');
   if (fh && !e.target.closest('button')) return selectOpt(fh.parentElement.dataset.opt);
@@ -3033,6 +3035,7 @@ function onClick(e) {
   if (e.target.closest('[data-control]')) return; // buttons that belong to a playable option
   const gv = S.view === 'grid' && S.tool === 'look' && e.target.closest('.rk-vp');
   if (gv) {
+    if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) return; // a drag (turning a model), not a pick
     const id = gv.parentElement.dataset.opt;
     if (id === S.cur) { S.view = 'single'; renderTop(); renderStages(); changed(); return; }
     return selectOpt(id);

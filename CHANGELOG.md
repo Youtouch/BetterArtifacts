@@ -7,6 +7,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+- In the All options view, dragging a model to turn it no longer opens or picks the option where the drag ends.
 - 3D models stop turning by themselves while you drag or zoom them, and carry on from the same angle three seconds
   after you let go.
 - Notes of marks close together no longer print over each other or over a pin: a note on the left of its pin ends

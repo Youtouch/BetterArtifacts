@@ -60,16 +60,20 @@ for (const d of dirs) {
   const take = (rel) => { mkdirSync(dirname(join(dest, rel)), { recursive: true }); copyFileSync(join(src, rel), join(dest, rel)); files.push(rel); };
   for (const f of readdirSync(src)) if (/(feedback|merged|reply|issues)[^/]*\.(json|md|csv)$/i.test(f)) take(f);
   if (existsSync(join(src, 'feedback'))) for (const f of readdirSync(join(src, 'feedback'))) if (f.endsWith('.json')) take(`feedback/${f}`);
+  // a still picture of the page for its gallery card: a file next to the example, so the gallery needs no server
+  const preview = ['preview.webp', 'preview.png', 'preview.jpg'].find((f) => existsSync(join(src, f)));
+  if (preview) copyFileSync(join(src, preview), join(dest, preview));
   const html = readFileSync(join(dest, 'index.html'), 'utf8');
   const title = /<title>([^<]*)<\/title>/i.exec(html)?.[1] || d;
   const about = unesc(/name="claude:search"\s+content="([^"]*)"/i.exec(html)?.[1] || '');
-  cards.push({ d, title, about, files, kb: Math.round(html.length / 1024) });
+  cards.push({ d, title, about, files, preview, kb: Math.round(html.length / 1024) });
   console.log(`built ${relative(process.cwd(), join(dest, 'index.html'))} (${Math.round(html.length / 1024)} KB)${files.length ? ' + ' + files.join(', ') : ''}`);
 }
 
 const card = (c) => {
   const [what, hint] = TRY[c.d] || ['', ''];
-  return `<li class="card"><a class="open" href="examples/${esc(c.d)}/index.html"><h2>${esc(c.title)}</h2>${what ? `<b class="tag">${esc(what)}</b>` : ''}</a>
+  const pic = c.preview ? `<img class="pic" src="examples/${esc(c.d)}/${esc(c.preview)}" alt="" width="480" height="300" loading="lazy" decoding="async">` : '';
+  return `<li class="card"><a class="open" href="examples/${esc(c.d)}/index.html" title="Open ${esc(c.title)}">${pic}<h2>${esc(c.title)}</h2>${what ? `<b class="tag">${esc(what)}</b>` : ''}</a>
   <p>${esc(hint || c.about)}</p>${hint && c.about ? `<details><summary>About this page</summary><p>${esc(c.about)}</p></details>` : ''}
   ${c.files.length ? `<details><summary>Files (${c.files.length})</summary><ul class="files">${c.files.map((f) => `<li><a href="examples/${esc(c.d)}/${esc(f)}" download>${esc(f)}</a></li>`).join('')}</ul></details>` : ''}
   <small>examples/${esc(c.d)} · ${c.kb} KB, one file</small></li>`;
@@ -85,7 +89,7 @@ main{max-width:1080px;margin:0 auto;padding:32px 20px 60px}h1{margin:0 0 6px;fon
 .how ol{margin:6px 0 0;padding-left:20px}
 ul.grid{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
-.card h2{font-size:17px;margin:0}.open{color:inherit;text-decoration:none}.open:hover h2{color:var(--acc)}
+.card h2{font-size:17px;margin:0}.pic{display:block;width:calc(100% + 32px);height:auto;aspect-ratio:8/5;object-fit:cover;object-position:top left;margin:-14px -16px 8px;border-radius:14px 14px 0 0;border-bottom:1px solid var(--line);background:var(--line)}.open:hover .pic{filter:brightness(1.05)}.open{color:inherit;text-decoration:none}.open:hover h2{color:var(--acc)}
 .tag{display:inline-block;margin-top:4px;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--acc);color:#fff}
 .card p{margin:0}.card small{color:var(--mute);margin-top:auto}details summary{cursor:pointer;color:var(--mute);font-size:13px}
 details p{font-size:13px;color:var(--mute)}.files{margin:4px 0 0;padding-left:18px;font-size:13px}a{color:var(--acc)}

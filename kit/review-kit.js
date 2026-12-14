@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.20.2';
+const VERSION = '0.20.3';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -3773,7 +3773,9 @@ label.rk-row{grid-template-columns:88px minmax(0,1fr) auto}
 .rk-ctl input[type=range][data-alpha]{flex-basis:44px;min-width:44px}
 .rk-ctl input[type=color]{width:34px;height:30px;padding:2px;flex:none}
 .rk-hex{width:76px;font-family:ui-monospace,monospace!important;font-size:12px!important}
-.rk-num-in{width:56px}
+.rk-num-in{width:58px;-moz-appearance:textfield;appearance:textfield}
+.rk-num-in::-webkit-inner-spin-button,.rk-num-in::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.rk-unit{align-self:center}
 .rk-ctl select{flex:1}
 .rk-reset{border:0;background:none;cursor:pointer;color:var(--rk-acc);font-size:15px;padding:0}
 .rk-borrow{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12px;color:var(--rk-mute)}
@@ -3881,6 +3883,10 @@ ${SUMMARY_CSS}
 kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk-line);border-bottom-width:2px;border-radius:4px;background:var(--rk-soft)}
 .rk-coach{position:fixed;z-index:45;right:352px;bottom:16px;max-width:380px;background:var(--rk-panel);border:1px solid var(--rk-acc);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0005}
 .rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 10px}
+@media (min-width:1280px){
+  .rk-body{grid-template-columns:auto minmax(0,1fr) 360px}
+  .rk-coach{right:376px}
+}
 @media (max-width:1100px) and (min-width:761px){
   .rk-body{grid-template-columns:auto minmax(0,1fr) 280px}
   .rk-coach{right:296px}

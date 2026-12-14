@@ -6,6 +6,7 @@
   Object tokens could already carry `hint`; their `options` items may now be `{ "value", "label" }`.
 - A 1.0 reader can still open these documents, but it shows the hint inside the label and the name inside
   the choice, so pages should be built with kit 0.25.0 or later.
+- An option can carry its own `moments`, shown while it is the option in focus.
 - Examples that use them say `betterartifacts.review/1.1`.
 
 ## 1.0 (2026-12-14)

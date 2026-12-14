@@ -7,6 +7,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+- Recorded clips stay on the page clock, so the frame on screen matches the time and the moments on the bar;
+  options can carry their own moments (Review Format 1.1); the time readout keeps one width, so the play bar no
+  longer shifts as a clip plays. The dash-clips example lights a DASH key on the press and has no ghosting.
+
 ## 0.26.1 (2026-12-14)
 
 The first tagged release. Everything below was built between 2026-12-13 and 2026-12-14.

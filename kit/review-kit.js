@@ -14,7 +14,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.26.1';
+const VERSION = '0.27.0';
 const FORMAT = '1.0'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -53,7 +53,8 @@ function mediaDuration() {
 const autoLen = {};
 let autoMoments = [];
 const loopLen = () => (cfg && +cfg.loop) || mediaDuration() || (Object.keys(autoLen).length ? r2(Math.max(...Object.values(autoLen)) + 0.5) : 0);
-const moments = () => (Array.isArray(cfg.moments) ? cfg.moments : autoMoments);
+// An option can list its own moments (its dash ends sooner); they show while it is the option in focus.
+const moments = () => (S.opts && opt(S.cur)?.moments) || (Array.isArray(cfg.moments) ? cfg.moments : autoMoments);
 function loopTime() {
   const t = clockNow(), L = loopLen();
   if (!L) return t;
@@ -1043,6 +1044,7 @@ function boot() {
     // what the agent changed since the last round: was = previous values of changed tokens, changes = its own words
     was: o.was && typeof o.was === 'object' ? Object.fromEntries(Object.entries(o.was).filter(([k]) => k in cfg.tokens)) : null,
     changes: Array.isArray(o.changes) ? o.changes.map(String) : [], isNew: !!o.new,
+    moments: Array.isArray(o.moments) ? o.moments.filter((m) => typeof m?.t === 'number' && m.label) : null,
   }));
   for (const o of S.opts) if (o.was && !Object.keys(o.was).length) o.was = null;
   S.baseId = S.opts[0].id;
@@ -1841,6 +1843,7 @@ function setPlaying(on) {
   on ? clockPlay() : clockPause();
   for (const m of $$('video,audio', els.stages)) on ? m.play().catch(() => {}) : m.pause();
   for (const l of live) try { on ? l.inst.play?.() : l.inst.pause?.(); } catch {}
+  if (!on) syncMedia(loopTime());
 }
 function seek(t) {
   const L = loopLen();
@@ -1900,8 +1903,29 @@ function tick(force) {
   els.scrub.disabled = !L;
   const m = momentOf(t);
   els.time.textContent = `${t.toFixed(2)} s${m ? ` · ${m}` : ''}`;
+  els.time.title = els.time.textContent;
+  syncMedia(t);
+}
+// The page clock leads; clips follow it. A clip that drifts more than a frame or two from the clock (it started
+// late, it stalled while loading, the tab slept) is put back on it, and a paused clip shows the clock's frame,
+// so the moments on the bar and the frame on screen always agree.
+function syncMedia(t) {
+  for (const m of $$('video,audio', els.stages)) {
+    const d = m.duration;
+    if (!(d > 0) || m.readyState < 1 || m.seeking) continue;
+    const want = S.loop ? t % d : Math.min(t, d - 0.001), off = Math.abs(m.currentTime - want), gap = Math.min(off, d - off);
+    if (gap > (S.playing ? 0.07 : 0.004)) try { m.currentTime = want; } catch {}
+  }
+}
+// The time readout keeps one width for the whole loop, so the bar beside it never moves: it is sized for the
+// longest text it can show (monospace, so characters are a fixed width).
+function timeWidth() {
+  const L = loopLen(), list = moments(), num = (L || 0).toFixed(2);
+  const longest = Math.max(`${num} s`.length, ...list.map((m) => `${num} s · ${m.label} +${num}s`.length), ...(list[0] ? [`${num} s · ${num}s before ${list[0].label}`.length] : []));
+  els.time.style.width = Math.min(longest, 34) + 'ch';
 }
 function renderMoments() {
+  timeWidth();
   const L = loopLen(), list = moments();
   els.moments.innerHTML = L ? list.filter((m) => m.t >= 0 && m.t <= L).map((m) =>
     `<i style="left:${(m.t / L) * 100}%" title="${esc(m.label)} at ${m.t} s"><span>${esc(m.label)}</span></i>`).join('') : '';
@@ -3056,9 +3080,11 @@ function onClick(e) {
 
 function selectOpt(id) {
   if (!opt(id)) return;
+  const before = moments();
   S.cur = id;
   if (S.cmp === id) S.cmp = S.opts.find((x) => x.id !== id)?.id;
   renderTop();
+  if (moments() !== before) { renderMoments(); tick(true); }
   if (S.view === 'grid') $$('.rk-frame', els.stages).forEach((f) => f.classList.toggle('rk-on', f.dataset.opt === id));
   else renderStages();
   renderPanel();
@@ -4194,7 +4220,7 @@ ${SUMMARY_CSS}
 .rk-moments{position:absolute;inset:0;pointer-events:none}
 .rk-moments i{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;background:#f5b400;border-radius:1px}
 .rk-moments span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:600 10px/1 system-ui,sans-serif;font-style:normal;color:#b98500;white-space:nowrap;padding-bottom:1px}
-.rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;text-align:right;white-space:nowrap}
+.rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;flex:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .rk-speed{font-variant-numeric:tabular-nums;min-width:44px;justify-content:center}
 .rk-vp{touch-action:none}
 .rk-v-grid .rk-vp{touch-action:pan-y}

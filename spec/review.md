@@ -47,6 +47,7 @@ Each option **MUST** have an `id`, unique in the file. The first option is what 
 | `extends` | Inherit from another option instead of Today. **MUST** name an option in the file. |
 | `media` | `{ type: image|video|audio, src, rate, volume }`: a recorded clip or picture, `src` a relative path or `data:` URL. |
 | `was`, `new`, `changes` | Round 2+: last round's values, a new option, what changed on it. |
+| `moments` | Since 1.1: `[{ t, label }]` for this option alone (its dash ends sooner, say); shown in place of the top-level `moments` while the option is in focus. |
 
 An option inherits every value it does not set, from Today or from `extends`.
 

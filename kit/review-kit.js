@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.20.4';
+const VERSION = '0.21.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -28,6 +28,7 @@ const RK = (window.ReviewKit = {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       audioCtx = new AC();
+      if (!need.sound && forced('sound') === null) { need.sound = true; if (els.root) applyNeeds(); } // a page that makes sound gets the Sound button
       const wake = () => audioCtx.state === 'suspended' && audioCtx.resume().catch(() => {});
       addEventListener('pointerdown', wake, true);
       addEventListener('keydown', wake, true);
@@ -977,6 +978,40 @@ const prevRound = () => Math.max(1, (+cfg.round || 1) - 1);
 const hasChanges = (o) => !!(o.was || o.changes?.length);
 const tokDefs = () => Object.entries(cfg.tokens);
 
+/* ---------- what this page has, so controls that can't do anything here stay out of the way ---------- */
+// need.move: parts smaller than a whole panel to move about; need.sound: anything that can make a sound;
+// need.audioOnly: every panel is music or sound, so picture tools (backdrop, checks, wipe, overlay) have nothing to act on;
+// need.backdrop: the options are drawn over the stage, not on opaque panels; need.onion: a clock and a moving canvas or clip.
+// "controls": { "move": true, "sound": false, "backdrop": true, "onion": true } in the config forces any of them.
+const need = { move: true, sound: true, audioOnly: false, backdrop: true, onion: true };
+const forced = (k) => (cfg.controls && typeof cfg.controls === 'object' && typeof cfg.controls[k] === 'boolean' ? cfg.controls[k] : null);
+function pageNeeds() {
+  const tpls = [...new Set(S.opts.map((o) => o.template))].map(findTemplate).filter(Boolean);
+  const html = tpls.map((t) => t.innerHTML).join('\n');
+  const panelPage = tpls.length > 0 && tpls.every((t) => t.content.querySelector('.rk-panels'));
+  const kinds = [...html.matchAll(/\brk-p rk-p-(\w+)/g)].map((m) => m[1]);
+  const media = S.opts.map((o) => o.media?.type).filter(Boolean);
+  const scripts = $$('script').map((x) => x.textContent).filter((t) => !t.includes('function buildShell(')).join('\n');
+  const soundRe = /data-block="(?:sfx|music)"|data-sfx|<audio|<video|rk-p-(?:sfx|music|video)\b|ReviewKit\.audio\(|\bRK\.audio\(|AudioContext|new Audio\(/;
+  need.move = tpls.flatMap((t) => $$('[data-part]', t.content)).some((el) => !el.matches('.rk-panels, .rk-p') && !el.closest('.rk-p:not(.rk-p-html)'));
+  need.sound = media.some((m) => m === 'video' || m === 'audio') || soundRe.test(html) || soundRe.test(scripts) || Object.values(cfg.tokens).some((d) => d.type === 'sfx');
+  need.audioOnly = kinds.length > 0 && kinds.every((k) => k === 'music' || k === 'sfx') && !media.some((m) => m !== 'audio');
+  need.backdrop = !panelPage && !need.audioOnly;
+  for (const k of ['move', 'sound', 'backdrop']) if (forced(k) !== null) need[k] = forced(k);
+  if (!need.move && S.tool === 'move') S.tool = 'look';
+  if (need.audioOnly && (S.view === 'wipe' || S.view === 'overlay')) S.view = 'single';
+  if (need.audioOnly) S.check = '';
+}
+function applyNeeds() {
+  const hide = (sel, h) => { for (const b of $$(sel, els.root)) b.hidden = h; };
+  hide('[data-tool="move"]', !need.move);
+  hide('[data-act="mute"]', !need.sound);
+  hide('[data-act="backdrop"]', !need.backdrop);
+  hide('[data-act="check"]', need.audioOnly);
+  hide('[data-view="wipe"], [data-view="overlay"]', need.audioOnly);
+  hide('[data-act="onion"]', !need.onion);
+}
+
 function boot() {
   try { cfg = loadConfig(); } catch (e) { return fatal(e.message); }
   W = cfg.stage.width; H = cfg.stage.height;
@@ -999,9 +1034,11 @@ function boot() {
   const saved = tryLS(() => JSON.parse(localStorage.getItem(KEY)));
   if (saved) restore(saved);
   if (blinded()) hideNames(saved);
+  pageNeeds();
   injectCSS();
   applyTheme(cfg.theme);
   buildShell();
+  applyNeeds();
   renderAll();
   bindKeys();
   coach();
@@ -1264,7 +1301,7 @@ function buildShell() {
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
-  window.addEventListener('resize', () => { fitAll(); sheetApply(); });
+  window.addEventListener('resize', () => { fitAll(); sheetApply(); transportRoom(); });
   bindTransport();
   bindSheet();
   bindHold();
@@ -1281,6 +1318,7 @@ function renderAll() {
   renderSendState();
 }
 
+const hasClock = () => S.opts.some((o) => o.media && o.media.type !== 'image') || Object.keys(mounts).length > 0 || !!S.backdrop?.video || !!cfg.loop;
 function renderTop() {
   els.tabs.innerHTML = S.opts.map((o, i) => {
     const r = S.ratings[o.id];
@@ -1291,10 +1329,11 @@ function renderTop() {
   els.cmpWrap.hidden = S.view !== 'side';
   els.cmp.innerHTML = S.opts.filter((o) => o.id !== S.cur).map((o) => `<option value="${esc(o.id)}" ${o.id === S.cmp ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
   if (S.cmp === S.cur) { S.cmp = els.cmp.value; }
-  const hasMedia = S.opts.some((o) => o.media && o.media.type !== 'image') || Object.keys(mounts).length > 0 || S.backdrop?.video || !!cfg.loop;
+  const hasMedia = hasClock();
   const was = els.media.hidden;
   els.media.hidden = !hasMedia;
   if (was && hasMedia) requestAnimationFrame(fitAll);
+  transportRoom();
   const sp = $('[data-act="speed"]', els.media);
   if (sp) { sp.textContent = S.speed + '×'; sp.setAttribute('aria-pressed', S.speed !== 1); }
   renderMoments();
@@ -1303,6 +1342,11 @@ function renderTop() {
   $('[data-act="loop"]', els.media)?.setAttribute('aria-pressed', S.loop);
   const mute = $('[data-act="mute"]', els.media);
   if (mute) { mute.innerHTML = ico(S.muted ? 'mute' : 'sound'); mute.setAttribute('aria-pressed', !S.muted); }
+}
+
+// Things pinned to the bottom of the window (coach card, toast) sit above the play bar, not on it.
+function transportRoom() {
+  els.root.style.setProperty('--rk-tp', els.media.hidden ? '0px' : Math.round(els.media.getBoundingClientRect().height || 44) + 'px');
 }
 
 function renderTools() {
@@ -1378,6 +1422,8 @@ function renderStages() {
     ro.observe(vp);
   }
   restoreMedia(media);
+  const onionOk = forced('onion') ?? (hasClock() && $$('.rk-screen', els.stages).some((sc) => onionSources(sc).length > 0));
+  if (onionOk !== need.onion) { need.onion = onionOk; if (!onionOk && S.onion) setOnion(false); applyNeeds(); }
   requestAnimationFrame(() => fitAll());
 }
 
@@ -2296,7 +2342,7 @@ function toggleHelp(force) {
     const touch = coarse();
     els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close">×</button></header>
       <ol class="rk-steps">
-        <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} Side by side, wipe, overlay and grid views are at the top. Overlay shows one through the other, or only what differs.</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
+        <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and grid views are at the top.' : 'Side by side, wipe, overlay and grid views are at the top. Overlay shows one through the other, or only what differs.'}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
         <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, and you can take a whole group from another option or make your own version.</li>
         <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked.</li>
         <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
@@ -2304,12 +2350,12 @@ function toggleHelp(force) {
       <div class="rk-keys">
         <section><h4>${touch ? 'Touch' : 'Mouse and trackpad'}</h4><ul>
           ${touch ? '<li>Pinch to zoom, drag with two fingers to move around, double tap to reset</li><li>Swipe left or right to change option</li><li>Drag the line in wipe view</li><li>Pull the panel handle up or down</li>'
-            : '<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li><li>Drag the line in wipe view</li><li>Shift while moving a part keeps it straight</li>'}
+            : `<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li>${need.audioOnly ? '' : '<li>Drag the line in wipe view</li>'}${need.move ? '<li>Shift while moving a part keeps it straight</li>' : ''}`}
         </ul></section>
         <section><h4>Keys</h4><ul class="rk-kbd">
-          <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side <kbd>W</kbd> wipe <kbd>L</kbd> overlay <kbd>G</kbd> grid</li><li><kbd>N</kbd> onion skin</li>
-          <li><kbd>H</kbd> look <kbd>V</kbd> move <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
-          <li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step</li><li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>0</kbd> reset zoom</li>
+          <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
+          <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
+          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>0</kbd> reset zoom</li>
         </ul></section>
       </div></div>`;
   }
@@ -2372,9 +2418,9 @@ function tweakPanel(o) {
     if (others.length) html += `<div class="rk-borrow"><span>Use ${esc(g.toLowerCase())} from</span>${others.map((x) => `<button class="rk-chip" data-borrow="${esc(x.id)}" data-group="${esc(g)}">${esc(x.label)}</button>`).join('')}</div>`;
     html += `</div>`;
   }
-  const parts = templateParts(o);
+  const parts = need.move ? templateParts(o) : [];
   if (parts.length) {
-    html += `<div class="rk-sec"><h4>Layout</h4>`;
+    html += `<div class="rk-sec"><h4>Move parts</h4>`;
     const sel = S.sel?.opt === o.id ? S.sel.part : null;
     if (!sel) html += `<p class="rk-hint">${coarse() ? 'Pick the move tool, then drag any outlined part, or tap it and use the arrows here.' : 'Pick the move tool (V), then drag any outlined part. Shift locks the direction, arrow keys nudge.'}</p>`;
     else {
@@ -2832,15 +2878,15 @@ function bindKeys() {
     }
     if (k === 'b' && opt(S.cur)?.was) { if (!e.repeat && !S.wasHold) { S.wasHold = S.cur; S.wasBy = 'key'; renderStages(); } return; }
     const tool = TOOLS.find((t) => t[2] === k);
-    if (tool) return setTool(tool[0]);
+    if (tool) return tool[0] === 'move' && !need.move ? undefined : setTool(tool[0]);
     if (k === 'g') { S.view = S.view === 'grid' ? 'single' : 'grid'; renderTop(); renderStages(); return; }
     if (k === 's') { S.view = S.view === 'side' ? 'single' : 'side'; renderTop(); renderStages(); return; }
-    if (k === 'c') { const list = checkList(); return setCheck(list[(list.findIndex((c) => c[0] === (S.check || '')) + 1) % list.length][0]); }
+    if (k === 'c' && !need.audioOnly) { const list = checkList(); return setCheck(list[(list.findIndex((c) => c[0] === (S.check || '')) + 1) % list.length][0]); }
     if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
     if (k === 'r') return mediaAct('restart');
-    if (k === 'w') { S.view = S.view === 'wipe' ? 'single' : 'wipe'; renderTop(); renderStages(); return; }
-    if (k === 'l') { S.view = S.view === 'overlay' ? 'single' : 'overlay'; renderTop(); renderStages(); return; }
-    if (k === 'n') return setOnion(!S.onion);
+    if (k === 'w' && !need.audioOnly) { S.view = S.view === 'wipe' ? 'single' : 'wipe'; renderTop(); renderStages(); return; }
+    if (k === 'l' && !need.audioOnly) { S.view = S.view === 'overlay' ? 'single' : 'overlay'; renderTop(); renderStages(); return; }
+    if (k === 'n' && need.onion) return setOnion(!S.onion);
     if (k === 'k') return mediaAct('play');
     if (e.key === ',' || e.key === '.') return mediaAct(e.key === '.' ? 'step+' : 'step-');
     if (e.key === '?') return toggleHelp();
@@ -3816,7 +3862,7 @@ ${SUMMARY_CSS}
 .rk-pop[hidden]{display:none}
 .rk-pop input{flex:1;font-size:16px!important}
 .rk-pop .rk-mic{position:static}
-.rk-toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:60;font-size:14px}
+.rk-toast{position:fixed;left:50%;bottom:calc(18px + var(--rk-tp,0px));transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:60;font-size:14px}
 .rk-toast.rk-show{opacity:1;transform:translate(-50%,0)}
 .rk-banner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:40;background:var(--rk-acc);color:#fff;padding:8px 12px;border-radius:10px;display:flex;gap:8px;align-items:center;max-width:min(640px,92vw)}
 .rk-banner[hidden]{display:none}.rk-banner .rk-x{color:#fff}
@@ -3882,7 +3928,8 @@ ${SUMMARY_CSS}
 .rk-keys ul{margin:0;padding-left:16px;font-size:13px}.rk-keys li{margin:4px 0}
 .rk-kbd{list-style:none;padding:0!important}
 kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk-line);border-bottom-width:2px;border-radius:4px;background:var(--rk-soft)}
-.rk-coach{position:fixed;z-index:45;right:352px;bottom:16px;max-width:380px;background:var(--rk-panel);border:1px solid var(--rk-acc);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0005}
+.rk [hidden]{display:none!important}
+.rk-coach{position:fixed;z-index:45;right:352px;bottom:calc(16px + var(--rk-tp,0px));max-width:380px;background:var(--rk-panel);border:1px solid var(--rk-acc);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0005}
 .rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 10px}
 @media (min-width:1280px){
   .rk-body{grid-template-columns:auto minmax(0,1fr) 360px}
@@ -3929,9 +3976,9 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-ctl input[type=range]{min-height:36px}
   .rk-marklist li{grid-template-columns:10px 16px 56px minmax(0,1fr) 28px}
   .rk-pop{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-kb,0px) + 8px);width:auto}
-  .rk-toast{bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}
+  .rk-toast{bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 10px)}
   .rk-banner{top:auto;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}
-  .rk-coach{left:8px;right:8px;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 8px);max-width:none}
+  .rk-coach{left:8px;right:8px;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 8px);max-width:none}
   .rk-wtag{font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){.rk-toast{transition:none}}

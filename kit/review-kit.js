@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.22.7';
+const VERSION = '0.22.8';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -1421,7 +1421,7 @@ const hasClock = () => S.opts.some((o) => o.media && o.media.type !== 'image') |
 function renderTop() {
   els.tabs.innerHTML = S.opts.map((o, i) => {
     const r = S.ratings[o.id];
-    return `<button role="tab" data-opt="${esc(o.id)}" aria-selected="${o.id === S.cur}" title="${esc(o.summary || o.label)} (${i + 1})">
+    return `<button role="tab" data-opt="${esc(o.id)}" aria-selected="${o.id === S.cur}" title="${esc(o.label)}${o.summary && o.summary !== o.label ? ': ' + esc(o.summary) : ''} (${i + 1})">
       <kbd>${i + 1}</kbd><span>${esc(o.label)}</span>${o.isNew ? `<em class="rk-badge" title="New this round">new</em>` : hasChanges(o) ? `<em class="rk-badge" title="Changed since round ${prevRound()}">changed</em>` : ''}${S.pick === o.id ? '<i class="rk-pickdot" title="Your pick"></i>' : ''}${r ? `<small>${'★'.repeat(r)}</small>` : ''}</button>`;
   }).join('');
   $$('[data-view]', els.root).forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === S.view));
@@ -2652,8 +2652,8 @@ function numChars(d, v) {
   const dec = (String(step).split('.')[1] || '').length;
   return Math.max(...[min, max, v].map((x) => (Number.isFinite(+x) ? (+x).toFixed(dec).length : 0)));
 }
-const numRowsOf = (group, o) => tokDefs().filter(([kk, x]) =>
-  x && (x.type === 'number' || x.type === 'px') && (x.group || '') === (group || '') && kk in o.tokens);
+const numRowsOf = (o) => tokDefs().filter(([kk, x]) =>
+  x && (x.type === 'number' || x.type === 'px') && kk in o.tokens);
 function tokenRow(o, k, d) {
   const v = o.tokens[k], ch = !same(v, o.base[k]);
   const was = o.was && k in o.was && !same(o.was[k], o.base[k]) ? `<small class="rk-was" title="Round ${prevRound()} value">was ${esc(fmtVal(o.was[k]))}</small>` : '';
@@ -2667,8 +2667,8 @@ function tokenRow(o, k, d) {
   } else if (d.type === 'px' || d.type === 'number') {
     const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
     // the number box is as wide as the longest value it can hold ("12000", "-0.25"), so no digit is cut off
-    // every number row in a group shares the widest box and keeps a unit slot when any row has a unit, so the sliders line up
-    const kin = numRowsOf(d.group, o), chars = Math.max(numChars(d, v), ...kin.map(([kk, x]) => numChars(x, o.tokens[kk])));
+    // every number row in the panel shares the widest box and keeps a unit slot when any row has a unit, so the sliders line up
+    const kin = numRowsOf(o), chars = Math.max(numChars(d, v), ...kin.map(([kk, x]) => numChars(x, o.tokens[kk])));
     const wide = chars > 3 ? ` style="width:calc(${chars}ch + 20px)"` : '';
     const slot = d.unit || kin.some(([, x]) => x.unit) ? `<small class="rk-unit">${esc(unitText(d.unit))}</small>` : '';
     ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"${wide}>${slot}`
@@ -3827,6 +3827,9 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-tabs button{display:flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;white-space:nowrap;min-height:38px}
 .rk-tabs button[aria-selected=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
 .rk-tabs kbd{font:11px/1 ui-monospace,monospace;opacity:.6}
+.rk-tabs button{min-width:0;flex:0 1 auto}.rk-tabs button>*{flex:none}
+.rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
+.rk-tabs [aria-selected=true] .rk-badge{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
 .rk-tabs small{font-size:10px;letter-spacing:-1px;color:#f5b400}
 .rk-tabs [aria-selected=true] small{color:#ffe08a}
@@ -4160,7 +4163,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rk-title span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px}
   .rk-tabs{flex:1 1 100%;order:5;padding-bottom:2px}
-  .rk-tabs button{padding:6px 10px;min-height:40px}
+  .rk-tabs button{padding:6px 10px;min-height:40px;flex:none}
   .rk-tabs kbd,.rk-kbd{display:none}
   .rk-views{order:1}.rk-cmp{order:2;flex:1 1 auto}.rk-cmp span{display:none}.rk-cmp select{width:100%;min-height:40px}
   .rk-helpb{order:3}.rk-send{order:4}

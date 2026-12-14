@@ -4,7 +4,7 @@
   "round": 1,
   "title": "Dash feel, from recorded clips",
   "question": "Which dash should the player get? Scrub to the press, step frames, slow everything down, and mark the frame that feels wrong.",
-  "search": "A gameplay review from recorded clips: four takes of the same dash, recorded the same length with the press at the same moment, played in sync with slow motion and frame steps, next to the dash values each take was recorded with.",
+  "search": "A gameplay review from recorded clips: four takes of a proposed dash in a real open-source 3D platformer (Kenney's Starter Kit 3D Platformer, CC0 art), recorded the same length with the press at the same moment, played in sync with slow motion and frame steps, next to the dash values each take was recorded with.",
   "view": "grid",
   "loop": 2,
   "columns": 3,
@@ -13,21 +13,21 @@
   "moments": [ { "t": 0.5, "label": "Press" } ],
   "tokens": {
     "clip": "image =clips/today.mp4",
-    "distance": "px 80..400 =200 @Dash :Distance ~Assets/Player/DashSettings.asset#distance ?How far one dash travels",
-    "duration": "s 0.05..0.6/0.01 =0.3 @Dash :Duration ~Assets/Player/DashSettings.asset#duration ?How long one dash takes",
-    "easing": "linear=Steady|out=Ease_out|back=Overshoot =linear @Dash :Easing ~Assets/Player/DashSettings.asset#easing ?How the speed changes during the dash",
-    "cooldown": "s 0..2/0.05 =0.8 @Dash :Cooldown ~Assets/Player/DashSettings.asset#cooldown ?Wait before you can dash again"
+    "distance": "m 1..6/0.1 =3 @Dash :Distance ~res://objects/player.tscn#dash_distance ?How far one dash travels",
+    "duration": "s 0.05..0.6/0.01 =0.3 @Dash :Duration ~res://objects/player.tscn#dash_duration ?How long one dash takes",
+    "easing": "linear=Steady|out=Ease_out|back=Overshoot =linear @Dash :Easing ~res://objects/player.tscn#dash_easing ?How the speed changes during the dash",
+    "cooldown": "s 0..2/0.05 =0.8 @Dash :Cooldown ~res://objects/player.tscn#dash_cooldown ?Wait before you can dash again"
   },
   "panels": [
-    { "video": "{clip}", "title": "Recorded in game", "part": "clip", "span": 2, "rows": 3 },
-    { "text": "{distance} px in {fixed(duration, 2)} s", "title": "Dash", "part": "dash" },
-    { "text": "{round(distance / duration)} px/s on average", "title": "Speed", "part": "pace" },
+    { "video": "{clip}", "title": "In the level", "part": "clip", "span": 2, "rows": 3 },
+    { "text": "{fixed(distance, 1)} m in {fixed(duration, 2)} s", "title": "Dash", "part": "dash" },
+    { "text": "{fixed(distance / duration, 1)} m/s on average", "title": "Speed", "part": "pace" },
     { "text": "{fixed(cooldown, 2)} s before the next dash", "title": "Cooldown", "part": "cooldown" }
   ],
   "options": [
-    { "id": "today", "label": "Today", "summary": "Even speed for 0.30 s over 200 px. It reads as a slide more than a burst.", "moments": [ { "t": 0.5, "label": "Press" }, { "t": 0.8, "label": "Dash ends" } ] },
-    { "id": "a", "label": "Snappy", "summary": "Almost all of the distance in the first frames, then a soft stop: the most responsive, a little shorter.", "tokens": { "clip": "clips/a.mp4", "distance": 180, "duration": 0.16, "easing": "out" }, "moments": [ { "t": 0.5, "label": "Press" }, { "t": 0.66, "label": "Dash ends" } ] },
-    { "id": "b", "label": "Long glide", "summary": "A fast start and a long ease out: covers the most ground, but the player waits longest to act again.", "tokens": { "clip": "clips/b.mp4", "distance": 260, "duration": 0.42, "easing": "out", "cooldown": 1 }, "moments": [ { "t": 0.5, "label": "Press" }, { "t": 0.92, "label": "Dash ends" } ] },
+    { "id": "today", "label": "Today", "summary": "Even speed for 0.30 s over 3 m. It reads as a slide more than a burst.", "moments": [ { "t": 0.5, "label": "Press" }, { "t": 0.8, "label": "Dash ends" } ] },
+    { "id": "a", "label": "Snappy", "summary": "Almost all of the distance in the first frames, then a soft stop: the most responsive, a little shorter.", "tokens": { "clip": "clips/a.mp4", "distance": 2.7, "duration": 0.16, "easing": "out" }, "moments": [ { "t": 0.5, "label": "Press" }, { "t": 0.66, "label": "Dash ends" } ] },
+    { "id": "b", "label": "Long glide", "summary": "A fast start and a long ease out: covers the most ground, but the player waits longest to act again.", "tokens": { "clip": "clips/b.mp4", "distance": 3.9, "duration": 0.42, "easing": "out", "cooldown": 1 }, "moments": [ { "t": 0.5, "label": "Press" }, { "t": 0.92, "label": "Dash ends" } ] },
     { "id": "c", "label": "Overshoot", "summary": "Today's distance, shorter, with a small overshoot and settle that sells the weight.", "tokens": { "clip": "clips/c.mp4", "duration": 0.22, "easing": "back" }, "moments": [ { "t": 0.5, "label": "Press" }, { "t": 0.63, "label": "Furthest" }, { "t": 0.72, "label": "Settles" } ] }
   ]
 }

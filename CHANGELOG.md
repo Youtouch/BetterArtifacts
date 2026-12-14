@@ -7,6 +7,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+- Two examples now use a real open-source game instead of drawn stand-ins: dash-clips plays four takes rendered
+  from the models and animations of Kenney's Starter Kit 3D Platformer (CC0 art), and cutscene-timing is a level
+  intro with stills shot in that kit's own level. Credits are in `examples/CREDITS.md` and NOTICE; the scripts that
+  make the files are next to each example.
 - Dragging a model no longer scrolls its card, which hid the card's name.
 - In the All options view, dragging a model to turn it no longer opens or picks the option where the drag ends.
 - 3D models stop turning by themselves while you drag or zoom them, and carry on from the same angle three seconds

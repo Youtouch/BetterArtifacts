@@ -5,6 +5,11 @@ This product includes software developed by the BetterArtifacts project
 (https://github.com/Youtouch/BetterArtifacts).
 
 The Review Format specification in spec/ is licensed under CC BY 4.0.
+
+The examples dash-clips and cutscene-timing include pictures and clips rendered from
+Kenney's Starter Kit 3D Platformer (https://github.com/KenneyNL/Starter-Kit-3D-Platformer),
+whose art is CC0 1.0, with text set in Lilita One (SIL Open Font License 1.1).
+See examples/CREDITS.md.
 "BetterArtifacts" is the project's name; see TRADEMARKS.md for how to name
 modified versions. Apache License 2.0, section 4(d): if you redistribute this
 work or a work derived from it, include a readable copy of this NOTICE file.

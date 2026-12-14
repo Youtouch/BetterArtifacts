@@ -1,0 +1,18 @@
+# Credits for material by others in the examples
+
+Most examples are drawn by their own pages or by scripts in this repository. Two use material from a real
+open-source game, used under its own licenses, which allow it here:
+
+| Example | What it uses | From | License |
+| --- | --- | --- | --- |
+| `dash-clips` | Four clips rendered from the kit's character (with its idle and walk animations), platforms, grass, flag, coins, clouds, dust and sky | [Starter Kit 3D Platformer](https://github.com/KenneyNL/Starter-Kit-3D-Platformer) by Kenney ([kenney.nl](https://kenney.nl)) | Models, sprites and sounds: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Code: MIT (none of it is copied here) |
+| `cutscene-timing` | Seven stills of the kit's own level (`scenes/main.tscn`, rebuilt from its models), with its coin icon and HUD layout | the same kit | as above |
+| `cutscene-timing` | The name card and the coin counter are set in Lilita One, the font the kit ships | Lilita One by Juan Montoreano | [SIL Open Font License 1.1](https://openfontlicense.org/) (the font file is not in this repository; only pictures of text set in it) |
+
+CC0 asks for no credit; we give it anyway. The scripts that make these files (`make-clips.sh` and
+`render-dash.py`, `make-stills.sh` with `render-shots.py` and `compose-shots.py`) are this project's own, under
+Apache 2.0. They need a clone of the kit, Blender 4 and ffmpeg or Pillow.
+
+The dash itself, the cutscene's shots and lines, and the values on both pages are made up for the examples: the
+kit has no dash and no cutscene. The pictures are rendered from the game's assets, not captured from the game
+running in Godot.

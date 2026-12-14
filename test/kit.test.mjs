@@ -655,11 +655,11 @@ test('recorded clips: a video per option in sync with the timeline, the dash val
   for (const id of ['today', 'a', 'b', 'c']) assert.match(video(id).getAttribute('src'), new RegExp(`clips/${id}\\.mp4$`), 'each option plays its own clip');
   assert.ok(!d.querySelector('.rk-media').hidden, 'the timeline shows: play, scrub, frame step, slow motion');
   assert.deepEqual([...d.querySelectorAll('.rk-moments i')].map((i) => i.title), ['Press at 0.5 s', 'Dash ends at 0.66 s'], 'the option in focus shows its own moments');
-  assert.match(d.querySelector('.rk-frame[data-opt="a"] .rk-panels').textContent, /180 px in 0\.16 s.*1125 px\/s on average/s);
+  assert.match(d.querySelector('.rk-frame[data-opt="a"] .rk-panels').textContent, /2\.7 m in 0\.16 s.*16\.9 m\/s on average/s);
   w.ReviewKit.state.pick = 'a';
   const fb = w.ReviewKit.feedback();
   assert.equal(JSON.stringify(fb.apply.set.map((x) => x.token).sort()), '["distance","duration","easing"]', 'the clip itself is not written back');
-  assert.ok(fb.apply.set.every((x) => x.src.startsWith('Assets/Player/DashSettings.asset#')));
+  assert.ok(fb.apply.set.every((x) => x.src.startsWith('res://objects/player.tscn#')), 'the values go back to the player scene');
 });
 
 test('clips follow the page clock, each option has its own moments, and the time readout keeps one width', { skip: !JSDOM && 'jsdom not installed' }, async () => {
@@ -697,7 +697,7 @@ test('clips follow the page clock, each option has its own moments, and the time
 test('dash-clips: the moments match the clips (make-clips.sh draws what review.json says)', () => {
   const s = spec('dash-clips'), sh = readFileSync(new URL('../examples/dash-clips/make-clips.sh', import.meta.url), 'utf8');
   const today = s.options[0].tokens || {}, defs = (k) => String(s.tokens[k]).match(/(?:^|\s)=(\S+)/)[1], def = (k) => +defs(k);
-  const lines = [...sh.matchAll(/^clip (\w+) '[^']*' (\d+) ([\d.]+) (\w+)$/gm)];
+  const lines = [...sh.matchAll(/^clip (\w+) '[^']*' ([\d.]+) ([\d.]+) (\w+)$/gm)];
   assert.equal(lines.length, s.options.length, 'one clip per option');
   for (const [, id, dist, dur, ease] of lines) {
     const o = s.options.find((x) => x.id === id), v = { ...today, ...(o.tokens || {}) };

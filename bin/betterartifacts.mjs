@@ -1,0 +1,43 @@
+#!/usr/bin/env node
+// One command for everything in BetterArtifacts, for when it is installed from npm (npx betterartifacts ...).
+// Each command runs the tool in tools/ that does the work; see README.md and docs/ for what each one does.
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const tool = (f) => join(root, f);
+const [cmd, ...args] = process.argv.slice(2);
+const REVIEW = ['new', 'capture', 'next', 'merge', 'issues', 'apply', 'wait', 'doctor', 'ask'];
+const FORMAT = ['validate', 'migrate', 'summary'];
+const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'utf8')).version}: review pages for game work made with an AI agent
+
+  build <review.json | page.html> <out-folder>   build one review page (one HTML file)
+  check <page.html>                              check a page before building
+  new <folder> [export.json] [--from config]     start a review.json
+  next <review.json> <feedback.json>             start the next round and a reply skeleton
+  merge <folder | files>                         merge several reviewers' feedback
+  issues <feedback.json> [--format md|csv|github]  turn feedback into issues
+  apply <feedback.json> [--dry]                  write the pick into JSON and Godot files
+  capture | wait | doctor | ask                  engine bridges (see docs/ENGINES.md)
+  validate <file | folder>                       check Review Format files against the schemas
+  migrate <file>                                 add the format version to older files
+  summary <file>                                 what a reader gets out of a file (conformance)
+  conformance [-- <reader command>]              run the conformance suite against a reader
+  serve | site | mcp                             local server, examples gallery, optional MCP reader
+
+https://github.com/Youtouch/BetterArtifacts`;
+
+let argv;
+if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { console.log(HELP); process.exit(cmd ? 0 : 2); }
+else if (cmd === '--version' || cmd === '-v') { console.log(JSON.parse(readFileSync(tool('package.json'), 'utf8')).version); process.exit(0); }
+else if (cmd === 'build') argv = [tool(/\.html?$/i.test(args[0] || '') ? 'tools/build.mjs' : 'tools/review.mjs'), ...args];
+else if (cmd === 'check') argv = [tool('tools/check.mjs'), ...args];
+else if (REVIEW.includes(cmd)) argv = [tool('tools/review.mjs'), cmd, ...args];
+else if (FORMAT.includes(cmd)) argv = [tool('tools/format.mjs'), cmd, ...args];
+else if (cmd === 'conformance') argv = [tool('conformance/run.mjs'), ...args];
+else if (['serve', 'site', 'mcp'].includes(cmd)) argv = [tool(`tools/${cmd}.mjs`), ...args];
+else { console.error(`unknown command "${cmd}"\n\n${HELP}`); process.exit(2); }
+const r = spawnSync(process.execPath, argv, { stdio: 'inherit' });
+process.exit(r.status ?? 1);

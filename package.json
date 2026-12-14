@@ -1,9 +1,61 @@
 {
   "name": "betterartifacts",
-  "version": "0.1.0",
+  "version": "0.24.0",
   "description": "Review pages for game work made with an AI agent: Today next to proposals, live and side by side. Tweak, draw, pick and send exact feedback back. One HTML file, no server.",
-  "type": "module",
+  "keywords": [
+    "game-dev",
+    "review",
+    "ai-agent",
+    "claude",
+    "feedback",
+    "design-review",
+    "unity",
+    "unreal",
+    "godot",
+    "artifact"
+  ],
+  "homepage": "https://youtouch.github.io/BetterArtifacts/",
+  "bugs": {
+    "url": "https://github.com/Youtouch/BetterArtifacts/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Youtouch/BetterArtifacts.git"
+  },
   "license": "Apache-2.0",
+  "author": "BetterArtifacts authors",
+  "type": "module",
+  "bin": {
+    "betterartifacts": "bin/betterartifacts.mjs"
+  },
+  "exports": {
+    "./format": "./tools/format.mjs",
+    "./schema": "./tools/schema.mjs",
+    "./review": "./tools/review.mjs",
+    "./check": "./tools/check.mjs",
+    "./kit": "./kit/review-kit.js",
+    "./schemas/*": "./schemas/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin/",
+    "kit/",
+    "tools/",
+    "schemas/",
+    "spec/",
+    "conformance/",
+    "readers/",
+    "skills/",
+    "engines/",
+    "docs/",
+    "examples/",
+    "CHANGELOG.md",
+    "NOTICE",
+    "!**/__pycache__"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "check": "node tools/check.mjs",

@@ -5,6 +5,7 @@ import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const KIT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const UNITY_PACKAGE = 'io.github.youtouch.betterartifacts'; // engines/unity/package.json
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => { try { return readFileSync(a, 'utf8').replace(/\r\n/g, '\n') === readFileSync(b, 'utf8').replace(/\r\n/g, '\n'); } catch { return false; } };
 
@@ -80,13 +81,19 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
     const repo = join(KIT, 'engines/unity/Editor/ReviewKitBridge.cs'), want = join(root, 'Assets/Editor/ReviewKitBridge.cs');
     const copies = findAll(join(root, 'Assets'), 'ReviewKitBridge.cs');
     const inEditor = (p) => /[\\/]Editor[\\/]/.test(p);
-    if (!copies.length && fixIt) { mkdirSync(dirname(want), { recursive: true }); copyFileSync(repo, want); copies.push(want); ok('installed Assets/Editor/ReviewKitBridge.cs (Unity compiles it when its window gets focus)'); }
+    let pkg = null; // installed as a Unity package (engines/unity, by git URL or OpenUPM) instead of a copy in Assets
+    try { pkg = JSON.parse(readFileSync(join(root, 'Packages/manifest.json'), 'utf8')).dependencies?.[UNITY_PACKAGE] ?? null; } catch {}
+    if (pkg != null) {
+      bridge = true;
+      ok(`bridge installed as the Unity package ${UNITY_PACKAGE} (${pkg})`);
+      if (copies.length) fix(`the package already has the bridge: remove ${copies.map(at).join(', ')} (Unity won't compile two)`);
+    } else if (!copies.length && fixIt) { mkdirSync(dirname(want), { recursive: true }); copyFileSync(repo, want); copies.push(want); ok('installed Assets/Editor/ReviewKitBridge.cs (Unity compiles it when its window gets focus)'); }
     else if (copies.length === 1 && fixIt && inEditor(copies[0]) && !same(copies[0], repo)) { copyFileSync(repo, copies[0]); ok(`updated ${at(copies[0])} to the current bridge`); }
-    if (!copies.length) fix(`bridge missing: run doctor --fix, or: mkdir -p Assets/Editor && cp ${kit}/engines/unity/Editor/ReviewKitBridge.cs Assets/Editor/`);
+    if (pkg != null) { /* done above */ } else if (!copies.length) fix(`bridge missing: run doctor --fix, or: mkdir -p Assets/Editor && cp ${kit}/engines/unity/Editor/ReviewKitBridge.cs Assets/Editor/`);
     else if (copies.length > 1) fix(`${copies.length} copies of ReviewKitBridge.cs (Unity won't compile two): keep only Assets/Editor/ReviewKitBridge.cs, remove ${copies.map(at).filter((c) => c !== 'Assets/Editor/ReviewKitBridge.cs').join(', ')}`);
     else if (!inEditor(copies[0])) fix(`ReviewKitBridge.cs must sit in a folder named Editor (it is at ${at(copies[0])})`);
     else { bridge = true; same(copies[0], repo) ? ok('bridge installed and current') : fix(`bridge is an older copy: run doctor --fix, or: cp ${kit}/engines/unity/Editor/ReviewKitBridge.cs ${at(copies[0])}`); }
-    if (!existsSync(want) && copies.length === 1) note(`bridge found at ${at(copies[0])}`);
+    if (pkg == null && !existsSync(want) && copies.length === 1) note(`bridge found at ${at(copies[0])}`);
   } else if (engine === 'unreal') {
     const repo = join(KIT, 'engines/unreal/review_kit_bridge.py'), have = join(root, 'Content/Python/review_kit_bridge.py');
     if (fixIt && !same(have, repo)) { const was = existsSync(have); mkdirSync(dirname(have), { recursive: true }); copyFileSync(repo, have); ok(`${was ? 'updated' : 'installed'} Content/Python/review_kit_bridge.py`); }

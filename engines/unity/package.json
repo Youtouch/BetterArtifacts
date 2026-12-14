@@ -1,0 +1,13 @@
+{
+  "name": "io.github.youtouch.betterartifacts",
+  "version": "0.24.0",
+  "displayName": "BetterArtifacts Review Bridge",
+  "description": "Editor bridge for BetterArtifacts review pages: exports values, captures a picture per option, and writes the picked option back into your assets. Editor only; nothing ships in a build.",
+  "unity": "2021.3",
+  "documentationUrl": "https://github.com/Youtouch/BetterArtifacts/blob/main/docs/QUICKSTART-UNITY.md",
+  "changelogUrl": "https://github.com/Youtouch/BetterArtifacts/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/Youtouch/BetterArtifacts/blob/main/LICENSE",
+  "license": "Apache-2.0",
+  "keywords": ["review", "ai", "agent", "feedback", "ui", "vfx"],
+  "author": { "name": "BetterArtifacts authors", "url": "https://github.com/Youtouch/BetterArtifacts" }
+}

@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.22.6';
+const VERSION = '0.22.7';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -81,7 +81,7 @@ const tryLS = (f) => { try { return f(); } catch { return null; } };
 //   "labels": "bool =true", "title": "text =Play"
 //   "spark": "particles @Sparks"            expands to spark-rate, spark-speed, ... (see BLOCK_TOKENS)
 //   "rate": "0..400 =40 ~Assets/FX/Torch.asset#flame.rate"   ~ says where the value lives in the game, for writing it back
-const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', 'deg/s': '°/s', '%': '%', hz: 'Hz', x: '×', db: 'dB' };
+const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', 'deg/s': '°/s', '%': '%', hz: 'Hz', x: '×', db: 'dB', bpm: 'BPM' };
 const unitText = (u) => (u === 'deg' ? '°' : u || ''); // how a unit reads beside a value
 const TYPE_WORDS = ['color', 'bool', 'text', 'number', 'select', 'image'];
 const BLOCK_TOKENS = {
@@ -110,7 +110,7 @@ const BLOCK_TOKENS = {
     flat: 'bool =true :Flat shading', wire: 'bool =false :Wireframe', bg: 'color =#22262e :Background',
   },
   music: {
-    tempo: '50..200 =100 :Tempo (BPM)', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor',
+    tempo: 'bpm 50..200 =100 :Tempo', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor',
     chords: 'i-VI-III-VII|i-iv-v-i|i-iv-VI-v|i-i-iv-iv|I-V-vi-IV|I-IV-V-IV|I-vi-IV-V =i-VI-III-VII', seed: '1..64 =7 :Melody',
     density: '0..1/0.05 =0.45 :Melody notes', drums: 'off|soft|groove|driving =groove', bass: 'bool =true', pad: 'bool =true', lead: 'bool =true',
     swing: '% 0..60 =0', bright: 'hz 300..8000/100 =2200 :Brightness', volume: '0..1/0.05 =0.6',
@@ -201,7 +201,7 @@ function panelsHtml(c) {
     else if (kind === 'music') body = `<div class="rk-p-fill" data-block="music" data-use="${pAttr(p.music)}"></div>`;
     else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
-    else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(k)}</b></div>`).join('')}</div>`;
+    else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(c.tokens?.[k]?.label || hum(k))}</b></div>`).join('')}</div>`;
     else body = String(p.html || '');
     return `<section class="rk-p rk-p-${kind}" data-part="${part}"${st ? ` style="${pAttr(st)}"` : ''}${p.show ? ` data-show="${pAttr(p.show)}"` : ''}>${p.title ? `<h3>${pAttr(p.title)}</h3>` : ''}<div class="rk-p-body">${body}</div></section>`;
   });
@@ -1104,6 +1104,11 @@ function audit() {
     // a value wider than its box: the browser scrolls the text inside the box, so it can be measured without a canvas
     if (el.matches('input[type=text], input[type=number], input:not([type])') && el.value && el.scrollWidth > el.clientWidth + 1) add('cut off', el, 'value wider than its box');
   }
+  // a control row that broke onto two lines: the slider, the number and ×3 belong side by side
+  for (const ctl of $$('.rk-panel .rk-ctl', els.root).filter(shown)) {
+    const kids = [...ctl.children].filter(shown).map((k) => k.getBoundingClientRect()).filter((r) => r.height);
+    if (kids.length > 1 && Math.max(...kids.map((r) => r.top)) > Math.min(...kids.map((r) => r.bottom)) - 2) add('wrapped', ctl.closest('.rk-row') || ctl, 'control row on two lines');
+  }
   // on top of each other: two pieces of text in the kit's own controls whose boxes cross
   const boxes = textEls.map((el) => {
     const r = document.createRange(); r.selectNodeContents(el);
@@ -1152,7 +1157,7 @@ function loadConfig() {
   c.review = String(c.review || 'review').replace(/[^\w-]/g, '-');
   c.round = c.round || 1;
   c.title = c.title || document.title || 'Review';
-  c.stage = Object.assign({ width: 1920, height: 1080 }, c.stage);
+  c.stage = Object.assign(Array.isArray(c.panels) && c.panels.length ? { width: 1280, height: 720 } : { width: 1920, height: 1080 }, c.stage);
   const nt = normalizeTokens(c.tokens || {});
   c.tokens = nt.tokens; c.uses = nt.uses;
   const models = Object.keys(c.data?.models || {});
@@ -2664,7 +2669,7 @@ function tokenRow(o, k, d) {
     // the number box is as wide as the longest value it can hold ("12000", "-0.25"), so no digit is cut off
     // every number row in a group shares the widest box and keeps a unit slot when any row has a unit, so the sliders line up
     const kin = numRowsOf(d.group, o), chars = Math.max(numChars(d, v), ...kin.map(([kk, x]) => numChars(x, o.tokens[kk])));
-    const wide = chars > 3 ? ` style="width:calc(${chars}ch + 24px)"` : '';
+    const wide = chars > 3 ? ` style="width:calc(${chars}ch + 20px)"` : '';
     const slot = d.unit || kin.some(([, x]) => x.unit) ? `<small class="rk-unit">${esc(unitText(d.unit))}</small>` : '';
     ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"${wide}>${slot}`
       + `<button class="rk-spread" data-spread="${esc(k)}" title="Try 3 values of ${esc(d.label)} side by side" aria-label="Try 3 values of ${esc(d.label)} side by side">×3</button>`;
@@ -3906,7 +3911,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-screens button{border:1px solid var(--rk-line);background:none;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;white-space:nowrap}
 .rk-screens button[aria-pressed=true]{background:var(--rk-acc);border-color:var(--rk-acc);color:var(--rk-acc-ink)}
 .rk-screen [data-go]{cursor:pointer}
-.rk-unit{color:var(--rk-mute);font-size:11px;min-width:18px}
+.rk-unit{color:var(--rk-mute);font-size:11px;min-width:14px;flex:none}
 .rk-block-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .rk-curve{width:100%;height:100%;overflow:visible;font:9px system-ui,sans-serif}
 .rk-curve rect{fill:none;stroke:currentColor;opacity:.25}
@@ -4018,9 +4023,9 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
   .rk-row>span{grid-column:1/-1}
 }
 .rk-tok.rk-changed>span{font-weight:650}.rk-tok.rk-changed>span::after{content:" •";color:var(--rk-acc)}
-/* a slider never shrinks below a usable width: when the panel is narrow, the number and ×3 wrap under it */
-.rk-ctl{display:flex;align-items:center;gap:4px;flex-wrap:wrap;row-gap:4px;min-width:0}
-.rk-ctl input[type=range]{flex:1 1 56px;min-width:56px;padding:0;accent-color:var(--rk-acc);min-height:28px}
+/* a control row stays on one line: the slider gives up width first; a narrow panel puts each name over its control instead */
+.rk-ctl{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;min-width:0}
+.rk-ctl input[type=range]{flex:1 1 40px;min-width:40px;padding:0;accent-color:var(--rk-acc);min-height:28px}
 .rk-ctl input[type=range][data-alpha]{flex-basis:32px;min-width:32px}
 .rk-ctl:has([data-alpha]) .rk-hex{width:84px;font-size:11px!important;padding-left:4px!important;padding-right:4px!important}
 .rk-ctl input[type=color]{width:34px;height:30px;padding:2px;flex:none}

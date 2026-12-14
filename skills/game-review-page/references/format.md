@@ -22,7 +22,7 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 | `view` | `single`, `side`, `wipe`, `overlay` (one over the other, see-through or differences only) or `grid`. Default: grid when there are 4 options or fewer. Phones always start in single. |
 | `loop` | Length of one loop in seconds, for mounts (media use their own length). Turns on the timeline. |
 | `moments` | `[{ "t": 0.55, "label": "Contact" }]`: key beats shown on the timeline and named in marks' times. |
-| `stage` | `{ width, height, backdrop }` in game pixels. The page scales it to fit. `backdrop` is a template id drawn behind every option, or a CSS background. |
+| `stage` | `{ width, height, backdrop }` in game pixels, 1920x1080 by default (1280x720 for review.json panels). The page scales it to fit. `backdrop` is a template id drawn behind every option, or a CSS background. |
 | `tokens` | The knobs. See below. |
 | `options` | Today first, then proposals. See below. |
 
@@ -178,7 +178,7 @@ Everything above still works. This is the shorter way, and the one to use from a
 |---|---|
 | `0..40`, `0..1/0.05` | min..max, optional /step (a sensible step is picked if left out) |
 | `=12` | the default: every option gets it unless it says otherwise; `_` in text becomes a space |
-| `px` `ms` `s` `deg` `deg/s` `%` `hz` `x` `db` | the unit; ms, s, deg and % are added in CSS (`var(--fade)` is `250ms`); deg shows as ° and deg/s as °/s beside the value |
+| `px` `ms` `s` `deg` `deg/s` `%` `hz` `x` `db` `bpm` | the unit; ms, s, deg and % are added in CSS (`var(--fade)` is `250ms`); deg shows as ° and deg/s as °/s beside the value |
 | `slide\|fade\|pop` | a choice |
 | `color` `bool` `text` `image` | the type, when the default doesn't say it |
 | `@Group`, `:Label` | Tweak panel group and label (`_` is a space in groups; the label is the rest of the string) |

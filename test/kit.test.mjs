@@ -75,6 +75,7 @@ test('nothing hidden shows: every hidden kit element computes to display none', 
 test('layout audit runs, and #rk-audit puts its list on the page', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load(example, () => {}, 'https://example.test/#rk-audit');
   assert.ok(Array.isArray(w.ReviewKit.audit()), 'audit() returns a list (empty in jsdom, which has no layout)');
+  assert.match(d.querySelector('style').textContent + [...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-ctl\{[^}]*flex-wrap:nowrap/, 'slider rows never break onto a second line');
   await new Promise((r) => setTimeout(r, 700));
   assert.match(d.querySelector('.rk-audit')?.textContent || '', /Layout audit: nothing found/);
   assert.deepEqual(errs, []);

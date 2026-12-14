@@ -7,6 +7,7 @@
   "view": "grid",
   "loop": 2,
   "columns": 3,
+  "controls": { "sound": false },
   "stage": { "width": 960, "height": 540 },
   "moments": [ { "t": 0.5, "label": "Press" }, { "t": 0.8, "label": "Today ends" } ],
   "tokens": {
@@ -17,7 +18,7 @@
     "cooldown": "s 0..2/0.05 =0.8 @Dash :Cooldown ~Assets/Player/DashSettings.asset#cooldown"
   },
   "panels": [
-    { "video": "{clip}", "title": "Recorded in game", "part": "clip", "span": 2, "rows": 2 },
+    { "video": "{clip}", "title": "Recorded in game", "part": "clip", "span": 2, "rows": 3 },
     { "text": "{distance} px in {fixed(duration, 2)} s", "title": "Dash", "part": "dash" },
     { "text": "{round(distance / duration)} px/s on average", "title": "Speed", "part": "pace" },
     { "text": "{fixed(cooldown, 2)} s before the next dash", "title": "Cooldown", "part": "cooldown" }

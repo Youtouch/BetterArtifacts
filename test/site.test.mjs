@@ -70,6 +70,10 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
     const visible = (el) => !!el && !el.closest('[hidden]') && dom.window.getComputedStyle(el).display !== 'none';
     for (const c of EXPECT[d]?.shown || []) assert.ok(visible(d0.querySelector(CONTROLS[c])), `${d}: shows ${c}`);
     for (const c of EXPECT[d]?.hidden || []) assert.ok(!visible(d0.querySelector(CONTROLS[c])), `${d}: keeps ${c} out of the way`);
+    if (d === 'unity-inventory') {
+      const sw = [...d0.querySelector('template[data-template="panels"]').content.querySelectorAll('.rk-p-sw b')].map((b) => b.textContent);
+      assert.deepEqual(sw, ['Accent', 'Panel', 'Frame'], 'swatches read as their token labels, not raw keys');
+    }
     if (d === 'music-loop') {
       assert.equal(d0.querySelector('.rk-stage').style.width, '1280px', 'panel pages default to a 1280 stage so their text stays readable');
       d0.querySelector('[data-panel="tweak"]')?.click();

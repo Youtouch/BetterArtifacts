@@ -201,7 +201,7 @@ function panelsHtml(c) {
     else if (kind === 'music') body = `<div class="rk-p-fill" data-block="music" data-use="${pAttr(p.music)}"></div>`;
     else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
-    else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(k)}</b></div>`).join('')}</div>`;
+    else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(c.tokens?.[k]?.label || hum(k))}</b></div>`).join('')}</div>`;
     else body = String(p.html || '');
     return `<section class="rk-p rk-p-${kind}" data-part="${part}"${st ? ` style="${pAttr(st)}"` : ''}${p.show ? ` data-show="${pAttr(p.show)}"` : ''}>${p.title ? `<h3>${pAttr(p.title)}</h3>` : ''}<div class="rk-p-body">${body}</div></section>`;
   });

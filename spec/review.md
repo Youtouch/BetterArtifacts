@@ -60,7 +60,7 @@ A token is a value that can change between options and that the person can tweak
 [unit|type|choice|choice…] [min..max[/step]] [=default] [@Group] [:Label] [~where/it/lives] [?hint]
 ```
 
-- unit: `px` `ms` `s` `deg` `%` `hz` `x` `db`; type: `color` `bool` `text` `image`; `a|b|c` is a choice.
+- unit: `px` `ms` `s` `deg` `%` `hz` `x` `db`, and since 1.1 `deg/s` `bpm` `m` (metres); type: `color` `bool` `text` `image`; `a|b|c` is a choice.
 - Since 1.1, a choice can have a display name after `=`: `flex-start=Left|center|flex-end=Right`. The value
   before `=` is what options set and what comes back; the name is what the person sees (`_` is a space).
   In the object form, `options` items can be `{ "value": "flex-start", "label": "Left" }`.

@@ -692,6 +692,8 @@ test('clips follow the page clock, each option has its own moments, and the time
   assert.deepEqual([...d.querySelectorAll('.rk-moments i')].map((i) => i.title), ['Press at 0.5 s', 'Furthest at 0.63 s', 'Settles at 0.72 s'], 'Overshoot shows its own moments');
   key(w, '1');
   assert.deepEqual([...d.querySelectorAll('.rk-moments i')].map((i) => i.title), ['Press at 0.5 s', 'Dash ends at 0.8 s']);
+  const unit = (k) => d.querySelector(`.rk-tok [data-k="${k}"]`)?.closest('.rk-tok')?.querySelector('.rk-unit')?.textContent;
+  assert.deepEqual([unit('distance'), unit('duration')], ['m', 's'], 'the distance is in metres and says so');
 });
 
 test('dash-clips: the moments match the clips (make-clips.sh draws what review.json says)', () => {

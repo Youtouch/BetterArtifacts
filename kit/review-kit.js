@@ -14,7 +14,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.27.4';
+const VERSION = '0.27.5';
 const FORMAT = '1.0'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -85,7 +85,7 @@ const tryLS = (f) => { try { return f(); } catch { return null; } };
 //   "labels": "bool =true", "title": "text =Play"
 //   "spark": "particles @Sparks"            expands to spark-rate, spark-speed, ... (see BLOCK_TOKENS)
 //   "rate": "0..400 =40 ~Assets/FX/Torch.asset#flame.rate"   ~ says where the value lives in the game, for writing it back
-const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', 'deg/s': '°/s', '%': '%', hz: 'Hz', x: '×', db: 'dB', bpm: 'BPM' };
+const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', 'deg/s': '°/s', '%': '%', hz: 'Hz', x: '×', db: 'dB', bpm: 'BPM', m: 'm' };
 const unitText = (u) => (u === 'deg' ? '°' : u || ''); // how a unit reads beside a value
 const TYPE_WORDS = ['color', 'bool', 'text', 'number', 'select', 'image'];
 const BLOCK_TOKENS = {

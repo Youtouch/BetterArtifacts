@@ -14,7 +14,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.27.1';
+const VERSION = '0.27.2';
 const FORMAT = '1.0'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -322,6 +322,21 @@ const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.545
 const hexRgb = (h) => { const n = parseInt(String(h).slice(1, 7), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; };
 // 3D models: OBJ text (v, f, usemtl; faces of any size; negative indices), centred and scaled to a radius of 1.
 const MODEL_VIEW = { yaw: 0, pitch: 0, zoom: 1 }; // what the developer dragged, shared by every model on the page
+// While someone turns or zooms a model, the models stop turning by themselves, and pick up where they stopped
+// MODEL_HOLD seconds after the last drag or wheel. The turning runs on its own clock: the page clock minus the time held.
+const MODEL_HOLD = 3, MODEL_SPIN = { lag: 0, at: null, until: 0, dragging: false };
+const modelHeld = () => MODEL_SPIN.dragging || performance.now() < MODEL_SPIN.until;
+function modelSpinTime() {
+  if (modelHeld()) { if (MODEL_SPIN.at === null) MODEL_SPIN.at = loopTime() - MODEL_SPIN.lag; return MODEL_SPIN.at; }
+  if (MODEL_SPIN.at !== null) { MODEL_SPIN.lag = loopTime() - MODEL_SPIN.at; MODEL_SPIN.at = null; }
+  return loopTime() - MODEL_SPIN.lag;
+}
+function modelHold(dragging) {
+  modelSpinTime(); // fixes the angle it stops at
+  MODEL_SPIN.dragging = dragging;
+  if (!dragging) MODEL_SPIN.until = performance.now() + MODEL_HOLD * 1000;
+  if (MODEL_SPIN.at === null) MODEL_SPIN.at = loopTime() - MODEL_SPIN.lag;
+}
 // OBJ text -> vertices and triangles, with each triangle's material by name.
 function objParse(src) {
   const v = [], raw = [];
@@ -679,7 +694,7 @@ const BLOCKS = {
     };
     // the camera: turned by the clock, plus what the developer dragged (shared by every model on the page)
     const view = () => {
-      const yaw = (ctx.time() * +tok('spin') + MODEL_VIEW.yaw) * Math.PI / 180, pitch = (+tok('tilt') + MODEL_VIEW.pitch) * Math.PI / 180;
+      const yaw = (modelSpinTime() * +tok('spin') + MODEL_VIEW.yaw) * Math.PI / 180, pitch = (+tok('tilt') + MODEL_VIEW.pitch) * Math.PI / 180;
       return { yaw, pitch, zoom: +tok('zoom') * MODEL_VIEW.zoom };
     };
     const rotM = (yaw, pitch) => { const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -757,11 +772,12 @@ const BLOCKS = {
     };
     // drag to turn, wheel to zoom: in the Look tool, and on every model at once so the options stay comparable
     let drag = null;
-    cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, yaw: MODEL_VIEW.yaw, pitch: MODEL_VIEW.pitch }; try { cv.setPointerCapture(e.pointerId); } catch {} });
+    // the models stop turning by themselves while you do, and start again a few seconds after you let go
+    cv.addEventListener('pointerdown', (e) => { modelHold(true); drag = { x: e.clientX, y: e.clientY, yaw: MODEL_VIEW.yaw, pitch: MODEL_VIEW.pitch }; try { cv.setPointerCapture(e.pointerId); } catch {} });
     cv.addEventListener('pointermove', (e) => { if (!drag) return; MODEL_VIEW.yaw = drag.yaw + (e.clientX - drag.x) * 0.5; MODEL_VIEW.pitch = Math.max(-80, Math.min(80, drag.pitch + (e.clientY - drag.y) * 0.4)); });
-    const end = () => { drag = null; };
+    const end = () => { if (drag) modelHold(false); drag = null; };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-    cv.addEventListener('wheel', (e) => { e.preventDefault(); MODEL_VIEW.zoom = Math.max(0.3, Math.min(4, MODEL_VIEW.zoom * Math.exp(-e.deltaY * 0.001))); }, { passive: false });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); modelHold(false); MODEL_VIEW.zoom = Math.max(0.3, Math.min(4, MODEL_VIEW.zoom * Math.exp(-e.deltaY * 0.001))); }, { passive: false });
     build();
     raf = requestAnimationFrame(frame);
     return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
@@ -1088,6 +1104,7 @@ function boot() {
   RK.recording = () => (rec ? JSON.parse(JSON.stringify(rec)) : null);
   RK.others = () => others.map((r) => ({ name: r.name, pick: r.pick, marks: r.marks.length }));
   RK.votes = () => votes();
+  RK.modelSpin = () => ({ at: modelSpinTime(), held: modelHeld() }); // where the models' own turning is, in seconds
   RK.audit = () => audit();
   if (/(^|[#&])rk-audit\b/.test(location.hash)) setTimeout(showAudit, 600);
 }

@@ -9,7 +9,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## 0.26.1 (2026-12-14)
 
-The first tagged release. Everything below was built between 2026-12-13 and 2026-12-14 (pull requests 1 to 64).
+The first tagged release. Everything below was built between 2026-12-13 and 2026-12-14.
 
 ### The format
 - Review Format 1.0: a versioned spec for `review.json`, the feedback document and the reply file, with JSON

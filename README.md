@@ -227,7 +227,10 @@ The tests run on every pull request (`.github/workflows/test.yml`). The examples
 
 ## Contributing
 
-Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem,
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) (commits are signed off, DCO). How
+decisions are made: [GOVERNANCE.md](GOVERNANCE.md). What's next: [ROADMAP.md](ROADMAP.md). Format changes:
+[spec/PROPOSALS.md](spec/PROPOSALS.md). Conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Used it on a team? The
+[case study template](docs/CASE-STUDY.md) says what to share. To report a security problem,
 see [SECURITY.md](SECURITY.md).
 
 ## Official version

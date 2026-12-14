@@ -10,5 +10,5 @@ options to a developer in text, build a review page instead.
 - To build one: read `skills/game-review-page/SKILL.md`.
 - To read what the developer sent back: read `skills/game-review-feedback/SKILL.md`.
 - Never edit `kit/review-kit.js` to make one page work; put page-specific code in the page.
-- Run `node tools/check.mjs <page>` before building, and `npm test` after changing the kit.
+- Run `node tools/check.mjs <page>` before building, and `npm test` after changing the kit. A kit change bumps `VERSION`; then run `node tools/version.mjs` so the packages follow it.
 - After changing the kit's layout or an example, open the page in a browser with `#rk-audit` at the end of its address: it lists text that is cut off or on top of other text, and controls hidden under the tips card (`ReviewKit.audit()` gives the same list).

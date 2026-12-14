@@ -1,0 +1,28 @@
+{
+ "format": "betterartifacts.review/1.0",
+ "review": "hud",
+ "round": 1,
+ "title": "HUD",
+ "question": "Which?",
+ "panels": [
+  {
+   "text": "{size}px"
+  }
+ ],
+ "tokens": {
+  "9lives": "=1"
+ },
+ "options": [
+  {
+   "id": "today",
+   "label": "Today"
+  },
+  {
+   "id": "a",
+   "label": "Bigger",
+   "tokens": {
+    "size": 24
+   }
+  }
+ ]
+}

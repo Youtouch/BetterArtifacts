@@ -1,0 +1,77 @@
+{
+ "format": "betterartifacts.feedback/1.0",
+ "kit": "some-other-page@2.1",
+ "review": "hud",
+ "round": 1,
+ "status": "sent",
+ "reviewer": "Sam",
+ "stage": [
+  1280,
+  720
+ ],
+ "pick": "a",
+ "overall": "Bigger is better.",
+ "options": {
+  "a": {
+   "label": "Bigger",
+   "rating": 5,
+   "note": "Good.",
+   "tokens": {
+    "size": [
+     24,
+     28
+    ]
+   },
+   "marks": [
+    {
+     "n": 1,
+     "kind": "pin",
+     "meaning": "like",
+     "on": [
+      "score"
+     ],
+     "label": "yes"
+    },
+    {
+     "n": 2,
+     "kind": "arrow",
+     "meaning": "change",
+     "region": "top-left",
+     "at": [
+      0.1,
+      0.1
+     ],
+     "to": {
+      "part": "timer"
+     }
+    }
+   ]
+  },
+  "today": {
+   "label": "Today",
+   "rating": 2,
+   "marks": [
+    {
+     "n": 1,
+     "kind": "squiggle",
+     "meaning": "dislike",
+     "region": "center",
+     "at": [
+      0.5,
+      0.5
+     ]
+    }
+   ]
+  }
+ },
+ "apply": {
+  "option": "a",
+  "set": [
+   {
+    "token": "size",
+    "value": 28
+   }
+  ]
+ },
+ "digest": "REVIEW hud r1: HUD (from Sam)"
+}

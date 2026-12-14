@@ -1,0 +1,19 @@
+{
+ "review": "hud",
+ "round": 1,
+ "message": "Going with Bigger.",
+ "replies": {
+  "a#1": "done: kept it.",
+  "a#2": "won't do: the timer moves next round.",
+  "today#1": "Did you mean the whole bar?",
+  "overall": "Thanks!",
+  "a#note": {
+   "status": "done",
+   "text": "Size is 28 now."
+  }
+ },
+ "notes": {
+  "a": "Now the default."
+ },
+ "decision": "Bigger text, 28 px."
+}

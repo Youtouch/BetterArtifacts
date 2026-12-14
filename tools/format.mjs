@@ -3,6 +3,7 @@
 //
 //   node tools/format.mjs validate <file.json | folder>...   check files against the schemas (exit 1 on errors)
 //   node tools/format.mjs migrate <file.json>... [--dry]      add the "format" field to files written before 1.0
+//   node tools/format.mjs summary <file.json>                  what a reader gets out of it, as one JSON line (conformance/)
 import { readFileSync, writeFileSync, readdirSync, statSync, renameSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -34,7 +35,7 @@ export function kindOf(doc) {
   doc = unwrap(doc);
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
   const f = parseFormat(doc.format);
-  if (f) return f.kind;
+  if (f) return KINDS.includes(f.kind) ? f.kind : null;
   if (Array.isArray(doc.options)) return 'review';
   if (doc.options && typeof doc.options === 'object') return 'feedback';
   if (['replies', 'message', 'notes', 'decision'].some((k) => k in doc)) return 'reply';
@@ -78,6 +79,39 @@ export function migrate(doc, kind) {
 }
 
 // [{ file, found }]: found = picked up from a folder (then JSON that is none of the three documents is skipped)
+// What a reader got out of a document, in the shape the conformance suite compares (conformance/README.md).
+// Any reader in any language can print the same summary and be checked by conformance/run.mjs.
+export function replyStatusOf(v) {
+  if (v && typeof v === 'object') return ['done', 'question', 'wontdo', 'answered'].includes(v.status) ? v.status : 'answered';
+  const t = String(v ?? '').trim();
+  if (/^done\s*:/i.test(t)) return 'done';
+  if (/^won'?t do\s*:/i.test(t)) return 'wontdo';
+  if (/\?$/.test(t)) return 'question';
+  return 'answered';
+}
+export function summary(raw) {
+  const doc = unwrap(raw), r = check(raw);
+  const out = { kind: r.kind, version: r.errors.length && !r.kind ? null : r.version, valid: r.errors.length === 0 };
+  if (!out.valid) return out;
+  if (r.kind === 'review') {
+    out.options = doc.options.map((o) => o.id);
+    out.tokens = Object.keys(doc.tokens || {}).sort();
+  } else if (r.kind === 'feedback') {
+    out.pick = doc.pick ?? null;
+    const refs = [];
+    for (const [id, f] of Object.entries(doc.options)) {
+      for (const m of f.marks || []) refs.push(`${id}#${m.n}`);
+      if (f.note) refs.push(`${id}#note`);
+    }
+    if (doc.overall) refs.push('overall');
+    out.refs = refs.sort();
+    out.apply = doc.apply ? { option: doc.apply.option, set: Object.fromEntries(doc.apply.set.map((x) => [x.token, x.value])) } : null;
+  } else if (r.kind === 'reply') {
+    out.replies = Object.fromEntries(Object.entries(doc.replies || {}).map(([k, v]) => [k, replyStatusOf(v)]));
+  }
+  return out;
+}
+
 // The file's text with "format" put first, every other byte as it was (so compact review.json files stay compact).
 // A wrapped document ({ data: {...} }) is written unwrapped.
 export function migrateText(text, format) {
@@ -95,8 +129,14 @@ const jsonFiles = (p, found = false) => (statSync(p).isDirectory()
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [cmd, ...args] = process.argv.slice(2);
+  if (cmd === 'summary') {
+    let doc;
+    try { doc = JSON.parse(readFileSync(args[0], 'utf8')); } catch { doc = null; }
+    console.log(JSON.stringify(summary(doc)));
+    process.exit(0);
+  }
   const dry = args.includes('--dry'), paths = args.filter((a) => !a.startsWith('--'));
-  const usage = 'usage: node tools/format.mjs validate <file.json | folder>...  |  migrate <file.json>... [--dry]';
+  const usage = 'usage: node tools/format.mjs validate <file.json | folder>...  |  migrate <file.json>... [--dry]  |  summary <file.json>';
   if (!['validate', 'migrate'].includes(cmd) || !paths.length) { console.error(usage); process.exit(2); }
   let bad = 0;
   const files = paths.flatMap((p) => { try { return jsonFiles(p); } catch (e) { console.error(`${p}: ${e.message}`); bad++; return []; } });

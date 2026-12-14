@@ -9,5 +9,5 @@ before this date is a 1.0 document as it is.
 - Added JSON Schemas (2020-12) for `review.json`, the feedback document and the reply file, published under
   `https://youtouch.github.io/BetterArtifacts/schemas/1.0/`.
 - Added the compatibility rules: readers ignore unknown fields, read any 1.x, and refuse another major.
-- Added `tools/format.mjs validate` and `migrate`.
+- Added `tools/format.mjs validate`, `migrate` and `summary`, and the conformance suite in `conformance/`.
 - `overlay` is a `view` value (the kit had it; `check.mjs` had refused it).

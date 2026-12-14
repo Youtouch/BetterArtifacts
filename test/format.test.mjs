@@ -138,3 +138,18 @@ test('the kit writes "format" in its feedback, and refuses a file in another maj
   assert.match(w.ReviewKit.open({ format: 'betterartifacts.reply/1.3', review: fb.review, round: fb.round, message: 'a newer minor is read' }), /reply is on the page/);
   assert.deepEqual(errs, []);
 });
+
+test('the conformance suite passes with the reference reader, and catches a reader that gets one wrong', () => {
+  const run = (args) => { try { return { code: 0, out: execFileSync(process.execPath, [join(root, 'conformance/run.mjs'), ...args], { encoding: 'utf8' }) }; } catch (e) { return { code: e.status, out: String(e.stdout) }; } };
+  const ok = run([]);
+  assert.equal(ok.code, 0, ok.out);
+  assert.match(ok.out, /cases pass: this reader conforms/);
+  // a reader that accepts everything
+  const dir = mkdtempSync(join(tmpdir(), 'ba-conf-'));
+  writeFileSync(join(dir, 'lax.mjs'), "console.log(JSON.stringify({ kind: 'review', version: '1.0', valid: true }))");
+  const lax = run(['--', process.execPath, join(dir, 'lax.mjs')]);
+  assert.equal(lax.code, 1);
+  assert.match(lax.out, /FAIL invalid\/review-one-option\.json: needs at least two options\n  valid: expected false, got true/);
+  const { cases } = read('conformance/manifest.json');
+  for (const c of cases) assert.equal(formatCheck(read(join('conformance', c.file))).errors.length === 0, c.valid, c.file);
+});

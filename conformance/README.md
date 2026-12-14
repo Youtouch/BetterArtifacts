@@ -1,0 +1,33 @@
+# Review Format 1.0 conformance suite
+
+Sample documents with the result a conforming reader gets from each. Use it to check a tool that reads or
+writes [Review Format](../spec/README.md) files, in any language.
+
+```
+node conformance/run.mjs                                   # the reference reader in this repository
+node conformance/run.mjs -- python3 readers/python/betterartifacts_format.py summary   # any other reader
+```
+
+- `valid/`: documents a reader **MUST** accept, including files from before 1.0 (no `format`), a newer minor
+  version with fields the reader doesn't know, a document wrapped by a database (`{ "data": {...} }`) and a mark
+  kind the reader has never seen.
+- `invalid/`: documents a reader **MUST** report as invalid, and why (`manifest.json` says, per file).
+- `manifest.json`: every case, what it tests, and the expected summary.
+
+## The reader's side
+
+The runner calls your reader once per case as `<command> <file>`. It prints one line of JSON, its summary:
+
+| Field | For | Value |
+|---|---|---|
+| `kind` | all | `review`, `feedback`, `reply`, or `null` when the file is none of them |
+| `version` | all | `"1.0"`, `"1.3"`…: the version it read the file as |
+| `valid` | all | `true` if the file is a valid document this reader can read |
+| `options`, `tokens` | review | option ids in order; token names, sorted |
+| `pick`, `refs`, `apply` | feedback | the pick (or `null`); every reference a reply can answer (`a#1`, `a#note`, `overall`), sorted; `{ option, set: { token: value } }` or `null` |
+| `replies` | reply | `{ ref: status }`, status one of `done`, `wontdo`, `question`, `answered` |
+
+The runner compares only the fields each case lists. A reader that passes every case can say it reads Review
+Format 1.0. A writer conforms when everything it writes passes `node tools/format.mjs validate`.
+
+The suite is Apache 2.0, like the schemas: copy it into your own tests.

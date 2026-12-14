@@ -1,0 +1,254 @@
+{
+ "format": "betterartifacts.conformance/1.0",
+ "for": "Review Format 1.0",
+ "cases": [
+  {
+   "file": "valid/review-minimal.json",
+   "kind": "review",
+   "version": "1.0",
+   "valid": true,
+   "options": [
+    "today",
+    "a"
+   ],
+   "tokens": [
+    "accent",
+    "size"
+   ],
+   "why": "a small review.json with a line token and an object token"
+  },
+  {
+   "file": "valid/review-no-format.json",
+   "kind": "review",
+   "version": "1.0",
+   "valid": true,
+   "options": [
+    "today",
+    "a"
+   ],
+   "tokens": [
+    "accent",
+    "size"
+   ],
+   "why": "written before 1.0: no format field, read as 1.0 from its shape"
+  },
+  {
+   "file": "valid/review-newer-minor.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": true,
+   "options": [
+    "today",
+    "a",
+    "b"
+   ],
+   "tokens": [
+    "accent",
+    "size"
+   ],
+   "why": "a newer 1.x with fields this reader does not know: read it, ignore them"
+  },
+  {
+   "file": "valid/feedback-sent.json",
+   "kind": "feedback",
+   "version": "1.0",
+   "valid": true,
+   "pick": "a",
+   "refs": [
+    "a#1",
+    "a#2",
+    "a#note",
+    "overall",
+    "today#1"
+   ],
+   "apply": {
+    "option": "a",
+    "set": {
+     "size": "28"
+    }
+   },
+   "why": "a sent feedback document from another tool, with a mark kind this reader has never seen (squiggle)"
+  },
+  {
+   "file": "valid/feedback-wrapped.json",
+   "kind": "feedback",
+   "version": "1.0",
+   "valid": true,
+   "pick": "a",
+   "refs": [
+    "a#1",
+    "a#2",
+    "a#note",
+    "overall",
+    "today#1"
+   ],
+   "apply": {
+    "option": "a",
+    "set": {
+     "size": "28"
+    }
+   },
+   "why": "the same document as a database returns it, wrapped in {data}"
+  },
+  {
+   "file": "valid/feedback-no-format.json",
+   "kind": "feedback",
+   "version": "1.0",
+   "valid": true,
+   "pick": "a",
+   "refs": [
+    "a#1",
+    "a#2",
+    "a#note",
+    "overall",
+    "today#1"
+   ],
+   "apply": {
+    "option": "a",
+    "set": {
+     "size": "28"
+    }
+   },
+   "why": "the same document from before 1.0"
+  },
+  {
+   "file": "valid/feedback-merged.json",
+   "kind": "feedback",
+   "version": "1.0",
+   "valid": true,
+   "pick": null,
+   "refs": [
+    "a#1",
+    "overall"
+   ],
+   "apply": null,
+   "why": "merged from two reviewers, a tie so no pick"
+  },
+  {
+   "file": "valid/reply.json",
+   "kind": "reply",
+   "version": "1.0",
+   "valid": true,
+   "replies": {
+    "a#1": "done",
+    "a#2": "wontdo",
+    "a#note": "done",
+    "overall": "answered",
+    "today#1": "question"
+   },
+   "why": "text answers (done:, won't do:, a question, a comment) and the object form"
+  },
+  {
+   "file": "valid/reply-no-format.json",
+   "kind": "reply",
+   "version": "1.0",
+   "valid": true,
+   "replies": {
+    "a#1": "done",
+    "a#2": "wontdo",
+    "a#note": "done",
+    "overall": "answered",
+    "today#1": "question"
+   },
+   "why": "the same reply from before 1.0"
+  },
+  {
+   "file": "valid/reply-decision-only.json",
+   "kind": "reply",
+   "version": "1.0",
+   "valid": true,
+   "replies": {},
+   "why": "a reply that only records the decision"
+  },
+  {
+   "file": "invalid/review-one-option.json",
+   "kind": "review",
+   "valid": false,
+   "why": "needs at least two options"
+  },
+  {
+   "file": "invalid/review-no-panels.json",
+   "kind": "review",
+   "valid": false,
+   "why": "needs panels"
+  },
+  {
+   "file": "invalid/review-option-without-id.json",
+   "kind": "review",
+   "valid": false,
+   "why": "every option needs an id"
+  },
+  {
+   "file": "invalid/review-bad-view.json",
+   "kind": "review",
+   "valid": false,
+   "why": "view is one of single, side, wipe, overlay, grid"
+  },
+  {
+   "file": "invalid/review-bad-token-name.json",
+   "kind": "review",
+   "valid": false,
+   "why": "token names start with a letter"
+  },
+  {
+   "file": "invalid/review-major-2.json",
+   "kind": "review",
+   "valid": false,
+   "why": "another major version: refuse it"
+  },
+  {
+   "file": "invalid/review-round-0.json",
+   "kind": "review",
+   "valid": false,
+   "why": "rounds start at 1"
+  },
+  {
+   "file": "invalid/feedback-no-round.json",
+   "kind": "feedback",
+   "valid": false,
+   "why": "feedback names its round"
+  },
+  {
+   "file": "invalid/feedback-rating-6.json",
+   "kind": "feedback",
+   "valid": false,
+   "why": "stars are 1 to 5"
+  },
+  {
+   "file": "invalid/feedback-mark-without-n.json",
+   "kind": "feedback",
+   "valid": false,
+   "why": "a mark needs its number, the reference replies use"
+  },
+  {
+   "file": "invalid/feedback-apply-value-not-text.json",
+   "kind": "feedback",
+   "valid": false,
+   "why": "apply values are always text"
+  },
+  {
+   "file": "invalid/feedback-bad-format.json",
+   "kind": "feedback",
+   "valid": false,
+   "why": "format is betterartifacts.<document>/<major>.<minor>"
+  },
+  {
+   "file": "invalid/reply-says-nothing.json",
+   "kind": "reply",
+   "valid": false,
+   "why": "a reply has at least one of replies, message, notes, decision"
+  },
+  {
+   "file": "invalid/reply-bad-status.json",
+   "kind": "reply",
+   "valid": false,
+   "why": "status is done, question, wontdo or answered"
+  },
+  {
+   "file": "invalid/not-a-document.json",
+   "kind": null,
+   "valid": false,
+   "why": "JSON that is none of the three documents"
+  }
+ ]
+}

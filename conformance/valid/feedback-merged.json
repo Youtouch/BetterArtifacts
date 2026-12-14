@@ -1,0 +1,53 @@
+{
+ "format": "betterartifacts.feedback/1.0",
+ "review": "hud",
+ "round": 1,
+ "status": "merged",
+ "reviewers": [
+  "Sam",
+  "Lee"
+ ],
+ "pick": null,
+ "votes": {
+  "a": {
+   "picks": [
+    "Sam"
+   ],
+   "stars": {
+    "Sam": 5
+   },
+   "avg": 5
+  },
+  "today": {
+   "picks": [
+    "Lee"
+   ],
+   "stars": {},
+   "avg": null
+  }
+ },
+ "overall": "Sam: Bigger.\nLee: Keep it.",
+ "options": {
+  "a": {
+   "label": "Bigger",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "pin",
+     "by": "Sam",
+     "label": "yes"
+    }
+   ]
+  }
+ },
+ "conflicts": [
+  {
+   "option": "a",
+   "token": "size",
+   "values": {
+    "Sam": 28,
+    "Lee": 20
+   }
+  }
+ ]
+}

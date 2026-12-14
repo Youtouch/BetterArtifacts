@@ -1,0 +1,31 @@
+{
+ "review": "hud",
+ "round": 1,
+ "title": "HUD",
+ "question": "Which?",
+ "panels": [
+  {
+   "text": "{size}px"
+  }
+ ],
+ "tokens": {
+  "size": "px 8..40 =16 @Text :Size ~Assets/UI/Hud.asset#size",
+  "accent": {
+   "type": "color",
+   "label": "Accent"
+  }
+ },
+ "options": [
+  {
+   "id": "today",
+   "label": "Today"
+  },
+  {
+   "id": "a",
+   "label": "Bigger",
+   "tokens": {
+    "size": 24
+   }
+  }
+ ]
+}

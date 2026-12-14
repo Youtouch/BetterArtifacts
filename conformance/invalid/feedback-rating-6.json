@@ -1,0 +1,30 @@
+{
+ "format": "betterartifacts.feedback/1.0",
+ "kit": "some-other-page@2.1",
+ "review": "hud",
+ "round": 1,
+ "status": "sent",
+ "reviewer": "Sam",
+ "stage": [
+  1280,
+  720
+ ],
+ "pick": "a",
+ "overall": "Bigger is better.",
+ "options": {
+  "a": {
+   "rating": 6
+  }
+ },
+ "apply": {
+  "option": "a",
+  "set": [
+   {
+    "token": "size",
+    "value": "28",
+    "src": "Assets/UI/Hud.asset#size"
+   }
+  ]
+ },
+ "digest": "REVIEW hud r1: HUD (from Sam)"
+}

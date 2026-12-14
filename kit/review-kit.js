@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.22.6';
+const VERSION = '0.22.7';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -81,7 +81,7 @@ const tryLS = (f) => { try { return f(); } catch { return null; } };
 //   "labels": "bool =true", "title": "text =Play"
 //   "spark": "particles @Sparks"            expands to spark-rate, spark-speed, ... (see BLOCK_TOKENS)
 //   "rate": "0..400 =40 ~Assets/FX/Torch.asset#flame.rate"   ~ says where the value lives in the game, for writing it back
-const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', 'deg/s': '°/s', '%': '%', hz: 'Hz', x: '×', db: 'dB' };
+const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', 'deg/s': '°/s', '%': '%', hz: 'Hz', x: '×', db: 'dB', bpm: 'BPM' };
 const unitText = (u) => (u === 'deg' ? '°' : u || ''); // how a unit reads beside a value
 const TYPE_WORDS = ['color', 'bool', 'text', 'number', 'select', 'image'];
 const BLOCK_TOKENS = {
@@ -110,7 +110,7 @@ const BLOCK_TOKENS = {
     flat: 'bool =true :Flat shading', wire: 'bool =false :Wireframe', bg: 'color =#22262e :Background',
   },
   music: {
-    tempo: '50..200 =100 :Tempo (BPM)', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor',
+    tempo: 'bpm 50..200 =100 :Tempo', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor',
     chords: 'i-VI-III-VII|i-iv-v-i|i-iv-VI-v|i-i-iv-iv|I-V-vi-IV|I-IV-V-IV|I-vi-IV-V =i-VI-III-VII', seed: '1..64 =7 :Melody',
     density: '0..1/0.05 =0.45 :Melody notes', drums: 'off|soft|groove|driving =groove', bass: 'bool =true', pad: 'bool =true', lead: 'bool =true',
     swing: '% 0..60 =0', bright: 'hz 300..8000/100 =2200 :Brightness', volume: '0..1/0.05 =0.6',
@@ -1152,7 +1152,7 @@ function loadConfig() {
   c.review = String(c.review || 'review').replace(/[^\w-]/g, '-');
   c.round = c.round || 1;
   c.title = c.title || document.title || 'Review';
-  c.stage = Object.assign({ width: 1920, height: 1080 }, c.stage);
+  c.stage = Object.assign(Array.isArray(c.panels) && c.panels.length ? { width: 1280, height: 720 } : { width: 1920, height: 1080 }, c.stage);
   const nt = normalizeTokens(c.tokens || {});
   c.tokens = nt.tokens; c.uses = nt.uses;
   const models = Object.keys(c.data?.models || {});

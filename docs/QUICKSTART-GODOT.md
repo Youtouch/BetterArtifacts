@@ -2,7 +2,8 @@
 
 You work in a Godot 4 project. The developer wants to **see** options before you change anything (UI layout or
 colors, feel, balance, effects, sound). Godot keeps scenes (`.tscn`) and resources (`.tres`) as text, so no plugin
-is needed: the tools read values from those files and write the pick back. You build one review page with
+is needed: the tools read values from those files and write the pick back. The optional add-on (step 0) adds
+pictures of each option, rendered by Godot, and lets the developer apply the pick from a menu. You build one review page with
 **Today + 3 proposals**; they compare, tweak, draw and send feedback; you write their pick back into the files.
 
 Read this file and `../BetterArtifacts/docs/REVIEW-JSON.md` (the page format, one page). Nothing else is needed.
@@ -14,6 +15,14 @@ git clone https://github.com/Youtouch/BetterArtifacts ../BetterArtifacts
 ```
 
 Run everything from the folder that holds `project.godot`. Node 18+. Add `ReviewKit/` to `.gitignore`.
+
+**The add-on (optional, Godot 4.2+).** `node ../BetterArtifacts/tools/review.mjs doctor --fix` copies
+`addons/betterartifacts` into the project and adds `ReviewKit/` to `.gitignore` (or the developer installs
+"BetterArtifacts Review Bridge" from the Asset Library). The developer then ticks it in **Project > Project Settings >
+Plugins**. With the editor open, it answers the same commands as the Unity and Unreal bridges through
+`ReviewKit/inbox` (`review.mjs ask ping`), and the developer gets **Project > Tools > Review Kit** (apply from the
+clipboard or a file, copy tokens from the selected nodes). Run `doctor` again: one line per check, ending with
+"ready" or the things to fix.
 
 ## 1. Start from the real values
 
@@ -29,7 +38,19 @@ Delete the tokens that don't matter (keep 8 to 30). Values in GDScript: write th
 
 ## 2. Draw it, then write the proposals
 
-The starter shows colors and values. To show the thing itself, add an `html` panel that redraws it: boxes and
+With the add-on on and the editor open, show the thing as Godot draws it instead: send a capture, and the page
+gets a "Game view" panel with `captures/<option>.png`, one picture per option, rendered with that option's values
+(the scene in the editor stays as it is):
+
+```bash
+node ../BetterArtifacts/tools/review.mjs capture ReviewKit/hud/review.json ReviewKit/capture.json
+node ../BetterArtifacts/tools/review.mjs ask ReviewKit/capture.json --timeout 120
+```
+
+Add `"scene": "res://ui/hud.tscn"` to `ReviewKit/capture.json` if that scene isn't the one open in the editor; a 3D
+scene uses its first Camera3D (or `"camera": "Name"`).
+
+Without the add-on, the starter shows colors and values. To show the thing itself, add an `html` panel that redraws it: boxes and
 text at their positions in `stage` pixels (the game's viewport size), styled by `css` at the top of review.json.
 Every token is a CSS variable on the panel (`background: var(--health-modulate)`); put `px` in front of a number
 token that means pixels (`"px 0..72 =24 ..."`) so `left: var(--health-offset-left)` works.
@@ -72,7 +93,13 @@ node ../BetterArtifacts/tools/review.mjs apply ReviewKit/db/feedback/hud-r1-loca
 node ../BetterArtifacts/tools/review.mjs apply ReviewKit/db/feedback/hud-r1-local.json         # write it
 ```
 
-Ask the developer to save the scene in Godot first: the tool changes only the lines of the values, the way Godot
+With the add-on on and the editor open, send it to the editor instead, after the developer's yes: write
+`{"cmd":"apply","file":"ReviewKit/db/feedback/hud-r1-local.json"}` to `ReviewKit/apply.json` and run
+`review.mjs ask ReviewKit/apply.json --timeout 300`. Godot asks the developer, writes each file as one undo step,
+sets values left at their default too, saves, and answers `applied` and `skipped`. The developer can also paste the
+feedback into **Project > Tools > Review Kit > Apply Feedback From Clipboard** themselves.
+
+With the editor closed, ask the developer to save the scene in Godot first: the tool changes only the lines of the values, the way Godot
 writes them (`40.0`, `Color(1, 0, 0, 1)`, alpha kept), and Godot reloads the file when its window gets focus. It
 lists what it skipped (defaults, scripts) for you to do by hand, with layout moves, marks and notes. Tell the
 developer what changed.

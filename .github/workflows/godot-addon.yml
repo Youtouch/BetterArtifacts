@@ -1,0 +1,44 @@
+# Keeps the Godot add-on, alone, on the godot-addon branch: addons/betterartifacts, LICENSE.md (with the copyright
+# line the Godot Asset Library asks for), README.md and a .gitattributes that keeps everything but addons/ out of the
+# download. The Asset Library downloads a commit of a branch as a zip, so an Asset Library entry points at this
+# branch's newest commit (docs/RELEASING.md). Each change is a new commit on the branch, never a rewrite, so the
+# commits that published versions point at stay downloadable.
+name: Godot add-on branch
+on:
+  push:
+    branches: [main]
+    paths: ['engines/godot/**', 'tools/engines.mjs', 'LICENSE', 'NOTICE', '.github/workflows/godot-addon.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: godot-addon
+  cancel-in-progress: false
+jobs:
+  branch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build the add-on
+        run: node tools/engines.mjs dist --no-zip
+      - name: Commit it to the godot-addon branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(node -e "import('./tools/version.mjs').then(m => console.log(m.kitVersion()))")"
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          mkdir branch && cd branch
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q --depth 1 "$URL" godot-addon; then git checkout -q -b godot-addon FETCH_HEAD; else git checkout -q --orphan godot-addon; fi
+          git rm -rq --ignore-unmatch . && git clean -fdxq
+          cp -a ../dist/engines/godot-addon/. .
+          git add -A
+          if git diff --cached --quiet; then echo "No change to the add-on."; exit 0; fi
+          git commit -q -m "Godot add-on $V from ${GITHUB_SHA::7}"
+          git push -q "$URL" godot-addon
+          echo "::notice::Godot add-on $V is on the godot-addon branch at $(git rev-parse HEAD) (the Asset Library's download commit)."

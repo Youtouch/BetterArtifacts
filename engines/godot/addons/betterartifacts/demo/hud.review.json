@@ -1,0 +1,37 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "godot-hud",
+  "title": "Low health warning",
+  "question": "How should the health bar warn that health is low? Change any value; the pick is written back into hud.tscn.",
+  "search": "A review of a Godot HUD's health bar: today's bar and three ways to warn at low health, with the bar's colors, frame, pulse and warning threshold bound to the demo scene of the BetterArtifacts Godot add-on.",
+  "view": "grid",
+  "columns": 2,
+  "stage": { "width": 1280, "height": 720 },
+  "theme": { "accent": "#e23e3e", "mode": "dark", "stage": "#0b0e14" },
+  "tokens": {
+    "bar": "color =#e23e3e @Bar :Bar_color ~addons/betterartifacts/demo/hud.tscn#Health/Bar:color ?Color of the health bar",
+    "frame": "color =#141822 @Frame :Frame_color ~addons/betterartifacts/demo/hud.tscn#StyleBoxFlat_frame:bg_color ?Color behind the bar",
+    "edge": "color =#6b7a92 @Frame :Edge_color ~addons/betterartifacts/demo/hud.tscn#StyleBoxFlat_frame:border_color ?Color of the frame's edge",
+    "edge-width": "px 0..8/1 =2 @Frame :Edge_width ~addons/betterartifacts/demo/hud.tscn#StyleBoxFlat_frame:border_width_left ?Width of the frame's edge (left side; set the other sides to match)",
+    "warn": "0..1/0.05 =0.3 @Warning :Warn_below ~addons/betterartifacts/demo/hud.tscn#.:warn_below ?Share of health under which the bar pulses",
+    "pulse": "0..6/0.1 =2 @Warning :Pulses_per_second ~addons/betterartifacts/demo/hud.tscn#.:pulse_speed ?How fast the bar pulses when health is low",
+    "health": "0..100/1 =24 @Preview :Health_shown ~addons/betterartifacts/demo/hud.tscn#.:health ?Health to preview the bar at (out of 100)",
+    "label": "text =24_HP @Words :Label ~addons/betterartifacts/demo/hud.tscn#Health/Label:text ?Words next to the bar"
+  },
+  "css": "@keyframes hudpulse{0%,100%{opacity:1}50%{opacity:.55}}.hud{position:absolute;inset:0;background:#0b0e14}.hud .frame{position:absolute;left:24px;top:24px;width:320px;height:48px;box-sizing:border-box;border-radius:6px;background:var(--frame);border:var(--edge-width) solid var(--edge)}.hud .bar{position:absolute;left:6px;top:6px;height:36px;border-radius:2px;background:var(--bar)}.hud .bar.low{animation:hudpulse calc(1s / max(var(--pulse), .1)) ease-in-out infinite}.hud .lbl{position:absolute;left:246px;top:12px;color:#e8ecf3;font:600 18px/26px system-ui,sans-serif}",
+  "panels": [
+    { "title": "Game view, 1280 × 720", "span": 2, "rows": 2, "part": "hud",
+      "html": "<div class=\"hud\"><div class=\"frame\"><div class=\"bar\" data-show=\"health / 100 >= warn\" data-style=\"width: {round(230 * health / 100)}px\"></div><div class=\"bar low\" data-show=\"health / 100 < warn\" data-style=\"width: {round(230 * health / 100)}px\"></div><div class=\"lbl\" data-text=\"{label}\"></div></div></div>" },
+    { "swatches": ["bar", "frame", "edge"], "title": "Colors" },
+    { "text": "Pulses {pulse} times a second below {round(warn * 100)}% health", "title": "Warning" }
+  ],
+  "options": [
+    { "id": "today", "label": "Today", "summary": "A red bar in a grey frame that pulses twice a second below 30% health." },
+    { "id": "a", "label": "Calm until it matters", "summary": "A green bar that only warns below 20%, with a slow pulse and a brighter edge.",
+      "tokens": { "bar": "#3ec46d", "warn": 0.2, "pulse": 1.2, "edge": "#9fb0c8" } },
+    { "id": "b", "label": "Loud and early", "summary": "Warns from 40% with a fast pulse and a thick red edge, for a game where death costs a lot.",
+      "tokens": { "warn": 0.4, "pulse": 4, "edge": "#ff4d4d", "edge-width": 4 } },
+    { "id": "c", "label": "Amber warning", "summary": "An amber bar on a dark frame that pulses gently from 30%; red stays for damage numbers.",
+      "tokens": { "bar": "#ffb02e", "frame": "#0b0e14", "pulse": 1.5 } }
+  ]
+}

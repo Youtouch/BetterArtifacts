@@ -1,0 +1,19 @@
+; The BetterArtifacts add-on's own Godot project: open this folder in Godot 4.2 or newer to try the add-on and its
+; demo scene. Only addons/betterartifacts is the add-on; copy that folder into your project to use it.
+
+config_version=5
+
+[application]
+
+config/name="BetterArtifacts Review Bridge"
+run/main_scene="res://addons/betterartifacts/demo/hud.tscn"
+config/features=PackedStringArray("4.2")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/betterartifacts/plugin.cfg")

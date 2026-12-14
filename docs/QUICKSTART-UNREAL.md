@@ -25,6 +25,10 @@ import review_kit_bridge as rk; rk.start_inbox()
 
 To have it start by itself, add that line to `Content/Python/init_unreal.py` (Unreal runs it at startup).
 
+**Or the plugin**, if the project builds C++: copy `../BetterArtifacts/engines/unreal/BetterArtifacts` to
+`Plugins/BetterArtifacts` (and leave out `Content/Python/review_kit_bridge.py`). It carries the same bridge, starts
+the inbox when the editor opens, and gives the developer **Tools > Review Kit > Apply Feedback From Clipboard**.
+
 Then run `node ../BetterArtifacts/tools/review.mjs doctor` again: one line per check, ending with "ready" or the
 things to fix.
 
@@ -145,7 +149,7 @@ Run `node ../BetterArtifacts/tools/review.mjs doctor` first: it names most of th
 
 | You see | Do |
 |---|---|
-| `ask` says Unreal did not read the command | The inbox isn't started: run `rk.start_inbox()` in the Output Log (Python), or turn on the Python Editor Script Plugin. |
+| `ask` says Unreal did not read the command | The inbox isn't started: run `rk.start_inbox()` in the Output Log (Python), or Tools > Review Kit > Start Review Inbox with the plugin, or turn on the Python Editor Script Plugin. |
 | Output Log shows a Python error | Send it to the developer word for word and stop. |
 | `no asset at …` | Use the exact path export gave back (`/Game/…`, no extension). |
 | export fails on a field | Use the C++ property name (hover it in the Details panel), with `.` into structs. |

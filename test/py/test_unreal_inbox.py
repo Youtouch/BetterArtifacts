@@ -84,5 +84,20 @@ assert len(unreal.DIALOG["asked"]) == asked, "the command line never opens a dia
 r = rk.run_command({"cmd": "capture"})
 assert not r["ok"] and "editor running" in r["error"]
 
+# The plugin's menu: yes/no first, then a dialog with the result.
+unreal.DIALOG["answer"] = "YES"
+r = rk.apply_from_menu(f"APPLY a: {P}.Flame.Rate=75; .Flame.Missing=1")
+assert r["ok"] and asset.props["flame"].props["rate"] == 75.0, r
+assert "applied option a" in unreal.DIALOG["asked"][-1] and "skipped" in unreal.DIALOG["asked"][-1], unreal.DIALOG
+r = rk.apply_from_menu("no apply line here")
+assert not r["ok"] and "pick an option" in unreal.DIALOG["asked"][-1], r
+
+# The plugin starts the inbox at editor start without making the folder.
 rk.stop_inbox()
+empty = tempfile.mkdtemp()
+rk.start_inbox(empty, create=False)
+assert not os.path.exists(os.path.join(empty, "ReviewKit")), "create=False leaves the project alone"
+[t for t in unreal.TICKS if t][-1](0.016)
+rk.stop_inbox()
+rk._INBOX.pop("root", None)
 print("unreal inbox ok")

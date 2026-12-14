@@ -13,8 +13,8 @@ welcome: open an issue first for anything large.
 
 ## Next
 
-- **Packages where people install tools.** npm, OpenUPM and a Godot add-on on the Asset Library. The steps are in
-  [docs/RELEASING.md](docs/RELEASING.md).
+- **Packages where people install tools.** npm, OpenUPM, the Godot add-on on the Asset Library and the Unreal
+  plugin on Fab. The add-on and the plugin are built and ready; the steps are in [docs/RELEASING.md](docs/RELEASING.md).
 - **Checked in real browsers.** Every example opened and used in Chrome, Firefox and Safari, from disk and as a
   hosted page. Examples with real recorded game footage.
 - **Proof of use.** Pilots with game teams, and published case studies with before and after numbers

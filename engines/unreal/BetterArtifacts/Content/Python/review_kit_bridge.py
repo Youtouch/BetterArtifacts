@@ -1,0 +1,478 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""BetterArtifacts review kit: Unreal Engine side (editor Python, Python Editor Script Plugin on).
+
+Moves values between an Unreal project and a review page:
+  export_tokens(asset_path, fields)  -> one-line tokens bound back to the asset with ~/Game/...Asset.Field
+  capture(file, width, height)        -> a high resolution screenshot of the active viewport
+  capture_variants(options, out_dir)  -> applies each option's values, captures, puts the values back
+  apply_feedback(feedback)            -> writes the developer's pick (the feedback JSON, its "apply" block, or the digest
+                                         text with its APPLY line) into the assets, in one undoable transaction, and saves them
+  start_inbox(create=True)            -> answers JSON commands dropped in <project>/ReviewKit/inbox/<name>.json
+                                         (ping, export, capture, apply) in ReviewKit/outbox/<name>.json, while the editor runs
+  run_command(cmd)                    -> the same commands, called directly
+  apply_from_menu(text)               -> apply_feedback with the editor's yes/no dialog and a result dialog
+
+The BetterArtifacts plugin (engines/unreal/BetterArtifacts) ships this file in Content/Python, adds a Tools > Review Kit
+menu and starts the inbox when the editor opens. Without the plugin, copy this file into Content/Python yourself.
+
+From the editor's Python console:  import review_kit_bridge as rk; rk.start_inbox()
+Editor closed (no inbox, no captures):
+  UnrealEditor-Cmd Project.uproject -run=pythonscript -script="<path>/review_kit_bridge.py --command ReviewKit/cmd.json --result ReviewKit/result.json"
+Untested outside the BetterArtifacts docs: try the first apply on assets under source control.
+"""
+import json
+import os
+import re
+import sys
+import time
+
+import unreal
+
+
+# ---------- names ----------
+
+def _snake(name):
+    """FlameRate, flameRate, flame-rate -> flame_rate (Unreal Python property names)."""
+    name = name.replace("-", "_")
+    name = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name)
+    return name.lower()
+
+
+def _kebab(name):
+    return _snake(name).replace("_", "-")
+
+
+def _split_src(src):
+    """'/Game/FX/DA_Campfire.Flame.sizeEnd' -> ('/Game/FX/DA_Campfire', ['flame', 'size_end'])."""
+    folder, _, rest = src.rpartition("/")
+    asset, *path = rest.split(".")
+    return f"{folder}/{asset}", [_snake(p) for p in path]
+
+
+# ---------- values ----------
+
+def _to_srgb(x):
+    x = max(0.0, min(1.0, x))
+    return 12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
+
+
+def _to_linear(x):
+    return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+
+
+def _hex(color):
+    """LinearColor is stored linear: show it as the sRGB hex an artist would pick. Color (8-bit) is already sRGB."""
+    if isinstance(color, unreal.LinearColor):
+        r, g, b = (round(_to_srgb(c) * 255) for c in (color.r, color.g, color.b))
+        a = round(max(0.0, min(1.0, color.a)) * 255)
+    else:
+        r, g, b, a = color.r, color.g, color.b, color.a
+    return "#{:02x}{:02x}{:02x}".format(r, g, b) + ("" if a == 255 else "{:02x}".format(a))
+
+
+def _from_hex(text, like):
+    h = text.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    a = int(h[6:8], 16) if len(h) >= 8 else 255
+    if isinstance(like, unreal.LinearColor):
+        return unreal.LinearColor(_to_linear(r / 255), _to_linear(g / 255), _to_linear(b / 255), a / 255)
+    return unreal.Color(r=r, g=g, b=b, a=a)
+
+
+def _is_enum(value):
+    return isinstance(value, unreal.EnumBase)
+
+
+def _enum_members(value):
+    cls = type(value)
+    names = [n for n in dir(cls) if n.isupper() and isinstance(getattr(cls, n), cls)]
+    return names or [value.name]
+
+
+def _text(value):
+    """A property value as the text the page uses."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (unreal.LinearColor, unreal.Color)):
+        return _hex(value)
+    if _is_enum(value):
+        return value.name
+    return str(value)
+
+
+def _convert(text, current):
+    """The page sends every value as text: turn it into the type the property has now."""
+    if _is_enum(current):
+        key = text.replace(" ", "").replace("_", "").lower()
+        for name in _enum_members(current):
+            if name.replace("_", "").lower() == key:
+                return getattr(type(current), name)
+        raise ValueError(f"{text} is not one of {', '.join(_enum_members(current))}")
+    if isinstance(current, bool):
+        return text in ("true", "1")
+    if isinstance(current, int):
+        return int(round(float(text)))
+    if isinstance(current, float):
+        return float(text)
+    if isinstance(current, (unreal.LinearColor, unreal.Color)):
+        return _from_hex(text, current)
+    if isinstance(current, unreal.Name):
+        return unreal.Name(text)
+    if isinstance(current, unreal.Text):
+        return unreal.Text(text)
+    return text
+
+
+def _spec(value, rng=None):
+    if _is_enum(value):
+        return "|".join(_enum_members(value)) + f" ={value.name}"
+    if isinstance(value, bool):
+        return f"bool ={_text(value)}"
+    if isinstance(value, (int, float)):
+        lo, hi = rng or (min(0, value * 2), max(1, abs(value) * 3))
+        return f"{lo}..{hi} ={round(value, 4)}"
+    if isinstance(value, (unreal.LinearColor, unreal.Color)):
+        return f"color ={_hex(value)}"
+    return f"text ={str(value).replace(' ', '_')}"
+
+
+# ---------- export ----------
+
+def export_tokens(asset_path, fields, prefix="", group=None):
+    """fields: {"FlameRate": (0, 400), "FlameColor": None, "Sparks.SizeEnd": (0, 20)} -> JSON text of tokens.
+
+    Unreal Python cannot list an asset's properties on its own, so name the ones to review.
+    A struct field can be reached with a dot.
+    """
+    asset = unreal.EditorAssetLibrary.load_asset(asset_path)
+    if not asset:
+        raise ValueError(f"no asset at {asset_path}")
+    group = group or asset.get_name()
+    out = {}
+    for field, rng in fields.items():
+        value = asset
+        for part in field.split("."):
+            value = value.get_editor_property(_snake(part))
+        out[prefix + _kebab(field.replace(".", "-"))] = f"{_spec(value, rng)} @{group.replace(' ', '_')} ~{asset_path}.{field}"
+    return json.dumps(out, indent=1)
+
+
+# ---------- apply ----------
+
+def _set_path(obj, path, text):
+    """Sets obj.a.b.c = text. Structs come back as copies, so each level is written back on the way out."""
+    name = path[0]
+    current = obj.get_editor_property(name)
+    if len(path) == 1:
+        new = _convert(text, current)
+        obj.set_editor_property(name, new)
+        return current
+    old = _set_path(current, path[1:], text)
+    obj.set_editor_property(name, current)
+    return old
+
+
+def apply_values(values, save=True, transaction="Apply review feedback"):
+    """values: {"/Game/FX/DA_Campfire.Flame.Rate": "120", ...}. Returns the old values as text."""
+    old = {}
+    with unreal.ScopedEditorTransaction(transaction):
+        touched = {}
+        for src, text in values.items():
+            asset_path, path = _split_src(src)
+            asset = touched.get(asset_path) or unreal.EditorAssetLibrary.load_asset(asset_path)
+            if not asset or not path:
+                unreal.log_warning(f"Review Kit: nothing at {src}")
+                continue
+            asset.modify()
+            try:
+                prev = _set_path(asset, path, text)
+                old[src] = _text(prev)
+                touched[asset_path] = asset
+            except Exception as e:  # a wrong field name or type: report it and go on
+                unreal.log_warning(f"Review Kit: could not set {src} to {text}: {e}")
+        if save:
+            for asset_path in touched:
+                unreal.EditorAssetLibrary.save_asset(asset_path, only_if_is_dirty=True)
+    return old
+
+
+def parse_apply_line(text):
+    """The digest's APPLY line -> (review, option, {src: value}, [token=value without a src]).
+
+    "APPLY b: /Game/FX/DA_X.Flame.Rate=120; .Flame.SizeEnd=3" - an entry that starts with "." (or "#", Unity's form)
+    is in the asset of the entry before it.
+    """
+    review = next((l.split()[1] for l in text.splitlines() if l.startswith("REVIEW ") and len(l.split()) > 1), None)
+    line = next((l.strip() for l in text.splitlines() if l.strip().startswith("APPLY ")), None)
+    m = re.match(r"^APPLY (\S+): (.*)$", line or "")
+    if not m:
+        return review, None, {}, []
+    values, loose, asset = {}, [], None
+    for raw in m.group(2).split("; "):
+        key, eq, value = raw.partition("=")
+        if not eq or not key:
+            continue
+        if key[0] in ".#" and asset:
+            key = asset + key
+        if key.startswith("/"):
+            asset = key.split("#")[0] if "#" in key else _split_src(key)[0]
+            values[key] = value
+        elif "#" in key:
+            asset = key.split("#")[0]
+            values[key] = value
+        else:
+            loose.append(raw)
+    return review, m.group(1), values, loose
+
+
+def _feedback_values(feedback):
+    """Any form of feedback -> (review, option, {src: value}, [loose])."""
+    if isinstance(feedback, str):
+        text = feedback.strip()
+        if text.endswith(".json") and "\n" not in text:
+            with open(text, encoding="utf-8") as f:
+                text = f.read()
+        try:
+            feedback = json.loads(text)
+        except ValueError:
+            return parse_apply_line(text)
+    block = feedback.get("apply") if "apply" in feedback else feedback if "set" in feedback else {}
+    values, loose = {}, []
+    for item in (block or {}).get("set", []):
+        if item.get("src"):
+            values[item["src"]] = item["value"]
+        else:
+            loose.append(f"{item.get('token')}={item.get('value')}")
+    if not values and feedback.get("digest"):
+        return parse_apply_line(feedback["digest"])
+    return feedback.get("review"), (block or {}).get("option"), values, loose
+
+
+def apply_feedback(feedback):
+    """feedback: the JSON the review page saved (text, dict or .json path), its "apply" block, or the digest text."""
+    review, option, values, loose = _feedback_values(feedback)
+    for item in loose:
+        unreal.log(f"Review Kit: {item} has no ~src, left for you or the agent")
+    if not values:
+        unreal.log("Review Kit: this feedback has no pick with values to apply")
+        return {}
+    old = apply_values(values)
+    unreal.log(f"Review Kit: applied option {option} of {review}: {len(values)} values")
+    return old
+
+
+# ---------- capture ----------
+
+def capture(filename, width=1280, height=720):
+    """A high resolution screenshot of the active level viewport (it lands a moment later, on the next frame)."""
+    unreal.AutomationLibrary.take_high_res_screenshot(width, height, filename)
+
+
+def capture_variants(options, out_dir, width=1280, height=720):
+    """options: {"today": {src: value}, "a": {...}}. Captures each option to out_dir/<id>.png.
+
+    The screenshot is taken on a later frame, so values are put back only after every capture is queued:
+    call restore(old) yourself once the files exist (or just undo the transaction).
+    """
+    olds = []
+    for option_id, values in options.items():
+        olds.append(apply_values(values, save=False, transaction=f"Review capture {option_id}"))
+        capture(f"{out_dir}/{option_id}.png", width, height)
+    return olds
+
+
+def restore(old):
+    apply_values(old, save=False, transaction="Review capture restore")
+
+
+# ---------- commands: inbox (editor open) and command line (editor closed) ----------
+
+_JOBS = []        # running commands that span frames (captures)
+_INBOX = {}       # root, handle, last poll
+
+
+def _root():
+    return _INBOX.get("root") or unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+
+
+def _abs(path):
+    return path if os.path.isabs(path) else os.path.join(_root(), path)
+
+
+def _cmd_apply(cmd):
+    fb = cmd.get("feedback")
+    if fb is None and cmd.get("file"):
+        with open(_abs(cmd["file"]), encoding="utf-8") as f:
+            fb = f.read()
+    review, option, values, loose = _feedback_values(fb if fb is not None else {})
+    if not values:
+        return {"ok": False, "error": "no values with a ~path to apply" + (f" (no path: {', '.join(loose)})" if loose else
+                                                                         ". The developer has to pick an option on the page.")}
+    if cmd.get("confirm", True) and not _confirm(review, option, values):
+        return {"ok": False, "error": "the developer cancelled the apply in the editor"}
+    old = apply_values(values)
+    applied = [{"src": k, "was": old[k], "now": values[k]} for k in values if k in old]
+    skipped = [{"src": k, "why": "no such asset or field, or the value doesn't fit its type"} for k in values if k not in old]
+    return {"ok": True, "summary": f"applied option {option} of {review}: {len(applied)} values, {len(skipped)} skipped",
+            "applied": applied, "skipped": skipped + [{"token": t, "why": "no ~path"} for t in loose]}
+
+
+def _confirm(review, option, values):
+    """Asks the developer in the editor before writing (skipped on the command line, where they already said yes)."""
+    lines = "\n".join(f"{k.rsplit('/', 1)[-1]} = {v}" for k, v in list(values.items())[:12])
+    more = f"\n...and {len(values) - 12} more" if len(values) > 12 else ""
+    text = f"Write option {option}{f' of {review}' if review else ''} into the project?\n\n{lines}{more}\n\nOne undo puts it all back."
+    try:
+        answer = unreal.EditorDialog.show_message("Apply review feedback", text, unreal.AppMsgType.YES_NO)
+        return answer == unreal.AppReturnType.YES
+    except Exception:  # no dialog available: the agent was told to apply only after the developer's yes
+        return True
+
+
+def _cmd_export(cmd):
+    fields = cmd.get("fields") or {}
+    if isinstance(fields, list):
+        fields = {f: None for f in fields}
+    fields = {k: (tuple(v) if v else None) for k, v in fields.items()}
+    tokens = json.loads(export_tokens(cmd["target"], fields, cmd.get("prefix", ""), cmd.get("group")))
+    return {"ok": True, "summary": f"{len(tokens)} tokens from {cmd['target']}", "tokens": tokens}
+
+
+def _capture_job(cmd, answer):
+    """A generator, one step per editor frame: apply an option, ask for the shot, wait for the file, put values back."""
+    out = _abs(cmd.get("out", "ReviewKit/captures"))
+    os.makedirs(out, exist_ok=True)
+    w, h = int(cmd.get("width", 1280)), int(cmd.get("height", 720))
+    files, failed = [], []
+    for option_id, values in (cmd.get("options") or {"today": {}}).items():
+        old = apply_values(values or {}, save=False, transaction=f"Review capture {option_id}") if values else {}
+        path = os.path.join(out, f"{option_id}.png")
+        if os.path.exists(path):
+            os.remove(path)
+        yield  # let the change reach the viewport
+        capture(path, w, h)
+        waited = 0
+        while not os.path.exists(path) and waited < 300:
+            waited += 1
+            yield
+        if old:
+            restore(old)
+        (files if os.path.exists(path) else failed).append(path)
+    answer({"ok": not failed, "summary": f"{len(files)} captures in {out}", "files": files,
+            **({"error": "no file for " + ", ".join(failed)} if failed else {})})
+
+
+def run_command(cmd, answer=None):
+    """cmd: {"cmd": "ping" | "export" | "capture" | "apply", ...}. Returns the answer, or None for a capture,
+    which answers later through answer(result) once its files exist (the editor has to keep running)."""
+    name = cmd.get("cmd")
+    try:
+        if name == "ping":
+            return {"ok": True, "summary": "pong", "unreal": unreal.SystemLibrary.get_engine_version(), "root": _root()}
+        if name == "export":
+            return _cmd_export(cmd)
+        if name == "apply":
+            return _cmd_apply(cmd)
+        if name == "capture":
+            if answer is None:
+                return {"ok": False, "error": "capture needs the editor running: use the inbox (start_inbox())"}
+            _JOBS.append(_capture_job(cmd, answer))
+            return None
+        return {"ok": False, "error": f"unknown cmd {name!r}: use ping, export, capture or apply"}
+    except Exception as e:  # report it, never crash the editor's tick
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+
+def _write(path, result):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=1)
+    os.replace(tmp, path)
+
+
+def _tick(_delta=0.0):
+    for job in list(_JOBS):
+        try:
+            next(job)
+        except StopIteration:
+            _JOBS.remove(job)
+        except Exception as e:
+            _JOBS.remove(job)
+            unreal.log_warning(f"Review Kit: capture failed: {e}")
+    now = time.time()
+    if now - _INBOX.get("polled", 0) < 0.5:
+        return
+    _INBOX["polled"] = now
+    inbox, outbox = os.path.join(_root(), "ReviewKit", "inbox"), os.path.join(_root(), "ReviewKit", "outbox")
+    if not os.path.isdir(inbox):
+        return
+    for name in sorted(os.listdir(inbox)):
+        if not name.endswith(".json"):
+            continue
+        src = os.path.join(inbox, name)
+        try:
+            with open(src, encoding="utf-8") as f:
+                cmd = json.load(f)
+        except ValueError:
+            continue  # half written: next poll
+        os.remove(src)
+        target = os.path.join(outbox, name)
+        result = run_command(cmd, lambda r, target=target: _write(target, r))
+        if result is not None:
+            _write(target, result)
+        unreal.log(f"Review Kit: {name} -> {(result or {}).get('summary') or (result or {}).get('error') or 'capturing'}")
+
+
+def start_inbox(root=None, create=True):
+    """Answers ReviewKit/inbox/<name>.json in ReviewKit/outbox/<name>.json about every half second.
+
+    create=False (what the BetterArtifacts plugin does at editor start) leaves the folder alone: the inbox
+    only answers once an agent or the review tools make ReviewKit/inbox, and costs nothing until then.
+    """
+    stop_inbox()
+    if root:
+        _INBOX["root"] = root
+    inbox = os.path.join(_root(), "ReviewKit", "inbox")
+    if create:
+        os.makedirs(inbox, exist_ok=True)
+    _INBOX["handle"] = unreal.register_slate_post_tick_callback(_tick)
+    unreal.log(f"Review Kit: inbox {'open' if os.path.isdir(inbox) else 'waiting for the folder'} at {inbox}")
+
+
+def apply_from_menu(feedback):
+    """The plugin's Tools > Review Kit menu: apply pasted or loaded feedback after the developer's yes, and say how it went."""
+    result = _cmd_apply({"feedback": feedback, "confirm": True})
+    text = result.get("summary") or result.get("error")
+    for item in result.get("skipped", []):
+        text += f"\nskipped {item.get('src') or item.get('token')}: {item['why']}"
+    unreal.log(f"Review Kit: {text}")
+    try:
+        unreal.EditorDialog.show_message("Review Kit", text, unreal.AppMsgType.OK)
+    except Exception:  # no dialog: the log has it
+        pass
+    return result
+
+
+def stop_inbox():
+    if _INBOX.get("handle") is not None:
+        unreal.unregister_slate_post_tick_callback(_INBOX.pop("handle"))
+
+
+def main(argv=None):
+    """Command line: --command cmd.json --result result.json (or REVIEW_KIT_COMMAND / REVIEW_KIT_RESULT)."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    get = lambda flag, env: argv[argv.index(flag) + 1] if flag in argv[:-1] else os.environ.get(env)
+    cmd_file, result_file = get("--command", "REVIEW_KIT_COMMAND"), get("--result", "REVIEW_KIT_RESULT")
+    if not cmd_file:
+        return None
+    with open(_abs(cmd_file), encoding="utf-8") as f:
+        cmd = json.load(f)
+    cmd.setdefault("confirm", False)  # no editor window to ask in: only run this after the developer's yes
+    result = run_command(cmd)
+    _write(_abs(result_file or "ReviewKit/result.json"), result)
+    return result
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,7 @@
 # Builds a release when a tag vX.Y.Z is pushed, or when "Run workflow" is pressed on main in the Actions tab
 # (then the tag is v + the kit's version, made on the commit it ran on): tests, the npm package, the kit file, the examples and the
-# format files as zips, SHA256SUMS, and a signed build provenance attestation for each file. See docs/RELEASING.md.
+# format files as zips, the Godot add-on and the Unreal plugin as zips, SHA256SUMS, and a signed build provenance attestation
+# for each file. See docs/RELEASING.md.
 name: Release
 on:
   push:
@@ -39,6 +40,8 @@ jobs:
           node tools/site.mjs site
           (cd site && zip -qr "../dist/betterartifacts-examples-$V.zip" .)
           zip -qr "dist/betterartifacts-schemas-$V.zip" spec schemas conformance readers LICENSE NOTICE
+          node tools/engines.mjs dist
+          rm -rf dist/engines
           (cd dist && sha256sum * > SHA256SUMS)
       - uses: actions/attest-build-provenance@v2
         with:

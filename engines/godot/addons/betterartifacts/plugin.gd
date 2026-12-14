@@ -1,0 +1,603 @@
+@tool
+extends EditorPlugin
+## BetterArtifacts review kit, Godot side (Godot 4.2+). Editor only: nothing here ships in a game.
+##
+## Moves values between a Godot project and a review page, three ways, all doing the same thing:
+##   Menu   Project > Tools > Review Kit > Copy Tokens From Selection / Apply Feedback From Clipboard /
+##          Apply Feedback From File... / Ask Before Applying
+##   Inbox  with the editor open, an agent writes a command to <project>/ReviewKit/inbox/<name>.json (through a
+##          .tmp file and a rename) and reads the answer from <project>/ReviewKit/outbox/<name>.json.
+##   Files  with the editor closed, `node tools/review.mjs apply` writes the pick into the .tscn/.tres text itself.
+##
+## Commands (JSON), the same as the Unity and Unreal bridges:
+##   {"cmd":"ping"}
+##   {"cmd":"export", "target":"ui/hud.tscn#Health", "fields":["modulate","value"], "prefix":"", "group":""}
+##       target: a scene (every node), a node in it (#Node/Path), a resource file, or a sub-resource (#Id).
+##   {"cmd":"capture", "out":"ReviewKit/captures", "width":1280, "height":720, "camera":"Camera3D",
+##    "options":{"today":{}, "a":{"ui/hud.tscn#Health:modulate":"#ff4040"}}}
+##       Renders the scene once per option, with that option's values, to <out>/<option>.png. The scene in the
+##       editor is not changed.
+##   {"cmd":"apply", "feedback": <the feedback JSON, its "apply" block, or the digest text>}
+##   {"cmd":"apply", "file":"path/to/feedback.json"}
+##       Writes the pick into the scenes and resources (one undo step per file) and saves them. Asks the developer
+##       first unless "confirm": false or Ask Before Applying is off.
+##   Any command may add "scene":"res://ui/hud.tscn" to open that scene first.
+
+enum { COPY_TOKENS, APPLY_CLIPBOARD, APPLY_FILE, ASK, GUIDE_ID }
+
+const Bridge := preload("bridge.gd")
+const MENU := "Review Kit"
+const ASK_SETTING := "betterartifacts/review_kit/ask_before_applying"
+const GUIDE := "https://github.com/Youtouch/BetterArtifacts/blob/main/docs/QUICKSTART-GODOT.md"
+const LOG := "Review Kit: "
+
+var _menu: PopupMenu
+var _timer: Timer
+var _busy := false
+
+
+func _enter_tree() -> void:
+	var settings := EditorInterface.get_editor_settings()
+	if not settings.has_setting(ASK_SETTING):
+		settings.set_setting(ASK_SETTING, true)
+	_menu = PopupMenu.new()
+	_menu.add_item("Copy Tokens From Selection", COPY_TOKENS)
+	_menu.add_item("Apply Feedback From Clipboard", APPLY_CLIPBOARD)
+	_menu.add_item("Apply Feedback From File...", APPLY_FILE)
+	_menu.add_separator()
+	_menu.add_check_item("Ask Before Applying", ASK)
+	_menu.set_item_checked(_menu.get_item_index(ASK), _ask())
+	_menu.add_item("Open the Guide", GUIDE_ID)
+	_menu.id_pressed.connect(_on_menu)
+	add_tool_submenu_item(MENU, _menu)
+	_timer = Timer.new()
+	_timer.wait_time = 0.5
+	_timer.timeout.connect(_poll)
+	add_child(_timer)
+	_timer.start()
+
+
+func _exit_tree() -> void:
+	remove_tool_menu_item(MENU)
+	if is_instance_valid(_menu):
+		_menu.queue_free()
+	if is_instance_valid(_timer):
+		_timer.queue_free()
+
+
+func _ask() -> bool:
+	return bool(EditorInterface.get_editor_settings().get_setting(ASK_SETTING))
+
+
+func _root() -> String:
+	return ProjectSettings.globalize_path("res://")
+
+
+func _abs(path: String) -> String:
+	if path.begins_with("res://"):
+		return ProjectSettings.globalize_path(path)
+	return path if path.is_absolute_path() else _root().path_join(path)
+
+
+# =====================================================================================================
+# Menu
+# =====================================================================================================
+
+
+func _on_menu(id: int) -> void:
+	match id:
+		COPY_TOKENS:
+			_copy_tokens()
+		APPLY_CLIPBOARD:
+			_apply_from_menu(DisplayServer.clipboard_get())
+		APPLY_FILE:
+			var dialog := EditorFileDialog.new()
+			dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE
+			dialog.access = EditorFileDialog.ACCESS_FILESYSTEM
+			dialog.title = "Apply review feedback"
+			dialog.add_filter("*.json", "Feedback")
+			dialog.add_filter("*.txt", "Digest")
+			dialog.file_selected.connect(
+				func(path: String) -> void:
+					dialog.queue_free()
+					_apply_from_menu(FileAccess.get_file_as_string(path))
+			)
+			dialog.canceled.connect(dialog.queue_free)
+			EditorInterface.get_base_control().add_child(dialog)
+			dialog.popup_centered_ratio(0.6)
+		ASK:
+			var on := not _ask()
+			EditorInterface.get_editor_settings().set_setting(ASK_SETTING, on)
+			_menu.set_item_checked(_menu.get_item_index(ASK), on)
+		GUIDE_ID:
+			OS.shell_open(GUIDE)
+
+
+func _copy_tokens() -> void:
+	var tokens := {}
+	var nodes := EditorInterface.get_selection().get_selected_nodes()
+	var root := EditorInterface.get_edited_scene_root()
+	var from := ""
+	if not nodes.is_empty() and root != null:
+		var rel := root.scene_file_path.trim_prefix("res://")
+		if rel == "":
+			_tell("Save the scene first: tokens point at its file.")
+			return
+		for node in nodes:
+			var target := "." if node == root else str(root.get_path_to(node))
+			Bridge.export_tokens(node, rel, target, [], "", "", tokens)
+		from = "%d node(s) of %s" % [nodes.size(), rel]
+	else:
+		var res := EditorInterface.get_inspector().get_edited_object() as Resource
+		if res == null or not res.resource_path.begins_with("res://"):
+			_tell("Select nodes in the scene, or open a saved resource (.tres) in the Inspector, then try again.")
+			return
+		var parts := res.resource_path.trim_prefix("res://").split("::")
+		Bridge.export_tokens(res, parts[0], parts[1] if parts.size() > 1 else "resource", [], "", "", tokens)
+		from = res.resource_path
+	var text := Bridge.tokens_text(tokens)
+	DisplayServer.clipboard_set(text)
+	print('%scopied %d tokens from %s. Paste them into review.json\'s "tokens".\n%s' % [LOG, tokens.size(), from, text])
+	_tell('Copied %d tokens from %s.\nPaste them into review.json\'s "tokens".' % [tokens.size(), from])
+
+
+func _apply_from_menu(text: String) -> void:
+	if text.strip_edges() == "":
+		_tell("Nothing to apply: copy the feedback (Send on the review page) first.")
+		return
+	var result: Dictionary = await run_command({"cmd": "apply", "feedback": text})
+	var lines := [str(result.get("summary", result.get("error", "")))]
+	for s in result.get("skipped", []):
+		lines.append("skipped %s: %s" % [s.get("src", s.get("token", "?")), s.get("why", "")])
+	print(LOG + "\n".join(lines))
+	_tell("\n".join(lines))
+
+
+func _tell(text: String) -> void:
+	var d := AcceptDialog.new()
+	d.title = "Review Kit"
+	d.dialog_text = text
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	EditorInterface.get_base_control().add_child(d)
+	d.popup_centered()
+
+
+func _confirm(text: String) -> bool:
+	var d := ConfirmationDialog.new()
+	d.title = "Apply review feedback"
+	d.dialog_text = text
+	d.ok_button_text = "Apply"
+	var state := {"done": false, "ok": false}
+	d.confirmed.connect(
+		func() -> void:
+			state.ok = true
+			state.done = true
+	)
+	d.canceled.connect(func() -> void: state.done = true)
+	EditorInterface.get_base_control().add_child(d)
+	d.popup_centered()
+	while not state.done and is_instance_valid(d):
+		await get_tree().process_frame
+	if is_instance_valid(d):
+		d.queue_free()
+	return state.ok
+
+
+# =====================================================================================================
+# Inbox
+# =====================================================================================================
+
+
+func _poll() -> void:
+	if _busy:
+		return
+	var kit := _root().path_join("ReviewKit")
+	var inbox := kit.path_join("inbox")
+	if not DirAccess.dir_exists_absolute(inbox):
+		return
+	if not FileAccess.file_exists(kit.path_join(".gdignore")):
+		# Keeps Godot from importing the pages, captures and feedback the review kit keeps there.
+		var f := FileAccess.open(kit.path_join(".gdignore"), FileAccess.WRITE)
+		if f:
+			f.close()
+	var names := Array(DirAccess.get_files_at(inbox))
+	names.sort()
+	for file_name: String in names:
+		if not file_name.ends_with(".json"):
+			continue
+		var path := inbox.path_join(file_name)
+		var cmd: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(cmd) != TYPE_DICTIONARY:
+			continue  # half written: next poll
+		DirAccess.remove_absolute(path)
+		_busy = true
+		var result: Dictionary = await run_command(cmd)
+		_write(kit.path_join("outbox").path_join(file_name), result)
+		print("%s%s -> %s" % [LOG, file_name, result.get("summary", result.get("error", ""))])
+		_busy = false
+		return
+
+
+func _write(path: String, result: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if f == null:
+		push_warning(LOG + "can't write " + path)
+		return
+	f.store_string(JSON.stringify(result, " ", false))
+	f.close()
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	DirAccess.rename_absolute(path + ".tmp", path)
+
+
+## Runs one command and returns its answer: {"ok": true, "summary": ...} or {"ok": false, "error": ...}.
+func run_command(cmd: Dictionary) -> Dictionary:
+	var scene := str(cmd.get("scene", ""))
+	if scene != "":
+		var path := scene if scene.begins_with("res://") else "res://" + scene
+		if _open_scene(path) == null:
+			return {"ok": false, "error": "could not open the scene " + path}
+	match str(cmd.get("cmd", "")):
+		"ping":
+			var root := EditorInterface.get_edited_scene_root()
+			return {
+				"ok": true,
+				"summary": "pong",
+				"godot": Engine.get_version_info().get("string", ""),
+				"root": _root(),
+				"scene": root.scene_file_path if root else ""
+			}
+		"export":
+			return _cmd_export(cmd)
+		"apply":
+			return await _cmd_apply(cmd)
+		"capture":
+			return await _cmd_capture(cmd)
+	return {"ok": false, "error": "unknown cmd %s: use ping, export, capture or apply" % JSON.stringify(cmd.get("cmd"))}
+
+
+# =====================================================================================================
+# Finding what a path points at
+# =====================================================================================================
+
+
+func _open_scene(path: String) -> Node:
+	var root := EditorInterface.get_edited_scene_root()
+	if root == null or root.scene_file_path != path:
+		if not ResourceLoader.exists(path):
+			return null
+		EditorInterface.open_scene_from_path(path)
+		root = EditorInterface.get_edited_scene_root()
+	return root if root != null and root.scene_file_path == path else null
+
+
+## A sub-resource of a scene or resource file is loaded with the path "res://file.tscn::Id".
+func _find_sub_resource(from: Array, wanted: String) -> Resource:
+	var seen := {}
+	var queue := from.duplicate()
+	var steps := 0
+	while not queue.is_empty() and steps < 5000:
+		steps += 1
+		var obj: Object = queue.pop_front()
+		if obj == null or seen.has(obj.get_instance_id()):
+			continue
+		seen[obj.get_instance_id()] = true
+		if obj is Resource and (obj as Resource).resource_path == wanted:
+			return obj
+		for info in obj.get_property_list():
+			if info.get("type") != TYPE_OBJECT or not (info.get("usage", 0) & PROPERTY_USAGE_STORAGE):
+				continue
+			var v: Variant = obj.get(info.name)
+			if v is Resource:
+				queue.append(v)
+	return null
+
+
+## {obj, file} for a file and target, opening the scene in the editor when the file is a scene; {why} if not found.
+func _resolve(file: String, target: String) -> Dictionary:
+	var path := "res://" + file
+	if file.ends_with(".tscn") or file.ends_with(".scn"):
+		var root := _open_scene(path)
+		if root == null:
+			return {"why": "no scene at " + path}
+		if target == "." or target == "":
+			return {"obj": root, "context": root}
+		var node := root.get_node_or_null(NodePath(target))
+		if node != null:
+			return {"obj": node, "context": root}
+		var nodes: Array = [root]
+		nodes.append_array(root.find_children("*", "", true, false))
+		var sub := _find_sub_resource(nodes, path + "::" + target)
+		return (
+			{"obj": sub, "context": root}
+			if sub != null
+			else {"why": "no node or sub-resource %s in %s" % [target, file]}
+		)
+	if file.ends_with(".tres") or file.ends_with(".res"):
+		if not ResourceLoader.exists(path):
+			return {"why": "no resource at " + path}
+		var res := load(path)
+		if target == "resource" or target == "":
+			return {"obj": res, "save": res}
+		var sub2 := _find_sub_resource([res], path + "::" + target)
+		return {"obj": sub2, "save": res} if sub2 != null else {"why": "no sub-resource %s in %s" % [target, file]}
+	return {"why": "not a Godot scene or resource: for JSON files run node tools/review.mjs apply"}
+
+
+# =====================================================================================================
+# export
+# =====================================================================================================
+
+
+func _cmd_export(cmd: Dictionary) -> Dictionary:
+	var target := str(cmd.get("target", "")).trim_prefix("res://")
+	if target == "":
+		var root := EditorInterface.get_edited_scene_root()
+		if root == null or root.scene_file_path == "":
+			return {"ok": false, "error": "give a target (ui/hud.tscn, ui/hud.tscn#Node/Path or ui/theme.tres)"}
+		target = root.scene_file_path.trim_prefix("res://")
+	var hash := target.find("#")
+	var file := target if hash < 0 else target.left(hash)
+	var at := "" if hash < 0 else target.substr(hash + 1)
+	var fields: Array = cmd.get("fields", []) if cmd.get("fields") is Array else []
+	var prefix := str(cmd.get("prefix", ""))
+	var group := str(cmd.get("group", ""))
+	var tokens := {}
+	var is_scene := file.ends_with(".tscn") or file.ends_with(".scn")
+	if is_scene and at == "":
+		var root2 := _open_scene("res://" + file)
+		if root2 == null:
+			return {"ok": false, "error": "no scene at res://" + file}
+		var nodes: Array = [root2]
+		nodes.append_array(root2.find_children("*", "", true, false))
+		for node in nodes:
+			if node.owner != root2 and node != root2:
+				continue  # inside an instanced scene: its values live in that scene's file
+			Bridge.export_tokens(
+				node, file, "." if node == root2 else str(root2.get_path_to(node)), fields, prefix, group, tokens
+			)
+	else:
+		var found := _resolve(file, at if at != "" else "resource")
+		if found.has("why"):
+			return {"ok": false, "error": found.why}
+		Bridge.export_tokens(
+			found.obj, file, at if at != "" else ("." if is_scene else "resource"), fields, prefix, group, tokens
+		)
+	return {"ok": true, "summary": "%d tokens from %s" % [tokens.size(), target], "tokens": tokens}
+
+
+# =====================================================================================================
+# apply
+# =====================================================================================================
+
+
+func _cmd_apply(cmd: Dictionary) -> Dictionary:
+	var fb: Variant = cmd.get("feedback")
+	if fb == null and cmd.has("file"):
+		var p := _abs(str(cmd.file))
+		if not FileAccess.file_exists(p):
+			return {"ok": false, "error": "no file at " + p}
+		fb = FileAccess.get_file_as_string(p)
+	var parsed := Bridge.feedback_values(fb if fb != null else {})
+	var values: Dictionary = parsed.values
+	if values.is_empty():
+		var loose: Array = parsed.loose
+		return {
+			"ok": false,
+			"error":
+			(
+				"no values with a ~path to apply"
+				+ (
+					" (no path: %s)" % ", ".join(loose)
+					if not loose.is_empty()
+					else ". The developer has to pick an option on the page."
+				)
+			)
+		}
+	if cmd.get("confirm", true) != false and _ask():
+		var lines := []
+		for src in values.keys().slice(0, 12):
+			lines.append("%s = %s" % [String(src).get_file(), values[src]])
+		var more := "\n...and %d more" % (values.size() - 12) if values.size() > 12 else ""
+		var review := " of " + str(parsed.review) if str(parsed.review) != "" else ""
+		if not await _confirm(
+			(
+				"Write option %s%s into the project?\n\n%s%s\n\nEach file changed is one undo step."
+				% [parsed.option, review, "\n".join(lines), more]
+			)
+		):
+			return {"ok": false, "error": "the developer cancelled the apply in the editor"}
+	var done := apply_values(values, "Apply review option " + str(parsed.option))
+	var skipped: Array = done.skipped
+	for t in parsed.loose:
+		skipped.append({"token": t, "why": "no ~path"})
+	return {
+		"ok": true,
+		"summary":
+		(
+			"applied option %s%s: %d values, %d skipped"
+			% [
+				parsed.option,
+				(" of " + str(parsed.review)) if str(parsed.review) != "" else "",
+				done.applied.size(),
+				skipped.size()
+			]
+		),
+		"applied": done.applied,
+		"skipped": skipped
+	}
+
+
+## values: {"ui/hud.tscn#Health:modulate": "#ff4040", ...}. Each file is one undo step and is saved.
+func apply_values(values: Dictionary, action := "Apply review feedback") -> Dictionary:
+	var applied := []
+	var skipped := []
+	var by_file := {}
+	for src in values:
+		var at := Bridge.split_src(src)
+		if at.is_empty():
+			skipped.append({"src": src, "why": "not a Godot path (file#target:property)"})
+			continue
+		if not by_file.has(at.file):
+			by_file[at.file] = []
+		by_file[at.file].append([src, at.target, at.key, str(values[src])])
+	var ur := get_undo_redo()
+	for file in by_file:
+		var changes := []
+		var context: Object = null
+		var save: Resource = null
+		for entry in by_file[file]:
+			var found := _resolve(file, entry[1])
+			if found.has("why"):
+				skipped.append({"src": entry[0], "why": found.why})
+				continue
+			var obj: Object = found.obj
+			context = found.get("context", context)
+			save = found.get("save", save)
+			var info := Bridge.find_property(obj, entry[2])
+			if info.is_empty():
+				skipped.append({"src": entry[0], "why": "%s has no property %s" % [entry[1], entry[2]]})
+				continue
+			var key: String = info.name
+			var was: Variant = obj.get(key)
+			var conv := Bridge.convert_value(entry[3], was, info)
+			if not conv[0]:
+				skipped.append({"src": entry[0], "why": conv[1]})
+				continue
+			if typeof(conv[1]) == typeof(was) and conv[1] == was:
+				continue
+			changes.append([obj, key, was, conv[1], entry[0]])
+		if changes.is_empty():
+			continue
+		ur.create_action("%s (%s)" % [action, file], UndoRedo.MERGE_DISABLE, context if context != null else save)
+		for c in changes:
+			ur.add_do_property(c[0], c[1], c[3])
+			ur.add_undo_property(c[0], c[1], c[2])
+		ur.commit_action()
+		var err := OK
+		if save != null:
+			err = ResourceSaver.save(save)
+		elif context != null:
+			err = EditorInterface.save_scene()
+		for c in changes:
+			if err == OK:
+				applied.append({"src": c[4], "was": Bridge.text_of(c[2]), "now": Bridge.text_of(c[3])})
+			else:
+				skipped.append(
+					{
+						"src": c[4],
+						"why": "set in the editor, but saving %s failed (error %d): save it by hand" % [file, err]
+					}
+				)
+	return {"applied": applied, "skipped": skipped}
+
+
+# =====================================================================================================
+# capture
+# =====================================================================================================
+
+
+func _cmd_capture(cmd: Dictionary) -> Dictionary:
+	var out := _abs(str(cmd.get("out", "ReviewKit/captures")))
+	DirAccess.make_dir_recursive_absolute(out)
+	var size := Vector2i(
+		int(cmd.get("width", ProjectSettings.get_setting("display/window/size/viewport_width", 1152))),
+		int(cmd.get("height", ProjectSettings.get_setting("display/window/size/viewport_height", 648)))
+	)
+	var edited := EditorInterface.get_edited_scene_root()
+	if edited == null:
+		return {"ok": false, "error": 'open a scene in the editor first (or add "scene": "res://...tscn")'}
+	var file := edited.scene_file_path.trim_prefix("res://")
+	var options: Dictionary = cmd.get("options", {"today": {}}) if cmd.get("options") is Dictionary else {"today": {}}
+	var files := []
+	var failed := []
+	var skipped := []
+	for id in options:
+		var values: Dictionary = options[id] if options[id] is Dictionary else {}
+		var view := SubViewport.new()
+		view.size = size
+		view.own_world_3d = true
+		view.transparent_bg = false
+		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		var copy := edited.duplicate()
+		view.add_child(copy)
+		var restore := []  # shared resources changed for this shot, put back after it
+		for src in values:
+			var at := Bridge.split_src(src)
+			var obj: Object = null
+			if at.is_empty():
+				skipped.append({"src": src, "why": "not a Godot path"})
+				continue
+			if at.file == file and at.target != "" and (at.target == "." or copy.has_node(NodePath(at.target))):
+				obj = copy if at.target == "." else copy.get_node(NodePath(at.target))
+			else:
+				var found := _resolve(at.file, at.target)
+				if found.has("why"):
+					skipped.append({"src": src, "why": found.why})
+					continue
+				obj = found.obj
+			var info := Bridge.find_property(obj, at.key)
+			if info.is_empty():
+				skipped.append({"src": src, "why": "no property " + at.key})
+				continue
+			var was: Variant = obj.get(info.name)
+			var conv := Bridge.convert_value(str(values[src]), was, info)
+			if not conv[0]:
+				skipped.append({"src": src, "why": conv[1]})
+				continue
+			if obj is Resource:
+				restore.append([obj, info.name, was])
+			obj.set(info.name, conv[1])
+		EditorInterface.get_base_control().add_child(view)
+		_pick_camera(view, copy, str(cmd.get("camera", "")))
+		for _i in 3:
+			await RenderingServer.frame_post_draw
+		var path := out.path_join("%s.png" % id)
+		var img := view.get_texture().get_image()
+		var err := img.save_png(path) if img != null else ERR_CANT_CREATE
+		for r in restore:
+			r[0].set(r[1], r[2])
+		view.queue_free()
+		if err == OK:
+			files.append(path)
+		else:
+			failed.append(path)
+	var result := {
+		"ok": failed.is_empty(),
+		"summary": "%d captures in %s" % [files.size(), out],
+		"files": files,
+		"skipped": skipped
+	}
+	if not failed.is_empty():
+		result.error = "no file for " + ", ".join(failed)
+	return result
+
+
+## 3D scenes need a camera: the one named in the command, else the scene's first Camera3D, else one placed where
+## the editor's 3D view looks from.
+func _pick_camera(view: SubViewport, copy: Node, camera_name: String) -> void:
+	var cams := copy.find_children("*", "Camera3D", true, false)
+	if copy is Camera3D:
+		cams.push_front(copy)
+	if camera_name != "":
+		var named := copy.get_node_or_null(NodePath(camera_name))
+		if named == null:
+			named = copy.find_child(camera_name, true, false)
+		if named is Camera3D:
+			cams.push_front(named)
+	if not cams.is_empty():
+		(cams[0] as Camera3D).current = true
+		return
+	if copy.find_children("*", "VisualInstance3D", true, false).is_empty() and not (copy is VisualInstance3D):
+		return  # 2D or UI: the viewport shows it as the game would
+	var editor_cam := EditorInterface.get_editor_viewport_3d(0).get_camera_3d()
+	var cam := Camera3D.new()
+	view.add_child(cam)
+	if editor_cam:
+		cam.global_transform = editor_cam.global_transform
+		cam.fov = editor_cam.fov
+		cam.near = editor_cam.near
+		cam.far = editor_cam.far
+	cam.current = true

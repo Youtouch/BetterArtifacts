@@ -178,7 +178,7 @@ Everything above still works. This is the shorter way, and the one to use from a
 |---|---|
 | `0..40`, `0..1/0.05` | min..max, optional /step (a sensible step is picked if left out) |
 | `=12` | the default: every option gets it unless it says otherwise; `_` in text becomes a space |
-| `px` `ms` `s` `deg` `%` `hz` `x` `db` | the unit; ms, s, deg and % are added in CSS (`var(--fade)` is `250ms`) |
+| `px` `ms` `s` `deg` `deg/s` `%` `hz` `x` `db` | the unit; ms, s, deg and % are added in CSS (`var(--fade)` is `250ms`); deg shows as ° and deg/s as °/s beside the value |
 | `slide\|fade\|pop` | a choice |
 | `color` `bool` `text` `image` | the type, when the default doesn't say it |
 | `@Group`, `:Label` | Tweak panel group and label (`_` is a space in groups; the label is the rest of the string) |
@@ -210,7 +210,7 @@ a panel.
 | `sequence` | `"data": {"intro": {"fade": "xfade", "beats": [{"label": "Wide: the arena", "dur": "wide", "say": "...", "bg": "#223", "image": "{board}"}]}}` | a cutscene or any run of timed beats: the shot on screen, its subtitle, and a strip of beats sized by length (click one to jump to it). `dur` is seconds, a token or an expression; a beat at 0 s is cut from that option; a line faster than `wps` words a second (3) is flagged. Today's beats become the key moments |
 | `map` | `"data": {"maps": {"loop": ["#####", "#S.E#", "#####"]}, "legend": {"#": {"color": "{wall}", "solid": true}}}` | a level layout from rows of characters, with the shortest route from `S` to `E`, enemies (`e`) near it, item counts, and a walker at `speed` tiles a second. Panel: `{"map": "{layout}", "speed": 5, "near": 2}`. Built-in legend: `#` wall, `.` floor, `e` enemy, `k` key, `h` health, `c` cover, `d` door, `~` water, `^` hazard, `s` secret |
 | `music` | tempo, key, scale (minor, major, dorian, phrygian, lydian, pentatonic), chords (`i-VI-III-VII`, `I-V-vi-IV`…), seed, density, drums (off, soft, groove, driving), bass, pad, lead, swing, bright, volume | a four-bar loop synthesized in the page, in step with the shared clock, drawn as a step grid |
-| `model` | mesh (a name in `"data": {"models": {"chest": "models/chest.obj"}}`), color, color-2, color-3 (one per material, in the order the OBJ's `usemtl` lines first name them), light, height, ambient, shine, spin, tilt, zoom, flat, wire, bg | a 3D model on a turntable in step with the shared clock, with its triangle and vertex counts against Today. Drag to turn every option at once, wheel to zoom. `review.mjs` reads the `.obj` files into the page at build (only `v`, `f` and `usemtl` lines), so the page needs no server. WebGL, with a flat-shaded preview where WebGL is off. Panel: `{"model": "chest"}` |
+| `model` | mesh (a name in `"data": {"models": {"chest": "models/chest.obj"}}`), color, color-2, color-3 (one per material, in the order the OBJ's `usemtl` lines first name them; the rows are named after the materials, like "Wood color", and rows no material uses are left out), light, height, ambient, shine, spin, tilt, zoom, flat, wire, bg | a 3D model on a turntable in step with the shared clock, with its triangle and vertex counts against Today. Drag to turn every option at once, wheel to zoom. `review.mjs` reads the `.obj` files into the page at build (only `v`, `f` and `usemtl` lines), so the page needs no server. WebGL, with a flat-shaded preview where WebGL is off. Panel: `{"model": "chest"}` |
 
 `"loop": "auto"` makes the review loop as long as the longest sequence, map walk, music loop or model turn among the options.
 

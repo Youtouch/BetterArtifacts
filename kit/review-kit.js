@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.22.1';
+const VERSION = '0.22.3';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -81,7 +81,8 @@ const tryLS = (f) => { try { return f(); } catch { return null; } };
 //   "labels": "bool =true", "title": "text =Play"
 //   "spark": "particles @Sparks"            expands to spark-rate, spark-speed, ... (see BLOCK_TOKENS)
 //   "rate": "0..400 =40 ~Assets/FX/Torch.asset#flame.rate"   ~ says where the value lives in the game, for writing it back
-const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', '%': '%', hz: 'Hz', x: '×', db: 'dB' };
+const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', 'deg/s': '°/s', '%': '%', hz: 'Hz', x: '×', db: 'dB' };
+const unitText = (u) => (u === 'deg' ? '°' : u || ''); // how a unit reads beside a value
 const TYPE_WORDS = ['color', 'bool', 'text', 'number', 'select', 'image'];
 const BLOCK_TOKENS = {
   particles: {
@@ -105,7 +106,7 @@ const BLOCK_TOKENS = {
   model: {
     mesh: 'text :Model', color: 'color =#b98a52 :Color 1', 'color-2': 'color =#6d7480 :Color 2', 'color-3': 'color =#e2b23c :Color 3',
     light: 'deg -180..180 =35 :Light direction', height: 'deg -30..90 =40 :Light height', ambient: '0..1/0.05 =0.35 :Fill light',
-    shine: '0..1/0.05 =0.25', spin: 'deg 0..180 =30 :Turn speed (°/s)', tilt: 'deg -45..70 =18 :Camera tilt', zoom: '0.4..2/0.05 =1',
+    shine: '0..1/0.05 =0.25', spin: 'deg/s 0..180 =30 :Turn speed', tilt: 'deg -45..70 =18 :Camera tilt', zoom: '0.4..2/0.05 =1',
     flat: 'bool =true :Flat shading', wire: 'bool =false :Wireframe', bg: 'color =#22262e :Background',
   },
   music: {
@@ -1156,6 +1157,15 @@ function loadConfig() {
   for (const [k, b] of Object.entries(c.uses)) if (b === 'model' && models.length && c.tokens[`${k}-mesh`]) {
     const d = c.tokens[`${k}-mesh`];
     Object.assign(d, { type: 'select', options: models, default: models.includes(d.default) ? d.default : models[0] });
+    // Name the color rows after the models' materials ("Wood color"), and drop the rows no material uses.
+    const mats = [];
+    for (const s of Object.values(c.data.models)) if (typeof s === 'string') for (const f of objParse(s).tris) if (f[3] && !mats.includes(f[3])) mats.push(f[3]);
+    ['color', 'color-2', 'color-3'].forEach((sub, i) => {
+      const t = c.tokens[`${k}-${sub}`];
+      if (!t) return;
+      if (i && i >= Math.max(1, mats.length)) { delete c.tokens[`${k}-${sub}`]; return; }
+      if (mats[i] && /^Color \d$/.test(t.label || '')) t.label = `${hum(mats[i])} color`;
+    });
   }
   for (const [k, d] of Object.entries(c.tokens)) {
     d.type = d.type || (/^#/.test(d.default) ? 'color' : typeof d.default === 'number' ? 'number' : 'text');
@@ -2235,21 +2245,40 @@ function drawMarks(st, temp) {
 }
 // Notes of marks close together would print over each other: each one that would moves down below the last.
 function unstackLabels(svg, k) {
-  const placed = [];
-  for (const g of $$('g.rk-mark', svg)) {
-    const texts = $$('.rk-mlabel, .rk-mreply', g);
-    if (!texts.length || typeof texts[0].getBBox !== 'function') continue;
-    let box;
-    try { box = texts.map((t) => t.getBBox()).reduce((a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), r: Math.max(a.r, b.x + b.width), b: Math.max(a.b, b.y + b.height) }), { x: Infinity, y: Infinity, r: -Infinity, b: -Infinity }); } catch { continue; }
-    if (!Number.isFinite(box.x) || box.r <= box.x) continue;
+  // Pin notes that would sit on another note or on another pin step down, with a thin line back to their pin.
+  const box = (els) => {
+    try {
+      const b = els.map((t) => t.getBBox()).reduce((a, c) => ({ x: Math.min(a.x, c.x), y: Math.min(a.y, c.y), r: Math.max(a.r, c.x + c.width), b: Math.max(a.b, c.y + c.height) }), { x: Infinity, y: Infinity, r: -Infinity, b: -Infinity });
+      return Number.isFinite(b.x) && b.r > b.x ? b : null;
+    } catch { return null; }
+  };
+  const marks = $$('g.rk-mark', svg).map((g) => ({ g, texts: $$('.rk-mlabel, .rk-mreply', g), shapes: $$('path, circle, ellipse, rect, line, polyline', g).filter((e) => !e.classList.contains('rk-mlead')) }));
+  if (!marks.length || typeof marks[0].g.getBBox !== 'function') return;
+  for (const m of marks) { $$('.rk-mlead', m.g).forEach((e) => e.remove()); m.texts.forEach((t) => t.removeAttribute('transform')); m.shape = box(m.shapes); }
+  const pins = marks.filter((m) => m.shape && m.g.dataset.kind === 'pin').map((m) => ({ ...m.shape, own: m }));
+  const placed = [...pins], pad = 3 * k;
+  for (const m of marks) {
+    if (!m.texts.length) continue;
+    const b = box(m.texts);
+    if (!b) continue;
     let dy = 0;
-    for (let tries = 0; tries < 12; tries++) {
-      const hit = placed.find((p) => box.x < p.r && box.r > p.x && box.y + dy < p.b && box.b + dy > p.y);
+    for (let tries = 0; tries < 16; tries++) {
+      const hit = placed.find((p) => p.own !== m && b.x - pad < p.r && b.r + pad > p.x && b.y + dy - pad < p.b && b.b + dy + pad > p.y);
       if (!hit) break;
-      dy = hit.b - box.y + 4 * k;
+      dy = hit.b - b.y + pad;
     }
-    if (dy) for (const t of texts) t.setAttribute('transform', `translate(0 ${dy})`);
-    placed.push({ x: box.x, y: box.y + dy, r: box.r, b: box.b + dy });
+    if (dy) {
+      for (const t of m.texts) t.setAttribute('transform', `translate(0 ${dy})`);
+      if (m.shape) {
+        const sx = (m.shape.x + m.shape.r) / 2, sy = (m.shape.y + m.shape.b) / 2, ty = b.y + dy + (b.b - b.y) / 2;
+        const tx = Math.abs(b.x - sx) < Math.abs(b.r - sx) ? b.x - 2 * k : b.r + 2 * k;
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('class', 'rk-mlead');
+        Object.entries({ x1: sx, y1: sy, x2: tx, y2: ty, stroke: '#fffc', 'stroke-width': 1.2 * k, 'stroke-dasharray': `${3 * k} ${2 * k}` }).forEach(([a, v]) => line.setAttribute(a, v));
+        m.g.insertBefore(line, m.g.firstChild);
+      }
+    }
+    placed.push({ x: b.x, y: b.y + dy, r: b.r, b: b.b + dy, own: m });
   }
 }
 function tempMark(d) {
@@ -2296,7 +2325,7 @@ function markSvg(m, k, n) {
   ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k);
   const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(ltext)}</text>` : '';
   const rtxt = rtext ? `<text x="${tx}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}"${anchor}>${esc(rtext)}</text>` : '';
-  return `<g class="rk-mark" data-id="${esc(m.id || '')}">${shape}${tag}${lab}${rtxt}</g>`;
+  return `<g class="rk-mark" data-kind="${esc(m.kind)}" data-id="${esc(m.id || '')}">${shape}${tag}${lab}${rtxt}</g>`;
 }
 
 // The agent's reply to a mark: by "<option>#<number>" as the digest numbers them, or by the mark's id.
@@ -2616,7 +2645,7 @@ function tokenRow(o, k, d) {
       + `<button class="rk-dropper${picking === k ? ' rk-on' : ''}" data-pickcolor="${esc(k)}" title="Take this color from the picture" aria-label="Take ${esc(d.label)} from the picture">${ico('dropper')}</button>`;
   } else if (d.type === 'px' || d.type === 'number') {
     const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
-    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}">${d.unit ? `<small class="rk-unit">${esc(d.unit)}</small>` : ''}`
+    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}">${d.unit ? `<small class="rk-unit">${esc(unitText(d.unit))}</small>` : ''}`
       + `<button class="rk-spread" data-spread="${esc(k)}" title="Try 3 values of ${esc(d.label)} side by side" aria-label="Try 3 values of ${esc(d.label)} side by side">×3</button>`;
   } else if (d.type === 'select') {
     ctl = `<select data-k="${esc(k)}">${(d.options || []).map((x) => { const val = typeof x === 'object' ? x.value : x, lab = typeof x === 'object' ? x.label : x; return `<option value="${esc(val)}" ${same(val, v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`;
@@ -2976,7 +3005,7 @@ function spread(src, k) {
   const vals = [...new Set([0, 1, 2].map((i) => snap(start + i * gap)))];
   if (vals.length < 2) return toast(`${d.label} has no room to spread`);
   pushUndo();
-  const unit = d.unit || (d.type === 'px' ? 'px' : '');
+  const unit = unitText(d.unit) || (d.type === 'px' ? 'px' : '');
   const made = vals.map((val) => {
     S.seq = (S.seq || 0) + 1;
     const o = { ...clone(src), id: `mine-${S.seq}`, label: `${d.label} ${val}${unit}`.slice(0, 40), mine: true, from: src.from || src.id, summary: `${src.label} with ${d.label} at ${val}${unit}`, real: undefined };

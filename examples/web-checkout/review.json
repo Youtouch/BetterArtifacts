@@ -5,7 +5,7 @@
   "search": "A review of a web shop's checkout form, not a game: three proposals beside today's form, at desktop and phone width, with the number of fields and the time to fill it worked out live.",
   "view": "grid",
   "columns": 3,
-  "stage": { "width": 1280, "height": 760 },
+  "stage": { "width": 1280, "height": 880 },
   "tokens": {
     "accent": "color =#3b5bdb @Look :Accent ~src/styles/theme.json#color.accent",
     "radius": "px 0..20 =4 @Look :Corner_radius ~src/styles/theme.json#radius.input",

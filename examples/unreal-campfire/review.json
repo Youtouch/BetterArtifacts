@@ -1,4 +1,5 @@
 {
+  "format": "betterartifacts.review/1.0",
   "review": "unreal-campfire",
   "theme": {"accent": "#ff8a3d", "mode": "dark", "stage": "#05070a"},
   "title": "Campfire effect",

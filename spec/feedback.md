@@ -1,0 +1,74 @@
+# Feedback document (Review Format 1.0)
+
+`format`: `betterartifacts.feedback/1.0` · Schema: [feedback.schema.json](../schemas/feedback.schema.json) ·
+With examples and the digest line by line: [docs/FEEDBACK.md](../docs/FEEDBACK.md)
+
+A feedback document is what a page sends back for one round of one review, from one person, or merged from
+several. It is made to be read by an agent: `digest` is a few lines of plain text that carry the whole round,
+and the rest is the same content as structured fields.
+
+## Top-level fields
+
+| Field | Type | | Meaning |
+|---|---|---|---|
+| `format` | string | **MUST** (writers) | `betterartifacts.feedback/1.0` |
+| `review`, `round` | string, integer | **MUST** | Which review and round this answers: `review.json`'s `review` and `round`. |
+| `options` | object | **MUST** | Per option id, what the person said about it (below). Options they said nothing about **MAY** be left out. |
+| `kit` | string | | What wrote it, like `betterartifacts/review-kit@0.24.0`. Informative only. |
+| `title`, `question` | string | | Copied from `review.json`. |
+| `status` | `draft` `sent` `sent-then-edited` `merged` | | `sent` when the person pressed Send. Agents **SHOULD** act only on `sent`, `sent-then-edited` or `merged`. |
+| `updatedAt`, `sentAt` | string | | ISO 8601 times. |
+| `reviewer` | string | | The person's name, when they gave one. |
+| `stage` | `[width, height]` | | The stage size the marks' positions refer to. |
+| `pick` | string or null | | The option they chose. |
+| `overall` | string | | Their note on the whole round. |
+| `lastRound` | `{ ref: { ok, text } }` | | Round 2+: their verdict on how each of last round's notes was closed. `ok: false` means not settled. |
+| `blind` | `{ revealed, pickedBlind }` | | On blind reviews: whether the pick was made before names were shown. |
+| `apply` | `{ option, set: [{ token, value, src }] }` | | The picked option's values that differ from Today, ready to write into the game. `value` is always text. `src` is the token's `~path`. |
+| `digest` | string | | The round as plain text for an agent (format in docs/FEEDBACK.md). |
+| `state` | object | | The page's own session, to restore it. Other readers **MUST NOT** depend on it. |
+
+A merged document (several reviewers, `status: "merged"`) adds `reviewers` (names), `votes`
+(`{ option: { picks: [names], stars: { name: n }, avg } }`), `conflicts` (values two people set differently) and
+`sameSpot` (parts marked by more than one person). In it, notes are `Name: text` and every mark has `by`.
+
+## Per option
+
+| Field | Meaning |
+|---|---|
+| `label` | The option's name as the person saw it. |
+| `rating` | 1 to 5 stars. |
+| `note` | Their note on this option. |
+| `tokens` | `{ token: [before, after] }`: values the person changed. These are exact; agents **SHOULD** apply them as given. |
+| `layout` | `{ part: { moved: [dx, dy], scale, hidden, order, now, at, box } }`: parts they moved, scaled, hid or reordered, in stage pixels. |
+| `marks` | The marks they drew (below). |
+| `where` | `{ part: place }`: where each part they named lives in the game. |
+| `from`, `values` | Their own version of option `from`, with all its values. |
+| `askedClaude` | The request an option made on the page was made from. |
+| `backToLastRound` | Tokens they set back to last round's value. |
+
+## Marks
+
+A mark is something the person drew on an option. Each has:
+
+- `n` (**MUST**): its number on that option, from 1, in the order drawn.
+- `kind` (**MUST**): `pin`, `pen`, `loop`, `circle`, `cross` or `arrow`. Readers **MUST** accept other kinds and show them as a mark.
+- `meaning`: `dislike`, `change`, `like` or `idea`.
+- `on`: the named parts it is on; or `region` (a cell of a 3×3 grid, `top-left` … `bottom-right`) and `at` (`[x, y]` as fractions of the stage).
+- `label`: what they typed. `to`: where an arrow points (`{ part }` or `{ region, at }`).
+- `t`, `moment`: the time in the loop and the nearest key moment, for things that move.
+- `play`: `{ seconds, speed, presses: [{ key, at, held }] }`: the input they gave just before the mark, on playable options.
+- `screen`, `seenAs`: the screen it was drawn on, the readability check it was drawn in.
+
+### The mark reference
+
+`<option>#<n>` (like `b#2`) names one mark in one round. `<option>#note` names an option's note, `overall` the
+overall note. Replies, issue exports and `lastRound` all use these references, so closing an issue and answering
+a note stay one thing. Writers **MUST** keep `n` stable once a document is sent. A merge renumbers marks per
+option so each reference stays unique.
+
+## Where it goes
+
+Pages **MUST** let the person get the document out with no server: as a downloaded file named
+`<review>-r<round>[-<name>].feedback.json`, as copied text (the digest), or both. A page **MAY** also save it to a
+database (a Claude Artifact's storage, a local server) at `feedback/<review>-r<round>-<user>`.

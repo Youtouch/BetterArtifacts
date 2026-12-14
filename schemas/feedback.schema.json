@@ -1,0 +1,431 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://youtouch.github.io/BetterArtifacts/schemas/1.0/feedback.schema.json",
+  "title": "BetterArtifacts feedback document (Review Format 1.0)",
+  "description": "What a review page sends back: the pick, stars, notes, marks, changed values and what to apply, plus a plain-text digest for agents. A merged document (several reviewers) is a feedback document too. Readers ignore fields they do not know.",
+  "type": "object",
+  "required": [
+    "review",
+    "round",
+    "options"
+  ],
+  "properties": {
+    "format": {
+      "type": "string",
+      "pattern": "^betterartifacts\\.feedback/1\\.[0-9]+$",
+      "description": "The format and its version. Missing means 1.0."
+    },
+    "kit": {
+      "type": "string",
+      "description": "What wrote it, like betterartifacts/review-kit@0.24.0."
+    },
+    "review": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A short id: letters, digits, - and _ are safest."
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "question": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "sent",
+        "sent-then-edited",
+        "merged"
+      ]
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "sentAt": {
+      "type": "string"
+    },
+    "reviewer": {
+      "type": "string"
+    },
+    "stage": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "pick": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "overall": {
+      "type": "string"
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/optionFeedback"
+      }
+    },
+    "lastRound": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "blind": {
+      "type": "object",
+      "properties": {
+        "revealed": {
+          "type": "boolean"
+        },
+        "pickedBlind": {
+          "type": "boolean"
+        }
+      }
+    },
+    "apply": {
+      "type": "object",
+      "required": [
+        "option",
+        "set"
+      ],
+      "properties": {
+        "option": {
+          "type": "string"
+        },
+        "set": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "token",
+              "value"
+            ],
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string",
+                "description": "Always text; convert it to the field's type."
+              },
+              "src": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "digest": {
+      "type": "string"
+    },
+    "state": {
+      "type": "object",
+      "description": "The page's own session, to restore it. Agents and other readers can ignore it."
+    },
+    "reviewers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "votes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "picks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stars": {
+            "type": "object"
+          },
+          "avg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "sameSpot": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "$defs": {
+    "optionFeedback": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "rating": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "note": {
+          "type": "string"
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "Values the developer changed: [before, after]."
+        },
+        "layout": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "moved": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "scale": {
+                "type": "number"
+              },
+              "hidden": {
+                "type": "boolean"
+              },
+              "order": {
+                "type": "integer"
+              },
+              "now": {
+                "type": "string"
+              },
+              "at": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "box": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            }
+          }
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mark"
+          }
+        },
+        "where": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "from": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object"
+        },
+        "askedClaude": {
+          "type": "string"
+        },
+        "backToLastRound": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "by": {
+          "type": "string"
+        }
+      }
+    },
+    "mark": {
+      "type": "object",
+      "required": [
+        "n",
+        "kind"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of the mark on its option, in the order drawn. The reply key is <option>#<n>."
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "pin, pen, loop, circle, cross, arrow; readers show unknown kinds as a mark."
+        },
+        "meaning": {
+          "type": "string",
+          "description": "dislike, change, like or idea."
+        },
+        "on": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "region": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "label": {
+          "type": "string"
+        },
+        "t": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "moment": {
+          "type": "string"
+        },
+        "to": {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string"
+            },
+            "region": {
+              "type": "string"
+            },
+            "at": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "play": {
+          "type": "object",
+          "properties": {
+            "seconds": {
+              "type": "number"
+            },
+            "speed": {
+              "type": "number"
+            },
+            "presses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "key",
+                  "at"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "number"
+                  },
+                  "held": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "seenAs": {
+          "type": "string"
+        },
+        "screen": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

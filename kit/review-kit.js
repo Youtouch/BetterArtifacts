@@ -13,7 +13,8 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.23.2';
+const VERSION = '0.24.0';
+const FORMAT = '1.0'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -3349,6 +3350,8 @@ async function openFiles(files) {
 function openDoc(doc, name = 'file') {
   doc = doc && (doc.review || doc.options || doc.replies) ? doc : doc?.data || doc?.value || doc?.doc || doc;
   if (!doc || typeof doc !== 'object') return `${name}: nothing to open`;
+  const fm = /^betterartifacts\.(\w+)\/(\d+)\./.exec(String(doc.format || ''));
+  if (fm && +fm[2] !== +FORMAT.split('.')[0]) return `${name} is in Review Format ${doc.format.split('/')[1]}; this page reads version ${FORMAT.split('.')[0]}: rebuild it with a newer kit`;
   if (doc.review && String(doc.review) !== cfg.review) return `${name} is for review "${doc.review}", not this one`;
   if (doc.options && typeof doc.options === 'object') {
     const me = reviewerName(), theirs = String(doc.reviewer || '');
@@ -3644,7 +3647,7 @@ function feedback(status) {
     if (Object.keys(f).length > 1 || o.mine) options[o.id] = f;
   }
   const doc = {
-    kit: 'betterartifacts/review-kit@' + VERSION, review: cfg.review, round: cfg.round, title: cfg.title, question: cfg.question || '',
+    format: 'betterartifacts.feedback/' + FORMAT, kit: 'betterartifacts/review-kit@' + VERSION, review: cfg.review, round: cfg.round, title: cfg.title, question: cfg.question || '',
     status, updatedAt: new Date().toISOString(), stage: [W, H], pick: S.pick, overall: S.overall, options,
   };
   if (reviewerName()) doc.reviewer = reviewerName();

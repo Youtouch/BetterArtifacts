@@ -16,6 +16,7 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 
 | Field | Meaning |
 |---|---|
+| `format` | `betterartifacts.review/1.0`: the Review Format version ([spec](../../../spec/review.md)). `review.mjs new` writes it. |
 | `review` | Stable id for this question, like `combat-hud`. Letters, digits, `-`. Same id across rounds. |
 | `round` | 1, 2, 3… Feedback is stored per round. |
 | `title`, `question` | Shown in the top bar. The question is what the developer answers. |

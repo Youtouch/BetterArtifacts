@@ -1,4 +1,5 @@
 {
+  "format": "betterartifacts.review/1.0",
   "review": "chest-model",
   "title": "Treasure chest model",
   "question": "Which chest should go in the dungeon? Look at the silhouette, the materials and the triangle count. Drag a model to turn every option at once.",

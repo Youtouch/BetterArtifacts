@@ -104,4 +104,7 @@ ${cards.map(card).join('\n')}
 `;
 writeFileSync(join(out, 'index.html'), index);
 writeFileSync(join(out, '.nojekyll'), '');
+// The Review Format schemas, at the address their $id names (https://youtouch.github.io/BetterArtifacts/schemas/1.0/...)
+mkdirSync(join(out, 'schemas', '1.0'), { recursive: true });
+for (const f of readdirSync(join(root, 'schemas')).filter((f) => f.endsWith('.schema.json'))) copyFileSync(join(root, 'schemas', f), join(out, 'schemas', '1.0', f));
 console.log(`gallery ${relative(process.cwd(), join(out, 'index.html'))}: ${cards.length} examples`);

@@ -1,4 +1,5 @@
 {
+ "format": "betterartifacts.feedback/1.0",
  "kit": "betterartifacts/review-kit@0.13.0",
  "review": "boss-bar",
  "round": 1,

@@ -77,6 +77,7 @@ test('layout audit runs, and #rk-audit puts its list on the page', { skip: !JSDO
   assert.ok(Array.isArray(w.ReviewKit.audit()), 'audit() returns a list (empty in jsdom, which has no layout)');
   assert.match(d.querySelector('style').textContent + [...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-ctl\{[^}]*flex-wrap:nowrap/, 'slider rows never break onto a second line');
   assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-tabs button>span\{[^}]*text-overflow:ellipsis/, 'a long option name shortens instead of running under its badge');
+  assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-tabrow \.rk-tabs\{order:5;flex:1 1 100%\}/, 'tabs that do not fit beside the title get a row of their own');
   await new Promise((r) => setTimeout(r, 700));
   assert.match(d.querySelector('.rk-audit')?.textContent || '', /Layout audit: nothing found/);
   assert.deepEqual(errs, []);

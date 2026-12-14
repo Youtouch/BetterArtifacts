@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.22.8';
+const VERSION = '0.22.9';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -1400,7 +1400,8 @@ function buildShell() {
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
-  window.addEventListener('resize', () => { fitAll(); sheetApply(); transportRoom(); fitMoments(); });
+  window.addEventListener('resize', () => { tabsRoom(); fitAll(); sheetApply(); transportRoom(); fitMoments(); });
+  document.fonts?.ready?.then(() => { tabsRoom(); fitAll(); });
   bindTransport();
   bindSheet();
   bindHold();
@@ -1432,6 +1433,7 @@ function renderTop() {
   const was = els.media.hidden;
   els.media.hidden = !hasMedia;
   if (was && hasMedia) requestAnimationFrame(fitAll);
+  tabsRoom();
   transportRoom();
   const sp = $('[data-act="speed"]', els.media);
   if (sp) { sp.textContent = S.speed + '×'; sp.setAttribute('aria-pressed', S.speed !== 1); }
@@ -1444,6 +1446,20 @@ function renderTop() {
 }
 
 // Things pinned to the bottom of the window (coach card, toast) sit above the play bar, not on it.
+// option tabs that don't fit beside the title move to a row of their own, so no name is cut to a stub
+function tabsRoom() {
+  const top = els.tabs.parentElement;
+  if (!top) return;
+  top.classList.remove('rk-tabrow');
+  if (innerWidth <= 760 || !top.clientWidth) return;
+  top.classList.add('rk-measure');
+  const need = els.tabs.scrollWidth;
+  top.classList.remove('rk-measure');
+  const cs = getComputedStyle(top), gap = parseFloat(cs.columnGap) || 10;
+  let room = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 220 - gap;
+  for (const c of top.children) if (c !== els.tabs && !c.classList.contains('rk-title') && c.getClientRects().length) room -= c.getBoundingClientRect().width + gap;
+  top.classList.toggle('rk-tabrow', need > room);
+}
 function transportRoom() {
   els.root.style.setProperty('--rk-tp', els.media.hidden ? '0px' : Math.round(els.media.getBoundingClientRect().height || 44) + 'px');
 }
@@ -3828,6 +3844,8 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-tabs button[aria-selected=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
 .rk-tabs kbd{font:11px/1 ui-monospace,monospace;opacity:.6}
 .rk-tabs button{min-width:0;flex:0 1 auto}.rk-tabs button>*{flex:none}
+.rk-measure .rk-tabs button{flex:none}
+.rk-top.rk-tabrow{flex-wrap:wrap}.rk-tabrow .rk-tabs{order:5;flex:1 1 100%}
 .rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
 .rk-tabs [aria-selected=true] .rk-badge{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}

@@ -88,6 +88,8 @@ The version is `MAJOR.MINOR`. Each document has its own, but they move together 
 
 The [conformance suite](../conformance/README.md) has valid and invalid documents with the expected result, and
 a runner that checks any reader, in any language. A reader that passes it can say it reads Review Format 1.0.
+Two readers pass it today: the reference reader (`tools/format.mjs`) and a separate one in Python
+(`readers/python/`).
 Every example in `examples/` is also a valid 1.0 document, checked on every change.
 
 ## Pages

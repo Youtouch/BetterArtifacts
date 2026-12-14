@@ -153,3 +153,11 @@ test('the conformance suite passes with the reference reader, and catches a read
   const { cases } = read('conformance/manifest.json');
   for (const c of cases) assert.equal(formatCheck(read(join('conformance', c.file))).errors.length === 0, c.valid, c.file);
 });
+
+test('the Python reader, written separately, passes the same conformance suite', { skip: (() => { try { execFileSync('python3', ['--version']); return false; } catch { return 'python3 not installed'; } })() }, () => {
+  const out = execFileSync(process.execPath, [join(root, 'conformance/run.mjs'), '--', 'python3', join(root, 'readers/python/betterartifacts_format.py'), 'summary'], { encoding: 'utf8' });
+  assert.match(out, /cases pass: this reader conforms/);
+  const ex = jsonFiles(join(root, 'examples'));
+  const v = execFileSync('python3', [join(root, 'readers/python/betterartifacts_format.py'), 'validate', ...ex], { encoding: 'utf8' });
+  assert.equal(v.trim().split('\n').filter((l) => / ok \(/.test(l)).length, ex.length, v);
+});

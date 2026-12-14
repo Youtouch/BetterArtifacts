@@ -13,7 +13,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.22.7';
+const VERSION = '0.23.0';
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -1400,7 +1400,8 @@ function buildShell() {
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
-  window.addEventListener('resize', () => { fitAll(); sheetApply(); transportRoom(); fitMoments(); });
+  window.addEventListener('resize', () => { tabsRoom(); fitAll(); sheetApply(); transportRoom(); fitMoments(); });
+  document.fonts?.ready?.then(() => { tabsRoom(); fitAll(); });
   bindTransport();
   bindSheet();
   bindHold();
@@ -1421,7 +1422,7 @@ const hasClock = () => S.opts.some((o) => o.media && o.media.type !== 'image') |
 function renderTop() {
   els.tabs.innerHTML = S.opts.map((o, i) => {
     const r = S.ratings[o.id];
-    return `<button role="tab" data-opt="${esc(o.id)}" aria-selected="${o.id === S.cur}" title="${esc(o.summary || o.label)} (${i + 1})">
+    return `<button role="tab" data-opt="${esc(o.id)}" aria-selected="${o.id === S.cur}" title="${esc(o.label)}${o.summary && o.summary !== o.label ? ': ' + esc(o.summary) : ''} (${i + 1})">
       <kbd>${i + 1}</kbd><span>${esc(o.label)}</span>${o.isNew ? `<em class="rk-badge" title="New this round">new</em>` : hasChanges(o) ? `<em class="rk-badge" title="Changed since round ${prevRound()}">changed</em>` : ''}${S.pick === o.id ? '<i class="rk-pickdot" title="Your pick"></i>' : ''}${r ? `<small>${'★'.repeat(r)}</small>` : ''}</button>`;
   }).join('');
   $$('[data-view]', els.root).forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === S.view));
@@ -1432,6 +1433,7 @@ function renderTop() {
   const was = els.media.hidden;
   els.media.hidden = !hasMedia;
   if (was && hasMedia) requestAnimationFrame(fitAll);
+  tabsRoom();
   transportRoom();
   const sp = $('[data-act="speed"]', els.media);
   if (sp) { sp.textContent = S.speed + '×'; sp.setAttribute('aria-pressed', S.speed !== 1); }
@@ -1444,6 +1446,20 @@ function renderTop() {
 }
 
 // Things pinned to the bottom of the window (coach card, toast) sit above the play bar, not on it.
+// option tabs that don't fit beside the title move to a row of their own, so no name is cut to a stub
+function tabsRoom() {
+  const top = els.tabs.parentElement;
+  if (!top) return;
+  top.classList.remove('rk-tabrow');
+  if (innerWidth <= 760 || !top.clientWidth) return;
+  top.classList.add('rk-tabmeasure');
+  const need = els.tabs.scrollWidth;
+  top.classList.remove('rk-tabmeasure');
+  const cs = getComputedStyle(top), gap = parseFloat(cs.columnGap) || 10;
+  let room = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 220 - gap;
+  for (const c of top.children) if (c !== els.tabs && !c.classList.contains('rk-title') && c.getClientRects().length) room -= c.getBoundingClientRect().width + gap;
+  top.classList.toggle('rk-tabrow', need > room);
+}
 function transportRoom() {
   els.root.style.setProperty('--rk-tp', els.media.hidden ? '0px' : Math.round(els.media.getBoundingClientRect().height || 44) + 'px');
 }
@@ -2652,8 +2668,8 @@ function numChars(d, v) {
   const dec = (String(step).split('.')[1] || '').length;
   return Math.max(...[min, max, v].map((x) => (Number.isFinite(+x) ? (+x).toFixed(dec).length : 0)));
 }
-const numRowsOf = (group, o) => tokDefs().filter(([kk, x]) =>
-  x && (x.type === 'number' || x.type === 'px') && (x.group || '') === (group || '') && kk in o.tokens);
+const numRowsOf = (o) => tokDefs().filter(([kk, x]) =>
+  x && (x.type === 'number' || x.type === 'px') && kk in o.tokens);
 function tokenRow(o, k, d) {
   const v = o.tokens[k], ch = !same(v, o.base[k]);
   const was = o.was && k in o.was && !same(o.was[k], o.base[k]) ? `<small class="rk-was" title="Round ${prevRound()} value">was ${esc(fmtVal(o.was[k]))}</small>` : '';
@@ -2667,8 +2683,8 @@ function tokenRow(o, k, d) {
   } else if (d.type === 'px' || d.type === 'number') {
     const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
     // the number box is as wide as the longest value it can hold ("12000", "-0.25"), so no digit is cut off
-    // every number row in a group shares the widest box and keeps a unit slot when any row has a unit, so the sliders line up
-    const kin = numRowsOf(d.group, o), chars = Math.max(numChars(d, v), ...kin.map(([kk, x]) => numChars(x, o.tokens[kk])));
+    // every number row in the panel shares the widest box and keeps a unit slot when any row has a unit, so the sliders line up
+    const kin = numRowsOf(o), chars = Math.max(numChars(d, v), ...kin.map(([kk, x]) => numChars(x, o.tokens[kk])));
     const wide = chars > 3 ? ` style="width:calc(${chars}ch + 20px)"` : '';
     const slot = d.unit || kin.some(([, x]) => x.unit) ? `<small class="rk-unit">${esc(unitText(d.unit))}</small>` : '';
     ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"${wide}>${slot}`
@@ -3827,6 +3843,11 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-tabs button{display:flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;white-space:nowrap;min-height:38px}
 .rk-tabs button[aria-selected=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
 .rk-tabs kbd{font:11px/1 ui-monospace,monospace;opacity:.6}
+.rk-tabs button{min-width:0;flex:0 1 auto}.rk-tabs button>*{flex:none}
+.rk-tabmeasure .rk-tabs button{flex:none}
+.rk-top.rk-tabrow{flex-wrap:wrap}.rk-tabrow .rk-tabs{order:5;flex:1 1 100%}
+.rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
+.rk-tabs [aria-selected=true] .rk-badge{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
 .rk-tabs small{font-size:10px;letter-spacing:-1px;color:#f5b400}
 .rk-tabs [aria-selected=true] small{color:#ffe08a}
@@ -4080,6 +4101,16 @@ ${SUMMARY_CSS}
 .rk-measure .rk-stage{position:relative}
 .rk-main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
 .rk-main.rk-with-screens{grid-template-rows:auto minmax(0,1fr) auto}
+/* the play area answers to its own width, not the window's: the side panel and the tool bar take room too */
+.rk-main{container-type:inline-size}
+.rk-transport>*{flex:none}.rk-transport>.rk-scrub{flex:1 1 160px;min-width:80px}
+@container (max-width:700px){
+  .rk-transport{flex-wrap:wrap;row-gap:2px}
+  .rk-transport>.rk-scrub{order:-1;flex:1 1 100%}
+  .rk-transport>.rk-time{margin-left:auto}
+  /* one option per row: each keeps its full picture and the column scrolls, instead of four slivers squeezed into the window */
+  .rk-v-grid{grid-auto-rows:max-content}
+}
 .rk-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;padding:0}
 .rk-icon:hover{border-color:var(--rk-acc)}
 .rk-helpb{font-weight:700;font-size:16px}
@@ -4160,7 +4191,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rk-title span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px}
   .rk-tabs{flex:1 1 100%;order:5;padding-bottom:2px}
-  .rk-tabs button{padding:6px 10px;min-height:40px}
+  .rk-tabs button{padding:6px 10px;min-height:40px;flex:none}
   .rk-tabs kbd,.rk-kbd{display:none}
   .rk-views{order:1}.rk-cmp{order:2;flex:1 1 auto}.rk-cmp span{display:none}.rk-cmp select{width:100%;min-height:40px}
   .rk-helpb{order:3}.rk-send{order:4}

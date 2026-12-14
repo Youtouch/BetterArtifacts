@@ -70,6 +70,10 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
     const visible = (el) => !!el && !el.closest('[hidden]') && dom.window.getComputedStyle(el).display !== 'none';
     for (const c of EXPECT[d]?.shown || []) assert.ok(visible(d0.querySelector(CONTROLS[c])), `${d}: shows ${c}`);
     for (const c of EXPECT[d]?.hidden || []) assert.ok(!visible(d0.querySelector(CONTROLS[c])), `${d}: keeps ${c} out of the way`);
+    if (d === 'boss-bar-rounds') {
+      const tab = [...d0.querySelectorAll('.rk-tabs button')].find((b) => b.textContent.includes('Phases'));
+      assert.match(tab.title, /^Phases, some bosses/, 'the tab tooltip keeps the full name when the tab shortens it');
+    }
     if (d === 'unity-inventory') {
       const sw = [...d0.querySelector('template[data-template="panels"]').content.querySelectorAll('.rk-p-sw b')].map((b) => b.textContent);
       assert.deepEqual(sw, ['Accent', 'Panel', 'Frame'], 'swatches read as their token labels, not raw keys');
@@ -89,6 +93,8 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
       assert.match(d0.querySelector('input.rk-num-in[data-k="hover-filter"]').getAttribute('style') || '', /width:calc\(5ch/, 'a box for values up to 12000 is wide enough for them');
       const box = (k) => d0.querySelector(`input.rk-num-in[data-k="${k}"]`).getAttribute('style');
       assert.equal(box('hover-attack'), box('hover-filter'), 'number boxes in one group share a width so the sliders line up');
+      assert.equal(box('pad'), box('hover-filter'), 'and every number box in the panel shares it, so the columns line up between groups');
+      assert.ok(d0.querySelector('[data-k="gap"]').closest('.rk-row').querySelector('.rk-unit'), 'rows in other groups keep the unit slot too');
       assert.ok(d0.querySelector('[data-k="hover-volume"]').closest('.rk-row').querySelector('.rk-unit'), 'a row with no unit keeps the unit slot when its group has units');
     }
     dom.window.close();

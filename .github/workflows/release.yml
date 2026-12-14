@@ -1,9 +1,11 @@
-# Builds a release when a tag vX.Y.Z is pushed: tests, the npm package, the kit file, the examples and the
+# Builds a release when a tag vX.Y.Z is pushed, or when "Run workflow" is pressed on main in the Actions tab
+# (then the tag is v + the kit's version, made on the commit it ran on): tests, the npm package, the kit file, the examples and the
 # format files as zips, SHA256SUMS, and a signed build provenance attestation for each file. See docs/RELEASING.md.
 name: Release
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -20,17 +22,23 @@ jobs:
           node-version: 20
       - run: npm ci
       - name: The tag matches the kit's version
-        run: node tools/version.mjs --check "$GITHUB_REF_NAME"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [ "$GITHUB_REF_NAME" = main ] || { echo "run it on main"; exit 1; }
+            TAG="v$(node -e "import('./tools/version.mjs').then(m => console.log(m.kitVersion()))")"
+          else TAG="$GITHUB_REF_NAME"; fi
+          node tools/version.mjs --check "$TAG"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
       - run: npm test
       - name: Build the release files
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${TAG#v}"
           mkdir -p dist
           npm pack --pack-destination dist
           cp kit/review-kit.js "dist/review-kit-$V.js"
           node tools/site.mjs site
           (cd site && zip -qr "../dist/betterartifacts-examples-$V.zip" .)
-          zip -qr "dist/betterartifacts-schemas-$V.zip" spec schemas conformance readers LICENSE
+          zip -qr "dist/betterartifacts-schemas-$V.zip" spec schemas conformance readers LICENSE NOTICE
           (cd dist && sha256sum * > SHA256SUMS)
       - uses: actions/attest-build-provenance@v2
         with:
@@ -39,7 +47,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${TAG#v}"
           awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then FROM="--target $GITHUB_SHA"; else FROM="--verify-tag"; fi
           printf '\n---\nVerify a download: `gh attestation verify <file> --repo %s` and `sha256sum -c SHA256SUMS`.\n' "$GITHUB_REPOSITORY" >> notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --title "BetterArtifacts $V" --notes-file notes.md --verify-tag
+          gh release create "$TAG" dist/* --title "BetterArtifacts $V" --notes-file notes.md $FROM

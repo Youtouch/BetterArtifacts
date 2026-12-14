@@ -9,8 +9,10 @@ builds and publishes the files on the GitHub release, with checksums and signed 
    `spec/CHANGELOG.md` too.
 4. Open a pull request, let the tests pass, merge.
 5. Tag the merge commit and push the tag:
-   `git tag -s vX.Y.Z -m "BetterArtifacts X.Y.Z" && git push origin vX.Y.Z` (or create the tag in GitHub's
-   Releases page). The workflow refuses a tag that does not match the kit's version.
+   `git tag -s vX.Y.Z -m "BetterArtifacts X.Y.Z" && git push origin vX.Y.Z`. Or, with no terminal: Actions >
+   Release > Run workflow, on `main`; the workflow then makes the tag `v` + the kit's version itself. Don't make the
+   release by hand on the Releases page, because the workflow makes it. The workflow refuses a tag that does not
+   match the kit's version.
 
 ## What a release holds
 

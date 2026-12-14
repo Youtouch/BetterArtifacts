@@ -174,3 +174,8 @@ test('doctor: a Godot project with the add-on, and an Unreal project with the pl
   assert.match(formatDoctor(await doctor({ root: u, ping: 0, fixIt: true })), /updated the BetterArtifacts plugin at Plugins\/BetterArtifacts/);
   assert.match(noAnswer('unreal', true), /Tools > Review Kit > Start Review Inbox/);
 });
+
+test('engines: the release builds an Unreal zip for each engine version the docs list', () => {
+  const listed = read('docs/RELEASING.md').match(/--unreal ([\d.,]+)/)[1];
+  assert.match(read('.github/workflows/release.yml'), new RegExp(`tools/engines\\.mjs dist --unreal ${listed.replace(/\./g, '\\.')}\\b`));
+});

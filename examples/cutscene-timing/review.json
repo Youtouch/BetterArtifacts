@@ -1,9 +1,9 @@
 {
   "format": "betterartifacts.review/1.1",
   "review": "cutscene-timing",
-  "title": "Boss intro timing",
-  "question": "How long should the boss intro hold each shot? Scrub, drag a shot's length, or mark where it drags.",
-  "search": "A timing review of a boss introduction cutscene: a storyboard of shots on a shared timeline with shot lengths, crossfades and subtitle reading speed, comparing today's cut with three re-timings.",
+  "title": "Level intro timing",
+  "question": "How long should the level intro hold each shot? Scrub, drag a shot's length, or mark where it drags.",
+  "search": "A timing review of a level introduction cutscene in a real open-source 3D platformer (Kenney's Starter Kit 3D Platformer, CC0 art): the shots on a shared timeline with shot lengths, crossfades and subtitle reading speed, comparing today's cut with three re-timings.",
   "view": "grid",
   "loop": "auto",
   "stage": {
@@ -12,56 +12,63 @@
   },
   "columns": 3,
   "tokens": {
-    "wide": "s 0..6/0.1 =3.5 @Shots :Wide, the arena ~Assets/Cutscenes/BossIntroTiming.asset#wide ?How long the opening wide shot of the arena holds",
-    "gates": "s 0..6/0.1 =3 @Shots :Gates open ~Assets/Cutscenes/BossIntroTiming.asset#gates ?How long the gates take to open on screen",
-    "hero": "s 0..6/0.1 =2.8 @Shots :Close-up, hero ~Assets/Cutscenes/BossIntroTiming.asset#hero ?How long the close-up on the hero holds",
-    "reveal": "s 0..6/0.1 =2.5 @Shots :Boss rises ~Assets/Cutscenes/BossIntroTiming.asset#reveal ?How long the boss takes to rise",
-    "roar": "s 0..6/0.1 =2 @Shots :Roar ~Assets/Cutscenes/BossIntroTiming.asset#roar ?How long the roar shot holds",
-    "title": "s 0..6/0.1 =2.5 @Shots :Name card ~Assets/Cutscenes/BossIntroTiming.asset#title ?How long the boss name card stays up",
-    "handoff": "s 0..3/0.1 =1 @Shots :Back to play ~Assets/Cutscenes/BossIntroTiming.asset#handoff ?Time from the last shot back to player control",
-    "xfade": "s 0..1.5/0.05 =0.5 @Cuts :Crossfade ~Assets/Cutscenes/BossIntroTiming.asset#crossfade ?How long each cut blends into the next. 0 is a hard cut"
+    "wide": "s 0..6/0.1 =3.5 @Shots :Wide, the islands ~res://cutscenes/level_intro.tres#wide ?How long the opening wide shot of the islands holds",
+    "path": "s 0..6/0.1 =3 @Shots :Push in, the coins ~res://cutscenes/level_intro.tres#path ?How long the push in on the coin trail holds",
+    "hero": "s 0..6/0.1 =2.8 @Shots :Close-up, hero ~res://cutscenes/level_intro.tres#hero ?How long the close-up on the hero holds",
+    "reveal": "s 0..6/0.1 =2.5 @Shots :The flag ~res://cutscenes/level_intro.tres#reveal ?How long the shot of the goal flag holds",
+    "falling": "s 0..6/0.1 =2 @Shots :Falling platforms ~res://cutscenes/level_intro.tres#falling ?How long the falling platforms hold",
+    "title": "s 0..6/0.1 =2.5 @Shots :Name card ~res://cutscenes/level_intro.tres#title ?How long the level name card stays up",
+    "handoff": "s 0..3/0.1 =1 @Shots :Back to play ~res://cutscenes/level_intro.tres#handoff ?Time from the last shot back to player control",
+    "xfade": "s 0..1.5/0.05 =0.5 @Cuts :Crossfade ~res://cutscenes/level_intro.tres#crossfade ?How long each cut blends into the next. 0 is a hard cut"
   },
   "data": {
     "intro": {
       "fade": "xfade",
       "beats": [
         {
-          "label": "Wide: the arena at dusk",
+          "label": "Wide: the sky islands",
           "dur": "wide",
-          "bg": "linear-gradient(#2b3550, #1a1410)"
+          "image": "stills/wide.webp",
+          "bg": "#b9b4e8"
         },
         {
-          "label": "Push in: the gates open",
-          "dur": "gates",
-          "say": "The gates... they're opening.",
-          "bg": "linear-gradient(#3b2a20, #120c08)"
+          "label": "Push in: a trail of coins",
+          "dur": "path",
+          "say": "A trail of coins. Let's go.",
+          "image": "stills/path.webp",
+          "bg": "#b9b4e8"
         },
         {
           "label": "Close-up: the hero",
           "dur": "hero",
-          "say": "Whatever is waiting in there, we finish it tonight.",
-          "bg": "radial-gradient(#5a4636, #15100c)"
+          "say": "Every coin on this island, then on to the flag.",
+          "image": "stills/hero.webp",
+          "bg": "#b9b4e8"
         },
         {
-          "label": "Reveal: the boss rises",
+          "label": "Reveal: the flag up high",
           "dur": "reveal",
-          "bg": "radial-gradient(#6b1c12, #120404)"
+          "image": "stills/reveal.webp",
+          "bg": "#b9b4e8"
         },
         {
-          "label": "Roar",
-          "dur": "roar",
-          "say": "YOU SHOULD NOT HAVE COME.",
-          "bg": "radial-gradient(#8a2a10, #1a0502)"
+          "label": "Falling platforms",
+          "dur": "falling",
+          "say": "Careful, those platforms fall away.",
+          "image": "stills/falling.webp",
+          "bg": "#b9b4e8"
         },
         {
-          "label": "Name card: Varkhul, the Ash King",
+          "label": "Name card: Sky Gardens",
           "dur": "title",
-          "bg": "#0b0b0e"
+          "image": "stills/title.webp",
+          "bg": "#6b6a8a"
         },
         {
           "label": "Back to play",
           "dur": "handoff",
-          "bg": "linear-gradient(#24323a, #0e1418)"
+          "image": "stills/handoff.webp",
+          "bg": "#b9b4e8"
         }
       ]
     }
@@ -75,12 +82,12 @@
       "part": "cut"
     },
     {
-      "text": "{fixed(wide + gates + hero, 1)} s before the boss appears",
-      "title": "Wait for the boss",
+      "text": "{fixed(wide + path + hero, 1)} s before the flag shows",
+      "title": "Wait for the flag",
       "size": 14
     },
     {
-      "text": "{fixed(wide + gates + hero + reveal + roar + title + handoff, 1)} s with no control",
+      "text": "{fixed(wide + path + hero + reveal + falling + title + handoff, 1)} s with no control",
       "title": "Player hands off",
       "size": 14
     }
@@ -94,13 +101,13 @@
     {
       "id": "a",
       "label": "Tight",
-      "summary": "Every shot trimmed: 12.3 s, and the boss shows up 3.7 s earlier. Both lines get too fast to read.",
+      "summary": "Every shot trimmed: 12.3 s, and the flag shows up 3.1 s earlier. Both lines get too fast to read.",
       "tokens": {
         "wide": 2,
-        "gates": 2,
+        "path": 2,
         "hero": 2.2,
         "reveal": 1.8,
-        "roar": 1.5,
+        "falling": 1.5,
         "title": 1.8,
         "xfade": 0.3
       }
@@ -108,13 +115,13 @@
     {
       "id": "b",
       "label": "Slow burn",
-      "summary": "Shorter build-up, a longer reveal and roar so the boss lands. Both lines readable, 17.4 s.",
+      "summary": "Shorter build-up, a longer look at the flag and the falling platforms so the goal lands. Both lines readable, 17.4 s.",
       "tokens": {
         "wide": 2.5,
-        "gates": 2.2,
+        "path": 2.2,
         "hero": 3.6,
         "reveal": 3.5,
-        "roar": 2.6,
+        "falling": 2.6,
         "title": 2,
         "xfade": 0.8
       }
@@ -122,13 +129,13 @@
     {
       "id": "c",
       "label": "Cold open",
-      "summary": "No arena or gates: open on the hero, then the boss. 9.5 s, made for the retry after a death.",
+      "summary": "No wide shot or coin trail: open on the hero, then the flag. 9.5 s, made for the retry after a fall.",
       "tokens": {
         "wide": 0,
-        "gates": 0,
+        "path": 0,
         "hero": 3.4,
         "reveal": 2.2,
-        "roar": 1.8,
+        "falling": 1.8,
         "title": 1.5,
         "handoff": 0.6,
         "xfade": 0.2

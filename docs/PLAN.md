@@ -37,4 +37,6 @@ the developer experiments, and the result goes back to the agent cheaply and exa
 1. Look at every example in a real browser, desktop and phone width, and fix what doesn't look right. Still not
    done: the cloud sessions so far had no browser. The jsdom tests check behaviour, not layout.
 2. Thumbnails in the README's examples table, and a live page for `examples/dash-clips`.
-3. Real recorded clips for `examples/dash-clips` in place of the drawn stand-ins.
+3. Done (2026-12-14): `examples/dash-clips` and `examples/cutscene-timing` use clips and stills rendered from a real
+   open-source game (Kenney's Starter Kit 3D Platformer, CC0 art); see `examples/CREDITS.md`. Footage captured from a
+   running engine (Godot's Movie Maker) is still to come.

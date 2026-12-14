@@ -63,7 +63,8 @@ installed somewhere else, your project or role instructions name it; `tools/`, `
    node tools/check.mjs reviews/<review>/index.html     # errors and warnings, with "did you mean"
    node tools/build.mjs reviews/<review>/index.html dist/<review>
    ```
-   Fix every error and warning. The build inlines the kit (artifacts can't load it from GitHub) and copies
+   Fix every error and warning. If you can open a browser, open the built page with `#rk-audit` at the end of
+   its address and fix what it lists (text cut off or on top of other text). The build inlines the kit (artifacts can't load it from GitHub) and copies
    local images, audio and video next to `index.html`.
 8. **Show it** through the pipeline the developer or the project names, **local** if none is named
    ([docs/PIPELINES.md](../../docs/PIPELINES.md)). Local: the files stay in the output folder, nothing is uploaded.

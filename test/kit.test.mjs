@@ -64,10 +64,19 @@ test('kit boots, renders all options and switches views', { skip: !JSDOM && 'jsd
 
 test('nothing hidden shows: every hidden kit element computes to display none', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load();
-  const hidden = [...d.querySelectorAll('[class*="rk-"][hidden]')];
+  const hidden = [...d.querySelectorAll('.rk [hidden]')];
   assert.ok(hidden.some((el) => el.classList.contains('rk-menu')), 'the closed menu is hidden');
-  const shown = hidden.filter((el) => w.getComputedStyle(el).display !== 'none').map((el) => el.className);
+  assert.ok(hidden.some((el) => el.dataset.panel === 'history'), 'round 1 has no History tab');
+  const shown = hidden.filter((el) => w.getComputedStyle(el).display !== 'none').map((el) => el.className || el.outerHTML.slice(0, 60));
   assert.deepEqual(shown, [], 'hidden but still drawn (an empty box on screen)');
+  assert.deepEqual(errs, []);
+});
+
+test('layout audit runs, and #rk-audit puts its list on the page', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(example, () => {}, 'https://example.test/#rk-audit');
+  assert.ok(Array.isArray(w.ReviewKit.audit()), 'audit() returns a list (empty in jsdom, which has no layout)');
+  await new Promise((r) => setTimeout(r, 700));
+  assert.match(d.querySelector('.rk-audit')?.textContent || '', /Layout audit: nothing found/);
   assert.deepEqual(errs, []);
 });
 
@@ -536,8 +545,8 @@ test('balance table: cells follow the sliders, computed columns, change against 
   const { w, d, errs } = await load(wb);
   assert.deepEqual(errs, []);
   key(w, '1');
-  const rows = () => [...d.querySelectorAll('.rk-frame .rk-table tbody tr')].map((r) => [...r.querySelectorAll('td span')].map((c) => c.textContent));
-  assert.deepEqual(JSON.stringify(rows()[1]), JSON.stringify(['SMG', '22', '13.0', '286', '5', '0.31', '188.16']));
+  const rows = () => [...d.querySelectorAll('.rk-frame .rk-table tbody tr')].map((r) => [...r.querySelectorAll('td > span, td .rk-bval')].map((c) => c.textContent));
+  assert.deepEqual(JSON.stringify(rows()[1]), JSON.stringify(['SMG', '22', '13.0', '286', '5', '0.31', '188']));
   assert.equal(d.querySelectorAll('.rk-frame .rk-table small').length, 0, 'Today has no arrows');
   key(w, '2');
   const smg = rows()[1];

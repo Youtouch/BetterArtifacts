@@ -40,7 +40,7 @@ jobs:
           node tools/site.mjs site
           (cd site && zip -qr "../dist/betterartifacts-examples-$V.zip" .)
           zip -qr "dist/betterartifacts-schemas-$V.zip" spec schemas conformance readers LICENSE NOTICE
-          node tools/engines.mjs dist
+          node tools/engines.mjs dist --unreal 5.6,5.7,5.8  # Fab takes one zip per engine version
           rm -rf dist/engines
           (cd dist && sha256sum * > SHA256SUMS)
       - uses: actions/attest-build-provenance@v2

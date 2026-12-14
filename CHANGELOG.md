@@ -7,6 +7,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Fixed
+- The release now carries an Unreal plugin zip for each of UE 5.6, 5.7 and 5.8, as Fab asks; 0.27.5 had only 5.8.
+
 ## 0.27.5 (2026-12-14)
 
 The first tagged release. Everything below was built between 2026-12-13 and 2026-12-14.

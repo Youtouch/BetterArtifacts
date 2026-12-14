@@ -1,7 +1,7 @@
 {
   "name": "betterartifacts",
   "version": "0.1.0",
-  "description": "A review kit for game dev: agents build web artifacts with today plus proposals, developers tweak, draw and send feedback back.",
+  "description": "Review pages for game work made with an AI agent: Today next to proposals, live and side by side. Tweak, draw, pick and send exact feedback back. One HTML file, no server.",
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {

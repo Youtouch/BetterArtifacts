@@ -1,19 +1,30 @@
 # BetterArtifacts
 
-Review pages for building games with an AI partner.
+**Review pages for game work made with an AI agent.** You ask a coding agent for something you can only judge by
+looking, hearing or playing: a HUD layout, a color scheme, a hit effect, a jump, a sound, a 3D prop. The agent builds
+a **review page**: one HTML file that shows **Today** next to **a few proposals**, running live, side by side. You
+compare, tweak any value, move things, draw on them, rate and pick. Send turns all of it into a short, exact text the
+agent can act on, and its next round shows what it changed and answers each of your notes.
 
-You ask your agent for a change you can't judge from text: a HUD rework, a color scheme, a hit effect, a sound,
-a jump arc. The agent builds a **review page**, a web page that shows **Today** next to **three proposals**,
-running live, side by side. You compare them, tweak any value, move things around, draw on them, rate and pick.
-Then you press Send, and the agent gets your feedback as a short, exact text it can act on.
+**[Try the examples](https://youtouch.github.io/BetterArtifacts/)**: 18 review pages, nothing to install. Or
+[download them as a zip](https://github.com/Youtouch/BetterArtifacts/archive/refs/heads/gh-pages.zip), unzip and open
+`index.html`.
 
-The page can stay **local** (a file on your computer, the default), be a **claude.ai artifact**, or go on **any
-static host**: [docs/PIPELINES.md](docs/PIPELINES.md).
+**Who it's for:** game developers, designers and artists working with an AI agent (Claude Code, Codex, Cursor or any
+agent that can run Node and read files), and teams who review that work together. It works with Unity, Unreal, Godot,
+web projects, or just values in JSON files.
+
+**Works anywhere a web page opens.** A page is one self-contained file with no server and no network calls: open it
+straight from disk, publish it as a Claude artifact, put it on any static host or local server, or serve it from a
+pod. Feedback comes back as a file or as text you paste, and colleagues' feedback files merge into one.
+More in [docs/PIPELINES.md](docs/PIPELINES.md).
 
 ```
 agent: builds the page from a JSON config + templates  ─►  you: compare, tweak, move, draw, rate, pick
                                                         ◄─  agent: reads the digest, applies it, replies
 ```
+
+## Get started
 
 **Agent in a game project?** Start with [docs/QUICKSTART-UNITY.md](docs/QUICKSTART-UNITY.md) or
 [docs/QUICKSTART-UNREAL.md](docs/QUICKSTART-UNREAL.md): one editor file, a JSON command inbox, and `tools/review.mjs`
@@ -27,48 +38,40 @@ go back the same way.
 
 | Example | Shows | Open it |
 |---|---|---|
-| `examples/unity-hud` | A Unity combat HUD: layout and colors, 13 tokens, 14 named parts, each with the prefab it lives in. Try overlay (L) with Differences to see exactly what moved | [Open](https://youtouch.github.io/BetterArtifacts/examples/unity-hud/) · [artifact](https://claude.ai/artifact/MD1p4wydSXgjbXTWEgxX6i) |
-| `examples/impact-fx` | A heavy sword hit: sparks, flash, ring, smoke, debris, shake, hit-stop, slow motion, damage numbers and a synthesized sound, all in sync | [Open](https://youtouch.github.io/BetterArtifacts/examples/impact-fx/) · [artifact](https://claude.ai/artifact/DPpSP5mKskD61WDfeScueo) |
-| `examples/jump-feel` | A platformer jump you can play: each option replays the same inputs in sync, then Play hands you the controls (keys or touch buttons); a mark after playing keeps your input, and Replay runs it on all four options; 18 tokens, draggable ledge | [Open](https://youtouch.github.io/BetterArtifacts/examples/jump-feel/) · [artifact](https://claude.ai/artifact/QrH6XSzZUDJ8PnJHPS5ndU) |
-| `examples/jump-feel-round2` | A sample second round on made-up feedback: changed and new options marked, old values beside each setting, hold B to see last round in place | [Open](https://youtouch.github.io/BetterArtifacts/examples/jump-feel-round2/) · [artifact](https://claude.ai/artifact/Qy6Zt9iYZThE8DsMFbrfEb) |
-| `examples/sprite-palette` | Pixel sprites and a palette, with readability checks: values only, blur, three kinds of color blindness, silhouettes | [Open](https://youtouch.github.io/BetterArtifacts/examples/sprite-palette/) · [artifact](https://claude.ai/artifact/1Bkxg5SN1J23qzqBEuGhNT) |
-| `examples/torch-vfx` | A wall torch from three particle layers (flame, embers, smoke), 57 values from 3 lines of config. Onion skin (N) shows the ember paths | [Open](https://youtouch.github.io/BetterArtifacts/examples/torch-vfx/) · [artifact](https://claude.ai/artifact/XMEMUrxY7DRtrjnNXgtaQT) |
-| `examples/menu-flow` | A title, settings and pause menu you click through, with entrance timing, the easing curve and UI sounds | [Open](https://youtouch.github.io/BetterArtifacts/examples/menu-flow/) · [artifact](https://claude.ai/artifact/HFPx8zknvBvYEL2xkh2o7b) |
-| `examples/weapon-balance` | A weapon stats table: damage per second, shots and time to kill worked out from the sliders, changes against Today | [Open](https://youtouch.github.io/BetterArtifacts/examples/weapon-balance/) · [artifact](https://claude.ai/artifact/DnsFqNKP5pcDY2SGjiYvd4) |
-| `examples/unity-inventory` | **JSON only.** Game view captures of four inventory layouts, every value bound to the Unity theme asset it came from | [Open](https://youtouch.github.io/BetterArtifacts/examples/unity-inventory/) · [artifact](https://claude.ai/artifact/S7cAGNt6LjPbP4Har9QKMJ) |
-| `examples/unreal-campfire` | **JSON only.** A live campfire (flame, sparks, smoke) bound to an Unreal data asset, so the pick writes straight back | [Open](https://youtouch.github.io/BetterArtifacts/examples/unreal-campfire/) · [artifact](https://claude.ai/artifact/8GypRw9qyCpPgyq2DSGGMb) |
-| `examples/cutscene-timing` | **JSON only.** A boss intro cut: shots on a strip sized by length, crossfades, subtitles flagged when too fast to read, a cold-open option that drops two shots | [Open](https://youtouch.github.io/BetterArtifacts/examples/cutscene-timing/) · [artifact](https://claude.ai/artifact/QZ8PUU1dFe5y9BitPva1e8) |
-| `examples/level-layout` | **JSON only.** Four cave layouts drawn from rows of characters, each with its shortest route, enemies near it, item counts and a walker timing the route | [Open](https://youtouch.github.io/BetterArtifacts/examples/level-layout/) · [artifact](https://claude.ai/artifact/DyyaRFMDGVqFS7RrW6MMWZ) |
-| `examples/music-loop` | **JSON only.** An exploration theme synthesized in the page: key, scale, chords, tempo, melody and drum, bass, pad and lead layers, in four moods | [Open](https://youtouch.github.io/BetterArtifacts/examples/music-loop/) · [artifact](https://claude.ai/artifact/PVKYNnPvtBm7Z4Pt5HL1n8) |
+| `examples/unity-hud` | A Unity combat HUD: layout and colors, 13 tokens, 14 named parts, each with the prefab it lives in. Try overlay (L) with Differences to see exactly what moved | [Open](https://youtouch.github.io/BetterArtifacts/examples/unity-hud/) |
+| `examples/impact-fx` | A heavy sword hit: sparks, flash, ring, smoke, debris, shake, hit-stop, slow motion, damage numbers and a synthesized sound, all in sync | [Open](https://youtouch.github.io/BetterArtifacts/examples/impact-fx/) |
+| `examples/jump-feel` | A platformer jump you can play: each option replays the same inputs in sync, then Play hands you the controls (keys or touch buttons); a mark after playing keeps your input, and Replay runs it on all four options; 18 tokens, draggable ledge | [Open](https://youtouch.github.io/BetterArtifacts/examples/jump-feel/) |
+| `examples/jump-feel-round2` | A sample second round on made-up feedback: changed and new options marked, old values beside each setting, hold B to see last round in place | [Open](https://youtouch.github.io/BetterArtifacts/examples/jump-feel-round2/) |
+| `examples/sprite-palette` | Pixel sprites and a palette, with readability checks: values only, blur, three kinds of color blindness, silhouettes | [Open](https://youtouch.github.io/BetterArtifacts/examples/sprite-palette/) |
+| `examples/torch-vfx` | A wall torch from three particle layers (flame, embers, smoke), 57 values from 3 lines of config. Onion skin (N) shows the ember paths | [Open](https://youtouch.github.io/BetterArtifacts/examples/torch-vfx/) |
+| `examples/menu-flow` | A title, settings and pause menu you click through, with entrance timing, the easing curve and UI sounds | [Open](https://youtouch.github.io/BetterArtifacts/examples/menu-flow/) |
+| `examples/weapon-balance` | A weapon stats table: damage per second, shots and time to kill worked out from the sliders, changes against Today | [Open](https://youtouch.github.io/BetterArtifacts/examples/weapon-balance/) |
+| `examples/unity-inventory` | **JSON only.** Game view captures of four inventory layouts, every value bound to the Unity theme asset it came from | [Open](https://youtouch.github.io/BetterArtifacts/examples/unity-inventory/) |
+| `examples/unreal-campfire` | **JSON only.** A live campfire (flame, sparks, smoke) bound to an Unreal data asset, so the pick writes straight back | [Open](https://youtouch.github.io/BetterArtifacts/examples/unreal-campfire/) |
+| `examples/cutscene-timing` | **JSON only.** A boss intro cut: shots on a strip sized by length, crossfades, subtitles flagged when too fast to read, a cold-open option that drops two shots | [Open](https://youtouch.github.io/BetterArtifacts/examples/cutscene-timing/) |
+| `examples/level-layout` | **JSON only.** Four cave layouts drawn from rows of characters, each with its shortest route, enemies near it, item counts and a walker timing the route | [Open](https://youtouch.github.io/BetterArtifacts/examples/level-layout/) |
+| `examples/music-loop` | **JSON only.** An exploration theme synthesized in the page: key, scale, chords, tempo, melody and drum, bass, pad and lead layers, in four moods | [Open](https://youtouch.github.io/BetterArtifacts/examples/music-loop/) |
 | `examples/dash-clips` | **JSON only.** Recorded gameplay clips of one dash, four ways, played in sync with the press marked on the timeline, frame steps and slow motion, next to the dash values each clip was recorded with. The clips are stand-ins drawn by `make-clips.sh` | [Open](https://youtouch.github.io/BetterArtifacts/examples/dash-clips/) |
 | `examples/boss-bar-rounds` | **JSON only, round 3.** A boss health bar after two rounds: last round's notes as a checklist the agent closed (done, a question, won't do), shown where they were made, and the decision log of rounds 1 and 2 | [Open](https://youtouch.github.io/BetterArtifacts/examples/boss-bar-rounds/) |
 | `examples/team-review` | **JSON only, a team.** The boss health bar reviewed by three colleagues: their picks, stars, notes and marks are on the page beside yours, `boss-bar-team-r1.merged.json` is what `review.mjs merge` made of their three files, and `boss-bar-team-r1.issues.md` and `.csv` what `review.mjs issues` made of that | [Open](https://youtouch.github.io/BetterArtifacts/examples/team-review/) |
 | `examples/chest-model` | **JSON only, 3D.** A treasure chest four ways (flat lid, arched, iron-bound, low poly), built into the page from `.obj` files, turning in sync, with triangle counts against Today and the wood, iron and gold colors to tweak. Drag one to turn them all | [Open](https://youtouch.github.io/BetterArtifacts/examples/chest-model/) |
-| `examples/web-checkout` | **Not a game, JSON only.** A web shop's checkout form at desktop and phone width: guest checkout, express pay, address lookup, one or two steps, with the fields and seconds it asks of a buyer worked out live. The pick comes back as edits to `theme.json` and `checkout.config.ts` | [Open](https://youtouch.github.io/BetterArtifacts/examples/web-checkout/) · [artifact](https://claude.ai/artifact/FEe8fYhRywco5mnKL6rivA) |
+| `examples/web-checkout` | **Not a game, JSON only.** A web shop's checkout form at desktop and phone width: guest checkout, express pay, address lookup, one or two steps, with the fields and seconds it asks of a buyer worked out live. The pick comes back as edits to `theme.json` and `checkout.config.ts` | [Open](https://youtouch.github.io/BetterArtifacts/examples/web-checkout/) |
 
-"Open" opens the example in the examples gallery on GitHub Pages; "artifact" is the same page published as a
-Claude artifact, which only its owner can open until it is shared.
+"JSON only" means the example's whole source is one `review.json` (plus pictures or models), built into a page by
+`tools/review.mjs`. The others are written as HTML templates. Every example's folder is in [`examples/`](examples).
 
-### See or share the examples
+### Open the examples another way
 
-**All the examples on one page:** https://youtouch.github.io/BetterArtifacts/ (live once GitHub Pages is on). Every
-page is one HTML file with everything inside it, so it works the same from that address, straight from disk, on any
-static host, as a Claude artifact or in a pod. No server, no install.
-
-- **Publish the gallery (one step):** on every push to `main`, `.github/workflows/pages.yml` builds the gallery and
-  keeps it on the `gh-pages` branch. To share it, open Settings > Pages, set Source to "Deploy from a branch",
-  Branch to `gh-pages` and folder `/ (root)`, and Save. The address above works a minute or two later.
-- **Without Pages, no tools needed:** download
-  [the gallery as a zip](https://github.com/Youtouch/BetterArtifacts/archive/refs/heads/gh-pages.zip), unzip it and
-  double-click `index.html`. Each example is `examples/<name>/index.html` and can be sent on by itself.
-- **Build it yourself:** with Node 18 or later, `node tools/site.mjs` writes the same gallery to `site/`. Open
-  `site/index.html`.
+- **Download, no tools needed:** [the gallery as a zip](https://github.com/Youtouch/BetterArtifacts/archive/refs/heads/gh-pages.zip).
+  Unzip it and double-click `index.html`. Each example is `examples/<name>/index.html` and can be sent on by itself.
+- **Build them yourself:** clone the repository and, with Node 18 or later, run `node tools/site.mjs`. The gallery
+  is written to `site/`; open `site/index.html`.
 
 ## What the developer gets
 
 - **Compare:** tabs (1–9, or swipe), single, side by side with "vs", wipe (one over the other with a draggable
   line), or grid. Hold Space or the Hold button to flash Today. Pinch or Ctrl+wheel to zoom into details.
-- **Tweak:** a control for every token, grouped; a dropper to take any color from the picture; "use Sound from Arcane"; "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant".
+- **Tweak:** a control for every token, grouped; a dropper to take any color from the picture; borrow one group from another option (for example "use Sound from Arcane"); "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant" when the page is published as a Claude artifact.
 - **Judge blind:** with `"blind": true` names and order stay hidden until the pick, for feel and sound.
 - **Move:** drag, scale, hide, reorder any named part of the screen; nudge buttons for touch.
 - **Know where it lives:** each part can say where it is in the game (a prefab, a node, a source file). The page
@@ -144,7 +147,7 @@ capture Today and each proposal, and write the developer's pick back into the as
 (`engines/unity`, `engines/unreal`).
 
 Then show it through one of the [pipelines](docs/PIPELINES.md). By default `dist/my-review/index.html` is
-opened as a file and Send copies the feedback and saves it as a file. Nothing is uploaded unless you choose claude.ai or a host.
+opened as a file and Send copies the feedback and saves it as a file. Nothing is uploaded unless you choose to publish it.
 
 ## What it costs an agent
 
@@ -157,11 +160,11 @@ Measured on this repository (a token is about 4 bytes of English or JSON):
 | Write a review | one `review.json`, 2 to 4 KB (`music-loop` 2.1 KB, `level-layout` 3.9 KB); `review.mjs new` writes the tokens, panels and captures from the export, so the agent adds the ideas | 300 to 1,000 tokens |
 | Sweep one value | `"sweep": "height 10 14 18"` in review.json replaces three option objects | 15 tokens |
 | Build and check | `tools/review.mjs` prints one line, or the errors to fix | 40 tokens |
-| Read the feedback | the `digest`: 0.4 to 0.6 KB with a pick, notes and tweaks (APPLY names each asset once, 30% shorter than before). The whole feedback document is 1.5 to 1.8 KB (was 2.3 to 2.8 KB: the page's session now lives apart) | 100 to 150 tokens |
+| Read the feedback | the `digest`: 0.4 to 0.6 KB with a pick, notes and tweaks (APPLY names each asset once). The whole feedback document is 1.5 to 1.8 KB | 100 to 150 tokens |
 | Apply it | hand the digest or JSON to the engine bridge; it answers `applied` and `skipped` | 100 tokens |
 
-The page itself (about 190 KB with the kit inside) is never read by the agent: `review.mjs` writes it, and
-`publish_files` sends it from disk.
+The page itself (about 190 to 300 KB with the kit inside) is never read by the agent: `review.mjs` writes it and
+the agent hands over the file.
 
 ## For agents
 
@@ -199,3 +202,15 @@ engines/              Unity (C# editor script) and Unreal (editor Python) bridge
 skills/               agent skills
 test/                 jsdom tests: npm test (needs jsdom: npm install); test/py: the Unreal bridge against a stand-in
 ```
+
+The tests run on every pull request (`.github/workflows/test.yml`). The examples gallery is rebuilt on every push to
+`main` by `.github/workflows/pages.yml` and published from the `gh-pages` branch.
+
+## Contributing
+
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem,
+see [SECURITY.md](SECURITY.md).
+
+## License
+
+Apache 2.0, see [LICENSE](LICENSE).

@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statS
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check } from './check.mjs';
+import { parseFormat } from './format.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -139,7 +140,7 @@ export function starter(id, tokens = {}, captures = []) {
   if (plain.length) panels.push({ text: plain.slice(0, 6).map((t) => `${t} {${t}}`).join(' · '), title: 'Values', size: 13 });
   const opt = (o, label) => ({ id: o, label, summary: '', tokens: captures.includes(o) && o !== 'today' ? { shot: `captures/${o}.png` } : {} });
   return {
-    review: id, round: 1, title: '', question: '', search: '', view: 'grid', columns: 3,
+    format: 'betterartifacts.review/1.0', review: id, round: 1, title: '', question: '', search: '', view: 'grid', columns: 3,
     ...(blocks('particles').length + blocks('motion').length + blocks('music').length ? { loop: blocks('music').length ? 'auto' : 4 } : {}),
     tokens, panels,
     options: [{ id: 'today', label: 'Today', summary: '' }, opt('a', 'A'), opt('b', 'B'), opt('c', 'C')],
@@ -482,7 +483,7 @@ export function mergeFeedback(list) {
   const apply = pick ? rs.find((r) => r.doc.pick === pick && r.doc.apply?.option === pick)?.doc.apply : null;
   const agree = [...spots].filter(([, s]) => s.size > 1).map(([k, s]) => { const [option, part] = k.split('|'); return { option, part, by: [...s] }; });
   const doc = {
-    kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
+    format: 'betterartifacts.feedback/1.0', kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
     status: 'merged', updatedAt: docs.map((d) => d.sentAt || d.updatedAt || '').sort().pop() || new Date().toISOString(),
     reviewers: names, pick, votes, overall, options,
     ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),
@@ -568,7 +569,7 @@ export function nextRound(spec, fb, applied = false) {
     todo.unshift(`option ${picked.id} now equals Today: give it a new idea, or remove it`);
   }
   next.changes = changes;
-  const reply = { review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
+  const reply = { format: 'betterartifacts.reply/1.0', review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) reply.replies[`${id}#${m.n}`] = '';
     if (f.note) reply.replies[`${id}#note`] = '';
@@ -837,6 +838,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   let spec;
   try { spec = expandSweep(JSON.parse(readFileSync(src, 'utf8'))); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   if (spec.sweepError) { console.log('error: ' + spec.sweepError); process.exit(1); }
+  if (spec.format != null) {
+    const f = parseFormat(spec.format);
+    if (!f || f.kind !== 'review' || f.major !== 1) { console.log(`error: format "${spec.format}": this kit builds betterartifacts.review/1.x (spec/README.md)`); process.exit(1); }
+  }
   const prevFile = spec.round > 1 && histFile(src, spec.round - 1);
   if (prevFile && existsSync(prevFile)) try { spec = withHistory(spec, expandSweep(readJson(prevFile))); } catch (e) { console.log(`warn: ${prevFile}: ${e.message}`); }
   try { spec = withModels(spec, src); } catch (e) { console.log('error: ' + e.message); process.exit(1); }

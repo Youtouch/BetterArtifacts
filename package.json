@@ -9,7 +9,8 @@
     "check": "node tools/check.mjs",
     "build": "node tools/build.mjs",
     "review": "node tools/review.mjs",
-    "serve": "node tools/serve.mjs"
+    "serve": "node tools/serve.mjs",
+    "validate": "node tools/format.mjs validate"
   },
   "devDependencies": {
     "jsdom": "^26.1.0"

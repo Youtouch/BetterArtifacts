@@ -24,6 +24,10 @@ agent: builds the page from a JSON config + templates  ─►  you: compare, twe
                                                         ◄─  agent: reads the digest, applies it, replies
 ```
 
+**An open format.** What goes back and forth is the [Review Format 1.0](spec/README.md): three small JSON documents
+(`review.json`, the feedback, the reply) with [JSON Schemas](schemas/) and a version field, so any agent, engine
+plugin or tracker can read and write them without this kit. `node tools/format.mjs validate <file>` checks one.
+
 ## Get started
 
 **Agent in a game project?** Start with [docs/QUICKSTART-UNITY.md](docs/QUICKSTART-UNITY.md) or
@@ -176,7 +180,7 @@ Skills, in the Agent Skills format, usable by any agent that reads `SKILL.md` fi
 - [`skills/game-review-feedback`](skills/game-review-feedback/SKILL.md): read the feedback, decide, apply, reply.
   Reference: [Unity mapping](skills/game-review-feedback/references/unity.md).
 
-Feedback format: [docs/FEEDBACK.md](docs/FEEDBACK.md).
+Feedback format: [docs/FEEDBACK.md](docs/FEEDBACK.md). The format itself, versioned, for anyone writing a tool: [spec/](spec/README.md).
 
 **Optional MCP server.** `tools/mcp.mjs` gives an agent five read-only tools over the feedback on disk:
 `list_feedback`, `read_feedback`, `merge_feedback`, `feedback_issues` and `review_format`. It is a separate process
@@ -198,6 +202,8 @@ examples/             complete review pages
 tools/check.mjs       validator     tools/build.mjs   builder     tools/review.mjs   page from one JSON file
 tools/site.mjs        every example plus a gallery page, as plain files (site/)
 tools/mcp.mjs         optional MCP server: reads feedback files for an agent (stdio, no dependencies)
+tools/format.mjs      Review Format: validate files against the schemas, migrate older files
+spec/                 Review Format 1.0 specification (CC BY 4.0)     schemas/   its JSON Schemas
 engines/              Unity (C# editor script) and Unreal (editor Python) bridges
 skills/               agent skills
 test/                 jsdom tests: npm test (needs jsdom: npm install); test/py: the Unreal bridge against a stand-in
@@ -213,4 +219,4 @@ see [SECURITY.md](SECURITY.md).
 
 ## License
 
-Apache 2.0, see [LICENSE](LICENSE).
+Apache 2.0, see [LICENSE](LICENSE). The specification text in `spec/` is CC BY 4.0, see [spec/LICENSE.md](spec/LICENSE.md).

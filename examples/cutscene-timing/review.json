@@ -1,4 +1,5 @@
 {
+  "format": "betterartifacts.review/1.0",
   "review": "cutscene-timing",
   "title": "Boss intro timing",
   "question": "How long should the boss intro hold each shot? Scrub, drag a shot's length, or mark where it drags.",

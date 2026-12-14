@@ -89,7 +89,7 @@ export function check(html) {
       if (t.font != null && !/^[\w\s,"'-]{1,120}$/.test(t.font)) errors.push('theme.font: font names only, like "Inter, sans-serif"');
     }
   }
-  if (cfg.view != null && !['single', 'side', 'wipe', 'grid'].includes(cfg.view)) errors.push('view must be single, side, wipe or grid');
+  if (cfg.view != null && !['single', 'side', 'wipe', 'overlay', 'grid'].includes(cfg.view)) errors.push('view must be single, side, wipe, overlay or grid');
   if (cfg.loop != null && cfg.loop !== 'auto' && !(typeof cfg.loop === 'number' && cfg.loop > 0)) errors.push('loop must be a length in seconds, like 2.4, or "auto" (the longest sequence, map walk or music loop)');
   if (cfg.moments != null) {
     if (!Array.isArray(cfg.moments)) errors.push('moments must be a list of { "t": seconds, "label": "Contact" }');

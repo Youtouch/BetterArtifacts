@@ -1,0 +1,13 @@
+# Review Format changes
+
+## 1.0 (2026-12-14)
+
+The first versioned release. It describes the documents BetterArtifacts already wrote, so every file from
+before this date is a 1.0 document as it is.
+
+- Added the `format` field to all three documents (`betterartifacts.<document>/1.0`). Files without it are 1.0.
+- Added JSON Schemas (2020-12) for `review.json`, the feedback document and the reply file, published under
+  `https://youtouch.github.io/BetterArtifacts/schemas/1.0/`.
+- Added the compatibility rules: readers ignore unknown fields, read any 1.x, and refuse another major.
+- Added `tools/format.mjs validate` and `migrate`.
+- `overlay` is a `view` value (the kit had it; `check.mjs` had refused it).

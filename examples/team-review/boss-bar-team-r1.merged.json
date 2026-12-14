@@ -1,4 +1,5 @@
 {
+ "format": "betterartifacts.feedback/1.0",
  "kit": "betterartifacts/review.mjs merge",
  "review": "boss-bar-team",
  "round": 1,

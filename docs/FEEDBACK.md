@@ -1,5 +1,7 @@
 # Feedback format
 
+The versioned definition is [spec/feedback.md](../spec/feedback.md) and [spec/reply.md](../spec/reply.md); this page shows it in use.
+
 What a review page sends back. Two forms carry the same content:
 
 - **The digest**: a few lines of plain text, made for an agent's context. The developer can copy it from the
@@ -83,7 +85,8 @@ How to read it:
 
 ```json
 {
-  "kit": "betterartifacts/review-kit@0.8.0",
+  "format": "betterartifacts.feedback/1.0",   // the Review Format version (spec/feedback.md)
+  "kit": "betterartifacts/review-kit@0.24.0",
   "review": "combat-hud", "round": 1, "title": "...", "question": "...",
   "status": "sent",                       // draft | sent | sent-then-edited
   "updatedAt": "2026-12-13T01:12:08Z", "sentAt": "...",
@@ -117,7 +120,7 @@ only when the token said where it lives.
 Write `agent/<review>` (claude-artifacts `db_write`). The page shows it live:
 
 ```json
-{ "round": 1,
+{ "format": "betterartifacts.reply/1.0", "round": 1,
   "message": "One or two sentences: what you took and what round 2 will change.",
   "replies": { "c#3": "Answer to mark 3 on option c", "<mark id>": "also accepted" },
   "notes": { "b": "A note shown at the top of option b's feedback" } }

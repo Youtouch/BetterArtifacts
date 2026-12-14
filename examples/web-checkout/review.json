@@ -1,4 +1,5 @@
 {
+  "format": "betterartifacts.review/1.0",
   "review": "web-checkout",
   "title": "Checkout form",
   "question": "Which checkout should the web shop ship? Change any value; your pick comes back as edits to theme.json and checkout.config.ts.",

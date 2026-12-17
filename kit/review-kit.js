@@ -1574,8 +1574,8 @@ function renderStages() {
     const under = S.view === 'wipe' || S.view === 'overlay' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
     const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
     f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
-      + `${canHold ? `<button class="rk-hold" data-hold="${esc(id)}" title="Hold to see ${esc(base.label)} in its place (or hold Space)">${ico('hold')}<span>Hold for ${esc(base.label)}</span></button>` : ''}`
-      + `${o.was && !S.flash && (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for round ${prevRound()}</span></button>` : ''}</header><div class="rk-vp"></div>`;
+      + `${canHold ? `<button class="rk-hold" data-hold="${esc(id)}" title="Hold to see ${esc(base.label)} in its place (or hold Space)">${ico('hold')}<span>Hold for </span><i class="rk-hn">${esc(base.label)}</i></button>` : ''}`
+      + `${o.was && !S.flash && (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for </span><i class="rk-hn">round ${prevRound()}</i></button>` : ''}</header><div class="rk-vp"></div>`;
     const vp = $('.rk-vp', f);
     if (under) {
       const bottom = buildStage(under, false);
@@ -4264,6 +4264,7 @@ ${SUMMARY_CSS}
 .rk-hold{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;border:1px solid var(--rk-line);background:var(--rk-soft);cursor:pointer;font-size:12px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 .rk-hold:active,.rk-hold.rk-holding{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
 .rk-hold .rk-i{width:15px;height:15px}
+.rk-hold .rk-hn{font-style:normal;max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rk-wipe{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;z-index:20;cursor:ew-resize;touch-action:none;display:grid;place-items:center}
 .rk-wipe::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #0006}
 .rk-wipe i{position:relative;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0007}

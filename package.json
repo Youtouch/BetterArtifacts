@@ -67,6 +67,7 @@
     "conformance": "node conformance/run.mjs"
   },
   "devDependencies": {
-    "jsdom": "^26.1.0"
+    "jsdom": "^26.1.0",
+    "puppeteer-core": "^26.2.0"
   }
 }

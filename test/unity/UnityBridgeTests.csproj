@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the Unity bridge with a stand-in for the Unity API and runs its tests (dotnet run, project test/unity) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <!-- Unity 2021.3 to 6 compile C# 9: anything newer in the bridge fails here first -->
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>BridgeTests</RootNamespace>
+    <StartupObject>BridgeTests</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../engines/unity/Editor/ReviewKitBridge.cs" />
+    <Compile Include="FakeUnity.cs" />
+    <Compile Include="BridgeTests.cs" />
+  </ItemGroup>
+</Project>

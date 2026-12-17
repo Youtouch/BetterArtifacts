@@ -2389,3 +2389,29 @@ test('share by link: the address carries your versions, changes, focus, view and
   assert.ok(!('nope' in made.tokens), 'names the page does not define are dropped');
   assert.deepEqual([...a.errs, ...b.errs, ...c.errs], []);
 });
+
+test('hold to see your version before your changes: Shift + Space, or the button in Tweak', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const st = w.ReviewKit.state;
+  key(w, '2');
+  d.querySelector('[data-panel="tweak"]')?.click();
+  assert.equal(d.querySelector('[data-holdown]'), null, 'nothing to hold before you change anything');
+  const o = st.opts.find((x) => x.id === st.cur), k = Object.keys(o.tokens).find((t) => /^#[0-9a-f]{6}$/i.test(String(o.tokens[t])));
+  const inp = d.querySelector(`.rk-pbody [data-k="${k}"]:not([type=color])`) || d.querySelector(`.rk-pbody [data-k="${k}"]`);
+  inp.value = '#123456'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); inp.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(String(o.tokens[k]).toLowerCase(), '#123456');
+  const btn = d.querySelector('[data-holdown]');
+  assert.ok(btn, 'once changed, Tweak offers the hold');
+  const frame = () => d.querySelector(`.rk-frame[data-opt="${o.id}"]`);
+  btn.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true }));
+  assert.equal(st.ownHold, o.id);
+  assert.match(frame().querySelector('.rk-fhead').textContent, /before your changes/);
+  w.dispatchEvent(new w.MouseEvent('pointerup', { bubbles: true }));
+  assert.equal(st.ownHold, null, 'letting go shows your changes again');
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ', shiftKey: true, bubbles: true }));
+  assert.equal(st.ownHold, o.id, 'Shift + Space holds too');
+  w.dispatchEvent(new w.KeyboardEvent('keyup', { key: ' ', bubbles: true }));
+  assert.equal(st.ownHold, null);
+  assert.equal(String(o.tokens[k]).toLowerCase(), '#123456', 'your change is still there');
+  assert.deepEqual(errs, []);
+});

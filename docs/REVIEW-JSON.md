@@ -33,14 +33,14 @@ answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (se
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.
 - `start=Left|center` names a choice. Give every token a `?tooltip`.
 - `~path` comes back with the pick: Unity `Assets/X.asset#field.sub`, Unreal `/Game/Dir/Asset.Field.Sub`.
-- A block name expands to a whole set (`fire-rate`, `fire-color`…): `particles` `motion` `sfx` `music` `dialogue`.
+- A block name expands to a whole set (`fire-rate`…): `particles` `motion` `sfx` `music` `dialogue` `sprite`.
 
 **Options:** Today first, then `a` `b` `c`. Each inherits Today's values (or `"extends": "a"`); write only what
 differs. `summary` is one line: the idea and why.
 
 **Panels** (all take `title` `part` `span` `rows` `bg` `show`):
 `image`/`video` `"{shot}"` (+ `rate` for a video) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
-`music` `"theme"` · `table` `"name"` · `sequence` `"name"` · `dialogue` `"box"` + `script` · `map` `"{layout}"` + `speed` `near` ·
+`music` `"theme"` · `table` `"name"` · `sequence` `"name"` · `dialogue` `"box"` + `script` · `sprite` `"slime"` + `frame` · `map` `"{layout}"` + `speed` `near` ·
 `swatches` `["accent"]` · `text` `"{expr}"` · `html`.
 `table` `sequence` `map` `dialogue` read `"data": {"name": {...}}`: see `examples/`.
 `{expr}`: token names, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed`.

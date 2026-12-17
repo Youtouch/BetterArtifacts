@@ -1,0 +1,70 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "slime-hop",
+  "title": "Slime hop animation",
+  "question": "Which hop should the slime use? Watch the four side by side, click a frame in the strip under any of them to stop on it, and mark what feels floaty or stiff.",
+  "search": "A sprite animation review: an eight-frame pixel-art slime hop from a sprite sheet, played at different frame rates, with frames held for anticipation and landing, and a squashier redrawn sheet, all on one clock.",
+  "view": "grid",
+  "loop": "auto",
+  "stage": {
+    "width": 1280,
+    "height": 720
+  },
+  "columns": 2,
+  "tokens": {
+    "slime": "sprite @Slime ~Assets/Enemies/Slime/Hop.anim#clip"
+  },
+  "panels": [
+    {
+      "sprite": "slime",
+      "frame": "48x48",
+      "count": 8,
+      "title": "The hop",
+      "span": 2,
+      "rows": 2,
+      "part": "hop"
+    },
+    {
+      "text": "{slime-fps} frames a second, drawn {slime-scale} times bigger",
+      "title": "Timing",
+      "size": 14,
+      "span": 2
+    }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The hop in the game today: the eight frames once each, at 12 frames a second.",
+      "tokens": {
+        "slime-sheet": "sprites/slime.png",
+        "slime-fps": 12
+      }
+    },
+    {
+      "id": "a",
+      "label": "Faster",
+      "summary": "The same frames at 16 frames a second: snappier, but the jump is over before it reads.",
+      "tokens": {
+        "slime-fps": 16
+      }
+    },
+    {
+      "id": "b",
+      "label": "Held squash",
+      "summary": "Holds the squash before the jump and after the landing, so the hop has a wind-up and a settle.",
+      "tokens": {
+        "slime-order": "0 0 1 1 1 2 3 4 5 6 6 7"
+      }
+    },
+    {
+      "id": "c",
+      "label": "Juicy",
+      "summary": "The held timing on a redrawn sheet that squashes and stretches more and jumps higher.",
+      "extends": "b",
+      "tokens": {
+        "slime-sheet": "sprites/slime-juicy.png"
+      }
+    }
+  ]
+}

@@ -198,6 +198,15 @@ export function check(html) {
       }
       continue;
     }
+    if (name === 'sprite' && use && uses[use] === 'sprite') {
+      const count = +((tag.match(/data-count=["']([^"']+)["']/) || [])[1] || 0);
+      for (const o of opts.length ? opts : [{ id: 'page', tokens: {} }]) {
+        const oe = { ...env, ...(o.tokens || {}) }, sheet = oe[`${use}-sheet`], order = String(oe[`${use}-order`] ?? '').split(/[\s,_]+/).filter(Boolean);
+        if (!sheet) { errors.push(`data-block="sprite": option "${o.id}" has no ${use}-sheet (the sprite sheet picture)`); break; }
+        const bad = order.filter((x) => !/^\d+$/.test(x) || (count && +x >= count));
+        if (bad.length) warns.push(`option "${o.id}": ${use}-order has ${bad.map((x) => `"${x}"`).join(', ')}, not ${count ? `a frame from 0 to ${count - 1}` : 'a frame number'}`);
+      }
+    }
     if (name === 'model' && use && uses[use] === 'model') {
       const models = cfg.data?.models || {};
       if (!Object.keys(models).length) errors.push('data-block="model" needs config "data.models": { "name": "OBJ text" } (review.mjs reads the .obj files named there)');
@@ -208,7 +217,7 @@ export function check(html) {
     else if (!use) errors.push(`data-block="${name}" needs data-use naming its tokens, like data-use="spark" with "spark": "${name === 'curve' ? 'motion' : name}" in tokens`);
     else if (!uses[use]) errors.push(`data-use="${use}": add "${use}": "${name === 'curve' ? 'motion' : name}" to tokens`);
     else if (name === 'curve' ? uses[use] !== 'motion' : uses[use] !== name) errors.push(`data-use="${use}" is a ${uses[use]} set, not ${name === 'curve' ? 'motion' : name}`);
-    if (['particles', 'motion', 'curve', 'music', 'model'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);
+    if (['particles', 'motion', 'curve', 'music', 'model', 'sprite'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);
   }
   for (const e of exprs) for (const part of e.includes('{') ? [...e.matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]) : [e]) {
     const v = evalExpr(part, env);

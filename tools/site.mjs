@@ -32,6 +32,7 @@ const TRY = {
   'sprite-palette': ['Readability checks', 'Press C for the readability checks: value, blur and color-blindness views show whether the hero still stands out from the world.'],
   'cutscene-timing': ['A timeline', 'A level intro shot in a real open-source platformer: each shot on one timeline, with crossfades and how long each subtitle stays up. Press Play to watch the cut, or drag along the timeline.'],
   'level-layout': ['Tile maps and a route', 'Four cave layouts with the shortest route drawn and the enemies, keys and secrets counted. Press Play to send a walker along the route.'],
+  'slime-hop': ['Sprite animation', 'A slime hopping four ways at once. Click a frame on the strip under any of them to stop every hop on that moment, and turn on Onion skin in Tweak to see the frame before.'],
   'npc-dialogue': ['Dialogue and translations', 'A short scene typed into four dialogue boxes. Press EN, FR, DE or JA on any box to switch them all: a language with a red line under it has lines too long for that box, and the strip under each box flags them line by line.'],
   'music-loop': ['Music made in the page', 'A four-bar loop played by the page itself. Press 1 to 4 to hear each mood, then change the key, chords, tempo or layers.'],
   'jump-feel-round2': ['What changed since last round', 'A sample second round: the tabs mark what changed, each setting shows last round\'s value, and holding a button shows last round\'s jump in place.'],

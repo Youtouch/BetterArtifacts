@@ -892,6 +892,34 @@ test('dialogue: lines typed into the box on the clock, with lines too long for t
   assert.match(w.ReviewKit.feedback().digest, /^APPLY b: Assets\/UI\/DialogueBox\.prefab#box\.cps=40; #box\.hold=1\.2; #box\.page=true$/m);
 });
 
+test('sprite: a sprite sheet played frame by frame on the clock, with held frames and the loop length against Today', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('slime-hop'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const bad = { ...spec('slime-hop') };
+  bad.options = bad.options.map((o) => (o.id === 'b' ? { ...o, tokens: { 'slime-order': '0 1 9 x' } } : o));
+  assert.ok(check(specToHtml(bad, 'review-kit.js')).warns.some((w) => /option "b": slime-order has "9", "x", not a frame from 0 to 7/.test(w)));
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.equal(info('today'), '8 frames, 0.67 s a loop at 12 fps · the sheet has 8');
+  assert.equal(info('a'), '8 frames, 0.50 s a loop at 16 fps (−0.17 s against Today) · the sheet has 8');
+  assert.equal(info('b'), '12 frames, 1.00 s a loop at 12 fps (+0.33 s against Today) · 3 held · the sheet has 8');
+  // the strip: one cell for each run of a frame, a held frame marked with how long it holds
+  const cells = [...frame('b').querySelectorAll('.rk-spr-cell')];
+  assert.deepEqual(cells.map((c) => c.textContent), ['0×2', '1×3', '2', '3', '4', '5', '6×2', '7']);
+  assert.match(cells[1].title, /^Frame 1, held 3 frames \(0\.25 s\)$/);
+  // a click on a cell stops the clock on that frame
+  cells[5].click();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.ok(cells[5].classList.contains('rk-on'), 'frame 5 shows');
+  w.ReviewKit.state.pick = 'c';
+  // the sheet is a picture, which stays out of the values to write back, like every image token
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/Enemies\/Slime\/Hop\.anim#clip\.order=0 0 1 1 1 2 3 4 5 6 6 7$/m);
+});
+
 test('music: the loop plays from its tokens in step with the clock, on the option in focus only', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const html = specToHtml({ ...spec('music-loop'), blind: false }, 'review-kit.js');
   assert.deepEqual(check(html).errors, []);

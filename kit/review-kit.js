@@ -124,6 +124,12 @@ const BLOCK_TOKENS = {
     portrait: 'none|left|right =left ?Where the speaker\'s picture goes', name: 'bool =true :Speaker name ?Show who speaks above the line',
     bg: 'color =#141821 :Box color', color: 'color =#f4f1ea :Text color', opacity: '0..1/0.05 =0.92 :Box opacity', radius: 'px 0..40 =10 :Corners',
   },
+  sprite: {
+    sheet: 'image :Sprite sheet ?The picture holding every frame, side by side', fps: '1..60/1 =12 :Frame rate ?Frames shown a second',
+    order: 'text = :Frame order ?Frame numbers in play order, starting at 0. Repeat a number to hold that frame, like 0 1 1 1 2. Empty plays every frame once',
+    scale: '1..12/1 =4 :Size ?Screen pixels for each sprite pixel', onion: '0..1/0.05 =0 :Onion skin ?Shows the frame before, faded, to judge the spacing',
+    pixel: 'bool =true :Sharp pixels ?Off smooths the pixels when scaled', flip: 'bool =false :Face left', ground: 'bool =true :Ground line', bg: 'color =#20242c :Background',
+  },
   music: {
     tempo: 'bpm 50..200 =100 :Tempo ?Beats per minute', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A ?The note the music is built on', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor ?The set of notes the melody uses, which sets the mood',
     chords: 'i-VI-III-VII|i-iv-v-i|i-iv-VI-v|i-i-iv-iv|I-V-vi-IV|I-IV-V-IV|I-vi-IV-V =i-VI-III-VII ?The four chords of the loop, one per bar', seed: '1..64 =7 :Melody ?Picks a different tune with the same settings',
@@ -203,7 +209,7 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
-  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'text', 'swatches', 'html'];
+  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -225,6 +231,7 @@ function panelsHtml(c) {
     else if (kind === 'music') body = `<div class="rk-p-fill" data-block="music" data-use="${pAttr(p.music)}"></div>`;
     else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
     else if (kind === 'dialogue') body = `<div class="rk-p-fill" data-block="dialogue" data-use="${pAttr(p.dialogue)}" data-script="${pAttr(p.script || p.dialogue)}"${p.lang ? ` data-lang="${pAttr(p.lang)}"` : ''}${p.scene ? ` data-scene="${pAttr(p.scene)}"` : ''}></div>`;
+    else if (kind === 'sprite') body = `<div class="rk-p-fill" data-block="sprite" data-use="${pAttr(p.sprite)}" data-frame="${pAttr(p.frame || '32x32')}"${p.count != null ? ` data-count="${pAttr(p.count)}"` : ''}></div>`;
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
     else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(c.tokens?.[k]?.label || hum(k))}</b></div>`).join('')}</div>`;
     else body = String(p.html || '');
@@ -762,6 +769,77 @@ const BLOCKS = {
     build();
     raf = requestAnimationFrame(frame);
     return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); dlgLive.delete(relang); delete autoLen[ctx.option]; } };
+  },
+  // Sprite: a frame-by-frame animation from a sprite sheet, played on the shared clock at the option's frame rate and
+  // frame order (a repeated number holds that frame), with a strip of the frames in play order (each with its picture;
+  // click one to jump to it) and the loop's length against the baseline. Onion skin shows the frame before, faded.
+  sprite(el, tokens, ctx) {
+    let t = tokens, raf = 0, img = null, src = '', seq = [], key = '', g = null;
+    const T = (k) => blockTok(el, t)(k);
+    el.innerHTML = '<div class="rk-spr"><canvas></canvas><div class="rk-spr-strip"></div><div class="rk-seq-info"></div></div>';
+    const cv = $('canvas', el), strip = $('.rk-spr-strip', el), info = $('.rk-seq-info', el);
+    try { g = cv.getContext('2d'); } catch { g = null; }
+    const [fw, fh] = String(el.dataset.frame || '32x32').split(/[x×,]/).map((n) => Math.max(1, +n || 32));
+    const per = () => (img?.naturalWidth ? Math.max(1, Math.floor(img.naturalWidth / fw)) : 1);
+    const frames = () => +el.dataset.count || (img?.naturalWidth ? per() * Math.max(1, Math.floor(img.naturalHeight / fh)) : 0);
+    const orderOf = (tk, n) => {
+      const list = String(tk[`${el.dataset.use}-order`] ?? '').split(/[\s,_]+/).filter(Boolean).map(Number).filter((x) => Number.isInteger(x) && x >= 0);
+      return list.length ? list : Array.from({ length: Math.max(1, n) }, (_, i) => i);
+    };
+    const fpsOf = (tk) => Math.max(1, +tk[`${el.dataset.use}-fps`] || 12);
+    const build = () => {
+      const s = fillText(String(T('sheet') ?? ''), t);
+      if (s !== src) { src = s; img = null; if (s) { const im = new Image(); im.onload = () => { if (src === s) { img = im; key = ''; build(); } }; im.src = s; } }
+      const n = frames(), fps = fpsOf(t);
+      seq = orderOf(t, n);
+      const bt = ctx.option === ctx.baseline().id ? null : ctx.baseline().tokens, base = bt ? orderOf(bt, n).length / fpsOf(bt) : null;
+      const len = seq.length / fps;
+      autoLen[ctx.option] = len;
+      const k = JSON.stringify([seq, fps, n, src, !!img]);
+      if (k === key) return;
+      key = k;
+      // the strip: one cell for each run of a frame in play order, as wide as the run; a held frame shows ×n
+      const runs = [], th = 28 / fh, pr = per();
+      for (const f of seq) { const r = runs[runs.length - 1]; if (r && r.f === f) r.n++; else runs.push({ f, n: 1 }); }
+      let at = 0;
+      strip.innerHTML = runs.map((r) => {
+        const pic = img ? ` style="background-image:url(&quot;${esc(src.replace(/["\\]/g, ''))}&quot;);background-size:${img.naturalWidth * th}px ${img.naturalHeight * th}px;background-position:-${(r.f % pr) * fw * th}px -${Math.floor(r.f / pr) * fh * th}px"` : '';
+        const c = `<button type="button" class="rk-spr-cell${n && r.f >= n ? ' rk-spr-bad' : ''}" data-control="seek" data-at="${at}" data-run="${r.n}" style="flex:${r.n} 1 0" title="${esc(`Frame ${r.f}${r.n > 1 ? `, held ${r.n} frames (${(r.n / fps).toFixed(2)} s)` : ''}${n && r.f >= n ? `: the sheet has only ${n} frames` : ''}`)}"><i${pic}></i>${r.f}${r.n > 1 ? `<small>×${r.n}</small>` : ''}</button>`;
+        at += r.n;
+        return c;
+      }).join('');
+      $$('.rk-spr-cell', strip).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); ctx.focus?.(); ctx.pause?.(); ctx.seek?.((+b.dataset.at + 0.001) / fps); }));
+      const d = base == null ? 0 : len - base, held = runs.filter((r) => r.n > 1).length, bad = runs.filter((r) => n && r.f >= n).length;
+      info.textContent = `${seq.length} frames, ${len.toFixed(2)} s a loop at ${fps} fps${base != null && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''}${held ? ` · ${held} held` : ''}${n ? ` · the sheet has ${n}` : ''}${bad ? ` · ${bad} not in the sheet` : ''}`;
+    };
+    const draw = (f, x, y, dw, dh, flip) => {
+      const pr = per();
+      g.save();
+      if (flip) { g.translate(x * 2 + dw, 0); g.scale(-1, 1); }
+      g.drawImage(img, (f % pr) * fw, Math.floor(f / pr) * fh, fw, fh, x, y, dw, dh);
+      g.restore();
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const fps = fpsOf(t), L = Math.max(1, seq.length), i = Math.floor(ctx.time() * fps + 1e-6) % L, f = seq[i] ?? 0;
+      strip.querySelectorAll('.rk-spr-cell').forEach((b) => { const a = +b.dataset.at; b.classList.toggle('rk-on', i >= a && i < a + +b.dataset.run); });
+      if (!g) return;
+      const w = cv.clientWidth || 300, h = cv.clientHeight || 200;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      g.fillStyle = T('bg') || '#20242c';
+      g.fillRect(0, 0, w, h);
+      const sc = Math.max(0.25, Math.min(+T('scale') || 4, (h - 8) / fh, (w - 8) / fw)), dw = Math.round(fw * sc), dh = Math.round(fh * sc), x = Math.round((w - dw) / 2), y = Math.round((h - dh) / 2);
+      if (T('ground') !== false) { g.fillStyle = '#ffffff30'; g.fillRect(0, Math.round(y + dh - sc), w, Math.max(1, Math.round(sc / 2))); }
+      if (img) {
+        g.imageSmoothingEnabled = T('pixel') === false;
+        const on = +T('onion') || 0, prev = seq[(i - 1 + L) % L];
+        if (on > 0 && prev !== f) { g.globalAlpha = on * 0.6; draw(prev, x, y, dw, dh, T('flip')); g.globalAlpha = 1; }
+        draw(f, x, y, dw, dh, T('flip'));
+      }
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
   },
   // Map: a level layout from rows of characters, with the shortest route from S to E, what lies near it, and a walker
   // that takes the route at the panel's speed (tiles per second) on the shared clock.
@@ -1842,6 +1920,7 @@ function buildStage(o, measuring) {
           get coarse() { return coarse(); },
           baseline: () => baseline(), // the option every other one is compared with: { id, label, tokens }
           seek: (t) => seek(t), // move the shared clock
+          pause: () => { if (S.playing) { setPlaying(false); renderTop(); } }, // stop the shared clock where it is
           screen: () => S.screen,
         };
         const inst = fn(m, { ...o.tokens }, ctx) || {};
@@ -4234,6 +4313,14 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-dlg-langs .rk-dlg-over{box-shadow:inset 0 -2px 0 #eb5757}
 .rk-dlg-langs button:focus-visible{outline:2px solid var(--rk-acc)}
 @keyframes rk-blink{50%{opacity:0}}
+.rk-spr{display:flex;flex-direction:column;height:100%;min-height:160px}
+.rk-spr canvas{flex:1;min-height:0;width:100%;display:block;image-rendering:pixelated}
+.rk-spr-strip{display:flex;gap:2px;height:40px;padding:4px;background:#0b0d12}
+.rk-spr-cell{all:unset;box-sizing:border-box;min-width:0;display:flex;align-items:center;gap:4px;padding:2px 4px;border-radius:5px;background:#ffffff14;font-size:11px;overflow:hidden;white-space:nowrap;cursor:pointer}
+.rk-spr-cell i{flex:none;width:28px;height:28px;image-rendering:pixelated;background-repeat:no-repeat}
+.rk-spr-cell small{opacity:.7}
+.rk-spr-cell.rk-on{background:#ffffff38;box-shadow:inset 0 0 0 1px #fff8}
+.rk-spr-bad{background:#e0505055}
 .rk-seq-info,.rk-map-info{padding:4px 10px;font-size:12px;opacity:.8;background:#0b0d12}
 .rk-map{position:absolute;inset:0;display:flex;flex-direction:column}
 .rk-map canvas{flex:1;min-height:0;width:100%}

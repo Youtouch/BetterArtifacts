@@ -5,7 +5,7 @@
 //     and after the tips card is closed,
 //   - a few real clicks and keys (options, views, the Feedback tab) raise no error,
 //   - one full review by hand on unity-hud: a tweak, a circle with a label, stars, a pick and a note end up in the
-//     feedback document,
+//     feedback document; and the same review on a phone by touch (Chrome and WebKit),
 //   - every example, served over http with the Content Security Policy that docs/TRUST.md gives, boots and takes a
 //     few keys with nothing blocked.
 // It saves a picture of each page at each size, and a report (report.json, report.md).
@@ -196,6 +196,88 @@ async function handReview() {
   return row;
 }
 
+// The same review on a phone, with the finger: taps for every control, a circle drawn by touch where the browser
+// can (Chrome; WebKit here has taps only, so its circle is drawn with the pointer). Firefox has no touch emulation.
+async function touchAt(page, sel, row) {
+  const el = await page.$(sel);
+  if (!el) throw new Error(`no ${sel} on the page`);
+  await el.evaluate((e) => e.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  await wait(80);
+  const b = await el.boundingBox();
+  if (!b || !b.width) throw new Error(`${sel} is not shown`);
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  const cover = await page.evaluate(([px, py, s]) => {
+    const e = document.querySelector(s), top = document.elementFromPoint(px, py);
+    if (!top || top === e || e.contains(top) || (top.contains(e) && top.tagName === 'LABEL')) return null;
+    return top.tagName.toLowerCase() + (typeof top.className === 'string' && top.className ? '.' + top.className.trim().split(/\s+/).join('.') : '');
+  }, [x, y, sel]);
+  if (cover) row.covered.push(`phone: ${sel} is under ${cover}`);
+  await page.touchscreen.tap(x, y);
+}
+async function phoneReview() {
+  const d = 'unity-hud';
+  if (!pages.includes(d) || browserName === 'firefox') return null;
+  const row = { page: d, size: 'phone', flow: 'hand review by touch', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  const { ctx, page, errors } = await open(pathToFileURL(join(site, 'examples', d, 'index.html')).href, SIZES[1]);
+  try {
+    await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
+    await wait(800);
+    const close = '.rk-coach:not([hidden]) .rk-primary';
+    for (let n = 0; n < 3 && await page.$(close); n++) { await touchAt(page, close, row); await wait(250); }
+    await touchAt(page, '.rk-tabs [data-opt="c"]', row);
+    await wait(250);
+    if (!(await visible(page, '.rk-pbody input.rk-hex[data-k="accent"]'))) await touchAt(page, '[data-panel="tweak"]', row);
+    await touchAt(page, '.rk-pbody input.rk-hex[data-k="accent"]', row);
+    await page.evaluate(() => document.querySelector('.rk-pbody input.rk-hex[data-k="accent"]').select());
+    await page.keyboard.type('#00ff88');
+    await page.keyboard.press('Enter');
+    await wait(150);
+    await touchAt(page, '[data-tool="circle"]', row);
+    const box = await (await page.$('.rk-frame[data-opt="c"] .rk-marks, .rk-marks')).boundingBox();
+    const x = box.x + box.width * 0.3, y = box.y + box.height * 0.3;
+    if (!isWebkit) {
+      const t = await page.touchscreen.touchStart(x, y);
+      for (let i = 1; i <= 8; i++) await t.move(x + i * 8, y + i * 5);
+      await t.end();
+    } else {
+      await page.mouse.move(x, y); await page.mouse.down();
+      await page.mouse.move(x + 64, y + 40, { steps: 8 }); await page.mouse.up();
+    }
+    await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
+    await page.focus('.rk-pop:not([hidden]) input');
+    await page.keyboard.type('too busy here');
+    await page.keyboard.press('Enter');
+    await wait(200);
+    await touchAt(page, '[data-panel="feedback"]', row);
+    await wait(250);
+    await touchAt(page, '[data-rate="c"][data-n="4"]', row);
+    await touchAt(page, 'label:has([data-pick="c"])', row);
+    await touchAt(page, 'textarea[data-note="c"]', row);
+    await page.focus('textarea[data-note="c"]');
+    await page.keyboard.type('Love the corners');
+    await wait(200);
+    const fb = await page.evaluate(() => window.ReviewKit.feedback());
+    const dg = await page.evaluate(() => window.ReviewKit.digest());
+    const want = [
+      [fb.pick === 'c', 'the pick is option c'],
+      [fb.options?.c?.marks?.length === 1, 'one mark on option c'],
+      [/too busy here/.test(dg), 'the mark label is in the digest'],
+      [/accent #[0-9a-f]{6}→#00ff88/i.test(dg), 'the accent tweak is in the digest'],
+      [/stars c=4\/5/.test(dg), 'the stars are in the digest'],
+      [/Love the corners/.test(dg), 'the note is in the digest'],
+    ];
+    for (const [ok, what] of want) if (!ok) row.errors.push('phone review: missing ' + what);
+    row.digest = dg;
+    await shot(page, `${d}-phone-hand-review`);
+  } catch (e) {
+    row.errors.push('phone review stopped: ' + String(e?.message || e).split('\n')[0]);
+    try { await shot(page, `${d}-phone-hand-review-stopped`); } catch {}
+  }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
 // the gallery page itself
 async function gallery(size) {
   const row = { page: 'gallery', size: size.name, errors: [], audit: [], auditAfterTips: [], covered: [] };
@@ -258,6 +340,8 @@ for (const d of pages) {
 server.close();
 const hand = await handReview();
 if (hand) { report.pages.push(hand); console.log(`${hand.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review`); for (const e of [...hand.errors, ...hand.covered]) console.log('     ' + e); }
+const thumb = await phoneReview();
+if (thumb) { report.pages.push(thumb); console.log(`${thumb.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review by touch`); for (const e of [...thumb.errors, ...thumb.covered]) console.log('     ' + e); }
 await browser.close();
 
 const bad = report.pages.filter((r) => r.errors.length);

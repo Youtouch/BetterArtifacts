@@ -137,6 +137,14 @@ const BLOCK_TOKENS = {
     hitstop: 'ms 0..300/5 =0 :Hit stop ?The picture freezes this long at the hit, before the shake', flash: '0..1/0.05 =0 ?A white flash at the hit',
     zoom: '% 0..20/0.5 =0 :Punch zoom ?Zooms in at the hit and eases back as it settles', at: 's 0..10/0.05 =0.5 :Hit at ?Seconds into the loop',
   },
+  transition: {
+    style: 'dip=Dip_to_color|fade=Cross-fade|wipe|iris=Circle|slide=Push =dip :Style ?How one scene gives way to the next',
+    out: 's 0..2/0.05 =0.35 :Cover ?Seconds to hide the old scene (for a cross-fade or push, the whole change)',
+    hold: 's 0..2/0.05 =0.1 :Hold ?Seconds the screen stays covered while the new scene loads (dip, wipe and circle)',
+    in: 's 0..2/0.05 =0.35 :Reveal ?Seconds to show the new scene', ease: 'linear|in=Speeds_up|out=Slows_down|inout=Both =inout :Easing',
+    color: 'color =#000000 :Cover color', dir: 'right|left|down|up =right :Direction ?Where a wipe or push travels',
+    soft: 'px 0..200 =0 :Soft edge ?Blurs the edge of a wipe or circle', at: 's 0..10/0.05 =0.5 :Starts at ?Seconds into the loop',
+  },
   label: {
     font: 'sans-serif|serif|monospace|system-ui =sans-serif :Font', size: 'px 8..72 =22 :Text size', weight: '300..900/100 =600 :Weight',
     color: 'color =#ffffff :Text color', outline: 'px 0..6/0.5 =0 ?A dark edge around each letter', 'outline-color': 'color =#000000 :Outline color',
@@ -228,7 +236,7 @@ const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
   // a shake panel takes "image" for the picture it shakes, so it is looked for first
-  const kinds = ['shake', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
+  const kinds = ['shake', 'transition', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -251,6 +259,7 @@ function panelsHtml(c) {
     else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
     else if (kind === 'dialogue') body = `<div class="rk-p-fill" data-block="dialogue" data-use="${pAttr(p.dialogue)}" data-script="${pAttr(p.script || p.dialogue)}"${p.lang ? ` data-lang="${pAttr(p.lang)}"` : ''}${p.scene ? ` data-scene="${pAttr(p.scene)}"` : ''}></div>`;
     else if (kind === 'sprite') body = `<div class="rk-p-fill" data-block="sprite" data-use="${pAttr(p.sprite)}" data-frame="${pAttr(p.frame || '32x32')}"${p.count != null ? ` data-count="${pAttr(p.count)}"` : ''}></div>`;
+    else if (kind === 'transition') body = `<div class="rk-p-fill" data-block="transition" data-use="${pAttr(p.transition)}"${p.from ? ` data-from="${pAttr(p.from)}"` : ''}${p.to ? ` data-to="${pAttr(p.to)}"` : ''}></div>`;
     else if (kind === 'shake') body = `<div class="rk-p-fill" data-block="shake" data-use="${pAttr(p.shake)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
     else if (kind === 'icons') {
       // one picture at every size it is used, on every background it sits on ("Name=color" or a color, tokens allowed);
@@ -392,6 +401,21 @@ function shakeAt(v, t) {
   const k = Math.max(0, 1 - (dt - hs) / dec), e = v.fade === 'linear' ? k : v.fade === 'smooth' ? k * k * (3 - 2 * k) : k * k;
   const u = (dt - hs) * (+v.freq || 20), n = (s) => 0.62 * Math.sin(6.2832 * u + s) + 0.38 * Math.sin(6.2832 * u * 2.31 + s * 2.7);
   return { ...out, e, x: (+v.amp || 0) * e * n(0.3), y: (+v.amp || 0) * e * n(1.9), rot: (+v.rot || 0) * e * n(4.1), zoom: 1 + ((+v.zoom || 0) / 100) * k };
+}
+// Scene transitions: how far a transition from one scene to the next is at t seconds into the loop. Returns
+// {cover (0..1, how much of the screen the cover hides), mix (0..1, the cross-fade or push), to (the new scene shows),
+// len (s from start to end), dark (s the screen is at least 95% hidden)}.
+function transAt(v, t) {
+  const ease = (p) => (p = Math.min(1, Math.max(0, p)), v.ease === 'linear' ? p : v.ease === 'in' ? p * p : v.ease === 'out' ? 1 - (1 - p) * (1 - p) : p * p * (3 - 2 * p));
+  const o = Math.max(0.01, +v.out || 0), h = Math.max(0, +v.hold || 0), i = Math.max(0.01, +v.in || 0), dt = t - (+v.at || 0);
+  if (v.style === 'fade' || v.style === 'slide') {
+    const len = o + i, m = ease(dt / len);
+    return { cover: 0, mix: m, to: dt >= len / 2, len, dark: 0, phase: dt < 0 ? 0 : dt < len ? 1 : 3 };
+  }
+  const len = o + h + i, cover = dt < 0 ? 0 : dt < o ? ease(dt / o) : dt < o + h ? 1 : dt < len ? 1 - ease((dt - o - h) / i) : 0;
+  const inv = (q) => { let lo = 0, hi = 1; for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (ease(m) < q) lo = m; else hi = m; } return lo; };
+  const dark = h + o * (1 - inv(0.95)) + i * inv(0.05);
+  return { cover, mix: 0, to: dt >= o + h / 2, len, dark, phase: dt < 0 ? 0 : dt < o ? 1 : dt < o + h ? 2 : dt < len ? 3 : 4 };
 }
 // Maps (level layout): rows of characters and a legend. The route is the shortest walk from S to E.
 //   "data": { "maps": { "loop": ["#######", "#S..e.#", "#..#..#", "#....E#", "#######"] }, "legend": { "e": { "label": "Enemy", "color": "#e55" } } }
@@ -935,6 +959,57 @@ const BLOCKS = {
       ring.style.opacity = r < 0 ? '0' : String(1 - r);
       ring.style.transform = `translate(-50%,-50%) scale(${0.2 + Math.max(0, r) * 1.6})`;
       const L = Math.max(0.1, loopLen() || len(v));
+      if (Math.abs(L - graphL) > 0.001) build();
+      head.style.left = `${Math.min(100, ((time % L) / L) * 100)}%`;
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Transition: one scene giving way to the next on the shared clock (dip to a color, cross-fade, wipe, closing
+  // circle or push), with a strip of how hidden the screen is over the loop and how long the player sees nothing.
+  transition(el, tokens, ctx) {
+    let t = tokens, raf = 0, v = {}, graphL = 0;
+    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene rk-trn"><div class="rk-trn-a"><b>A</b></div><div class="rk-trn-b"><b>B</b></div><i class="rk-trn-cover"></i></div><div class="rk-shk-graph"><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path></path></svg><i class="rk-seq-head"></i></div><div class="rk-seq-info"></div></div>';
+    const A = $('.rk-trn-a', el), B = $('.rk-trn-b', el), cover = $('.rk-trn-cover', el), path = $('.rk-shk-graph path', el), head = $('.rk-shk-graph .rk-seq-head', el), info = $('.rk-seq-info', el);
+    const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.transition).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
+    const pic = (n, key) => { const img = el.dataset[key] ? fillText(el.dataset[key], t) : ''; n.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : ''; n.classList.toggle('rk-trn-stand', !img); };
+    const build = () => {
+      v = valsOf(t);
+      pic(A, 'from'); pic(B, 'to');
+      const s0 = transAt(v, 0);
+      autoLen[ctx.option] = (+v.at || 0) + s0.len + 0.8;
+      const L = graphL = Math.max(0.1, loopLen() || autoLen[ctx.option]), pts = [];
+      for (let i = 0; i <= 200; i++) { const s = transAt(v, (i / 200) * L); pts.push([i * 2, v.style === 'fade' || v.style === 'slide' ? 1 - Math.abs(1 - 2 * s.mix) : s.cover]); }
+      path.setAttribute('d', 'M' + pts.map(([x, m]) => `${x},${(38 - m * 34).toFixed(1)}`).join('L'));
+      const b = ctx.option === ctx.baseline().id ? null : transAt(valsOf(ctx.baseline().tokens), 0), d = b ? s0.len - b.len : 0;
+      info.textContent = `The change takes ${s0.len.toFixed(2)} s${b && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''} · ${s0.dark > 0.005 ? `the screen is hidden for ${s0.dark.toFixed(2)} s` : 'both scenes stay in view'}`;
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const time = ctx.time(), s = transAt(v, time), sc = A.parentElement, w = sc.clientWidth || 400, h = sc.clientHeight || 225;
+      const col = /^#[0-9a-f]{3,8}$/i.test(v.color || '') ? v.color : '#000000', soft = Math.max(0, +v.soft || 0), dir = v.dir || 'right';
+      A.style.opacity = '1'; B.style.opacity = '1'; A.style.transform = B.style.transform = ''; cover.style.background = 'none';
+      if (v.style === 'fade') { B.style.opacity = s.mix.toFixed(3); B.style.visibility = 'visible'; }
+      else if (v.style === 'slide') {
+        const ax = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[dir] || [1, 0], k = (n) => `translate(${ax[0] * n * 100}%,${ax[1] * n * 100}%)`;
+        B.style.visibility = 'visible'; A.style.transform = k(s.mix); B.style.transform = k(s.mix - 1);
+      } else {
+        B.style.visibility = s.to ? 'visible' : 'hidden';
+        if (v.style === 'iris') {
+          const R = Math.hypot(w, h) / 2 + soft, r = (1 - s.cover) * R;
+          cover.style.background = s.cover <= 0 ? 'none' : `radial-gradient(circle at 50% 50%, transparent ${Math.max(0, r - soft).toFixed(1)}px, ${col} ${r.toFixed(1)}px)`;
+        } else if (v.style === 'wipe') {
+          const D = (dir === 'down' || dir === 'up' ? h : w) + soft, to = { right: 'to right', left: 'to left', down: 'to bottom', up: 'to top' }[dir] || 'to right';
+          if (s.cover <= 0) cover.style.background = 'none';
+          else if (s.phase <= 1) { const e = s.cover * D; cover.style.background = `linear-gradient(${to}, ${col} ${(e - soft).toFixed(1)}px, transparent ${e.toFixed(1)}px)`; }
+          else if (s.phase === 2) cover.style.background = col;
+          else { const e = (1 - s.cover) * D; cover.style.background = `linear-gradient(${to}, transparent ${(e - soft).toFixed(1)}px, ${col} ${e.toFixed(1)}px)`; }
+        } else { cover.style.background = col; cover.style.opacity = s.cover.toFixed(3); }
+        if (v.style !== 'dip') cover.style.opacity = '1';
+      }
+      if (v.style === 'fade' || v.style === 'slide') cover.style.opacity = '0';
+      const L = Math.max(0.1, loopLen() || autoLen[ctx.option]);
       if (Math.abs(L - graphL) > 0.001) build();
       head.style.left = `${Math.min(100, ((time % L) / L) * 100)}%`;
     };
@@ -4428,6 +4503,12 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-shk-stand{background:repeating-linear-gradient(0deg,#ffffff10 0 1px,transparent 1px 40px),repeating-linear-gradient(90deg,#ffffff10 0 1px,transparent 1px 40px),radial-gradient(circle at 50% 60%,#3b4252,#161a22 70%)}
 .rk-shk-ring{position:absolute;left:50%;top:55%;width:40%;aspect-ratio:1;border:3px solid #fff;border-radius:50%;opacity:0;pointer-events:none}
 .rk-shk-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.rk-trn>div{position:absolute;inset:0;background:center/cover no-repeat;display:grid;place-items:center;will-change:transform,opacity}
+.rk-trn>div b{font:700 15px system-ui,sans-serif;color:#fff;background:#0008;border-radius:6px;padding:2px 9px;opacity:0}
+.rk-trn>div.rk-trn-stand b{opacity:1;font-size:40px;background:none}
+.rk-trn-a.rk-trn-stand{background:radial-gradient(circle at 30% 40%,#3e6f5a,#13221c 75%)}
+.rk-trn-b.rk-trn-stand{background:radial-gradient(circle at 70% 40%,#6a4f86,#1d1528 75%)}
+.rk-trn-cover{position:absolute;inset:0;pointer-events:none}
 .rk-shk-graph{position:relative;height:40px;background:#0b0d12}
 .rk-shk-graph svg{position:absolute;inset:0;width:100%;height:100%}
 .rk-shk-graph path{fill:none;stroke:#8ab4ff;stroke-width:1.5;vector-effect:non-scaling-stroke}

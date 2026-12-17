@@ -29,6 +29,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   zoom as values, a graph of the shake over the loop, and how long it takes to settle against Today.
 - An `icons` panel and an example, `examples/item-icons`, for reviewing icons: one picture at every size it is
   used, on every background it sits on, with the size the game uses marked.
+- A `transition` block and an example, `examples/scene-transition`, for reviewing scene changes: a dip to a
+  color, cross-fade, wipe, closing circle or push between two pictures, with how long the screen is hidden.
 - A `label` set and panel and an example, `examples/prompt-text`, for reviewing game text: a line in a look made
   of values (font, size, weight, color, outline, shadow, a dark band, spacing, capitals) over every background it
   shows on, with the contrast ratio on each color. Expressions can use `contrast(a, b)`.

@@ -2046,3 +2046,32 @@ test('two tokens bound to the same engine field: the page check says so, since t
   const w = check(specToHtml(s, 'review-kit.js')).warns.join('\n');
   assert.match(w, /tokens "slot" and "gap" both write to ~Assets\/UI\/InventoryTheme\.asset#grid\.slotSize/);
 });
+
+test('transition: one scene giving way to the next on the clock, and how long the screen is hidden', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('scene-transition'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.equal(info('today'), 'The change takes 1.30 s · the screen is hidden for 0.35 s');
+  assert.match(info('a'), /^The change takes 0\.50 s \(−0\.80 s against Today\) · the screen is hidden for 0\.1\d s$/);
+  assert.match(info('c'), /^The change takes 0\.60 s \(−0\.70 s against Today\) · the screen is hidden for 0\.0\d s$/);
+  assert.equal(frame('today').querySelector('p.rk-p-text').textContent, '0.50 s to cover · 0.30 s held · 0.50 s to reveal');
+  const B = (id) => frame(id).querySelector('.rk-trn-b').style.visibility, cover = (id) => frame(id).querySelector('.rk-trn-cover').style;
+  d.querySelector('[data-act="play"]').click();
+  const at = async (t) => { d.querySelector('.rk-scrub input').value = t; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); };
+  await at(0.2);
+  assert.equal(B('today'), 'hidden', 'the old scene shows before the change');
+  assert.equal(+cover('today').opacity, 0);
+  await at(1.1);
+  assert.equal(B('today'), 'visible', 'the new scene shows after the hold');
+  assert.equal(+cover('today').opacity, 1, 'fully dark in the hold');
+  assert.match(cover('b').background, /radial-gradient/, 'the circle closes');
+  await at(2.0);
+  assert.equal(+cover('today').opacity, 0, 'clear once it is over');
+  w.ReviewKit.state.pick = 'b';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY b: Assets\/UI\/SceneFade\.asset#transition\.style=iris; /m);
+});

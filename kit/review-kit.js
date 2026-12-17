@@ -3429,11 +3429,10 @@ function tweakPanel(o) {
   if (o.summary) html += `<p>${esc(o.summary)}</p>`;
   html += `</div>`;
   html += changesSection(o);
+  html += mixSection(o, groups);
   for (const [g, list] of Object.entries(groups)) {
-    const others = S.opts.filter((x) => x.id !== o.id);
     html += `<div class="rk-sec"><h4>${esc(g)}</h4>`;
     for (const [k, d] of list) html += tokenRow(o, k, d);
-    if (others.length) html += `<div class="rk-borrow"><span>Use ${esc(g.toLowerCase())} from</span>${others.map((x) => `<button class="rk-chip" data-borrow="${esc(x.id)}" data-group="${esc(g)}" title="Copy the ${esc(g.toLowerCase())} values from ${esc(x.label)} into this option">${esc(x.label)}</button>`).join('')}</div>`;
     html += `</div>`;
   }
   const parts = need.move ? templateParts(o) : [];
@@ -3470,6 +3469,47 @@ function tweakPanel(o) {
     <p class="rk-hint">Your version starts as a copy of ${esc(o.label)} with your tweaks, so you can compare it against the others.</p></div>`;
   if (caps.sample) html += `<div class="rk-sec"><h4>Ask Claude for a variant</h4><form class="rk-ask" data-form="ask"><input placeholder="Warmer, higher contrast, less clutter…" maxlength="300" data-ask><button class="rk-btn">${ico('spark')}Make it</button></form><p class="rk-hint">Starts from ${esc(o.label)} and only changes the values above.</p></div>`;
   return html;
+}
+
+// Mix and match: one row for each group of values, one column for each proposal. A cell is on when this option's
+// values for that group are the same as that proposal's, so it needs no state of its own and stays right after any tweak.
+const mixProps = () => S.opts.filter((x) => !x.mine);
+function groupMatches(o, keys) { return mixProps().filter((x) => keys.every((k) => same(o.tokens[k], x.tokens[k]))).map((x) => x.id); }
+function mixGroups(groups) {
+  return Object.entries(groups || tokDefs().reduce((a, [k, d]) => (d.type !== 'image' && (a[d.group] ||= []).push([k, d]), a), {}))
+    .map(([g, list]) => [g, list.map(([k]) => k)]).filter(([, keys]) => keys.length);
+}
+function mixSection(o, groups) {
+  const props = mixProps(), rows = mixGroups(groups);
+  if (props.length < 2 || rows.length < 2) return '';
+  const dots = (x, keys) => keys.filter((k) => cfg.tokens[k].type === 'color').slice(0, 3).map((k) => `<i style="background:${esc(String(x.tokens[k]).slice(0, 7))}"></i>`).join('');
+  let h = `<div class="rk-sec rk-mix"><h4>Mix and match</h4><table class="rk-mixt"><thead><tr><th></th>${props.map((x, i) => `<th title="${esc(x.label)}">${i + 1}<small>${esc(x.label)}</small></th>`).join('')}</tr></thead><tbody>`;
+  for (const [g, keys] of rows) {
+    const on = groupMatches(o, keys);
+    h += `<tr><th>${esc(g)}</th>${props.map((x) => { const p = on.includes(x.id); return `<td><button class="rk-mixc${p ? ' rk-on' : ''}" data-mix="${esc(x.id)}" data-group="${esc(g)}" aria-pressed="${p}" aria-label="${esc(g)} from ${esc(x.label)}" title="Use ${esc(g.toLowerCase())} from ${esc(x.label)}">${dots(x, keys) || '<b></b>'}</button></td>`; }).join('')}</tr>`;
+  }
+  return h + `</tbody></table><p class="rk-hint">${o.mine ? 'Tap a cell to take that group from that proposal.' : `Tap a cell to take that group from that proposal. It goes into a new version, so ${esc(o.label)} stays as it is.`}</p></div>`;
+}
+/** For my versions: which proposal each group came from, when it matches exactly one, and the version mixes at least two. */
+function mixOf(o) {
+  if (!o?.mine) return null;
+  const out = {};
+  for (const [g, keys] of mixGroups()) { const m = groupMatches(o, keys); if (m.length === 1) out[g] = m[0]; }
+  return new Set(Object.values(out)).size > 1 ? out : null;
+}
+function mixInto(o, srcId, g) {
+  const src = opt(srcId); if (!src) return;
+  pushUndo();
+  let t = o;
+  if (!o.mine) {
+    S.seq = (S.seq || 0) + 1;
+    t = { ...clone(o), id: `mine-${S.seq}`, label: `My mix ${S.seq}`, mine: true, from: o.from || o.id, summary: '', real: undefined, base: { ...o.base } };
+    S.opts.push(t); S.cur = t.id;
+  }
+  for (const [k, def] of tokDefs()) if (def.group === g && def.type !== 'image') t.tokens[k] = src.tokens[k];
+  if (t === o) { updateTokensLive(t); renderPanel(); } else renderAll();
+  changed();
+  toast(t === o ? `${g} from ${src.label}` : `${t.label} starts from ${o.label}, with ${g.toLowerCase()} from ${src.label}`);
 }
 
 function changesSection(o) {
@@ -3767,11 +3807,7 @@ function onClick(e) {
     S.panel = d.panel; renderPanel(); redrawAll(); return;
   }
   if (d.reset) { pushUndo(); o.tokens[d.reset] = o.base[d.reset]; updateTokensLive(o); renderPanel(); changed(); return; }
-  if (d.borrow) {
-    const src = opt(d.borrow); pushUndo();
-    for (const [k, def] of tokDefs()) if (def.group === d.group) o.tokens[k] = src.tokens[k];
-    updateTokensLive(o); renderPanel(); changed(); toast(`${d.group} from ${src.label} applied to ${o.label}`); return;
-  }
+  if (d.mix) return mixInto(o, d.mix, d.group);
   if (d.layAct && S.sel) return layoutAct(o, S.sel.part, d.layAct);
   if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
   if (d.rate) { const n = +d.n; S.ratings[d.rate] = S.ratings[d.rate] === n ? n - 1 : n; if (!S.ratings[d.rate]) delete S.ratings[d.rate]; renderPanel(); renderTop(); changed(); return; }
@@ -4512,6 +4548,8 @@ function digest(doc) {
   for (const [id, f] of Object.entries(doc.options)) {
     if (!f.from && Object.keys(f).every((k) => k === 'label' || k === 'rating')) continue;
     L.push(`[${id}] "${f.label}"${f.from ? ` (my version, from ${f.from})` : ''}${f.askedClaude ? ` (Claude variant for "${oneLine(f.askedClaude)}")` : ''}`);
+    const mix = mixOf(opt(id));
+    if (mix) L.push(`  mix: ${Object.entries(mix).map(([g, id]) => `${g} from ${id} "${lab(id)}"`).join('; ')}`);
     if (f.note) L.push(`  note: "${oneLine(f.note)}"`);
     if (f.tokens) L.push(`  values: ${Object.entries(f.tokens).map(([k, [a, b]]) => `${k} ${fmtVal(a)}→${fmtVal(b)}`).join('; ')}`);
     if (f.backToLastRound) L.push(`  put back to round ${prevRound()}: ${f.backToLastRound.join(', ')}`);
@@ -4981,7 +5019,7 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 .rk-unit{align-self:center}
 .rk-ctl select{flex:1}
 .rk-reset{border:0;background:none;cursor:pointer;color:var(--rk-acc);font-size:15px;padding:0}
-.rk-borrow{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12px;color:var(--rk-mute)}
+.rk-mixt{width:100%;border-collapse:separate;border-spacing:3px;font-size:12px;table-layout:fixed}.rk-mixt th{font-weight:600;color:var(--rk-mute);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-mixt th small{display:block;font-weight:400;font-size:10px;overflow:hidden;text-overflow:ellipsis}.rk-mixt tbody th{text-align:left;width:34%}.rk-mixc{width:100%;min-height:30px;display:flex;gap:3px;align-items:center;justify-content:center;border:1px solid var(--rk-line);border-radius:7px;background:none;color:inherit;cursor:pointer;padding:0}.rk-mixc:hover{border-color:var(--rk-acc)}.rk-mixc.rk-on{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent);box-shadow:inset 0 0 0 1px var(--rk-acc)}.rk-mixc i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px #0004}.rk-mixc b{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--rk-mute)}.rk-mixc.rk-on b{background:var(--rk-acc);border-color:var(--rk-acc)}
 .rk-chip{border:1px solid var(--rk-line);background:var(--rk-soft);border-radius:99px;padding:3px 9px;cursor:pointer;font-size:12px!important}
 .rk-chip:hover{border-color:var(--rk-acc)}
 .rk-btns{display:flex;gap:6px;flex-wrap:wrap}

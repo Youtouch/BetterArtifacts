@@ -1777,6 +1777,7 @@ function boot() {
   if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
   const saved = tryLS(() => JSON.parse(localStorage.getItem(KEY)));
   if (saved) restore(saved);
+  const linked = openLink();
   if (blinded()) hideNames(saved);
   pageNeeds();
   injectCSS();
@@ -1798,7 +1799,9 @@ function boot() {
   for (const d of Array.isArray(cfg.others) ? cfg.others : []) if (d && d.reviewer && !others.some((r) => r.name.toLowerCase() === String(d.reviewer).toLowerCase())) addReviewer(d, 'page', true);
   if (others.length) renderAll();
   connect();
+  if (linked) toast(linked, 6000);
   RK.state = S;
+  RK.link = () => linkUrl();
   RK.config = cfg; // the parsed tokens and options, read-only by convention
   RK.digest = () => digest();
   RK.feedback = () => feedback('draft');
@@ -3864,7 +3867,7 @@ function feedbackPanel(o) {
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div></div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks to the agent">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy" title="Copy the feedback as text to paste anywhere">${ico('copy')}Copy feedback</button></div>
-    <div class="rk-btns"><button class="rk-btn" data-act="save-file" title="Download your feedback as a file">${ico('save')}Save file</button><button class="rk-btn" data-act="open-file" title="Open a feedback file or your agent's reply (or drop it on the page)">${ico('open')}Open file</button></div>
+    <div class="rk-btns"><button class="rk-btn" data-act="save-file" title="Download your feedback as a file">${ico('save')}Save file</button><button class="rk-btn" data-act="open-file" title="Open a feedback file or your agent's reply (or drop it on the page)">${ico('open')}Open file</button>${canLink() ? `<button class="rk-btn" data-act="copy-link" title="A link that opens this page with your versions and changes, the option you look at and your pick">${ico('copy')}Copy link</button>` : ''}</div>
     <div class="rk-btns"><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print summary</button><button class="rk-btn" data-act="save-summary" title="Download the same summary as a page to share">${ico('save')}Summary page</button></div>
     <p class="rk-hint">${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in your chat and saves the same feedback as a file.'} Open takes your saved file, a colleague's, or your agent's reply.</p>
     <details><summary title="See the text that will be sent">Preview what the agent gets</summary><pre class="rk-digest"></pre></details></div>`;
@@ -4140,6 +4143,7 @@ function onClick(e) {
   if (act === 'sect') return toggleSect();
   if (act === 'send') return send();
   if (act === 'copy') return copyDigest();
+  if (act === 'copy-link') return copyLink();
   if (act === 'save-file') { const n = saveFile(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); } // in an artifact frame the save says how it went
   if (act === 'open-file') return els.jsonfile.click();
   if (act === 'print') return printSummary();
@@ -4451,6 +4455,54 @@ async function saveDbSent(sentAt) {
   } catch (e) { console.warn(e); return false; }
 }
 
+/* Share by link: your versions, changes to proposals, the option in focus, the view and the pick, in the address after #rk=.
+   Only where the page is its own window (opened from a file, the local server or a site): a page inside an artifact frame has no address to share. */
+function canLink() {
+  try { return window.top === window && /^(https?|file):$/.test(location.protocol); } catch { return false; }
+}
+const b64u = { enc: (str) => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  dec: (b) => decodeURIComponent(escape(atob(b.replace(/-/g, '+').replace(/_/g, '/')))) }; // UTF-8 safe, and works where TextEncoder is missing
+function linkState() {
+  const diff = (o, from) => Object.fromEntries(Object.entries(o.tokens).filter(([k, v]) => cfg.tokens[k]?.type !== 'image' && !same(v, from[k])));
+  const L = { v: 1, c: S.cur, w: S.view, p: S.pick || undefined, e: {}, m: [] };
+  for (const o of S.opts) {
+    if (o.mine) L.m.push([o.id, o.label, o.from || '', diff(o, (opt(o.from) || S.opts[0]).base || {})]);
+    else { const d = diff(o, o.base); if (Object.keys(d).length) L.e[o.id] = d; }
+  }
+  return L;
+}
+function linkUrl() { return location.href.split('#')[0] + '#rk=' + b64u.enc(JSON.stringify(linkState())); }
+async function copyLink() {
+  const url = linkUrl();
+  if (await copyText(url)) return toast('Link copied. It opens this page with your versions and changes.', 6000);
+  try { history.replaceState(null, '', url); } catch {}
+  toast('Copy was blocked. The link is in the address bar now.', 6000);
+}
+function openLink() {
+  const m = /[#&]rk=([A-Za-z0-9_-]+)/.exec(location.hash || '');
+  if (!m) return '';
+  let L; try { L = JSON.parse(b64u.dec(m[1])); } catch { return 'That link could not be read.'; }
+  if (!L || L.v !== 1) return '';
+  const clean = (t) => Object.fromEntries(Object.entries(t && typeof t === 'object' ? t : {}).map(([k, v]) => [k, fitToken(k, v)]).filter(([, v]) => v !== undefined));
+  let n = 0;
+  for (const [id, t] of Object.entries(L.e || {})) { const o = opt(id); if (o && !o.mine) { Object.assign(o.tokens, clean(t)); n++; } }
+  const ids = {};
+  for (const [id, label, from, t] of Array.isArray(L.m) ? L.m : []) {
+    const src = opt(from) && !opt(from).mine ? opt(from) : S.opts[0], tokens = { ...src.base, ...clean(t) };
+    const dup = S.opts.find((o) => o.mine && o.label === String(label) && Object.keys(tokens).every((k) => same(tokens[k], o.tokens[k])));
+    if (dup) { ids[id] = dup.id; continue; }
+    S.seq = (S.seq || 0) + 1;
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: String(label || 'Shared version').slice(0, 40), mine: true, from: src.id, summary: '', real: undefined, base: { ...src.base }, tokens };
+    S.opts.push(o); ids[id] = o.id; n++;
+  }
+  const map = (id) => ids[id] || (opt(id) ? id : null);
+  if (map(L.c)) S.cur = map(L.c);
+  if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(L.w) && !(narrow() && L.w === 'grid')) S.view = L.w;
+  if (L.p && map(L.p)) S.pick = map(L.p);
+  try { history.replaceState(null, '', location.href.split('#')[0]); } catch {}
+  return n ? `Opened from a link: ${n} version${n > 1 ? 's' : ''} or change${n > 1 ? 's' : ''} came with it.` : 'Opened from a link.';
+}
+
 async function copyDigest() {
   const text = digest();
   if (await copyText(text)) return toast('Feedback copied. Paste it in any agent chat.', 6000);
@@ -4674,6 +4726,17 @@ function dictate(btn, target) {
   d.start().catch((err) => { dictTarget = null; if (err?.code === 'not_granted') { caps.dictation = null; renderPanel(); } });
 }
 
+/* A value from outside the page (Claude's answer, a shared link) checked against its token: the fitted value, or undefined to drop it. */
+function fitToken(k, v) {
+  const d = cfg.tokens[k];
+  if (!d || d.type === 'image') return undefined;
+  if (d.type === 'color') return /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ? v : undefined;
+  if (d.type === 'px' || d.type === 'number') return Number.isFinite(+v) ? clamp(+v, d.min ?? -1e9, d.max ?? 1e9) : undefined;
+  if (d.type === 'select') return (d.options || []).some((x) => same(optVal(x), v)) ? v : undefined;
+  if (d.type === 'bool') return !!v;
+  return typeof v === 'string' ? v.slice(0, 500) : undefined;
+}
+
 /* ---------- Claude variants ---------- */
 function bindAsk() {
   els.pbody.addEventListener('submit', async (e) => {
@@ -4692,14 +4755,7 @@ function bindAsk() {
       S.seq = (S.seq || 0) + 1;
       const o = { ...clone(src), id: `mine-${S.seq}`, label: String(res.label || 'Claude variant').slice(0, 40), mine: true, real: undefined, from: src.from || src.id, summary: String(res.why || want).slice(0, 200), byClaude: want };
       if (!src.mine) o.base = { ...src.base };
-      for (const [k, v] of Object.entries(t)) {
-        const d = cfg.tokens[k];
-        if (!d) continue;
-        if (d.type === 'color' && !/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) continue;
-        if ((d.type === 'px' || d.type === 'number') && !Number.isFinite(+v)) continue;
-        if (d.type === 'select' && !(d.options || []).some((x) => same(typeof x === 'object' ? x.value : x, v))) continue;
-        o.tokens[k] = d.type === 'px' || d.type === 'number' ? clamp(+v, d.min ?? -1e9, d.max ?? 1e9) : d.type === 'bool' ? !!v : v;
-      }
+      for (const [k, v] of Object.entries(t)) { const fit = fitToken(k, v); if (fit !== undefined) o.tokens[k] = fit; }
       S.opts.push(o); S.cur = o.id; inp.value = '';
       renderAll(); changed();
       toast(`${o.label} added. Compare it with the others.`);

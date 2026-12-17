@@ -1651,6 +1651,7 @@ const ICONS = {
   side: 'M3 5h8v14H3zM13 5h8v14h-8z',
   grid: 'M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z',
   table: 'M3 5h18v14H3zM3 10h18M3 14.5h18M9 5v14M15 5v14',
+  duel: 'M4 6h6v12H4zM14 6h6v12h-6zM12 3v18',
   vary: 'M4 4h16v16H4zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01',
   plus: 'M12 5v14M5 12h14',
   spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
@@ -1967,7 +1968,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2006,7 +2007,7 @@ function restore(s) {
     if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
-  for (const k of ['marks', 'ratings', 'pick', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
+  for (const k of ['marks', 'ratings', 'pick', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
   S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
@@ -2076,6 +2077,7 @@ function buildShell() {
     <main class="rk-main">
       <nav class="rk-screens" hidden></nav>
       <div class="rk-stages"></div>
+      <div class="rk-duel" role="group" aria-label="Pick by elimination" hidden></div>
       <div class="rk-transport rk-media" hidden>
         <div class="rk-seg">
           <button data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
@@ -2117,7 +2119,7 @@ function buildShell() {
   document.body.append(root);
   Object.assign(els, {
     root, title: $('.rk-title b', root), q: $('.rk-title span', root), tabs: $('.rk-tabs', root), cmp: $('.rk-cmp select', root),
-    cmpWrap: $('.rk-cmp', root), media: $('.rk-media', root), stages: $('.rk-stages', root), tools: $('.rk-tools', root),
+    cmpWrap: $('.rk-cmp', root), media: $('.rk-media', root), stages: $('.rk-stages', root), duel: $('.rk-duel', root), tools: $('.rk-tools', root),
     pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
     scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals)', root), vals: $('.rk-vals', root),
@@ -3451,7 +3453,7 @@ function toggleHelp(force) {
         <section><h4>Keys</h4><ul class="rk-kbd">
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
-          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
+          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
         </ul></section>
       </div></div>`;
   }
@@ -3583,6 +3585,54 @@ function vary(src = opt(S.cur)) {
   if (!narrow()) S.view = 'grid';
   renderAll(); changed();
   toast(`${made.length} variations near ${src.label}${S.find ? ', only in the values your search shows' : ''}. Keep the one you like, delete the rest, or vary it again.`);
+}
+
+/* Pick by elimination: two options side by side, keep the better one, the next comes in, until one is left. It becomes the pick. */
+function duelStart() {
+  if (S.opts.length < 3) return toast('Two options: just pick one');
+  const order = S.opts.map((o) => o.id);
+  const first = S.pick && order.includes(S.pick) ? S.pick : order[0];
+  S.duel = { was: { view: S.view, cur: S.cur, cmp: S.cmp }, champ: first, queue: order.filter((x) => x !== first), beat: [], ties: 0, tied: {}, n: order.length };
+  duelShow();
+}
+function duelShow() {
+  const D = S.duel, next = D.queue[0];
+  S.view = 'side'; S.cmp = D.champ; S.cur = next;
+  const round = D.n - D.queue.length, of = D.n - 1;
+  const L = opt(D.champ), R = opt(next);
+  els.duel.innerHTML = `<span class="rk-duelq"><b>Which is better?</b> <small>${round} of ${of}</small></span>
+    <button class="rk-btn" data-act="duel-l" title="Keep ${esc(L.label)} (←)">${ico('stepb')}${esc(L.label)}</button>
+    <button class="rk-btn" data-act="duel-tie" title="Too close to call: see the other one again later (=)">Too close</button>
+    <button class="rk-btn" data-act="duel-r" title="Keep ${esc(R.label)} (→)">${esc(R.label)}${ico('stepf')}</button>
+    <button class="rk-x" data-act="duel" title="Stop (Esc)" aria-label="Stop">×</button>`;
+  els.duel.hidden = false;
+  els.root.classList.add('rk-dueling');
+  renderAll();
+}
+function duelChoose(side) {
+  const D = S.duel; if (!D) return;
+  const next = D.queue.shift();
+  if (side === 'tie') {
+    D.ties++;
+    if (!D.tied[next]) { D.tied[next] = 1; D.queue.push(next); D.n++; } // it comes back once, after the others
+    else D.beat.push(next); // twice too close: the one standing stays
+  } else if (side === 'l') D.beat.push(next);
+  else { D.beat.push(D.champ); D.champ = next; }
+  if (!D.queue.length) return duelEnd(true);
+  duelShow();
+}
+function duelEnd(done) {
+  const D = S.duel; if (!D) return;
+  S.duel = null; els.duel.hidden = true; els.duel.innerHTML = ''; els.root.classList.remove('rk-dueling');
+  Object.assign(S, { view: D.was.view, cmp: D.was.cmp });
+  if (done) {
+    pushUndo();
+    S.pick = D.champ; S.cur = D.champ;
+    S.duelLog = { win: D.champ, beat: [...new Set(D.beat)], ties: D.ties };
+    if (blinded()) { S.blindPick = S.pick; showNames(); }
+  } else S.cur = opt(D.was.cur) ? D.was.cur : S.cur;
+  renderAll();
+  if (done) { changed(); toast(`${opt(D.champ).label} is your pick. It beat ${[...new Set(D.beat)].map((x) => opt(x)?.label).filter(Boolean).join(', ')}.`); }
 }
 
 /* Find any value: words typed in Tweak's box keep only the values whose name, group, hint or key holds all of them. */
@@ -3799,7 +3849,7 @@ function feedbackPanel(o) {
   const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" title="${n} of 5: how close it is" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
   let html = `<div class="rk-sec"><h4>Which way should we go?</h4><ul class="rk-rate">`;
   for (const x of S.opts) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
-  html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.${blinded() ? ' Names are hidden until you pick.' : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
+  html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.${blinded() ? ' Names are hidden until you pick.' : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}${S.opts.length > 2 ? `<button class="rk-btn rk-duelbtn" data-act="duel" title="Two at a time, keep the better one until one is left (U)">${ico('duel')}Not sure? Pick by elimination</button>` : ''}</div>`;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
   html += othersSection(o);
   html += newsSection();
@@ -4070,6 +4120,10 @@ function onClick(e) {
   if (act === 'nstep') { S.nstep = S.nstep === 1 ? 10 : 1; return renderPanel(); }
   if (act === 'vals') return toggleVals();
   if (act === 'vary') return vary(o);
+  if (act === 'duel') return S.duel ? duelEnd(false) : duelStart();
+  if (act === 'duel-l') return duelChoose('l');
+  if (act === 'duel-r') return duelChoose('r');
+  if (act === 'duel-tie') return duelChoose('tie');
   if (act === 'vals-all') { S.valsAll = !S.valsAll; els.vals.innerHTML = valsTable(); return; }
   if (act === 'help') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return toggleHelp(); }
   if (act === 'coach-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); news(); return; }
@@ -4197,6 +4251,8 @@ function bindKeys() {
     if (k === 'c' && !need.audioOnly) { const list = checkList(); return setCheck(list[(list.findIndex((c) => c[0] === (S.check || '')) + 1) % list.length][0]); }
     if (k === 't' && S.opts.length > 1) return toggleVals();
     if (k === 'i') return vary();
+    if (k === 'u' && S.opts.length > 2) return S.duel ? duelEnd(false) : duelStart();
+    if (S.duel && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === '=')) { e.preventDefault(); return duelChoose(e.key === 'ArrowLeft' ? 'l' : e.key === 'ArrowRight' ? 'r' : 'tie'); }
     if (e.key === '/') { e.preventDefault(); return focusFind(); }
     if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
     if (k === 'f' && !narrow()) return setFold(!S.fold);
@@ -4211,7 +4267,7 @@ function bindKeys() {
     if (e.key === '\\' && S.sect) return toggleSect();
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
-    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -4784,6 +4840,7 @@ function digest(doc) {
   const rates = S.opts.filter((o) => S.ratings[o.id]).map((o) => `${o.id}=${S.ratings[o.id]}`).join(' ');
   if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
+  if (S.duelLog?.win && opt(S.duelLog.win)) L.push(`ELIMINATION ${S.duelLog.win} "${lab(S.duelLog.win)}" won, beating ${S.duelLog.beat.filter(opt).map((x) => `${x} "${lab(x)}"`).join(', ') || 'nothing'}${S.duelLog.ties ? ` (${S.duelLog.ties} too close to call)` : ''}${S.pick && S.pick !== S.duelLog.win ? `; they then picked ${S.pick} instead` : ''}`);
   if (S.sect) L.push(`LOOPED ${S.sect.a}-${S.sect.b}s${momentOf(S.sect.a) ? ` (from ${momentOf(S.sect.a)})` : ''}: the stretch they were watching`);
   if (lastItems().length) {
     const items = lastItems(), v = doc.lastRound || {}, keys = (f) => items.filter((x) => f(v[x.key] || {}, x)).map((x) => x.key);
@@ -5374,6 +5431,7 @@ ${SUMMARY_CSS}
 .rk-mreply{fill:#cfd2ff;paint-order:stroke;stroke:#000c;font-weight:500;font-family:system-ui,sans-serif}
 .rk-help{position:fixed;inset:0;z-index:70;background:#0008;display:grid;place-items:center;padding:16px}
 .rk-help[hidden]{display:none}
+.rk-duel{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:8px 10px;background:color-mix(in srgb,var(--rk-acc) 10%,var(--rk-panel));border-top:1px solid var(--rk-line)}.rk-duel[hidden]{display:none}.rk-duel .rk-btn{min-height:36px}.rk-duel .rk-btn[data-act=duel-l],.rk-duel .rk-btn[data-act=duel-r]{font-weight:600;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-duelq small{color:var(--rk-mute);margin-left:4px}.rk-duel .rk-x{display:grid;place-items:center;width:32px;height:32px;border:0;background:none;color:var(--rk-mute);cursor:pointer;border-radius:7px}.rk-duelbtn{margin-top:8px}
 .rk-find{position:sticky;top:0;z-index:3;background:var(--rk-panel);padding:8px 0 6px;display:flex;align-items:center;gap:8px}.rk-find input{flex:1;min-width:0}.rk-find small{color:var(--rk-mute);font-size:11px;white-space:nowrap}.rk-tok[hidden],.rk-tsec[hidden],.rk-mix[hidden],.rk-since[hidden]{display:none}
 .rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-valsbtn,.rk-varybtn{margin-top:8px;margin-right:6px}
 .rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}

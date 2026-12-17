@@ -8,6 +8,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Pick by elimination: with three options or more, "Not sure? Pick by elimination" in Feedback, or U, shows two
+  side by side and asks which is better (← and → answer, = says too close to call). The one kept stays, the
+  next comes in, and the last one standing becomes the pick. The digest says who won and what it beat
+  (`ELIMINATION c "Arcade" won, beating a, b, d`). Escape stops it and changes nothing.
 - Three variations: a button in Tweak, or I, makes three versions near the option in focus, each moving a
   few values a small step (colors shift a little in hue and lightness, numbers move within their range). It runs
   on the page with no agent, keeps the proposal as it was, names what moved in each version's summary, and only

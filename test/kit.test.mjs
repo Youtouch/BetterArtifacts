@@ -2316,3 +2316,35 @@ test('three variations: I makes three versions near the option in focus, each mo
   }
   assert.deepEqual(errs, []);
 });
+
+test('pick by elimination: two side by side, keep the better one until one is left; it becomes the pick', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const st = w.ReviewKit.state, ids = st.opts.map((o) => o.id);
+  assert.ok(ids.length >= 4);
+  d.querySelector('[data-panel="feedback"]')?.click();
+  d.querySelector('[data-act="duel"]').click();
+  const bar = d.querySelector('.rk-duel');
+  assert.equal(bar.hidden, false, 'a bar asks which is better');
+  assert.equal(st.view, 'side', 'two side by side');
+  assert.deepEqual([st.cmp, st.cur], [ids[0], ids[1]]);
+  assert.match(bar.textContent, /1 of 3/);
+  bar.querySelector('[data-act="duel-r"]').click(); // ids[1] beats ids[0]
+  assert.deepEqual([st.cmp, st.cur], [ids[1], ids[2]], 'the one kept stays, the next comes in');
+  bar.querySelector('[data-act="duel-tie"]').click(); // too close: ids[2] comes back at the end
+  key(w, 'ArrowLeft'); // ids[1] beats ids[3]
+  assert.deepEqual([st.cmp, st.cur], [ids[1], ids[2]], 'the one too close to call comes back');
+  key(w, 'ArrowRight'); // ids[2] beats ids[1]
+  assert.equal(bar.hidden, true, 'done when one is left');
+  assert.equal(st.pick, ids[2], 'it becomes the pick');
+  assert.equal(st.view, 'grid', 'the view comes back');
+  const dg = w.ReviewKit.digest();
+  assert.match(dg, new RegExp(`ELIMINATION ${ids[2]} "[^"]+" won, beating .*${ids[1]}.*\\(1 too close to call\\)`));
+  // U starts it, Escape stops it and nothing changes
+  key(w, 'u');
+  assert.equal(bar.hidden, false);
+  assert.equal(st.cmp, ids[2], 'it starts from your pick');
+  key(w, 'Escape');
+  assert.equal(bar.hidden, true);
+  assert.equal(st.pick, ids[2]);
+  assert.deepEqual(errs, []);
+});

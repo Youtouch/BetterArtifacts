@@ -8,6 +8,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Find a value: pages with eight values or more get a box at the top of Tweak (or press /). Typing part of a
+  name, group or hint keeps only the values that match, groups with none fold away, Enter goes to the first one
+  and Escape clears it. The words stay while you switch options.
 - Loop a section: a button on the play bar loops the stretch between the key moments around now, [ and ] put
   an end at the current time, and both ends drag on the bar. The digest says which stretch they were looping
   (`LOOPED 3.5-6.5s`). Key moments' names are buttons that go there, and Shift + , and . jump between them.

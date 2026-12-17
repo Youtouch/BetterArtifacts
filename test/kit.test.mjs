@@ -2075,3 +2075,23 @@ test('transition: one scene giving way to the next on the clock, and how long th
   w.ReviewKit.state.pick = 'b';
   assert.match(w.ReviewKit.feedback().digest, /^APPLY b: Assets\/UI\/SceneFade\.asset#transition\.style=iris; /m);
 });
+
+test('camera: a side-scrolling camera follows a hero on a set run, with how far the hero gets from the middle', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('camera-follow'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const info = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-seq-info`).textContent;
+  assert.equal(info('today'), 'The hero gets 0% of the way to the edge · the camera stops with the hero');
+  assert.match(info('a'), /^The hero gets 2\d% of the way to the edge \(0% in Today\) · the camera keeps moving 0\.\d\d s after the hero stops \(\+0\.\d\d s against Today\)$/);
+  assert.match(info('c'), /^The hero gets \d+% of the way to the edge \(0% in Today\) · the camera is still moving when the hero turns back$/);
+  // on the clock: the view follows the hero to the right, and the map shows the view
+  d.querySelector('[data-act="play"]').click();
+  const at = async (t) => { d.querySelector('.rk-scrub input').value = t; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); };
+  await at(3.5);
+  assert.equal(w.ReviewKit.playing(), false);
+  w.ReviewKit.state.pick = 'b';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY b: Assets\/Camera\/FollowCam\.asset#follow\.dead=8; /m);
+});

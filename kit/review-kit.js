@@ -137,6 +137,12 @@ const BLOCK_TOKENS = {
     hitstop: 'ms 0..300/5 =0 :Hit stop ?The picture freezes this long at the hit, before the shake', flash: '0..1/0.05 =0 ?A white flash at the hit',
     zoom: '% 0..20/0.5 =0 :Punch zoom ?Zooms in at the hit and eases back as it settles', at: 's 0..10/0.05 =0.5 :Hit at ?Seconds into the loop',
   },
+  camera: {
+    zoom: 'x 0.5..3/0.1 =1 ?Higher shows less of the level, bigger', dead: '% 0..60 =10 :Dead zone ?Width of the middle of the screen where the hero moves without the camera following',
+    vdead: '% 0..80 =30 :Vertical dead zone ?Height of the middle area for jumps', ahead: '% 0..40 =0 :Look ahead ?How far the camera leads where the hero faces, in screen widths',
+    smooth: 's 0..1/0.01 =0.12 :Smoothing ?Time the camera takes to catch up; 0 sticks to the hero', height: '% -40..40 =0 :Framing ?Moves the hero up (minus) or down on screen',
+    zone: 'bool =true :Show dead zone',
+  },
   transition: {
     style: 'dip=Dip_to_color|fade=Cross-fade|wipe|iris=Circle|slide=Push =dip :Style ?How one scene gives way to the next',
     out: 's 0..2/0.05 =0.35 :Cover ?Seconds to hide the old scene (for a cross-fade or push, the whole change)',
@@ -236,7 +242,7 @@ const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
   // a shake panel takes "image" for the picture it shakes, so it is looked for first
-  const kinds = ['shake', 'transition', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
+  const kinds = ['shake', 'transition', 'camera', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -259,6 +265,7 @@ function panelsHtml(c) {
     else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
     else if (kind === 'dialogue') body = `<div class="rk-p-fill" data-block="dialogue" data-use="${pAttr(p.dialogue)}" data-script="${pAttr(p.script || p.dialogue)}"${p.lang ? ` data-lang="${pAttr(p.lang)}"` : ''}${p.scene ? ` data-scene="${pAttr(p.scene)}"` : ''}></div>`;
     else if (kind === 'sprite') body = `<div class="rk-p-fill" data-block="sprite" data-use="${pAttr(p.sprite)}" data-frame="${pAttr(p.frame || '32x32')}"${p.count != null ? ` data-count="${pAttr(p.count)}"` : ''}></div>`;
+    else if (kind === 'camera') body = `<div class="rk-p-fill" data-block="camera" data-use="${pAttr(p.camera)}"></div>`;
     else if (kind === 'transition') body = `<div class="rk-p-fill" data-block="transition" data-use="${pAttr(p.transition)}"${p.from ? ` data-from="${pAttr(p.from)}"` : ''}${p.to ? ` data-to="${pAttr(p.to)}"` : ''}></div>`;
     else if (kind === 'shake') body = `<div class="rk-p-fill" data-block="shake" data-use="${pAttr(p.shake)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
     else if (kind === 'icons') {
@@ -416,6 +423,42 @@ function transAt(v, t) {
   const inv = (q) => { let lo = 0, hi = 1; for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (ease(m) < q) lo = m; else hi = m; } return lo; };
   const dark = h + o * (1 - inv(0.95)) + i * inv(0.05);
   return { cover, mix: 0, to: dt >= o + h / 2, len, dark, phase: dt < 0 ? 0 : dt < o ? 1 : dt < o + h ? 2 : dt < len ? 3 : 4 };
+}
+// Camera follow: a side-scrolling camera chasing a hero along a set run (right, two jumps, a stop, a turn back),
+// stepped at 60 Hz from the start of the loop so every play is the same. Level units: 3000 wide, ground at 800.
+const CAM_PATH = [[0, 200, 800], [1, 600, 800], [1.6, 840, 800, 190], [2.4, 1160, 800], [3, 1420, 650, 170], [3.6, 1660, 650], [4.4, 1660, 650], [5.4, 1400, 650], [6, 1240, 800, 90]];
+const CAM_LEVEL = { w: 3000, h: 1000, ground: 800, plats: [[1340, 650, 560], [2050, 560, 320], [2500, 700, 260]] };
+function camHero(t) {
+  const P = CAM_PATH, last = P[P.length - 1];
+  if (t >= last[0]) return { x: last[1], y: last[2], face: -1 };
+  let i = 0;
+  while (i < P.length - 2 && t >= P[i + 1][0]) i++;
+  const [t0, x0, y0] = P[i], [t1, x1, y1, jh = 0] = P[i + 1], u = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
+  let face = Math.sign(x1 - x0);
+  for (let k = i; !face && k > 0; k--) face = Math.sign(P[k][1] - P[k - 1][1]);
+  return { x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * u - 4 * jh * u * (1 - u), face: face || 1 };
+}
+// The camera at t: {x, y (view centre), vw, vh (view size), hx, hy (hero), face, off (hero's farthest from the middle so
+// far, in % of half the screen), drift (s the camera kept moving after the hero stopped at 3.6 s)}.
+function camAt(v, t, aspect = 9 / 16) {
+  const vw = 1200 / Math.max(0.1, +v.zoom || 1), vh = vw * aspect, dz = (+v.dead || 0) / 100 * vw / 2, dzy = (+v.vdead || 0) / 100 * vh / 2;
+  const sm = Math.max(0, +v.smooth || 0), dt = 1 / 60, lead = (+v.ahead || 0) / 100 * vw, fy = (+v.height || 0) / 100 * vh;
+  const clamp = (c, half, max) => Math.max(half, Math.min(max - half, c));
+  let h = camHero(0), x = clamp(h.x, vw / 2, CAM_LEVEL.w), y = clamp(h.y - fy, vh / 2, CAM_LEVEL.h), off = 0, drift = 0, lx = x;
+  for (let s = dt; s <= t + 1e-9; s += dt) {
+    h = camHero(s);
+    const want = h.x + h.face * lead, ty = h.y - fy;
+    let tx = x, tY = y;
+    if (want - x > dz) tx = want - dz; else if (x - want > dz) tx = want + dz;
+    if (ty - y > dzy) tY = ty - dzy; else if (y - ty > dzy) tY = ty + dzy;
+    const k = sm ? 1 - Math.exp(-dt / sm) : 1;
+    x = clamp(x + (tx - x) * k, vw / 2, CAM_LEVEL.w); y = clamp(y + (tY - y) * k, vh / 2, CAM_LEVEL.h);
+    // at the level's edge the camera cannot centre, so only count the hero's distance where it is free to
+    if (x > vw / 2 + 1 && x < CAM_LEVEL.w - vw / 2 - 1) off = Math.max(off, Math.abs(h.x - x) / (vw / 2) * 100);
+    if (s > 3.6 && s < 4.4 && Math.abs(x - lx) / dt > vw * 0.005) drift = s - 3.6;
+    lx = x;
+  }
+  return { x, y, vw, vh, hx: h.x, hy: h.y, face: h.face, off, drift };
 }
 // Maps (level layout): rows of characters and a legend. The route is the shortest walk from S to E.
 //   "data": { "maps": { "loop": ["#######", "#S..e.#", "#..#..#", "#....E#", "#######"] }, "legend": { "e": { "label": "Enemy", "color": "#e55" } } }
@@ -961,6 +1004,63 @@ const BLOCKS = {
       const L = Math.max(0.1, loopLen() || len(v));
       if (Math.abs(L - graphL) > 0.001) build();
       head.style.left = `${Math.min(100, ((time % L) / L) * 100)}%`;
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Camera: a side-scrolling camera following a hero on a set run through a drawn level, with the dead zone, a map of
+  // the whole level with the view on it, and how far the hero gets from the middle and how long the camera drifts.
+  camera(el, tokens, ctx) {
+    let t = tokens, raf = 0, v = {};
+    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene"><canvas class="rk-cam"></canvas></div><div class="rk-seq-info"></div></div>';
+    const cv = $('canvas', el), info = $('.rk-seq-info', el);
+    let g = null;
+    try { g = cv.getContext('2d'); } catch { g = null; }
+    const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.camera).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
+    const L = CAM_LEVEL, endT = CAM_PATH[CAM_PATH.length - 1][0];
+    const build = () => {
+      v = valsOf(t);
+      autoLen[ctx.option] = endT + 0.8;
+      const s = camAt(v, endT), b = ctx.option === ctx.baseline().id ? null : camAt(valsOf(ctx.baseline().tokens), endT), d = b ? s.drift - b.drift : 0;
+      info.textContent = `The hero gets ${Math.round(s.off)}% of the way to the edge${b && Math.abs(s.off - b.off) >= 1 ? ` (${Math.round(b.off)}% in ${ctx.baseline().label})` : ''} · ${s.drift > 0.78 ? 'the camera is still moving when the hero turns back' : s.drift > 0.02 ? `the camera keeps moving ${s.drift.toFixed(2)} s after the hero stops` : 'the camera stops with the hero'}${b && Math.abs(d) > 0.02 && s.drift <= 0.78 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''}`;
+    };
+    const draw = (c, k, ox, oy) => {
+      // sky, far hills (slower), ground, platforms, coins
+      c.fillStyle = '#9fc6ea'; c.fillRect(0, 0, cv.width, cv.height);
+      c.fillStyle = '#7fae9a';
+      for (let i = -1; i < 12; i++) { const hx = i * 420 - (ox * 0.5) % 420; c.beginPath(); c.ellipse((hx) * k + 0, (L.ground - oy) * k, 260 * k, 220 * k, 0, Math.PI, 0); c.fill(); }
+      const X = (x) => (x - ox) * k, Y = (y) => (y - oy) * k;
+      c.fillStyle = '#6b4a2f'; c.fillRect(X(0), Y(L.ground), L.w * k, (L.h - L.ground) * k);
+      c.fillStyle = '#58b05a'; c.fillRect(X(0), Y(L.ground), L.w * k, 18 * k);
+      for (const [px, py, pw] of L.plats) { c.fillStyle = '#7a5a3a'; c.fillRect(X(px), Y(py), pw * k, 34 * k); c.fillStyle = '#58b05a'; c.fillRect(X(px), Y(py), pw * k, 10 * k); }
+      c.fillStyle = '#f2c94c';
+      for (let i = 0; i < 14; i++) { c.beginPath(); c.arc(X(500 + i * 180), Y(i % 3 ? 720 : 560), 12 * k, 0, 6.29); c.fill(); }
+      c.fillStyle = '#4a3a2a'; c.fillRect(X(2850), Y(560), 8 * k, 240 * k); c.fillStyle = '#e55'; c.fillRect(X(2858), Y(560), 60 * k, 40 * k);
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      if (!g) return;
+      const w = Math.max(1, Math.round(cv.clientWidth || 400)), h = Math.max(1, Math.round(cv.clientHeight || 225));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      const s = camAt(v, Math.min(ctx.time(), endT + 0.8), h / w), k = w / s.vw, ox = s.x - s.vw / 2, oy = s.y - s.vh / 2;
+      draw(g, k, ox, oy);
+      // the hero: a block with eyes on the side it faces
+      const hx = (s.hx - ox) * k, hy = (s.hy - oy) * k;
+      g.fillStyle = '#6c5ce7'; g.fillRect(hx - 22 * k, hy - 64 * k, 44 * k, 64 * k);
+      g.fillStyle = '#fff'; g.fillRect(hx + (s.face > 0 ? 4 : -16) * k, hy - 52 * k, 10 * k, 12 * k);
+      if (v.zone !== false && v.zone !== 'false') {
+        g.strokeStyle = '#ffffffaa'; g.setLineDash([6, 5]); g.lineWidth = 1.5;
+        const dw = (+v.dead || 0) / 100 * w, dh = (+v.vdead || 0) / 100 * h, fy = (+v.height || 0) / 100 * h;
+        g.strokeRect(w / 2 - dw / 2, h / 2 - dh / 2 - fy, Math.max(1, dw), Math.max(1, dh)); g.setLineDash([]);
+      }
+      // the whole level, with the view on it
+      const mw = Math.min(150, w * 0.3), mk = mw / L.w, mh = L.h * mk, mx = w - mw - 8, my = h - mh - 8;
+      g.fillStyle = '#0b0d12cc'; g.fillRect(mx, my, mw, mh);
+      g.fillStyle = '#58b05a'; g.fillRect(mx, my + L.ground * mk, mw, 2);
+      for (const [px, py, pw] of L.plats) g.fillRect(mx + px * mk, my + py * mk, pw * mk, 2);
+      g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(mx + ox * mk, my + oy * mk, s.vw * mk, s.vh * mk);
+      g.fillStyle = '#b8a9ff'; g.fillRect(mx + s.hx * mk - 2, my + s.hy * mk - 5, 4, 5);
     };
     build();
     raf = requestAnimationFrame(frame);
@@ -4508,6 +4608,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-trn>div.rk-trn-stand b{opacity:1;font-size:40px;background:none}
 .rk-trn-a.rk-trn-stand{background:radial-gradient(circle at 30% 40%,#3e6f5a,#13221c 75%)}
 .rk-trn-b.rk-trn-stand{background:radial-gradient(circle at 70% 40%,#6a4f86,#1d1528 75%)}
+.rk-cam{position:absolute;inset:0;width:100%;height:100%}
 .rk-trn-cover{position:absolute;inset:0;pointer-events:none}
 .rk-shk-graph{position:relative;height:40px;background:#0b0d12}
 .rk-shk-graph svg{position:absolute;inset:0;width:100%;height:100%}

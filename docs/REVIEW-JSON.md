@@ -3,7 +3,7 @@
 The only format an agent needs. `node tools/review.mjs new <folder> [export.json]` writes a starter;
 `node tools/review.mjs capture review.json inbox/capture.json` asks the engine for a picture per option;
 `node tools/review.mjs review.json out/` turns it into one web page; fix what it prints.
-Full reference: `skills/game-review-page/references/format.md`.
+All of it: `skills/game-review-page/references/format.md`.
 
 ```json
 { "review": "inventory", "round": 1, "title": "Inventory screen",
@@ -26,21 +26,21 @@ Full reference: `skills/game-review-page/references/format.md`.
 
 **Top:** `review` (id, same every round), `round`, `title`, `question` (what the developer
 answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds, or `"auto"`; turns on the timeline),
-`columns` (panel grid), `stage` (game pixels), `theme` (the page in the game's look:
+`columns`, `stage` (game pixels), `theme` (the page in the game's look:
 `{"accent": "#e8b64c", "mode": "dark"}`), `blind` (hide names till the pick). `sweep` (`"height 10 14 18"`: an option per value).
 
 **Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?tooltip`
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.
 - `start=Left|center` names a choice. Give every token a `?tooltip`.
 - `~path` comes back with the pick: Unity `Assets/X.asset#field.sub`, Unreal `/Game/Dir/Asset.Field.Sub`.
-- A block name is a whole set (`fire-rate`…): `particles` `motion` `sfx` `music` `dialogue` `sprite` `shake` `label` `transition`.
+- A block name is a whole set (`fire-rate`…): `particles` `motion` `sfx` `music` `dialogue` `sprite` `shake` `label` `transition` `camera`.
 
 **Options:** Today first, then `a` `b` `c`. Each inherits Today's values (or `"extends": "a"`); write only what
 differs. `summary` is one line: the idea and why.
 
 **Panels** (all take `title` `part` `span` `rows` `bg` `show`):
 `image`/`video` `"{shot}"` (+ `rate`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
-`music` `"theme"` · `table` `"name"` · `sequence` `"name"` · `dialogue` `"box"` + `script` · `sprite` `"slime"` + `frame` · `shake` `"hit"` + `image` · `transition` `"go"` + `from` `to` · `map` `"{layout}"` + `speed` `near` ·
+`music` `"theme"` · `table` `"name"` · `sequence` `"name"` · `dialogue` `"box"` + `script` · `sprite` `"slime"` + `frame` · `shake` `"hit"` + `image` · `transition` `"go"` + `from` `to` · `camera` · `map` `"{layout}"` + `speed` `near` ·
 `icons` `"{icon}"` + `sizes` `on` · `label` `"set"` + `say` `on` · `swatches` `["accent"]` · `text` `"{expr}"` · `html`.
 `table` `sequence` `map` `dialogue` read `"data"`: see `examples/`.
 `{expr}`: tokens, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed contrast`.

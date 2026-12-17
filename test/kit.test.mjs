@@ -2182,3 +2182,38 @@ test('mix and match: a board of groups by proposals makes a new version and tell
   assert.match(w.ReviewKit.digest(), /mix: Colors from today "Today"; Shape from b "Arcade"; Type from a "Focused"/);
   assert.deepEqual(errs, []);
 });
+
+test('every value side by side: a table of values by option; a tap takes one into a version of your own', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  key(w, '2');
+  d.querySelector('[data-panel="tweak"]')?.click();
+  d.querySelector('.rk-valsbtn').click();
+  const box = d.querySelector('.rk-vals');
+  assert.equal(box.hidden, false, 'the button opens the table');
+  const heads = [...box.querySelectorAll('thead th button')].map((b) => b.textContent);
+  assert.deepEqual(heads, ['1 Today', '2 Focused', '3 Arcade', '4 Corners'], 'a column for each option');
+  const st = w.ReviewKit.state;
+  const shown = [...box.querySelectorAll('tbody tr:not(.rk-vgrp) th')].length;
+  const total = Object.keys(st.opts[0].tokens).length, same = Object.keys(st.opts[0].tokens).filter((t) => st.opts.every((o) => String(o.tokens[t]).toLowerCase() === String(st.opts[0].tokens[t]).toLowerCase())).length;
+  assert.equal(shown, total - same, 'only values that differ show at first');
+  if (same) {
+    box.querySelector('[data-act="vals-all"]').click();
+    assert.equal([...box.querySelectorAll('tbody tr:not(.rk-vgrp) th')].length, total, 'Show all adds the values every option shares');
+  }
+  assert.ok(box.querySelector('.rk-vdiff'), 'values that differ from Today are tinted');
+  const [k] = Object.keys(st.opts[0].tokens).filter((t) => String(st.opts[2].tokens[t]).toLowerCase() !== String(st.opts[1].tokens[t]).toLowerCase());
+  const cell = box.querySelector(`button[data-take="b"][data-tk="${k}"]`);
+  assert.ok(cell && !cell.disabled);
+  cell.click();
+  assert.equal(d.querySelectorAll('.rk-tabs button').length, 5, 'taking a value into a proposal makes a version of your own');
+  const mine = st.opts.find((o) => o.id === 'mine-1');
+  assert.equal(String(mine.tokens[k]), String(st.opts.find((o) => o.id === 'b').tokens[k]));
+  assert.equal(String(st.opts.find((o) => o.id === 'a').tokens[k]), String(st.opts.find((o) => o.id === 'a').base[k]), 'the proposal stays as it was');
+  assert.ok(box.querySelector(`button[data-take="b"][data-tk="${k}"]`).disabled, 'the table follows: that value is now the same as yours');
+  assert.equal(box.querySelectorAll('thead th').length, 6, 'and your version has its column');
+  key(w, 'Escape');
+  assert.equal(box.hidden, true, 'Escape closes it');
+  key(w, 't');
+  assert.equal(box.hidden, false, 'T opens it');
+  assert.deepEqual(errs, []);
+});

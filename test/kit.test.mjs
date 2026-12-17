@@ -2095,3 +2095,24 @@ test('camera: a side-scrolling camera follows a hero on a set run, with how far 
   w.ReviewKit.state.pick = 'b';
   assert.match(w.ReviewKit.feedback().digest, /^APPLY b: Assets\/Camera\/FollowCam\.asset#follow\.dead=8; /m);
 });
+
+test('controls: a gamepad with each action at its button, the clashes and the pairs that need one thumb', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('gamepad-controls'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.equal(info('today'), 'Attack and Talk share X · Jump and Attack need the same thumb · Dash and Attack need the same thumb · Jump and Dash need the same thumb');
+  assert.equal(info('a'), 'Jump and Attack need the same thumb');
+  assert.equal(info('b'), 'No button does two things, and every pair played together splits across both hands');
+  const labels = (id) => [...frame(id).querySelectorAll('.rk-pad-lbl')].map((x) => x.textContent);
+  assert.ok(labels('today').includes('Attack + Talk'));
+  assert.equal(frame('today').querySelectorAll('.rk-pad-bad').length, 1, 'X is marked');
+  // the same pad as PlayStation: X is the square
+  frame('today').querySelector('.rk-pad-kind button[data-pad="playstation"]').click();
+  assert.match(info('today'), /^Attack and Talk share □ /);
+  w.ReviewKit.state.pick = 'c';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/Input\/Player\.inputactions#attack=RT; #dash=RB; #heal=LB; #lock=LT$/m);
+});

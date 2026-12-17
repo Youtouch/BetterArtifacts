@@ -32,6 +32,7 @@ const TRY = {
   'sprite-palette': ['Readability checks', 'Press C for the readability checks: value, blur and color-blindness views show whether the hero still stands out from the world.'],
   'cutscene-timing': ['A timeline', 'A level intro shot in a real open-source platformer: each shot on one timeline, with crossfades and how long each subtitle stays up. Press Play to watch the cut, or drag along the timeline.'],
   'level-layout': ['Tile maps and a route', 'Four cave layouts with the shortest route drawn and the enemies, keys and secrets counted. Press Play to send a walker along the route.'],
+  'gamepad-controls': ['Gamepad layout', 'Four button layouts for the same game. Switch the pad between Xbox, PlayStation and Switch; red marks a button with two jobs, and the line under each pad names pairs that need the same thumb. Try moving Attack in Tweak.'],
   'camera-follow': ['Camera follow', 'Four cameras on the same run. Watch the jumps and the stop; the dashed box is the dead zone and the corner map shows what each one frames.'],
   'scene-transition': ['Scene transitions', 'Four ways into a level, with the sound on. Drag the timeline slowly through the change; the strip under each shows how long the screen is hidden.'],
   'hit-shake': ['Screen shake and hit stop', 'Four ways the screen reacts to a heavy hit, with the sound on. Drag the timeline to the hit to see the freeze and the flash frame by frame; the graph under each shows how long it takes to settle.'],

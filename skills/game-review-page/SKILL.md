@@ -55,7 +55,7 @@ installed somewhere else, your project or role instructions name it; `tools/`, `
    `examples/jump-feel` (playable gameplay), `examples/torch-vfx` (particles), `examples/menu-flow` (screens,
    animation timing, UI sounds), `examples/weapon-balance` (a stats table), `examples/sprite-palette`
    (readability checks), and, JSON only: `examples/unity-inventory`, `examples/unreal-campfire`,
-   `examples/cutscene-timing` (sequence), `examples/level-layout` (map), `examples/npc-dialogue` (dialogue), `examples/slime-hop` (sprite), `examples/hit-shake` (shake), `examples/scene-transition` (transition), `examples/camera-follow` (camera), `examples/item-icons` (icons at every size), `examples/prompt-text` (text readability), `examples/music-loop` (music), and, not a
+   `examples/cutscene-timing` (sequence), `examples/level-layout` (map), `examples/npc-dialogue` (dialogue), `examples/slime-hop` (sprite), `examples/hit-shake` (shake), `examples/scene-transition` (transition), `examples/camera-follow` (camera), `examples/gamepad-controls` (controls), `examples/item-icons` (icons at every size), `examples/prompt-text` (text readability), `examples/music-loop` (music), and, not a
    game, `examples/web-checkout` (a web form from `html` panels with bindings, and a `table`).
    Full config format: [references/format.md](references/format.md).
 7. **Check and build:**

@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
 const region = kitSrc.slice(kitSrc.indexOf('/*<normalize>*/'), kitSrc.indexOf('/*</normalize>*/'));
 const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml };')();
-const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table', 'sequence', 'map'];
+const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table', 'sequence', 'map', 'controls'];
 
 export function check(html) {
   const errors = [], warns = [];
@@ -60,6 +60,8 @@ export function check(html) {
   // tokens read by built-in blocks (data-use="spark" reads spark-*) and by expressions in data-text, data-show and data-style
   const blockUses = [...html.matchAll(/data-use=["']([^"']+)["']/g)].map((x) => x[1]);
   for (const k of Object.keys(tokens)) if (blockUses.some((u) => k.startsWith(u + '-'))) usedVars.add(k);
+  // a controls block reads one token per action (data-acts="jump dash")
+  for (const m of html.matchAll(/data-acts=["']([^"']+)["']/g)) for (const k of m[1].split(/[\s,]+/)) if (tokens[k]) usedVars.add(k);
   // the attribute ends at its own quote, so data-show="steps == 'two-step'" keeps its quoted text
   const exprs = [...html.matchAll(/data-(text|show|style|src|map|script|lang|scene|image|from|to)=(["'])(.*?)\2/g)].filter((x) => !['src', 'map', 'script', 'lang', 'scene', 'image', 'from', 'to'].includes(x[1]) || x[3].includes('{')).map((x) => x[3]);
   const tableExprs = Object.values(cfg.data || {}).flatMap((d) => [...(d.columns || []).map((c) => c.expr).filter(Boolean),
@@ -214,7 +216,13 @@ export function check(html) {
       for (const o of opts) { const m = (o.tokens || {})[`${use}-mesh`]; if (m != null && !(m in models)) errors.push(`option "${o.id}": ${use}-mesh "${m}" is not in data.models${near(String(m), Object.keys(models))}`); }
     }
     if (name === 'table') { const t = (tag.match(/data-table=["']([^"']+)["']/) || [])[1]; if (!t || !cfg.data?.[t]) errors.push(`data-block="table" needs data-table naming an entry in config "data"${t ? ` (no "${t}")` : ''}`); }
-    else if (!use) errors.push(`data-block="${name}" needs data-use naming its tokens, like data-use="spark" with "spark": "${name === 'curve' ? 'motion' : name}" in tokens`);
+    else if (name === 'controls') {
+      const acts = ((tag.match(/data-acts=["']([^"']+)["']/) || [])[1] || '').split(/[\s,]+/).filter(Boolean);
+      if (!acts.length) errors.push('a controls panel needs "controls": ["jump", "dash"], one choice token per action');
+      for (const a of acts) if (!tokens[a]) errors.push(`controls: no token "${a}"; add "${a}": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =A"${near(a, Object.keys(tokens))}`);
+      else { const bad = (tokens[a].options || []).map((o) => (o && typeof o === 'object' ? o.value : o)).filter((o) => !/^(A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none)$/.test(o)); if (bad.length) warns.push(`controls: token "${a}" has ${bad.join(', ')}; buttons are A B X Y LB RB LT RT LS RS Up Down Left Right Start Select or none`); }
+    }
+else if (!use) errors.push(`data-block="${name}" needs data-use naming its tokens, like data-use="spark" with "spark": "${name === 'curve' ? 'motion' : name}" in tokens`);
     else if (!uses[use]) errors.push(`data-use="${use}": add "${use}": "${name === 'curve' ? 'motion' : name}" to tokens`);
     else if (name === 'curve' ? uses[use] !== 'motion' : uses[use] !== name) errors.push(`data-use="${use}" is a ${uses[use]} set, not ${name === 'curve' ? 'motion' : name}`);
     if (['particles', 'motion', 'curve', 'music', 'model', 'sprite', 'shake', 'transition', 'camera'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);

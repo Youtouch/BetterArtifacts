@@ -242,7 +242,7 @@ const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
   // a shake panel takes "image" for the picture it shakes, so it is looked for first
-  const kinds = ['shake', 'transition', 'camera', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
+  const kinds = ['shake', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -265,6 +265,7 @@ function panelsHtml(c) {
     else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
     else if (kind === 'dialogue') body = `<div class="rk-p-fill" data-block="dialogue" data-use="${pAttr(p.dialogue)}" data-script="${pAttr(p.script || p.dialogue)}"${p.lang ? ` data-lang="${pAttr(p.lang)}"` : ''}${p.scene ? ` data-scene="${pAttr(p.scene)}"` : ''}></div>`;
     else if (kind === 'sprite') body = `<div class="rk-p-fill" data-block="sprite" data-use="${pAttr(p.sprite)}" data-frame="${pAttr(p.frame || '32x32')}"${p.count != null ? ` data-count="${pAttr(p.count)}"` : ''}></div>`;
+    else if (kind === 'controls') body = `<div class="rk-p-fill" data-block="controls" data-acts="${pAttr(pList(p.controls).join(' '))}"${p.pad ? ` data-pad="${pAttr(p.pad)}"` : ''}${p.together ? ` data-together="${pAttr(pList(p.together).join(' '))}"` : ''}></div>`;
     else if (kind === 'camera') body = `<div class="rk-p-fill" data-block="camera" data-use="${pAttr(p.camera)}"></div>`;
     else if (kind === 'transition') body = `<div class="rk-p-fill" data-block="transition" data-use="${pAttr(p.transition)}"${p.from ? ` data-from="${pAttr(p.from)}"` : ''}${p.to ? ` data-to="${pAttr(p.to)}"` : ''}></div>`;
     else if (kind === 'shake') body = `<div class="rk-p-fill" data-block="shake" data-use="${pAttr(p.shake)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
@@ -459,6 +460,16 @@ function camAt(v, t, aspect = 9 / 16) {
     lx = x;
   }
   return { x, y, vw, vh, hx: h.x, hy: h.y, face: h.face, off, drift };
+}
+// Gamepad controls: which buttons clash and which actions pressed together need the same thumb. Buttons are named
+// as on an Xbox pad (A B X Y LB RB LT RT LS RS Up Down Left Right Start Select); "none" leaves an action unbound.
+const PAD_THUMB = { A: 'right', B: 'right', X: 'right', Y: 'right', RS: 'right', Up: 'left', Down: 'left', Left: 'left', Right: 'left', LS: 'left' };
+function padInfo(binds, together = []) {
+  const on = {};
+  for (const [a, b] of Object.entries(binds)) if (b && b !== 'none') (on[b] = on[b] || []).push(a);
+  const clash = Object.entries(on).filter(([, a]) => a.length > 1);
+  const thumb = together.filter(([a, b]) => binds[a] && binds[b] && binds[a] !== binds[b] && PAD_THUMB[binds[a]] && PAD_THUMB[binds[a]] === PAD_THUMB[binds[b]]);
+  return { on, clash, thumb };
 }
 // Maps (level layout): rows of characters and a legend. The route is the shortest walk from S to E.
 //   "data": { "maps": { "loop": ["#######", "#S..e.#", "#..#..#", "#....E#", "#######"] }, "legend": { "e": { "label": "Enemy", "color": "#e55" } } }
@@ -1008,6 +1019,51 @@ const BLOCKS = {
     build();
     raf = requestAnimationFrame(frame);
     return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Controls: a gamepad drawn with each action at its button (as Xbox, PlayStation or Switch), with the buttons that
+  // carry two actions and the actions pressed together that need the same thumb.
+  controls(el, tokens, ctx) {
+    let t = tokens, pad = ['xbox', 'playstation', 'switch'].includes(el.dataset.pad) ? el.dataset.pad : 'xbox';
+    const acts = (el.dataset.acts || '').split(/[\s,]+/).filter(Boolean), together = (el.dataset.together || '').split(/\s+/).filter(Boolean).map((x) => x.split('+'));
+    const name = (a) => cfg.tokens?.[a]?.label || hum(a);
+    const POS = { LT: [205, 52, 'l'], LB: [212, 88, 'l'], LS: [252, 168, 'l'], Select: [292, 150, 'l'], Up: [278, 214, 'l'], Left: [258, 234, 'l'], Down: [278, 254, 'l'], Right: [298, 234, 'l'],
+      RT: [435, 52, 'r'], RB: [428, 88, 'r'], Y: [412, 140, 'r'], X: [388, 164, 'r'], B: [436, 164, 'r'], A: [412, 188, 'r'], Start: [348, 150, 'r'], RS: [388, 234, 'r'] };
+    const GLYPH = { playstation: { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', LS: 'L3', RS: 'R3', Select: 'Share', Start: 'Options' },
+      switch: { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR', LS: 'L', RS: 'R', Select: '−', Start: '+' } };
+    const glyph = (b) => GLYPH[pad]?.[b] ?? ({ Up: '▲', Down: '▼', Left: '◀', Right: '▶', Select: 'View', Start: 'Menu' }[b] || b);
+    el.innerHTML = '<div class="rk-pad"><svg viewBox="0 0 640 300"></svg><div class="rk-pad-bar"><span class="rk-pad-kind"></span><span class="rk-seq-info"></span></div></div>';
+    const svg = $('svg', el), bar = $('.rk-pad-kind', el), info = $('.rk-seq-info', el);
+    bar.innerHTML = ['xbox', 'playstation', 'switch'].map((k) => `<button type="button" data-pad="${k}">${{ xbox: 'Xbox', playstation: 'PlayStation', switch: 'Switch' }[k]}</button>`).join('');
+    bar.addEventListener('click', (e) => { const b = e.target.closest('button[data-pad]'); if (b) { pad = b.dataset.pad; build(); } });
+    const build = () => {
+      const binds = Object.fromEntries(acts.map((a) => [a, String(t[a] ?? 'none')])), r = padInfo(binds, together);
+      const bad = new Set(r.clash.map(([b]) => b)), tight = new Set(r.thumb.flat());
+      bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pad === pad)));
+      // labels down each side, in button order, spaced so they never overlap
+      const side = (lr) => Object.entries(r.on).filter(([b]) => POS[b]?.[2] === lr).sort((p, q) => POS[p[0]][1] - POS[q[0]][1]);
+      let out = '<path class="rk-pad-body" d="M200 110 C200 70 250 66 320 76 C390 66 440 70 440 110 L470 230 C480 280 430 290 400 250 L370 215 L270 215 L240 250 C210 290 160 280 170 230 Z"/>';
+      for (const [b, [x, y]] of Object.entries(POS)) {
+        const used = r.on[b], round = !/^(LT|RT|LB|RB|Select|Start)$/.test(b);
+        out += round ? `<circle cx="${x}" cy="${y}" r="${/^(LS|RS)$/.test(b) ? 17 : 11}" class="rk-pad-btn${used ? ' rk-pad-used' : ''}${bad.has(b) ? ' rk-pad-bad' : ''}"/>` : `<rect x="${x - 18}" y="${y - 8}" width="36" height="16" rx="6" class="rk-pad-btn${used ? ' rk-pad-used' : ''}${bad.has(b) ? ' rk-pad-bad' : ''}"/>`;
+        out += `<text x="${x}" y="${y + 4}" class="rk-pad-glyph">${esc(glyph(b))}</text>`;
+      }
+      for (const lr of ['l', 'r']) {
+        let lastY = -99;
+        for (const [b, as] of side(lr)) {
+          const [x, y] = POS[b], ly = Math.max(y, lastY + 24), lx = lr === 'l' ? 150 : 490;
+          lastY = ly;
+          const warn = bad.has(b) || as.some((a) => tight.has(a));
+          out += `<path class="rk-pad-lead" d="M${x + (lr === 'l' ? -14 : 14)} ${y} L${lx + (lr === 'l' ? 6 : -6)} ${ly}"/>`;
+          out += `<text x="${lx}" y="${ly + 4}" text-anchor="${lr === 'l' ? 'end' : 'start'}" class="rk-pad-lbl${warn ? ' rk-pad-warn' : ''}">${esc(as.map(name).join(' + '))}</text>`;
+        }
+      }
+      svg.innerHTML = out;
+      const unbound = acts.filter((a) => binds[a] === 'none');
+      const lines = [...r.clash.map(([b, as]) => `${as.map(name).join(' and ')} share ${glyph(b)}`), ...r.thumb.map(([a, b]) => `${name(a)} and ${name(b)} need the same thumb`), ...(unbound.length ? [`${unbound.map(name).join(', ')} unbound`] : [])];
+      info.textContent = lines.length ? lines.join(' · ') : 'No button does two things, and every pair played together splits across both hands';
+    };
+    build();
+    return { update(n) { t = n; build(); } };
   },
   // Camera: a side-scrolling camera following a hero on a set run through a drawn level, with the dead zone, a map of
   // the whole level with the view on it, and how far the hero gets from the middle and how long the camera drifts.
@@ -4608,6 +4664,18 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-trn>div.rk-trn-stand b{opacity:1;font-size:40px;background:none}
 .rk-trn-a.rk-trn-stand{background:radial-gradient(circle at 30% 40%,#3e6f5a,#13221c 75%)}
 .rk-trn-b.rk-trn-stand{background:radial-gradient(circle at 70% 40%,#6a4f86,#1d1528 75%)}
+.rk-pad{display:flex;flex-direction:column;height:100%;min-height:200px;background:#11141a}
+.rk-pad svg{flex:1;min-height:0;width:100%}
+.rk-pad-body{fill:#2a2f3a;stroke:#3d4452;stroke-width:2}
+.rk-pad-btn{fill:#1b1f27;stroke:#4a5263;stroke-width:1.5}.rk-pad-used{fill:#3a3f6e;stroke:#8f8cff}.rk-pad-bad{fill:#5a2530;stroke:#ff6b81}
+.rk-pad-glyph{font:600 10px system-ui,sans-serif;fill:#e6e8ee;text-anchor:middle;pointer-events:none}
+.rk-pad-lead{stroke:#8f8cff88;stroke-width:1;fill:none}
+.rk-pad-lbl{font:600 14px system-ui,sans-serif;fill:#e6e8ee}.rk-pad-warn{fill:#ff8a9a}
+.rk-pad-bar{display:flex;align-items:center;gap:8px;background:#0b0d12;flex-wrap:wrap}
+.rk-pad-kind{display:flex;gap:2px;padding:4px 0 4px 8px}
+.rk-pad-kind button{font:inherit;font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid #3d4452;background:none;color:#c9ccd6;cursor:pointer}
+.rk-pad-kind button[aria-pressed=true]{background:#3a3f6e;color:#fff;border-color:#8f8cff}
+.rk-pad-bar .rk-seq-info{flex:1;background:none}
 .rk-cam{position:absolute;inset:0;width:100%;height:100%}
 .rk-trn-cover{position:absolute;inset:0;pointer-events:none}
 .rk-shk-graph{position:relative;height:40px;background:#0b0d12}

@@ -26,7 +26,7 @@ All of it: `skills/game-review-page/references/format.md`.
 
 **Top:** `review` (id, same every round), `round`, `title`, `question` (what the developer
 answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds, or `"auto"`; turns on the timeline),
-`columns`, `stage` (game pixels), `theme` (the page in the game's look:
+`columns`, `stage` (game pixels), `theme` (the game's look:
 `{"accent": "#e8b64c", "mode": "dark"}`), `blind` (hide names till the pick). `sweep` (`"height 10 14 18"`: an option per value).
 
 **Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?tooltip`
@@ -40,7 +40,7 @@ differs. `summary` is one line: the idea and why.
 
 **Panels** (all take `title` `part` `span` `rows` `bg` `show`):
 `image`/`video` `"{shot}"` (+ `rate`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
-`music` `"theme"` · `table` `"name"` · `sequence` `"name"` · `dialogue` `"box"` + `script` · `sprite` `"slime"` + `frame` · `shake` `"hit"` + `image` · `transition` `"go"` + `from` `to` · `camera` · `map` `"{layout}"` + `speed` `near` ·
+`music` `"theme"` · `table` `"name"` · `sequence` `"name"` · `dialogue` `"box"` + `script` · `sprite` `"slime"` + `frame` · `shake` `"hit"` + `image` · `transition` `"go"` + `from` `to` · `camera` · `controls` `["jump"]` · `map` `"{layout}"` + `speed` `near` ·
 `icons` `"{icon}"` + `sizes` `on` · `label` `"set"` + `say` `on` · `swatches` `["accent"]` · `text` `"{expr}"` · `html`.
 `table` `sequence` `map` `dialogue` read `"data"`: see `examples/`.
 `{expr}`: tokens, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed contrast`.

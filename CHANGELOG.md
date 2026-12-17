@@ -29,6 +29,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   zoom as values, a graph of the shake over the loop, and how long it takes to settle against Today.
 - An `icons` panel and an example, `examples/item-icons`, for reviewing icons: one picture at every size it is
   used, on every background it sits on, with the size the game uses marked.
+- A `controls` panel and an example, `examples/gamepad-controls`, for reviewing button layouts: a gamepad (Xbox,
+  PlayStation or Switch) with each action at its button, the buttons with two jobs and the pairs that need one thumb.
 - A `camera` block and an example, `examples/camera-follow`, for reviewing a side-scrolling camera: dead zone,
   look ahead, smoothing, zoom and framing on a hero's set run, with how far the hero gets from the middle.
 - A `transition` block and an example, `examples/scene-transition`, for reviewing scene changes: a dip to a

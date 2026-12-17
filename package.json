@@ -68,6 +68,7 @@
   },
   "devDependencies": {
     "jsdom": "^26.1.0",
+    "playwright-core": "^1.66.0",
     "puppeteer-core": "^26.2.0"
   }
 }

@@ -8,7 +8,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
-- Every example and the gallery are opened in real Chrome and Firefox on GitHub, at desktop and phone size, on
+- Every example and the gallery are opened in real Chrome, Firefox and WebKit (the engine of Safari) on GitHub, at desktop and phone size, on
   each pull request (`test/browser/check.mjs`): page errors, the kit's layout audit, controls covered by other
   elements, and one review done by hand with real keys, mouse and typing, checked against the digest. Pictures of
   each page go to the `browser-shots` branch.

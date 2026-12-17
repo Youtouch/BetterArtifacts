@@ -1,6 +1,7 @@
-# Opens every example in real browsers, Chrome and Firefox, at desktop and phone size (test/browser/check.mjs):
-# no script errors, the kit's layout audit, a few real clicks and keys, and one review done by hand whose feedback is
-# checked. Uses the Chrome and Firefox that come installed on GitHub's runners; nothing else is downloaded.
+# Opens every example in real browsers, Chrome, Firefox and WebKit (Safari's engine), at desktop and phone size
+# (test/browser/check.mjs): no script errors, the kit's layout audit, a few real clicks and keys, and one review done
+# by hand whose feedback is checked. Chrome and Firefox are the ones installed on GitHub's runners; WebKit is
+# Playwright's build, installed by the job.
 # The pictures and the report are kept as the run's "browser-<name>" artifact, and the report is on the run's page.
 # Only reads the repository, so it is safe on pull requests from forks.
 name: Browsers
@@ -17,14 +18,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chrome, firefox]
+        browser: [chrome, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: npm ci
+      - name: Install WebKit
+        if: matrix.browser == 'webkit'
+        run: npx playwright install --with-deps webkit
       - name: Find the installed browser
+        if: matrix.browser != 'webkit'
         run: |
           if [ '${{ matrix.browser }}' = chrome ]; then EXE="$(command -v google-chrome || command -v chromium)"; else EXE="$(command -v firefox)"; fi
           echo "BROWSER_EXE=$EXE" >> "$GITHUB_ENV"

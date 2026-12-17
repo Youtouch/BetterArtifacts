@@ -6,7 +6,7 @@ This product includes software developed by the BetterArtifacts project
 
 The Review Format specification in spec/ is licensed under CC BY 4.0.
 
-The examples dash-clips and cutscene-timing include pictures and clips rendered from
+The examples dash-clips, cutscene-timing and post-look include pictures and clips rendered from
 Kenney's Starter Kit 3D Platformer (https://github.com/KenneyNL/Starter-Kit-3D-Platformer),
 whose art is CC0 1.0, with text set in Lilita One (SIL Open Font License 1.1).
 See examples/CREDITS.md.

@@ -46,6 +46,8 @@ developer's session (to pick up where they left off) apart, in `state/` under th
 How to read it:
 
 - `PICK` is the option they chose. `stars` are 1 to 5. Options with only a rating are left out below.
+- `ELIMINATION c "Corners" won, beating a, b`: they compared two at a time and kept the better one. Each
+  option it beat lost to it head to head; "too close to call" means some pairs looked the same to them.
 - `LOOPED 3.5-6.5s`: the stretch of the timeline they were looping when they sent. Their notes are most likely
   about it.
 - `values: name before→after` are tokens the developer changed on that option. These are exact: apply them.

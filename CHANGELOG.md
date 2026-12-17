@@ -8,6 +8,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Three variations: a button in Tweak, or I, makes three versions near the option in focus, each moving a
+  few values a small step (colors shift a little in hue and lightness, numbers move within their range). It runs
+  on the page with no agent, keeps the proposal as it was, names what moved in each version's summary, and only
+  touches the values a search in Tweak shows. Pick the one you like and vary it again to walk toward what you want.
 - Find a value: pages with eight values or more get a box at the top of Tweak (or press /). Typing part of a
   name, group or hint keeps only the values that match, groups with none fold away, Enter goes to the first one
   and Escape clears it. The words stay while you switch options.

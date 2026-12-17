@@ -1651,6 +1651,7 @@ const ICONS = {
   side: 'M3 5h8v14H3zM13 5h8v14h-8z',
   grid: 'M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z',
   table: 'M3 5h18v14H3zM3 10h18M3 14.5h18M9 5v14M15 5v14',
+  vary: 'M4 4h16v16H4zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01',
   plus: 'M12 5v14M5 12h14',
   spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
   save: 'M12 3v12M7 10l5 5 5-5M4 19h16',
@@ -1797,6 +1798,7 @@ function boot() {
   if (others.length) renderAll();
   connect();
   RK.state = S;
+  RK.config = cfg; // the parsed tokens and options, read-only by convention
   RK.digest = () => digest();
   RK.feedback = () => feedback('draft');
   RK.agentReply = (m) => showAgent(m || {}); // preview what agent/<review> would show, without a database
@@ -3437,7 +3439,7 @@ function toggleHelp(force) {
     els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close" title="Close">×</button></header>
       <ol class="rk-steps">
         <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and grid views are at the top.' : 'Side by side, wipe, overlay and grid views are at the top. Overlay shows one through the other, or only what differs.'}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
-        <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, <b>Mix and match</b> takes each group from any proposal, <b>Every value side by side</b> (T) lays out all the values in one table, and you can make your own version.</li>
+        <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, <b>Mix and match</b> takes each group from any proposal, <b>Every value side by side</b> (T) lays out all the values in one table, <b>Three variations</b> (I) makes three versions near the one you look at, and you can make your own version.</li>
         <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked.</li>
         <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
       </ol>
@@ -3449,7 +3451,7 @@ function toggleHelp(force) {
         <section><h4>Keys</h4><ul class="rk-kbd">
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
-          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
+          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
         </ul></section>
       </div></div>`;
   }
@@ -3506,19 +3508,94 @@ function focusFind() {
   const i = $('[data-find]', els.pbody);
   if (i) { i.focus(); i.select(); }
 }
+function findWords() { return String(S.find || '').toLowerCase().split(/\s+/).filter(Boolean); }
+function findMatch(k, words = findWords()) {
+  const d = cfg.tokens[k] || {};
+  const hay = [d.label, d.hint, d.group, k, k.replace(/-/g, ' ')].join(' ').toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
+/* Quick variations: three versions near the option in focus, each moving a few values a small step. Made on the page, no agent. */
+const VARY_TYPES = ['number', 'px', 'color', 'bool', 'select'];
+function varyKeys() { return tokDefs().filter(([k, d]) => VARY_TYPES.includes(d.type) && !(d.type === 'select' && (d.options || []).length < 2) && findMatch(k)).map(([k]) => k); }
+function hexHsl(hex) {
+  const m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(String(hex).trim()); if (!m) return null;
+  const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
+  let h = 0, sat = 0;
+  if (dd) { sat = dd / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4; h *= 60; }
+  return { h: (h + 360) % 360, s: sat * 100, l: l * 100, a: m[2] || '' };
+}
+function hslHex({ h, s: sa, l, a }) {
+  sa = clamp(sa, 0, 100) / 100; l = clamp(l, 0, 100) / 100; h = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * sa, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('') + (a || '');
+}
+function rngOf(seed) { let x = (seed >>> 0) || 1; return () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296; }
+function varyStep(k, v, r) {
+  const d = cfg.tokens[k], sign = r() < 0.5 ? -1 : 1;
+  if (d.type === 'number' || d.type === 'px') {
+    const min = d.min ?? -Infinity, max = d.max ?? Infinity, step = d.step || (d.type === 'px' ? 1 : 0.01);
+    const span = isFinite(max - min) ? max - min : Math.max(Math.abs(+v) * 2, step * 20);
+    const snap = (x) => +(Math.round(x / step) * step).toFixed(6);
+    let to = snap(+v + sign * span * (0.05 + 0.09 * r()));
+    if (to === +v) to = snap(+v + sign * step);
+    to = clamp(to, min, max);
+    if (to === +v) to = clamp(snap(+v - sign * Math.max(step, span * 0.06)), min, max);
+    return to;
+  }
+  if (d.type === 'color') {
+    const c = hexHsl(v); if (!c) return v;
+    const grey = c.s < 8;
+    return hslHex({ h: c.h + (grey ? 0 : sign * (8 + 16 * r())), s: c.s + (grey ? 0 : (r() - 0.5) * 18), l: c.l + (c.l < 15 ? 1 : c.l > 85 ? -1 : r() < 0.5 ? -1 : 1) * (3 + 7 * r()), a: c.a });
+  }
+  if (d.type === 'bool') return !v;
+  if (d.type === 'select') {
+    const vals = (d.options || []).map(optVal), i = vals.findIndex((x) => String(x) === String(v));
+    return vals[clamp(i + sign, 0, vals.length - 1)] === v ? vals[clamp(i - sign, 0, vals.length - 1)] : vals[clamp(i + sign, 0, vals.length - 1)];
+  }
+  return v;
+}
+function vary(src = opt(S.cur)) {
+  const keys = varyKeys();
+  if (!src || !keys.length) return toast(S.find ? 'No value your search shows can be varied' : 'This page has no values to vary');
+  const r = rngOf((S.varySeed = (S.varySeed || 0) + 1) * 7919 + keys.length * 31 + S.opts.length);
+  const soft = keys.filter((k) => cfg.tokens[k].type !== 'bool' && cfg.tokens[k].type !== 'select');
+  const pool = soft.length ? soft : keys, n = Math.min(pool.length, Math.max(2, Math.ceil(pool.length / 3)));
+  pushUndo();
+  const made = [];
+  for (let i = 0; i < 3; i++) {
+    const order = pool.slice();
+    for (let j = order.length - 1; j > 0; j--) { const q = Math.floor(r() * (j + 1)); [order[j], order[q]] = [order[q], order[j]]; }
+    const pick = order.slice(0, n);
+    if (soft.length < keys.length && r() < 0.35) pick.push(keys.filter((k) => !soft.includes(k))[Math.floor(r() * (keys.length - soft.length))]);
+    const tokens = { ...src.tokens }, moved = [];
+    for (const k of pick) { const to = varyStep(k, src.tokens[k], r); if (!same(to, src.tokens[k])) { tokens[k] = to; moved.push(k); } }
+    if (!moved.length) continue;
+    S.seq = (S.seq || 0) + 1;
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${src.label} ~${'ABC'[i]}`.slice(0, 40), mine: true, from: src.from || src.id, real: undefined, tokens,
+      summary: `Near ${src.label}: ${moved.map((k) => `${cfg.tokens[k].label} ${tokVal(k, src.tokens[k])} → ${tokVal(k, tokens[k])}`).join(', ')}` };
+    if (!src.mine) o.base = { ...src.base };
+    S.opts.push(o); made.push(o);
+  }
+  if (!made.length) return toast('Nothing could move');
+  if (!narrow()) S.view = 'grid';
+  renderAll(); changed();
+  toast(`${made.length} variations near ${src.label}${S.find ? ', only in the values your search shows' : ''}. Keep the one you like, delete the rest, or vary it again.`);
+}
+
 /* Find any value: words typed in Tweak's box keep only the values whose name, group, hint or key holds all of them. */
 function applyFind() {
   const box = $('.rk-find', els.pbody);
   if (!box) return;
-  const words = String(S.find || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const words = findWords();
   let n = 0, all = 0;
   for (const sec of $$('.rk-tsec', els.pbody)) {
     let any = false;
     for (const row of $$('.rk-tok', sec)) {
       all++;
-      const k = $('[data-k]', row)?.dataset.k || '', d = cfg.tokens[k] || {};
-      const hay = [d.label, d.hint, d.group, k, k.replace(/-/g, ' ')].join(' ').toLowerCase();
-      const ok = words.every((w) => hay.includes(w));
+      const ok = findMatch($('[data-k]', row)?.dataset.k || '', words);
       row.hidden = !ok; if (ok) { n++; any = true; }
     }
     sec.hidden = !any;
@@ -3534,6 +3611,7 @@ function tweakPanel(o) {
   if (o.mine) html += `<label class="rk-row"><span>Name</span><input data-act-input="rename" value="${esc(o.label)}" maxlength="40"></label>`;
   if (o.summary) html += `<p>${esc(o.summary)}</p>`;
   if (S.opts.length > 1 && tokDefs().some(([, d]) => d.type !== 'image')) html += `<button class="rk-btn rk-valsbtn" data-act="vals" title="A table of every value in every option (T)">${ico('table')}Every value side by side</button>`;
+  if (varyKeys().length) html += `<button class="rk-btn rk-varybtn" data-act="vary" title="Three versions near this one, each moving a few values a small step (I)${S.find ? '. Only the values your search shows' : ''}">${ico('vary')}Three variations near this</button>`;
   html += `</div>`;
   if (Object.values(groups).flat().length >= 8) html += `<div class="rk-find"><input type="search" data-find value="${esc(S.find || '')}" placeholder="Find a value" aria-label="Find a value" title="Type part of a name to show only those values (/). Enter goes to the first one" autocomplete="off" spellcheck="false"><small></small></div>`;
   html += changesSection(o);
@@ -3991,6 +4069,7 @@ function onClick(e) {
   if (act === 'blind-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(KEY + ':blind-ok', '1')); return; }
   if (act === 'nstep') { S.nstep = S.nstep === 1 ? 10 : 1; return renderPanel(); }
   if (act === 'vals') return toggleVals();
+  if (act === 'vary') return vary(o);
   if (act === 'vals-all') { S.valsAll = !S.valsAll; els.vals.innerHTML = valsTable(); return; }
   if (act === 'help') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return toggleHelp(); }
   if (act === 'coach-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); news(); return; }
@@ -4117,6 +4196,7 @@ function bindKeys() {
     if (k === 's') { S.view = S.view === 'side' ? 'single' : 'side'; renderTop(); renderStages(); return; }
     if (k === 'c' && !need.audioOnly) { const list = checkList(); return setCheck(list[(list.findIndex((c) => c[0] === (S.check || '')) + 1) % list.length][0]); }
     if (k === 't' && S.opts.length > 1) return toggleVals();
+    if (k === 'i') return vary();
     if (e.key === '/') { e.preventDefault(); return focusFind(); }
     if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
     if (k === 'f' && !narrow()) return setFold(!S.fold);
@@ -5295,7 +5375,7 @@ ${SUMMARY_CSS}
 .rk-help{position:fixed;inset:0;z-index:70;background:#0008;display:grid;place-items:center;padding:16px}
 .rk-help[hidden]{display:none}
 .rk-find{position:sticky;top:0;z-index:3;background:var(--rk-panel);padding:8px 0 6px;display:flex;align-items:center;gap:8px}.rk-find input{flex:1;min-width:0}.rk-find small{color:var(--rk-mute);font-size:11px;white-space:nowrap}.rk-tok[hidden],.rk-tsec[hidden],.rk-mix[hidden],.rk-since[hidden]{display:none}
-.rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-valsbtn{margin-top:8px}
+.rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-valsbtn,.rk-varybtn{margin-top:8px;margin-right:6px}
 .rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}
 .rk-helpcard header{display:flex;justify-content:space-between;align-items:center;font-size:17px}
 .rk-steps{padding-left:20px;margin:10px 0}.rk-steps li{margin:6px 0}

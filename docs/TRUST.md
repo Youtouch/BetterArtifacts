@@ -42,8 +42,9 @@ up to 5 MB each. Files are served only from inside the pages folder.
 
 - A feedback document holds values, notes and marks. The bridges write values into **serialized fields** named by a
   token's `~path`; they never run code from the feedback.
-- The Unity and Godot bridges show the values and ask before they write, unless the developer turned that off
-  (Unity: **Ask Before Applying**). Unity makes it one Undo step, and lists what it skipped or found twice. Values without a `~path` are left
+- All three bridges show the values and ask before they write, unless the developer turned that off (Unity:
+  **Ask Before Applying**), or the agent uses the command line or calls Unreal's `apply_feedback` from Python. Unity and Unreal make it one Undo step, Godot one per file. Each
+  lists what it skipped, and any field the feedback set twice. Values without a `~path` are left
   for the developer.
 - The editor inbox (`<project>/ReviewKit/inbox`) runs commands from any program that can write there. That is the
   same reach as anything already running as the developer. Capture can write its pictures to any folder it is

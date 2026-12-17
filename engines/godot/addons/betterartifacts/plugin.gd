@@ -413,7 +413,7 @@ func _cmd_apply(cmd: Dictionary) -> Dictionary:
 	var skipped: Array = done.skipped
 	for t in parsed.loose:
 		skipped.append({"token": t, "why": "no ~path"})
-	return {
+	var result := {
 		"ok": true,
 		"summary":
 		(
@@ -428,6 +428,11 @@ func _cmd_apply(cmd: Dictionary) -> Dictionary:
 		"applied": done.applied,
 		"skipped": skipped
 	}
+	var twice: Array = parsed.get("twice", [])
+	if not twice.is_empty():
+		result["summary"] += ". Two values for one field, the later one written: " + ", ".join(twice)
+		result["twice"] = twice
+	return result
 
 
 ## values: {"ui/hud.tscn#Health:modulate": "#ff4040", ...}. Each file is one undo step and is saved.

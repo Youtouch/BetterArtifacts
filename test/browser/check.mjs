@@ -106,7 +106,8 @@ async function checkPage(d, size) {
     await shot(page, `${d}-${size.name}`);
     // close the tips card the way a reader does, then look again
     const close = '.rk-coach:not([hidden]) .rk-primary';
-    if (await page.$(close)) { await tap(page, close, row); await wait(300); }
+    // a round 2 page shows a second card (what changed) once the first closes
+    for (let n = 0; n < 3 && await page.$(close); n++) { await tap(page, close, row); await wait(300); }
     row.auditAfterTips = (await audit(page)) || [];
     // a few real keys and clicks: each option, the views, the Feedback tab, back to Tweak
     for (const k of ['2', '3', '4', '1']) { await page.keyboard.press(k); await wait(120); }
@@ -137,13 +138,14 @@ async function handReview() {
     await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
     await wait(800);
     const close = '.rk-coach:not([hidden]) .rk-primary';
-    if (await page.$(close)) { await tap(page, close, row); await wait(200); }
+    for (let n = 0; n < 3 && await page.$(close); n++) { await tap(page, close, row); await wait(200); }
     await tap(page, '[data-view="single"]', row);
     await page.keyboard.press('4'); // the fourth tab: option c
     await wait(200);
     // a tweak typed into the color box, like a person pasting a hex
     const hex = await page.$('.rk-pbody input.rk-hex[data-k="accent"]');
-    await hex.click({ clickCount: 3 });
+    await hex.click();
+    await hex.evaluate((el) => el.select()); // what a double click or Ctrl A does
     await hex.type('#00ff88');
     await page.keyboard.press('Enter');
     await wait(150);

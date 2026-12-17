@@ -15,6 +15,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- [docs/TRUST.md](docs/TRUST.md): what a review page, the local server and the engine bridges can reach, what
+  agents should treat as data, and a Content Security Policy for hosting pages yourself. The browser check opens
+  every example over http under that policy, in Chrome, Firefox and WebKit.
 - The page check warns when two tokens are bound to the same engine field (`~path`), since an apply can keep only
   one of the values. The Unity bridge names any field that a feedback document sets twice, and writes the later
   value, as before.

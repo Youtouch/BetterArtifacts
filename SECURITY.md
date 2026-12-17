@@ -1,7 +1,8 @@
 # Security
 
 Review pages run code in the reviewer's browser, and the tools in `tools/` run on the developer's machine, so
-security problems matter here.
+security problems matter here. What each part can reach, and a Content Security Policy for hosting pages yourself,
+is in [docs/TRUST.md](docs/TRUST.md).
 
 ## Reporting a vulnerability
 

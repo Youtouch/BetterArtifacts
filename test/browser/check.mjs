@@ -5,7 +5,9 @@
 //     and after the tips card is closed,
 //   - a few real clicks and keys (options, views, the Feedback tab) raise no error,
 //   - one full review by hand on unity-hud: a tweak, a circle with a label, stars, a pick and a note end up in the
-//     feedback document.
+//     feedback document,
+//   - every example, served over http with the Content Security Policy that docs/TRUST.md gives, boots and takes a
+//     few keys with nothing blocked.
 // It saves a picture of each page at each size, and a report (report.json, report.md).
 //
 //   node test/browser/check.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/chrome [--only a,b]
@@ -15,8 +17,9 @@
 // WebKit, the engine of Safari on iPhone and Mac, goes through playwright-core and the WebKit build that
 // `npx playwright install webkit` puts on the machine. The Browsers workflow runs all three on GitHub's runners. Exit code 1 when any page has a script error or the
 // hand review fails; audit findings are reported, and fail only with --strict.
-import { mkdirSync, mkdtempSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join, extname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -214,6 +217,45 @@ for (const d of pages) for (const size of SIZES) {
   console.log(`${row.errors.length ? 'FAIL' : 'ok  '} ${d} ${size.name}: ${row.errors.length} errors, audit ${a} on open, ${b} after tips, ${row.covered.length} covered`);
   for (const e of [...row.errors, ...row.covered, ...row.audit.map((f) => `audit: ${f.kind}, ${f.where}: “${f.text}”${f.detail ? ' ' + f.detail : ''}`)]) console.log('     ' + e);
 }
+// The Content Security Policy in docs/TRUST.md, for studios that host pages themselves. It goes in as a <meta> tag,
+// which ignores frame-ancestors (and says so), so that part is left out here. Served over http: 'self' means little on file://.
+const csp = readFileSync(join(root, 'docs/TRUST.md'), 'utf8').match(/```\n(default-src[\s\S]*?)\n```/)[1]
+  .replace(/\s+/g, ' ').split(';').map((x) => x.trim()).filter((x) => x && !x.startsWith('frame-ancestors')).join('; ');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.css': 'text/css' };
+const server = createServer((req, res) => {
+  const u = new URL(req.url, 'http://localhost');
+  // not tools/serve.mjs: the kit asks for it on localhost and then saves in the browser; and no favicon
+  if (u.pathname === '/__review/ping') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{}'); }
+  if (u.pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
+  let file = resolve(join(site, decodeURIComponent(u.pathname)));
+  if (!file.startsWith(site + sep) || !existsSync(file)) { res.writeHead(404); return res.end(); }
+  if (statSync(file).isDirectory()) file = join(file, 'index.html');
+  let body = readFileSync(file);
+  if (u.searchParams.has('csp') && file.endsWith('.html')) body = String(body).replace(/<head[^>]*>/i, (h) => `${h}<meta http-equiv="Content-Security-Policy" content="${csp}">`);
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
+  res.end(body);
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+async function withPolicy(d) {
+  const row = { page: d, size: 'desktop, with the policy', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  const { ctx, page, errors } = await open(`http://127.0.0.1:${server.address().port}/examples/${d}/?csp`, SIZES[0]);
+  try {
+    await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
+    await wait(1200);
+    for (const k of ['2', '3', '1']) { await page.keyboard.press(k); await wait(120); }
+    await wait(300);
+  } catch (e) { row.errors.push('check stopped: ' + String(e?.message || e).split('\n')[0]); }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+for (const d of pages) {
+  const row = await withPolicy(d);
+  report.pages.push(row);
+  console.log(`${row.errors.length ? 'FAIL' : 'ok  '} ${d} with the policy: ${row.errors.length} errors`);
+  for (const e of row.errors) console.log('     ' + e);
+}
+server.close();
 const hand = await handReview();
 if (hand) { report.pages.push(hand); console.log(`${hand.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review`); for (const e of [...hand.errors, ...hand.covered]) console.log('     ' + e); }
 await browser.close();

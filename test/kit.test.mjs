@@ -1871,3 +1871,25 @@ test('All options view: dragging a model turns it and does not open or pick that
   ev('pointerdown', 40); ev('pointerup', 41); ev('click', 41);
   assert.equal(cur(), other.dataset.opt, 'a plain click still picks it');
 });
+
+test('in an artifact frame, Save file goes through the downloads capability, and says so when it is missing', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const saved = [];
+  const frame = (withDownloads) => (w) => {
+    w.claude = { use: async (n) => (n === 'downloads' && withDownloads ? { save: async (r) => { saved.push(r); return { status: 'saved' }; } } : null) };
+  };
+  let { w, d, errs } = await load(example, frame(true));
+  await new Promise((r) => setTimeout(r, 50));
+  d.querySelector('[data-panel="feedback"]').click();
+  d.querySelector('[data-act="save-file"]').click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(errs, []);
+  assert.equal(saved.length, 1, 'one save through the capability');
+  assert.match(saved[0].filename, /\.feedback\.json$/);
+  assert.match(JSON.parse(saved[0].data).digest, /^REVIEW /);
+  assert.equal([...d.querySelectorAll('a[download]')].length, 0, 'no plain download link, which does nothing in a frame');
+  ({ w, d, errs } = await load(example, frame(false)));
+  await new Promise((r) => setTimeout(r, 50));
+  d.querySelector('[data-panel="feedback"]').click();
+  d.querySelector('[data-act="save-file"]').click();
+  assert.match(d.querySelector('.rk-toast')?.textContent || '', /can't save files here/);
+});

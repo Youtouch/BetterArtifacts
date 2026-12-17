@@ -19,6 +19,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   wipe, built from `review.json` with no script. The recipe is in the page skill's recipes.
 
 ### Fixed
+- On a claude.ai page, Save file and Summary page did nothing: a plain download link is blocked there. They now
+  save through the page's downloads permission (`"downloads": true` in the declared capabilities, now in every
+  quickstart), and say so when the page lacks it.
 - In WebKit (Safari), a color with see-through, like `#ffffff0d`, was cut off in its box in the Tweak panel: the
   box shrank to make room for the slider. It keeps its width now.
 - An image token with a group, label or hint after its picture (`"image =stills/a.webp :Shot ?…"`) left the

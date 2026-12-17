@@ -54,7 +54,7 @@ Use the pipeline the developer or the project names, and **local** if none is na
   `ReviewKit/db/feedback/checkout-r1-local.json`; reply by writing `ReviewKit/db/agent/checkout.json`.
 - **claude:** `publish_files` the folder `ReviewKit/pages/checkout` (media at their relative paths), then
   `declare_capabilities` (with the version publish returned) and
-  `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`. Send the link and one line per
+  `{"db":{},"user":{},"dictation":{},"sample":{},"downloads":true,"ui":{"claims":"all"}}`. Send the link and one line per
   proposal. Feedback: `db_list` collection `feedback` (document `<review>-r<round>-<user>`, `review` from
   review.json). Reply: `db_write` to `agent/checkout`.
 - **host:** upload the folder to the developer's static host, after they agree; feedback comes back as in local.

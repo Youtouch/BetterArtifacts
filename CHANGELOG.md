@@ -8,6 +8,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Every value side by side: a button in Tweak, or T, opens a table with a row for each value and a column for
+  each option, the one in focus outlined. Values that differ from Today are tinted, rows where every option
+  agrees fold away until Show all, and a tap takes one value into the option in focus (into a version of your
+  own when it is a proposal).
 - Mix and match: the Tweak panel opens with a board that has a row for each group of values and a column for
   each proposal. A tap takes that group from that proposal. On a proposal it starts a new version, "My mix",
   so the proposals stay as they were, and the digest says where each group came from (`mix: Colors from a`).

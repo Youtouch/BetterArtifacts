@@ -1643,6 +1643,7 @@ const ICONS = {
   hold: 'M4 12h16M4 12l4-4M4 12l4 4M20 12l-4-4M20 12l-4 4',
   side: 'M3 5h8v14H3zM13 5h8v14h-8z',
   grid: 'M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z',
+  table: 'M3 5h18v14H3zM3 10h18M3 14.5h18M9 5v14M15 5v14',
   plus: 'M12 5v14M5 12h14',
   spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
   save: 'M12 3v12M7 10l5 5 5-5M4 19h16',
@@ -2095,6 +2096,7 @@ function buildShell() {
   <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button class="rk-btn">Add</button></form>
   <div class="rk-measure" aria-hidden="true"></div>
   <div class="rk-help" role="dialog" aria-label="How to review" hidden></div>
+  <div class="rk-help rk-vals" role="dialog" aria-label="Every value side by side" hidden></div>
   <div class="rk-coach" hidden></div>
   <div class="rk-menu" role="menu" hidden></div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -2108,7 +2110,7 @@ function buildShell() {
     cmpWrap: $('.rk-cmp', root), media: $('.rk-media', root), stages: $('.rk-stages', root), tools: $('.rk-tools', root),
     pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
-    scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help', root),
+    scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals)', root), vals: $('.rk-vals', root),
     coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
     jsonfile: $('.rk-jsonfile', root),
   });
@@ -2140,7 +2142,7 @@ function buildShell() {
   els.title.title = cfg.title || '';
   root.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; }, true);
   root.addEventListener('click', onClick);
-  root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); });
+  root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); if (e.target === els.vals) toggleVals(false); });
   els.cmp.addEventListener('change', () => { S.cmp = els.cmp.value; renderStages(); changed(); });
   els.pbody.addEventListener('input', onPanelInput);
   els.pbody.addEventListener('change', onPanelChange);
@@ -3361,7 +3363,7 @@ function toggleHelp(force) {
     els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close" title="Close">×</button></header>
       <ol class="rk-steps">
         <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and grid views are at the top.' : 'Side by side, wipe, overlay and grid views are at the top. Overlay shows one through the other, or only what differs.'}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
-        <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, and you can take a whole group from another option or make your own version.</li>
+        <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, <b>Mix and match</b> takes each group from any proposal, <b>Every value side by side</b> (T) lays out all the values in one table, and you can make your own version.</li>
         <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked.</li>
         <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
       </ol>
@@ -3373,7 +3375,7 @@ function toggleHelp(force) {
         <section><h4>Keys</h4><ul class="rk-kbd">
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
-          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
+          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
         </ul></section>
       </div></div>`;
   }
@@ -3427,6 +3429,7 @@ function tweakPanel(o) {
   let html = `<div class="rk-sec rk-about"><h3>${esc(o.label)}${o.from ? ` <small>from ${esc(opt(o.from)?.label || o.from)}</small>` : ''}</h3>`;
   if (o.mine) html += `<label class="rk-row"><span>Name</span><input data-act-input="rename" value="${esc(o.label)}" maxlength="40"></label>`;
   if (o.summary) html += `<p>${esc(o.summary)}</p>`;
+  if (S.opts.length > 1 && tokDefs().some(([, d]) => d.type !== 'image')) html += `<button class="rk-btn rk-valsbtn" data-act="vals" title="A table of every value in every option (T)">${ico('table')}Every value side by side</button>`;
   html += `</div>`;
   html += changesSection(o);
   html += mixSection(o, groups);
@@ -3497,19 +3500,66 @@ function mixOf(o) {
   for (const [g, keys] of mixGroups()) { const m = groupMatches(o, keys); if (m.length === 1) out[g] = m[0]; }
   return new Set(Object.values(out)).size > 1 ? out : null;
 }
+/** o itself when it is my version; otherwise a new version of mine copied from it, put in focus. Call pushUndo first. */
+function ownVersion(o, name) {
+  if (o.mine) return o;
+  S.seq = (S.seq || 0) + 1;
+  const t = { ...clone(o), id: `mine-${S.seq}`, label: `${name} ${S.seq}`, mine: true, from: o.from || o.id, summary: '', real: undefined, base: { ...o.base } };
+  S.opts.push(t); S.cur = t.id;
+  return t;
+}
 function mixInto(o, srcId, g) {
   const src = opt(srcId); if (!src) return;
   pushUndo();
-  let t = o;
-  if (!o.mine) {
-    S.seq = (S.seq || 0) + 1;
-    t = { ...clone(o), id: `mine-${S.seq}`, label: `My mix ${S.seq}`, mine: true, from: o.from || o.id, summary: '', real: undefined, base: { ...o.base } };
-    S.opts.push(t); S.cur = t.id;
-  }
+  const t = ownVersion(o, 'My mix');
   for (const [k, def] of tokDefs()) if (def.group === g && def.type !== 'image') t.tokens[k] = src.tokens[k];
   if (t === o) { updateTokensLive(t); renderPanel(); } else renderAll();
   changed();
   toast(t === o ? `${g} from ${src.label}` : `${t.label} starts from ${o.label}, with ${g.toLowerCase()} from ${src.label}`);
+}
+
+/* Every value side by side: a row for each value, a column for each option, the one in focus marked. A cell that
+   differs from the baseline is tinted; a tap takes that value into the option in focus (into a version of your own
+   when it is a proposal). Rows where every option agrees are folded away until "Show all". */
+function valsTable() {
+  const o = opt(S.cur), cols = S.opts, base = baseline(), groups = {};
+  for (const [k, d] of tokDefs()) if (d.type !== 'image' && k in o.tokens) (groups[d.group] ||= []).push([k, d]);
+  const differs = (k) => cols.some((x) => !same(x.tokens[k], cols[0].tokens[k]));
+  const all = !!S.valsAll, cell = (x, k, d) => {
+    const v = x.tokens[k], txt = tokVal(k, v), unit = d.unit && d.type !== 'select' ? unitText(d.unit) : '';
+    const sw = d.type === 'color' ? `<i style="background:${esc(String(v).slice(0, 7))}"></i>` : '';
+    const mine = x.id === o.id, eq = same(v, o.tokens[k]);
+    return `<td class="${mine ? 'rk-vcur' : ''}${same(v, base.tokens[k]) ? '' : ' rk-vdiff'}"><button data-take="${esc(x.id)}" data-tk="${esc(k)}"${mine || eq ? ' disabled' : ''} title="${mine ? `${esc(d.label)} in ${esc(x.label)}` : eq ? `Same as ${esc(o.label)}` : `Use ${esc(x.label)}'s ${esc(d.label.toLowerCase())} in ${esc(o.label)}`}">${sw}${esc(d.type === 'bool' ? (v ? 'on' : 'off') : txt)}${unit ? ` <small>${esc(unit)}</small>` : ''}</button></td>`;
+  };
+  let rows = '', hidden = 0;
+  for (const [g, list] of Object.entries(groups)) {
+    const shown = list.filter(([k]) => all || differs(k));
+    hidden += list.length - shown.length;
+    if (!shown.length) continue;
+    rows += `<tr class="rk-vgrp"><th colspan="${cols.length + 1}">${esc(g)}</th></tr>`;
+    for (const [k, d] of shown) rows += `<tr><th title="${esc(d.hint || d.label)}">${esc(d.label)}</th>${cols.map((x) => cell(x, k, d)).join('')}</tr>`;
+  }
+  return `<div class="rk-helpcard rk-valscard"><header><b>Every value side by side</b><button class="rk-x" data-act="vals" aria-label="Close" title="Close">×</button></header>
+    <p class="rk-hint">Tinted values differ from ${esc(base.label)}. Tap one to use it in ${esc(o.label)}${o.mine ? '' : ', as a version of your own'}.</p>
+    <div class="rk-vscroll"><table class="rk-valt"><thead><tr><th></th>${cols.map((x, i) => `<th class="${x.id === o.id ? 'rk-vcur' : ''}"><button data-opt-vals="${esc(x.id)}" title="Look at ${esc(x.label)}">${i + 1} ${esc(x.label)}</button></th>`).join('')}</tr></thead>
+    <tbody>${rows || `<tr><td colspan="${cols.length + 1}" class="rk-hint">Every option has the same values.</td></tr>`}</tbody></table></div>
+    ${hidden || all ? `<button class="rk-btn" data-act="vals-all" title="${all ? 'Only show the values that differ between options' : 'Also show the values every option shares'}">${all ? 'Only what differs' : `Show all (${hidden} more the same everywhere)`}</button>` : ''}</div>`;
+}
+function toggleVals(force) {
+  const show = force ?? els.vals.hidden;
+  if (show) els.vals.innerHTML = valsTable();
+  els.vals.hidden = !show;
+  if (show) $('.rk-x', els.vals)?.focus();
+}
+function takeValue(srcId, k) {
+  const src = opt(srcId), o = opt(S.cur); if (!src || !o || same(src.tokens[k], o.tokens[k])) return;
+  pushUndo();
+  const t = ownVersion(o, 'My version');
+  t.tokens[k] = src.tokens[k];
+  if (t === o) { updateTokensLive(t); renderPanel(); } else renderAll();
+  changed();
+  els.vals.innerHTML = valsTable();
+  toast(`${cfg.tokens[k].label} from ${src.label}${t === o ? '' : `, in ${t.label}`}`);
 }
 
 function changesSection(o) {
@@ -3808,6 +3858,8 @@ function onClick(e) {
   }
   if (d.reset) { pushUndo(); o.tokens[d.reset] = o.base[d.reset]; updateTokensLive(o); renderPanel(); changed(); return; }
   if (d.mix) return mixInto(o, d.mix, d.group);
+  if (d.take) return takeValue(d.take, d.tk);
+  if (d.optVals) { selectOpt(d.optVals); if (!els.vals.hidden) els.vals.innerHTML = valsTable(); return; }
   if (d.layAct && S.sel) return layoutAct(o, S.sel.part, d.layAct);
   if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
   if (d.rate) { const n = +d.n; S.ratings[d.rate] = S.ratings[d.rate] === n ? n - 1 : n; if (!S.ratings[d.rate]) delete S.ratings[d.rate]; renderPanel(); renderTop(); changed(); return; }
@@ -3832,6 +3884,8 @@ function onClick(e) {
   if (act === 'reveal') return showNames();
   if (act === 'blind-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(KEY + ':blind-ok', '1')); return; }
   if (act === 'nstep') { S.nstep = S.nstep === 1 ? 10 : 1; return renderPanel(); }
+  if (act === 'vals') return toggleVals();
+  if (act === 'vals-all') { S.valsAll = !S.valsAll; els.vals.innerHTML = valsTable(); return; }
   if (act === 'help') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return toggleHelp(); }
   if (act === 'coach-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); news(); return; }
   if (act === 'news-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(els.coach.dataset.news, '1')); return; }
@@ -3955,6 +4009,7 @@ function bindKeys() {
     if (k === 'g') { S.view = S.view === 'grid' ? 'single' : 'grid'; renderTop(); renderStages(); return; }
     if (k === 's') { S.view = S.view === 'side' ? 'single' : 'side'; renderTop(); renderStages(); return; }
     if (k === 'c' && !need.audioOnly) { const list = checkList(); return setCheck(list[(list.findIndex((c) => c[0] === (S.check || '')) + 1) % list.length][0]); }
+    if (k === 't' && S.opts.length > 1) return toggleVals();
     if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
     if (k === 'f' && !narrow()) return setFold(!S.fold);
     if (k === 'r') return mediaAct('restart');
@@ -3965,7 +4020,7 @@ function bindKeys() {
     if (e.key === ',' || e.key === '.') return mediaAct(e.key === '.' ? 'step+' : 'step-');
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
-    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -5125,6 +5180,7 @@ ${SUMMARY_CSS}
 .rk-mreply{fill:#cfd2ff;paint-order:stroke;stroke:#000c;font-weight:500;font-family:system-ui,sans-serif}
 .rk-help{position:fixed;inset:0;z-index:70;background:#0008;display:grid;place-items:center;padding:16px}
 .rk-help[hidden]{display:none}
+.rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-valsbtn{margin-top:8px}
 .rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}
 .rk-helpcard header{display:flex;justify-content:space-between;align-items:center;font-size:17px}
 .rk-steps{padding-left:20px;margin:10px 0}.rk-steps li{margin:6px 0}

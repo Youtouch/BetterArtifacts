@@ -132,7 +132,8 @@ plugin as zips.
   turntable in step with every option, with its triangle count against Today. Drag to turn all of them at once.
 - **Click through and listen:** flows of screens (title, settings, pause) with their entrance timing and UI sounds, balance tables that recompute as you drag, live particle previews, and captures from the engine.
 - **Play:** one timeline for every option: play, pause, scrub, frame step, slow motion down to 1/10, loop,
-  sound on/off, with the agent's key moments ("Contact") marked on it.
+  sound on/off, with the agent's key moments ("Contact") marked on it. Tap a moment to go there, Shift + , and .
+  jump between them, and the section button (or [ and ]) loops just one stretch, with ends you can drag.
 - **Phone or computer:** on a phone the tools sit in a bottom bar and the panel is a sheet you pull up; drawing,
   sliders and every action work by touch. The `?` button explains every tool and gesture.
 - **Send:** the feedback is saved to the page's database and shown as a digest to copy into any agent. With no

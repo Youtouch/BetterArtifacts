@@ -1208,8 +1208,8 @@ const BLOCKS = {
   // Popup: damage numbers popping over a target on the shared clock, with how many are on screen at once.
   popup(el, tokens, ctx) {
     let t = tokens, raf = 0, v = {};
-    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene rk-pop"><div class="rk-shk-pic"></div><i class="rk-pop-at"></i><div class="rk-pop-layer"></div></div><div class="rk-seq-info"></div></div>';
-    const pic = $('.rk-shk-pic', el), layer = $('.rk-pop-layer', el), info = $('.rk-seq-info', el), spans = [];
+    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene rk-dmg"><div class="rk-shk-pic"></div><i class="rk-dmg-at"></i><div class="rk-dmg-layer"></div></div><div class="rk-seq-info"></div></div>';
+    const pic = $('.rk-shk-pic', el), layer = $('.rk-dmg-layer', el), info = $('.rk-seq-info', el), spans = [];
     const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.popup).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
     const most = (x) => Math.ceil(Math.max(0.1, +x.rate || 3) * Math.max(0.05, +x.life || 0.8));
     const build = () => {
@@ -4796,9 +4796,9 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-mtr-bar>i{position:absolute;left:0;top:0;bottom:0;width:100%}
 .rk-mtr-flash{background:#fff;opacity:0}
 .rk-mtr-num{font:700 12px system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
-.rk-pop-layer{position:absolute;left:50%;top:48%;width:0;height:0;pointer-events:none}
-.rk-pop-layer b{position:absolute;left:0;top:0;font-family:system-ui,sans-serif;font-weight:800;white-space:nowrap;will-change:transform,opacity}
-.rk-pop-at{position:absolute;left:50%;top:48%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#ff6b81;box-shadow:0 0 0 4px #ff6b8144}
+.rk-dmg-layer{position:absolute;left:50%;top:48%;width:0;height:0;pointer-events:none}
+.rk-dmg-layer b{position:absolute;left:0;top:0;font-family:system-ui,sans-serif;font-weight:800;white-space:nowrap;will-change:transform,opacity}
+.rk-dmg-at{position:absolute;left:50%;top:48%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#ff6b81;box-shadow:0 0 0 4px #ff6b8144}
 .rk-cam{position:absolute;inset:0;width:100%;height:100%}
 .rk-trn-cover{position:absolute;inset:0;pointer-events:none}
 .rk-shk-graph{position:relative;height:40px;background:#0b0d12}

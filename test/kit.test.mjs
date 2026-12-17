@@ -2131,7 +2131,7 @@ test('popup: damage numbers on the clock, critical hits, and how many are on scr
   d.querySelector('[data-act="play"]').click();
   const at = async (t) => { d.querySelector('.rk-scrub input').value = t; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); };
   await at(1.0);
-  const shown = (id) => [...frame(id).querySelectorAll('.rk-pop-layer b')].filter((b) => b.style.display !== 'none').map((b) => b.textContent);
+  const shown = (id) => [...frame(id).querySelectorAll('.rk-dmg-layer b')].filter((b) => b.style.display !== 'none').map((b) => b.textContent);
   assert.equal(shown('b').length, 4);
   assert.ok(shown('b').some((x) => x.endsWith('!')), 'the fifth hit is critical');
   w.ReviewKit.state.pick = 'a';

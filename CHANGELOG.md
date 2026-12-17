@@ -19,6 +19,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   wipe, built from `review.json` with no script. The recipe is in the page skill's recipes.
 
 ### Fixed
+- In WebKit (Safari), a color with see-through, like `#ffffff0d`, was cut off in its box in the Tweak panel: the
+  box shrank to make room for the slider. It keeps its width now.
 - An image token with a group, label or hint after its picture (`"image =stills/a.webp :Shot ?…"`) left the
   picture out of the built page; `review.mjs` now copies it.
 - On a phone, the two hold buttons on a round 2 picture (hold for Today, hold for round 1) showed the same icon

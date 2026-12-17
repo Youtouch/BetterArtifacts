@@ -4178,7 +4178,7 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 .rk-ctl input[type=range][data-alpha]{flex-basis:32px;min-width:32px}
 .rk-ctl:has([data-alpha]) .rk-hex{width:84px;font-size:11px!important;padding-left:4px!important;padding-right:4px!important}
 .rk-ctl input[type=color]{width:34px;height:30px;padding:2px;flex:none}
-.rk-hex{width:82px;font-family:ui-monospace,monospace!important;font-size:12px!important}
+.rk-hex{width:82px;flex:none;font-family:ui-monospace,monospace!important;font-size:12px!important}
 .rk-num-in{width:50px;-moz-appearance:textfield;appearance:textfield}
 .rk-num-in::-webkit-inner-spin-button,.rk-num-in::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .rk-unit{align-self:center}

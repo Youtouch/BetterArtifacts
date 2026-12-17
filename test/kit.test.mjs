@@ -2273,3 +2273,46 @@ test('find a value: words typed in Tweak keep only the values that match; / goes
   assert.ok(seen().length < all);
   assert.deepEqual(errs, []);
 });
+
+test('three variations: I makes three versions near the option in focus, each moving a few values a small step', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const st = w.ReviewKit.state;
+  key(w, '2');
+  const src = st.opts.find((o) => o.id === st.cur), n = st.opts.length;
+  d.querySelector('[data-panel="tweak"]')?.click();
+  d.querySelector('[data-act="vary"]').click();
+  assert.equal(st.opts.length, n + 3, 'three new versions');
+  const made = st.opts.slice(n);
+  for (const o of made) {
+    assert.ok(o.mine && o.from === src.id && /~[ABC]$/.test(o.label));
+    const moved = Object.keys(o.tokens).filter((k) => String(o.tokens[k]) !== String(src.tokens[k]));
+    assert.ok(moved.length >= 1 && moved.length < Object.keys(o.tokens).length, `${o.label} moves a few values (${moved.length})`);
+    for (const k of moved) {
+      const def = w.ReviewKit.config.tokens[k];
+      if (def.type === 'number' || def.type === 'px') {
+        if (def.min != null) assert.ok(o.tokens[k] >= def.min && o.tokens[k] <= def.max, `${k} stays in range`);
+        if (def.min != null && def.max != null) assert.ok(Math.abs(o.tokens[k] - src.tokens[k]) <= (def.max - def.min) * 0.2 + (def.step || 1), `${k} moves a small step`);
+      }
+      if (def.type === 'color') assert.match(String(o.tokens[k]), /^#[0-9a-f]{6}([0-9a-f]{2})?$/);
+    }
+    assert.match(o.summary, /^Near /, 'its summary says what moved');
+  }
+  assert.equal(String(src.tokens[Object.keys(src.tokens)[0]]), String(src.base[Object.keys(src.tokens)[0]]), 'the proposal stays as it was');
+  assert.equal(new Set(made.map((o) => JSON.stringify(o.tokens))).size, 3, 'the three differ');
+  key(w, 'i');
+  assert.equal(st.opts.length, n + 6, 'I makes three more');
+  // a search narrows what moves
+  key(w, '1');
+  const box = d.querySelector('[data-find]');
+  if (box) {
+    const g = w.ReviewKit.config.tokens[Object.keys(src.tokens)[0]].group;
+    box.value = g; box.dispatchEvent(new w.Event('input', { bubbles: true }));
+    const before = st.opts.length, base = st.opts.find((o) => o.id === st.cur);
+    d.querySelector('[data-act="vary"]').click();
+    for (const o of st.opts.slice(before)) for (const k of Object.keys(o.tokens)) if (String(o.tokens[k]) !== String(base.tokens[k])) {
+      const def = w.ReviewKit.config.tokens[k];
+      assert.ok([def.label, def.hint, def.group, k].join(' ').toLowerCase().includes(g.toLowerCase()), `${k} matches the search`);
+    }
+  }
+  assert.deepEqual(errs, []);
+});

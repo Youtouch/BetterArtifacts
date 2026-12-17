@@ -52,6 +52,10 @@ export function check(html) {
     if (d.type === 'select' && !Array.isArray(d.options)) errors.push(`token "${k}": select needs options`);
     if ((d.type === 'number' || d.type === 'px') && (d.min == null || d.max == null)) warns.push(`token "${k}": give min and max so the slider fits`);
   }
+  // two tokens bound to one field: an apply writes both, so the engine keeps only the later value
+  const bySrc = {};
+  for (const [k, d] of Object.entries(tokens)) if (d.src) (bySrc[d.src] ||= []).push(k);
+  for (const [src, ks] of Object.entries(bySrc)) if (ks.length > 1) warns.push(`tokens ${ks.map((k) => `"${k}"`).join(' and ')} ${ks.length > 2 ? 'all' : 'both'} write to ~${src}: the game keeps only one value, so give each its own ~path`);
   const usedVars = new Set([...html.matchAll(/var\(--([\w-]+)/g)].map((x) => x[1]));
   // tokens read by built-in blocks (data-use="spark" reads spark-*) and by expressions in data-text, data-show and data-style
   const blockUses = [...html.matchAll(/data-use=["']([^"']+)["']/g)].map((x) => x[1]);

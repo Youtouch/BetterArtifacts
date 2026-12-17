@@ -1893,3 +1893,11 @@ test('in an artifact frame, Save file goes through the downloads capability, and
   d.querySelector('[data-act="save-file"]').click();
   assert.match(d.querySelector('.rk-toast')?.textContent || '', /can't save files here/);
 });
+
+test('two tokens bound to the same engine field: the page check says so, since the game keeps only one value', () => {
+  const s = spec('unity-inventory');
+  assert.deepEqual(check(specToHtml(s, 'review-kit.js')).warns.filter((w) => / write to ~/.test(w)), []);
+  s.tokens.gap = s.tokens.gap.replace('#grid.spacing', '#grid.slotSize');
+  const w = check(specToHtml(s, 'review-kit.js')).warns.join('\n');
+  assert.match(w, /tokens "slot" and "gap" both write to ~Assets\/UI\/InventoryTheme\.asset#grid\.slotSize/);
+});

@@ -15,6 +15,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- The page check warns when two tokens are bound to the same engine field (`~path`), since an apply can keep only
+  one of the values. The Unity bridge names any field that a feedback document sets twice, and writes the later
+  value, as before.
 - Every example and the gallery are opened in real Chrome, Firefox and WebKit (the engine of Safari) on GitHub, at desktop and phone size, on
   each pull request (`test/browser/check.mjs`): page errors, the kit's layout audit, controls covered by other
   elements, and one review done by hand with real keys, mouse and typing, checked against the digest. Pictures of

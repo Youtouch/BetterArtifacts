@@ -183,6 +183,7 @@ public static class BridgeTests
     static void ApplyFromFeedbackJson()
     {
         var fb = "{\"review\":\"inventory\",\"pick\":\"b\",\"apply\":{\"option\":\"b\",\"set\":[" +
+                 "{\"token\":\"cols-old\",\"value\":\"7\",\"src\":\"Assets/UI/Theme.asset#grid.columns\"}," +
                  "{\"token\":\"cols\",\"value\":\"8\",\"src\":\"Assets/UI/Theme.asset#grid.columns\"}," +
                  "{\"token\":\"gap\",\"value\":\"6.5\",\"src\":\"Assets/UI/Theme.asset#Grid.Gap\"}," +
                  "{\"token\":\"nope\",\"value\":\"1\",\"src\":\"Assets/UI/Theme.asset#grid.nope\"}," +
@@ -190,6 +191,7 @@ public static class BridgeTests
         var r = Run("{\"cmd\":\"apply\",\"feedback\":" + fb + "}");
         Ok(Good(r), "apply from the feedback JSON object: " + (r.GetValueOrDefault("error") ?? ""));
         Eq(8, theme.grid.columns, "an int given as text");
+        Ok(((List<object>)r["twice"]).Cast<string>().Single() == "Theme#grid.columns (7 then 8)" && ((string)r["summary"]).Contains("Two values for one field"), "two values for one field: the later one is written, and the result names both");
         Eq(6.5f, theme.grid.Gap, "a loose name finds m_Gap");
         Ok(((List<object>)r["skipped"]).Cast<string>().Any(s => s.Contains("could not set Theme#showNames")), "a value of the wrong kind is skipped and named");
         Ok(((List<object>)r["skipped"]).Cast<string>().Any(s => s.Contains("\"grid.nope\"")), "a field that isn't there is skipped by name");

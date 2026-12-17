@@ -357,6 +357,8 @@ public static class ReviewKitBridge
         string option = null, review = null;
         var values = new Dictionary<string, string>();
         var noSrc = new List<string>();
+        var twice = new List<string>(); // two picked values for one field: the later one is written, and the result says so
+        void Put(string src, string value) { if (values.TryGetValue(src, out var had) && had != value) twice.Add($"{Short(src)} ({had} then {value})"); values[src] = value; }
         var t = text.Trim();
         if (t.StartsWith("{"))
         {
@@ -381,7 +383,7 @@ public static class ReviewKitBridge
                 {
                     var src = Str(item, "src"); var value = item.TryGetValue("value", out var v) ? ValueText(v) : null;
                     if (value == null) continue;
-                    if (string.IsNullOrEmpty(src)) noSrc.Add($"{Str(item, "token")}={value}"); else values[src] = value;
+                    if (string.IsNullOrEmpty(src)) noSrc.Add($"{Str(item, "token")}={value}"); else Put(src, value);
                 }
         }
         else
@@ -401,7 +403,7 @@ public static class ReviewKitBridge
                 if (eq <= 0) continue;
                 var key = pair.Substring(0, eq); var value = pair.Substring(eq + 1);
                 var hash = key.IndexOf('#'); // a value may hold # too (colors), so look only before the =
-                if (hash > 0) { asset = key.Substring(0, hash); values[key] = value; } else noSrc.Add(pair);
+                if (hash > 0) { asset = key.Substring(0, hash); Put(key, value); } else noSrc.Add(pair);
             }
         }
         if (values.Count == 0)
@@ -425,10 +427,12 @@ public static class ReviewKitBridge
         var result = Ok($"applied {old.Count} of {values.Count} values from option \"{option}\"{(review != null ? $" of {review}" : "")}." +
             (skipped.Count > 0 ? $" Skipped {skipped.Count}: {string.Join(" ", skipped)}" : "") +
             (noSrc.Count > 0 ? $" Left for you (no ~path): {string.Join(", ", noSrc)}." : "") +
+            (twice.Count > 0 ? $" Two values for one field, the later one written: {string.Join(", ", twice)}." : "") +
             (SceneManager.GetActiveScene().isDirty ? " The scene has unsaved changes: save it to keep scene values." : ""),
             new Dictionary<string, object> { ["option"] = option, ["applied"] = applied });
         if (skipped.Count > 0) result["skipped"] = skipped.Cast<object>().ToList();
         if (noSrc.Count > 0) result["withoutPath"] = noSrc.Cast<object>().ToList();
+        if (twice.Count > 0) result["twice"] = twice.Cast<object>().ToList();
         if (old.Count == 0) { result["ok"] = false; result["error"] = "nothing was applied. " + string.Join(" ", skipped); }
         return result;
     }

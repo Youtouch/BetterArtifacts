@@ -37,3 +37,33 @@ jobs:
           name: browser-${{ matrix.browser }}
           path: shots/${{ matrix.browser }}
           retention-days: 14
+  keep:
+    # The pictures of the newest run, on the browser-shots branch (one commit, replaced each run), so they can be
+    # looked at on GitHub, or fetched with git, without downloading the artifact. Not for pull requests from forks.
+    needs: pages
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: browser-shots
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: browser-*
+          path: shots
+      - name: Put them on the browser-shots branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          cd shots
+          printf '# Browser pictures\n\nFrom %s at %s (run %s).\n\n' "$REF" "${GITHUB_SHA::7}" "$GITHUB_RUN_ID" > README.md
+          for r in */report.md; do cat "$r" >> README.md; echo >> README.md; done
+          git init -q -b browser-shots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Browser pictures from $REF ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" browser-shots

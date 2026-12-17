@@ -52,6 +52,8 @@ const browser = await puppeteer.launch({
 const version = await browser.version();
 console.log(`${browserName}: ${version}`);
 
+// pictures as JPEG: small enough to keep every run's pictures on a branch
+const shot = (page, name, fullPage = false) => page.screenshot({ path: join(out, name + '.jpg'), type: 'jpeg', quality: 80, fullPage });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const report = { browser: browserName, version, pages: [] };
 
@@ -73,31 +75,49 @@ async function open(url, size) {
 }
 
 const audit = (page) => page.evaluate(() => (window.ReviewKit?.audit ? window.ReviewKit.audit().map(({ el, ...r }) => r) : null));
+// A click the way a person makes it, at the middle of the control. When something else sits on top of that point,
+// the person would hit that instead: the check says what covers it (a finding), then clicks the control directly.
+async function tap(page, sel, row) {
+  const el = await page.$(sel);
+  if (!el) throw new Error(`no ${sel} on the page`);
+  await el.evaluate((e) => e.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  const cover = await el.evaluate((e) => {
+    const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const top = document.elementFromPoint(x, y);
+    if (!top || top === e || e.contains(top) || top.contains(e) && top.tagName === 'LABEL') return null;
+    const name = (n) => n.tagName.toLowerCase() + (n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\s+/).join('.') : '');
+    return name(top) + (top.parentElement ? ' in ' + name(top.parentElement) : '');
+  });
+  if (cover) {
+    row?.covered.push(`${sel} is under ${cover}`);
+    await el.evaluate((e) => e.click());
+  } else await el.click();
+}
 const visible = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s); return !!el && el.getClientRects().length > 0 && !el.closest('[hidden]'); }, sel);
 
 async function checkPage(d, size) {
   const url = pathToFileURL(join(site, 'examples', d, 'index.html')).href;
-  const row = { page: d, size: size.name, errors: [], audit: [], auditAfterTips: [] };
+  const row = { page: d, size: size.name, errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(url, size);
   try {
     await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
     await wait(1500); // first frames, clips and models
     row.audit = (await audit(page)) || [];
-    await page.screenshot({ path: join(out, `${d}-${size.name}.png`) });
+    await shot(page, `${d}-${size.name}`);
     // close the tips card the way a reader does, then look again
-    const close = await page.$('.rk-coach:not([hidden]) .rk-primary, .rk-coach:not([hidden]) button');
-    if (close) { await close.click(); await wait(300); }
+    const close = '.rk-coach:not([hidden]) .rk-primary';
+    if (await page.$(close)) { await tap(page, close, row); await wait(300); }
     row.auditAfterTips = (await audit(page)) || [];
     // a few real keys and clicks: each option, the views, the Feedback tab, back to Tweak
     for (const k of ['2', '3', '4', '1']) { await page.keyboard.press(k); await wait(120); }
     for (const v of ['side', 'grid', 'single']) {
-      if (await visible(page, `[data-view="${v}"]`)) { await page.click(`[data-view="${v}"]`); await wait(200); }
+      if (await visible(page, `[data-view="${v}"]`)) { await tap(page, `[data-view="${v}"]`, row); await wait(200); }
     }
-    if (size.mobile && await visible(page, '[data-act="sheet"]')) { await page.click('[data-act="sheet"]'); await wait(300); }
-    if (await visible(page, '[data-panel="feedback"]')) { await page.click('[data-panel="feedback"]'); await wait(200); }
-    await page.screenshot({ path: join(out, `${d}-${size.name}-feedback.png`) });
-    if (await visible(page, '[data-panel="tweak"]')) { await page.click('[data-panel="tweak"]'); await wait(150); }
-    if (await visible(page, '[data-act="play"]')) { await page.click('[data-act="play"]'); await wait(400); await page.click('[data-act="play"]'); }
+    if (size.mobile && await visible(page, '[data-act="sheet"]')) { await tap(page, '[data-act="sheet"]', row); await wait(300); }
+    if (await visible(page, '[data-panel="feedback"]')) { await tap(page, '[data-panel="feedback"]', row); await wait(200); }
+    await shot(page, `${d}-${size.name}-feedback`);
+    if (await visible(page, '[data-panel="tweak"]')) { await tap(page, '[data-panel="tweak"]', row); await wait(150); }
+    if (await visible(page, '[data-act="play"]')) { await tap(page, '[data-act="play"]', row); await wait(400); await tap(page, '[data-act="play"]', row); }
     await wait(300);
   } catch (e) {
     row.errors.push('check stopped: ' + String(e?.message || e).split('\n')[0]);
@@ -110,15 +130,15 @@ async function checkPage(d, size) {
 // One review done by hand, with real pointer and key events: what reaches the agent is what was done on the page.
 async function handReview() {
   const d = 'unity-hud';
-  const row = { page: d, size: 'desktop', flow: 'hand review', errors: [], audit: [], auditAfterTips: [] };
+  const row = { page: d, size: 'desktop', flow: 'hand review', errors: [], audit: [], auditAfterTips: [], covered: [] };
   if (!pages.includes(d)) return null;
   const { ctx, page, errors } = await open(pathToFileURL(join(site, 'examples', d, 'index.html')).href, SIZES[0]);
   try {
     await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
     await wait(800);
-    const close = await page.$('.rk-coach:not([hidden]) .rk-primary, .rk-coach:not([hidden]) button');
-    if (close) { await close.click(); await wait(200); }
-    await page.click('[data-view="single"]');
+    const close = '.rk-coach:not([hidden]) .rk-primary';
+    if (await page.$(close)) { await tap(page, close, row); await wait(200); }
+    await tap(page, '[data-view="single"]', row);
     await page.keyboard.press('4'); // the fourth tab: option c
     await wait(200);
     // a tweak typed into the color box, like a person pasting a hex
@@ -137,10 +157,10 @@ async function handReview() {
     await page.type('.rk-pop:not([hidden]) input', 'too busy here');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
-    await page.click('[data-panel="feedback"]');
+    await tap(page, '[data-panel="feedback"]', row);
     await wait(150);
-    await page.click('[data-rate="c"][data-n="4"]');
-    await page.click('label:has([data-pick="c"])');
+    await tap(page, '[data-rate="c"][data-n="4"]', row);
+    await tap(page, 'label:has([data-pick="c"])', row);
     await page.type('textarea[data-note="c"]', 'Love the corners');
     await wait(200);
     const fb = await page.evaluate(() => window.ReviewKit.feedback());
@@ -155,7 +175,7 @@ async function handReview() {
     ];
     for (const [ok, what] of want) if (!ok) row.errors.push('hand review: missing ' + what);
     row.digest = dg;
-    await page.screenshot({ path: join(out, `${d}-desktop-hand-review.png`) });
+    await shot(page, `${d}-desktop-hand-review`);
   } catch (e) {
     row.errors.push('hand review stopped: ' + String(e?.message || e).split('\n')[0]);
   }
@@ -166,12 +186,12 @@ async function handReview() {
 
 // the gallery page itself
 async function gallery(size) {
-  const row = { page: 'gallery', size: size.name, errors: [], audit: [], auditAfterTips: [] };
+  const row = { page: 'gallery', size: size.name, errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(pathToFileURL(join(site, 'index.html')).href, size);
   await wait(500);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (over > 1) row.errors.push(`gallery is ${over} px wider than the window`);
-  await page.screenshot({ path: join(out, `gallery-${size.name}.png`), fullPage: true });
+  await shot(page, `gallery-${size.name}`, true);
   row.errors.push(...errors);
   await ctx.close();
   return row;
@@ -182,11 +202,11 @@ for (const d of pages) for (const size of SIZES) {
   const row = await checkPage(d, size);
   report.pages.push(row);
   const a = row.audit.length, b = row.auditAfterTips.length;
-  console.log(`${row.errors.length ? 'FAIL' : 'ok  '} ${d} ${size.name}: ${row.errors.length} errors, audit ${a} on open, ${b} after tips`);
-  for (const e of row.errors) console.log('     ' + e);
+  console.log(`${row.errors.length ? 'FAIL' : 'ok  '} ${d} ${size.name}: ${row.errors.length} errors, audit ${a} on open, ${b} after tips, ${row.covered.length} covered`);
+  for (const e of [...row.errors, ...row.covered, ...row.audit.map((f) => `audit: ${f.kind}, ${f.where}: “${f.text}”${f.detail ? ' ' + f.detail : ''}`)]) console.log('     ' + e);
 }
 const hand = await handReview();
-if (hand) { report.pages.push(hand); console.log(`${hand.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review`); for (const e of hand.errors) console.log('     ' + e); }
+if (hand) { report.pages.push(hand); console.log(`${hand.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review`); for (const e of [...hand.errors, ...hand.covered]) console.log('     ' + e); }
 await browser.close();
 
 const bad = report.pages.filter((r) => r.errors.length);
@@ -195,6 +215,7 @@ writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 2));
 const md = [`### ${browserName} ${version}`, '',
   `${report.pages.length} checks, ${bad.length} with errors, ${audited.length} with layout audit findings after the tips card.`, '',
   ...(bad.length ? ['**Errors**', '', ...bad.flatMap((r) => r.errors.map((e) => `- ${r.page} (${r.size}): ${e}`)), ''] : []),
+  ...(report.pages.some((r) => r.covered?.length) ? ['**Covered controls** (something else sits on the middle of the control)', '', ...report.pages.flatMap((r) => (r.covered || []).map((c) => `- ${r.page} (${r.size}): ${c}`)), ''] : []),
   ...(audited.length ? ['**Layout audit** (after the tips card closes)', '', ...audited.flatMap((r) => r.auditAfterTips.map((f) => `- ${r.page} (${r.size}): ${f.kind}, ${f.where}: “${f.text}”${f.detail ? ' ' + f.detail : ''}`)), ''] : []),
 ].join('\n');
 writeFileSync(join(out, 'report.md'), md + '\n');

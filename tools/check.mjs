@@ -221,7 +221,7 @@ export function check(html) {
   }
   for (const e of exprs) for (const part of e.includes('{') ? [...e.matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]) : [e]) {
     const v = evalExpr(part, env);
-    if (typeof v === 'number' && Number.isNaN(v)) errors.push(`expression "${part}" does not work: use token names, numbers, + - * / ( ) ? : and min max round clamp lerp fixed`);
+    if (typeof v === 'number' && Number.isNaN(v)) errors.push(`expression "${part}" does not work: use token names, numbers, + - * / ( ) ? : and min max round clamp lerp fixed contrast`);
   }
   const screens = [...new Set([...html.matchAll(/data-screen=["']([^"']+)["']/g)].map((x) => x[1]))];
   for (const g of html.matchAll(/data-go=["']([^"']+)["']/g)) if (g[1] !== 'back' && !screens.includes(g[1])) errors.push(`data-go="${g[1]}" names no data-screen${near(g[1], screens)}`);

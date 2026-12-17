@@ -137,6 +137,12 @@ const BLOCK_TOKENS = {
     hitstop: 'ms 0..300/5 =0 :Hit stop ?The picture freezes this long at the hit, before the shake', flash: '0..1/0.05 =0 ?A white flash at the hit',
     zoom: '% 0..20/0.5 =0 :Punch zoom ?Zooms in at the hit and eases back as it settles', at: 's 0..10/0.05 =0.5 :Hit at ?Seconds into the loop',
   },
+  label: {
+    font: 'sans-serif|serif|monospace|system-ui =sans-serif :Font', size: 'px 8..72 =22 :Text size', weight: '300..900/100 =600 :Weight',
+    color: 'color =#ffffff :Text color', outline: 'px 0..6/0.5 =0 ?A dark edge around each letter', 'outline-color': 'color =#000000 :Outline color',
+    shadow: 'px 0..16 =0 ?A soft shadow under the text', plate: '0..1/0.05 =0 :Backing ?A dark band behind the text, from none to solid',
+    spacing: 'px -2..8/0.5 =0 :Letter spacing', case: 'none=As_written|uppercase=Capitals =none :Capitals',
+  },
   music: {
     tempo: 'bpm 50..200 =100 :Tempo ?Beats per minute', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A ?The note the music is built on', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor ?The set of notes the melody uses, which sets the mood',
     chords: 'i-VI-III-VII|i-iv-v-i|i-iv-VI-v|i-i-iv-iv|I-V-vi-IV|I-IV-V-IV|I-vi-IV-V =i-VI-III-VII ?The four chords of the loop, one per bar', seed: '1..64 =7 :Melody ?Picks a different tune with the same settings',
@@ -204,14 +210,17 @@ function normalizeTokens(raw) {
   return { tokens: out, uses };
 }
 // Expressions in templates and tables: token names (with their dashes), row fields, numbers, + - * / % ( ) ? : < > = ! & |,
-// and min max round floor ceil abs sqrt pow clamp lerp. Anything else is refused.
+// and min max round floor ceil abs sqrt pow clamp lerp fixed contrast. Anything else is refused.
 const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil, abs: Math.abs, sqrt: Math.sqrt, pow: Math.pow,
-  clamp: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => a + (b - a) * t, fixed: (v, n) => Number(v).toFixed(n ?? 1) };
+  clamp: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => a + (b - a) * t, fixed: (v, n) => Number(v).toFixed(n ?? 1),
+  // contrast("#fff", "#336") → the WCAG contrast ratio of two colors, 1 to 21 (4.5 is enough for body text, 3 for large text)
+  contrast: (a, b) => { const L = (c) => { let h = String(c).trim().replace('#', ''); if (h.length === 3) h = [...h].map((x) => x + x).join(''); if (!/^[\da-f]{6}/i.test(h)) return NaN; const [r, g, bl] = [0, 2, 4].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; }; const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); } };
 // Panels: a whole page from config, with no HTML. Each panel is one object; the kit lays them out in a grid.
 //   { "image": "{shot}" }  { "video": "{clip}", "rate": "speed" }  { "particles": ["smoke", "flame"], "origin": "0.5,0.9" }
 //   { "motion": "enter", "items": ["Play", "Settings"] }  { "curve": "enter" }  { "sfx": ["hover", "confirm"] }
 //   { "dialogue": "box", "script": "{scene}", "lang": "{lang}", "scene": "camp.webp" }
 //   { "sprite": "slime", "frame": "48x48", "count": 8 }  { "shake": "hit", "image": "{shot}" }
+//   { "label": "prompt", "say": "Press E to open", "on": ["Sky=#9fd0ff", "Cave={cave}", "stills/wide.webp"] }
 //   { "icons": "{icon}", "sizes": [16, 32, 64], "on": ["Light=#f4f1ea", "Slot={slot}"], "at": "icon-px", "pixel": false }
 //   { "table": "weapons" }  { "sequence": "intro" }  { "map": "{layout}", "speed": 6 }  { "music": "score" }  { "model": "chest" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
 // Any panel can add "title", "part" (its name in feedback), "span" (columns), "rows", "bg", "color", "size", "show" (an expression).
@@ -219,7 +228,7 @@ const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
   // a shake panel takes "image" for the picture it shakes, so it is looked for first
-  const kinds = ['shake', 'icons', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
+  const kinds = ['shake', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -252,6 +261,21 @@ function panelsHtml(c) {
       body = `<div class="rk-ico"${p.pixel ? ' data-pixel' : ''} style="grid-template-columns:auto repeat(${sizes.length},auto)"><i></i>${sizes.map(head).join('')}${on.map((b) => {
         const i = String(b).indexOf('='), name = i > 0 ? String(b).slice(0, i) : '', col = i > 0 ? String(b).slice(i + 1) : String(b);
         return `<span${name ? '' : ` data-text="${pAttr(col)}"`}>${pAttr(name || col)}</span>${sizes.map((z) => `<div class="rk-ico-cell" data-style="background:${pAttr(col)}${ring(z)}"><img data-src="${pAttr(p.icons)}" alt="" width="${z}" height="${z}"></div>`).join('')}`;
+      }).join('')}</div>`;
+    }
+    else if (kind === 'label') {
+      // a line of game text in a label set's look, on every background it sits on: a color ("Name=#123" or a token),
+      // with its contrast ratio, or a picture
+      const u = String(p.label), v = (k) => `${u}-${k}`, on = pList(p.on || ['#f4f1ea', '#11141a']);
+      const look = `font-family:{${v('font')}};font-size:{${v('size')}}px;font-weight:{${v('weight')}};color:{${v('color')}};-webkit-text-stroke:{${v('outline')} * 2}px {${v('outline-color')}};text-shadow:0 {${v('shadow')} / 3}px {${v('shadow')}}px #000d;letter-spacing:{${v('spacing')}}px;text-transform:{${v('case')}};background:rgb(0 0 0 / {${v('plate')} * 0.8})`;
+      body = `<div class="rk-lbl">${on.map((b) => {
+        const i = String(b).indexOf('='), name = i > 0 ? String(b).slice(0, i) : '', bg = i > 0 ? String(b).slice(i + 1) : String(b), solid = /^(#|\{|rgb|hsl)/.test(bg.trim());
+        // the edge the eye reads: text on the background, or the outline on it, or the text on its backing band
+        const B = /^\{[^{}]+\}$/.test(bg.trim()) ? bg.trim().slice(1, -1) : `'${bg.trim().replace(/'/g, '')}'`;
+        const c = `max(contrast(${v('color')}, ${B}), ${v('outline')} >= 1 ? contrast(${v('outline-color')}, ${B}) : 1, ${v('plate')} >= 0.5 ? contrast(${v('color')}, '#202020') : 1)`;
+        const badge = solid && !/^(rgb|hsl)/.test(bg.trim()) ? `<b data-text="{${c} >= 4.5 ? '✓' : ${c} >= 3 ? '~' : '✗'} {fixed(${c}, 1)}:1" title="Contrast where the letters meet what is behind them (the text, its outline or its backing band, whichever is best): 4.5:1 reads for any text, 3:1 for large text"></b>` : '';
+        const fill = `background:${solid ? pAttr(bg) : `center/cover url(${pAttr(bg)})`}`;
+        return `<div class="rk-lbl-row" ${bg.includes('{') ? 'data-style' : 'style'}="${fill}">${name ? `<small>${pAttr(name)}</small>` : ''}<span data-style="${pAttr(look)}">${pAttr(p.say ?? 'Press E to open')}</span>${badge}</div>`;
       }).join('')}</div>`;
     }
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
@@ -4412,6 +4436,11 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-ico>span{justify-self:end;opacity:.75;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rk-ico-cell{display:grid;place-items:center;padding:8px;border-radius:8px}
 .rk-ico[data-pixel] img{image-rendering:pixelated}
+.rk-lbl{display:flex;flex-direction:column;gap:6px;height:100%}
+.rk-lbl-row{position:relative;flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;border-radius:8px;overflow:hidden;padding:8px 12px}
+.rk-lbl-row>span{padding:4px 10px;border-radius:6px;paint-order:stroke fill;text-align:center;line-height:1.2}
+.rk-lbl-row>small{position:absolute;left:8px;top:6px;font-size:11px;padding:1px 6px;border-radius:4px;background:#000a;color:#fff}
+.rk-lbl-row>b{position:absolute;right:8px;bottom:6px;font-size:11px;padding:1px 6px;border-radius:4px;background:#000a;color:#fff;font-weight:600}
 .rk-seq-info,.rk-map-info{padding:4px 10px;font-size:12px;opacity:.8;background:#0b0d12}
 .rk-map{position:absolute;inset:0;display:flex;flex-direction:column}
 .rk-map canvas{flex:1;min-height:0;width:100%}

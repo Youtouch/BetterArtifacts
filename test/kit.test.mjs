@@ -975,6 +975,27 @@ test('icons: one picture at every size on every background, with the size the ga
   assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/UI\/Inventory\.asset#slotColor=#23262f; #iconSize=24$/m);
 });
 
+test('label: game text in a look from its values, on every background it shows on, with the contrast on each color', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('prompt-text'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 60));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const badges = (id) => [...frame(id).querySelectorAll('.rk-lbl-row > b')].map((b) => b.textContent);
+  assert.deepEqual(badges('today'), ['✗ 1.4:1', '✓ 14.7:1'], 'white on the pale sky fails; the pictures get no number');
+  assert.deepEqual(badges('a'), ['✓ 10.4:1', '✓ 14.7:1'], 'the outline is what meets the sky');
+  assert.match(badges('b')[0], /^✓ 1[0-9]\.\d:1$/, 'the dark band is what the text sits on');
+  const text = frame('c').querySelector('.rk-lbl-row span');
+  assert.equal(text.textContent, 'Press E to open the chest');
+  assert.equal(text.style.fontSize, '26px');
+  assert.equal(text.style.textTransform, 'uppercase');
+  assert.match(frame('c').querySelector('.rk-lbl-row').getAttribute('style'), /url\(stills\/wide\.webp\)/);
+  w.ReviewKit.state.pick = 'a';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY a: Assets\/UI\/Prompt\.asset#label\.weight=700; #label\.outline=1\.5; #label\.outlineColor=#2b2440$/m);
+});
+
 test('music: the loop plays from its tokens in step with the clock, on the option in focus only', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const html = specToHtml({ ...spec('music-loop'), blind: false }, 'review-kit.js');
   assert.deepEqual(check(html).errors, []);

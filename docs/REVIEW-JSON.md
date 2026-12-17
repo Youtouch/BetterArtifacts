@@ -33,16 +33,16 @@ answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (se
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.
 - `start=Left|center` names a choice. Give every token a `?tooltip`.
 - `~path` comes back with the pick: Unity `Assets/X.asset#field.sub`, Unreal `/Game/Dir/Asset.Field.Sub`.
-- A block name is a whole set (`fire-rate`…): `particles` `motion` `sfx` `music` `dialogue` `sprite` `shake` `label` `transition` `camera`.
+- A block name is a whole set (`fire-rate`…): `particles` `motion` `sfx` `music` `dialogue` `sprite` `shake` `label` `transition` `camera` `popup`.
 
 **Options:** Today first, then `a` `b` `c`. Each inherits Today's values (or `"extends": "a"`); write only what
 differs. `summary` is one line: the idea and why.
 
 **Panels** (all take `title` `part` `span` `rows` `bg` `show`):
 `image`/`video` `"{shot}"` (+ `rate`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
-`music` `"theme"` · `table` `"name"` · `sequence` `"name"` · `dialogue` `"box"` + `script` · `sprite` `"slime"` + `frame` · `shake` `"hit"` + `image` · `transition` `"go"` + `from` `to` · `camera` · `controls` `["jump"]` · `map` `"{layout}"` + `speed` `near` ·
-`icons` `"{icon}"` + `sizes` `on` · `label` `"set"` + `say` `on` · `swatches` `["accent"]` · `text` `"{expr}"` · `html`.
-`table` `sequence` `map` `dialogue` read `"data"`: see `examples/`.
+a set's name for `music` `table` `sequence` `dialogue` (+ `script`) `sprite` (+ `frame`) `camera` `label` (+ `say` `on`), and
+`shake` `popup` (+ `image`), `transition` (+ `from` `to`) · `map` `"{layout}"` · `icons` `"{icon}"` + `sizes` `on` ·
+`controls` `["jump"]` · `swatches` `["accent"]` · `text` `"{expr}"` · `html`. `table` `sequence` `map` `dialogue` read `"data"`.
 `{expr}`: tokens, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed contrast`.
 
 **Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` keeps round 1,

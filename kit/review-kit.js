@@ -137,6 +137,13 @@ const BLOCK_TOKENS = {
     hitstop: 'ms 0..300/5 =0 :Hit stop ?The picture freezes this long at the hit, before the shake', flash: '0..1/0.05 =0 ?A white flash at the hit',
     zoom: '% 0..20/0.5 =0 :Punch zoom ?Zooms in at the hit and eases back as it settles', at: 's 0..10/0.05 =0.5 :Hit at ?Seconds into the loop',
   },
+  popup: {
+    rate: '0.5..12/0.5 =3 :Hits a second ?How often a number appears', size: 'px 10..64 =20 :Text size', rise: 'px 0..160 =40 ?How far a number floats up',
+    life: 's 0.2..2.5/0.05 =0.8 :Stays ?Seconds each number stays', pop: '% 100..250/5 =130 ?How big a number starts, before it shrinks to size',
+    spread: 'px 0..120 =12 ?How far apart numbers land, side to side', arc: 'bool =false :Arc ?Numbers fly out to the side and fall, instead of floating up',
+    color: 'color =#ffffff :Number color', crit: 'color =#ffd24a :Critical color', 'crit-size': 'x 1..3/0.1 =1.5 :Critical size ?How much bigger a critical hit is (every fifth hit)',
+    outline: 'px 0..4/0.5 =2 ?A dark edge around each number',
+  },
   camera: {
     zoom: 'x 0.5..3/0.1 =1 ?Higher shows less of the level, bigger', dead: '% 0..60 =10 :Dead zone ?Width of the middle of the screen where the hero moves without the camera following',
     vdead: '% 0..80 =30 :Vertical dead zone ?Height of the middle area for jumps', ahead: '% 0..40 =0 :Look ahead ?How far the camera leads where the hero faces, in screen widths',
@@ -242,7 +249,7 @@ const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
   // a shake panel takes "image" for the picture it shakes, so it is looked for first
-  const kinds = ['shake', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
+  const kinds = ['shake', 'popup', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -267,6 +274,7 @@ function panelsHtml(c) {
     else if (kind === 'sprite') body = `<div class="rk-p-fill" data-block="sprite" data-use="${pAttr(p.sprite)}" data-frame="${pAttr(p.frame || '32x32')}"${p.count != null ? ` data-count="${pAttr(p.count)}"` : ''}></div>`;
     else if (kind === 'controls') body = `<div class="rk-p-fill" data-block="controls" data-acts="${pAttr(pList(p.controls).join(' '))}"${p.pad ? ` data-pad="${pAttr(p.pad)}"` : ''}${p.together ? ` data-together="${pAttr(pList(p.together).join(' '))}"` : ''}></div>`;
     else if (kind === 'camera') body = `<div class="rk-p-fill" data-block="camera" data-use="${pAttr(p.camera)}"></div>`;
+    else if (kind === 'popup') body = `<div class="rk-p-fill" data-block="popup" data-use="${pAttr(p.popup)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
     else if (kind === 'transition') body = `<div class="rk-p-fill" data-block="transition" data-use="${pAttr(p.transition)}"${p.from ? ` data-from="${pAttr(p.from)}"` : ''}${p.to ? ` data-to="${pAttr(p.to)}"` : ''}></div>`;
     else if (kind === 'shake') body = `<div class="rk-p-fill" data-block="shake" data-use="${pAttr(p.shake)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
     else if (kind === 'icons') {
@@ -470,6 +478,21 @@ function padInfo(binds, together = []) {
   const clash = Object.entries(on).filter(([, a]) => a.length > 1);
   const thumb = together.filter(([a, b]) => binds[a] && binds[b] && binds[a] !== binds[b] && PAD_THUMB[binds[a]] && PAD_THUMB[binds[a]] === PAD_THUMB[binds[b]]);
   return { on, clash, thumb };
+}
+// Damage numbers: the numbers on screen at t, hit k landing at k / rate seconds. Each {k, x, y (px from the target),
+// s (scale), a (opacity), crit, n (the damage)}. The same on every play; every fifth hit is critical.
+function popupsAt(v, t) {
+  const rate = Math.max(0.1, +v.rate || 3), life = Math.max(0.05, +v.life || 0.8), out = [];
+  for (let k = Math.max(0, Math.floor((t - life) * rate)); k / rate <= t; k++) {
+    const age = t - k / rate;
+    if (age < 0 || age > life) continue;
+    const u = age / life, h = Math.sin(k * 12.9898) * 43758.5453, r = h - Math.floor(h), crit = k % 5 === 4;
+    const side = (r - 0.5) * 2 * (+v.spread || 0), pop = (+v.pop || 100) / 100, grow = u < 0.12 ? pop - (pop - 1) * (u / 0.12) : 1;
+    const x = (v.arc === true || v.arc === 'true') ? side + Math.sign(r - 0.5 || 1) * 60 * u : side;
+    const y = (v.arc === true || v.arc === 'true') ? -(+v.rise || 0) * (4 * u * (1 - u)) + 30 * u * u : -(+v.rise || 0) * (1 - (1 - u) * (1 - u));
+    out.push({ k, x, y, s: grow * (crit ? +v['crit-size'] || 1.5 : 1), a: u > 0.7 ? (1 - u) / 0.3 : 1, crit, n: crit ? 2 * (24 + Math.floor(r * 30)) : 24 + Math.floor(r * 30) });
+  }
+  return out;
 }
 // Maps (level layout): rows of characters and a legend. The route is the shortest walk from S to E.
 //   "data": { "maps": { "loop": ["#######", "#S..e.#", "#..#..#", "#....E#", "#######"] }, "legend": { "e": { "label": "Enemy", "color": "#e55" } } }
@@ -1117,6 +1140,38 @@ const BLOCKS = {
       for (const [px, py, pw] of L.plats) g.fillRect(mx + px * mk, my + py * mk, pw * mk, 2);
       g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(mx + ox * mk, my + oy * mk, s.vw * mk, s.vh * mk);
       g.fillStyle = '#b8a9ff'; g.fillRect(mx + s.hx * mk - 2, my + s.hy * mk - 5, 4, 5);
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Popup: damage numbers popping over a target on the shared clock, with how many are on screen at once.
+  popup(el, tokens, ctx) {
+    let t = tokens, raf = 0, v = {};
+    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene rk-pop"><div class="rk-shk-pic"></div><i class="rk-pop-at"></i><div class="rk-pop-layer"></div></div><div class="rk-seq-info"></div></div>';
+    const pic = $('.rk-shk-pic', el), layer = $('.rk-pop-layer', el), info = $('.rk-seq-info', el), spans = [];
+    const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.popup).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
+    const most = (x) => Math.ceil(Math.max(0.1, +x.rate || 3) * Math.max(0.05, +x.life || 0.8));
+    const build = () => {
+      v = valsOf(t);
+      const img = el.dataset.image ? fillText(el.dataset.image, t) : '';
+      pic.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : '';
+      pic.classList.toggle('rk-shk-stand', !img);
+      autoLen[ctx.option] = 3;
+      const n = most(v), b = ctx.option === ctx.baseline().id ? null : most(valsOf(ctx.baseline().tokens));
+      info.textContent = `Up to ${n} number${n === 1 ? '' : 's'} on screen at once${b != null && b !== n ? ` (${b} in ${ctx.baseline().label})` : ''} · each stays ${(+v.life || 0.8).toFixed(2)} s · ${(+v.rate || 3)} hits a second`;
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const now = popupsAt(v, ctx.time()), w = layer.parentElement.clientWidth || 400, k = Math.max(0.4, w / 640);
+      while (spans.length < now.length) { const sp = document.createElement('b'); layer.appendChild(sp); spans.push(sp); }
+      spans.forEach((sp, i) => {
+        const p = now[i];
+        if (!p) { sp.style.display = 'none'; return; }
+        const col = p.crit ? v.crit || '#ffd24a' : v.color || '#fff', o = +v.outline || 0;
+        sp.style.cssText = `display:block;transform:translate(-50%,-50%) translate(${(p.x * k).toFixed(1)}px,${(p.y * k).toFixed(1)}px) scale(${p.s.toFixed(3)});opacity:${p.a.toFixed(3)};font-size:${((+v.size || 20) * k).toFixed(1)}px;color:${col};-webkit-text-stroke:${(o * 2 * k).toFixed(1)}px #14161c;paint-order:stroke fill`;
+        sp.textContent = String(p.n) + (p.crit ? '!' : '');
+      });
     };
     build();
     raf = requestAnimationFrame(frame);
@@ -4676,6 +4731,9 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-pad-kind button{font:inherit;font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid #3d4452;background:none;color:#c9ccd6;cursor:pointer}
 .rk-pad-kind button[aria-pressed=true]{background:#3a3f6e;color:#fff;border-color:#8f8cff}
 .rk-pad-bar .rk-seq-info{flex:1;background:none}
+.rk-pop-layer{position:absolute;left:50%;top:48%;width:0;height:0;pointer-events:none}
+.rk-pop-layer b{position:absolute;left:0;top:0;font-family:system-ui,sans-serif;font-weight:800;white-space:nowrap;will-change:transform,opacity}
+.rk-pop-at{position:absolute;left:50%;top:48%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#ff6b81;box-shadow:0 0 0 4px #ff6b8144}
 .rk-cam{position:absolute;inset:0;width:100%;height:100%}
 .rk-trn-cover{position:absolute;inset:0;pointer-events:none}
 .rk-shk-graph{position:relative;height:40px;background:#0b0d12}

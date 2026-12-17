@@ -1,0 +1,43 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "damage-numbers",
+  "title": "Damage numbers",
+  "question": "How should damage numbers pop when the player hits fast? Watch a few seconds of each and pick the one where you can still read every number, and spot the critical hits at a glance.",
+  "search": "A combat UI review: damage numbers popping over a target at four hits a second, with size, rise, how long they stay, a pop at the start, spread, an arc, outline and critical hits every fifth hit, and how many are on screen at once.",
+  "view": "grid",
+  "loop": "auto",
+  "stage": { "width": 1280, "height": 720 },
+  "columns": 2,
+  "tokens": {
+    "dmg": "popup @Damage_numbers ~Assets/UI/DamageNumbers.asset#popup"
+  },
+  "panels": [
+    { "popup": "dmg", "image": "stills/hero.webp", "title": "Four hits a second", "span": 2, "part": "dmg" }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The numbers today: small, plain and stacked in one spot, so fast hits pile up into an unreadable column.",
+      "tokens": { "dmg-rate": 4, "dmg-size": 16, "dmg-rise": 30, "dmg-life": 0.5, "dmg-pop": 100, "dmg-spread": 0, "dmg-outline": 0, "dmg-crit-size": 1.2 }
+    },
+    {
+      "id": "a",
+      "label": "Spread out",
+      "summary": "A little bigger, outlined, and landing side by side so each number has its own spot.",
+      "tokens": { "dmg-size": 20, "dmg-life": 0.7, "dmg-spread": 40, "dmg-outline": 2 }
+    },
+    {
+      "id": "b",
+      "label": "Pop and arc",
+      "summary": "Numbers burst in big and fly out to the side in an arc, so they never stack; the screen gets busier.",
+      "tokens": { "dmg-size": 22, "dmg-life": 0.8, "dmg-spread": 20, "dmg-arc": true, "dmg-pop": 160, "dmg-outline": 2, "dmg-crit-size": 1.8 }
+    },
+    {
+      "id": "c",
+      "label": "Big crits",
+      "summary": "Quiet grey numbers that leave quickly, and critical hits twice the size in gold, so the hits that matter stand out.",
+      "tokens": { "dmg-size": 18, "dmg-life": 0.6, "dmg-rise": 50, "dmg-pop": 140, "dmg-spread": 30, "dmg-outline": 1.5, "dmg-color": "#d9dbe0", "dmg-crit-size": 2.2 }
+    }
+  ]
+}

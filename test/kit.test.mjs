@@ -2116,3 +2116,24 @@ test('controls: a gamepad with each action at its button, the clashes and the pa
   w.ReviewKit.state.pick = 'c';
   assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/Input\/Player\.inputactions#attack=RT; #dash=RB; #heal=LB; #lock=LT$/m);
 });
+
+test('popup: damage numbers on the clock, critical hits, and how many are on screen at once', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('damage-numbers'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.equal(info('today'), 'Up to 2 numbers on screen at once · each stays 0.50 s · 4 hits a second');
+  assert.equal(info('b'), 'Up to 4 numbers on screen at once (2 in Today) · each stays 0.80 s · 4 hits a second');
+  d.querySelector('[data-act="play"]').click();
+  const at = async (t) => { d.querySelector('.rk-scrub input').value = t; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); };
+  await at(1.0);
+  const shown = (id) => [...frame(id).querySelectorAll('.rk-pop-layer b')].filter((b) => b.style.display !== 'none').map((b) => b.textContent);
+  assert.equal(shown('b').length, 4);
+  assert.ok(shown('b').some((x) => x.endsWith('!')), 'the fifth hit is critical');
+  w.ReviewKit.state.pick = 'a';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY a: Assets\/UI\/DamageNumbers\.asset#popup\.size=20; /m);
+});

@@ -1,0 +1,79 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "post-look",
+  "title": "Level look",
+  "question": "Which look should the sky islands level have? Drag the wipe across the picture, or try your own values.",
+  "search": "A post-processing look review on a still of a real open-source 3D platformer (Kenney's Starter Kit 3D Platformer, CC0 art): brightness, contrast, saturation, glow and fog from the level's Godot Environment, comparing today's look with golden hour, misty morning and storm.",
+  "view": "wipe",
+  "stage": {
+    "width": 960,
+    "height": 540
+  },
+  "columns": 1,
+  "tokens": {
+    "shot": "image =stills/wide.webp @Picture :Shot ?The level still the look is tried on",
+    "brightness": "0.5..1.5/0.01 =1 @Adjustments :Brightness ~environments/sky_islands.tres#resource:adjustment_brightness ?How bright the whole picture is. 1 changes nothing",
+    "contrast": "0.5..1.5/0.01 =1 @Adjustments :Contrast ~environments/sky_islands.tres#resource:adjustment_contrast ?How far apart the darks and lights are. 1 changes nothing",
+    "saturation": "0..2/0.01 =1 @Adjustments :Saturation ~environments/sky_islands.tres#resource:adjustment_saturation ?How strong the colors are. 0 is black and white",
+    "glow": "0..2/0.05 =0.6 @Glow :Glow ~environments/sky_islands.tres#resource:glow_intensity ?How much light bleeds from the bright parts, like the sky and the coins",
+    "fog": "bool =false @Fog :Fog ~environments/sky_islands.tres#resource:fog_enabled ?Fog rising from below the islands",
+    "fogcolor": "color =#c9d3e6 @Fog :Fog color ~environments/sky_islands.tres#resource:fog_light_color ?The color the far islands fade to",
+    "fogdensity": "0..0.08/0.002 =0.02 @Fog :Fog density ~environments/sky_islands.tres#resource:fog_density ?How thick the fog is"
+  },
+  "panels": [
+    {
+      "part": "level",
+      "html": "<div class=\"pl\"><img class=\"base\" data-src=\"{shot}\" alt=\"\" data-style=\"filter: brightness({brightness}) contrast({contrast}) saturate({saturation})\"><img class=\"glow\" data-src=\"{shot}\" alt=\"\" data-style=\"filter: brightness({brightness * 0.9}) contrast(3) saturate({saturation}) blur(10px); opacity: {min(1, glow * 0.4)}\"><div class=\"fog\" data-show=\"fog\" data-style=\"background: linear-gradient(to top, {fogcolor} 0%, {fogcolor} 15%, transparent 80%); opacity: {min(0.92, fogdensity * 16)}\"></div></div>"
+    }
+  ],
+  "css": ".rk-panels{padding:0}.rk-p{border-radius:0}.rk-p-body{padding:0}.pl{position:relative;width:100%;height:100%;overflow:hidden;background:#000}.pl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pl .glow{mix-blend-mode:screen;pointer-events:none}.pl .fog{position:absolute;inset:0;pointer-events:none}",
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The level as it ships: neutral colors, a little glow, no fog."
+    },
+    {
+      "id": "golden",
+      "label": "Golden hour",
+      "summary": "Warm, rich and bright, with an orange haze below the islands, for a friendly first level.",
+      "tokens": {
+        "brightness": 1.0,
+        "contrast": 1.15,
+        "saturation": 1.35,
+        "glow": 1.1,
+        "fog": true,
+        "fogcolor": "#ffc184",
+        "fogdensity": 0.02
+      }
+    },
+    {
+      "id": "misty",
+      "label": "Misty morning",
+      "summary": "Soft and pale, with thick blue fog, so the far islands fade and the near path reads first.",
+      "tokens": {
+        "brightness": 1.04,
+        "contrast": 0.86,
+        "saturation": 0.72,
+        "glow": 0.5,
+        "fog": true,
+        "fogcolor": "#dfe7f3",
+        "fogdensity": 0.04
+      }
+    },
+    {
+      "id": "storm",
+      "label": "Storm",
+      "summary": "Dark and grey with a low cold fog, for a later, harder version of the level.",
+      "tokens": {
+        "brightness": 0.74,
+        "contrast": 1.22,
+        "saturation": 0.55,
+        "glow": 0.25,
+        "fog": true,
+        "fogcolor": "#56657c",
+        "fogdensity": 0.035
+      }
+    }
+  ]
+}

@@ -8,14 +8,21 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
-- Every example and the gallery are opened in real Chrome and Firefox on GitHub, at desktop and phone size, on
+- Every example and the gallery are opened in real Chrome, Firefox and WebKit (the engine of Safari) on GitHub, at desktop and phone size, on
   each pull request (`test/browser/check.mjs`): page errors, the kit's layout audit, controls covered by other
   elements, and one review done by hand with real keys, mouse and typing, checked against the digest. Pictures of
   each page go to the `browser-shots` branch.
 - The Unity bridge is compiled as C# 9 and its export, apply, capture, inbox and batch paths run against a
   stand-in for the Unity API (`test/unity`), in the Engines workflow. It is still not run in a real Unity editor.
+- A post-processing look example (`examples/post-look`): one still of the sky islands level graded four ways
+  (brightness, contrast, saturation, glow, fog, each bound to the level's Godot Environment) and compared with a
+  wipe, built from `review.json` with no script. The recipe is in the page skill's recipes.
 
 ### Fixed
+- In WebKit (Safari), a color with see-through, like `#ffffff0d`, was cut off in its box in the Tweak panel: the
+  box shrank to make room for the slider. It keeps its width now.
+- An image token with a group, label or hint after its picture (`"image =stills/a.webp :Shot ?…"`) left the
+  picture out of the built page; `review.mjs` now copies it.
 - On a phone, the two hold buttons on a round 2 picture (hold for Today, hold for round 1) showed the same icon
   and no words; each now keeps its short name.
 - The release now carries an Unreal plugin zip for each of UE 5.6, 5.7 and 5.8, as Fab asks; 0.27.5 had only 5.8.

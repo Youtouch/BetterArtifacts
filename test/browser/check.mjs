@@ -9,9 +9,11 @@
 // It saves a picture of each page at each size, and a report (report.json, report.md).
 //
 //   node test/browser/check.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/chrome [--only a,b]
+//   node test/browser/check.mjs --browser webkit --out shots/webkit
 //
-// Needs puppeteer-core (a dev dependency; it downloads no browser) and an installed Chrome or Firefox. The Browsers
-// workflow runs it on GitHub's runners, which come with both. Exit code 1 when any page has a script error or the
+// Chrome and Firefox go through puppeteer-core (a dev dependency; it downloads no browser) and the installed browser.
+// WebKit, the engine of Safari on iPhone and Mac, goes through playwright-core and the WebKit build that
+// `npx playwright install webkit` puts on the machine. The Browsers workflow runs all three on GitHub's runners. Exit code 1 when any page has a script error or the
 // hand review fails; audit findings are reported, and fail only with --strict.
 import { mkdirSync, mkdtempSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,9 +29,9 @@ const exe = arg('exe', process.env.BROWSER_EXE);
 const out = arg('out', join(root, 'shots', browserName));
 const only = arg('only', '').split(',').filter(Boolean);
 const strict = flag('strict');
-if (!exe) { console.error('--exe <path to the browser> is needed'); process.exit(2); }
+const isWebkit = browserName === 'webkit';
+if (!exe && !isWebkit) { console.error('--exe <path to the browser> is needed'); process.exit(2); }
 
-const puppeteer = (await import('puppeteer-core')).default;
 const SIZES = [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'phone', width: 390, height: 844, mobile: true },
@@ -43,13 +45,15 @@ const pages = readdirSync(join(site, 'examples')).filter((d) => existsSync(join(
   .filter((d) => !only.length || only.includes(d)).sort();
 mkdirSync(out, { recursive: true });
 
-const browser = await puppeteer.launch({
-  browser: browserName === 'firefox' ? 'firefox' : 'chrome',
-  executablePath: exe,
-  headless: true,
-  args: browserName === 'firefox' ? [] : ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--allow-file-access-from-files'],
-});
-const version = await browser.version();
+const browser = isWebkit
+  ? await (await import('playwright-core')).webkit.launch({ headless: true, ...(exe ? { executablePath: exe } : {}) })
+  : await (await import('puppeteer-core')).default.launch({
+    browser: browserName === 'firefox' ? 'firefox' : 'chrome',
+    executablePath: exe,
+    headless: true,
+    args: browserName === 'firefox' ? [] : ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--allow-file-access-from-files'],
+  });
+const version = (isWebkit ? 'WebKit/' : '') + await browser.version();
 console.log(`${browserName}: ${version}`);
 
 // pictures as JPEG: small enough to keep every run's pictures on a branch
@@ -58,7 +62,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const report = { browser: browserName, version, pages: [] };
 
 async function open(url, size) {
-  const ctx = await browser.createBrowserContext(); // fresh storage: every page opens as for a first-time visitor
+  // fresh storage: every page opens as for a first-time visitor. WebKit sets the size, phone and touch per context.
+  const ctx = isWebkit
+    ? await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1, isMobile: !!size.mobile, hasTouch: !!size.mobile })
+    : await browser.createBrowserContext();
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('script error: ' + (e?.message || e)));
@@ -67,7 +74,7 @@ async function open(url, size) {
     const t = m.text();
     if (!NOISE.some((r) => r.test(t))) errors.push('console: ' + t);
   });
-  try {
+  if (!isWebkit) try {
     await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: 1, isMobile: !!size.mobile, hasTouch: !!size.mobile });
   } catch { await page.setViewport({ width: size.width, height: size.height }); } // Firefox: no touch emulation
   await page.goto(url, { waitUntil: 'load', timeout: 30000 });

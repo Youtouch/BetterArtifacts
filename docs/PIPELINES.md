@@ -38,7 +38,7 @@ what was picked in each earlier round, and the page's capture of Today (`capture
 ## claude
 
 1. `publish_files` (claude-artifacts) with every file in `<out>`, `index.html` as `index.html`.
-2. `declare_capabilities`: `{"db":{},"user":{},"dictation":{},"sample":{},"ui":{"claims":"all"}}`.
+2. `declare_capabilities`: `{"db":{},"user":{},"dictation":{},"sample":{},"downloads":true,"ui":{"claims":"all"}}`.
 3. Send the link. Read feedback with `db_list` collection `feedback`; reply with `db_write` to `agent/<review>`.
 4. Next round: publish again to the same artifact.
 

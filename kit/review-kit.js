@@ -998,7 +998,7 @@ const S = {
 const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
 const els = {};
-const caps = { db: null, user: null, dictation: null, sample: null, uid: null };
+const caps = { db: null, user: null, dictation: null, sample: null, downloads: null, uid: null };
 // What the agent wrote back on agent/<review>: a message, replies on marks ("a#2") and notes per option.
 const agentMsg = { message: '', replies: {}, notes: {} };
 let picking = null; // token name while the developer is taking a color from the picture
@@ -3099,10 +3099,10 @@ function onClick(e) {
   if (['play', 'restart', 'loop', 'mute', 'speed', 'step-', 'step+'].includes(act)) return mediaAct(act);
   if (act === 'send') return send();
   if (act === 'copy') return copyDigest();
-  if (act === 'save-file') { const n = saveFile(); return toast(`Saved as ${n}`); }
+  if (act === 'save-file') { const n = saveFile(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); } // in an artifact frame the save says how it went
   if (act === 'open-file') return els.jsonfile.click();
   if (act === 'print') return printSummary();
-  if (act === 'save-summary') { const n = saveSummary(); return toast(`Saved as ${n}`); }
+  if (act === 'save-summary') { const n = saveSummary(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); }
   if (act === 'dup') return duplicate(o);
   if (act === 'reset-opt') { pushUndo(); o.tokens = { ...o.base }; o.layout = {}; renderAll(); changed(); return; }
   if (act === 'del-opt') { pushUndo(); S.opts = S.opts.filter((x) => x !== o); S.marks = S.marks.filter((m) => m.opt !== o.id); if (S.pick === o.id) S.pick = null; S.cur = S.opts[0].id; renderAll(); changed(); }
@@ -3246,6 +3246,7 @@ async function connect() {
     const use = (n) => window.claude.use(n).catch(() => null);
     use('dictation').then((d) => { caps.dictation = d; if (d) { setupDictation(d); renderPanel(); $('.rk-pop .rk-mic', els.root).hidden = false; } });
     use('sample').then((s) => { caps.sample = s; if (s) { renderPanel(); bindAsk(); } });
+    use('downloads').then((d) => { caps.downloads = d; }); // Save file and Summary page: a page in an artifact frame can't download by itself
     let user;
     [db, user] = await Promise.all([use('db'), use('user')]);
     caps.user = user;
@@ -3433,6 +3434,15 @@ function saveFile(doc) {
   return name;
 }
 function download(name, text, type = 'application/json') {
+  if (window.claude?.use) {
+    // in an artifact frame a plain download link does nothing: the viewer saves through the downloads capability
+    if (!caps.downloads) { toast('This page can\'t save files here. Use Copy feedback, or Send.'); return; }
+    caps.downloads.save({ filename: name, data: text }).then(() => toast(`Saved ${name}`), (e) => {
+      if (e?.code === 'declined') return;
+      toast(e?.code === 'rate_limited' ? 'A save is already waiting for you. Try again in a moment.' : 'This page can\'t save files here. Use Copy feedback, or Send.');
+    });
+    return;
+  }
   const blob = URL.createObjectURL && window.Blob;
   const url = blob ? URL.createObjectURL(new Blob([text], { type })) : `data:${type};charset=utf-8,${encodeURIComponent(text)}`;
   const a = document.createElement('a');

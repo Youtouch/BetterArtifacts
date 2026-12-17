@@ -138,7 +138,8 @@ plugin as zips.
   sliders and every action work by touch. The `?` button explains every tool and gesture.
 - **Send:** the feedback is saved to the page's database and shown as a digest to copy into any agent. With no
   database (opened from disk, a static host, a pod) Send also saves it as a file; **Open file** puts it back, or
-  shows the agent's reply file under your marks. Nothing needs a server.
+  shows the agent's reply file under your marks. Nothing needs a server. **Copy link** (on a page opened from disk, the local
+  server or a site) copies an address that opens the page with your versions, changes and pick.
 
 ## What the agent writes
 

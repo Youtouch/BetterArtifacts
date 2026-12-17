@@ -27,6 +27,9 @@ decide where to use it. To report a problem, see [SECURITY.md](../SECURITY.md).
 - **Ask Claude for a variant** turns the model's answer into token values only. Each value is checked against its
   token: colors must be `#rrggbb`, numbers are kept between min and max, a select must be one of its options, and
   names the page doesn't define are dropped.
+- **Opening a shared link** (Copy link, on a page opened from disk, `serve.mjs` or a site) loads values only, from the
+  part of the address after `#`, which browsers don't send to the server. Each value is checked against its token
+  the same way, image values are dropped, and the address is cleaned once it is read.
 - **Opening a file** (a colleague's feedback, an agent reply) loads values and notes. Notes and labels are shown as
   text. An image value can name a web address, which a page opened from disk will load, so open files from people
   you work with.

@@ -8,6 +8,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Share by link: Copy link in Feedback (on a page opened from disk, the local server or a site) copies an address
+  that opens the page with your versions, your changes to proposals, the option you look at, the view and your
+  pick. Values travel after `#`, are checked against their tokens when opened, and the address is cleaned once
+  read. Opening the same link twice doesn't make the versions twice. Not on claude.ai, where a page in an artifact
+  frame has no address of its own to share.
 - Pick by elimination: with three options or more, "Not sure? Pick by elimination" in Feedback, or U, shows two
   side by side and asks which is better (← and → answer, = says too close to call). The one kept stays, the
   next comes in, and the last one standing becomes the pick. The digest says who won and what it beat

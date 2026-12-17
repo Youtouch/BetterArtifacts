@@ -2348,3 +2348,44 @@ test('pick by elimination: two side by side, keep the better one until one is le
   assert.equal(st.pick, ids[2]);
   assert.deepEqual(errs, []);
 });
+
+test('share by link: the address carries your versions, changes, focus, view and pick; opening it brings them back', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const a = await load();
+  const st = a.w.ReviewKit.state;
+  key(a.w, '2');
+  a.d.querySelector('[data-panel="tweak"]')?.click();
+  a.d.querySelector('[data-act="vary"]').click();
+  const mine = st.opts[st.opts.length - 1];
+  const defs = a.w.ReviewKit.config.tokens, prop = st.opts[2];
+  const k = Object.keys(prop.tokens).find((t) => typeof prop.tokens[t] === 'number' && defs[t].min != null && prop.tokens[t] !== defs[t].min);
+  prop.tokens[k] = defs[k].min;
+  st.pick = mine.id;
+  a.d.querySelector('[data-panel="feedback"]').click();
+  assert.ok(a.d.querySelector('[data-act="copy-link"]'), 'Feedback has Copy link');
+  const url = a.w.ReviewKit.link();
+  assert.match(url, /^https:\/\/example\.test\/#rk=[A-Za-z0-9_-]+$/);
+  assert.ok(url.length < 2000, `short enough to paste (${url.length})`);
+  a.d.querySelector('[data-act="copy-link"]').click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.match(a.w.location.hash, /^#rk=/, 'with no clipboard, the link goes in the address bar');
+  const b = await load(undefined, (win) => win.localStorage.clear(), url);
+  const s2 = b.w.ReviewKit.state;
+  assert.equal(s2.opts.length, st.opts.length, 'the versions came with it');
+  const m2 = s2.opts.find((o) => o.label === mine.label);
+  assert.ok(m2 && m2.mine);
+  for (const t of Object.keys(mine.tokens)) assert.equal(String(m2.tokens[t]), String(mine.tokens[t]), `${t} as shared`);
+  assert.equal(s2.opts[2].tokens[k], prop.tokens[k], 'a change to a proposal came with it');
+  assert.equal(s2.pick, m2.id, 'and the pick');
+  assert.equal(s2.cur, st.cur, 'and the option in focus');
+  assert.equal(b.w.location.hash, '', 'the address is clean again');
+  assert.match(b.d.querySelector('.rk-toast')?.textContent || '', /Opened from a link/);
+  // a link carries values only, each checked against its token
+  const ck = Object.keys(prop.tokens).find((t) => /^#/.test(String(prop.tokens[t])));
+  const bad = 'https://example.test/#rk=' + Buffer.from(JSON.stringify({ v: 1, c: 'a', m: [['m1', 'x', 'a', { [ck]: 'red;}body{x', nope: 1 }]] })).toString('base64url');
+  const c = await load(undefined, (win) => win.localStorage.clear(), bad);
+  const made = c.w.ReviewKit.state.opts.at(-1);
+  assert.ok(made.mine && made.label === 'x', c.d.querySelector('.rk-toast')?.textContent + ' ' + c.w.ReviewKit.state.opts.map((o) => o.label).join('|') + ' ' + JSON.stringify(c.errs));
+  assert.equal(String(made.tokens[ck]), String(c.w.ReviewKit.state.opts[1].base[ck]), 'a color that is not a color is dropped');
+  assert.ok(!('nope' in made.tokens), 'names the page does not define are dropped');
+  assert.deepEqual([...a.errs, ...b.errs, ...c.errs], []);
+});

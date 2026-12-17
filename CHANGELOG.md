@@ -11,6 +11,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - On a phone, the panel opens as tall as it can while one picture still shows whole above it, so Tweak's
   controls are in view from the start and a wide picture leaves no empty band. It opens as a strip, as before,
   when the screen is too short or the view stacks several pictures.
+- The feedback skill is 15% shorter for the agent to read each round: comments, several reviewers, the MCP
+  server and trackers moved to `references/more.md`.
 
 ### Added
 - Every example and the gallery are opened in real Chrome, Firefox and WebKit (the engine of Safari) on GitHub, at desktop and phone size, on

@@ -12,6 +12,10 @@ on:
     branches: [main]
     paths: ['engines/**', 'test/unity/**', 'tools/godot.mjs', 'tools/doctor.mjs', 'tools/engines.mjs', '.github/workflows/engines.yml']
   workflow_dispatch:
+# A newer push to the same pull request cancels the run still going, so only the latest one can fail and email.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:

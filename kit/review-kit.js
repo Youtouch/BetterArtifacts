@@ -117,6 +117,59 @@ const BLOCK_TOKENS = {
     shine: '0..1/0.05 =0.25 ?Strength of the highlights', spin: 'deg/s 0..180 =30 :Turn speed ?How fast the model turns', tilt: 'deg -45..70 =18 :Camera tilt ?How far the camera looks down', zoom: '0.4..2/0.05 =1 ?How close the camera is',
     flat: 'bool =true :Flat shading ?Shade each face in one tone, showing the polygons', wire: 'bool =false :Wireframe ?Draw the edges of every triangle', bg: 'color =#22262e :Background ?Color behind the model',
   },
+  dialogue: {
+    cps: '0..120/1 =40 :Text speed ?Letters typed a second. 0 shows each line whole at once', hold: 's 0..6/0.1 =1.2 :Hold ?How long a finished line or page stays before the next',
+    width: 'px 240..1280 =720 :Box width ?Width of the dialogue box', lines: '1..6/1 =3 :Lines ?Lines of text the box holds', size: 'px 10..48 =24 :Text size ?Height of the letters',
+    pad: 'px 0..60 =20 :Padding ?Space inside the box, around the text', page: 'bool =true :Next page ?A line too long for the box goes on to a next page; off, it is cut',
+    portrait: 'none|left|right =left ?Where the speaker\'s picture goes', name: 'bool =true :Speaker name ?Show who speaks above the line',
+    bg: 'color =#141821 :Box color ?Color behind the text', color: 'color =#f4f1ea :Text color ?Color of the words', opacity: '0..1/0.05 =0.92 :Box opacity ?How solid the box is. 0 is see-through', radius: 'px 0..40 =10 :Corners ?How round the box corners are',
+  },
+  sprite: {
+    sheet: 'image :Sprite sheet ?The picture holding every frame, side by side', fps: '1..60/1 =12 :Frame rate ?Frames shown a second',
+    order: 'text = :Frame order ?Frame numbers in play order, starting at 0. Repeat a number to hold that frame, like 0 1 1 1 2. Empty plays every frame once',
+    scale: '1..12/1 =4 :Size ?Screen pixels for each sprite pixel', onion: '0..1/0.05 =0 :Onion skin ?Shows the frame before, faded, to judge the spacing',
+    pixel: 'bool =true :Sharp pixels ?Off smooths the pixels when scaled', flip: 'bool =false :Face left ?Mirror the sprite so it faces left', ground: 'bool =true :Ground line ?Draw a line where the feet should land', bg: 'color =#20242c :Background ?Color behind the sprite',
+  },
+  shake: {
+    amp: 'px 0..60 =12 :Strength ?How far the screen moves at the hit', rot: 'deg 0..10/0.1 =1 :Roll ?How far the screen turns at the hit',
+    freq: 'hz 2..60 =22 :Speed ?How fast it shakes', decay: 's 0.05..2/0.01 =0.35 :Length ?How long the shake takes to settle',
+    fade: 'linear|squared=Fades_fast|smooth=Holds_then_fades =squared ?How the shake dies down',
+    hitstop: 'ms 0..300/5 =0 :Hit stop ?The picture freezes this long at the hit, before the shake', flash: '0..1/0.05 =0 ?A white flash at the hit',
+    zoom: '% 0..20/0.5 =0 :Punch zoom ?Zooms in at the hit and eases back as it settles', at: 's 0..10/0.05 =0.5 :Hit at ?Seconds into the loop',
+  },
+  meter: {
+    width: 'px 60..600 =280 :Length ?How long the bar is', height: 'px 4..40 =12 :Thickness ?How tall the bar is', radius: 'px 0..20 =3 :Corners ?How round the bar ends are', segments: '0..20 =0 ?Tick marks that split the bar; 0 for none',
+    color: 'color =#4cc38a :Bar color ?Color of the health left', low: '% 0..60 =30 :Low at ?Below this the bar turns the low color', 'low-color': 'color =#e55353 :Low color ?Color of the bar when health is low',
+    pulse: 'bool =false ?The bar pulses while low', trail: 's 0..2/0.05 =0 :Trail ?The part just lost stays visible this long before it drains', 'trail-color': 'color =#f2c94c :Trail color ?Color of the part a hit takes, while it drains',
+    drain: 's 0..2/0.05 =0.3 ?Seconds the trail takes to catch up', flash: '0..1/0.05 =0 ?A white flash on the bar at each hit', bg: 'color =#1b1f27 :Empty color ?Color of the empty part of the bar', border: 'px 0..4/0.5 =1 :Border ?Width of the line around the bar',
+  },
+  popup: {
+    rate: '0.5..12/0.5 =3 :Hits a second ?How often a number appears', size: 'px 10..64 =20 :Text size ?Height of the numbers', rise: 'px 0..160 =40 ?How far a number floats up',
+    life: 's 0.2..2.5/0.05 =0.8 :Stays ?Seconds each number stays', pop: '% 100..250/5 =130 ?How big a number starts, before it shrinks to size',
+    spread: 'px 0..120 =12 ?How far apart numbers land, side to side', arc: 'bool =false :Arc ?Numbers fly out to the side and fall, instead of floating up',
+    color: 'color =#ffffff :Number color ?Color of normal hits', crit: 'color =#ffd24a :Critical color ?Color of critical hits', 'crit-size': 'x 1..3/0.1 =1.5 :Critical size ?How much bigger a critical hit is (every fifth hit)',
+    outline: 'px 0..4/0.5 =2 ?A dark edge around each number',
+  },
+  camera: {
+    zoom: 'x 0.5..3/0.1 =1 ?Higher shows less of the level, bigger', dead: '% 0..60 =10 :Dead zone ?Width of the middle of the screen where the hero moves without the camera following',
+    vdead: '% 0..80 =30 :Vertical dead zone ?Height of the middle area for jumps', ahead: '% 0..40 =0 :Look ahead ?How far the camera leads where the hero faces, in screen widths',
+    smooth: 's 0..1/0.01 =0.12 :Smoothing ?Time the camera takes to catch up; 0 sticks to the hero', height: '% -40..40 =0 :Framing ?Moves the hero up (minus) or down on screen',
+    zone: 'bool =true :Show dead zone ?Draw the box the hero can move in before the camera follows',
+  },
+  transition: {
+    style: 'dip=Dip_to_color|fade=Cross-fade|wipe|iris=Circle|slide=Push =dip :Style ?How one scene gives way to the next',
+    out: 's 0..2/0.05 =0.35 :Cover ?Seconds to hide the old scene (for a cross-fade or push, the whole change)',
+    hold: 's 0..2/0.05 =0.1 :Hold ?Seconds the screen stays covered while the new scene loads (dip, wipe and circle)',
+    in: 's 0..2/0.05 =0.35 :Reveal ?Seconds to show the new scene', ease: 'linear|in=Speeds_up|out=Slows_down|inout=Both =inout :Easing ?How the speed changes through the transition',
+    color: 'color =#000000 :Cover color ?Color that covers the screen between scenes', dir: 'right|left|down|up =right :Direction ?Where a wipe or push travels',
+    soft: 'px 0..200 =0 :Soft edge ?Blurs the edge of a wipe or circle', at: 's 0..10/0.05 =0.5 :Starts at ?Seconds into the loop',
+  },
+  label: {
+    font: 'sans-serif|serif|monospace|system-ui =sans-serif :Font ?Typeface of the text', size: 'px 8..72 =22 :Text size ?Height of the letters', weight: '300..900/100 =600 :Weight ?How bold the letters are',
+    color: 'color =#ffffff :Text color ?Color of the letters', outline: 'px 0..6/0.5 =0 ?A dark edge around each letter', 'outline-color': 'color =#000000 :Outline color ?Color of the edge around each letter',
+    shadow: 'px 0..16 =0 ?A soft shadow under the text', plate: '0..1/0.05 =0 :Backing ?A dark band behind the text, from none to solid',
+    spacing: 'px -2..8/0.5 =0 :Letter spacing ?Extra space between letters', case: 'none=As_written|uppercase=Capitals =none :Capitals ?Show the text as written or in capitals',
+  },
   music: {
     tempo: 'bpm 50..200 =100 :Tempo ?Beats per minute', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A ?The note the music is built on', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor ?The set of notes the melody uses, which sets the mood',
     chords: 'i-VI-III-VII|i-iv-v-i|i-iv-VI-v|i-i-iv-iv|I-V-vi-IV|I-IV-V-IV|I-vi-IV-V =i-VI-III-VII ?The four chords of the loop, one per bar', seed: '1..64 =7 :Melody ?Picks a different tune with the same settings',
@@ -184,18 +237,25 @@ function normalizeTokens(raw) {
   return { tokens: out, uses };
 }
 // Expressions in templates and tables: token names (with their dashes), row fields, numbers, + - * / % ( ) ? : < > = ! & |,
-// and min max round floor ceil abs sqrt pow clamp lerp. Anything else is refused.
+// and min max round floor ceil abs sqrt pow clamp lerp fixed contrast. Anything else is refused.
 const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil, abs: Math.abs, sqrt: Math.sqrt, pow: Math.pow,
-  clamp: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => a + (b - a) * t, fixed: (v, n) => Number(v).toFixed(n ?? 1) };
+  clamp: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => a + (b - a) * t, fixed: (v, n) => Number(v).toFixed(n ?? 1),
+  // contrast("#fff", "#336") → the WCAG contrast ratio of two colors, 1 to 21 (4.5 is enough for body text, 3 for large text)
+  contrast: (a, b) => { const L = (c) => { let h = String(c).trim().replace('#', ''); if (h.length === 3) h = [...h].map((x) => x + x).join(''); if (!/^[\da-f]{6}/i.test(h)) return NaN; const [r, g, bl] = [0, 2, 4].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; }; const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); } };
 // Panels: a whole page from config, with no HTML. Each panel is one object; the kit lays them out in a grid.
 //   { "image": "{shot}" }  { "video": "{clip}", "rate": "speed" }  { "particles": ["smoke", "flame"], "origin": "0.5,0.9" }
 //   { "motion": "enter", "items": ["Play", "Settings"] }  { "curve": "enter" }  { "sfx": ["hover", "confirm"] }
+//   { "dialogue": "box", "script": "{scene}", "lang": "{lang}", "scene": "camp.webp" }
+//   { "sprite": "slime", "frame": "48x48", "count": 8 }  { "shake": "hit", "image": "{shot}" }
+//   { "label": "prompt", "say": "Press E to open", "on": ["Sky=#9fd0ff", "Cave={cave}", "stills/wide.webp"] }
+//   { "icons": "{icon}", "sizes": [16, 32, 64], "on": ["Light=#f4f1ea", "Slot={slot}"], "at": "icon-px", "pixel": false }
 //   { "table": "weapons" }  { "sequence": "intro" }  { "map": "{layout}", "speed": 6 }  { "music": "score" }  { "model": "chest" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
 // Any panel can add "title", "part" (its name in feedback), "span" (columns), "rows", "bg", "color", "size", "show" (an expression).
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
-  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'text', 'swatches', 'html'];
+  // a shake panel takes "image" for the picture it shakes, so it is looked for first
+  const kinds = ['shake', 'popup', 'meter', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -216,6 +276,40 @@ function panelsHtml(c) {
     else if (kind === 'map') body = `<div class="rk-p-fill" data-block="map" data-map="${pAttr(p.map)}"${p.near != null ? ` data-near="${pAttr(p.near)}"` : ''}${p.speed != null ? ` data-speed="${pAttr(p.speed)}"` : ''}${p.route === false ? ' data-route="false"' : ''}></div>`;
     else if (kind === 'music') body = `<div class="rk-p-fill" data-block="music" data-use="${pAttr(p.music)}"></div>`;
     else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
+    else if (kind === 'dialogue') body = `<div class="rk-p-fill" data-block="dialogue" data-use="${pAttr(p.dialogue)}" data-script="${pAttr(p.script || p.dialogue)}"${p.lang ? ` data-lang="${pAttr(p.lang)}"` : ''}${p.scene ? ` data-scene="${pAttr(p.scene)}"` : ''}></div>`;
+    else if (kind === 'sprite') body = `<div class="rk-p-fill" data-block="sprite" data-use="${pAttr(p.sprite)}" data-frame="${pAttr(p.frame || '32x32')}"${p.count != null ? ` data-count="${pAttr(p.count)}"` : ''}></div>`;
+    else if (kind === 'controls') body = `<div class="rk-p-fill" data-block="controls" data-acts="${pAttr(pList(p.controls).join(' '))}"${p.pad ? ` data-pad="${pAttr(p.pad)}"` : ''}${p.together ? ` data-together="${pAttr(pList(p.together).join(' '))}"` : ''}></div>`;
+    else if (kind === 'camera') body = `<div class="rk-p-fill" data-block="camera" data-use="${pAttr(p.camera)}"></div>`;
+    else if (kind === 'meter') body = `<div class="rk-p-fill" data-block="meter" data-use="${pAttr(p.meter)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
+    else if (kind === 'popup') body = `<div class="rk-p-fill" data-block="popup" data-use="${pAttr(p.popup)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
+    else if (kind === 'transition') body = `<div class="rk-p-fill" data-block="transition" data-use="${pAttr(p.transition)}"${p.from ? ` data-from="${pAttr(p.from)}"` : ''}${p.to ? ` data-to="${pAttr(p.to)}"` : ''}></div>`;
+    else if (kind === 'shake') body = `<div class="rk-p-fill" data-block="shake" data-use="${pAttr(p.shake)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
+    else if (kind === 'icons') {
+      // one picture at every size it is used, on every background it sits on ("Name=color" or a color, tokens allowed);
+      // "at" names the size used in the game (a token or expression), whose column is marked
+      const sizes = (Array.isArray(p.sizes) ? p.sizes : String(p.sizes ?? '16 24 32 48 64').split(/[\s,]+/)).map((x) => Math.max(4, Math.min(256, Math.round(+x) || 32))), on = pList(p.on || ['#f4f1ea', '#11141a']);
+      const head = (z) => (p.at ? `<b data-text="{(${pAttr(p.at)}) == ${z} ? '▸ ${z} px' : '${z} px'}">${z} px</b>` : `<b>${z} px</b>`);
+      const ring = (z) => (p.at ? `;box-shadow:{(${pAttr(p.at)}) == ${z} ? 'inset 0 0 0 2px #e8b64c' : 'none'}` : '');
+      body = `<div class="rk-ico"${p.pixel ? ' data-pixel' : ''} style="grid-template-columns:auto repeat(${sizes.length},auto)"><i></i>${sizes.map(head).join('')}${on.map((b) => {
+        const i = String(b).indexOf('='), name = i > 0 ? String(b).slice(0, i) : '', col = i > 0 ? String(b).slice(i + 1) : String(b);
+        return `<span${name ? '' : ` data-text="${pAttr(col)}"`}>${pAttr(name || col)}</span>${sizes.map((z) => `<div class="rk-ico-cell" data-style="background:${pAttr(col)}${ring(z)}"><img data-src="${pAttr(p.icons)}" alt="" width="${z}" height="${z}"></div>`).join('')}`;
+      }).join('')}</div>`;
+    }
+    else if (kind === 'label') {
+      // a line of game text in a label set's look, on every background it sits on: a color ("Name=#123" or a token),
+      // with its contrast ratio, or a picture
+      const u = String(p.label), v = (k) => `${u}-${k}`, on = pList(p.on || ['#f4f1ea', '#11141a']);
+      const look = `font-family:{${v('font')}};font-size:{${v('size')}}px;font-weight:{${v('weight')}};color:{${v('color')}};-webkit-text-stroke:{${v('outline')} * 2}px {${v('outline-color')}};text-shadow:0 {${v('shadow')} / 3}px {${v('shadow')}}px #000d;letter-spacing:{${v('spacing')}}px;text-transform:{${v('case')}};background:rgb(0 0 0 / {${v('plate')} * 0.8})`;
+      body = `<div class="rk-lbl">${on.map((b) => {
+        const i = String(b).indexOf('='), name = i > 0 ? String(b).slice(0, i) : '', bg = i > 0 ? String(b).slice(i + 1) : String(b), solid = /^(#|\{|rgb|hsl)/.test(bg.trim());
+        // the edge the eye reads: text on the background, or the outline on it, or the text on its backing band
+        const B = /^\{[^{}]+\}$/.test(bg.trim()) ? bg.trim().slice(1, -1) : `'${bg.trim().replace(/'/g, '')}'`;
+        const c = `max(contrast(${v('color')}, ${B}), ${v('outline')} >= 1 ? contrast(${v('outline-color')}, ${B}) : 1, ${v('plate')} >= 0.5 ? contrast(${v('color')}, '#202020') : 1)`;
+        const badge = solid && !/^(rgb|hsl)/.test(bg.trim()) ? `<b data-text="{${c} >= 4.5 ? '✓' : ${c} >= 3 ? '~' : '✗'} {fixed(${c}, 1)}:1" title="Contrast where the letters meet what is behind them (the text, its outline or its backing band, whichever is best): 4.5:1 reads for any text, 3:1 for large text"></b>` : '';
+        const fill = `background:${solid ? pAttr(bg) : `center/cover url(${pAttr(bg)})`}`;
+        return `<div class="rk-lbl-row" ${bg.includes('{') ? 'data-style' : 'style'}="${fill}">${name ? `<small>${pAttr(name)}</small>` : ''}<span data-style="${pAttr(look)}">${pAttr(p.say ?? 'Press E to open')}</span>${badge}</div>`;
+      }).join('')}</div>`;
+    }
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
     else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(c.tokens?.[k]?.label || hum(k))}</b></div>`).join('')}</div>`;
     else body = String(p.html || '');
@@ -266,6 +360,165 @@ function seqBeats(spec, env) {
   }).filter((b) => b.dur > 0); // a beat at 0 s is cut from this option
   const fade = Math.max(0, +seqNum(spec?.fade ?? 0, env) || 0);
   return { beats, total: at, fade, wps };
+}
+// Dialogue (writing and localization): lines with a speaker and their words in each language, typed into a text box.
+//   "data": { "camp": { "speakers": { "mira": { "name": "Mira", "color": "#e8b64c", "image": "mira.webp" } },
+//     "lines": [ { "who": "mira", "say": { "en": "Wake up.", "fr": "Réveille-toi." } } ] } }
+// "say" is one string (one language) or one per language, and can hold {expressions}. "read" is how many letters a
+// player reads a second (17, the usual subtitle pace; a Chinese, Japanese or Korean character counts as three): a
+// line that moves on by itself before that is flagged.
+const DLG_WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
+// About how wide a run of text is, in px, for a check without a browser; the page measures the real thing.
+function dlgWidth(text, size) {
+  let w = 0;
+  for (const ch of String(text)) w += size * (DLG_WIDE.test(ch) ? 1 : /[ilj.,;:'!|ftrI\s]/.test(ch) ? 0.3 : /[A-Z@%MWmw]/.test(ch) ? 0.68 : 0.52);
+  return w;
+}
+// How many lines a text takes in a box this wide: wrapped at spaces, or between any two characters in CJK.
+function dlgCount(text, width, size) {
+  if (!String(text).trim()) return 0;
+  let lines = 0;
+  for (const para of String(text).split('\n')) {
+    lines++;
+    let x = 0;
+    for (const w of DLG_WIDE.test(para) ? [...para] : para.split(/(?<=\s)/)) {
+      if (x > 0 && x + dlgWidth(w.trimEnd(), size) > width) { lines++; x = 0; }
+      x += dlgWidth(w, size);
+    }
+  }
+  return lines;
+}
+// box: { lang, cps, hold, lines, page, textWidth, size }. count(text) says how many lines a text takes (the page
+// measures; the check estimates). Returns every line with its time on the clock, and where it does not fit the box.
+function dlgScript(spec, env, box, count) {
+  const raw = Array.isArray(spec?.lines) ? spec.lines : [];
+  const langs = Array.isArray(spec?.langs) ? spec.langs.map(String) : [...new Set(raw.flatMap((l) => (l?.say && typeof l.say === 'object' ? Object.keys(l.say) : [])))];
+  const lang = langs.includes(box.lang) ? box.lang : langs[0] || '';
+  const read = +spec?.read || 17, cps = Math.max(0, +box.cps || 0), hold = Math.max(0, +box.hold || 0), fit = Math.max(1, Math.round(+box.lines || 1));
+  count = count || ((s) => dlgCount(s, box.textWidth, box.size));
+  let at = 0;
+  const lines = raw.map((l, i) => {
+    const texts = {};
+    if (l?.say && typeof l.say === 'object') for (const [k, v] of Object.entries(l.say)) texts[k] = fillText(v, env);
+    else texts[lang] = fillText(l?.say ?? '', env);
+    const text = texts[lang] ?? '', who = String(l?.who ?? ''), sp = spec?.speakers?.[who] || {};
+    const need = count(text), pages = box.page ? Math.max(1, Math.ceil(need / fit)) : 1;
+    const chars = [...text].length, dur = (cps > 0 ? chars / cps : 0) + hold * pages;
+    const over = Object.keys(texts).filter((k) => count(texts[k]) > fit);
+    const line = { i, who, name: fillText(sp.name ?? who, env), color: sp.color != null ? fillText(sp.color, env) : '', image: sp.image != null ? fillText(sp.image, env) : '',
+      text, texts, missing: lang && !(lang in texts), start: at, dur, chars, need, pages, cut: !box.page && need > fit, over, fast: chars > 0 && dur < [...text].reduce((n, ch) => n + (DLG_WIDE.test(ch) ? 3 : 1), 0) / read };
+    at += dur;
+    return line;
+  });
+  return { lines, total: at, lang, langs, read, fit };
+}
+// Screen shake: where the picture is t seconds into the loop, from a shake set's values. Smooth and the same on
+// every play, so options line up on the shared clock. Returns {x, y, rot (deg), zoom (scale), flash (0..1),
+// frozen (in hit stop), settle (s after the hit), e (strength left, 0..1)}.
+function shakeAt(v, t) {
+  const at = +v.at || 0, hs = (+v.hitstop || 0) / 1000, dec = Math.max(0.01, +v.decay || 0.35), dt = t - at;
+  const out = { x: 0, y: 0, rot: 0, zoom: 1, flash: 0, frozen: false, settle: hs + dec, e: 0 };
+  if (dt < 0) return out;
+  out.flash = (+v.flash || 0) * Math.max(0, 1 - dt / 0.15);
+  if (dt < hs) { out.frozen = true; out.zoom = 1 + (+v.zoom || 0) / 100; return out; }
+  const k = Math.max(0, 1 - (dt - hs) / dec), e = v.fade === 'linear' ? k : v.fade === 'smooth' ? k * k * (3 - 2 * k) : k * k;
+  const u = (dt - hs) * (+v.freq || 20), n = (s) => 0.62 * Math.sin(6.2832 * u + s) + 0.38 * Math.sin(6.2832 * u * 2.31 + s * 2.7);
+  return { ...out, e, x: (+v.amp || 0) * e * n(0.3), y: (+v.amp || 0) * e * n(1.9), rot: (+v.rot || 0) * e * n(4.1), zoom: 1 + ((+v.zoom || 0) / 100) * k };
+}
+// Scene transitions: how far a transition from one scene to the next is at t seconds into the loop. Returns
+// {cover (0..1, how much of the screen the cover hides), mix (0..1, the cross-fade or push), to (the new scene shows),
+// len (s from start to end), dark (s the screen is at least 95% hidden)}.
+function transAt(v, t) {
+  const ease = (p) => (p = Math.min(1, Math.max(0, p)), v.ease === 'linear' ? p : v.ease === 'in' ? p * p : v.ease === 'out' ? 1 - (1 - p) * (1 - p) : p * p * (3 - 2 * p));
+  const o = Math.max(0.01, +v.out || 0), h = Math.max(0, +v.hold || 0), i = Math.max(0.01, +v.in || 0), dt = t - (+v.at || 0);
+  if (v.style === 'fade' || v.style === 'slide') {
+    const len = o + i, m = ease(dt / len);
+    return { cover: 0, mix: m, to: dt >= len / 2, len, dark: 0, phase: dt < 0 ? 0 : dt < len ? 1 : 3 };
+  }
+  const len = o + h + i, cover = dt < 0 ? 0 : dt < o ? ease(dt / o) : dt < o + h ? 1 : dt < len ? 1 - ease((dt - o - h) / i) : 0;
+  const inv = (q) => { let lo = 0, hi = 1; for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (ease(m) < q) lo = m; else hi = m; } return lo; };
+  const dark = h + o * (1 - inv(0.95)) + i * inv(0.05);
+  return { cover, mix: 0, to: dt >= o + h / 2, len, dark, phase: dt < 0 ? 0 : dt < o ? 1 : dt < o + h ? 2 : dt < len ? 3 : 4 };
+}
+// Camera follow: a side-scrolling camera chasing a hero along a set run (right, two jumps, a stop, a turn back),
+// stepped at 60 Hz from the start of the loop so every play is the same. Level units: 3000 wide, ground at 800.
+const CAM_PATH = [[0, 200, 800], [1, 600, 800], [1.6, 840, 800, 190], [2.4, 1160, 800], [3, 1420, 650, 170], [3.6, 1660, 650], [4.4, 1660, 650], [5.4, 1400, 650], [6, 1240, 800, 90]];
+const CAM_LEVEL = { w: 3000, h: 1000, ground: 800, plats: [[1340, 650, 560], [2050, 560, 320], [2500, 700, 260]] };
+function camHero(t) {
+  const P = CAM_PATH, last = P[P.length - 1];
+  if (t >= last[0]) return { x: last[1], y: last[2], face: -1 };
+  let i = 0;
+  while (i < P.length - 2 && t >= P[i + 1][0]) i++;
+  const [t0, x0, y0] = P[i], [t1, x1, y1, jh = 0] = P[i + 1], u = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
+  let face = Math.sign(x1 - x0);
+  for (let k = i; !face && k > 0; k--) face = Math.sign(P[k][1] - P[k - 1][1]);
+  return { x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * u - 4 * jh * u * (1 - u), face: face || 1 };
+}
+// The camera at t: {x, y (view centre), vw, vh (view size), hx, hy (hero), face, off (hero's farthest from the middle so
+// far, in % of half the screen), drift (s the camera kept moving after the hero stopped at 3.6 s)}.
+function camAt(v, t, aspect = 9 / 16) {
+  const vw = 1200 / Math.max(0.1, +v.zoom || 1), vh = vw * aspect, dz = (+v.dead || 0) / 100 * vw / 2, dzy = (+v.vdead || 0) / 100 * vh / 2;
+  const sm = Math.max(0, +v.smooth || 0), dt = 1 / 60, lead = (+v.ahead || 0) / 100 * vw, fy = (+v.height || 0) / 100 * vh;
+  const clamp = (c, half, max) => Math.max(half, Math.min(max - half, c));
+  let h = camHero(0), x = clamp(h.x, vw / 2, CAM_LEVEL.w), y = clamp(h.y - fy, vh / 2, CAM_LEVEL.h), off = 0, drift = 0, lx = x;
+  for (let s = dt; s <= t + 1e-9; s += dt) {
+    h = camHero(s);
+    const want = h.x + h.face * lead, ty = h.y - fy;
+    let tx = x, tY = y;
+    if (want - x > dz) tx = want - dz; else if (x - want > dz) tx = want + dz;
+    if (ty - y > dzy) tY = ty - dzy; else if (y - ty > dzy) tY = ty + dzy;
+    const k = sm ? 1 - Math.exp(-dt / sm) : 1;
+    x = clamp(x + (tx - x) * k, vw / 2, CAM_LEVEL.w); y = clamp(y + (tY - y) * k, vh / 2, CAM_LEVEL.h);
+    // at the level's edge the camera cannot centre, so only count the hero's distance where it is free to
+    if (x > vw / 2 + 1 && x < CAM_LEVEL.w - vw / 2 - 1) off = Math.max(off, Math.abs(h.x - x) / (vw / 2) * 100);
+    if (s > 3.6 && s < 4.4 && Math.abs(x - lx) / dt > vw * 0.005) drift = s - 3.6;
+    lx = x;
+  }
+  return { x, y, vw, vh, hx: h.x, hy: h.y, face: h.face, off, drift };
+}
+// Gamepad controls: which buttons clash and which actions pressed together need the same thumb. Buttons are named
+// as on an Xbox pad (A B X Y LB RB LT RT LS RS Up Down Left Right Start Select); "none" leaves an action unbound.
+const PAD_THUMB = { A: 'right', B: 'right', X: 'right', Y: 'right', RS: 'right', Up: 'left', Down: 'left', Left: 'left', Right: 'left', LS: 'left' };
+function padInfo(binds, together = []) {
+  const on = {};
+  for (const [a, b] of Object.entries(binds)) if (b && b !== 'none') (on[b] = on[b] || []).push(a);
+  const clash = Object.entries(on).filter(([, a]) => a.length > 1);
+  const thumb = together.filter(([a, b]) => binds[a] && binds[b] && binds[a] !== binds[b] && PAD_THUMB[binds[a]] && PAD_THUMB[binds[a]] === PAD_THUMB[binds[b]]);
+  return { on, clash, thumb };
+}
+// Health bar: a set run of hits and a heal ([seconds, change in %]); the bar, its trail and the flash at t.
+const METER_RUN = [[0.5, -30], [1.3, -20], [2.0, -28], [3.1, 45]];
+function meterAt(v, t) {
+  let hp = 100, flash = 0, trail = 0;
+  const tr = Math.max(0, +v.trail || 0), dr = Math.max(0.01, v.drain == null || v.drain === '' ? 0.3 : +v.drain || 0);
+  for (const [te, d] of METER_RUN) {
+    if (t < te) break;
+    const before = hp, after = Math.max(0, Math.min(100, hp + d));
+    if (d > 0) hp = before + (after - before) * Math.min(1, (t - te) / 0.4);
+    else {
+      hp = after;
+      flash = Math.max(flash, (+v.flash || 0) * Math.max(0, 1 - (t - te) / 0.18));
+      const dt = t - te;
+      if (dt < tr) trail = Math.max(trail, before);
+      else if (dt < tr + dr) trail = Math.max(trail, before - (before - after) * ((dt - tr) / dr));
+    }
+  }
+  return { hp, trail: Math.max(hp, trail), flash, low: hp < (+v.low || 0) };
+}
+// Damage numbers: the numbers on screen at t, hit k landing at k / rate seconds. Each {k, x, y (px from the target),
+// s (scale), a (opacity), crit, n (the damage)}. The same on every play; every fifth hit is critical.
+function popupsAt(v, t) {
+  const rate = Math.max(0.1, +v.rate || 3), life = Math.max(0.05, +v.life || 0.8), out = [];
+  for (let k = Math.max(0, Math.floor((t - life) * rate)); k / rate <= t; k++) {
+    const age = t - k / rate;
+    if (age < 0 || age > life) continue;
+    const u = age / life, h = Math.sin(k * 12.9898) * 43758.5453, r = h - Math.floor(h), crit = k % 5 === 4;
+    const side = (r - 0.5) * 2 * (+v.spread || 0), pop = (+v.pop || 100) / 100, grow = u < 0.12 ? pop - (pop - 1) * (u / 0.12) : 1;
+    const x = (v.arc === true || v.arc === 'true') ? side + Math.sign(r - 0.5 || 1) * 60 * u : side;
+    const y = (v.arc === true || v.arc === 'true') ? -(+v.rise || 0) * (4 * u * (1 - u)) + 30 * u * u : -(+v.rise || 0) * (1 - (1 - u) * (1 - u));
+    out.push({ k, x, y, s: grow * (crit ? +v['crit-size'] || 1.5 : 1), a: u > 0.7 ? (1 - u) / 0.3 : 1, crit, n: crit ? 2 * (24 + Math.floor(r * 30)) : 24 + Math.floor(r * 30) });
+  }
+  return out;
 }
 // Maps (level layout): rows of characters and a legend. The route is the shortest walk from S to E.
 //   "data": { "maps": { "loop": ["#######", "#S..e.#", "#..#..#", "#....E#", "#######"] }, "legend": { "e": { "label": "Enemy", "color": "#e55" } } }
@@ -399,6 +652,9 @@ function objMesh(src, shared = { mats: [], r: 0 }) {
   for (const [x, y] of edges.values()) for (const i of [x, y]) for (let q = 0; q < 3; q++) lines[e++] = (v[i][q] - c[q]) / r;
   return { pos, flatN, smoothN, mat, lines, tris: n, verts: v.length, mats: mats.map((m) => [m, slot(m)]) };
 }
+// the language every dialogue box shows, once the reviewer picks one with a box's language buttons
+let dlgLang = '';
+const dlgLive = new Set();
 const blockTok = (el, t) => { const p = el.dataset.use || el.dataset.block; return (k) => t[`${p}-${k}`]; };
 const BLOCKS = {
   // Particles: deterministic, so every option shows the same moment and scrubbing works.
@@ -588,6 +844,445 @@ const BLOCKS = {
       const head = $('.rk-seq-head', strip);
       if (head) head.style.left = `${Math.min(100, (time / Math.max(0.01, seq.total)) * 100)}%`;
       strip.querySelectorAll('.rk-seq-beat').forEach((b, n) => b.classList.toggle('rk-on', n === i));
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Dialogue: the lines of a scene typed into a text box on the shared clock, in the language the page shows, with a
+  // strip of every line sized by its time. Lines too long for the box (cut, or taking more pages) are flagged for the
+  // shown language and named for the others; lines on screen too briefly to read are flagged too. Click one to jump to it.
+  dialogue(el, tokens, ctx) {
+    let t = tokens, raf = 0, sc = null, key = '', plan = [];
+    const relang = () => build();
+    dlgLive.add(relang);
+    const T = (k) => blockTok(el, t)(k);
+    el.innerHTML = `<div class="rk-dlg"><div class="rk-dlg-scene"><span class="rk-seq-tag"></span><div class="rk-dlg-langs" role="group" aria-label="Language"></div><div class="rk-dlg-fit"><div class="rk-dlg-box"><i class="rk-dlg-face"></i><div class="rk-dlg-body"><b class="rk-dlg-who"></b><p class="rk-dlg-say"></p><span class="rk-dlg-more">▼</span><span class="rk-dlg-cutb"></span></div></div></div><p class="rk-dlg-probe" aria-hidden="true"></p></div><div class="rk-seq-strip"></div><div class="rk-seq-info"></div></div>`;
+    const scene = $('.rk-dlg-scene', el), fitEl = $('.rk-dlg-fit', el), boxEl = $('.rk-dlg-box', el), face = $('.rk-dlg-face', el), who = $('.rk-dlg-who', el),
+      say = $('.rk-dlg-say', el), more = $('.rk-dlg-more', el), cutb = $('.rk-dlg-cutb', el), probe = $('.rk-dlg-probe', el), tag = $('.rk-seq-tag', el),
+      strip = $('.rk-seq-strip', el), info = $('.rk-seq-info', el), langs = $('.rk-dlg-langs', el);
+    const boxOf = (tk) => {
+      const B = (k) => tk[`${el.dataset.use || 'dialogue'}-${k}`], size = +B('size') || 24, pad = +B('pad') || 0, portrait = B('portrait') || 'none';
+      return { lang: dlgLang || fillText(el.dataset.lang || '', tk), cps: +B('cps'), hold: +B('hold'), lines: +B('lines') || 3, page: B('page') !== false, size, pad, portrait,
+        width: +B('width') || 720, textWidth: Math.max(40, (+B('width') || 720) - 2 * pad - (portrait === 'none' ? 0 : size * 3 + pad)) };
+    };
+    // the page measures with the real font: the probe has the box's text width and size, and counts its lines
+    // until the panel is on screen (not yet in the page, or a hidden frame) the probe has no height: estimate, and
+    // measure again once it shows
+    let guessed = false, tick = 0;
+    const count = (b) => (s) => {
+      if (!String(s).trim()) return 0;
+      probe.style.width = `${b.textWidth}px`; probe.style.fontSize = `${b.size}px`; probe.textContent = s;
+      const h = probe.scrollHeight;
+      if (!h) { guessed = true; return dlgCount(s, b.textWidth, b.size); }
+      return Math.max(1, Math.round(h / (b.size * 1.35)));
+    };
+    // a line longer than the box, split into pages at word breaks (or anywhere in CJK)
+    const pagesOf = (s, b, n) => {
+      if (n <= b.lines) return [s];
+      const out = [], cnt = count(b), parts = DLG_WIDE.test(s) ? [...s] : s.split(/(?<=\s)/);
+      let cur = '';
+      for (const w of parts) { if (cur && cnt(cur + w) > b.lines) { out.push(cur); cur = ''; } cur += w; }
+      if (cur) out.push(cur);
+      return out;
+    };
+    const build = () => {
+      guessed = false;
+      const spec = cfg.data?.dialogues?.[fillText(el.dataset.script || '', t)] ?? cfg.data?.[fillText(el.dataset.script || '', t)];
+      if (!spec) { info.textContent = `No dialogue "${fillText(el.dataset.script || '', t)}" in config data`; sc = null; return; }
+      const b = boxOf(t);
+      sc = dlgScript(spec, t, b, count(b));
+      sc.box = b;
+      const bt = ctx.option === ctx.baseline().id ? null : boxOf(ctx.baseline().tokens), base = bt ? dlgScript(spec, ctx.baseline().tokens, bt, count(bt)) : null;
+      autoLen[ctx.option] = sc.total + 0.5;
+      plan = sc.lines.map((l) => {
+        const pages = b.page ? pagesOf(l.text, b, l.need) : [l.text];
+        let at = l.start;
+        return pages.map((p) => { const typed = b.cps > 0 ? [...p].length / b.cps : 0, pg = { text: p, start: at, typed }; at += typed + b.hold; return pg; });
+      });
+      const s = scene.style, bg = el.dataset.scene ? fillText(el.dataset.scene, t) : spec.scene != null ? fillText(spec.scene, t) : '';
+      s.backgroundColor = /^(#|rgb|hsl)/.test(bg) ? bg : '#0d1016';
+      s.backgroundImage = bg && !/^(#|rgb|hsl)/.test(bg) ? `url("${bg.replace(/["\\]/g, '')}")` : '';
+      Object.assign(boxEl.style, { width: `${b.width}px`, padding: `${b.pad}px`, gap: `${b.pad}px`, fontSize: `${b.size}px`, borderRadius: `${+T('radius') || 0}px`,
+        color: T('color') || '#fff', background: `color-mix(in srgb, ${T('bg') || '#141821'} ${Math.round((T('opacity') ?? 1) * 100)}%, transparent)`, flexDirection: b.portrait === 'right' ? 'row-reverse' : 'row' });
+      say.style.maxHeight = b.page ? '' : `${b.lines * 1.35}em`;
+      say.style.minHeight = `${b.lines * 1.35}em`;
+      face.hidden = b.portrait === 'none';
+      who.hidden = T('name') === false;
+      const k = JSON.stringify([sc.lines.map((l) => [l.dur, l.cut, l.pages, l.over, l.fast, l.name]), sc.lang]);
+      if (k === key) return;
+      key = k;
+      const lang = (x) => x.toUpperCase();
+      langs.innerHTML = sc.langs.length > 1 ? sc.langs.map((x) => `<button type="button" data-control="lang" aria-pressed="${x === sc.lang}" title="Show every dialogue box in ${esc(lang(x))}${sc.lines.some((l) => l.over.includes(x)) ? ': some lines are longer than this box' : ''}"${sc.lines.some((l) => l.over.includes(x)) ? ' class="rk-dlg-over"' : ''}>${esc(lang(x))}</button>`).join('') : '';
+      $$('button', langs).forEach((btn, n) => btn.addEventListener('click', (e) => { e.stopPropagation(); dlgLang = sc.langs[n]; for (const f of dlgLive) f(); }));
+      strip.innerHTML = sc.lines.map((l) => `<button type="button" class="rk-seq-beat${l.cut ? ' rk-dlg-cutl' : ''}${l.pages > 1 ? ' rk-dlg-paged' : ''}${l.fast ? ' rk-seq-fast' : ''}${l.over.length && !l.cut && l.pages < 2 ? ' rk-dlg-elsewhere' : ''}" data-control="seek" style="flex:${Math.max(0.05, l.dur)} 1 0" title="${esc(`${l.i + 1}. ${l.name}: ${l.text}\n${l.dur.toFixed(1)} s${l.cut ? `, cut: needs ${l.need} lines, the box holds ${sc.fit}` : l.pages > 1 ? `, ${l.pages} pages` : ''}${l.fast ? ', too fast to read' : ''}${l.over.length ? `\nLonger than the box in ${l.over.map(lang).join(', ')}` : ''}${l.missing ? `\nNo ${lang(sc.lang)} text yet` : ''}`)}"><b>${esc(l.name || `Line ${l.i + 1}`)}</b><small>${l.dur.toFixed(1)} s${l.cut ? ' · cut' : l.pages > 1 ? ` · ${l.pages} pages` : ''}${l.fast ? ' · fast' : ''}</small></button>`).join('') + '<i class="rk-seq-head"></i>';
+      $$('.rk-seq-beat', strip).forEach((btn, i) => btn.addEventListener('click', (e) => { e.stopPropagation(); ctx.focus?.(); ctx.seek?.(sc.lines[i].start + 0.001); }));
+      const per = {};
+      for (const l of sc.lines) for (const x of l.over) per[x] = (per[x] || 0) + 1;
+      const d = base ? sc.total - base.total : 0, cut = sc.lines.filter((l) => l.cut).length, paged = sc.lines.filter((l) => l.pages > 1).length, fast = sc.lines.filter((l) => l.fast).length;
+      const parts = [`${sc.lines.length} lines, ${sc.total.toFixed(1)} s${sc.lang ? ` in ${lang(sc.lang)}` : ''}${base && Math.abs(d) > 0.05 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} s against ${ctx.baseline().label})` : ''}`];
+      if (cut) parts.push(`${cut} cut off`);
+      if (paged) parts.push(`${paged} on more than one page`);
+      if (fast) parts.push(`${fast} too fast to read`);
+      const longer = Object.entries(per).map(([x, n]) => `${lang(x)} ${n}`);
+      if (longer.length) parts.push(`longer than the box: ${longer.join(', ')}`);
+      info.textContent = parts.join(' · ');
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      if (!sc) return;
+      if (guessed && ++tick % 20 === 1) { probe.textContent = 'x'; if (probe.scrollHeight) { key = ''; build(); } }
+      const w = scene.clientWidth || 600, k = Math.min(1, (w - 16) / sc.box.width);
+      fitEl.style.transform = `scale(${k})`;
+      const time = ctx.time(), i = sc.lines.findIndex((l) => time >= l.start && time < l.start + l.dur), l = sc.lines[i];
+      boxEl.hidden = !l;
+      if (!l) { tag.textContent = time >= sc.total ? 'End' : ''; return; }
+      const pages = plan[i], p = Math.max(0, pages.findLastIndex((pg) => time >= pg.start)), pg = pages[p];
+      const shown = sc.box.cps > 0 ? Math.floor((time - pg.start) * sc.box.cps) : Infinity, chars = [...pg.text];
+      say.textContent = chars.slice(0, shown).join('');
+      who.textContent = l.name;
+      who.style.color = l.color || '';
+      face.style.background = l.image ? `center/cover url("${l.image.replace(/["\\]/g, '')}")` : l.color || '#666';
+      face.textContent = l.image ? '' : (l.name || '?').slice(0, 1);
+      more.hidden = !(shown >= chars.length && p < pages.length - 1);
+      cutb.hidden = !l.cut;
+      cutb.textContent = l.cut ? `Cut: needs ${l.need} lines` : '';
+      tag.textContent = `${sc.lang ? sc.lang.toUpperCase() + ' · ' : ''}${i + 1}/${sc.lines.length}${pages.length > 1 ? ` · page ${p + 1}/${pages.length}` : ''}`;
+      const head = $('.rk-seq-head', strip);
+      if (head) head.style.left = `${Math.min(100, (time / Math.max(0.01, sc.total)) * 100)}%`;
+      strip.querySelectorAll('.rk-seq-beat').forEach((b, n) => b.classList.toggle('rk-on', n === i));
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); dlgLive.delete(relang); delete autoLen[ctx.option]; } };
+  },
+  // Sprite: a frame-by-frame animation from a sprite sheet, played on the shared clock at the option's frame rate and
+  // frame order (a repeated number holds that frame), with a strip of the frames in play order (each with its picture;
+  // click one to jump to it) and the loop's length against the baseline. Onion skin shows the frame before, faded.
+  sprite(el, tokens, ctx) {
+    let t = tokens, raf = 0, img = null, src = '', seq = [], key = '', g = null;
+    const T = (k) => blockTok(el, t)(k);
+    el.innerHTML = '<div class="rk-spr"><canvas></canvas><div class="rk-spr-strip"></div><div class="rk-seq-info"></div></div>';
+    const cv = $('canvas', el), strip = $('.rk-spr-strip', el), info = $('.rk-seq-info', el);
+    try { g = cv.getContext('2d'); } catch { g = null; }
+    const [fw, fh] = String(el.dataset.frame || '32x32').split(/[x×,]/).map((n) => Math.max(1, +n || 32));
+    const per = () => (img?.naturalWidth ? Math.max(1, Math.floor(img.naturalWidth / fw)) : 1);
+    const frames = () => +el.dataset.count || (img?.naturalWidth ? per() * Math.max(1, Math.floor(img.naturalHeight / fh)) : 0);
+    const orderOf = (tk, n) => {
+      const list = String(tk[`${el.dataset.use}-order`] ?? '').split(/[\s,_]+/).filter(Boolean).map(Number).filter((x) => Number.isInteger(x) && x >= 0);
+      return list.length ? list : Array.from({ length: Math.max(1, n) }, (_, i) => i);
+    };
+    const fpsOf = (tk) => Math.max(1, +tk[`${el.dataset.use}-fps`] || 12);
+    const build = () => {
+      const s = fillText(String(T('sheet') ?? ''), t);
+      if (s !== src) { src = s; img = null; if (s) { const im = new Image(); im.onload = () => { if (src === s) { img = im; key = ''; build(); } }; im.src = s; } }
+      const n = frames(), fps = fpsOf(t);
+      seq = orderOf(t, n);
+      const bt = ctx.option === ctx.baseline().id ? null : ctx.baseline().tokens, base = bt ? orderOf(bt, n).length / fpsOf(bt) : null;
+      const len = seq.length / fps;
+      autoLen[ctx.option] = len;
+      const k = JSON.stringify([seq, fps, n, src, !!img]);
+      if (k === key) return;
+      key = k;
+      // the strip: one cell for each run of a frame in play order, as wide as the run; a held frame shows ×n
+      const runs = [], th = 28 / fh, pr = per();
+      for (const f of seq) { const r = runs[runs.length - 1]; if (r && r.f === f) r.n++; else runs.push({ f, n: 1 }); }
+      let at = 0;
+      strip.innerHTML = runs.map((r) => {
+        const pic = img ? ` style="background-image:url(&quot;${esc(src.replace(/["\\]/g, ''))}&quot;);background-size:${img.naturalWidth * th}px ${img.naturalHeight * th}px;background-position:-${(r.f % pr) * fw * th}px -${Math.floor(r.f / pr) * fh * th}px"` : '';
+        const c = `<button type="button" class="rk-spr-cell${n && r.f >= n ? ' rk-spr-bad' : ''}" data-control="seek" data-at="${at}" data-run="${r.n}" style="flex:${r.n} 1 0" title="${esc(`Frame ${r.f}${r.n > 1 ? `, held ${r.n} frames (${(r.n / fps).toFixed(2)} s)` : ''}${n && r.f >= n ? `: the sheet has only ${n} frames` : ''}`)}"><i${pic}></i>${r.f}${r.n > 1 ? `<small>×${r.n}</small>` : ''}</button>`;
+        at += r.n;
+        return c;
+      }).join('');
+      $$('.rk-spr-cell', strip).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); ctx.focus?.(); ctx.pause?.(); ctx.seek?.((+b.dataset.at + 0.001) / fps); }));
+      const d = base == null ? 0 : len - base, held = runs.filter((r) => r.n > 1).length, bad = runs.filter((r) => n && r.f >= n).length;
+      info.textContent = `${seq.length} frames, ${len.toFixed(2)} s a loop at ${fps} fps${base != null && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''}${held ? ` · ${held} held` : ''}${n ? ` · the sheet has ${n}` : ''}${bad ? ` · ${bad} not in the sheet` : ''}`;
+    };
+    const draw = (f, x, y, dw, dh, flip) => {
+      const pr = per();
+      g.save();
+      if (flip) { g.translate(x * 2 + dw, 0); g.scale(-1, 1); }
+      g.drawImage(img, (f % pr) * fw, Math.floor(f / pr) * fh, fw, fh, x, y, dw, dh);
+      g.restore();
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const fps = fpsOf(t), L = Math.max(1, seq.length), i = Math.floor(ctx.time() * fps + 1e-6) % L, f = seq[i] ?? 0;
+      strip.querySelectorAll('.rk-spr-cell').forEach((b) => { const a = +b.dataset.at; b.classList.toggle('rk-on', i >= a && i < a + +b.dataset.run); });
+      if (!g) return;
+      const w = cv.clientWidth || 300, h = cv.clientHeight || 200;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      g.fillStyle = T('bg') || '#20242c';
+      g.fillRect(0, 0, w, h);
+      const sc = Math.max(0.25, Math.min(+T('scale') || 4, (h - 8) / fh, (w - 8) / fw)), dw = Math.round(fw * sc), dh = Math.round(fh * sc), x = Math.round((w - dw) / 2), y = Math.round((h - dh) / 2);
+      if (T('ground') !== false) { g.fillStyle = '#ffffff30'; g.fillRect(0, Math.round(y + dh - sc), w, Math.max(1, Math.round(sc / 2))); }
+      if (img) {
+        g.imageSmoothingEnabled = T('pixel') === false;
+        const on = +T('onion') || 0, prev = seq[(i - 1 + L) % L];
+        if (on > 0 && prev !== f) { g.globalAlpha = on * 0.6; draw(prev, x, y, dw, dh, T('flip')); g.globalAlpha = 1; }
+        draw(f, x, y, dw, dh, T('flip'));
+      }
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Shake: a screen shake at a hit on the shared clock, on a picture (or a stand-in scene): strength, roll, speed,
+  // how it dies down, hit stop, flash and punch zoom, with a graph of the shake over the loop and how long it takes
+  // to settle against the baseline.
+  shake(el, tokens, ctx) {
+    let t = tokens, raf = 0, v = {}, graphL = 0;
+    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene"><div class="rk-shk-pic"></div><i class="rk-shk-ring"></i><i class="rk-shk-flash"></i></div><div class="rk-shk-graph"><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path></path></svg><i class="rk-seq-head"></i></div><div class="rk-seq-info"></div></div>';
+    const pic = $('.rk-shk-pic', el), ring = $('.rk-shk-ring', el), flash = $('.rk-shk-flash', el), path = $('.rk-shk-graph path', el), head = $('.rk-shk-graph .rk-seq-head', el), info = $('.rk-seq-info', el);
+    const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.shake).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
+    const len = (x) => (+x.at || 0) + (+x.hitstop || 0) / 1000 + (+x.decay || 0.35) + 0.6;
+    const build = () => {
+      v = valsOf(t);
+      const img = el.dataset.image ? fillText(el.dataset.image, t) : '';
+      pic.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : '';
+      pic.classList.toggle('rk-shk-stand', !img);
+      autoLen[ctx.option] = len(v);
+      // the graph: how far the picture is from rest over the loop, the hit stop shaded
+      const L = graphL = Math.max(0.1, loopLen() || len(v)), pts = [];
+      let peak = 0;
+      for (let i = 0; i <= 200; i++) { const s = shakeAt(v, (i / 200) * L), m = Math.hypot(s.x, s.y); peak = Math.max(peak, m); pts.push([i * 2, m]); }
+      const top = Math.max(peak, 1);
+      path.setAttribute('d', 'M' + pts.map(([x, m]) => `${x},${(38 - (m / top) * 34).toFixed(1)}`).join('L'));
+      const b = ctx.option === ctx.baseline().id ? null : valsOf(ctx.baseline().tokens), settle = (+v.hitstop || 0) / 1000 + (+v.decay || 0.35);
+      const d = b ? settle - ((+b.hitstop || 0) / 1000 + (+b.decay || 0.35)) : 0;
+      info.textContent = `Settles ${settle.toFixed(2)} s after the hit${b && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''} · up to ${Math.round(peak)} px${+v.rot ? ` and ${(+v.rot).toFixed(1)}°` : ''}${+v.hitstop ? ` · freezes ${Math.round(+v.hitstop)} ms` : ''}${+v.flash ? ' · flash' : ''}${+v.zoom ? ` · ${+v.zoom}% zoom` : ''}`;
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const time = ctx.time(), s = shakeAt(v, time), w = pic.parentElement.clientWidth || 400, k = w / 640;
+      pic.style.transform = `translate(${(s.x * k).toFixed(2)}px,${(s.y * k).toFixed(2)}px) rotate(${s.rot.toFixed(3)}deg) scale(${(s.zoom * 1.08).toFixed(4)})`;
+      flash.style.opacity = s.flash.toFixed(3);
+      // the hit: a ring that grows from the hit, held still during the hit stop
+      const dt = time - (+v.at || 0) - (s.frozen ? Infinity : (+v.hitstop || 0) / 1000), r = s.frozen ? 0.05 : dt >= 0 && dt < 0.3 ? dt / 0.3 : -1;
+      ring.style.opacity = r < 0 ? '0' : String(1 - r);
+      ring.style.transform = `translate(-50%,-50%) scale(${0.2 + Math.max(0, r) * 1.6})`;
+      const L = Math.max(0.1, loopLen() || len(v));
+      if (Math.abs(L - graphL) > 0.001) build();
+      head.style.left = `${Math.min(100, ((time % L) / L) * 100)}%`;
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Controls: a gamepad drawn with each action at its button (as Xbox, PlayStation or Switch), with the buttons that
+  // carry two actions and the actions pressed together that need the same thumb.
+  controls(el, tokens, ctx) {
+    let t = tokens, pad = ['xbox', 'playstation', 'switch'].includes(el.dataset.pad) ? el.dataset.pad : 'xbox';
+    const acts = (el.dataset.acts || '').split(/[\s,]+/).filter(Boolean), together = (el.dataset.together || '').split(/\s+/).filter(Boolean).map((x) => x.split('+'));
+    const name = (a) => cfg.tokens?.[a]?.label || hum(a);
+    const POS = { LT: [205, 52, 'l'], LB: [212, 88, 'l'], LS: [252, 168, 'l'], Select: [292, 150, 'l'], Up: [278, 214, 'l'], Left: [258, 234, 'l'], Down: [278, 254, 'l'], Right: [298, 234, 'l'],
+      RT: [435, 52, 'r'], RB: [428, 88, 'r'], Y: [412, 140, 'r'], X: [388, 164, 'r'], B: [436, 164, 'r'], A: [412, 188, 'r'], Start: [348, 150, 'r'], RS: [388, 234, 'r'] };
+    const GLYPH = { playstation: { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', LS: 'L3', RS: 'R3', Select: 'Share', Start: 'Options' },
+      switch: { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR', LS: 'L', RS: 'R', Select: '−', Start: '+' } };
+    const glyph = (b) => GLYPH[pad]?.[b] ?? ({ Up: '▲', Down: '▼', Left: '◀', Right: '▶', Select: 'View', Start: 'Menu' }[b] || b);
+    el.innerHTML = '<div class="rk-pad"><svg viewBox="0 0 640 300"></svg><div class="rk-pad-bar"><span class="rk-pad-kind"></span><span class="rk-seq-info"></span></div></div>';
+    const svg = $('svg', el), bar = $('.rk-pad-kind', el), info = $('.rk-seq-info', el);
+    bar.innerHTML = ['xbox', 'playstation', 'switch'].map((k) => `<button type="button" data-pad="${k}">${{ xbox: 'Xbox', playstation: 'PlayStation', switch: 'Switch' }[k]}</button>`).join('');
+    bar.addEventListener('click', (e) => { const b = e.target.closest('button[data-pad]'); if (b) { pad = b.dataset.pad; build(); } });
+    const build = () => {
+      const binds = Object.fromEntries(acts.map((a) => [a, String(t[a] ?? 'none')])), r = padInfo(binds, together);
+      const bad = new Set(r.clash.map(([b]) => b)), tight = new Set(r.thumb.flat());
+      bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pad === pad)));
+      // labels down each side, in button order, spaced so they never overlap
+      const side = (lr) => Object.entries(r.on).filter(([b]) => POS[b]?.[2] === lr).sort((p, q) => POS[p[0]][1] - POS[q[0]][1]);
+      let out = '<path class="rk-pad-body" d="M200 110 C200 70 250 66 320 76 C390 66 440 70 440 110 L470 230 C480 280 430 290 400 250 L370 215 L270 215 L240 250 C210 290 160 280 170 230 Z"/>';
+      for (const [b, [x, y]] of Object.entries(POS)) {
+        const used = r.on[b], round = !/^(LT|RT|LB|RB|Select|Start)$/.test(b);
+        out += round ? `<circle cx="${x}" cy="${y}" r="${/^(LS|RS)$/.test(b) ? 17 : 11}" class="rk-pad-btn${used ? ' rk-pad-used' : ''}${bad.has(b) ? ' rk-pad-bad' : ''}"/>` : `<rect x="${x - 18}" y="${y - 8}" width="36" height="16" rx="6" class="rk-pad-btn${used ? ' rk-pad-used' : ''}${bad.has(b) ? ' rk-pad-bad' : ''}"/>`;
+        out += `<text x="${x}" y="${y + 4}" class="rk-pad-glyph">${esc(glyph(b))}</text>`;
+      }
+      for (const lr of ['l', 'r']) {
+        let lastY = -99;
+        for (const [b, as] of side(lr)) {
+          const [x, y] = POS[b], ly = Math.max(y, lastY + 24), lx = lr === 'l' ? 150 : 490;
+          lastY = ly;
+          const warn = bad.has(b) || as.some((a) => tight.has(a));
+          out += `<path class="rk-pad-lead" d="M${x + (lr === 'l' ? -14 : 14)} ${y} L${lx + (lr === 'l' ? 6 : -6)} ${ly}"/>`;
+          out += `<text x="${lx}" y="${ly + 4}" text-anchor="${lr === 'l' ? 'end' : 'start'}" class="rk-pad-lbl${warn ? ' rk-pad-warn' : ''}">${esc(as.map(name).join(' + '))}</text>`;
+        }
+      }
+      svg.innerHTML = out;
+      const unbound = acts.filter((a) => binds[a] === 'none');
+      const lines = [...r.clash.map(([b, as]) => `${as.map(name).join(' and ')} share ${glyph(b)}`), ...r.thumb.map(([a, b]) => `${name(a)} and ${name(b)} need the same thumb`), ...(unbound.length ? [`${unbound.map(name).join(', ')} unbound`] : [])];
+      info.textContent = lines.length ? lines.join(' · ') : 'No button does two things, and every pair played together splits across both hands';
+    };
+    build();
+    return { update(n) { t = n; build(); } };
+  },
+  // Camera: a side-scrolling camera following a hero on a set run through a drawn level, with the dead zone, a map of
+  // the whole level with the view on it, and how far the hero gets from the middle and how long the camera drifts.
+  camera(el, tokens, ctx) {
+    let t = tokens, raf = 0, v = {};
+    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene"><canvas class="rk-cam"></canvas></div><div class="rk-seq-info"></div></div>';
+    const cv = $('canvas', el), info = $('.rk-seq-info', el);
+    let g = null;
+    try { g = cv.getContext('2d'); } catch { g = null; }
+    const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.camera).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
+    const L = CAM_LEVEL, endT = CAM_PATH[CAM_PATH.length - 1][0];
+    const build = () => {
+      v = valsOf(t);
+      autoLen[ctx.option] = endT + 0.8;
+      const s = camAt(v, endT), b = ctx.option === ctx.baseline().id ? null : camAt(valsOf(ctx.baseline().tokens), endT), d = b ? s.drift - b.drift : 0;
+      info.textContent = `The hero gets ${Math.round(s.off)}% of the way to the edge${b && Math.abs(s.off - b.off) >= 1 ? ` (${Math.round(b.off)}% in ${ctx.baseline().label})` : ''} · ${s.drift > 0.78 ? 'the camera is still moving when the hero turns back' : s.drift > 0.02 ? `the camera keeps moving ${s.drift.toFixed(2)} s after the hero stops` : 'the camera stops with the hero'}${b && Math.abs(d) > 0.02 && s.drift <= 0.78 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''}`;
+    };
+    const draw = (c, k, ox, oy) => {
+      // sky, far hills (slower), ground, platforms, coins
+      c.fillStyle = '#9fc6ea'; c.fillRect(0, 0, cv.width, cv.height);
+      c.fillStyle = '#7fae9a';
+      for (let i = -1; i < 12; i++) { const hx = i * 420 - (ox * 0.5) % 420; c.beginPath(); c.ellipse((hx) * k + 0, (L.ground - oy) * k, 260 * k, 220 * k, 0, Math.PI, 0); c.fill(); }
+      const X = (x) => (x - ox) * k, Y = (y) => (y - oy) * k;
+      c.fillStyle = '#6b4a2f'; c.fillRect(X(0), Y(L.ground), L.w * k, (L.h - L.ground) * k);
+      c.fillStyle = '#58b05a'; c.fillRect(X(0), Y(L.ground), L.w * k, 18 * k);
+      for (const [px, py, pw] of L.plats) { c.fillStyle = '#7a5a3a'; c.fillRect(X(px), Y(py), pw * k, 34 * k); c.fillStyle = '#58b05a'; c.fillRect(X(px), Y(py), pw * k, 10 * k); }
+      c.fillStyle = '#f2c94c';
+      for (let i = 0; i < 14; i++) { c.beginPath(); c.arc(X(500 + i * 180), Y(i % 3 ? 720 : 560), 12 * k, 0, 6.29); c.fill(); }
+      c.fillStyle = '#4a3a2a'; c.fillRect(X(2850), Y(560), 8 * k, 240 * k); c.fillStyle = '#e55'; c.fillRect(X(2858), Y(560), 60 * k, 40 * k);
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      if (!g) return;
+      const w = Math.max(1, Math.round(cv.clientWidth || 400)), h = Math.max(1, Math.round(cv.clientHeight || 225));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      const s = camAt(v, Math.min(ctx.time(), endT + 0.8), h / w), k = w / s.vw, ox = s.x - s.vw / 2, oy = s.y - s.vh / 2;
+      draw(g, k, ox, oy);
+      // the hero: a block with eyes on the side it faces
+      const hx = (s.hx - ox) * k, hy = (s.hy - oy) * k;
+      g.fillStyle = '#6c5ce7'; g.fillRect(hx - 22 * k, hy - 64 * k, 44 * k, 64 * k);
+      g.fillStyle = '#fff'; g.fillRect(hx + (s.face > 0 ? 4 : -16) * k, hy - 52 * k, 10 * k, 12 * k);
+      if (v.zone !== false && v.zone !== 'false') {
+        g.strokeStyle = '#ffffffaa'; g.setLineDash([6, 5]); g.lineWidth = 1.5;
+        const dw = (+v.dead || 0) / 100 * w, dh = (+v.vdead || 0) / 100 * h, fy = (+v.height || 0) / 100 * h;
+        g.strokeRect(w / 2 - dw / 2, h / 2 - dh / 2 - fy, Math.max(1, dw), Math.max(1, dh)); g.setLineDash([]);
+      }
+      // the whole level, with the view on it
+      const mw = Math.min(150, w * 0.3), mk = mw / L.w, mh = L.h * mk, mx = w - mw - 8, my = h - mh - 8;
+      g.fillStyle = '#0b0d12cc'; g.fillRect(mx, my, mw, mh);
+      g.fillStyle = '#58b05a'; g.fillRect(mx, my + L.ground * mk, mw, 2);
+      for (const [px, py, pw] of L.plats) g.fillRect(mx + px * mk, my + py * mk, pw * mk, 2);
+      g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(mx + ox * mk, my + oy * mk, s.vw * mk, s.vh * mk);
+      g.fillStyle = '#b8a9ff'; g.fillRect(mx + s.hx * mk - 2, my + s.hy * mk - 5, 4, 5);
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Meter: a health bar taking a run of hits and a heal on the shared clock: the trail of what was lost, the flash, the
+  // low color and pulse, with how long the trail shows after a hit.
+  meter(el, tokens, ctx) {
+    let t = tokens, raf = 0, v = {};
+    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene"><div class="rk-shk-pic"></div><div class="rk-mtr"><div class="rk-mtr-bar"><i class="rk-mtr-trail"></i><i class="rk-mtr-fill"></i><i class="rk-mtr-ticks"></i><i class="rk-mtr-flash"></i></div><b class="rk-mtr-num"></b></div></div><div class="rk-seq-info"></div></div>';
+    const pic = $('.rk-shk-pic', el), bar = $('.rk-mtr-bar', el), fill = $('.rk-mtr-fill', el), trail = $('.rk-mtr-trail', el), ticks = $('.rk-mtr-ticks', el), flash = $('.rk-mtr-flash', el), num = $('.rk-mtr-num', el), info = $('.rk-seq-info', el);
+    const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.meter).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
+    const shows = (x) => (+x.trail || 0) + (+x.drain || 0);
+    const build = () => {
+      v = valsOf(t);
+      const img = el.dataset.image ? fillText(el.dataset.image, t) : '';
+      pic.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : '';
+      pic.classList.toggle('rk-shk-stand', !img);
+      autoLen[ctx.option] = 4;
+      const k = Math.max(0.5, (el.clientWidth || 640) / 640), seg = Math.round(+v.segments || 0), col = (c, d) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : d);
+      Object.assign(bar.style, { width: `${(+v.width || 280) * k}px`, height: `${(+v.height || 12) * k}px`, borderRadius: `${(+v.radius || 0) * k}px`, background: col(v.bg, '#1b1f27'), border: `${(+v.border || 0) * k}px solid #0008` });
+      trail.style.background = col(v['trail-color'], '#f2c94c');
+      ticks.style.background = seg > 1 ? `repeating-linear-gradient(90deg, transparent 0 calc(${100 / seg}% - 2px), #000a calc(${100 / seg}% - 2px) ${100 / seg}%)` : 'none';
+      const s = shows(v), b = ctx.option === ctx.baseline().id ? null : shows(valsOf(ctx.baseline().tokens));
+      info.textContent = `${s > 0 ? `What a hit takes stays in view ${s.toFixed(2)} s` : 'What a hit takes vanishes at once'}${b != null && Math.abs(s - b) > 0.005 ? ` (${b > 0 ? `${b.toFixed(2)} s` : 'at once'} in ${ctx.baseline().label})` : ''} · low below ${Math.round(+v.low || 0)}%${v.pulse === true || v.pulse === 'true' ? ', pulsing' : ''}${+v.flash ? ' · flash' : ''}`;
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const time = ctx.time(), m = meterAt(v, time), col = (c, d) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : d);
+      fill.style.width = `${m.hp.toFixed(2)}%`; trail.style.width = `${m.trail.toFixed(2)}%`;
+      fill.style.background = m.low ? col(v['low-color'], '#e55353') : col(v.color, '#4cc38a');
+      fill.style.opacity = m.low && (v.pulse === true || v.pulse === 'true') ? (0.65 + 0.35 * Math.cos(time * 9)).toFixed(3) : '1';
+      flash.style.opacity = m.flash.toFixed(3);
+      num.textContent = `${Math.round(m.hp)} / 100`;
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Popup: damage numbers popping over a target on the shared clock, with how many are on screen at once.
+  popup(el, tokens, ctx) {
+    let t = tokens, raf = 0, v = {};
+    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene rk-dmg"><div class="rk-shk-pic"></div><i class="rk-dmg-at"></i><div class="rk-dmg-layer"></div></div><div class="rk-seq-info"></div></div>';
+    const pic = $('.rk-shk-pic', el), layer = $('.rk-dmg-layer', el), info = $('.rk-seq-info', el), spans = [];
+    const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.popup).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
+    const most = (x) => Math.ceil(Math.max(0.1, +x.rate || 3) * Math.max(0.05, +x.life || 0.8));
+    const build = () => {
+      v = valsOf(t);
+      const img = el.dataset.image ? fillText(el.dataset.image, t) : '';
+      pic.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : '';
+      pic.classList.toggle('rk-shk-stand', !img);
+      autoLen[ctx.option] = 3;
+      const n = most(v), b = ctx.option === ctx.baseline().id ? null : most(valsOf(ctx.baseline().tokens));
+      info.textContent = `Up to ${n} number${n === 1 ? '' : 's'} on screen at once${b != null && b !== n ? ` (${b} in ${ctx.baseline().label})` : ''} · each stays ${(+v.life || 0.8).toFixed(2)} s · ${(+v.rate || 3)} hits a second`;
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const now = popupsAt(v, ctx.time()), w = layer.parentElement.clientWidth || 400, k = Math.max(0.4, w / 640);
+      while (spans.length < now.length) { const sp = document.createElement('b'); layer.appendChild(sp); spans.push(sp); }
+      spans.forEach((sp, i) => {
+        const p = now[i];
+        if (!p) { sp.style.display = 'none'; return; }
+        const col = p.crit ? v.crit || '#ffd24a' : v.color || '#fff', o = +v.outline || 0;
+        sp.style.cssText = `display:block;transform:translate(-50%,-50%) translate(${(p.x * k).toFixed(1)}px,${(p.y * k).toFixed(1)}px) scale(${p.s.toFixed(3)});opacity:${p.a.toFixed(3)};font-size:${((+v.size || 20) * k).toFixed(1)}px;color:${col};-webkit-text-stroke:${(o * 2 * k).toFixed(1)}px #14161c;paint-order:stroke fill`;
+        sp.textContent = String(p.n) + (p.crit ? '!' : '');
+      });
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Transition: one scene giving way to the next on the shared clock (dip to a color, cross-fade, wipe, closing
+  // circle or push), with a strip of how hidden the screen is over the loop and how long the player sees nothing.
+  transition(el, tokens, ctx) {
+    let t = tokens, raf = 0, v = {}, graphL = 0;
+    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene rk-trn"><div class="rk-trn-a"><b>A</b></div><div class="rk-trn-b"><b>B</b></div><i class="rk-trn-cover"></i></div><div class="rk-shk-graph"><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path></path></svg><i class="rk-seq-head"></i></div><div class="rk-seq-info"></div></div>';
+    const A = $('.rk-trn-a', el), B = $('.rk-trn-b', el), cover = $('.rk-trn-cover', el), path = $('.rk-shk-graph path', el), head = $('.rk-shk-graph .rk-seq-head', el), info = $('.rk-seq-info', el);
+    const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.transition).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
+    const pic = (n, key) => { const img = el.dataset[key] ? fillText(el.dataset[key], t) : ''; n.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : ''; n.classList.toggle('rk-trn-stand', !img); };
+    const build = () => {
+      v = valsOf(t);
+      pic(A, 'from'); pic(B, 'to');
+      const s0 = transAt(v, 0);
+      autoLen[ctx.option] = (+v.at || 0) + s0.len + 0.8;
+      const L = graphL = Math.max(0.1, loopLen() || autoLen[ctx.option]), pts = [];
+      for (let i = 0; i <= 200; i++) { const s = transAt(v, (i / 200) * L); pts.push([i * 2, v.style === 'fade' || v.style === 'slide' ? 1 - Math.abs(1 - 2 * s.mix) : s.cover]); }
+      path.setAttribute('d', 'M' + pts.map(([x, m]) => `${x},${(38 - m * 34).toFixed(1)}`).join('L'));
+      const b = ctx.option === ctx.baseline().id ? null : transAt(valsOf(ctx.baseline().tokens), 0), d = b ? s0.len - b.len : 0;
+      info.textContent = `The change takes ${s0.len.toFixed(2)} s${b && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''} · ${s0.dark > 0.005 ? `the screen is hidden for ${s0.dark.toFixed(2)} s` : 'both scenes stay in view'}`;
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const time = ctx.time(), s = transAt(v, time), sc = A.parentElement, w = sc.clientWidth || 400, h = sc.clientHeight || 225;
+      const col = /^#[0-9a-f]{3,8}$/i.test(v.color || '') ? v.color : '#000000', soft = Math.max(0, +v.soft || 0), dir = v.dir || 'right';
+      A.style.opacity = '1'; B.style.opacity = '1'; A.style.transform = B.style.transform = ''; cover.style.background = 'none';
+      if (v.style === 'fade') { B.style.opacity = s.mix.toFixed(3); B.style.visibility = 'visible'; }
+      else if (v.style === 'slide') {
+        const ax = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[dir] || [1, 0], k = (n) => `translate(${ax[0] * n * 100}%,${ax[1] * n * 100}%)`;
+        B.style.visibility = 'visible'; A.style.transform = k(s.mix); B.style.transform = k(s.mix - 1);
+      } else {
+        B.style.visibility = s.to ? 'visible' : 'hidden';
+        if (v.style === 'iris') {
+          const R = Math.hypot(w, h) / 2 + soft, r = (1 - s.cover) * R;
+          cover.style.background = s.cover <= 0 ? 'none' : `radial-gradient(circle at 50% 50%, transparent ${Math.max(0, r - soft).toFixed(1)}px, ${col} ${r.toFixed(1)}px)`;
+        } else if (v.style === 'wipe') {
+          const D = (dir === 'down' || dir === 'up' ? h : w) + soft, to = { right: 'to right', left: 'to left', down: 'to bottom', up: 'to top' }[dir] || 'to right';
+          if (s.cover <= 0) cover.style.background = 'none';
+          else if (s.phase <= 1) { const e = s.cover * D; cover.style.background = `linear-gradient(${to}, ${col} ${(e - soft).toFixed(1)}px, transparent ${e.toFixed(1)}px)`; }
+          else if (s.phase === 2) cover.style.background = col;
+          else { const e = (1 - s.cover) * D; cover.style.background = `linear-gradient(${to}, transparent ${(e - soft).toFixed(1)}px, ${col} ${e.toFixed(1)}px)`; }
+        } else { cover.style.background = col; cover.style.opacity = s.cover.toFixed(3); }
+        if (v.style !== 'dip') cover.style.opacity = '1';
+      }
+      if (v.style === 'fade' || v.style === 'slide') cover.style.opacity = '0';
+      const L = Math.max(0.1, loopLen() || autoLen[ctx.option]);
+      if (Math.abs(L - graphL) > 0.001) build();
+      head.style.left = `${Math.min(100, ((time % L) / L) * 100)}%`;
     };
     build();
     raf = requestAnimationFrame(frame);
@@ -1672,6 +2367,7 @@ function buildStage(o, measuring) {
           get coarse() { return coarse(); },
           baseline: () => baseline(), // the option every other one is compared with: { id, label, tokens }
           seek: (t) => seek(t), // move the shared clock
+          pause: () => { if (S.playing) { setPlaying(false); renderTop(); } }, // stop the shared clock where it is
           screen: () => S.screen,
         };
         const inst = fn(m, { ...o.tokens }, ctx) || {};
@@ -4042,6 +4738,82 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-seq-beat.rk-on{background:color-mix(in srgb,var(--rk-acc) 45%,transparent)}
 .rk-seq-fast{box-shadow:inset 0 -3px 0 #f2994a}
 .rk-seq-head{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+.rk-dlg{position:absolute;inset:0;display:flex;flex-direction:column;background:#000}
+.rk-dlg-scene{position:relative;flex:1;min-height:0;overflow:hidden;background-size:cover;background-position:center}
+.rk-dlg-fit{position:absolute;left:50%;bottom:6%;width:0;display:flex;justify-content:center;transform-origin:50% 100%}
+.rk-dlg-box{flex:none;box-sizing:border-box;display:flex;align-items:flex-start;line-height:1.35;box-shadow:0 6px 24px #0008;text-align:left}
+.rk-dlg-face{flex:none;width:3em;height:3em;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;color:#0009;font-size:1em}
+.rk-dlg-body{position:relative;flex:1;min-width:0}
+.rk-dlg-who{display:block;font-size:.75em;letter-spacing:.02em;margin-bottom:.15em}
+.rk-dlg-say{margin:0;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+.rk-dlg-more{position:absolute;right:0;bottom:-.2em;font-size:.6em;animation:rk-blink 1s steps(2) infinite}
+.rk-dlg-cutb{position:absolute;right:0;top:-.1em;font-size:.55em;padding:.1em .5em;border-radius:1em;background:#eb5757;color:#fff}
+.rk-dlg-probe{position:absolute;visibility:hidden;left:-9999px;top:0;margin:0;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.rk-dlg-cutl{box-shadow:inset 0 -3px 0 #eb5757}
+.rk-dlg-paged{box-shadow:inset 0 -3px 0 var(--rk-acc)}
+.rk-dlg-elsewhere{box-shadow:inset 0 -3px 0 #eb575766}
+.rk-dlg-cutl.rk-seq-fast,.rk-dlg-paged.rk-seq-fast{box-shadow:inset 0 -3px 0 #f2994a,inset 0 -6px 0 #eb5757}
+.rk-dlg [hidden]{display:none}
+.rk-dlg-langs{position:absolute;top:6px;right:8px;display:flex;gap:2px;z-index:1}
+.rk-dlg-langs button{all:unset;cursor:pointer;font:600 11px ui-monospace,monospace;padding:4px 7px;border-radius:6px;background:#000a;color:#fffc}
+.rk-dlg-langs button[aria-pressed="true"]{background:var(--rk-acc);color:#000}
+.rk-dlg-langs .rk-dlg-over{box-shadow:inset 0 -2px 0 #eb5757}
+.rk-dlg-langs button:focus-visible{outline:2px solid var(--rk-acc)}
+@keyframes rk-blink{50%{opacity:0}}
+.rk-spr{display:flex;flex-direction:column;height:100%;min-height:160px}
+.rk-spr canvas{flex:1;min-height:0;width:100%;display:block;image-rendering:pixelated}
+.rk-spr-strip{display:flex;gap:2px;height:40px;padding:4px;background:#0b0d12}
+.rk-spr-cell{all:unset;box-sizing:border-box;min-width:0;display:flex;align-items:center;gap:4px;padding:2px 4px;border-radius:5px;background:#ffffff14;font-size:11px;overflow:hidden;white-space:nowrap;cursor:pointer}
+.rk-spr-cell i{flex:none;width:28px;height:28px;image-rendering:pixelated;background-repeat:no-repeat}
+.rk-spr-cell small{opacity:.7}
+.rk-spr-cell.rk-on{background:#ffffff38;box-shadow:inset 0 0 0 1px #fff8}
+.rk-spr-bad{background:#e0505055}
+.rk-shk{display:flex;flex-direction:column;height:100%;min-height:160px}
+.rk-shk-scene{position:relative;flex:1;min-height:0;overflow:hidden;background:#11141a}
+.rk-shk-pic{position:absolute;inset:0;background:center/cover no-repeat;will-change:transform}
+.rk-shk-stand{background:repeating-linear-gradient(0deg,#ffffff10 0 1px,transparent 1px 40px),repeating-linear-gradient(90deg,#ffffff10 0 1px,transparent 1px 40px),radial-gradient(circle at 50% 60%,#3b4252,#161a22 70%)}
+.rk-shk-ring{position:absolute;left:50%;top:55%;width:40%;aspect-ratio:1;border:3px solid #fff;border-radius:50%;opacity:0;pointer-events:none}
+.rk-shk-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.rk-trn>div{position:absolute;inset:0;background:center/cover no-repeat;display:grid;place-items:center;will-change:transform,opacity}
+.rk-trn>div b{font:700 15px system-ui,sans-serif;color:#fff;background:#0008;border-radius:6px;padding:2px 9px;opacity:0}
+.rk-trn>div.rk-trn-stand b{opacity:1;font-size:40px;background:none}
+.rk-trn-a.rk-trn-stand{background:radial-gradient(circle at 30% 40%,#3e6f5a,#13221c 75%)}
+.rk-trn-b.rk-trn-stand{background:radial-gradient(circle at 70% 40%,#6a4f86,#1d1528 75%)}
+.rk-pad{display:flex;flex-direction:column;height:100%;min-height:200px;background:#11141a}
+.rk-pad svg{flex:1;min-height:0;width:100%}
+.rk-pad-body{fill:#2a2f3a;stroke:#3d4452;stroke-width:2}
+.rk-pad-btn{fill:#1b1f27;stroke:#4a5263;stroke-width:1.5}.rk-pad-used{fill:#3a3f6e;stroke:#8f8cff}.rk-pad-bad{fill:#5a2530;stroke:#ff6b81}
+.rk-pad-glyph{font:600 10px system-ui,sans-serif;fill:#e6e8ee;text-anchor:middle;pointer-events:none}
+.rk-pad-lead{stroke:#8f8cff88;stroke-width:1;fill:none}
+.rk-pad-lbl{font:600 14px system-ui,sans-serif;fill:#e6e8ee}.rk-pad-warn{fill:#ff8a9a}
+.rk-pad-bar{display:flex;align-items:center;gap:8px;background:#0b0d12;flex-wrap:wrap}
+.rk-pad-kind{display:flex;gap:2px;padding:4px 0 4px 8px}
+.rk-pad-kind button{font:inherit;font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid #3d4452;background:none;color:#c9ccd6;cursor:pointer}
+.rk-pad-kind button[aria-pressed=true]{background:#3a3f6e;color:#fff;border-color:#8f8cff}
+.rk-pad-bar .rk-seq-info{flex:1;background:none}
+.rk-mtr{position:absolute;left:4%;top:7%;display:flex;align-items:center;gap:8px}
+.rk-mtr-bar{position:relative;overflow:hidden;box-sizing:content-box}
+.rk-mtr-bar>i{position:absolute;left:0;top:0;bottom:0;width:100%}
+.rk-mtr-flash{background:#fff;opacity:0}
+.rk-mtr-num{font:700 12px system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
+.rk-dmg-layer{position:absolute;left:50%;top:48%;width:0;height:0;pointer-events:none}
+.rk-dmg-layer b{position:absolute;left:0;top:0;font-family:system-ui,sans-serif;font-weight:800;white-space:nowrap;will-change:transform,opacity}
+.rk-dmg-at{position:absolute;left:50%;top:48%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#ff6b81;box-shadow:0 0 0 4px #ff6b8144}
+.rk-cam{position:absolute;inset:0;width:100%;height:100%}
+.rk-trn-cover{position:absolute;inset:0;pointer-events:none}
+.rk-shk-graph{position:relative;height:40px;background:#0b0d12}
+.rk-shk-graph svg{position:absolute;inset:0;width:100%;height:100%}
+.rk-shk-graph path{fill:none;stroke:#8ab4ff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.rk-ico{display:grid;gap:6px 10px;align-items:center;justify-items:center;font-size:12px}
+.rk-ico>b{font-weight:600;opacity:.75}
+.rk-ico>span{justify-self:end;opacity:.75;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-ico-cell{display:grid;place-items:center;padding:8px;border-radius:8px}
+.rk-ico[data-pixel] img{image-rendering:pixelated}
+.rk-lbl{display:flex;flex-direction:column;gap:6px;height:100%}
+.rk-lbl-row{position:relative;flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;border-radius:8px;overflow:hidden;padding:8px 12px}
+.rk-lbl-row>span{padding:4px 10px;border-radius:6px;paint-order:stroke fill;text-align:center;line-height:1.2}
+.rk-lbl-row>small{position:absolute;left:8px;top:6px;font-size:11px;padding:1px 6px;border-radius:4px;background:#000a;color:#fff}
+.rk-lbl-row>b{position:absolute;right:8px;bottom:6px;font-size:11px;padding:1px 6px;border-radius:4px;background:#000a;color:#fff;font-weight:600}
 .rk-seq-info,.rk-map-info{padding:4px 10px;font-size:12px;opacity:.8;background:#0b0d12}
 .rk-map{position:absolute;inset:0;display:flex;flex-direction:column}
 .rk-map canvas{flex:1;min-height:0;width:100%}

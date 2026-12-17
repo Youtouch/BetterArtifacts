@@ -1,0 +1,145 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "npc-dialogue",
+  "title": "Blacksmith dialogue box",
+  "question": "Which dialogue box should the blacksmith scene use? Each line is checked in English, French, German and Japanese: switch the language with the buttons on any box, or mark a line that reads wrong.",
+  "search": "A writing and localization review: a short scene between the hero and the village blacksmith typed into a dialogue box, in four languages, with lines that are cut off, take two pages or go by too fast to read flagged for each box size, text speed and paging choice.",
+  "view": "grid",
+  "loop": "auto",
+  "stage": {
+    "width": 1280,
+    "height": 720
+  },
+  "columns": 2,
+  "tokens": {
+    "box": "dialogue @Dialogue_box ~Assets/UI/DialogueBox.prefab#box"
+  },
+  "data": {
+    "dialogues": {
+      "forge": {
+        "scene": "#2a2220",
+        "speakers": {
+          "mira": {
+            "name": "Mira",
+            "color": "#e8b64c"
+          },
+          "ash": {
+            "name": "Ash",
+            "color": "#6fb3e8"
+          }
+        },
+        "lines": [
+          {
+            "who": "mira",
+            "say": {
+              "en": "Back already? That blade was new two days ago.",
+              "fr": "Déjà de retour ? Cette lame était neuve il y a deux jours.",
+              "de": "Schon wieder da? Diese Klinge war vor zwei Tagen noch neu.",
+              "ja": "もう戻ってきたの？その剣、二日前は新品だったのに。"
+            }
+          },
+          {
+            "who": "ash",
+            "say": {
+              "en": "The cave trolls disagreed with it.",
+              "fr": "Les trolls de la grotte n'étaient pas d'accord.",
+              "de": "Die Höhlentrolle waren anderer Meinung.",
+              "ja": "洞窟のトロルたちが気に入らなかったみたいだ。"
+            }
+          },
+          {
+            "who": "mira",
+            "say": {
+              "en": "I can mend it by morning, or temper it with the frost ore you brought back. Tempering costs more, but it will hold an edge through the next cave.",
+              "fr": "Je peux la réparer d'ici demain matin, ou la tremper avec le minerai de givre que tu as rapporté. La trempe coûte plus cher, mais elle gardera son tranchant jusqu'à la prochaine grotte.",
+              "de": "Ich kann sie bis morgen früh reparieren oder sie mit dem Frosterz härten, das du mitgebracht hast. Das Härten kostet mehr, aber sie bleibt bis zur nächsten Höhle scharf.",
+              "ja": "朝までに直せるし、持ち帰った霜鉱石で焼き入れもできる。焼き入れは高いけど、次の洞窟まで切れ味が続くよ。"
+            }
+          },
+          {
+            "who": "ash",
+            "say": {
+              "en": "Temper it.",
+              "fr": "Trempe-la.",
+              "de": "Härte sie.",
+              "ja": "焼き入れで。"
+            }
+          },
+          {
+            "who": "mira",
+            "say": {
+              "en": "Good choice. Leave it on the anvil, and stay away from the bellows.",
+              "fr": "Bon choix. Laisse-la sur l'enclume, et ne touche pas au soufflet.",
+              "de": "Gute Wahl. Leg sie auf den Amboss, und Finger weg vom Blasebalg.",
+              "ja": "いい選択だね。金床に置いていって。ふいごには触らないでよ。"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "panels": [
+    {
+      "dialogue": "box",
+      "script": "forge",
+      "title": "The scene",
+      "span": 2,
+      "rows": 2,
+      "part": "scene"
+    },
+    {
+      "text": "{box-width} px wide, {box-lines} lines of {box-size} px text",
+      "title": "The box",
+      "size": 14
+    },
+    {
+      "text": "{box-cps == 0 ? 'Each line appears whole' : box-cps + ' letters a second'}, then {box-hold} s{box-page ? ', long lines go on a next page' : ', long lines are cut'}",
+      "title": "Pacing",
+      "size": 14
+    }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The current box: two lines, and anything longer is cut. Mira's long line is cut in every language.",
+      "tokens": {
+        "box-lines": 2,
+        "box-page": false,
+        "box-cps": 30,
+        "box-hold": 1
+      }
+    },
+    {
+      "id": "a",
+      "label": "Roomy",
+      "summary": "A wider box with three lines: the long line fits in every language, but the box covers more of the scene.",
+      "tokens": {
+        "box-width": 900,
+        "box-lines": 3
+      }
+    },
+    {
+      "id": "b",
+      "label": "Pages",
+      "summary": "Keeps the two-line box and lets long lines go on to a second page, typed a little faster. Nothing is cut in any language.",
+      "tokens": {
+        "box-page": true,
+        "box-cps": 40,
+        "box-hold": 1.2
+      }
+    },
+    {
+      "id": "c",
+      "label": "Small text",
+      "summary": "Smaller text in a three-line box, with pages as a fallback, and a longer hold for reading.",
+      "extends": "b",
+      "tokens": {
+        "box-size": 20,
+        "box-lines": 3,
+        "box-width": 780,
+        "box-hold": 1.6
+      }
+    }
+  ]
+}

@@ -15,6 +15,33 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- A `dialogue` block and an example, `examples/npc-dialogue`, for reviewing writing and translations: the lines of
+  a scene typed into a text box on the shared clock, in any of the scene's languages: buttons on each box switch every box at once. Box size, lines, text
+  size, text speed, hold, paging, portrait and colors are values like any other. A strip under each box flags
+  lines that are cut off, take more than one page, or move on before a player can read them, and names the other
+  languages each line is too long in. The page check estimates the same for every option and language.
+- A `sprite` block and an example, `examples/slime-hop`, for reviewing sprite animation: a sprite sheet played
+  frame by frame on the shared clock at each option's frame rate and frame order, where a repeated frame number
+  holds that frame. A strip shows the frames in play order with their pictures (click one to stop on it), the
+  loop's length against Today, and onion skin shows the frame before.
+- A `shake` block and an example, `examples/hit-shake`, for reviewing hit feel: a screen shake at a hit on the
+  shared clock, on a capture, with strength, roll, speed, how it dies down, hit stop, a white flash and a punch
+  zoom as values, a graph of the shake over the loop, and how long it takes to settle against Today.
+- An `icons` panel and an example, `examples/item-icons`, for reviewing icons: one picture at every size it is
+  used, on every background it sits on, with the size the game uses marked.
+- A `meter` block and an example, `examples/health-bar`, for reviewing how a health bar shows a hit: a trail of
+  the loss, a flash, ticks, a low-health color and pulse, over three hits and a heal.
+- A `popup` block and an example, `examples/damage-numbers`, for reviewing floating combat text: size, rise, how
+  long numbers stay, a pop, spread, an arc, outline and critical hits, with how many are on screen at once.
+- A `controls` panel and an example, `examples/gamepad-controls`, for reviewing button layouts: a gamepad (Xbox,
+  PlayStation or Switch) with each action at its button, the buttons with two jobs and the pairs that need one thumb.
+- A `camera` block and an example, `examples/camera-follow`, for reviewing a side-scrolling camera: dead zone,
+  look ahead, smoothing, zoom and framing on a hero's set run, with how far the hero gets from the middle.
+- A `transition` block and an example, `examples/scene-transition`, for reviewing scene changes: a dip to a
+  color, cross-fade, wipe, closing circle or push between two pictures, with how long the screen is hidden.
+- A `label` set and panel and an example, `examples/prompt-text`, for reviewing game text: a line in a look made
+  of values (font, size, weight, color, outline, shadow, a dark band, spacing, capitals) over every background it
+  shows on, with the contrast ratio on each color. Expressions can use `contrast(a, b)`.
 - [docs/TRUST.md](docs/TRUST.md): what a review page, the local server and the engine bridges can reach, what
   agents should treat as data, and a Content Security Policy for hosting pages yourself. The browser check opens
   every example over http under that policy, in Chrome, Firefox and WebKit.

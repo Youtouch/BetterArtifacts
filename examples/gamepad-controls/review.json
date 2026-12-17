@@ -1,0 +1,79 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "gamepad-controls",
+  "title": "Gamepad button layout",
+  "question": "Which button layout should the action game ship with? Check that nothing you press together needs the same thumb, and that the buttons you hit most are the easiest to reach.",
+  "search": "A controls review: seven actions of an action game mapped to a gamepad four ways, drawn as Xbox, PlayStation or Switch, with buttons that do two things and actions pressed together that need the same thumb.",
+  "view": "grid",
+  "columns": 2,
+  "tokens": {
+    "jump": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =A @Controls :Jump ?Button that jumps ~Assets/Input/Player.inputactions#jump",
+    "attack": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =X @Controls :Attack ?Button for a normal attack ~Assets/Input/Player.inputactions#attack",
+    "dash": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =B @Controls :Dash ?Button that dashes ~Assets/Input/Player.inputactions#dash",
+    "interact": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =X @Controls :Talk ?Button to talk to people and use things ~Assets/Input/Player.inputactions#interact",
+    "heal": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =Y @Controls :Heal ?Button that drinks a potion ~Assets/Input/Player.inputactions#heal",
+    "map": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =Select @Controls :Map ?Button that opens the map ~Assets/Input/Player.inputactions#map",
+    "lock": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =RS @Controls :Lock_on ?Button that locks on to the nearest enemy ~Assets/Input/Player.inputactions#lock"
+  },
+  "panels": [
+    {
+      "controls": [
+        "jump",
+        "attack",
+        "dash",
+        "interact",
+        "heal",
+        "map",
+        "lock"
+      ],
+      "together": [
+        "jump+attack",
+        "dash+attack",
+        "jump+dash"
+      ],
+      "title": "The pad",
+      "span": 2,
+      "rows": 2,
+      "part": "pad"
+    }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The layout today: attack and talk share X, and dash, jump and attack all sit under the right thumb, so you cannot dash or jump while attacking.",
+      "tokens": {}
+    },
+    {
+      "id": "a",
+      "label": "Dash on the bumper",
+      "summary": "Dash moves to the right bumper and talk to Y, with heal on the d-pad: dash works mid-attack, but jump and attack still share a thumb.",
+      "tokens": {
+        "dash": "RB",
+        "interact": "Y",
+        "heal": "Up"
+      }
+    },
+    {
+      "id": "b",
+      "label": "Attack on the trigger",
+      "summary": "Attack on the right trigger and dash on the bumper: every pair you press together splits between thumb and finger, like most action games today.",
+      "tokens": {
+        "attack": "RT",
+        "dash": "RB",
+        "interact": "X",
+        "heal": "Y"
+      }
+    },
+    {
+      "id": "c",
+      "label": "Lock on the trigger",
+      "summary": "Like Attack on the trigger, with lock on moved from the stick click to the left trigger, easier to hold in a long fight.",
+      "extends": "b",
+      "tokens": {
+        "lock": "LT",
+        "heal": "LB"
+      }
+    }
+  ]
+}

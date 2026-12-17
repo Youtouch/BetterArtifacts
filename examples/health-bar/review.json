@@ -1,0 +1,43 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "health-bar",
+  "title": "Health bar hit feedback",
+  "question": "How should the health bar react when the player gets hit? Watch three hits and a heal in each, and pick the one where you can tell how much each hit cost, and when you are in danger.",
+  "search": "A HUD review: a health bar taking three hits and a heal over a level still, with a trail of what each hit took, a white flash, tick marks, a low health color and pulse, and how long the lost part stays in view.",
+  "view": "grid",
+  "loop": "auto",
+  "stage": { "width": 1280, "height": 720 },
+  "columns": 2,
+  "tokens": {
+    "hp": "meter @Health_bar ~Assets/UI/HealthBar.asset#bar"
+  },
+  "panels": [
+    { "meter": "hp", "image": "stills/path.webp", "title": "Three hits and a heal", "span": 2, "part": "hp" }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The bar today: thin, and each hit just cuts it shorter, so you cannot tell how much a hit took or that you are low.",
+      "tokens": { "hp-height": 8, "hp-trail": 0, "hp-drain": 0, "hp-flash": 0, "hp-pulse": false, "hp-low": 25, "hp-low-color": "#4cc38a" }
+    },
+    {
+      "id": "a",
+      "label": "Chip trail",
+      "summary": "A little thicker, and the part a hit takes stays yellow for a moment before draining, so every hit reads at a glance.",
+      "tokens": { "hp-height": 12, "hp-trail": 0.4, "hp-drain": 0.35 }
+    },
+    {
+      "id": "b",
+      "label": "Flash and pulse",
+      "summary": "The trail, a white flash at each hit, ten ticks to count, and a red pulse below a third, so danger is hard to miss.",
+      "tokens": { "hp-height": 14, "hp-trail": 0.3, "hp-drain": 0.25, "hp-flash": 0.6, "hp-pulse": true, "hp-low": 35, "hp-low-color": "#e55353", "hp-segments": 10 }
+    },
+    {
+      "id": "c",
+      "label": "Chunky",
+      "summary": "A big bar in five blocks with a white trail that lingers: easy to read from the couch, but it covers more of the screen.",
+      "tokens": { "hp-width": 360, "hp-height": 22, "hp-segments": 5, "hp-radius": 6, "hp-border": 2, "hp-trail": 0.6, "hp-drain": 0.5, "hp-trail-color": "#ffffff", "hp-flash": 0.4 }
+    }
+  ]
+}

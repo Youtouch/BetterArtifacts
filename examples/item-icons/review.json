@@ -1,0 +1,73 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "item-icons",
+  "title": "Health potion icon",
+  "question": "Which potion icon should we draw the other items like? Check each one at every size the game uses it, on the light menu, the inventory slot and the dark HUD, and mark where it stops reading as a potion.",
+  "search": "A UI icon review: a health potion item icon four ways, each shown at 16 to 64 pixels on the backgrounds it sits on in the game, with the size used in the inventory marked, inside a mock inventory bar.",
+  "view": "grid",
+  "columns": 2,
+  "stage": {
+    "width": 1280,
+    "height": 720
+  },
+  "tokens": {
+    "icon": "image =icons/today.png :Icon ?The icon picture, 128 x 128",
+    "slot": "color =#3a3f4c @Inventory :Slot color ?Color of an inventory slot ~Assets/UI/Inventory.asset#slotColor",
+    "icon-px": "px 16..64/8 =32 @Inventory :Icon size ?How big icons are drawn in the inventory ~Assets/UI/Inventory.asset#iconSize"
+  },
+  "panels": [
+    {
+      "icons": "{icon}",
+      "sizes": "16 24 32 48 64",
+      "on": [
+        "Menu=#efe9dc",
+        "Slot={slot}",
+        "HUD=#0d0f14"
+      ],
+      "at": "icon-px",
+      "title": "Every size",
+      "span": 2,
+      "part": "sizes"
+    },
+    {
+      "html": "<div style=\"display:flex;gap:6px;justify-content:center;align-items:center;height:100%;padding:12px;background:#0d0f14;border-radius:10px\"><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"><img data-src=\"{icon}\" alt=\"\" data-style=\"width:{icon-px}px;height:{icon-px}px\"><small style=\"position:absolute;right:3px;bottom:1px;font:600 11px system-ui;color:#fff;text-shadow:0 1px 2px #000\">3</small></div><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"><img data-src=\"{icon}\" alt=\"\" data-style=\"width:{icon-px}px;height:{icon-px}px\"></div><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"></div><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"></div><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"></div><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"></div></div>",
+      "title": "In the inventory",
+      "span": 2,
+      "part": "inventory"
+    }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The icon in the game today: a thin outline and fine bubbles that turn to noise below 32 pixels."
+    },
+    {
+      "id": "a",
+      "label": "Bold outline",
+      "summary": "The same drawing with a thick dark outline: it holds its shape on the light menu, but still gets lost on the dark HUD.",
+      "tokens": {
+        "icon": "icons/bold.png"
+      }
+    },
+    {
+      "id": "b",
+      "label": "Bigger shape",
+      "summary": "A simpler bottle that fills the square, with no bubbles: reads at 16 pixels, so the slots can shrink to 24.",
+      "tokens": {
+        "icon": "icons/big.png",
+        "icon-px": 24
+      }
+    },
+    {
+      "id": "c",
+      "label": "Light rim",
+      "summary": "The bigger shape with a light rim outside the outline, so it stands out on the dark HUD and in dark slots too.",
+      "tokens": {
+        "icon": "icons/rim.png",
+        "icon-px": 24,
+        "slot": "#23262f"
+      }
+    }
+  ]
+}

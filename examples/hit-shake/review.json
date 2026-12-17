@@ -1,0 +1,94 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "hit-shake",
+  "title": "Heavy hit screen shake",
+  "question": "How should the screen react when the hero takes a heavy hit? Watch the four at once with the sound on, and mark the one that feels like it hurts without making you lose track of the hero.",
+  "search": "A game feel review: the screen shake, hit stop, white flash and punch zoom when the player takes a heavy hit, on a still of a 3D platformer level, with a synthesized hit sound and a graph of how long each shake takes to settle.",
+  "view": "grid",
+  "loop": "auto",
+  "stage": {
+    "width": 1280,
+    "height": 720
+  },
+  "columns": 2,
+  "tokens": {
+    "hit": "shake @Screen_shake ~Assets/Camera/HitShake.asset#shake",
+    "thud": "sfx @Hit_sound ~Assets/Audio/HeavyHit.asset#sound"
+  },
+  "panels": [
+    {
+      "shake": "hit",
+      "image": "stills/hero.webp",
+      "title": "The hit",
+      "span": 2,
+      "rows": 1,
+      "part": "hit"
+    },
+    {
+      "sfx": [
+        "thud"
+      ],
+      "title": "Hit sound"
+    },
+    {
+      "text": "{hit-amp} px, settles in {fixed(hit-decay + hit-hitstop / 1000, 2)} s{hit-hitstop > 0 ? ', freezes ' + hit-hitstop + ' ms' : ''}",
+      "title": "The shake",
+      "size": 14
+    }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The shake in the game today: small and short, with no pause at the hit, so heavy hits feel like light ones.",
+      "tokens": {
+        "hit-amp": 6,
+        "hit-rot": 0,
+        "hit-freq": 18,
+        "hit-decay": 0.2,
+        "hit-fade": "linear",
+        "hit-at": 0.5,
+        "thud-wave": "noise",
+        "thud-pitch": 180,
+        "thud-pitch-end": 60,
+        "thud-decay": 260,
+        "thud-filter": 1600,
+        "thud-at": 0.5
+      }
+    },
+    {
+      "id": "a",
+      "label": "Bigger",
+      "summary": "Three times the movement with some roll, dying down fast: clearly heavy, but the hero is hard to follow for a moment.",
+      "tokens": {
+        "hit-amp": 18,
+        "hit-rot": 1.5,
+        "hit-decay": 0.45,
+        "hit-fade": "squared"
+      }
+    },
+    {
+      "id": "b",
+      "label": "Hit stop",
+      "summary": "A modest shake after a short freeze and a white flash: the pause sells the weight, so the shake can stay small.",
+      "tokens": {
+        "hit-amp": 10,
+        "hit-decay": 0.3,
+        "hit-fade": "squared",
+        "hit-hitstop": 80,
+        "hit-flash": 0.35
+      }
+    },
+    {
+      "id": "c",
+      "label": "Punchy",
+      "summary": "The hit stop and flash, with a quick zoom in that eases back and a faster, rolling shake.",
+      "extends": "b",
+      "tokens": {
+        "hit-zoom": 4,
+        "hit-rot": 1,
+        "hit-freq": 26
+      }
+    }
+  ]
+}

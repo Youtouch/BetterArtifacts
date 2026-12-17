@@ -1,0 +1,75 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "prompt-text",
+  "title": "Button prompt text",
+  "question": "How should the button prompts look so they read over the bright sky levels? Each one is shown on the places it appears; mark any line you have to squint at.",
+  "search": "A game text readability review: a button prompt shown over two bright level stills, the pastel sky color and the pause menu, in four looks (plain, outlined, on a dark band, bigger with an outline and shadow), with the contrast ratio on each solid background.",
+  "view": "grid",
+  "columns": 2,
+  "stage": {
+    "width": 1280,
+    "height": 720
+  },
+  "tokens": {
+    "prompt": "label @Prompt_text ~Assets/UI/Prompt.asset#label",
+    "menu": "color =#2b2440 @Pause_menu :Menu color ?Background of the pause menu ~Assets/UI/Prompt.asset#menuColor"
+  },
+  "panels": [
+    {
+      "label": "prompt",
+      "say": "Press E to open the chest",
+      "on": [
+        "Level=stills/wide.webp",
+        "Close up=stills/path.webp",
+        "Sky=#d9d6f2",
+        "Pause menu={menu}"
+      ],
+      "title": "Where it shows",
+      "span": 2,
+      "rows": 3,
+      "part": "prompt"
+    }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The prompt in the game today: plain white text, which disappears on the clouds and the pale sky.",
+      "tokens": {
+        "prompt-size": 20,
+        "prompt-weight": 500
+      }
+    },
+    {
+      "id": "a",
+      "label": "Outline",
+      "summary": "Bolder letters with a dark outline: readable everywhere, and nothing covers the level.",
+      "tokens": {
+        "prompt-weight": 700,
+        "prompt-outline": 1.5,
+        "prompt-outline-color": "#2b2440"
+      }
+    },
+    {
+      "id": "b",
+      "label": "Dark band",
+      "summary": "The plain text on a dark band: reads anywhere, but the band hides a strip of the level.",
+      "tokens": {
+        "prompt-plate": 0.7,
+        "prompt-size": 22
+      }
+    },
+    {
+      "id": "c",
+      "label": "Big and bold",
+      "summary": "Bigger capitals with the outline and a soft shadow, for players on a TV across the room.",
+      "extends": "a",
+      "tokens": {
+        "prompt-size": 26,
+        "prompt-shadow": 6,
+        "prompt-case": "uppercase",
+        "prompt-spacing": 1
+      }
+    }
+  ]
+}

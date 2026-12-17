@@ -1,0 +1,43 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "camera-follow",
+  "title": "Side-scrolling camera follow",
+  "question": "How should the camera follow the hero? Watch the run, the two jumps and the stop, and pick the one that keeps you calm while still showing what is coming.",
+  "search": "A camera review for a side-scrolling platformer: dead zone, vertical dead zone, look ahead, smoothing and zoom, on a hero running a set path with jumps, a stop and a turn, with a map of the whole level and how far the hero gets from the middle.",
+  "view": "grid",
+  "loop": "auto",
+  "stage": { "width": 1280, "height": 720 },
+  "columns": 2,
+  "tokens": {
+    "cam": "camera @Camera ~Assets/Camera/FollowCam.asset#follow"
+  },
+  "panels": [
+    { "camera": "cam", "title": "The run", "span": 2, "part": "cam" }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The camera today is locked to the hero: no dead zone and no smoothing, so every jump moves the whole screen.",
+      "tokens": { "cam-zoom": 1, "cam-dead": 0, "cam-vdead": 0, "cam-ahead": 0, "cam-smooth": 0, "cam-height": 0 }
+    },
+    {
+      "id": "a",
+      "label": "Dead zone",
+      "summary": "The hero moves freely in the middle fifth and jumps do not move the camera up: much calmer, same view ahead.",
+      "tokens": { "cam-dead": 20, "cam-vdead": 50, "cam-smooth": 0.1 }
+    },
+    {
+      "id": "b",
+      "label": "Look ahead",
+      "summary": "A small dead zone, and the camera leads a fifth of the screen where the hero faces, eased: you see more of what is coming.",
+      "tokens": { "cam-dead": 8, "cam-vdead": 50, "cam-ahead": 20, "cam-smooth": 0.18, "cam-height": -10 }
+    },
+    {
+      "id": "c",
+      "label": "Wide and lazy",
+      "summary": "Zoomed out a little with a wide dead zone and slow catch up: shows the most level, but the camera drifts after a stop.",
+      "tokens": { "cam-zoom": 0.8, "cam-dead": 30, "cam-vdead": 60, "cam-smooth": 0.5 }
+    }
+  ]
+}

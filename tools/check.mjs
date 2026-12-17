@@ -8,8 +8,8 @@ import { dirname, join } from 'node:path';
 // The kit's own short-token and expression code, so the check and the page read a config the same way.
 const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
 const region = kitSrc.slice(kitSrc.indexOf('/*<normalize>*/'), kitSrc.indexOf('/*</normalize>*/'));
-const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, BLOCK_TOKENS, panelsHtml } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, BLOCK_TOKENS, panelsHtml };')();
-const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table', 'sequence', 'map'];
+const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml };')();
+const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table', 'sequence', 'map', 'controls'];
 
 export function check(html) {
   const errors = [], warns = [];
@@ -60,8 +60,10 @@ export function check(html) {
   // tokens read by built-in blocks (data-use="spark" reads spark-*) and by expressions in data-text, data-show and data-style
   const blockUses = [...html.matchAll(/data-use=["']([^"']+)["']/g)].map((x) => x[1]);
   for (const k of Object.keys(tokens)) if (blockUses.some((u) => k.startsWith(u + '-'))) usedVars.add(k);
+  // a controls block reads one token per action (data-acts="jump dash")
+  for (const m of html.matchAll(/data-acts=["']([^"']+)["']/g)) for (const k of m[1].split(/[\s,]+/)) if (tokens[k]) usedVars.add(k);
   // the attribute ends at its own quote, so data-show="steps == 'two-step'" keeps its quoted text
-  const exprs = [...html.matchAll(/data-(text|show|style|src|map)=(["'])(.*?)\2/g)].filter((x) => (x[1] !== 'src' && x[1] !== 'map') || x[3].includes('{')).map((x) => x[3]);
+  const exprs = [...html.matchAll(/data-(text|show|style|src|map|script|lang|scene|image|from|to)=(["'])(.*?)\2/g)].filter((x) => !['src', 'map', 'script', 'lang', 'scene', 'image', 'from', 'to'].includes(x[1]) || x[3].includes('{')).map((x) => x[3]);
   const tableExprs = Object.values(cfg.data || {}).flatMap((d) => [...(d.columns || []).map((c) => c.expr).filter(Boolean),
     ...(d.rows || []).flatMap((r) => Object.values(r).filter((v) => typeof v === 'string' && v.startsWith('='))),
     ...(d.beats || []).flatMap((b) => [typeof b.dur === 'string' ? b.dur : '', ...['label', 'say', 'bg', 'image'].flatMap((f) => [...String(b[f] ?? '').matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]))]).filter(Boolean),
@@ -177,6 +179,36 @@ export function check(html) {
       }
       continue;
     }
+    if (name === 'dialogue' && use && uses[use] === 'dialogue') {
+      const q = (tag.match(/data-script=["']([^"']+)["']/) || [])[1] || use, lq = (tag.match(/data-lang=["']([^"']+)["']/) || [])[1] || '';
+      for (const o of opts.length ? opts : [{ id: 'page', tokens: {} }]) {
+        const oe = { ...env, ...(o.tokens || {}) }, k = fillText(q, oe), spec = cfg.data?.dialogues?.[k] ?? cfg.data?.[k];
+        if (!spec || !Array.isArray(spec.lines) || !spec.lines.length) { errors.push(`data-block="dialogue" needs data-script naming an entry in config "data" with "lines" (option "${o.id}" gives "${k}")`); break; }
+        const B = (x) => oe[`${use}-${x}`], size = +B('size') || 24, pad = +B('pad') || 0, portrait = B('portrait') || 'none';
+        const box = { lang: fillText(lq, oe), cps: +B('cps'), hold: +B('hold'), lines: +B('lines') || 3, page: B('page') !== false, size, textWidth: Math.max(40, (+B('width') || 720) - 2 * pad - (portrait === 'none' ? 0 : size * 3 + pad)) };
+        const sc = dlgScript(spec, oe, box);
+        if (o === opts[0] || !opts.length) {
+          spec.lines.forEach((l, i) => {
+            if (spec.speakers && l.who != null && !spec.speakers[l.who]) warns.push(`dialogue "${k}", line ${i + 1}: speaker "${l.who}" is not in "speakers"`);
+            const miss = sc.langs.filter((x) => !(l.say && typeof l.say === 'object' && x in l.say));
+            if (l.say && typeof l.say === 'object' && miss.length) warns.push(`dialogue "${k}", line ${i + 1}: no ${miss.join(', ')} text`);
+          });
+          if (cfg.loop !== 'auto' && !(+cfg.loop >= sc.total)) warns.push(`dialogue "${k}" lasts about ${sc.total.toFixed(1)} s: set "loop": "auto" so the loop fits the longest option`);
+        }
+        const cut = box.page || (opts.length > 1 && o === opts[0]) ? [] : sc.langs.map((x) => [x, sc.lines.filter((l) => l.over.includes(x)).length]).filter(([, n]) => n);
+        if (cut.length) warns.push(`dialogue "${k}", option "${o.id}": the ${sc.fit}-line box cuts about ${cut.map(([x, n]) => `${n} ${x}`).join(', ')} line${cut.length > 1 || cut[0][1] > 1 ? 's' : ''} (an estimate; the page measures the real font)`);
+      }
+      continue;
+    }
+    if (name === 'sprite' && use && uses[use] === 'sprite') {
+      const count = +((tag.match(/data-count=["']([^"']+)["']/) || [])[1] || 0);
+      for (const o of opts.length ? opts : [{ id: 'page', tokens: {} }]) {
+        const oe = { ...env, ...(o.tokens || {}) }, sheet = oe[`${use}-sheet`], order = String(oe[`${use}-order`] ?? '').split(/[\s,_]+/).filter(Boolean);
+        if (!sheet) { errors.push(`data-block="sprite": option "${o.id}" has no ${use}-sheet (the sprite sheet picture)`); break; }
+        const bad = order.filter((x) => !/^\d+$/.test(x) || (count && +x >= count));
+        if (bad.length) warns.push(`option "${o.id}": ${use}-order has ${bad.map((x) => `"${x}"`).join(', ')}, not ${count ? `a frame from 0 to ${count - 1}` : 'a frame number'}`);
+      }
+    }
     if (name === 'model' && use && uses[use] === 'model') {
       const models = cfg.data?.models || {};
       if (!Object.keys(models).length) errors.push('data-block="model" needs config "data.models": { "name": "OBJ text" } (review.mjs reads the .obj files named there)');
@@ -184,14 +216,20 @@ export function check(html) {
       for (const o of opts) { const m = (o.tokens || {})[`${use}-mesh`]; if (m != null && !(m in models)) errors.push(`option "${o.id}": ${use}-mesh "${m}" is not in data.models${near(String(m), Object.keys(models))}`); }
     }
     if (name === 'table') { const t = (tag.match(/data-table=["']([^"']+)["']/) || [])[1]; if (!t || !cfg.data?.[t]) errors.push(`data-block="table" needs data-table naming an entry in config "data"${t ? ` (no "${t}")` : ''}`); }
-    else if (!use) errors.push(`data-block="${name}" needs data-use naming its tokens, like data-use="spark" with "spark": "${name === 'curve' ? 'motion' : name}" in tokens`);
+    else if (name === 'controls') {
+      const acts = ((tag.match(/data-acts=["']([^"']+)["']/) || [])[1] || '').split(/[\s,]+/).filter(Boolean);
+      if (!acts.length) errors.push('a controls panel needs "controls": ["jump", "dash"], one choice token per action');
+      for (const a of acts) if (!tokens[a]) errors.push(`controls: no token "${a}"; add "${a}": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =A"${near(a, Object.keys(tokens))}`);
+      else { const bad = (tokens[a].options || []).map((o) => (o && typeof o === 'object' ? o.value : o)).filter((o) => !/^(A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none)$/.test(o)); if (bad.length) warns.push(`controls: token "${a}" has ${bad.join(', ')}; buttons are A B X Y LB RB LT RT LS RS Up Down Left Right Start Select or none`); }
+    }
+else if (!use) errors.push(`data-block="${name}" needs data-use naming its tokens, like data-use="spark" with "spark": "${name === 'curve' ? 'motion' : name}" in tokens`);
     else if (!uses[use]) errors.push(`data-use="${use}": add "${use}": "${name === 'curve' ? 'motion' : name}" to tokens`);
     else if (name === 'curve' ? uses[use] !== 'motion' : uses[use] !== name) errors.push(`data-use="${use}" is a ${uses[use]} set, not ${name === 'curve' ? 'motion' : name}`);
-    if (['particles', 'motion', 'curve', 'music', 'model'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);
+    if (['particles', 'motion', 'curve', 'music', 'model', 'sprite', 'shake', 'transition', 'camera', 'popup', 'meter'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);
   }
   for (const e of exprs) for (const part of e.includes('{') ? [...e.matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]) : [e]) {
     const v = evalExpr(part, env);
-    if (typeof v === 'number' && Number.isNaN(v)) errors.push(`expression "${part}" does not work: use token names, numbers, + - * / ( ) ? : and min max round clamp lerp fixed`);
+    if (typeof v === 'number' && Number.isNaN(v)) errors.push(`expression "${part}" does not work: use token names, numbers, + - * / ( ) ? : and min max round clamp lerp fixed contrast`);
   }
   const screens = [...new Set([...html.matchAll(/data-screen=["']([^"']+)["']/g)].map((x) => x[1]))];
   for (const g of html.matchAll(/data-go=["']([^"']+)["']/g)) if (g[1] !== 'back' && !screens.includes(g[1])) errors.push(`data-go="${g[1]}" names no data-screen${near(g[1], screens)}`);

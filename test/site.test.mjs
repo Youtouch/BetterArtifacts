@@ -45,6 +45,9 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
     assert.ok(existsSync(join(out, 'examples', d, 'preview.webp')), `${d}: the preview is copied`);
     assert.ok(gallery.includes(`src="examples/${d}/preview.webp"`), `${d}: the gallery card shows its preview`);
   }
+  // a page left open keeps its animation loop running, so a failed check would hang the whole run; close it either way
+  const open = [];
+  try {
   for (const d of examples) {
     const file = join(out, 'examples', d, 'index.html');
     const html = readFileSync(file, 'utf8');
@@ -68,6 +71,7 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
         w.console.error = (...a) => errs.push(a.join(' '));
       },
     });
+    open.push(dom);
     await new Promise((r) => setTimeout(r, 80));
     const d0 = dom.window.document;
     assert.deepEqual(errs, [], `${d}: no script errors`);
@@ -124,4 +128,5 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
     }
     dom.window.close();
   }
+  } finally { for (const dom of open) dom.window.close(); }
 });

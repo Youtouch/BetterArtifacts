@@ -1,0 +1,49 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "scene-transition",
+  "title": "World map to level transition",
+  "question": "How should the game move from the world map into a level? Watch the four at once and pick the one that feels quick but still tells you that you went somewhere new.",
+  "search": "A scene transition review: dip to black, a quick dip, a closing circle and a soft wipe from a world map still to a level still, with a whoosh sound and a strip showing how long the screen is hidden.",
+  "view": "grid",
+  "loop": "auto",
+  "stage": { "width": 1280, "height": 720 },
+  "columns": 2,
+  "tokens": {
+    "go": "transition @Transition ~Assets/UI/SceneFade.asset#transition",
+    "whoosh": "sfx @Whoosh ~Assets/Audio/LevelEnter.asset#sound"
+  },
+  "panels": [
+    { "transition": "go", "from": "stills/wide.webp", "to": "stills/path.webp", "title": "World map to level", "span": 2, "part": "go" },
+    { "sfx": ["whoosh"], "title": "Whoosh" },
+    { "text": "{fixed(go-out, 2)} s to cover · {fixed(go-hold, 2)} s held · {fixed(go-in, 2)} s to reveal", "title": "The three parts", "size": 14 }
+  ],
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The fade in the game today: half a second to black, a pause, and half a second back, so every level start feels slow.",
+      "tokens": {
+        "go-style": "dip", "go-out": 0.5, "go-hold": 0.3, "go-in": 0.5, "go-ease": "linear", "go-color": "#000000", "go-at": 0.4,
+        "whoosh-wave": "noise", "whoosh-pitch": 300, "whoosh-pitch-end": 1400, "whoosh-attack": 120, "whoosh-decay": 420, "whoosh-filter": 2400, "whoosh-volume": 0.35, "whoosh-at": 0.4
+      }
+    },
+    {
+      "id": "a",
+      "label": "Quick dip",
+      "summary": "The same dip to black at under half the length, eased in and out: the level is there almost at once.",
+      "tokens": { "go-out": 0.2, "go-hold": 0.05, "go-in": 0.25, "go-ease": "inout", "whoosh-decay": 260 }
+    },
+    {
+      "id": "b",
+      "label": "Circle",
+      "summary": "A circle closes on the middle of the map and opens on the level, in the deep purple of the menus: playful and clearly a new place.",
+      "tokens": { "go-style": "iris", "go-out": 0.35, "go-hold": 0.12, "go-in": 0.3, "go-ease": "inout", "go-color": "#1d1830", "go-soft": 24 }
+    },
+    {
+      "id": "c",
+      "label": "Soft wipe",
+      "summary": "A soft-edged purple band sweeps right to cover the map and keeps going to show the level, so the screen is hardly ever blank.",
+      "tokens": { "go-style": "wipe", "go-out": 0.3, "go-hold": 0, "go-in": 0.3, "go-ease": "inout", "go-color": "#1d1830", "go-soft": 160, "go-dir": "right" }
+    }
+  ]
+}

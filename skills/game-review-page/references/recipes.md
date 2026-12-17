@@ -14,6 +14,16 @@ value gets a slider for free:
 | A flow of screens (title, settings, pause) | `data-screen` and `data-go` | `menu-flow` |
 | Captures from the engine | `image` token + `{ "image": "{shot}" }` panel | `unity-inventory` |
 | Cutscene, combo or tutorial timing, subtitle reading speed | `sequence` block, `"loop": "auto"` | `cutscene-timing` |
+| Dialogue, text box size, text speed, translations | `dialogue` block (language buttons on every box) | `npc-dialogue` |
+| HUD text, prompts, subtitles: does it read over the game? | `label` set and panel, `on` the stills and colors it shows over | `prompt-text` |
+| Icons, item art, logos: will it read small? | `icons` panel with an `image` token, `at` naming the size token | `item-icons` |
+| Health, stamina, boss bars: how a hit reads on the HUD | `meter` block on a capture | `health-bar` |
+| Damage numbers, pickups, floating combat text | `popup` block on a capture | `damage-numbers` |
+| Button layout, controls, input remapping | one choice token per action and a `controls` panel with `together` pairs | `gamepad-controls` |
+| Camera follow in a side-scroller: dead zone, look ahead, smoothing | `camera` block (its own run and level) | `camera-follow` |
+| Scene changes, level starts, menus opening: fades, wipes, circles | `transition` block with `from` and `to` pictures, an `sfx` at the same time | `scene-transition` |
+| Hit feel: screen shake, hit stop, flash, punch zoom | `shake` block on a capture, with an `sfx` at the same time | `hit-shake` |
+| Sprite animation, frame rate, held frames | `sprite` block and an `image` token for the sheet | `slime-hop` |
 | Level layout, routes, enemy placement | `map` block with a `layout` choice token | `level-layout` |
 | Music mood, tempo, key, layers | `music` block | `music-loop` |
 | Not a game: a web form, settings page or dashboard | `html` panels using `var(--token)`, `data-show`, `data-text`; a `table` for what it costs the user | `web-checkout` |

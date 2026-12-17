@@ -851,6 +851,151 @@ test('level layout: each option draws its map with the route, and says how it co
   assert.match(w.ReviewKit.feedback().digest, /APPLY a: Assets\/Levels\/Cave02\/Cave02Layout\.asset#variant=loop/);
 });
 
+test('dialogue: lines typed into the box on the clock, with lines too long for the box flagged in every language', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('npc-dialogue'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, [], 'Today cuts a line, which is what the review is about: only proposals that cut are warned about');
+  // the check's estimate: a proposal that cuts lines is named, language by language
+  const cutting = { ...spec('npc-dialogue') };
+  cutting.options = cutting.options.map((o) => (o.id === 'a' ? { ...o, tokens: { ...o.tokens, 'box-width': 420 } } : o));
+  assert.ok(check(specToHtml(cutting, 'review-kit.js')).warns.some((w) => /option "a": the 3-line box cuts about \d+ en, \d+ fr, \d+ de, \d+ ja lines/.test(w)), 'a narrow box cuts lines in every language');
+  const { w, d, errs } = await load(html, (w) => {
+    fakeMedia(w, []);
+    // jsdom lays nothing out: the probe counts a line per 40 letters, so long lines need more than the box holds
+    Object.defineProperty(w.HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return this.classList?.contains('rk-dlg-probe') ? Math.ceil([...this.textContent].length / 40) * parseFloat(this.style.fontSize) * 1.35 : 0; } });
+  });
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.match(info('today'), /^5 lines, [\d.]+ s in EN · 1 cut off/);
+  assert.match(info('today'), /longer than the box: EN 1, FR 1, DE 1/);
+  assert.match(info('b'), /1 on more than one page/, 'with paging the long line takes two pages and nothing is cut');
+  assert.doesNotMatch(info('b'), /cut off/);
+  const beats = frame('today').querySelectorAll('.rk-seq-beat');
+  assert.equal(beats.length, 5);
+  assert.ok(beats[2].classList.contains('rk-dlg-cutl'), 'the long line is flagged on the strip');
+  assert.match(beats[2].title, /cut: needs \d lines, the box holds 2/);
+  // the clock types the line in: a click on the strip jumps to the third line, and the box shows its speaker
+  beats[2].click();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(frame('today').querySelector('.rk-dlg-who').textContent, 'Mira');
+  assert.match(frame('today').querySelector('.rk-seq-tag').textContent, /^EN · 3\/5/);
+  // the language buttons on any box switch every box, and stay out of the values to write back
+  const de = [...frame('a').querySelectorAll('.rk-dlg-langs button')].find((b) => b.textContent === 'DE');
+  assert.ok(de.classList.contains('rk-dlg-over'), 'German is marked as too long for this box');
+  de.click();
+  await new Promise((r) => setTimeout(r, 80));
+  for (const id of ['today', 'a', 'b', 'c']) assert.match(info(id), / s in DE/);
+  assert.equal(frame('today').querySelector('.rk-dlg-langs [aria-pressed="true"]').textContent, 'DE');
+  w.ReviewKit.state.pick = 'b';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY b: Assets\/UI\/DialogueBox\.prefab#box\.cps=40; #box\.hold=1\.2; #box\.page=true$/m);
+});
+
+test('sprite: a sprite sheet played frame by frame on the clock, with held frames and the loop length against Today', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('slime-hop'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const bad = { ...spec('slime-hop') };
+  bad.options = bad.options.map((o) => (o.id === 'b' ? { ...o, tokens: { 'slime-order': '0 1 9 x' } } : o));
+  assert.ok(check(specToHtml(bad, 'review-kit.js')).warns.some((w) => /option "b": slime-order has "9", "x", not a frame from 0 to 7/.test(w)));
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.equal(info('today'), '8 frames, 0.67 s a loop at 12 fps · the sheet has 8');
+  assert.equal(info('a'), '8 frames, 0.50 s a loop at 16 fps (−0.17 s against Today) · the sheet has 8');
+  assert.equal(info('b'), '12 frames, 1.00 s a loop at 12 fps (+0.33 s against Today) · 3 held · the sheet has 8');
+  // the strip: one cell for each run of a frame, a held frame marked with how long it holds
+  const cells = [...frame('b').querySelectorAll('.rk-spr-cell')];
+  assert.deepEqual(cells.map((c) => c.textContent), ['0×2', '1×3', '2', '3', '4', '5', '6×2', '7']);
+  assert.match(cells[1].title, /^Frame 1, held 3 frames \(0\.25 s\)$/);
+  // a click on a cell stops the clock on that frame
+  cells[5].click();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.ok(cells[5].classList.contains('rk-on'), 'frame 5 shows');
+  w.ReviewKit.state.pick = 'c';
+  // the sheet is a picture, which stays out of the values to write back, like every image token
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/Enemies\/Slime\/Hop\.anim#clip\.order=0 0 1 1 1 2 3 4 5 6 6 7$/m);
+});
+
+test('shake: a screen shake at a hit on the clock, with hit stop, flash and punch zoom, and how long it takes to settle', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('hit-shake'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.match(info('today'), /^Settles 0\.20 s after the hit · up to \d+ px$/);
+  assert.match(info('a'), /^Settles 0\.45 s after the hit \(\+0\.25 s against Today\) · up to \d+ px and 1\.5°$/);
+  assert.match(info('c'), /^Settles 0\.38 s after the hit \(\+0\.18 s against Today\) · up to \d+ px and 1\.0° · freezes 80 ms · flash · 4% zoom$/);
+  assert.equal(frame('b').querySelector('p.rk-p-text').textContent, '10 px, settles in 0.38 s, freezes 80 ms');
+  assert.ok(frame('a').querySelector('.rk-shk-graph path').getAttribute('d').length > 200, 'the graph is drawn');
+  // on the clock: still before the hit, frozen with the flash in the hit stop, shaking after it, at rest once settled
+  const pic = () => frame('c').querySelector('.rk-shk-pic').style.transform, flash = () => +frame('c').querySelector('.rk-shk-flash').style.opacity;
+  d.querySelector('[data-act="play"]').click();
+  assert.equal(w.ReviewKit.playing(), false);
+  const at = async (t) => { d.querySelector('.rk-scrub input').value = t; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); };
+  await at(0.3);
+  assert.match(pic(), /^translate\(0\.00px,0\.00px\) rotate\(0\.000deg\)/);
+  await at(0.54);
+  assert.match(pic(), /^translate\(0\.00px,0\.00px\)/, 'frozen in the hit stop');
+  assert.ok(flash() > 0.5 * 0.35, 'the flash is on');
+  await at(0.62);
+  assert.doesNotMatch(pic(), /^translate\(0\.00px,0\.00px\)/, 'shaking after the hit stop');
+  await at(1.2);
+  assert.match(pic(), /^translate\(0\.00px,0\.00px\) rotate\(0\.000deg\) scale\(1\.0800\)/, 'settled');
+  w.ReviewKit.state.pick = 'c';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/Camera\/HitShake\.asset#shake\.amp=10; #shake\.rot=1; #shake\.freq=26; #shake\.decay=0\.3; #shake\.fade=squared; #shake\.hitstop=80; #shake\.flash=0\.35; #shake\.zoom=4$/m);
+});
+
+test('icons: one picture at every size on every background, with the size the game uses marked', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('item-icons'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 60));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const heads = (id) => [...frame(id).querySelectorAll('.rk-ico > b')].map((b) => b.textContent);
+  assert.deepEqual(heads('today'), ['16 px', '24 px', '▸ 32 px', '48 px', '64 px']);
+  assert.deepEqual(heads('b'), ['16 px', '▸ 24 px', '32 px', '48 px', '64 px']);
+  assert.deepEqual([...frame('today').querySelectorAll('.rk-ico > span')].map((x) => x.textContent), ['Menu', 'Slot', 'HUD']);
+  const cells = frame('c').querySelectorAll('.rk-ico-cell');
+  assert.equal(cells.length, 15);
+  assert.equal(cells[6].querySelector('img').getAttribute('src'), 'icons/rim.png');
+  assert.equal(cells[6].querySelector('img').getAttribute('width'), '24');
+  assert.match(cells[6].style.background, /#23262f|rgb\(35, 38, 47\)/, 'the slot row takes the option\'s slot color');
+  assert.match(cells[6].style.boxShadow, /inset/, 'the size used in the game is marked');
+  assert.equal(cells[7].style.boxShadow, 'none');
+  w.ReviewKit.state.pick = 'c';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/UI\/Inventory\.asset#slotColor=#23262f; #iconSize=24$/m);
+});
+
+test('label: game text in a look from its values, on every background it shows on, with the contrast on each color', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('prompt-text'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 60));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const badges = (id) => [...frame(id).querySelectorAll('.rk-lbl-row > b')].map((b) => b.textContent);
+  assert.deepEqual(badges('today'), ['✗ 1.4:1', '✓ 14.7:1'], 'white on the pale sky fails; the pictures get no number');
+  assert.deepEqual(badges('a'), ['✓ 10.4:1', '✓ 14.7:1'], 'the outline is what meets the sky');
+  assert.match(badges('b')[0], /^✓ 1[0-9]\.\d:1$/, 'the dark band is what the text sits on');
+  const text = frame('c').querySelector('.rk-lbl-row span');
+  assert.equal(text.textContent, 'Press E to open the chest');
+  assert.equal(text.style.fontSize, '26px');
+  assert.equal(text.style.textTransform, 'uppercase');
+  assert.match(frame('c').querySelector('.rk-lbl-row').getAttribute('style'), /url\(stills\/wide\.webp\)/);
+  w.ReviewKit.state.pick = 'a';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY a: Assets\/UI\/Prompt\.asset#label\.weight=700; #label\.outline=1\.5; #label\.outlineColor=#2b2440$/m);
+});
+
 test('music: the loop plays from its tokens in step with the clock, on the option in focus only', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const html = specToHtml({ ...spec('music-loop'), blind: false }, 'review-kit.js');
   assert.deepEqual(check(html).errors, []);
@@ -1900,4 +2045,120 @@ test('two tokens bound to the same engine field: the page check says so, since t
   s.tokens.gap = s.tokens.gap.replace('#grid.spacing', '#grid.slotSize');
   const w = check(specToHtml(s, 'review-kit.js')).warns.join('\n');
   assert.match(w, /tokens "slot" and "gap" both write to ~Assets\/UI\/InventoryTheme\.asset#grid\.slotSize/);
+});
+
+test('transition: one scene giving way to the next on the clock, and how long the screen is hidden', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('scene-transition'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.equal(info('today'), 'The change takes 1.30 s · the screen is hidden for 0.35 s');
+  assert.match(info('a'), /^The change takes 0\.50 s \(−0\.80 s against Today\) · the screen is hidden for 0\.1\d s$/);
+  assert.match(info('c'), /^The change takes 0\.60 s \(−0\.70 s against Today\) · the screen is hidden for 0\.0\d s$/);
+  assert.equal(frame('today').querySelector('p.rk-p-text').textContent, '0.50 s to cover · 0.30 s held · 0.50 s to reveal');
+  const B = (id) => frame(id).querySelector('.rk-trn-b').style.visibility, cover = (id) => frame(id).querySelector('.rk-trn-cover').style;
+  d.querySelector('[data-act="play"]').click();
+  const at = async (t) => { d.querySelector('.rk-scrub input').value = t; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); };
+  await at(0.2);
+  assert.equal(B('today'), 'hidden', 'the old scene shows before the change');
+  assert.equal(+cover('today').opacity, 0);
+  await at(1.1);
+  assert.equal(B('today'), 'visible', 'the new scene shows after the hold');
+  assert.equal(+cover('today').opacity, 1, 'fully dark in the hold');
+  assert.match(cover('b').background, /radial-gradient/, 'the circle closes');
+  await at(2.0);
+  assert.equal(+cover('today').opacity, 0, 'clear once it is over');
+  w.ReviewKit.state.pick = 'b';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY b: Assets\/UI\/SceneFade\.asset#transition\.style=iris; /m);
+});
+
+test('camera: a side-scrolling camera follows a hero on a set run, with how far the hero gets from the middle', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('camera-follow'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const info = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-seq-info`).textContent;
+  assert.equal(info('today'), 'The hero gets 0% of the way to the edge · the camera stops with the hero');
+  assert.match(info('a'), /^The hero gets 2\d% of the way to the edge \(0% in Today\) · the camera keeps moving 0\.\d\d s after the hero stops \(\+0\.\d\d s against Today\)$/);
+  assert.match(info('c'), /^The hero gets \d+% of the way to the edge \(0% in Today\) · the camera is still moving when the hero turns back$/);
+  // on the clock: the view follows the hero to the right, and the map shows the view
+  d.querySelector('[data-act="play"]').click();
+  const at = async (t) => { d.querySelector('.rk-scrub input').value = t; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); };
+  await at(3.5);
+  assert.equal(w.ReviewKit.playing(), false);
+  w.ReviewKit.state.pick = 'b';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY b: Assets\/Camera\/FollowCam\.asset#follow\.dead=8; /m);
+});
+
+test('controls: a gamepad with each action at its button, the clashes and the pairs that need one thumb', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('gamepad-controls'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.equal(info('today'), 'Attack and Talk share X · Jump and Attack need the same thumb · Dash and Attack need the same thumb · Jump and Dash need the same thumb');
+  assert.equal(info('a'), 'Jump and Attack need the same thumb');
+  assert.equal(info('b'), 'No button does two things, and every pair played together splits across both hands');
+  const labels = (id) => [...frame(id).querySelectorAll('.rk-pad-lbl')].map((x) => x.textContent);
+  assert.ok(labels('today').includes('Attack + Talk'));
+  assert.equal(frame('today').querySelectorAll('.rk-pad-bad').length, 1, 'X is marked');
+  // the same pad as PlayStation: X is the square
+  frame('today').querySelector('.rk-pad-kind button[data-pad="playstation"]').click();
+  assert.match(info('today'), /^Attack and Talk share □ /);
+  w.ReviewKit.state.pick = 'c';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/Input\/Player\.inputactions#attack=RT; #dash=RB; #heal=LB; #lock=LT$/m);
+});
+
+test('popup: damage numbers on the clock, critical hits, and how many are on screen at once', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('damage-numbers'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.equal(info('today'), 'Up to 2 numbers on screen at once · each stays 0.50 s · 4 hits a second');
+  assert.equal(info('b'), 'Up to 4 numbers on screen at once (2 in Today) · each stays 0.80 s · 4 hits a second');
+  d.querySelector('[data-act="play"]').click();
+  const at = async (t) => { d.querySelector('.rk-scrub input').value = t; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); };
+  await at(1.0);
+  const shown = (id) => [...frame(id).querySelectorAll('.rk-dmg-layer b')].filter((b) => b.style.display !== 'none').map((b) => b.textContent);
+  assert.equal(shown('b').length, 4);
+  assert.ok(shown('b').some((x) => x.endsWith('!')), 'the fifth hit is critical');
+  w.ReviewKit.state.pick = 'a';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY a: Assets\/UI\/DamageNumbers\.asset#popup\.size=20; /m);
+});
+
+test('meter: a health bar takes hits and a heal on the clock, with the trail, the flash and the low color', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('health-bar'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.equal(info('today'), 'What a hit takes vanishes at once · low below 25%');
+  assert.equal(info('b'), 'What a hit takes stays in view 0.55 s (at once in Today) · low below 35%, pulsing · flash');
+  d.querySelector('[data-act="play"]').click();
+  const at = async (t) => { d.querySelector('.rk-scrub input').value = t; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); };
+  const q = (id, c) => frame(id).querySelector(c).style;
+  await at(0.6);
+  assert.equal(parseFloat(q('a', '.rk-mtr-fill').width), 70);
+  assert.equal(parseFloat(q('a', '.rk-mtr-trail').width), 100, 'the trail holds what the hit took');
+  assert.equal(parseFloat(q('today', '.rk-mtr-trail').width), 70, 'no trail today');
+  await at(2.2);
+  assert.equal(parseFloat(q('b', '.rk-mtr-fill').width), 22);
+  assert.notEqual(q('b', '.rk-mtr-fill').background, q('a', '.rk-mtr-fill').background, 'low color below 35%');
+  w.ReviewKit.state.pick = 'a';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY a: Assets\/UI\/HealthBar\.asset#bar\.height=12; #bar\.trail=0\.4; #bar\.drain=0\.35$/m);
 });

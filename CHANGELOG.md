@@ -8,6 +8,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Hold to see it before your changes: once you change an option, Tweak has a "Hold: before my changes" button,
+  and Shift + Space does the same, so you can flick between your version and where it started.
 - Share by link: Copy link in Feedback (on a page opened from disk, the local server or a site) copies an address
   that opens the page with your versions, your changes to proposals, the option you look at, the view and your
   pick. Values travel after `#`, are checked against their tokens when opened, and the address is cleaned once

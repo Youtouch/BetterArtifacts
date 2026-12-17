@@ -2293,7 +2293,7 @@ function renderStages() {
     const base = baseline(), canHold = !blinded() && (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
     const under = S.view === 'wipe' || S.view === 'overlay' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
     const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
-    f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
+    f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.ownHold === id ? `<em class="rk-flash">before your changes</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
       + `${canHold ? `<button class="rk-hold" data-hold="${esc(id)}" title="Hold to see ${esc(base.label)} in its place (or hold Space)">${ico('hold')}<span>Hold for </span><i class="rk-hn">${esc(base.label)}</i></button>` : ''}`
       + `${o.was && !S.flash && (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for </span><i class="rk-hn">round ${prevRound()}</i></button>` : ''}</header><div class="rk-vp"></div>`;
     const vp = $('.rk-vp', f);
@@ -2338,6 +2338,7 @@ function stageFromPage() {
 
 function buildStage(o, measuring) {
   if (!measuring && S.wasHold === o.id && o.was) o = { ...o, tokens: { ...o.tokens, ...o.was } };
+  if (!measuring && S.ownHold === o.id) o = { ...o, tokens: { ...o.tokens, ...o.base }, layout: {} }; // as it was before your changes
   const st = document.createElement('div');
   st.className = 'rk-stage';
   st.style.width = W + 'px';
@@ -3029,12 +3030,17 @@ function bindWipe(vp) {
   });
 }
 
+// Hold to see the option in focus without your changes: Shift + Space, or the button in Tweak.
+function ownHold(id) { if (S.ownHold === id) return; S.ownHold = id; renderStages(); els.root.classList.toggle('rk-ownhold', !!id); }
+
 // Hold a button (mouse or finger) to see the baseline in place of the option: the touch version of Space.
 function bindHold() {
   const release = () => {
     if (S.flash && S.flashBy === 'hold') { S.flash = false; S.flashBy = null; renderStages(); }
     if (S.wasHold && S.wasBy === 'hold') { S.wasHold = null; S.wasBy = null; renderStages(); }
+    if (S.ownHold) ownHold(null);
   };
+  els.pbody.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-holdown]'); if (b) { e.preventDefault(); ownHold(S.cur); } });
   els.stages.addEventListener('pointerdown', (e) => {
     const w = e.target.closest('[data-holdwas]');
     if (w) { e.preventDefault(); S.wasHold = w.dataset.holdwas; S.wasBy = 'hold'; renderStages(); return; }
@@ -3456,7 +3462,7 @@ function toggleHelp(force) {
         <section><h4>Keys</h4><ul class="rk-kbd">
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
-          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
+          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>Shift</kbd>+<kbd>Space</kbd> hold: before your changes <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
         </ul></section>
       </div></div>`;
   }
@@ -3664,6 +3670,7 @@ function tweakPanel(o) {
   if (o.mine) html += `<label class="rk-row"><span>Name</span><input data-act-input="rename" value="${esc(o.label)}" maxlength="40"></label>`;
   if (o.summary) html += `<p>${esc(o.summary)}</p>`;
   if (S.opts.length > 1 && tokDefs().some(([, d]) => d.type !== 'image')) html += `<button class="rk-btn rk-valsbtn" data-act="vals" title="A table of every value in every option (T)">${ico('table')}Every value side by side</button>`;
+  if (isEdited(o)) html += `<button class="rk-btn rk-holdown" data-holdown title="Hold to see ${esc(o.label)} as it was before your changes (Shift + Space)">${ico('hold')}Hold: before my changes</button>`;
   if (varyKeys().length) html += `<button class="rk-btn rk-varybtn" data-act="vary" title="Three versions near this one, each moving a few values a small step (I)${S.find ? '. Only the values your search shows' : ''}">${ico('vary')}Three variations near this</button>`;
   html += `</div>`;
   if (Object.values(groups).flat().length >= 8) html += `<div class="rk-find"><input type="search" data-find value="${esc(S.find || '')}" placeholder="Find a value" aria-label="Find a value" title="Type part of a name to show only those values (/). Enter goes to the first one" autocomplete="off" spellcheck="false"><small></small></div>`;
@@ -4242,6 +4249,7 @@ function bindKeys() {
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return undo(true); }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[1-9]$/.test(e.key) && S.opts[+e.key - 1]) return selectOpt(S.opts[+e.key - 1].id);
+    if (e.key === ' ' && e.shiftKey && isEdited(opt(S.cur))) { e.preventDefault(); if (!e.repeat && !S.ownHold) ownHold(S.cur); return; }
     if (e.key === ' ' && !blinded() && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
       e.preventDefault();
       if (!S.flash) { S.flash = true; renderStages(); }
@@ -4286,10 +4294,11 @@ function bindKeys() {
   });
   addEventListener('keyup', (e) => {
     if (e.key === ' ' && S.flash) { S.flash = false; renderStages(); }
+    if ((e.key === ' ' || e.key === 'Shift') && S.ownHold) ownHold(null);
     if (e.key.toLowerCase() === 'b' && S.wasHold && S.wasBy === 'key') { S.wasHold = null; S.wasBy = null; renderStages(); }
     if (e.key.startsWith('Arrow') && tokEditing === 'nudge') { tokEditing = null; renderPanel(); }
   });
-  addEventListener('blur', () => { if (S.flash || S.wasHold) { S.flash = false; S.wasHold = null; renderStages(); } });
+  addEventListener('blur', () => { if (S.flash || S.wasHold || S.ownHold) { S.flash = false; S.wasHold = null; S.ownHold = null; renderStages(); } });
 }
 
 /* ---------- capabilities ---------- */
@@ -5489,7 +5498,7 @@ ${SUMMARY_CSS}
 .rk-help[hidden]{display:none}
 .rk-duel{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:8px 10px;background:color-mix(in srgb,var(--rk-acc) 10%,var(--rk-panel));border-top:1px solid var(--rk-line)}.rk-duel[hidden]{display:none}.rk-duel .rk-btn{min-height:36px}.rk-duel .rk-btn[data-act=duel-l],.rk-duel .rk-btn[data-act=duel-r]{font-weight:600;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-duelq small{color:var(--rk-mute);margin-left:4px}.rk-duel .rk-x{display:grid;place-items:center;width:32px;height:32px;border:0;background:none;color:var(--rk-mute);cursor:pointer;border-radius:7px}.rk-duelbtn{margin-top:8px}
 .rk-find{position:sticky;top:0;z-index:3;background:var(--rk-panel);padding:8px 0 6px;display:flex;align-items:center;gap:8px}.rk-find input{flex:1;min-width:0}.rk-find small{color:var(--rk-mute);font-size:11px;white-space:nowrap}.rk-tok[hidden],.rk-tsec[hidden],.rk-mix[hidden],.rk-since[hidden]{display:none}
-.rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-valsbtn,.rk-varybtn{margin-top:8px;margin-right:6px}
+.rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-valsbtn,.rk-varybtn,.rk-holdown{margin-top:8px;margin-right:6px}.rk-holdown{touch-action:none;user-select:none;-webkit-user-select:none}
 .rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}
 .rk-helpcard header{display:flex;justify-content:space-between;align-items:center;font-size:17px}
 .rk-steps{padding-left:20px;margin:10px 0}.rk-steps li{margin:6px 0}

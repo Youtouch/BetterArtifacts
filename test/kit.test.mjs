@@ -2246,3 +2246,30 @@ test('a section of the timeline loops on its own; key moments are buttons, and S
   assert.equal(d.querySelector('.rk-sect').hidden, true);
   assert.deepEqual(errs, []);
 });
+
+test('find a value: words typed in Tweak keep only the values that match; / goes to the box', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const box = () => d.querySelector('[data-find]');
+  key(w, '/');
+  assert.ok(box(), 'Tweak has a find box');
+  assert.equal(d.activeElement, box(), '/ opens Tweak and puts the cursor in the box');
+  const rows = () => [...d.querySelectorAll('.rk-tok')];
+  const seen = () => rows().filter((r) => !r.hidden);
+  const all = rows().length;
+  const first = rows()[0].querySelector('span').textContent.trim().split(/\s+/)[0];
+  box().value = first.toLowerCase(); box().dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.ok(seen().length >= 1 && seen().length < all, `"${first}" keeps a few values (${seen().length} of ${all})`);
+  for (const sec of d.querySelectorAll('.rk-tsec')) assert.equal(sec.hidden, ![...sec.querySelectorAll('.rk-tok')].some((r) => !r.hidden), 'a group with no match hides');
+  assert.match(d.querySelector('.rk-find small').textContent, /of/);
+  box().value = 'zzqqxx'; box().dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(seen().length, 0);
+  assert.match(d.querySelector('.rk-find small').textContent, /No value/);
+  box().dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(box().value, '');
+  assert.equal(seen().length, all, 'Escape clears it');
+  box().value = first; box().dispatchEvent(new w.Event('input', { bubbles: true }));
+  key(w, '2');
+  assert.equal(box().value, first, 'the words stay when you switch option');
+  assert.ok(seen().length < all);
+  assert.deepEqual(errs, []);
+});

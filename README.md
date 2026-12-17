@@ -98,7 +98,7 @@ plugin as zips.
 
 - **Compare:** tabs (1–9, or swipe), single, side by side with "vs", wipe (one over the other with a draggable
   line), or grid. Hold Space or the Hold button to flash Today. Pinch or Ctrl+wheel to zoom into details.
-- **Tweak:** a control for every token, grouped; a dropper to take any color from the picture; mix and match: a small board with a row for each group and a column for each proposal, where one tap takes that group from that proposal into your own version; every value side by side (T): a table with a row for each value and a column for each option, where a tap takes one value; "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant" when the page is published as a Claude artifact.
+- **Tweak:** a control for every token, grouped; a find box (/) that keeps only the values whose name, group or hint match what you type; a dropper to take any color from the picture; mix and match: a small board with a row for each group and a column for each proposal, where one tap takes that group from that proposal into your own version; every value side by side (T): a table with a row for each value and a column for each option, where a tap takes one value; "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant" when the page is published as a Claude artifact.
 - **Judge blind:** with `"blind": true` names and order stay hidden until the pick, for feel and sound.
 - **Move:** drag, scale, hide, reorder any named part of the screen; nudge buttons for touch.
 - **Know where it lives:** each part can say where it is in the game (a prefab, a node, a source file). The page

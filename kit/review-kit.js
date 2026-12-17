@@ -2153,6 +2153,11 @@ function buildShell() {
   root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); if (e.target === els.vals) toggleVals(false); });
   els.cmp.addEventListener('change', () => { S.cmp = els.cmp.value; renderStages(); changed(); });
   els.pbody.addEventListener('input', onPanelInput);
+  els.pbody.addEventListener('keydown', (e) => {
+    if (!('find' in (e.target.dataset || {}))) return;
+    if (e.key === 'Enter') { e.preventDefault(); $('.rk-tok:not([hidden]) [data-k]', els.pbody)?.focus(); }
+    if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ''; S.find = ''; applyFind(); }
+  });
   els.pbody.addEventListener('change', onPanelChange);
   els.file.addEventListener('change', () => {
     const f = els.file.files[0];
@@ -3444,7 +3449,7 @@ function toggleHelp(force) {
         <section><h4>Keys</h4><ul class="rk-kbd">
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
-          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
+          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
         </ul></section>
       </div></div>`;
   }
@@ -3481,7 +3486,7 @@ function renderPanel() {
   $$('[data-panel]', els.panel).forEach((b) => b.setAttribute('aria-selected', b.dataset.panel === S.panel));
   const o = opt(S.cur);
   const active = document.activeElement;
-  const keep = active && els.pbody.contains(active) ? { id: active.dataset.k || active.dataset.note, s: active.selectionStart } : null;
+  const keep = active && els.pbody.contains(active) ? { id: active.dataset.k || active.dataset.note, s: active.dataset.find != null ? active.value.length : active.selectionStart } : null;
   $('[data-panel="history"]', els.panel).hidden = !historyList().length;
   if (S.panel === 'history' && !historyList().length) S.panel = 'feedback';
   els.pbody.innerHTML = S.panel === 'tweak' ? tweakPanel(o) : S.panel === 'history' ? historyPanel() : feedbackPanel(o);
@@ -3489,7 +3494,37 @@ function renderPanel() {
     const el = els.pbody.querySelector(`[data-k="${cssEsc(keep.id)}"],[data-note="${cssEsc(keep.id)}"]`);
     if (el && el.tagName !== 'SELECT' && el.type !== 'range' && el.type !== 'color') { el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch {} }
   }
+  applyFind();
+  if (active?.dataset?.find != null && !els.pbody.contains(active)) { const f = $('[data-find]', els.pbody); if (f) { f.focus(); try { f.setSelectionRange(keep?.s ?? 0, keep?.s ?? 0); } catch {} } }
   renderSendState();
+}
+
+function focusFind() {
+  if (S.panel !== 'tweak') { S.panel = 'tweak'; renderPanel(); }
+  if (S.fold && !narrow()) setFold(false);
+  if (narrow() && els.root.dataset.sheet === 'peek') setSheet('half');
+  const i = $('[data-find]', els.pbody);
+  if (i) { i.focus(); i.select(); }
+}
+/* Find any value: words typed in Tweak's box keep only the values whose name, group, hint or key holds all of them. */
+function applyFind() {
+  const box = $('.rk-find', els.pbody);
+  if (!box) return;
+  const words = String(S.find || '').toLowerCase().split(/\s+/).filter(Boolean);
+  let n = 0, all = 0;
+  for (const sec of $$('.rk-tsec', els.pbody)) {
+    let any = false;
+    for (const row of $$('.rk-tok', sec)) {
+      all++;
+      const k = $('[data-k]', row)?.dataset.k || '', d = cfg.tokens[k] || {};
+      const hay = [d.label, d.hint, d.group, k, k.replace(/-/g, ' ')].join(' ').toLowerCase();
+      const ok = words.every((w) => hay.includes(w));
+      row.hidden = !ok; if (ok) { n++; any = true; }
+    }
+    sec.hidden = !any;
+  }
+  for (const el of $$('.rk-mix, .rk-since', els.pbody)) el.hidden = !!words.length;
+  $('small', box).textContent = words.length ? (n ? `${n} of ${all}` : 'No value has that name') : '';
 }
 
 function tweakPanel(o) {
@@ -3500,10 +3535,11 @@ function tweakPanel(o) {
   if (o.summary) html += `<p>${esc(o.summary)}</p>`;
   if (S.opts.length > 1 && tokDefs().some(([, d]) => d.type !== 'image')) html += `<button class="rk-btn rk-valsbtn" data-act="vals" title="A table of every value in every option (T)">${ico('table')}Every value side by side</button>`;
   html += `</div>`;
+  if (Object.values(groups).flat().length >= 8) html += `<div class="rk-find"><input type="search" data-find value="${esc(S.find || '')}" placeholder="Find a value" aria-label="Find a value" title="Type part of a name to show only those values (/). Enter goes to the first one" autocomplete="off" spellcheck="false"><small></small></div>`;
   html += changesSection(o);
   html += mixSection(o, groups);
   for (const [g, list] of Object.entries(groups)) {
-    html += `<div class="rk-sec"><h4>${esc(g)}</h4>`;
+    html += `<div class="rk-sec rk-tsec" data-tgroup="${esc(g)}"><h4>${esc(g)}</h4>`;
     for (const [k, d] of list) html += tokenRow(o, k, d);
     html += `</div>`;
   }
@@ -3826,6 +3862,7 @@ function updateTokensLive(o) {
 }
 function onPanelInput(e) {
   const t = e.target, o = opt(S.cur);
+  if ('find' in t.dataset) { S.find = t.value; return applyFind(); }
   if (t.dataset.k) {
     const k = t.dataset.k, d = cfg.tokens[k];
     let v = t.type === 'checkbox' ? t.checked : t.value;
@@ -4080,6 +4117,7 @@ function bindKeys() {
     if (k === 's') { S.view = S.view === 'side' ? 'single' : 'side'; renderTop(); renderStages(); return; }
     if (k === 'c' && !need.audioOnly) { const list = checkList(); return setCheck(list[(list.findIndex((c) => c[0] === (S.check || '')) + 1) % list.length][0]); }
     if (k === 't' && S.opts.length > 1) return toggleVals();
+    if (e.key === '/') { e.preventDefault(); return focusFind(); }
     if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
     if (k === 'f' && !narrow()) return setFold(!S.fold);
     if (k === 'r') return mediaAct('restart');
@@ -5256,6 +5294,7 @@ ${SUMMARY_CSS}
 .rk-mreply{fill:#cfd2ff;paint-order:stroke;stroke:#000c;font-weight:500;font-family:system-ui,sans-serif}
 .rk-help{position:fixed;inset:0;z-index:70;background:#0008;display:grid;place-items:center;padding:16px}
 .rk-help[hidden]{display:none}
+.rk-find{position:sticky;top:0;z-index:3;background:var(--rk-panel);padding:8px 0 6px;display:flex;align-items:center;gap:8px}.rk-find input{flex:1;min-width:0}.rk-find small{color:var(--rk-mute);font-size:11px;white-space:nowrap}.rk-tok[hidden],.rk-tsec[hidden],.rk-mix[hidden],.rk-since[hidden]{display:none}
 .rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-valsbtn{margin-top:8px}
 .rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}
 .rk-helpcard header{display:flex;justify-content:space-between;align-items:center;font-size:17px}

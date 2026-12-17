@@ -15,6 +15,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- A `dialogue` block and an example, `examples/npc-dialogue`, for reviewing writing and translations: the lines of
+  a scene typed into a text box on the shared clock, in any of the scene's languages: buttons on each box switch every box at once. Box size, lines, text
+  size, text speed, hold, paging, portrait and colors are values like any other. A strip under each box flags
+  lines that are cut off, take more than one page, or move on before a player can read them, and names the other
+  languages each line is too long in. The page check estimates the same for every option and language.
 - [docs/TRUST.md](docs/TRUST.md): what a review page, the local server and the engine bridges can reach, what
   agents should treat as data, and a Content Security Policy for hosting pages yourself. The browser check opens
   every example over http under that policy, in Chrome, Firefox and WebKit.

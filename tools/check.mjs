@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 // The kit's own short-token and expression code, so the check and the page read a config the same way.
 const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
 const region = kitSrc.slice(kitSrc.indexOf('/*<normalize>*/'), kitSrc.indexOf('/*</normalize>*/'));
-const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, BLOCK_TOKENS, panelsHtml } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, BLOCK_TOKENS, panelsHtml };')();
+const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml };')();
 const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table', 'sequence', 'map'];
 
 export function check(html) {
@@ -61,7 +61,7 @@ export function check(html) {
   const blockUses = [...html.matchAll(/data-use=["']([^"']+)["']/g)].map((x) => x[1]);
   for (const k of Object.keys(tokens)) if (blockUses.some((u) => k.startsWith(u + '-'))) usedVars.add(k);
   // the attribute ends at its own quote, so data-show="steps == 'two-step'" keeps its quoted text
-  const exprs = [...html.matchAll(/data-(text|show|style|src|map)=(["'])(.*?)\2/g)].filter((x) => (x[1] !== 'src' && x[1] !== 'map') || x[3].includes('{')).map((x) => x[3]);
+  const exprs = [...html.matchAll(/data-(text|show|style|src|map|script|lang|scene)=(["'])(.*?)\2/g)].filter((x) => !['src', 'map', 'script', 'lang', 'scene'].includes(x[1]) || x[3].includes('{')).map((x) => x[3]);
   const tableExprs = Object.values(cfg.data || {}).flatMap((d) => [...(d.columns || []).map((c) => c.expr).filter(Boolean),
     ...(d.rows || []).flatMap((r) => Object.values(r).filter((v) => typeof v === 'string' && v.startsWith('='))),
     ...(d.beats || []).flatMap((b) => [typeof b.dur === 'string' ? b.dur : '', ...['label', 'say', 'bg', 'image'].flatMap((f) => [...String(b[f] ?? '').matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]))]).filter(Boolean),
@@ -174,6 +174,27 @@ export function check(html) {
         if (!entry) { errors.push(`data-map="${m}" gives "${k}" for option "${o.id}": add it to config "data" (or "data.maps")`); continue; }
         const info = mapInfo(Array.isArray(entry) ? entry : entry.rows, { ...(cfg.data?.legend || {}), ...(entry.legend || {}) });
         if (info.start && info.goal && !info.route) warns.push(`map "${k}": no route from S to E`);
+      }
+      continue;
+    }
+    if (name === 'dialogue' && use && uses[use] === 'dialogue') {
+      const q = (tag.match(/data-script=["']([^"']+)["']/) || [])[1] || use, lq = (tag.match(/data-lang=["']([^"']+)["']/) || [])[1] || '';
+      for (const o of opts.length ? opts : [{ id: 'page', tokens: {} }]) {
+        const oe = { ...env, ...(o.tokens || {}) }, k = fillText(q, oe), spec = cfg.data?.dialogues?.[k] ?? cfg.data?.[k];
+        if (!spec || !Array.isArray(spec.lines) || !spec.lines.length) { errors.push(`data-block="dialogue" needs data-script naming an entry in config "data" with "lines" (option "${o.id}" gives "${k}")`); break; }
+        const B = (x) => oe[`${use}-${x}`], size = +B('size') || 24, pad = +B('pad') || 0, portrait = B('portrait') || 'none';
+        const box = { lang: fillText(lq, oe), cps: +B('cps'), hold: +B('hold'), lines: +B('lines') || 3, page: B('page') !== false, size, textWidth: Math.max(40, (+B('width') || 720) - 2 * pad - (portrait === 'none' ? 0 : size * 3 + pad)) };
+        const sc = dlgScript(spec, oe, box);
+        if (o === opts[0] || !opts.length) {
+          spec.lines.forEach((l, i) => {
+            if (spec.speakers && l.who != null && !spec.speakers[l.who]) warns.push(`dialogue "${k}", line ${i + 1}: speaker "${l.who}" is not in "speakers"`);
+            const miss = sc.langs.filter((x) => !(l.say && typeof l.say === 'object' && x in l.say));
+            if (l.say && typeof l.say === 'object' && miss.length) warns.push(`dialogue "${k}", line ${i + 1}: no ${miss.join(', ')} text`);
+          });
+          if (cfg.loop !== 'auto' && !(+cfg.loop >= sc.total)) warns.push(`dialogue "${k}" lasts about ${sc.total.toFixed(1)} s: set "loop": "auto" so the loop fits the longest option`);
+        }
+        const cut = box.page || (opts.length > 1 && o === opts[0]) ? [] : sc.langs.map((x) => [x, sc.lines.filter((l) => l.over.includes(x)).length]).filter(([, n]) => n);
+        if (cut.length) warns.push(`dialogue "${k}", option "${o.id}": the ${sc.fit}-line box cuts about ${cut.map(([x, n]) => `${n} ${x}`).join(', ')} line${cut.length > 1 || cut[0][1] > 1 ? 's' : ''} (an estimate; the page measures the real font)`);
       }
       continue;
     }

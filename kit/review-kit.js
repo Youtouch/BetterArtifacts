@@ -117,6 +117,13 @@ const BLOCK_TOKENS = {
     shine: '0..1/0.05 =0.25 ?Strength of the highlights', spin: 'deg/s 0..180 =30 :Turn speed ?How fast the model turns', tilt: 'deg -45..70 =18 :Camera tilt ?How far the camera looks down', zoom: '0.4..2/0.05 =1 ?How close the camera is',
     flat: 'bool =true :Flat shading ?Shade each face in one tone, showing the polygons', wire: 'bool =false :Wireframe ?Draw the edges of every triangle', bg: 'color =#22262e :Background ?Color behind the model',
   },
+  dialogue: {
+    cps: '0..120/1 =40 :Text speed ?Letters typed a second. 0 shows each line whole at once', hold: 's 0..6/0.1 =1.2 :Hold ?How long a finished line or page stays before the next',
+    width: 'px 240..1280 =720 :Box width ?Width of the dialogue box', lines: '1..6/1 =3 :Lines ?Lines of text the box holds', size: 'px 10..48 =24 :Text size',
+    pad: 'px 0..60 =20 :Padding ?Space inside the box, around the text', page: 'bool =true :Next page ?A line too long for the box goes on to a next page; off, it is cut',
+    portrait: 'none|left|right =left ?Where the speaker\'s picture goes', name: 'bool =true :Speaker name ?Show who speaks above the line',
+    bg: 'color =#141821 :Box color', color: 'color =#f4f1ea :Text color', opacity: '0..1/0.05 =0.92 :Box opacity', radius: 'px 0..40 =10 :Corners',
+  },
   music: {
     tempo: 'bpm 50..200 =100 :Tempo ?Beats per minute', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A ?The note the music is built on', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor ?The set of notes the melody uses, which sets the mood',
     chords: 'i-VI-III-VII|i-iv-v-i|i-iv-VI-v|i-i-iv-iv|I-V-vi-IV|I-IV-V-IV|I-vi-IV-V =i-VI-III-VII ?The four chords of the loop, one per bar', seed: '1..64 =7 :Melody ?Picks a different tune with the same settings',
@@ -190,12 +197,13 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 // Panels: a whole page from config, with no HTML. Each panel is one object; the kit lays them out in a grid.
 //   { "image": "{shot}" }  { "video": "{clip}", "rate": "speed" }  { "particles": ["smoke", "flame"], "origin": "0.5,0.9" }
 //   { "motion": "enter", "items": ["Play", "Settings"] }  { "curve": "enter" }  { "sfx": ["hover", "confirm"] }
+//   { "dialogue": "box", "script": "{scene}", "lang": "{lang}", "scene": "camp.webp" }
 //   { "table": "weapons" }  { "sequence": "intro" }  { "map": "{layout}", "speed": 6 }  { "music": "score" }  { "model": "chest" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
 // Any panel can add "title", "part" (its name in feedback), "span" (columns), "rows", "bg", "color", "size", "show" (an expression).
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
-  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'text', 'swatches', 'html'];
+  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -216,6 +224,7 @@ function panelsHtml(c) {
     else if (kind === 'map') body = `<div class="rk-p-fill" data-block="map" data-map="${pAttr(p.map)}"${p.near != null ? ` data-near="${pAttr(p.near)}"` : ''}${p.speed != null ? ` data-speed="${pAttr(p.speed)}"` : ''}${p.route === false ? ' data-route="false"' : ''}></div>`;
     else if (kind === 'music') body = `<div class="rk-p-fill" data-block="music" data-use="${pAttr(p.music)}"></div>`;
     else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
+    else if (kind === 'dialogue') body = `<div class="rk-p-fill" data-block="dialogue" data-use="${pAttr(p.dialogue)}" data-script="${pAttr(p.script || p.dialogue)}"${p.lang ? ` data-lang="${pAttr(p.lang)}"` : ''}${p.scene ? ` data-scene="${pAttr(p.scene)}"` : ''}></div>`;
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
     else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(c.tokens?.[k]?.label || hum(k))}</b></div>`).join('')}</div>`;
     else body = String(p.html || '');
@@ -266,6 +275,57 @@ function seqBeats(spec, env) {
   }).filter((b) => b.dur > 0); // a beat at 0 s is cut from this option
   const fade = Math.max(0, +seqNum(spec?.fade ?? 0, env) || 0);
   return { beats, total: at, fade, wps };
+}
+// Dialogue (writing and localization): lines with a speaker and their words in each language, typed into a text box.
+//   "data": { "camp": { "speakers": { "mira": { "name": "Mira", "color": "#e8b64c", "image": "mira.webp" } },
+//     "lines": [ { "who": "mira", "say": { "en": "Wake up.", "fr": "Réveille-toi." } } ] } }
+// "say" is one string (one language) or one per language, and can hold {expressions}. "read" is how many letters a
+// player reads a second (17, the usual subtitle pace; a Chinese, Japanese or Korean character counts as three): a
+// line that moves on by itself before that is flagged.
+const DLG_WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
+// About how wide a run of text is, in px, for a check without a browser; the page measures the real thing.
+function dlgWidth(text, size) {
+  let w = 0;
+  for (const ch of String(text)) w += size * (DLG_WIDE.test(ch) ? 1 : /[ilj.,;:'!|ftrI\s]/.test(ch) ? 0.3 : /[A-Z@%MWmw]/.test(ch) ? 0.68 : 0.52);
+  return w;
+}
+// How many lines a text takes in a box this wide: wrapped at spaces, or between any two characters in CJK.
+function dlgCount(text, width, size) {
+  if (!String(text).trim()) return 0;
+  let lines = 0;
+  for (const para of String(text).split('\n')) {
+    lines++;
+    let x = 0;
+    for (const w of DLG_WIDE.test(para) ? [...para] : para.split(/(?<=\s)/)) {
+      if (x > 0 && x + dlgWidth(w.trimEnd(), size) > width) { lines++; x = 0; }
+      x += dlgWidth(w, size);
+    }
+  }
+  return lines;
+}
+// box: { lang, cps, hold, lines, page, textWidth, size }. count(text) says how many lines a text takes (the page
+// measures; the check estimates). Returns every line with its time on the clock, and where it does not fit the box.
+function dlgScript(spec, env, box, count) {
+  const raw = Array.isArray(spec?.lines) ? spec.lines : [];
+  const langs = Array.isArray(spec?.langs) ? spec.langs.map(String) : [...new Set(raw.flatMap((l) => (l?.say && typeof l.say === 'object' ? Object.keys(l.say) : [])))];
+  const lang = langs.includes(box.lang) ? box.lang : langs[0] || '';
+  const read = +spec?.read || 17, cps = Math.max(0, +box.cps || 0), hold = Math.max(0, +box.hold || 0), fit = Math.max(1, Math.round(+box.lines || 1));
+  count = count || ((s) => dlgCount(s, box.textWidth, box.size));
+  let at = 0;
+  const lines = raw.map((l, i) => {
+    const texts = {};
+    if (l?.say && typeof l.say === 'object') for (const [k, v] of Object.entries(l.say)) texts[k] = fillText(v, env);
+    else texts[lang] = fillText(l?.say ?? '', env);
+    const text = texts[lang] ?? '', who = String(l?.who ?? ''), sp = spec?.speakers?.[who] || {};
+    const need = count(text), pages = box.page ? Math.max(1, Math.ceil(need / fit)) : 1;
+    const chars = [...text].length, dur = (cps > 0 ? chars / cps : 0) + hold * pages;
+    const over = Object.keys(texts).filter((k) => count(texts[k]) > fit);
+    const line = { i, who, name: fillText(sp.name ?? who, env), color: sp.color != null ? fillText(sp.color, env) : '', image: sp.image != null ? fillText(sp.image, env) : '',
+      text, texts, missing: lang && !(lang in texts), start: at, dur, chars, need, pages, cut: !box.page && need > fit, over, fast: chars > 0 && dur < [...text].reduce((n, ch) => n + (DLG_WIDE.test(ch) ? 3 : 1), 0) / read };
+    at += dur;
+    return line;
+  });
+  return { lines, total: at, lang, langs, read, fit };
 }
 // Maps (level layout): rows of characters and a legend. The route is the shortest walk from S to E.
 //   "data": { "maps": { "loop": ["#######", "#S..e.#", "#..#..#", "#....E#", "#######"] }, "legend": { "e": { "label": "Enemy", "color": "#e55" } } }
@@ -399,6 +459,9 @@ function objMesh(src, shared = { mats: [], r: 0 }) {
   for (const [x, y] of edges.values()) for (const i of [x, y]) for (let q = 0; q < 3; q++) lines[e++] = (v[i][q] - c[q]) / r;
   return { pos, flatN, smoothN, mat, lines, tris: n, verts: v.length, mats: mats.map((m) => [m, slot(m)]) };
 }
+// the language every dialogue box shows, once the reviewer picks one with a box's language buttons
+let dlgLang = '';
+const dlgLive = new Set();
 const blockTok = (el, t) => { const p = el.dataset.use || el.dataset.block; return (k) => t[`${p}-${k}`]; };
 const BLOCKS = {
   // Particles: deterministic, so every option shows the same moment and scrubbing works.
@@ -592,6 +655,106 @@ const BLOCKS = {
     build();
     raf = requestAnimationFrame(frame);
     return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Dialogue: the lines of a scene typed into a text box on the shared clock, in the language the page shows, with a
+  // strip of every line sized by its time. Lines too long for the box (cut, or taking more pages) are flagged for the
+  // shown language and named for the others; lines on screen too briefly to read are flagged too. Click one to jump to it.
+  dialogue(el, tokens, ctx) {
+    let t = tokens, raf = 0, sc = null, key = '', plan = [];
+    const relang = () => build();
+    dlgLive.add(relang);
+    const T = (k) => blockTok(el, t)(k);
+    el.innerHTML = `<div class="rk-dlg"><div class="rk-dlg-scene"><span class="rk-seq-tag"></span><div class="rk-dlg-langs" role="group" aria-label="Language"></div><div class="rk-dlg-fit"><div class="rk-dlg-box"><i class="rk-dlg-face"></i><div class="rk-dlg-body"><b class="rk-dlg-who"></b><p class="rk-dlg-say"></p><span class="rk-dlg-more">▼</span><span class="rk-dlg-cutb"></span></div></div></div><p class="rk-dlg-probe" aria-hidden="true"></p></div><div class="rk-seq-strip"></div><div class="rk-seq-info"></div></div>`;
+    const scene = $('.rk-dlg-scene', el), fitEl = $('.rk-dlg-fit', el), boxEl = $('.rk-dlg-box', el), face = $('.rk-dlg-face', el), who = $('.rk-dlg-who', el),
+      say = $('.rk-dlg-say', el), more = $('.rk-dlg-more', el), cutb = $('.rk-dlg-cutb', el), probe = $('.rk-dlg-probe', el), tag = $('.rk-seq-tag', el),
+      strip = $('.rk-seq-strip', el), info = $('.rk-seq-info', el), langs = $('.rk-dlg-langs', el);
+    const boxOf = (tk) => {
+      const B = (k) => tk[`${el.dataset.use || 'dialogue'}-${k}`], size = +B('size') || 24, pad = +B('pad') || 0, portrait = B('portrait') || 'none';
+      return { lang: dlgLang || fillText(el.dataset.lang || '', tk), cps: +B('cps'), hold: +B('hold'), lines: +B('lines') || 3, page: B('page') !== false, size, pad, portrait,
+        width: +B('width') || 720, textWidth: Math.max(40, (+B('width') || 720) - 2 * pad - (portrait === 'none' ? 0 : size * 3 + pad)) };
+    };
+    // the page measures with the real font: the probe has the box's text width and size, and counts its lines
+    const count = (b) => (s) => {
+      if (!String(s).trim()) return 0;
+      probe.style.width = `${b.textWidth}px`; probe.style.fontSize = `${b.size}px`; probe.textContent = s;
+      return Math.max(1, Math.round(probe.scrollHeight / (b.size * 1.35)));
+    };
+    // a line longer than the box, split into pages at word breaks (or anywhere in CJK)
+    const pagesOf = (s, b, n) => {
+      if (n <= b.lines) return [s];
+      const out = [], cnt = count(b), parts = DLG_WIDE.test(s) ? [...s] : s.split(/(?<=\s)/);
+      let cur = '';
+      for (const w of parts) { if (cur && cnt(cur + w) > b.lines) { out.push(cur); cur = ''; } cur += w; }
+      if (cur) out.push(cur);
+      return out;
+    };
+    const build = () => {
+      const spec = cfg.data?.dialogues?.[fillText(el.dataset.script || '', t)] ?? cfg.data?.[fillText(el.dataset.script || '', t)];
+      if (!spec) { info.textContent = `No dialogue "${fillText(el.dataset.script || '', t)}" in config data`; sc = null; return; }
+      const b = boxOf(t);
+      sc = dlgScript(spec, t, b, count(b));
+      sc.box = b;
+      const bt = ctx.option === ctx.baseline().id ? null : boxOf(ctx.baseline().tokens), base = bt ? dlgScript(spec, ctx.baseline().tokens, bt, count(bt)) : null;
+      autoLen[ctx.option] = sc.total + 0.5;
+      plan = sc.lines.map((l) => {
+        const pages = b.page ? pagesOf(l.text, b, l.need) : [l.text];
+        let at = l.start;
+        return pages.map((p) => { const typed = b.cps > 0 ? [...p].length / b.cps : 0, pg = { text: p, start: at, typed }; at += typed + b.hold; return pg; });
+      });
+      const s = scene.style, bg = el.dataset.scene ? fillText(el.dataset.scene, t) : spec.scene != null ? fillText(spec.scene, t) : '';
+      s.backgroundColor = /^(#|rgb|hsl)/.test(bg) ? bg : '#0d1016';
+      s.backgroundImage = bg && !/^(#|rgb|hsl)/.test(bg) ? `url("${bg.replace(/["\\]/g, '')}")` : '';
+      Object.assign(boxEl.style, { width: `${b.width}px`, padding: `${b.pad}px`, gap: `${b.pad}px`, fontSize: `${b.size}px`, borderRadius: `${+T('radius') || 0}px`,
+        color: T('color') || '#fff', background: `color-mix(in srgb, ${T('bg') || '#141821'} ${Math.round((T('opacity') ?? 1) * 100)}%, transparent)`, flexDirection: b.portrait === 'right' ? 'row-reverse' : 'row' });
+      say.style.maxHeight = b.page ? '' : `${b.lines * 1.35}em`;
+      say.style.minHeight = `${b.lines * 1.35}em`;
+      face.hidden = b.portrait === 'none';
+      who.hidden = T('name') === false;
+      const k = JSON.stringify([sc.lines.map((l) => [l.dur, l.cut, l.pages, l.over, l.fast, l.name]), sc.lang]);
+      if (k === key) return;
+      key = k;
+      const lang = (x) => x.toUpperCase();
+      langs.innerHTML = sc.langs.length > 1 ? sc.langs.map((x) => `<button type="button" data-control="lang" aria-pressed="${x === sc.lang}" title="Show every dialogue box in ${esc(lang(x))}${sc.lines.some((l) => l.over.includes(x)) ? ': some lines are longer than this box' : ''}"${sc.lines.some((l) => l.over.includes(x)) ? ' class="rk-dlg-over"' : ''}>${esc(lang(x))}</button>`).join('') : '';
+      $$('button', langs).forEach((btn, n) => btn.addEventListener('click', (e) => { e.stopPropagation(); dlgLang = sc.langs[n]; for (const f of dlgLive) f(); }));
+      strip.innerHTML = sc.lines.map((l) => `<button type="button" class="rk-seq-beat${l.cut ? ' rk-dlg-cutl' : ''}${l.pages > 1 ? ' rk-dlg-paged' : ''}${l.fast ? ' rk-seq-fast' : ''}${l.over.length && !l.cut && l.pages < 2 ? ' rk-dlg-elsewhere' : ''}" data-control="seek" style="flex:${Math.max(0.05, l.dur)} 1 0" title="${esc(`${l.i + 1}. ${l.name}: ${l.text}\n${l.dur.toFixed(1)} s${l.cut ? `, cut: needs ${l.need} lines, the box holds ${sc.fit}` : l.pages > 1 ? `, ${l.pages} pages` : ''}${l.fast ? ', too fast to read' : ''}${l.over.length ? `\nLonger than the box in ${l.over.map(lang).join(', ')}` : ''}${l.missing ? `\nNo ${lang(sc.lang)} text yet` : ''}`)}"><b>${esc(l.name || `Line ${l.i + 1}`)}</b><small>${l.dur.toFixed(1)} s${l.cut ? ' · cut' : l.pages > 1 ? ` · ${l.pages} pages` : ''}${l.fast ? ' · fast' : ''}</small></button>`).join('') + '<i class="rk-seq-head"></i>';
+      $$('.rk-seq-beat', strip).forEach((btn, i) => btn.addEventListener('click', (e) => { e.stopPropagation(); ctx.focus?.(); ctx.seek?.(sc.lines[i].start + 0.001); }));
+      const per = {};
+      for (const l of sc.lines) for (const x of l.over) per[x] = (per[x] || 0) + 1;
+      const d = base ? sc.total - base.total : 0, cut = sc.lines.filter((l) => l.cut).length, paged = sc.lines.filter((l) => l.pages > 1).length, fast = sc.lines.filter((l) => l.fast).length;
+      const parts = [`${sc.lines.length} lines, ${sc.total.toFixed(1)} s${sc.lang ? ` in ${lang(sc.lang)}` : ''}${base && Math.abs(d) > 0.05 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} s against ${ctx.baseline().label})` : ''}`];
+      if (cut) parts.push(`${cut} cut off`);
+      if (paged) parts.push(`${paged} on more than one page`);
+      if (fast) parts.push(`${fast} too fast to read`);
+      const longer = Object.entries(per).map(([x, n]) => `${lang(x)} ${n}`);
+      if (longer.length) parts.push(`longer than the box: ${longer.join(', ')}`);
+      info.textContent = parts.join(' · ');
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      if (!sc) return;
+      const w = scene.clientWidth || 600, k = Math.min(1, (w - 16) / sc.box.width);
+      fitEl.style.transform = `scale(${k})`;
+      const time = ctx.time(), i = sc.lines.findIndex((l) => time >= l.start && time < l.start + l.dur), l = sc.lines[i];
+      boxEl.hidden = !l;
+      if (!l) { tag.textContent = time >= sc.total ? 'End' : ''; return; }
+      const pages = plan[i], p = Math.max(0, pages.findLastIndex((pg) => time >= pg.start)), pg = pages[p];
+      const shown = sc.box.cps > 0 ? Math.floor((time - pg.start) * sc.box.cps) : Infinity, chars = [...pg.text];
+      say.textContent = chars.slice(0, shown).join('');
+      who.textContent = l.name;
+      who.style.color = l.color || '';
+      face.style.background = l.image ? `center/cover url("${l.image.replace(/["\\]/g, '')}")` : l.color || '#666';
+      face.textContent = l.image ? '' : (l.name || '?').slice(0, 1);
+      more.hidden = !(shown >= chars.length && p < pages.length - 1);
+      cutb.hidden = !l.cut;
+      cutb.textContent = l.cut ? `Cut: needs ${l.need} lines` : '';
+      tag.textContent = `${sc.lang ? sc.lang.toUpperCase() + ' · ' : ''}${i + 1}/${sc.lines.length}${pages.length > 1 ? ` · page ${p + 1}/${pages.length}` : ''}`;
+      const head = $('.rk-seq-head', strip);
+      if (head) head.style.left = `${Math.min(100, (time / Math.max(0.01, sc.total)) * 100)}%`;
+      strip.querySelectorAll('.rk-seq-beat').forEach((b, n) => b.classList.toggle('rk-on', n === i));
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); dlgLive.delete(relang); delete autoLen[ctx.option]; } };
   },
   // Map: a level layout from rows of characters, with the shortest route from S to E, what lies near it, and a walker
   // that takes the route at the panel's speed (tiles per second) on the shared clock.
@@ -4042,6 +4205,28 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-seq-beat.rk-on{background:color-mix(in srgb,var(--rk-acc) 45%,transparent)}
 .rk-seq-fast{box-shadow:inset 0 -3px 0 #f2994a}
 .rk-seq-head{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+.rk-dlg{position:absolute;inset:0;display:flex;flex-direction:column;background:#000}
+.rk-dlg-scene{position:relative;flex:1;min-height:0;overflow:hidden;background-size:cover;background-position:center}
+.rk-dlg-fit{position:absolute;left:50%;bottom:6%;width:0;display:flex;justify-content:center;transform-origin:50% 100%}
+.rk-dlg-box{flex:none;box-sizing:border-box;display:flex;align-items:flex-start;line-height:1.35;box-shadow:0 6px 24px #0008;text-align:left}
+.rk-dlg-face{flex:none;width:3em;height:3em;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;color:#0009;font-size:1em}
+.rk-dlg-body{position:relative;flex:1;min-width:0}
+.rk-dlg-who{display:block;font-size:.75em;letter-spacing:.02em;margin-bottom:.15em}
+.rk-dlg-say{margin:0;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+.rk-dlg-more{position:absolute;right:0;bottom:-.2em;font-size:.6em;animation:rk-blink 1s steps(2) infinite}
+.rk-dlg-cutb{position:absolute;right:0;top:-.1em;font-size:.55em;padding:.1em .5em;border-radius:1em;background:#eb5757;color:#fff}
+.rk-dlg-probe{position:absolute;visibility:hidden;left:-9999px;top:0;margin:0;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.rk-dlg-cutl{box-shadow:inset 0 -3px 0 #eb5757}
+.rk-dlg-paged{box-shadow:inset 0 -3px 0 var(--rk-acc)}
+.rk-dlg-elsewhere{box-shadow:inset 0 -3px 0 #eb575766}
+.rk-dlg-cutl.rk-seq-fast,.rk-dlg-paged.rk-seq-fast{box-shadow:inset 0 -3px 0 #f2994a,inset 0 -6px 0 #eb5757}
+.rk-dlg [hidden]{display:none}
+.rk-dlg-langs{position:absolute;top:6px;right:8px;display:flex;gap:2px;z-index:1}
+.rk-dlg-langs button{all:unset;cursor:pointer;font:600 11px ui-monospace,monospace;padding:4px 7px;border-radius:6px;background:#000a;color:#fffc}
+.rk-dlg-langs button[aria-pressed="true"]{background:var(--rk-acc);color:#000}
+.rk-dlg-langs .rk-dlg-over{box-shadow:inset 0 -2px 0 #eb5757}
+.rk-dlg-langs button:focus-visible{outline:2px solid var(--rk-acc)}
+@keyframes rk-blink{50%{opacity:0}}
 .rk-seq-info,.rk-map-info{padding:4px 10px;font-size:12px;opacity:.8;background:#0b0d12}
 .rk-map{position:absolute;inset:0;display:flex;flex-direction:column}
 .rk-map canvas{flex:1;min-height:0;width:100%}

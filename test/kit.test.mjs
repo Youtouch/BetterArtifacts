@@ -851,6 +851,47 @@ test('level layout: each option draws its map with the route, and says how it co
   assert.match(w.ReviewKit.feedback().digest, /APPLY a: Assets\/Levels\/Cave02\/Cave02Layout\.asset#variant=loop/);
 });
 
+test('dialogue: lines typed into the box on the clock, with lines too long for the box flagged in every language', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('npc-dialogue'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, [], 'Today cuts a line, which is what the review is about: only proposals that cut are warned about');
+  // the check's estimate: a proposal that cuts lines is named, language by language
+  const cutting = { ...spec('npc-dialogue') };
+  cutting.options = cutting.options.map((o) => (o.id === 'a' ? { ...o, tokens: { ...o.tokens, 'box-width': 420 } } : o));
+  assert.ok(check(specToHtml(cutting, 'review-kit.js')).warns.some((w) => /option "a": the 3-line box cuts about \d+ en, \d+ fr, \d+ de, \d+ ja lines/.test(w)), 'a narrow box cuts lines in every language');
+  const { w, d, errs } = await load(html, (w) => {
+    fakeMedia(w, []);
+    // jsdom lays nothing out: the probe counts a line per 40 letters, so long lines need more than the box holds
+    Object.defineProperty(w.HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return this.classList?.contains('rk-dlg-probe') ? Math.ceil([...this.textContent].length / 40) * parseFloat(this.style.fontSize) * 1.35 : 0; } });
+  });
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.match(info('today'), /^5 lines, [\d.]+ s in EN · 1 cut off/);
+  assert.match(info('today'), /longer than the box: EN 1, FR 1, DE 1/);
+  assert.match(info('b'), /1 on more than one page/, 'with paging the long line takes two pages and nothing is cut');
+  assert.doesNotMatch(info('b'), /cut off/);
+  const beats = frame('today').querySelectorAll('.rk-seq-beat');
+  assert.equal(beats.length, 5);
+  assert.ok(beats[2].classList.contains('rk-dlg-cutl'), 'the long line is flagged on the strip');
+  assert.match(beats[2].title, /cut: needs \d lines, the box holds 2/);
+  // the clock types the line in: a click on the strip jumps to the third line, and the box shows its speaker
+  beats[2].click();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(frame('today').querySelector('.rk-dlg-who').textContent, 'Mira');
+  assert.match(frame('today').querySelector('.rk-seq-tag').textContent, /^EN · 3\/5/);
+  // the language buttons on any box switch every box, and stay out of the values to write back
+  const de = [...frame('a').querySelectorAll('.rk-dlg-langs button')].find((b) => b.textContent === 'DE');
+  assert.ok(de.classList.contains('rk-dlg-over'), 'German is marked as too long for this box');
+  de.click();
+  await new Promise((r) => setTimeout(r, 80));
+  for (const id of ['today', 'a', 'b', 'c']) assert.match(info(id), / s in DE/);
+  assert.equal(frame('today').querySelector('.rk-dlg-langs [aria-pressed="true"]').textContent, 'DE');
+  w.ReviewKit.state.pick = 'b';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY b: Assets\/UI\/DialogueBox\.prefab#box\.cps=40; #box\.hold=1\.2; #box\.page=true$/m);
+});
+
 test('music: the loop plays from its tokens in step with the clock, on the option in focus only', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const html = specToHtml({ ...spec('music-loop'), blind: false }, 'review-kit.js');
   assert.deepEqual(check(html).errors, []);

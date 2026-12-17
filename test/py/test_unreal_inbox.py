@@ -81,6 +81,12 @@ with open(os.path.join(root, "ReviewKit", "result.json")) as f:
     assert json.load(f) == r
 assert r["ok"] and asset.props["flame"].props["rate"] == 90.0, r
 assert len(unreal.DIALOG["asked"]) == asked, "the command line never opens a dialog"
+# Two values for one field: the later one is written, and the result names both.
+r = rk.run_command({"cmd": "apply", "confirm": False, "feedback": {"review": "campfire", "apply": {"option": "d", "set": [
+    {"token": "rate-old", "value": "80", "src": f"{P}.Flame.Rate"}, {"token": "flame-rate", "value": "95", "src": f"{P}.Flame.Rate"}]}}})
+assert r["ok"] and asset.props["flame"].props["rate"] == 95.0, r
+assert r["twice"] == ["DA_Campfire.Flame.Rate (80 then 95)"] and "Two values for one field" in r["summary"], r
+assert rk.parse_apply_line(f"APPLY e: {P}.Flame.Rate=1; .Flame.Rate=1")[2].twice == [], "the same value twice is not a clash"
 r = rk.run_command({"cmd": "capture"})
 assert not r["ok"] and "editor running" in r["error"]
 

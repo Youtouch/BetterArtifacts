@@ -87,6 +87,21 @@ func _feedback() -> void:
 	_eq(f.option, "a", "feedback option")
 	_eq(f.values, {HUD + "#.:warn_below": "0.2"}, "feedback values")
 	_eq(f.loose, ["x=1"], "feedback loose")
+	_eq(f.twice, [], "feedback: no field twice")
+	var two := {
+		"apply":
+		{
+			"option": "c",
+			"set":
+			[
+				{"token": "old", "value": 0.1, "src": HUD + "#.:warn_below"},
+				{"token": "warn", "value": 0.3, "src": HUD + "#.:warn_below"}
+			]
+		}
+	}
+	var t: Dictionary = Bridge.feedback_values(two)
+	_eq(t.values, {HUD + "#.:warn_below": "0.3"}, "two values for one field: the later one")
+	_eq(t.twice, [HUD.get_file() + "#.:warn_below (0.1 then 0.3)"], "two values for one field: named")
 	_eq(Bridge.feedback_values({"digest": digest}).option, "b", "feedback falls back to the digest")
 
 

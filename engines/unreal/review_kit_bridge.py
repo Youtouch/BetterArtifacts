@@ -196,6 +196,19 @@ def apply_values(values, save=True, transaction="Apply review feedback"):
     return old
 
 
+class _Values(dict):
+    """{src: value} that remembers a field given two different values (the later one is kept, and the result names it)."""
+
+    def __init__(self):
+        super().__init__()
+        self.twice = []
+
+    def put(self, src, value):
+        if src in self and str(self[src]) != str(value):
+            self.twice.append(f"{src.rsplit('/', 1)[-1]} ({self[src]} then {value})")
+        self[src] = value
+
+
 def parse_apply_line(text):
     """The digest's APPLY line -> (review, option, {src: value}, [token=value without a src]).
 
@@ -206,8 +219,8 @@ def parse_apply_line(text):
     line = next((l.strip() for l in text.splitlines() if l.strip().startswith("APPLY ")), None)
     m = re.match(r"^APPLY (\S+): (.*)$", line or "")
     if not m:
-        return review, None, {}, []
-    values, loose, asset = {}, [], None
+        return review, None, _Values(), []
+    values, loose, asset = _Values(), [], None
     for raw in m.group(2).split("; "):
         key, eq, value = raw.partition("=")
         if not eq or not key:
@@ -216,10 +229,10 @@ def parse_apply_line(text):
             key = asset + key
         if key.startswith("/"):
             asset = key.split("#")[0] if "#" in key else _split_src(key)[0]
-            values[key] = value
+            values.put(key, value)
         elif "#" in key:
             asset = key.split("#")[0]
-            values[key] = value
+            values.put(key, value)
         else:
             loose.append(raw)
     return review, m.group(1), values, loose
@@ -237,10 +250,10 @@ def _feedback_values(feedback):
         except ValueError:
             return parse_apply_line(text)
     block = feedback.get("apply") if "apply" in feedback else feedback if "set" in feedback else {}
-    values, loose = {}, []
+    values, loose = _Values(), []
     for item in (block or {}).get("set", []):
         if item.get("src"):
-            values[item["src"]] = item["value"]
+            values.put(item["src"], item["value"])
         else:
             loose.append(f"{item.get('token')}={item.get('value')}")
     if not values and feedback.get("digest"):
@@ -256,6 +269,8 @@ def apply_feedback(feedback):
     if not values:
         unreal.log("Review Kit: this feedback has no pick with values to apply")
         return {}
+    for item in values.twice:
+        unreal.log_warning(f"Review Kit: two values for one field, the later one written: {item}")
     old = apply_values(values)
     unreal.log(f"Review Kit: applied option {option} of {review}: {len(values)} values")
     return old
@@ -313,8 +328,12 @@ def _cmd_apply(cmd):
     old = apply_values(values)
     applied = [{"src": k, "was": old[k], "now": values[k]} for k in values if k in old]
     skipped = [{"src": k, "why": "no such asset or field, or the value doesn't fit its type"} for k in values if k not in old]
-    return {"ok": True, "summary": f"applied option {option} of {review}: {len(applied)} values, {len(skipped)} skipped",
-            "applied": applied, "skipped": skipped + [{"token": t, "why": "no ~path"} for t in loose]}
+    result = {"ok": True, "summary": f"applied option {option} of {review}: {len(applied)} values, {len(skipped)} skipped",
+              "applied": applied, "skipped": skipped + [{"token": t, "why": "no ~path"} for t in loose]}
+    if values.twice:
+        result["summary"] += ". Two values for one field, the later one written: " + ", ".join(values.twice)
+        result["twice"] = values.twice
+    return result
 
 
 def _confirm(review, option, values):

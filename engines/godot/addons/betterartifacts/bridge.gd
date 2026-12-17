@@ -303,11 +303,18 @@ static func tokens_text(tokens: Dictionary) -> String:
 # ---------- feedback ----------
 
 
-## The digest's APPLY line -> {review, option, values: {src: value}, loose: ["token=value", ...]}.
+## Puts one picked value in values. A field given two different values keeps the later one, and twice names it.
+static func put_value(values: Dictionary, twice: Array, src: String, value: String) -> void:
+	if values.has(src) and str(values[src]) != value:
+		twice.append("%s (%s then %s)" % [src.get_file(), values[src], value])
+	values[src] = value
+
+
+## The digest's APPLY line -> {review, option, values: {src: value}, loose: ["token=value", ...], twice: [...]}.
 ## "APPLY b: ui/hud.tscn#Health:modulate=#ff0000; #Health/Label:text=HP" - an entry that starts with "#" is in the
 ## file of the entry before it.
 static func parse_apply_line(text: String) -> Dictionary:
-	var result := {"review": "", "option": "", "values": {}, "loose": []}
+	var result := {"review": "", "option": "", "values": {}, "loose": [], "twice": []}
 	var apply := ""
 	for raw_line: String in text.split("\n"):
 		var line := raw_line.strip_edges()
@@ -333,7 +340,7 @@ static func parse_apply_line(text: String) -> Dictionary:
 		var hash := key.find("#")
 		if hash > 0:
 			file = key.left(hash)
-			result.values[key] = value
+			put_value(result.values, result.twice, key, value)
 		else:
 			result.loose.append(entry)
 	return result
@@ -349,7 +356,7 @@ static func feedback_values(feedback: Variant) -> Dictionary:
 			return parse_apply_line(text)
 		feedback = parsed
 	if typeof(feedback) != TYPE_DICTIONARY:
-		return {"review": "", "option": "", "values": {}, "loose": []}
+		return {"review": "", "option": "", "values": {}, "loose": [], "twice": []}
 	var fb: Dictionary = feedback
 	var block: Dictionary = {}
 	if fb.get("apply") is Dictionary:
@@ -358,15 +365,20 @@ static func feedback_values(feedback: Variant) -> Dictionary:
 		block = fb
 	var values := {}
 	var loose := []
+	var twice := []
 	for item in block.get("set", []):
 		if not (item is Dictionary):
 			continue
 		if String(item.get("src", "")) != "":
-			values[String(item.src)] = text_of(item.get("value", ""))
+			put_value(values, twice, String(item.src), text_of(item.get("value", "")))
 		else:
 			loose.append("%s=%s" % [item.get("token", "?"), text_of(item.get("value", ""))])
 	if values.is_empty() and typeof(fb.get("digest")) == TYPE_STRING:
 		return parse_apply_line(fb.digest)
 	return {
-		"review": str(fb.get("review", "")), "option": str(block.get("option", "")), "values": values, "loose": loose
+		"review": str(fb.get("review", "")),
+		"option": str(block.get("option", "")),
+		"values": values,
+		"loose": loose,
+		"twice": twice
 	}

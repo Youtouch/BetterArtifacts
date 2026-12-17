@@ -8,6 +8,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Mix and match: the Tweak panel opens with a board that has a row for each group of values and a column for
+  each proposal. A tap takes that group from that proposal. On a proposal it starts a new version, "My mix",
+  so the proposals stay as they were, and the digest says where each group came from (`mix: Colors from a`).
+  It replaces the row of "Use … from" buttons under each group, which changed the proposal itself.
 - On a phone, the panel opens as tall as it can while one picture still shows whole above it, so Tweak's
   controls are in view from the start and a wide picture leaves no empty band. It opens as a strip, as before,
   when the screen is too short or the view stacks several pictures.

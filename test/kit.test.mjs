@@ -2162,3 +2162,23 @@ test('meter: a health bar takes hits and a heal on the clock, with the trail, th
   w.ReviewKit.state.pick = 'a';
   assert.match(w.ReviewKit.feedback().digest, /^APPLY a: Assets\/UI\/HealthBar\.asset#bar\.height=12; #bar\.trail=0\.4; #bar\.drain=0\.35$/m);
 });
+
+test('mix and match: a board of groups by proposals makes a new version and tells the agent where each group came from', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  key(w, '2');
+  d.querySelector('[data-panel="tweak"]')?.click();
+  const rows = () => [...d.querySelectorAll('.rk-mixt tbody tr')];
+  const on = () => rows().map((r) => [...r.querySelectorAll('.rk-mixc')].map((b) => (b.classList.contains('rk-on') ? 'X' : '.')).join(''));
+  assert.deepEqual(rows().map((r) => r.querySelector('th').textContent), ['Colors', 'Shape', 'Type'], 'one row for each group');
+  assert.deepEqual(on(), ['.X..', '.X..', '.X..'], 'every group of the second proposal matches itself');
+  assert.ok(rows()[0].querySelector('.rk-mixc i'), 'color groups show their colors in each cell');
+  rows()[1].querySelectorAll('.rk-mixc')[2].click();
+  assert.equal(d.querySelectorAll('.rk-tabs button').length, 5, 'the mix goes into a new version');
+  assert.deepEqual(on(), ['.X..', '..X.', '.X..'], 'the board follows the values');
+  const st = w.ReviewKit.state.opts;
+  assert.deepEqual(st.find((o) => o.id === 'a').tokens, st.find((o) => o.id === 'a').base, 'the proposal itself is left as it was');
+  rows()[0].querySelectorAll('.rk-mixc')[0].click();
+  assert.equal(d.querySelectorAll('.rk-tabs button').length, 5, 'more cells change the same version');
+  assert.match(w.ReviewKit.digest(), /mix: Colors from today "Today"; Shape from b "Arcade"; Type from a "Focused"/);
+  assert.deepEqual(errs, []);
+});

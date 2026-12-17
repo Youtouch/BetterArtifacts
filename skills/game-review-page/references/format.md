@@ -55,8 +55,8 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 Use them as `var(--name)` in CSS, `calc(var(--size) * 2)`, `color-mix(in srgb, var(--accent) 40%, transparent)`,
 or `.is-labels .bar b { display:block }` for bools. Mounts get them as `tokens['name']`.
 
-`group` decides the section in the Tweak panel. The developer can copy a whole group from another option
-("use Sound from Arcane"), so group by what someone would want to borrow together.
+`group` decides the section in the Tweak panel. The developer can mix and match whole groups from different options
+(Sound from Arcane, Colors from Today), so group by what someone would want to take together.
 
 ### Options
 

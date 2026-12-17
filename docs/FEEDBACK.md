@@ -57,6 +57,8 @@ How to read it:
   - `"label"` is what the developer typed; `@0.62s` is the time in the loop for animated or media options,
     followed by the nearest key moment from the page's `moments`, like `(Contact +0.07s)`
 - `(my version, from a)`: the developer duplicated option a and changed it. Values are against a.
+- `mix: Colors from today "Today"; Shape from b "Arcade"`: their version takes each group of values from
+  a different proposal. Build that combination.
 - `put back to round 1: jump-height` (round 2 and later): the developer set a value you changed back to last
   round's value (`backToLastRound` in the JSON). Your change didn't work for them: keep the old value.
 - `(Claude variant for "...")`: an option made by the page's "Ask Claude" box from that request.

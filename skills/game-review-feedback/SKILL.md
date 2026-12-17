@@ -30,7 +30,8 @@ Work through it in this order, because it goes from most explicit to least:
 
 1. **Values** (`values: accent #ff9d47→#00ff88`). Exact. Apply them as given.
 2. **Pick and "my version".** The pick is the base for the next step. A "my version" with `from` is their
-   own edit of that option: its `values` are the target, and its layout changes are deliberate.
+   own edit of that option: its `values` are the target, and its layout changes are deliberate. A `mix:` line
+   says it takes each group from a different proposal: build that combination.
 3. **Layout** (`minimap moved -40,+300px → bottom-right`, `chat hidden`, `order`). Deliberate placement:
    use the final `box` / `at` to place the element in the engine, not the delta alone.
 4. **Marks.** Meaning first, then target:

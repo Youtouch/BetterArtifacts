@@ -1,0 +1,39 @@
+# Opens every example in real browsers, Chrome and Firefox, at desktop and phone size (test/browser/check.mjs):
+# no script errors, the kit's layout audit, a few real clicks and keys, and one review done by hand whose feedback is
+# checked. Uses the Chrome and Firefox that come installed on GitHub's runners; nothing else is downloaded.
+# The pictures and the report are kept as the run's "browser-<name>" artifact, and the report is on the run's page.
+# Only reads the repository, so it is safe on pull requests from forks.
+name: Browsers
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: Find the installed browser
+        run: |
+          if [ '${{ matrix.browser }}' = chrome ]; then EXE="$(command -v google-chrome || command -v chromium)"; else EXE="$(command -v firefox)"; fi
+          echo "BROWSER_EXE=$EXE" >> "$GITHUB_ENV"
+          "$EXE" --version
+      - name: Every example, desktop and phone
+        run: node test/browser/check.mjs --browser ${{ matrix.browser }} --out shots/${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-${{ matrix.browser }}
+          path: shots/${{ matrix.browser }}
+          retention-days: 14

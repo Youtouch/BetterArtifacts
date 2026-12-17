@@ -1,0 +1,203 @@
+#!/usr/bin/env node
+// Opens every example in a real browser, at desktop and phone size, and checks what jsdom can't:
+//   - the page boots with no script error and no console error,
+//   - the kit's own layout audit (ReviewKit.audit(): words cut off, overlapping, controls covered) on the first view
+//     and after the tips card is closed,
+//   - a few real clicks and keys (options, views, the Feedback tab) raise no error,
+//   - one full review by hand on unity-hud: a tweak, a circle with a label, stars, a pick and a note end up in the
+//     feedback document.
+// It saves a picture of each page at each size, and a report (report.json, report.md).
+//
+//   node test/browser/check.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/chrome [--only a,b]
+//
+// Needs puppeteer-core (a dev dependency; it downloads no browser) and an installed Chrome or Firefox. The Browsers
+// workflow runs it on GitHub's runners, which come with both. Exit code 1 when any page has a script error or the
+// hand review fails; audit findings are reported, and fail only with --strict.
+import { mkdirSync, mkdtempSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
+const flag = (name) => process.argv.includes('--' + name);
+const browserName = arg('browser', 'chrome');
+const exe = arg('exe', process.env.BROWSER_EXE);
+const out = arg('out', join(root, 'shots', browserName));
+const only = arg('only', '').split(',').filter(Boolean);
+const strict = flag('strict');
+if (!exe) { console.error('--exe <path to the browser> is needed'); process.exit(2); }
+
+const puppeteer = (await import('puppeteer-core')).default;
+const SIZES = [
+  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'phone', width: 390, height: 844, mobile: true },
+];
+// Messages a browser prints that say nothing about the page: a missing favicon on file://, autoplay policy notes.
+const NOISE = [/favicon/i, /AudioContext was not allowed to start/i, /The AudioContext was not allowed/i, /autoplay/i];
+
+const site = mkdtempSync(join(tmpdir(), 'ba-browser-'));
+execFileSync(process.execPath, [join(root, 'tools/site.mjs'), site], { stdio: 'pipe' });
+const pages = readdirSync(join(site, 'examples')).filter((d) => existsSync(join(site, 'examples', d, 'index.html')))
+  .filter((d) => !only.length || only.includes(d)).sort();
+mkdirSync(out, { recursive: true });
+
+const browser = await puppeteer.launch({
+  browser: browserName === 'firefox' ? 'firefox' : 'chrome',
+  executablePath: exe,
+  headless: true,
+  args: browserName === 'firefox' ? [] : ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--allow-file-access-from-files'],
+});
+const version = await browser.version();
+console.log(`${browserName}: ${version}`);
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const report = { browser: browserName, version, pages: [] };
+
+async function open(url, size) {
+  const ctx = await browser.createBrowserContext(); // fresh storage: every page opens as for a first-time visitor
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push('script error: ' + (e?.message || e)));
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    const t = m.text();
+    if (!NOISE.some((r) => r.test(t))) errors.push('console: ' + t);
+  });
+  try {
+    await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: 1, isMobile: !!size.mobile, hasTouch: !!size.mobile });
+  } catch { await page.setViewport({ width: size.width, height: size.height }); } // Firefox: no touch emulation
+  await page.goto(url, { waitUntil: 'load', timeout: 30000 });
+  return { ctx, page, errors };
+}
+
+const audit = (page) => page.evaluate(() => (window.ReviewKit?.audit ? window.ReviewKit.audit().map(({ el, ...r }) => r) : null));
+const visible = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s); return !!el && el.getClientRects().length > 0 && !el.closest('[hidden]'); }, sel);
+
+async function checkPage(d, size) {
+  const url = pathToFileURL(join(site, 'examples', d, 'index.html')).href;
+  const row = { page: d, size: size.name, errors: [], audit: [], auditAfterTips: [] };
+  const { ctx, page, errors } = await open(url, size);
+  try {
+    await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
+    await wait(1500); // first frames, clips and models
+    row.audit = (await audit(page)) || [];
+    await page.screenshot({ path: join(out, `${d}-${size.name}.png`) });
+    // close the tips card the way a reader does, then look again
+    const close = await page.$('.rk-coach:not([hidden]) .rk-primary, .rk-coach:not([hidden]) button');
+    if (close) { await close.click(); await wait(300); }
+    row.auditAfterTips = (await audit(page)) || [];
+    // a few real keys and clicks: each option, the views, the Feedback tab, back to Tweak
+    for (const k of ['2', '3', '4', '1']) { await page.keyboard.press(k); await wait(120); }
+    for (const v of ['side', 'grid', 'single']) {
+      if (await visible(page, `[data-view="${v}"]`)) { await page.click(`[data-view="${v}"]`); await wait(200); }
+    }
+    if (size.mobile && await visible(page, '[data-act="sheet"]')) { await page.click('[data-act="sheet"]'); await wait(300); }
+    if (await visible(page, '[data-panel="feedback"]')) { await page.click('[data-panel="feedback"]'); await wait(200); }
+    await page.screenshot({ path: join(out, `${d}-${size.name}-feedback.png`) });
+    if (await visible(page, '[data-panel="tweak"]')) { await page.click('[data-panel="tweak"]'); await wait(150); }
+    if (await visible(page, '[data-act="play"]')) { await page.click('[data-act="play"]'); await wait(400); await page.click('[data-act="play"]'); }
+    await wait(300);
+  } catch (e) {
+    row.errors.push('check stopped: ' + String(e?.message || e).split('\n')[0]);
+  }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
+// One review done by hand, with real pointer and key events: what reaches the agent is what was done on the page.
+async function handReview() {
+  const d = 'unity-hud';
+  const row = { page: d, size: 'desktop', flow: 'hand review', errors: [], audit: [], auditAfterTips: [] };
+  if (!pages.includes(d)) return null;
+  const { ctx, page, errors } = await open(pathToFileURL(join(site, 'examples', d, 'index.html')).href, SIZES[0]);
+  try {
+    await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
+    await wait(800);
+    const close = await page.$('.rk-coach:not([hidden]) .rk-primary, .rk-coach:not([hidden]) button');
+    if (close) { await close.click(); await wait(200); }
+    await page.click('[data-view="single"]');
+    await page.keyboard.press('4'); // the fourth tab: option c
+    await wait(200);
+    // a tweak typed into the color box, like a person pasting a hex
+    const hex = await page.$('.rk-pbody input.rk-hex[data-k="accent"]');
+    await hex.click({ clickCount: 3 });
+    await hex.type('#00ff88');
+    await page.keyboard.press('Enter');
+    await wait(150);
+    // a circle drawn with the mouse, then its label
+    await page.keyboard.press('o');
+    const box = await (await page.$('.rk-marks')).boundingBox();
+    const x = box.x + box.width * 0.3, y = box.y + box.height * 0.3;
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x + 80, y + 50, { steps: 8 }); await page.mouse.up();
+    await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
+    await page.type('.rk-pop:not([hidden]) input', 'too busy here');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await page.click('[data-panel="feedback"]');
+    await wait(150);
+    await page.click('[data-rate="c"][data-n="4"]');
+    await page.click('label:has([data-pick="c"])');
+    await page.type('textarea[data-note="c"]', 'Love the corners');
+    await wait(200);
+    const fb = await page.evaluate(() => window.ReviewKit.feedback());
+    const dg = await page.evaluate(() => window.ReviewKit.digest());
+    const want = [
+      [fb.pick === 'c', 'the pick is option c'],
+      [fb.options?.c?.marks?.length === 1, 'one mark on option c'],
+      [/too busy here/.test(dg), 'the mark label is in the digest'],
+      [/accent #[0-9a-f]{6}→#00ff88/i.test(dg), 'the accent tweak is in the digest'],
+      [/stars c=4\/5/.test(dg), 'the stars are in the digest'],
+      [/Love the corners/.test(dg), 'the note is in the digest'],
+    ];
+    for (const [ok, what] of want) if (!ok) row.errors.push('hand review: missing ' + what);
+    row.digest = dg;
+    await page.screenshot({ path: join(out, `${d}-desktop-hand-review.png`) });
+  } catch (e) {
+    row.errors.push('hand review stopped: ' + String(e?.message || e).split('\n')[0]);
+  }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
+// the gallery page itself
+async function gallery(size) {
+  const row = { page: 'gallery', size: size.name, errors: [], audit: [], auditAfterTips: [] };
+  const { ctx, page, errors } = await open(pathToFileURL(join(site, 'index.html')).href, size);
+  await wait(500);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (over > 1) row.errors.push(`gallery is ${over} px wider than the window`);
+  await page.screenshot({ path: join(out, `gallery-${size.name}.png`), fullPage: true });
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
+for (const size of SIZES) report.pages.push(await gallery(size));
+for (const d of pages) for (const size of SIZES) {
+  const row = await checkPage(d, size);
+  report.pages.push(row);
+  const a = row.audit.length, b = row.auditAfterTips.length;
+  console.log(`${row.errors.length ? 'FAIL' : 'ok  '} ${d} ${size.name}: ${row.errors.length} errors, audit ${a} on open, ${b} after tips`);
+  for (const e of row.errors) console.log('     ' + e);
+}
+const hand = await handReview();
+if (hand) { report.pages.push(hand); console.log(`${hand.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review`); for (const e of hand.errors) console.log('     ' + e); }
+await browser.close();
+
+const bad = report.pages.filter((r) => r.errors.length);
+const audited = report.pages.filter((r) => r.auditAfterTips.length);
+writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 2));
+const md = [`### ${browserName} ${version}`, '',
+  `${report.pages.length} checks, ${bad.length} with errors, ${audited.length} with layout audit findings after the tips card.`, '',
+  ...(bad.length ? ['**Errors**', '', ...bad.flatMap((r) => r.errors.map((e) => `- ${r.page} (${r.size}): ${e}`)), ''] : []),
+  ...(audited.length ? ['**Layout audit** (after the tips card closes)', '', ...audited.flatMap((r) => r.auditAfterTips.map((f) => `- ${r.page} (${r.size}): ${f.kind}, ${f.where}: “${f.text}”${f.detail ? ' ' + f.detail : ''}`)), ''] : []),
+].join('\n');
+writeFileSync(join(out, 'report.md'), md + '\n');
+if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n', { flag: 'a' });
+console.log(`\npictures and report in ${out}`);
+process.exit(bad.length || (strict && audited.length) ? 1 : 0);

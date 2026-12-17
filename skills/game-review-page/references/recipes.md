@@ -17,6 +17,7 @@ value gets a slider for free:
 | Dialogue, text box size, text speed, translations | `dialogue` block (language buttons on every box) | `npc-dialogue` |
 | HUD text, prompts, subtitles: does it read over the game? | `label` set and panel, `on` the stills and colors it shows over | `prompt-text` |
 | Icons, item art, logos: will it read small? | `icons` panel with an `image` token, `at` naming the size token | `item-icons` |
+| Health, stamina, boss bars: how a hit reads on the HUD | `meter` block on a capture | `health-bar` |
 | Damage numbers, pickups, floating combat text | `popup` block on a capture | `damage-numbers` |
 | Button layout, controls, input remapping | one choice token per action and a `controls` panel with `together` pairs | `gamepad-controls` |
 | Camera follow in a side-scroller: dead zone, look ahead, smoothing | `camera` block (its own run and level) | `camera-follow` |

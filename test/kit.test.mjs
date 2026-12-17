@@ -2137,3 +2137,28 @@ test('popup: damage numbers on the clock, critical hits, and how many are on scr
   w.ReviewKit.state.pick = 'a';
   assert.match(w.ReviewKit.feedback().digest, /^APPLY a: Assets\/UI\/DamageNumbers\.asset#popup\.size=20; /m);
 });
+
+test('meter: a health bar takes hits and a heal on the clock, with the trail, the flash and the low color', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('health-bar'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.equal(info('today'), 'What a hit takes vanishes at once · low below 25%');
+  assert.equal(info('b'), 'What a hit takes stays in view 0.55 s (at once in Today) · low below 35%, pulsing · flash');
+  d.querySelector('[data-act="play"]').click();
+  const at = async (t) => { d.querySelector('.rk-scrub input').value = t; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); };
+  const q = (id, c) => frame(id).querySelector(c).style;
+  await at(0.6);
+  assert.equal(parseFloat(q('a', '.rk-mtr-fill').width), 70);
+  assert.equal(parseFloat(q('a', '.rk-mtr-trail').width), 100, 'the trail holds what the hit took');
+  assert.equal(parseFloat(q('today', '.rk-mtr-trail').width), 70, 'no trail today');
+  await at(2.2);
+  assert.equal(parseFloat(q('b', '.rk-mtr-fill').width), 22);
+  assert.notEqual(q('b', '.rk-mtr-fill').background, q('a', '.rk-mtr-fill').background, 'low color below 35%');
+  w.ReviewKit.state.pick = 'a';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY a: Assets\/UI\/HealthBar\.asset#bar\.height=12; #bar\.trail=0\.4; #bar\.drain=0\.35$/m);
+});

@@ -29,6 +29,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   zoom as values, a graph of the shake over the loop, and how long it takes to settle against Today.
 - An `icons` panel and an example, `examples/item-icons`, for reviewing icons: one picture at every size it is
   used, on every background it sits on, with the size the game uses marked.
+- A `meter` block and an example, `examples/health-bar`, for reviewing how a health bar shows a hit: a trail of
+  the loss, a flash, ticks, a low-health color and pulse, over three hits and a heal.
 - A `popup` block and an example, `examples/damage-numbers`, for reviewing floating combat text: size, rise, how
   long numbers stay, a pop, spread, an arc, outline and critical hits, with how many are on screen at once.
 - A `controls` panel and an example, `examples/gamepad-controls`, for reviewing button layouts: a gamepad (Xbox,

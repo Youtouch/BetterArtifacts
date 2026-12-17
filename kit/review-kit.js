@@ -137,6 +137,12 @@ const BLOCK_TOKENS = {
     hitstop: 'ms 0..300/5 =0 :Hit stop ?The picture freezes this long at the hit, before the shake', flash: '0..1/0.05 =0 ?A white flash at the hit',
     zoom: '% 0..20/0.5 =0 :Punch zoom ?Zooms in at the hit and eases back as it settles', at: 's 0..10/0.05 =0.5 :Hit at ?Seconds into the loop',
   },
+  meter: {
+    width: 'px 60..600 =280 :Length', height: 'px 4..40 =12 :Thickness', radius: 'px 0..20 =3 :Corners', segments: '0..20 =0 ?Tick marks that split the bar; 0 for none',
+    color: 'color =#4cc38a :Bar color', low: '% 0..60 =30 :Low at ?Below this the bar turns the low color', 'low-color': 'color =#e55353 :Low color',
+    pulse: 'bool =false ?The bar pulses while low', trail: 's 0..2/0.05 =0 :Trail ?The part just lost stays visible this long before it drains', 'trail-color': 'color =#f2c94c :Trail color',
+    drain: 's 0..2/0.05 =0.3 ?Seconds the trail takes to catch up', flash: '0..1/0.05 =0 ?A white flash on the bar at each hit', bg: 'color =#1b1f27 :Empty color', border: 'px 0..4/0.5 =1 :Border',
+  },
   popup: {
     rate: '0.5..12/0.5 =3 :Hits a second ?How often a number appears', size: 'px 10..64 =20 :Text size', rise: 'px 0..160 =40 ?How far a number floats up',
     life: 's 0.2..2.5/0.05 =0.8 :Stays ?Seconds each number stays', pop: '% 100..250/5 =130 ?How big a number starts, before it shrinks to size',
@@ -249,7 +255,7 @@ const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
   // a shake panel takes "image" for the picture it shakes, so it is looked for first
-  const kinds = ['shake', 'popup', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
+  const kinds = ['shake', 'popup', 'meter', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -274,6 +280,7 @@ function panelsHtml(c) {
     else if (kind === 'sprite') body = `<div class="rk-p-fill" data-block="sprite" data-use="${pAttr(p.sprite)}" data-frame="${pAttr(p.frame || '32x32')}"${p.count != null ? ` data-count="${pAttr(p.count)}"` : ''}></div>`;
     else if (kind === 'controls') body = `<div class="rk-p-fill" data-block="controls" data-acts="${pAttr(pList(p.controls).join(' '))}"${p.pad ? ` data-pad="${pAttr(p.pad)}"` : ''}${p.together ? ` data-together="${pAttr(pList(p.together).join(' '))}"` : ''}></div>`;
     else if (kind === 'camera') body = `<div class="rk-p-fill" data-block="camera" data-use="${pAttr(p.camera)}"></div>`;
+    else if (kind === 'meter') body = `<div class="rk-p-fill" data-block="meter" data-use="${pAttr(p.meter)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
     else if (kind === 'popup') body = `<div class="rk-p-fill" data-block="popup" data-use="${pAttr(p.popup)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
     else if (kind === 'transition') body = `<div class="rk-p-fill" data-block="transition" data-use="${pAttr(p.transition)}"${p.from ? ` data-from="${pAttr(p.from)}"` : ''}${p.to ? ` data-to="${pAttr(p.to)}"` : ''}></div>`;
     else if (kind === 'shake') body = `<div class="rk-p-fill" data-block="shake" data-use="${pAttr(p.shake)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
@@ -478,6 +485,25 @@ function padInfo(binds, together = []) {
   const clash = Object.entries(on).filter(([, a]) => a.length > 1);
   const thumb = together.filter(([a, b]) => binds[a] && binds[b] && binds[a] !== binds[b] && PAD_THUMB[binds[a]] && PAD_THUMB[binds[a]] === PAD_THUMB[binds[b]]);
   return { on, clash, thumb };
+}
+// Health bar: a set run of hits and a heal ([seconds, change in %]); the bar, its trail and the flash at t.
+const METER_RUN = [[0.5, -30], [1.3, -20], [2.0, -28], [3.1, 45]];
+function meterAt(v, t) {
+  let hp = 100, flash = 0, trail = 0;
+  const tr = Math.max(0, +v.trail || 0), dr = Math.max(0.01, v.drain == null || v.drain === '' ? 0.3 : +v.drain || 0);
+  for (const [te, d] of METER_RUN) {
+    if (t < te) break;
+    const before = hp, after = Math.max(0, Math.min(100, hp + d));
+    if (d > 0) hp = before + (after - before) * Math.min(1, (t - te) / 0.4);
+    else {
+      hp = after;
+      flash = Math.max(flash, (+v.flash || 0) * Math.max(0, 1 - (t - te) / 0.18));
+      const dt = t - te;
+      if (dt < tr) trail = Math.max(trail, before);
+      else if (dt < tr + dr) trail = Math.max(trail, before - (before - after) * ((dt - tr) / dr));
+    }
+  }
+  return { hp, trail: Math.max(hp, trail), flash, low: hp < (+v.low || 0) };
 }
 // Damage numbers: the numbers on screen at t, hit k landing at k / rate seconds. Each {k, x, y (px from the target),
 // s (scale), a (opacity), crit, n (the damage)}. The same on every play; every fifth hit is critical.
@@ -1140,6 +1166,40 @@ const BLOCKS = {
       for (const [px, py, pw] of L.plats) g.fillRect(mx + px * mk, my + py * mk, pw * mk, 2);
       g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(mx + ox * mk, my + oy * mk, s.vw * mk, s.vh * mk);
       g.fillStyle = '#b8a9ff'; g.fillRect(mx + s.hx * mk - 2, my + s.hy * mk - 5, 4, 5);
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Meter: a health bar taking a run of hits and a heal on the shared clock: the trail of what was lost, the flash, the
+  // low color and pulse, with how long the trail shows after a hit.
+  meter(el, tokens, ctx) {
+    let t = tokens, raf = 0, v = {};
+    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene"><div class="rk-shk-pic"></div><div class="rk-mtr"><div class="rk-mtr-bar"><i class="rk-mtr-trail"></i><i class="rk-mtr-fill"></i><i class="rk-mtr-ticks"></i><i class="rk-mtr-flash"></i></div><b class="rk-mtr-num"></b></div></div><div class="rk-seq-info"></div></div>';
+    const pic = $('.rk-shk-pic', el), bar = $('.rk-mtr-bar', el), fill = $('.rk-mtr-fill', el), trail = $('.rk-mtr-trail', el), ticks = $('.rk-mtr-ticks', el), flash = $('.rk-mtr-flash', el), num = $('.rk-mtr-num', el), info = $('.rk-seq-info', el);
+    const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.meter).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
+    const shows = (x) => (+x.trail || 0) + (+x.drain || 0);
+    const build = () => {
+      v = valsOf(t);
+      const img = el.dataset.image ? fillText(el.dataset.image, t) : '';
+      pic.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : '';
+      pic.classList.toggle('rk-shk-stand', !img);
+      autoLen[ctx.option] = 4;
+      const k = Math.max(0.5, (el.clientWidth || 640) / 640), seg = Math.round(+v.segments || 0), col = (c, d) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : d);
+      Object.assign(bar.style, { width: `${(+v.width || 280) * k}px`, height: `${(+v.height || 12) * k}px`, borderRadius: `${(+v.radius || 0) * k}px`, background: col(v.bg, '#1b1f27'), border: `${(+v.border || 0) * k}px solid #0008` });
+      trail.style.background = col(v['trail-color'], '#f2c94c');
+      ticks.style.background = seg > 1 ? `repeating-linear-gradient(90deg, transparent 0 calc(${100 / seg}% - 2px), #000a calc(${100 / seg}% - 2px) ${100 / seg}%)` : 'none';
+      const s = shows(v), b = ctx.option === ctx.baseline().id ? null : shows(valsOf(ctx.baseline().tokens));
+      info.textContent = `${s > 0 ? `What a hit takes stays in view ${s.toFixed(2)} s` : 'What a hit takes vanishes at once'}${b != null && Math.abs(s - b) > 0.005 ? ` (${b > 0 ? `${b.toFixed(2)} s` : 'at once'} in ${ctx.baseline().label})` : ''} · low below ${Math.round(+v.low || 0)}%${v.pulse === true || v.pulse === 'true' ? ', pulsing' : ''}${+v.flash ? ' · flash' : ''}`;
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const time = ctx.time(), m = meterAt(v, time), col = (c, d) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : d);
+      fill.style.width = `${m.hp.toFixed(2)}%`; trail.style.width = `${m.trail.toFixed(2)}%`;
+      fill.style.background = m.low ? col(v['low-color'], '#e55353') : col(v.color, '#4cc38a');
+      fill.style.opacity = m.low && (v.pulse === true || v.pulse === 'true') ? (0.65 + 0.35 * Math.cos(time * 9)).toFixed(3) : '1';
+      flash.style.opacity = m.flash.toFixed(3);
+      num.textContent = `${Math.round(m.hp)} / 100`;
     };
     build();
     raf = requestAnimationFrame(frame);
@@ -4731,6 +4791,11 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-pad-kind button{font:inherit;font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid #3d4452;background:none;color:#c9ccd6;cursor:pointer}
 .rk-pad-kind button[aria-pressed=true]{background:#3a3f6e;color:#fff;border-color:#8f8cff}
 .rk-pad-bar .rk-seq-info{flex:1;background:none}
+.rk-mtr{position:absolute;left:4%;top:7%;display:flex;align-items:center;gap:8px}
+.rk-mtr-bar{position:relative;overflow:hidden;box-sizing:content-box}
+.rk-mtr-bar>i{position:absolute;left:0;top:0;bottom:0;width:100%}
+.rk-mtr-flash{background:#fff;opacity:0}
+.rk-mtr-num{font:700 12px system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 .rk-pop-layer{position:absolute;left:50%;top:48%;width:0;height:0;pointer-events:none}
 .rk-pop-layer b{position:absolute;left:0;top:0;font-family:system-ui,sans-serif;font-weight:800;white-space:nowrap;will-change:transform,opacity}
 .rk-pop-at{position:absolute;left:50%;top:48%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#ff6b81;box-shadow:0 0 0 4px #ff6b8144}

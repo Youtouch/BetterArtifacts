@@ -191,7 +191,7 @@ Skills, in the Agent Skills format, usable by any agent that reads `SKILL.md` fi
   References: [format](skills/game-review-page/references/format.md), [recipes](skills/game-review-page/references/recipes.md) for UI, VFX, sound, video, images, gameplay.
 - [`skills/game-review-from-engine`](skills/game-review-from-engine/SKILL.md): the same from inside a Unity or Unreal project, from exported values to applying the pick.
 - [`skills/game-review-feedback`](skills/game-review-feedback/SKILL.md): read the feedback, decide, apply, reply.
-  Reference: [Unity mapping](skills/game-review-feedback/references/unity.md).
+  References: [Unity mapping](skills/game-review-feedback/references/unity.md), [comments, several reviewers, trackers](skills/game-review-feedback/references/more.md).
 
 Feedback format: [docs/FEEDBACK.md](docs/FEEDBACK.md). The format itself, versioned, for anyone writing a tool: [spec/](spec/README.md).
 

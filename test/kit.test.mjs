@@ -649,6 +649,8 @@ test('recorded clips: a video per option in sync with the timeline, the dash val
   assert.deepEqual(check(html).errors, []);
   assert.deepEqual(check(html).warns, []);
   assert.deepEqual(filesOf(s, new URL('../examples/dash-clips/', import.meta.url).pathname).sort(), ['clips/a.mp4', 'clips/b.mp4', 'clips/c.mp4', 'clips/today.mp4']);
+  // an image token with a group, label and hint after its default still takes its file along
+  assert.deepEqual(filesOf({ tokens: { shot: 'image =stills/wide.webp @Picture :Shot ?The still' } }, new URL('../examples/post-look/', import.meta.url).pathname), ['stills/wide.webp']);
   const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
   assert.deepEqual(errs, []);
   const video = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-panels video`);

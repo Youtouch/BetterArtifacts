@@ -92,6 +92,15 @@ In an HTML page, per option:
 - Add a template on top to annotate (frame counters, hitbox overlays driven by bool tokens).
 - Clips go next to `index.html`; the build copies them. Keep the whole page under about 30 MB.
 
+## Post-processing look on a capture (no script)
+
+Grade one still with an `html` panel: an image token (`"shot": "image =stills/wide.webp"`), the picture as
+`<img data-src="{shot}" data-style="filter: brightness({brightness}) contrast({contrast}) saturate({saturation})">`,
+a blurred, brighter copy on top with `mix-blend-mode: screen` and `opacity: {glow * 0.6}` for glow, and a
+gradient `<div data-show="fog" data-style="background: linear-gradient(to top, {fogcolor}, transparent)">` for fog.
+Point each token at the engine's post settings (`~environments/level.tres#resource:adjustment_contrast`, a URP
+Volume field, an Unreal post-process volume) and open in `"view": "wipe"`. See `examples/post-look`.
+
 ## Images, concept art, sprites
 
 `media: {type:'image', src:'art/a.png'}` per option, or `<img>` in templates when you want tokens to act on them

@@ -72,7 +72,9 @@ export function filesOf(spec, base) {
   const out = new Set();
   const walk = (v) => {
     if (typeof v === 'string') {
-      const m = v.match(/^(?:image\s+)?=?([\w./-]+\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a))$/i);
+      // a bare path, or an image token's default with its group, label or hint after it ("image =a.png :Shot ?…")
+      const m = v.match(/^(?:image\s+)?=?([\w./-]+\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a))$/i)
+        || v.match(/^(?:image|video)\b.*?(?:^|\s)=([\w./-]+\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a))(?:\s|$)/i);
       if (m && !m[1].startsWith('/') && !m[1].includes('..')) {
         const f = normalize(join(base, m[1]));
         if (existsSync(f) && statSync(f).isFile()) out.add(m[1]);

@@ -674,10 +674,15 @@ const BLOCKS = {
         width: +B('width') || 720, textWidth: Math.max(40, (+B('width') || 720) - 2 * pad - (portrait === 'none' ? 0 : size * 3 + pad)) };
     };
     // the page measures with the real font: the probe has the box's text width and size, and counts its lines
+    // until the panel is on screen (not yet in the page, or a hidden frame) the probe has no height: estimate, and
+    // measure again once it shows
+    let guessed = false, tick = 0;
     const count = (b) => (s) => {
       if (!String(s).trim()) return 0;
       probe.style.width = `${b.textWidth}px`; probe.style.fontSize = `${b.size}px`; probe.textContent = s;
-      return Math.max(1, Math.round(probe.scrollHeight / (b.size * 1.35)));
+      const h = probe.scrollHeight;
+      if (!h) { guessed = true; return dlgCount(s, b.textWidth, b.size); }
+      return Math.max(1, Math.round(h / (b.size * 1.35)));
     };
     // a line longer than the box, split into pages at word breaks (or anywhere in CJK)
     const pagesOf = (s, b, n) => {
@@ -689,6 +694,7 @@ const BLOCKS = {
       return out;
     };
     const build = () => {
+      guessed = false;
       const spec = cfg.data?.dialogues?.[fillText(el.dataset.script || '', t)] ?? cfg.data?.[fillText(el.dataset.script || '', t)];
       if (!spec) { info.textContent = `No dialogue "${fillText(el.dataset.script || '', t)}" in config data`; sc = null; return; }
       const b = boxOf(t);
@@ -732,6 +738,7 @@ const BLOCKS = {
     const frame = () => {
       raf = requestAnimationFrame(frame);
       if (!sc) return;
+      if (guessed && ++tick % 20 === 1) { probe.textContent = 'x'; if (probe.scrollHeight) { key = ''; build(); } }
       const w = scene.clientWidth || 600, k = Math.min(1, (w - 16) / sc.box.width);
       fitEl.style.transform = `scale(${k})`;
       const time = ctx.time(), i = sc.lines.findIndex((l) => time >= l.start && time < l.start + l.dur), l = sc.lines[i];

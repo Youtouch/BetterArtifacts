@@ -27,6 +27,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A `shake` block and an example, `examples/hit-shake`, for reviewing hit feel: a screen shake at a hit on the
   shared clock, on a capture, with strength, roll, speed, how it dies down, hit stop, a white flash and a punch
   zoom as values, a graph of the shake over the loop, and how long it takes to settle against Today.
+- An `icons` panel and an example, `examples/item-icons`, for reviewing icons: one picture at every size it is
+  used, on every background it sits on, with the size the game uses marked.
 - [docs/TRUST.md](docs/TRUST.md): what a review page, the local server and the engine bridges can reach, what
   agents should treat as data, and a Content Security Policy for hosting pages yourself. The browser check opens
   every example over http under that policy, in Chrome, Firefox and WebKit.

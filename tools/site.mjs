@@ -33,6 +33,7 @@ const TRY = {
   'cutscene-timing': ['A timeline', 'A level intro shot in a real open-source platformer: each shot on one timeline, with crossfades and how long each subtitle stays up. Press Play to watch the cut, or drag along the timeline.'],
   'level-layout': ['Tile maps and a route', 'Four cave layouts with the shortest route drawn and the enemies, keys and secrets counted. Press Play to send a walker along the route.'],
   'hit-shake': ['Screen shake and hit stop', 'Four ways the screen reacts to a heavy hit, with the sound on. Drag the timeline to the hit to see the freeze and the flash frame by frame; the graph under each shows how long it takes to settle.'],
+  'item-icons': ['Item icons at every size', 'One potion icon four ways, at every size on every background the game puts it on. The marked column is the size the inventory uses; try Icon size and Slot color in Tweak.'],
   'slime-hop': ['Sprite animation', 'A slime hopping four ways at once. Click a frame on the strip under any of them to stop every hop on that moment, and turn on Onion skin in Tweak to see the frame before.'],
   'npc-dialogue': ['Dialogue and translations', 'A short scene typed into four dialogue boxes. Press EN, FR, DE or JA on any box to switch them all: a language with a red line under it has lines too long for that box, and the strip under each box flags them line by line.'],
   'music-loop': ['Music made in the page', 'A four-bar loop played by the page itself. Press 1 to 4 to hear each mood, then change the key, chords, tempo or layers.'],

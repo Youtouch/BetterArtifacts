@@ -952,6 +952,29 @@ test('shake: a screen shake at a hit on the clock, with hit stop, flash and punc
   assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/Camera\/HitShake\.asset#shake\.amp=10; #shake\.rot=1; #shake\.freq=26; #shake\.decay=0\.3; #shake\.fade=squared; #shake\.hitstop=80; #shake\.flash=0\.35; #shake\.zoom=4$/m);
 });
 
+test('icons: one picture at every size on every background, with the size the game uses marked', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('item-icons'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 60));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const heads = (id) => [...frame(id).querySelectorAll('.rk-ico > b')].map((b) => b.textContent);
+  assert.deepEqual(heads('today'), ['16 px', '24 px', '▸ 32 px', '48 px', '64 px']);
+  assert.deepEqual(heads('b'), ['16 px', '▸ 24 px', '32 px', '48 px', '64 px']);
+  assert.deepEqual([...frame('today').querySelectorAll('.rk-ico > span')].map((x) => x.textContent), ['Menu', 'Slot', 'HUD']);
+  const cells = frame('c').querySelectorAll('.rk-ico-cell');
+  assert.equal(cells.length, 15);
+  assert.equal(cells[6].querySelector('img').getAttribute('src'), 'icons/rim.png');
+  assert.equal(cells[6].querySelector('img').getAttribute('width'), '24');
+  assert.match(cells[6].style.background, /#23262f|rgb\(35, 38, 47\)/, 'the slot row takes the option\'s slot color');
+  assert.match(cells[6].style.boxShadow, /inset/, 'the size used in the game is marked');
+  assert.equal(cells[7].style.boxShadow, 'none');
+  w.ReviewKit.state.pick = 'c';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/UI\/Inventory\.asset#slotColor=#23262f; #iconSize=24$/m);
+});
+
 test('music: the loop plays from its tokens in step with the clock, on the option in focus only', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const html = specToHtml({ ...spec('music-loop'), blind: false }, 'review-kit.js');
   assert.deepEqual(check(html).errors, []);

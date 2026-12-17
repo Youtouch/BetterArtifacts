@@ -212,13 +212,14 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 //   { "motion": "enter", "items": ["Play", "Settings"] }  { "curve": "enter" }  { "sfx": ["hover", "confirm"] }
 //   { "dialogue": "box", "script": "{scene}", "lang": "{lang}", "scene": "camp.webp" }
 //   { "sprite": "slime", "frame": "48x48", "count": 8 }  { "shake": "hit", "image": "{shot}" }
+//   { "icons": "{icon}", "sizes": [16, 32, 64], "on": ["Light=#f4f1ea", "Slot={slot}"], "at": "icon-px", "pixel": false }
 //   { "table": "weapons" }  { "sequence": "intro" }  { "map": "{layout}", "speed": 6 }  { "music": "score" }  { "model": "chest" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
 // Any panel can add "title", "part" (its name in feedback), "span" (columns), "rows", "bg", "color", "size", "show" (an expression).
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
   // a shake panel takes "image" for the picture it shakes, so it is looked for first
-  const kinds = ['shake', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
+  const kinds = ['shake', 'icons', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -242,6 +243,17 @@ function panelsHtml(c) {
     else if (kind === 'dialogue') body = `<div class="rk-p-fill" data-block="dialogue" data-use="${pAttr(p.dialogue)}" data-script="${pAttr(p.script || p.dialogue)}"${p.lang ? ` data-lang="${pAttr(p.lang)}"` : ''}${p.scene ? ` data-scene="${pAttr(p.scene)}"` : ''}></div>`;
     else if (kind === 'sprite') body = `<div class="rk-p-fill" data-block="sprite" data-use="${pAttr(p.sprite)}" data-frame="${pAttr(p.frame || '32x32')}"${p.count != null ? ` data-count="${pAttr(p.count)}"` : ''}></div>`;
     else if (kind === 'shake') body = `<div class="rk-p-fill" data-block="shake" data-use="${pAttr(p.shake)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
+    else if (kind === 'icons') {
+      // one picture at every size it is used, on every background it sits on ("Name=color" or a color, tokens allowed);
+      // "at" names the size used in the game (a token or expression), whose column is marked
+      const sizes = (Array.isArray(p.sizes) ? p.sizes : String(p.sizes ?? '16 24 32 48 64').split(/[\s,]+/)).map((x) => Math.max(4, Math.min(256, Math.round(+x) || 32))), on = pList(p.on || ['#f4f1ea', '#11141a']);
+      const head = (z) => (p.at ? `<b data-text="{(${pAttr(p.at)}) == ${z} ? '▸ ${z} px' : '${z} px'}">${z} px</b>` : `<b>${z} px</b>`);
+      const ring = (z) => (p.at ? `;box-shadow:{(${pAttr(p.at)}) == ${z} ? 'inset 0 0 0 2px #e8b64c' : 'none'}` : '');
+      body = `<div class="rk-ico"${p.pixel ? ' data-pixel' : ''} style="grid-template-columns:auto repeat(${sizes.length},auto)"><i></i>${sizes.map(head).join('')}${on.map((b) => {
+        const i = String(b).indexOf('='), name = i > 0 ? String(b).slice(0, i) : '', col = i > 0 ? String(b).slice(i + 1) : String(b);
+        return `<span${name ? '' : ` data-text="${pAttr(col)}"`}>${pAttr(name || col)}</span>${sizes.map((z) => `<div class="rk-ico-cell" data-style="background:${pAttr(col)}${ring(z)}"><img data-src="${pAttr(p.icons)}" alt="" width="${z}" height="${z}"></div>`).join('')}`;
+      }).join('')}</div>`;
+    }
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
     else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(c.tokens?.[k]?.label || hum(k))}</b></div>`).join('')}</div>`;
     else body = String(p.html || '');
@@ -4395,6 +4407,11 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-shk-graph{position:relative;height:40px;background:#0b0d12}
 .rk-shk-graph svg{position:absolute;inset:0;width:100%;height:100%}
 .rk-shk-graph path{fill:none;stroke:#8ab4ff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.rk-ico{display:grid;gap:6px 10px;align-items:center;justify-items:center;font-size:12px}
+.rk-ico>b{font-weight:600;opacity:.75}
+.rk-ico>span{justify-self:end;opacity:.75;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-ico-cell{display:grid;place-items:center;padding:8px;border-radius:8px}
+.rk-ico[data-pixel] img{image-rendering:pixelated}
 .rk-seq-info,.rk-map-info{padding:4px 10px;font-size:12px;opacity:.8;background:#0b0d12}
 .rk-map{position:absolute;inset:0;display:flex;flex-direction:column}
 .rk-map canvas{flex:1;min-height:0;width:100%}

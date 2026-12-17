@@ -113,7 +113,7 @@
     {
       "id": "a",
       "label": "Roomy",
-      "summary": "A wider box with three lines: fits English and Japanese, still cuts the long line in French and German.",
+      "summary": "A wider box with three lines: the long line fits in every language, but the box covers more of the scene.",
       "tokens": {
         "box-width": 900,
         "box-lines": 3

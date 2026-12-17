@@ -26,24 +26,24 @@ Full reference: `skills/game-review-page/references/format.md`.
 
 **Top:** `review` (id, same every round; names the feedback), `round`, `title`, `question` (what the developer
 answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds, or `"auto"`; turns on the timeline),
-`columns` (panel grid), `stage` (game pixels; scaled to fit), `theme` (the page in the game's look:
+`columns` (panel grid), `stage` (game pixels), `theme` (the page in the game's look:
 `{"accent": "#e8b64c", "mode": "dark", "stage": "#000"}`), `blind` (`true`: names and order hidden until the pick). `sweep` (`"height 10 14 18"`: an option per value, only that token changed).
 
 **Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?tooltip`
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.
 - `start=Left|center` names a choice. Give every token a `?tooltip`.
 - `~path` comes back with the pick: Unity `Assets/X.asset#field.sub`, Unreal `/Game/Dir/Asset.Field.Sub`.
-- A block name expands to a whole set (`fire-rate`…): `particles` `motion` `sfx` `music` `dialogue` `sprite`.
+- A block name expands to a whole set (`fire-rate`…): `particles` `motion` `sfx` `music` `dialogue` `sprite` `shake`.
 
 **Options:** Today first, then `a` `b` `c`. Each inherits Today's values (or `"extends": "a"`); write only what
 differs. `summary` is one line: the idea and why.
 
 **Panels** (all take `title` `part` `span` `rows` `bg` `show`):
-`image`/`video` `"{shot}"` (+ `rate` for a video) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
-`music` `"theme"` · `table` `"name"` · `sequence` `"name"` · `dialogue` `"box"` + `script` · `sprite` `"slime"` + `frame` · `map` `"{layout}"` + `speed` `near` ·
+`image`/`video` `"{shot}"` (+ `rate`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
+`music` `"theme"` · `table` `"name"` · `sequence` `"name"` · `dialogue` `"box"` + `script` · `sprite` `"slime"` + `frame` · `shake` `"hit"` + `image` · `map` `"{layout}"` + `speed` `near` ·
 `swatches` `["accent"]` · `text` `"{expr}"` · `html`.
 `table` `sequence` `map` `dialogue` read `"data": {"name": {...}}`: see `examples/`.
-`{expr}`: token names, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed`.
+`{expr}`: tokens, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed`.
 
 **Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` keeps round 1,
 folds the developer's tweaks in, writes a reply skeleton and lists the notes and marks left.
@@ -52,7 +52,7 @@ Close each note in `reply.r1.json`: `done:`, `won't do:` or a question.
 
 ## Feedback, as you get it back
 
-Read `digest`; open `options`, `marks` and `apply` only when it isn't enough.
+Read `digest`; open `options`, `marks` and `apply` only if needed.
 
 ```
 REVIEW inventory r1: Inventory screen

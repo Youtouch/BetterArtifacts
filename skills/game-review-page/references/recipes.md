@@ -15,6 +15,7 @@ value gets a slider for free:
 | Captures from the engine | `image` token + `{ "image": "{shot}" }` panel | `unity-inventory` |
 | Cutscene, combo or tutorial timing, subtitle reading speed | `sequence` block, `"loop": "auto"` | `cutscene-timing` |
 | Dialogue, text box size, text speed, translations | `dialogue` block (language buttons on every box) | `npc-dialogue` |
+| Hit feel: screen shake, hit stop, flash, punch zoom | `shake` block on a capture, with an `sfx` at the same time | `hit-shake` |
 | Sprite animation, frame rate, held frames | `sprite` block and an `image` token for the sheet | `slime-hop` |
 | Level layout, routes, enemy placement | `map` block with a `layout` choice token | `level-layout` |
 | Music mood, tempo, key, layers | `music` block | `music-loop` |

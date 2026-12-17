@@ -61,7 +61,7 @@ export function check(html) {
   const blockUses = [...html.matchAll(/data-use=["']([^"']+)["']/g)].map((x) => x[1]);
   for (const k of Object.keys(tokens)) if (blockUses.some((u) => k.startsWith(u + '-'))) usedVars.add(k);
   // the attribute ends at its own quote, so data-show="steps == 'two-step'" keeps its quoted text
-  const exprs = [...html.matchAll(/data-(text|show|style|src|map|script|lang|scene)=(["'])(.*?)\2/g)].filter((x) => !['src', 'map', 'script', 'lang', 'scene'].includes(x[1]) || x[3].includes('{')).map((x) => x[3]);
+  const exprs = [...html.matchAll(/data-(text|show|style|src|map|script|lang|scene|image)=(["'])(.*?)\2/g)].filter((x) => !['src', 'map', 'script', 'lang', 'scene', 'image'].includes(x[1]) || x[3].includes('{')).map((x) => x[3]);
   const tableExprs = Object.values(cfg.data || {}).flatMap((d) => [...(d.columns || []).map((c) => c.expr).filter(Boolean),
     ...(d.rows || []).flatMap((r) => Object.values(r).filter((v) => typeof v === 'string' && v.startsWith('='))),
     ...(d.beats || []).flatMap((b) => [typeof b.dur === 'string' ? b.dur : '', ...['label', 'say', 'bg', 'image'].flatMap((f) => [...String(b[f] ?? '').matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]))]).filter(Boolean),
@@ -217,7 +217,7 @@ export function check(html) {
     else if (!use) errors.push(`data-block="${name}" needs data-use naming its tokens, like data-use="spark" with "spark": "${name === 'curve' ? 'motion' : name}" in tokens`);
     else if (!uses[use]) errors.push(`data-use="${use}": add "${use}": "${name === 'curve' ? 'motion' : name}" to tokens`);
     else if (name === 'curve' ? uses[use] !== 'motion' : uses[use] !== name) errors.push(`data-use="${use}" is a ${uses[use]} set, not ${name === 'curve' ? 'motion' : name}`);
-    if (['particles', 'motion', 'curve', 'music', 'model', 'sprite'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);
+    if (['particles', 'motion', 'curve', 'music', 'model', 'sprite', 'shake'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);
   }
   for (const e of exprs) for (const part of e.includes('{') ? [...e.matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]) : [e]) {
     const v = evalExpr(part, env);

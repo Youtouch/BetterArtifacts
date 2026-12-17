@@ -130,6 +130,13 @@ const BLOCK_TOKENS = {
     scale: '1..12/1 =4 :Size ?Screen pixels for each sprite pixel', onion: '0..1/0.05 =0 :Onion skin ?Shows the frame before, faded, to judge the spacing',
     pixel: 'bool =true :Sharp pixels ?Off smooths the pixels when scaled', flip: 'bool =false :Face left', ground: 'bool =true :Ground line', bg: 'color =#20242c :Background',
   },
+  shake: {
+    amp: 'px 0..60 =12 :Strength ?How far the screen moves at the hit', rot: 'deg 0..10/0.1 =1 :Roll ?How far the screen turns at the hit',
+    freq: 'hz 2..60 =22 :Speed ?How fast it shakes', decay: 's 0.05..2/0.01 =0.35 :Length ?How long the shake takes to settle',
+    fade: 'linear|squared=Fades_fast|smooth=Holds_then_fades =squared ?How the shake dies down',
+    hitstop: 'ms 0..300/5 =0 :Hit stop ?The picture freezes this long at the hit, before the shake', flash: '0..1/0.05 =0 ?A white flash at the hit',
+    zoom: '% 0..20/0.5 =0 :Punch zoom ?Zooms in at the hit and eases back as it settles', at: 's 0..10/0.05 =0.5 :Hit at ?Seconds into the loop',
+  },
   music: {
     tempo: 'bpm 50..200 =100 :Tempo ?Beats per minute', key: 'C|C#|D|D#|E|F|F#|G|G#|A|A#|B =A ?The note the music is built on', scale: 'minor|major|dorian|phrygian|lydian|pentatonic =minor ?The set of notes the melody uses, which sets the mood',
     chords: 'i-VI-III-VII|i-iv-v-i|i-iv-VI-v|i-i-iv-iv|I-V-vi-IV|I-IV-V-IV|I-vi-IV-V =i-VI-III-VII ?The four chords of the loop, one per bar', seed: '1..64 =7 :Melody ?Picks a different tune with the same settings',
@@ -204,12 +211,14 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 //   { "image": "{shot}" }  { "video": "{clip}", "rate": "speed" }  { "particles": ["smoke", "flame"], "origin": "0.5,0.9" }
 //   { "motion": "enter", "items": ["Play", "Settings"] }  { "curve": "enter" }  { "sfx": ["hover", "confirm"] }
 //   { "dialogue": "box", "script": "{scene}", "lang": "{lang}", "scene": "camp.webp" }
+//   { "sprite": "slime", "frame": "48x48", "count": 8 }  { "shake": "hit", "image": "{shot}" }
 //   { "table": "weapons" }  { "sequence": "intro" }  { "map": "{layout}", "speed": 6 }  { "music": "score" }  { "model": "chest" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
 // Any panel can add "title", "part" (its name in feedback), "span" (columns), "rows", "bg", "color", "size", "show" (an expression).
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
-  const kinds = ['image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
+  // a shake panel takes "image" for the picture it shakes, so it is looked for first
+  const kinds = ['shake', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -232,6 +241,7 @@ function panelsHtml(c) {
     else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
     else if (kind === 'dialogue') body = `<div class="rk-p-fill" data-block="dialogue" data-use="${pAttr(p.dialogue)}" data-script="${pAttr(p.script || p.dialogue)}"${p.lang ? ` data-lang="${pAttr(p.lang)}"` : ''}${p.scene ? ` data-scene="${pAttr(p.scene)}"` : ''}></div>`;
     else if (kind === 'sprite') body = `<div class="rk-p-fill" data-block="sprite" data-use="${pAttr(p.sprite)}" data-frame="${pAttr(p.frame || '32x32')}"${p.count != null ? ` data-count="${pAttr(p.count)}"` : ''}></div>`;
+    else if (kind === 'shake') body = `<div class="rk-p-fill" data-block="shake" data-use="${pAttr(p.shake)}"${p.image ? ` data-image="${pAttr(p.image)}"` : ''}></div>`;
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
     else if (kind === 'swatches') body = `<div class="rk-p-row">${pList(p.swatches).map((k) => `<div class="rk-p-sw" data-part="${pAttr(k)}"><i style="background:var(--${pAttr(k)})"></i><b>${pAttr(c.tokens?.[k]?.label || hum(k))}</b></div>`).join('')}</div>`;
     else body = String(p.html || '');
@@ -333,6 +343,19 @@ function dlgScript(spec, env, box, count) {
     return line;
   });
   return { lines, total: at, lang, langs, read, fit };
+}
+// Screen shake: where the picture is t seconds into the loop, from a shake set's values. Smooth and the same on
+// every play, so options line up on the shared clock. Returns {x, y, rot (deg), zoom (scale), flash (0..1),
+// frozen (in hit stop), settle (s after the hit), e (strength left, 0..1)}.
+function shakeAt(v, t) {
+  const at = +v.at || 0, hs = (+v.hitstop || 0) / 1000, dec = Math.max(0.01, +v.decay || 0.35), dt = t - at;
+  const out = { x: 0, y: 0, rot: 0, zoom: 1, flash: 0, frozen: false, settle: hs + dec, e: 0 };
+  if (dt < 0) return out;
+  out.flash = (+v.flash || 0) * Math.max(0, 1 - dt / 0.15);
+  if (dt < hs) { out.frozen = true; out.zoom = 1 + (+v.zoom || 0) / 100; return out; }
+  const k = Math.max(0, 1 - (dt - hs) / dec), e = v.fade === 'linear' ? k : v.fade === 'smooth' ? k * k * (3 - 2 * k) : k * k;
+  const u = (dt - hs) * (+v.freq || 20), n = (s) => 0.62 * Math.sin(6.2832 * u + s) + 0.38 * Math.sin(6.2832 * u * 2.31 + s * 2.7);
+  return { ...out, e, x: (+v.amp || 0) * e * n(0.3), y: (+v.amp || 0) * e * n(1.9), rot: (+v.rot || 0) * e * n(4.1), zoom: 1 + ((+v.zoom || 0) / 100) * k };
 }
 // Maps (level layout): rows of characters and a legend. The route is the shortest walk from S to E.
 //   "data": { "maps": { "loop": ["#######", "#S..e.#", "#..#..#", "#....E#", "#######"] }, "legend": { "e": { "label": "Enemy", "color": "#e55" } } }
@@ -836,6 +859,48 @@ const BLOCKS = {
         if (on > 0 && prev !== f) { g.globalAlpha = on * 0.6; draw(prev, x, y, dw, dh, T('flip')); g.globalAlpha = 1; }
         draw(f, x, y, dw, dh, T('flip'));
       }
+    };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+  },
+  // Shake: a screen shake at a hit on the shared clock, on a picture (or a stand-in scene): strength, roll, speed,
+  // how it dies down, hit stop, flash and punch zoom, with a graph of the shake over the loop and how long it takes
+  // to settle against the baseline.
+  shake(el, tokens, ctx) {
+    let t = tokens, raf = 0, v = {}, graphL = 0;
+    el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene"><div class="rk-shk-pic"></div><i class="rk-shk-ring"></i><i class="rk-shk-flash"></i></div><div class="rk-shk-graph"><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path></path></svg><i class="rk-seq-head"></i></div><div class="rk-seq-info"></div></div>';
+    const pic = $('.rk-shk-pic', el), ring = $('.rk-shk-ring', el), flash = $('.rk-shk-flash', el), path = $('.rk-shk-graph path', el), head = $('.rk-shk-graph .rk-seq-head', el), info = $('.rk-seq-info', el);
+    const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.shake).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
+    const len = (x) => (+x.at || 0) + (+x.hitstop || 0) / 1000 + (+x.decay || 0.35) + 0.6;
+    const build = () => {
+      v = valsOf(t);
+      const img = el.dataset.image ? fillText(el.dataset.image, t) : '';
+      pic.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : '';
+      pic.classList.toggle('rk-shk-stand', !img);
+      autoLen[ctx.option] = len(v);
+      // the graph: how far the picture is from rest over the loop, the hit stop shaded
+      const L = graphL = Math.max(0.1, loopLen() || len(v)), pts = [];
+      let peak = 0;
+      for (let i = 0; i <= 200; i++) { const s = shakeAt(v, (i / 200) * L), m = Math.hypot(s.x, s.y); peak = Math.max(peak, m); pts.push([i * 2, m]); }
+      const top = Math.max(peak, 1);
+      path.setAttribute('d', 'M' + pts.map(([x, m]) => `${x},${(38 - (m / top) * 34).toFixed(1)}`).join('L'));
+      const b = ctx.option === ctx.baseline().id ? null : valsOf(ctx.baseline().tokens), settle = (+v.hitstop || 0) / 1000 + (+v.decay || 0.35);
+      const d = b ? settle - ((+b.hitstop || 0) / 1000 + (+b.decay || 0.35)) : 0;
+      info.textContent = `Settles ${settle.toFixed(2)} s after the hit${b && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''} · up to ${Math.round(peak)} px${+v.rot ? ` and ${(+v.rot).toFixed(1)}°` : ''}${+v.hitstop ? ` · freezes ${Math.round(+v.hitstop)} ms` : ''}${+v.flash ? ' · flash' : ''}${+v.zoom ? ` · ${+v.zoom}% zoom` : ''}`;
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const time = ctx.time(), s = shakeAt(v, time), w = pic.parentElement.clientWidth || 400, k = w / 640;
+      pic.style.transform = `translate(${(s.x * k).toFixed(2)}px,${(s.y * k).toFixed(2)}px) rotate(${s.rot.toFixed(3)}deg) scale(${(s.zoom * 1.08).toFixed(4)})`;
+      flash.style.opacity = s.flash.toFixed(3);
+      // the hit: a ring that grows from the hit, held still during the hit stop
+      const dt = time - (+v.at || 0) - (s.frozen ? Infinity : (+v.hitstop || 0) / 1000), r = s.frozen ? 0.05 : dt >= 0 && dt < 0.3 ? dt / 0.3 : -1;
+      ring.style.opacity = r < 0 ? '0' : String(1 - r);
+      ring.style.transform = `translate(-50%,-50%) scale(${0.2 + Math.max(0, r) * 1.6})`;
+      const L = Math.max(0.1, loopLen() || len(v));
+      if (Math.abs(L - graphL) > 0.001) build();
+      head.style.left = `${Math.min(100, ((time % L) / L) * 100)}%`;
     };
     build();
     raf = requestAnimationFrame(frame);
@@ -4321,6 +4386,15 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-spr-cell small{opacity:.7}
 .rk-spr-cell.rk-on{background:#ffffff38;box-shadow:inset 0 0 0 1px #fff8}
 .rk-spr-bad{background:#e0505055}
+.rk-shk{display:flex;flex-direction:column;height:100%;min-height:160px}
+.rk-shk-scene{position:relative;flex:1;min-height:0;overflow:hidden;background:#11141a}
+.rk-shk-pic{position:absolute;inset:0;background:center/cover no-repeat;will-change:transform}
+.rk-shk-stand{background:repeating-linear-gradient(0deg,#ffffff10 0 1px,transparent 1px 40px),repeating-linear-gradient(90deg,#ffffff10 0 1px,transparent 1px 40px),radial-gradient(circle at 50% 60%,#3b4252,#161a22 70%)}
+.rk-shk-ring{position:absolute;left:50%;top:55%;width:40%;aspect-ratio:1;border:3px solid #fff;border-radius:50%;opacity:0;pointer-events:none}
+.rk-shk-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.rk-shk-graph{position:relative;height:40px;background:#0b0d12}
+.rk-shk-graph svg{position:absolute;inset:0;width:100%;height:100%}
+.rk-shk-graph path{fill:none;stroke:#8ab4ff;stroke-width:1.5;vector-effect:non-scaling-stroke}
 .rk-seq-info,.rk-map-info{padding:4px 10px;font-size:12px;opacity:.8;background:#0b0d12}
 .rk-map{position:absolute;inset:0;display:flex;flex-direction:column}
 .rk-map canvas{flex:1;min-height:0;width:100%}

@@ -920,6 +920,38 @@ test('sprite: a sprite sheet played frame by frame on the clock, with held frame
   assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/Enemies\/Slime\/Hop\.anim#clip\.order=0 0 1 1 1 2 3 4 5 6 6 7$/m);
 });
 
+test('shake: a screen shake at a hit on the clock, with hit stop, flash and punch zoom, and how long it takes to settle', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const html = specToHtml(spec('hit-shake'), 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(check(html).warns, []);
+  const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
+  assert.deepEqual(errs, []);
+  await new Promise((r) => setTimeout(r, 100));
+  const frame = (id) => d.querySelector(`.rk-frame[data-opt="${id}"]`);
+  const info = (id) => frame(id).querySelector('.rk-seq-info').textContent;
+  assert.match(info('today'), /^Settles 0\.20 s after the hit · up to \d+ px$/);
+  assert.match(info('a'), /^Settles 0\.45 s after the hit \(\+0\.25 s against Today\) · up to \d+ px and 1\.5°$/);
+  assert.match(info('c'), /^Settles 0\.38 s after the hit \(\+0\.18 s against Today\) · up to \d+ px and 1\.0° · freezes 80 ms · flash · 4% zoom$/);
+  assert.equal(frame('b').querySelector('p.rk-p-text').textContent, '10 px, settles in 0.38 s, freezes 80 ms');
+  assert.ok(frame('a').querySelector('.rk-shk-graph path').getAttribute('d').length > 200, 'the graph is drawn');
+  // on the clock: still before the hit, frozen with the flash in the hit stop, shaking after it, at rest once settled
+  const pic = () => frame('c').querySelector('.rk-shk-pic').style.transform, flash = () => +frame('c').querySelector('.rk-shk-flash').style.opacity;
+  d.querySelector('[data-act="play"]').click();
+  assert.equal(w.ReviewKit.playing(), false);
+  const at = async (t) => { d.querySelector('.rk-scrub input').value = t; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 60)); };
+  await at(0.3);
+  assert.match(pic(), /^translate\(0\.00px,0\.00px\) rotate\(0\.000deg\)/);
+  await at(0.54);
+  assert.match(pic(), /^translate\(0\.00px,0\.00px\)/, 'frozen in the hit stop');
+  assert.ok(flash() > 0.5 * 0.35, 'the flash is on');
+  await at(0.62);
+  assert.doesNotMatch(pic(), /^translate\(0\.00px,0\.00px\)/, 'shaking after the hit stop');
+  await at(1.2);
+  assert.match(pic(), /^translate\(0\.00px,0\.00px\) rotate\(0\.000deg\) scale\(1\.0800\)/, 'settled');
+  w.ReviewKit.state.pick = 'c';
+  assert.match(w.ReviewKit.feedback().digest, /^APPLY c: Assets\/Camera\/HitShake\.asset#shake\.amp=10; #shake\.rot=1; #shake\.freq=26; #shake\.decay=0\.3; #shake\.fade=squared; #shake\.hitstop=80; #shake\.flash=0\.35; #shake\.zoom=4$/m);
+});
+
 test('music: the loop plays from its tokens in step with the clock, on the option in focus only', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const html = specToHtml({ ...spec('music-loop'), blind: false }, 'review-kit.js');
   assert.deepEqual(check(html).errors, []);

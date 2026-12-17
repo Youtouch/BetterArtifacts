@@ -993,7 +993,7 @@ const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'tweak',
   showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
-  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'peek', fold: false, speed: 1, verdicts: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
+  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'fit', fold: false, speed: 1, verdicts: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
 };
 const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
@@ -1557,6 +1557,7 @@ function renderStages() {
   const media = captureMedia();
   destroyMounts();
   els.stages.className = `rk-stages rk-v-${S.view}`;
+  if (S.sheet === 'fit' && els.root.dataset.sheet) requestAnimationFrame(() => sheetApply()); // a stacked view takes the room back
   els.stages.dataset.check = S.check || '';
   els.stages.style.setProperty('--rk-squint', `${Math.max(2, W / 240)}px`);
   els.stages.style.setProperty('--n', S.opts.length);
@@ -2590,13 +2591,26 @@ function foldApply() {
 const SHEET_PEEK = 54;
 function sheetHeights() {
   const vh = window.visualViewport?.height || innerHeight;
-  return { peek: SHEET_PEEK, half: Math.round(vh * 0.46), full: Math.max(200, Math.round(vh - 150)) };
+  return { peek: SHEET_PEEK, half: Math.round(vh * 0.46), full: Math.max(200, Math.round(vh - 150)), fit: fitSheet(vh) ?? SHEET_PEEK };
+}
+/* The sheet a phone opens with: as tall as it can be while one picture still shows whole above it, so the
+   controls are in view from the start and a wide picture leaves no empty band. Peek when that leaves the sheet
+   too little room, or the view stacks several pictures. */
+function fitSheet(vh) {
+  if (!['single', 'wipe', 'overlay'].includes(S.view) || !els.stages) return null;
+  const w = els.stages.clientWidth;
+  if (!w || !W || !H) return null;
+  const top = $('.rk-top', els.root)?.offsetHeight || 0;
+  const tr = $('.rk-transport', els.root), trh = tr && !tr.hidden ? tr.offsetHeight : 0;
+  const bar = $('.rk-tools', els.root)?.offsetHeight || 56;
+  const h = Math.round(vh - top - trh - bar - ((w - 12) * H / W + 44));
+  return h < 170 ? null : Math.min(h, Math.round(vh * 0.55));
 }
 function sheetApply(px) {
   if (!narrow()) { els.root.style.removeProperty('--rk-sheet'); delete els.root.dataset.sheet; return; }
-  const h = px ?? sheetHeights()[S.sheet];
+  const all = sheetHeights(), h = px ?? all[S.sheet];
   els.root.style.setProperty('--rk-sheet', h + 'px');
-  els.root.dataset.sheet = px != null ? 'drag' : S.sheet;
+  els.root.dataset.sheet = px != null ? 'drag' : S.sheet === 'fit' && h <= SHEET_PEEK ? 'peek' : S.sheet;
 }
 function setSheet(state) { S.sheet = state; sheetApply(); }
 function bindSheet() {
@@ -2630,6 +2644,7 @@ function bindSheet() {
   grip.addEventListener('pointercancel', end);
   window.visualViewport?.addEventListener('resize', () => { if (els.root.dataset.sheet !== 'drag') sheetApply(); });
   sheetApply();
+  requestAnimationFrame(() => sheetApply()); // the first fit needs the top bar and the stage laid out
 }
 
 // Lift the label box above the on-screen keyboard on phones.
@@ -2690,7 +2705,7 @@ function coach() {
   }
   if (tryLS(() => localStorage.getItem('rk:coach:1'))) return news();
   const touch = coarse();
-  els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, open Tweak to try values, pick a color and a tool to point at things, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with the tools on the left, then Send.'}</p>
+  els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, try values in Tweak, pick a color and a tool to point at things, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with the tools on the left, then Send.'}</p>
     <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></div>`;
   els.coach.hidden = false;
 }
@@ -3052,7 +3067,7 @@ function onClick(e) {
   if (d.act === 'fold') return setFold(!S.fold);
   if (d.panel) {
     if (S.fold && !narrow()) setFold(false);
-    if (narrow()) { if (S.sheet === 'peek') setSheet('half'); else if (S.panel === d.panel) setSheet('peek'); }
+    if (narrow()) { if (els.root.dataset.sheet === 'peek') setSheet('half'); else if (S.panel === d.panel) setSheet('peek'); }
     S.panel = d.panel; renderPanel(); redrawAll(); return;
   }
   if (d.reset) { pushUndo(); o.tokens[d.reset] = o.base[d.reset]; updateTokensLive(o); renderPanel(); changed(); return; }
@@ -3088,7 +3103,7 @@ function onClick(e) {
   if (act === 'help') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return toggleHelp(); }
   if (act === 'coach-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); news(); return; }
   if (act === 'news-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(els.coach.dataset.news, '1')); return; }
-  if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(S.sheet === 'peek' ? 'half' : 'peek'); }
+  if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(els.root.dataset.sheet === 'peek' ? 'half' : 'peek'); }
   if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
   if (act === 'onion') return setOnion(!S.onion);
   if (act === 'check') { if (els.menu.hidden) openChecks(b); else els.menu.hidden = true; return; }
@@ -4362,6 +4377,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-toast{bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 10px)}
   .rk-banner{top:auto;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}
   .rk-coach{left:8px;right:8px;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 8px);max-width:none}
+  .rk:is([data-sheet=fit],[data-sheet=half],[data-sheet=full]) .rk-coach{bottom:calc(var(--rk-bar) + 8px)} /* over the open panel, not the picture */
   .rk-wtag{font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){.rk-toast{transition:none}}

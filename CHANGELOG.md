@@ -7,6 +7,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Changed
+- On a phone, the panel opens as tall as it can while one picture still shows whole above it, so Tweak's
+  controls are in view from the start and a wide picture leaves no empty band. It opens as a strip, as before,
+  when the screen is too short or the view stacks several pictures.
+
 ### Added
 - Every example and the gallery are opened in real Chrome, Firefox and WebKit (the engine of Safari) on GitHub, at desktop and phone size, on
   each pull request (`test/browser/check.mjs`): page errors, the kit's layout audit, controls covered by other

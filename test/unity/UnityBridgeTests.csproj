@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Compiles the Unity bridge with a stand-in for Unity's API and runs its tests: dotnet run --project test/unity -->
+  <!-- Compiles the Unity bridge with a stand-in for the Unity API and runs its tests (dotnet run, project test/unity) -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>

@@ -7,13 +7,13 @@
   "view": "grid",
   "columns": 2,
   "tokens": {
-    "jump": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =A @Controls :Jump ~Assets/Input/Player.inputactions#jump",
-    "attack": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =X @Controls :Attack ~Assets/Input/Player.inputactions#attack",
-    "dash": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =B @Controls :Dash ~Assets/Input/Player.inputactions#dash",
-    "interact": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =X @Controls :Talk ~Assets/Input/Player.inputactions#interact",
-    "heal": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =Y @Controls :Heal ~Assets/Input/Player.inputactions#heal",
-    "map": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =Select @Controls :Map ~Assets/Input/Player.inputactions#map",
-    "lock": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =RS @Controls :Lock_on ~Assets/Input/Player.inputactions#lock"
+    "jump": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =A @Controls :Jump ?Button that jumps ~Assets/Input/Player.inputactions#jump",
+    "attack": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =X @Controls :Attack ?Button for a normal attack ~Assets/Input/Player.inputactions#attack",
+    "dash": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =B @Controls :Dash ?Button that dashes ~Assets/Input/Player.inputactions#dash",
+    "interact": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =X @Controls :Talk ?Button to talk to people and use things ~Assets/Input/Player.inputactions#interact",
+    "heal": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =Y @Controls :Heal ?Button that drinks a potion ~Assets/Input/Player.inputactions#heal",
+    "map": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =Select @Controls :Map ?Button that opens the map ~Assets/Input/Player.inputactions#map",
+    "lock": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =RS @Controls :Lock_on ?Button that locks on to the nearest enemy ~Assets/Input/Player.inputactions#lock"
   },
   "panels": [
     {

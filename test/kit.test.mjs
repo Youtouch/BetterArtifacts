@@ -2217,3 +2217,32 @@ test('every value side by side: a table of values by option; a tap takes one int
   assert.equal(box.hidden, false, 'T opens it');
   assert.deepEqual(errs, []);
 });
+
+test('a section of the timeline loops on its own; key moments are buttons, and Shift + , . jump between them', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(specToHtml(spec('cutscene-timing'), 'review-kit.js'));
+  await new Promise((r) => setTimeout(r, 120));
+  const st = w.ReviewKit.state, time = () => parseFloat(d.querySelector('.rk-time').textContent);
+  const ms = [...d.querySelectorAll('.rk-moments [data-moment]')].map((x) => +x.dataset.moment);
+  assert.ok(ms.length >= 2, 'the shots show as key moments');
+  d.querySelector('[data-act="play"]').click();
+  assert.equal(st.playing, false);
+  d.querySelectorAll('.rk-moments [data-moment]')[1].click();
+  assert.ok(Math.abs(time() - ms[1]) < 0.02, 'a moment\'s name takes you there');
+  key(w, '>');
+  assert.ok(Math.abs(time() - ms[2]) < 0.02, '> goes to the next moment');
+  key(w, ',', { shiftKey: true });
+  assert.ok(Math.abs(time() - ms[1]) < 0.02, 'Shift + , goes back one');
+  d.querySelector('[data-act="sect"]').click();
+  assert.deepEqual([st.sect.a, st.sect.b], [ms[1], ms[2]], 'the button loops the stretch between the moments around now');
+  assert.equal(d.querySelector('.rk-sect').hidden, false, 'the section shows on the bar');
+  key(w, ']');
+  assert.ok(st.sect.b > st.sect.a, '] keeps the section the right way round');
+  st.sect = { a: 1, b: 1.25 };
+  d.querySelector('[data-act="play"]').click();
+  for (let i = 0; i < 6; i++) { await new Promise((r) => setTimeout(r, 90)); const t = time(); assert.ok(t >= 0.99 && t <= 1.26, `playing stays in the section (${t})`); }
+  assert.match(w.ReviewKit.digest(), /LOOPED 1-1\.25s/, 'the agent hears which stretch they were watching');
+  key(w, '\\');
+  assert.equal(st.sect, null, '\\ loops everything again');
+  assert.equal(d.querySelector('.rk-sect').hidden, true);
+  assert.deepEqual(errs, []);
+});

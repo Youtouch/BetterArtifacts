@@ -8,6 +8,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Loop a section: a button on the play bar loops the stretch between the key moments around now, [ and ] put
+  an end at the current time, and both ends drag on the bar. The digest says which stretch they were looping
+  (`LOOPED 3.5-6.5s`). Key moments' names are buttons that go there, and Shift + , and . jump between them.
 - Every value side by side: a button in Tweak, or T, opens a table with a row for each value and a column for
   each option, the one in focus outlined. Values that differ from Today are tinted, rows where every option
   agrees fold away until Show all, and a tap takes one value into the option in focus (into a version of your

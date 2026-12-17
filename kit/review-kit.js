@@ -58,6 +58,12 @@ const moments = () => (S.opts && opt(S.cur)?.moments) || (Array.isArray(cfg.mome
 function loopTime() {
   const t = clockNow(), L = loopLen();
   if (!L) return t;
+  // a section (S.sect, set with [ and ]) loops just that stretch while playing; paused, the bar still reaches anywhere
+  const sc = S.sect;
+  if (sc && S.playing && sc.b > sc.a) {
+    if (t < sc.a - 0.001 || t > (S.loop ? Infinity : sc.b + 0.001)) { clockSet(sc.a); return sc.a; }
+    return S.loop ? sc.a + ((t - sc.a) % (sc.b - sc.a)) : Math.min(t, sc.b);
+  }
   return S.loop ? t % L : Math.min(t, L);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
@@ -1631,6 +1637,7 @@ const ICONS = {
   sound: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11',
   mute: 'M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6',
   loop: 'M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4',
+  sect: 'M8 4H5v16h3M16 4h3v16h-3M10 12h4',
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
   send: 'M3 11 21 3l-8 18-2-8z',
   copy: 'M8 8h12v12H8zM4 16V4h12',
@@ -2073,12 +2080,13 @@ function buildShell() {
           <button data-act="restart" title="Restart everything together (R)" aria-label="Restart">${ico('restart')}</button>
         </div>
         <button class="rk-icon" data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button>
-        <div class="rk-scrub"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
+        <div class="rk-scrub"><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
         <button class="rk-icon" data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button>
         <output class="rk-time">0.00 s</output>
         <div class="rk-seg">
           <button data-act="speed" class="rk-speed" title="Playback speed, for slow motion review" aria-label="Playback speed">1×</button>
           <button data-act="loop" title="Loop" aria-label="Loop">${ico('loop')}</button>
+          <button data-act="sect" title="Loop one section: the stretch between the key moments around now. [ and ] set its ends here, and you can drag them" aria-label="Loop a section">${ico('sect')}</button>
           <button data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
         </div>
       </div>
@@ -2198,6 +2206,8 @@ function renderTop() {
   const play = $('[data-act="play"]', els.media);
   if (play) play.innerHTML = ico(S.playing ? 'pause' : 'play');
   $('[data-act="loop"]', els.media)?.setAttribute('aria-pressed', S.loop);
+  $('[data-act="sect"]', els.media)?.setAttribute('aria-pressed', !!S.sect);
+  renderSect();
   const mute = $('[data-act="mute"]', els.media);
   if (mute) { mute.innerHTML = ico(S.muted ? 'mute' : 'sound'); mute.setAttribute('aria-pressed', !S.muted); }
 }
@@ -2600,6 +2610,64 @@ function mediaAct(act) {
   tick(true);
 }
 
+/* A section: loop one stretch of the timeline, from a to b, to judge a moment over and over. The button picks the
+   stretch between the key moments around now; [ and ] put an end at the current time; the ends drag on the bar. */
+function sectAround(t) {
+  const L = loopLen(), ts = [0, ...moments().map((m) => m.t).filter((x) => x > 0 && x < L), L].sort((x, y) => x - y);
+  let a = 0, b = L;
+  for (const x of ts) { if (x <= t + 0.005) a = x; else { b = x; break; } }
+  if (b - a < 0.2) { a = Math.max(0, t - 0.5); b = Math.min(L, t + 0.5); }
+  return { a: r2(a), b: r2(b) };
+}
+function toggleSect() {
+  if (!loopLen()) return;
+  if (S.sect) { S.sect = null; toast('Looping the whole timeline', 1500); }
+  else { S.sect = sectAround(loopTime()); seek(S.sect.a); toast(`Looping ${S.sect.a.toFixed(2)} to ${S.sect.b.toFixed(2)} s. \\ or the button loops everything again`, 2500); }
+  renderTop(); tick(true);
+}
+function setSectEnd(end, t) {
+  const L = loopLen(); if (!L) return;
+  const sc = S.sect ? { ...S.sect } : sectAround(t);
+  sc[end] = r2(clamp(t, 0, L));
+  if (sc.b - sc.a < 0.05) { if (end === 'a') sc.b = r2(Math.min(L, sc.a + 0.5)); else sc.a = r2(Math.max(0, sc.b - 0.5)); }
+  S.sect = sc;
+  renderTop(); tick(true);
+}
+function renderSect() {
+  const box = $('.rk-sect', els.media), L = loopLen();
+  if (!box) return;
+  box.hidden = !(S.sect && L);
+  if (box.hidden) return;
+  box.style.left = (S.sect.a / L) * 100 + '%';
+  box.style.width = ((S.sect.b - S.sect.a) / L) * 100 + '%';
+  box.title = `Looping ${S.sect.a.toFixed(2)} to ${S.sect.b.toFixed(2)} s`;
+}
+function jumpMoment(dir) {
+  const t = loopTime(), list = moments().map((m) => m.t).sort((x, y) => x - y);
+  const to = dir > 0 ? list.find((x) => x > t + 0.01) : [...list].reverse().find((x) => x < t - 0.01);
+  if (to == null) return;
+  if (S.playing) setPlaying(false);
+  seek(to + 0.001); renderTop();
+}
+function bindSect() {
+  const box = $('.rk-sect', els.media), bar = els.scrub;
+  if (!box) return;
+  for (const h of $$('b', box)) h.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    h.setPointerCapture?.(e.pointerId);
+    const move = (ev) => { const r = bar.getBoundingClientRect(); if (r.width) setSectEnd(h.dataset.sect, ((ev.clientX - r.left) / r.width) * loopLen()); };
+    const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+  els.moments.addEventListener('click', (e) => {
+    const m = e.target.closest('[data-moment]');
+    if (!m) return;
+    e.stopPropagation();
+    if (S.playing) setPlaying(false);
+    seek(+m.dataset.moment + 0.001); renderTop();
+  });
+}
+
 /* The transport: a scrub bar over the loop, with ticks for the config's key moments. */
 let scrubbing = false, scrubWasPlaying = false, tickRaf = 0;
 function bindTransport() {
@@ -2610,6 +2678,7 @@ function bindTransport() {
   sc.addEventListener('pointerup', done);
   sc.addEventListener('pointercancel', done);
   sc.addEventListener('change', done);
+  bindSect();
   const loop = () => { tickRaf = requestAnimationFrame(loop); tick(); };
   tickRaf = requestAnimationFrame(loop);
 }
@@ -2645,7 +2714,7 @@ function renderMoments() {
   timeWidth();
   const L = loopLen(), list = moments();
   els.moments.innerHTML = L ? list.filter((m) => m.t >= 0 && m.t <= L).map((m) =>
-    `<i style="left:${(m.t / L) * 100}%" title="${esc(m.label)} at ${m.t} s"><span>${esc(m.label)}</span></i>`).join('') : '';
+    `<i style="left:${(m.t / L) * 100}%" title="${esc(m.label)} at ${m.t} s"><span data-moment="${m.t}" title="Go to ${esc(m.label)} (${m.t} s). Shift + , and . jump between moments">${esc(m.label)}</span></i>`).join('') : '';
   requestAnimationFrame(fitMoments);
 }
 // Moment names sit over their marks, slide aside to stay clear of the one before and of the ends,
@@ -3375,7 +3444,7 @@ function toggleHelp(force) {
         <section><h4>Keys</h4><ul class="rk-kbd">
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
-          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
+          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
         </ul></section>
       </div></div>`;
   }
@@ -3898,6 +3967,7 @@ function onClick(e) {
     return els.file.click();
   }
   if (['play', 'restart', 'loop', 'mute', 'speed', 'step-', 'step+'].includes(act)) return mediaAct(act);
+  if (act === 'sect') return toggleSect();
   if (act === 'send') return send();
   if (act === 'copy') return copyDigest();
   if (act === 'save-file') { const n = saveFile(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); } // in an artifact frame the save says how it went
@@ -4017,7 +4087,10 @@ function bindKeys() {
     if (k === 'l' && !need.audioOnly) { S.view = S.view === 'overlay' ? 'single' : 'overlay'; renderTop(); renderStages(); return; }
     if (k === 'n' && need.onion) return setOnion(!S.onion);
     if (k === 'k') return mediaAct('play');
+    if (e.key === '<' || e.key === '>' || (e.shiftKey && (e.key === ',' || e.key === '.'))) return jumpMoment(e.key === '>' || e.key === '.' ? 1 : -1);
     if (e.key === ',' || e.key === '.') return mediaAct(e.key === '.' ? 'step+' : 'step-');
+    if ((e.key === '[' || e.key === ']') && loopLen()) return setSectEnd(e.key === '[' ? 'a' : 'b', loopTime());
+    if (e.key === '\\' && S.sect) return toggleSect();
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
     if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); S.sel = null; redrawAll(); renderPanel(); return; }
@@ -4593,6 +4666,7 @@ function digest(doc) {
   const rates = S.opts.filter((o) => S.ratings[o.id]).map((o) => `${o.id}=${S.ratings[o.id]}`).join(' ');
   if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
+  if (S.sect) L.push(`LOOPED ${S.sect.a}-${S.sect.b}s${momentOf(S.sect.a) ? ` (from ${momentOf(S.sect.a)})` : ''}: the stretch they were watching`);
   if (lastItems().length) {
     const items = lastItems(), v = doc.lastRound || {}, keys = (f) => items.filter((x) => f(v[x.key] || {}, x)).map((x) => x.key);
     const agreed = keys((y) => y.ok === true), notYet = items.filter((x) => v[x.key]?.ok === false), said = items.filter((x) => v[x.key]?.ok !== false && v[x.key]?.text);
@@ -5138,6 +5212,8 @@ ${SUMMARY_CSS}
 .rk-scrub{position:relative;flex:1 1 160px;display:grid;align-items:center;min-height:38px}
 .rk-scrub input{width:100%;margin:0;padding:0!important;border:0!important;background:none!important;accent-color:var(--rk-acc);height:28px;touch-action:none}
 .rk-moments{position:absolute;inset:0;pointer-events:none}
+.rk-moments span{pointer-events:auto;cursor:pointer;border-radius:3px}.rk-moments span:hover{color:var(--rk-acc);text-decoration:underline}
+.rk-sect{position:absolute;top:7px;bottom:7px;background:color-mix(in srgb,var(--rk-acc) 22%,transparent);border-radius:4px;pointer-events:none}.rk-sect[hidden]{display:none}.rk-sect b{position:absolute;top:-5px;bottom:-5px;width:12px;margin-left:-6px;pointer-events:auto;cursor:ew-resize;touch-action:none;z-index:2}.rk-sect b::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:4px;border-radius:2px;background:var(--rk-acc)}.rk-sect b[data-sect="a"]{left:0}.rk-sect b[data-sect="b"]{left:100%}
 .rk-moments i{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;background:#f5b400;border-radius:1px}
 .rk-moments span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:600 10px/1 system-ui,sans-serif;font-style:normal;color:#b98500;white-space:nowrap;padding-bottom:1px}
 .rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;flex:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}

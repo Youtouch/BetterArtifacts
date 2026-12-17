@@ -46,6 +46,8 @@ developer's session (to pick up where they left off) apart, in `state/` under th
 How to read it:
 
 - `PICK` is the option they chose. `stars` are 1 to 5. Options with only a rating are left out below.
+- `LOOPED 3.5-6.5s`: the stretch of the timeline they were looping when they sent. Their notes are most likely
+  about it.
 - `values: name before→after` are tokens the developer changed on that option. These are exact: apply them.
 - `layout:` parts moved (in stage px), scaled, hidden, or reordered, and where the part ended up.
 - Marks are numbered in the order drawn:

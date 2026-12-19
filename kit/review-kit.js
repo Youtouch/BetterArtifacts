@@ -4290,6 +4290,7 @@ function onClick(e) {
     return els.file.click();
   }
   if (['play', 'restart', 'loop', 'mute', 'speed', 'step-', 'step+'].includes(act)) return mediaAct(act);
+  if (act === 'spannote') return addSpanNote();
   if (act === 'sect') return toggleSect();
   if (act === 'send') return send();
   if (act === 'copy') return copyDigest();

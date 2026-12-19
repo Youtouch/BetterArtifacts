@@ -2423,6 +2423,10 @@ test('notes on a stretch of time: J notes the looped section, marks drawn while 
   await new Promise((r) => setTimeout(r, 120));
   const st = w.ReviewKit.state;
   assert.ok(d.querySelector('[data-act="spannote"]'), 'the play bar has a note-on-a-stretch button');
+  d.querySelector('[data-act="spannote"]').click();
+  assert.equal(d.querySelector('.rk-pop').hidden, false, 'the play bar button opens a note too');
+  d.querySelector('.rk-pop').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  w.ReviewKit.state.marks.length = 0;
   st.sect = { a: 1, b: 1.25 };
   key(w, 'j');
   const pop = d.querySelector('.rk-pop');

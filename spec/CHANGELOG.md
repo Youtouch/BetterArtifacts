@@ -8,6 +8,8 @@
   `at`). Readers already show unknown kinds as a mark, so a 1.0 reader shows it as a note at `t`.
 - `lastRound` entries can say `retested: true`: the person checked that note again in this round's build, at the
   spot it was made, before saying whether it is settled.
+- An option can carry `accepted` and `rejected`: on a version the person made by accepting or rejecting another
+  option's changes one at a time, which token changes they kept and which they turned down.
 - The kit writes `betterartifacts.feedback/1.2`; `node tools/review.mjs merge` does too.
 
 ## 1.1 (2026-12-14)

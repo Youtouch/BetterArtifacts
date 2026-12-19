@@ -302,6 +302,20 @@
             "type": "string"
           }
         },
+        "accepted": {
+          "type": "array",
+          "description": "Since 1.2: on a version made by going through option `from`'s changes one at a time, the tokens whose change the person accepted. `values` holds the baseline with only these changed.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rejected": {
+          "type": "array",
+          "description": "Since 1.2: the tokens whose change from option `from` the person rejected (kept as the baseline has them).",
+          "items": {
+            "type": "string"
+          }
+        },
         "by": {
           "type": "string"
         }

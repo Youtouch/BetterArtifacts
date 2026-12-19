@@ -109,6 +109,7 @@ export function summary(raw) {
     if (doc.overall) refs.push('overall');
     out.refs = refs.sort();
     out.spans = spans;
+    out.accepted = Object.fromEntries(Object.entries(doc.options).filter(([, f]) => Array.isArray(f.accepted)).map(([id, f]) => [id, [...f.accepted].sort()]));
     out.apply = doc.apply ? { option: doc.apply.option, set: Object.fromEntries(doc.apply.set.map((x) => [x.token, x.value])) } : null;
   } else if (r.kind === 'reply') {
     out.replies = Object.fromEntries(Object.entries(doc.replies || {}).map(([k, v]) => [k, replyStatusOf(v)]));

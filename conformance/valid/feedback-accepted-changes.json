@@ -1,0 +1,40 @@
+{
+ "format": "betterartifacts.feedback/1.2",
+ "review": "hud",
+ "round": 2,
+ "status": "sent",
+ "pick": "mine-1",
+ "options": {
+  "mine-1": {
+   "label": "Bigger, reviewed",
+   "from": "a",
+   "values": {
+    "size": 28,
+    "accent": "#ffb21c",
+    "radius": 4
+   },
+   "tokens": {
+    "size": [
+     24,
+     28
+    ]
+   },
+   "accepted": [
+    "size"
+   ],
+   "rejected": [
+    "radius",
+    "accent"
+   ]
+  }
+ },
+ "apply": {
+  "option": "mine-1",
+  "set": [
+   {
+    "token": "size",
+    "value": "28"
+   }
+  ]
+ }
+}

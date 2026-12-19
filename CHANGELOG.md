@@ -8,6 +8,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Compare any two rounds: History's "Compare two rounds" picks any earlier round's pick (with the reviewer's own
+  changes) or that round's Today, and another round or an option on this page, and shows the two side by side as
+  pictures, with a table of the values that differ. Escape or Back to this round ends it. `review.mjs` builds each
+  round's values into the decision log (`values`, `todayValues`) from the round files, and the digest says
+  `COMPARED "Round 1: Chunky" with "Round 3 (this page): Quick trail"` when they sent while comparing.
 - Save clip: on a playable option drawn in a canvas or a clip, a mark made with your input also offers Save clip:
   a short video (WebM, or MP4 where the browser only makes that) of what was on screen in those seconds, with the
   keys held drawn under the picture, saved as a file beside your feedback. The page keeps 12 small pictures a

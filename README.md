@@ -126,6 +126,9 @@ plugin as zips.
   through the fixes one at a time: each brings its option into focus at the moment it was made (or loops its
   stretch), rings the spot, and asks Fixed or Still wrong (Y or N). The **History** tab is a decision log of every
   round, with how each round's fixes held up when retested, carried inside the page.
+- **Compare any two rounds:** History's "Compare two rounds" puts any earlier round's pick (or its Today) beside
+  another round or an option on this page, as pictures side by side, with the values that differ, to see how far
+  a feature has come since round 1.
 - **Print or share a summary:** Print summary (in Feedback, or the browser's own Print) gives one sheet: each
   option's picture with your marks numbered on it, the pick, stars, notes, what you changed, and the text the
   agent gets. Summary page saves the same as a page of its own, for a meeting or someone who doesn't review.

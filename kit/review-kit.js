@@ -1640,6 +1640,7 @@ const ICONS = {
   sect: 'M8 4H5v16h3M16 4h3v16h-3M10 12h4',
   spannote: 'M3 5h18v10H10l-5 4v-4H3zM7 9h10M7 12h6',
   tick: 'M5 12.5l4.5 4.5L19 7',
+  film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
   send: 'M3 11 21 3l-8 18-2-8z',
   copy: 'M8 8h12v12H8zM4 16V4h12',
@@ -2706,7 +2707,7 @@ function bindTransport() {
   sc.addEventListener('pointercancel', done);
   sc.addEventListener('change', done);
   bindSect();
-  const loop = () => { tickRaf = requestAnimationFrame(loop); tick(); };
+  const loop = () => { tickRaf = requestAnimationFrame(loop); tick(); clipTick(); };
   tickRaf = requestAnimationFrame(loop);
 }
 function tick(force) {
@@ -3088,7 +3089,7 @@ function addMark(o, st, m, e) {
   if (S.screens.length > 1) m.screen = S.screen;
   if (S.sect && m.t != null && loopLen()) m.span = [S.sect.a, S.sect.b]; // drawn while a section loops: it covers that stretch
   const play = recFor(o.id);
-  if (play) m.play = play;
+  if (play) { m.play = play; clipKeep(m); }
   const ax = m.x ?? m.x1 ?? m.pts?.[0]?.[0], ay = m.y ?? m.y1 ?? m.pts?.[0]?.[1], sc = $('.rk-screen', st);
   const hit = sc && ax != null ? partAt(partsIn(sc), m.w ? ax + m.w / 2 : ax, m.h ? ay + m.h / 2 : ay) : null;
   if (hit) m.part = hit.name;
@@ -3936,7 +3937,7 @@ function feedbackPanel(o) {
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}<span>${esc(playLine(m.play, 4))}</span></p>` : ''}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div></div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>
@@ -4333,6 +4334,7 @@ function onClick(e) {
   }
   if (d.oremove) { const i = others.findIndex((r) => r.name === d.oremove); if (i >= 0) others.splice(i, 1); saveOthers(); redrawAll(); renderPanel(); return; }
   if (d.replay) { const m = S.marks.find((x) => x.id === d.replay); if (m?.play) replayPlay(m.play); return; }
+  if (d.clip) { const m = S.marks.find((x) => x.id === d.clip); if (m) saveClip(m); return; }
   if (d.mdel) { pushUndo(); S.marks = S.marks.filter((m) => m.id !== d.mdel); redrawAll(); renderPanel(); changed(); return; }
   if (d.mic) return dictate(b, d.mic);
   if (b.classList.contains('rk-mic') && b.closest('.rk-pop')) return dictate(b, 'pop');
@@ -4785,7 +4787,8 @@ function download(name, text, type = 'application/json') {
     return;
   }
   const blob = URL.createObjectURL && window.Blob;
-  const url = blob ? URL.createObjectURL(new Blob([text], { type })) : `data:${type};charset=utf-8,${encodeURIComponent(text)}`;
+  if (!blob && typeof text !== 'string') { toast('This browser can\'t save that file here.'); return; }
+  const url = blob ? URL.createObjectURL(text instanceof Blob ? text : new Blob([text], { type })) : `data:${type};charset=utf-8,${encodeURIComponent(text)}`;
   const a = document.createElement('a');
   a.href = url; a.download = name; a.hidden = true;
   document.body.append(a);
@@ -4943,6 +4946,103 @@ function replayPlay(play) {
   toast(on.length > 1 ? `Your input is playing on ${new Set(on.map((x) => x.opt)).size} options at once` : 'Your input is playing again');
 }
 
+/* ---------- a clip of the last seconds of play ---------- */
+// While a playable option has the keyboard and the clock runs, the kit copies what it draws in a canvas or a clip, 12
+// times a second, as small pictures held in memory for the last cfg.record seconds. A mark made with input keeps them
+// (in memory only: never in the page's storage), and Save clip makes a video of them, with the keys held drawn under
+// the picture, and saves it as a file beside the feedback. Pages drawn in HTML alone have nothing to copy: no button.
+const CLIP_FPS = 12;
+const clipBuf = { rec: null, frames: [], last: 0, busy: false };
+const clipFrames = new Map(); // mark id -> frames
+let clipBusy = null;
+let clipMimeV;
+function clipMime() {
+  if (clipMimeV !== undefined) return clipMimeV;
+  clipMimeV = '';
+  try {
+    if (window.MediaRecorder && window.HTMLCanvasElement?.prototype.captureStream && window.createImageBitmap)
+      clipMimeV = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
+  } catch {}
+  return clipMimeV;
+}
+const clipSize = () => { const w = Math.min(W, 640); return [w, Math.round((H * w) / W / 2) * 2]; };
+function clipTick() {
+  if (!rec || rec.endedAt || !S.playing || clipBuf.busy || !clipMime()) return;
+  const now = performance.now();
+  if (now - clipBuf.last < 1000 / CLIP_FPS) return;
+  clipBuf.last = now;
+  const st = $$('.rk-stage:not(.rk-under)', els.stages).find((x) => $('.rk-screen', x)?.dataset.option === rec.opt), sc = st && $('.rk-screen', st);
+  const srcs = sc ? onionSources(sc) : [];
+  if (!srcs.length) return;
+  const [cw, ch] = clipSize(), f = document.createElement('canvas'); f.width = cw; f.height = ch;
+  const g = f.getContext?.('2d');
+  if (!g || !f.toBlob) return;
+  const r0 = sc.getBoundingClientRect(), k = (r0.width / W || 1) * (W / cw);
+  g.fillStyle = '#000'; g.fillRect(0, 0, cw, ch);
+  for (const x of srcs) {
+    if (x.tagName === 'VIDEO' && x.readyState < 2) continue;
+    const r = x.getBoundingClientRect();
+    try { g.drawImage(x, (r.left - r0.left) / k, (r.top - r0.top) / k, r.width / k, r.height / k); } catch {}
+  }
+  const t = recClock(), owner = rec;
+  clipBuf.busy = true;
+  f.toBlob((blob) => {
+    clipBuf.busy = false;
+    if (!blob || rec !== owner) return;
+    if (clipBuf.rec !== owner) { clipBuf.rec = owner; clipBuf.frames = []; }
+    clipBuf.frames.push({ t, w: now, blob });
+    const from = t - recKeep() - 0.5;
+    while (clipBuf.frames.length && clipBuf.frames[0].t < from) clipBuf.frames.shift();
+  }, 'image/jpeg', 0.82);
+}
+function clipKeep(m) {
+  if (clipBuf.rec !== rec || clipBuf.frames.length < 3 || !m.play) return;
+  const end = clipBuf.frames[clipBuf.frames.length - 1].t, fs = clipBuf.frames.filter((f) => f.t >= end - m.play.seconds - 0.05);
+  if (fs.length >= 3) clipFrames.set(m.id, fs);
+}
+const clipSecs = (id) => { const fs = clipFrames.get(id) || []; return fs.length > 1 ? ((fs[fs.length - 1].w - fs[0].w) / 1000).toFixed(1) : '0'; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function saveClip(m) {
+  const fs = clipFrames.get(m.id), mime = clipMime();
+  if (!fs?.length || !mime || clipBusy) return;
+  clipBusy = m.id; renderPanel();
+  try {
+    const first = await createImageBitmap(fs[0].blob), cw = first.width, bar = 34, ch = first.height + bar;
+    const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+    const g = cv.getContext('2d'), mr = new MediaRecorder(cv.captureStream(CLIP_FPS), { mimeType: mime, videoBitsPerSecond: 2500000 }), parts = [];
+    mr.ondataavailable = (e) => { if (e.data?.size) parts.push(e.data); };
+    const stopped = new Promise((r) => { mr.onstop = r; });
+    mr.start(250);
+    const t0 = performance.now(), w0 = fs[0].w, end = fs[fs.length - 1].t, from = end - m.play.seconds;
+    for (const [i, f] of fs.entries()) {
+      const bm = i ? await createImageBitmap(f.blob) : first;
+      const wait = f.w - w0 - (performance.now() - t0);
+      if (wait > 0) await sleep(wait);
+      g.fillStyle = '#000'; g.fillRect(0, 0, cw, ch);
+      g.drawImage(bm, 0, 0);
+      bm.close?.();
+      // the keys held at this moment, under the picture
+      const at = f.t - from, held = m.play.presses.filter((p) => p.at <= at + 0.001 && p.at + p.held >= at - 0.001).map((p) => p.key.replace(/^control:/, ''));
+      g.fillStyle = '#111'; g.fillRect(0, ch - bar, cw, bar);
+      g.font = '600 15px system-ui,sans-serif'; g.textBaseline = 'middle';
+      g.fillStyle = '#aaa'; g.fillText(`${(at - m.play.seconds).toFixed(1)} s`, 10, ch - bar / 2);
+      let x = 78;
+      for (const k of held) { const wd = g.measureText(k).width + 16; g.fillStyle = '#ffb21c'; g.fillRect(x, ch - bar + 6, wd, bar - 12); g.fillStyle = '#000'; g.fillText(k, x + 8, ch - bar / 2); x += wd + 6; }
+    }
+    await sleep(1000 / CLIP_FPS);
+    mr.stop();
+    await stopped;
+    const type = mime.split(';')[0], name = `${cfg.review}-r${cfg.round}-${m.opt}${markNo(m)}.${type === 'video/mp4' ? 'mp4' : 'webm'}`;
+    download(name, new Blob(parts, { type }), type);
+    m.clipFile = name;
+    changed();
+  } catch (e) {
+    console.warn('review kit: clip failed', e);
+    toast('This browser could not make the clip. The input above still goes with your feedback.');
+  }
+  clipBusy = null; renderPanel();
+}
+
 /* ---------- dictation ---------- */
 let dictTarget = null;
 function setupDictation(d) {
@@ -5064,6 +5164,7 @@ function markMeaning(m, parts) {
   if (m.screen) out.screen = m.screen;
   if (Array.isArray(m.span)) out.span = [...m.span];
   if (m.play) out.play = m.play;
+  if (m.clipFile) out.clip = m.clipFile;
   return out;
 }
 function inBox(p, x, y, w, h, ellipse) {
@@ -5178,6 +5279,7 @@ function digest(doc) {
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
       L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}`);
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
+      if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
     }
   }
   const where = {};
@@ -5748,7 +5850,7 @@ ${SUMMARY_CSS}
 .rk-help[hidden]{display:none}
 .rk-duel{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:8px 10px;background:color-mix(in srgb,var(--rk-acc) 10%,var(--rk-panel));border-top:1px solid var(--rk-line)}.rk-duel[hidden]{display:none}.rk-duel .rk-btn{min-height:36px}.rk-duel .rk-btn[data-act=duel-l],.rk-duel .rk-btn[data-act=duel-r]{font-weight:600;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-duelq small{color:var(--rk-mute);margin-left:4px}.rk-duel .rk-x{display:grid;place-items:center;width:32px;height:32px;border:0;background:none;color:var(--rk-mute);cursor:pointer;border-radius:7px}.rk-duelbtn{margin-top:8px}
 .rk-walkin{flex:1 1 220px;min-width:0;min-height:34px;padding:4px 8px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-bg);color:var(--rk-fg);font:inherit}.rk-walk .rk-duelq{flex:1 1 260px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-walk .rk-btn[aria-pressed=true]{outline:2px solid var(--rk-acc)}
-.rk-retestbtn{margin:4px 0 8px}.rk-acceptbtn{margin-top:8px}.rk-acceptbtn small{opacity:.8}.rk-seen{color:var(--rk-mute);font-size:11px;align-self:center}.rk-verdict .rk-link{margin-left:auto}.rk-retestnow .rk-ring{animation:rk-ring 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes rk-ring{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.15)}}
+.rk-retestbtn{margin:4px 0 8px}.rk-acceptbtn{margin-top:8px}.rk-played .rk-chip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}.rk-clipname{display:block;color:var(--rk-mute);font:11px ui-monospace,Menlo,Consolas,monospace}.rk-acceptbtn small{opacity:.8}.rk-seen{color:var(--rk-mute);font-size:11px;align-self:center}.rk-verdict .rk-link{margin-left:auto}.rk-retestnow .rk-ring{animation:rk-ring 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes rk-ring{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.15)}}
 .rk-find{position:sticky;top:0;z-index:3;background:var(--rk-panel);padding:8px 0 6px;display:flex;align-items:center;gap:8px}.rk-find input{flex:1;min-width:0}.rk-find small{color:var(--rk-mute);font-size:11px;white-space:nowrap}.rk-tok[hidden],.rk-tsec[hidden],.rk-mix[hidden],.rk-since[hidden]{display:none}
 .rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-valsbtn,.rk-varybtn,.rk-holdown{margin-top:8px;margin-right:6px}.rk-holdown{touch-action:none;user-select:none;-webkit-user-select:none}
 .rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}

@@ -434,6 +434,10 @@
             }
           }
         },
+        "clip": {
+          "type": "string",
+          "description": "Since 1.2: file name of a video of the seconds of play before the mark, saved by the person beside this document."
+        },
         "span": {
           "type": "array",
           "description": "Since 1.2: the stretch of time the mark covers, [from, to] in seconds of the loop, from <= to. t is the start.",

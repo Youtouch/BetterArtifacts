@@ -1,0 +1,351 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://youtouch.github.io/BetterArtifacts/schemas/1.0/review.schema.json",
+  "title": "BetterArtifacts review.json (Review Format 1.0)",
+  "description": "The config an agent writes for one review page: the question, the values that can change (tokens), what each panel shows, and the options to compare. Readers ignore fields they do not know.",
+  "type": "object",
+  "required": [
+    "review",
+    "panels",
+    "options"
+  ],
+  "properties": {
+    "format": {
+      "type": "string",
+      "pattern": "^betterartifacts\\.review/1\\.[0-9]+$",
+      "description": "The format and its version. Missing means 1.0."
+    },
+    "review": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable id of the question, the same in every round. Names the feedback."
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "question": {
+      "type": "string"
+    },
+    "search": {
+      "type": "string"
+    },
+    "css": {
+      "type": "string"
+    },
+    "view": {
+      "enum": [
+        "single",
+        "side",
+        "wipe",
+        "overlay",
+        "grid"
+      ]
+    },
+    "loop": {
+      "anyOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "const": "auto"
+        }
+      ]
+    },
+    "columns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "stage": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "backdrop": {
+          "type": "string"
+        }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "stage": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "mode": {
+          "enum": [
+            "light",
+            "dark"
+          ]
+        },
+        "font": {
+          "type": "string"
+        }
+      }
+    },
+    "blind": {
+      "type": "boolean"
+    },
+    "moments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "t",
+          "label"
+        ],
+        "properties": {
+          "t": {
+            "type": "number"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/token"
+      },
+      "propertyNames": {
+        "pattern": "^[A-Za-z][\\w-]*$"
+      }
+    },
+    "panels": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object"
+      },
+      "description": "What the page shows, one object per panel. See spec/review.md."
+    },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "$ref": "#/$defs/option"
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "where": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "data": {
+      "type": "object"
+    },
+    "controls": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "onion": {
+      "type": "object",
+      "properties": {
+        "frames": {
+          "type": "number"
+        },
+        "every": {
+          "type": "number"
+        }
+      }
+    },
+    "record": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "sweep": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "required": [
+            "token",
+            "values"
+          ],
+          "properties": {
+            "token": {
+              "type": "string"
+            },
+            "values": {
+              "type": "array"
+            }
+          }
+        }
+      ]
+    },
+    "others": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object"
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "token": {
+      "description": "A token: a short line (\"4..12 =6 @Grid :Columns ~Assets/UI/Inv.asset#grid.columns\") or an object with a type.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "color",
+                "number",
+                "px",
+                "select",
+                "bool",
+                "text",
+                "image",
+                "particles",
+                "motion",
+                "sfx",
+                "music",
+                "curve",
+                "video"
+              ]
+            },
+            "label": {
+              "type": "string"
+            },
+            "group": {
+              "type": "string"
+            },
+            "hint": {
+              "type": "string"
+            },
+            "src": {
+              "type": "string"
+            },
+            "options": {
+              "type": "array"
+            }
+          }
+        }
+      ]
+    },
+    "option": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A short id: letters, digits, - and _ are safest."
+        },
+        "label": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "extends": {
+          "type": "string"
+        },
+        "tokens": {
+          "type": "object"
+        },
+        "media": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "image",
+                "video",
+                "audio"
+              ]
+            },
+            "src": {
+              "type": "string"
+            },
+            "rate": {
+              "type": "string"
+            },
+            "volume": {
+              "type": "string"
+            }
+          }
+        },
+        "was": {
+          "type": "object"
+        },
+        "new": {
+          "type": "boolean"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "moments": {
+          "type": "array",
+          "description": "Since 1.1: this option's own key moments, shown in place of the page's while it is in focus.",
+          "items": {
+            "type": "object",
+            "required": [
+              "t",
+              "label"
+            ],
+            "properties": {
+              "t": {
+                "type": "number"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

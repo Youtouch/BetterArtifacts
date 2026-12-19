@@ -117,8 +117,10 @@ plugin as zips.
 - **See what changed:** from round 2, changed and new options are marked, old values sit beside the new ones,
   and holding B shows last round in place. Values put back are reported to the agent.
 - **Close the loop:** from round 2, your notes from last round come back as a checklist, each closed by the agent
-  (done, a question for you, won't do), shown where you made it; you agree or reopen each one. The **History** tab
-  is a decision log of every round, carried inside the page.
+  (done, a question for you, won't do), shown where you made it; you agree or reopen each one. **Retest** walks
+  through the fixes one at a time: each brings its option into focus at the moment it was made (or loops its
+  stretch), rings the spot, and asks Fixed or Still wrong (Y or N). The **History** tab is a decision log of every
+  round, with how each round's fixes held up when retested, carried inside the page.
 - **Print or share a summary:** Print summary (in Feedback, or the browser's own Print) gives one sheet: each
   option's picture with your marks numbered on it, the pick, stars, notes, what you changed, and the text the
   agent gets. Summary page saves the same as a page of its own, for a meeting or someone who doesn't review.

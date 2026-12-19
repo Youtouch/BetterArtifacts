@@ -48,6 +48,10 @@ How to read it:
 - `PICK` is the option they chose. `stars` are 1 to 5. Options with only a rating are left out below.
 - `ELIMINATION c "Corners" won, beating a, b`: they compared two at a time and kept the better one. Each
   option it beat lost to it head to head; "too close to call" means some pairs looked the same to them.
+- `LAST ROUND r2: 4 notes; agreed a#1; not yet a#2 "still slow"; retested in this build: a#1, a#2` (round 2 and
+  later): how the developer judged the way you closed last round's notes. `not yet` reopens that note: for a fix,
+  it is still wrong. `retested in this build` lists the ones they went back to, at the spot, in this round's page
+  (Retest), so their verdict is about what you shipped, not about your reply.
 - `LOOPED 3.5-6.5s`: the stretch of the timeline they were looping when they sent. Their notes are most likely
   about it.
 - `values: name before→after` are tokens the developer changed on that option. These are exact: apply them.

@@ -8,6 +8,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Retest: from round 2, "Retest the fixes one by one" in Feedback walks through every note the agent marked done.
+  Each one brings its option into focus, goes to the moment it was made at (or loops its stretch), rings the spot
+  on the picture, and asks Fixed or Still wrong (Y or N, with a box for what is left). Each note in the checklist
+  also has Go there. Fixes read Fixed / Still wrong instead of Agreed / Not yet. The feedback marks those verdicts
+  `retested: true`, the digest adds `retested in this build: a#1, a#2`, and the History tab says how each round's
+  fixes held up. The next round's checklist keeps each note's time, stretch and screen. Review Format 1.2.
 - Notes on a stretch of time: the note button on the play bar (or J) writes a note that covers the looped section
   (or the stretch between the key moments around now), with no spot on the picture, for things like "the whole
   dash feels floaty". Marks drawn while a section loops cover that stretch too. Each shows as a band on the play

@@ -296,6 +296,10 @@ export function historyOf(src, upTo) {
     try { spec = expandSweep(readJson(histFile(src, k))); } catch {}
     try { reply = readJson(roundFile(src, 'reply', k)); } catch {}
     try { after = k + 1 < upTo ? readJson(histFile(src, k + 1)) : readJson(src); } catch {}
+    let next = {}; // round k+1's feedback: what the developer said about how round k's notes were closed
+    try { if (k + 1 < upTo) next = feedbackDoc(readJson(roundFile(src, 'feedback', k + 1))); } catch {}
+    const lr = Object.entries(next.lastRound || {}), keysOf = (f) => lr.filter(([, v]) => f(v || {})).map(([key]) => key);
+    const retest = { settled: keysOf((v) => v.ok === true), still: keysOf((v) => v.ok === false), retested: keysOf((v) => v.retested && v.ok != null) };
     const label = (id) => fb.options?.[id]?.label || (spec.options || []).find((o) => String(o.id) === String(id))?.label || id;
     const stars = {};
     for (const [id, o] of Object.entries(fb.options || {})) if (o.rating) stars[label(id)] = o.rating;
@@ -304,6 +308,7 @@ export function historyOf(src, upTo) {
       pick: fb.pick || null, pickLabel: fb.pick ? label(fb.pick) : '', stars, overall: fb.overall || '',
       reviewers: fb.reviewers || (fb.reviewer ? [fb.reviewer] : []),
       message: reply.message || '', decision: reply.decision || '', changes: Array.isArray(after.changes) ? after.changes : [],
+      ...(retest.settled.length || retest.still.length ? { retest } : {}),
     });
   }
   return out;

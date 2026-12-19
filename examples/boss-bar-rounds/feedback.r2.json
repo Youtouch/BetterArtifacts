@@ -1,5 +1,5 @@
 {
- "format": "betterartifacts.feedback/1.0",
+ "format": "betterartifacts.feedback/1.2",
  "kit": "betterartifacts/review-kit@0.13.0",
  "review": "boss-bar",
  "round": 2,
@@ -8,6 +8,24 @@
  "reviewer": "Sam",
  "pick": "a",
  "overall": "The trail is great. Phase marks maybe only for the last boss.",
+ "lastRound": {
+  "b#1": {
+   "ok": true,
+   "retested": true
+  },
+  "b#2": {
+   "ok": true,
+   "retested": true
+  },
+  "c#note": {
+   "ok": false,
+   "text": "still too quiet next to the music",
+   "retested": true
+  },
+  "overall": {
+   "ok": true
+  }
+ },
  "title": "Boss health bar",
  "question": "Which addition makes hits on the boss feel better?",
  "stage": [

@@ -161,6 +161,29 @@
    "why": "a reply that only records the decision"
   },
   {
+   "file": "valid/feedback-time-span.json",
+   "kind": "feedback",
+   "version": "1.2",
+   "valid": true,
+   "pick": "b",
+   "refs": [
+    "b#1",
+    "b#2",
+    "b#3"
+   ],
+   "spans": {
+    "b#1": [
+     0.4,
+     1.15
+    ],
+    "b#2": [
+     0.4,
+     1.15
+    ]
+   },
+   "why": "1.2: a note on a stretch of time with no spot (kind span), and a pin that covers the same stretch"
+  },
+  {
    "file": "invalid/review-one-option.json",
    "kind": "review",
    "valid": false,
@@ -249,6 +272,12 @@
    "kind": null,
    "valid": false,
    "why": "JSON that is none of the three documents"
+  },
+  {
+   "file": "invalid/feedback-span-one-number.json",
+   "kind": "feedback",
+   "valid": false,
+   "why": "a mark's span is [from, to]: two numbers"
   }
  ]
 }

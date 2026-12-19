@@ -60,6 +60,9 @@ How to read it:
   - arrows add `→` and where they point
   - `"label"` is what the developer typed; `@0.62s` is the time in the loop for animated or media options,
     followed by the nearest key moment from the page's `moments`, like `(Contact +0.07s)`
+  - `@0.4-1.15s (Dash to Land +0.10s)`: the mark covers that whole stretch of the loop, not one moment (`span` in
+    the JSON). `note on the stretch` is a note with no spot on the picture: it is about how that stretch feels or
+    plays, like "the whole dash feels floaty". Look at every frame in it, not only the first.
 - `(my version, from a)`: the developer duplicated option a and changed it. Values are against a.
 - `mix: Colors from today "Today"; Shape from b "Arcade"`: their version takes each group of values from
   a different proposal. Build that combination.

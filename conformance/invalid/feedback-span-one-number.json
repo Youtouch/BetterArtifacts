@@ -1,0 +1,64 @@
+{
+ "format": "betterartifacts.feedback/1.2",
+ "kit": "betterartifacts/review-kit@0.27.5",
+ "review": "dash",
+ "round": 1,
+ "status": "sent",
+ "stage": [
+  1280,
+  720
+ ],
+ "pick": "b",
+ "options": {
+  "b": {
+   "label": "Snappy",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "span",
+     "meaning": "change",
+     "on": [],
+     "label": "the whole dash feels floaty",
+     "t": 0.4,
+     "moment": "Dash",
+     "span": [
+      0.4
+     ]
+    },
+    {
+     "n": 2,
+     "kind": "pin",
+     "meaning": "dislike",
+     "on": [
+      "trail"
+     ],
+     "region": "center",
+     "at": [
+      0.52,
+      0.5
+     ],
+     "label": "trail lingers",
+     "t": 0.9,
+     "span": [
+      0.4,
+      1.15
+     ]
+    },
+    {
+     "n": 3,
+     "kind": "circle",
+     "meaning": "like",
+     "on": [
+      "landing-dust"
+     ],
+     "region": "bottom-center",
+     "at": [
+      0.5,
+      0.82
+     ],
+     "t": 1.3
+    }
+   ]
+  }
+ }
+}

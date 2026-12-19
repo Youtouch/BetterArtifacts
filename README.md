@@ -134,6 +134,10 @@ plugin as zips.
 - **Play:** one timeline for every option: play, pause, scrub, frame step, slow motion down to 1/10, loop,
   sound on/off, with the agent's key moments ("Contact") marked on it. Tap a moment to go there, Shift + , and .
   jump between them, and the section button (or [ and ]) loops just one stretch, with ends you can drag.
+- **Notes on a stretch of time:** some things aren't at one moment ("the whole dash feels floaty"). The note button
+  on the play bar (or J) writes a note for the looped stretch with no spot on the picture, and marks drawn while a
+  section loops cover it too. Each shows as a band on the play bar and lights up while the clock is inside it;
+  its time in Feedback loops it again. The agent gets `@0.4-1.15s (Dash to Land +0.10s)`.
 - **Phone or computer:** on a phone the tools sit in a bottom bar and the panel is a sheet you pull up; drawing,
   sliders and every action work by touch. The `?` button explains every tool and gesture.
 - **Send:** the feedback is saved to the page's database and shown as a digest to copy into any agent. With no

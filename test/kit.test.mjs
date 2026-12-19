@@ -2415,3 +2415,59 @@ test('hold to see your version before your changes: Shift + Space, or the button
   assert.equal(String(o.tokens[k]).toLowerCase(), '#123456', 'your change is still there');
   assert.deepEqual(errs, []);
 });
+
+test('notes on a stretch of time: J notes the looped section, marks drawn while it loops cover it, and the agent gets the span', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { specToHtml, lastRoundOf, feedbackIssues } = await import('../tools/review.mjs');
+  const { check: formatCheck } = await import('../tools/format.mjs');
+  const { w, d, errs } = await load(specToHtml(spec('cutscene-timing'), 'review-kit.js'));
+  await new Promise((r) => setTimeout(r, 120));
+  const st = w.ReviewKit.state;
+  assert.ok(d.querySelector('[data-act="spannote"]'), 'the play bar has a note-on-a-stretch button');
+  st.sect = { a: 1, b: 1.25 };
+  key(w, 'j');
+  const pop = d.querySelector('.rk-pop');
+  assert.equal(pop.hidden, false, 'it asks for the note');
+  assert.match(pop.querySelector('input').placeholder, /over this stretch/);
+  pop.querySelector('input').value = 'the whole cut feels slow';
+  pop.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  // a pin drawn while the section loops covers it too
+  key(w, 'p');
+  const svg = d.querySelector('.rk-frame.rk-on .rk-marks') || d.querySelector('.rk-marks');
+  ptr(w, svg, 'pointerdown', 300, 200); ptr(w, svg, 'pointerup', 300, 200);
+  key(w, 'Escape');
+  const fb = w.ReviewKit.feedback(), ms = fb.options[st.cur].marks;
+  assert.equal(ms[0].kind, 'span');
+  assert.deepEqual(JSON.parse(JSON.stringify([ms[0].span, ms[0].on])), [[1, 1.25], []]);
+  assert.equal(ms[0].at, undefined, 'no spot on the picture');
+  assert.equal(ms[0].t, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(ms[1].span)), [1, 1.25], 'the pin covers the looped stretch');
+  assert.equal(fb.format, 'betterartifacts.feedback/1.2');
+  assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
+  assert.match(fb.digest, /1\. \w+ note on the stretch "the whole cut feels slow" @1-1\.25s/);
+  assert.match(fb.digest, /2\. \w+ pin .* @1-1\.25s/);
+  // on the picture and on the play bar
+  const band = d.querySelectorAll('.rk-spans i');
+  assert.equal(band.length, 2, 'a band per stretch on the play bar');
+  const line = () => d.querySelector('.rk-frame.rk-on .rk-spanmark') || d.querySelector('.rk-spanmark');
+  assert.ok(line(), 'the note sits at the top of the picture');
+  st.sect = null;
+  d.querySelector('[data-act="step+"]').click();
+  w.ReviewKit.state.playing = false;
+  d.querySelector('.rk-moments [data-moment]').click(); // a moment before 1 s
+  assert.equal(line().getAttribute('opacity'), '0.45', 'dim while the clock is outside the stretch');
+  // its time in Feedback loops it again
+  d.querySelector('[data-panel="feedback"]').click();
+  const lb = d.querySelector('[data-loopspan]');
+  assert.match(lb.textContent, /1–1\.25 s/);
+  lb.click();
+  assert.deepEqual([st.sect.a, st.sect.b], [1, 1.25]);
+  assert.equal(line().getAttribute('opacity'), '1', 'bright inside the stretch');
+  // next round's checklist and the tracker keep the stretch
+  const lr = lastRoundOf(JSON.parse(JSON.stringify(fb)), {}, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(lr.items[0].span)), [1, 1.25]);
+  assert.match(lr.items[0].what, /note on a stretch @1-1\.25s/);
+  const iss = feedbackIssues(JSON.parse(JSON.stringify(fb)));
+  assert.match(iss[0].body, /From 1 s to 1\.25 s/);
+  assert.match(iss[0].title, /a stretch of the timeline/);
+  assert.deepEqual(errs, []);
+});

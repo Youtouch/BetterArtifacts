@@ -20,7 +20,7 @@ import re
 import sys
 
 FORMAT_VERSION = "1.0"  # what this reader writes
-READS = "1.1"  # the newest minor it knows: options may carry their own moments
+READS = "1.2"  # the newest minor it knows: 1.1 options carry their own moments, 1.2 marks cover a stretch of time
 KINDS = ("review", "feedback", "reply")
 SCHEMA_DIR = os.environ.get("BETTERARTIFACTS_SCHEMAS") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "schemas")
 _FORMAT_RE = re.compile(r"betterartifacts\.([a-z]+)/(\d+)\.(\d+)\Z")
@@ -267,14 +267,18 @@ def summary(raw):
         out["tokens"] = sorted(doc.get("tokens") or {})
     elif r["kind"] == "feedback":
         out["pick"] = doc.get("pick")
-        refs = []
+        refs, spans = [], {}
         for oid, f in doc["options"].items():
-            refs += ["%s#%s" % (oid, m["n"]) for m in f.get("marks") or []]
+            for m in f.get("marks") or []:
+                refs.append("%s#%s" % (oid, m["n"]))
+                if isinstance(m.get("span"), list):
+                    spans["%s#%s" % (oid, m["n"])] = m["span"]
             if f.get("note"):
                 refs.append(oid + "#note")
         if doc.get("overall"):
             refs.append("overall")
         out["refs"] = sorted(refs)
+        out["spans"] = spans
         a = doc.get("apply")
         out["apply"] = {"option": a["option"], "set": {x["token"]: x["value"] for x in a["set"]}} if a else None
     else:

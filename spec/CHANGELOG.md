@@ -1,5 +1,13 @@
 # Review Format changes
 
+## 1.2 (2026-12-19)
+
+- A mark can cover a stretch of time: `span: [from, to]`, in seconds of the loop, with `t` at its start. Marks the
+  person draws while a section of the timeline loops carry it.
+- A new mark kind, `span`: a note on a stretch of time with no spot on the picture (`on` is empty, no `region` or
+  `at`). Readers already show unknown kinds as a mark, so a 1.0 reader shows it as a note at `t`.
+- The kit writes `betterartifacts.feedback/1.2`; `node tools/review.mjs merge` does too.
+
 ## 1.1 (2026-12-14)
 
 - Token strings take a `?hint` at the end (the tooltip) and display names for choices (`value=Name`).

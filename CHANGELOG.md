@@ -8,6 +8,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Notes on a stretch of time: the note button on the play bar (or J) writes a note that covers the looped section
+  (or the stretch between the key moments around now), with no spot on the picture, for things like "the whole
+  dash feels floaty". Marks drawn while a section loops cover that stretch too. Each shows as a band on the play
+  bar and as a line at the top of the picture that lights up while the clock is inside it; its time in Feedback
+  loops the stretch again. The feedback says `span: [from, to]`, a note with no spot is `kind: "span"`, and the
+  digest reads `@0.4-1.15s (Dash to Land +0.10s)`. Review Format 1.2.
 - Hold to see it before your changes: once you change an option, Tweak has a "Hold: before my changes" button,
   and Shift + Space does the same, so you can flick between your version and where it started.
 - Share by link: Copy link in Feedback (on a page opened from disk, the local server or a site) copies an address

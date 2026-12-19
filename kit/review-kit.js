@@ -15,7 +15,7 @@
 (() => {
 'use strict';
 const VERSION = '0.27.5';
-const FORMAT = '1.0'; // Review Format version this kit writes and reads (spec/)
+const FORMAT = '1.2'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -1638,6 +1638,7 @@ const ICONS = {
   mute: 'M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6',
   loop: 'M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4',
   sect: 'M8 4H5v16h3M16 4h3v16h-3M10 12h4',
+  spannote: 'M3 5h18v10H10l-5 4v-4H3zM7 9h10M7 12h6',
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
   send: 'M3 11 21 3l-8 18-2-8z',
   copy: 'M8 8h12v12H8zM4 16V4h12',
@@ -2087,13 +2088,14 @@ function buildShell() {
           <button data-act="restart" title="Restart everything together (R)" aria-label="Restart">${ico('restart')}</button>
         </div>
         <button class="rk-icon" data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button>
-        <div class="rk-scrub"><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
+        <div class="rk-scrub"><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
         <button class="rk-icon" data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button>
         <output class="rk-time">0.00 s</output>
         <div class="rk-seg">
           <button data-act="speed" class="rk-speed" title="Playback speed, for slow motion review" aria-label="Playback speed">1×</button>
           <button data-act="loop" title="Loop" aria-label="Loop">${ico('loop')}</button>
           <button data-act="sect" title="Loop one section: the stretch between the key moments around now. [ and ] set its ends here, and you can drag them" aria-label="Loop a section">${ico('sect')}</button>
+          <button data-act="spannote" title="A note on a stretch of time, like &quot;the whole dash feels floaty&quot;: it covers the looped section, or the stretch between the key moments around now (J). Marks you draw while a section loops cover it too" aria-label="Note on a stretch of time">${ico('spannote')}</button>
           <button data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
         </div>
       </div>
@@ -2615,6 +2617,8 @@ function mediaAct(act) {
     S.loop = !S.loop;
     for (const m of ms) m.loop = S.loop;
     for (const l of live) try { l.inst.loop?.(S.loop); } catch {}
+  } else if (act === 'spannote') {
+    return addSpanNote();
   } else if (act === 'mute') {
     S.muted = !S.muted;
     for (const m of $$('audio', els.stages)) m.muted = S.muted;
@@ -2704,6 +2708,7 @@ function tick(force) {
   els.time.textContent = `${t.toFixed(2)} s${m ? ` · ${m}` : ''}`;
   els.time.title = els.time.textContent;
   syncMedia(t);
+  spanTick();
 }
 // The page clock leads; clips follow it. A clip that drifts more than a frame or two from the clock (it started
 // late, it stalled while loading, the tab slept) is put back on it, and a paused clip shows the clock's frame,
@@ -3071,6 +3076,7 @@ function addMark(o, st, m, e) {
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
   if (S.check) m.check = S.check;
   if (S.screens.length > 1) m.screen = S.screen;
+  if (S.sect && m.t != null && loopLen()) m.span = [S.sect.a, S.sect.b]; // drawn while a section loops: it covers that stretch
   const play = recFor(o.id);
   if (play) m.play = play;
   const ax = m.x ?? m.x1 ?? m.pts?.[0]?.[0], ay = m.y ?? m.y1 ?? m.pts?.[0]?.[1], sc = $('.rk-screen', st);
@@ -3083,10 +3089,43 @@ function addMark(o, st, m, e) {
   if (m.kind !== 'pen') popOpen(m, e.clientX, e.clientY);
 }
 
+/* A note on a stretch of time: no spot on the picture, just from a to b on the clock (the looped section, or the stretch
+   between the key moments around now). It shows as a band on the play bar and a line at the top of the picture, bright
+   while the clock is inside it. */
+function addSpanNote() {
+  const L = loopLen(), o = opt(S.cur);
+  if (!L || !o || o.ghost) return;
+  pushUndo();
+  if (!S.sect) S.sect = sectAround(loopTime());
+  const sc = S.sect;
+  const m = { kind: 'span', id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: sc.a, span: [sc.a, sc.b] };
+  if (S.screens.length > 1) m.screen = S.screen;
+  S.marks.push(m);
+  if (!S.showMarks) { S.showMarks = true; renderTools(); }
+  renderTop(); redrawAll(); renderPanel(); changed();
+  const r = ($(`.rk-frame[data-opt="${cssEsc(o.id)}"] .rk-vp`, els.stages) || els.stages).getBoundingClientRect();
+  popOpen(m, r.left + 24, r.top + 24);
+  toast(`A note on ${spanText(m.span)}. Type what you notice over that stretch`, 2500);
+}
+const spanText = (sp) => `${(+sp[0]).toFixed(2)} to ${(+sp[1]).toFixed(2)} s`;
+const spanShort = (sp) => `${r2(sp[0])}–${r2(sp[1])} s`;
+const inSpan = (sp, t = loopTime()) => t >= sp[0] - 0.005 && t <= sp[1] + 0.005;
+// the play bar's bands: one per stretch marked on the option in focus, numbered like its marks
+function renderSpans() {
+  const box = $('.rk-spans', els.media), L = loopLen();
+  if (!box) return;
+  const ms = L && S.showMarks ? S.marks.filter((m) => m.opt === S.cur && Array.isArray(m.span) && (!m.screen || m.screen === S.screen)) : [];
+  box.innerHTML = ms.map((m, i) => `<i style="left:${(clamp(m.span[0], 0, L) / L) * 100}%;width:${(Math.max(0, clamp(m.span[1], 0, L) - clamp(m.span[0], 0, L)) / L) * 100}%;--c:${esc(m.color)};--row:${i % 3}"></i>`).join('');
+}
+let spanSig = '';
+function spanTick() { // the clock moved: redraw only when a stretch note turns on or off
+  const sig = [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
+  if (sig !== spanSig) { spanSig = sig; redrawAll(); }
+}
 function nearestMark(optId, p, tol) {
   let best = null, bd = tol;
   for (const m of S.marks) {
-    if (m.opt !== optId) continue;
+    if (m.opt !== optId || m.kind === 'span') continue;
     const d = markDist(m, p);
     if (d < bd) { bd = d; best = m; }
   }
@@ -3133,7 +3172,10 @@ function drawMarks(st, temp) {
       if (sel || hov) out += `<text class="rk-plabel" x="${p.x}" y="${p.y - 6 * k}" font-size="${12 * k}">${esc(p.label || p.name)}</text>`;
     }
   }
-  if (S.showMarks) for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen)) out += markSvg(m, k, markNo(m));
+  if (S.showMarks) {
+    let row = 0;
+    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen)) out += m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(m, k, markNo(m));
+  }
   out += lastSvg(optId, k);
   out += othersSvg(optId, k);
   if (temp) out += markSvg({ ...tempMark(temp), color: S.color }, k, 0);
@@ -3192,7 +3234,18 @@ function tempMark(d) {
   if (d.kind === 'arrow') return { kind: 'arrow', x1: a.x, y1: a.y, x2: b.x, y2: b.y };
   return { kind: d.kind, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
 }
+// a note on a stretch of time: a line at the top of the picture, bright while the clock is inside its stretch
+function spanSvg(m, k, n, row = 0) {
+  const on = !clockless() && inSpan(m.span), c = esc(m.color), x = 14 * k, y = 14 * k + row * 34 * k, h = 28 * k;
+  const words = `${spanShort(m.span)}${m.label ? '  ' + m.label : ''}`, txt = words.length > 70 ? words.slice(0, 68) + '…' : words;
+  const w = Math.min(W - 28 * k, (34 + txt.length * 7.6) * k);
+  return `<g class="rk-spanmark${on ? ' rk-on' : ''}" data-kind="span" data-id="${esc(m.id || '')}" opacity="${on ? 1 : 0.45}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#000a" stroke="${c}" stroke-width="${2 * k}"/>`
+    + `<circle cx="${x + h / 2}" cy="${y + h / 2}" r="${10 * k}" fill="${c}"/>${n ? `<text x="${x + h / 2}" y="${y + h / 2}" font-size="${12 * k}" class="rk-num">${n}</text>` : ''}`
+    + `<text x="${x + h + 6 * k}" y="${y + h / 2 + 5 * k}" font-size="${14 * k}" class="rk-slabel" stroke-width="${3 * k}">${esc(txt)}</text></g>`;
+}
+const clockless = () => !loopLen();
 function markSvg(m, k, n) {
+  if (m.kind === 'span') return spanSvg(m, k, n);
   const c = esc(m.color), sw = `stroke="${c}" stroke-width="${4 * k}"`;
   let shape = '', lx = 0, ly = 0;
   if (m.kind === 'pin') {
@@ -3249,7 +3302,7 @@ function popOpen(m, x, y) {
   popMark = m;
   const f = els.pop, inp = $('input', f);
   inp.value = m.label || '';
-  inp.placeholder = m.kind === 'pin' ? 'Your comment, Enter to save' : 'Optional note, Enter to save';
+  inp.placeholder = m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : m.kind === 'pin' ? 'Your comment, Enter to save' : 'Optional note, Enter to save';
   f.hidden = false;
   const r = f.getBoundingClientRect();
   f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
@@ -3268,7 +3321,7 @@ function popClose(discard) {
   if (popMark && !discard && v && v !== popMark.label) { popMark.label = v; changed(); redrawAll(); renderPanel(); }
   els.pop.hidden = true; popMark = null;
 }
-const redrawAll = () => $$('.rk-stage', els.stages).forEach((st) => drawMarks(st));
+const redrawAll = () => { $$('.rk-stage', els.stages).forEach((st) => drawMarks(st)); renderSpans(); };
 
 /* ---------- panel ---------- */
 /* Take a color from the picture: the browser's own eyedropper where there is one (it reads real pixels anywhere
@@ -3462,7 +3515,7 @@ function toggleHelp(force) {
         <section><h4>Keys</h4><ul class="rk-kbd">
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>E</kbd> erase</li>
-          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>Shift</kbd>+<kbd>Space</kbd> hold: before your changes <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
+          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section <kbd>J</kbd> note on a stretch</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>Shift</kbd>+<kbd>Space</kbd> hold: before your changes <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
         </ul></section>
       </div></div>`;
   }
@@ -3869,7 +3922,7 @@ function feedbackPanel(o) {
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}<span>${esc(playLine(m.play, 4))}</span></p>` : ''}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}<span>${esc(playLine(m.play, 4))}</span></p>` : ''}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div></div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>
@@ -4122,6 +4175,7 @@ function onClick(e) {
   if (d.spread) return spread(o, d.spread);
   if (d.nudge || d.nscale) return nudge(d.nudge, d.nscale);
   if (d.seek != null && d.seek !== '') { setPlaying(false); seek(+d.seek); renderTop(); tick(true); return; }
+  if (d.loopspan || d.loop) { const m = d.loop ? { span: d.loop.split('-').map(Number) } : S.marks.find((x) => x.id === d.loopspan); if (m?.span && m.span.every(Number.isFinite)) { S.sect = { a: m.span[0], b: m.span[1] }; seek(m.span[0]); if (!S.playing) setPlaying(true); renderTop(); tick(true); toast(`Looping ${spanText(m.span)}`, 1500); } return; }
   const act = d.act;
   if (!act) return;
   if (act === 'undo' || act === 'redo') return undo(act === 'redo');
@@ -4277,6 +4331,7 @@ function bindKeys() {
     if (e.key === ',' || e.key === '.') return mediaAct(e.key === '.' ? 'step+' : 'step-');
     if ((e.key === '[' || e.key === ']') && loopLen()) return setSectEnd(e.key === '[' ? 'a' : 'b', loopTime());
     if (e.key === '\\' && S.sect) return toggleSect();
+    if (k === 'j' && loopLen()) return addSpanNote();
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
     if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
@@ -4609,12 +4664,15 @@ function addReviewer(doc, name, baked = false) {
   const per = (k) => Object.fromEntries(Object.entries(fo).filter(([, f]) => f && f[k]).map(([id, f]) => [id, f[k]]));
   let marks = Array.isArray(st.marks) ? st.marks.filter((m) => m && m.opt && m.kind) : [];
   if (!marks.length) // a file with no session: its marks become pins where they were made
-    for (const [id, f] of Object.entries(fo)) for (const m of f?.marks || []) if (Array.isArray(m.at))
-      marks.push({ id: `${id}#${m.n}`, opt: id, kind: 'pin', x: m.at[0] * W, y: m.at[1] * H, color: meaningColor(m.meaning), label: m.label || '', ...(m.screen ? { screen: m.screen } : {}) });
+    for (const [id, f] of Object.entries(fo)) for (const m of f?.marks || []) {
+      const sp = Array.isArray(m.span) && m.span.length === 2 && m.span.every(Number.isFinite) ? { span: [...m.span], t: m.span[0] } : {};
+      if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...(m.screen ? { screen: m.screen } : {}) });
+      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, opt: id, kind: 'pin', x: m.at[0] * W, y: m.at[1] * H, color: meaningColor(m.meaning), label: m.label || '', ...sp, ...(m.screen ? { screen: m.screen } : {}) });
+    }
   const r = {
     name: String(doc.reviewer).trim().slice(0, 40), pick: doc.pick || null, overall: String(doc.overall || ''),
     ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
-    marks: marks.map(({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t }) => ({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t })),
+    marks: marks.map(({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t, span }) => ({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined })),
   };
   const i = others.findIndex((x) => x.name.toLowerCase() === r.name.toLowerCase());
   if (i >= 0) others[i] = r; else others.push(r);
@@ -4642,7 +4700,7 @@ function othersSection(o) {
     const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
     h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b><span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
-    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.label ? ` ${esc(m.label)}` : ''}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : ''}${m.label ? ` ${esc(m.label)}` : ''}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
     h += `</li>`;
   }
@@ -4651,10 +4709,10 @@ function othersSection(o) {
 const initial = (n) => (String(n).trim()[0] || '?').toUpperCase();
 function othersSvg(optId, k) {
   if (!others.length || !S.showOthers || !S.showMarks || blinded()) return '';
-  let out = '';
+  let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && (!m.screen || m.screen === S.screen)).length; // their notes on a stretch go under yours
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === optId);
-    ms.forEach((m, i) => { if (!m.screen || m.screen === S.screen) out += `<g class="rk-othermark">${markSvg(m, k, initial(r.name) + (i + 1))}</g>`; });
+    ms.forEach((m, i) => { if (!m.screen || m.screen === S.screen) out += `<g class="rk-othermark">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>`; });
   }
   return out;
 }
@@ -4793,6 +4851,13 @@ function region(x, y) {
 }
 const pos = (x, y) => [r2(x / W), r2(y / H)];
 function markMeaning(m, parts) {
+  if (m.kind === 'span') { // no spot on the picture: only the stretch
+    const out = { kind: 'span', on: [], meaning: colorWord(m.color), label: m.label || '', t: m.t, span: [...m.span] };
+    const mo = momentOf(m.t);
+    if (mo) out.moment = mo;
+    if (m.screen) out.screen = m.screen;
+    return out;
+  }
   const names = (list) => [...new Set(list.filter(Boolean).map((p) => p.name))];
   let on = [], at, to;
   if (m.kind === 'pin') { on = names([partAt(parts, m.x, m.y)]); at = [m.x, m.y]; }
@@ -4821,6 +4886,7 @@ function markMeaning(m, parts) {
   if (mo) out.moment = mo;
   if (m.check) out.seenAs = checkName(m.check);
   if (m.screen) out.screen = m.screen;
+  if (Array.isArray(m.span)) out.span = [...m.span];
   if (m.play) out.play = m.play;
   return out;
 }
@@ -4924,10 +4990,10 @@ function digest(doc) {
     if (f.backToLastRound) L.push(`  put back to round ${prevRound()}: ${f.backToLastRound.join(', ')}`);
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
     for (const m of f.marks || []) {
-      const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow' }[m.kind] || m.kind;
-      const on = m.on.length ? `[${m.on.join(', ')}]` : `${m.region} (${m.at})`;
+      const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on' }[m.kind] || m.kind;
+      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}`);
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
     }
   }
@@ -4968,7 +5034,7 @@ const SUMMARY_CSS = `.rk-print{font:13px/1.45 system-ui,-apple-system,"Segoe UI"
 .rk-print .rk-backdrop,.rk-print .rk-screen{position:absolute;inset:0}.rk-print .rk-backdrop{background-size:cover;background-position:center}
 .rk-print .rk-marks{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .rk-print .rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}
-.rk-print .rk-mlabel,.rk-print .rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}
+.rk-print .rk-mlabel,.rk-print .rk-slabel,.rk-print .rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}
 .rk-print ol{margin:6px 0;padding-left:22px}.rk-print li i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .rk-print code{font:12px ui-monospace,Menlo,Consolas,monospace;color:#444}.rk-print p{margin:4px 0}
 .rk-print pre{white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;background:#f4f4f4;padding:10px;border-radius:4px}
@@ -5017,7 +5083,7 @@ function summaryHTML() {
     if (f.tokens) h += `<p><b>Changed:</b> ${Object.entries(f.tokens).map(([k, [a, b]]) => `${esc(tl[k] || k)} ${esc(fmtVal(a))} → ${esc(fmtVal(b))}`).join('; ')}</p>`;
     if (f.layout) h += `<p><b>Layout:</b> ${Object.entries(f.layout).map(([p, e]) => `${esc(p)} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}`).join('; ')}</p>`;
     const ms = S.marks.filter((m) => m.opt === o.id);
-    if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
     h += `</section>`;
   }
   h += `<h3>What the agent gets</h3><pre>${esc(doc.digest)}</pre>`;
@@ -5342,7 +5408,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk[data-tool=pin] .rk-marks{cursor:copy}.rk[data-tool=erase] .rk-marks{cursor:not-allowed}.rk[data-tool=move] .rk-marks{cursor:move}
 .rk-marks polyline,.rk-marks path,.rk-marks ellipse{stroke-linecap:round;stroke-linejoin:round}
 .rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}
-.rk-mlabel{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}
+.rk-mlabel,.rk-slabel{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}
 .rk-part{fill:none;stroke:#5b5bf0aa;stroke-dasharray:6 6;vector-effect:non-scaling-stroke;stroke-width:1}
 .rk-part.rk-hov{stroke:#8f8ff5;stroke-dasharray:none;stroke-width:1.5}
 .rk-part.rk-sel{stroke:#5b5bf0;stroke-dasharray:none;stroke-width:2.5;fill:#5b5bf022}
@@ -5452,6 +5518,7 @@ ${SUMMARY_CSS}
 .rk-scrub{position:relative;flex:1 1 160px;display:grid;align-items:center;min-height:38px}
 .rk-scrub input{width:100%;margin:0;padding:0!important;border:0!important;background:none!important;accent-color:var(--rk-acc);height:28px;touch-action:none}
 .rk-moments{position:absolute;inset:0;pointer-events:none}
+.rk-spans{position:absolute;left:0;right:0;bottom:1px;height:9px;pointer-events:none}.rk-spans i{position:absolute;bottom:calc(var(--row) * 3px);height:3px;min-width:3px;border-radius:2px;background:var(--c)}
 .rk-moments span{pointer-events:auto;cursor:pointer;border-radius:3px}.rk-moments span:hover{color:var(--rk-acc);text-decoration:underline}
 .rk-sect{position:absolute;top:7px;bottom:7px;background:color-mix(in srgb,var(--rk-acc) 22%,transparent);border-radius:4px;pointer-events:none}.rk-sect[hidden]{display:none}.rk-sect b{position:absolute;top:-5px;bottom:-5px;width:12px;margin-left:-6px;pointer-events:auto;cursor:ew-resize;touch-action:none;z-index:2}.rk-sect b::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:4px;border-radius:2px;background:var(--rk-acc)}.rk-sect b[data-sect="a"]{left:0}.rk-sect b[data-sect="b"]{left:100%}
 .rk-moments i{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;background:#f5b400;border-radius:1px}

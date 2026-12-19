@@ -52,11 +52,14 @@ A merged document (several reviewers, `status: "merged"`) adds `reviewers` (name
 A mark is something the person drew on an option. Each has:
 
 - `n` (**MUST**): its number on that option, from 1, in the order drawn.
-- `kind` (**MUST**): `pin`, `pen`, `loop`, `circle`, `cross` or `arrow`. Readers **MUST** accept other kinds and show them as a mark.
+- `kind` (**MUST**): `pin`, `pen`, `loop`, `circle`, `cross`, `arrow` or, since 1.2, `span`. Readers **MUST** accept other kinds and show them as a mark.
 - `meaning`: `dislike`, `change`, `like` or `idea`.
 - `on`: the named parts it is on; or `region` (a cell of a 3×3 grid, `top-left` … `bottom-right`) and `at` (`[x, y]` as fractions of the stage).
 - `label`: what they typed. `to`: where an arrow points (`{ part }` or `{ region, at }`).
 - `t`, `moment`: the time in the loop and the nearest key moment, for things that move.
+- `span` (since 1.2): `[from, to]` in seconds, when the mark covers a stretch of time rather than one moment; `t` is
+  then `from`. A mark of kind `span` is a note on a stretch with no spot on the picture: `on` is empty and it has no
+  `region` or `at`.
 - `play`: `{ seconds, speed, presses: [{ key, at, held }] }`: the input they gave just before the mark, on playable options.
 - `screen`, `seenAs`: the screen it was drawn on, the readability check it was drawn in.
 

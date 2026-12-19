@@ -250,11 +250,11 @@ const histFile = (src, round) => join(dirname(resolve(src)), `review.r${round}.j
 const roundFile = (src, kind, round) => join(dirname(resolve(src)), `${kind}.r${round}.json`);
 
 // What a mark or note was, in a few words, for the next round's checklist and the decision log.
-const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow' };
+const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch' };
 function markWhat(m) {
   const on = m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
   const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';
-  const at = m.t != null ? ` @${m.t}s` : '';
+  const at = Array.isArray(m.span) ? ` @${m.span[0]}-${m.span[1]}s` : m.t != null ? ` @${m.t}s` : '';
   return `${m.meaning || ''} ${KIND_WORDS[m.kind] || m.kind || 'mark'} ${on}${to}${at}`.replace(/\s+/g, ' ').trim();
 }
 // A reply is text or { status, text }. From text alone: "done: …", "won't do: …", a question mark at the end.
@@ -278,7 +278,7 @@ export function lastRoundOf(fb, reply = {}, round) {
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) {
       const key = `${id}#${m.n}`, r = replyStatus(rep[key] ?? (m.id && rep[m.id]));
-      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...r });
+      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...r });
     }
     if (f.note) items.push({ key: `${id}#note`, option: id, label: f.label || id, what: 'note', said: f.note, ...replyStatus(rep[`${id}#note`] ?? reply?.notes?.[id]) });
   }
@@ -337,7 +337,7 @@ export function withOthers(spec, src) {
     if (!d?.options || !d.reviewer) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: not a feedback file with a reviewer name`); continue; }
     const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
       label: f.label, ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}),
-      ...(f.marks?.length ? { marks: f.marks.map(({ n, at, meaning, label, screen }) => ({ n, at, meaning, label, ...(screen ? { screen } : {}) })) } : {}),
+      ...(f.marks?.length ? { marks: f.marks.map(({ n, kind, at, meaning, label, screen, t, span }) => ({ n, at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}) })) } : {}),
     }]));
     others.push({ reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options });
   }
@@ -373,14 +373,14 @@ export function feedbackIssues(doc, { all = false } = {}) {
   if (!doc || typeof doc.options !== 'object') throw new Error('not a feedback file: no "options"');
   const one = (s, n = 80) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow' };
+  const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note' };
   const from = `From the review "${doc.title || doc.review}" (${doc.review}, round ${doc.round})`;
   const out = [];
   for (const [id, f] of Object.entries(doc.options)) {
     const where = f.where || {}, opt = `option ${id} "${f.label || id}"`;
     for (const m of f.marks || []) {
       if (m.meaning === 'like' && !all) continue;
-      const on = m.on?.length ? m.on.join(', ') : m.region || 'the picture';
+      const on = m.kind === 'span' ? 'a stretch of the timeline' : m.on?.length ? m.on.join(', ') : m.region || 'the picture';
       const place = (m.on || []).map((p) => where[p]).find(Boolean) || '';
       const what = m.label ? cap(m.label) : `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}`;
       const by = m.by || doc.reviewer || '';
@@ -389,7 +389,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}${m.at ? ` at (${m.at.join(', ')}) of the screen` : ''}${m.to ? `, pointing to ${m.to.part || m.to.region}` : ''}.`,
         m.label ? `"${m.label}"${by ? ` (${by})` : ''}` : by ? `From ${by}.` : '',
         place ? `In the game: ${place}` : '',
-        m.t != null ? `At ${m.t} s${m.moment ? ` (${m.moment})` : ''}.` : '',
+        Array.isArray(m.span) ? `From ${m.span[0]} s to ${m.span[1]} s${m.moment ? ` (from ${m.moment})` : ''}: the whole stretch, not one moment.` : m.t != null ? `At ${m.t} s${m.moment ? ` (${m.moment})` : ''}.` : '',
         m.play?.presses?.length ? `Input before the mark (last ${m.play.seconds} s): ${m.play.presses.map((p) => `${p.key} at ${p.at} s for ${p.held} s`).join(', ')}.` : '',
         m.screen ? `On the ${m.screen} screen.` : '', m.seenAs ? `Seen in the ${m.seenAs} check.` : '',
         `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
@@ -489,7 +489,7 @@ export function mergeFeedback(list) {
   const apply = pick ? rs.find((r) => r.doc.pick === pick && r.doc.apply?.option === pick)?.doc.apply : null;
   const agree = [...spots].filter(([, s]) => s.size > 1).map(([k, s]) => { const [option, part] = k.split('|'); return { option, part, by: [...s] }; });
   const doc = {
-    format: 'betterartifacts.feedback/1.0', kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
+    format: 'betterartifacts.feedback/1.2', kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
     status: 'merged', updatedAt: docs.map((d) => d.sentAt || d.updatedAt || '').sort().pop() || new Date().toISOString(),
     reviewers: names, pick, votes, overall, options,
     ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),

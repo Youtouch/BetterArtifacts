@@ -1,0 +1,74 @@
+{
+ "format": "betterartifacts.feedback/1.2",
+ "kit": "betterartifacts/review-kit@0.27.5",
+ "review": "cutscene-timing",
+ "round": 1,
+ "title": "Level intro timing",
+ "status": "sent",
+ "reviewer": "Sam",
+ "stage": [
+  1280,
+  720
+ ],
+ "pick": "c",
+ "overall": "Cold open is the most fun to watch. Slow burn needs a shorter first shot.",
+ "options": {
+  "a": {
+   "label": "Tight",
+   "rating": 3,
+   "marks": [
+    {
+     "n": 1,
+     "kind": "span",
+     "meaning": "dislike",
+     "on": [],
+     "label": "name card is gone before I can read it",
+     "t": 13.8,
+     "moment": "Name card",
+     "span": [
+      13.8,
+      16.3
+     ]
+    }
+   ]
+  },
+  "b": {
+   "label": "Slow burn",
+   "rating": 2,
+   "marks": [
+    {
+     "n": 1,
+     "kind": "span",
+     "meaning": "change",
+     "on": [],
+     "label": "the wide shot drags before anything moves",
+     "t": 0,
+     "moment": "Wide",
+     "span": [
+      0,
+      3.5
+     ]
+    }
+   ]
+  },
+  "c": {
+   "label": "Cold open",
+   "rating": 5,
+   "marks": [
+    {
+     "n": 1,
+     "kind": "span",
+     "meaning": "like",
+     "on": [],
+     "label": "the reveal lands, keep this pace",
+     "t": 9.3,
+     "moment": "Reveal",
+     "span": [
+      9.3,
+      11.8
+     ]
+    }
+   ]
+  }
+ }
+}

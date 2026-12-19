@@ -30,7 +30,7 @@ const TRY = {
   'impact-fx': ['Effect and sound together', 'A sword hit with sparks, shake, hit-stop and a sound made in the page, replaying in sync on all four options. Press Play, then try the tweaks; M mutes.'],
   'menu-flow': ['Screens you click through', 'Click through the title, settings and pause screens. The tweaks cover type, colors, layout, the entrance animation and its easing curve, and the hover sounds.'],
   'sprite-palette': ['Readability checks', 'Press C for the readability checks: value, blur and color-blindness views show whether the hero still stands out from the world.'],
-  'cutscene-timing': ['A timeline', 'A level intro shot in a real open-source platformer: each shot on one timeline, with crossfades and how long each subtitle stays up. Press Play to watch the cut, or drag along the timeline.'],
+  'cutscene-timing': ['A timeline', 'A level intro shot in a real open-source platformer: each shot on one timeline, with crossfades and how long each subtitle stays up. Press Play to watch the cut, or drag along the timeline. Sam\'s notes each cover a stretch of the cut: loop one with the section button, then press J to write your own note on that stretch.'],
   'level-layout': ['Tile maps and a route', 'Four cave layouts with the shortest route drawn and the enemies, keys and secrets counted. Press Play to send a walker along the route.'],
   'health-bar': ['Health bar hits', 'Four health bars taking the same three hits and a heal. Drag the timeline to a hit to see what each one shows of the loss.'],
   'damage-numbers': ['Damage numbers', 'Four styles of damage number at four hits a second. Every fifth hit is critical. Pause on the timeline to read them, or slow it to a quarter.'],

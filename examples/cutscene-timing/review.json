@@ -3,6 +3,9 @@
   "review": "cutscene-timing",
   "title": "Level intro timing",
   "question": "How long should the level intro hold each shot? Scrub, drag a shot's length, or mark where it drags.",
+ "others": [
+  "feedback/cutscene-timing-r1-sam.feedback.json"
+ ],
   "search": "A timing review of a level introduction cutscene in a real open-source 3D platformer (Kenney's Starter Kit 3D Platformer, CC0 art): the shots on a shared timeline with shot lengths, crossfades and subtitle reading speed, comparing today's cut with three re-timings.",
   "view": "grid",
   "loop": "auto",

@@ -25,6 +25,7 @@ The runner calls your reader once per case as `<command> <file>`. It prints one 
 | `valid` | all | `true` if the file is a valid document this reader can read |
 | `options`, `tokens` | review | option ids in order; token names, sorted |
 | `pick`, `refs`, `apply` | feedback | the pick (or `null`); every reference a reply can answer (`a#1`, `a#note`, `overall`), sorted; `{ option, set: { token: value } }` or `null` |
+| `spans` | feedback | since 1.2: `{ ref: [from, to] }` for every mark that covers a stretch of time, `{}` when none |
 | `replies` | reply | `{ ref: status }`, status one of `done`, `wontdo`, `question`, `answered` |
 
 The runner compares only the fields each case lists. A reader that passes every case can say it reads Review

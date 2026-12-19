@@ -320,7 +320,7 @@
         },
         "kind": {
           "type": "string",
-          "description": "pin, pen, loop, circle, cross, arrow; readers show unknown kinds as a mark."
+          "description": "pin, pen, loop, circle, cross, arrow; since 1.2 span (a note on a stretch of time, with no spot on the picture). Readers show unknown kinds as a mark."
         },
         "meaning": {
           "type": "string",
@@ -415,6 +415,20 @@
               }
             }
           }
+        },
+        "span": {
+          "type": "array",
+          "description": "Since 1.2: the stretch of time the mark covers, [from, to] in seconds of the loop, from <= to. t is the start.",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
         },
         "seenAs": {
           "type": "string"

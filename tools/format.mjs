@@ -12,8 +12,9 @@ import { validate } from './schema.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 export const KINDS = ['review', 'feedback', 'reply'];
 export const VERSION = '1.0';
-// The newest minor this reader knows: 1.1 added hints and choice names in token strings (spec/CHANGELOG.md).
-export const READS = '1.1';
+// The newest minor this reader knows: 1.1 added hints and choice names in token strings, 1.2 marks that cover a
+// stretch of time (spec/CHANGELOG.md).
+export const READS = '1.2';
 export const formatId = (kind) => `betterartifacts.${kind}/${VERSION}`;
 
 let cache;
@@ -100,13 +101,14 @@ export function summary(raw) {
     out.tokens = Object.keys(doc.tokens || {}).sort();
   } else if (r.kind === 'feedback') {
     out.pick = doc.pick ?? null;
-    const refs = [];
+    const refs = [], spans = {};
     for (const [id, f] of Object.entries(doc.options)) {
-      for (const m of f.marks || []) refs.push(`${id}#${m.n}`);
+      for (const m of f.marks || []) { refs.push(`${id}#${m.n}`); if (Array.isArray(m.span)) spans[`${id}#${m.n}`] = m.span; }
       if (f.note) refs.push(`${id}#note`);
     }
     if (doc.overall) refs.push('overall');
     out.refs = refs.sort();
+    out.spans = spans;
     out.apply = doc.apply ? { option: doc.apply.option, set: Object.fromEntries(doc.apply.set.map((x) => [x.token, x.value])) } : null;
   } else if (r.kind === 'reply') {
     out.replies = Object.fromEntries(Object.entries(doc.replies || {}).map(([k, v]) => [k, replyStatusOf(v)]));

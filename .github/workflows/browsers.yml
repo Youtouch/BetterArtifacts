@@ -69,7 +69,7 @@ jobs:
         run: |
           cd shots
           printf '# Browser pictures\n\nFrom %s at %s (run %s).\n\n' "$REF" "${GITHUB_SHA::7}" "$GITHUB_RUN_ID" > README.md
-          for r in */report.md; do cat "$r" >> README.md; echo >> README.md; done
+          for r in */report.md; do [ -f "$r" ] || continue; cat "$r" >> README.md; echo >> README.md; done  # a cancelled browser leaves pictures but no report
           git init -q -b browser-shots
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"

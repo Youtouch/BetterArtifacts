@@ -2216,7 +2216,7 @@ function renderTop() {
       <kbd>${i + 1}</kbd><span>${esc(o.label)}</span>${o.isNew ? `<em class="rk-badge" title="New this round">new</em>` : hasChanges(o) ? `<em class="rk-badge" title="Changed since round ${prevRound()}">changed</em>` : ''}${S.pick === o.id ? '<i class="rk-pickdot" title="Your pick"></i>' : ''}${r ? `<small>${'★'.repeat(r)}</small>` : ''}</button>`;
   }).join('');
   $$('[data-view]', els.root).forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === S.view));
-  els.cmpWrap.hidden = S.view !== 'side';
+  els.cmpWrap.hidden = S.view !== 'side' || !!S.rounds;
   els.cmp.innerHTML = S.opts.filter((o) => o.id !== S.cur).map((o) => `<option value="${esc(o.id)}" ${o.id === S.cmp ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
   if (S.cmp === S.cur) { S.cmp = els.cmp.value; }
   const hasMedia = hasClock();
@@ -2275,6 +2275,7 @@ function renderSendState() {
 
 /* ---------- stages ---------- */
 function shownIds() {
+  if (S.rounds) return ['@a', '@b']; // two rounds side by side
   if (S.view === 'single') return [S.flash ? baseline().id : S.cur];
   if (S.view === 'side') {
     const ids = [S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((o) => o.id !== S.cur)?.id, S.cur].filter(Boolean);
@@ -2298,12 +2299,13 @@ function renderStages() {
   ro = new ResizeObserver((ents) => ents.forEach((e) => fit(e.target)));
   const ids = shownIds();
   for (const [i, id] of ids.entries()) {
-    const o = opt(id);
+    const o = opt(id) || ghostOf(id);
+    if (!o) continue;
     const f = document.createElement('section');
     f.className = 'rk-frame' + (id === S.cur ? ' rk-on' : '');
     f.dataset.opt = id;
     const note = (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay') && o.summary ? `<span>${esc(o.summary)}</span>` : '';
-    const base = baseline(), canHold = !blinded() && (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
+    const base = baseline(), canHold = !o.ghost && !blinded() && (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
     const under = S.view === 'wipe' || S.view === 'overlay' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
     const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
     f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.ownHold === id ? `<em class="rk-flash">before your changes</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
@@ -3082,6 +3084,7 @@ function hoverPart(st, p) {
 }
 
 function addMark(o, st, m, e) {
+  if (o.ghost) { toast('This is an earlier round, shown to compare. Marks go on this round\'s options: Back to this round in History'); drawMarks(st); return; }
   pushUndo();
   for (const k of ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2']) if (m[k] != null) m[k] = Math.round(m[k]);
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
@@ -4141,12 +4144,73 @@ function retestEnd(done) {
     toast(`Retested ${vs.length}: ${vs.length - still} fixed${still ? `, ${still} still wrong` : ''}`);
   }
 }
+/* Compare any two rounds: each round in the decision log carries the values of what was picked (with the reviewer's
+   own changes) and of that round's Today; review.mjs builds them from the round files. Two of them, or one and an
+   option on this page, show side by side as pictures, with the values that differ listed under them. */
+function roundChoices() {
+  const out = [];
+  for (const x of historyList()) {
+    if (x.values && typeof x.values === 'object') out.push({ id: `r${x.round}`, label: `Round ${x.round}: ${x.pickLabel || x.pick || 'the pick'}`, values: x.values, opt: x.pick });
+    if (x.todayValues && typeof x.todayValues === 'object') out.push({ id: `r${x.round}-today`, label: `Round ${x.round}: ${x.todayLabel || 'Today'} (before)`, values: x.todayValues, opt: null });
+  }
+  if (!out.length) return out;
+  for (const o of S.opts) out.push({ id: `now-${o.id}`, label: `Round ${cfg.round} (this page): ${o.label}`, values: o.tokens, opt: o.id, now: true });
+  return out;
+}
+function ghostOf(id) {
+  if (!S.rounds || (id !== '@a' && id !== '@b')) return null;
+  const c = roundChoices().find((x) => x.id === S.rounds[id === '@a' ? 'a' : 'b']);
+  if (!c) return null;
+  const src = (c.opt && opt(c.opt)) || baseline(), tokens = { ...src.tokens };
+  if (!c.now) for (const [k, v] of Object.entries(c.values)) { const f = fitToken(k, v); if (f !== undefined) tokens[k] = f; }
+  return { ...src, id, label: c.label, ghost: true, tokens, base: { ...tokens }, layout: c.now ? src.layout : {}, was: undefined, isNew: false, changes: [], summary: '', from: undefined };
+}
+function roundsDefault() {
+  const cs = roundChoices(), first = cs.find((c) => !c.now);
+  return { a: first?.id, b: `now-${S.pick && opt(S.pick) ? S.pick : S.cur}` };
+}
+function roundsStart() {
+  if (!roundChoices().length) return;
+  S.rcmpSel ||= roundsDefault();
+  S.rounds = { ...S.rcmpSel };
+  S.roundsWas = S.roundsWas || S.view;
+  S.view = 'side';
+  if (S.tool !== 'look') setTool('look');
+  renderAll();
+}
+function roundsStop() {
+  if (!S.rounds) return;
+  S.rounds = null;
+  S.view = S.roundsWas || S.view; S.roundsWas = null;
+  renderAll();
+}
+function roundsSection() {
+  const cs = roundChoices();
+  if (!cs.length) return '';
+  const sel = (S.rcmpSel ||= roundsDefault()), A = cs.find((c) => c.id === sel.a), B = cs.find((c) => c.id === sel.b);
+  const pick = (side) => `<select data-rcmp="${side}" aria-label="${side === 'a' ? 'Left' : 'Right'}">${cs.map((c) => `<option value="${esc(c.id)}" ${c.id === sel[side] ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
+  let h = `<div class="rk-sec rk-rcmp"><h4>Compare two rounds</h4><p class="rk-hint">Any earlier round's pick, or its Today, beside another round or an option on this page.</p>
+    <label class="rk-row"><span>Left</span>${pick('a')}</label><label class="rk-row"><span>Right</span>${pick('b')}</label>
+    ${S.rounds ? `<button class="rk-btn" data-act="rcmp-stop" title="Show this round's options again (Esc)">Back to this round</button>` : `<button class="rk-btn rk-primary" data-act="rcmp" title="Show the two side by side as pictures">${ico('side')}Show them side by side</button>`}`;
+  if (A && B) {
+    const ga = ghostFor(A), gb = ghostFor(B), rows = tokDefs().filter(([k, d]) => d.type !== 'image' && k in ga && k in gb && !same(ga[k], gb[k]));
+    const val = (k, d, v) => (d.type === 'bool' ? (v ? 'on' : 'off') : tokVal(k, v) + (d.unit && d.type !== 'select' ? ` ${unitText(d.unit)}` : ''));
+    h += rows.length ? `<table class="rk-rdiff"><thead><tr><th></th><th>${esc(A.label.replace(/^Round (\d+).*$/, 'Round $1'))}</th><th>${esc(B.label.replace(/^Round (\d+).*$/, 'Round $1'))}</th></tr></thead><tbody>${rows.map(([k, d]) => `<tr><th>${esc(d.label)}</th><td>${esc(val(k, d, ga[k]))}</td><td>${esc(val(k, d, gb[k]))}</td></tr>`).join('')}</tbody></table>`
+      : `<p class="rk-hint">${A.id === B.id ? 'Pick two different ones.' : 'They have the same values.'}</p>`;
+  }
+  return h + `</div>`;
+}
+const ghostFor = (c) => { // a choice's values, filled in from its option as the page knows it
+  const src = (c.opt && opt(c.opt)) || baseline(), out = { ...src.tokens };
+  if (!c.now) for (const [k, v] of Object.entries(c.values)) { const f = fitToken(k, v); if (f !== undefined) out[k] = f; }
+  return out;
+};
 // The decision log: one entry per earlier round, oldest first, carried inside the page.
 // cfg.history = [{ round, date, pick, pickLabel, stars, overall, reviewers, message, decision, changes }]
 const historyList = () => (Array.isArray(cfg.history) ? cfg.history.filter((x) => x && x.round != null) : []);
 function historyPanel() {
   const list = historyList();
-  let h = `<div class="rk-sec"><h4>Decision log</h4><p class="rk-hint">What was picked and decided in each round so far. This page is round ${esc(cfg.round)}.</p></div>`;
+  let h = `<div class="rk-sec"><h4>Decision log</h4><p class="rk-hint">What was picked and decided in each round so far. This page is round ${esc(cfg.round)}.</p></div>` + roundsSection();
   if (Array.isArray(cfg.changes) && cfg.changes.length) h += `<div class="rk-sec rk-hist rk-hnow"><h4>Round ${esc(cfg.round)} (this page)</h4><ul class="rk-changes">${cfg.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`;
   for (const x of [...list].reverse()) {
     h += `<div class="rk-sec rk-hist"><h4>Round ${esc(x.round)}${x.date ? ` <small>${esc(String(x.date).slice(0, 10))}</small>` : ''}</h4>`;
@@ -4259,6 +4323,7 @@ function onPanelChange(e) {
   if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
   if (t.dataset.k || t.dataset.lay) { if (t.dataset.lay) cleanLayout(opt(S.cur)); renderPanel(); }
   if (t.dataset.actInput === 'rename') renderStages();
+  if (t.dataset.rcmp) { (S.rcmpSel ||= roundsDefault())[t.dataset.rcmp] = t.value; if (S.rounds) S.rounds = { ...S.rcmpSel }; if (S.rounds) renderStages(); renderPanel(); }
 }
 
 const checkList = () => CHECKS.filter(([c]) => c !== 'silhouette' || hasSilhouettes());
@@ -4317,6 +4382,8 @@ function onClick(e) {
   if (d.rate) { const n = +d.n; S.ratings[d.rate] = S.ratings[d.rate] === n ? n - 1 : n; if (!S.ratings[d.rate]) delete S.ratings[d.rate]; renderPanel(); renderTop(); changed(); return; }
   if (d.retestone) return retestStart(d.retestone);
   if (d.act === 'retest') return retestStart();
+  if (d.act === 'rcmp') return roundsStart();
+  if (d.act === 'rcmp-stop') return roundsStop();
   if (d.act === 'accept') return acceptStart();
   if (d.act === 'accept-ok') return acceptSay(true);
   if (d.act === 'accept-no') return acceptSay(false);
@@ -4512,7 +4579,7 @@ function bindKeys() {
     if (k === 'j' && loopLen()) return addSpanNote();
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
-    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -5251,6 +5318,7 @@ function digest(doc) {
   if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
   if (S.duelLog?.win && opt(S.duelLog.win)) L.push(`ELIMINATION ${S.duelLog.win} "${lab(S.duelLog.win)}" won, beating ${S.duelLog.beat.filter(opt).map((x) => `${x} "${lab(x)}"`).join(', ') || 'nothing'}${S.duelLog.ties ? ` (${S.duelLog.ties} too close to call)` : ''}${S.pick && S.pick !== S.duelLog.win ? `; they then picked ${S.pick} instead` : ''}`);
+  if (S.rounds) { const cs = roundChoices(), a = cs.find((c) => c.id === S.rounds.a), b = cs.find((c) => c.id === S.rounds.b); if (a && b) L.push(`COMPARED "${a.label}" with "${b.label}": the two rounds they had side by side`); }
   if (S.sect) L.push(`LOOPED ${S.sect.a}-${S.sect.b}s${momentOf(S.sect.a) ? ` (from ${momentOf(S.sect.a)})` : ''}: the stretch they were watching`);
   if (lastItems().length) {
     const items = lastItems(), v = doc.lastRound || {}, keys = (f) => items.filter((x) => f(v[x.key] || {}, x)).map((x) => x.key);
@@ -5850,7 +5918,7 @@ ${SUMMARY_CSS}
 .rk-help[hidden]{display:none}
 .rk-duel{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:8px 10px;background:color-mix(in srgb,var(--rk-acc) 10%,var(--rk-panel));border-top:1px solid var(--rk-line)}.rk-duel[hidden]{display:none}.rk-duel .rk-btn{min-height:36px}.rk-duel .rk-btn[data-act=duel-l],.rk-duel .rk-btn[data-act=duel-r]{font-weight:600;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-duelq small{color:var(--rk-mute);margin-left:4px}.rk-duel .rk-x{display:grid;place-items:center;width:32px;height:32px;border:0;background:none;color:var(--rk-mute);cursor:pointer;border-radius:7px}.rk-duelbtn{margin-top:8px}
 .rk-walkin{flex:1 1 220px;min-width:0;min-height:34px;padding:4px 8px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-bg);color:var(--rk-fg);font:inherit}.rk-walk .rk-duelq{flex:1 1 260px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-walk .rk-btn[aria-pressed=true]{outline:2px solid var(--rk-acc)}
-.rk-retestbtn{margin:4px 0 8px}.rk-acceptbtn{margin-top:8px}.rk-played .rk-chip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}.rk-clipname{display:block;color:var(--rk-mute);font:11px ui-monospace,Menlo,Consolas,monospace}.rk-acceptbtn small{opacity:.8}.rk-seen{color:var(--rk-mute);font-size:11px;align-self:center}.rk-verdict .rk-link{margin-left:auto}.rk-retestnow .rk-ring{animation:rk-ring 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes rk-ring{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.15)}}
+.rk-retestbtn{margin:4px 0 8px}.rk-acceptbtn{margin-top:8px}.rk-rcmp select{min-width:0;flex:1 1 auto;max-width:100%}.rk-rcmp .rk-btn{margin-top:6px}.rk-rdiff{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}.rk-rdiff th,.rk-rdiff td{text-align:left;padding:3px 6px;border-bottom:1px solid var(--rk-line);overflow-wrap:anywhere}.rk-rdiff tbody th{font-weight:500;color:var(--rk-mute)}.rk-played .rk-chip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}.rk-clipname{display:block;color:var(--rk-mute);font:11px ui-monospace,Menlo,Consolas,monospace}.rk-acceptbtn small{opacity:.8}.rk-seen{color:var(--rk-mute);font-size:11px;align-self:center}.rk-verdict .rk-link{margin-left:auto}.rk-retestnow .rk-ring{animation:rk-ring 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes rk-ring{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.15)}}
 .rk-find{position:sticky;top:0;z-index:3;background:var(--rk-panel);padding:8px 0 6px;display:flex;align-items:center;gap:8px}.rk-find input{flex:1;min-width:0}.rk-find small{color:var(--rk-mute);font-size:11px;white-space:nowrap}.rk-tok[hidden],.rk-tsec[hidden],.rk-mix[hidden],.rk-since[hidden]{display:none}
 .rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-valsbtn,.rk-varybtn,.rk-holdown{margin-top:8px;margin-right:6px}.rk-holdown{touch-action:none;user-select:none;-webkit-user-select:none}
 .rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}

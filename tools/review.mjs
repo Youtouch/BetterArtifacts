@@ -300,6 +300,15 @@ export function historyOf(src, upTo) {
     try { if (k + 1 < upTo) next = feedbackDoc(readJson(roundFile(src, 'feedback', k + 1))); } catch {}
     const lr = Object.entries(next.lastRound || {}), keysOf = (f) => lr.filter(([, v]) => f(v || {})).map(([key]) => key);
     const retest = { settled: keysOf((v) => v.ok === true), still: keysOf((v) => v.ok === false), retested: keysOf((v) => v.retested && v.ok != null) };
+    // what was picked, with the developer's own changes, and that round's Today: every value, so a later page can
+    // show either one again beside another round
+    let values = null, today = null, todayLabel = '';
+    try {
+      const all = resolvedValues(expandSweep(spec)), f = fb.pick ? fb.options?.[fb.pick] : null, first = (spec.options || [])[0];
+      if (f?.values && typeof f.values === 'object') values = { ...f.values };
+      else if (fb.pick && all[fb.pick]) { values = { ...all[fb.pick] }; for (const [t, ba] of Object.entries(f?.tokens || {})) if (Array.isArray(ba)) values[t] = ba[1]; }
+      if (first && all[first.id]) { today = all[first.id]; todayLabel = first.label || first.id; }
+    } catch {}
     const label = (id) => fb.options?.[id]?.label || (spec.options || []).find((o) => String(o.id) === String(id))?.label || id;
     const stars = {};
     for (const [id, o] of Object.entries(fb.options || {})) if (o.rating) stars[label(id)] = o.rating;
@@ -309,6 +318,7 @@ export function historyOf(src, upTo) {
       reviewers: fb.reviewers || (fb.reviewer ? [fb.reviewer] : []),
       message: reply.message || '', decision: reply.decision || '', changes: Array.isArray(after.changes) ? after.changes : [],
       ...(retest.settled.length || retest.still.length ? { retest } : {}),
+      ...(values ? { values } : {}), ...(today ? { todayValues: today, todayLabel } : {}),
     });
   }
   return out;

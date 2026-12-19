@@ -1655,8 +1655,8 @@ test('round 3: last round\'s notes come back as a checklist the agent closed, an
   const tab = d.querySelector('[data-panel="history"]');
   assert.equal(tab.hidden, false);
   tab.click();
-  const text = d.querySelector('.rk-pbody').textContent;
-  assert.ok(text.indexOf('Round 2') < text.indexOf('Round 1'), 'newest first');
+  const text = d.querySelector('.rk-pbody').textContent, log = [...d.querySelectorAll('.rk-hist h4')].map((h) => h.textContent);
+  assert.ok(log.findIndex((t) => t.startsWith('Round 2')) < log.findIndex((t) => t.startsWith('Round 1')), 'newest first');
   assert.match(text, /Picked: Chunky/);
   assert.match(text, /Decided: Gold damage trail/);
 });
@@ -2628,5 +2628,41 @@ test('save clip: no button where the browser can\'t record video', { skip: !JSDO
   d.querySelector('[data-panel="feedback"]').click(); key(w, '2');
   assert.ok(d.querySelector('.rk-played'), 'the input is still there');
   assert.equal(d.querySelector('[data-clip]'), null);
+  assert.deepEqual(errs, []);
+});
+
+test('compare any two rounds: an earlier round\'s pick beside another round or this page\'s option, with what differs', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withRounds, specToHtml } = await import('../tools/review.mjs');
+  const src = new URL('../examples/boss-bar-rounds/review.json', import.meta.url).pathname;
+  const spec = withRounds(JSON.parse(readFileSync(src, 'utf8')), src);
+  assert.ok(spec.history[0].values && spec.history[0].todayValues, 'each round carries what was picked and its Today');
+  assert.equal(spec.history[0].values['bar-height'], 22, 'round 1 picked Chunky, with its 22 px bar');
+  const { w, d, errs } = await load(specToHtml(spec, '../../kit/review-kit.js'));
+  const st = w.ReviewKit.state;
+  d.querySelector('[data-panel="history"]').click();
+  const sa = d.querySelector('[data-rcmp="a"]');
+  assert.ok(sa && d.querySelector('[data-rcmp="b"]'), 'History offers two rounds to compare');
+  const labels = [...sa.options].map((o) => o.textContent);
+  assert.ok(labels.includes('Round 1: Chunky') && labels.includes('Round 2: Trail') && labels.some((l) => /^Round 3 \(this page\): /.test(l)));
+  sa.value = 'r1-today'; sa.dispatchEvent(new w.Event('change', { bubbles: true }));
+  const rows = () => [...d.querySelectorAll('.rk-rdiff tbody tr')].map((r) => r.firstElementChild.textContent);
+  assert.ok(rows().includes('Height'), 'the values that differ are listed');
+  d.querySelector('[data-act="rcmp"]').click();
+  const frames = [...d.querySelectorAll('.rk-frame')];
+  assert.deepEqual(frames.map((f) => f.dataset.opt), ['@a', '@b'], 'the two show side by side');
+  assert.match(frames[0].querySelector('.rk-fhead').textContent, /Round 1: Today \(before\)/);
+  assert.equal(frames[0].querySelector('.rk-screen').style.getPropertyValue('--bar-height'), '10px', 'round 1\'s Today, drawn with its own values');
+  assert.match(w.ReviewKit.digest(), /COMPARED "Round 1: Today \(before\)" with "Round 3 \(this page\): /);
+  // marks don't go on an earlier round
+  key(w, 'p');
+  const svg = frames[0].querySelector('.rk-marks');
+  ptr(w, svg, 'pointerdown', 300, 200); ptr(w, svg, 'pointerup', 300, 200);
+  assert.equal(st.marks.length, 0);
+  const sb2 = d.querySelector('[data-rcmp="b"]');
+  sb2.value = 'r2'; sb2.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.match(d.querySelector('.rk-frame[data-opt="@b"] .rk-fhead').textContent, /Round 2: Trail/);
+  key(w, 'Escape');
+  assert.notDeepEqual([...d.querySelectorAll('.rk-frame')].map((f) => f.dataset.opt), ['@a', '@b'], 'Escape goes back to this round');
+  assert.equal(st.rounds, null);
   assert.deepEqual(errs, []);
 });

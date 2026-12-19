@@ -52,6 +52,8 @@ How to read it:
   later): how the developer judged the way you closed last round's notes. `not yet` reopens that note: for a fix,
   it is still wrong. `retested in this build` lists the ones they went back to, at the spot, in this round's page
   (Retest), so their verdict is about what you shipped, not about your reply.
+- `COMPARED "Round 1: Chunky" with "Round 3 (this page): Quick trail"`: they had those two rounds side by side
+  when they sent (History > Compare two rounds). Their notes may be about how far it has come since then.
 - `LOOPED 3.5-6.5s`: the stretch of the timeline they were looping when they sent. Their notes are most likely
   about it.
 - `values: name before→after` are tokens the developer changed on that option. These are exact: apply them.

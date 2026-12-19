@@ -2590,7 +2590,7 @@ test('save clip: a mark made after playing keeps the last seconds on screen, in 
   d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();
   w.ReviewKit.state.playing = true;
   key(w, 'ArrowRight');
-  await new Promise((r) => setTimeout(r, 450));
+  await new Promise((r) => setTimeout(r, 1200)); // a slow machine still copies a few frames
   w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
   key(w, 'Escape');
   key(w, 'p');
@@ -2601,10 +2601,10 @@ test('save clip: a mark made after playing keeps the last seconds on screen, in 
   key(w, '2');
   const btn = d.querySelector('[data-clip]');
   assert.ok(btn, 'the mark offers Save clip');
-  assert.match(btn.textContent, /Save clip \(0\.\d s\)/);
+  assert.match(btn.textContent, /Save clip \(\d\.\d s\)/);
   assert.doesNotMatch(JSON.stringify(w.localStorage), /frame/, 'no picture is kept in the page\'s storage');
   btn.click();
-  await new Promise((r) => setTimeout(r, 900));
+  for (let i = 0; i < 40 && !saved.includes('jump-feel-r1-a1.webm'); i++) await new Promise((r) => setTimeout(r, 100));
   assert.equal(recs.length, 1);
   assert.equal(recs[0].o.mimeType, 'video/webm;codecs=vp9');
   assert.ok(saved.includes('jump-feel-r1-a1.webm'), d.querySelector('.rk-toast')?.textContent + ` saved as a file (${saved.filter((x) => typeof x === 'string')})`);

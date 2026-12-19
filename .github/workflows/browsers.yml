@@ -31,7 +31,7 @@ jobs:
       - run: npm ci
       - name: Install WebKit
         if: matrix.browser == 'webkit'
-        run: npx playwright install --with-deps webkit
+        run: npx playwright-core install --with-deps webkit # the WebKit build the locked playwright-core expects
       - name: Find the installed browser
         if: matrix.browser != 'webkit'
         run: |

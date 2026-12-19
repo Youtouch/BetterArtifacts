@@ -3982,7 +3982,7 @@ function lastRoundSection() {
   const fixes = retestItems(), seen = fixes.filter((x) => S.verdicts[x.key]?.seen).length;
   let h = `<div class="rk-sec rk-last"><h4>Your notes from round ${esc(r)}</h4>
     <p class="rk-hint">Your agent closed ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}. ${agreed ? `You agreed with ${agreed}.` : 'Say whether each one is settled.'}</p>
-    ${fixes.length ? `<button class="rk-btn rk-primary rk-retestbtn" data-act="retest" title="Go to each fix where you made the note, in this round's build, and say whether it is fixed (Y) or still wrong (N)">${ico('look')}Retest ${fixes.length === 1 ? 'the fix' : `the ${fixes.length} fixes`} one by one${seen ? ` <small>(${seen} of ${fixes.length} done)</small>` : ''}</button>` : ''}
+    ${fixes.length ? `<button class="rk-btn${seen < fixes.length ? ' rk-primary' : ''} rk-retestbtn" data-act="retest" title="Go to each fix where you made the note, in this round's build, and say whether it is fixed (Y) or still wrong (N)">${ico('look')}${seen >= fixes.length ? 'Retest again' : `Retest ${fixes.length === 1 ? 'the fix' : `the ${fixes.length} fixes`}${seen ? `: ${seen} done` : ' one by one'}`}</button>` : ''}
     <label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>Show them on the picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label><ol class="rk-lastlist">`;
   for (const x of items) {
     const st = lastStatus(x), [word, c, g] = STATUS[st], v = S.verdicts[x.key] || {};

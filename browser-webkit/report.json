@@ -1,0 +1,1690 @@
+{
+  "browser": "webkit",
+  "version": "WebKit/27.2",
+  "pages": [
+    {
+      "page": "gallery",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "gallery",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "boss-bar-rounds",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "boss-bar-rounds",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "camera-follow",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "camera-follow",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Dead zone",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "The hero moves freely in the middle fifth and jump",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "chest-model",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "chest-model",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Tweak",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Feedback",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Arched",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "The classic arched lid, bands over the top. Reads ",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Tweak",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Feedback",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "cutscene-timing",
+      "size": "desktop",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "covered",
+          "where": "panel cut",
+          "text": "Close-up3.4 s",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "panel cut",
+          "text": "Reveal2.2 s",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "panel cut",
+          "text": "Falling platforms1.8 s",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "panel cut",
+          "text": "Name card1.5 s",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "panel cut",
+          "text": "Back to play0.6 s",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "cutscene-timing",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Tight",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every shot trimmed: 12.3 s, and the flag shows up ",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (7)",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "damage-numbers",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "damage-numbers",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Spread out",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "A little bigger, outlined, and landing side by sid",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (4)",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "dash-clips",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "dash-clips",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Snappy",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Almost all of the distance in the first frames, th",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (3)",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "gamepad-controls",
+      "size": "desktop",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "covered",
+          "where": "panel pad",
+          "text": "PlayStation",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "panel pad",
+          "text": "Switch",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "gamepad-controls",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Accept or reject each change (3)",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "(3)",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Controls",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (3)",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "A",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "health-bar",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "health-bar",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Chip trail",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "A little thicker, and the part a hit takes stays y",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "hit-shake",
+      "size": "desktop",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "covered",
+          "where": "panel hit-sound",
+          "text": "Thudnoise 180→60 Hz · 265 ms",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "hit-shake",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Bigger",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three times the movement with some roll, dying dow",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "impact-fx",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "impact-fx",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Crunchy",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Weight first: a 90 ms freeze at contact, a hard sh",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "item-icons",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "item-icons",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Inventory",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Slot color",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "#3a3f4c",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "#3a3f4c",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "32",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "32",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "×3",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Quick and precise: a fast rise, a hard fall, short",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (14)",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel-round2",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel-round2",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Snappy",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Snappy with your round 1 notes applied: a bit high",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (14)",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "level-layout",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "level-layout",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Loop",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "One big loop with a side room and a secret: player",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (1)",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "menu-flow",
+      "size": "desktop",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "covered",
+          "where": "page",
+          "text": "Hovertriangle 1760→1760 Hz · 305 ms",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "page",
+          "text": "Confirmtriangle 1320→1980 Hz · 605 ms",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "menu-flow",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Clean slide",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Uppercase, spaced out, items slide in from the lef",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (21)",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "music-loop",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "music-loop",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Option 1",
+          "detail": "with “4 options, names hidden. Compare them without know”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “4 options, names hidden. Compare them without know”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Tweak",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Feedback",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "npc-dialogue",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "npc-dialogue",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Roomy",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "A wider box with three lines: the long line fits i",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "post-look",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "post-look",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Mix and match",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (5)",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "prompt-text",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "prompt-text",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (3)",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "scene-transition",
+      "size": "desktop",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "covered",
+          "where": "panel whoosh",
+          "text": "Whooshnoise 300→1400 Hz · 540 ms",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "scene-transition",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Quick dip",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "The same dip to black at under half the length, ea",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (5)",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "slime-hop",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "slime-hop",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Faster",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "The same frames at 16 frames a second: snappier, b",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (1)",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "sprite-palette",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "sprite-palette",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Accept or reject each change (22)",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "(22)",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (22)",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "team-review",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "team-review",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Mix and match",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "torch-vfx",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "torch-vfx",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Lively",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Fuller flame with a hot core and more embers that ",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (14)",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-hud",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-hud",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Accept or reject each change (13)",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "(13)",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (13)",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-inventory",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-inventory",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (8)",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unreal-campfire",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unreal-campfire",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Crackling",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Same flame with bright sparks that pop up and fall",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (11)",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "weapon-balance",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "weapon-balance",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (3)",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "web-checkout",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "web-checkout",
+      "size": "phone",
+      "errors": [],
+      "audit": [
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Accept or reject each change (4)",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "(4)",
+          "detail": "with “3 proposals and Today. Swipe or tap the tabs to co”"
+        },
+        {
+          "kind": "overlaps",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "with “All tools and gestures”"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Every value side by side",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Accept or reject each change (4)",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "Three variations near this",
+          "detail": "under the tips card"
+        },
+        {
+          "kind": "covered",
+          "where": "side panel",
+          "text": "",
+          "detail": "under the tips card"
+        }
+      ],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "boss-bar-rounds",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "camera-follow",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "chest-model",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "cutscene-timing",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "damage-numbers",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "dash-clips",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "gamepad-controls",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "health-bar",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "hit-shake",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "impact-fx",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "item-icons",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel-round2",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "level-layout",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "menu-flow",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "music-loop",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "npc-dialogue",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "post-look",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "prompt-text",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "scene-transition",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "slime-hop",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "sprite-palette",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "team-review",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "torch-vfx",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-hud",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-inventory",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unreal-campfire",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "weapon-balance",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "web-checkout",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-hud",
+      "size": "desktop",
+      "flow": "hand review",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW combat-hud r1: Combat HUD rework\nQ: How should the combat HUD be organized, and which color scheme fits the game?\nPICK c \"Corners\" | stars c=4/5\n[c] \"Corners\"\n  note: \"Love the corners\"\n  values: accent #ff9d47→#00ff88\n  1. dislike circle center (0.35,0.35) \"too busy here\"\nAPPLY c: accent=#00ff88; panel=#1a120cb3; frame=#ff9d4755; text=#fbefe2; health=#e5533d; stamina=#e8c46a; margin=40; radius=18; border=1; blur=12; font=Georgia, 'Times New Roman', serif"
+    },
+    {
+      "page": "unity-hud",
+      "size": "phone",
+      "flow": "hand review by touch",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW combat-hud r1: Combat HUD rework\nQ: How should the combat HUD be organized, and which color scheme fits the game?\nPICK c \"Corners\" | stars c=4/5\n[c] \"Corners\"\n  note: \"Love the corners\"\n  values: accent #ff9d47→#00ff88\n  1. dislike circle center (0.39,0.4) \"too busy here\"\nAPPLY c: accent=#00ff88; panel=#1a120cb3; frame=#ff9d4755; text=#fbefe2; health=#e5533d; stamina=#e8c46a; margin=40; radius=18; border=1; blur=12; font=Georgia, 'Times New Roman', serif"
+    }
+  ]
+}

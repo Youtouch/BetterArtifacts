@@ -22,7 +22,7 @@ and the rest is the same content as structured fields.
 | `stage` | `[width, height]` | | The stage size the marks' positions refer to. |
 | `pick` | string or null | | The option they chose. |
 | `overall` | string | | Their note on the whole round. |
-| `lastRound` | `{ ref: { ok, text } }` | | Round 2+: their verdict on how each of last round's notes was closed. `ok: false` means not settled. |
+| `lastRound` | `{ ref: { ok, text, retested } }` | | Round 2+: their verdict on how each of last round's notes was closed. `ok: false` means not settled (for a fix: still wrong). `retested: true` (since 1.2) when they checked it again in this round's build, at the spot, before saying so. |
 | `blind` | `{ revealed, pickedBlind }` | | On blind reviews: whether the pick was made before names were shown. |
 | `apply` | `{ option, set: [{ token, value, src }] }` | | The picked option's values that differ from Today, ready to write into the game. `value` is always text. `src` is the token's `~path`. |
 | `digest` | string | | The round as plain text for an agent (format in docs/FEEDBACK.md). |

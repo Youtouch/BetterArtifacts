@@ -92,6 +92,10 @@
           },
           "text": {
             "type": "string"
+          },
+          "retested": {
+            "type": "boolean",
+            "description": "Since 1.2: true when the person checked this note again in this round's build, at the spot it was made (the page's Retest), before saying ok."
           }
         }
       }

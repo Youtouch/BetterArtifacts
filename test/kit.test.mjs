@@ -2471,3 +2471,45 @@ test('notes on a stretch of time: J notes the looped section, marks drawn while 
   assert.match(iss[0].title, /a stretch of the timeline/);
   assert.deepEqual(errs, []);
 });
+
+test('retest: last round\'s fixes one at a time, at the spot in this build, fixed or still wrong; the log says how they held up', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withRounds, specToHtml } = await import('../tools/review.mjs');
+  const src = new URL('../examples/boss-bar-rounds/review.json', import.meta.url).pathname;
+  const spec = withRounds(JSON.parse(readFileSync(src, 'utf8')), src);
+  assert.deepEqual(JSON.parse(JSON.stringify(spec.history[0].retest)), { settled: ['b#1', 'b#2', 'overall'], still: ['c#note'], retested: ['b#1', 'b#2', 'c#note'] }, 'round 2 said how round 1\'s fixes held up');
+  const { w, d, errs } = await load(specToHtml(spec, '../../kit/review-kit.js'));
+  const st = w.ReviewKit.state;
+  d.querySelector('[data-panel="feedback"]').click();
+  const chips = [...d.querySelectorAll('[data-verdict="a#1"]')].map((b) => b.textContent);
+  assert.deepEqual(chips, ['Fixed', 'Still wrong'], 'a fix asks fixed or still wrong');
+  assert.deepEqual([...d.querySelectorAll('[data-verdict="b#1"]')].map((b) => b.textContent), ['Agreed', 'Not yet'], 'a question keeps agreed or not yet');
+  const btn = d.querySelector('[data-act="retest"]');
+  assert.match(btn.textContent, /Retest the 2 fixes/);
+  btn.click();
+  const bar = d.querySelector('.rk-walk');
+  assert.equal(bar.hidden, false);
+  assert.match(bar.textContent, /Retest 1 of 2/);
+  assert.equal(st.cur, 'a', 'the fix\'s option is in focus');
+  assert.equal(st.view, 'single');
+  assert.ok(d.querySelector('.rk-retestnow'), 'its spot is ringed on the picture');
+  key(w, 'y');
+  assert.match(bar.textContent, /Retest 2 of 2/);
+  key(w, 'n');
+  const why = bar.querySelector('[data-retestwhy="a#2"]');
+  assert.ok(why, 'still wrong asks what is left');
+  why.value = 'drains too early now'; why.dispatchEvent(new w.Event('input', { bubbles: true }));
+  why.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  assert.equal(bar.hidden, true, 'the walk ends after the last fix');
+  assert.equal(st.view, 'grid', 'the view comes back');
+  const fb = w.ReviewKit.feedback();
+  assert.deepEqual(JSON.parse(JSON.stringify(fb.lastRound)), { 'a#1': { ok: true, retested: true }, 'a#2': { ok: false, text: 'drains too early now', retested: true } });
+  assert.match(fb.digest, /LAST ROUND r2: 4 notes; agreed a#1; not yet a#2 "drains too early now"; unanswered b#1; retested in this build: a#1, a#2/);
+  assert.ok(d.querySelector('.rk-seen'), 'the checklist says which were retested');
+  // Go there on one note, and the log
+  d.querySelector('[data-retestone="b#1"]').click();
+  assert.equal(st.cur, 'b');
+  key(w, 'Escape');
+  d.querySelector('[data-panel="history"]').click();
+  assert.match(d.querySelector('.rk-retestlog').textContent, /Retest in round 2: 3 settled, 1 still not right \(c#note\)\. 3 checked at the spot in the build/);
+  assert.deepEqual(errs, []);
+});

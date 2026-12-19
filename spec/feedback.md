@@ -62,6 +62,8 @@ A mark is something the person drew on an option. Each has:
   then `from`. A mark of kind `span` is a note on a stretch with no spot on the picture: `on` is empty and it has no
   `region` or `at`.
 - `play`: `{ seconds, speed, presses: [{ key, at, held }] }`: the input they gave just before the mark, on playable options.
+- `clip` (since 1.2): the file name of a short video of those seconds that the person saved beside the feedback
+  document. The video itself is never inside the document.
 - `screen`, `seenAs`: the screen it was drawn on, the readability check it was drawn in.
 
 ### The mark reference

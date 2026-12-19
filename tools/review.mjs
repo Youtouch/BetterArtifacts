@@ -396,6 +396,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         place ? `In the game: ${place}` : '',
         Array.isArray(m.span) ? `From ${m.span[0]} s to ${m.span[1]} s${m.moment ? ` (from ${m.moment})` : ''}: the whole stretch, not one moment.` : m.t != null ? `At ${m.t} s${m.moment ? ` (${m.moment})` : ''}.` : '',
         m.play?.presses?.length ? `Input before the mark (last ${m.play.seconds} s): ${m.play.presses.map((p) => `${p.key} at ${p.at} s for ${p.held} s`).join(', ')}.` : '',
+        m.clip ? `Video of those seconds: ${m.clip} (sent beside the feedback).` : '',
         m.screen ? `On the ${m.screen} screen.` : '', m.seenAs ? `Seen in the ${m.seenAs} check.` : '',
         `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
       ].filter(Boolean).join('\n');

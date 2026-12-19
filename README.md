@@ -116,7 +116,9 @@ plugin as zips.
   drawn in a canvas or a clip, to judge arcs, spacing and timing.
 - **Record your play:** a mark made while or just after playing carries the last seconds of input (which keys,
   when, how long held), so the agent can reproduce what you felt. **Replay your input** plays it again on every
-  option at once.
+  option at once. **Save clip** saves a short video of those seconds, with the keys you held drawn under the
+  picture, as a file to send with your feedback (on anything drawn in a canvas or a clip; the video stays in
+  memory until you save it and is never kept in the page's storage).
 - **See what changed:** from round 2, changed and new options are marked, old values sit beside the new ones,
   and holding B shows last round in place. Values put back are reported to the agent.
 - **Close the loop:** from round 2, your notes from last round come back as a checklist, each closed by the agent

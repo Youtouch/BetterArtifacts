@@ -8,6 +8,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Save clip: on a playable option drawn in a canvas or a clip, a mark made with your input also offers Save clip:
+  a short video (WebM, or MP4 where the browser only makes that) of what was on screen in those seconds, with the
+  keys held drawn under the picture, saved as a file beside your feedback. The page keeps 12 small pictures a
+  second in memory while you play, only for the last seconds, and never in its storage; Safari and older browsers
+  without a video recorder get no button. The feedback names the file (`clip` on the mark) and the digest adds a
+  `clip:` line under `play:`. Review Format 1.2.
 - Accept or reject each change: Tweak's "Accept or reject each change" on a proposal goes through its values that
   differ from Today one at a time. A new version starts as Today, each change shows in it while you judge it, and
   Accept (Y) keeps it while Reject (N) puts Today's value back (← goes back one). At the end that version is your

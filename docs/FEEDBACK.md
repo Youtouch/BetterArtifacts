@@ -87,6 +87,9 @@ How to read it:
   config for more), in seconds of game time from the start of that window, with how long each was held
   (`control:jump` is an on-screen button). Reproduce it in the engine before you fix it: a "jump too short" with
   a 0.08 s tap is about the short-hop, not the jump height. In the JSON: `"play": { "seconds", "speed", "presses": [{ "key", "at", "held" }] }`.
+- `clip: jump-feel-r1-a2.webm` under a mark's `play`: the developer also saved a short video of what was on screen in
+  those seconds, with the keys held drawn under the picture. It is a file they send beside the feedback (`clip` in
+  the JSON is its name); ask for it if it didn't come. Watch it with the input line before you change anything.
 - `WHERE part=place; …`: where each part the feedback names (marks and layout) lives in the game or the code,
   when the page knows: `data-src="Assets/UI/HUD/Minimap.prefab"` on the part, or `"where": { "minimap": "..." }`
   in the config. Go straight there instead of searching for the part. In the JSON, per option: `"where": { "minimap": "..." }`.

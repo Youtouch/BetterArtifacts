@@ -2567,3 +2567,66 @@ test('accept or reject each change: a proposal\'s changes one at a time; the acc
   assert.match(w.ReviewKit.digest(), /not decided/);
   assert.deepEqual(errs, []);
 });
+
+test('save clip: a mark made after playing keeps the last seconds on screen, in memory only, and saves them as a video file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const saved = [], recs = [];
+  const { w, d, errs } = await load(jump, (win) => {
+    fakeMedia(win, []);
+    const ctx2d = win.HTMLCanvasElement.prototype.getContext;
+    win.HTMLCanvasElement.prototype.getContext = function () { const g = ctx2d.call(this); return new Proxy(g, { get: (t, k) => (k === 'measureText' ? () => ({ width: 20 }) : t[k]) }); };
+    win.HTMLCanvasElement.prototype.toBlob = function (cb, type) { setTimeout(() => cb(new win.Blob(['frame'], { type })), 0); };
+    win.HTMLCanvasElement.prototype.captureStream = function () { return { getTracks: () => [] }; };
+    win.createImageBitmap = async () => ({ width: 640, height: 360, close() {} });
+    win.MediaRecorder = class {
+      static isTypeSupported(t) { return t === 'video/webm;codecs=vp9'; }
+      constructor(stream, o) { this.o = o; recs.push(this); }
+      start() { this.on = true; }
+      stop() { this.ondataavailable?.({ data: new win.Blob(['video']) }); setTimeout(() => this.onstop?.(), 0); }
+    };
+    win.URL.createObjectURL = (b) => { saved.push(b); return 'blob:clip'; };
+    win.URL.revokeObjectURL = () => {};
+    win.HTMLAnchorElement.prototype.click = function () { saved.push(this.download); };
+  });
+  d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();
+  w.ReviewKit.state.playing = true;
+  key(w, 'ArrowRight');
+  await new Promise((r) => setTimeout(r, 450));
+  w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
+  key(w, 'Escape');
+  key(w, 'p');
+  const svg = d.querySelector('.rk-frame[data-opt="a"] .rk-marks');
+  ptr(w, svg, 'pointerdown', 400, 300); ptr(w, svg, 'pointerup', 400, 300);
+  key(w, 'Escape');
+  d.querySelector('[data-panel="feedback"]').click();
+  key(w, '2');
+  const btn = d.querySelector('[data-clip]');
+  assert.ok(btn, 'the mark offers Save clip');
+  assert.match(btn.textContent, /Save clip \(0\.\d s\)/);
+  assert.doesNotMatch(JSON.stringify(w.localStorage), /frame/, 'no picture is kept in the page\'s storage');
+  btn.click();
+  await new Promise((r) => setTimeout(r, 900));
+  assert.equal(recs.length, 1);
+  assert.equal(recs[0].o.mimeType, 'video/webm;codecs=vp9');
+  assert.ok(saved.includes('jump-feel-r1-a1.webm'), d.querySelector('.rk-toast')?.textContent + ` saved as a file (${saved.filter((x) => typeof x === 'string')})`);
+  const m = w.ReviewKit.feedback().options.a.marks[0];
+  assert.equal(m.clip, 'jump-feel-r1-a1.webm');
+  assert.match(w.ReviewKit.digest(), /\n {5}clip: jump-feel-r1-a1\.webm/);
+  assert.match(d.querySelector('.rk-clipname').textContent, /jump-feel-r1-a1\.webm/);
+  assert.deepEqual(errs, []);
+});
+
+test('save clip: no button where the browser can\'t record video', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(jump, (win) => fakeMedia(win, []));
+  d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();
+  key(w, 'ArrowRight');
+  await new Promise((r) => setTimeout(r, 200));
+  w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
+  key(w, 'Escape'); key(w, 'p');
+  const svg = d.querySelector('.rk-frame[data-opt="a"] .rk-marks');
+  ptr(w, svg, 'pointerdown', 400, 300); ptr(w, svg, 'pointerup', 400, 300);
+  key(w, 'Escape');
+  d.querySelector('[data-panel="feedback"]').click(); key(w, '2');
+  assert.ok(d.querySelector('.rk-played'), 'the input is still there');
+  assert.equal(d.querySelector('[data-clip]'), null);
+  assert.deepEqual(errs, []);
+});

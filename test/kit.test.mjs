@@ -2454,7 +2454,8 @@ test('notes on a stretch of time: J notes the looped section, marks drawn while 
   d.querySelector('[data-act="step+"]').click();
   w.ReviewKit.state.playing = false;
   d.querySelector('.rk-moments [data-moment]').click(); // a moment before 1 s
-  assert.equal(line().getAttribute('opacity'), '0.45', 'dim while the clock is outside the stretch');
+  assert.equal(line().getAttribute('opacity'), '0.7', 'folded to its number while the clock is outside the stretch');
+  assert.equal(line().querySelector('rect'), null);
   // its time in Feedback loops it again
   d.querySelector('[data-panel="feedback"]').click();
   const lb = d.querySelector('[data-loopspan]');

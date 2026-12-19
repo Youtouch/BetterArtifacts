@@ -3245,10 +3245,12 @@ function tempMark(d) {
 }
 // a note on a stretch of time: a line at the top of the picture, bright while the clock is inside its stretch
 function spanSvg(m, k, n, row = 0) {
-  const on = !clockless() && inSpan(m.span), c = esc(m.color), x = 14 * k, y = 14 * k + row * 34 * k, h = 28 * k;
+  const on = clockless() || inSpan(m.span), c = esc(m.color), x = 14 * k, y = 14 * k + row * 34 * k, h = 28 * k;
   const words = `${spanShort(m.span)}${m.label ? '  ' + m.label : ''}`, txt = words.length > 70 ? words.slice(0, 68) + '…' : words;
   const w = Math.min(W - 28 * k, (34 + txt.length * 7.6) * k);
-  return `<g class="rk-spanmark${on ? ' rk-on' : ''}" data-kind="span" data-id="${esc(m.id || '')}" opacity="${on ? 1 : 0.45}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#000a" stroke="${c}" stroke-width="${2 * k}"/>`
+  // outside its stretch it folds to its number, so it keeps clear of the picture until the clock gets there
+  if (!on) return `<g class="rk-spanmark" data-kind="span" data-id="${esc(m.id || '')}" opacity="0.7"><title>${esc(words)}</title><circle cx="${x + h / 2}" cy="${y + h / 2}" r="${11 * k}" fill="#000c" stroke="${c}" stroke-width="${2 * k}"/>${n ? `<text x="${x + h / 2}" y="${y + h / 2}" font-size="${11 * k}" class="rk-num">${n}</text>` : ''}</g>`;
+  return `<g class="rk-spanmark rk-on" data-kind="span" data-id="${esc(m.id || '')}" opacity="1"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#000d" stroke="${c}" stroke-width="${2 * k}"/>`
     + `<circle cx="${x + h / 2}" cy="${y + h / 2}" r="${10 * k}" fill="${c}"/>${n ? `<text x="${x + h / 2}" y="${y + h / 2}" font-size="${12 * k}" class="rk-num">${n}</text>` : ''}`
     + `<text x="${x + h + 6 * k}" y="${y + h / 2 + 5 * k}" font-size="${14 * k}" class="rk-slabel" stroke-width="${3 * k}">${esc(txt)}</text></g>`;
 }

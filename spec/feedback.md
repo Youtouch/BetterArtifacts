@@ -46,6 +46,7 @@ A merged document (several reviewers, `status: "merged"`) adds `reviewers` (name
 | `from`, `values` | Their own version of option `from`, with all its values. |
 | `askedClaude` | The request an option made on the page was made from. |
 | `backToLastRound` | Tokens they set back to last round's value. |
+| `accepted`, `rejected` | Since 1.2, on their own version made by going through option `from`'s changes one at a time: the tokens whose change they accepted and rejected. `values` is the baseline with only the accepted ones changed; a change in neither list was not decided and stays as the baseline has it. |
 
 ## Marks
 

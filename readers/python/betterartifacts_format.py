@@ -279,6 +279,7 @@ def summary(raw):
             refs.append("overall")
         out["refs"] = sorted(refs)
         out["spans"] = spans
+        out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")
         out["apply"] = {"option": a["option"], "set": {x["token"]: x["value"] for x in a["set"]}} if a else None
     else:

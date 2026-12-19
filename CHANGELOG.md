@@ -8,6 +8,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Accept or reject each change: Tweak's "Accept or reject each change" on a proposal goes through its values that
+  differ from Today one at a time. A new version starts as Today, each change shows in it while you judge it, and
+  Accept (Y) keeps it while Reject (N) puts Today's value back (← goes back one). At the end that version is your
+  pick, so APPLY carries only what you accepted. The feedback lists `accepted` and `rejected` on the version, and
+  the digest says `changes from c one by one: accepted fill, trail (2 of 5); rejected bar-height`. Review Format 1.2.
 - Retest: from round 2, "Retest the fixes one by one" in Feedback walks through every note the agent marked done.
   Each one brings its option into focus, goes to the moment it was made at (or loops its stretch), rings the spot
   on the picture, and asks Fixed or Still wrong (Y or N, with a box for what is left). Each note in the checklist

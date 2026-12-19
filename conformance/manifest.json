@@ -184,6 +184,26 @@
    "why": "1.2: a note on a stretch of time with no spot (kind span), and a pin that covers the same stretch"
   },
   {
+   "file": "valid/feedback-accepted-changes.json",
+   "kind": "feedback",
+   "version": "1.2",
+   "valid": true,
+   "pick": "mine-1",
+   "refs": [],
+   "accepted": {
+    "mine-1": [
+     "size"
+    ]
+   },
+   "apply": {
+    "option": "mine-1",
+    "set": {
+     "size": "28"
+    }
+   },
+   "why": "1.2: a version made by accepting one of option a's three changes and rejecting two; only the accepted one is applied"
+  },
+  {
    "file": "invalid/review-one-option.json",
    "kind": "review",
    "valid": false,

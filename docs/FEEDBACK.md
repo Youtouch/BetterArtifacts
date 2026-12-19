@@ -68,6 +68,10 @@ How to read it:
     the JSON). `note on the stretch` is a note with no spot on the picture: it is about how that stretch feels or
     plays, like "the whole dash feels floaty". Look at every frame in it, not only the first.
 - `(my version, from a)`: the developer duplicated option a and changed it. Values are against a.
+- `changes from c one by one: accepted fill, trail (2 of 5); rejected bar-height, frame`: the developer went
+  through option c's changes to Today one at a time. Their version is Today with only the accepted changes, its
+  `values` line is against Today, and it is usually their pick, so `APPLY` carries just those. Leave the rejected
+  ones as Today has them; `not decided` ones too (`accepted` and `rejected` in the JSON).
 - `mix: Colors from today "Today"; Shape from b "Arcade"`: their version takes each group of values from
   a different proposal. Build that combination.
 - `put back to round 1: jump-height` (round 2 and later): the developer set a value you changed back to last

@@ -2518,3 +2518,52 @@ test('retest: last round\'s fixes one at a time, at the spot in this build, fixe
   assert.match(d.querySelector('.rk-retestlog').textContent, /Retest in round 2: 3 settled, 1 still not right \(c#note\)\. 3 checked at the spot in the build/);
   assert.deepEqual(errs, []);
 });
+
+test('accept or reject each change: a proposal\'s changes one at a time; the accepted ones make your pick, so only they are applied', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { check: formatCheck } = await import('../tools/format.mjs');
+  const { w, d, errs } = await load();
+  const st = w.ReviewKit.state;
+  key(w, '3'); // option b
+  d.querySelector('[data-panel="tweak"]').click();
+  const btn = d.querySelector('[data-act="accept"]');
+  assert.ok(btn, 'a proposal offers it');
+  const n = +btn.querySelector('small').textContent.replace(/\D/g, '');
+  assert.ok(n >= 2, `b changes ${n} values`);
+  btn.click();
+  const bar = d.querySelector('.rk-walk'), v = () => w.ReviewKit.state.opts.find((o) => o.id === st.cur);
+  assert.equal(bar.hidden, false);
+  assert.match(bar.textContent, new RegExp(`Change 1 of ${n}:`));
+  assert.equal(v().mine, true, 'the walk builds a version of your own');
+  assert.equal(v().from, 'b');
+  const base = st.opts[0], b = st.opts.find((o) => o.id === 'b'), keys = v().reviewed.keys;
+  assert.equal(v().tokens[keys[0]], b.tokens[keys[0]], 'the change shows while you judge it');
+  assert.equal(v().tokens[keys[1]], base.tokens[keys[1]], 'the next one is not in yet');
+  key(w, 'y');
+  key(w, 'n');
+  assert.equal(v().tokens[keys[1]], base.tokens[keys[1]], 'a rejected change goes back to Today');
+  key(w, 'ArrowLeft');
+  assert.match(bar.textContent, /Change 2 of/);
+  key(w, 'n');
+  for (let i = 2; i < n; i++) key(w, i === 2 ? 'y' : 'n');
+  assert.equal(bar.hidden, true, 'it ends after the last change');
+  assert.equal(st.pick, v().id, 'the reviewed version is the pick');
+  const fb = w.ReviewKit.feedback(), f = fb.options[v().id];
+  const acc = n > 2 ? [keys[0], keys[2]] : [keys[0]];
+  assert.deepEqual(JSON.parse(JSON.stringify(f.accepted)), acc);
+  assert.deepEqual(JSON.parse(JSON.stringify(fb.apply.set.map((x) => x.token))).sort(), [...acc].sort(), 'APPLY carries only the accepted changes');
+  assert.match(fb.digest, new RegExp(`changes from b one by one: accepted ${acc.join(', ')} \\(${acc.length} of ${n}\\); rejected ${keys[1]}`));
+  assert.doesNotMatch(fb.digest, /mix:/);
+  assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
+  // stopping halfway keeps what was decided; the rest stays as Today
+  key(w, '3');
+  d.querySelector('[data-panel="tweak"]').click();
+  d.querySelector('[data-act="accept"]').click();
+  key(w, 'y');
+  key(w, 'Escape');
+  const v2 = v();
+  assert.equal(st.pick, v2.id);
+  assert.deepEqual(JSON.parse(JSON.stringify(v2.reviewed.acc)), [keys[0]]);
+  assert.equal(v2.tokens[keys[1]], base.tokens[keys[1]], 'the one in view when stopped is left as Today');
+  assert.match(w.ReviewKit.digest(), /not decided/);
+  assert.deepEqual(errs, []);
+});

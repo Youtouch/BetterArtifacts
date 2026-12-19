@@ -1639,6 +1639,7 @@ const ICONS = {
   loop: 'M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4',
   sect: 'M8 4H5v16h3M16 4h3v16h-3M10 12h4',
   spannote: 'M3 5h18v10H10l-5 4v-4H3zM7 9h10M7 12h6',
+  tick: 'M5 12.5l4.5 4.5L19 7',
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
   send: 'M3 11 21 3l-8 18-2-8z',
   copy: 'M8 8h12v12H8zM4 16V4h12',
@@ -3735,6 +3736,8 @@ function tweakPanel(o) {
   if (o.summary) html += `<p>${esc(o.summary)}</p>`;
   if (S.opts.length > 1 && tokDefs().some(([, d]) => d.type !== 'image')) html += `<button class="rk-btn rk-valsbtn" data-act="vals" title="A table of every value in every option (T)">${ico('table')}Every value side by side</button>`;
   if (isEdited(o)) html += `<button class="rk-btn rk-holdown" data-holdown title="Hold to see ${esc(o.label)} as it was before your changes (Shift + Space)">${ico('hold')}Hold: before my changes</button>`;
+  const chg = proposalChanges(o);
+  if (chg.length) html += `<button class="rk-btn rk-primary rk-acceptbtn" data-act="accept" title="Go through ${esc(o.label)}'s changes to ${esc(baseline().label)} one at a time: accept (Y) or reject (N) each one. The ones you accept make a version of your own, your pick, so only they go into the game">${ico('tick')}Accept or reject each change <small>(${chg.length})</small></button>`;
   if (varyKeys().length) html += `<button class="rk-btn rk-varybtn" data-act="vary" title="Three versions near this one, each moving a few values a small step (I)${S.find ? '. Only the values your search shows' : ''}">${ico('vary')}Three variations near this</button>`;
   html += `</div>`;
   if (Object.values(groups).flat().length >= 8) html += `<div class="rk-find"><input type="search" data-find value="${esc(S.find || '')}" placeholder="Find a value" aria-label="Find a value" title="Type part of a name to show only those values (/). Enter goes to the first one" autocomplete="off" spellcheck="false"><small></small></div>`;
@@ -3979,7 +3982,7 @@ function lastRoundSection() {
   const fixes = retestItems(), seen = fixes.filter((x) => S.verdicts[x.key]?.seen).length;
   let h = `<div class="rk-sec rk-last"><h4>Your notes from round ${esc(r)}</h4>
     <p class="rk-hint">Your agent closed ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}. ${agreed ? `You agreed with ${agreed}.` : 'Say whether each one is settled.'}</p>
-    ${fixes.length ? `<button class="rk-btn rk-primary rk-retestbtn" data-act="retest" title="Go to each fix where you made the note, in this round's build, and say whether it is fixed (Y) or still wrong (N)">${ico('look')}Retest ${fixes.length === 1 ? 'the fix' : `the ${fixes.length} fixes`} one by one${seen ? ` <small>(${seen} of ${fixes.length} done)</small>` : ''}</button>` : ''}
+    ${fixes.length ? `<button class="rk-btn${seen < fixes.length ? ' rk-primary' : ''} rk-retestbtn" data-act="retest" title="Go to each fix where you made the note, in this round's build, and say whether it is fixed (Y) or still wrong (N)">${ico('look')}${seen >= fixes.length ? 'Retest again' : `Retest ${fixes.length === 1 ? 'the fix' : `the ${fixes.length} fixes`}${seen ? `: ${seen} done` : ' one by one'}`}</button>` : ''}
     <label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>Show them on the picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label><ol class="rk-lastlist">`;
   for (const x of items) {
     const st = lastStatus(x), [word, c, g] = STATUS[st], v = S.verdicts[x.key] || {};
@@ -4002,6 +4005,74 @@ function lastSvg(optId, k) {
     return `<g class="rk-lastmark${now ? ' rk-retestnow' : ''}">${now ? `<circle cx="${cx}" cy="${cy}" r="${r * 2.6}" fill="none" stroke="${c}" stroke-width="${3 * k}" class="rk-ring"/>` : ''}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" fill-opacity=".85" stroke="#fff" stroke-width="${2 * k}" stroke-dasharray="${4 * k} ${3 * k}"/><text x="${cx}" y="${cy}" font-size="${14 * k}" class="rk-num">${esc(g)}</text></g>`;
   }).join('');
 }
+/* Accept or reject each change: a proposal's values that differ from the baseline, one at a time. A new version of
+   yours starts as the baseline; each change shows in it while you judge it, stays if you accept it and goes back if
+   you reject it. At the end that version is your pick, so APPLY carries only what you accepted. */
+const proposalChanges = (o) => (!o || o.mine || o.id === baseline().id || blinded() ? []
+  : tokDefs().filter(([k, d]) => d.type !== 'image' && !same(o.tokens[k], baseline().tokens[k])).map(([k]) => k));
+function acceptStart(o = opt(S.cur)) {
+  const keys = proposalChanges(o);
+  if (!keys.length) return toast(`${o?.label || 'This option'} has nothing that differs from ${baseline().label}`);
+  pushUndo();
+  S.seq = (S.seq || 0) + 1;
+  const base = baseline(), t = { ...clone(o), id: `mine-${S.seq}`, label: `${o.label}, reviewed`, mine: true, from: o.id, summary: '', real: undefined,
+    tokens: { ...o.tokens }, base: { ...base.tokens }, layout: clone(o.layout || {}), reviewed: { from: o.id, keys, acc: [], rej: [] } };
+  for (const k of keys) t.tokens[k] = base.tokens[k];
+  S.opts.push(t);
+  S.accept = { id: t.id, i: 0, was: { view: S.view } };
+  acceptShow();
+}
+function acceptShow() {
+  const A = S.accept, t = opt(A?.id);
+  if (!t) return acceptEnd();
+  const R = t.reviewed, k = R.keys[A.i], d = cfg.tokens[k], src = opt(R.from), base = baseline();
+  t.tokens[k] = src ? src.tokens[k] : t.tokens[k]; // the change shows while you judge it
+  S.cur = t.id; if (S.view !== 'single' && S.view !== 'side') S.view = 'single';
+  if (S.view === 'side') S.cmp = R.from;
+  const unit = d.unit && d.type !== 'select' ? ` ${unitText(d.unit)}` : '', val = (v) => d.type === 'bool' ? (v ? 'on' : 'off') : tokVal(k, v) + unit;
+  const said = R.acc.includes(k) ? 'ok' : R.rej.includes(k) ? 'no' : '';
+  els.walk.innerHTML = `<span class="rk-duelq"><b>Change ${A.i + 1} of ${R.keys.length}:</b> ${esc(d.label)} ${esc(val(base.tokens[k]))} → <b>${esc(val(src?.tokens[k]))}</b> <small>from ${esc(src?.label || R.from)}${d.group ? ` · ${esc(d.group)}` : ''}</small></span>
+    <button class="rk-btn" data-act="accept-ok" aria-pressed="${said === 'ok'}" title="Keep this change (Y)">✓ Accept</button>
+    <button class="rk-btn" data-act="accept-no" aria-pressed="${said === 'no'}" title="Leave it as ${esc(base.label)} has it (N)">✗ Reject</button>
+    ${A.i ? `<button class="rk-btn" data-act="accept-back" title="The change before (←)">Back</button>` : ''}
+    <button class="rk-x" data-act="accept-stop" title="Stop here (Esc): what you decided so far stays" aria-label="Stop">×</button>`;
+  els.walk.hidden = false;
+  els.root.classList.add('rk-walking');
+  renderAll();
+}
+function acceptSay(ok) {
+  const A = S.accept, t = opt(A?.id); if (!t) return;
+  const R = t.reviewed, k = R.keys[A.i];
+  R.acc = R.acc.filter((x) => x !== k); R.rej = R.rej.filter((x) => x !== k);
+  (ok ? R.acc : R.rej).push(k);
+  t.tokens[k] = ok ? opt(R.from)?.tokens[k] ?? t.tokens[k] : baseline().tokens[k];
+  changed();
+  if (A.i >= R.keys.length - 1) return acceptEnd(true);
+  A.i++;
+  acceptShow();
+}
+function acceptBack() {
+  const A = S.accept, t = opt(A?.id); if (!t || !A.i) return;
+  const k = t.reviewed.keys[A.i];
+  if (!t.reviewed.acc.includes(k)) t.tokens[k] = baseline().tokens[k]; // the one you were looking at goes back until you say
+  A.i--;
+  acceptShow();
+}
+function acceptEnd(done) {
+  const A = S.accept; if (!A) return;
+  S.accept = null;
+  els.walk.hidden = true; els.walk.innerHTML = ''; els.root.classList.remove('rk-walking');
+  const t = opt(A.id);
+  if (t) {
+    const R = t.reviewed, k = R.keys[A.i];
+    if (!done && k && !R.acc.includes(k) && !R.rej.includes(k)) t.tokens[k] = baseline().tokens[k]; // undecided: stays as the baseline
+    S.cur = t.id; S.pick = t.id; S.view = A.was.view === 'grid' ? 'single' : A.was.view;
+    const open = R.keys.length - R.acc.length - R.rej.length;
+    toast(`${t.label} is your pick: ${R.acc.length} of ${R.keys.length} changes accepted${open ? `, ${open} not decided (left as ${baseline().label})` : ''}. Only what you accepted goes into the game`, 5000);
+  }
+  renderAll(); changed();
+}
+const reviewedOf = (o) => (o?.mine && o.reviewed && Array.isArray(o.reviewed.keys) ? o.reviewed : null);
 /* Retest: last round's fixes one at a time, in this round's build. Each one brings its option into focus, goes to the
    moment it was made at (or loops its stretch), rings the spot on the picture, and asks: fixed, or still wrong? */
 const retestItems = () => lastItems().filter((x) => lastStatus(x) === 'done');
@@ -4245,6 +4316,11 @@ function onClick(e) {
   if (d.rate) { const n = +d.n; S.ratings[d.rate] = S.ratings[d.rate] === n ? n - 1 : n; if (!S.ratings[d.rate]) delete S.ratings[d.rate]; renderPanel(); renderTop(); changed(); return; }
   if (d.retestone) return retestStart(d.retestone);
   if (d.act === 'retest') return retestStart();
+  if (d.act === 'accept') return acceptStart();
+  if (d.act === 'accept-ok') return acceptSay(true);
+  if (d.act === 'accept-no') return acceptSay(false);
+  if (d.act === 'accept-back') return acceptBack();
+  if (d.act === 'accept-stop') return acceptEnd();
   if (d.act === 'retest-ok') return retestSay(true);
   if (d.act === 'retest-no') return retestSay(false);
   if (d.act === 'retest-skip' || d.act === 'retest-next') return retestNext();
@@ -4408,6 +4484,11 @@ function bindKeys() {
     if (k === 't' && S.opts.length > 1) return toggleVals();
     if (k === 'i') return vary();
     if (k === 'u' && S.opts.length > 2) return S.duel ? duelEnd(false) : duelStart();
+    if (S.accept) {
+      if (k === 'y') return acceptSay(true);
+      if (k === 'n') return acceptSay(false);
+      if (e.key === 'ArrowLeft') { e.preventDefault(); return acceptBack(); }
+    }
     if (S.retest && !S.retest.why) {
       if (k === 'y') return retestSay(true);
       if (k === 'n') return retestSay(false);
@@ -4429,7 +4510,7 @@ function bindKeys() {
     if (k === 'j' && loopLen()) return addSpanNote();
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
-    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.retest) return retestEnd(); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -5025,6 +5106,8 @@ function optionFeedback(o) {
   if (Object.keys(layout).length) f.layout = layout;
   if (marks.length) f.marks = marks;
   if (o.mine) f.values = { ...o.tokens };
+  const rv = reviewedOf(o);
+  if (rv) { f.accepted = rv.keys.filter((k) => rv.acc.includes(k)); f.rejected = rv.keys.filter((k) => rv.rej.includes(k)); }
   const named = new Set([...Object.keys(layout), ...marks.flatMap((m) => [...m.on, m.to?.part].filter(Boolean))]);
   const where = Object.fromEntries([...named].map((p) => [p, partSrc(o, p)]).filter(([, s]) => s));
   if (Object.keys(where).length) f.where = where;
@@ -5079,8 +5162,12 @@ function digest(doc) {
   for (const [id, f] of Object.entries(doc.options)) {
     if (!f.from && Object.keys(f).every((k) => k === 'label' || k === 'rating')) continue;
     L.push(`[${id}] "${f.label}"${f.from ? ` (my version, from ${f.from})` : ''}${f.askedClaude ? ` (Claude variant for "${oneLine(f.askedClaude)}")` : ''}`);
-    const mix = mixOf(opt(id));
+    const mix = reviewedOf(opt(id)) ? null : mixOf(opt(id));
     if (mix) L.push(`  mix: ${Object.entries(mix).map(([g, id]) => `${g} from ${id} "${lab(id)}"`).join('; ')}`);
+    if (f.accepted) {
+      const rv = reviewedOf(opt(id)), open = rv ? rv.keys.filter((k) => !f.accepted.includes(k) && !f.rejected.includes(k)) : [];
+      L.push(`  changes from ${f.from} one by one: accepted ${f.accepted.length ? f.accepted.join(', ') : 'none'} (${f.accepted.length} of ${rv ? rv.keys.length : f.accepted.length + f.rejected.length})${f.rejected.length ? `; rejected ${f.rejected.join(', ')}` : ''}${open.length ? `; not decided ${open.join(', ')} (left as ${baseline().id})` : ''}`);
+    }
     if (f.note) L.push(`  note: "${oneLine(f.note)}"`);
     if (f.tokens) L.push(`  values: ${Object.entries(f.tokens).map(([k, [a, b]]) => `${k} ${fmtVal(a)}→${fmtVal(b)}`).join('; ')}`);
     if (f.backToLastRound) L.push(`  put back to round ${prevRound()}: ${f.backToLastRound.join(', ')}`);
@@ -5661,7 +5748,7 @@ ${SUMMARY_CSS}
 .rk-help[hidden]{display:none}
 .rk-duel{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:8px 10px;background:color-mix(in srgb,var(--rk-acc) 10%,var(--rk-panel));border-top:1px solid var(--rk-line)}.rk-duel[hidden]{display:none}.rk-duel .rk-btn{min-height:36px}.rk-duel .rk-btn[data-act=duel-l],.rk-duel .rk-btn[data-act=duel-r]{font-weight:600;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-duelq small{color:var(--rk-mute);margin-left:4px}.rk-duel .rk-x{display:grid;place-items:center;width:32px;height:32px;border:0;background:none;color:var(--rk-mute);cursor:pointer;border-radius:7px}.rk-duelbtn{margin-top:8px}
 .rk-walkin{flex:1 1 220px;min-width:0;min-height:34px;padding:4px 8px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-bg);color:var(--rk-fg);font:inherit}.rk-walk .rk-duelq{flex:1 1 260px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-walk .rk-btn[aria-pressed=true]{outline:2px solid var(--rk-acc)}
-.rk-retestbtn{margin:4px 0 8px}.rk-seen{color:var(--rk-mute);font-size:11px;align-self:center}.rk-verdict .rk-link{margin-left:auto}.rk-retestnow .rk-ring{animation:rk-ring 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes rk-ring{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.15)}}
+.rk-retestbtn{margin:4px 0 8px}.rk-acceptbtn{margin-top:8px}.rk-acceptbtn small{opacity:.8}.rk-seen{color:var(--rk-mute);font-size:11px;align-self:center}.rk-verdict .rk-link{margin-left:auto}.rk-retestnow .rk-ring{animation:rk-ring 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes rk-ring{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.15)}}
 .rk-find{position:sticky;top:0;z-index:3;background:var(--rk-panel);padding:8px 0 6px;display:flex;align-items:center;gap:8px}.rk-find input{flex:1;min-width:0}.rk-find small{color:var(--rk-mute);font-size:11px;white-space:nowrap}.rk-tok[hidden],.rk-tsec[hidden],.rk-mix[hidden],.rk-since[hidden]{display:none}
 .rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-valsbtn,.rk-varybtn,.rk-holdown{margin-top:8px;margin-right:6px}.rk-holdown{touch-action:none;user-select:none;-webkit-user-select:none}
 .rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}

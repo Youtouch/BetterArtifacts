@@ -82,6 +82,43 @@
     "overall": {
       "type": "string"
     },
+    "voice": {
+      "type": "object",
+      "required": [
+        "audio",
+        "seconds"
+      ],
+      "properties": {
+        "audio": {
+          "type": "string",
+          "description": "The sound as a data: URL (audio/webm, audio/ogg or audio/mp4), at most a minute."
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "description": "Since 1.3: a spoken note on the whole round. The sound is inside the document, so it travels with it."
+    },
+    "recordings": {
+      "type": "array",
+      "description": "Since 1.3: videos of the person's screen with their voice, saved by them as files beside this document. Only the file names are here.",
+      "items": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
     "options": {
       "type": "object",
       "additionalProperties": {
@@ -458,6 +495,24 @@
         "clip": {
           "type": "string",
           "description": "Since 1.2: file name of a video of the seconds of play before the mark, saved by the person beside this document."
+        },
+        "voice": {
+          "type": "object",
+          "required": [
+            "audio",
+            "seconds"
+          ],
+          "properties": {
+            "audio": {
+              "type": "string",
+              "description": "The sound as a data: URL (audio/webm, audio/ogg or audio/mp4), at most a minute."
+            },
+            "seconds": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "description": "Since 1.3: a spoken note on this mark. The sound is inside the document."
         },
         "span": {
           "type": "array",

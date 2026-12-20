@@ -27,6 +27,7 @@ The runner calls your reader once per case as `<command> <file>`. It prints one 
 | `pick`, `refs`, `apply` | feedback | the pick (or `null`); every reference a reply can answer (`a#1`, `a#note`, `overall`), sorted; `{ option, set: { token: value } }` or `null` |
 | `spans` | feedback | since 1.2: `{ ref: [from, to] }` for every mark that covers a stretch of time, `{}` when none |
 | `approval` | feedback | since 1.3: `approved`, `approved-with-changes`, `changes-required`, or `null` when the document has none |
+| `voice` | feedback | since 1.3: the references that carry a voice note (`a#1`, `overall`), sorted, `[]` when none |
 | `accepted` | feedback | since 1.2: `{ option: [token, ...] }`, sorted, for every option with an `accepted` list, `{}` when none |
 | `replies` | reply | `{ ref: status }`, status one of `done`, `wontdo`, `question`, `answered` |
 

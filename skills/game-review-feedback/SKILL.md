@@ -42,6 +42,8 @@ Work through it in this order, because it goes from most explicit to least:
    - `like`: keep it, and carry it into other options or the next round.
    - `voice:` under a mark (or `OVERALL VOICE`): they spoke the note; the sound is in the file (`voice.audio`). If you
      can't listen and the label doesn't say enough, ask them instead of guessing.
+   - `image:` under a mark: a reference picture they attached; it is in the file (`images[].data`). Look at it and
+     match it for that part.
    - `idea`: a suggestion to consider, not a requirement. Say what you did with it.
    - `@0.62s` on an animated option: the moment in the loop. Map it to your timeline
      (in `impact-fx`, contact is at 0.55 s, so 0.62 s is just after contact).

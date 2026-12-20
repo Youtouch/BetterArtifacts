@@ -271,7 +271,7 @@ def summary(raw):
     elif r["kind"] == "feedback":
         out["pick"] = doc.get("pick")
         out["approval"] = doc.get("approval") if doc.get("approval") in APPROVALS else None
-        refs, spans, voice = [], {}, []
+        refs, spans, voice, images = [], {}, [], {}
         for oid, f in doc["options"].items():
             for m in f.get("marks") or []:
                 refs.append("%s#%s" % (oid, m["n"]))
@@ -279,6 +279,8 @@ def summary(raw):
                     spans["%s#%s" % (oid, m["n"])] = m["span"]
                 if isinstance((m.get("voice") or {}).get("audio"), str):
                     voice.append("%s#%s" % (oid, m["n"]))
+                if isinstance(m.get("images"), list) and m["images"]:
+                    images["%s#%s" % (oid, m["n"])] = len(m["images"])
             if f.get("note"):
                 refs.append(oid + "#note")
         if doc.get("overall"):
@@ -288,6 +290,9 @@ def summary(raw):
         if isinstance((doc.get("voice") or {}).get("audio"), str):
             voice.append("overall")
         out["voice"] = sorted(voice)
+        if isinstance(doc.get("images"), list) and doc["images"]:
+            images["overall"] = len(doc["images"])
+        out["images"] = images
         out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")
         out["apply"] = {"option": a["option"], "set": {x["token"]: x["value"] for x in a["set"]}} if a else None

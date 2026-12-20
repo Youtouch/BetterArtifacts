@@ -8,6 +8,7 @@
   one in `approval`.
 - Voice notes: `voice: { audio, seconds }` on a mark or on the whole document, the sound inside the document as a
   `data:` URL (at most a minute), and `recordings`: videos of the person's screen with their voice, saved beside it.
+- Reference pictures: `images` on a mark or on the whole document, each picture inside it as a `data:` URL.
 - The kit writes `betterartifacts.feedback/1.3`; `node tools/review.mjs merge` does too.
 
 ## 1.2 (2026-12-19)

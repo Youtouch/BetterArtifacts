@@ -63,6 +63,9 @@ How to read it:
 - `voice: 7 s spoken note` under a mark, or `OVERALL VOICE`: the developer talked instead of typing. The sound is
   in the feedback file (`voice.audio`, a `data:` URL). If you can't listen and the typed words don't say enough,
   ask what they said. `SCREEN RECORDING <file>`: a video of their screen with their voice, saved beside the file.
+- `image: glow.png 1024×512` under a mark, or `OVERALL IMAGE`: a reference picture they attached ("like this").
+  It is in the file (`images[].data`, a `data:` URL): look at it when you can read pictures, and match what it shows
+  for the part the mark is on.
 - `values: name before→after` are tokens the developer changed on that option. These are exact: apply them.
 - `layout:` parts moved (in stage px), scaled, hidden, or reordered, and where the part ended up.
 - Marks are numbered in the order drawn:

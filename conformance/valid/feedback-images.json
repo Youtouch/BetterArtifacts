@@ -1,0 +1,48 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "torch",
+ "round": 1,
+ "status": "sent",
+ "pick": "a",
+ "images": [
+  {
+   "name": "mood.webp",
+   "type": "image/webp",
+   "width": 2,
+   "height": 2,
+   "data": "data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoCAAIAAUAmJaQAA3AA/v89WAAAAA=="
+  }
+ ],
+ "options": {
+  "a": {
+   "label": "Warm",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "circle",
+     "meaning": "change",
+     "on": [
+      "flame"
+     ],
+     "label": "glow like this",
+     "images": [
+      {
+       "name": "glow.webp",
+       "type": "image/webp",
+       "width": 2,
+       "height": 2,
+       "data": "data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoCAAIAAUAmJaQAA3AA/v89WAAAAA=="
+      },
+      {
+       "name": "glow-2.webp",
+       "type": "image/webp",
+       "width": 2,
+       "height": 2,
+       "data": "data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoCAAIAAUAmJaQAA3AA/v89WAAAAA=="
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

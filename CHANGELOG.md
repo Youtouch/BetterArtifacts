@@ -8,6 +8,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Reference pictures: paste a picture (Ctrl+V) while writing a mark's note, drop one on its row, or choose one with
+  Image, to show what you mean ("the glow like this"). Overall takes them too. Each is made smaller in the page
+  (1024 px at most, WebP or JPEG), shown beside the mark on the picture and as a thumbnail in Feedback, and kept
+  inside the feedback, so an agent that reads pictures gets it with the note. Four per mark. Review Format 1.3
+  (`images`).
 - Voice notes: a mark's comment box and its row in Feedback have Voice, and Overall has one for the whole round:
   up to a minute of speech, kept inside the feedback so it travels with the file, the artifact's storage or a local
   server, with a player to listen back. The microphone is asked for only when you press record. Outside claude.ai,

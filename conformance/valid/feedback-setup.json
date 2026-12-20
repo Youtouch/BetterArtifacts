@@ -1,0 +1,33 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "jump",
+ "round": 1,
+ "status": "sent",
+ "pick": "c",
+ "setup": {
+  "browser": "Firefox 146",
+  "os": "Linux",
+  "screen": [
+   2560,
+   1440
+  ],
+  "window": [
+   2560,
+   1340
+  ],
+  "pixelRatio": 1,
+  "refreshHz": 144,
+  "fps": 141,
+  "color": "srgb",
+  "input": [
+   "keyboard",
+   "gamepad: DualSense Wireless Controller"
+  ]
+ },
+ "options": {
+  "c": {
+   "label": "Snappy",
+   "rating": 4
+  }
+ }
+}

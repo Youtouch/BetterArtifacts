@@ -30,6 +30,7 @@ The runner calls your reader once per case as `<command> <file>`. It prints one 
 | `voice` | feedback | since 1.3: the references that carry a voice note (`a#1`, `overall`), sorted, `[]` when none |
 | `images` | feedback | since 1.3: `{ ref: count }` of reference pictures per mark (and `overall`), `{}` when none |
 | `priority`, `tags` | feedback | since 1.3: `{ ref: level }` and `{ ref: [label, ...] }` (sorted) for marks that have them, `{}` when none |
+| `setup` | feedback | since 1.3: `true` when the document says what the person reviewed on, else `false` |
 | `accepted` | feedback | since 1.2: `{ option: [token, ...] }`, sorted, for every option with an `accepted` list, `{}` when none |
 | `replies` | reply | `{ ref: status }`, status one of `done`, `wontdo`, `question`, `answered` |
 

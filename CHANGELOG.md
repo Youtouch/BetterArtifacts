@@ -8,6 +8,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Your setup goes with your feedback: the browser and system, screen size and pixel ratio, the display's refresh
+  rate and the frame rate the page actually ran at (both measured in the page), the color range and the inputs you
+  used (keyboard, mouse, touch, or the gamepad's name). It shows above Send, with "Send my setup" to leave it out;
+  it is only what the browser tells any page. The digest adds a `SETUP` line and `review.mjs merge` keeps each
+  reviewer's. Review Format 1.3 (`setup`, `setups`).
 - Labels and priority on notes: each mark in Feedback has Label, which gives it High, Medium or Low and any of the
   team's own labels (`"labels": ["bug", "polish"]` in review.json), or one you type. A filter above the marks shows
   only your notes or a colleague's, one label or one priority, in the list and on the picture; it never changes

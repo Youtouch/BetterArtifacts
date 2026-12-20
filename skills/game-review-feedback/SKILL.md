@@ -42,6 +42,8 @@ Work through it in this order, because it goes from most explicit to least:
    - `like`: keep it, and carry it into other options or the next round.
    - `voice:` under a mark (or `OVERALL VOICE`): they spoke the note; the sound is in the file (`voice.audio`). If you
      can't listen and the label doesn't say enough, ask them instead of guessing.
+   - `SETUP`: what they reviewed on. If the page ran well under the display's rate, say so before acting on a feel
+     note; it may be the frame rate.
    - `[labels] (priority high)` after a mark, and the `PRIORITY` line: do high first; low can wait for a later round.
    - `image:` under a mark: a reference picture they attached; it is in the file (`images[].data`). Look at it and
      match it for that part.

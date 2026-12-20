@@ -11,6 +11,9 @@
 - Reference pictures: `images` on a mark or on the whole document, each picture inside it as a `data:` URL.
 - Note labels and priority: a mark can carry `tags` (the team's own labels, listed in `review.json` `labels`, or
   typed by the person) and `priority` (`high`, `medium`, `low`).
+- The reviewer's setup: `setup` says the browser, system, screen, pixel ratio, the display's refresh rate and the
+  frame rate the page ran at (both measured), the color range and the inputs used. Pages show it before sending
+  and let the person leave it out. Merged documents keep each one in `setups`.
 - The kit writes `betterartifacts.feedback/1.3`; `node tools/review.mjs merge` does too.
 
 ## 1.2 (2026-12-19)

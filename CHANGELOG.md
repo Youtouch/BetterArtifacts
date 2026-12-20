@@ -8,6 +8,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Your decision: Feedback has three answers under the pick, Approved, Approved with changes and Changes required,
+  in the words review tools use (Ziflow, Workfront Proof, Filestage). They tell your agent whether to build the
+  pick and stop, or make another round. The digest opens with the decision (`APPROVED WITH CHANGES: build c
+  "Corners" with the notes below taken in; no new round`), the History tab shows each round's, and `review.mjs
+  merge` keeps everyone's and counts the strictest. Review Format 1.3 (`approval`).
 - Compare any two rounds: History's "Compare two rounds" picks any earlier round's pick (with the reviewer's own
   changes) or that round's Today, and another round or an option on this page, and shows the two side by side as
   pictures, with a table of the values that differ. Escape or Back to this round ends it. `review.mjs` builds each

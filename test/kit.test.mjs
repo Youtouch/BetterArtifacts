@@ -2445,7 +2445,7 @@ test('notes on a stretch of time: J notes the looped section, marks drawn while 
   assert.equal(ms[0].at, undefined, 'no spot on the picture');
   assert.equal(ms[0].t, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(ms[1].span)), [1, 1.25], 'the pin covers the looped stretch');
-  assert.equal(fb.format, 'betterartifacts.feedback/1.2');
+  assert.equal(fb.format, 'betterartifacts.feedback/1.3');
   assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
   assert.match(fb.digest, /1\. \w+ note on the stretch "the whole cut feels slow" @1-1\.25s/);
   assert.match(fb.digest, /2\. \w+ pin .* @1-1\.25s/);
@@ -2665,4 +2665,41 @@ test('compare any two rounds: an earlier round\'s pick beside another round or t
   assert.notDeepEqual([...d.querySelectorAll('.rk-frame')].map((f) => f.dataset.opt), ['@a', '@b'], 'Escape goes back to this round');
   assert.equal(st.rounds, null);
   assert.deepEqual(errs, []);
+});
+
+test('your decision: approved, approved with changes or changes required goes to the agent and the history', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { check: formatCheck } = await import('../tools/format.mjs');
+  const { w, d, errs } = await load();
+  d.querySelector('[data-panel="feedback"]').click();
+  const radios = [...d.querySelectorAll('[data-approval]')];
+  assert.deepEqual(radios.map((r) => r.dataset.approval), ['approved', 'approved-with-changes', 'changes-required']);
+  assert.equal(w.ReviewKit.feedback().approval, undefined, 'nothing until they say');
+  assert.doesNotMatch(w.ReviewKit.digest(), /APPROVED|CHANGES REQUIRED/);
+  d.querySelector('[data-pick="c"]').click();
+  const r = d.querySelector('[data-approval="approved-with-changes"]');
+  r.checked = true; r.dispatchEvent(new w.Event('change', { bubbles: true }));
+  const fb = w.ReviewKit.feedback();
+  assert.equal(fb.approval, 'approved-with-changes');
+  assert.match(fb.digest, /^APPROVED WITH CHANGES: build c "[^"]+" with the notes below taken in; no new round$/m);
+  assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
+  assert.match(d.querySelector('.rk-approval .rk-hint').textContent, /No new round/);
+  assert.equal(JSON.parse(w.localStorage.getItem([...Object.keys(w.localStorage)].find((k) => k.startsWith('rk:') && w.localStorage.getItem(k).includes('"approval"')))).approval, 'approved-with-changes', 'kept with the session');
+  d.querySelector('[data-act="approval-clear"]').click();
+  assert.equal(w.ReviewKit.feedback().approval, undefined, 'Undo takes it back');
+  assert.deepEqual(errs, []);
+});
+
+test('your decision in the history tab and in a merge: the strictest one counts', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { mergeFeedback } = await import('../tools/review.mjs');
+  const base = { format: 'betterartifacts.feedback/1.3', review: 'r', round: 1, status: 'sent', options: { a: { label: 'A' } } };
+  const m = mergeFeedback([{ ...base, reviewer: 'Ana', pick: 'a', approval: 'approved' }, { ...base, reviewer: 'Bo', pick: 'a', approval: 'approved-with-changes' }]);
+  assert.equal(m.approval, 'approved-with-changes');
+  assert.deepEqual(m.approvals, { Ana: 'approved', Bo: 'approved-with-changes' });
+  assert.match(m.digest, /APPROVED WITH CHANGES: .* \(the strictest: Ana approved, Bo approved-with-changes\)/);
+  const html = example.replace('"round": 1', '"round": 2, "history": [{ "round": 1, "pick": "c", "pickLabel": "Corners", "approval": "changes-required", "reviewers": ["Ana"] }]');
+  const { d } = await load(html);
+  d.querySelector('[data-panel="history"]')?.click();
+  const p = d.querySelector('.rk-hapr');
+  assert.ok(p, 'the history shows the decision');
+  assert.match(p.textContent, /Changes required.*Ana/);
 });

@@ -15,7 +15,7 @@
 (() => {
 'use strict';
 const VERSION = '0.27.5';
-const FORMAT = '1.2'; // Review Format version this kit writes and reads (spec/)
+const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
   version: VERSION,
@@ -1974,7 +1974,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2013,7 +2013,7 @@ function restore(s) {
     if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
-  for (const k of ['marks', 'ratings', 'pick', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
+  for (const k of ['marks', 'ratings', 'pick', 'approval', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
   S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
@@ -3932,6 +3932,7 @@ function feedbackPanel(o) {
   for (const x of S.opts) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
   html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.${blinded() ? ' Names are hidden until you pick.' : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}${S.opts.length > 2 ? `<button class="rk-btn rk-duelbtn" data-act="duel" title="Two at a time, keep the better one until one is left (U)">${ico('duel')}Not sure? Pick by elimination</button>` : ''}</div>`;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
+  html += approvalSection();
   html += othersSection(o);
   html += newsSection();
   html += lastRoundSection();
@@ -3972,6 +3973,19 @@ function newsSection() {
 /* ---------- last round, closed by the agent; and the decision log. review.mjs builds both into the page. ---------- */
 // cfg.lastRound = { round, items: [{ key: "c#3", option: "c", label: "Corners", what: "change arrow [hotbar]", said: "closer",
 //   at: [0.4, 0.8], status: "done" | "question" | "wontdo" | "answered" | "open", reply: "Moved it." }] }
+/* The reviewer's decision, in the words review tools use (Ziflow, Workfront Proof, Filestage): is this done, done with
+   the notes taken in, or does it need another round? It tells the agent whether to apply and stop, or iterate. */
+const APPROVAL = {
+  approved: ['Approved', 'Build the pick as it is. No new round.', 'APPROVED: build the pick as it is; no new round'],
+  'approved-with-changes': ['Approved with changes', 'Build the pick with my notes taken in. No new round.', 'APPROVED WITH CHANGES: build the pick with the notes below taken in; no new round'],
+  'changes-required': ['Changes required', 'Make another round for me to review.', 'CHANGES REQUIRED: make another round to review'],
+};
+function approvalSection() {
+  const a = S.approval;
+  return `<div class="rk-sec rk-approval"><h4>Your decision</h4><div class="rk-appr" role="radiogroup" aria-label="Your decision">${Object.entries(APPROVAL).map(([k, [word, hint]]) =>
+    `<label class="rk-apr-${k}" title="${esc(hint)}"><input type="radio" name="rk-approval" data-approval="${k}" ${a === k ? 'checked' : ''}><span>${esc(word)}</span></label>`).join('')}</div>
+    <p class="rk-hint">${a ? esc(APPROVAL[a][1]) : 'Tell your agent whether this is done or needs another round.'}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p></div>`;
+}
 const STATUS = {
   done: ['Done', '#34c759', '✓'], question: ['Asks you', '#ffb020', '?'], wontdo: ["Won't do", '#8e8e93', '×'],
   answered: ['Answered', '#2d9cff', '↩'], open: ['No answer yet', '#ff3b30', '○'],
@@ -4216,6 +4230,7 @@ function historyPanel() {
     h += `<div class="rk-sec rk-hist"><h4>Round ${esc(x.round)}${x.date ? ` <small>${esc(String(x.date).slice(0, 10))}</small>` : ''}</h4>`;
     if (x.question) h += `<p class="rk-hint">${esc(x.question)}</p>`;
     h += `<p><b>Picked:</b> ${x.pick ? esc(x.pickLabel || x.pick) : 'nothing'}${x.stars && Object.keys(x.stars).length ? ` <small>(${Object.entries(x.stars).map(([k, v]) => `${esc(k)} ${'★'.repeat(+v || 0)}`).join(', ')})</small>` : ''}${x.reviewers?.length ? ` <small>by ${esc(x.reviewers.join(', '))}</small>` : ''}</p>`;
+    if (APPROVAL[x.approval]) h += `<p class="rk-hapr rk-apr-${esc(x.approval)}"><b>${esc(APPROVAL[x.approval][0])}</b>${x.reviewers?.length ? ` <small>by ${esc(x.reviewers.join(', '))}</small>` : ''}</p>`;
     if (x.overall) h += `<p>“${esc(x.overall)}”</p>`;
     if (x.decision) h += `<p class="rk-reply">${ico('reply')}<span><b>Decided:</b> ${esc(x.decision)}</span></p>`;
     if (x.message) h += `<p class="rk-reply">${ico('reply')}<span><b>Agent:</b> ${esc(x.message)}</span></p>`;
@@ -4320,6 +4335,7 @@ function onPanelInput(e) {
 function onPanelChange(e) {
   const t = e.target;
   tokEditing = null;
+  if (t.dataset.approval) { S.approval = APPROVAL[t.dataset.approval] ? t.dataset.approval : null; renderPanel(); changed(); }
   if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
   if (t.dataset.k || t.dataset.lay) { if (t.dataset.lay) cleanLayout(opt(S.cur)); renderPanel(); }
   if (t.dataset.actInput === 'rename') renderStages();
@@ -4384,6 +4400,7 @@ function onClick(e) {
   if (d.act === 'retest') return retestStart();
   if (d.act === 'rcmp') return roundsStart();
   if (d.act === 'rcmp-stop') return roundsStop();
+  if (d.act === 'approval-clear') { S.approval = null; renderPanel(); changed(); return; }
   if (d.act === 'accept') return acceptStart();
   if (d.act === 'accept-ok') return acceptSay(true);
   if (d.act === 'accept-no') return acceptSay(false);
@@ -5292,6 +5309,7 @@ function feedback(status) {
     status, updatedAt: new Date().toISOString(), stage: [W, H], pick: S.pick, overall: S.overall, options,
   };
   if (reviewerName()) doc.reviewer = reviewerName();
+  if (APPROVAL[S.approval]) doc.approval = S.approval;
   const verd = Object.fromEntries(Object.entries(S.verdicts || {}).filter(([k, v]) => lastItems().some((x) => x.key === k) && (v.ok != null || v.text))
     .map(([k, v]) => [k, { ...(v.ok != null ? { ok: v.ok } : {}), ...(v.text ? { text: v.text } : {}), ...(v.seen && v.ok != null ? { retested: true } : {}) }]));
   if (Object.keys(verd).length) doc.lastRound = verd;
@@ -5316,6 +5334,7 @@ function digest(doc) {
   if (doc.question) L.push(`Q: ${doc.question}`);
   const rates = S.opts.filter((o) => S.ratings[o.id]).map((o) => `${o.id}=${S.ratings[o.id]}`).join(' ');
   if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);
+  if (APPROVAL[doc.approval]) L.push(APPROVAL[doc.approval][2].replace('the pick', doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'the work'));
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
   if (S.duelLog?.win && opt(S.duelLog.win)) L.push(`ELIMINATION ${S.duelLog.win} "${lab(S.duelLog.win)}" won, beating ${S.duelLog.beat.filter(opt).map((x) => `${x} "${lab(x)}"`).join(', ') || 'nothing'}${S.duelLog.ties ? ` (${S.duelLog.ties} too close to call)` : ''}${S.pick && S.pick !== S.duelLog.win ? `; they then picked ${S.pick} instead` : ''}`);
   if (S.rounds) { const cs = roundChoices(), a = cs.find((c) => c.id === S.rounds.a), b = cs.find((c) => c.id === S.rounds.b); if (a && b) L.push(`COMPARED "${a.label}" with "${b.label}": the two rounds they had side by side`); }
@@ -5422,7 +5441,7 @@ function summaryHTML() {
   const tl = Object.fromEntries(tokDefs().map(([k, d]) => [k, d.label || k]));
   const stars = (n) => `<span class="stars" title="${n} of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
   let h = `<header><h1>${esc(cfg.title)}</h1>${cfg.question ? `<p class="q">${esc(cfg.question)}</p>` : ''}<p class="meta">${esc(cfg.review)}, round ${esc(cfg.round)}${doc.reviewer ? `, from ${esc(doc.reviewer)}` : ''}, ${esc(new Date().toLocaleString())}</p></header>`;
-  h += `<p class="pick">${doc.pick ? `Pick: <b>${esc(realLabel(opt(doc.pick)))}</b>` : 'No pick yet'}</p>`;
+  h += `<p class="pick">${doc.pick ? `Pick: <b>${esc(realLabel(opt(doc.pick)))}</b>` : 'No pick yet'}${APPROVAL[doc.approval] ? ` · <b>${esc(APPROVAL[doc.approval][0])}</b>` : ''}</p>`;
   if (doc.overall) h += `<p class="overall">"${esc(doc.overall)}"</p>`;
   if (others.length) {
     h += `<p><b>${esc(others.length + 1)} reviewers:</b> ${votes().map((v) => `${esc(realLabel(opt(v.id)) || v.label)}${v.by.length ? `, picked by ${esc(v.by.join(', '))}` : ''}${v.stars ? `, ${v.stars}★ average` : ''}`).join('; ') || 'no picks yet'}.</p>`;
@@ -5817,6 +5836,7 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 .rk-list span{color:var(--rk-mute)}
 .rk-link{border:0;background:none;color:var(--rk-acc);cursor:pointer;padding:0;text-align:start}
 .rk-rate{list-style:none;padding:0;margin:0}
+.rk-appr{display:flex;flex-wrap:wrap;gap:6px}.rk-appr label{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:4px 10px;border:1px solid var(--rk-line);border-radius:8px;cursor:pointer;white-space:nowrap;font-size:13px}.rk-appr input{position:absolute;opacity:0;pointer-events:none}.rk-appr label:focus-within{outline:2px solid var(--rk-acc);outline-offset:1px}.rk-appr label:has(input:checked){font-weight:600;border-color:currentColor}.rk-appr .rk-apr-approved:has(input:checked),.rk-hapr.rk-apr-approved b{color:#1f9d4c}.rk-appr .rk-apr-approved-with-changes:has(input:checked),.rk-hapr.rk-apr-approved-with-changes b{color:#c27c00}.rk-appr .rk-apr-changes-required:has(input:checked),.rk-hapr.rk-apr-changes-required b{color:#e0352b}.rk-appr label:has(input:checked){background:color-mix(in srgb,currentColor 10%,transparent)}
 .rk-rate li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;border-radius:8px}
 .rk-rate li.rk-cur{background:var(--rk-soft)}
 .rk-rate label{display:flex;gap:8px;align-items:center;cursor:pointer}

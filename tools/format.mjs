@@ -13,8 +13,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const KINDS = ['review', 'feedback', 'reply'];
 export const VERSION = '1.0';
 // The newest minor this reader knows: 1.1 added hints and choice names in token strings, 1.2 marks that cover a
-// stretch of time (spec/CHANGELOG.md).
-export const READS = '1.2';
+// stretch of time, 1.3 the reviewer's decision (spec/CHANGELOG.md).
+export const READS = '1.3';
 export const formatId = (kind) => `betterartifacts.${kind}/${VERSION}`;
 
 let cache;
@@ -101,6 +101,7 @@ export function summary(raw) {
     out.tokens = Object.keys(doc.tokens || {}).sort();
   } else if (r.kind === 'feedback') {
     out.pick = doc.pick ?? null;
+    out.approval = ['approved', 'approved-with-changes', 'changes-required'].includes(doc.approval) ? doc.approval : null;
     const refs = [], spans = {};
     for (const [id, f] of Object.entries(doc.options)) {
       for (const m of f.marks || []) { refs.push(`${id}#${m.n}`); if (Array.isArray(m.span)) spans[`${id}#${m.n}`] = m.span; }

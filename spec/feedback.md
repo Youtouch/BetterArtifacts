@@ -19,6 +19,7 @@ and the rest is the same content as structured fields.
 | `status` | `draft` `sent` `sent-then-edited` `merged` | | `sent` when the person pressed Send. Agents **SHOULD** act only on `sent`, `sent-then-edited` or `merged`. |
 | `updatedAt`, `sentAt` | string | | ISO 8601 times. |
 | `reviewer` | string | | The person's name, when they gave one. |
+| `setup` | object | | Since 1.3: what they reviewed on, as the browser tells any page: `browser`, `os`, `screen` and `window` (`[w, h]`), `pixelRatio`, `refreshHz` (the display, measured), `fps` (what the page ran at, measured), `color` (`srgb` `p3` `rec2020`), `hdr`, `input` (`keyboard`, `mouse`, `touch`, `pen`, `gamepad: <name>`). Pages **MUST** show it before it is sent and let the person leave it out. |
 | `stage` | `[width, height]` | | The stage size the marks' positions refer to. |
 | `pick` | string or null | | The option they chose. |
 | `approval` | `approved` `approved-with-changes` `changes-required` | | Since 1.3: the reviewer's decision. `approved`: build the pick as it is, no new round. `approved-with-changes`: build the pick with their notes taken in, no new round. `changes-required`: make another round for them to review. Agents **SHOULD** stop iterating on `approved` and `approved-with-changes`. |
@@ -34,7 +35,8 @@ and the rest is the same content as structured fields.
 
 A merged document (several reviewers, `status: "merged"`) adds `reviewers` (names), `votes`
 (`{ option: { picks: [names], stars: { name: n }, avg } }`), `approvals` (since 1.3, `{ name: approval }`; its
-`approval` is the strictest of them, so one `changes-required` means another round), `conflicts` (values two people set differently) and
+`approval` is the strictest of them, so one `changes-required` means another round), `setups` (since 1.3,
+`{ name: setup }`), `conflicts` (values two people set differently) and
 `sameSpot` (parts marked by more than one person). In it, notes are `Name: text` and every mark has `by`.
 
 ## Per option

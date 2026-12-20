@@ -511,6 +511,7 @@ export function mergeFeedback(list) {
     status: 'merged', updatedAt: docs.map((d) => d.sentAt || d.updatedAt || '').sort().pop() || new Date().toISOString(),
     reviewers: names, pick, votes, overall, options,
     ...approvalsOf(rs),
+    ...(rs.some((r) => r.doc.setup && typeof r.doc.setup === 'object') ? { setups: Object.fromEntries(rs.filter((r) => r.doc.setup && typeof r.doc.setup === 'object').map((r) => [r.name, r.doc.setup])) } : {}),
     ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),
   };
   doc.digest = mergedDigest(doc, tie && ranked.filter(([, v]) => v.picks.length === top[1].picks.length && (v.avg || 0) === (top[1].avg || 0)).map(([id]) => id));
@@ -524,6 +525,7 @@ function mergedDigest(d, tie) {
   if (vs.length) L.push(`VOTES ${vs.map(([id, v]) => `${id} ${q(v.label)} ${v.picks.length}${v.picks.length ? ` (${v.picks.join(', ')})` : ''}${v.avg ? ` ★${v.avg}` : ''}`).join(' | ')}`);
   L.push(d.pick ? `PICK ${d.pick} ${q(d.votes[d.pick].label)} (most votes)` : tie?.length ? `PICK none: a tie between ${tie.join(' and ')}. Ask the developer.` : 'PICK none');
   if (d.approval) L.push(`${APPROVAL_LINE[d.approval]}${Object.keys(d.approvals || {}).length > 1 ? ` (the strictest: ${Object.entries(d.approvals).map(([n, a]) => `${n} ${a}`).join(', ')})` : ''}`);
+  for (const [n, x] of Object.entries(d.setups || {})) L.push(`SETUP ${n}: ${[`${x.browser || '?'}${x.os ? ` on ${x.os}` : ''}`, x.refreshHz ? `${x.refreshHz} Hz` : '', x.fps && x.refreshHz && x.fps < x.refreshHz * 0.9 ? `ran at ${x.fps} fps` : '', Array.isArray(x.input) && x.input.length ? `input: ${x.input.join(', ')}` : ''].filter(Boolean).join('; ')}`);
   for (const s of d.sameSpot || []) L.push(`SAME SPOT [${s.part}] on ${s.option}: marked by ${s.by.join(', ')}`);
   for (const c of d.conflicts || []) L.push(`DISAGREE ${c.option} ${c.token}: ${Object.entries(c.values).map(([n, v]) => `${n} ${fv(v)}`).join(', ')}`);
   for (const line of String(d.overall || '').split('\n').filter(Boolean)) L.push(`OVERALL ${line.replace(/^([^:]+): /, '$1: "')}"`);

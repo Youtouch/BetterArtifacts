@@ -2891,3 +2891,33 @@ test('filter by author: a colleague\'s notes with their labels, or only yours', 
   by2.value = 'Sam'; by2.dispatchEvent(new w.Event('change', { bubbles: true }));
   assert.equal(d.querySelectorAll('.rk-frame[data-opt="b"] .rk-othermark .rk-mark').length, 1);
 });
+
+test('your setup goes with the feedback: browser, screen, refresh rate, frame rate, inputs; a box leaves it out', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { check: formatCheck } = await import('../tools/format.mjs');
+  const { w, d, errs } = await load(example, (win) => {
+    Object.defineProperty(win.navigator, 'userAgent', { value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36', configurable: true });
+    Object.defineProperty(win, 'devicePixelRatio', { value: 1.5, configurable: true });
+    win.navigator.getGamepads = () => [{ id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 02fd)' }];
+  });
+  key(w, 'ArrowRight');
+  await until(() => w.ReviewKit.feedback().setup.refreshHz, 8000); // jsdom draws at about 60 frames a second
+  d.querySelector('[data-panel="feedback"]').click();
+  const row = d.querySelector('.rk-setup');
+  assert.ok(row, 'what will be sent shows above Send');
+  assert.match(row.textContent, /Chrome 140 on Windows/);
+  const fb = w.ReviewKit.feedback();
+  assert.equal(fb.setup.browser, 'Chrome 140');
+  assert.equal(fb.setup.os, 'Windows');
+  assert.equal(fb.setup.pixelRatio, 1.5);
+  assert.ok(fb.setup.refreshHz > 0 && fb.setup.refreshHz <= 70, `measured from the frames (jsdom: 60 at most, less on a busy machine): ${fb.setup.refreshHz}`);
+  assert.ok(fb.setup.input.includes('keyboard'));
+  assert.ok(fb.setup.input.includes('gamepad: Xbox Wireless Controller'));
+  assert.match(fb.digest, /^SETUP Chrome 140 on Windows; (screen \d+×\d+, )?window \d+×\d+ at 1\.5×; \d+ Hz display[^;]*; input: keyboard, gamepad: Xbox Wireless Controller$/m);
+  assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
+  const box = d.querySelector('[data-sendsetup]');
+  box.checked = false; box.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(w.ReviewKit.feedback().setup, undefined, 'unticked, nothing about the setup is sent');
+  assert.doesNotMatch(w.ReviewKit.digest(), /SETUP/);
+  assert.match(d.querySelector('.rk-setup').textContent, /Left out/);
+  assert.deepEqual(errs, []);
+});

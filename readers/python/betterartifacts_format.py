@@ -298,6 +298,7 @@ def summary(raw):
             images["overall"] = len(doc["images"])
         out["images"] = images
         out["priority"] = priority
+        out["setup"] = isinstance(doc.get("setup"), dict)
         out["tags"] = tags
         out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")

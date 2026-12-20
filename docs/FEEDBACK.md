@@ -69,6 +69,9 @@ How to read it:
 - `[bug, polish] (priority high)` after a mark: the labels and priority the developer gave that note. `PRIORITY
   high: b#1; low: b#2` near the top lists them: do the high ones first. `review.mjs issues` turns them into tracker
   labels (`bug`, `priority-high`).
+- `SETUP Chrome 140 on Windows; screen 2560×1440 at 1.5×; 144 Hz display (the page ran at 52 fps); input:
+  keyboard, gamepad: Xbox Wireless Controller`: what they reviewed on. Read feel notes in its light: "floaty" on a
+  page that ran at 52 fps may be the frame rate, and a note from a gamepad is about the pad's feel.
 - `values: name before→after` are tokens the developer changed on that option. These are exact: apply them.
 - `layout:` parts moved (in stage px), scaled, hidden, or reordered, and where the part ended up.
 - Marks are numbered in the order drawn:

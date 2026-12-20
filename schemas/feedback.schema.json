@@ -51,6 +51,63 @@
     "reviewer": {
       "type": "string"
     },
+    "setup": {
+      "type": "object",
+      "description": "Since 1.3: what the person reviewed on, as the browser reports it to any page, sent only if they left \"Send my setup\" ticked.",
+      "properties": {
+        "browser": {
+          "type": "string"
+        },
+        "os": {
+          "type": "string"
+        },
+        "screen": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "window": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "pixelRatio": {
+          "type": "number"
+        },
+        "refreshHz": {
+          "type": "number",
+          "description": "The display's refresh rate, measured from the page's frames."
+        },
+        "fps": {
+          "type": "number",
+          "description": "The frame rate the page actually ran at (median of each second)."
+        },
+        "color": {
+          "type": "string",
+          "enum": [
+            "srgb",
+            "p3",
+            "rec2020"
+          ]
+        },
+        "hdr": {
+          "type": "boolean"
+        },
+        "input": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "keyboard, mouse, touch, pen, or gamepad: <name>."
+        }
+      }
+    },
     "stage": {
       "type": "array",
       "prefixItems": [
@@ -270,6 +327,67 @@
           "approved-with-changes",
           "changes-required"
         ]
+      }
+    },
+    "setups": {
+      "type": "object",
+      "description": "Since 1.3, merged documents: each reviewer's setup, by name.",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Since 1.3: what the person reviewed on, as the browser reports it to any page, sent only if they left \"Send my setup\" ticked.",
+        "properties": {
+          "browser": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "screen": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "window": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "pixelRatio": {
+            "type": "number"
+          },
+          "refreshHz": {
+            "type": "number",
+            "description": "The display's refresh rate, measured from the page's frames."
+          },
+          "fps": {
+            "type": "number",
+            "description": "The frame rate the page actually ran at (median of each second)."
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "srgb",
+              "p3",
+              "rec2020"
+            ]
+          },
+          "hdr": {
+            "type": "boolean"
+          },
+          "input": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "keyboard, mouse, touch, pen, or gamepad: <name>."
+          }
+        }
       }
     },
     "conflicts": {

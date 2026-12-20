@@ -115,6 +115,7 @@ export function summary(raw) {
     if (Array.isArray(doc.images) && doc.images.length) images.overall = doc.images.length;
     out.images = images;
     out.priority = priority;
+    out.setup = !!(doc.setup && typeof doc.setup === 'object' && !Array.isArray(doc.setup));
     out.tags = tags;
     out.accepted = Object.fromEntries(Object.entries(doc.options).filter(([, f]) => Array.isArray(f.accepted)).map(([id, f]) => [id, [...f.accepted].sort()]));
     out.apply = doc.apply ? { option: doc.apply.option, set: Object.fromEntries(doc.apply.set.map((x) => [x.token, x.value])) } : null;

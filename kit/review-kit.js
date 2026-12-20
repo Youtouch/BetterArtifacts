@@ -1806,6 +1806,7 @@ function boot() {
   for (const d of Array.isArray(cfg.others) ? cfg.others : []) if (d && d.reviewer && !others.some((r) => r.name.toLowerCase() === String(d.reviewer).toLowerCase())) addReviewer(d, 'page', true);
   if (others.length) renderAll();
   connect();
+  setupWatch();
   if (linked) toast(linked, 6000);
   RK.state = S;
   RK.link = () => linkUrl();
@@ -1978,7 +1979,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2017,7 +2018,7 @@ function restore(s) {
     if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
-  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
+  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
   S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
@@ -3970,7 +3971,7 @@ function feedbackPanel(o) {
     ? `<ol class="rk-marklist">${ms.map((m, i) => { if (!markShown(m)) return ''; const rep = replyFor(m, i + 1); return `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
-  html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>
+  html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>${setupRow()}
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks to the agent">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy" title="Copy the feedback as text to paste anywhere">${ico('copy')}Copy feedback</button></div>
     <div class="rk-btns"><button class="rk-btn" data-act="save-file" title="Download your feedback as a file">${ico('save')}Save file</button><button class="rk-btn" data-act="open-file" title="Open a feedback file or your agent's reply (or drop it on the page)">${ico('open')}Open file</button>${canLink() ? `<button class="rk-btn" data-act="copy-link" title="A link that opens this page with your versions and changes, the option you look at and your pick">${ico('copy')}Copy link</button>` : ''}</div>
     <div class="rk-btns"><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print summary</button><button class="rk-btn" data-act="save-summary" title="Download the same summary as a page to share">${ico('save')}Summary page</button></div>
@@ -4366,6 +4367,7 @@ function onPanelChange(e) {
   const t = e.target;
   tokEditing = null;
   if (t.dataset.mfilter) { (S.mf ||= {})[t.dataset.mfilter] = t.value; renderPanel(); redrawAll(); return; }
+  if (t.dataset.sendsetup != null) { S.sendSetup = t.checked; changed(); renderPanel(); return; }
   if (t.dataset.approval) { S.approval = APPROVAL[t.dataset.approval] ? t.dataset.approval : null; renderPanel(); changed(); }
   if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
   if (t.dataset.k || t.dataset.lay) { if (t.dataset.lay) cleanLayout(opt(S.cur)); renderPanel(); }
@@ -5171,6 +5173,68 @@ async function saveClip(m) {
   clipBusy = null; renderPanel();
 }
 
+/* ---------- the reviewer's setup ----------
+   A jump judged at 30 fps on a laptop and on a 144 Hz screen is a different jump (Jam, Marker.io, BetaHub and BugSplat
+   send the setup with a report). The feedback says the browser and system, the screen size and pixel ratio, the
+   display's refresh rate and the frame rate the page actually ran at (both measured here), the color range, and which
+   inputs were used: only what the browser tells any page, shown above Send, with a box to leave it out. */
+const setupSeen = { input: new Set(), pads: new Set(), fps: [], hz: 0 };
+function setupWatch() {
+  addEventListener('keydown', () => setupSeen.input.add('keyboard'), true);
+  addEventListener('pointerdown', (e) => setupSeen.input.add(e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse'), true);
+  addEventListener('gamepadconnected', (e) => { if (e.gamepad?.id) setupSeen.pads.add(padName(e.gamepad.id)); });
+  if (typeof requestAnimationFrame !== 'function') return;
+  // the display's refresh: the median gap between the first 40 frames; then frames per second while the page runs
+  const gaps = [];
+  let last = 0, sec = 0, n = 0;
+  const step = (t) => {
+    if (last && gaps.length < 40 && t - last > 1) gaps.push(t - last);
+    if (gaps.length === 40 && !setupSeen.hz) { const g = [...gaps].sort((a, b) => a - b)[20]; setupSeen.hz = snapHz(1000 / g); }
+    if (!sec) sec = t;
+    if (document.visibilityState !== 'hidden') n++;
+    if (t - sec >= 1000) { if (document.visibilityState !== 'hidden' && t - sec < 1500) { setupSeen.fps.push(Math.round((n * 1000) / (t - sec))); if (setupSeen.fps.length > 60) setupSeen.fps.shift(); } sec = t; n = 0; }
+    last = t;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+const snapHz = (hz) => [24, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 170, 175, 180, 200, 240, 280, 300, 360].find((r) => Math.abs(hz - r) / r < 0.04) || Math.round(hz);
+const padName = (id) => String(id).replace(/\s*\(.*$/, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Gamepad';
+function browserOf() {
+  const ua = navigator.userAgent || '', m = (re) => re.exec(ua);
+  let b = m(/Edg\/(\d+)/) ? ['Edge', m(/Edg\/(\d+)/)[1]] : m(/OPR\/(\d+)/) ? ['Opera', m(/OPR\/(\d+)/)[1]] : m(/Firefox\/(\d+)/) ? ['Firefox', m(/Firefox\/(\d+)/)[1]]
+    : m(/Chrome\/(\d+)/) ? ['Chrome', m(/Chrome\/(\d+)/)[1]] : m(/Version\/(\d+)[\d.]* .*Safari/) ? ['Safari', m(/Version\/(\d+)/)[1]] : m(/jsdom\/(\d+)/) ? ['jsdom', m(/jsdom\/(\d+)/)[1]] : ['A browser', ''];
+  const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? 'ChromeOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? (navigator.maxTouchPoints > 1 ? 'iPadOS' : 'macOS') : /Linux/.test(ua) ? 'Linux' : '';
+  return { browser: b[1] ? `${b[0]} ${b[1]}` : b[0], os };
+}
+function setupInfo() {
+  const { browser, os } = browserOf(), sc = window.screen || {}, mq = (q) => !!window.matchMedia?.(q).matches;
+  for (const g of (navigator.getGamepads?.() || [])) if (g?.id) setupSeen.pads.add(padName(g.id));
+  const fps = setupSeen.fps.length ? [...setupSeen.fps].sort((a, b) => a - b)[Math.floor(setupSeen.fps.length / 2)] : 0;
+  const out = { browser, ...(os ? { os } : {}), screen: [sc.width || 0, sc.height || 0], pixelRatio: Math.round((window.devicePixelRatio || 1) * 100) / 100, window: [innerWidth, innerHeight] };
+  if (setupSeen.hz) out.refreshHz = setupSeen.hz;
+  if (fps) out.fps = fps;
+  out.color = mq('(color-gamut: rec2020)') ? 'rec2020' : mq('(color-gamut: p3)') ? 'p3' : 'srgb';
+  if (mq('(dynamic-range: high)')) out.hdr = true;
+  const input = [...setupSeen.input, ...[...setupSeen.pads].map((p) => `gamepad: ${p}`)];
+  if (input.length) out.input = input;
+  return out;
+}
+function setupLine(x) {
+  const parts = [`${x.browser}${x.os ? ` on ${x.os}` : ''}`];
+  const scr = [x.screen?.[0] ? `screen ${x.screen[0]}×${x.screen[1]}` : '', x.window?.[0] ? `window ${x.window[0]}×${x.window[1]}` : ''].filter(Boolean).join(', ');
+  if (scr || (x.pixelRatio && x.pixelRatio !== 1)) parts.push(`${scr || 'pixel ratio'}${x.pixelRatio && x.pixelRatio !== 1 ? ` at ${x.pixelRatio}×` : ''}`);
+  if (x.refreshHz) parts.push(`${x.refreshHz} Hz display${x.fps && x.fps < x.refreshHz * 0.9 ? ` (the page ran at ${x.fps} fps)` : ''}`);
+  else if (x.fps) parts.push(`page ran at ${x.fps} fps`);
+  if (x.color && x.color !== 'srgb') parts.push(`${x.color === 'p3' ? 'P3' : 'Rec. 2020'} colors${x.hdr ? ', HDR' : ''}`);
+  if (x.input?.length) parts.push(`input: ${x.input.join(', ')}`);
+  return parts.join('; ');
+}
+function setupRow() {
+  const on = S.sendSetup !== false;
+  return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so your agent knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
+}
+
 /* ---------- voice notes ----------
    The reviewer talks instead of typing (BugHerd, Filestage, Jam and Loom have it): up to a minute of sound on a mark,
    or on the whole round. The sound goes inside the feedback (a data: URL, small Opus at 24 kbit/s), so it travels
@@ -5616,6 +5680,7 @@ function feedback(status) {
   };
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
+  if (S.sendSetup !== false) doc.setup = setupInfo();
   if (S.voice?.audio) doc.voice = { ...S.voice };
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));
   if (S.recordings?.length) doc.recordings = S.recordings.map((r) => ({ ...r }));
@@ -5647,6 +5712,7 @@ function digest(doc) {
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
   const pri = Object.keys(PRIORITY).map((k) => [k, Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.priority === k).map((m) => `${id}#${m.n}`))]).filter(([, l]) => l.length);
   if (pri.length) L.push(`PRIORITY ${pri.map(([k, l]) => `${k}: ${l.join(', ')}`).join('; ')}`);
+  if (doc.setup) L.push(`SETUP ${setupLine(doc.setup)}`);
   if (doc.voice) L.push(`OVERALL VOICE ${voiceLine(doc.voice)}`);
   for (const x of doc.images || []) L.push(`OVERALL IMAGE ${imageLine(x)}`);
   for (const r of doc.recordings || []) L.push(`SCREEN RECORDING ${r.file} (${Math.round(r.seconds)} s of their screen with their voice, saved beside this feedback)`);
@@ -5880,7 +5946,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-lastmark text{fill:#fff}
 .rk-hist p{margin:4px 0}.rk-hist h4 small{font-weight:400;color:var(--rk-mute)}
 .rk-hnow{border-left:3px solid var(--rk-acc);padding-left:10px}
-.rk-who input{width:100%}
+.rk-who input{width:100%}.rk-setup{flex-wrap:wrap;align-items:flex-start;gap:2px 8px}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
 .rk-off{display:none!important}
 .rk-panels{position:absolute;inset:0;display:grid;gap:16px;padding:20px;grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
 .rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:12px;background:#ffffff0a;overflow:hidden}

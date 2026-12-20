@@ -1976,7 +1976,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2015,7 +2015,7 @@ function restore(s) {
     if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
-  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
+  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
   S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
@@ -2115,7 +2115,7 @@ function buildShell() {
   </div>
   <div class="rk-banner" hidden></div>
   <div class="rk-toast" role="status" aria-live="polite"></div>
-  <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button class="rk-btn">Add</button></form>
+  <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button></form>
   <div class="rk-measure" aria-hidden="true"></div>
   <div class="rk-help" role="dialog" aria-label="How to review" hidden></div>
   <div class="rk-help rk-vals" role="dialog" aria-label="Every value side by side" hidden></div>
@@ -2153,6 +2153,9 @@ function buildShell() {
   // Drop feedback or reply files anywhere on the page to open them.
   root.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
   root.addEventListener('drop', (e) => {
+    const imgs = [...(e.dataTransfer?.files || [])].filter((f) => /^image\//.test(f.type));
+    const row = e.target.closest?.('[data-imgtarget]');
+    if (imgs.length && (row || popMark)) { e.preventDefault(); return attachImages(row ? row.dataset.imgtarget : popMark.id, imgs); }
     const fs = [...(e.dataTransfer?.files || [])].filter((f) => /json/.test(f.type) || /\.json$/i.test(f.name));
     if (!fs.length) return;
     e.preventDefault();
@@ -2163,6 +2166,15 @@ function buildShell() {
   els.q.title = cfg.question || '';
   els.title.title = cfg.title || '';
   root.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; }, true);
+  // A picture pasted while a mark's comment box or note is in use goes onto that mark as a reference.
+  document.addEventListener('paste', (e) => {
+    const imgs = [...(e.clipboardData?.files || [])].filter((f) => /^image\//.test(f.type));
+    if (!imgs.length) return;
+    const a = document.activeElement, t = popMark ? popMark.id : a?.dataset?.mlabel || (a?.dataset?.note === '*' ? '*' : null);
+    if (!t) return;
+    e.preventDefault();
+    attachImages(t, imgs);
+  });
   root.addEventListener('click', onClick);
   root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); if (e.target === els.vals) toggleVals(false); });
   els.cmp.addEventListener('change', () => { S.cmp = els.cmp.value; renderStages(); changed(); });
@@ -3303,7 +3315,13 @@ function markSvg(m, k, n) {
   ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k);
   const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(ltext)}</text>` : '';
   const rtxt = rtext ? `<text x="${tx}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}"${anchor}>${esc(rtext)}</text>` : '';
-  return `<g class="rk-mark" data-kind="${esc(m.kind)}" data-id="${esc(m.id || '')}">${shape}${tag}${lab}${rtxt}</g>`;
+  let pic = '';
+  const im = m.images?.[0];
+  if (im?.data && n) { // the first reference picture, small, under the note
+    const pw = 84 * k, ph = Math.min(84 * k, pw * (im.height / im.width || 1)), px = left ? tx - pw : tx, py = clamp(ly + (rtext ? 30 : 12) * k, 0, H - ph);
+    pic = `<image class="rk-mref" href="${esc(im.data)}" x="${px}" y="${py}" width="${pw}" height="${ph}" preserveAspectRatio="xMidYMid meet"><title>${esc(im.name || 'Reference picture')}</title></image><rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="none" stroke="${c}" stroke-width="${2 * k}"/>`;
+  }
+  return `<g class="rk-mark" data-kind="${esc(m.kind)}" data-id="${esc(m.id || '')}">${shape}${tag}${lab}${rtxt}${pic}</g>`;
 }
 
 // The agent's reply to a mark: by "<option>#<number>" as the digest numbers them, or by the mark's id.
@@ -4405,9 +4423,13 @@ function onClick(e) {
   if (d.act === 'rcmp') return roundsStart();
   if (d.act === 'rcmp-stop') return roundsStop();
   if (d.voice) return voiceToggle(d.voice);
+  if (d.imgadd) return pickImages(d.imgadd);
+  if (d.imgdel) return imageDelete(d.imgdel, +d.i);
+  if (d.imgview) { b.classList.toggle('rk-big'); return; }
   if (d.voicedel) return voiceDelete(d.voicedel);
   if (d.act === 'screen-rec') return screenToggle();
   if (b.dataset.voicepop != null && popMark) return voiceToggle(popMark.id);
+  if (b.dataset.imgpop != null && popMark) return pickImages(popMark.id);
   if (d.act === 'approval-clear') { S.approval = null; renderPanel(); changed(); return; }
   if (d.act === 'accept') return acceptStart();
   if (d.act === 'accept-ok') return acceptSay(true);
@@ -5161,15 +5183,16 @@ function voicePlayer(target) {
   return v?.audio ? `<span class="rk-voice"><audio controls preload="metadata" src="${esc(v.audio)}" aria-label="Your voice note, ${voiceSecs(v)}"></audio><small>${voiceSecs(v)}</small><button class="rk-x" data-voicedel="${esc(target)}" aria-label="Delete the voice note" title="Delete the voice note">×</button></span>` : '';
 }
 function markExtras(m) {
-  const parts = [voiceButton(m.id), voicePlayer(m.id)].filter(Boolean);
-  return parts.length ? `<p class="rk-mextra">${parts.join('')}</p>` : '';
+  const parts = [voiceButton(m.id), voicePlayer(m.id), imageButton(m.id), imageThumbs(m.id)].filter(Boolean);
+  return parts.length ? `<p class="rk-mextra" data-imgtarget="${esc(m.id)}">${parts.join('')}</p>` : '';
 }
 function overallRecordings() {
   let h = '';
   if (canVoice()) h += voiceButton('*') + voicePlayer('*');
+  h += imageButton('*') + imageThumbs('*');
   if (canScreen()) h += `<button class="rk-chip rk-screenbtn${screenRec ? ' rk-live' : ''}" data-act="screen-rec" title="${screenRec ? 'Stop and save the video' : 'Record a screen or window you choose, with your voice, as a video file beside your feedback'}">${ico('screen')}<span>${screenRec ? `Stop and save ${screenClock()}` : 'Record screen and voice'}</span></button>`;
   for (const r of S.recordings || []) h += `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(r.file)} (${Math.round(r.seconds)} s)</small>`;
-  return h ? `<p class="rk-mextra rk-overallrec">${h}</p>` : '';
+  return h ? `<p class="rk-mextra rk-overallrec" data-imgtarget="*">${h}</p>` : '';
 }
 const screenClock = () => { const t = screenRec ? Math.floor((performance.now() - screenRec.t0) / 1000) : 0; return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 function voiceTickUi() {
@@ -5269,6 +5292,68 @@ async function screenToggle() {
   screenRec = rec;
   mr.start(1000);
   refreshVoiceUi();
+}
+
+/* ---------- reference pictures ----------
+   "Make the glow like this": a picture pasted (Ctrl+V while writing the note), dropped on a mark's row, or chosen with
+   Image goes onto the mark, or onto the whole round (Frame.io, SyncSketch and Flow have it). It is made smaller in the
+   page (1024 px on its longest side, WebP or JPEG) and kept inside the feedback, so an agent that reads pictures
+   gets it with the note. Four per mark. */
+const IMG_MAX = 1024, IMG_PER = 4, IMG_BYTES = 700000;
+const imagesOf = (t) => (t === '*' ? (S.images ||= []) : S.marks.find((m) => m.id === t) ? (S.marks.find((m) => m.id === t).images ||= []) : null);
+const imageLine = (x) => `${x.name || 'picture'} ${x.width}×${x.height} (a reference picture they attached: it is in the feedback file, look at it)`;
+function imageButton(t) {
+  const n = (t === '*' ? S.images : S.marks.find((m) => m.id === t)?.images)?.length || 0;
+  return n >= IMG_PER ? '' : `<button class="rk-chip" data-imgadd="${esc(t)}" title="Add a reference picture: choose one, drop it here, or paste it (Ctrl+V) while writing the note">${ico('image')}<span>Image</span></button>`;
+}
+function imageThumbs(t) {
+  const list = t === '*' ? S.images : S.marks.find((m) => m.id === t)?.images;
+  return (list || []).map((x, i) => `<span class="rk-thumb"><button class="rk-imgview" data-imgview title="${esc(x.name || 'Reference picture')}: click to see it bigger"><img src="${esc(x.data)}" alt="${esc(x.name || 'Reference picture')}"></button><button class="rk-x" data-imgdel="${esc(t)}" data-i="${i}" aria-label="Take this picture off" title="Take this picture off">×</button></span>`).join('');
+}
+function pickImages(t) {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.hidden = true;
+  inp.addEventListener('change', () => { attachImages(t, [...inp.files]); inp.remove(); });
+  document.body.append(inp);
+  inp.click();
+}
+const readUrl = (blob) => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = no; fr.readAsDataURL(blob); });
+async function shrinkImage(file) {
+  const url = await readUrl(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
+    if (!w0 || !h0) throw new Error('no size');
+    const k = Math.min(1, IMG_MAX / Math.max(w0, h0)), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d'); if (!g) throw new Error('no canvas');
+    g.drawImage(img, 0, 0, w, h);
+    let data = cv.toDataURL('image/webp', 0.82);
+    if (!/^data:image\/webp/.test(data)) data = cv.toDataURL('image/jpeg', 0.85);
+    return { data, width: w, height: h };
+  } catch {
+    return url.length <= IMG_BYTES ? { data: url, width: 0, height: 0 } : null;
+  }
+}
+async function attachImages(t, files) {
+  const list = imagesOf(t);
+  if (!list) return;
+  let added = 0;
+  for (const f of files.filter((x) => /^image\//.test(x.type)).slice(0, IMG_PER - list.length)) {
+    const r = await shrinkImage(f);
+    if (!r || r.data.length > IMG_BYTES) { toast(`${f.name || 'That picture'} is too big to keep here. Try a smaller one or a screenshot`); continue; }
+    if (!added) pushUndo();
+    const ext = (/^data:image\/(\w+)/.exec(r.data)?.[1] || 'png').replace('jpeg', 'jpg');
+    list.push({ name: String(f.name || `reference-${list.length + 1}.${ext}`).slice(0, 80), type: /^data:([^;,]+)/.exec(r.data)?.[1] || f.type, width: r.width, height: r.height, data: r.data });
+    added++;
+  }
+  if (!added) return;
+  changed(); redrawAll(); refreshVoiceUi();
+  toast(`${added === 1 ? 'Picture' : `${added} pictures`} added to ${t === '*' ? 'the whole round' : 'the mark'}. It goes with your feedback`, 3000);
+}
+function imageDelete(t, i) {
+  const list = imagesOf(t); if (!list?.[i]) return;
+  pushUndo(); list.splice(i, 1); changed(); redrawAll(); refreshVoiceUi();
 }
 
 /* ---------- dictation ---------- */
@@ -5394,6 +5479,7 @@ function markMeaning(m, parts) {
   if (m.play) out.play = m.play;
   if (m.clipFile) out.clip = m.clipFile;
   if (m.voice?.audio) out.voice = { ...m.voice };
+  if (m.images?.length) out.images = m.images.map((x) => ({ ...x }));
   return out;
 }
 function inBox(p, x, y, w, h, ellipse) {
@@ -5456,6 +5542,7 @@ function feedback(status) {
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
   if (S.voice?.audio) doc.voice = { ...S.voice };
+  if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));
   if (S.recordings?.length) doc.recordings = S.recordings.map((r) => ({ ...r }));
   const verd = Object.fromEntries(Object.entries(S.verdicts || {}).filter(([k, v]) => lastItems().some((x) => x.key === k) && (v.ok != null || v.text))
     .map(([k, v]) => [k, { ...(v.ok != null ? { ok: v.ok } : {}), ...(v.text ? { text: v.text } : {}), ...(v.seen && v.ok != null ? { retested: true } : {}) }]));
@@ -5484,6 +5571,7 @@ function digest(doc) {
   if (APPROVAL[doc.approval]) L.push(APPROVAL[doc.approval][2].replace('the pick', doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'the work'));
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
   if (doc.voice) L.push(`OVERALL VOICE ${voiceLine(doc.voice)}`);
+  for (const x of doc.images || []) L.push(`OVERALL IMAGE ${imageLine(x)}`);
   for (const r of doc.recordings || []) L.push(`SCREEN RECORDING ${r.file} (${Math.round(r.seconds)} s of their screen with their voice, saved beside this feedback)`);
   if (S.duelLog?.win && opt(S.duelLog.win)) L.push(`ELIMINATION ${S.duelLog.win} "${lab(S.duelLog.win)}" won, beating ${S.duelLog.beat.filter(opt).map((x) => `${x} "${lab(x)}"`).join(', ') || 'nothing'}${S.duelLog.ties ? ` (${S.duelLog.ties} too close to call)` : ''}${S.pick && S.pick !== S.duelLog.win ? `; they then picked ${S.pick} instead` : ''}`);
   if (S.rounds) { const cs = roundChoices(), a = cs.find((c) => c.id === S.rounds.a), b = cs.find((c) => c.id === S.rounds.b); if (a && b) L.push(`COMPARED "${a.label}" with "${b.label}": the two rounds they had side by side`); }
@@ -5517,6 +5605,7 @@ function digest(doc) {
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
       if (m.voice) L.push(`     voice: ${voiceLine(m.voice)}`);
+      for (const x of m.images || []) L.push(`     image: ${imageLine(x)}`);
     }
   }
   const where = {};
@@ -6003,7 +6092,8 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 @media print{html,body{height:auto;overflow:visible;background:#fff}body>:not(.rk-print){display:none!important}.rk-print{display:block}}
 ${SUMMARY_CSS}
 .rk-where{grid-column:2/-1;margin:2px 0 0;display:flex;gap:6px;align-items:center;color:var(--rk-mute);font-size:12px}.rk-where .rk-i{width:13px;height:13px}.rk-where code{overflow-wrap:anywhere;font:12px/1.3 ui-monospace,Menlo,Consolas,monospace}
-.rk-mextra{grid-column:2/-1;margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rk-overallrec{margin-top:6px}.rk-mextra .rk-chip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}.rk-chip.rk-live{background:#e0352b;color:#fff;border-color:#e0352b}.rk-voice{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}.rk-voice audio{height:28px;max-width:200px;min-width:120px}.rk-voice small{color:var(--rk-mute);font-size:11px}.rk-voicepop{display:grid;place-items:center;width:34px;border:1px solid var(--rk-line);border-radius:7px;background:none;color:var(--rk-fg);cursor:pointer}.rk-voicepop[hidden]{display:none}.rk-voicepop.rk-live{background:#e0352b;color:#fff;border-color:#e0352b}.rk-voicepop svg{width:18px;height:18px}
+.rk-mextra{grid-column:2/-1;margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rk-overallrec{margin-top:6px}.rk-mextra .rk-chip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}.rk-chip.rk-live{background:#e0352b;color:#fff;border-color:#e0352b}.rk-voice{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}.rk-voice audio{height:28px;max-width:200px;min-width:120px}.rk-voice small{color:var(--rk-mute);font-size:11px}.rk-thumb{position:relative;display:inline-flex}.rk-thumb .rk-x{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:var(--rk-panel);border:1px solid var(--rk-line);font-size:12px;line-height:1;padding:0}.rk-imgview{all:unset;cursor:zoom-in;display:block}.rk-imgview img{display:block;height:36px;max-width:64px;object-fit:cover;border-radius:5px;border:1px solid var(--rk-line)}.rk-imgview.rk-big{cursor:zoom-out}.rk-imgview.rk-big img{height:auto;max-width:min(320px,100%)}.rk-thumb:has(.rk-big){flex-basis:100%}.rk-mref{pointer-events:none}
+.rk-voicepop{display:grid;place-items:center;width:34px;border:1px solid var(--rk-line);border-radius:7px;background:none;color:var(--rk-fg);cursor:pointer}.rk-voicepop[hidden]{display:none}.rk-voicepop.rk-live{background:#e0352b;color:#fff;border-color:#e0352b}.rk-voicepop svg{width:18px;height:18px}
 .rk-played{grid-column:2/-1;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--rk-mute);font-size:12px}
 .rk-marklist i{width:10px;height:10px;border-radius:50%}
 .rk-marklist input{font-size:13px!important;padding:4px 6px!important}

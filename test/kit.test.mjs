@@ -2784,3 +2784,51 @@ test('voice notes: no record button where the browser can\'t record', { skip: !J
   assert.equal(d.querySelector('[data-voice]'), null);
   assert.equal(d.querySelector('[data-act="screen-rec"]'), null);
 });
+
+test('reference pictures: pasted on a mark, chosen, dropped or on the whole round; made smaller and kept in the feedback', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { check: formatCheck } = await import('../tools/format.mjs');
+  const { w, d, errs } = await load(example, (win) => {
+    win.Image = class { set src(v) { this.naturalWidth = 2048; this.naturalHeight = 1024; setTimeout(() => this.onload?.(), 0); } };
+    win.HTMLCanvasElement.prototype.getContext = function () { return { drawImage: (img, x, y, ww, hh) => { this.drew = [ww, hh]; } }; };
+    win.HTMLCanvasElement.prototype.toDataURL = function (t) { return t === 'image/webp' ? 'data:image/webp;base64,UklGRg==' : 'data:image/png;base64,iVBO'; };
+  });
+  key(w, '3');
+  key(w, 'p');
+  const svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
+  ptr(w, svg, 'pointerdown', 300, 200); ptr(w, svg, 'pointerup', 300, 200);
+  assert.ok(d.querySelector('[data-imgpop]'), 'the comment box offers a picture');
+  // paste while the comment box is open
+  const file = new w.File(['png'], 'glow.png', { type: 'image/png' });
+  const ev = new w.Event('paste', { bubbles: true, cancelable: true });
+  ev.clipboardData = { files: [file] };
+  d.dispatchEvent(ev);
+  await until(() => w.ReviewKit.state.marks[0].images?.length);
+  const im = w.ReviewKit.state.marks[0].images[0];
+  assert.equal(im.name, 'glow.png');
+  assert.deepEqual([im.width, im.height], [1024, 512], 'made smaller: 1024 on its longest side');
+  assert.match(im.data, /^data:image\/webp/);
+  assert.ok(d.querySelector('.rk-frame[data-opt="b"] .rk-mref'), 'shown small beside the mark');
+  d.querySelector('.rk-pop').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(d.querySelector('.rk-pop').hidden, true);
+  d.activeElement?.blur?.();
+  // a paste with nowhere to go is left alone
+  const ev2 = new w.Event('paste', { bubbles: true, cancelable: true }); ev2.clipboardData = { files: [file] };
+  d.dispatchEvent(ev2);
+  assert.equal(ev2.defaultPrevented, false);
+  // dropped on the whole round's row
+  d.querySelector('[data-panel="feedback"]').click();
+  const row = d.querySelector('[data-imgtarget="*"]');
+  const drop = new w.Event('drop', { bubbles: true, cancelable: true }); drop.dataTransfer = { files: [new w.File(['x'], 'mood.jpg', { type: 'image/jpeg' })] };
+  row.dispatchEvent(drop);
+  await until(() => w.ReviewKit.state.images?.length);
+  const fb = w.ReviewKit.feedback();
+  assert.equal(fb.options.b.marks[0].images[0].name, 'glow.png');
+  assert.equal(fb.images[0].name, 'mood.jpg');
+  assert.match(fb.digest, /image: glow\.png 1024×512 \(a reference picture they attached/);
+  assert.match(fb.digest, /^OVERALL IMAGE mood\.jpg/m);
+  assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
+  assert.equal(d.querySelectorAll('.rk-thumb').length, 2);
+  d.querySelector('.rk-thumb [data-imgdel]').click();
+  assert.equal(d.querySelectorAll('.rk-thumb').length, 1, 'a picture can be taken off');
+  assert.deepEqual(errs, []);
+});

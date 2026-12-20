@@ -232,6 +232,21 @@
    "why": "1.3: a voice note on a mark and one on the whole round, the sound inside the document; a screen recording named as a file beside it"
   },
   {
+   "file": "valid/feedback-images.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "a",
+   "refs": [
+    "a#1"
+   ],
+   "images": {
+    "a#1": 2,
+    "overall": 1
+   },
+   "why": "1.3: two reference pictures on a mark and one on the whole round, inside the document"
+  },
+  {
    "file": "invalid/review-one-option.json",
    "kind": "review",
    "valid": false,

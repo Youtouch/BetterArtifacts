@@ -25,7 +25,7 @@ const TRY = {
   'dash-clips': ['Recorded clips', 'Four takes of a dash in a real open-source platformer, in sync, with the press marked on the timeline. Step frames, slow to 1/10, and press N for an onion-skin trail.'],
   'post-look': ['A post-processing look', 'Four looks for one level: drag the wipe across the picture to compare golden hour, mist and storm with today, then change brightness, contrast, saturation, glow and fog. Each value is tied to the level\'s Godot Environment.'],
   'chest-model': ['A 3D model', 'Four treasure chests turning in sync, from .obj files built into the page. Drag one to turn them all, wheel to zoom, and compare the triangle counts under each. Try Wire in the tweaks to see the mesh.'],
-  'torch-vfx': ['Particles', 'A wall torch from three particle layers. Tweak any of 57 values; press N to see the ember paths as a trail.'],
+  'torch-vfx': ['Particles', 'A wall torch from three particle layers. Tweak any of 57 values; press N to see the ember paths as a trail. Circle the flame and paste a picture of a fire you like (Ctrl+V) into its note: it goes with your feedback.'],
   'weapon-balance': ['Numbers and a live table', 'Drag damage, fire rate, magazine and reload: damage per second and time to kill update in the table and the chart, with the change from today beside each number.'],
   'impact-fx': ['Effect and sound together', 'A sword hit with sparks, shake, hit-stop and a sound made in the page, replaying in sync on all four options. Press Play, then try the tweaks; M mutes.'],
   'menu-flow': ['Screens you click through', 'Click through the title, settings and pause screens. The tweaks cover type, colors, layout, the entrance animation and its easing curve, and the hover sounds.'],

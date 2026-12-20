@@ -9,6 +9,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { generatorTag } from './version.mjs';
+import { lockHtml } from './lock.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2] || join(root, 'site');
@@ -79,6 +80,17 @@ for (const d of dirs) {
   const about = unesc(/name="claude:search"\s+content="([^"]*)"/i.exec(html)?.[1] || '');
   cards.push({ d, title, about, files, preview, kb: Math.round(html.length / 1024) });
   console.log(`built ${relative(process.cwd(), join(dest, 'index.html'))} (${Math.round(html.length / 1024)} KB)${files.length ? ' + ' + files.join(', ') : ''}`);
+}
+
+// One page locked with a passphrase, to try the lock: the passphrase is on its card, since this is a demo.
+const LOCK_DEMO = { from: 'health-bar', d: 'locked-health-bar', pass: 'open the health bar' };
+if (cards.some((c) => c.d === LOCK_DEMO.from)) {
+  const html = lockHtml(readFileSync(join(out, 'examples', LOCK_DEMO.from, 'index.html'), 'utf8'), LOCK_DEMO.pass).html;
+  mkdirSync(join(out, 'examples', LOCK_DEMO.d), { recursive: true });
+  writeFileSync(join(out, 'examples', LOCK_DEMO.d, 'index.html'), html);
+  TRY[LOCK_DEMO.d] = ['Locked with a passphrase', `The health bar page, encrypted with tools/lock.mjs. Type the passphrase "${LOCK_DEMO.pass}" to open it: it is decrypted in your browser and nothing is sent. With the file and not the passphrase, nothing of the page can be read.`];
+  cards.unshift({ d: LOCK_DEMO.d, title: 'Health bar (locked)', about: '', files: [], preview: '', kb: Math.round(html.length / 1024) });
+  console.log(`locked examples/${LOCK_DEMO.d}/index.html`);
 }
 
 const card = (c) => {

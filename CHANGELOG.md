@@ -111,6 +111,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- A passphrase on a page: `node tools/lock.mjs page.html` (or `betterartifacts lock`) encrypts the whole page
+  (AES-256-CTR with an HMAC-SHA-256 tag, key from PBKDF2-SHA-256 at 310,000 rounds) into a file that holds only the
+  ciphertext and a passphrase box. Typed in, it opens in the browser with nothing sent: from disk, in a Claude
+  Artifact, on a static host or in a pod, with WebCrypto, or the same steps in plain JavaScript where WebCrypto
+  isn't offered (plain http). The gallery has a locked copy of health-bar, its passphrase on the card.
+  docs/TRUST.md says what it can't do: offline guessing of a weak passphrase, saving what was opened, no expiry.
 - A `dialogue` block and an example, `examples/npc-dialogue`, for reviewing writing and translations: the lines of
   a scene typed into a text box on the shared clock, in any of the scene's languages: buttons on each box switch every box at once. Box size, lines, text
   size, text speed, hold, paging, portrait and colors are values like any other. A strip under each box flags

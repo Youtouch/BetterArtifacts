@@ -2921,3 +2921,21 @@ test('your setup goes with the feedback: browser, screen, refresh rate, frame ra
   assert.match(d.querySelector('.rk-setup').textContent, /Left out/);
   assert.deepEqual(errs, []);
 });
+
+test('watermark: the reviewer\'s name and the date across every picture and the printed summary', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const plain = await load();
+  assert.equal(plain.d.querySelector('.rk-wm'), null, 'off unless the page asks for it');
+  const html = example.replace('"round": 1', '"round": 1, "watermark": "Studio confidential"');
+  const { w, d, errs } = await load(html);
+  const marks = d.querySelectorAll('.rk-wm');
+  assert.equal(marks.length, d.querySelectorAll('.rk-vp').length, 'one over each picture');
+  assert.match(marks[0].dataset.wm, /^Unnamed reviewer · \d{4}-\d\d-\d\d · Studio confidential$/);
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-wmhint').textContent, /can't stop it/, 'it says plainly what it can and can\'t do');
+  const name = d.querySelector('[data-reviewer]');
+  name.value = 'Sam'; name.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.match(d.querySelector('.rk-wm').dataset.wm, /^Sam · /);
+  assert.equal(d.querySelectorAll('.rk-wm').length, marks.length);
+  assert.match(w.ReviewKit.summary(), /class="rk-wm"[^>]*data-wm="Sam · /, 'the printed summary carries it');
+  assert.deepEqual(errs, []);
+});

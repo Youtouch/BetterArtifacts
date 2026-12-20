@@ -30,6 +30,13 @@ decide where to use it. To report a problem, see [SECURITY.md](../SECURITY.md).
 - **Opening a shared link** (Copy link, on a page opened from disk, `serve.mjs` or a site) loads values only, from the
   part of the address after `#`, which browsers don't send to the server. Each value is checked against its token
   the same way, image values are dropped, and the address is cleaned once it is read.
+- **The microphone, the screen and your setup** are used only when you ask: Voice and Record screen and voice ask
+  the browser when you press them and let go when you stop, and the sound stays inside your feedback (the screen
+  video is a file you save). "Send my setup" shows the line it will send (browser, screen, refresh rate, inputs:
+  what the browser tells any page) and leaves it out when unticked.
+- **The name watermark** (`"watermark": true`) draws the reviewer's name and the date across the pictures, the
+  printed summary and saved clips. It discourages passing unannounced work around; it is not protection. The page
+  is HTML that anyone can edit, and a screenshot of an edited page carries no name.
 - **Opening a file** (a colleague's feedback, an agent reply) loads values and notes. Notes and labels are shown as
   text. An image value can name a web address, which a page opened from disk will load, so open files from people
   you work with.

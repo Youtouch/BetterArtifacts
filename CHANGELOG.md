@@ -8,6 +8,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Labels and priority on notes: each mark in Feedback has Label, which gives it High, Medium or Low and any of the
+  team's own labels (`"labels": ["bug", "polish"]` in review.json), or one you type. A filter above the marks shows
+  only your notes or a colleague's, one label or one priority, in the list and on the picture; it never changes
+  what is sent. The digest lists the high ones first (`PRIORITY high: b#1`) and adds each note's labels, and
+  `review.mjs issues` turns them into tracker labels. Review Format 1.3 (`tags`, `priority`; review.json `labels`).
 - Reference pictures: paste a picture (Ctrl+V) while writing a mark's note, drop one on its row, or choose one with
   Image, to show what you mean ("the glow like this"). Overall takes them too. Each is made smaller in the page
   (1024 px at most, WebP or JPEG), shown beside the mark on the picture and as a thumbnail in Feedback, and kept

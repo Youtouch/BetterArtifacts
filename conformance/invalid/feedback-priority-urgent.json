@@ -1,0 +1,24 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "hud",
+ "round": 1,
+ "status": "sent",
+ "pick": "b",
+ "options": {
+  "b": {
+   "label": "Chunky",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "pin",
+     "meaning": "like",
+     "on": [
+      "bar"
+     ],
+     "label": "",
+     "priority": "urgent"
+    }
+   ]
+  }
+ }
+}

@@ -1,5 +1,5 @@
 {
- "format": "betterartifacts.feedback/1.0",
+ "format": "betterartifacts.feedback/1.3",
  "kit": "betterartifacts/review-kit@0.15.0",
  "review": "boss-bar-team",
  "round": 1,
@@ -37,7 +37,11 @@
       0.04
      ],
      "meaning": "change",
-     "label": "name still too small"
+     "label": "name still too small",
+     "tags": [
+      "polish"
+     ],
+     "priority": "medium"
     },
     {
      "n": 2,

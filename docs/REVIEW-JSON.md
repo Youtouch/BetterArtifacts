@@ -27,7 +27,7 @@ All of it: `skills/game-review-page/references/format.md`.
 **Top:** `review` (id, same every round), `round`, `title`, `question` (what the developer
 answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds, or `"auto"`; turns on the timeline),
 `columns`, `stage` (game pixels), `theme` (the game's look:
-`{"accent": "#e8b64c", "mode": "dark"}`), `blind` (hide names till the pick). `sweep` (`"height 10 14 18"`: an option per value).
+`{"accent": "#e8b64c", "mode": "dark"}`), `blind` (hide names till the pick). `labels` (`["bug"]`: note labels). `sweep` (`"height 10 14 18"`: an option per value).
 
 **Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?tooltip`
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.

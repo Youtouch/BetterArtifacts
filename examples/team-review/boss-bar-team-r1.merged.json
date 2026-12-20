@@ -1,5 +1,5 @@
 {
- "format": "betterartifacts.feedback/1.0",
+ "format": "betterartifacts.feedback/1.3",
  "kit": "betterartifacts/review.mjs merge",
  "review": "boss-bar-team",
  "round": 1,
@@ -90,6 +90,10 @@
      ],
      "meaning": "change",
      "label": "name still too small",
+     "tags": [
+      "polish"
+     ],
+     "priority": "medium",
      "by": "Sam"
     },
     {
@@ -138,6 +142,10 @@
      ],
      "meaning": "change",
      "label": "bigger name, more space above it",
+     "tags": [
+      "ui text"
+     ],
+     "priority": "high",
      "by": "Ana"
     }
    ],
@@ -161,6 +169,7 @@
      ],
      "meaning": "dislike",
      "label": "vanishes against the fire, needs a dark frame",
+     "priority": "low",
      "by": "Ana"
     }
    ],
@@ -195,5 +204,5 @@
    ]
   }
  ],
- "digest": "REVIEW boss-bar-team r1: Boss health bar (team review) (3 reviewers: Sam, Lee, Ana)\nQ: How should the boss health bar look?\nVOTES b \"Chunky\" 2 (Sam, Lee) ★4 | c \"Minimal\" 1 (Ana) ★3 | a \"Wide\" 0 ★2.5\nPICK b \"Chunky\" (most votes)\nSAME SPOT [boss-name] on b: marked by Sam, Ana\nSAME SPOT [bar] on b: marked by Sam, Lee\nDISAGREE b bar-width: Lee 640, Ana 760\nOVERALL Sam: \"Chunky reads best from the couch. The name needs to be bigger.\"\nOVERALL Lee: \"Chunky, but check it on the Steam Deck screen.\"\nOVERALL Ana: \"I like Minimal for a calm boss, Chunky for the big ones.\"\n[a] \"Wide\"\n  1. dislike cross out on phase \"phase text fights the bar\" (Lee)\n[b] \"Chunky\"\n  1. change circle on boss-name \"name still too small\" (Sam)\n  2. like pin on bar \"this thickness is right\" (Sam)\n  3. change pin on bar \"a touch too wide on a small screen\" (Lee)\n  4. change circle on boss-name \"bigger name, more space above it\" (Ana)\n[c] \"Minimal\"\n  note Sam: \"Too thin to read in a fight.\"\n  note Lee: \"Clean, but it disappears in the fire phase.\"\n  1. dislike pin on bar \"vanishes against the fire, needs a dark frame\" (Ana)"
+ "digest": "REVIEW boss-bar-team r1: Boss health bar (team review) (3 reviewers: Sam, Lee, Ana)\nQ: How should the boss health bar look?\nVOTES b \"Chunky\" 2 (Sam, Lee) ★4 | c \"Minimal\" 1 (Ana) ★3 | a \"Wide\" 0 ★2.5\nPICK b \"Chunky\" (most votes)\nSAME SPOT [boss-name] on b: marked by Sam, Ana\nSAME SPOT [bar] on b: marked by Sam, Lee\nDISAGREE b bar-width: Lee 640, Ana 760\nOVERALL Sam: \"Chunky reads best from the couch. The name needs to be bigger.\"\nOVERALL Lee: \"Chunky, but check it on the Steam Deck screen.\"\nOVERALL Ana: \"I like Minimal for a calm boss, Chunky for the big ones.\"\n[a] \"Wide\"\n  1. dislike cross out on phase \"phase text fights the bar\" (Lee)\n[b] \"Chunky\"\n  1. change circle on boss-name [polish] (priority medium) \"name still too small\" (Sam)\n  2. like pin on bar \"this thickness is right\" (Sam)\n  3. change pin on bar \"a touch too wide on a small screen\" (Lee)\n  4. change circle on boss-name [ui text] (priority high) \"bigger name, more space above it\" (Ana)\n[c] \"Minimal\"\n  note Sam: \"Too thin to read in a fight.\"\n  note Lee: \"Clean, but it disappears in the fire phase.\"\n  1. dislike pin on bar (priority low) \"vanishes against the fire, needs a dark frame\" (Ana)"
 }

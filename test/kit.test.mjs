@@ -2832,3 +2832,62 @@ test('reference pictures: pasted on a mark, chosen, dropped or on the whole roun
   assert.equal(d.querySelectorAll('.rk-thumb').length, 1, 'a picture can be taken off');
   assert.deepEqual(errs, []);
 });
+
+test('labels and priority on notes; filters by author, label and priority in the list and on the picture', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { check: formatCheck } = await import('../tools/format.mjs');
+  const html = example.replace('"round": 1', '"round": 1, "labels": ["bug", "polish"]');
+  const { w, d, errs } = await load(html);
+  key(w, '3');
+  key(w, 'p');
+  const svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
+  for (const [x, y] of [[300, 200], [600, 300]]) { ptr(w, svg, 'pointerdown', x, y); ptr(w, svg, 'pointerup', x, y); d.querySelector('.rk-pop').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+  d.querySelector('[data-panel="feedback"]').click();
+  const [m1, m2] = w.ReviewKit.state.marks;
+  d.querySelector(`[data-tagopen="${m1.id}"]`).click();
+  assert.deepEqual([...d.querySelectorAll(`[data-tag][data-mark="${m1.id}"]`)].map((b) => b.dataset.tag), ['bug', 'polish'], 'the page\'s own labels');
+  d.querySelector(`[data-tag="bug"][data-mark="${m1.id}"]`).click();
+  d.querySelector(`[data-pri="high"][data-mark="${m1.id}"]`).click();
+  const inp = d.querySelector(`[data-newtag="${m1.id}"]`);
+  inp.value = 'for audio';
+  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  assert.deepEqual([...m1.tags], ['bug', 'for audio']);
+  assert.equal(m1.priority, 'high');
+  d.querySelector(`[data-tagopen="${m1.id}"]`).click(); // close
+  d.querySelector(`[data-tagopen="${m2.id}"]`).click();
+  assert.ok(d.querySelector(`[data-tag="for audio"][data-mark="${m2.id}"]`), 'a label you made is offered on the next note');
+  d.querySelector(`[data-pri="low"][data-mark="${m2.id}"]`).click();
+  const fb = w.ReviewKit.feedback();
+  const fm = JSON.parse(JSON.stringify(fb.options.b.marks));
+  assert.deepEqual([fm[0].tags, fm[0].priority, fm[1].tags, fm[1].priority], [['bug', 'for audio'], 'high', undefined, 'low']);
+  assert.match(fb.digest, /^PRIORITY high: b#1; low: b#2$/m);
+  assert.match(fb.digest, /1\. .* \[bug, for audio\] \(priority high\)/);
+  assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
+  // filter by priority: the list and the picture show only those
+  const pri = d.querySelector('[data-mfilter="pri"]');
+  pri.value = 'low'; pri.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(d.querySelectorAll('.rk-marklist > li').length, 1);
+  assert.equal(d.querySelector('.rk-marklist > li').getAttribute('value'), '2', 'the note keeps its number');
+  assert.equal(d.querySelectorAll('.rk-frame[data-opt="b"] .rk-mark').length, 1, 'only that note on the picture');
+  assert.equal(w.ReviewKit.feedback().options.b.marks.length, 2, 'filters never change what is sent');
+  d.querySelector('[data-act="mfilter-clear"]').click();
+  assert.equal(d.querySelectorAll('.rk-frame[data-opt="b"] .rk-mark').length, 2);
+  assert.deepEqual(errs, []);
+});
+
+test('filter by author: a colleague\'s notes with their labels, or only yours', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d } = await load();
+  const doc = { format: 'betterartifacts.feedback/1.3', review: 'combat-hud', round: 1, reviewer: 'Sam', pick: 'b', options: { b: { label: 'B', marks: [{ n: 1, kind: 'pin', meaning: 'dislike', on: [], region: 'center', at: [0.5, 0.5], label: 'too thin', tags: ['bug'], priority: 'high' }] } } };
+  const fbReview = w.ReviewKit.feedback().review;
+  doc.review = fbReview;
+  w.ReviewKit.open(doc);
+  key(w, '3');
+  d.querySelector('[data-panel="feedback"]').click();
+  const by = d.querySelector('[data-mfilter="by"]');
+  assert.ok(by, 'an author filter once a colleague is in');
+  assert.match(d.querySelector('.rk-omarks').textContent, /too thin.*High.*bug/);
+  by.value = '__you__'; by.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(d.querySelectorAll('.rk-othermark').length, 0, 'only your notes on the picture');
+  const by2 = d.querySelector('[data-mfilter="by"]');
+  by2.value = 'Sam'; by2.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(d.querySelectorAll('.rk-frame[data-opt="b"] .rk-othermark .rk-mark').length, 1);
+});

@@ -255,7 +255,8 @@ function markWhat(m) {
   const on = m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
   const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';
   const at = Array.isArray(m.span) ? ` @${m.span[0]}-${m.span[1]}s` : m.t != null ? ` @${m.t}s` : '';
-  return `${m.meaning || ''} ${KIND_WORDS[m.kind] || m.kind || 'mark'} ${on}${to}${at}`.replace(/\s+/g, ' ').trim();
+  const tags = Array.isArray(m.tags) && m.tags.length ? ` [${m.tags.join(', ')}]` : '', pri = ['high', 'medium', 'low'].includes(m.priority) ? ` (priority ${m.priority})` : '';
+  return `${m.meaning || ''} ${KIND_WORDS[m.kind] || m.kind || 'mark'} ${on}${to}${at}${tags}${pri}`.replace(/\s+/g, ' ').trim();
 }
 // A reply is text or { status, text }. From text alone: "done: …", "won't do: …", a question mark at the end.
 export function replyStatus(v) {
@@ -411,7 +412,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         m.screen ? `On the ${m.screen} screen.` : '', m.seenAs ? `Seen in the ${m.seenAs} check.` : '',
         `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
       ].filter(Boolean).join('\n');
-      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, labels: ['review', m.meaning || 'note'], option: id, part: on, where: place, by });
+      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, labels: ['review', m.meaning || 'note', ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by });
     }
     if (f.note) String(f.note).split('\n').filter((s) => s.trim()).forEach((line, i) => {
       const mm = doc.reviewers && /^([^:]{1,40}): (.*)$/.exec(line), by = mm ? mm[1] : doc.reviewer || '', text = mm ? mm[2] : line;

@@ -25,6 +25,7 @@ the only logic in it is the expressions described below, a closed little languag
 | `columns` | integer | | Panel grid columns. |
 | `loop` | number > 0, or `"auto"` | | Seconds in one loop of the shared clock; turns on the timeline. |
 | `moments` | `[{ t, label }]` | | Key beats on the timeline; marks name the nearest one. |
+| `labels` | array of strings or `{ name }` | | Since 1.3: the team's own labels for notes (`bug`, `polish`, `for audio`). The person picks from them and can add more. |
 | `theme` | `{ accent, mode, stage, font }` | | The page in the game's look. |
 | `blind` | boolean | | Hide names and order until the pick. |
 | `sweep` | string or `{ token, values }` | | One option per value of one token. |

@@ -72,6 +72,8 @@ How to read it:
 - `SETUP Chrome 140 on Windows; screen 2560×1440 at 1.5×; 144 Hz display (the page ran at 52 fps); input:
   keyboard, gamepad: Xbox Wireless Controller`: what they reviewed on. Read feel notes in its light: "floaty" on a
   page that ran at 52 fps may be the frame rate, and a note from a gamepad is about the pad's feel.
+- `box around [minimap]` is a rectangle around those parts; `text written on [ammo] "TOO SMALL"` is words the
+  developer wrote on the picture at that spot: the label is the words.
 - `values: name before→after` are tokens the developer changed on that option. These are exact: apply them.
 - `layout:` parts moved (in stage px), scaled, hidden, or reordered, and where the part ended up.
 - Marks are numbered in the order drawn:

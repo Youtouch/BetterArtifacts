@@ -250,7 +250,7 @@ const histFile = (src, round) => join(dirname(resolve(src)), `review.r${round}.j
 const roundFile = (src, kind, round) => join(dirname(resolve(src)), `${kind}.r${round}.json`);
 
 // What a mark or note was, in a few words, for the next round's checklist and the decision log.
-const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch' };
+const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch', box: 'box around', text: 'text written on' };
 function markWhat(m) {
   const on = m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
   const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';

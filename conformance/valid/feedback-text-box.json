@@ -1,0 +1,42 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "hud",
+ "round": 1,
+ "status": "sent",
+ "pick": "a",
+ "options": {
+  "a": {
+   "label": "Focused",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "box",
+     "meaning": "change",
+     "on": [
+      "minimap"
+     ],
+     "region": "top-right",
+     "at": [
+      0.86,
+      0.14
+     ],
+     "label": "tighten this"
+    },
+    {
+     "n": 2,
+     "kind": "text",
+     "meaning": "dislike",
+     "on": [
+      "ammo"
+     ],
+     "region": "bottom-right",
+     "at": [
+      0.82,
+      0.9
+     ],
+     "label": "TOO SMALL"
+    }
+   ]
+  }
+ }
+}

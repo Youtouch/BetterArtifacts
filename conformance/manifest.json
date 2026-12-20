@@ -278,6 +278,18 @@
    "why": "1.3: the reviewer's setup: browser, screen, a 144 Hz display, the frame rate the page ran at, a gamepad"
   },
   {
+   "file": "valid/feedback-text-box.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "a",
+   "refs": [
+    "a#1",
+    "a#2"
+   ],
+   "why": "1.3: a box around a part, and words written on the picture (kind text, the words in label)"
+  },
+  {
    "file": "invalid/review-one-option.json",
    "kind": "review",
    "valid": false,

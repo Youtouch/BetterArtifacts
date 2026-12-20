@@ -315,6 +315,7 @@ export function historyOf(src, upTo) {
     out.push({
       round: k, date: fb.sentAt || fb.updatedAt || '', question: spec.question || fb.question || '',
       pick: fb.pick || null, pickLabel: fb.pick ? label(fb.pick) : '', stars, overall: fb.overall || '',
+      ...(APPROVALS.includes(fb.approval) ? { approval: fb.approval } : {}),
       reviewers: fb.reviewers || (fb.reviewer ? [fb.reviewer] : []),
       message: reply.message || '', decision: reply.decision || '', changes: Array.isArray(after.changes) ? after.changes : [],
       ...(retest.settled.length || retest.still.length ? { retest } : {}),
@@ -505,9 +506,10 @@ export function mergeFeedback(list) {
   const apply = pick ? rs.find((r) => r.doc.pick === pick && r.doc.apply?.option === pick)?.doc.apply : null;
   const agree = [...spots].filter(([, s]) => s.size > 1).map(([k, s]) => { const [option, part] = k.split('|'); return { option, part, by: [...s] }; });
   const doc = {
-    format: 'betterartifacts.feedback/1.2', kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
+    format: 'betterartifacts.feedback/1.3', kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
     status: 'merged', updatedAt: docs.map((d) => d.sentAt || d.updatedAt || '').sort().pop() || new Date().toISOString(),
     reviewers: names, pick, votes, overall, options,
+    ...approvalsOf(rs),
     ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),
   };
   doc.digest = mergedDigest(doc, tie && ranked.filter(([, v]) => v.picks.length === top[1].picks.length && (v.avg || 0) === (top[1].avg || 0)).map(([id]) => id));
@@ -520,6 +522,7 @@ function mergedDigest(d, tie) {
   const vs = Object.entries(d.votes).sort(([, a], [, b]) => b.picks.length - a.picks.length || (b.avg || 0) - (a.avg || 0));
   if (vs.length) L.push(`VOTES ${vs.map(([id, v]) => `${id} ${q(v.label)} ${v.picks.length}${v.picks.length ? ` (${v.picks.join(', ')})` : ''}${v.avg ? ` ★${v.avg}` : ''}`).join(' | ')}`);
   L.push(d.pick ? `PICK ${d.pick} ${q(d.votes[d.pick].label)} (most votes)` : tie?.length ? `PICK none: a tie between ${tie.join(' and ')}. Ask the developer.` : 'PICK none');
+  if (d.approval) L.push(`${APPROVAL_LINE[d.approval]}${Object.keys(d.approvals || {}).length > 1 ? ` (the strictest: ${Object.entries(d.approvals).map(([n, a]) => `${n} ${a}`).join(', ')})` : ''}`);
   for (const s of d.sameSpot || []) L.push(`SAME SPOT [${s.part}] on ${s.option}: marked by ${s.by.join(', ')}`);
   for (const c of d.conflicts || []) L.push(`DISAGREE ${c.option} ${c.token}: ${Object.entries(c.values).map(([n, v]) => `${n} ${fv(v)}`).join(', ')}`);
   for (const line of String(d.overall || '').split('\n').filter(Boolean)) L.push(`OVERALL ${line.replace(/^([^:]+): /, '$1: "')}"`);
@@ -534,6 +537,20 @@ function mergedDigest(d, tie) {
   }
   if (d.apply?.set?.length) L.push(`APPLY ${d.apply.option}: ${d.apply.set.map((x) => `${x.src || x.token}=${x.value}`).join('; ')}`);
   return L.join('\n');
+}
+// The reviewer's decision (Review Format 1.3). Merged, the strictest one counts: one "changes required" means
+// another round; "approved with changes" beats "approved".
+export const APPROVALS = ['approved', 'approved-with-changes', 'changes-required'];
+const APPROVAL_LINE = {
+  approved: 'APPROVED: build the pick as it is; no new round',
+  'approved-with-changes': 'APPROVED WITH CHANGES: build the pick with the notes below taken in; no new round',
+  'changes-required': 'CHANGES REQUIRED: make another round to review',
+};
+function approvalsOf(rs) {
+  const approvals = Object.fromEntries(rs.filter((r) => APPROVALS.includes(r.doc.approval)).map((r) => [r.name, r.doc.approval]));
+  const vals = Object.values(approvals);
+  if (!vals.length) return {};
+  return { approval: APPROVALS[Math.max(...vals.map((a) => APPROVALS.indexOf(a)))], approvals };
 }
 // A feedback file as the db or the local server returns it, or wrapped by a tool.
 const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x.data : x?.value?.review ? x.value : x?.doc?.review ? x.doc : x);

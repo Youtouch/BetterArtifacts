@@ -35,7 +35,7 @@
   {
    "file": "valid/review-newer-minor.json",
    "kind": "review",
-   "version": "1.3",
+   "version": "1.9",
    "valid": true,
    "options": [
     "today",
@@ -202,6 +202,19 @@
     }
    },
    "why": "1.2: a version made by accepting one of option a's three changes and rejecting two; only the accepted one is applied"
+  },
+  {
+   "file": "valid/feedback-approval.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "c",
+   "approval": "approved-with-changes",
+   "refs": [
+    "c#1",
+    "overall"
+   ],
+   "why": "1.3: the reviewer's decision: approved with changes, so build the pick with the note taken in and stop"
   },
   {
    "file": "invalid/review-one-option.json",

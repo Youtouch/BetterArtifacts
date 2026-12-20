@@ -1,0 +1,27 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "hud",
+ "round": 3,
+ "status": "sent",
+ "reviewer": "Sam",
+ "pick": "c",
+ "approval": "approved-with-changes",
+ "overall": "Ship it once the bar is a bit thicker.",
+ "options": {
+  "c": {
+   "label": "Corners",
+   "rating": 5,
+   "marks": [
+    {
+     "n": 1,
+     "kind": "pin",
+     "meaning": "change",
+     "on": [
+      "vitals"
+     ],
+     "label": "2 px thicker"
+    }
+   ]
+  }
+ }
+}

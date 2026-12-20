@@ -70,6 +70,15 @@
         "null"
       ]
     },
+    "approval": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "approved-with-changes",
+        "changes-required"
+      ],
+      "description": "Since 1.3: the reviewer's decision. approved: build the pick as it is, no new round. approved-with-changes: build the pick with the notes taken in, no new round. changes-required: make another round. In a merged document, the strictest of the reviewers' decisions."
+    },
     "overall": {
       "type": "string"
     },
@@ -182,6 +191,18 @@
             "type": "string"
           }
         }
+      }
+    },
+    "approvals": {
+      "type": "object",
+      "description": "Since 1.3, merged documents: each reviewer's decision, by name.",
+      "additionalProperties": {
+        "type": "string",
+        "enum": [
+          "approved",
+          "approved-with-changes",
+          "changes-required"
+        ]
       }
     },
     "conflicts": {

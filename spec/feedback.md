@@ -21,6 +21,7 @@ and the rest is the same content as structured fields.
 | `reviewer` | string | | The person's name, when they gave one. |
 | `stage` | `[width, height]` | | The stage size the marks' positions refer to. |
 | `pick` | string or null | | The option they chose. |
+| `approval` | `approved` `approved-with-changes` `changes-required` | | Since 1.3: the reviewer's decision. `approved`: build the pick as it is, no new round. `approved-with-changes`: build the pick with their notes taken in, no new round. `changes-required`: make another round for them to review. Agents **SHOULD** stop iterating on `approved` and `approved-with-changes`. |
 | `overall` | string | | Their note on the whole round. |
 | `lastRound` | `{ ref: { ok, text, retested } }` | | Round 2+: their verdict on how each of last round's notes was closed. `ok: false` means not settled (for a fix: still wrong). `retested: true` (since 1.2) when they checked it again in this round's build, at the spot, before saying so. |
 | `blind` | `{ revealed, pickedBlind }` | | On blind reviews: whether the pick was made before names were shown. |
@@ -29,7 +30,8 @@ and the rest is the same content as structured fields.
 | `state` | object | | The page's own session, to restore it. Other readers **MUST NOT** depend on it. |
 
 A merged document (several reviewers, `status: "merged"`) adds `reviewers` (names), `votes`
-(`{ option: { picks: [names], stars: { name: n }, avg } }`), `conflicts` (values two people set differently) and
+(`{ option: { picks: [names], stars: { name: n }, avg } }`), `approvals` (since 1.3, `{ name: approval }`; its
+`approval` is the strictest of them, so one `changes-required` means another round), `conflicts` (values two people set differently) and
 `sameSpot` (parts marked by more than one person). In it, notes are `Name: text` and every mark has `by`.
 
 ## Per option

@@ -24,6 +24,7 @@ The digest's first line says `(from <name>)` when there is one, so several revie
 REVIEW combat-hud r1: Combat HUD rework
 Q: How should the combat HUD be organized, and which color scheme fits the game?
 PICK c "Corners" | stars today=2 a=3 c=5/5
+APPROVED WITH CHANGES: build c "Corners" with the notes below taken in; no new round
 OVERALL "Mix C layout with A colors?"
 [a] "Focused"
   note: "Clean but the bars are too thin to read"
@@ -46,6 +47,9 @@ developer's session (to pick up where they left off) apart, in `state/` under th
 How to read it:
 
 - `PICK` is the option they chose. `stars` are 1 to 5. Options with only a rating are left out below.
+- `APPROVED`, `APPROVED WITH CHANGES` or `CHANGES REQUIRED`: the developer's decision on the round. On the first
+  two, build the pick (with their notes taken in, for the second) and stop: don't make another round. On
+  `CHANGES REQUIRED`, make the next round. No line means they didn't say: go by the notes.
 - `ELIMINATION c "Corners" won, beating a, b`: they compared two at a time and kept the better one. Each
   option it beat lost to it head to head; "too close to call" means some pairs looked the same to them.
 - `LAST ROUND r2: 4 notes; agreed a#1; not yet a#2 "still slow"; retested in this build: a#1, a#2` (round 2 and

@@ -26,6 +26,7 @@ The runner calls your reader once per case as `<command> <file>`. It prints one 
 | `options`, `tokens` | review | option ids in order; token names, sorted |
 | `pick`, `refs`, `apply` | feedback | the pick (or `null`); every reference a reply can answer (`a#1`, `a#note`, `overall`), sorted; `{ option, set: { token: value } }` or `null` |
 | `spans` | feedback | since 1.2: `{ ref: [from, to] }` for every mark that covers a stretch of time, `{}` when none |
+| `approval` | feedback | since 1.3: `approved`, `approved-with-changes`, `changes-required`, or `null` when the document has none |
 | `accepted` | feedback | since 1.2: `{ option: [token, ...] }`, sorted, for every option with an `accepted` list, `{}` when none |
 | `replies` | reply | `{ ref: status }`, status one of `done`, `wontdo`, `question`, `answered` |
 

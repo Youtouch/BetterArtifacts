@@ -60,9 +60,9 @@ test('the validator says what is wrong and where', () => {
 test('readers accept 1.x, warn on a newer minor, refuse another major', () => {
   const doc = { review: 'x', round: 1, options: {} };
   assert.deepEqual(formatCheck({ format: 'betterartifacts.feedback/1.0', ...doc }), { kind: 'feedback', version: '1.0', errors: [], warnings: [] });
-  const newer = formatCheck({ format: 'betterartifacts.feedback/1.4', ...doc, futureField: true });
+  const newer = formatCheck({ format: 'betterartifacts.feedback/1.9', ...doc, futureField: true });
   assert.deepEqual(newer.errors, []);
-  assert.match(newer.warnings[0], /newer than 1\.2/);
+  assert.match(newer.warnings[0], /newer than 1\.3/);
   assert.deepEqual(formatCheck({ format: 'betterartifacts.feedback/1.1', ...doc }).warnings, [], '1.1 is known');
   assert.match(formatCheck({ format: 'betterartifacts.feedback/2.0', ...doc }).errors[0], /reads version 1 only/);
   assert.match(formatCheck({ format: 'feedback-v1', ...doc }).errors[0], /is not betterartifacts/);
@@ -94,7 +94,7 @@ test('review.mjs writes the format field: starter, reply skeleton and merged fee
   assert.deepEqual(formatCheck(reply).errors, []);
   const dir = join(root, 'examples/team-review/feedback');
   const merged = mergeFeedback(readdirSync(dir).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8'))));
-  assert.equal(merged.format, 'betterartifacts.feedback/1.2');
+  assert.equal(merged.format, 'betterartifacts.feedback/1.3');
   assert.deepEqual(formatCheck(merged).errors, []);
 });
 
@@ -133,7 +133,7 @@ test('the kit writes "format" in its feedback, and refuses a file in another maj
   await new Promise((r) => setTimeout(r, 50));
   const fb = w.ReviewKit.feedback();
   assert.equal(Object.keys(fb)[0], 'format');
-  assert.equal(fb.format, 'betterartifacts.feedback/1.2');
+  assert.equal(fb.format, 'betterartifacts.feedback/1.3');
   assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
   assert.match(w.ReviewKit.open({ format: 'betterartifacts.reply/2.0', review: fb.review, round: 1, message: 'from the future' }), /Review Format 2\.0; this page reads version 1/);
   assert.match(w.ReviewKit.open({ format: 'betterartifacts.reply/1.3', review: fb.review, round: fb.round, message: 'a newer minor is read' }), /reply is on the page/);

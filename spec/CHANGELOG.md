@@ -1,5 +1,13 @@
 # Review Format changes
 
+## 1.3 (unreleased)
+
+- The reviewer's decision: `approval` is `approved`, `approved-with-changes` or `changes-required`, the three
+  answers review tools such as Ziflow, Workfront Proof and Filestage give. It tells the agent whether to build the
+  pick and stop, or make another round. A merged document carries each reviewer's in `approvals` and the strictest
+  one in `approval`.
+- The kit writes `betterartifacts.feedback/1.3`; `node tools/review.mjs merge` does too.
+
 ## 1.2 (2026-12-19)
 
 - A mark can cover a stretch of time: `span: [from, to]`, in seconds of the loop, with `t` at its start. Marks the

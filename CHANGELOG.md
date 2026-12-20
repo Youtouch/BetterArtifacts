@@ -8,6 +8,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Voice notes: a mark's comment box and its row in Feedback have Voice, and Overall has one for the whole round:
+  up to a minute of speech, kept inside the feedback so it travels with the file, the artifact's storage or a local
+  server, with a player to listen back. The microphone is asked for only when you press record. Outside claude.ai,
+  Record screen and voice saves a video of a screen or window you choose, with your voice, as a file beside the
+  feedback. The digest says how long each one is and asks the agent to check with you when the typed words don't say
+  enough, since it can't listen. Review Format 1.3 (`voice`, `recordings`).
 - Your decision: Feedback has three answers under the pick, Approved, Approved with changes and Changes required,
   in the words review tools use (Ziflow, Workfront Proof, Filestage). They tell your agent whether to build the
   pick and stop, or make another round. The digest opens with the decision (`APPROVED WITH CHANGES: build c

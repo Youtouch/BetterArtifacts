@@ -1641,6 +1641,8 @@ const ICONS = {
   spannote: 'M3 5h18v10H10l-5 4v-4H3zM7 9h10M7 12h6',
   tick: 'M5 12.5l4.5 4.5L19 7',
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
+  wave: 'M3 11v2M7 8v8M11 4v16M15 7v10M19 10v4',
+  screen: 'M3 4h18v12H3zM8 20h8M12 16v4M10 8l4 2-4 2z',
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
   send: 'M3 11 21 3l-8 18-2-8z',
   copy: 'M8 8h12v12H8zM4 16V4h12',
@@ -1974,7 +1976,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2013,7 +2015,7 @@ function restore(s) {
     if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
-  for (const k of ['marks', 'ratings', 'pick', 'approval', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
+  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
   S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
@@ -2113,7 +2115,7 @@ function buildShell() {
   </div>
   <div class="rk-banner" hidden></div>
   <div class="rk-toast" role="status" aria-live="polite"></div>
-  <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button class="rk-btn">Add</button></form>
+  <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button class="rk-btn">Add</button></form>
   <div class="rk-measure" aria-hidden="true"></div>
   <div class="rk-help" role="dialog" aria-label="How to review" hidden></div>
   <div class="rk-help rk-vals" role="dialog" aria-label="Every value side by side" hidden></div>
@@ -3318,7 +3320,9 @@ function popOpen(m, x, y) {
   popMark = m;
   const f = els.pop, inp = $('input', f);
   inp.value = m.label || '';
-  inp.placeholder = m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : m.kind === 'pin' ? 'Your comment, Enter to save' : 'Optional note, Enter to save';
+  const vb = $('[data-voicepop]', f);
+  if (vb) { vb.hidden = !canVoice(); vb.classList.toggle('rk-live', voiceRec?.target === m.id); }
+  inp.placeholder = m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for the agent, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : m.kind === 'pin' ? 'Your comment, Enter to save' : 'Optional note, Enter to save';
   f.hidden = false;
   const r = f.getBoundingClientRect();
   f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
@@ -3941,9 +3945,9 @@ function feedbackPanel(o) {
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
-  html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div></div>`;
+  html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks to the agent">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy" title="Copy the feedback as text to paste anywhere">${ico('copy')}Copy feedback</button></div>
     <div class="rk-btns"><button class="rk-btn" data-act="save-file" title="Download your feedback as a file">${ico('save')}Save file</button><button class="rk-btn" data-act="open-file" title="Open a feedback file or your agent's reply (or drop it on the page)">${ico('open')}Open file</button>${canLink() ? `<button class="rk-btn" data-act="copy-link" title="A link that opens this page with your versions and changes, the option you look at and your pick">${ico('copy')}Copy link</button>` : ''}</div>
@@ -4400,6 +4404,10 @@ function onClick(e) {
   if (d.act === 'retest') return retestStart();
   if (d.act === 'rcmp') return roundsStart();
   if (d.act === 'rcmp-stop') return roundsStop();
+  if (d.voice) return voiceToggle(d.voice);
+  if (d.voicedel) return voiceDelete(d.voicedel);
+  if (d.act === 'screen-rec') return screenToggle();
+  if (b.dataset.voicepop != null && popMark) return voiceToggle(popMark.id);
   if (d.act === 'approval-clear') { S.approval = null; renderPanel(); changed(); return; }
   if (d.act === 'accept') return acceptStart();
   if (d.act === 'accept-ok') return acceptSay(true);
@@ -5127,6 +5135,142 @@ async function saveClip(m) {
   clipBusy = null; renderPanel();
 }
 
+/* ---------- voice notes ----------
+   The reviewer talks instead of typing (BugHerd, Filestage, Jam and Loom have it): up to a minute of sound on a mark,
+   or on the whole round. The sound goes inside the feedback (a data: URL, small Opus at 24 kbit/s), so it travels
+   with every way the feedback leaves: a file, the artifact's storage, a local server. The microphone is asked for
+   only when they press record, and nothing is kept until they stop. An agent can't hear it, so the digest says how
+   long it is and asks for a typed line too. "Record screen and voice" saves a video of a screen they choose, with
+   their voice, as a file beside the feedback, like Save clip. */
+const VOICE_MAX = 60;
+let voiceRec = null, screenRec = null;
+const canVoice = () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+const canScreen = () => !!(navigator.mediaDevices?.getDisplayMedia && window.MediaRecorder) && !window.claude?.use && !coarse();
+const audioMime = () => ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
+const voiceSecs = (v) => `${Math.max(1, Math.round(v.seconds))} s`;
+const voiceLine = (v) => `${voiceSecs(v)} spoken note, the sound is in the feedback file${v.audio ? '' : ' (missing)'}. If the typed words don't say enough, ask them what they said`;
+const voiceOf = (target) => (target === '*' ? S.voice : S.marks.find((m) => m.id === target)?.voice);
+function voiceButton(target) {
+  if (!canVoice()) return '';
+  const on = voiceRec?.target === target, v = voiceOf(target);
+  return `<button class="rk-chip rk-voicebtn${on ? ' rk-live' : ''}" data-voice="${esc(target)}" title="${on ? 'Stop and keep it' : v ? 'Record it again (replaces this one)' : 'Record a voice note, up to a minute'}">${ico('wave')}<span>${on ? `Stop ${voiceClock()}` : v ? 'Again' : 'Voice'}</span></button>`;
+}
+const voiceClock = () => { const t = voiceRec ? Math.floor((performance.now() - voiceRec.t0) / 1000) : 0; return `0:${String(t).padStart(2, '0')}`; };
+function voicePlayer(target) {
+  const v = voiceOf(target);
+  return v?.audio ? `<span class="rk-voice"><audio controls preload="metadata" src="${esc(v.audio)}" aria-label="Your voice note, ${voiceSecs(v)}"></audio><small>${voiceSecs(v)}</small><button class="rk-x" data-voicedel="${esc(target)}" aria-label="Delete the voice note" title="Delete the voice note">×</button></span>` : '';
+}
+function markExtras(m) {
+  const parts = [voiceButton(m.id), voicePlayer(m.id)].filter(Boolean);
+  return parts.length ? `<p class="rk-mextra">${parts.join('')}</p>` : '';
+}
+function overallRecordings() {
+  let h = '';
+  if (canVoice()) h += voiceButton('*') + voicePlayer('*');
+  if (canScreen()) h += `<button class="rk-chip rk-screenbtn${screenRec ? ' rk-live' : ''}" data-act="screen-rec" title="${screenRec ? 'Stop and save the video' : 'Record a screen or window you choose, with your voice, as a video file beside your feedback'}">${ico('screen')}<span>${screenRec ? `Stop and save ${screenClock()}` : 'Record screen and voice'}</span></button>`;
+  for (const r of S.recordings || []) h += `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(r.file)} (${Math.round(r.seconds)} s)</small>`;
+  return h ? `<p class="rk-mextra rk-overallrec">${h}</p>` : '';
+}
+const screenClock = () => { const t = screenRec ? Math.floor((performance.now() - screenRec.t0) / 1000) : 0; return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+function voiceTickUi() {
+  for (const b of $$('[data-voice]', els.root)) { const on = voiceRec?.target === b.dataset.voice, sp = $('span', b); if (sp && on) sp.textContent = `Stop ${voiceClock()}`; }
+  const sb = $('[data-act="screen-rec"] span', els.root);
+  if (sb && screenRec) sb.textContent = `Stop and save ${screenClock()}`;
+}
+async function voiceToggle(target) {
+  if (voiceRec) { const same = voiceRec.target === target; voiceStop(); if (same) return; }
+  if (!canVoice()) return toast('This browser can\'t record sound here. Type your note instead.');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) {
+    return toast(e?.name === 'NotAllowedError' || e?.name === 'SecurityError'
+      ? (window.claude?.use ? 'The microphone isn\'t allowed inside this frame. Open the page from its file to record, or dictate instead.' : 'The microphone wasn\'t allowed. Allow it for this page to record, or type your note.')
+      : 'No microphone was found. Type your note instead.', 6000);
+  }
+  const mime = audioMime(), chunks = [];
+  let mr;
+  try { mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 24000 }); }
+  catch { stream.getTracks().forEach((t) => t.stop()); return toast('This browser can\'t record sound here. Type your note instead.'); }
+  mr.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+  voiceRec = { target, mr, stream, chunks, t0: performance.now() };
+  voiceRec.timer = setInterval(() => { voiceTickUi(); if (performance.now() - voiceRec.t0 >= VOICE_MAX * 1000) voiceStop(); }, 250);
+  const rec = voiceRec;
+  mr.onstop = () => voiceKeep(rec);
+  mr.start(500);
+  refreshVoiceUi();
+  toast(`Recording. Press the button again to stop (a minute at most)`, 2500);
+}
+function voiceStop() {
+  const r = voiceRec; if (!r) return;
+  voiceRec = null;
+  clearInterval(r.timer);
+  r.seconds = (performance.now() - r.t0) / 1000;
+  try { r.mr.state !== 'inactive' ? r.mr.stop() : voiceKeep(r); } catch { voiceKeep(r); }
+  r.stream.getTracks().forEach((t) => t.stop());
+  refreshVoiceUi();
+}
+function voiceKeep(r) {
+  if (r.kept) return; r.kept = true;
+  if (!r.chunks.length || r.seconds < 0.4) return;
+  const type = (r.mr.mimeType || audioMime() || 'audio/webm').split(';')[0], blob = new Blob(r.chunks, { type });
+  const fr = new FileReader();
+  fr.onload = () => {
+    const v = { audio: String(fr.result), seconds: Math.round(r.seconds * 10) / 10 };
+    if (r.target !== '*' && !S.marks.some((m) => m.id === r.target)) return;
+    pushUndo();
+    if (r.target === '*') S.voice = v; else S.marks.find((m) => m.id === r.target).voice = v;
+    changed(); refreshVoiceUi();
+    toast(`Voice note kept (${voiceSecs(v)}). A typed line helps your agent too: it can't listen`, 4000);
+  };
+  fr.readAsDataURL(blob);
+}
+function voiceDelete(target) {
+  pushUndo();
+  if (target === '*') S.voice = null; else { const m = S.marks.find((x) => x.id === target); if (m) delete m.voice; }
+  changed(); refreshVoiceUi();
+}
+function refreshVoiceUi() {
+  if (popMark) { const vb = $('[data-voicepop]', els.pop); if (vb) vb.classList.toggle('rk-live', voiceRec?.target === popMark.id); }
+  if (S.panel === 'feedback') { const a = document.activeElement, keep = a && els.pbody.contains(a) && a.matches('input,textarea') ? a.dataset : null; renderPanel(); if (keep?.mlabel) $(`[data-mlabel="${cssEsc(keep.mlabel)}"]`, els.pbody)?.focus(); }
+}
+async function screenToggle() {
+  if (screenRec) {
+    const r = screenRec; screenRec = null; clearInterval(r.timer);
+    r.seconds = (performance.now() - r.t0) / 1000;
+    try { r.mr.stop(); } catch {}
+    r.tracks.forEach((t) => t.stop());
+    refreshVoiceUi();
+    return;
+  }
+  let disp, mic = null;
+  try { disp = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false }); }
+  catch (e) { if (e?.name !== 'NotAllowedError') toast('This browser can\'t record the screen here.'); return; }
+  try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch { toast('Recording the screen without your voice: the microphone wasn\'t allowed', 4000); }
+  const tracks = [...disp.getVideoTracks(), ...(mic ? mic.getAudioTracks() : [])];
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
+  let mr;
+  try { mr = new MediaRecorder(new MediaStream(tracks), { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 2500000 }); }
+  catch { tracks.forEach((t) => t.stop()); return toast('This browser can\'t record the screen here.'); }
+  const chunks = [];
+  mr.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+  const rec = { mr, tracks, t0: performance.now() };
+  mr.onstop = () => {
+    if (!chunks.length) return;
+    const type = (mr.mimeType || mime || 'video/webm').split(';')[0];
+    const n = (S.recordings?.length || 0) + 1, name = `${cfg.review}-r${cfg.round}-screen-${n}.${type === 'video/mp4' ? 'mp4' : 'webm'}`;
+    download(name, new Blob(chunks, { type }), type);
+    (S.recordings ||= []).push({ file: name, seconds: Math.round((rec.seconds || (performance.now() - rec.t0) / 1000) * 10) / 10 });
+    changed(); refreshVoiceUi();
+    toast(`Saved ${name}. Send it with your feedback: the feedback names it`, 6000);
+  };
+  disp.getVideoTracks()[0]?.addEventListener('ended', () => { if (screenRec === rec) screenToggle(); }); // they pressed the browser's own Stop sharing
+  rec.timer = setInterval(voiceTickUi, 500);
+  screenRec = rec;
+  mr.start(1000);
+  refreshVoiceUi();
+}
+
 /* ---------- dictation ---------- */
 let dictTarget = null;
 function setupDictation(d) {
@@ -5249,6 +5393,7 @@ function markMeaning(m, parts) {
   if (Array.isArray(m.span)) out.span = [...m.span];
   if (m.play) out.play = m.play;
   if (m.clipFile) out.clip = m.clipFile;
+  if (m.voice?.audio) out.voice = { ...m.voice };
   return out;
 }
 function inBox(p, x, y, w, h, ellipse) {
@@ -5310,6 +5455,8 @@ function feedback(status) {
   };
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
+  if (S.voice?.audio) doc.voice = { ...S.voice };
+  if (S.recordings?.length) doc.recordings = S.recordings.map((r) => ({ ...r }));
   const verd = Object.fromEntries(Object.entries(S.verdicts || {}).filter(([k, v]) => lastItems().some((x) => x.key === k) && (v.ok != null || v.text))
     .map(([k, v]) => [k, { ...(v.ok != null ? { ok: v.ok } : {}), ...(v.text ? { text: v.text } : {}), ...(v.seen && v.ok != null ? { retested: true } : {}) }]));
   if (Object.keys(verd).length) doc.lastRound = verd;
@@ -5336,6 +5483,8 @@ function digest(doc) {
   if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);
   if (APPROVAL[doc.approval]) L.push(APPROVAL[doc.approval][2].replace('the pick', doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'the work'));
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
+  if (doc.voice) L.push(`OVERALL VOICE ${voiceLine(doc.voice)}`);
+  for (const r of doc.recordings || []) L.push(`SCREEN RECORDING ${r.file} (${Math.round(r.seconds)} s of their screen with their voice, saved beside this feedback)`);
   if (S.duelLog?.win && opt(S.duelLog.win)) L.push(`ELIMINATION ${S.duelLog.win} "${lab(S.duelLog.win)}" won, beating ${S.duelLog.beat.filter(opt).map((x) => `${x} "${lab(x)}"`).join(', ') || 'nothing'}${S.duelLog.ties ? ` (${S.duelLog.ties} too close to call)` : ''}${S.pick && S.pick !== S.duelLog.win ? `; they then picked ${S.pick} instead` : ''}`);
   if (S.rounds) { const cs = roundChoices(), a = cs.find((c) => c.id === S.rounds.a), b = cs.find((c) => c.id === S.rounds.b); if (a && b) L.push(`COMPARED "${a.label}" with "${b.label}": the two rounds they had side by side`); }
   if (S.sect) L.push(`LOOPED ${S.sect.a}-${S.sect.b}s${momentOf(S.sect.a) ? ` (from ${momentOf(S.sect.a)})` : ''}: the stretch they were watching`);
@@ -5367,6 +5516,7 @@ function digest(doc) {
       L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}`);
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
+      if (m.voice) L.push(`     voice: ${voiceLine(m.voice)}`);
     }
   }
   const where = {};
@@ -5853,6 +6003,7 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 @media print{html,body{height:auto;overflow:visible;background:#fff}body>:not(.rk-print){display:none!important}.rk-print{display:block}}
 ${SUMMARY_CSS}
 .rk-where{grid-column:2/-1;margin:2px 0 0;display:flex;gap:6px;align-items:center;color:var(--rk-mute);font-size:12px}.rk-where .rk-i{width:13px;height:13px}.rk-where code{overflow-wrap:anywhere;font:12px/1.3 ui-monospace,Menlo,Consolas,monospace}
+.rk-mextra{grid-column:2/-1;margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rk-overallrec{margin-top:6px}.rk-mextra .rk-chip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}.rk-chip.rk-live{background:#e0352b;color:#fff;border-color:#e0352b}.rk-voice{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}.rk-voice audio{height:28px;max-width:200px;min-width:120px}.rk-voice small{color:var(--rk-mute);font-size:11px}.rk-voicepop{display:grid;place-items:center;width:34px;border:1px solid var(--rk-line);border-radius:7px;background:none;color:var(--rk-fg);cursor:pointer}.rk-voicepop[hidden]{display:none}.rk-voicepop.rk-live{background:#e0352b;color:#fff;border-color:#e0352b}.rk-voicepop svg{width:18px;height:18px}
 .rk-played{grid-column:2/-1;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--rk-mute);font-size:12px}
 .rk-marklist i{width:10px;height:10px;border-radius:50%}
 .rk-marklist input{font-size:13px!important;padding:4px 6px!important}

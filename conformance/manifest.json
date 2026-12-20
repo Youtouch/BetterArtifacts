@@ -217,6 +217,21 @@
    "why": "1.3: the reviewer's decision: approved with changes, so build the pick with the note taken in and stop"
   },
   {
+   "file": "valid/feedback-voice.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "b",
+   "refs": [
+    "b#1"
+   ],
+   "voice": [
+    "b#1",
+    "overall"
+   ],
+   "why": "1.3: a voice note on a mark and one on the whole round, the sound inside the document; a screen recording named as a file beside it"
+  },
+  {
    "file": "invalid/review-one-option.json",
    "kind": "review",
    "valid": false,

@@ -23,6 +23,8 @@ and the rest is the same content as structured fields.
 | `pick` | string or null | | The option they chose. |
 | `approval` | `approved` `approved-with-changes` `changes-required` | | Since 1.3: the reviewer's decision. `approved`: build the pick as it is, no new round. `approved-with-changes`: build the pick with their notes taken in, no new round. `changes-required`: make another round for them to review. Agents **SHOULD** stop iterating on `approved` and `approved-with-changes`. |
 | `overall` | string | | Their note on the whole round. |
+| `voice` | `{ audio, seconds }` | | Since 1.3: a spoken note on the whole round. `audio` is the sound as a `data:` URL, at most a minute long, so it travels with the document. |
+| `recordings` | `[{ file, seconds }]` | | Since 1.3: videos of their screen with their voice, saved by them as files beside the document. Only the names are here. |
 | `lastRound` | `{ ref: { ok, text, retested } }` | | Round 2+: their verdict on how each of last round's notes was closed. `ok: false` means not settled (for a fix: still wrong). `retested: true` (since 1.2) when they checked it again in this round's build, at the spot, before saying so. |
 | `blind` | `{ revealed, pickedBlind }` | | On blind reviews: whether the pick was made before names were shown. |
 | `apply` | `{ option, set: [{ token, value, src }] }` | | The picked option's values that differ from Today, ready to write into the game. `value` is always text. `src` is the token's `~path`. |
@@ -64,6 +66,9 @@ A mark is something the person drew on an option. Each has:
   then `from`. A mark of kind `span` is a note on a stretch with no spot on the picture: `on` is empty and it has no
   `region` or `at`.
 - `play`: `{ seconds, speed, presses: [{ key, at, held }] }`: the input they gave just before the mark, on playable options.
+- `voice` (since 1.3): `{ audio, seconds }`, a spoken note on the mark, the sound inside the document as a `data:`
+  URL (at most a minute). Agents that can't hear it **SHOULD** say so and ask for the words when the typed `label`
+  doesn't say enough.
 - `clip` (since 1.2): the file name of a short video of those seconds that the person saved beside the feedback
   document. The video itself is never inside the document.
 - `screen`, `seenAs`: the screen it was drawn on, the readability check it was drawn in.

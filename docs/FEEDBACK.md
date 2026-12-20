@@ -60,6 +60,9 @@ How to read it:
   when they sent (History > Compare two rounds). Their notes may be about how far it has come since then.
 - `LOOPED 3.5-6.5s`: the stretch of the timeline they were looping when they sent. Their notes are most likely
   about it.
+- `voice: 7 s spoken note` under a mark, or `OVERALL VOICE`: the developer talked instead of typing. The sound is
+  in the feedback file (`voice.audio`, a `data:` URL). If you can't listen and the typed words don't say enough,
+  ask what they said. `SCREEN RECORDING <file>`: a video of their screen with their voice, saved beside the file.
 - `values: name before→after` are tokens the developer changed on that option. These are exact: apply them.
 - `layout:` parts moved (in stage px), scaled, hidden, or reordered, and where the part ended up.
 - Marks are numbered in the order drawn:

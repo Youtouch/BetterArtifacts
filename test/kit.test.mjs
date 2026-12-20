@@ -31,6 +31,7 @@ async function load(html = example, beforeParse = () => {}, url = 'https://examp
   await new Promise((r) => setTimeout(r, 50));
   return { w, d: w.document, errs };
 }
+const until = async (f, ms = 3000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await new Promise((r) => setTimeout(r, 20)); };
 const key = (w, k, o = {}) => w.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, ...o }));
 const ptr = (w, el, type, x, y) => el.dispatchEvent(new w.MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true }));
 
@@ -2702,4 +2703,84 @@ test('your decision in the history tab and in a merge: the strictest one counts'
   const p = d.querySelector('.rk-hapr');
   assert.ok(p, 'the history shows the decision');
   assert.match(p.textContent, /Changes required.*Ana/);
+});
+
+test('voice notes: the microphone only when they press record; the sound goes inside the feedback; screen and voice as a file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { check: formatCheck } = await import('../tools/format.mjs');
+  const asked = [], saved = [];
+  let stopped = 0;
+  const { w, d, errs } = await load(example, (win) => {
+    const track = () => ({ stop() { stopped++; }, addEventListener() {} });
+    win.navigator.mediaDevices = {
+      getUserMedia: async (c) => { asked.push(c.audio ? 'mic' : '?'); return { getTracks: () => [track()], getAudioTracks: () => [track()] }; },
+      getDisplayMedia: async () => { asked.push('screen'); return { getVideoTracks: () => [track()], getTracks: () => [track()] }; },
+    };
+    win.MediaStream = class { constructor(t) { this.t = t; } };
+    win.MediaRecorder = class {
+      static isTypeSupported(t) { return t === 'audio/webm;codecs=opus' || t === 'video/webm;codecs=vp9,opus'; }
+      constructor(stream, o) { this.mimeType = o.mimeType; this.state = 'inactive'; }
+      start() { this.state = 'recording'; }
+      stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new win.Blob(['sound'], { type: this.mimeType }) }); setTimeout(() => this.onstop?.(), 0); }
+    };
+    win.URL.createObjectURL = (b) => 'blob:x';
+    win.URL.revokeObjectURL = () => {};
+    win.HTMLAnchorElement.prototype.click = function () { saved.push(this.download); };
+  });
+  key(w, '3');
+  key(w, 'p');
+  const svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
+  ptr(w, svg, 'pointerdown', 300, 200); ptr(w, svg, 'pointerup', 300, 200);
+  const vp = d.querySelector('[data-voicepop]');
+  assert.equal(vp.hidden, false, 'the comment box offers a voice note');
+  key(w, 'Escape');
+  assert.deepEqual(asked, [], 'nothing asks for the microphone before they press record');
+  d.querySelector('[data-panel="feedback"]').click();
+  const id = w.ReviewKit.state.marks[0].id;
+  d.querySelector(`[data-voice="${id}"]`).click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(asked, ['mic']);
+  assert.match(d.querySelector(`[data-voice="${id}"]`).textContent, /Stop 0:0\d/);
+  w.ReviewKit.state.marks[0]; // recording
+  await new Promise((r) => setTimeout(r, 500));
+  d.querySelector(`[data-voice="${id}"]`).click();
+  await until(() => w.ReviewKit.state.marks[0].voice);
+  assert.ok(stopped >= 1, 'the microphone is let go when they stop');
+  const m = w.ReviewKit.state.marks[0];
+  assert.match(m.voice?.audio || '', /^data:audio\/webm;base64,/, 'the sound is kept as a data URL');
+  assert.ok(d.querySelector('.rk-voice audio'), 'a player to listen back');
+  const fb = w.ReviewKit.feedback(), fm = fb.options.b.marks[0];
+  assert.match(fm.voice.audio, /^data:audio\/webm/);
+  assert.match(fb.digest, /voice: \d+ s spoken note, the sound is in the feedback file/);
+  assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
+  // the whole round
+  d.querySelector('[data-voice="*"]').click();
+  await new Promise((r) => setTimeout(r, 450));
+  d.querySelector('[data-voice="*"]').click();
+  await until(() => w.ReviewKit.state.voice);
+  assert.match(w.ReviewKit.feedback().digest, /^OVERALL VOICE \d+ s spoken note/m);
+  // screen and voice: a file beside the feedback
+  d.querySelector('[data-act="screen-rec"]').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(asked.slice(-2), ['screen', 'mic']);
+  d.querySelector('[data-act="screen-rec"]').click();
+  await until(() => saved.length);
+  assert.ok(saved.some((n) => /-screen-1\.webm$/.test(n)), 'the video is saved as a file');
+  const fb2 = w.ReviewKit.feedback();
+  assert.equal(fb2.recordings[0].file, saved.find((n) => /screen/.test(n)));
+  assert.match(fb2.digest, /^SCREEN RECORDING .*-screen-1\.webm/m);
+  d.querySelector(`[data-voicedel="${id}"]`).click();
+  assert.equal(w.ReviewKit.feedback().options.b.marks[0].voice, undefined, 'a voice note can be deleted');
+  assert.deepEqual(errs, []);
+});
+
+test('voice notes: no record button where the browser can\'t record', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d } = await load();
+  key(w, 'p');
+  const svg = d.querySelector('.rk-frame[data-opt="today"] .rk-marks') || d.querySelector('.rk-marks');
+  ptr(w, svg, 'pointerdown', 300, 200); ptr(w, svg, 'pointerup', 300, 200);
+  assert.equal(d.querySelector('[data-voicepop]').hidden, true);
+  key(w, 'Escape');
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.equal(d.querySelector('[data-voice]'), null);
+  assert.equal(d.querySelector('[data-act="screen-rec"]'), null);
 });

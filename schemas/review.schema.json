@@ -166,6 +166,43 @@
         }
       ]
     },
+    "guides": {
+      "type": "object",
+      "properties": {
+        "aspect": {
+          "type": "string",
+          "description": "16:9, 2.39:1, 1.85:1, 21:9, 4:3, 1:1, 4:5 or 9:16"
+        },
+        "thirds": {
+          "type": "boolean"
+        },
+        "grid": {
+          "type": "integer",
+          "enum": [
+            0,
+            4,
+            8,
+            12,
+            16
+          ]
+        },
+        "center": {
+          "type": "boolean"
+        },
+        "safe": {
+          "description": "true (action 93%, title 90%) or the action-safe percent: 93, 90 or 95",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "description": "Since 1.3: guides on from the start, over every picture."
+    },
     "tokens": {
       "type": "object",
       "additionalProperties": {

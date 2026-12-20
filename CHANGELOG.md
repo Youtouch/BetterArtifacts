@@ -8,6 +8,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Guides: a button on the left draws aspect masks (16:9, 2.39:1, 1.85:1, 21:9, 4:3, 1:1, 4:5, 9:16), TV and
+  phone safe areas (action and title), thirds, a grid and a center cross over every option at once. They follow
+  zoom and every view; `"guides": { "safe": true }` in review.json turns them on from the start, and the digest
+  says which were on (`GUIDES 2.39:1 mask, action safe 93%, title safe 90%`). unity-hud opens with the safe areas.
+  Review Format 1.3 (`guides`).
 - Text and box marks: two more tools on the left. Box (Q) draws a rectangle around something; Text writes your
   words on the picture where you click, in the mark's color. A text with nothing written leaves no mark. Both are
   in the feedback as marks like any other (`box around [minimap]`, `text written on [ammo] "TOO SMALL"`) and in the

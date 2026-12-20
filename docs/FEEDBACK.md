@@ -74,6 +74,8 @@ How to read it:
   page that ran at 52 fps may be the frame rate, and a note from a gamepad is about the pad's feel.
 - `box around [minimap]` is a rectangle around those parts; `text written on [ammo] "TOO SMALL"` is words the
   developer wrote on the picture at that spot: the label is the words.
+- `GUIDES 2.39:1 mask, action safe 93%, title safe 90%`: the framing they had on. A note near an edge may mean
+  "outside the safe area" or "cut by the mask".
 - `values: name before→after` are tokens the developer changed on that option. These are exact: apply them.
 - `layout:` parts moved (in stage px), scaled, hidden, or reordered, and where the part ended up.
 - Marks are numbered in the order drawn:

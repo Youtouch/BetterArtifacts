@@ -26,6 +26,7 @@ the only logic in it is the expressions described below, a closed little languag
 | `loop` | number > 0, or `"auto"` | | Seconds in one loop of the shared clock; turns on the timeline. |
 | `moments` | `[{ t, label }]` | | Key beats on the timeline; marks name the nearest one. |
 | `watermark` | boolean, string or `{ text, opacity }` | | Since 1.3: draw the reviewer's name and the date (and `text`) across the pictures, the printed summary and saved clips. A deterrent, not protection. |
+| `guides` | `{ aspect, safe, thirds, grid, center }` | | Since 1.3: guides on from the start: an aspect mask (`16:9`, `2.39:1`, `9:16`…), safe areas (`true`, or the action-safe percent `93`, `90`, `95`), thirds, a grid of `4` to `16` columns, a center cross. |
 | `labels` | array of strings or `{ name }` | | Since 1.3: the team's own labels for notes (`bug`, `polish`, `for audio`). The person picks from them and can add more. |
 | `theme` | `{ accent, mode, stage, font }` | | The page in the game's look. |
 | `blind` | boolean | | Hide names and order until the pick. |

@@ -102,9 +102,9 @@ export function summary(raw) {
   } else if (r.kind === 'feedback') {
     out.pick = doc.pick ?? null;
     out.approval = ['approved', 'approved-with-changes', 'changes-required'].includes(doc.approval) ? doc.approval : null;
-    const refs = [], spans = {}, voice = [], images = {};
+    const refs = [], spans = {}, voice = [], images = {}, priority = {}, tags = {};
     for (const [id, f] of Object.entries(doc.options)) {
-      for (const m of f.marks || []) { refs.push(`${id}#${m.n}`); if (Array.isArray(m.span)) spans[`${id}#${m.n}`] = m.span; if (typeof m.voice?.audio === 'string') voice.push(`${id}#${m.n}`); if (Array.isArray(m.images) && m.images.length) images[`${id}#${m.n}`] = m.images.length; }
+      for (const m of f.marks || []) { refs.push(`${id}#${m.n}`); if (Array.isArray(m.span)) spans[`${id}#${m.n}`] = m.span; if (typeof m.voice?.audio === 'string') voice.push(`${id}#${m.n}`); if (Array.isArray(m.images) && m.images.length) images[`${id}#${m.n}`] = m.images.length; if (['high', 'medium', 'low'].includes(m.priority)) priority[`${id}#${m.n}`] = m.priority; if (Array.isArray(m.tags) && m.tags.length) tags[`${id}#${m.n}`] = [...m.tags].map(String).sort(); }
       if (f.note) refs.push(`${id}#note`);
     }
     if (doc.overall) refs.push('overall');
@@ -114,6 +114,8 @@ export function summary(raw) {
     out.voice = voice.sort();
     if (Array.isArray(doc.images) && doc.images.length) images.overall = doc.images.length;
     out.images = images;
+    out.priority = priority;
+    out.tags = tags;
     out.accepted = Object.fromEntries(Object.entries(doc.options).filter(([, f]) => Array.isArray(f.accepted)).map(([id, f]) => [id, [...f.accepted].sort()]));
     out.apply = doc.apply ? { option: doc.apply.option, set: Object.fromEntries(doc.apply.set.map((x) => [x.token, x.value])) } : null;
   } else if (r.kind === 'reply') {

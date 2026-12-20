@@ -1,0 +1,38 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "hud",
+ "round": 1,
+ "status": "sent",
+ "pick": "b",
+ "options": {
+  "b": {
+   "label": "Chunky",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "pin",
+     "meaning": "dislike",
+     "on": [
+      "name"
+     ],
+     "label": "name clips at 4K",
+     "tags": [
+      "bug",
+      "ui text"
+     ],
+     "priority": "high"
+    },
+    {
+     "n": 2,
+     "kind": "circle",
+     "meaning": "change",
+     "on": [
+      "trail"
+     ],
+     "label": "a touch slower",
+     "priority": "low"
+    }
+   ]
+  }
+ }
+}

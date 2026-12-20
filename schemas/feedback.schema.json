@@ -457,6 +457,22 @@
         "label": {
           "type": "string"
         },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Since 1.3: the note's labels, from the page's own list (review.json labels) or typed by the person."
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "description": "Since 1.3: how much it matters to the person. Agents SHOULD do high first."
+        },
         "t": {
           "type": [
             "number",

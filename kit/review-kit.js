@@ -1642,6 +1642,8 @@ const ICONS = {
   tick: 'M5 12.5l4.5 4.5L19 7',
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
   wave: 'M3 11v2M7 8v8M11 4v16M15 7v10M19 10v4',
+  tag: 'M3 12V4h8l10 10-8 8zM7.5 8.5h.01',
+  filter: 'M3 5h18l-7 8v6l-4 2v-8z',
   screen: 'M3 4h18v12H3zM8 20h8M12 16v4M10 8l4 2-4 2z',
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
   send: 'M3 11 21 3l-8 18-2-8z',
@@ -1976,7 +1978,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2015,7 +2017,7 @@ function restore(s) {
     if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
-  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
+  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
   S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
@@ -2193,6 +2195,7 @@ function buildShell() {
     if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ''; S.find = ''; applyFind(); }
   });
   els.pbody.addEventListener('change', onPanelChange);
+  els.pbody.addEventListener('keydown', onPanelKey);
   els.file.addEventListener('change', () => {
     const f = els.file.files[0];
     if (!f) return;
@@ -3202,7 +3205,7 @@ function drawMarks(st, temp) {
   }
   if (S.showMarks) {
     let row = 0;
-    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen)) out += m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(m, k, markNo(m));
+    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) out += m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(m, k, markNo(m));
   }
   out += lastSvg(optId, k);
   out += othersSvg(optId, k);
@@ -3961,9 +3964,10 @@ function feedbackPanel(o) {
   if (!blinded() && agentMsg.notes[o.id]) html += `<div class="rk-sec"><p class="rk-reply rk-onote">${ico('reply')}<span><b>Your agent on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p></div>`;
   html += `<div class="rk-sec"><h4>Notes on ${esc(o.label)}</h4><div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
   const ms = S.marks.filter((m) => m.opt === o.id);
-  html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>`;
+  html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>${markFilters(o)}`;
+  if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m, i) => { const rep = replyFor(m, i + 1); return `<li><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m, i) => { if (!markShown(m)) return ''; const rep = replyFor(m, i + 1); return `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>
@@ -4354,9 +4358,14 @@ function onPanelInput(e) {
     setReviewer(t.value); changed();
   }
 }
+function onPanelKey(e) {
+  const t = e.target;
+  if (t.dataset?.newtag && e.key === 'Enter') { e.preventDefault(); const v = t.value; t.value = ''; setTag(t.dataset.newtag, v); queueMicrotask(() => $(`[data-newtag="${cssEsc(t.dataset.newtag)}"]`, els.pbody)?.focus()); }
+}
 function onPanelChange(e) {
   const t = e.target;
   tokEditing = null;
+  if (t.dataset.mfilter) { (S.mf ||= {})[t.dataset.mfilter] = t.value; renderPanel(); redrawAll(); return; }
   if (t.dataset.approval) { S.approval = APPROVAL[t.dataset.approval] ? t.dataset.approval : null; renderPanel(); changed(); }
   if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
   if (t.dataset.k || t.dataset.lay) { if (t.dataset.lay) cleanLayout(opt(S.cur)); renderPanel(); }
@@ -4422,6 +4431,10 @@ function onClick(e) {
   if (d.act === 'retest') return retestStart();
   if (d.act === 'rcmp') return roundsStart();
   if (d.act === 'rcmp-stop') return roundsStop();
+  if (d.tagopen) { S.tagOpen = S.tagOpen === d.tagopen ? null : d.tagopen; renderPanel(); return; }
+  if (d.pri && d.mark) return setPriority(d.mark, d.pri);
+  if (d.tag && d.mark) return setTag(d.mark, d.tag);
+  if (d.act === 'mfilter-clear') { S.mf = null; renderPanel(); redrawAll(); return; }
   if (d.voice) return voiceToggle(d.voice);
   if (d.imgadd) return pickImages(d.imgadd);
   if (d.imgdel) return imageDelete(d.imgdel, +d.i);
@@ -4959,13 +4972,14 @@ function addReviewer(doc, name, baked = false) {
   if (!marks.length) // a file with no session: its marks become pins where they were made
     for (const [id, f] of Object.entries(fo)) for (const m of f?.marks || []) {
       const sp = Array.isArray(m.span) && m.span.length === 2 && m.span.every(Number.isFinite) ? { span: [...m.span], t: m.span[0] } : {};
-      if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...(m.screen ? { screen: m.screen } : {}) });
-      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, opt: id, kind: 'pin', x: m.at[0] * W, y: m.at[1] * H, color: meaningColor(m.meaning), label: m.label || '', ...sp, ...(m.screen ? { screen: m.screen } : {}) });
+      const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}) };
+      if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
+      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, opt: id, kind: 'pin', x: m.at[0] * W, y: m.at[1] * H, color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
     }
   const r = {
     name: String(doc.reviewer).trim().slice(0, 40), pick: doc.pick || null, overall: String(doc.overall || ''),
     ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
-    marks: marks.map(({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t, span }) => ({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined })),
+    marks: marks.map(({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t, span, tags, priority }) => ({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
   const i = others.findIndex((x) => x.name.toLowerCase() === r.name.toLowerCase());
   if (i >= 0) others[i] = r; else others.push(r);
@@ -4993,7 +5007,7 @@ function othersSection(o) {
     const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
     h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b><span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
-    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : ''}${m.label ? ` ${esc(m.label)}` : ''}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : ''}${m.label ? ` ${esc(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
     h += `</li>`;
   }
@@ -5005,7 +5019,7 @@ function othersSvg(optId, k) {
   let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && (!m.screen || m.screen === S.screen)).length; // their notes on a stretch go under yours
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === optId);
-    ms.forEach((m, i) => { if (!m.screen || m.screen === S.screen) out += `<g class="rk-othermark">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>`; });
+    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += `<g class="rk-othermark">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>`; });
   }
   return out;
 }
@@ -5183,8 +5197,63 @@ function voicePlayer(target) {
   return v?.audio ? `<span class="rk-voice"><audio controls preload="metadata" src="${esc(v.audio)}" aria-label="Your voice note, ${voiceSecs(v)}"></audio><small>${voiceSecs(v)}</small><button class="rk-x" data-voicedel="${esc(target)}" aria-label="Delete the voice note" title="Delete the voice note">×</button></span>` : '';
 }
 function markExtras(m) {
-  const parts = [voiceButton(m.id), voicePlayer(m.id), imageButton(m.id), imageThumbs(m.id)].filter(Boolean);
-  return parts.length ? `<p class="rk-mextra" data-imgtarget="${esc(m.id)}">${parts.join('')}</p>` : '';
+  const parts = [tagChips(m), voiceButton(m.id), voicePlayer(m.id), imageButton(m.id), imageThumbs(m.id)].filter(Boolean);
+  return (parts.length ? `<p class="rk-mextra" data-imgtarget="${esc(m.id)}">${parts.join('')}</p>` : '') + (S.tagOpen === m.id ? tagEditor(m) : '');
+}
+/* ---------- labels and priority on notes ----------
+   A team's own note labels (bug, polish, for audio...: review.json "labels", plus any the reviewer adds) and a
+   priority per note, High, Medium or Low (PlaytestCloud, Frame.io, SyncSketch, Figma, BugHerd). Filters in
+   Feedback show only one author's, one label's or one priority's notes, in the list and on the picture. */
+const PRIORITY = { high: ['High', '#e0352b'], medium: ['Medium', '#c27c00'], low: ['Low', '#6b7280'] };
+const labelName = (x) => String(x && typeof x === 'object' ? x.name ?? x.label ?? '' : x ?? '').trim().slice(0, 24);
+function pageLabels() {
+  const seen = new Map(), add = (n) => { n = labelName(n); if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); };
+  (Array.isArray(cfg.labels) ? cfg.labels : []).forEach(add);
+  (S.labels || []).forEach(add);
+  for (const m of S.marks) (m.tags || []).forEach(add);
+  for (const r of others) for (const m of r.marks) (m.tags || []).forEach(add);
+  return [...seen.values()].slice(0, 16);
+}
+function tagChips(m) {
+  const pr = PRIORITY[m.priority];
+  const pills = `${pr ? `<span class="rk-pill rk-pri" style="--c:${pr[1]}">${esc(pr[0])}</span>` : ''}${(m.tags || []).map((t) => `<span class="rk-pill">${esc(t)}</span>`).join('')}`;
+  return `<button class="rk-chip rk-tagbtn" data-tagopen="${esc(m.id)}" aria-expanded="${S.tagOpen === m.id}" title="Give this note a label and a priority">${pills || `${ico('tag')}<span>Label</span>`}</button>`;
+}
+function tagEditor(m) {
+  const labs = pageLabels(), has = (t) => (m.tags || []).some((x) => x.toLowerCase() === t.toLowerCase());
+  return `<div class="rk-tagedit" data-tagedit="${esc(m.id)}"><span class="rk-tagrow"><small>Priority</small>${Object.entries(PRIORITY).map(([k, [w, c]]) => `<button class="rk-chip" style="--c:${c}" data-pri="${k}" data-mark="${esc(m.id)}" aria-pressed="${m.priority === k}">${esc(w)}</button>`).join('')}</span>
+    <span class="rk-tagrow"><small>Labels</small>${labs.map((t) => `<button class="rk-chip" data-tag="${esc(t)}" data-mark="${esc(m.id)}" aria-pressed="${has(t)}">${esc(t)}</button>`).join('')}<input class="rk-newtag" data-newtag="${esc(m.id)}" maxlength="24" placeholder="New label" aria-label="New label" title="Type a label of your own and press Enter"></span></div>`;
+}
+function setTag(id, t) {
+  const m = S.marks.find((x) => x.id === id); if (!m || !(t = labelName(t))) return;
+  pushUndo();
+  const on = (m.tags || []).some((x) => x.toLowerCase() === t.toLowerCase());
+  m.tags = on ? m.tags.filter((x) => x.toLowerCase() !== t.toLowerCase()) : [...(m.tags || []), t];
+  if (!m.tags.length) delete m.tags;
+  if (!on && !pageLabels().some((x) => x.toLowerCase() === t.toLowerCase())) (S.labels ||= []).push(t);
+  changed(); renderPanel();
+}
+function setPriority(id, k) {
+  const m = S.marks.find((x) => x.id === id); if (!m) return;
+  pushUndo();
+  if (m.priority === k || !PRIORITY[k]) delete m.priority; else m.priority = k;
+  changed(); renderPanel(); redrawAll();
+}
+// Filters: who wrote it (you or a colleague), a label, a priority. They change what shows, never what is sent.
+const filtering = () => !!(S.mf && (S.mf.by || S.mf.tag || S.mf.pri));
+function markShown(m, who = '') {
+  const f = S.mf; if (!f) return true;
+  if (f.by && f.by !== (who || '__you__')) return false;
+  if (f.tag && !(m.tags || []).some((t) => t.toLowerCase() === f.tag.toLowerCase())) return false;
+  if (f.pri && m.priority !== f.pri) return false;
+  return true;
+}
+function markFilters(o) {
+  const labs = pageLabels(), names = others.map((r) => r.name);
+  const any = labs.length || names.length || S.marks.some((m) => m.priority) || others.some((r) => r.marks.some((m) => m.priority));
+  if (!any) return '';
+  const f = S.mf || {}, sel = (k, opts, word) => `<select data-mfilter="${k}" aria-label="${word}" title="${word}">${opts.map(([v, t]) => `<option value="${esc(v)}"${(f[k] || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  return `<div class="rk-mfilter">${ico('filter')}${names.length ? sel('by', [['', 'Everyone'], ['__you__', 'You'], ...names.map((n) => [n, n])], 'Show the notes of') : ''}${labs.length ? sel('tag', [['', 'Any label'], ...labs.map((t) => [t, t])], 'Show notes with the label') : ''}${sel('pri', [['', 'Any priority'], ...Object.entries(PRIORITY).map(([k, [w]]) => [k, w])], 'Show notes with the priority')}${filtering() ? `<button class="rk-link" data-act="mfilter-clear">Show all</button>` : ''}</div>`;
 }
 function overallRecordings() {
   let h = '';
@@ -5440,6 +5509,14 @@ function region(x, y) {
 }
 const pos = (x, y) => [r2(x / W), r2(y / H)];
 function markMeaning(m, parts) {
+  const out = markWhere(m, parts);
+  if (m.voice?.audio) out.voice = { ...m.voice };
+  if (m.images?.length) out.images = m.images.map((x) => ({ ...x }));
+  if (m.tags?.length) out.tags = [...m.tags];
+  if (PRIORITY[m.priority]) out.priority = m.priority;
+  return out;
+}
+function markWhere(m, parts) {
   if (m.kind === 'span') { // no spot on the picture: only the stretch
     const out = { kind: 'span', on: [], meaning: colorWord(m.color), label: m.label || '', t: m.t, span: [...m.span] };
     const mo = momentOf(m.t);
@@ -5478,8 +5555,6 @@ function markMeaning(m, parts) {
   if (Array.isArray(m.span)) out.span = [...m.span];
   if (m.play) out.play = m.play;
   if (m.clipFile) out.clip = m.clipFile;
-  if (m.voice?.audio) out.voice = { ...m.voice };
-  if (m.images?.length) out.images = m.images.map((x) => ({ ...x }));
   return out;
 }
 function inBox(p, x, y, w, h, ellipse) {
@@ -5570,6 +5645,8 @@ function digest(doc) {
   if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);
   if (APPROVAL[doc.approval]) L.push(APPROVAL[doc.approval][2].replace('the pick', doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'the work'));
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
+  const pri = Object.keys(PRIORITY).map((k) => [k, Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.priority === k).map((m) => `${id}#${m.n}`))]).filter(([, l]) => l.length);
+  if (pri.length) L.push(`PRIORITY ${pri.map(([k, l]) => `${k}: ${l.join(', ')}`).join('; ')}`);
   if (doc.voice) L.push(`OVERALL VOICE ${voiceLine(doc.voice)}`);
   for (const x of doc.images || []) L.push(`OVERALL IMAGE ${imageLine(x)}`);
   for (const r of doc.recordings || []) L.push(`SCREEN RECORDING ${r.file} (${Math.round(r.seconds)} s of their screen with their voice, saved beside this feedback)`);
@@ -5604,6 +5681,7 @@ function digest(doc) {
       L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}`);
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
+      if (m.priority || m.tags?.length) L[L.length - 1] += `${m.tags?.length ? ` [${m.tags.join(', ')}]` : ''}${m.priority ? ` (priority ${m.priority})` : ''}`;
       if (m.voice) L.push(`     voice: ${voiceLine(m.voice)}`);
       for (const x of m.images || []) L.push(`     image: ${imageLine(x)}`);
     }
@@ -6092,7 +6170,8 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 @media print{html,body{height:auto;overflow:visible;background:#fff}body>:not(.rk-print){display:none!important}.rk-print{display:block}}
 ${SUMMARY_CSS}
 .rk-where{grid-column:2/-1;margin:2px 0 0;display:flex;gap:6px;align-items:center;color:var(--rk-mute);font-size:12px}.rk-where .rk-i{width:13px;height:13px}.rk-where code{overflow-wrap:anywhere;font:12px/1.3 ui-monospace,Menlo,Consolas,monospace}
-.rk-mextra{grid-column:2/-1;margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rk-overallrec{margin-top:6px}.rk-mextra .rk-chip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}.rk-chip.rk-live{background:#e0352b;color:#fff;border-color:#e0352b}.rk-voice{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}.rk-voice audio{height:28px;max-width:200px;min-width:120px}.rk-voice small{color:var(--rk-mute);font-size:11px}.rk-thumb{position:relative;display:inline-flex}.rk-thumb .rk-x{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:var(--rk-panel);border:1px solid var(--rk-line);font-size:12px;line-height:1;padding:0}.rk-imgview{all:unset;cursor:zoom-in;display:block}.rk-imgview img{display:block;height:36px;max-width:64px;object-fit:cover;border-radius:5px;border:1px solid var(--rk-line)}.rk-imgview.rk-big{cursor:zoom-out}.rk-imgview.rk-big img{height:auto;max-width:min(320px,100%)}.rk-thumb:has(.rk-big){flex-basis:100%}.rk-mref{pointer-events:none}
+.rk-mextra{grid-column:2/-1;margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rk-overallrec{margin-top:6px}.rk-mextra .rk-chip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}.rk-chip.rk-live{background:#e0352b;color:#fff;border-color:#e0352b}.rk-voice{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}.rk-voice audio{height:28px;max-width:200px;min-width:120px}.rk-voice small{color:var(--rk-mute);font-size:11px}.rk-pill{display:inline-block;padding:0 6px;border-radius:9px;background:var(--rk-soft);font-size:11px;line-height:18px;margin-right:3px;white-space:nowrap}.rk-pill.rk-pri{background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);font-weight:600}.rk-tagbtn{max-width:100%;overflow:hidden}.rk-tagedit{grid-column:2/-1;display:grid;gap:6px;padding:6px 8px;border:1px solid var(--rk-line);border-radius:8px;background:var(--rk-bg)}.rk-tagrow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.rk-tagrow small{color:var(--rk-mute);width:52px;font-size:11px}.rk-tagedit .rk-chip[aria-pressed=true]{background:color-mix(in srgb,var(--c,var(--rk-acc)) 18%,transparent);border-color:var(--c,var(--rk-acc));font-weight:600}.rk-newtag{width:96px;min-height:26px;padding:2px 6px!important;font-size:12px!important}.rk-mfilter{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.rk-mfilter .rk-i{width:14px;height:14px;color:var(--rk-mute)}.rk-mfilter select{min-width:0;max-width:150px;font-size:12px;padding:3px 6px}
+.rk-thumb{position:relative;display:inline-flex}.rk-thumb .rk-x{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:var(--rk-panel);border:1px solid var(--rk-line);font-size:12px;line-height:1;padding:0}.rk-imgview{all:unset;cursor:zoom-in;display:block}.rk-imgview img{display:block;height:36px;max-width:64px;object-fit:cover;border-radius:5px;border:1px solid var(--rk-line)}.rk-imgview.rk-big{cursor:zoom-out}.rk-imgview.rk-big img{height:auto;max-width:min(320px,100%)}.rk-thumb:has(.rk-big){flex-basis:100%}.rk-mref{pointer-events:none}
 .rk-voicepop{display:grid;place-items:center;width:34px;border:1px solid var(--rk-line);border-radius:7px;background:none;color:var(--rk-fg);cursor:pointer}.rk-voicepop[hidden]{display:none}.rk-voicepop.rk-live{background:#e0352b;color:#fff;border-color:#e0352b}.rk-voicepop svg{width:18px;height:18px}
 .rk-played{grid-column:2/-1;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--rk-mute);font-size:12px}
 .rk-marklist i{width:10px;height:10px;border-radius:50%}

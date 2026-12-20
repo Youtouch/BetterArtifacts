@@ -2,6 +2,7 @@
  "format": "betterartifacts.review/1.1",
  "review": "boss-bar-team",
  "round": 1,
+ "labels": ["ui text", "polish", "for audio"],
  "title": "Boss health bar (team review)",
  "question": "How should the boss health bar look?",
  "search": "A review page for a game's boss health bar, reviewed by a team: three proposals over a dark arena, with three colleagues' picks, stars, notes and marks already on the page beside your own.",

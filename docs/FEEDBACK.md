@@ -66,6 +66,9 @@ How to read it:
 - `image: glow.png 1024×512` under a mark, or `OVERALL IMAGE`: a reference picture they attached ("like this").
   It is in the file (`images[].data`, a `data:` URL): look at it when you can read pictures, and match what it shows
   for the part the mark is on.
+- `[bug, polish] (priority high)` after a mark: the labels and priority the developer gave that note. `PRIORITY
+  high: b#1; low: b#2` near the top lists them: do the high ones first. `review.mjs issues` turns them into tracker
+  labels (`bug`, `priority-high`).
 - `values: name before→after` are tokens the developer changed on that option. These are exact: apply them.
 - `layout:` parts moved (in stage px), scaled, hidden, or reordered, and where the part ended up.
 - Marks are numbered in the order drawn:

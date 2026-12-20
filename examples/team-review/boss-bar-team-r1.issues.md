@@ -6,7 +6,7 @@
   "phase text fights the bar" (Lee)
   Reference: a#1 (answer it as a#1 in the reply file).
 
-- [ ] **Name still too small (Chunky, boss-name)** `b#1` #change
+- [ ] **Name still too small (Chunky, boss-name)** `b#1` #change #polish #priority-medium
   From the review "Boss health bar (team review)" (boss-bar-team, round 1), option b "Chunky".
   Change circle on boss-name at (0.5, 0.04) of the screen.
   "name still too small" (Sam)
@@ -18,13 +18,13 @@
   "a touch too wide on a small screen" (Lee)
   Reference: b#3 (answer it as b#3 in the reply file).
 
-- [ ] **Bigger name, more space above it (Chunky, boss-name)** `b#4` #change
+- [ ] **Bigger name, more space above it (Chunky, boss-name)** `b#4` #change #ui-text #priority-high
   From the review "Boss health bar (team review)" (boss-bar-team, round 1), option b "Chunky".
   Change circle on boss-name at (0.5, 0.04) of the screen.
   "bigger name, more space above it" (Ana)
   Reference: b#4 (answer it as b#4 in the reply file).
 
-- [ ] **Vanishes against the fire, needs a dark frame (Minimal, bar)** `c#1` #dislike
+- [ ] **Vanishes against the fire, needs a dark frame (Minimal, bar)** `c#1` #dislike #priority-low
   From the review "Boss health bar (team review)" (boss-bar-team, round 1), option c "Minimal".
   Dislike pin on bar at (0.5, 0.08) of the screen.
   "vanishes against the fire, needs a dark frame" (Ana)

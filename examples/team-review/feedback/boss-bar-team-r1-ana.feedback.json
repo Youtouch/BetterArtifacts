@@ -1,5 +1,5 @@
 {
- "format": "betterartifacts.feedback/1.0",
+ "format": "betterartifacts.feedback/1.3",
  "kit": "betterartifacts/review-kit@0.15.0",
  "review": "boss-bar-team",
  "round": 1,
@@ -39,7 +39,11 @@
       0.04
      ],
      "meaning": "change",
-     "label": "bigger name, more space above it"
+     "label": "bigger name, more space above it",
+     "tags": [
+      "ui text"
+     ],
+     "priority": "high"
     }
    ]
   },
@@ -60,7 +64,8 @@
       0.08
      ],
      "meaning": "dislike",
-     "label": "vanishes against the fire, needs a dark frame"
+     "label": "vanishes against the fire, needs a dark frame",
+     "priority": "low"
     }
    ]
   }

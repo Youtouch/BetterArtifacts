@@ -24,6 +24,7 @@ and the rest is the same content as structured fields.
 | `pick` | string or null | | The option they chose. |
 | `approval` | `approved` `approved-with-changes` `changes-required` | | Since 1.3: the reviewer's decision. `approved`: build the pick as it is, no new round. `approved-with-changes`: build the pick with their notes taken in, no new round. `changes-required`: make another round for them to review. Agents **SHOULD** stop iterating on `approved` and `approved-with-changes`. |
 | `overall` | string | | Their note on the whole round. |
+| `guides` | `{ aspect, safe, thirds, grid, center }` | | Since 1.3: the guides they had on: aspect mask, `safe: [action, title]` in percent of the frame, thirds, grid columns, center. Notes may be about that framing. |
 | `voice` | `{ audio, seconds }` | | Since 1.3: a spoken note on the whole round. `audio` is the sound as a `data:` URL, at most a minute long, so it travels with the document. |
 | `images` | `[{ name, type, width, height, data }]` | | Since 1.3: reference pictures on the whole round. `data` is the picture as a `data:` URL. |
 | `recordings` | `[{ file, seconds }]` | | Since 1.3: videos of their screen with their voice, saved by them as files beside the document. Only the names are here. |

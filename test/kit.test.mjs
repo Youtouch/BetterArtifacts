@@ -2968,3 +2968,34 @@ test('text and box marks: write words on the picture, draw a box; an empty text 
   assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
   assert.deepEqual(errs, []);
 });
+
+test('guides: aspect masks, safe areas, thirds and a grid over every option; the digest says which were on', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { check: formatCheck } = await import('../tools/format.mjs');
+  const { w, d, errs } = await load();
+  assert.match(d.querySelector('.rk-guides').innerHTML, /action 93%/, 'unity-hud opens with the safe areas');
+  d.querySelector('[data-act="guides"]').click();
+  d.querySelector('.rk-menu [data-guide="safe"][data-v="0"]').click();
+  assert.equal(d.querySelector('.rk-guides').innerHTML, '', 'Off takes them away');
+  assert.equal(d.querySelector('.rk-menu').hidden, false);
+  d.querySelector('.rk-menu [data-guide="aspect"][data-v="2.39:1"]').click();
+  d.querySelector('.rk-menu [data-guide="safe"][data-v="93"]').click();
+  d.querySelector('.rk-menu [data-guide="thirds"]').click();
+  assert.equal(d.querySelector('.rk-menu').hidden, false, 'the menu stays open to try another');
+  const gs = [...d.querySelectorAll('.rk-guides')];
+  assert.equal(gs.length, d.querySelectorAll('.rk-frame').length, 'every option gets them');
+  assert.match(gs[0].innerHTML, /fill-rule="evenodd"/, 'the mask');
+  assert.match(gs[0].innerHTML, /action 93%/);
+  assert.match(gs[0].innerHTML, /title 90%/);
+  assert.equal(d.querySelector('[data-act="guides"]').getAttribute('aria-pressed'), 'true');
+  const fb = w.ReviewKit.feedback();
+  assert.deepEqual(JSON.parse(JSON.stringify(fb.guides)), { aspect: '2.39:1', safe: [93, 90], thirds: true });
+  assert.match(fb.digest, /^GUIDES 2\.39:1 mask, action safe 93%, title safe 90%, thirds: the framing they had on while reviewing$/m);
+  assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
+  // review.json can turn them on from the start
+  const html = example.replace('"guides": { "safe": true }', '"guides": { "safe": true, "grid": 8 }');
+  assert.notEqual(html, example);
+  const two = await load(html);
+  assert.match(two.d.querySelector('.rk-guides').innerHTML, /action 93%/);
+  assert.match(two.w.ReviewKit.digest(), /grid of 8/);
+  assert.deepEqual(errs, []);
+});

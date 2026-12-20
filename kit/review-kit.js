@@ -1624,6 +1624,7 @@ const ICONS = {
   arrow: 'M5 19 19 5M19 5h-8M19 5v8',
   cross: 'M6 6l12 12M18 6 6 18',
   box: 'M4 6h16v12H4z',
+  guides: 'M3 5h18v14H3zM9 5v14M15 5v14M3 10h18M3 14h18',
   text: 'M5 7V4h14v3M12 4v16M9 20h6',
   erase: 'M15 4l5 5-10 10H6l-3-3zM9 10l5 5',
   undo: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
@@ -1762,6 +1763,7 @@ function applyNeeds() {
   hide('[data-act="mute"]', !need.sound);
   hide('[data-act="backdrop"]', !need.backdrop);
   hide('[data-act="check"]', need.audioOnly);
+  hide('[data-act="guides"]', need.audioOnly);
   hide('[data-view="wipe"], [data-view="overlay"]', need.audioOnly);
   hide('[data-act="onion"]', !need.onion);
 }
@@ -1983,7 +1985,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2022,7 +2024,7 @@ function restore(s) {
     if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
-  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
+  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
   S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
@@ -2086,6 +2088,7 @@ function buildShell() {
       <button data-act="backdrop" title="Put your own screenshot behind the options" aria-label="Backdrop image">${ico('image')}</button>
       <button data-act="onion" title="Onion skin: a fading trail of the last frames, for anything that moves (N)" aria-label="Onion skin">${ico('onion')}</button>
       <button data-act="check" title="Check readability: values, blur, color blindness (C)" aria-label="Readability checks">${ico('check')}</button>
+      <button data-act="guides" title="Guides: aspect masks, safe areas, thirds and a grid over every option" aria-label="Guides">${ico('guides')}</button>
       <input type="file" accept="image/*,video/*" hidden class="rk-file">
       <input type="file" accept="application/json,.json" multiple hidden class="rk-jsonfile">
     </div>
@@ -2285,6 +2288,7 @@ function renderTools() {
   $('[data-act="marks"]', els.tools).setAttribute('aria-pressed', S.showMarks);
   $('[data-act="backdrop"]', els.tools).setAttribute('aria-pressed', !!S.backdrop);
   $('[data-act="check"]', els.tools).setAttribute('aria-pressed', !!S.check);
+  $('[data-act="guides"]', els.tools)?.setAttribute('aria-pressed', guidesOn());
   $('[data-act="onion"]', els.tools)?.setAttribute('aria-pressed', !!S.onion);
 }
 
@@ -2406,7 +2410,12 @@ function buildStage(o, measuring) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'rk-marks');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    st.append(svg);
+    const gd = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    gd.setAttribute('class', 'rk-guides');
+    gd.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    gd.setAttribute('aria-hidden', 'true');
+    gd.innerHTML = guidesSvg();
+    st.append(gd, svg);
     bindStage(st, o);
     for (const m of $$('[data-mount],[data-block]', sc)) {
       const name = m.dataset.mount || m.dataset.block, fn = m.dataset.mount ? mounts[name] : BLOCKS[name];
@@ -4395,6 +4404,7 @@ function onPanelChange(e) {
 
 const checkList = () => CHECKS.filter(([c]) => c !== 'silhouette' || hasSilhouettes());
 function openChecks(btn) {
+  els.menu.dataset.kind = 'checks';
   els.menu.innerHTML = `<p>See every option as:</p>` + checkList().map(([c, label]) => `<button role="menuitemradio" data-check="${c}" aria-checked="${(S.check || '') === c}">${esc(label)}</button>`).join('');
   const r = btn.getBoundingClientRect();
   const left = narrow() ? 8 : r.right + 8, top = narrow() ? null : Math.min(r.top, innerHeight - 320);
@@ -4426,10 +4436,11 @@ function onClick(e) {
     return selectOpt(id);
   }
   const b = e.target.closest('button');
-  if (!els.menu.hidden && !e.target.closest('.rk-menu, [data-act="check"]')) els.menu.hidden = true;
+  if (!els.menu.hidden && !e.target.closest('.rk-menu, [data-act="check"], [data-act="guides"]')) els.menu.hidden = true;
   if (!b || !els.root.contains(b)) return;
   const d = b.dataset, o = opt(S.cur);
   if ('check' in d && b.closest('.rk-menu')) { els.menu.hidden = true; return setCheck(d.check); }
+  if (d.guide && b.closest('.rk-menu')) return setGuide(d.guide, d.v);
   if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
   if (d.view) { S.view = d.view; renderTop(); renderStages(); changed(); return; }
   if (d.tool) return setTool(d.tool);
@@ -4510,6 +4521,7 @@ function onClick(e) {
   if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
   if (act === 'onion') return setOnion(!S.onion);
   if (act === 'check') { if (els.menu.hidden) openChecks(b); else els.menu.hidden = true; return; }
+  if (act === 'guides') { if (els.menu.hidden || els.menu.dataset.kind !== 'guides') openGuides(b); else els.menu.hidden = true; return; }
   if (act === 'backdrop') {
     if (S.backdrop) { URL.revokeObjectURL(S.backdrop.url); S.backdrop = null; renderTools(); renderStages(); return; }
     return els.file.click();
@@ -5192,6 +5204,72 @@ async function saveClip(m) {
   clipBusy = null; renderPanel();
 }
 
+/* ---------- guides: aspect masks, safe areas, thirds, a grid ----------
+   Drawn over every option at once, the way SyncSketch, cineSync and OpenRV Web do: an aspect mask darkens what a
+   2.39:1 or 9:16 frame would cut, the action and title safe areas show where a TV may crop, thirds and a grid help
+   judge composition. "guides": { "aspect": "16:9", "safe": true, "thirds": true, "grid": 8 } in review.json turns
+   them on from the start. The digest says which were on, so the agent reads the notes in that framing. */
+const ASPECTS = ['16:9', '2.39:1', '1.85:1', '21:9', '4:3', '1:1', '4:5', '9:16'];
+const SAFES = [[0, 'Off'], [93, 'Action 93%, title 90% (TV)'], [90, 'Action 90%, title 80% (older TVs)'], [95, 'Action 95%, title 90% (phones)']];
+const guideState = () => (S.guides ||= (() => { const g = cfg.guides && typeof cfg.guides === 'object' ? cfg.guides : {}; return {
+  aspect: ASPECTS.includes(String(g.aspect)) ? String(g.aspect) : '', safe: g.safe === true ? 93 : SAFES.some(([v]) => v === +g.safe) ? +g.safe : 0,
+  thirds: !!g.thirds, grid: [0, 4, 8, 12, 16].includes(+g.grid) ? +g.grid : 0, center: !!g.center }; })());
+const guidesOn = () => { const g = guideState(); return !!(g.aspect || g.safe || g.thirds || g.grid || g.center); };
+const ratioOf = (a) => { const [x, y] = String(a).split(':').map(Number); return x / y; };
+function guideFrame() { // the part of the stage the mask leaves: the whole stage with no mask
+  const g = guideState();
+  if (!g.aspect) return { x: 0, y: 0, w: W, h: H };
+  const r = ratioOf(g.aspect);
+  return W / H > r ? { x: (W - H * r) / 2, y: 0, w: H * r, h: H } : { x: 0, y: (H - W / r) / 2, w: W, h: W / r };
+}
+function guidesSvg() {
+  if (!guidesOn()) return '';
+  const g = guideState(), f = guideFrame(), sw = Math.max(1, W / 900), line = `stroke="#fff" stroke-opacity=".7" stroke-width="${sw}" fill="none" vector-effect="non-scaling-stroke"`;
+  let out = '';
+  if (g.aspect) out += `<path d="M0 0H${W}V${H}H0zM${f.x} ${f.y}v${f.h}h${f.w}v${-f.h}z" fill="#000" fill-opacity=".62" fill-rule="evenodd"/><text x="${f.x + 8}" y="${f.y + 18}" class="rk-glabel">${esc(g.aspect)}</text>`;
+  if (g.safe) {
+    const title = { 93: 90, 90: 80, 95: 90 }[g.safe] || 90;
+    for (const [p, dash, name] of [[g.safe, '', 'action'], [title, ` stroke-dasharray="${6 * sw} ${4 * sw}"`, 'title']]) {
+      const w = (f.w * p) / 100, h = (f.h * p) / 100;
+      out += `<rect x="${f.x + (f.w - w) / 2}" y="${f.y + (f.h - h) / 2}" width="${w}" height="${h}" ${line}${dash}/><text x="${f.x + (f.w - w) / 2 + 6}" y="${f.y + (f.h - h) / 2 + 16}" class="rk-glabel">${name} ${p}%</text>`;
+    }
+  }
+  if (g.thirds) for (const k of [1, 2]) out += `<path d="M${f.x + (f.w * k) / 3} ${f.y}v${f.h}M${f.x} ${f.y + (f.h * k) / 3}h${f.w}" ${line}/>`;
+  if (g.grid) {
+    const n = g.grid, cw = f.w / n, rows = Math.max(1, Math.round(f.h / cw)), ch = f.h / rows;
+    let d = '';
+    for (let i = 1; i < n; i++) d += `M${f.x + cw * i} ${f.y}v${f.h}`;
+    for (let j = 1; j < rows; j++) d += `M${f.x} ${f.y + ch * j}h${f.w}`;
+    out += `<path d="${d}" stroke="#fff" stroke-opacity=".35" stroke-width="${sw}" fill="none" vector-effect="non-scaling-stroke"/>`;
+  }
+  if (g.center) { const cx = f.x + f.w / 2, cy = f.y + f.h / 2, r = Math.min(f.w, f.h) / 30; out += `<path d="M${cx - r} ${cy}h${2 * r}M${cx} ${cy - r}v${2 * r}" ${line}/>`; }
+  return out;
+}
+function openGuides(btn) {
+  const g = guideState(), item = (k, v, label, on) => `<button role="menuitemcheckbox" data-guide="${k}" data-v="${esc(v)}" aria-checked="${on}">${esc(label)}</button>`;
+  els.menu.dataset.kind = 'guides';
+  els.menu.innerHTML = `<p>Aspect mask</p><div class="rk-gchips">${['', ...ASPECTS].map((a) => item('aspect', a, a || 'None', g.aspect === a)).join('')}</div>`
+    + `<p>Safe areas</p>${SAFES.map(([v, l]) => item('safe', v, l, g.safe === v)).join('')}`
+    + `<p>Composition</p><div class="rk-gchips">${item('thirds', '', 'Thirds', g.thirds)}${item('center', '', 'Center', g.center)}${[0, 4, 8, 16].map((n) => item('grid', n, n ? `Grid ${n}` : 'No grid', g.grid === n)).join('')}</div>`;
+  const r = btn.getBoundingClientRect();
+  const left = narrow() ? 8 : r.right + 8, top = narrow() ? null : Math.max(8, Math.min(r.top, innerHeight - 440));
+  Object.assign(els.menu.style, { left: left + 'px', top: top == null ? '' : top + 'px', bottom: top == null ? 'calc(var(--rk-bar, 56px) + 8px)' : '' });
+  els.menu.hidden = false;
+}
+function setGuide(k, v) {
+  const g = guideState();
+  if (k === 'aspect') g.aspect = ASPECTS.includes(v) ? v : '';
+  else if (k === 'safe') g.safe = +v || 0;
+  else if (k === 'grid') g.grid = +v || 0;
+  else g[k] = !g[k];
+  const svg = guidesSvg();
+  $$('.rk-guides', els.root).forEach((x) => { x.innerHTML = svg; });
+  renderTools(); changed();
+  const btn = $('[data-act="guides"]', els.tools); if (btn) openGuides(btn); // the menu stays open to try another
+}
+const guidesDoc = () => { const g = guideState(), o = {}; if (g.aspect) o.aspect = g.aspect; if (g.safe) o.safe = [g.safe, { 93: 90, 90: 80, 95: 90 }[g.safe]]; if (g.thirds) o.thirds = true; if (g.grid) o.grid = g.grid; if (g.center) o.center = true; return o; };
+const guidesLine = (x) => [x.aspect && `${x.aspect} mask`, Array.isArray(x.safe) && `action safe ${x.safe[0]}%, title safe ${x.safe[1]}%`, x.thirds && 'thirds', x.grid && `grid of ${x.grid}`, x.center && 'center'].filter(Boolean).join(', ');
+
 /* ---------- watermark with the reviewer's name ----------
    "watermark": true in review.json draws the reviewer's name and the date across every picture, the printed summary
    and saved clips (Frame.io, cineSync and OpenRV Web have it), to discourage passing unannounced work around. It is a
@@ -5730,6 +5808,7 @@ function feedback(status) {
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
   if (S.sendSetup !== false) doc.setup = setupInfo();
+  if (guidesOn()) doc.guides = guidesDoc();
   if (S.voice?.audio) doc.voice = { ...S.voice };
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));
   if (S.recordings?.length) doc.recordings = S.recordings.map((r) => ({ ...r }));
@@ -5762,6 +5841,7 @@ function digest(doc) {
   const pri = Object.keys(PRIORITY).map((k) => [k, Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.priority === k).map((m) => `${id}#${m.n}`))]).filter(([, l]) => l.length);
   if (pri.length) L.push(`PRIORITY ${pri.map(([k, l]) => `${k}: ${l.join(', ')}`).join('; ')}`);
   if (doc.setup) L.push(`SETUP ${setupLine(doc.setup)}`);
+  if (doc.guides) L.push(`GUIDES ${guidesLine(doc.guides)}: the framing they had on while reviewing`);
   if (doc.voice) L.push(`OVERALL VOICE ${voiceLine(doc.voice)}`);
   for (const x of doc.images || []) L.push(`OVERALL IMAGE ${imageLine(x)}`);
   for (const r of doc.recordings || []) L.push(`SCREEN RECORDING ${r.file} (${Math.round(r.seconds)} s of their screen with their voice, saved beside this feedback)`);
@@ -6196,6 +6276,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-fhead .rk-flash{color:var(--rk-acc)}
 .rk-v-grid .rk-fhead{cursor:pointer}
 .rk-vp{position:relative;overflow:hidden;background:var(--rk-stage);min-height:120px}
+.rk-guides{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-guides:empty{display:none}.rk-glabel{fill:#fff;fill-opacity:.85;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:#000;stroke-opacity:.6;stroke-width:3px}.rk-gchips{display:flex;flex-wrap:wrap;gap:2px}.rk-gchips button{padding:6px 8px!important}.rk-menu [aria-checked=true]{background:var(--rk-soft);font-weight:600}
 .rk-wm{position:absolute;inset:0;z-index:6;pointer-events:none;background-repeat:repeat;user-select:none}
 .rk-v-grid .rk-vp{aspect-ratio:${W}/${H}}
 .rk-stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;isolation:isolate}

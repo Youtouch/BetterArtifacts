@@ -8,6 +8,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Text and box marks: two more tools on the left. Box (Q) draws a rectangle around something; Text writes your
+  words on the picture where you click, in the mark's color. A text with nothing written leaves no mark. Both are
+  in the feedback as marks like any other (`box around [minimap]`, `text written on [ammo] "TOO SMALL"`) and in the
+  printed summary. Review Format 1.3 (kinds `box`, `text`).
 - Name watermark: `"watermark": true` in review.json (or a text, like `"Studio confidential"`) draws the reviewer's
   name and today's date across every picture, the printed summary and saved clips, and Feedback says so beside the
   name. It discourages passing unannounced work around; it can't prevent it, since the page is HTML anyone can

@@ -2939,3 +2939,32 @@ test('watermark: the reviewer\'s name and the date across every picture and the 
   assert.match(w.ReviewKit.summary(), /class="rk-wm"[^>]*data-wm="Sam · /, 'the printed summary carries it');
   assert.deepEqual(errs, []);
 });
+
+test('text and box marks: write words on the picture, draw a box; an empty text goes away', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { check: formatCheck } = await import('../tools/format.mjs');
+  const { w, d, errs } = await load();
+  key(w, '3');
+  key(w, 'q');
+  assert.equal(w.ReviewKit.state.tool, 'box', 'Q is the box');
+  const svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
+  ptr(w, svg, 'pointerdown', 200, 150); ptr(w, svg, 'pointermove', 420, 300); ptr(w, svg, 'pointerup', 420, 300);
+  const pop = d.querySelector('.rk-pop'), inp = pop.querySelector('input');
+  inp.value = 'tighten this'; pop.dispatchEvent(new w.Event('submit', { cancelable: true }));
+  assert.ok(svg.querySelector('.rk-mark[data-kind="box"] rect'), 'a box drawn as a rectangle');
+  d.querySelector('[data-tool="text"]').click();
+  ptr(w, svg, 'pointerdown', 500, 400); ptr(w, svg, 'pointerup', 500, 400);
+  assert.match(inp.placeholder, /words to write on the picture/);
+  inp.value = 'TOO SMALL'; pop.dispatchEvent(new w.Event('submit', { cancelable: true }));
+  const t = svg.querySelector('.rk-mark[data-kind="text"] .rk-mtext');
+  assert.equal(t?.textContent, 'TOO SMALL', 'the words are on the picture');
+  ptr(w, svg, 'pointerdown', 600, 100); ptr(w, svg, 'pointerup', 600, 100);
+  pop.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(w.ReviewKit.state.marks.length, 2, 'a text with nothing written leaves no mark');
+  const fb = w.ReviewKit.feedback(), ms = fb.options.b.marks;
+  assert.deepEqual([...ms.map((m) => m.kind)], ['box', 'text']);
+  assert.equal(ms[1].label, 'TOO SMALL');
+  assert.match(fb.digest, /1\. dislike box around .* "tighten this"/);
+  assert.match(fb.digest, /2\. dislike text written on .* "TOO SMALL"/);
+  assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
+  assert.deepEqual(errs, []);
+});

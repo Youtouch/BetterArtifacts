@@ -15,6 +15,8 @@
   frame rate the page ran at (both measured), the color range and the inputs used. Pages show it before sending
   and let the person leave it out. Merged documents keep each one in `setups`.
 - `review.json` can ask for a `watermark`: the reviewer's name and the date across the pictures. A deterrent only.
+- Two more mark kinds: `box` (a rectangle) and `text` (words written on the picture, which are its `label`). A
+  1.0 reader shows them as a mark.
 - The kit writes `betterartifacts.feedback/1.3`; `node tools/review.mjs merge` does too.
 
 ## 1.2 (2026-12-19)

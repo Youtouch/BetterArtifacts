@@ -2345,6 +2345,7 @@ function renderStages() {
         bindWipe(vp);
       }
     } else vp.append(buildStage(o, false));
+    if (watermarkOn()) vp.insertAdjacentHTML('beforeend', watermarkHtml());
     bindVp(vp);
     els.stages.append(f);
     ro.observe(vp);
@@ -3971,7 +3972,7 @@ function feedbackPanel(o) {
     ? `<ol class="rk-marklist">${ms.map((m, i) => { if (!markShown(m)) return ''; const rep = replyFor(m, i + 1); return `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow or cross on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
-  html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="So the agent can tell reviewers apart"></label>${setupRow()}
+  html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So the agent can tell reviewers apart'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks to the agent">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy" title="Copy the feedback as text to paste anywhere">${ico('copy')}Copy feedback</button></div>
     <div class="rk-btns"><button class="rk-btn" data-act="save-file" title="Download your feedback as a file">${ico('save')}Save file</button><button class="rk-btn" data-act="open-file" title="Open a feedback file or your agent's reply (or drop it on the page)">${ico('open')}Open file</button>${canLink() ? `<button class="rk-btn" data-act="copy-link" title="A link that opens this page with your versions and changes, the option you look at and your pick">${ico('copy')}Copy link</button>` : ''}</div>
     <div class="rk-btns"><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print summary</button><button class="rk-btn" data-act="save-summary" title="Download the same summary as a page to share">${ico('save')}Summary page</button></div>
@@ -4356,7 +4357,7 @@ function onPanelInput(e) {
   } else if (t.dataset.showothers != null) {
     S.showOthers = t.checked; redrawAll();
   } else if (t.dataset.reviewer != null) {
-    setReviewer(t.value); changed();
+    setReviewer(t.value); changed(); if (watermarkOn()) refreshWatermark();
   }
 }
 function onPanelKey(e) {
@@ -5151,6 +5152,7 @@ async function saveClip(m) {
       g.fillStyle = '#000'; g.fillRect(0, 0, cw, ch);
       g.drawImage(bm, 0, 0);
       bm.close?.();
+      if (watermarkOn()) drawWatermark(g, cw, ch - bar);
       // the keys held at this moment, under the picture
       const at = f.t - from, held = m.play.presses.filter((p) => p.at <= at + 0.001 && p.at + p.held >= at - 0.001).map((p) => p.key.replace(/^control:/, ''));
       g.fillStyle = '#111'; g.fillRect(0, ch - bar, cw, bar);
@@ -5171,6 +5173,36 @@ async function saveClip(m) {
     toast('This browser could not make the clip. The input above still goes with your feedback.');
   }
   clipBusy = null; renderPanel();
+}
+
+/* ---------- watermark with the reviewer's name ----------
+   "watermark": true in review.json draws the reviewer's name and the date across every picture, the printed summary
+   and saved clips (Frame.io, cineSync and OpenRV Web have it), to discourage passing unannounced work around. It is a
+   deterrent, not a lock: the page is an HTML file anyone can edit. "watermark": "Studio confidential" adds that text. */
+const watermarkOn = () => !!cfg.watermark;
+function watermarkText() {
+  const who = reviewerName() || 'Unnamed reviewer', w = cfg.watermark;
+  const extra = typeof w === 'string' ? w.trim().slice(0, 40) : w && typeof w === 'object' && w.text ? String(w.text).slice(0, 40) : '';
+  return [who, new Date().toISOString().slice(0, 10), extra].filter(Boolean).join(' · ');
+}
+function watermarkHtml() {
+  const t = watermarkText(), op = Math.min(0.5, Math.max(0.05, +cfg.watermark?.opacity || 0.16));
+  const w = Math.max(260, t.length * 9 + 60);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="140"><text x="${w / 2}" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="600" fill="#fff" fill-opacity="${op}" stroke="#000" stroke-opacity="${op * 0.6}" stroke-width=".6" transform="rotate(-24 ${w / 2} 70)">${esc(t)}</text></svg>`;
+  return `<div class="rk-wm" aria-hidden="true" data-wm="${esc(t)}" style="background-image:url(&quot;data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}&quot;)"></div>`;
+}
+function refreshWatermark() {
+  const h = watermarkHtml();
+  for (const x of $$('.rk-wm', els.root)) x.insertAdjacentHTML('afterend', h), x.parentNode.removeChild(x);
+}
+function drawWatermark(g, w, h) {
+  const t = watermarkText();
+  g.save();
+  g.font = '600 15px system-ui,sans-serif'; g.fillStyle = 'rgba(255,255,255,.18)'; g.textAlign = 'center';
+  g.translate(w / 2, h / 2); g.rotate(-0.42);
+  const step = Math.max(220, (g.measureText?.(t)?.width || t.length * 8) + 80);
+  for (let y = -h; y < h; y += 110) for (let x = -w; x < w; x += step) g.fillText(t, x + ((y / 110) % 2 ? step / 2 : 0), y);
+  g.restore();
 }
 
 /* ---------- the reviewer's setup ----------
@@ -5817,7 +5849,7 @@ function printPicture(o) {
   svg.innerHTML = S.marks.filter((m) => m.opt === o.id).map((m) => markSvg(m, k, markNo(m))).join('');
   st.append(svg);
   st.style.transform = `scale(${s})`;
-  return `<div class="pic" style="width:${PRINT_W}px;height:${Math.round(H * s)}px">${st.outerHTML}</div>`;
+  return `<div class="pic" style="width:${PRINT_W}px;height:${Math.round(H * s)}px;position:relative">${st.outerHTML}${watermarkOn() ? watermarkHtml() : ''}</div>`;
 }
 function summaryHTML() {
   const doc = feedback(lastSent ? 'sent' : 'draft');
@@ -6147,6 +6179,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-fhead .rk-flash{color:var(--rk-acc)}
 .rk-v-grid .rk-fhead{cursor:pointer}
 .rk-vp{position:relative;overflow:hidden;background:var(--rk-stage);min-height:120px}
+.rk-wm{position:absolute;inset:0;z-index:6;pointer-events:none;background-repeat:repeat;user-select:none}
 .rk-v-grid .rk-vp{aspect-ratio:${W}/${H}}
 .rk-stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;isolation:isolate}
 .rk-backdrop{position:absolute;inset:0;background-size:cover;background-position:center}

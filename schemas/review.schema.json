@@ -142,6 +142,30 @@
         ]
       }
     },
+    "watermark": {
+      "description": "Since 1.3: draw the reviewer's name and the date (and the text given) across the pictures, the printed summary and saved clips. A deterrent: the page can be edited.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      ]
+    },
     "tokens": {
       "type": "object",
       "additionalProperties": {

@@ -8,6 +8,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Changed
+- Name watermark: `"watermark": true` in review.json (or a text, like `"Studio confidential"`) draws the reviewer's
+  name and today's date across every picture, the printed summary and saved clips, and Feedback says so beside the
+  name. It discourages passing unannounced work around; it can't prevent it, since the page is HTML anyone can
+  edit (docs/TRUST.md says the same). team-review uses it.
 - Your setup goes with your feedback: the browser and system, screen size and pixel ratio, the display's refresh
   rate and the frame rate the page actually ran at (both measured in the page), the color range and the inputs you
   used (keyboard, mouse, touch, or the gamepad's name). It shows above Send, with "Send my setup" to leave it out;

@@ -14,6 +14,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   oldest first, with no server keeping it. The digest says `ON Sam:b#1 "name still too small": replied "…"`;
   `review.mjs merge` puts each reply on the mark it answers (`thread`, `↳ Lee: "…"` in the digest), and issues carry
   them. team-review has a thread. Review Format 1.3 (`team`).
+- New since you last looked: a colleague's note, or a reply from someone else, carries a New tag until it has been
+  on screen a moment, as Frame.io, Ziflow, Figma and Unity Studio mark unread comments. A line says how many and
+  where, with Show only new and Mark all read, and New in the filter row shows only those. The page remembers
+  what you have seen in this browser; a new reply brings an old note back.
 - Link to one note: Link under any note copies the page's address with `#rk-note=Sam:b#1`, as Frame.io, SyncSketch,
   Figma, Linear and Unity Studio copy a link to a comment. Opening it goes to the note's option, moment or stretch
   and screen, opens Feedback with the thread lit and rings the note on the picture; a colleague's note waits until

@@ -1927,6 +1927,37 @@ test('link to one note: Link copies an address that opens the page at that note;
   assert.deepEqual([...a.errs, ...c.errs], []);
 });
 
+test('unread: colleagues\' notes and replies carry New until seen a moment; Show only new and Mark all read', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withOthers, specToHtml } = await import('../tools/review.mjs');
+  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'), (win) => win.localStorage.setItem('rk:reviewer', 'Kim'));
+  w.ReviewKit.state.cur = 'c';
+  d.querySelector('[data-panel="feedback"]').click();
+  const line = () => d.querySelector('.rk-newline')?.textContent || '';
+  assert.match(line(), /6 notes have something you haven't seen: Wide \(1\), Chunky \(4\), Minimal \(1\)/);
+  assert.ok(d.querySelector('.rk-omarks .rk-new'), 'a New tag on the colleague\'s note');
+  // seen after a moment on screen: c's note is read, the others still new
+  await new Promise((r) => setTimeout(r, 3200));
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(line(), /5 notes have something you haven't seen: Wide \(1\), Chunky \(4\)/);
+  // only new: Chunky's four
+  d.querySelector('[data-act="unread"]').click();
+  w.ReviewKit.state.cur = 'b';
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.equal(d.querySelectorAll('.rk-omarks > li').length, 4);
+  // a new reply on a note already read brings it back
+  d.querySelector('[data-act="allread"]').click();
+  assert.equal(line(), '');
+  const ana = JSON.parse(readFileSync(new URL('../examples/team-review/feedback/boss-bar-team-r1-ana.feedback.json', import.meta.url), 'utf8'));
+  w.ReviewKit.open({ ...ana, team: [...ana.team, { on: 'Sam:b#2', id: 'm2', replies: [{ text: 'agree, keep it', at: '2026-12-14T10:00:00Z' }] }] });
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(line(), /One note has something you haven't seen: Chunky \(1\)/);
+  assert.match(d.querySelector('.rk-treply .rk-new').closest('.rk-treply').textContent, /agree, keep it/);
+  // the page remembers what you have seen
+  assert.ok(JSON.parse(w.localStorage.getItem('rk:boss-bar-team:r1:seen')).length >= 9, 'six notes and three replies');
+  assert.deepEqual(errs, []);
+});
+
 test('record your play: a mark made after playing carries the last seconds of input, and Replay plays them on every option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load(jump, (win) => fakeMedia(win, []));
   d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();

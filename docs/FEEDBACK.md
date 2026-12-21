@@ -233,6 +233,10 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
   page goes to that option, its moment or stretch and its screen, opens Feedback with the thread lit, and rings the
   note on the picture. A colleague's note needs their file open: the page says so, and goes there once it is. The
   link carries only the name and the reference. Not inside a Claude Artifact, where a page has no address of its own.
+- **New since you last looked:** a colleague's note, or a reply from someone else, has a New tag until it has been
+  on screen in Feedback for a few seconds. A line above their notes says how many and on which options, with
+  **Show only new** and **Mark all read**; New in the filter row does the same. The page remembers what you have
+  seen in this browser.
 - **Resolve a note:** Resolve under a note settles it for everyone who opens your file; Reopen undoes it, and the
   newest of the two from anyone counts. Resolved notes fade on the picture, and **Hide resolved** in the filter row
   takes them out of the list and the picture.

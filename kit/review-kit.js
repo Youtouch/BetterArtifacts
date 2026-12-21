@@ -4016,6 +4016,7 @@ function feedbackPanel(o) {
     <div class="rk-btns"><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print summary</button><button class="rk-btn" data-act="save-summary" title="Download the same summary as a page to share">${ico('save')}Summary page</button></div>
     <p class="rk-hint">${inSession() ? 'This page is part of a review session: Send all, beside the list of pages, sends every page at once. ' : ''}${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in your chat and saves the same feedback as a file.'} Open takes your saved file, a colleague's, or your agent's reply.</p>
     <details><summary title="See the text that will be sent">Preview what the agent gets</summary><pre class="rk-digest"></pre></details></div>`;
+  queueMicrotask(seenSoon);
   queueMicrotask(() => {
     const det = $('.rk-out details', els.pbody);
     if (!det) return;
@@ -4411,6 +4412,7 @@ function onPanelChange(e) {
   if (t.dataset.mfilter) { (S.mf ||= {})[t.dataset.mfilter] = t.value; renderPanel(); redrawAll(); return; }
   if (t.dataset.mfres != null) { (S.mf ||= {}).res = t.checked; renderPanel(); redrawAll(); return; }
   if (t.dataset.mfme != null) { (S.mf ||= {}).me = t.checked; renderPanel(); redrawAll(); return; }
+  if (t.dataset.mfunread != null) { (S.mf ||= {}).unread = t.checked; renderPanel(); redrawAll(); return; }
   if (t.dataset.sendsetup != null) { S.sendSetup = t.checked; changed(); renderPanel(); return; }
   if (t.dataset.approval) { S.approval = APPROVAL[t.dataset.approval] ? t.dataset.approval : null; renderPanel(); changed(); }
   if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
@@ -4488,6 +4490,8 @@ function onClick(e) {
   if (d.assignopen) { S.assignOpen = S.assignOpen === d.assignopen ? null : d.assignopen; renderPanel(); return; }
   if (d.assign != null && d.to != null) return assignSet(d.assign, d.to);
   if (d.act === 'forme') { (S.mf ||= {}).me = true; renderPanel(); redrawAll(); return; }
+  if (d.act === 'unread') { (S.mf ||= {}).unread = true; renderPanel(); redrawAll(); return; }
+  if (d.act === 'allread') { const n = markSeen(newNotes()); if (S.mf) S.mf.unread = false; renderPanel(); redrawAll(); toast(n ? 'All read' : 'Nothing new', 1500); return; }
   if (d.tagopen) { S.tagOpen = S.tagOpen === d.tagopen ? null : d.tagopen; renderPanel(); return; }
   if (d.pri && d.mark) return setPriority(d.mark, d.pri);
   if (d.tag && d.mark) return setTag(d.mark, d.tag);
@@ -5063,6 +5067,7 @@ function othersSection(o) {
   if (blinded()) return `<div class="rk-sec rk-others"><p class="rk-hint">${others.length} other reviewer${others.length > 1 ? 's' : ''} opened. You see theirs once you pick.</p></div>`;
   const lab = (id) => opt(id)?.label || id;
   let h = `<div class="rk-sec rk-others"><h4>Other reviewers (${others.length})</h4>`;
+  h += newLine();
   const mine = forMeCount();
   if (mine && !S.mf?.me) h += `<p class="rk-hint rk-forme">${mine === 1 ? 'One open note is' : `${mine} open notes are`} for you or mention you. <button class="rk-link" data-act="forme">Show only those</button></p>`;
   const v = votes();
@@ -5072,7 +5077,7 @@ function othersSection(o) {
     const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
     h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
-    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
     h += `</li>`;
   }
@@ -5095,7 +5100,9 @@ function othersSvg(optId, k) {
    who a note is for and @mentions (BetaHub and ftrack assign; Frame.io, SyncSketch, Figma, Ziflow, Kitsu, Loom mention).
    Nobody is notified: that needs something that sends. "For me" finds them once their files are open.
    A link opens the page at one note (Frame.io, SyncSketch, Figma, Linear and Unity Studio copy one), where the page has
-   an address of its own: not inside a Claude Artifact. ----------
+   an address of its own: not inside a Claude Artifact. What is new since you last looked (a colleague's note, a reply
+   from someone else) carries a New tag until you have had it on screen a moment (Frame.io, Ziflow, Figma, Unity Studio
+   mark unread comments); the page remembers what you have seen in this browser. ----------
    Anyone can answer a note on the page, their own or a colleague's. What they say goes in their own feedback, as
    `team`, so it reaches colleagues the way the rest of it does: in the file they open, or live. There is no shared
    store: a thread is put together from everyone's files on each page. A note is named by who made it and its
@@ -5237,6 +5244,43 @@ function goLinked(who, ref) {
   S.pendingNote = { who, ref };
   return w ? `This link is to ${w}'s note ${ref}. Open ${w}'s feedback file (Open file) and the page goes there.` : `This link is to your note ${ref}, which isn't on this page. Open your feedback file to see it.`;
 }
+let seenSet = null;
+const seen = () => (seenSet ||= new Set((tryLS(() => JSON.parse(localStorage.getItem(KEY + ':seen'))) || []).filter((x) => typeof x === 'string')));
+const saveSeen = () => tryLS(() => localStorage.setItem(KEY + ':seen', JSON.stringify([...seen()].slice(-4000))));
+// What there is to see on a note: a colleague's note itself, and replies from anyone but you.
+function noteItems(who, m) {
+  const k = noteKey(who, m), out = who ? [`m|${who}|${m.uid}`] : [];
+  for (const x of thread(who, m).replies) if (x.by) out.push(`r|${x.by}|${k}|${x.at}|${x.text.length}`);
+  return out;
+}
+const unseen = (who, m) => noteItems(who, m).filter((x) => !seen().has(x));
+const noteNew = (who, m) => !blinded() && unseen(who, m).length > 0;
+function newNotes() { // [{ who, m }] with something new, everywhere on the page
+  const out = S.marks.filter((m) => noteNew('', m)).map((m) => ({ who: '', m }));
+  for (const r of others) if (!isMe(r.name)) for (const m of r.marks) if (noteNew(r.name, m)) out.push({ who: r.name, m });
+  return out;
+}
+function markSeen(list) {
+  let n = 0;
+  for (const { who, m } of list) for (const x of noteItems(who, m)) if (!seen().has(x)) { seen().add(x); n++; }
+  if (n) saveSeen();
+  return n;
+}
+// Shown in Feedback for a moment: seen. It keeps its tag until the panel draws again, so nothing jumps while read.
+let seenTimer = 0;
+function seenSoon() {
+  clearTimeout(seenTimer);
+  if (S.panel !== 'feedback' || blinded()) return;
+  const cur = S.cur, list = newNotes().filter((x) => x.m.opt === cur && markShown(x.m, x.who));
+  if (list.length) seenTimer = setTimeout(() => { if (S.panel === 'feedback' && S.cur === cur) markSeen(list); }, 3000);
+}
+function newLine() {
+  const list = newNotes();
+  if (!list.length && !S.mf?.unread) return '';
+  const by = {}; for (const x of list) by[x.m.opt] = (by[x.m.opt] || 0) + 1;
+  const where = S.opts.filter((o) => by[o.id]).map((o) => `${o.label} (${by[o.id]})`).join(', ');
+  return `<p class="rk-hint rk-newline">${list.length ? `<span class="rk-new">New</span> ${list.length === 1 ? 'One note has' : `${list.length} notes have`} something you haven't seen: ${esc(where)}. ` : 'Nothing new left. '}${S.mf?.unread ? '' : `<button class="rk-link" data-act="unread">Show only new</button> `}<button class="rk-link" data-act="allread">Mark all read</button></p>`;
+}
 function assignSet(k, to) {
   const e = teamEntry(k);
   if (!e) return toast('That note is no longer on the page.');
@@ -5279,6 +5323,7 @@ function keyNote(k) { // { who, m } for a key of S.team, or null when the note i
 function teamEntry(k) {
   const t = keyNote(k);
   if (!t) return null;
+  markSeen([t]); // answering a note means you read it
   const e = (S.team[k] ||= {});
   if (t.who) { e.on = `${t.who}:${t.m.ref}`; if (t.m.docId) e.id = t.m.docId; } // a colleague's note: kept by name, even when their file is taken off
   return e;
@@ -5327,7 +5372,8 @@ function threadHtml(who, m) {
   const mine = S.team[k]?.replies || [];
   let h = t.replies.map((x) => {
     const i = x.by ? -1 : mine.findIndex((y) => y.text === x.text && (y.at || '') === x.at);
-    return `<p class="rk-treply"><i title="${esc(x.by || 'You')}">${esc(initial(x.by || reviewerName() || 'You'))}</i><span><b>${esc(x.by || 'You')}</b> ${withMentions(x.text)}</span>${i >= 0 ? `<button class="rk-x" data-replydel="${esc(k)}" data-i="${i}" aria-label="Delete your reply" title="Delete your reply">×</button>` : ''}</p>`;
+    const fresh = x.by && !seen().has(`r|${x.by}|${k}|${x.at}|${x.text.length}`);
+    return `<p class="rk-treply"><i title="${esc(x.by || 'You')}">${esc(initial(x.by || reviewerName() || 'You'))}</i><span><b>${esc(x.by || 'You')}</b>${fresh ? ' <span class="rk-new" title="New since you last looked">New</span>' : ''} ${withMentions(x.text)}</span>${i >= 0 ? `<button class="rk-x" data-replydel="${esc(k)}" data-i="${i}" aria-label="Delete your reply" title="Delete your reply">×</button>` : ''}</p>`;
   }).join('');
   if (t.resolved) h += `<p class="rk-tres">✓ Resolved by ${esc(t.resolved.by || 'you')}</p>`;
   if (S.assignOpen === k) {
@@ -6072,7 +6118,7 @@ function setPriority(id, k) {
   changed(); renderPanel(); redrawAll();
 }
 // Filters: who wrote it (you or a colleague), a label, a priority. They change what shows, never what is sent.
-const filtering = () => !!(S.mf && (S.mf.by || S.mf.tag || S.mf.pri || S.mf.res || S.mf.me));
+const filtering = () => !!(S.mf && (S.mf.by || S.mf.tag || S.mf.pri || S.mf.res || S.mf.me || S.mf.unread));
 function markShown(m, who = '') {
   const f = S.mf; if (!f) return true;
   if (f.by && f.by !== (who || '__you__')) return false;
@@ -6080,17 +6126,18 @@ function markShown(m, who = '') {
   if (f.pri && m.priority !== f.pri) return false;
   if (f.res && noteResolved(isMe(who) || who === '__you__' ? '' : who, m)) return false;
   if (f.me && !forMe(isMe(who) || who === '__you__' ? '' : who, m)) return false;
+  if (f.unread && !noteNew(isMe(who) || who === '__you__' ? '' : who, m)) return false;
   return true;
 }
 function markFilters(o) {
   const f0 = S.mf || {};
   const labs = pageLabels(), names = others.map((r) => r.name);
   const anyRes = S.marks.some((m) => noteResolved('', m)) || others.some((r) => r.marks.some((m) => noteResolved(r.name, m)));
-  const anyMe = forMeCount() > 0;
-  const any = labs.length || names.length || anyRes || anyMe || f0.me || S.marks.some((m) => m.priority) || others.some((r) => r.marks.some((m) => m.priority));
+  const anyMe = forMeCount() > 0, anyNew = f0.unread || newNotes().length > 0;
+  const any = labs.length || names.length || anyRes || anyMe || f0.me || anyNew || S.marks.some((m) => m.priority) || others.some((r) => r.marks.some((m) => m.priority));
   if (!any) return '';
   const f = S.mf || {}, sel = (k, opts, word) => `<select data-mfilter="${k}" aria-label="${word}" title="${word}">${opts.map(([v, t]) => `<option value="${esc(v)}"${(f[k] || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  return `<div class="rk-mfilter">${ico('filter')}${names.length ? sel('by', [['', 'Everyone'], ['__you__', 'You'], ...names.map((n) => [n, n])], 'Show the notes of') : ''}${labs.length ? sel('tag', [['', 'Any label'], ...labs.map((t) => [t, t])], 'Show notes with the label') : ''}${sel('pri', [['', 'Any priority'], ...Object.entries(PRIORITY).map(([k, [w]]) => [k, w])], 'Show notes with the priority')}${anyMe || f.me ? `<label class="rk-mres" title="Only notes given to you, or that name you with @"><input type="checkbox" data-mfme ${f.me ? 'checked' : ''}><span>For me</span></label>` : ''}${anyRes || f.res ? `<label class="rk-mres" title="Hide notes someone resolved, in the list and on the picture"><input type="checkbox" data-mfres ${f.res ? 'checked' : ''}><span>Hide resolved</span></label>` : ''}${filtering() ? `<button class="rk-link" data-act="mfilter-clear">Show all</button>` : ''}</div>`;
+  return `<div class="rk-mfilter">${ico('filter')}${names.length ? sel('by', [['', 'Everyone'], ['__you__', 'You'], ...names.map((n) => [n, n])], 'Show the notes of') : ''}${labs.length ? sel('tag', [['', 'Any label'], ...labs.map((t) => [t, t])], 'Show notes with the label') : ''}${sel('pri', [['', 'Any priority'], ...Object.entries(PRIORITY).map(([k, [w]]) => [k, w])], 'Show notes with the priority')}${anyNew ? `<label class="rk-mres" title="Only notes with something you haven't seen"><input type="checkbox" data-mfunread ${f.unread ? 'checked' : ''}><span>New</span></label>` : ''}${anyMe || f.me ? `<label class="rk-mres" title="Only notes given to you, or that name you with @"><input type="checkbox" data-mfme ${f.me ? 'checked' : ''}><span>For me</span></label>` : ''}${anyRes || f.res ? `<label class="rk-mres" title="Hide notes someone resolved, in the list and on the picture"><input type="checkbox" data-mfres ${f.res ? 'checked' : ''}><span>Hide resolved</span></label>` : ''}${filtering() ? `<button class="rk-link" data-act="mfilter-clear">Show all</button>` : ''}</div>`;
 }
 function overallRecordings() {
   let h = '';
@@ -6719,7 +6766,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
 .rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}

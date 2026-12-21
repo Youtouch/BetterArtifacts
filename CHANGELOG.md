@@ -111,6 +111,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- Review sessions: `node tools/session.mjs <pages...> --out today.html` (or `betterartifacts session`) puts several
+  review pages in one file, the kit and their pictures inside it once, so it opens like any page with no server. A
+  list on the left shows each page and whether you said something on it, Next page (Alt + →) goes on, each page
+  keeps what you did while you move between them, and **Send all** saves one session file with every page's
+  feedback and copies the combined digest. `review.mjs split` turns it back into one feedback file per page. The
+  gallery has a session of three pages. Review Format 1.3 adds the session document.
 - A passphrase on a page: `node tools/lock.mjs page.html` (or `betterartifacts lock`) encrypts the whole page
   (AES-256-CTR with an HMAC-SHA-256 tag, key from PBKDF2-SHA-256 at 310,000 rounds) into a file that holds only the
   ciphertext and a passphrase box. Typed in, it opens in the browser with nothing sent: from disk, in a Claude

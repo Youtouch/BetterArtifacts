@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { generatorTag } from './version.mjs';
 import { lockHtml } from './lock.mjs';
+import { sessionHtml, pageHtml } from './session.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2] || join(root, 'site');
@@ -91,6 +92,17 @@ if (cards.some((c) => c.d === LOCK_DEMO.from)) {
   TRY[LOCK_DEMO.d] = ['Locked with a passphrase', `The health bar page, encrypted with tools/lock.mjs. Type the passphrase "${LOCK_DEMO.pass}" to open it: it is decrypted in your browser and nothing is sent. With the file and not the passphrase, nothing of the page can be read.`];
   cards.unshift({ d: LOCK_DEMO.d, title: 'Health bar (locked)', about: '', files: [], preview: '', kb: Math.round(html.length / 1024) });
   console.log(`locked examples/${LOCK_DEMO.d}/index.html`);
+}
+
+// Three pages in one sitting, to try a review session.
+const SESSION_DEMO = { d: 'review-session', pages: ['health-bar', 'damage-numbers', 'hit-shake'], title: 'Thursday combat reviews' };
+if (SESSION_DEMO.pages.every((p) => existsSync(join(root, 'examples', p, 'review.json')))) {
+  const html = sessionHtml(SESSION_DEMO.pages.map((p) => ({ html: pageHtml(join(root, 'examples', p, 'review.json')) })), { title: SESSION_DEMO.title });
+  mkdirSync(join(out, 'examples', SESSION_DEMO.d), { recursive: true });
+  writeFileSync(join(out, 'examples', SESSION_DEMO.d, 'index.html'), html);
+  TRY[SESSION_DEMO.d] = ['Several pages in one sitting', 'Three review pages in one file: go through the health bar, the damage numbers and the screen shake with Next page, pick and note on each, then Send all saves one file with everything (and copies it to paste). Made with tools/session.mjs.'];
+  cards.unshift({ d: SESSION_DEMO.d, title: SESSION_DEMO.title, about: '', files: [], preview: '', kb: Math.round(html.length / 1024) });
+  console.log(`session examples/${SESSION_DEMO.d}/index.html`);
 }
 
 const card = (c) => {

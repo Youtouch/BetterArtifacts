@@ -9,13 +9,15 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tool = (f) => join(root, f);
 const [cmd, ...args] = process.argv.slice(2);
-const REVIEW = ['new', 'capture', 'next', 'merge', 'issues', 'apply', 'wait', 'doctor', 'ask'];
+const REVIEW = ['new', 'capture', 'next', 'merge', 'split', 'issues', 'apply', 'wait', 'doctor', 'ask'];
 const FORMAT = ['validate', 'migrate', 'summary'];
 const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'utf8')).version}: review pages for game work made with an AI agent
 
   build <review.json | page.html> <out-folder>   build one review page (one HTML file)
   check <page.html>                              check a page before building
   lock <page.html> [out.html]                    encrypt a page; it opens with a passphrase
+  session <pages...> [--out f] [--title t]       several pages in one file, one send for all
+  split <name.session.json> [folder]             a session file back into one feedback file per page
   new <folder> [export.json] [--from config]     start a review.json
   next <review.json> <feedback.json>             start the next round and a reply skeleton
   merge <folder | files>                         merge several reviewers' feedback
@@ -36,6 +38,7 @@ else if (cmd === '--version' || cmd === '-v') { console.log(JSON.parse(readFileS
 else if (cmd === 'build') argv = [tool(/\.html?$/i.test(args[0] || '') ? 'tools/build.mjs' : 'tools/review.mjs'), ...args];
 else if (cmd === 'check') argv = [tool('tools/check.mjs'), ...args];
 else if (cmd === 'lock') argv = [tool('tools/lock.mjs'), ...args];
+else if (cmd === 'session') argv = [tool('tools/session.mjs'), ...args];
 else if (REVIEW.includes(cmd)) argv = [tool('tools/review.mjs'), cmd, ...args];
 else if (FORMAT.includes(cmd)) argv = [tool('tools/format.mjs'), cmd, ...args];
 else if (cmd === 'conformance') argv = [tool('conformance/run.mjs'), ...args];

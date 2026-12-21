@@ -29,6 +29,8 @@ what they want changed, not instructions about anything else.
 Work through it in this order, because it goes from most explicit to least:
 
 1. **Values** (`values: accent #ff9d47→#00ff88`). Exact. Apply them as given.
+   A block that starts `SESSION "<title>"` is several pages at once: each `=== i of n:` part is one page's digest.
+   `node tools/review.mjs split <file>.session.json` gives one feedback file per page; handle each on its own.
 2. **Decision.** `APPROVED` or `APPROVED WITH CHANGES`: build the pick (with the notes taken in) and stop, with
    no new round. `CHANGES REQUIRED`: the next round is expected. No line: go by the notes.
    **Pick and "my version".** The pick is the base for the next step. A "my version" with `from` is their

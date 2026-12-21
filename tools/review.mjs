@@ -555,6 +555,13 @@ function approvalsOf(rs) {
   if (!vals.length) return {};
   return { approval: APPROVALS[Math.max(...vals.map((a) => APPROVALS.indexOf(a)))], approvals };
 }
+/** A session file (tools/session.mjs, Review Format 1.3): [{ name, doc }], one feedback document per page. */
+export function splitSession(s) {
+  s = s?.data?.pages ? s.data : s;
+  if (!s || !Array.isArray(s.pages)) throw new Error('not a session file: it has no "pages"');
+  const slug = (x) => String(x).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
+  return s.pages.filter((d) => d && d.review && d.options).map((d) => ({ name: `${d.review}-r${d.round || 1}${d.reviewer ? '-' + slug(d.reviewer) : ''}.feedback.json`, doc: d }));
+}
 // A feedback file as the db or the local server returns it, or wrapped by a tool.
 const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x.data : x?.value?.review ? x.value : x?.doc?.review ? x.doc : x);
 
@@ -813,6 +820,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   for (const c of next.changes) console.log('changed: ' + c);
   for (const t of todo) console.log('to do: ' + t);
   console.log(`Then: change the options, answer each note in ${relative(process.cwd(), replyFile)} ("done: …", "won't do: …", or a question; add "decision"), and build: the page shows them as a checklist and keeps a decision log.`);
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'split') {
+  // node tools/review.mjs split <session.json> [folder]: each page's feedback file, as if sent from that page
+  const [src, dir] = process.argv.slice(3);
+  if (!src) { console.error('usage: node tools/review.mjs split <name.session.json> [folder]'); process.exit(2); }
+  let list;
+  try { list = splitSession(readJson(src)); } catch (e) { console.error(`error: ${src}: ${e.message}`); process.exit(1); }
+  const dest = dir || dirname(resolve(src));
+  mkdirSync(dest, { recursive: true });
+  for (const { name, doc } of list) { writeFileSync(join(dest, name), JSON.stringify(doc, null, 1)); console.log(`wrote ${relative(process.cwd(), join(dest, name))}`); }
+  console.log(`Then: read each one as a feedback document (its digest is in it), or put each beside its review.json for node tools/review.mjs next.`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'merge') {
   // node tools/review.mjs merge <folder | feedback files...> [--out merged.json]
   const args = process.argv.slice(3), oi = args.indexOf('--out'), out = oi >= 0 ? args.splice(oi, 2)[1] : null;

@@ -34,6 +34,7 @@
     "./review": "./tools/review.mjs",
     "./check": "./tools/check.mjs",
     "./lock": "./tools/lock.mjs",
+    "./session": "./tools/session.mjs",
     "./kit": "./kit/review-kit.js",
     "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"

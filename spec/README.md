@@ -10,6 +10,7 @@ three JSON documents:
 | [`review.json`](review.md) | the agent | the question, the values that can change, what to show, and the options to compare | [review.schema.json](../schemas/review.schema.json) |
 | [feedback document](feedback.md) | the review page | the person's pick, stars, notes, marks on the picture, changed values, and what to write back into the game | [feedback.schema.json](../schemas/feedback.schema.json) |
 | [reply file](reply.md) | the agent | an answer to each note and mark, and the decision for the log | [reply.schema.json](../schemas/reply.schema.json) |
+| [session document](session.md) (since 1.3) | a session page | one person's feedback documents for several pages gone through in one sitting | [session.schema.json](../schemas/session.schema.json) |
 
 One review is a loop of rounds: the agent writes `review.json` (round 1), a page shows it, the person sends
 feedback, the agent writes a reply and the next round's `review.json`, and so on until the person is happy.
@@ -38,7 +39,7 @@ they are in bold. Everything else is explanation.
 
 1. A document is one JSON object ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)), UTF-8, in a file or in a database value.
 2. Writers **MUST** put a `format` field in the object: `betterartifacts.<document>/<major>.<minor>`, where
-   `<document>` is `review`, `feedback` or `reply`. For this version: `betterartifacts.review/1.0`,
+   `<document>` is `review`, `feedback`, `reply` or, since 1.3, `session`. For this version: `betterartifacts.review/1.0`,
    `betterartifacts.feedback/1.0`, `betterartifacts.reply/1.0`. Writers **SHOULD** put it first.
 3. A document with no `format` field was written before 1.0. Readers **MUST** read it as version 1.0 of the
    document its shape says (below). Version 1.0 is exactly what those files already contained.
@@ -99,6 +100,7 @@ Every example in `examples/` is also a valid 1.0 document, checked on every chan
 - [review.json](review.md)
 - [Feedback document](feedback.md)
 - [Reply file](reply.md)
+- [Session document](session.md)
 - [Changes](CHANGELOG.md)
 
 ## License

@@ -21,7 +21,7 @@ import sys
 
 FORMAT_VERSION = "1.0"  # what this reader writes
 READS = "1.3"  # the newest minor it knows: 1.1 options carry their own moments, 1.2 marks cover a stretch of time, 1.3 the reviewer's decision
-KINDS = ("review", "feedback", "reply")
+KINDS = ("review", "feedback", "reply", "session")
 SCHEMA_DIR = os.environ.get("BETTERARTIFACTS_SCHEMAS") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "schemas")
 _FORMAT_RE = re.compile(r"betterartifacts\.([a-z]+)/(\d+)\.(\d+)\Z")
 
@@ -303,6 +303,8 @@ def summary(raw):
         out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")
         out["apply"] = {"option": a["option"], "set": {x["token"]: x["value"] for x in a["set"]}} if a else None
+    elif r["kind"] == "session":
+        out["pages"] = ["%s r%s" % (p["review"], p["round"]) for p in doc["pages"]]
     else:
         out["replies"] = {k: reply_status(v) for k, v in (doc.get("replies") or {}).items()}
     return out

@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validate } from './schema.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const KINDS = ['review', 'feedback', 'reply'];
+export const KINDS = ['review', 'feedback', 'reply', 'session'];
 export const VERSION = '1.0';
 // The newest minor this reader knows: 1.1 added hints and choice names in token strings, 1.2 marks that cover a
 // stretch of time, 1.3 the reviewer's decision (spec/CHANGELOG.md).
@@ -121,6 +121,8 @@ export function summary(raw) {
     out.apply = doc.apply ? { option: doc.apply.option, set: Object.fromEntries(doc.apply.set.map((x) => [x.token, x.value])) } : null;
   } else if (r.kind === 'reply') {
     out.replies = Object.fromEntries(Object.entries(doc.replies || {}).map(([k, v]) => [k, replyStatusOf(v)]));
+  } else if (r.kind === 'session') {
+    out.pages = doc.pages.map((p) => `${p.review} r${p.round}`);
   }
   return out;
 }

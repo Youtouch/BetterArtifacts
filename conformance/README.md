@@ -32,6 +32,7 @@ The runner calls your reader once per case as `<command> <file>`. It prints one 
 | `priority`, `tags` | feedback | since 1.3: `{ ref: level }` and `{ ref: [label, ...] }` (sorted) for marks that have them, `{}` when none |
 | `setup` | feedback | since 1.3: `true` when the document says what the person reviewed on, else `false` |
 | `accepted` | feedback | since 1.2: `{ option: [token, ...] }`, sorted, for every option with an `accepted` list, `{}` when none |
+| `pages` | session | since 1.3: `"<review> r<round>"` for each page, in order |
 | `replies` | reply | `{ ref: status }`, status one of `done`, `wontdo`, `question`, `answered` |
 
 The runner compares only the fields each case lists. A reader that passes every case can say it reads Review

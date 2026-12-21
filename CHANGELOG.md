@@ -14,6 +14,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   oldest first, with no server keeping it. The digest says `ON Sam:b#1 "name still too small": replied "…"`;
   `review.mjs merge` puts each reply on the mark it answers (`thread`, `↳ Lee: "…"` in the digest), and issues carry
   them. team-review has a thread. Review Format 1.3 (`team`).
+- Assign a note and @mention: Assign under a note says who should take it, from the people on the page, the
+  names in review.json `reviewers`, or one you type; `@Name` in a note or reply is a mention (BetaHub and ftrack
+  assign; Frame.io, SyncSketch, Figma, Ziflow, Kitsu and Loom mention). Nobody is notified, which would need a
+  server: once the files are open the page says how many open notes are for you, and For me shows only those. The
+  digest says `assigned it to Mia`, merge puts `assigned` on the mark (`→ for Mia (assigned by Ana)`), and issues
+  carry the assignee (a CSV column, `→ Mia` in Markdown). In team-review Ana gives her note to Mia.
 - React to a note: 👍 agree and 👎 disagree under every note, and ❤️, 👀 (looking into it) and ❓ (unclear) one tap
   away, as in Frame.io ("the quickest way to agree or disagree"), Ziflow, Kitsu, Loom, Linear, Unity Studio and Figma.
   Each shows its count and who. The digest says `reacted 👍 (agree)`, merge lists who reacted on each mark

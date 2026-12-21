@@ -308,6 +308,8 @@ def summary(raw):
                 team.setdefault(e["on"], {})["replies"] = team.get(e["on"], {}).get("replies", 0) + len(e["replies"])
             if isinstance(e.get("resolved"), dict) and isinstance(e["resolved"].get("done"), bool):
                 team.setdefault(e["on"], {})["resolved"] = e["resolved"]["done"]
+            if isinstance(e.get("assigned"), dict) and isinstance(e["assigned"].get("to"), str):
+                team.setdefault(e["on"], {})["assigned"] = e["assigned"]["to"]
             if isinstance(e.get("reactions"), list) and e["reactions"]:
                 team.setdefault(e["on"], {})["reactions"] = {y: 1 for y in sorted(set(e["reactions"]))}
         for oid, f in doc["options"].items():
@@ -316,6 +318,8 @@ def summary(raw):
                     team.setdefault("%s#%s" % (oid, m["n"]), {})["replies"] = len(m["thread"])
                 if m.get("resolved"):
                     team.setdefault("%s#%s" % (oid, m["n"]), {})["resolved"] = True
+                if isinstance(m.get("assigned"), dict) and isinstance(m["assigned"].get("to"), str):
+                    team.setdefault("%s#%s" % (oid, m["n"]), {})["assigned"] = m["assigned"]["to"]
                 if isinstance(m.get("reactions"), dict) and m["reactions"]:
                     team.setdefault("%s#%s" % (oid, m["n"]), {})["reactions"] = {y: len(m["reactions"][y]) for y in sorted(m["reactions"])}
         out["team"] = team

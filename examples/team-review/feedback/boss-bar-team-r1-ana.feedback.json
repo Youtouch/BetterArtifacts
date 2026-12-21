@@ -76,7 +76,7 @@
    "id": "m1",
    "replies": [
     {
-     "text": "Same on b: the phase line needs its own row",
+     "text": "Same on b: the phase line needs its own row, @Mia",
      "at": "2026-12-13T16:01:00Z"
     }
    ]
@@ -101,6 +101,14 @@
    "reactions": [
     "👎"
    ]
+  },
+  {
+   "on": "b#1",
+   "id": "m1",
+   "assigned": {
+    "to": "Mia",
+    "at": "2026-12-13T16:03:00Z"
+   }
   }
  ]
 }

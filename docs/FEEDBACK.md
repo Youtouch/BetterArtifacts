@@ -78,6 +78,10 @@ How to read it:
 - `reacted 👍 (agree)` on an `ON` line, or `👍 Lee, Ana (agree) | 👎 Kim (disagree)` under a merged mark: who on the
   team agrees or disagrees with that note. Weigh a note several people agree with higher; a disagreement is a
   question for the developer.
+- `assigned it to Mia` on an `ON` line, or `→ for Mia (assigned by Ana)` under a merged mark: who the team says
+  should take that note. Mention it when you report back, and pass it to a tracker as the assignee
+  (`review.mjs issues` writes it in its own CSV column and after `→` in Markdown). `@Mia` in a note or reply names
+  her too.
 - `resolved it` on an `ON` line, `[resolved by Ana: settled, nothing to do]` after a mark, or `✓ resolved by Ana`
   under a merged mark: someone on the team settled that note (done, a duplicate, or no longer needed). Don't act on
   it; `review.mjs issues` leaves it out unless `--all`.
@@ -221,6 +225,10 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
   together from the files each page has.
 - **React to a note:** 👍 and 👎 under every note say you agree or disagree in one tap; + adds ❤️, 👀 (looking into
   it) and ❓ (unclear). Each shows how many and, on hover, who.
+- **Assign a note, mention someone:** Assign under a note says who should take it (the people on the page, the
+  names `review.json` lists in `reviewers`, or one you type); `@Name` in a note or reply mentions them. Nobody is
+  notified, since that needs something that sends: once their files are open, the page tells each person how many
+  open notes are for them, and **For me** in the filter row shows only those.
 - **Resolve a note:** Resolve under a note settles it for everyone who opens your file; Reopen undoes it, and the
   newest of the two from anyone counts. Resolved notes fade on the picture, and **Hide resolved** in the filter row
   takes them out of the list and the picture.

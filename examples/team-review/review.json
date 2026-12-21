@@ -3,6 +3,7 @@
  "review": "boss-bar-team",
  "round": 1,
  "labels": ["ui text", "polish", "for audio"],
+ "reviewers": ["Sam", "Lee", "Ana", "Mia"],
  "watermark": "Boss bar, not for sharing",
  "title": "Boss health bar (team review)",
  "question": "How should the boss health bar look?",

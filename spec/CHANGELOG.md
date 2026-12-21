@@ -24,9 +24,10 @@
 - A fourth document, the session document (`betterartifacts.session/1.3`): one person's feedback documents for
   several pages gone through in one sitting, and one digest for all of them.
 - Talking about notes: `team` lists what the person said about notes on the page, their own or a colleague's
-  (`on: "Sam:b#2"`): `replies`, `reactions` (👍 agree, 👎 disagree, ❤️, 👀, ❓) and `resolved` (`{ done, at }`, the
+  (`on: "Sam:b#2"`): `replies`, `assigned` (who should take it), `reactions` (👍 agree, 👎 disagree, ❤️, 👀, ❓) and `resolved` (`{ done, at }`, the
   newest from anyone counts). A merged document puts each reply on the mark it answers, in `thread`, who reacted
-  in `reactions`, and marks a resolved one `resolved: { by, at }`.
+  in `reactions`, who it is for in `assigned`, and marks a resolved one `resolved: { by, at }`.
+- `review.json` `reviewers`: the people on the team, offered when a note is assigned.
 - The kit writes `betterartifacts.feedback/1.3`; `node tools/review.mjs merge` does too.
 
 ## 1.2 (2026-12-19)

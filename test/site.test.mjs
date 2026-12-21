@@ -21,6 +21,7 @@ const EXPECT = {
   'music-loop': { shown: ['sound', 'play'], hidden: ['move', 'backdrop', 'checks', 'wipe', 'overlay', 'onion', 'history'] },
   'cutscene-timing': { shown: ['play', 'checks'], hidden: ['sound', 'move', 'backdrop', 'onion'] },
   'chest-model': { shown: ['play', 'onion'], hidden: ['sound', 'move', 'backdrop'] },
+  'hero-walk': { shown: ['play', 'onion', 'checks'], hidden: ['sound', 'move', 'backdrop'] },
   'weapon-balance': { shown: ['move'], hidden: ['sound', 'play', 'onion', 'history'] },
   'web-checkout': { shown: ['checks'], hidden: ['move', 'backdrop', 'onion', 'play'] },
   'unity-hud': { shown: ['move', 'backdrop'], hidden: ['history', 'onion', 'play'] },

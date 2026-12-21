@@ -118,7 +118,7 @@ const BLOCK_TOKENS = {
     volume: '0..1/0.05 =0.5 ?Loudness of this sound', at: 's -1..10/0.01 =-1 :Plays at ?Seconds into the loop. -1 plays it only on click',
   },
   model: {
-    mesh: 'text :Model ?Which mesh to show', color: 'color =#b98a52 :Color 1 ?Color of the first material', 'color-2': 'color =#6d7480 :Color 2 ?Color of the second material', 'color-3': 'color =#e2b23c :Color 3 ?Color of the third material',
+    mesh: 'text :Model ?Which mesh to show', clip: 'text :Animation ?Which of the model\'s animations plays', 'clip-speed': '0.1..3/0.05 =1 :Animation speed ?1 plays it as it was made, 2 twice as fast', color: 'color =#b98a52 :Color 1 ?Color of the first material', 'color-2': 'color =#6d7480 :Color 2 ?Color of the second material', 'color-3': 'color =#e2b23c :Color 3 ?Color of the third material',
     light: 'deg -180..180 =35 :Light direction ?Where the main light comes from, around the model', height: 'deg -30..90 =40 :Light height ?How high the main light sits', ambient: '0..1/0.05 =0.35 :Fill light ?Light on the shadow side',
     shine: '0..1/0.05 =0.25 ?Strength of the highlights', spin: 'deg/s 0..180 =30 :Turn speed ?How fast the model turns', tilt: 'deg -45..70 =18 :Camera tilt ?How far the camera looks down', zoom: '0.4..2/0.05 =1 ?How close the camera is',
     flat: 'bool =true :Flat shading ?Shade each face in one tone, showing the polygons', wire: 'bool =false :Wireframe ?Draw the edges of every triangle', bg: 'color =#22262e :Background ?Color behind the model',
@@ -627,6 +627,7 @@ function modelsShared() {
   let r = 1e-6;
   for (const s of Object.values(src)) {
     if (typeof s !== 'string') continue;
+    if (isGlb(s)) { const g = glbOf(s); r = Math.max(r, g.r || 0); for (const m of g.mats) if (!mats.includes(m.name)) mats.push(m.name); continue; }
     const m = objParse(s);
     r = Math.max(r, m.r);
     for (const f of m.tris) if (f[3] && !mats.includes(f[3])) mats.push(f[3]);
@@ -658,6 +659,197 @@ function objMesh(src, shared = { mats: [], r: 0 }) {
   for (const [x, y] of edges.values()) for (const i of [x, y]) for (let q = 0; q < 3; q++) lines[e++] = (v[i][q] - c[q]) / r;
   return { pos, flatN, smoothN, mat, lines, tris: n, verts: v.length, mats: mats.map((m) => [m, slot(m)]) };
 }
+/* glTF models (a .glb, packed by tools/gltf.mjs into config data.models as a data: URL): nodes, skins, morph targets,
+   base color pictures, vertex colors and animation clips. Posed here in plain JavaScript, so the picture, the wireframe,
+   the preview without WebGL and the spot under a mark all use the same shape. */
+const isGlb = (s) => typeof s === 'string' && s.startsWith('data:model/gltf-binary;base64,');
+const glbs = new Map();
+function glbOf(src) {
+  if (!glbs.has(src)) { let g; try { g = glbParse(src); } catch (e) { g = { error: e.message, clips: [], mats: [], prims: [] }; } glbs.set(src, g); }
+  return glbs.get(src);
+}
+const M4 = {
+  mul(a, b) { const o = new Float64Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
+  trs([x, y, z], [i, j, k, w], [a, b, c]) {
+    return Float64Array.of((1 - 2 * (j * j + k * k)) * a, 2 * (i * j + k * w) * a, 2 * (i * k - j * w) * a, 0, 2 * (i * j - k * w) * b, (1 - 2 * (i * i + k * k)) * b, 2 * (j * k + i * w) * b, 0,
+      2 * (i * k + j * w) * c, 2 * (j * k - i * w) * c, (1 - 2 * (i * i + j * j)) * c, 0, x, y, z, 1);
+  },
+  id: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
+};
+const srgb = (x) => Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * clamp(x, 0, 1) ** (1 / 2.4) - 0.055)); // glTF factors are linear
+function glbParse(src) {
+  const s = atob(src.slice(src.indexOf(',') + 1)), u8 = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+  const dv = new DataView(u8.buffer);
+  if (u8.length < 20 || dv.getUint32(0, true) !== 0x46546c67) throw new Error('not a .glb file');
+  let j = null, at = 0;
+  for (let o = 12; o + 8 <= u8.length;) {
+    const len = dv.getUint32(o, true), type = dv.getUint32(o + 4, true);
+    if (type === 0x4e4f534a) { let t = ''; for (let i = 0; i < len; i++) t += String.fromCharCode(u8[o + 8 + i]); j = JSON.parse(decodeURIComponent(escape(t))); }
+    else if (type === 0x004e4942 && !at) at = o + 8;
+    o += 8 + len;
+  }
+  const bad = (j?.extensionsRequired || []).find((x) => /draco|meshopt/i.test(x));
+  if (!j || !at || bad) throw new Error(bad ? `it needs ${bad}: build the page with review.mjs, or export it uncompressed` : 'it has no data');
+  const CT = { 5120: ['getInt8', 1, 127], 5121: ['getUint8', 1, 255], 5122: ['getInt16', 2, 32767], 5123: ['getUint16', 2, 65535], 5125: ['getUint32', 4, 1], 5126: ['getFloat32', 4, 1] };
+  const NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+  const read = (i, unit) => {
+    if (i == null) return null;
+    const a = j.accessors[i], n = NC[a.type], [get, size, max] = CT[a.componentType], v = j.bufferViews[a.bufferView] || {}, o = at + (v.byteOffset || 0) + (a.byteOffset || 0), step = v.byteStride || n * size;
+    const out = new Float32Array(a.count * n), k = a.normalized || (unit && size < 4) ? 1 / max : 1;
+    for (let r = 0; r < a.count; r++) for (let c = 0; c < n; c++) out[r * n + c] = dv[get](o + r * step + c * size, true) * k;
+    out.n = n;
+    return out;
+  };
+  const pics = (j.images || []).map((im) => {
+    if (im.uri) return /^data:image\//.test(im.uri) ? im.uri : null;
+    const v = j.bufferViews[im.bufferView], o = at + (v.byteOffset || 0);
+    let t = '';
+    for (let i = 0; i < v.byteLength; i += 8192) t += String.fromCharCode.apply(null, u8.subarray(o + i, o + Math.min(v.byteLength, i + 8192)));
+    return `data:${im.mimeType || 'image/png'};base64,${btoa(t)}`;
+  });
+  const mats = (j.materials || []).map((m, i) => {
+    const p = m.pbrMetallicRoughness || {}, f = p.baseColorFactor || [1, 1, 1, 1], tx = p.baseColorTexture, T = tx && j.textures?.[tx.index], x = tx?.extensions?.KHR_texture_transform, sm = j.samplers?.[T?.sampler] || {};
+    return { name: m.name || `material ${i + 1}`, color: '#' + f.slice(0, 3).map((c) => srgb(c).toString(16).padStart(2, '0')).join(''), alpha: m.alphaMode === 'BLEND' ? f[3] ?? 1 : 1, blend: m.alphaMode === 'BLEND', cut: m.alphaMode === 'MASK' ? m.alphaCutoff ?? 0.5 : 0,
+      pic: T && pics[T.source] ? pics[T.source] : null, set: x?.texCoord ?? tx?.texCoord ?? 0, tf: x || null, near: sm.magFilter === 9728, clampS: sm.wrapS === 33071, clampT: sm.wrapT === 33071 };
+  });
+  const plain = { name: '', color: '#cccccc', alpha: 1, blend: false, cut: 0, pic: null, set: 0, tf: null };
+  const nodes = (j.nodes || []).map((n, i) => ({ name: n.name || `node ${i + 1}`, kids: n.children || [], m: n.matrix || null, T: n.translation || [0, 0, 0], R: n.rotation || [0, 0, 0, 1], S: n.scale || [1, 1, 1], mesh: n.mesh, skin: n.skin, w: n.weights || j.meshes?.[n.mesh]?.weights || null }));
+  const held = new Set(nodes.flatMap((n) => n.kids)), roots = j.scenes?.[j.scene ?? 0]?.nodes || nodes.map((n, i) => i).filter((i) => !held.has(i));
+  const prims = [];
+  nodes.forEach((n, ni) => (j.meshes?.[n.mesh]?.primitives || []).forEach((p) => {
+    if ((p.mode ?? 4) !== 4) return;
+    const A = p.attributes, mat = mats[p.material] || plain, pos = read(A.POSITION), idx = p.indices != null ? read(p.indices) : Float32Array.from({ length: pos.length / 3 }, (_, i) => i);
+    let uv = read(A[`TEXCOORD_${mat.set}`], true);
+    if (uv && mat.tf) {
+      const { offset: [ox, oy] = [0, 0], scale: [sx, sy] = [1, 1], rotation: r = 0 } = mat.tf, c = Math.cos(r), q = Math.sin(r);
+      for (let i = 0; i < uv.length; i += 2) { const u = uv[i] * sx, v = uv[i + 1] * sy; uv[i] = c * u + q * v + ox; uv[i + 1] = c * v - q * u + oy; }
+    }
+    prims.push({ node: ni, name: n.name, mat, pos, nrm: read(A.NORMAL), uv, col: read(A.COLOR_0, true), jn: read(A.JOINTS_0), wt: read(A.WEIGHTS_0, true), idx, tg: (p.targets || []).map((t) => ({ p: read(t.POSITION), n: read(t.NORMAL) })) });
+  }));
+  if (!prims.length) throw new Error('it has no triangles');
+  const clips = (j.animations || []).map((a, i) => {
+    const ch = a.channels.filter((c) => c.target?.node != null).map((c) => { const q = a.samplers[c.sampler]; return { node: c.target.node, path: c.target.path, t: read(q.input), v: read(q.output), how: q.interpolation || 'LINEAR' }; });
+    return { name: a.name || `clip ${i + 1}`, ch, len: Math.max(0, ...ch.map((c) => c.t[c.t.length - 1] || 0)) };
+  });
+  const g = { nodes, roots, prims, mats: mats.filter((m) => prims.some((p) => p.mat === m)), clips, skins: (j.skins || []).map((k) => ({ joints: k.joints, inv: read(k.inverseBindMatrices) })) };
+  // centre and size, standing still
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], rest = glbPose(g, null, 0);
+  for (const { P } of rest) for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
+  g.c = lo.map((x, k) => (x + hi[k]) / 2);
+  g.r = 1e-6;
+  for (const { P } of rest) for (let i = 0; i < P.length; i += 3) g.r = Math.max(g.r, Math.hypot(P[i] - g.c[0], P[i + 1] - g.c[1], P[i + 2] - g.c[2]));
+  g.verts = prims.reduce((a, p) => a + p.pos.length / 3, 0);
+  return g;
+}
+// a channel's value at time t
+function glbAt(c, t, n) {
+  const T = c.t, last = T.length - 1, cubic = c.how === 'CUBICSPLINE', get = (i, part = 1) => { const o = (cubic ? i * 3 + part : i) * n; return Array.prototype.slice.call(c.v, o, o + n); };
+  if (t <= T[0] || last < 1) return get(0);
+  if (t >= T[last]) return get(last);
+  let i = 0, h = last;
+  while (h - i > 1) { const m = (i + h) >> 1; if (T[m] <= t) i = m; else h = m; }
+  const dt = T[i + 1] - T[i] || 1, f = (t - T[i]) / dt, a = get(i), b = get(i + 1);
+  if (c.how === 'STEP') return a;
+  if (cubic) {
+    const f2 = f * f, f3 = f2 * f, m0 = get(i, 2), m1 = get(i + 1, 0);
+    return a.map((x, k) => (2 * f3 - 3 * f2 + 1) * x + dt * (f3 - 2 * f2 + f) * m0[k] + (3 * f2 - 2 * f3) * b[k] + dt * (f3 - f2) * m1[k]);
+  }
+  if (c.path !== 'rotation') return a.map((x, k) => x + (b[k] - x) * f);
+  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+  const sg = d < 0 ? -1 : 1;
+  d *= sg;
+  const th = Math.acos(Math.min(1, d)), sn = Math.sin(th), wa = sn < 1e-4 ? 1 - f : Math.sin((1 - f) * th) / sn, wb = (sn < 1e-4 ? f : Math.sin(f * th) / sn) * sg;
+  return a.map((x, k) => x * wa + b[k] * wb);
+}
+// every part's points and normals with a clip at time t (no clip: standing still)
+function glbPose(g, clip, t) {
+  const now = new Map();
+  for (const c of clip?.ch || []) {
+    const n = g.nodes[c.node], o = now.get(c.node) || now.set(c.node, {}).get(c.node);
+    if (c.path === 'weights') o.w = glbAt(c, t, n.w?.length || c.v.length / c.t.length / (c.how === 'CUBICSPLINE' ? 3 : 1));
+    else o[{ translation: 'T', rotation: 'R', scale: 'S' }[c.path]] = glbAt(c, t, c.path === 'rotation' ? 4 : 3);
+  }
+  const world = [];
+  const walk = (i, up, deep) => {
+    const n = g.nodes[i], o = now.get(i);
+    if (!n || world[i] || deep > 200) return;
+    let R = o?.R || n.R;
+    const l = Math.hypot(...R) || 1;
+    R = R.map((x) => x / l);
+    world[i] = M4.mul(up, n.m && !o ? n.m : M4.trs(o?.T || n.T, R, o?.S || n.S));
+    for (const k of n.kids) walk(k, world[i], deep + 1);
+  };
+  for (const r of g.roots) walk(r, M4.id, 0);
+  return g.prims.map((p) => {
+    let pos = p.pos, nrm = p.nrm;
+    const w = now.get(p.node)?.w || g.nodes[p.node].w;
+    if (p.tg.length && w?.some((x) => x)) {
+      pos = Float32Array.from(pos); nrm = nrm && Float32Array.from(nrm);
+      p.tg.forEach((q, k) => { if (!w[k]) return; if (q.p) for (let i = 0; i < pos.length; i++) pos[i] += q.p[i] * w[k]; if (q.n && nrm) for (let i = 0; i < nrm.length; i++) nrm[i] += q.n[i] * w[k]; });
+    }
+    const P = new Float32Array(pos.length), N = nrm && new Float32Array(pos.length), skin = p.jn && p.wt && g.skins[g.nodes[p.node].skin];
+    const jm = skin && skin.joints.map((k, i) => M4.mul(world[k] || M4.id, skin.inv ? skin.inv.subarray(i * 16, i * 16 + 16) : M4.id)), M = new Float64Array(16), one = world[p.node] || M4.id;
+    for (let i = 0, v = 0; i < pos.length; i += 3, v += 4) {
+      let m = one;
+      if (jm) { M.fill(0); for (let k = 0; k < 4; k++) { const q = p.wt[v + k], J = q && jm[p.jn[v + k]]; if (J) for (let e = 0; e < 16; e++) M[e] += J[e] * q; } m = M; }
+      const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+      P[i] = m[0] * x + m[4] * y + m[8] * z + m[12]; P[i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; P[i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+      if (N) {
+        // normals turn with the part; a part stretched more one way than another needs the cofactors
+        const a = nrm[i], b = nrm[i + 1], c = nrm[i + 2];
+        const nx = (m[5] * m[10] - m[6] * m[9]) * a + (m[6] * m[8] - m[4] * m[10]) * b + (m[4] * m[9] - m[5] * m[8]) * c, ny = (m[2] * m[9] - m[1] * m[10]) * a + (m[0] * m[10] - m[2] * m[8]) * b + (m[1] * m[8] - m[0] * m[9]) * c, nz = (m[1] * m[6] - m[2] * m[5]) * a + (m[2] * m[4] - m[0] * m[6]) * b + (m[0] * m[5] - m[1] * m[4]) * c;
+        const l = Math.hypot(nx, ny, nz) || 1;
+        N[i] = nx / l; N[i + 1] = ny / l; N[i + 2] = nz / l;
+      }
+    }
+    return { P, N };
+  });
+}
+// The same shape of mesh as objMesh gives, for a glTF model: pose(clip name, seconds) moves it.
+function glbMesh(src, shared = { mats: [], r: 0 }) {
+  const g = glbOf(src);
+  if (g.error) return { error: g.error };
+  const n = g.prims.reduce((a, p) => a + Math.floor(p.idx.length / 3), 0), r = shared.r || g.r, slot = (m) => { const i = shared.mats.indexOf(m.name); return i >= 0 && i < 3 ? i : 3; };
+  const m = { pos: new Float32Array(n * 9), flatN: new Float32Array(n * 9), smoothN: new Float32Array(n * 9), mat: new Float32Array(n * 3), uv: new Float32Array(n * 6), vc: new Float32Array(n * 12).fill(1), tris: n, verts: g.verts,
+    mats: g.mats.map((x) => [x.name, slot(x)]).filter(([, i]) => i < 3), clips: g.clips, batches: [], tri: new Uint16Array(n), prims: g.prims, scale: r, centre: g.c };
+  const pairs = [], seen = new Set();
+  let f = 0;
+  const order = g.prims.map((p, i) => [p, i]).sort((a, b) => a[0].mat.blend - b[0].mat.blend); // see-through parts last
+  for (const [p, pi] of order) {
+    const from = f, k = Math.floor(p.idx.length / 3), sl = slot(p.mat);
+    for (let q = 0; q < k; q++, f++) {
+      m.tri[f] = pi;
+      for (let c = 0; c < 3; c++) {
+        const v = p.idx[q * 3 + c], o = f * 3 + c;
+        m.mat[o] = sl;
+        if (p.uv) { m.uv[o * 2] = p.uv[v * 2]; m.uv[o * 2 + 1] = p.uv[v * 2 + 1]; }
+        if (p.col) for (let e = 0; e < p.col.n; e++) m.vc[o * 4 + e] = p.col[v * p.col.n + e];
+        const w = p.idx[q * 3 + ((c + 1) % 3)], key = `${pi},${Math.min(v, w)},${Math.max(v, w)}`;
+        if (!seen.has(key)) { seen.add(key); pairs.push(o, f * 3 + ((c + 1) % 3)); }
+      }
+    }
+    m.batches.push({ first: from * 3, count: k * 3, mat: p.mat, slot: sl, uv: !!p.uv });
+  }
+  m.lines = new Float32Array(pairs.length * 3);
+  m.pose = (name, t) => {
+    const clip = g.clips.find((c) => c.name === name), ps = glbPose(g, clip, clip?.len ? ((t % clip.len) + clip.len) % clip.len : 0), [cx, cy, cz] = g.c, { pos, flatN, smoothN } = m;
+    let o = 0;
+    for (const [p, pi] of order) {
+      const { P, N } = ps[pi];
+      for (let q = 0; q + 2 < p.idx.length; q += 3, o += 9) {
+        for (let c = 0; c < 3; c++) { const v = p.idx[q + c] * 3, e = o + c * 3; pos[e] = (P[v] - cx) / r; pos[e + 1] = (P[v + 1] - cy) / r; pos[e + 2] = (P[v + 2] - cz) / r; if (N) { smoothN[e] = N[v]; smoothN[e + 1] = N[v + 1]; smoothN[e + 2] = N[v + 2]; } }
+        const ux = pos[o + 3] - pos[o], uy = pos[o + 4] - pos[o + 1], uz = pos[o + 5] - pos[o + 2], wx = pos[o + 6] - pos[o], wy = pos[o + 7] - pos[o + 1], wz = pos[o + 8] - pos[o + 2];
+        const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = Math.hypot(nx, ny, nz) || 1;
+        for (let c = 0; c < 9; c += 3) { flatN[o + c] = nx / l; flatN[o + c + 1] = ny / l; flatN[o + c + 2] = nz / l; if (!N) { smoothN[o + c] = nx / l; smoothN[o + c + 1] = ny / l; smoothN[o + c + 2] = nz / l; } }
+      }
+    }
+    for (let i = 0; i < pairs.length; i++) for (let c = 0; c < 3; c++) m.lines[i * 3 + c] = pos[pairs[i] * 3 + c];
+  };
+  m.pose('', 0);
+  return m;
+}
+const meshOf = (src) => (typeof src !== 'string' ? null : isGlb(src) ? glbMesh(src, modelsShared()) : objMesh(src, modelsShared()));
 // the language every dialogue box shows, once the reviewer picks one with a box's language buttons
 let dlgLang = '';
 const dlgLive = new Set();
@@ -1351,20 +1543,22 @@ const BLOCKS = {
   // Music: a four-bar loop written from the tokens (key, scale, chords, tempo, layers), played in step with the shared
   // clock on the option in focus, and drawn as a step grid of the bar that is playing.
   // Model: a 3D model built into the page (OBJ text in config data.models), on a turntable in step with the shared
-  // clock. Drag to turn it (every option turns together), wheel to zoom. WebGL, with a flat-shaded 2D fallback.
+  // clock, or a glTF model with its pictures, playing one of its animations. Drag to turn it (every option turns
+  // together), wheel to zoom. WebGL, with a flat-shaded 2D fallback.
   model(el, tokens, ctx) {
     let t = tokens, raf = 0, mesh = null, baseMesh = null, gl = null, prog = null, bufs = null, wireBuf = null, g2 = null, soft = null;
     el.innerHTML = '<div class="rk-model"><canvas></canvas><div class="rk-model-info"></div></div>';
     const cv = $('canvas', el), out = $('.rk-model-info', el);
     const tok = (k) => blockTok(el, t)(k);
-    const loadMesh = (name) => { const src = cfg.data?.models?.[name]; return typeof src === 'string' ? objMesh(src, modelsShared()) : null; };
+    const loadMesh = (name) => meshOf(cfg.data?.models?.[name]);
+    let clip = null, posed = -1, loaded = '', baseLoaded = '', texs = new Map(); // the animation, the time the shape stands at, and the pictures on the card
     try { gl = cv.getContext('webgl', { preserveDrawingBuffer: true, antialias: true }) || null; } catch { gl = null; }
     if (gl) {
       try {
         const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader'); return s; };
         prog = gl.createProgram();
-        gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 n;attribute float m;uniform mat4 mvp;uniform mat3 rot;varying vec3 vn;varying float vm;void main(){vn=rot*n;vm=m;gl_Position=mvp*vec4(p,1.0);}'));
-        gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 vn;varying float vm;uniform vec3 c0;uniform vec3 c1;uniform vec3 c2;uniform vec3 L;uniform float amb;uniform float shine;uniform float wire;void main(){vec3 c=vm<0.5?c0:vm<1.5?c1:c2;if(wire>0.5){gl_FragColor=vec4(0.05,0.05,0.07,1.0);return;}vec3 N=normalize(vn);float d=max(dot(N,L),0.0);vec3 H=normalize(L+vec3(0.0,0.0,1.0));float s=pow(max(dot(N,H),0.0),8.0+shine*80.0)*shine;gl_FragColor=vec4(c*(amb+(1.0-amb)*d)+vec3(s),1.0);}'));
+        gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 n;attribute float m;attribute vec2 uv;attribute vec4 vc;uniform mat4 mvp;uniform mat3 rot;varying vec3 vn;varying float vm;varying vec2 vu;varying vec4 vk;void main(){vn=rot*n;vm=m;vu=uv;vk=vc;gl_Position=mvp*vec4(p,1.0);}'));
+        gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 vn;varying float vm;uniform vec3 c0;uniform vec3 c1;uniform vec3 c2;uniform vec3 L;uniform float amb;uniform float shine;uniform float wire;varying highp vec2 vu;varying vec4 vk;uniform sampler2D tx;uniform float pic;uniform float cut;uniform float alpha;uniform float two;uniform float look;void main(){vec3 c=vm<0.5?c0:vm<1.5?c1:c2;if(wire>0.5){gl_FragColor=vec4(0.05,0.05,0.07,1.0);return;}float a=alpha*vk.a;c*=vk.rgb;if(pic>0.5){vec4 t=texture2D(tx,vu);c*=t.rgb;a*=t.a;}if(cut>0.0&&a<cut)discard;if(cut>=0.0)a=1.0;if(look>1.5){vec2 g=floor(vu*8.0);float k=mod(g.x+g.y,2.0);c=mix(vec3(0.20,0.46,0.74),vec3(0.94,0.74,0.32),k);a=1.0;}else if(look>0.5){c=vec3(0.74);a=1.0;}vec3 N=normalize(vn);if(two>0.5&&N.z<0.0)N=-N;float d=max(dot(N,L),0.0);vec3 H=normalize(L+vec3(0.0,0.0,1.0));float s=pow(max(dot(N,H),0.0),8.0+shine*80.0)*shine;gl_FragColor=vec4(c*(amb+(1.0-amb)*d)+vec3(s),a);}'));
         gl.linkProgram(prog);
         if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link');
       } catch { gl = null; }
@@ -1375,22 +1569,71 @@ const BLOCKS = {
       const flat = tok('flat') !== false && tok('flat') !== 'false';
       const mk = (arr) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; };
       if (bufs) for (const b of Object.values(bufs)) gl.deleteBuffer(b);
-      bufs = { p: mk(mesh.pos), n: mk(flat ? mesh.flatN : mesh.smoothN), m: mk(mesh.mat) };
+      bufs = { p: mk(mesh.pos), n: mk(flat ? mesh.flatN : mesh.smoothN), m: mk(mesh.mat), ...(mesh.uv ? { uv: mk(mesh.uv), vc: mk(mesh.vc) } : {}) };
       if (wireBuf) gl.deleteBuffer(wireBuf);
       wireBuf = mk(mesh.lines);
+      for (const b of mesh.batches || []) if (b.mat.pic && !texs.has(b.mat)) picture(b.mat);
     };
+    // a material's picture, on the graphics card once it has loaded (a repeating one needs sides that are powers of two)
+    const picture = (m) => {
+      texs.set(m, null);
+      const im = new Image();
+      im.onload = () => {
+        if (!gl || gl.isContextLost?.()) return;
+        const p2 = (n) => Math.min(2048, 2 ** Math.ceil(Math.log2(n))), w = m.clampS && m.clampT ? Math.min(2048, im.width) : p2(im.width), h = m.clampS && m.clampT ? Math.min(2048, im.height) : p2(im.height);
+        let from = im;
+        if (w !== im.width || h !== im.height) { from = document.createElement('canvas'); from.width = w; from.height = h; const g = from.getContext('2d'); g.imageSmoothingEnabled = !m.near; g.drawImage(im, 0, 0, w, h); }
+        const tx = gl.createTexture(), pot = p2(w) === w && p2(h) === h;
+        gl.bindTexture(gl.TEXTURE_2D, tx);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
+        if (pot && !m.near) gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, m.near ? gl.NEAREST : pot ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, m.near ? gl.NEAREST : gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, m.clampS ? gl.CLAMP_TO_EDGE : gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, m.clampT ? gl.CLAMP_TO_EDGE : gl.REPEAT);
+        texs.set(m, tx);
+      };
+      im.src = m.pic;
+    };
+    // where the animation is now, and the shape moved there
+    const clipTime = () => (clip ? loopTime() * Math.max(0.01, +tok('clip-speed') || 1) : 0);
+    const move = () => {
+      if (!clip) return;
+      const at = clipTime();
+      if (Math.abs(at - posed) < 1e-4) return;
+      posed = at;
+      mesh.pose(clip.name, at);
+      if (!gl || !bufs) return;
+      const put = (b, arr) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW); };
+      put(bufs.p, mesh.pos); put(bufs.n, tok('flat') !== false && tok('flat') !== 'false' ? mesh.flatN : mesh.smoothN);
+      if (wired()) put(wireBuf, mesh.lines);
+    };
+    const wired = () => tok('wire') === true || tok('wire') === 'true' || S.check === 'wire';
     const build = () => {
       const name = String(tok('mesh') || Object.keys(cfg.data?.models || {})[0] || '');
-      mesh = loadMesh(name);
-      baseMesh = ctx.option === ctx.baseline().id ? null : loadMesh(String(ctx.baseline().tokens[`${el.dataset.use}-mesh`] || ''));
-      const spin = +tok('spin');
-      if (spin > 0) autoLen[ctx.option] = Math.max(1, 360 / spin - 0.5); else delete autoLen[ctx.option];
+      const bt = ctx.baseline().tokens, bk = el.dataset.use;
+      if (loaded !== name || !mesh) { mesh = loadMesh(name); loaded = name; }
+      const bn = String(bt[`${bk}-mesh`] || '');
+      if (ctx.option === ctx.baseline().id) baseMesh = null; else if (baseLoaded !== bn) { baseMesh = loadMesh(bn); baseLoaded = bn; }
+      if (mesh?.error) { out.textContent = `The model "${name}" can't be shown: ${mesh.error}`; mesh = null; return; }
+      const want = String(tok('clip') || 'none'), spin = +tok('spin'), speed = Math.max(0.01, +tok('clip-speed') || 1);
+      clip = want === 'none' ? null : mesh?.clips?.find((x) => x.name === want && x.len > 0) || null;
+      posed = -1;
+      if (mesh?.pose && !clip) mesh.pose(mesh.clips.some((x) => x.name === want) ? want : '', 0);
+      // the page's loop: a whole turn, and as many whole steps of the animation as fit in four seconds or more
+      const one = clip ? clip.len / speed : 0, turn = spin > 0 ? 360 / spin : 0;
+      if (one || turn) autoLen[ctx.option] = Math.max(turn ? Math.max(1.5, turn) : 0, one ? one * Math.ceil(4 / one) : 0) - 0.5; else delete autoLen[ctx.option];
       if (!mesh) { out.textContent = `No model "${name}" in config data.models`; return; }
       const cmp = (a, b) => (baseMesh && a !== b ? ` (${a > b ? '+' : '−'}${Math.abs(a - b).toLocaleString('en-US')} against ${ctx.baseline().label})` : '');
       const slotLabel = (i) => cfg.tokens[`${el.dataset.use}-${['color', 'color-2', 'color-3'][i]}`]?.label || `color ${i + 1}`;
       // the color rows are named after the materials; say which row a material uses only where the name doesn't already
       const mats = mesh.mats.filter(([m, i]) => !slotLabel(i).toLowerCase().startsWith(hum(m).toLowerCase())).map(([m, i]) => `${m} uses ${slotLabel(i)}`).join(', ');
-      out.textContent = `${mesh.tris.toLocaleString('en-US')} triangles${cmp(mesh.tris, baseMesh?.tris)} · ${mesh.verts.toLocaleString('en-US')} vertices${cmp(mesh.verts, baseMesh?.verts)}${mats ? ` · ${mats}` : ''}${gl || !g2 ? '' : ' · flat preview (no WebGL here)'}`;
+      let steps = '';
+      if (tok('clip') != null) {
+        const bc = baseMesh?.clips?.find((x) => x.name === String(bt[`${bk}-clip`])), was = bc ? bc.len / Math.max(0.01, +bt[`${bk}-clip-speed`] || 1) : 0, by = clip && was ? one - was : 0;
+        steps = clip ? ` · ${clip.name}, ${one.toFixed(2)} s a loop${Math.abs(by) >= 0.005 ? ` (${by > 0 ? '+' : '−'}${Math.abs(by).toFixed(2)} s against ${ctx.baseline().label})` : ''}` : want === 'none' ? ' · no animation' : mesh.clips?.some((x) => x.name === want) ? ` · ${want}` : ` · this model has no "${want}" animation`;
+      }
+      out.textContent = `${mesh.tris.toLocaleString('en-US')} triangles${cmp(mesh.tris, baseMesh?.tris)} · ${mesh.verts.toLocaleString('en-US')} vertices${cmp(mesh.verts, baseMesh?.verts)}${mats ? ` · ${mats}` : ''}${steps}${gl || !g2 ? '' : ' · flat preview (no WebGL here)'}`;
       upload();
     };
     // the camera: turned by the clock, plus what the developer dragged (shared by every model on the page)
@@ -1406,7 +1649,8 @@ const BLOCKS = {
       const w = cv.clientWidth || 300, h = cv.clientHeight || 200, dpr = Math.min(2, window.devicePixelRatio || 1);
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       const bg = hexRgb(tok('bg') || '#20242c').map((c) => c / 255), cols = [tok('color'), tok('color-2'), tok('color-3')].map((c) => hexRgb(c || '#999').map((x) => x / 255));
-      const { yaw, pitch, zoom } = view(), R = rotM(yaw, pitch), asp = cv.width / cv.height, s = 0.8 * zoom;
+      move();
+      const { yaw, pitch, zoom } = view(), R = rotM(yaw, pitch), asp = cv.width / cv.height, s = 0.8 * zoom, look = S.check === 'uv' ? 2 : S.check === 'clay' || S.check === 'wire' ? 1 : 0;
       if (gl && mesh && bufs) {
         gl.viewport(0, 0, cv.width, cv.height);
         gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -1421,13 +1665,29 @@ const BLOCKS = {
         gl.uniform3fv(U('L'), lightDir()); gl.uniform1f(U('amb'), +tok('ambient')); gl.uniform1f(U('shine'), +tok('shine'));
         const attr = (n, b, size) => { const a = A(n); if (a < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, size, gl.FLOAT, false, 0, 0); };
         attr('p', bufs.p, 3); attr('n', bufs.n, 3); attr('m', bufs.m, 1);
-        gl.uniform1f(U('wire'), 0);
-        gl.drawArrays(gl.TRIANGLES, 0, mesh.tris * 3);
-        if (tok('wire') === true || tok('wire') === 'true') {
+        gl.uniform1f(U('wire'), 0); gl.uniform1f(U('two'), mesh.batches ? 1 : 0); gl.uniform1f(U('look'), look);
+        gl.uniform1f(U('pic'), 0); gl.uniform1f(U('cut'), 0); gl.uniform1f(U('alpha'), 1); gl.uniform1i(U('tx'), 0);
+        const fixed = (n, v) => { const a = A(n); if (a >= 0) { gl.disableVertexAttribArray(a); gl.vertexAttrib4fv(a, v); } };
+        if (!mesh.batches) { fixed('uv', [0, 0, 0, 1]); fixed('vc', [1, 1, 1, 1]); gl.drawArrays(gl.TRIANGLES, 0, mesh.tris * 3); }
+        else {
+          attr('uv', bufs.uv, 2); attr('vc', bufs.vc, 4);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          for (const b of mesh.batches) {
+            const m = b.mat, c = b.slot < 3 ? cols[b.slot] : hexRgb(m.color).map((x) => x / 255), t = b.uv && texs.get(m), see = m.blend && !look;
+            for (const u of ['c0', 'c1', 'c2']) gl.uniform3fv(U(u), c);
+            gl.uniform1f(U('look'), look === 2 && !b.uv ? 1 : look);
+            gl.uniform1f(U('cut'), m.blend ? -1 : m.cut); gl.uniform1f(U('alpha'), m.alpha); gl.uniform1f(U('pic'), t ? 1 : 0);
+            if (t) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); }
+            if (see) { gl.enable(gl.BLEND); gl.depthMask(false); }
+            gl.drawArrays(gl.TRIANGLES, b.first, b.count);
+            if (see) { gl.disable(gl.BLEND); gl.depthMask(true); }
+          }
+        }
+        if (wired()) {
           gl.uniform1f(U('wire'), 1);
           attr('p', wireBuf, 3);
           const a = A('n'); if (a >= 0) gl.disableVertexAttribArray(a);
-          const b = A('m'); if (b >= 0) gl.disableVertexAttribArray(b);
+          for (const x of ['m', 'uv', 'vc']) { const b = A(x); if (b >= 0) gl.disableVertexAttribArray(b); }
           gl.depthFunc(gl.LEQUAL);
           gl.drawArrays(gl.LINES, 0, mesh.lines.length / 3);
           gl.depthFunc(gl.LESS);
@@ -1443,14 +1703,17 @@ const BLOCKS = {
         if (!img) return;
         const px = img.data, zb = soft.z, B = bg.map((c) => Math.round(c * 255));
         for (let p = 0, q = 0; p < zb.length; p++, q += 4) { zb[p] = -Infinity; px[q] = B[0]; px[q + 1] = B[1]; px[q + 2] = B[2]; px[q + 3] = 255; }
-        const P = mesh.pos, N = mesh.flatN, wire = tok('wire') === true || tok('wire') === 'true';
+        const P = mesh.pos, N = mesh.flatN, wire = wired(), batchAt = (f) => mesh.batches?.find((b) => f * 3 < b.first + b.count);
+        let bt = null;
         const tr = (i) => [W2 / 2 + (R[0] * P[i] + R[3] * P[i + 1] + R[6] * P[i + 2]) * k, H2 / 2 - (R[1] * P[i] + R[4] * P[i + 1] + R[7] * P[i + 2]) * k, R[2] * P[i] + R[5] * P[i + 1] + R[8] * P[i + 2]];
         for (let f = 0; f < mesh.tris; f++) {
           const i = f * 9, nz = R[2] * N[i] + R[5] * N[i + 1] + R[8] * N[i + 2];
-          if (nz < 0) continue;
+          if (nz < 0 && !mesh.batches) continue;
+          const sg = nz < 0 ? -1 : 1; // a part seen from behind is lit as if it faced you
+          if (mesh.batches && (!bt || i / 3 >= bt.first + bt.count)) bt = batchAt(f);
           const a = tr(i), b = tr(i + 3), c = tr(i + 6);
           const nx = R[0] * N[i] + R[3] * N[i + 1] + R[6] * N[i + 2], ny = R[1] * N[i] + R[4] * N[i + 1] + R[7] * N[i + 2];
-          const d = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]), lit = amb + (1 - amb) * d, col = cols[Math.min(2, mesh.mat[f * 3])];
+          const d = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) * sg), lit = amb + (1 - amb) * d, col = look ? [0.74, 0.74, 0.74] : bt && bt.slot > 2 ? hexRgb(bt.mat.color).map((x) => x / 255) : cols[Math.min(2, mesh.mat[f * 3])];
           const cr = Math.round(255 * Math.min(1, col[0] * lit)), cg = Math.round(255 * Math.min(1, col[1] * lit)), cb = Math.round(255 * Math.min(1, col[2] * lit));
           const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
           if (Math.abs(area) < 1e-9) continue;
@@ -1702,8 +1965,11 @@ const CHECKS = [
   ['deutan', 'Green-blind (deuteranopia), the most common'],
   ['tritan', 'Blue-blind (tritanopia)'],
   ['silhouette', 'Silhouettes: can you tell the shapes apart?'],
+  ['clay', 'Clay: the shape alone, with no colors or pictures'],
+  ['wire', 'Wireframe: every triangle\'s edges'],
+  ['uv', 'Checker: is the picture stretched anywhere?'],
 ];
-const checkName = (c) => ({ values: 'values', squint: 'squint', protan: 'red-blind', deutan: 'green-blind', tritan: 'blue-blind', silhouette: 'silhouette' }[c] || '');
+const checkName = (c) => ({ values: 'values', squint: 'squint', protan: 'red-blind', deutan: 'green-blind', tritan: 'blue-blind', silhouette: 'silhouette', clay: 'clay', wire: 'wireframe', uv: 'checker' }[c] || '');
 const hasSilhouettes = () => !!document.querySelector('template') && [...document.querySelectorAll('template')].some((t) => t.content.querySelector('[data-silhouette]'));
 
 /* ---------- state ---------- */
@@ -1947,12 +2213,31 @@ function loadConfig() {
     Object.assign(d, { type: 'select', options: models, default: models.includes(d.default) ? d.default : models[0] });
     // Name the color rows after the models' materials ("Wood color"), and drop the rows no material uses.
     const mats = [];
-    for (const s of Object.values(c.data.models)) if (typeof s === 'string') for (const f of objParse(s).tris) if (f[3] && !mats.includes(f[3])) mats.push(f[3]);
+    const list = Object.values(c.data.models).filter((s) => typeof s === 'string'), gl = list.filter(isGlb).map(glbOf);
+    for (const s of list) for (const m of isGlb(s) ? glbOf(s).mats.map((x) => x.name) : objParse(s).tris.map((f) => f[3])) if (m && !mats.includes(m)) mats.push(m);
+    // A model's own animations are the choices of the Animation row; with none, there is no row.
+    const clips = [...new Set(gl.flatMap((g) => g.clips.map((x) => x.name)))], cd = c.tokens[`${k}-clip`];
+    if (!clips.length) { delete c.tokens[`${k}-clip`]; delete c.tokens[`${k}-clip-speed`]; }
+    else if (cd) {
+      Object.assign(cd, { type: 'select', options: [...clips, 'none'], default: clips.includes(cd.default) || cd.default === 'none' ? cd.default : clips.find((x) => !/^(static|rest|reset|bind|[at][-_ ]?pose)$/i.test(x)) || clips[0] });
+      const sp = c.tokens[`${k}-spin`]; // a moving model stands still to be watched; the reviewer turns it
+      if (sp && sp.default === 30) sp.default = 0;
+    }
+    if (gl.length && c.tokens[`${k}-flat`]) c.tokens[`${k}-flat`].default = false; // its own normals
+    const own = (mesh, name) => { const s = c.data.models[mesh]; return isGlb(s) ? glbOf(s).mats.find((x) => x.name === name) : null; };
     ['color', 'color-2', 'color-3'].forEach((sub, i) => {
       const t = c.tokens[`${k}-${sub}`];
       if (!t) return;
       if (i && i >= Math.max(1, mats.length)) { delete c.tokens[`${k}-${sub}`]; return; }
-      if (mats[i] && /^Color \d$/.test(t.label || '')) { t.label = `${hum(mats[i])} color`; t.hint = `Color of the ${mats[i].replace(/[-_]+/g, ' ').toLowerCase()} parts`; }
+      const pic = gl.some((g) => g.mats.some((m) => m.name === mats[i] && m.pic));
+      if (mats[i] && /^Color \d$/.test(t.label || '')) { t.label = `${hum(mats[i])} ${pic ? 'tint' : 'color'}`; t.hint = pic ? `Laid over the ${mats[i].replace(/[-_]+/g, ' ').toLowerCase()} picture: white leaves it as it is` : `Color of the ${mats[i].replace(/[-_]+/g, ' ').toLowerCase()} parts`; }
+      // a glTF material brings its own color: Today's is the default, and an option with another model starts from that model's
+      if (!gl.length) return;
+      const key = `${k}-${sub}`, meshKey = `${k}-mesh`, set = {}, opts = c.options || [], up = (o, x) => o?.tokens?.[x] ?? (o === opts[0] || !o ? undefined : up(o.extends != null ? opts.find((y) => String(y.id) === String(o.extends)) : opts[0], x));
+      const base = own(up(opts[0], meshKey) ?? d.default, mats[i]);
+      opts.forEach((o) => { const m = own(up(o, meshKey) ?? d.default, mats[i]); if (m && up(o, key) == null) set[o.id] = m.color; });
+      if (base) t.default = base.color;
+      for (const o of opts) if (set[o.id] && set[o.id] !== t.default) o.tokens = { ...(o.tokens || {}), [key]: set[o.id] };
     });
   }
   // A sound's "Plays at" row only where an option plays it on the clock; otherwise it plays on click and the row means nothing
@@ -4434,7 +4719,8 @@ function onPanelChange(e) {
   if (t.dataset.rcmp) { (S.rcmpSel ||= roundsDefault())[t.dataset.rcmp] = t.value; if (S.rounds) S.rounds = { ...S.rcmpSel }; if (S.rounds) renderStages(); renderPanel(); }
 }
 
-const checkList = () => CHECKS.filter(([c]) => c !== 'silhouette' || hasSilhouettes());
+const hasModels = (pics) => Object.values(cfg.uses || {}).includes('model') && Object.values(cfg.data?.models || {}).some((s) => typeof s === 'string' && (!pics || isGlb(s) && glbOf(s).prims.some((p) => p.uv)));
+const checkList = () => CHECKS.filter(([c]) => (c === 'silhouette' ? hasSilhouettes() : c === 'clay' || c === 'wire' ? hasModels() : c === 'uv' ? hasModels(true) : true));
 function openChecks(btn) {
   els.menu.dataset.kind = 'checks';
   els.menu.innerHTML = `<p>See every option as:</p>` + checkList().map(([c, label]) => `<button role="menuitemradio" data-check="${c}" aria-checked="${(S.check || '') === c}">${esc(label)}</button>`).join('');

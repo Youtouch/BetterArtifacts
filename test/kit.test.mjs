@@ -1,7 +1,8 @@
 // Smoke tests for the review kit in jsdom (no layout, so geometry is not checked here).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { check } from '../tools/check.mjs';
 
@@ -2283,6 +2284,72 @@ test('3D model panel: the models are read into the page, each option turns its m
   const fb = w.ReviewKit.feedback();
   assert.equal(fb.apply.set.find((x) => x.token === 'chest-mesh').value, 'heavy');
   assert.match(fb.digest, /Assets\/Props\/Chest\/ChestLook\.asset#chest/);
+});
+
+// a small .glb made by hand: one triangle bent by two bones, a clip that lifts the second bone, a mask material
+function tinyGlb(over = {}) {
+  const f = (...x) => Buffer.from(Float32Array.from(x).buffer), parts = [
+    f(0, 0, 0, 1, 0, 0, 0, 1, 0), Buffer.from([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]), f(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0),
+    f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 1), f(0, 1, 2), f(1, 0, 0, 1, 2, 0, 1, 0, 0), Buffer.from(Uint16Array.of(0, 1, 2, 0).buffer)];
+  let at = 0;
+  const bufferViews = parts.map((b) => { const v = { buffer: 0, byteOffset: at, byteLength: b.length }; at += b.length; return v; });
+  const acc = (bufferView, componentType, count, type) => ({ bufferView, componentType, count, type });
+  const j = { asset: { version: '2.0' }, buffers: [{ byteLength: at }], bufferViews, scenes: [{ nodes: [0, 1] }], scene: 0,
+    accessors: [acc(0, 5126, 3, 'VEC3'), acc(1, 5121, 3, 'VEC4'), acc(2, 5126, 3, 'VEC4'), acc(3, 5126, 2, 'MAT4'), acc(4, 5126, 3, 'SCALAR'), acc(5, 5126, 3, 'VEC3'), acc(6, 5123, 3, 'SCALAR')],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, JOINTS_0: 1, WEIGHTS_0: 2 }, indices: 6, material: 0 }] }], materials: [{ name: 'Leaf_card', alphaMode: 'MASK', pbrMetallicRoughness: { baseColorFactor: [1, 0.2140411, 0, 1] } }],
+    nodes: [{ name: 'body', mesh: 0, skin: 0 }, { name: 'hip', children: [2] }, { name: 'knee', translation: [1, 0, 0] }], skins: [{ joints: [1, 2], inverseBindMatrices: 3 }],
+    animations: [{ name: 'lift', channels: [{ sampler: 0, target: { node: 2, path: 'translation' } }], samplers: [{ input: 4, output: 5 }] }], ...over };
+  let head = Buffer.from(JSON.stringify(j)); head = Buffer.concat([head, Buffer.alloc((4 - (head.length % 4)) % 4, 32)]);
+  const u = (...x) => { const b = Buffer.alloc(x.length * 4); x.forEach((v, i) => b.writeUInt32LE(v, i * 4)); return b; };
+  return Buffer.concat([u(0x46546c67, 2, 28 + head.length + at, head.length, 0x4e4f534a), head, u(at, 0x004e4942), ...parts]);
+}
+
+test('glTF models: packed small, posed by bones, and refused with the way out when compressed', async () => {
+  const { packGltf } = await import('../tools/gltf.mjs');
+  const dir = mkdtempSync(pjoin(tmpdir(), 'glb-')), file = pjoin(dir, 'leaf.glb');
+  writeFileSync(file, tinyGlb());
+  const m = packGltf(file);
+  assert.deepEqual([m.triangles, m.clips, m.materials, m.pictures], [1, ['lift'], ['Leaf_card'], 0]);
+  // the kit's own reader, on its own
+  const src = kit.slice(kit.indexOf('const isGlb = '), kit.indexOf('const meshOf = '));
+  const { glbMesh } = vm.runInNewContext(`${src}; ({ glbMesh })`, { atob, btoa, escape, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), modelsShared: () => ({ mats: [], r: 0 }) });
+  const g = glbMesh(m.data, { mats: ['Leaf_card'], r: 1 });
+  assert.equal(g.error, undefined);
+  assert.equal(g.batches[0].mat.color, '#ff7f00', 'a linear factor becomes the color people pick');
+  assert.equal(g.batches[0].mat.cut, 0.5);
+  const knee = () => [g.pos[3] + 0.5, g.pos[4] + 0.5].map((x) => Math.round(x * 100) / 100);
+  assert.deepEqual(knee(), [1, 0], 'standing still, bones leave the shape alone');
+  g.pose('lift', 0.5); assert.deepEqual(knee(), [1, 1], 'half way up');
+  g.pose('lift', 3); assert.deepEqual(knee(), [1, 2], 'past the end it starts again');
+  // what a page can't read says how to export it
+  writeFileSync(file, tinyGlb({ extensionsRequired: ['KHR_draco_mesh_compression'] }));
+  assert.throws(() => packGltf(file), /KHR_draco_mesh_compression.*export it without Draco/);
+  writeFileSync(pjoin(dir, 'out.gltf'), JSON.stringify({ asset: { version: '2.0' }, buffers: [{ uri: '../secret.bin', byteLength: 4 }], bufferViews: [{ buffer: 0, byteLength: 4 }], accessors: [{ bufferView: 0, componentType: 5126, count: 1, type: 'SCALAR' }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }] }));
+  assert.throws(() => packGltf(pjoin(dir, 'out.gltf')), /outside its own folder/);
+  assert.throws(() => withModels({ data: { models: { x: 'hero.fbx' } } }, file), /export it as \.glb/);
+});
+
+test('glTF models on the page: its animations are choices, its colors are its own, its loop is told against Today', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const src = new URL('../examples/hero-walk/review.json', import.meta.url).pathname, s = withModels(spec('hero-walk'), src);
+  assert.match(s.data.models.hero, /^data:model\/gltf-binary;base64,/);
+  const html = specToHtml(s, 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  const bad = JSON.parse(JSON.stringify(s));
+  bad.options[1].tokens['hero-clip'] = 'wlak';
+  assert.ok(check(specToHtml(bad, 'review-kit.js')).errors.some((e) => /hero-clip "wlak" is not an animation of any model.*did you mean "walk"/.test(e)));
+  const { w, d, errs } = await load(html);
+  assert.deepEqual(errs, []);
+  const info = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-model-info`).textContent;
+  assert.equal(info('today'), '550 triangles · 1,038 vertices · walk, 0.43 s a loop');
+  assert.match(info('a'), /walk, 0\.67 s a loop \(\+0\.23 s against Today\)$/);
+  assert.deepEqual([...d.querySelector('select[data-k="hero-clip"]').options].map((o) => o.value), ['static', 'idle', 'walk', 'jump', 'none']);
+  assert.equal(d.querySelector('.rk-tok [data-k="hero-color"]').closest('.rk-tok').querySelector('span').textContent, 'Colormap tint');
+  assert.equal(d.querySelector('[data-k="hero-color-2"]'), null, 'no row for a material the model does not have');
+  assert.equal(w.ReviewKit.state.opts.find((o) => o.id === 'today').tokens['hero-color'] ?? '#ffffff', '#ffffff');
+  // the model checks are offered on model pages only
+  d.querySelector('[data-act="check"]').click();
+  const checks = [...d.querySelectorAll('.rk-menu [data-check]')].map((b) => b.dataset.check);
+  for (const c of ['clay', 'wire', 'uv']) assert.ok(checks.includes(c), c);
 });
 
 test('notes of marks close together do not print over each other or over a pin', { skip: !JSDOM && 'jsdom not installed' }, async () => {

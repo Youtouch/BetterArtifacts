@@ -9,6 +9,7 @@
 // Then open out/dir/index.html, or publish the folder: docs/PIPELINES.md.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync, readdirSync, unlinkSync } from 'node:fs';
 import { generator } from './version.mjs';
+import { packGltf } from './gltf.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check } from './check.mjs';
@@ -329,8 +330,8 @@ export function historyOf(src, upTo) {
  * "others": ["feedback/sam.feedback.json", ...] puts colleagues' feedback for this round in the page, beside the
  * reviewer's own (read-only): what each picked, their stars, notes and marks. Only what the page shows is kept.
  */
-/* "data": { "models": { "chest": "models/chest.obj" } }: each .obj file is read into the page at build, so the
- * page holds its models and needs no server to load them. */
+/* "data": { "models": { "chest": "models/chest.obj", "hero": "models/hero.glb" } }: each .obj, .glb or .gltf file is read
+ * into the page at build (tools/gltf.mjs packs the glTF ones), so the page holds its models and needs no server. */
 export function withModels(spec, src) {
   const models = spec?.data?.models;
   if (!models || typeof models !== 'object') return spec;
@@ -340,7 +341,17 @@ export function withModels(spec, src) {
       const f = join(base, v.trim());
       if (!existsSync(f)) throw new Error(`data.models.${k}: no file ${v}`);
       out[k] = readFileSync(f, 'utf8').split('\n').filter((l) => /^(v|f|usemtl)\s/.test(l)).map((l) => l.trim().replace(/\s+/g, ' ')).join('\n');
-    } else out[k] = v;
+    } else if (typeof v === 'string' && /^[\w./ -]+\.(glb|gltf)$/i.test(v.trim()) && !v.includes('..')) {
+      const f = join(base, v.trim());
+      if (!existsSync(f)) throw new Error(`data.models.${k}: no file ${v}`);
+      let m;
+      try { m = packGltf(f); } catch (e) { throw new Error(`data.models.${k}: ${v}: ${e.message}`); }
+      for (const n of m.notes) console.log(`note: ${v}: ${n}`);
+      if (m.bytes > 8e6) console.log(`warn: ${v} adds ${(m.bytes / 1e6).toFixed(1)} MB to the page; smaller pictures make it open faster`);
+      if (m.triangles > 150000) console.log(`warn: ${v} has ${m.triangles.toLocaleString('en-US')} triangles; the page turns models smoothly up to about 150,000 in all`);
+      out[k] = m.data;
+    } else if (typeof v === 'string' && /\.(fbx|dae|blend|usdz?|3ds|max|mb|ma|stl)$/i.test(v.trim())) throw new Error(`data.models.${k}: ${v}: export it as .glb (Blender, Maya, Unity and Godot can) or .obj`);
+    else out[k] = v;
   }
   return { ...spec, data: { ...spec.data, models: out } };
 }

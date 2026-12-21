@@ -7422,7 +7422,7 @@ function shotGroups() {
   }
   return [...groups.values()].sort((a, b) => S.opts.findIndex((o) => o.id === a.opt) - S.opts.findIndex((o) => o.id === b.opt) || (a.t ?? 0) - (b.t ?? 0));
 }
-const loadImage = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('picture')); i.src = src; });
+const loadImage = (src) => new Promise((ok, no) => { const i = new Image(), late = setTimeout(() => no(new Error('picture took too long')), 8000); i.onload = () => { clearTimeout(late); ok(i); }; i.onerror = () => { clearTimeout(late); no(new Error('picture')); }; i.src = src; });
 // a copy of what a picture, clip or canvas shows now, as a data: URL; throws where the browser won't let a page read it
 function pixels(el, w, h) {
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));

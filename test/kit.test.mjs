@@ -2472,6 +2472,26 @@ test('notes as timeline markers (EDL) and as a CSV for Jira', async () => {
   assert.match(issuesText(feedbackIssues(doc), 'jira'), /"review","dislike","bug","for-audio","priority-high"\r\n/);
 });
 
+test('a built page carries its pictures, and its values still name the files', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { picturesIn, filesOf } = await import('../tools/review.mjs');
+  const { pageHtml } = await import('../tools/session.mjs');
+  const src = new URL('../examples/health-bar/review.json', import.meta.url).pathname, base = pjoin(src, '..'), s = spec('health-bar'), files = filesOf(s, base);
+  assert.ok(files.length > 0);
+  const { pictures, beside } = picturesIn(files, base);
+  assert.deepEqual([Object.keys(pictures), beside], [files, []]);
+  assert.deepEqual(picturesIn(files, base, { each: 10 }), { pictures: {}, beside: files }, 'a big one stays beside the page');
+  const html = specToHtml(s, 'review-kit.js', pictures), { w, d, errs } = await load(html);
+  assert.deepEqual(errs, []);
+  const shown = [...d.querySelectorAll('.rk-screen *')].map((e) => `${e.style?.backgroundImage || ''}${e.getAttribute('src') || ''}`).join('');
+  assert.match(shown, /data:image\//);
+  assert.ok(!shown.includes(files[0]), 'nothing asks for the file beside the page');
+  assert.ok(!JSON.stringify(w.ReviewKit.feedback()).includes('data:image'), 'the feedback has names, not pictures');
+  // a session made from the built page leaves the names in its table alone
+  const dir = mkdtempSync(pjoin(tmpdir(), 'one-')), f = pjoin(dir, 'index.html');
+  writeFileSync(f, specToHtml(s, 'inline', pictures));
+  assert.ok(pageHtml(f).includes(`"${files[0]}":"data:image`));
+});
+
 test('notes of marks close together do not print over each other or over a pin', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, specToHtml } = await import('../tools/review.mjs');
   const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;

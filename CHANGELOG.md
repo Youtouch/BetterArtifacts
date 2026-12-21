@@ -174,6 +174,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   time as a marker (its meaning's color, its stretch's length, who said it) in the EDL DaVinci Resolve imports, as
   Frame.io exports comments. `--format jira` writes the CSV that Jira's own importer takes: Summary, Issue Type,
   Priority, Description and a Labels column for each label.
+- One file to send: a page built from a `review.json` has its pictures inside it (up to 3 MB each, 12 MB in all), so
+  `index.html` sent by itself opens with nothing missing. Before, its pictures stayed behind in the folder. Clips and larger
+  pictures still sit beside it, and the build says so. Values and feedback keep the files' own names.
 - Pictures with notes: a button in Feedback makes a picture of every moment you marked, on every option, with the notes
   drawn in and written under it, and saves them in one `.zip` with the text the agent gets (one picture saves as a
   `.png`). The page goes to each moment itself: the clip's frame, the animation's pose, the angle a model was turned to.

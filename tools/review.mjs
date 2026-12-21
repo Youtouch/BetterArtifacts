@@ -41,7 +41,21 @@ export function expandSweep(spec) {
   return { ...rest, options: opts };
 }
 
-export function specToHtml(spec, kit = 'inline') {
+/* Small pictures go in the page as well as beside it, so index.html sent on by itself still shows them, and the page can
+ * copy its own pictures when it is opened from disk. Clips stay beside it. The kit looks them up by name (#rk-files). */
+const PICS = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
+export function picturesIn(files, base, { each = 3e6, all = 12e6 } = {}) {
+  const out = {}, beside = [];
+  let sum = 0;
+  for (const f of files) {
+    const type = PICS[f.split('.').pop().toLowerCase()], size = type ? statSync(join(base, f)).size : 0;
+    if (!type || size > each || sum + size > all) { beside.push(f); continue; }
+    sum += size;
+    out[f] = `data:${type};base64,${readFileSync(join(base, f)).toString('base64')}`;
+  }
+  return { pictures: out, beside };
+}
+export function specToHtml(spec, kit = 'inline', pictures = null) {
   spec = expandSweep(spec);
   const { search = '', css = '', sweepError, ...cfg } = spec;
   if (sweepError) throw new Error(sweepError);
@@ -62,7 +76,7 @@ ${css ? `<style>\n${css}\n</style>\n` : ''}</head>
 <script type="application/json" id="rk-config">
 ${json}
 </script>
-${kitTag}
+${pictures && Object.keys(pictures).length ? `<script type="application/json" id="rk-files">\n${JSON.stringify(pictures)}\n</script>\n` : ''}${kitTag}
 </body>
 </html>
 `;
@@ -1051,13 +1065,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   if (prevFile && existsSync(prevFile)) try { spec = withHistory(spec, expandSweep(readJson(prevFile))); } catch (e) { console.log(`warn: ${prevFile}: ${e.message}`); }
   try { spec = withModels(spec, src); } catch (e) { console.log('error: ' + e.message); process.exit(1); }
   spec = withRounds(withOthers(spec, src), src);
-  const html = specToHtml(spec);
   const { errors, warns, info } = check(specToHtml(spec, 'review-kit.js'));
   for (const w of warns) console.log('warn: ' + w);
   if (errors.length) { for (const e of errors) console.log('error: ' + e); process.exit(1); }
   mkdirSync(outDir, { recursive: true });
-  const base = dirname(resolve(src)), files = filesOf(spec, base);
+  const base = dirname(resolve(src)), files = filesOf(spec, base), { pictures, beside } = picturesIn(files, base), html = specToHtml(spec, 'inline', pictures);
   for (const f of files) { mkdirSync(dirname(join(outDir, f)), { recursive: true }); copyFileSync(join(base, f), join(outDir, f)); }
   writeFileSync(join(outDir, 'index.html'), html);
-  console.log(`built ${relative(process.cwd(), join(outDir, 'index.html'))} (${Math.round(html.length / 1024)} KB, config ${Math.round(JSON.stringify(spec).length / 102.4) / 10} KB)${files.length ? ' + ' + files.join(', ') : ''} | review ${info.review} r${info.round} | parts ${info.parts.join(',')}`);
+  console.log(`built ${relative(process.cwd(), join(outDir, 'index.html'))} (${Math.round(html.length / 1024)} KB, config ${Math.round(JSON.stringify(spec).length / 102.4) / 10} KB)${beside.length ? ' + ' + beside.join(', ') + ' (send the folder, not only index.html)' : ''} | review ${info.review} r${info.round} | parts ${info.parts.join(',')}`);
 }

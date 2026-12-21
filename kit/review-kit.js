@@ -260,6 +260,14 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 //   { "icons": "{icon}", "sizes": [16, 32, 64], "on": ["Light=#f4f1ea", "Slot={slot}"], "at": "icon-px", "pixel": false }
 //   { "table": "weapons" }  { "sequence": "intro" }  { "map": "{layout}", "speed": 6 }  { "music": "score" }  { "model": "chest" }  { "text": "{dmg * rate} damage per second" }  { "swatches": ["accent", "panel"] }  { "html": "<div>...</div>" }
 // Any panel can add "title", "part" (its name in feedback), "span" (columns), "rows", "bg", "color", "size", "show" (an expression).
+// Pictures built into the page (review.mjs writes them as { "stills/a.webp": "data:…" } in #rk-files), so index.html
+// sent on by itself still shows them. The config, the values and the feedback keep the file's own name.
+let filesIn = null;
+const fileOf = (u) => {
+  if (!filesIn) { filesIn = {}; try { filesIn = JSON.parse(document.getElementById('rk-files')?.textContent || '{}') || {}; } catch {} }
+  return Object.prototype.hasOwnProperty.call(filesIn, u) ? filesIn[u] : u;
+};
+const filesInCss = (css) => String(css).replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (all, q, u) => { const f = fileOf(u.trim()); return f === u.trim() ? all : `url("${f}")`; });
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
@@ -1135,7 +1143,7 @@ const BLOCKS = {
       if (layer._beat === b) return;
       layer._beat = b;
       layer.style.background = b ? (b.bg || '#11151c') : '#000';
-      layer.style.backgroundImage = b?.image ? `url("${b.image.replace(/["\\]/g, '')}")` : '';
+      layer.style.backgroundImage = b?.image ? `url("${fileOf(b.image.replace(/["\\]/g, ''))}")` : '';
       layer.innerHTML = b && !b.image ? `<b>${esc(b.label)}</b>` : '';
     };
     const build = () => {
@@ -1225,7 +1233,7 @@ const BLOCKS = {
       });
       const s = scene.style, bg = el.dataset.scene ? fillText(el.dataset.scene, t) : spec.scene != null ? fillText(spec.scene, t) : '';
       s.backgroundColor = /^(#|rgb|hsl)/.test(bg) ? bg : '#0d1016';
-      s.backgroundImage = bg && !/^(#|rgb|hsl)/.test(bg) ? `url("${bg.replace(/["\\]/g, '')}")` : '';
+      s.backgroundImage = bg && !/^(#|rgb|hsl)/.test(bg) ? `url("${fileOf(bg.replace(/["\\]/g, ''))}")` : '';
       Object.assign(boxEl.style, { width: `${b.width}px`, padding: `${b.pad}px`, gap: `${b.pad}px`, fontSize: `${b.size}px`, borderRadius: `${+T('radius') || 0}px`,
         color: T('color') || '#fff', background: `color-mix(in srgb, ${T('bg') || '#141821'} ${Math.round((T('opacity') ?? 1) * 100)}%, transparent)`, flexDirection: b.portrait === 'right' ? 'row-reverse' : 'row' });
       say.style.maxHeight = b.page ? '' : `${b.lines * 1.35}em`;
@@ -1265,7 +1273,7 @@ const BLOCKS = {
       say.textContent = chars.slice(0, shown).join('');
       who.textContent = l.name;
       who.style.color = l.color || '';
-      face.style.background = l.image ? `center/cover url("${l.image.replace(/["\\]/g, '')}")` : l.color || '#666';
+      face.style.background = l.image ? `center/cover url("${fileOf(l.image.replace(/["\\]/g, ''))}")` : l.color || '#666';
       face.textContent = l.image ? '' : (l.name || '?').slice(0, 1);
       more.hidden = !(shown >= chars.length && p < pages.length - 1);
       cutb.hidden = !l.cut;
@@ -1298,7 +1306,7 @@ const BLOCKS = {
     const fpsOf = (tk) => Math.max(1, +tk[`${el.dataset.use}-fps`] || 12);
     const build = () => {
       const s = fillText(String(T('sheet') ?? ''), t);
-      if (s !== src) { src = s; img = null; if (s) { const im = new Image(); im.onload = () => { if (src === s) { img = im; key = ''; build(); } }; im.src = s; } }
+      if (s !== src) { src = s; img = null; if (s) { const im = new Image(); im.onload = () => { if (src === s) { img = im; key = ''; build(); } }; im.src = fileOf(s); } }
       const n = frames(), fps = fpsOf(t);
       seq = orderOf(t, n);
       const bt = ctx.option === ctx.baseline().id ? null : ctx.baseline().tokens, base = bt ? orderOf(bt, n).length / fpsOf(bt) : null;
@@ -1362,7 +1370,7 @@ const BLOCKS = {
     const build = () => {
       v = valsOf(t);
       const img = el.dataset.image ? fillText(el.dataset.image, t) : '';
-      pic.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : '';
+      pic.style.backgroundImage = img ? `url("${fileOf(img.replace(/["\\]/g, ''))}")` : '';
       pic.classList.toggle('rk-shk-stand', !img);
       autoLen[ctx.option] = len(v);
       // the graph: how far the picture is from rest over the loop, the hit stop shaded
@@ -1505,7 +1513,7 @@ const BLOCKS = {
     const build = () => {
       v = valsOf(t);
       const img = el.dataset.image ? fillText(el.dataset.image, t) : '';
-      pic.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : '';
+      pic.style.backgroundImage = img ? `url("${fileOf(img.replace(/["\\]/g, ''))}")` : '';
       pic.classList.toggle('rk-shk-stand', !img);
       autoLen[ctx.option] = 4;
       const k = Math.max(0.5, (el.clientWidth || 640) / 640), seg = Math.round(+v.segments || 0), col = (c, d) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : d);
@@ -1538,7 +1546,7 @@ const BLOCKS = {
     const build = () => {
       v = valsOf(t);
       const img = el.dataset.image ? fillText(el.dataset.image, t) : '';
-      pic.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : '';
+      pic.style.backgroundImage = img ? `url("${fileOf(img.replace(/["\\]/g, ''))}")` : '';
       pic.classList.toggle('rk-shk-stand', !img);
       autoLen[ctx.option] = 3;
       const n = most(v), b = ctx.option === ctx.baseline().id ? null : most(valsOf(ctx.baseline().tokens));
@@ -1567,7 +1575,7 @@ const BLOCKS = {
     el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene rk-trn"><div class="rk-trn-a"><b>A</b></div><div class="rk-trn-b"><b>B</b></div><i class="rk-trn-cover"></i></div><div class="rk-shk-graph"><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path></path></svg><i class="rk-seq-head"></i></div><div class="rk-seq-info"></div></div>';
     const A = $('.rk-trn-a', el), B = $('.rk-trn-b', el), cover = $('.rk-trn-cover', el), path = $('.rk-shk-graph path', el), head = $('.rk-shk-graph .rk-seq-head', el), info = $('.rk-seq-info', el);
     const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.transition).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
-    const pic = (n, key) => { const img = el.dataset[key] ? fillText(el.dataset[key], t) : ''; n.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, '')}")` : ''; n.classList.toggle('rk-trn-stand', !img); };
+    const pic = (n, key) => { const img = el.dataset[key] ? fillText(el.dataset[key], t) : ''; n.style.backgroundImage = img ? `url("${fileOf(img.replace(/["\\]/g, ''))}")` : ''; n.classList.toggle('rk-trn-stand', !img); };
     const build = () => {
       v = valsOf(t);
       pic(A, 'from'); pic(B, 'to');
@@ -2975,7 +2983,7 @@ function buildStage(o, measuring) {
   } else if (cfg.stage.backdrop) {
     const t = findTemplate(cfg.stage.backdrop);
     if (t) bd.append(t.content.cloneNode(true));
-    else bd.style.background = cfg.stage.backdrop;
+    else bd.style.background = filesInCss(cfg.stage.backdrop);
   }
   const sc = document.createElement('div');
   sc.className = 'rk-screen';
@@ -3073,7 +3081,7 @@ function renderScreens() {
 function mediaEl(m, measuring) {
   const wrap = document.createElement('div');
   wrap.className = 'rk-media-wrap rk-media-' + m.type;
-  if (m.type === 'image') wrap.innerHTML = `<img src="${esc(m.src)}" alt="">`;
+  if (m.type === 'image') wrap.innerHTML = `<img src="${esc(fileOf(m.src))}" alt="">`;
   else if (m.type === 'video') wrap.innerHTML = measuring ? '' : `<video src="${esc(m.src)}" playsinline muted ${S.loop ? 'loop' : ''} preload="auto"></video>`;
   else if (m.type === 'audio') wrap.innerHTML = `<div class="rk-audio"><b>${esc(m.title || '')}</b>${measuring ? '' : `<audio src="${esc(m.src)}" controls preload="auto" ${S.loop ? 'loop' : ''}></audio>`}</div>`;
   return wrap;
@@ -3083,7 +3091,7 @@ function tokenCss(d, v) {
   if (d.type === 'px') return v + 'px';
   if (d.type === 'bool') return v ? '1' : '0';
   if (d.type === 'text') return JSON.stringify(String(v));
-  if (d.type === 'image') return `url(${JSON.stringify(String(v))})`;
+  if (d.type === 'image') return `url(${JSON.stringify(fileOf(String(v)))})`;
   if (d.unit && /^(ms|s|deg|%)$/.test(d.unit)) return v + d.unit; // so var(--fade) works in transition-duration, rotate()...
   return String(v);
 }
@@ -3094,10 +3102,10 @@ function applyTokens(sc, o) {
   const env = o.tokens;
   for (const el of $$('[data-text]', sc)) el.textContent = fillText(el.dataset.text, env);
   for (const el of $$('[data-show]', sc)) el.classList.toggle('rk-off', !evalExpr(el.dataset.show, env));
-  for (const el of $$('[data-src]', sc)) { const u = fillText(el.dataset.src, env); if (el.getAttribute('src') !== u) el.setAttribute('src', u); }
+  for (const el of $$('[data-src]', sc)) { const u = fileOf(fillText(el.dataset.src, env)); if (el.getAttribute('src') !== u) el.setAttribute('src', u); }
   for (const el of $$('[data-style]', sc)) for (const decl of el.dataset.style.split(';')) {
     const i = decl.indexOf(':');
-    if (i > 0) el.style.setProperty(decl.slice(0, i).trim(), fillText(decl.slice(i + 1).trim(), env));
+    if (i > 0) el.style.setProperty(decl.slice(0, i).trim(), filesInCss(fillText(decl.slice(i + 1).trim(), env)));
   }
   showScreen(sc);
   // media bindings: data-rk-rate / data-rk-volume name a number token

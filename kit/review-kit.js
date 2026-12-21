@@ -4477,6 +4477,8 @@ function onClick(e) {
   if (d.replyopen) { S.replyOpen = d.replyopen; renderPanel(); queueMicrotask(() => $(`[data-replyin="${cssEsc(d.replyopen)}"]`, els.pbody)?.focus()); return; }
   if (d.replydel) return replyDel(d.replydel, +d.i);
   if (d.resolve) return resolveToggle(d.resolve);
+  if (d.react) return reactToggle(d.react, d.rx);
+  if (d.reactopen) { S.reactOpen = d.reactopen; renderPanel(); return; }
   if (d.tagopen) { S.tagOpen = S.tagOpen === d.tagopen ? null : d.tagopen; renderPanel(); return; }
   if (d.pri && d.mark) return setPriority(d.mark, d.pri);
   if (d.tag && d.mark) return setTag(d.mark, d.tag);
@@ -5076,7 +5078,8 @@ function othersSvg(optId, k) {
 }
 
 /* ---------- talking about notes: replies (Frame.io, SyncSketch, Figma, Ziflow, Kitsu, ftrack, Linear, Unity Studio, Loom)
-   and resolving them (Frame.io Mark as complete, SyncSketch, Figma, Ziflow, Linear, ftrack, Filestage's to-do list) ----------
+   and resolving them (Frame.io Mark as complete, SyncSketch, Figma, Ziflow, Linear, ftrack, Filestage's to-do list),
+   and reactions, the quickest way to agree or disagree (Frame.io, Ziflow, Kitsu, Loom, Linear, Unity Studio, Figma) ----------
    Anyone can answer a note on the page, their own or a colleague's. What they say goes in their own feedback, as
    `team`, so it reaches colleagues the way the rest of it does: in the file they open, or live. There is no shared
    store: a thread is put together from everyone's files on each page. A note is named by who made it and its
@@ -5087,6 +5090,8 @@ const isMe = (n) => !n || (!!reviewerName() && sameName(n, reviewerName()));
 const noteKey = (who, m) => `${who}|${who ? m.uid : m.id}`;
 const myRef = (m) => `${m.opt}#${S.marks.filter((x) => x.opt === m.opt).indexOf(m) + 1}`;
 const REF_RE = /^(?:(.+):)?([^:#\s]+#\d+)$/;
+// The reactions a note takes, with what each tells the agent. Agree and disagree always show; the rest are one tap away.
+const REACTIONS = { '👍': 'agree', '👎': 'disagree', '❤️': 'love it', '👀': 'looking into it', '❓': 'unclear' };
 function teamFrom(list) { // what a colleague's file says about notes, cleaned
   const out = [], str = (v, n) => String(v ?? '').slice(0, n);
   for (const e of Array.isArray(list) ? list.slice(0, 500) : []) {
@@ -5096,6 +5101,8 @@ function teamFrom(list) { // what a colleague's file says about notes, cleaned
     const rs = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim()).slice(0, 50).map((y) => ({ text: str(y.text, 1000), at: str(y.at, 40) }));
     if (rs.length) x.replies = rs;
     if (e.resolved && typeof e.resolved === 'object' && typeof e.resolved.done === 'boolean') x.resolved = { done: e.resolved.done, at: str(e.resolved.at, 40) };
+    const rx = (Array.isArray(e.reactions) ? e.reactions : []).filter((y) => REACTIONS[y]);
+    if (rx.length) x.reactions = [...new Set(rx)];
     if (Object.keys(x).length > 1 + ('id' in x)) out.push(x);
   }
   return out;
@@ -5113,13 +5120,14 @@ function aboutNote(e, writer, who, m) {
   return ref === (who ? m.ref : myRef(m));
 }
 // A note's thread from everyone's files: replies [{ by ('' for you), text, at }], oldest first; resolved { by, at } when
-// the newest resolve or reopen, from anyone, resolved it.
+// the newest resolve or reopen, from anyone, resolved it; reactions { emoji: [names] }.
 function thread(who, m) {
-  const t = { replies: [], resolved: null };
+  const t = { replies: [], resolved: null, reactions: {} };
   let last = null;
   const add = (e, by) => {
     for (const x of e.replies || []) t.replies.push({ by, text: x.text, at: x.at || '' });
     if (e.resolved && (!last || String(e.resolved.at || '') >= String(last.at || ''))) last = { by, done: e.resolved.done, at: e.resolved.at || '' };
+    for (const x of e.reactions || []) if (REACTIONS[x]) (t.reactions[x] ||= []).push(by);
   };
   const mine = S.team[noteKey(who, m)];
   if (mine) add(mine, '');
@@ -5129,6 +5137,16 @@ function thread(who, m) {
   return t;
 }
 const noteResolved = (who, m) => !!thread(who, m).resolved;
+function reactToggle(k, x) {
+  if (!REACTIONS[x]) return;
+  const e = teamEntry(k);
+  if (!e) return toast('That note is no longer on the page.');
+  const has = (e.reactions || []).includes(x);
+  e.reactions = has ? e.reactions.filter((y) => y !== x) : [...(e.reactions || []), x];
+  if (!e.reactions.length) delete e.reactions;
+  S.reactOpen = null;
+  changed(); renderPanel();
+}
 function resolveToggle(k) {
   const t = keyNote(k);
   if (!t) return toast('That note is no longer on the page.');
@@ -5182,6 +5200,7 @@ function teamDoc() {
     else { const m = S.marks.find((y) => y.id === k.slice(i + 1)); if (!m) continue; x.on = myRef(m); x.id = m.id; }
     if (e.replies?.length) x.replies = e.replies.map((y) => ({ text: y.text, at: y.at }));
     if (e.resolved) x.resolved = { done: e.resolved.done, at: e.resolved.at };
+    if (e.reactions?.length) x.reactions = [...e.reactions];
     if (Object.keys(x).length > 1 + ('id' in x)) out.push(x);
   }
   return out;
@@ -5201,7 +5220,9 @@ function threadHtml(who, m) {
   }).join('');
   if (t.resolved) h += `<p class="rk-tres">✓ Resolved by ${esc(t.resolved.by || 'you')}</p>`;
   if (open) h += `<input class="rk-tin" data-replyin="${esc(k)}" maxlength="1000" placeholder="${esc(who ? `Reply to ${who}` : 'Add to your note')}, Enter to send" aria-label="${esc(who ? `Reply to ${who}'s note` : 'Reply under your note')}">`;
-  else h += `<p class="rk-tacts"><button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button><button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button></p>`;
+  const rx = Object.keys(REACTIONS).filter((x) => x === '👍' || x === '👎' || t.reactions[x] || S.reactOpen === k);
+  const chip = (x) => { const by = t.reactions[x] || [], me = by.includes(''); return `<button class="rk-rx" data-react="${esc(k)}" data-rx="${esc(x)}" aria-pressed="${me}" aria-label="${esc(`${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}`)}" title="${esc(`${x} ${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}${me ? '. Tap to take yours back' : ''}`)}">${x}${by.length ? `<small>${by.length}</small>` : ''}</button>`; };
+  h += `<p class="rk-tacts">${open ? '' : `<button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button>`}<button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button><span class="rk-rxs">${rx.map(chip).join('')}${S.reactOpen === k ? '' : `<button class="rk-rx rk-rxmore" data-reactopen="${esc(k)}" aria-label="More reactions" title="More reactions: ${esc(Object.entries(REACTIONS).slice(2).map(([x, w]) => `${x} ${w}`).join(', '))}">+</button>`}</span></p>`;
   return `<div class="rk-thread${t.resolved ? ' rk-isres' : ''}">${h}</div>`;
 }
 
@@ -6395,6 +6416,7 @@ function digest(doc) {
   for (const x of doc.team || []) { // what they said on notes, theirs or a colleague's
     const lab = teamLabel(x.on), said = (x.replies || []).map((y) => `replied "${oneLine(y.text)}"`);
     if (x.resolved) said.push(x.resolved.done ? 'resolved it' : 'opened it again');
+    if (x.reactions?.length) said.push(`reacted ${x.reactions.map((y) => `${y} (${REACTIONS[y]})`).join(' ')}`);
     if (said.length) L.push(`ON ${x.on}${lab ? ` "${lab}"` : ''}: ${said.join('; ')}`);
   }
   const where = {};
@@ -6578,7 +6600,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
 .rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}

@@ -360,8 +360,9 @@ export function withOthers(spec, src) {
     const team = (Array.isArray(d.team) ? d.team : []).filter((e) => e && typeof e.on === 'string')
       .map((e) => ({ on: e.on, ...(typeof e.id === 'string' ? { id: e.id } : {}),
         ...(Array.isArray(e.replies) && e.replies.length ? { replies: e.replies.filter((y) => y && typeof y.text === 'string').map((y) => ({ text: y.text, ...(y.at ? { at: y.at } : {}) })) } : {}),
-        ...(typeof e.resolved?.done === 'boolean' ? { resolved: { done: e.resolved.done, at: String(e.resolved.at || '') } } : {}) }))
-      .filter((e) => e.replies || e.resolved);
+        ...(typeof e.resolved?.done === 'boolean' ? { resolved: { done: e.resolved.done, at: String(e.resolved.at || '') } } : {}),
+        ...(Array.isArray(e.reactions) && e.reactions.length ? { reactions: e.reactions.filter((y) => typeof y === 'string') } : {}) }))
+      .filter((e) => e.replies || e.resolved || e.reactions?.length);
     others.push({ reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}) });
   }
   return { ...spec, others };
@@ -418,6 +419,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         m.clip ? `Video of those seconds: ${m.clip} (sent beside the feedback).` : '',
         m.screen ? `On the ${m.screen} screen.` : '', m.seenAs ? `Seen in the ${m.seenAs} check.` : '',
         m.thread?.length ? `Replies: ${m.thread.map((x) => `${x.by}: "${x.text}"`).join(' / ')}` : '',
+        m.reactions?.['👍']?.length ? `Agreed by ${m.reactions['👍'].join(', ')}.` : '', m.reactions?.['👎']?.length ? `Disagreed: ${m.reactions['👎'].join(', ')}.` : '',
         `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
       ].filter(Boolean).join('\n');
       out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by });
@@ -552,6 +554,7 @@ function mergedDigest(d, tie) {
     for (const m of f.marks || []) {
       L.push(`  ${m.n}. ${markWhat(m)}${m.label ? ` ${q(m.label)}` : ''} (${m.by})`);
       for (const x of m.thread || []) L.push(`     ↳ ${x.by}: ${q(x.text)}`);
+      if (m.reactions) L.push(`     ${Object.entries(m.reactions).map(([y, ns]) => `${y} ${ns.join(', ')} (${REACTION_WORDS[y] || 'reacted'})`).join(' | ')}`);
       if (m.resolved) L.push(`     ✓ resolved by ${m.resolved.by}: settled, nothing to do`);
     }
   }
@@ -562,6 +565,7 @@ function mergedDigest(d, tie) {
 // What reviewers said on notes (Review Format 1.3 `team`), put on the merged marks they are about: each reply goes in
 // the mark's `thread` with who wrote it, oldest first; the newest resolve or reopen from anyone decides `resolved`. What is about a note that none of these files has stays in
 // `team`, with `by`.
+const REACTION_WORDS = { '👍': 'agree', '👎': 'disagree', '❤️': 'love it', '👀': 'looking into it', '❓': 'unclear' };
 function teamOnMarks(rs, byNote) {
   const left = [], last = new Map(); // the newest resolve or reopen per mark
   for (const r of rs) for (const e of Array.isArray(r.doc.team) ? r.doc.team : []) {
@@ -570,7 +574,9 @@ function teamOnMarks(rs, byNote) {
     const who = (m[1] ?? r.name).toLowerCase(), mark = (typeof e.id === 'string' && byNote.get(`${who}|id:${m[2].split('#')[0]}#${e.id}`)) || byNote.get(`${who}|ref:${m[2]}`);
     const replies = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim());
     const res = e.resolved && typeof e.resolved.done === 'boolean' ? { by: r.name, done: e.resolved.done, at: String(e.resolved.at || '') } : null;
-    if (!mark) { if (replies.length || res) left.push({ ...e, by: r.name }); continue; }
+    const rx = [...new Set((Array.isArray(e.reactions) ? e.reactions : []).filter((y) => REACTION_WORDS[y]))];
+    if (!mark) { if (replies.length || res || rx.length) left.push({ ...e, by: r.name }); continue; }
+    for (const y of rx) ((mark.reactions ||= {})[y] ||= []).push(r.name);
     if (replies.length) (mark.thread ||= []).push(...replies.map((y) => ({ by: r.name, text: y.text, ...(y.at ? { at: y.at } : {}) })));
     if (res && (!last.has(mark) || res.at >= last.get(mark).at)) last.set(mark, res);
   }

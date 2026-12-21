@@ -41,7 +41,7 @@ A merged document (several reviewers, `status: "merged"`) adds `reviewers` (name
 `{ name: setup }`), `conflicts` (values two people set differently) and
 `sameSpot` (parts marked by more than one person). In it, notes are `Name: text` and every mark has `by`.
 Since 1.3 a merged mark carries `thread`: the replies to it from everyone's `team`, `[{ by, text, at }]`, oldest
-first, and `resolved: { by, at }` when the newest resolve or reopen resolved it. What is about a note none of the merged files has stays in the merged document's `team`, each with `by`.
+first, `resolved: { by, at }` when the newest resolve or reopen resolved it, and `reactions: { "👍": [names] }`. What is about a note none of the merged files has stays in the merged document's `team`, each with `by`.
 
 ## Per option
 
@@ -105,6 +105,8 @@ a note's thread together from every file it has. Each entry names one note:
 - `replies`: `[{ text, at }]`, what they wrote under the note, `at` an ISO 8601 time.
 - `resolved`: `{ done, at }`. `done: true` when they resolved it (settled: dealt with, a duplicate, or no longer
   needed), `false` when they opened it again. The newest one from anyone counts.
+- `reactions`: their reactions to the note: `👍` agree, `👎` disagree, `❤️` love it, `👀` looking into it, `❓` unclear.
+  Readers **MUST** accept others and **MAY** ignore them.
 
 Agents **SHOULD** read a note together with its replies: a colleague's answer can narrow or overrule it. Agents
 **SHOULD NOT** act on a resolved note.

@@ -1833,7 +1833,7 @@ function boot() {
   window.addEventListener('beforeprint', () => { try { fillPrint(); } catch {} });
   RK.recording = () => (rec ? JSON.parse(JSON.stringify(rec)) : null);
   RK.live = () => ({ on: liveOn(), host: LV.host, with: liveWho(), presenter: LV.presenter, following: LV.follow });
-  RK.others = () => others.map((r) => ({ name: r.name, pick: r.pick, marks: r.marks.length }));
+  RK.others = () => others.map((r) => ({ name: r.name, pick: r.pick, marks: r.marks.length, labels: r.marks.map((m) => m.label), notes: { ...r.notes }, ratings: { ...r.ratings }, approval: r.approval, live: !!r.live }));
   RK.votes = () => votes();
   RK.answered = () => [...(els.pbody?.querySelectorAll('.rk-alist li') || [])].map((li) => li.textContent);
   RK.thread = (who, ref) => { const m = findNote(who || '', ref); return m ? JSON.parse(JSON.stringify(thread(who || '', m))) : null; };

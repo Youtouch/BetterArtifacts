@@ -1958,6 +1958,28 @@ test('unread: colleagues\' notes and replies carry New until seen a moment; Show
   assert.deepEqual(errs, []);
 });
 
+test('who has answered: the team from review.json with each decision, Not yet for the rest; merge lists who is missing', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
+  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'), (win) => win.localStorage.setItem('rk:reviewer', 'Mia'));
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-answered h4').textContent, /Who has answered \(3 of 4\)/);
+  const rows = JSON.parse(JSON.stringify(w.ReviewKit.answered()));
+  assert.deepEqual(rows.map((t) => t.replace(/^\w/, '')), ['SamApproved with changespicked Chunky', 'LeeApproved with changespicked Chunky', 'AnaChanges requiredpicked Minimal', 'Mia (you)Not sent yet']);
+  // your decision shows as you make it; a colleague who isn't on the list still counts
+  d.querySelector('[data-approval="approved"]').click();
+  w.ReviewKit.open({ format: 'betterartifacts.feedback/1.3', review: 'boss-bar-team', round: 1, reviewer: 'Jo', status: 'sent', pick: 'a', options: {} });
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-answered h4').textContent, /\(4 of 5\)/);
+  assert.match(w.ReviewKit.answered().join('|'), /Jo\s*Answered\s*picked Wide/);
+  const files = ['sam', 'lee', 'ana'].map((n) => JSON.parse(readFileSync(new URL(`../examples/team-review/feedback/boss-bar-team-r1-${n}.feedback.json`, import.meta.url), 'utf8')));
+  const m = mergeFeedback(files, { expect: ['Sam', 'lee', 'Ana', 'Mia'] });
+  assert.deepEqual(m.notYet, ['Mia']);
+  assert.match(m.digest, /^NOT YET Mia: no feedback from them in these files/m);
+  assert.equal(mergeFeedback(files).notYet, undefined, 'nothing to say without a team list');
+  assert.deepEqual(errs, []);
+});
+
 test('record your play: a mark made after playing carries the last seconds of input, and Replay plays them on every option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load(jump, (win) => fakeMedia(win, []));
   d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();

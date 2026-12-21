@@ -40,7 +40,8 @@ A merged document (several reviewers, `status: "merged"`) adds `reviewers` (name
 `approval` is the strictest of them, so one `changes-required` means another round), `setups` (since 1.3,
 `{ name: setup }`), `conflicts` (values two people set differently) and
 `sameSpot` (parts marked by more than one person). In it, notes are `Name: text` and every mark has `by`.
-Since 1.3 a merged mark carries `thread`: the replies to it from everyone's `team`, `[{ by, text, at }]`, oldest
+Since 1.3 it also carries `notYet`: the people on the team (`review.json` `reviewers`) who sent nothing in the
+merged files. Since 1.3 a merged mark carries `thread`: the replies to it from everyone's `team`, `[{ by, text, at }]`, oldest
 first, `resolved: { by, at }` when the newest resolve or reopen resolved it, `reactions: { "👍": [names] }`, and
 `assigned: { to, by, at }`. What is about a note none of the merged files has stays in the merged document's `team`, each with `by`.
 

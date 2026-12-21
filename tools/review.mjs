@@ -364,7 +364,8 @@ export function withOthers(spec, src) {
         ...(Array.isArray(e.reactions) && e.reactions.length ? { reactions: e.reactions.filter((y) => typeof y === 'string') } : {}),
         ...(typeof e.assigned?.to === 'string' ? { assigned: { to: e.assigned.to, at: String(e.assigned.at || '') } } : {}) }))
       .filter((e) => e.replies || e.resolved || e.reactions?.length || e.assigned);
-    others.push({ reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}) });
+    others.push({ reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}),
+      ...(['approved', 'approved-with-changes', 'changes-required'].includes(d.approval) ? { approval: d.approval } : {}), ...(d.status ? { status: d.status } : {}), ...(d.sentAt ? { sentAt: d.sentAt } : {}) });
   }
   return { ...spec, others };
 }
@@ -449,7 +450,7 @@ export function issuesText(list, format = 'md', doc = {}) {
   return L.join('\n');
 }
 
-export function mergeFeedback(list) {
+export function mergeFeedback(list, { expect = [] } = {}) {
   const docs = list.map(feedbackDoc).filter((d) => d && d.options && d.status !== 'merged');
   if (!docs.length) throw new Error('no feedback files to merge');
   const f0 = docs[0];
@@ -526,7 +527,7 @@ export function mergeFeedback(list) {
   const doc = {
     format: 'betterartifacts.feedback/1.3', kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
     status: 'merged', updatedAt: docs.map((d) => d.sentAt || d.updatedAt || '').sort().pop() || new Date().toISOString(),
-    reviewers: names, pick, votes, overall, options,
+    reviewers: names, ...notYet(expect, names), pick, votes, overall, options,
     ...approvalsOf(rs),
     ...(rs.some((r) => r.doc.setup && typeof r.doc.setup === 'object') ? { setups: Object.fromEntries(rs.filter((r) => r.doc.setup && typeof r.doc.setup === 'object').map((r) => [r.name, r.doc.setup])) } : {}),
     ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(team.length ? { team } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),
@@ -534,10 +535,17 @@ export function mergeFeedback(list) {
   doc.digest = mergedDigest(doc, tie && ranked.filter(([, v]) => v.picks.length === top[1].picks.length && (v.avg || 0) === (top[1].avg || 0)).map(([id]) => id));
   return doc;
 }
+// The team from review.json "reviewers" (or --expect) who sent nothing in these files.
+function notYet(expect, names) {
+  const want = (Array.isArray(expect) ? expect : []).map((x) => oneLine(typeof x === 'object' ? x?.name : x)).filter(Boolean);
+  const left = want.filter((n) => !names.some((x) => x.toLowerCase() === n.toLowerCase()));
+  return left.length ? { notYet: left } : {};
+}
 function mergedDigest(d, tie) {
   const L = [], q = (s) => `"${oneLine(s).slice(0, 600)}"`, fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
   L.push(`REVIEW ${d.review} r${d.round}: ${d.title} (${d.reviewers.length} reviewers: ${d.reviewers.join(', ')})`);
   if (d.question) L.push(`Q: ${d.question}`);
+  if (d.notYet?.length) L.push(`NOT YET ${d.notYet.join(', ')}: no feedback from them in these files. Ask the developer whether to wait before you build.`);
   const vs = Object.entries(d.votes).sort(([, a], [, b]) => b.picks.length - a.picks.length || (b.avg || 0) - (a.avg || 0));
   if (vs.length) L.push(`VOTES ${vs.map(([id, v]) => `${id} ${q(v.label)} ${v.picks.length}${v.picks.length ? ` (${v.picks.join(', ')})` : ''}${v.avg ? ` ★${v.avg}` : ''}`).join(' | ')}`);
   L.push(d.pick ? `PICK ${d.pick} ${q(d.votes[d.pick].label)} (most votes)` : tie?.length ? `PICK none: a tie between ${tie.join(' and ')}. Ask the developer.` : 'PICK none');
@@ -880,12 +888,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   for (const { name, doc } of list) { writeFileSync(join(dest, name), JSON.stringify(doc, null, 1)); console.log(`wrote ${relative(process.cwd(), join(dest, name))}`); }
   console.log(`Then: read each one as a feedback document (its digest is in it), or put each beside its review.json for node tools/review.mjs next.`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'merge') {
-  // node tools/review.mjs merge <folder | feedback files...> [--out merged.json]
-  const args = process.argv.slice(3), oi = args.indexOf('--out'), out = oi >= 0 ? args.splice(oi, 2)[1] : null;
-  if (!args.length) { console.error('usage: node tools/review.mjs merge <folder | *.feedback.json ...> [--out merged.json]'); process.exit(2); }
+  // node tools/review.mjs merge <folder | feedback files...> [--out merged.json] [--review review.json | --expect Sam,Lee]
+  const args = process.argv.slice(3), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : null; };
+  const out = take('--out'), rv = take('--review'), ex = take('--expect');
+  let expect = ex ? ex.split(',').map((x) => x.trim()).filter(Boolean) : [];
+  if (rv) { try { expect = readJson(rv).reviewers || []; } catch (e) { console.error(`error: ${rv}: ${e.message}`); process.exit(1); } }
+  if (!args.length) { console.error('usage: node tools/review.mjs merge <folder | *.feedback.json ...> [--out merged.json] [--review review.json | --expect Sam,Lee]'); process.exit(2); }
   const files = args.flatMap((a) => (existsSync(a) && statSync(a).isDirectory() ? readdirSync(a).filter((f) => /\.feedback\.json$/i.test(f)).sort().map((f) => join(a, f)) : [a]));
   let doc;
-  try { doc = mergeFeedback(files.map((f) => { try { return readJson(f); } catch (e) { throw new Error(`${f}: ${e.message}`); } })); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+  try { doc = mergeFeedback(files.map((f) => { try { return readJson(f); } catch (e) { throw new Error(`${f}: ${e.message}`); } }), { expect }); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
   const dest = out || join(dirname(resolve(files[0])), `${doc.review}-r${doc.round}.merged.json`);
   writeFileSync(dest, JSON.stringify(doc, null, 1));
   console.log(`merged ${files.length} file${files.length > 1 ? 's' : ''} (${doc.reviewers.join(', ')}) into ${relative(process.cwd(), dest)}\n${doc.digest}`);

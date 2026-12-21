@@ -1834,6 +1834,7 @@ function boot() {
   RK.live = () => ({ on: liveOn(), host: LV.host, with: liveWho(), presenter: LV.presenter, following: LV.follow });
   RK.others = () => others.map((r) => ({ name: r.name, pick: r.pick, marks: r.marks.length }));
   RK.votes = () => votes();
+  RK.answered = () => [...(els.pbody?.querySelectorAll('.rk-alist li') || [])].map((li) => li.textContent);
   RK.thread = (who, ref) => { const m = findNote(who || '', ref); return m ? JSON.parse(JSON.stringify(thread(who || '', m))) : null; };
   RK.modelSpin = () => ({ at: modelSpinTime(), held: modelHeld() }); // where the models' own turning is, in seconds
   RK.audit = () => audit();
@@ -3998,6 +3999,7 @@ function feedbackPanel(o) {
   html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.${blinded() ? ' Names are hidden until you pick.' : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}${S.opts.length > 2 ? `<button class="rk-btn rk-duelbtn" data-act="duel" title="Two at a time, keep the better one until one is left (U)">${ico('duel')}Not sure? Pick by elimination</button>` : ''}</div>`;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
   html += approvalSection();
+  html += answeredSection();
   html += othersSection(o);
   html += newsSection();
   html += lastRoundSection();
@@ -5041,6 +5043,7 @@ function addReviewer(doc, name, baked = false) {
     }
   const r = {
     name: String(doc.reviewer).trim().slice(0, 40), pick: doc.pick || null, overall: String(doc.overall || ''),
+    approval: APPROVAL[doc.approval] ? doc.approval : null, status: ['sent', 'sent-then-edited', 'draft'].includes(doc.status) ? doc.status : null, at: String(doc.sentAt || doc.updatedAt || '').slice(0, 40),
     ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
     team: teamFrom(doc.team),
     marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t, span, tags, priority }) => ({ id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
@@ -5061,6 +5064,28 @@ function votes() {
     const st = all.map((r) => +r.ratings?.[o.id] || 0).filter(Boolean);
     return { id: o.id, label: o.label, by: all.filter((r) => r.pick === o.id).map((r) => r.name), stars: st.length ? Math.round((st.reduce((a, b) => a + b, 0) / st.length) * 10) / 10 : null };
   }).filter((v) => v.by.length || v.stars).sort((a, b) => b.by.length - a.by.length || (b.stars || 0) - (a.stars || 0));
+}
+/* Who has answered (Filestage's status per reviewer, Ziflow's decision per reviewer, Miro's who has finished voting):
+   the team from review.json "reviewers", with everyone whose file is on the page, and what each one decided. */
+function answeredSection() {
+  const team = (Array.isArray(cfg.reviewers) ? cfg.reviewers : []).map((x) => String(typeof x === 'object' ? x?.name ?? '' : x ?? '').trim().slice(0, 40)).filter(Boolean);
+  if (!team.length) return '';
+  const rows = [], seenNames = new Set(), hide = blinded();
+  const row = (name, r, you) => {
+    seenNames.add(name.toLowerCase());
+    const a = r && APPROVAL[r.approval], sent = you ? !!lastSent : !!r;
+    const pill = !sent ? `<span class="rk-apill rk-wait">${you ? 'Not sent yet' : 'Not yet'}</span>` : a && !hide ? `<span class="rk-apill rk-apr-${esc(r.approval)}">${esc(a[0])}</span>` : `<span class="rk-apill">${r?.status === 'draft' ? 'Draft' : 'Answered'}</span>`;
+    const pick = !hide && r?.pick ? `picked ${esc(opt(r.pick)?.label || r.pick)}` : '';
+    rows.push({ sent, h: `<li><i>${esc(initial(name))}</i><b>${esc(you ? `${name} (you)` : name)}</b>${pill}<small>${[pick, r?.live ? 'live now' : ''].filter(Boolean).join(' · ')}</small></li>` });
+  };
+  const me = reviewerName();
+  for (const n of team) {
+    if (me && sameName(n, me)) row(n, { approval: S.approval, pick: S.pick }, true);
+    else row(n, others.find((r) => sameName(r.name, n)), false);
+  }
+  for (const r of others) if (!seenNames.has(r.name.toLowerCase())) row(r.name, r, false); // someone not on the list answered too
+  const done = rows.filter((x) => x.sent).length;
+  return `<div class="rk-sec rk-answered"><h4>Who has answered (${done} of ${rows.length})</h4><ul class="rk-alist">${rows.map((x) => x.h).join('')}</ul>${done < rows.length ? `<p class="rk-hint">Open a colleague's feedback file to count it. Nobody is reminded from here.</p>` : ''}</div>`;
 }
 function othersSection(o) {
   if (!others.length) return '';
@@ -6766,7 +6791,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
 .rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-alist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.rk-alist li{display:flex;gap:6px;align-items:center;font-size:13px;min-width:0}.rk-alist i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}.rk-alist small{color:var(--rk-mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-apill{padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;background:var(--rk-soft)}.rk-apill.rk-apr-approved{color:#1f9d4c;background:color-mix(in srgb,#1f9d4c 14%,transparent)}.rk-apill.rk-apr-approved-with-changes{color:#c27c00;background:color-mix(in srgb,#c27c00 14%,transparent)}.rk-apill.rk-apr-changes-required{color:#e0352b;background:color-mix(in srgb,#e0352b 14%,transparent)}.rk-apill.rk-wait{color:var(--rk-mute);background:transparent;border:1px dashed var(--rk-line)}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}

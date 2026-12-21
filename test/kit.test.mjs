@@ -2391,6 +2391,32 @@ test('a mark on a 3D model keeps its spot on the surface and the angle it was se
   assert.ok(Math.abs(now.yaw - 90) < 1, `turned to 90°, is ${now.yaw}`);
 });
 
+test('color tables: .cube files are packed, wrong ones say why, and the picture goes through them', async () => {
+  const { packCube } = await import('../tools/lut.mjs'), { mkdtempSync, writeFileSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'ba-lut-')), put = (name, text) => { const f = join(dir, name); writeFileSync(f, text); return f; };
+  const table = (n, f) => { const o = [`LUT_3D_SIZE ${n}`]; for (let b = 0; b < n; b++) for (let g = 0; g < n; g++) for (let r = 0; r < n; r++) o.push(f(r / (n - 1), g / (n - 1), b / (n - 1)).join(' ')); return `# made by a test\nTITLE "x"\n${o.join('\n')}\n`; };
+  const swap = packCube(put('swap.cube', table(5, (r, g, b) => [b, g, r])));
+  assert.match(swap.data, /^data:application\/x-lut;size=5;base64,/);
+  assert.match(packCube(put('big.cube', table(65, (r, g, b) => [r, g, b]))).data, /size=33;/, 'a 65 table is thinned to 33');
+  assert.throws(() => packCube(put('one.cube', 'LUT_1D_SIZE 4\n0 0 0\n')), /1D table/);
+  assert.throws(() => packCube(put('short.cube', 'LUT_3D_SIZE 2\n0 0 0\n1 1 1\n')), /should have 8 colors, and has 2/);
+  assert.throws(() => packCube(put('log.cube', 'DOMAIN_MAX 4 4 4\n' + table(2, (r, g, b) => [r, g, b]))), /input range/);
+  // the kit's own function, on four pixels
+  const kit = readFileSync(new URL('../kit/review-kit.js', import.meta.url), 'utf8'), at = kit.indexOf('function throughLut'), fn = new Function(kit.slice(at, kit.indexOf('// what a look does to the picture', at)) + 'return throughLut')();
+  const raw = Buffer.from(swap.data.split('base64,')[1], 'base64'), t = Float32Array.from({ length: raw.length / 2 }, (_, i) => raw.readUInt16LE(i * 2) / 65535);
+  const px = new Uint8ClampedArray([255, 0, 0, 255, 10, 20, 200, 255, 255, 255, 255, 255, 77, 77, 77, 128]);
+  assert.deepEqual([...fn(px, { n: 5, t }, 1)], [0, 0, 255, 255, 200, 20, 10, 255, 255, 255, 255, 255, 77, 77, 77, 128]);
+  assert.deepEqual([...fn(px, { n: 5, t }, 0)], [...px], 'strength 0 changes nothing');
+  // built from the review.json, and checked
+  const src = new URL('../examples/color-grade/review.json', import.meta.url).pathname, s = withModels(spec('color-grade'), src);
+  assert.match(s.data.luts.golden, /^data:application\/x-lut;size=17;/);
+  assert.equal(s.data.luts.night, 'luts/night.png');
+  assert.throws(() => withModels({ data: { luts: { x: 'luts/none.cube' } } }, src), /data\.luts\.x: no file/);
+  assert.throws(() => withModels({ data: { luts: { x: 'review.json' } } }, src), /use a \.cube file/);
+  s.options[1].tokens['grade-lut'] = 'goldn';
+  assert.ok(check(specToHtml(s, 'review-kit.js')).errors.some((e) => /grade-lut "goldn" is not in data\.luts/.test(e)));
+});
+
 test('recorded sounds: loudness as meters measure it, compared with Today, and notes on the waveform', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const src = new URL('../examples/pickup-sound/review.json', import.meta.url).pathname, s = withModels(spec('pickup-sound'), src);
   assert.match(s.data.sounds.soft, /^data:audio\/wav;base64,/);

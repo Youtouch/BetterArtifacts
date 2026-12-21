@@ -82,6 +82,7 @@ plugin as zips.
 | `examples/prompt-text` | **JSON only.** A button prompt in four looks (plain, outlined, on a dark band, big and bold) over two bright level stills, the sky color and the pause menu, with the contrast ratio on each color | [Open](https://youtouch.github.io/BetterArtifacts/examples/prompt-text/) |
 | `examples/level-layout` | **JSON only.** Four cave layouts drawn from rows of characters, each with its shortest route, enemies near it, item counts and a walker timing the route | [Open](https://youtouch.github.io/BetterArtifacts/examples/level-layout/) |
 | `examples/music-loop` | **JSON only.** An exploration theme synthesized in the page: key, scale, chords, tempo, melody and drum, bass, pad and lead layers, in four moods | [Open](https://youtouch.github.io/BetterArtifacts/examples/music-loop/) |
+| `examples/color-grade` | **JSON only.** Three color look-up tables, a `.cube` and two of Unreal's strips, on a still of the same level: drag the wipe across the picture and change the strength, with brightness and color against Today | [Open](https://youtouch.github.io/BetterArtifacts/examples/color-grade/) |
 | `examples/pickup-sound` | **JSON only.** Four recordings of a coin pickup from a real open-source platformer ([credits](examples/CREDITS.md)) as waveforms on one timeline, with length, loudness (LUFS) and peak against Today, and Match loudness so the louder one doesn't win by being louder. A pin on the waveform is a note on that moment | [Open](https://youtouch.github.io/BetterArtifacts/examples/pickup-sound/) |
 | `examples/dash-clips` | **JSON only.** Recorded gameplay clips of one dash, four ways, played in sync with the press marked on the timeline, frame steps and slow motion, next to the dash values each clip was recorded with. The clips are rendered from a real open-source game's models and animations ([credits](examples/CREDITS.md)) | [Open](https://youtouch.github.io/BetterArtifacts/examples/dash-clips/) |
 | `examples/boss-bar-rounds` | **JSON only, round 3.** A boss health bar after two rounds: last round's notes as a checklist the agent closed (done, a question, won't do), shown where they were made, and the decision log of rounds 1 and 2 | [Open](https://youtouch.github.io/BetterArtifacts/examples/boss-bar-rounds/) |
@@ -149,6 +150,8 @@ plugin as zips.
 - **Into the tracker:** `node tools/review.mjs issues <feedback file> --format md|csv|jira|github` turns every note and
   mark that asks for something into an issue with its place in the game, for the agent to file once you say yes.
   `--format edl` puts them on a video editor's timeline as markers.
+- **Try color grades:** a `lut` panel lays the engine's own look-up tables (`.cube`, or Unreal's and Unity's strips) over
+  a still, at any strength, side by side or under the wipe, with brightness and color strength against Today.
 - **Listen to recordings:** a `sound` panel puts a `.wav`, `.mp3` or `.m4a` in the page as a waveform with its length,
   loudness and peak against Today. Switch options mid-sound and it goes on from the same moment; **Match loudness**
   plays them all as loud as the quietest. Press the waveform to go there, drag along it to loop a stretch, and a pin or

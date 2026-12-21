@@ -217,6 +217,12 @@ export function check(html) {
         if (bad.length) warns.push(`option "${o.id}": ${use}-order has ${bad.map((x) => `"${x}"`).join(', ')}, not ${count ? `a frame from 0 to ${count - 1}` : 'a frame number'}`);
       }
     }
+    if (name === 'lut' && use && uses[use] === 'lut') {
+      const list = Object.keys(cfg.data?.luts || {});
+      if (!list.length) errors.push('data-block="lut" needs config "data.luts": { "warm": "luts/warm.cube" } (a .cube file, or the engine\'s strip as .png)');
+      if (!/data-image=["'][^"']+["']/.test(tag)) errors.push(`the lut panel "${use}" needs "image": the still the tables are tried on`);
+      for (const o of opts) { const m = (o.tokens || {})[`${use}-lut`]; if (m != null && m !== 'none' && !list.includes(m)) errors.push(`option "${o.id}": ${use}-lut "${m}" is not in data.luts${near(String(m), list)}`); }
+    }
     if (name === 'sound' && use && uses[use] === 'sound') {
       const list = cfg.data?.sounds || {};
       if (!Object.keys(list).length) errors.push('data-block="sound" needs config "data.sounds": { "name": "sounds/file.wav" } (review.mjs reads the files named there)');

@@ -1,6 +1,6 @@
 # Credits for material by others in the examples
 
-Most examples are drawn by their own pages or by scripts in this repository. Eight use material from a real
+Most examples are drawn by their own pages or by scripts in this repository. Nine use material from a real
 open-source game, used under its own licenses, which allow it here:
 
 | Example | What it uses | From | License |
@@ -10,6 +10,7 @@ open-source game, used under its own licenses, which allow it here:
 | `pickup-sound` | The kit's coin sound (`sounds/coin.ogg`), as it is and changed three ways by `make-sounds.sh` | the same kit | as above |
 | `cutscene-timing` | Seven stills of the kit's own level (`scenes/main.tscn`, rebuilt from its models), with its coin icon and HUD layout | the same kit | as above |
 | `post-look` | One of the `cutscene-timing` stills (the wide shot of the sky islands) | the same kit | as above |
+| `color-grade` | One of the `cutscene-timing` stills (the wide shot); its three color tables are made by `make-luts.mjs` | the same kit | as above |
 | `hit-shake` | One of the `cutscene-timing` stills (the hero on the path) | the same kit | as above |
 | `prompt-text`, `scene-transition` | Two of the `cutscene-timing` stills (the wide shot and the path) | the same kit | as above |
 | `cutscene-timing` | The name card and the coin counter are set in Lilita One, the font the kit ships | Lilita One by Juan Montoreano | [SIL Open Font License 1.1](https://openfontlicense.org/) (the font file is not in this repository; only pictures of text set in it) |

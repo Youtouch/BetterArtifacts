@@ -7,6 +7,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Fixed
+- `check.mjs` reads a built page (the kit inside it) as the page alone: it no longer takes the kit's own source for the page's markup, and says so when handed a locked page or a review session.
+
 ### Added (collaboration)
 - Live review: while you follow a presenter, the picture shows their values and moved parts on the option they show,
   marked with their name, so their tweaks are what you see; your own values stay in your panel and in what you send,

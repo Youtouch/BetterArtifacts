@@ -229,6 +229,10 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
   names `review.json` lists in `reviewers`, or one you type); `@Name` in a note or reply mentions them. Nobody is
   notified, since that needs something that sends: once their files are open, the page tells each person how many
   open notes are for them, and **For me** in the filter row shows only those.
+- **Link to one note:** Link under a note copies this page's address with `#rk-note=Sam:b#1` at the end. Opened, the
+  page goes to that option, its moment or stretch and its screen, opens Feedback with the thread lit, and rings the
+  note on the picture. A colleague's note needs their file open: the page says so, and goes there once it is. The
+  link carries only the name and the reference. Not inside a Claude Artifact, where a page has no address of its own.
 - **Resolve a note:** Resolve under a note settles it for everyone who opens your file; Reopen undoes it, and the
   newest of the two from anyone counts. Resolved notes fade on the picture, and **Hide resolved** in the filter row
   takes them out of the list and the picture.

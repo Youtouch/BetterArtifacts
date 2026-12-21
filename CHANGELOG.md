@@ -14,6 +14,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   oldest first, with no server keeping it. The digest says `ON Sam:b#1 "name still too small": replied "…"`;
   `review.mjs merge` puts each reply on the mark it answers (`thread`, `↳ Lee: "…"` in the digest), and issues carry
   them. team-review has a thread. Review Format 1.3 (`team`).
+- Link to one note: Link under any note copies the page's address with `#rk-note=Sam:b#1`, as Frame.io, SyncSketch,
+  Figma, Linear and Unity Studio copy a link to a comment. Opening it goes to the note's option, moment or stretch
+  and screen, opens Feedback with the thread lit and rings the note on the picture; a colleague's note waits until
+  their file is opened. From a file, a local server or a site; not inside a Claude Artifact, which has no address.
 - Assign a note and @mention: Assign under a note says who should take it, from the people on the page, the
   names in review.json `reviewers`, or one you type; `@Name` in a note or reply is a mention (BetaHub and ftrack
   assign; Frame.io, SyncSketch, Figma, Ziflow, Kitsu and Loom mention). Nobody is notified, which would need a

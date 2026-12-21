@@ -1812,11 +1812,12 @@ function boot() {
   if (Array.isArray(ot)) others.push(...ot.filter((r) => r && r.name));
   for (const d of Array.isArray(cfg.others) ? cfg.others : []) if (d && d.reviewer && !others.some((r) => r.name.toLowerCase() === String(d.reviewer).toLowerCase())) addReviewer(d, 'page', true);
   if (others.length) renderAll();
+  const toNote = noteFromLink();
   connect();
   setupWatch();
   sessionAnswer();
   liveBind();
-  if (linked) toast(linked, 6000);
+  if (linked || toNote) toast([linked, toNote].filter(Boolean).join(' '), 7000);
   RK.state = S;
   RK.link = () => linkUrl();
   RK.config = cfg; // the parsed tokens and options, read-only by convention
@@ -1824,6 +1825,8 @@ function boot() {
   RK.feedback = () => feedback('draft');
   RK.agentReply = (m) => showAgent(m || {}); // preview what agent/<review> would show, without a database
   RK.open = (doc) => { const said = openDoc(typeof doc === 'string' ? JSON.parse(doc) : doc); renderAll(); return said; }; // what Open file does
+  RK.noteLink = (who, ref) => { const m = findNote(who || '', ref); return m ? noteLink(noteKey(isMe(who) ? '' : who, m)) || null : null; };
+  RK.goNote = (who, ref) => goLinked(who || '', ref);
   RK.saveFile = () => saveFile();
   RK.summary = () => summaryHTML(); // what Print summary prints
   window.addEventListener('beforeprint', () => { try { fillPrint(); } catch {} });
@@ -3232,7 +3235,7 @@ function drawMarks(st, temp) {
   }
   if (S.showMarks) {
     let row = 0;
-    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(m, k, markNo(m)); out += noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv; }
+    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(m, k, markNo(m)); out += (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', m, k); }
   }
   out += lastSvg(optId, k);
   out += othersSvg(optId, k);
@@ -4481,6 +4484,7 @@ function onClick(e) {
   if (d.resolve) return resolveToggle(d.resolve);
   if (d.react) return reactToggle(d.react, d.rx);
   if (d.reactopen) { S.reactOpen = d.reactopen; renderPanel(); return; }
+  if (d.notelink) return copyNoteLink(d.notelink);
   if (d.assignopen) { S.assignOpen = S.assignOpen === d.assignopen ? null : d.assignopen; renderPanel(); return; }
   if (d.assign != null && d.to != null) return assignSet(d.assign, d.to);
   if (d.act === 'forme') { (S.mf ||= {}).me = true; renderPanel(); redrawAll(); return; }
@@ -5042,6 +5046,7 @@ function addReviewer(doc, name, baked = false) {
   const i = others.findIndex((x) => x.name.toLowerCase() === r.name.toLowerCase());
   if (i >= 0) others[i] = r; else others.push(r);
   if (!baked) saveOthers();
+  if (!baked && S.pendingNote && sameName(S.pendingNote.who, r.name)) { const p = S.pendingNote; queueMicrotask(() => toast(goLinked(p.who, p.ref), 5000)); }
   return `${r.name}'s feedback is beside yours (${others.length + 1} reviewers)${baked || reviewerName() ? '' : `. If it's your own, put ${r.name} as your name and open it again`}`;
 }
 const saveOthers = () => tryLS(() => localStorage.setItem(KEY + ':others', JSON.stringify(others)));
@@ -5079,7 +5084,7 @@ function othersSvg(optId, k) {
   let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && (!m.screen || m.screen === S.screen)).length; // their notes on a stretch go under yours
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === optId);
-    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>`; });
+    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, m, k)}`; });
   }
   return out;
 }
@@ -5088,7 +5093,9 @@ function othersSvg(optId, k) {
    and resolving them (Frame.io Mark as complete, SyncSketch, Figma, Ziflow, Linear, ftrack, Filestage's to-do list),
    and reactions, the quickest way to agree or disagree (Frame.io, Ziflow, Kitsu, Loom, Linear, Unity Studio, Figma),
    who a note is for and @mentions (BetaHub and ftrack assign; Frame.io, SyncSketch, Figma, Ziflow, Kitsu, Loom mention).
-   Nobody is notified: that needs something that sends. "For me" finds them once their files are open. ----------
+   Nobody is notified: that needs something that sends. "For me" finds them once their files are open.
+   A link opens the page at one note (Frame.io, SyncSketch, Figma, Linear and Unity Studio copy one), where the page has
+   an address of its own: not inside a Claude Artifact. ----------
    Anyone can answer a note on the page, their own or a colleague's. What they say goes in their own feedback, as
    `team`, so it reaches colleagues the way the rest of it does: in the file they open, or live. There is no shared
    store: a thread is put together from everyone's files on each page. A note is named by who made it and its
@@ -5175,6 +5182,60 @@ function forMe(who, m) {
 }
 function forMeCount() {
   return S.marks.filter((m) => forMe('', m) && !noteResolved('', m)).length + others.reduce((a, r) => a + r.marks.filter((m) => forMe(r.name, m) && !noteResolved(r.name, m)).length, 0);
+}
+// A link to one note: this page's address with #rk-note=<whose>:<reference>. Whose is a name, so it reads the same
+// for everyone; yours needs your name set.
+function noteLink(k) {
+  const t = keyNote(k);
+  if (!t) return toast('That note is no longer on the page.');
+  const who = t.who || reviewerName();
+  if (!who) return toast('Put your name in Feedback first, so the link says whose note it is.', 5000);
+  return location.href.split('#')[0] + '#rk-note=' + encodeURIComponent(`${who}:${t.who ? t.m.ref : myRef(t.m)}`);
+}
+async function copyNoteLink(k) {
+  const url = noteLink(k);
+  if (!url) return;
+  const t = keyNote(k), whose = t.who ? `${t.who}'s note` : 'your note';
+  if (await copyText(url)) return toast(`Link to ${whose} copied. It opens this page at the note for anyone who has the page and, for a colleague's note, that colleague's file.`, 6500);
+  try { history.replaceState(null, '', url); } catch {}
+  toast('Copy was blocked. The link is in the address bar now.', 6000);
+}
+const markCenter = (m) => m.kind === 'pin' || m.kind === 'text' ? [m.x, m.y] : m.kind === 'arrow' ? [m.x1, m.y1] : m.pts?.length ? [m.pts.reduce((a, p) => a + p[0], 0) / m.pts.length, m.pts.reduce((a, p) => a + p[1], 0) / m.pts.length] : Number.isFinite(m.w) ? [m.x + m.w / 2, m.y + m.h / 2] : null;
+function noteRing(who, m, k) { // a ring that pulses on the note a link opened, for a few seconds
+  if (S.flashNote !== noteKey(who, m)) return '';
+  const c = markCenter(m);
+  return c ? `<g class="rk-retestnow"><circle cx="${c[0]}" cy="${c[1]}" r="${34 * k}" fill="none" stroke="${esc(m.color || '#2d9cff')}" stroke-width="${3 * k}" class="rk-ring"/></g>` : '';
+}
+function goNote(who, m) {
+  if (m.screen && m.screen !== S.screen && S.screens?.includes(m.screen)) goScreen(m.screen);
+  if (m.opt !== S.cur) selectOpt(m.opt);
+  if (S.view === 'grid') S.view = 'single';
+  if (Array.isArray(m.span) && m.span.every(Number.isFinite) && hasClock()) { S.sect = { a: m.span[0], b: m.span[1] }; seek(m.span[0]); }
+  else if (Number.isFinite(m.t) && hasClock()) { setPlaying(false); seek(m.t); }
+  if (S.mf) S.mf = null; // a filter could hide it
+  if (S.fold && !narrow()) setFold(false);
+  S.panel = 'feedback';
+  S.flashNote = noteKey(who, m);
+  renderAll();
+  setTimeout(() => { redrawAll(); $('.rk-thread.rk-hl', els.pbody)?.closest('li')?.scrollIntoView?.({ block: 'center' }); }, 30); // once the stage has its size
+  clearTimeout(goNote.t);
+  goNote.t = setTimeout(() => { S.flashNote = null; redrawAll(); renderPanel(); }, 6000);
+}
+// Opening the page from a note's link: go there, or wait for the file it is in.
+function noteFromLink() {
+  const h = /[#&]rk-note=([^&]+)/.exec(location.hash || '');
+  if (!h) return '';
+  try { history.replaceState(null, '', location.href.split('#')[0]); } catch {}
+  let on; try { on = decodeURIComponent(h[1]); } catch { return 'That link could not be read.'; }
+  const [, who, ref] = REF_RE.exec(on) || [];
+  if (!ref) return 'That link could not be read.';
+  return goLinked(who || '', ref);
+}
+function goLinked(who, ref) {
+  const m = findNote(who, ref), w = isMe(who) ? '' : who;
+  if (m) { S.pendingNote = null; goNote(w, m); return `${w ? `${w}'s` : 'Your'} note ${ref}${m.label ? `: “${oneLine(m.label).slice(0, 60)}”` : ''}`; }
+  S.pendingNote = { who, ref };
+  return w ? `This link is to ${w}'s note ${ref}. Open ${w}'s feedback file (Open file) and the page goes there.` : `This link is to your note ${ref}, which isn't on this page. Open your feedback file to see it.`;
 }
 function assignSet(k, to) {
   const e = teamEntry(k);
@@ -5276,8 +5337,8 @@ function threadHtml(who, m) {
   if (open) h += `<input class="rk-tin" data-replyin="${esc(k)}" maxlength="1000" placeholder="${esc(who ? `Reply to ${who}` : 'Add to your note')}, Enter to send" aria-label="${esc(who ? `Reply to ${who}'s note` : 'Reply under your note')}">`;
   const rx = Object.keys(REACTIONS).filter((x) => x === '👍' || x === '👎' || t.reactions[x] || S.reactOpen === k);
   const chip = (x) => { const by = t.reactions[x] || [], me = by.includes(''); return `<button class="rk-rx" data-react="${esc(k)}" data-rx="${esc(x)}" aria-pressed="${me}" aria-label="${esc(`${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}`)}" title="${esc(`${x} ${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}${me ? '. Tap to take yours back' : ''}`)}">${x}${by.length ? `<small>${by.length}</small>` : ''}</button>`; };
-  h += `<p class="rk-tacts">${open ? '' : `<button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button>`}<button class="rk-link${t.assigned ? ' rk-for' : ''}" data-assignopen="${esc(k)}" aria-expanded="${S.assignOpen === k}" title="${esc(t.assigned ? `For ${t.assigned.to}${t.assigned.by ? `, set by ${t.assigned.by}` : ''}. Change who it is for` : 'Say who should take this note. It goes in your feedback; nobody is notified, they find it under For me')}">${t.assigned ? `For ${esc(isMe(t.assigned.to) ? 'you' : t.assigned.to)}` : 'Assign'}</button><button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button><span class="rk-rxs">${rx.map(chip).join('')}${S.reactOpen === k ? '' : `<button class="rk-rx rk-rxmore" data-reactopen="${esc(k)}" aria-label="More reactions" title="More reactions: ${esc(Object.entries(REACTIONS).slice(2).map(([x, w]) => `${x} ${w}`).join(', '))}">+</button>`}</span></p>`;
-  return `<div class="rk-thread${t.resolved ? ' rk-isres' : ''}">${h}</div>`;
+  h += `<p class="rk-tacts">${open ? '' : `<button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button>`}<button class="rk-link${t.assigned ? ' rk-for' : ''}" data-assignopen="${esc(k)}" aria-expanded="${S.assignOpen === k}" title="${esc(t.assigned ? `For ${t.assigned.to}${t.assigned.by ? `, set by ${t.assigned.by}` : ''}. Change who it is for` : 'Say who should take this note. It goes in your feedback; nobody is notified, they find it under For me')}">${t.assigned ? `For ${esc(isMe(t.assigned.to) ? 'you' : t.assigned.to)}` : 'Assign'}</button><button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button>${canLink() ? `<button class="rk-link" data-notelink="${esc(k)}" title="Copy a link that opens this page at this note">Link</button>` : ''}<span class="rk-rxs">${rx.map(chip).join('')}${S.reactOpen === k ? '' : `<button class="rk-rx rk-rxmore" data-reactopen="${esc(k)}" aria-label="More reactions" title="More reactions: ${esc(Object.entries(REACTIONS).slice(2).map(([x, w]) => `${x} ${w}`).join(', '))}">+</button>`}</span></p>`;
+  return `<div class="rk-thread${t.resolved ? ' rk-isres' : ''}${S.flashNote === k ? ' rk-hl' : ''}">${h}</div>`;
 }
 
 /* ---------- record your play ---------- */
@@ -6658,7 +6719,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
 .rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}

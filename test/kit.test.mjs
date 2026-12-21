@@ -1895,6 +1895,38 @@ test('assign and mention: say who a note is for, @names light up, For me finds t
   assert.deepEqual(errs, []);
 });
 
+test('link to one note: Link copies an address that opens the page at that note; a colleague\'s waits for their file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withOthers, specToHtml } = await import('../tools/review.mjs');
+  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const html = specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js');
+  const a = await load(html, (win) => win.localStorage.setItem('rk:reviewer', 'Kim'));
+  assert.equal(a.w.ReviewKit.noteLink('Sam', 'b#1'), 'https://example.test/#rk-note=Sam%3Ab%231');
+  a.w.ReviewKit.state.cur = 'b';
+  a.d.querySelector('[data-panel="feedback"]').click();
+  assert.ok(a.d.querySelector('.rk-olist [data-notelink]'), 'each note has Link');
+  // opened from the link: the note's option, the Feedback tab, the thread lit, a ring on the picture
+  const b = await load(html, () => {}, 'https://example.test/#rk-note=Lee%3Aa%231');
+  assert.deepEqual(b.errs, []);
+  assert.equal(b.w.ReviewKit.state.cur, 'a');
+  assert.equal(b.w.ReviewKit.state.panel, 'feedback');
+  const lit = b.d.querySelector('.rk-thread.rk-hl');
+  assert.ok(lit, 'the thread is lit');
+  assert.match(lit.closest('li').textContent, /phase text fights the bar/);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.ok(b.d.querySelector('.rk-frame[data-opt="a"] .rk-retestnow .rk-ring'), 'a ring on the picture');
+  assert.equal(b.w.location.hash, '', 'the address is cleaned once read');
+  assert.match(b.d.querySelector('.rk-toast')?.textContent || '', /Lee's note a#1/);
+  // a link to a note in a file that is not open yet: the page goes there when it is opened
+  const c = await load(html, () => {}, 'https://example.test/#rk-note=Jo%3Ac%231');
+  assert.match(c.d.querySelector('.rk-toast')?.textContent || '', /Jo's note c#1\. Open Jo's feedback file/);
+  const sam = JSON.parse(readFileSync(new URL('../examples/team-review/feedback/boss-bar-team-r1-ana.feedback.json', import.meta.url), 'utf8'));
+  c.w.ReviewKit.open({ ...sam, reviewer: 'Jo' });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(c.w.ReviewKit.state.cur, 'c');
+  assert.ok(c.d.querySelector('.rk-thread.rk-hl'));
+  assert.deepEqual([...a.errs, ...c.errs], []);
+});
+
 test('record your play: a mark made after playing carries the last seconds of input, and Replay plays them on every option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load(jump, (win) => fakeMedia(win, []));
   d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();

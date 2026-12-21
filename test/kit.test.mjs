@@ -1722,7 +1722,7 @@ test('replies: anyone answers a note, theirs or a colleague\'s; threads come fro
   w.ReviewKit.state.cur = 'b';
   d.querySelector('[data-panel="feedback"]').click();
   const sams = [...d.querySelectorAll('.rk-olist > li')].find((li) => /Sam/.test(li.querySelector('.rk-ohead b').textContent));
-  assert.match(sams.querySelector('.rk-thread').textContent, /Lee.*more room.*Ana.*says the same/s);
+  assert.match(sams.querySelector('.rk-thread').textContent, /Lee.*more room.*Ana.*resolving this one/s);
   // reply to Sam
   sams.querySelector('[data-replyopen]').click();
   const inp = d.querySelector('[data-replyin]');
@@ -1754,13 +1754,58 @@ test('replies: anyone answers a note, theirs or a colleague\'s; threads come fro
   const m = mergeFeedback([...files, { ...fb, reviewer: 'Kim', status: 'sent' }]);
   const b1 = m.options.b.marks.find((x) => x.by === 'Sam' && x.label === 'name still too small');
   assert.deepEqual(b1.thread.map((x) => x.by), ['Lee', 'Ana', 'Kim']);
-  assert.match(m.digest, /name still too small" \(Sam\)\n {5}↳ Lee: "Agree, and give it more room above the bar"\n {5}↳ Ana: "Yes, my circle on b says the same"\n {5}↳ Kim: "Gold would fight the fire phase"/);
+  assert.match(m.digest, /name still too small" \(Sam\)\n {5}↳ Lee: "Agree, and give it more room above the bar"\n {5}↳ Ana: "Same as my circle on b: resolving this one so the agent works from mine"\n {5}↳ Kim: "Gold would fight the fire phase"/);
   assert.equal(m.options.a.marks[0].thread[0].by, 'Ana');
   assert.ok(!m.team, 'every reply found its note');
   const lone = mergeFeedback([files[0], { ...files[2] }]);
   assert.deepEqual(lone.team.map((x) => [x.on, x.by]), [['Lee:a#1', 'Ana']], 'a reply to a file that is not merged is kept');
   assert.match(lone.digest, /ON Lee:a#1 \(not in these files\) Ana: "Same on b/);
-  assert.match(feedbackIssues(m).find((x) => x.ref === `b#${b1.n}`).body, /Replies: Lee: "Agree/);
+  assert.match(feedbackIssues(m, { all: true }).find((x) => x.ref === `b#${b1.n}`).body, /Replies: Lee: "Agree/);
+  assert.deepEqual(errs, []);
+});
+
+test('resolve: a note anyone settles fades, hides with the filter, reopens, and merge and issues follow the newest', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
+  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'));
+  w.localStorage.setItem('rk:reviewer', 'Kim');
+  const plain = () => JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
+  // Ana resolved Sam's circle as a duplicate of hers
+  assert.equal(w.ReviewKit.thread('Sam', 'b#1').resolved.by, 'Ana');
+  assert.equal(w.ReviewKit.thread('Lee', 'b#1').resolved, null);
+  w.ReviewKit.state.cur = 'b';
+  d.querySelector('[data-panel="feedback"]').click();
+  const sams = () => [...d.querySelectorAll('.rk-olist > li')].find((li) => /Sam/.test(li.querySelector('.rk-ohead b').textContent));
+  assert.match(sams().querySelector('.rk-thread.rk-isres').textContent, /Resolved by Ana/);
+  assert.ok(d.querySelector('.rk-frame[data-opt="b"] .rk-othermark.rk-resolved'), 'it fades on the picture');
+  // Hide resolved takes it out of the list and the picture
+  const hide = d.querySelector('[data-mfres]');
+  hide.checked = true; hide.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.ok(!/name still too small/.test(sams().textContent), 'out of the list');
+  assert.ok(!d.querySelector('.rk-frame[data-opt="b"] .rk-othermark.rk-resolved'), 'off the picture');
+  d.querySelector('[data-act="mfilter-clear"]').click();
+  // Kim opens it again: hers is newer, so it is open for everyone who opens her file
+  sams().querySelector('[data-resolve]').click();
+  assert.equal(w.ReviewKit.thread('Sam', 'b#1').resolved, null);
+  let fb = plain();
+  assert.equal(fb.team.find((x) => x.on === 'Sam:b#1').resolved.done, false);
+  assert.match(fb.digest, /ON Sam:b#1 "name still too small": opened it again/);
+  // resolving her own note says so on the mark's line
+  w.ReviewKit.state.marks.push({ id: 'k1', opt: 'b', kind: 'pin', x: 400, y: 60, color: '#ffb020', label: 'name lower' });
+  d.querySelector('[data-panel="feedback"]').click();
+  d.querySelector('.rk-marklist [data-resolve]').click();
+  fb = plain();
+  assert.match(fb.digest, /1\. change pin .*"name lower".* \[resolved by me: settled, nothing to do\]/);
+  assert.match(fb.digest, /ON b#1 "name lower": resolved it/);
+  assert.ok(d.querySelector('.rk-frame[data-opt="b"] .rk-resolved .rk-mark'), 'your resolved mark fades too');
+  // merge: the newest resolve or reopen counts
+  const files = ['sam', 'lee', 'ana'].map((n) => JSON.parse(readFileSync(new URL(`../examples/team-review/feedback/boss-bar-team-r1-${n}.feedback.json`, import.meta.url), 'utf8')));
+  const before = mergeFeedback(files), sb = before.options.b.marks.find((x) => x.by === 'Sam' && x.label === 'name still too small');
+  assert.deepEqual(sb.resolved, { by: 'Ana', at: '2026-12-13T16:02:30Z' });
+  assert.match(before.digest, /✓ resolved by Ana: settled, nothing to do/);
+  const after = mergeFeedback([...files, { ...fb, reviewer: 'Kim', status: 'sent' }]);
+  assert.ok(!after.options.b.marks.find((x) => x.by === 'Sam' && x.label === 'name still too small').resolved, 'Kim reopened it later');
+  assert.ok(after.options.b.marks.find((x) => x.by === 'Kim').resolved, 'Kim resolved her own');
   assert.deepEqual(errs, []);
 });
 
@@ -1907,7 +1952,9 @@ test('issues: marks and notes become issues for a tracker, each with the referen
   const list = feedbackIssues(merged);
   assert.ok(!list.some((x) => x.labels.includes('like')), 'likes are left out');
   assert.ok(list.length >= 5);
-  const b1 = list.find((x) => x.ref === 'b#1');
+  assert.ok(!list.some((x) => x.ref === 'b#1'), 'a note the team resolved is not filed');
+  const b1 = feedbackIssues(merged, { all: true }).find((x) => x.ref === 'b#1');
+  assert.ok(b1.labels.includes('resolved'));
   assert.equal(b1.title, 'Name still too small (Chunky, boss-name)');
   assert.equal(b1.by, 'Sam');
   assert.match(b1.body, /Reference: b#1/);

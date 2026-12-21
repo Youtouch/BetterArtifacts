@@ -75,6 +75,9 @@ How to read it:
 - `ON Sam:b#1 "name still too small": replied "gold would fight the fire phase"`: the developer answered a note on
   the page, a colleague's (`Sam:b#1`, Sam's b#1) or their own (`b#1`). Read the note and its replies together: an
   answer can narrow it or overrule it. In a merged file the replies sit under the mark they answer (`↳ Lee: "…"`).
+- `resolved it` on an `ON` line, `[resolved by Ana: settled, nothing to do]` after a mark, or `✓ resolved by Ana`
+  under a merged mark: someone on the team settled that note (done, a duplicate, or no longer needed). Don't act on
+  it; `review.mjs issues` leaves it out unless `--all`.
 - `box around [minimap]` is a rectangle around those parts; `text written on [ammo] "TOO SMALL"` is words the
   developer wrote on the picture at that spot: the label is the words.
 - `GUIDES 2.39:1 mask, action safe 93%, title safe 90%`: the framing they had on. A note near an edge may mean
@@ -213,6 +216,9 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
   feedback (`team`), so a colleague who opens your file, or is in the same live review, sees it under their note,
   with everyone else's replies from the files on that page, oldest first. No server keeps the thread: it is put
   together from the files each page has.
+- **Resolve a note:** Resolve under a note settles it for everyone who opens your file; Reopen undoes it, and the
+  newest of the two from anyone counts. Resolved notes fade on the picture, and **Hide resolved** in the filter row
+  takes them out of the list and the picture.
 - **Built in:** `"others": ["feedback/<review>-r1-sam.feedback.json", …]` in `review.json` puts their feedback in
   the page at build time, for a reviewer who joins late. See `examples/team-review`.
 - **For the agent:** `node tools/review.mjs merge <folder or files> [--out file]` writes `<review>-r<round>.merged.json`,

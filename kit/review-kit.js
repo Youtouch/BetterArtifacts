@@ -1619,6 +1619,7 @@ const ICONS = {
   look: 'M5 3l13 8-6 1.5L9.5 19z',
   move: 'M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5',
   pin: 'M12 21s-6-5.6-6-10.5a6 6 0 0 1 12 0C18 15.4 12 21 12 21zM12 8.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   pen: 'M4 20l4-1L19 8l-3-3L5 16zM14 6l3 3',
   circle: 'M12 4.5c5 0 9 3.4 9 7.5s-4 7.5-9 7.5-9-3.4-9-7.5 4-7.5 9-7.5z',
   arrow: 'M5 19 19 5M19 5h-8M19 5v8',
@@ -3219,7 +3220,11 @@ function simplify(pts, tol) { // Ramer-Douglas-Peucker
   return pts.filter((_, i) => keep[i]);
 }
 
-const markNo = (m) => S.marks.filter((x) => x.opt === m.opt).indexOf(m) + 1;
+/* Private notes (Ziflow's private comments, Frame.io's internal ones, BetaHub's; and Figma users ask for "only me"): a mark
+   of yours with private set stays on this page in this browser. It is left out of what you send, your file, the
+   printed summary and the live review, and the others are numbered without it. */
+const sentMarks = (optId) => S.marks.filter((x) => x.opt === optId && !x.private);
+const markNo = (m) => (m.private ? 'P' : sentMarks(m.opt).indexOf(m) + 1);
 function drawMarks(st, temp) {
   const svg = $('.rk-marks', st);
   if (!svg) return;
@@ -4009,7 +4014,7 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m, i) => { if (!markShown(m)) return ''; const rep = replyFor(m, i + 1); return `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${threadHtml('', m)}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow, cross, box or text on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So the agent can tell reviewers apart'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
@@ -4489,6 +4494,7 @@ function onClick(e) {
   if (d.react) return reactToggle(d.react, d.rx);
   if (d.reactopen) { S.reactOpen = d.reactopen; renderPanel(); return; }
   if (d.notelink) return copyNoteLink(d.notelink);
+  if (d.private) { const m = S.marks.find((x) => x.id === d.private); if (!m) return; pushUndo(); if (m.private) delete m.private; else m.private = true; changed(); renderPanel(); redrawAll(); toast(m.private ? 'Private: it stays here and is never sent' : 'It goes in what you send again', 2200); return; }
   if (d.assignopen) { S.assignOpen = S.assignOpen === d.assignopen ? null : d.assignopen; renderPanel(); return; }
   if (d.assign != null && d.to != null) return assignSet(d.assign, d.to);
   if (d.act === 'forme') { (S.mf ||= {}).me = true; renderPanel(); redrawAll(); return; }
@@ -5011,7 +5017,9 @@ function openDoc(doc, name = 'file') {
       if (+doc.round !== +cfg.round) return `${name} is from round ${doc.round}; this page is round ${cfg.round}`;
       if (!doc.state) return `${name} has no session to restore`;
       pushUndo();
+      const priv = S.marks.filter((m) => m.private); // never in a file: they stay as they are
       restore(clone(doc.state));
+      S.marks.push(...priv.filter((p) => !S.marks.some((m) => m.id === p.id)));
       if (theirs) { const i = others.findIndex((r) => r.name.toLowerCase() === theirs.toLowerCase()); if (i >= 0) { others.splice(i, 1); saveOthers(); } }
       changed();
       return `Your feedback from ${name} is back on the page`;
@@ -5136,7 +5144,7 @@ function othersSvg(optId, k) {
 const sameName = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 const isMe = (n) => !n || (!!reviewerName() && sameName(n, reviewerName()));
 const noteKey = (who, m) => `${who}|${who ? m.uid : m.id}`;
-const myRef = (m) => `${m.opt}#${S.marks.filter((x) => x.opt === m.opt).indexOf(m) + 1}`;
+const myRef = (m) => `${m.opt}#${sentMarks(m.opt).indexOf(m) + 1}`;
 const REF_RE = /^(?:(.+):)?([^:#\s]+#\d+)$/;
 // The reactions a note takes, with what each tells the agent. Agree and disagree always show; the rest are one tap away.
 const REACTIONS = { '👍': 'agree', '👎': 'disagree', '❤️': 'love it', '👀': 'looking into it', '❓': 'unclear' };
@@ -5313,7 +5321,7 @@ function assignSet(k, to) {
   e.assigned = { to, at: new Date().toISOString() };
   S.assignOpen = null;
   changed(); renderPanel();
-  toast(to ? `For ${isMe(to) ? 'you' : to}. They see it under "For me" once they open your file; nobody is notified` : 'Not for anyone now', 3200);
+  toast(!to ? 'Not for anyone now' : isMe(to) ? 'For you. It shows under "For me", and colleagues who open your file see you took it' : `For ${to}. They see it under "For me" once they open your file; nobody is notified`, 3200);
 }
 const noteResolved = (who, m) => !!thread(who, m).resolved;
 function reactToggle(k, x) {
@@ -5377,7 +5385,7 @@ function teamDoc() {
   for (const [k, e] of Object.entries(S.team || {})) {
     const i = k.indexOf('|'), who = k.slice(0, i), x = {};
     if (who) { if (!e.on) continue; x.on = e.on; if (e.id) x.id = e.id; }
-    else { const m = S.marks.find((y) => y.id === k.slice(i + 1)); if (!m) continue; x.on = myRef(m); x.id = m.id; }
+    else { const m = S.marks.find((y) => y.id === k.slice(i + 1)); if (!m || m.private) continue; x.on = myRef(m); x.id = m.id; }
     if (e.replies?.length) x.replies = e.replies.map((y) => ({ text: y.text, at: y.at }));
     if (e.resolved) x.resolved = { done: e.resolved.done, at: e.resolved.at };
     if (e.reactions?.length) x.reactions = [...e.reactions];
@@ -6100,7 +6108,7 @@ function voicePlayer(target) {
   return v?.audio ? `<span class="rk-voice"><audio controls preload="metadata" src="${esc(v.audio)}" aria-label="Your voice note, ${voiceSecs(v)}"></audio><small>${voiceSecs(v)}</small><button class="rk-x" data-voicedel="${esc(target)}" aria-label="Delete the voice note" title="Delete the voice note">×</button></span>` : '';
 }
 function markExtras(m) {
-  const parts = [tagChips(m), voiceButton(m.id), voicePlayer(m.id), imageButton(m.id), imageThumbs(m.id)].filter(Boolean);
+  const parts = [`<button class="rk-chip rk-privbtn" data-private="${esc(m.id)}" aria-pressed="${!!m.private}" title="${m.private ? 'Share it again: it goes in what you send' : 'Keep this note to yourself: it stays on this page in this browser and is never sent'}">${ico('lock')}<span>${m.private ? 'Private' : 'Keep private'}</span></button>`, tagChips(m), voiceButton(m.id), voicePlayer(m.id), imageButton(m.id), imageThumbs(m.id)].filter(Boolean);
   return (parts.length ? `<p class="rk-mextra" data-imgtarget="${esc(m.id)}">${parts.join('')}</p>` : '') + (S.tagOpen === m.id ? tagEditor(m) : '');
 }
 /* ---------- labels and priority on notes ----------
@@ -6481,7 +6489,7 @@ const contains = (a, b) => a && b && a.x <= b.x && a.y <= b.y && a.x + a.w >= b.
 function optionFeedback(o) {
   const tokens = {};
   for (const [k] of tokDefs()) if (!same(o.tokens[k], o.base[k])) tokens[k] = [o.base[k], o.tokens[k]];
-  const needParts = Object.keys(o.layout).length || S.marks.some((m) => m.opt === o.id);
+  const needParts = Object.keys(o.layout).length || sentMarks(o.id).length;
   const parts = needParts ? measure(o) : [];
   const byName = Object.fromEntries(parts.map((p) => [p.name, p]));
   const layout = {};
@@ -6494,7 +6502,7 @@ function optionFeedback(o) {
     if (r && !v.hide) { e.now = region(r.x + r.w / 2, r.y + r.h / 2); e.at = pos(r.x + r.w / 2, r.y + r.h / 2); e.box = [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)]; }
     layout[p] = e;
   }
-  const marks = S.marks.filter((m) => m.opt === o.id).map((m, i) => ({ n: i + 1, id: m.id, ...markMeaning(m, parts) }));
+  const marks = sentMarks(o.id).map((m, i) => ({ n: i + 1, id: m.id, ...markMeaning(m, parts) }));
   const f = { label: realLabel(o) };
   if (o.mine) f.from = o.from;
   if (o.byClaude) f.askedClaude = o.byClaude;
@@ -6545,6 +6553,10 @@ function feedback(status) {
   }
   doc.digest = digest(doc);
   doc.state = snapshot();
+  if (S.marks.some((m) => m.private)) { // private notes stay on this page: not in the session a colleague restores
+    const priv = new Set(S.marks.filter((m) => m.private).map((m) => m.id));
+    doc.state = { ...doc.state, marks: doc.state.marks.filter((m) => !m.private), team: Object.fromEntries(Object.entries(doc.state.team || {}).filter(([k]) => !priv.has(k.slice(k.indexOf('|') + 1)) || k.indexOf('|') > 0)) };
+  }
   return doc;
 }
 
@@ -6672,7 +6684,7 @@ function printPicture(o) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'rk-marks');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = S.marks.filter((m) => m.opt === o.id).map((m) => markSvg(m, k, markNo(m))).join('');
+  svg.innerHTML = sentMarks(o.id).map((m) => markSvg(m, k, markNo(m))).join('');
   st.append(svg);
   st.style.transform = `scale(${s})`;
   return `<div class="pic" style="width:${PRINT_W}px;height:${Math.round(H * s)}px;position:relative">${st.outerHTML}${watermarkOn() ? watermarkHtml() : ''}</div>`;
@@ -6695,7 +6707,7 @@ function summaryHTML() {
     if (f.note) h += `<p>"${esc(f.note)}"</p>`;
     if (f.tokens) h += `<p><b>Changed:</b> ${Object.entries(f.tokens).map(([k, [a, b]]) => `${esc(tl[k] || k)} ${esc(fmtVal(a))} → ${esc(fmtVal(b))}`).join('; ')}</p>`;
     if (f.layout) h += `<p><b>Layout:</b> ${Object.entries(f.layout).map(([p, e]) => `${esc(p)} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}`).join('; ')}</p>`;
-    const ms = S.marks.filter((m) => m.opt === o.id);
+    const ms = sentMarks(o.id);
     if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
     h += `</section>`;
   }
@@ -6791,7 +6803,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
 .rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-alist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.rk-alist li{display:flex;gap:6px;align-items:center;font-size:13px;min-width:0}.rk-alist i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}.rk-alist small{color:var(--rk-mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-apill{padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;background:var(--rk-soft)}.rk-apill.rk-apr-approved{color:#1f9d4c;background:color-mix(in srgb,#1f9d4c 14%,transparent)}.rk-apill.rk-apr-approved-with-changes{color:#c27c00;background:color-mix(in srgb,#c27c00 14%,transparent)}.rk-apill.rk-apr-changes-required{color:#e0352b;background:color-mix(in srgb,#e0352b 14%,transparent)}.rk-apill.rk-wait{color:var(--rk-mute);background:transparent;border:1px dashed var(--rk-line)}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-priv{opacity:.92}.rk-priv>b svg{width:13px;height:13px;color:var(--rk-mute)}.rk-privnote{grid-column:2/-1;margin:0;font-size:11px;color:var(--rk-mute)}.rk-privbtn[aria-pressed=true]{border-color:var(--rk-ink);font-weight:600}.rk-privbtn svg{width:13px;height:13px;margin-right:4px;vertical-align:-2px}.rk-alist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.rk-alist li{display:flex;gap:6px;align-items:center;font-size:13px;min-width:0}.rk-alist i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}.rk-alist small{color:var(--rk-mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-apill{padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;background:var(--rk-soft)}.rk-apill.rk-apr-approved{color:#1f9d4c;background:color-mix(in srgb,#1f9d4c 14%,transparent)}.rk-apill.rk-apr-approved-with-changes{color:#c27c00;background:color-mix(in srgb,#c27c00 14%,transparent)}.rk-apill.rk-apr-changes-required{color:#e0352b;background:color-mix(in srgb,#e0352b 14%,transparent)}.rk-apill.rk-wait{color:var(--rk-mute);background:transparent;border:1px dashed var(--rk-line)}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}

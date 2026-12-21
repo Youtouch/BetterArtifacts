@@ -118,6 +118,9 @@ Agents **SHOULD** read a note together with its replies: a colleague's answer ca
 
 ## Where it goes
 
+A page **MAY** let the person keep some of their marks private; those **MUST NOT** be in the document (nor in
+`state`), and the other marks are numbered without them.
+
 Pages **MUST** let the person get the document out with no server: as a downloaded file named
 `<review>-r<round>[-<name>].feedback.json`, as copied text (the digest), or both. A page **MAY** also save it to a
 database (a Claude Artifact's storage, a local server) at `feedback/<review>-r<round>-<user>`.

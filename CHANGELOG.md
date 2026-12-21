@@ -14,6 +14,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   oldest first, with no server keeping it. The digest says `ON Sam:b#1 "name still too small": replied "…"`;
   `review.mjs merge` puts each reply on the mark it answers (`thread`, `↳ Lee: "…"` in the digest), and issues carry
   them. team-review has a thread. Review Format 1.3 (`team`).
+- Private notes: Keep private on one of your marks keeps it to yourself, as Ziflow's private comments, Frame.io's
+  internal ones and BetaHub's do (and Figma users ask for "only me"). It stays on this page in this browser with a
+  lock, and is left out of what you send, your file, the printed summary and a live review; your other marks are
+  numbered without it. Opening your own file keeps it.
 - Who has answered: with `reviewers` in review.json, Feedback lists the team with each one's decision and pick once
   their file is on the page, Not yet for the rest, and you, as Filestage and Ziflow show each reviewer's status.
   `review.mjs merge --review review.json` (or `--expect Sam,Lee`) lists who sent nothing in `notYet`, and the digest

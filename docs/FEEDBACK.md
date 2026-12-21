@@ -240,6 +240,9 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
 - **Who has answered:** with `reviewers` in `review.json`, Feedback lists the team: each one's decision (Approved,
   Approved with changes, Changes required) and pick once their file is on the page, Not yet for the others, and
   you. Nobody is reminded from the page.
+- **Private notes:** Keep private on one of your marks keeps it to yourself: it stays on this page in this browser,
+  marked with a lock, and is left out of what you send, your file, the printed summary and a live review. Your other
+  marks are numbered without it.
 - **Resolve a note:** Resolve under a note settles it for everyone who opens your file; Reopen undoes it, and the
   newest of the two from anyone counts. Resolved notes fade on the picture, and **Hide resolved** in the filter row
   takes them out of the list and the picture.

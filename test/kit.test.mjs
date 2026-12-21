@@ -3505,6 +3505,59 @@ test('live review: a follower sees the presenter’s values on the picture, and 
   assert.deepEqual(b.errs, []);
 });
 
+test('live review: a presenter’s own version is lent to followers while they follow, never sent as theirs', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { a, b, live } = await liveJoined();
+  live(a).querySelector('[data-livein]').value = live(b).querySelector('[data-livecode]').value;
+  live(a).querySelector('[data-live="accept"]').click();
+  await until(() => a.w.ReviewKit.live().on && b.w.ReviewKit.live().on);
+  live(a).querySelector('[data-live="present"]').click();
+  await until(() => b.w.ReviewKit.live().presenter === 'Ana');
+  key(a.w, '2');
+  a.d.querySelector('[data-panel="tweak"]').click();
+  a.d.querySelector('[data-act="dup"]').click();
+  const mine = a.w.ReviewKit.state.cur;
+  assert.match(mine, /^mine-/);
+  const guest = () => b.w.ReviewKit.state.opts.find((o) => o.guest === 'Ana');
+  await until(() => guest() && b.w.ReviewKit.state.cur === guest().id, 4000);
+  assert.ok(guest(), 'Ben has her version as a tab');
+  assert.match(guest().label, /^Ana: /);
+  assert.equal(b.w.ReviewKit.state.cur, guest().id, 'and looks at it');
+  assert.match(b.d.querySelector('.rk-tabs').textContent, /Ana: /);
+  // nothing of it in what he sends or keeps, and no stars or pick for it
+  assert.equal(Object.keys(b.w.ReviewKit.feedback().options || {}).some((k) => k.startsWith('live-')), false);
+  assert.equal(b.d.querySelector(`[data-pick="${guest().id}"]`), null);
+  // she changes it: he sees the change
+  const r = a.d.querySelector('input[type="range"][data-k="hud-scale"]');
+  r.value = '1.3'; r.dispatchEvent(new a.w.Event('input', { bubbles: true })); r.dispatchEvent(new a.w.Event('change', { bubbles: true }));
+  await until(() => guest()?.tokens['hud-scale'] === 1.3, 4000);
+  assert.equal(guest().tokens['hud-scale'], 1.3);
+  // he makes a version of his own from it: that one is his
+  b.d.querySelector('[data-panel="tweak"]').click();
+  b.d.querySelector('[data-act="dup"]').click();
+  const his = b.w.ReviewKit.state.opts.find((o) => o.mine);
+  assert.ok(his && !his.guest, 'his copy is his own');
+  assert.ok(Object.keys(b.w.ReviewKit.feedback().options).includes(his.id));
+  // he stops following: her version goes, his stays
+  const fol = live(b).querySelector('[data-livefollow]'); fol.checked = false; fol.dispatchEvent(new b.w.Event('change', { bubbles: true }));
+  assert.equal(guest(), undefined);
+  assert.ok(b.w.ReviewKit.state.opts.some((o) => o.id === his.id));
+  assert.deepEqual(a.errs, []);
+  assert.deepEqual(b.errs, []);
+});
+
+test('a window with a name of its own keeps it, and its own draft, across a reload', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const pre = (w) => { w.localStorage.setItem('rk:reviewer', 'Alex'); w.sessionStorage.setItem('rk:reviewer', 'Alex 2'); };
+  const p = await load(example, pre);
+  assert.match(p.w.ReviewKit.feedback().reviewer, /^Alex 2$/);
+  p.d.querySelector('[data-panel="feedback"]').click();
+  const ta = p.d.querySelector('textarea[data-note="*"]'); ta.value = 'from the second window'; ta.dispatchEvent(new p.w.Event('input', { bubbles: true }));
+  const keys = Object.keys(p.w.localStorage);
+  assert.ok(keys.some((k) => /@alex-2$/.test(k) && p.w.localStorage.getItem(k).includes('from the second window')), 'its draft is kept apart');
+  assert.equal(keys.filter((k) => /^rk:[^@]*:r\d+$/.test(k)).some((k) => p.w.localStorage.getItem(k).includes('from the second window')), false, 'not over the first window’s');
+  assert.equal(p.w.localStorage.getItem('rk:reviewer'), 'Alex', 'the browser’s name is left as it was');
+  assert.deepEqual(p.errs, []);
+});
+
 test('live review: hidden without WebRTC and when the page turns it off; a page can name its own servers', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const plain = await load();
   assert.equal(plain.d.querySelector('[data-act="live"]').hidden, true, 'no RTCPeerConnection, no button');

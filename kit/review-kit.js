@@ -1790,7 +1790,7 @@ function boot() {
   S.cmp = S.opts[0].id;
   S.view = ['single', 'side', 'wipe', 'overlay', 'grid'].includes(cfg.view) ? cfg.view : S.opts.length <= 4 && !narrow() ? 'grid' : 'single';
   if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
-  const saved = tryLS(() => JSON.parse(localStorage.getItem(KEY)));
+  const saved = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
   if (saved) restore(saved);
   const linked = openLink();
   if (blinded()) hideNames(saved);
@@ -1809,7 +1809,7 @@ function boot() {
   coach();
   const ar = tryLS(() => JSON.parse(localStorage.getItem(KEY + ':agent')));
   if (ar) { showAgent(ar); showBanner(ar); }
-  const ot = tryLS(() => JSON.parse(localStorage.getItem(KEY + ':others')));
+  const ot = tryLS(() => JSON.parse(localStorage.getItem(draftKey() + ':others')));
   if (Array.isArray(ot)) others.push(...ot.filter((r) => r && r.name));
   for (const d of Array.isArray(cfg.others) ? cfg.others : []) if (d && d.reviewer && !others.some((r) => r.name.toLowerCase() === String(d.reviewer).toLowerCase())) addReviewer(d, 'page', true);
   if (others.length) renderAll();
@@ -1996,7 +1996,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 function snapshot() {
   return {
     v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
-    opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
+    opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
 }
@@ -2043,7 +2043,7 @@ function restore(s) {
 }
 function changed() {
   dirty = true;
-  tryLS(() => localStorage.setItem(KEY, JSON.stringify(snapshot())));
+  tryLS(() => localStorage.setItem(draftKey(), JSON.stringify(snapshot())));
   clearTimeout(dbTimer);
   dbTimer = setTimeout(() => saveDb('draft'), 4000);
   renderSendState();
@@ -2054,10 +2054,10 @@ function pushUndo() {
   if (undoStack.length > 80) undoStack.shift();
   redoStack.length = 0;
 }
-const editable = () => ({ opts: S.opts.map((o) => ({ ...o })), marks: S.marks });
-function applyEditable(json) {
+const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks });
+function applyEditable(json) { // a presenter's version lent to you stays as it is
   const e = JSON.parse(json);
-  S.opts = e.opts; S.marks = e.marks;
+  S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks;
   if (!opt(S.cur)) S.cur = S.opts[0].id;
   if (!opt(S.cmp)) S.cmp = S.opts[0].id;
 }
@@ -2855,6 +2855,7 @@ function bindStage(st, o) {
   st._cancel = () => { if (drag) { if (drag.kind === 'move' && drag.moved) { drag.L.dx = drag.dx; drag.L.dy = drag.dy; styleLayout(drag.el, drag.L); } drag = null; drawMarks(st); } };
   svg.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || S.tool === 'look' || G.pinch || G.pts.size > 1) return;
+    if (o.guest) { toast(`This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`, 5000); return; }
     e.preventDefault();
     popClose();
     if (o.id !== S.cur) { S.cur = o.id; renderTop(); renderPanel(); $$('.rk-frame', els.stages).forEach((f) => f.classList.toggle('rk-on', f.dataset.opt === o.id)); }
@@ -3727,7 +3728,7 @@ function vary(src = opt(S.cur)) {
     for (const k of pick) { const to = varyStep(k, src.tokens[k], r); if (!same(to, src.tokens[k])) { tokens[k] = to; moved.push(k); } }
     if (!moved.length) continue;
     S.seq = (S.seq || 0) + 1;
-    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${src.label} ~${'ABC'[i]}`.slice(0, 40), mine: true, from: src.from || src.id, real: undefined, tokens,
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${src.label} ~${'ABC'[i]}`.slice(0, 40), mine: true, guest: undefined, from: src.from || src.id, real: undefined, tokens,
       summary: `Near ${src.label}: ${moved.map((k) => `${cfg.tokens[k].label} ${tokVal(k, src.tokens[k])} → ${tokVal(k, tokens[k])}`).join(', ')}` };
     if (!src.mine) o.base = { ...src.base };
     S.opts.push(o); made.push(o);
@@ -3863,7 +3864,7 @@ function tweakPanel(o) {
 
 // Mix and match: one row for each group of values, one column for each proposal. A cell is on when this option's
 // values for that group are the same as that proposal's, so it needs no state of its own and stays right after any tweak.
-const mixProps = () => S.opts.filter((x) => !x.mine);
+const mixProps = () => S.opts.filter((x) => !x.mine && !x.guest);
 function groupMatches(o, keys) { return mixProps().filter((x) => keys.every((k) => same(o.tokens[k], x.tokens[k]))).map((x) => x.id); }
 function mixGroups(groups) {
   return Object.entries(groups || tokDefs().reduce((a, [k, d]) => (d.type !== 'image' && (a[d.group] ||= []).push([k, d]), a), {}))
@@ -3891,7 +3892,7 @@ function mixOf(o) {
 function ownVersion(o, name) {
   if (o.mine) return o;
   S.seq = (S.seq || 0) + 1;
-  const t = { ...clone(o), id: `mine-${S.seq}`, label: `${name} ${S.seq}`, mine: true, from: o.from || o.id, summary: '', real: undefined, base: { ...o.base } };
+  const t = { ...clone(o), id: `mine-${S.seq}`, label: `${name} ${S.seq}`, mine: true, guest: undefined, from: o.from || o.id, summary: '', real: undefined, base: { ...o.base } };
   S.opts.push(t); S.cur = t.id;
   return t;
 }
@@ -4002,7 +4003,7 @@ const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 2
 function feedbackPanel(o) {
   const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" title="${n} of 5: how close it is" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
   let html = `<div class="rk-sec"><h4>Which way should we go?</h4><ul class="rk-rate">`;
-  for (const x of S.opts) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
+  for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
   html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.${blinded() ? ' Names are hidden until you pick.' : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}${S.opts.length > 2 ? `<button class="rk-btn rk-duelbtn" data-act="duel" title="Two at a time, keep the better one until one is left (U)">${ico('duel')}Not sure? Pick by elimination</button>` : ''}</div>`;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
   html += approvalSection();
@@ -4109,7 +4110,7 @@ function acceptStart(o = opt(S.cur)) {
   if (!keys.length) return toast(`${o?.label || 'This option'} has nothing that differs from ${baseline().label}`);
   pushUndo();
   S.seq = (S.seq || 0) + 1;
-  const base = baseline(), t = { ...clone(o), id: `mine-${S.seq}`, label: `${o.label}, reviewed`, mine: true, from: o.id, summary: '', real: undefined,
+  const base = baseline(), t = { ...clone(o), id: `mine-${S.seq}`, label: `${o.label}, reviewed`, mine: true, guest: undefined, from: o.id, summary: '', real: undefined,
     tokens: { ...o.tokens }, base: { ...base.tokens }, layout: clone(o.layout || {}), reviewed: { from: o.id, keys, acc: [], rej: [] } };
   for (const k of keys) t.tokens[k] = base.tokens[k];
   S.opts.push(t);
@@ -4618,7 +4619,7 @@ function layoutAct(o, part, act) {
 function duplicate(src) {
   pushUndo();
   S.seq = (S.seq || 0) + 1;
-  const o = { ...clone(src), id: `mine-${S.seq}`, label: `My version ${S.seq}`, mine: true, from: src.from || src.id, summary: '', real: undefined };
+  const o = { ...clone(src), id: `mine-${S.seq}`, label: `My version ${S.seq}`, mine: true, guest: undefined, from: src.from || src.id, summary: '', real: undefined };
   if (!src.mine) o.base = { ...src.base };
   S.opts.push(o);
   S.cur = o.id;
@@ -4640,7 +4641,7 @@ function spread(src, k) {
   const unit = unitText(d.unit) || (d.type === 'px' ? 'px' : '');
   const made = vals.map((val) => {
     S.seq = (S.seq || 0) + 1;
-    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${d.label} ${val}${unit}`.slice(0, 40), mine: true, from: src.from || src.id, summary: `${src.label} with ${d.label} at ${val}${unit}`, real: undefined };
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${d.label} ${val}${unit}`.slice(0, 40), mine: true, guest: undefined, from: src.from || src.id, summary: `${src.label} with ${d.label} at ${val}${unit}`, real: undefined };
     if (!src.mine) o.base = { ...src.base };
     o.tokens = { ...o.tokens, [k]: val };
     S.opts.push(o);
@@ -4758,7 +4759,7 @@ async function connect() {
     if (snap?.exists) {
       const data = snap.data();
       const saved = st?.exists ? st.data() : data.state; // pages before 0.8 kept the session inside the feedback
-      const local = tryLS(() => JSON.parse(localStorage.getItem(KEY)));
+      const local = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
       if (saved && (!local || (saved.at || 0) > (local.at || 0))) { restore(clone(saved)); renderAll(); }
       lastSent = data.status === 'sent' ? data.sentAt : null;
     }
@@ -4934,7 +4935,7 @@ function openLink() {
     const dup = S.opts.find((o) => o.mine && o.label === String(label) && Object.keys(tokens).every((k) => same(tokens[k], o.tokens[k])));
     if (dup) { ids[id] = dup.id; continue; }
     S.seq = (S.seq || 0) + 1;
-    const o = { ...clone(src), id: `mine-${S.seq}`, label: String(label || 'Shared version').slice(0, 40), mine: true, from: src.id, summary: '', real: undefined, base: { ...src.base }, tokens };
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: String(label || 'Shared version').slice(0, 40), mine: true, guest: undefined, from: src.id, summary: '', real: undefined, base: { ...src.base }, tokens };
     S.opts.push(o); ids[id] = o.id; n++;
   }
   const map = (id) => ids[id] || (opt(id) ? id : null);
@@ -4965,8 +4966,15 @@ function showDigestSelected(text) {
 /* ---------- feedback as a file: works with no server at all ---------- */
 // The reviewer's name, shared by every review page in this browser, so several reviewers' files can be told apart.
 let reviewer = null;
-const reviewerName = () => (reviewer ??= String(tryLS(() => localStorage.getItem('rk:reviewer')) || '').trim().slice(0, 40));
-const setReviewer = (n) => { reviewer = String(n).trim().slice(0, 40); tryLS(() => localStorage.setItem('rk:reviewer', reviewer)); };
+/* The name: kept for this browser, and for this window too, so a reload keeps it. A window given a name of its own (a
+   second window of one browser in a live review, where the two must differ) keeps its own draft beside the browser's. */
+const reviewerName = () => (reviewer ??= String(tryLS(() => sessionStorage.getItem('rk:reviewer')) || tryLS(() => localStorage.getItem('rk:reviewer')) || '').trim().slice(0, 40));
+const setReviewer = (n, windowOnly = false) => {
+  reviewer = String(n).trim().slice(0, 40);
+  tryLS(() => sessionStorage.setItem('rk:reviewer', reviewer));
+  if (!windowOnly) tryLS(() => localStorage.setItem('rk:reviewer', reviewer));
+};
+const draftKey = () => { const w = reviewerName(), b = String(tryLS(() => localStorage.getItem('rk:reviewer')) || '').trim(); return w && b && !sameName(w, b) ? `${KEY}@${slug(w)}` : KEY; };
 const slug = (s) => String(s).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
 const fileName = (doc) => `${cfg.review}-r${cfg.round}${doc.reviewer ? '-' + slug(doc.reviewer) : ''}.feedback.json`;
 // The file holds what the agent reads (digest first) and, last, the page's session, so Open can pick up where it stopped.
@@ -5066,7 +5074,7 @@ function addReviewer(doc, name, baked = false) {
   if (!baked && S.pendingNote && sameName(S.pendingNote.who, r.name)) { const p = S.pendingNote; queueMicrotask(() => toast(goLinked(p.who, p.ref), 5000)); }
   return `${r.name}'s feedback is beside yours (${others.length + 1} reviewers)${baked || reviewerName() ? '' : `. If it's your own, put ${r.name} as your name and open it again`}`;
 }
-const saveOthers = () => tryLS(() => localStorage.setItem(KEY + ':others', JSON.stringify(others)));
+const saveOthers = () => tryLS(() => localStorage.setItem(draftKey() + ':others', JSON.stringify(others)));
 // Who picked what, you included: [{ id, label, by: [names], stars: average or null }], most picks first.
 function votes() {
   const all = [{ name: reviewerName() || 'You', pick: S.pick, ratings: S.ratings }, ...others];
@@ -5764,7 +5772,7 @@ async function liveJoin(code) {
   if (o.k !== 'offer') throw new Error(o.k === 'answer' ? 'That’s an answer code. Paste the invite they sent you.' : 'That isn’t an invite code.');
   if (o.review !== cfg.review) throw new Error(`That invite is for another review (${String(o.review).slice(0, 40)}).`);
   if (+o.round !== +cfg.round) throw new Error(`That invite is for round ${+o.round}; this page is round ${cfg.round}.`);
-  if (sameName(o.name, liveMe())) throw new Error(liveSameName(o.name));
+  if (sameName(o.name, liveMe())) { LV.clash = true; throw new Error(liveSameName(o.name)); }
   const pc = livePc();
   pc.addEventListener('datachannel', (e) => liveWire(pc, e.channel));
   await pc.setRemoteDescription({ type: 'offer', sdp: o.sdp });
@@ -5815,7 +5823,7 @@ function liveGot(peer, data) {
     liveRender();
     return;
   }
-  if (m.t === 'taken' && !LV.host) { LV.taken = true; LV.err = liveSameName(String(m.name || liveMe()).slice(0, 40)); LV.step = 'join'; LV.code = ''; liveRender(); return; }
+  if (m.t === 'taken' && !LV.host) { LV.taken = true; LV.clash = true; LV.err = liveSameName(String(m.name || liveMe()).slice(0, 40)); LV.step = 'join'; LV.code = ''; liveRender(); return; }
   if (!peer.name) return;
   // The host passes each message on to everyone else, saying who it is from; a guest can only speak for itself.
   const from = LV.host || !m.from ? peer.name : String(m.from).trim().slice(0, 40);
@@ -5827,7 +5835,7 @@ function liveGot(peer, data) {
   else if (m.t === 'present') {
     if (m.on) LV.presenter = from; else if (LV.presenter === from) LV.presenter = null;
     toast(m.on ? `${from} is presenting${LV.follow ? ': you follow their option, view, playhead and values' : ''}` : `${from} stopped presenting`);
-    liveRender(); liveShowPresenter();
+    liveRender(); liveGuests(); liveShowPresenter();
   } else if (m.t === 'peers' && !LV.host && Array.isArray(m.names)) { LV.names = m.names.map((n) => String(n).slice(0, 40)).slice(0, 30); liveRender(); }
   else if (m.t === 'bye' && !LV.host && from !== LV.hostName) liveLeft(from); // the host leaving ends it all, below
 }
@@ -5838,11 +5846,33 @@ function liveFb(name, doc) {
   addReviewer(doc, name);
   const r = others.find((x) => x.name.toLowerCase() === name.toLowerCase());
   if (r) r.live = true;
-  if (!liveShowPresenter()) redrawAll();
+  const g = liveGuests();
+  if (!liveShowPresenter() && !g) redrawAll();
   livePanel();
 }
 /* While you follow a presenter, the picture shows the presenter's values and moved parts on the option they show, so
    their tweaks are what you see; your own values stay yours, in your panel and in what you send. */
+/* A version of the presenter's own ("My version", a mix, Claude's variant): you don't have it, so while you follow it is
+   lent to your page as a tab named for them. It is never in your feedback, your saved page or your link, you can't draw
+   on it or pick it, and it goes when they move on, stop presenting or you stop following. */
+const guestId = (name, id) => `live-${slug(name)}-${String(id).slice(0, 40)}`;
+function liveGuests() {
+  const name = LV.follow && LV.presenter && LV.presenter !== liveMe() && liveOn() ? LV.presenter : null;
+  const st = name ? LV.docs[name]?.state : null;
+  const so = st && Array.isArray(st.opts) ? st.opts.find((x) => x && x.mine && x.id === (LV.wantCur || st.cur)) : null;
+  const want = so ? guestId(name, so.id) : null;
+  let changed = false;
+  for (const o of S.opts.filter((x) => x.guest && x.id !== want)) { S.opts.splice(S.opts.indexOf(o), 1); changed = true; if (S.cur === o.id) S.cur = (opt(o.from) || S.opts[0]).id; if (S.cmp === o.id) S.cmp = S.opts.find((x) => x.id !== S.cur)?.id; }
+  if (so) {
+    const tokens = { ...fullTokens(), ...(so.tokens || {}) };
+    const g = { ...so, id: want, label: `${name}: ${String(so.label || 'their version')}`.slice(0, 60), mine: false, guest: name, real: undefined, tokens, base: { ...fullTokens(), ...(so.base || so.tokens || {}) }, layout: so.layout && typeof so.layout === 'object' ? so.layout : {} };
+    const i = S.opts.findIndex((x) => x.id === want);
+    if (i < 0) { S.opts.push(g); changed = true; } else if (JSON.stringify(S.opts[i].tokens) !== JSON.stringify(g.tokens) || JSON.stringify(S.opts[i].layout) !== JSON.stringify(g.layout) || S.opts[i].label !== g.label) { S.opts[i] = g; changed = true; }
+    if (LV.wantCur === so.id) { LV.wantCur = ''; if (S.cur !== want) { S.cur = want; changed = true; } }
+  }
+  if (changed) { LV.ptKey = ''; renderTop(); renderStages(); renderPanel(); }
+  return changed;
+}
 function presenterTokens(id) {
   if (!liveOn() || !LV.follow || !LV.presenter || LV.presenter === liveMe()) return null;
   const st = LV.docs[LV.presenter]?.state, so = Array.isArray(st?.opts) ? st.opts.find((x) => x && x.id === id) : null;
@@ -5874,7 +5904,7 @@ function liveLeft(name) {
   LV.names = LV.names.filter((n) => n !== name);
   delete LV.docs[name];
   toast(`${name} left the live review`);
-  liveRender(); livePanel(); liveShowPresenter();
+  liveRender(); livePanel(); liveGuests(); liveShowPresenter();
 }
 function liveGone(peer) {
   const i = LV.peers.indexOf(peer);
@@ -5889,7 +5919,7 @@ function liveGone(peer) {
     LV.names = []; LV.presenter = null; LV.step = 'idle';
     LV.docs = {};
     toast(`The live review ended: ${peer.name} left. Your feedback is all still here.`, 5000);
-    liveRender(); livePanel(); liveShowPresenter();
+    liveRender(); livePanel(); liveGuests(); liveShowPresenter();
   }
 }
 function liveLeave() {
@@ -5900,7 +5930,7 @@ function liveLeave() {
   for (const r of others) r.live = false;
   for (const el of Object.values(LV.ptrs)) el.remove();
   Object.assign(LV, { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, step: 'idle', code: '', err: '', busy: '', ptrs: {}, pc: null, docs: {} });
-  liveRender(); livePanel(); liveShowPresenter();
+  liveRender(); livePanel(); liveGuests(); liveShowPresenter();
 }
 
 // Your feedback as it stands, for the others: what Send would say, without recordings and pictures (too big to stream).
@@ -5922,7 +5952,11 @@ function liveTick() {
   if (k !== LV.last || (v.playing && now - LV.sentAt > 1000)) { LV.last = k; LV.sentAt = now; liveCast({ t: 'view', ...v }); }
 }
 function liveFollow(m) {
-  if (typeof m.cur === 'string' && opt(m.cur) && m.cur !== S.cur) selectOpt(m.cur);
+  if (typeof m.cur === 'string') {
+    const id = opt(m.cur) && !opt(m.cur).guest ? m.cur : guestId(LV.presenter, m.cur);
+    LV.wantCur = opt(id) ? '' : m.cur; // their version comes with their next feedback
+    if (opt(id) && id !== S.cur) selectOpt(id);
+  }
   if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(m.view) && m.view !== S.view) { S.view = m.view; renderTop(); renderStages(); }
   if (hasClock() && Number.isFinite(m.time)) {
     if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
@@ -6043,8 +6077,8 @@ function liveBind() {
   els.live.addEventListener('change', (e) => {
     const t = e.target;
     if (t.matches('[data-livestun]')) tryLS(() => localStorage.setItem('rk:live:stun', t.checked ? '1' : '0'));
-    if (t.matches('[data-livefollow]')) { LV.follow = t.checked; if (!LV.follow) toast('You look around on your own, with your own values; tick it again to follow'); liveShowPresenter(); }
-    if (t.matches('[data-livename]')) { setReviewer(t.value); changed(); if (watermarkOn()) refreshWatermark(); LV.err = ''; renderPanel(); }
+    if (t.matches('[data-livefollow]')) { LV.follow = t.checked; if (!LV.follow) toast('You look around on your own, with your own values; tick it again to follow'); liveGuests(); liveShowPresenter(); }
+    if (t.matches('[data-livename]')) { setReviewer(t.value, LV.clash); changed(); if (watermarkOn()) refreshWatermark(); LV.err = ''; renderPanel(); }
   });
   els.live.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); liveToggle(false); } });
   els.pbody.addEventListener('focusout', () => setTimeout(() => { if (LV.panelLater) livePanel(); }, 0));
@@ -6430,7 +6464,7 @@ function bindAsk() {
       const t = (res && res.tokens) || {};
       pushUndo();
       S.seq = (S.seq || 0) + 1;
-      const o = { ...clone(src), id: `mine-${S.seq}`, label: String(res.label || 'Claude variant').slice(0, 40), mine: true, real: undefined, from: src.from || src.id, summary: String(res.why || want).slice(0, 200), byClaude: want };
+      const o = { ...clone(src), id: `mine-${S.seq}`, label: String(res.label || 'Claude variant').slice(0, 40), mine: true, guest: undefined, real: undefined, from: src.from || src.id, summary: String(res.why || want).slice(0, 200), byClaude: want };
       if (!src.mine) o.base = { ...src.base };
       for (const [k, v] of Object.entries(t)) { const fit = fitToken(k, v); if (fit !== undefined) o.tokens[k] = fit; }
       S.opts.push(o); S.cur = o.id; inp.value = '';
@@ -6559,6 +6593,7 @@ function optionFeedback(o) {
 function feedback(status) {
   const options = {};
   for (const o of S.opts) {
+    if (o.guest) continue; // a presenter's version, shown while you follow: theirs to send
     const f = optionFeedback(o);
     if (Object.keys(f).length > 1 || o.mine) options[o.id] = f;
   }

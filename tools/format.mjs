@@ -92,19 +92,21 @@ export function replyStatusOf(v) {
   if (/\?$/.test(t)) return 'question';
   return 'answered';
 }
-// Since 1.3: { on: { replies, resolved, reactions, assigned } } for what the document says about notes; a merged one's threads by their mark.
+// Since 1.3: { on: { replies, resolved, pinned, reactions, assigned } } for what the document says about notes; a merged one's threads by their mark.
 function teamSummary(doc) {
   const out = {}, put = (on, k, v) => { (out[on] ||= {})[k] = v; };
   for (const e of Array.isArray(doc.team) ? doc.team : []) {
     if (!e || typeof e.on !== 'string') continue;
     if (Array.isArray(e.replies) && e.replies.length) put(e.on, 'replies', (out[e.on]?.replies || 0) + e.replies.length);
     if (typeof e.resolved?.done === 'boolean') put(e.on, 'resolved', e.resolved.done);
+    if (typeof e.pinned?.done === 'boolean') put(e.on, 'pinned', e.pinned.done);
     if (typeof e.assigned?.to === 'string') put(e.on, 'assigned', e.assigned.to);
     if (Array.isArray(e.reactions) && e.reactions.length) put(e.on, 'reactions', Object.fromEntries([...new Set(e.reactions)].sort().map((y) => [y, 1])));
   }
   for (const [id, f] of Object.entries(doc.options || {})) for (const m of f.marks || []) {
     if (Array.isArray(m.thread) && m.thread.length) put(`${id}#${m.n}`, 'replies', m.thread.length);
     if (m.resolved) put(`${id}#${m.n}`, 'resolved', true);
+    if (m.pinned) put(`${id}#${m.n}`, 'pinned', true);
     if (typeof m.assigned?.to === 'string') put(`${id}#${m.n}`, 'assigned', m.assigned.to);
     if (m.reactions && typeof m.reactions === 'object') put(`${id}#${m.n}`, 'reactions', Object.fromEntries(Object.keys(m.reactions).sort().map((y) => [y, m.reactions[y].length])));
   }

@@ -85,6 +85,8 @@ How to read it:
 - `resolved it` on an `ON` line, `[resolved by Ana: settled, nothing to do]` after a mark, or `✓ resolved by Ana`
   under a merged mark: someone on the team settled that note (done, a duplicate, or no longer needed). Don't act on
   it; `review.mjs issues` leaves it out unless `--all`.
+- `pinned it` on an `ON` line, `[pinned by Lee: keep in sight]` after a mark, or `📌 pinned by Lee` under a merged mark:
+  the team keeps that note in sight (the brief, a decision). Read it first.
 - `box around [minimap]` is a rectangle around those parts; `text written on [ammo] "TOO SMALL"` is words the
   developer wrote on the picture at that spot: the label is the words.
 - `GUIDES 2.39:1 mask, action safe 93%, title safe 90%`: the framing they had on. A note near an edge may mean
@@ -246,6 +248,8 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
 - **Resolve a note:** Resolve under a note settles it for everyone who opens your file; Reopen undoes it, and the
   newest of the two from anyone counts. Resolved notes fade on the picture, and **Hide resolved** in the filter row
   takes them out of the list and the picture.
+- **Pin a note:** Pin under a note keeps it in sight for the team, as Kitsu's pinned comments do; Unpin undoes it,
+  the newest from anyone counts, and **Pinned** in the filter row shows only pinned notes.
 - **Built in:** `"others": ["feedback/<review>-r1-sam.feedback.json", …]` in `review.json` puts their feedback in
   the page at build time, for a reviewer who joins late. See `examples/team-review`.
 - **For the agent:** `node tools/review.mjs merge <folder or files> [--out file] [--review review.json]` writes `<review>-r<round>.merged.json`,

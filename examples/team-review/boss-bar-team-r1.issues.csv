@@ -13,7 +13,7 @@ Reference: b#3 (answer it as b#3 in the reply file).","review change","b#3","b",
 Change circle on boss-name at (0.5, 0.04) of the screen.
 ""bigger name, more space above it"" (Ana)
 For Mia (assigned by Ana).
-Reference: b#4 (answer it as b#4 in the reply file).","review change ui-text priority-high","b#4","b","boss-name","","Ana","Mia"
+Reference: b#4 (answer it as b#4 in the reply file).","review change pinned ui-text priority-high","b#4","b","boss-name","","Ana","Mia"
 "Vanishes against the fire, needs a dark frame (Minimal, bar)","From the review ""Boss health bar (team review)"" (boss-bar-team, round 1), option c ""Minimal"".
 Dislike pin on bar at (0.5, 0.08) of the screen.
 ""vanishes against the fire, needs a dark frame"" (Ana)

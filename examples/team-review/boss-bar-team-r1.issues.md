@@ -14,7 +14,7 @@
   Disagreed: Ana.
   Reference: b#3 (answer it as b#3 in the reply file).
 
-- [ ] **Bigger name, more space above it (Chunky, boss-name)** `b#4` #change #ui-text #priority-high → Mia
+- [ ] **Bigger name, more space above it (Chunky, boss-name)** `b#4` #change #pinned #ui-text #priority-high → Mia
   From the review "Boss health bar (team review)" (boss-bar-team, round 1), option b "Chunky".
   Change circle on boss-name at (0.5, 0.04) of the screen.
   "bigger name, more space above it" (Ana)

@@ -280,6 +280,7 @@
    "team": {
     "Sam:b#1": {
      "replies": 1,
+     "pinned": true,
      "reactions": {
       "👍": 1
      }
@@ -292,7 +293,7 @@
      "resolved": true
     }
    },
-   "why": "1.3: replies to a colleague's note (Sam:b#1, with 👍) and under the writer's own (b#1, given to Mia), and a colleague's note resolved (Ana:c#1)"
+   "why": "1.3: replies to a colleague's note (Sam:b#1, with 👍, pinned) and under the writer's own (b#1, given to Mia), and a colleague's note resolved (Ana:c#1)"
   },
   {
    "file": "valid/feedback-setup.json",

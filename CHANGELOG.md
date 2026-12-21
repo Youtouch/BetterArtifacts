@@ -14,6 +14,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   (`ReviewKit.audit()`, run by the browser check) now flags an ellipsis that leaves only a few letters.
 
 ### Added (collaboration)
+- Pinned notes: Pin under any note keeps it in sight for the team, as Kitsu's pinned comments do. It goes in your
+  feedback like a resolve (Review Format 1.3 `team` `pinned`), the newest pin or unpin from anyone counts, Pinned in
+  the filter row shows only those, the digest says `pinned it`, and `review.mjs merge` puts `pinned: { by, at }` on the
+  mark (`📌 pinned by Lee`). team-review has one.
 - Live review: while you follow a presenter, the picture shows their values and moved parts on the option they show,
   marked with their name, so their tweaks are what you see; your own values stay in your panel and in what you send,
   and come back when you stop following. A second window that joins with a name already in the review is asked for

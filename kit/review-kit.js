@@ -4424,6 +4424,7 @@ function onPanelChange(e) {
   if (t.dataset.mfilter) { (S.mf ||= {})[t.dataset.mfilter] = t.value; renderPanel(); redrawAll(); return; }
   if (t.dataset.mfres != null) { (S.mf ||= {}).res = t.checked; renderPanel(); redrawAll(); return; }
   if (t.dataset.mfme != null) { (S.mf ||= {}).me = t.checked; renderPanel(); redrawAll(); return; }
+  if (t.dataset.mfpin != null) { (S.mf ||= {}).pin = t.checked; renderPanel(); redrawAll(); return; }
   if (t.dataset.mfunread != null) { (S.mf ||= {}).unread = t.checked; renderPanel(); redrawAll(); return; }
   if (t.dataset.sendsetup != null) { S.sendSetup = t.checked; changed(); renderPanel(); return; }
   if (t.dataset.approval) { S.approval = APPROVAL[t.dataset.approval] ? t.dataset.approval : null; renderPanel(); changed(); }
@@ -4496,6 +4497,7 @@ function onClick(e) {
   if (d.replyopen) { S.replyOpen = d.replyopen; renderPanel(); queueMicrotask(() => $(`[data-replyin="${cssEsc(d.replyopen)}"]`, els.pbody)?.focus()); return; }
   if (d.replydel) return replyDel(d.replydel, +d.i);
   if (d.resolve) return resolveToggle(d.resolve);
+  if (d.pin) return pinToggle(d.pin);
   if (d.react) return reactToggle(d.react, d.rx);
   if (d.reactopen) { S.reactOpen = d.reactopen; renderPanel(); return; }
   if (d.notelink) return copyNoteLink(d.notelink);
@@ -5169,6 +5171,7 @@ function teamFrom(list) { // what a colleague's file says about notes, cleaned
     const rs = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim()).slice(0, 50).map((y) => ({ text: str(y.text, 1000), at: str(y.at, 40) }));
     if (rs.length) x.replies = rs;
     if (e.resolved && typeof e.resolved === 'object' && typeof e.resolved.done === 'boolean') x.resolved = { done: e.resolved.done, at: str(e.resolved.at, 40) };
+    if (e.pinned && typeof e.pinned === 'object' && typeof e.pinned.done === 'boolean') x.pinned = { done: e.pinned.done, at: str(e.pinned.at, 40) };
     if (e.assigned && typeof e.assigned === 'object' && typeof e.assigned.to === 'string') x.assigned = { to: str(e.assigned.to, 40).trim(), at: str(e.assigned.at, 40) };
     const rx = (Array.isArray(e.reactions) ? e.reactions : []).filter((y) => REACTIONS[y]);
     if (rx.length) x.reactions = [...new Set(rx)];
@@ -5190,13 +5193,14 @@ function aboutNote(e, writer, who, m) {
 }
 // A note's thread from everyone's files: replies [{ by ('' for you), text, at }], oldest first; resolved { by, at } when
 // the newest resolve or reopen, from anyone, resolved it; reactions { emoji: [names] }; assigned { to, by, at } from the
-// newest assignment (to '' takes it off).
+// newest assignment (to '' takes it off); pinned { by, at } as resolved is, from the newest pin or unpin.
 function thread(who, m) {
-  const t = { replies: [], resolved: null, reactions: {}, assigned: null };
-  let last = null, asg = null;
+  const t = { replies: [], resolved: null, reactions: {}, assigned: null, pinned: null };
+  let last = null, asg = null, pin = null;
   const add = (e, by) => {
     for (const x of e.replies || []) t.replies.push({ by, text: x.text, at: x.at || '' });
     if (e.resolved && (!last || String(e.resolved.at || '') >= String(last.at || ''))) last = { by, done: e.resolved.done, at: e.resolved.at || '' };
+    if (e.pinned && (!pin || String(e.pinned.at || '') >= String(pin.at || ''))) pin = { by, done: e.pinned.done, at: e.pinned.at || '' };
     for (const x of e.reactions || []) if (REACTIONS[x]) (t.reactions[x] ||= []).push(by);
     if (e.assigned && (!asg || String(e.assigned.at || '') >= String(asg.at || ''))) asg = { to: e.assigned.to, by, at: e.assigned.at || '' };
   };
@@ -5205,6 +5209,7 @@ function thread(who, m) {
   for (const r of others) for (const e of r.team || []) if (!isMe(r.name) && aboutNote(e, r.name, who, m)) add(e, r.name);
   t.replies.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   if (last?.done) t.resolved = { by: last.by, at: last.at };
+  if (pin?.done) t.pinned = { by: pin.by, at: pin.at };
   if (asg?.to) t.assigned = asg;
   return t;
 }
@@ -5336,6 +5341,7 @@ function assignSet(k, to) {
   toast(!to ? 'Not for anyone now' : isMe(to) ? 'For you. It shows under "For me", and colleagues who open your file see you took it' : `For ${to}. They see it under "For me" once they open your file; nobody is notified`, 3200);
 }
 const noteResolved = (who, m) => !!thread(who, m).resolved;
+const notePinned = (who, m) => !!thread(who, m).pinned;
 function reactToggle(k, x) {
   if (!REACTIONS[x]) return;
   const e = teamEntry(k);
@@ -5353,6 +5359,16 @@ function resolveToggle(k) {
   e.resolved = { done, at: new Date().toISOString() };
   changed(); renderPanel(); redrawAll();
   toast(done ? `Resolved${S.mf?.res ? ' and hidden: Show resolved brings it back' : ''}` : 'Open again', 1600);
+}
+/* Pin (Kitsu's pinned comments): a note the whole team should keep in sight, the brief or the decision. It goes in your
+   feedback like a resolve, the newest pin or unpin from anyone counts, and Pinned in the filter row shows only those. */
+function pinToggle(k) {
+  const t = keyNote(k);
+  if (!t) return toast('That note is no longer on the page.');
+  const done = !notePinned(t.who, t.m), e = teamEntry(k);
+  e.pinned = { done, at: new Date().toISOString() };
+  changed(); renderPanel(); redrawAll();
+  toast(done ? 'Pinned: Pinned in the filter row shows only pinned notes' : 'Unpinned', 1800);
 }
 function findNote(who, ref) {
   if (!who || isMe(who)) return S.marks.find((m) => myRef(m) === ref || m.id === ref) || null;
@@ -5400,6 +5416,7 @@ function teamDoc() {
     else { const m = S.marks.find((y) => y.id === k.slice(i + 1)); if (!m || m.private) continue; x.on = myRef(m); x.id = m.id; }
     if (e.replies?.length) x.replies = e.replies.map((y) => ({ text: y.text, at: y.at }));
     if (e.resolved) x.resolved = { done: e.resolved.done, at: e.resolved.at };
+    if (e.pinned) x.pinned = { done: e.pinned.done, at: e.pinned.at };
     if (e.reactions?.length) x.reactions = [...e.reactions];
     if (e.assigned) x.assigned = { to: e.assigned.to, at: e.assigned.at };
     if (Object.keys(x).length > 1 + ('id' in x)) out.push(x);
@@ -5420,6 +5437,7 @@ function threadHtml(who, m) {
     const fresh = x.by && !seen().has(`r|${x.by}|${k}|${x.at}|${x.text.length}`);
     return `<p class="rk-treply"><i title="${esc(x.by || 'You')}">${esc(initial(x.by || reviewerName() || 'You'))}</i><span><b>${esc(x.by || 'You')}</b>${fresh ? ' <span class="rk-new" title="New since you last looked">New</span>' : ''} ${withMentions(x.text)}</span>${i >= 0 ? `<button class="rk-x" data-replydel="${esc(k)}" data-i="${i}" aria-label="Delete your reply" title="Delete your reply">×</button>` : ''}</p>`;
   }).join('');
+  if (t.pinned) h += `<p class="rk-tres rk-tpin">📌 Pinned by ${esc(t.pinned.by || 'you')}</p>`;
   if (t.resolved) h += `<p class="rk-tres">✓ Resolved by ${esc(t.resolved.by || 'you')}</p>`;
   if (S.assignOpen === k) {
     const names = teamNames();
@@ -5428,7 +5446,7 @@ function threadHtml(who, m) {
   if (open) h += `<input class="rk-tin" data-replyin="${esc(k)}" maxlength="1000" placeholder="${esc(who ? `Reply to ${who}` : 'Add to your note')}, Enter to send" aria-label="${esc(who ? `Reply to ${who}'s note` : 'Reply under your note')}">`;
   const rx = Object.keys(REACTIONS).filter((x) => x === '👍' || x === '👎' || t.reactions[x] || S.reactOpen === k);
   const chip = (x) => { const by = t.reactions[x] || [], me = by.includes(''); return `<button class="rk-rx" data-react="${esc(k)}" data-rx="${esc(x)}" aria-pressed="${me}" aria-label="${esc(`${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}`)}" title="${esc(`${x} ${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}${me ? '. Tap to take yours back' : ''}`)}">${x}${by.length ? `<small>${by.length}</small>` : ''}</button>`; };
-  h += `<p class="rk-tacts">${open ? '' : `<button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button>`}<button class="rk-link${t.assigned ? ' rk-for' : ''}" data-assignopen="${esc(k)}" aria-expanded="${S.assignOpen === k}" title="${esc(t.assigned ? `For ${t.assigned.to}${t.assigned.by ? `, set by ${t.assigned.by}` : ''}. Change who it is for` : 'Say who should take this note. It goes in your feedback; nobody is notified, they find it under For me')}">${t.assigned ? `For ${esc(isMe(t.assigned.to) ? 'you' : t.assigned.to)}` : 'Assign'}</button><button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button>${canLink() ? `<button class="rk-link" data-notelink="${esc(k)}" title="Copy a link that opens this page at this note">Link</button>` : ''}<span class="rk-rxs">${rx.map(chip).join('')}${S.reactOpen === k ? '' : `<button class="rk-rx rk-rxmore" data-reactopen="${esc(k)}" aria-label="More reactions" title="More reactions: ${esc(Object.entries(REACTIONS).slice(2).map(([x, w]) => `${x} ${w}`).join(', '))}">+</button>`}</span></p>`;
+  h += `<p class="rk-tacts">${open ? '' : `<button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button>`}<button class="rk-link${t.assigned ? ' rk-for' : ''}" data-assignopen="${esc(k)}" aria-expanded="${S.assignOpen === k}" title="${esc(t.assigned ? `For ${t.assigned.to}${t.assigned.by ? `, set by ${t.assigned.by}` : ''}. Change who it is for` : 'Say who should take this note. It goes in your feedback; nobody is notified, they find it under For me')}">${t.assigned ? `For ${esc(isMe(t.assigned.to) ? 'you' : t.assigned.to)}` : 'Assign'}</button><button class="rk-link" data-pin="${esc(k)}" aria-pressed="${!!t.pinned}" title="${t.pinned ? 'Unpin it' : 'Keep it in sight for the whole team: everyone who opens your file sees it pinned'}">${t.pinned ? 'Unpin' : 'Pin'}</button><button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button>${canLink() ? `<button class="rk-link" data-notelink="${esc(k)}" title="Copy a link that opens this page at this note">Link</button>` : ''}<span class="rk-rxs">${rx.map(chip).join('')}${S.reactOpen === k ? '' : `<button class="rk-rx rk-rxmore" data-reactopen="${esc(k)}" aria-label="More reactions" title="More reactions: ${esc(Object.entries(REACTIONS).slice(2).map(([x, w]) => `${x} ${w}`).join(', '))}">+</button>`}</span></p>`;
   return `<div class="rk-thread${t.resolved ? ' rk-isres' : ''}${S.flashNote === k ? ' rk-hl' : ''}">${h}</div>`;
 }
 
@@ -6222,7 +6240,7 @@ function setPriority(id, k) {
   changed(); renderPanel(); redrawAll();
 }
 // Filters: who wrote it (you or a colleague), a label, a priority. They change what shows, never what is sent.
-const filtering = () => !!(S.mf && (S.mf.by || S.mf.tag || S.mf.pri || S.mf.res || S.mf.me || S.mf.unread));
+const filtering = () => !!(S.mf && (S.mf.by || S.mf.tag || S.mf.pri || S.mf.res || S.mf.me || S.mf.unread || S.mf.pin));
 function markShown(m, who = '') {
   const f = S.mf; if (!f) return true;
   if (f.by && f.by !== (who || '__you__')) return false;
@@ -6231,6 +6249,7 @@ function markShown(m, who = '') {
   if (f.res && noteResolved(isMe(who) || who === '__you__' ? '' : who, m)) return false;
   if (f.me && !forMe(isMe(who) || who === '__you__' ? '' : who, m)) return false;
   if (f.unread && !noteNew(isMe(who) || who === '__you__' ? '' : who, m)) return false;
+  if (f.pin && !notePinned(isMe(who) || who === '__you__' ? '' : who, m)) return false;
   return true;
 }
 function markFilters(o) {
@@ -6238,10 +6257,11 @@ function markFilters(o) {
   const labs = pageLabels(), names = others.map((r) => r.name);
   const anyRes = S.marks.some((m) => noteResolved('', m)) || others.some((r) => r.marks.some((m) => noteResolved(r.name, m)));
   const anyMe = forMeCount() > 0, anyNew = f0.unread || newNotes().length > 0;
-  const any = labs.length || names.length || anyRes || anyMe || f0.me || anyNew || S.marks.some((m) => m.priority) || others.some((r) => r.marks.some((m) => m.priority));
+  const anyPin = f0.pin || S.marks.some((m) => notePinned('', m)) || others.some((r) => r.marks.some((m) => notePinned(r.name, m)));
+  const any = labs.length || names.length || anyRes || anyPin || anyMe || f0.me || anyNew || S.marks.some((m) => m.priority) || others.some((r) => r.marks.some((m) => m.priority));
   if (!any) return '';
   const f = S.mf || {}, sel = (k, opts, word) => `<select data-mfilter="${k}" aria-label="${word}" title="${word}">${opts.map(([v, t]) => `<option value="${esc(v)}"${(f[k] || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  return `<div class="rk-mfilter">${ico('filter')}${names.length ? sel('by', [['', 'Everyone'], ['__you__', 'You'], ...names.map((n) => [n, n])], 'Show the notes of') : ''}${labs.length ? sel('tag', [['', 'Any label'], ...labs.map((t) => [t, t])], 'Show notes with the label') : ''}${sel('pri', [['', 'Any priority'], ...Object.entries(PRIORITY).map(([k, [w]]) => [k, w])], 'Show notes with the priority')}${anyNew ? `<label class="rk-mres" title="Only notes with something you haven't seen"><input type="checkbox" data-mfunread ${f.unread ? 'checked' : ''}><span>New</span></label>` : ''}${anyMe || f.me ? `<label class="rk-mres" title="Only notes given to you, or that name you with @"><input type="checkbox" data-mfme ${f.me ? 'checked' : ''}><span>For me</span></label>` : ''}${anyRes || f.res ? `<label class="rk-mres" title="Hide notes someone resolved, in the list and on the picture"><input type="checkbox" data-mfres ${f.res ? 'checked' : ''}><span>Hide resolved</span></label>` : ''}${filtering() ? `<button class="rk-link" data-act="mfilter-clear">Show all</button>` : ''}</div>`;
+  return `<div class="rk-mfilter">${ico('filter')}${names.length ? sel('by', [['', 'Everyone'], ['__you__', 'You'], ...names.map((n) => [n, n])], 'Show the notes of') : ''}${labs.length ? sel('tag', [['', 'Any label'], ...labs.map((t) => [t, t])], 'Show notes with the label') : ''}${sel('pri', [['', 'Any priority'], ...Object.entries(PRIORITY).map(([k, [w]]) => [k, w])], 'Show notes with the priority')}${anyNew ? `<label class="rk-mres" title="Only notes with something you haven't seen"><input type="checkbox" data-mfunread ${f.unread ? 'checked' : ''}><span>New</span></label>` : ''}${anyPin ? `<label class="rk-mres" title="Only notes someone pinned"><input type="checkbox" data-mfpin ${f.pin ? 'checked' : ''}><span>Pinned</span></label>` : ''}${anyMe || f.me ? `<label class="rk-mres" title="Only notes given to you, or that name you with @"><input type="checkbox" data-mfme ${f.me ? 'checked' : ''}><span>For me</span></label>` : ''}${anyRes || f.res ? `<label class="rk-mres" title="Hide notes someone resolved, in the list and on the picture"><input type="checkbox" data-mfres ${f.res ? 'checked' : ''}><span>Hide resolved</span></label>` : ''}${filtering() ? `<button class="rk-link" data-act="mfilter-clear">Show all</button>` : ''}</div>`;
 }
 function overallRecordings() {
   let h = '';
@@ -6681,7 +6701,8 @@ function digest(doc) {
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
       if (m.priority || m.tags?.length) L[L.length - 1] += `${m.tags?.length ? ` [${m.tags.join(', ')}]` : ''}${m.priority ? ` (priority ${m.priority})` : ''}`;
-      const own = m.id && S.marks.find((x) => x.id === m.id), res = own && thread('', own).resolved;
+      const own = m.id && S.marks.find((x) => x.id === m.id), res = own && thread('', own).resolved, pin = own && thread('', own).pinned;
+      if (pin) L[L.length - 1] += ` [pinned by ${pin.by || 'me'}: keep in sight]`;
       if (res) L[L.length - 1] += ` [resolved by ${res.by || 'me'}: settled, nothing to do]`;
       if (m.voice) L.push(`     voice: ${voiceLine(m.voice)}`);
       for (const x of m.images || []) L.push(`     image: ${imageLine(x)}`);
@@ -6690,6 +6711,7 @@ function digest(doc) {
   for (const x of doc.team || []) { // what they said on notes, theirs or a colleague's
     const lab = teamLabel(x.on), said = (x.replies || []).map((y) => `replied "${oneLine(y.text)}"`);
     if (x.resolved) said.push(x.resolved.done ? 'resolved it' : 'opened it again');
+    if (x.pinned) said.push(x.pinned.done ? 'pinned it' : 'unpinned it');
     if (x.reactions?.length) said.push(`reacted ${x.reactions.map((y) => `${y} (${REACTIONS[y]})`).join(' ')}`);
     if (x.assigned) said.push(x.assigned.to ? `assigned it to ${x.assigned.to}` : 'took the assignment off');
     if (said.length) L.push(`ON ${x.on}${lab ? ` "${lab}"` : ''}: ${said.join('; ')}`);

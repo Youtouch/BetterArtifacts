@@ -361,9 +361,10 @@ export function withOthers(spec, src) {
       .map((e) => ({ on: e.on, ...(typeof e.id === 'string' ? { id: e.id } : {}),
         ...(Array.isArray(e.replies) && e.replies.length ? { replies: e.replies.filter((y) => y && typeof y.text === 'string').map((y) => ({ text: y.text, ...(y.at ? { at: y.at } : {}) })) } : {}),
         ...(typeof e.resolved?.done === 'boolean' ? { resolved: { done: e.resolved.done, at: String(e.resolved.at || '') } } : {}),
+        ...(typeof e.pinned?.done === 'boolean' ? { pinned: { done: e.pinned.done, at: String(e.pinned.at || '') } } : {}),
         ...(Array.isArray(e.reactions) && e.reactions.length ? { reactions: e.reactions.filter((y) => typeof y === 'string') } : {}),
         ...(typeof e.assigned?.to === 'string' ? { assigned: { to: e.assigned.to, at: String(e.assigned.at || '') } } : {}) }))
-      .filter((e) => e.replies || e.resolved || e.reactions?.length || e.assigned);
+      .filter((e) => e.replies || e.resolved || e.pinned || e.reactions?.length || e.assigned);
     others.push({ reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}),
       ...(['approved', 'approved-with-changes', 'changes-required'].includes(d.approval) ? { approval: d.approval } : {}), ...(d.status ? { status: d.status } : {}), ...(d.sentAt ? { sentAt: d.sentAt } : {}) });
   }
@@ -425,7 +426,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         m.reactions?.['👍']?.length ? `Agreed by ${m.reactions['👍'].join(', ')}.` : '', m.reactions?.['👎']?.length ? `Disagreed: ${m.reactions['👎'].join(', ')}.` : '',
         `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
       ].filter(Boolean).join('\n');
-      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, assignee: m.assigned?.to || '', labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by });
+      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, assignee: m.assigned?.to || '', labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(m.pinned ? ['pinned'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by });
     }
     if (f.note) String(f.note).split('\n').filter((s) => s.trim()).forEach((line, i) => {
       const mm = doc.reviewers && /^([^:]{1,40}): (.*)$/.exec(line), by = mm ? mm[1] : doc.reviewer || '', text = mm ? mm[2] : line;
@@ -566,10 +567,11 @@ function mergedDigest(d, tie) {
       for (const x of m.thread || []) L.push(`     ↳ ${x.by}: ${q(x.text)}`);
       if (m.reactions) L.push(`     ${Object.entries(m.reactions).map(([y, ns]) => `${y} ${ns.join(', ')} (${REACTION_WORDS[y] || 'reacted'})`).join(' | ')}`);
       if (m.assigned) L.push(`     → for ${m.assigned.to}${m.assigned.by !== m.assigned.to ? ` (assigned by ${m.assigned.by})` : ''}`);
+      if (m.pinned) L.push(`     📌 pinned by ${m.pinned.by}: keep in sight`);
       if (m.resolved) L.push(`     ✓ resolved by ${m.resolved.by}: settled, nothing to do`);
     }
   }
-  for (const x of d.team || []) { for (const y of x.replies || []) L.push(`ON ${x.on} (not in these files) ${x.by}: ${q(y.text)}`); if (x.resolved?.done) L.push(`ON ${x.on} (not in these files) resolved by ${x.by}`); if (x.assigned?.to) L.push(`ON ${x.on} (not in these files) assigned to ${x.assigned.to} by ${x.by}`); }
+  for (const x of d.team || []) { for (const y of x.replies || []) L.push(`ON ${x.on} (not in these files) ${x.by}: ${q(y.text)}`); if (x.resolved?.done) L.push(`ON ${x.on} (not in these files) resolved by ${x.by}`); if (x.pinned?.done) L.push(`ON ${x.on} (not in these files) pinned by ${x.by}`); if (x.assigned?.to) L.push(`ON ${x.on} (not in these files) assigned to ${x.assigned.to} by ${x.by}`); }
   if (d.apply?.set?.length) L.push(`APPLY ${d.apply.option}: ${d.apply.set.map((x) => `${x.src || x.token}=${x.value}`).join('; ')}`);
   return L.join('\n');
 }
@@ -578,16 +580,18 @@ function mergedDigest(d, tie) {
 // `team`, with `by`.
 const REACTION_WORDS = { '👍': 'agree', '👎': 'disagree', '❤️': 'love it', '👀': 'looking into it', '❓': 'unclear' };
 function teamOnMarks(rs, byNote) {
-  const left = [], last = new Map(), asgs = new Map(); // the newest resolve or reopen, and assignment, per mark
+  const left = [], last = new Map(), asgs = new Map(), pins = new Map(); // the newest resolve or reopen, assignment and pin or unpin, per mark
   for (const r of rs) for (const e of Array.isArray(r.doc.team) ? r.doc.team : []) {
     const m = /^(?:(.+):)?([^:#\s]+#\d+)$/.exec(String(e?.on || ''));
     if (!m) continue;
     const who = (m[1] ?? r.name).toLowerCase(), mark = (typeof e.id === 'string' && byNote.get(`${who}|id:${m[2].split('#')[0]}#${e.id}`)) || byNote.get(`${who}|ref:${m[2]}`);
     const replies = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim());
     const res = e.resolved && typeof e.resolved.done === 'boolean' ? { by: r.name, done: e.resolved.done, at: String(e.resolved.at || '') } : null;
+    const pin = e.pinned && typeof e.pinned.done === 'boolean' ? { by: r.name, done: e.pinned.done, at: String(e.pinned.at || '') } : null;
     const rx = [...new Set((Array.isArray(e.reactions) ? e.reactions : []).filter((y) => REACTION_WORDS[y]))];
     const asg = e.assigned && typeof e.assigned.to === 'string' ? { to: e.assigned.to.trim(), by: r.name, at: String(e.assigned.at || '') } : null;
-    if (!mark) { if (replies.length || res || rx.length || asg) left.push({ ...e, by: r.name }); continue; }
+    if (!mark) { if (replies.length || res || pin || rx.length || asg) left.push({ ...e, by: r.name }); continue; }
+    if (pin && (!pins.has(mark) || pin.at >= pins.get(mark).at)) pins.set(mark, pin);
     if (asg && (!asgs.has(mark) || asg.at >= asgs.get(mark).at)) asgs.set(mark, asg);
     for (const y of rx) ((mark.reactions ||= {})[y] ||= []).push(r.name);
     if (replies.length) (mark.thread ||= []).push(...replies.map((y) => ({ by: r.name, text: y.text, ...(y.at ? { at: y.at } : {}) })));
@@ -595,6 +599,7 @@ function teamOnMarks(rs, byNote) {
   }
   for (const mark of byNote.values()) mark.thread?.sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
   for (const [mark, res] of last) if (res.done) mark.resolved = { by: res.by, ...(res.at ? { at: res.at } : {}) };
+  for (const [mark, p] of pins) if (p.done) mark.pinned = { by: p.by, ...(p.at ? { at: p.at } : {}) };
   for (const [mark, a] of asgs) if (a.to) mark.assigned = { to: a.to, by: a.by, ...(a.at ? { at: a.at } : {}) };
   return left;
 }

@@ -1825,6 +1825,43 @@ test('resolve: a note anyone settles fades, hides with the filter, reopens, and 
   assert.deepEqual(errs, []);
 });
 
+test('pin: a note the team keeps in sight, from anyone; Pinned shows only those; merge and the digest say who', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
+  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'));
+  w.localStorage.setItem('rk:reviewer', 'Kim');
+  const plain = () => JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
+  // Lee pinned Ana's circle
+  assert.equal(w.ReviewKit.thread('Ana', 'b#1').pinned.by, 'Lee');
+  w.ReviewKit.state.cur = 'b';
+  d.querySelector('[data-panel="feedback"]').click();
+  const li = (n) => [...d.querySelectorAll('.rk-olist > li')].find((x) => new RegExp(n).test(x.querySelector('.rk-ohead b').textContent));
+  assert.match(li('Ana').textContent, /Pinned by Lee/);
+  assert.equal(li('Ana').querySelector('[data-pin]').textContent, 'Unpin');
+  // Pinned shows only pinned notes
+  const only = d.querySelector('[data-mfpin]');
+  only.checked = true; only.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.match(li('Ana').textContent, /bigger name/);
+  assert.ok(!/name still too small/.test(li('Sam').textContent), 'Sam’s note is not pinned');
+  d.querySelector('[data-act="mfilter-clear"]').click();
+  // Kim pins Sam's thickness note
+  [...li('Sam').querySelectorAll('.rk-omarks > li')].find((x) => /thickness/.test(x.textContent)).querySelector('[data-pin]').click();
+  assert.equal(w.ReviewKit.thread('Sam', 'b#2').pinned.by, '');
+  let fb = plain();
+  assert.equal(fb.team.find((x) => x.on === 'Sam:b#2').pinned.done, true);
+  assert.match(fb.digest, /ON Sam:b#2 "this thickness is right": pinned it/);
+  // merge puts who pinned it on the mark
+  const files = ['sam', 'lee', 'ana'].map((n) => JSON.parse(readFileSync(new URL(`../examples/team-review/feedback/boss-bar-team-r1-${n}.feedback.json`, import.meta.url), 'utf8')));
+  const m = mergeFeedback([...files, { ...fb, reviewer: 'Kim', status: 'sent' }]);
+  assert.equal(m.options.b.marks.find((x) => x.by === 'Ana').pinned.by, 'Lee');
+  assert.equal(m.options.b.marks.find((x) => x.label === 'this thickness is right').pinned.by, 'Kim');
+  assert.match(m.digest, /📌 pinned by Kim: keep in sight/);
+  // Kim unpins Ana's: hers is newer
+  li('Ana').querySelector('[data-pin]').click();
+  assert.equal(w.ReviewKit.thread('Ana', 'b#1').pinned, null);
+  assert.deepEqual(errs, []);
+});
+
 test('reactions: agree or disagree with a note in one tap; counts and names from everyone, merged on the marks', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
   const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;

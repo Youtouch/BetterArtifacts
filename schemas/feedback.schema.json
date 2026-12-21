@@ -810,6 +810,21 @@
             }
           }
         },
+        "pinned": {
+          "type": "object",
+          "required": [
+            "by"
+          ],
+          "description": "Since 1.3, in a merged document: who pinned this mark (the newest pin or unpin counts). Pinned notes are ones the team keeps in sight; agents SHOULD read them first.",
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            }
+          }
+        },
         "reactions": {
           "type": "object",
           "description": "Since 1.3, in a merged document: who reacted to this mark, by reaction: { \"👍\": [names] }.",
@@ -884,6 +899,21 @@
             "done"
           ],
           "description": "Since 1.3: they resolved the note (done: true: settled, nothing more to do) or opened it again (done: false). The newest one, from anyone, counts.",
+          "properties": {
+            "done": {
+              "type": "boolean"
+            },
+            "at": {
+              "type": "string"
+            }
+          }
+        },
+        "pinned": {
+          "type": "object",
+          "required": [
+            "done"
+          ],
+          "description": "Since 1.3: they pinned the note (done: true: keep it in sight for the whole team) or unpinned it (done: false). The newest one, from anyone, counts.",
           "properties": {
             "done": {
               "type": "boolean"

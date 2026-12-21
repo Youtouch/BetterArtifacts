@@ -42,7 +42,8 @@ A merged document (several reviewers, `status: "merged"`) adds `reviewers` (name
 `sameSpot` (parts marked by more than one person). In it, notes are `Name: text` and every mark has `by`.
 Since 1.3 it also carries `notYet`: the people on the team (`review.json` `reviewers`) who sent nothing in the
 merged files. Since 1.3 a merged mark carries `thread`: the replies to it from everyone's `team`, `[{ by, text, at }]`, oldest
-first, `resolved: { by, at }` when the newest resolve or reopen resolved it, `reactions: { "👍": [names] }`, and
+first, `resolved: { by, at }` when the newest resolve or reopen resolved it, `pinned: { by, at }` when the newest pin or unpin
+pinned it, `reactions: { "👍": [names] }`, and
 `assigned: { to, by, at }`. What is about a note none of the merged files has stays in the merged document's `team`, each with `by`.
 
 ## Per option
@@ -107,6 +108,8 @@ a note's thread together from every file it has. Each entry names one note:
 - `replies`: `[{ text, at }]`, what they wrote under the note, `at` an ISO 8601 time.
 - `resolved`: `{ done, at }`. `done: true` when they resolved it (settled: dealt with, a duplicate, or no longer
   needed), `false` when they opened it again. The newest one from anyone counts.
+- `pinned`: `{ done, at }`. `done: true` when they pinned it (a note the whole team should keep in sight: the brief,
+  a decision), `false` when they unpinned it. The newest one from anyone counts.
 - `assigned`: `{ to, at }`, who they say should take the note: a name (`""` takes it off). The newest one from anyone
   counts. A document notifies nobody; pages show a person the notes given to them, or that @mention them, once the
   files are open.
@@ -114,7 +117,7 @@ a note's thread together from every file it has. Each entry names one note:
   Readers **MUST** accept others and **MAY** ignore them.
 
 Agents **SHOULD** read a note together with its replies: a colleague's answer can narrow or overrule it. Agents
-**SHOULD NOT** act on a resolved note.
+**SHOULD NOT** act on a resolved note, and **SHOULD** read pinned notes first.
 
 ## Where it goes
 

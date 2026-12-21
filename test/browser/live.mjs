@@ -192,6 +192,10 @@ try {
     }, tok);
     await check('Lou’s own value is untouched', b, (t) => { const s = window.ReviewKit.state; return +s.opts.find((x) => x.id === s.cur).tokens[t.k] !== t.v; }, tok);
   }
+  // the presenter makes a version of her own: the follower gets it as a tab while following
+  await a.evaluate(() => document.querySelector('[data-act="dup"]')?.click());
+  await check('presenter’s own version reaches Lou as a tab', b, () => { const g = window.ReviewKit.state.opts.find((o) => o.guest === 'Kim'); return !!g && window.ReviewKit.state.cur === g.id; });
+  await check('and is not in Lou’s feedback', b, () => !Object.keys(window.ReviewKit.feedback().options || {}).some((k) => k.startsWith('live-')));
   await a.screenshot({ path: join(out, 'kim.jpg'), type: 'jpeg', quality: 75 });
   await b.screenshot({ path: join(out, 'lou.jpg'), type: 'jpeg', quality: 75 });
   await A.close(); await B.close();

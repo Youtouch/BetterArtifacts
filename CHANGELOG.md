@@ -12,7 +12,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   marked with their name, so their tweaks are what you see; your own values stay in your panel and in what you send,
   and come back when you stop following. A second window that joins with a name already in the review is asked for
   another name first, since notes, replies and picks are kept by name (two windows of one browser start with the same
-  one). test/browser/live.mjs joins two windows over real WebRTC in Chrome and Firefox and checks that notes, marks,
+  one). When the presenter shows a version of their own (My version, a mix, Claude's variant), followers get it as a
+  tab named for them while they follow: not in their feedback, not theirs to draw on or pick, gone when they stop
+  following; Make my version turns it into one of theirs. A window keeps its own name across a reload (a second window
+  of one browser keeps its own draft beside the first's). test/browser/live.mjs joins two windows over real WebRTC in Chrome and Firefox and checks that notes, marks,
   pick, stars, decision, replies, reactions, assigning, resolve and a presenter's tweak cross, and a private note does
   not.
 - Replies: every note in Feedback, your own or a colleague's, has Reply, as in Frame.io, SyncSketch, Figma, Ziflow,

@@ -1551,7 +1551,7 @@ const BLOCKS = {
     const cv = $('canvas', el), out = $('.rk-model-info', el);
     const tok = (k) => blockTok(el, t)(k);
     const loadMesh = (name) => meshOf(cfg.data?.models?.[name]);
-    let clip = null, posed = -1, loaded = '', baseLoaded = '', texs = new Map(); // the animation, the time the shape stands at, and the pictures on the card
+    let clip = null, posed = -1, loaded = '', baseLoaded = '', infoSize = 13, texs = new Map(); // the animation, the time the shape stands at, and the pictures on the card
     try { gl = cv.getContext('webgl', { preserveDrawingBuffer: true, antialias: true }) || null; } catch { gl = null; }
     if (gl) {
       try {
@@ -1565,6 +1565,7 @@ const BLOCKS = {
     }
     if (!gl) try { g2 = cv.getContext('2d'); } catch { g2 = null; }
     const upload = () => {
+      if (!gl && g2) for (const b of mesh?.batches || []) if (b.mat.pic && !texs.has(b.mat)) picture(b.mat);
       if (!gl || !mesh) return;
       const flat = tok('flat') !== false && tok('flat') !== 'false';
       const mk = (arr) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; };
@@ -1579,7 +1580,11 @@ const BLOCKS = {
       texs.set(m, null);
       const im = new Image();
       im.onload = () => {
-        if (!gl || gl.isContextLost?.()) return;
+        if (!gl) { // the preview without WebGL reads the picture's pixels
+          try { const c = document.createElement('canvas'), w = Math.min(512, im.width), h = Math.min(512, im.height); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h); texs.set(m, { w, h, data: g.getImageData(0, 0, w, h).data }); } catch {}
+          return;
+        }
+        if (gl.isContextLost?.()) return;
         const p2 = (n) => Math.min(2048, 2 ** Math.ceil(Math.log2(n))), w = m.clampS && m.clampT ? Math.min(2048, im.width) : p2(im.width), h = m.clampS && m.clampT ? Math.min(2048, im.height) : p2(im.height);
         let from = im;
         if (w !== im.width || h !== im.height) { from = document.createElement('canvas'); from.width = w; from.height = h; const g = from.getContext('2d'); g.imageSmoothingEnabled = !m.near; g.drawImage(im, 0, 0, w, h); }
@@ -1646,6 +1651,8 @@ const BLOCKS = {
     const lightDir = () => { const a = +tok('light') * Math.PI / 180, h = +tok('height') * Math.PI / 180; return [Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)]; };
     const frame = () => {
       raf = requestAnimationFrame(frame);
+      const shown = cv.getBoundingClientRect().width / (cv.clientWidth || 1), fs = Math.round(13 * clamp(1 / (shown || 1), 1, 2.8)); // the line under it stays readable when the picture is small
+      if (fs !== infoSize) { infoSize = fs; out.style.fontSize = `${fs}px`; }
       const w = cv.clientWidth || 300, h = cv.clientHeight || 200, dpr = Math.min(2, window.devicePixelRatio || 1);
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       const bg = hexRgb(tok('bg') || '#20242c').map((c) => c / 255), cols = [tok('color'), tok('color-2'), tok('color-3')].map((c) => hexRgb(c || '#999').map((x) => x / 255));
@@ -1715,6 +1722,7 @@ const BLOCKS = {
           const nx = R[0] * N[i] + R[3] * N[i + 1] + R[6] * N[i + 2], ny = R[1] * N[i] + R[4] * N[i + 1] + R[7] * N[i + 2];
           const d = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) * sg), lit = amb + (1 - amb) * d, col = look ? [0.74, 0.74, 0.74] : bt && bt.slot > 2 ? hexRgb(bt.mat.color).map((x) => x / 255) : cols[Math.min(2, mesh.mat[f * 3])];
           const cr = Math.round(255 * Math.min(1, col[0] * lit)), cg = Math.round(255 * Math.min(1, col[1] * lit)), cb = Math.round(255 * Math.min(1, col[2] * lit));
+          const U2 = mesh.uv, tex = !bt?.uv ? null : look === 2 ? {} : look ? null : texs.get(bt.mat) || null, cutAt = bt?.mat.cut ? bt.mat.cut * 255 : 0;
           const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
           if (Math.abs(area) < 1e-9) continue;
           const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))), x1 = Math.min(W2 - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
@@ -1725,10 +1733,17 @@ const BLOCKS = {
             if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
             const z = w0 * a[2] + w1 * b[2] + w2 * c[2], p = y * W2 + x;
             if (z <= zb[p]) continue;
+            const zWas = zb[p];
             zb[p] = z;
+            let tr0 = cr, tg0 = cg, tb0 = cb;
+            if (tex) { // the picture under this pixel, or the checker
+              const o = f * 6, u = w0 * U2[o] + w1 * U2[o + 2] + w2 * U2[o + 4], v = w0 * U2[o + 1] + w1 * U2[o + 3] + w2 * U2[o + 5];
+              if (tex.data) { const at = (Math.floor((v - Math.floor(v)) * tex.h) * tex.w + Math.floor((u - Math.floor(u)) * tex.w)) * 4; if (cutAt && tex.data[at + 3] < cutAt) { zb[p] = zWas; continue; } tr0 = cr * tex.data[at] / 255; tg0 = cg * tex.data[at + 1] / 255; tb0 = cb * tex.data[at + 2] / 255; }
+              else { const k2 = (Math.floor(u * 8) + Math.floor(v * 8)) & 1; tr0 = 255 * lit * (k2 ? 0.94 : 0.2); tg0 = 255 * lit * (k2 ? 0.74 : 0.46); tb0 = 255 * lit * (k2 ? 0.32 : 0.74); }
+            }
             const edge = wire && Math.min(w0, w1, w2) * Math.abs(area) / Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1]), Math.hypot(a[0] - c[0], a[1] - c[1])) < 0.6;
             const q = p * 4;
-            px[q] = edge ? 13 : cr; px[q + 1] = edge ? 13 : cg; px[q + 2] = edge ? 18 : cb;
+            px[q] = edge ? 13 : tr0; px[q + 1] = edge ? 13 : tg0; px[q + 2] = edge ? 18 : tb0;
           }
         }
         g2.putImageData(img, 0, 0);

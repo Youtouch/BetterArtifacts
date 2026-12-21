@@ -27,6 +27,7 @@ and the rest is the same content as structured fields.
 | `guides` | `{ aspect, safe, thirds, grid, center }` | | Since 1.3: the guides they had on: aspect mask, `safe: [action, title]` in percent of the frame, thirds, grid columns, center. Notes may be about that framing. |
 | `voice` | `{ audio, seconds }` | | Since 1.3: a spoken note on the whole round. `audio` is the sound as a `data:` URL, at most a minute long, so it travels with the document. |
 | `images` | `[{ name, type, width, height, data }]` | | Since 1.3: reference pictures on the whole round. `data` is the picture as a `data:` URL. |
+| `team` | `[{ on, id, replies }]` | | Since 1.3: what the person said about notes on the page, their own or a colleague's (below). |
 | `recordings` | `[{ file, seconds }]` | | Since 1.3: videos of their screen with their voice, saved by them as files beside the document. Only the names are here. |
 | `lastRound` | `{ ref: { ok, text, retested } }` | | Round 2+: their verdict on how each of last round's notes was closed. `ok: false` means not settled (for a fix: still wrong). `retested: true` (since 1.2) when they checked it again in this round's build, at the spot, before saying so. |
 | `blind` | `{ revealed, pickedBlind }` | | On blind reviews: whether the pick was made before names were shown. |
@@ -39,6 +40,8 @@ A merged document (several reviewers, `status: "merged"`) adds `reviewers` (name
 `approval` is the strictest of them, so one `changes-required` means another round), `setups` (since 1.3,
 `{ name: setup }`), `conflicts` (values two people set differently) and
 `sameSpot` (parts marked by more than one person). In it, notes are `Name: text` and every mark has `by`.
+Since 1.3 a merged mark carries `thread`: the replies to it from everyone's `team`, `[{ by, text, at }]`, oldest
+first. What is about a note none of the merged files has stays in the merged document's `team`, each with `by`.
 
 ## Per option
 
@@ -88,6 +91,20 @@ A mark is something the person drew on an option. Each has:
 overall note. Replies, issue exports and `lastRound` all use these references, so closing an issue and answering
 a note stay one thing. Writers **MUST** keep `n` stable once a document is sent. A merge renumbers marks per
 option so each reference stays unique.
+
+## Talking about notes (since 1.3)
+
+A reviewer can answer any note on the page: their own, or a colleague's whose file they opened (or who is in the same
+live review). There is no shared store: each person's answers go in their own document, as `team`, and a page puts
+a note's thread together from every file it has. Each entry names one note:
+
+- `on` (**MUST**): the note. `Sam:b#2` is a colleague's mark: their `reviewer` name, then the reference in their
+  file. `b#2`, with no name, is the writer's own mark.
+- `id`: the mark's `id` in its author's file. Readers **SHOULD** match on `id` when both sides have one, since a
+  reference changes when its author deletes an earlier mark, and fall back to `on`.
+- `replies`: `[{ text, at }]`, what they wrote under the note, `at` an ISO 8601 time.
+
+Agents **SHOULD** read a note together with its replies: a colleague's answer can narrow or overrule it.
 
 ## Where it goes
 

@@ -269,6 +269,25 @@
    "why": "1.3: notes with the team's labels and a priority each"
   },
   {
+   "file": "valid/feedback-team.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "b",
+   "refs": [
+    "b#1"
+   ],
+   "team": {
+    "Sam:b#1": {
+     "replies": 1
+    },
+    "b#1": {
+     "replies": 1
+    }
+   },
+   "why": "1.3: replies to a colleague's note (Sam:b#1) and under the writer's own (b#1)"
+  },
+  {
    "file": "valid/feedback-setup.json",
    "kind": "feedback",
    "version": "1.3",
@@ -402,6 +421,13 @@
    "version": "1.3",
    "valid": false,
    "why": "1.3: priority is high, medium or low; urgent is not one of them"
+  },
+  {
+   "file": "invalid/feedback-team-no-note.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: a team entry names its note as a reference (b#2 or Sam:b#2), not in words"
   },
   {
    "file": "invalid/session-no-pages.json",

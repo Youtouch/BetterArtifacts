@@ -92,6 +92,13 @@ export function replyStatusOf(v) {
   if (/\?$/.test(t)) return 'question';
   return 'answered';
 }
+// Since 1.3: { on: { replies } } for what the document says about notes; a merged one's threads by their mark.
+function teamSummary(doc) {
+  const out = {}, put = (on, k, v) => { (out[on] ||= {})[k] = v; };
+  for (const e of Array.isArray(doc.team) ? doc.team : []) if (e && typeof e.on === 'string' && Array.isArray(e.replies) && e.replies.length) put(e.on, 'replies', (out[e.on]?.replies || 0) + e.replies.length);
+  for (const [id, f] of Object.entries(doc.options || {})) for (const m of f.marks || []) if (Array.isArray(m.thread) && m.thread.length) put(`${id}#${m.n}`, 'replies', m.thread.length);
+  return out;
+}
 export function summary(raw) {
   const doc = unwrap(raw), r = check(raw);
   const out = { kind: r.kind, version: r.errors.length && !r.kind ? null : r.version, valid: r.errors.length === 0 };
@@ -117,6 +124,7 @@ export function summary(raw) {
     out.priority = priority;
     out.setup = !!(doc.setup && typeof doc.setup === 'object' && !Array.isArray(doc.setup));
     out.tags = tags;
+    out.team = teamSummary(doc);
     out.accepted = Object.fromEntries(Object.entries(doc.options).filter(([, f]) => Array.isArray(f.accepted)).map(([id, f]) => [id, [...f.accepted].sort()]));
     out.apply = doc.apply ? { option: doc.apply.option, set: Object.fromEntries(doc.apply.set.map((x) => [x.token, x.value])) } : null;
   } else if (r.kind === 'reply') {

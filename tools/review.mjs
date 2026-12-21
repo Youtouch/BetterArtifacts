@@ -354,9 +354,12 @@ export function withOthers(spec, src) {
     if (!d?.options || !d.reviewer) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: not a feedback file with a reviewer name`); continue; }
     const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
       label: f.label, ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}),
-      ...(f.marks?.length ? { marks: f.marks.map(({ n, kind, at, meaning, label, screen, t, span }) => ({ n, at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}) })) } : {}),
+      ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority }) => ({ n, ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}) })) } : {}),
     }]));
-    others.push({ reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options });
+    // what they said about notes (replies), without anything else from their file
+    const team = (Array.isArray(d.team) ? d.team : []).filter((e) => e && typeof e.on === 'string' && Array.isArray(e.replies) && e.replies.length)
+      .map((e) => ({ on: e.on, ...(typeof e.id === 'string' ? { id: e.id } : {}), replies: e.replies.filter((y) => y && typeof y.text === 'string').map((y) => ({ text: y.text, ...(y.at ? { at: y.at } : {}) })) }));
+    others.push({ reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}) });
   }
   return { ...spec, others };
 }
@@ -410,6 +413,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         m.play?.presses?.length ? `Input before the mark (last ${m.play.seconds} s): ${m.play.presses.map((p) => `${p.key} at ${p.at} s for ${p.held} s`).join(', ')}.` : '',
         m.clip ? `Video of those seconds: ${m.clip} (sent beside the feedback).` : '',
         m.screen ? `On the ${m.screen} screen.` : '', m.seenAs ? `Seen in the ${m.seenAs} check.` : '',
+        m.thread?.length ? `Replies: ${m.thread.map((x) => `${x.by}: "${x.text}"`).join(' / ')}` : '',
         `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
       ].filter(Boolean).join('\n');
       out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, labels: ['review', m.meaning || 'note', ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by });
@@ -464,7 +468,7 @@ export function mergeFeedback(list) {
   const top = ranked[0], second = ranked[1];
   const tie = top && second && top[1].picks.length === second[1].picks.length && (top[1].avg || 0) === (second[1].avg || 0);
   const pick = top && top[1].picks.length && !tie ? top[0] : null;
-  const options = {}, conflicts = [], spots = new Map();
+  const options = {}, conflicts = [], spots = new Map(), byNote = new Map(); // "name|id:b#m3" and "name|ref:b#2" -> the merged mark
   for (const id of ids) {
     const out = { label: labelOf(id) }, notes = [], marks = [], tokens = {}, seen = {};
     for (const r of rs) {
@@ -472,7 +476,11 @@ export function mergeFeedback(list) {
       if (!f) continue;
       if (f.note) notes.push(`${r.name}: ${f.note}`);
       for (const m of f.marks || []) {
-        marks.push({ ...m, n: marks.length + 1, by: r.name });
+        const mm = { ...m, n: marks.length + 1, by: r.name };
+        marks.push(mm);
+        const who = r.name.toLowerCase();
+        byNote.set(`${who}|ref:${id}#${m.n}`, mm);
+        if (typeof m.id === 'string') byNote.set(`${who}|id:${id}#${m.id}`, mm);
         for (const p of m.on || []) { const k = `${id}|${p}`; if (!spots.has(k)) spots.set(k, new Set()); spots.get(k).add(r.name); }
       }
       for (const [k, v] of Object.entries(f.tokens || {})) (seen[k] ||= []).push([r.name, v]);
@@ -504,6 +512,7 @@ export function mergeFeedback(list) {
     const t = Object.entries(x.by).filter(([, v]) => v.text).map(([n, v]) => `${n}: ${v.text}`).join('; ');
     if (t) x.text = t;
   }
+  const team = teamOnMarks(rs, byNote);
   const apply = pick ? rs.find((r) => r.doc.pick === pick && r.doc.apply?.option === pick)?.doc.apply : null;
   const agree = [...spots].filter(([, s]) => s.size > 1).map(([k, s]) => { const [option, part] = k.split('|'); return { option, part, by: [...s] }; });
   const doc = {
@@ -512,7 +521,7 @@ export function mergeFeedback(list) {
     reviewers: names, pick, votes, overall, options,
     ...approvalsOf(rs),
     ...(rs.some((r) => r.doc.setup && typeof r.doc.setup === 'object') ? { setups: Object.fromEntries(rs.filter((r) => r.doc.setup && typeof r.doc.setup === 'object').map((r) => [r.name, r.doc.setup])) } : {}),
-    ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),
+    ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(team.length ? { team } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),
   };
   doc.digest = mergedDigest(doc, tie && ranked.filter(([, v]) => v.picks.length === top[1].picks.length && (v.avg || 0) === (top[1].avg || 0)).map(([id]) => id));
   return doc;
@@ -536,10 +545,30 @@ function mergedDigest(d, tie) {
     for (const n of String(f.note || '').split('\n').filter(Boolean)) L.push(`  note ${n.replace(/^([^:]+): /, '$1: "')}"`);
     if (f.tokens) L.push(`  values: ${Object.entries(f.tokens).map(([k, [a, b]]) => `${k} ${fv(a)}→${fv(b)}`).join('; ')}`);
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} (${e.by})`).join('; ')}`);
-    for (const m of f.marks || []) L.push(`  ${m.n}. ${markWhat(m)}${m.label ? ` ${q(m.label)}` : ''} (${m.by})`);
+    for (const m of f.marks || []) {
+      L.push(`  ${m.n}. ${markWhat(m)}${m.label ? ` ${q(m.label)}` : ''} (${m.by})`);
+      for (const x of m.thread || []) L.push(`     ↳ ${x.by}: ${q(x.text)}`);
+    }
   }
+  for (const x of d.team || []) for (const y of x.replies || []) L.push(`ON ${x.on} (not in these files) ${x.by}: ${q(y.text)}`);
   if (d.apply?.set?.length) L.push(`APPLY ${d.apply.option}: ${d.apply.set.map((x) => `${x.src || x.token}=${x.value}`).join('; ')}`);
   return L.join('\n');
+}
+// What reviewers said on notes (Review Format 1.3 `team`), put on the merged marks they are about: each reply goes in
+// the mark's `thread` with who wrote it, oldest first. What is about a note that none of these files has stays in
+// `team`, with `by`.
+function teamOnMarks(rs, byNote) {
+  const left = [];
+  for (const r of rs) for (const e of Array.isArray(r.doc.team) ? r.doc.team : []) {
+    const m = /^(?:(.+):)?([^:#\s]+#\d+)$/.exec(String(e?.on || ''));
+    if (!m) continue;
+    const who = (m[1] ?? r.name).toLowerCase(), mark = (typeof e.id === 'string' && byNote.get(`${who}|id:${m[2].split('#')[0]}#${e.id}`)) || byNote.get(`${who}|ref:${m[2]}`);
+    const replies = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim());
+    if (!mark) { if (replies.length) left.push({ ...e, by: r.name }); continue; }
+    if (replies.length) (mark.thread ||= []).push(...replies.map((y) => ({ by: r.name, text: y.text, ...(y.at ? { at: y.at } : {}) })));
+  }
+  for (const mark of byNote.values()) mark.thread?.sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+  return left;
 }
 // The reviewer's decision (Review Format 1.3). Merged, the strictest one counts: one "changes required" means
 // another round; "approved with changes" beats "approved".

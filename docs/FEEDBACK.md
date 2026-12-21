@@ -72,6 +72,9 @@ How to read it:
 - `SETUP Chrome 140 on Windows; screen 2560×1440 at 1.5×; 144 Hz display (the page ran at 52 fps); input:
   keyboard, gamepad: Xbox Wireless Controller`: what they reviewed on. Read feel notes in its light: "floaty" on a
   page that ran at 52 fps may be the frame rate, and a note from a gamepad is about the pad's feel.
+- `ON Sam:b#1 "name still too small": replied "gold would fight the fire phase"`: the developer answered a note on
+  the page, a colleague's (`Sam:b#1`, Sam's b#1) or their own (`b#1`). Read the note and its replies together: an
+  answer can narrow it or overrule it. In a merged file the replies sit under the mark they answer (`↳ Lee: "…"`).
 - `box around [minimap]` is a rectangle around those parts; `text written on [ammo] "TOO SMALL"` is words the
   developer wrote on the picture at that spot: the label is the words.
 - `GUIDES 2.39:1 mask, action safe 93%, title safe 90%`: the framing they had on. A note near an edge may mean
@@ -206,6 +209,10 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
   the picture in their initial (S1, S2…). It stays in that browser until you take it off with ×. Your own file
   (the same name as yours) puts your session back instead; with no name set, a named file counts as a colleague's.
   Your own feedback never includes theirs.
+- **Reply to a note:** every note in Feedback, yours or a colleague's, has Reply. The reply goes in your own
+  feedback (`team`), so a colleague who opens your file, or is in the same live review, sees it under their note,
+  with everyone else's replies from the files on that page, oldest first. No server keeps the thread: it is put
+  together from the files each page has.
 - **Built in:** `"others": ["feedback/<review>-r1-sam.feedback.json", …]` in `review.json` puts their feedback in
   the page at build time, for a reviewer who joins late. See `examples/team-review`.
 - **For the agent:** `node tools/review.mjs merge <folder or files> [--out file]` writes `<review>-r<round>.merged.json`,
@@ -213,7 +220,7 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
   (`{ "<option>": { "picks": [names], "stars": { name: n }, "avg": 4.5 } }`), `pick` (most picks, then most stars;
   none on a tie), every note as `Name: text`, every mark with `by` and numbered again so the reply file has one key
   per mark, `conflicts` (a value two reviewers set differently: not applied) and `sameSpot` (a part marked by more
-  than one reviewer). Its digest:
+  than one reviewer). Replies to a mark sit on it as `thread`. Its digest:
 
 ```
 REVIEW boss-bar-team r1: Boss health bar (team review) (3 reviewers: Sam, Lee, Ana)
@@ -221,6 +228,9 @@ VOTES b "Chunky" 2 (Sam, Lee) ★4 | c "Minimal" 1 (Ana) ★3 | a "Wide" 0 ★2.
 PICK b "Chunky" (most votes)
 SAME SPOT [boss-name] on b: marked by Sam, Ana
 DISAGREE b bar-width: Lee 640, Ana 760
+[b] "Chunky"
+  1. change circle on boss-name [polish] (priority medium) "name still too small" (Sam)
+     ↳ Lee: "Agree, and give it more room above the bar"
 ```
 
   A tie, or a `DISAGREE` line, is a question for the developer, not something to settle yourself.

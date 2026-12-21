@@ -7,6 +7,14 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (collaboration)
+- Replies: every note in Feedback, your own or a colleague's, has Reply, as in Frame.io, SyncSketch, Figma, Ziflow,
+  Kitsu and Unity Studio. A reply goes in your own feedback, so it reaches a colleague the way the rest does: in the
+  file they open, or live in a live review. The page puts each note's thread together from every file it has,
+  oldest first, with no server keeping it. The digest says `ON Sam:b#1 "name still too small": replied "…"`;
+  `review.mjs merge` puts each reply on the mark it answers (`thread`, `↳ Lee: "…"` in the digest), and issues carry
+  them. team-review has a thread. Review Format 1.3 (`team`).
+
 ### Changed
 - Guides: a button on the left draws aspect masks (16:9, 2.39:1, 1.85:1, 21:9, 4:3, 1:1, 4:5, 9:16), TV and
   phone safe areas (action and title), thirds, a grid and a center cross over every option at once. They follow

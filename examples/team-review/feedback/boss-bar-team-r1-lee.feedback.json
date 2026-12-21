@@ -1,5 +1,5 @@
 {
- "format": "betterartifacts.feedback/1.0",
+ "format": "betterartifacts.feedback/1.3",
  "kit": "betterartifacts/review-kit@0.15.0",
  "review": "boss-bar-team",
  "round": 1,
@@ -69,5 +69,17 @@
    "rating": 3,
    "note": "Clean, but it disappears in the fire phase."
   }
- }
+ },
+ "team": [
+  {
+   "on": "Sam:b#1",
+   "id": "m1",
+   "replies": [
+    {
+     "text": "Agree, and give it more room above the bar",
+     "at": "2026-12-13T15:40:00Z"
+    }
+   ]
+  }
+ ]
 }

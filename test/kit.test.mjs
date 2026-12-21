@@ -1706,6 +1706,64 @@ test('several reviewers: colleagues\' files sit beside yours, and merge turns th
   assert.ok(!/Sam|Lee|Ana/.test(w.ReviewKit.feedback().digest), 'your own feedback stays yours');
 });
 
+test('replies: anyone answers a note, theirs or a colleague\'s; threads come from everyone\'s files, and merge puts them on the marks', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
+  const format = await import('../tools/format.mjs');
+  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const spec = withOthers(JSON.parse(readFileSync(src, 'utf8')), src);
+  const { w, d, errs } = await load(specToHtml(spec, '../../kit/review-kit.js'));
+  assert.deepEqual(errs, []);
+  w.localStorage.setItem('rk:reviewer', 'Kim');
+  // Lee and Ana answered Sam's circle on b in their files: one thread, oldest first
+  const t = JSON.parse(JSON.stringify(w.ReviewKit.thread('Sam', 'b#1')));
+  assert.deepEqual(t.replies.map((x) => x.by), ['Lee', 'Ana']);
+  assert.match(t.replies[0].text, /more room above the bar/);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.ReviewKit.thread('Lee', 'a#1'))).replies.map((x) => x.by), ['Ana'], 'a reply finds its note by option and id');
+  w.ReviewKit.state.cur = 'b';
+  d.querySelector('[data-panel="feedback"]').click();
+  const sams = [...d.querySelectorAll('.rk-olist > li')].find((li) => /Sam/.test(li.querySelector('.rk-ohead b').textContent));
+  assert.match(sams.querySelector('.rk-thread').textContent, /Lee.*more room.*Ana.*says the same/s);
+  // reply to Sam
+  sams.querySelector('[data-replyopen]').click();
+  const inp = d.querySelector('[data-replyin]');
+  assert.ok(inp, 'a box to write the reply');
+  inp.value = 'Gold would fight the fire phase';
+  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  const plain = () => JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
+  let fb = plain();
+  assert.equal(fb.format, 'betterartifacts.feedback/1.3');
+  assert.deepEqual(fb.team.map((x) => [x.on, x.id, x.replies.map((y) => y.text)]), [['Sam:b#1', 'm1', ['Gold would fight the fire phase']]]);
+  assert.match(fb.digest, /ON Sam:b#1 "name still too small": replied "Gold would fight the fire phase"/);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.ReviewKit.thread('Sam', 'b#1'))).replies.map((x) => x.by), ['Lee', 'Ana', ''], 'yours comes last, as the newest');
+  assert.ok(!d.querySelector('[data-replyin]'), 'the box closes once sent');
+  // under your own mark; your reply can be taken back
+  w.ReviewKit.state.marks.push({ id: 'k1', opt: 'b', kind: 'pin', x: 400, y: 60, color: '#ffb020', label: 'name lower' });
+  w.ReviewKit.state.panel = 'feedback';
+  d.querySelector('[data-panel="feedback"]').click();
+  d.querySelector('.rk-marklist [data-replyopen]').click();
+  const own = d.querySelector('[data-replyin]');
+  own.value = 'about 12 px';
+  own.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  fb = plain();
+  assert.deepEqual(fb.team.find((x) => x.on === 'b#1'), { on: 'b#1', id: 'k1', replies: [{ text: 'about 12 px', at: fb.team.find((x) => x.on === 'b#1').replies[0].at }] });
+  d.querySelector('.rk-marklist [data-replydel]').click();
+  assert.ok(!w.ReviewKit.feedback().team.some((x) => x.on === 'b#1'), 'deleted');
+  assert.deepEqual(format.check(fb).errors, []);
+  // a colleague who opens Kim's file sees the reply under Sam's note; merge puts it on the mark
+  const files = ['sam', 'lee', 'ana'].map((n) => JSON.parse(readFileSync(new URL(`../examples/team-review/feedback/boss-bar-team-r1-${n}.feedback.json`, import.meta.url), 'utf8')));
+  const m = mergeFeedback([...files, { ...fb, reviewer: 'Kim', status: 'sent' }]);
+  const b1 = m.options.b.marks.find((x) => x.by === 'Sam' && x.label === 'name still too small');
+  assert.deepEqual(b1.thread.map((x) => x.by), ['Lee', 'Ana', 'Kim']);
+  assert.match(m.digest, /name still too small" \(Sam\)\n {5}↳ Lee: "Agree, and give it more room above the bar"\n {5}↳ Ana: "Yes, my circle on b says the same"\n {5}↳ Kim: "Gold would fight the fire phase"/);
+  assert.equal(m.options.a.marks[0].thread[0].by, 'Ana');
+  assert.ok(!m.team, 'every reply found its note');
+  const lone = mergeFeedback([files[0], { ...files[2] }]);
+  assert.deepEqual(lone.team.map((x) => [x.on, x.by]), [['Lee:a#1', 'Ana']], 'a reply to a file that is not merged is kept');
+  assert.match(lone.digest, /ON Lee:a#1 \(not in these files\) Ana: "Same on b/);
+  assert.match(feedbackIssues(m).find((x) => x.ref === `b#${b1.n}`).body, /Replies: Lee: "Agree/);
+  assert.deepEqual(errs, []);
+});
+
 test('record your play: a mark made after playing carries the last seconds of input, and Replay plays them on every option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load(jump, (win) => fakeMedia(win, []));
   d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();
@@ -3109,6 +3167,20 @@ test('live review: two pages connect by swapping codes, see each other’s notes
   const lp = b.d.querySelector('.rk-frame[data-opt="b"] .rk-lptr');
   assert.equal(lp.textContent, 'Ana');
   assert.ok(Math.abs(parseFloat(lp.style.left) - 100) < 1, 'where she points');
+  // a reply crosses too: Ana answers Ben's mark, and it shows under it on his page
+  b.w.ReviewKit.state.marks.push({ id: 'bm1', opt: 'b', kind: 'pin', x: 300, y: 200, color: '#e0352b', label: 'the minimap is too big' });
+  const ta2 = b.d.querySelector('textarea[data-note="*"]');
+  ta2.value += ', and the minimap is too big'; ta2.dispatchEvent(new b.w.Event('input', { bubbles: true }));
+  await until(() => a.w.ReviewKit.thread('Ben', 'b#1'), 4000);
+  a.d.querySelector('[data-panel="feedback"]').click();
+  const bens = [...a.d.querySelectorAll('.rk-olist > li')].find((li) => /Ben/.test(li.querySelector('.rk-ohead b').textContent));
+  bens.querySelector('[data-replyopen]').click();
+  const rin = a.d.querySelector('[data-replyin]');
+  rin.value = 'half the size?';
+  rin.dispatchEvent(new a.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await until(() => b.w.ReviewKit.thread('', 'b#1')?.replies.length === 1, 4000);
+  assert.equal(b.w.ReviewKit.thread('', 'b#1').replies[0].by, 'Ana');
+  assert.equal(b.w.ReviewKit.thread('', 'b#1').replies[0].text, 'half the size?');
   // Ben stops following, then leaves: Ana keeps his feedback, no longer live
   const fol = live(b).querySelector('[data-livefollow]');
   fol.checked = false; fol.dispatchEvent(new b.w.Event('change', { bubbles: true }));

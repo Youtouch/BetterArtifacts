@@ -1711,7 +1711,7 @@ const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'tweak',
   showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
-  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'fit', fold: false, speed: 1, verdicts: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
+  wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'fit', fold: false, speed: 1, verdicts: {}, team: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
 };
 const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
@@ -1831,6 +1831,7 @@ function boot() {
   RK.live = () => ({ on: liveOn(), host: LV.host, with: liveWho(), presenter: LV.presenter, following: LV.follow });
   RK.others = () => others.map((r) => ({ name: r.name, pick: r.pick, marks: r.marks.length }));
   RK.votes = () => votes();
+  RK.thread = (who, ref) => { const m = findNote(who || '', ref); return m ? JSON.parse(JSON.stringify(thread(who || '', m))) : null; };
   RK.modelSpin = () => ({ at: modelSpinTime(), held: modelHeld() }); // where the models' own turning is, in seconds
   RK.audit = () => audit();
   if (/(^|[#&])rk-audit\b/.test(location.hash)) setTimeout(showAudit, 600);
@@ -1989,7 +1990,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2028,8 +2029,9 @@ function restore(s) {
     if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
-  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
+  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
+  if (!S.team || typeof S.team !== 'object' || Array.isArray(S.team)) S.team = {};
   S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
   if (opt(s.cmp)) S.cmp = s.cmp;
@@ -4002,7 +4004,7 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m, i) => { if (!markShown(m)) return ''; const rep = replyFor(m, i + 1); return `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m, i) => { if (!markShown(m)) return ''; const rep = replyFor(m, i + 1); return `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i><b>${i + 1}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow, cross, box or text on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So the agent can tell reviewers apart'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
@@ -4395,6 +4397,8 @@ function onPanelInput(e) {
 }
 function onPanelKey(e) {
   const t = e.target;
+  if (t.dataset?.replyin != null && e.key === 'Enter') { e.preventDefault(); return replyAdd(t.dataset.replyin, t.value); }
+  if (t.dataset?.replyin != null && e.key === 'Escape') { e.preventDefault(); S.replyOpen = null; return renderPanel(); }
   if (t.dataset?.newtag && e.key === 'Enter') { e.preventDefault(); const v = t.value; t.value = ''; setTag(t.dataset.newtag, v); queueMicrotask(() => $(`[data-newtag="${cssEsc(t.dataset.newtag)}"]`, els.pbody)?.focus()); }
 }
 function onPanelChange(e) {
@@ -4469,6 +4473,8 @@ function onClick(e) {
   if (d.act === 'retest') return retestStart();
   if (d.act === 'rcmp') return roundsStart();
   if (d.act === 'rcmp-stop') return roundsStop();
+  if (d.replyopen) { S.replyOpen = d.replyopen; renderPanel(); queueMicrotask(() => $(`[data-replyin="${cssEsc(d.replyopen)}"]`, els.pbody)?.focus()); return; }
+  if (d.replydel) return replyDel(d.replydel, +d.i);
   if (d.tagopen) { S.tagOpen = S.tagOpen === d.tagopen ? null : d.tagopen; renderPanel(); return; }
   if (d.pri && d.mark) return setPriority(d.mark, d.pri);
   if (d.tag && d.mark) return setTag(d.mark, d.tag);
@@ -5013,14 +5019,17 @@ function addReviewer(doc, name, baked = false) {
     for (const [id, f] of Object.entries(fo)) for (const m of f?.marks || []) {
       const sp = Array.isArray(m.span) && m.span.length === 2 && m.span.every(Number.isFinite) ? { span: [...m.span], t: m.span[0] } : {};
       const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}) };
-      if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
-      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, opt: id, kind: 'pin', x: m.at[0] * W, y: m.at[1] * H, color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
+      if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
+      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * W, y: m.at[1] * H, color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
     }
   const r = {
     name: String(doc.reviewer).trim().slice(0, 40), pick: doc.pick || null, overall: String(doc.overall || ''),
     ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
-    marks: marks.map(({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t, span, tags, priority }) => ({ id, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
+    team: teamFrom(doc.team),
+    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t, span, tags, priority }) => ({ id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
+  const cnt = {}; // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
+  for (const m of r.marks) { m.ref = `${m.opt}#${(cnt[m.opt] = (cnt[m.opt] || 0) + 1)}`; m.uid = m.docId || m.ref; }
   const i = others.findIndex((x) => x.name.toLowerCase() === r.name.toLowerCase());
   if (i >= 0) others[i] = r; else others.push(r);
   if (!baked) saveOthers();
@@ -5047,7 +5056,7 @@ function othersSection(o) {
     const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
     h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
-    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : ''}${m.label ? ` ${esc(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : ''}${m.label ? ` ${esc(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
     h += `</li>`;
   }
@@ -5062,6 +5071,117 @@ function othersSvg(optId, k) {
     ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += `<g class="rk-othermark">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>`; });
   }
   return out;
+}
+
+/* ---------- talking about notes: replies (Frame.io, SyncSketch, Figma, Ziflow, Kitsu, ftrack, Linear, Unity Studio, Loom) ----------
+   Anyone can answer a note on the page, their own or a colleague's. What they say goes in their own feedback, as
+   `team`, so it reaches colleagues the way the rest of it does: in the file they open, or live. There is no shared
+   store: a thread is put together from everyone's files on each page. A note is named by who made it and its
+   reference: "Sam:b#2" for a colleague's, "b#2" for the writer's own. S.team holds what you said, by note:
+   "|<your mark's id>" or "<name>|<their mark's id, or its reference>". */
+const sameName = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+const isMe = (n) => !n || (!!reviewerName() && sameName(n, reviewerName()));
+const noteKey = (who, m) => `${who}|${who ? m.uid : m.id}`;
+const myRef = (m) => `${m.opt}#${S.marks.filter((x) => x.opt === m.opt).indexOf(m) + 1}`;
+const REF_RE = /^(?:(.+):)?([^:#\s]+#\d+)$/;
+function teamFrom(list) { // what a colleague's file says about notes, cleaned
+  const out = [], str = (v, n) => String(v ?? '').slice(0, n);
+  for (const e of Array.isArray(list) ? list.slice(0, 500) : []) {
+    if (!e || typeof e !== 'object' || !REF_RE.test(String(e.on || ''))) continue;
+    const x = { on: str(e.on, 120) };
+    if (typeof e.id === 'string') x.id = str(e.id, 60);
+    const rs = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim()).slice(0, 50).map((y) => ({ text: str(y.text, 1000), at: str(y.at, 40) }));
+    if (rs.length) x.replies = rs;
+    if (Object.keys(x).length > 1 + ('id' in x)) out.push(x);
+  }
+  return out;
+}
+function noteTarget(e, writer) { // whose note an entry is about ('' for yours) and its reference
+  const [, who, ref] = REF_RE.exec(String(e.on || '')) || [];
+  const a = who == null ? writer : who;
+  return [isMe(a) ? '' : a, ref];
+}
+function aboutNote(e, writer, who, m) {
+  const [a, ref] = noteTarget(e, writer);
+  if (!sameName(a, who)) return false;
+  if (!ref || ref.split('#')[0] !== m.opt) return false;
+  if (e.id && (who ? m.docId : m.id)) return e.id === (who ? m.docId : m.id);
+  return ref === (who ? m.ref : myRef(m));
+}
+// A note's thread from everyone's files: [{ by ('' for you), text, at }], oldest first
+function thread(who, m) {
+  const t = { replies: [] };
+  const add = (e, by) => { for (const x of e.replies || []) t.replies.push({ by, text: x.text, at: x.at || '' }); };
+  const mine = S.team[noteKey(who, m)];
+  if (mine) add(mine, '');
+  for (const r of others) for (const e of r.team || []) if (!isMe(r.name) && aboutNote(e, r.name, who, m)) add(e, r.name);
+  t.replies.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  return t;
+}
+function findNote(who, ref) {
+  if (!who || isMe(who)) return S.marks.find((m) => myRef(m) === ref || m.id === ref) || null;
+  const r = others.find((x) => sameName(x.name, who));
+  return r ? r.marks.find((m) => m.ref === ref || m.uid === ref) || null : null;
+}
+function keyNote(k) { // { who, m } for a key of S.team, or null when the note isn't on the page
+  const i = k.indexOf('|'), who = k.slice(0, i), id = k.slice(i + 1);
+  if (!who) { const m = S.marks.find((x) => x.id === id); return m ? { who, m } : null; }
+  const r = others.find((x) => x.name === who), m = r?.marks.find((x) => x.uid === id);
+  return m ? { who, m } : null;
+}
+function teamEntry(k) {
+  const t = keyNote(k);
+  if (!t) return null;
+  const e = (S.team[k] ||= {});
+  if (t.who) { e.on = `${t.who}:${t.m.ref}`; if (t.m.docId) e.id = t.m.docId; } // a colleague's note: kept by name, even when their file is taken off
+  return e;
+}
+function replyAdd(k, text) {
+  text = String(text || '').trim().slice(0, 1000);
+  if (!text) return;
+  const e = teamEntry(k);
+  if (!e) return toast('That note is no longer on the page.');
+  (e.replies ||= []).push({ text, at: new Date().toISOString() });
+  S.replyOpen = null;
+  changed(); renderPanel();
+}
+function replyDel(k, i) {
+  const e = S.team[k];
+  if (!e?.replies?.[i]) return;
+  e.replies.splice(i, 1);
+  if (!e.replies.length) delete e.replies;
+  if (!Object.keys(e).some((x) => x !== 'on' && x !== 'id')) delete S.team[k];
+  changed(); renderPanel();
+}
+// What you said about notes, for your feedback: [{ on, id, replies }]. Yours are named by their number now; a
+// colleague's by the reference and id from their file, so they still reach them when their file isn't open here.
+function teamDoc() {
+  const out = [];
+  for (const [k, e] of Object.entries(S.team || {})) {
+    const i = k.indexOf('|'), who = k.slice(0, i), x = {};
+    if (who) { if (!e.on) continue; x.on = e.on; if (e.id) x.id = e.id; }
+    else { const m = S.marks.find((y) => y.id === k.slice(i + 1)); if (!m) continue; x.on = myRef(m); x.id = m.id; }
+    if (e.replies?.length) x.replies = e.replies.map((y) => ({ text: y.text, at: y.at }));
+    if (Object.keys(x).length > 1 + ('id' in x)) out.push(x);
+  }
+  return out;
+}
+function teamLabel(on) { // the note's own words, to give a digest line its context
+  const [, who, ref] = REF_RE.exec(on) || [];
+  const m = findNote(who || '', ref);
+  return m?.label ? oneLine(m.label).slice(0, 80) : '';
+}
+function threadHtml(who, m) {
+  if (blinded()) return '';
+  const k = noteKey(who, m), t = thread(who, m), open = S.replyOpen === k;
+  const mine = S.team[k]?.replies || [];
+  let h = t.replies.map((x) => {
+    const i = x.by ? -1 : mine.findIndex((y) => y.text === x.text && (y.at || '') === x.at);
+    return `<p class="rk-treply"><i title="${esc(x.by || 'You')}">${esc(initial(x.by || reviewerName() || 'You'))}</i><span><b>${esc(x.by || 'You')}</b> ${esc(x.text)}</span>${i >= 0 ? `<button class="rk-x" data-replydel="${esc(k)}" data-i="${i}" aria-label="Delete your reply" title="Delete your reply">×</button>` : ''}</p>`;
+  }).join('');
+  if (open) h += `<input class="rk-tin" data-replyin="${esc(k)}" maxlength="1000" placeholder="${esc(who ? `Reply to ${who}` : 'Add to your note')}, Enter to send" aria-label="${esc(who ? `Reply to ${who}'s note` : 'Reply under your note')}">`;
+  else h += `<p class="rk-tacts"><button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button></p>`;
+  return `<div class="rk-thread">${h}</div>`;
 }
 
 /* ---------- record your play ---------- */
@@ -6176,6 +6296,8 @@ function feedback(status) {
   if (S.voice?.audio) doc.voice = { ...S.voice };
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));
   if (S.recordings?.length) doc.recordings = S.recordings.map((r) => ({ ...r }));
+  const team = teamDoc();
+  if (team.length) doc.team = team;
   const verd = Object.fromEntries(Object.entries(S.verdicts || {}).filter(([k, v]) => lastItems().some((x) => x.key === k) && (v.ok != null || v.text))
     .map(([k, v]) => [k, { ...(v.ok != null ? { ok: v.ok } : {}), ...(v.text ? { text: v.text } : {}), ...(v.seen && v.ok != null ? { retested: true } : {}) }]));
   if (Object.keys(verd).length) doc.lastRound = verd;
@@ -6244,6 +6366,10 @@ function digest(doc) {
       if (m.voice) L.push(`     voice: ${voiceLine(m.voice)}`);
       for (const x of m.images || []) L.push(`     image: ${imageLine(x)}`);
     }
+  }
+  for (const x of doc.team || []) { // what they said on notes, theirs or a colleague's
+    const lab = teamLabel(x.on), said = (x.replies || []).map((y) => `replied "${oneLine(y.text)}"`);
+    if (said.length) L.push(`ON ${x.on}${lab ? ` "${lab}"` : ''}: ${said.join('; ')}`);
   }
   const where = {};
   for (const f of Object.values(doc.options)) Object.assign(where, f.where || {});
@@ -6425,7 +6551,8 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-olist{gap:10px}.rk-olist>li{border:1px solid var(--rk-line);border-radius:10px;padding:8px}
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
-.rk-omarks li{display:flex;gap:6px;align-items:center;font-size:13px}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}

@@ -170,6 +170,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- Notes on a video timeline and in Jira: `review.mjs issues <feedback> --format edl --option b --fps 24` writes every note with a
+  time as a marker (its meaning's color, its stretch's length, who said it) in the EDL DaVinci Resolve imports, as
+  Frame.io exports comments. `--format jira` writes the CSV that Jira's own importer takes: Summary, Issue Type,
+  Priority, Description and a Labels column for each label.
 - Pictures with notes: a button in Feedback makes a picture of every moment you marked, on every option, with the notes
   drawn in and written under it, and saves them in one `.zip` with the text the agent gets (one picture saves as a
   `.png`). The page goes to each moment itself: the clip's frame, the animation's pose, the angle a model was turned to.

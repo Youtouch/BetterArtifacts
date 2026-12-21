@@ -462,7 +462,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         m.reactions?.['👍']?.length ? `Agreed by ${m.reactions['👍'].join(', ')}.` : '', m.reactions?.['👎']?.length ? `Disagreed: ${m.reactions['👎'].join(', ')}.` : '',
         `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
       ].filter(Boolean).join('\n');
-      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, assignee: m.assigned?.to || '', labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(m.pinned ? ['pinned'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by });
+      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, assignee: m.assigned?.to || '', labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(m.pinned ? ['pinned'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by, ...(Array.isArray(m.span) ? { t: m.span[0], end: m.span[1] } : Number.isFinite(m.t) ? { t: m.t } : {}), meaning: m.meaning || 'note', said: m.label || '', priority: m.priority || '' });
     }
     if (f.note) String(f.note).split('\n').filter((s) => s.trim()).forEach((line, i) => {
       const mm = doc.reviewers && /^([^:]{1,40}): (.*)$/.exec(line), by = mm ? mm[1] : doc.reviewer || '', text = mm ? mm[2] : line;
@@ -475,7 +475,37 @@ export function feedbackIssues(doc, { all = false } = {}) {
   if (all && doc.overall) out.push({ ref: 'overall', title: one(`Overall: ${doc.overall}`), body: `${from}, overall:\n${doc.overall}`, labels: ['review', 'note'], option: '', part: '', where: '', by: doc.reviewer || '' });
   return out;
 }
+// Seconds as timecode (non-drop) at a whole frame rate: 01:00:01:12
+function timecode(s, fps) {
+  const f = Math.max(0, Math.round(s * fps)), p = (n) => String(n).padStart(2, '0');
+  return [Math.floor(f / fps / 3600), Math.floor(f / fps / 60) % 60, Math.floor(f / fps) % 60, f % fps].map(p).join(':');
+}
+/** The notes with a time as a marker EDL, the file DaVinci Resolve reads with Timelines > Import > Timeline Markers from EDL.
+ * One option at a time, since each option is its own cut; `start` is where the timeline begins (Resolve: 01:00:00:00). */
+export function markersEdl(list, { fps = 30, start = '01:00:00:00', title = 'Review notes' } = {}) {
+  const m = /^(\d+):(\d+):(\d+)[:;](\d+)$/.exec(start);
+  if (!m) throw new Error(`--start ${start}: write it as 01:00:00:00`);
+  if (!Number.isInteger(+fps) || fps < 1 || fps > 240) throw new Error(`--fps ${fps}: a whole number of frames a second`);
+  const from = +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / fps, COLOR = { dislike: 'Red', change: 'Yellow', like: 'Green', idea: 'Blue' };
+  const text = (s) => String(s).replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const at = list.filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t), used = new Set();
+  const L = [`TITLE: ${text(title)}`, 'FCM: NON-DROP FRAME', ''];
+  at.forEach((x, i) => {
+    let f = Math.round(x.t * fps);
+    while (used.has(f)) f++; // one marker to a frame
+    used.add(f);
+    const a = timecode(from + f / fps, fps), b = timecode(from + (f + 1) / fps, fps), len = x.end > x.t ? Math.max(1, Math.round((x.end - x.t) * fps)) : 1, n = String(i + 1).padStart(3, '0');
+    L.push(`${n}  001      V     C        ${a} ${b} ${a} ${b}  `, ` |C:ResolveColor${COLOR[x.meaning] || 'Blue'} |M:${text(`${x.by ? `${x.by}: ` : ''}${x.said || x.meaning} (${x.ref})`)} |D:${len}`, '');
+  });
+  return { text: L.join('\r\n') + '\r\n', markers: at.length, timeless: list.length - at.length };
+}
 export function issuesText(list, format = 'md', doc = {}) {
+  if (format === 'jira') { // Jira's importer: Summary is the one field it needs, and each label sits in its own Labels column
+    const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`, n = Math.max(1, ...list.map((x) => x.labels.length));
+    const PRI = { high: 'High', medium: 'Medium', low: 'Low' };
+    return [['Summary', 'Issue Type', 'Priority', 'Description', ...Array(n).fill('Labels')].join(','),
+      ...list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium', x.assignee ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))].map(q).join(','))].join('\r\n') + '\r\n';
+  }
   if (format === 'json' || format === 'github') return JSON.stringify(list.map(({ title, body, labels }) => ({ title, body, labels })), null, 1) + '\n';
   if (format === 'csv') {
     const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
@@ -943,13 +973,28 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   console.log(`merged ${files.length} file${files.length > 1 ? 's' : ''} (${doc.reviewers.join(', ')}) into ${relative(process.cwd(), dest)}\n${doc.digest}`);
   console.log(`Then: node tools/review.mjs next <review.json> ${relative(process.cwd(), dest)}  (the reply file gets one line per mark, numbered as above)`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'issues') {
-  // node tools/review.mjs issues <feedback or merged .json> [--format md|csv|github] [--all] [--out file]
+  // node tools/review.mjs issues <feedback or merged .json> [--format md|csv|jira|github|edl] [--all] [--out file]
+  //   edl: [--option b] [--fps 30] [--start 01:00:00:00]
   const args = process.argv.slice(3), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : null; };
   const out = take('--out'), format = take('--format') || (out && /\.csv$/i.test(out) ? 'csv' : out && /\.json$/i.test(out) ? 'github' : 'md'), all = args.includes('--all');
   const src = args.find((a) => !a.startsWith('--'));
-  if (!src || !['md', 'csv', 'github', 'json'].includes(format)) { console.error('usage: node tools/review.mjs issues <feedback.json | merged.json> [--format md|csv|github] [--all] [--out file]'); process.exit(2); }
+  const only = take('--option'), fps = take('--fps'), start = take('--start');
+  if (!src || !['md', 'csv', 'jira', 'github', 'json', 'edl'].includes(format)) { console.error('usage: node tools/review.mjs issues <feedback.json | merged.json> [--format md|csv|jira|github|edl] [--all] [--out file]\n       edl (markers for DaVinci Resolve): [--option b] [--fps 30] [--start 01:00:00:00]'); process.exit(2); }
   let doc, list;
   try { doc = readJson(src); list = feedbackIssues(doc, { all }); } catch (e) { console.error(`error: ${src}: ${e.message}`); process.exit(1); }
+  if (format === 'edl') {
+    // every open note with a time, likes too; one option's cut to a file
+    const timed = feedbackIssues(doc, { all: true }).filter((x) => Number.isFinite(x.t) && !x.labels.includes('resolved')), ids = [...new Set(timed.map((x) => x.option))], pick = only || (ids.length === 1 ? ids[0] : ids.includes(doc.pick) ? doc.pick : '');
+    if (only && !doc.options[only]) { console.error(`error: no option "${only}" in ${src} (it has ${Object.keys(doc.options).join(', ')})`); process.exit(1); }
+    if (!timed.length) { console.error('error: no note here has a time, so there are no markers to write'); process.exit(1); }
+    if (!pick) { console.error(`error: notes on options ${ids.join(', ')}: each is its own cut, so name one with --option`); process.exit(1); }
+    let m;
+    try { m = markersEdl(timed.filter((x) => x.option === pick), { fps: fps ? +fps : 30, start: start || '01:00:00:00', title: `${doc.title || doc.review} ${doc.options[pick]?.label || pick}` }); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+    const skipped = ids.filter((x) => x !== pick);
+    if (out) { writeFileSync(out, m.text); console.log(`${m.markers} marker${m.markers === 1 ? '' : 's'} on option ${pick} in ${relative(process.cwd(), out)}. In DaVinci Resolve: right-click the timeline, Timelines > Import > Timeline Markers from EDL.${skipped.length ? ` Options ${skipped.join(', ')} have notes too: --option ${skipped[0]}` : ''}`); }
+    else process.stdout.write(m.text);
+    process.exit(0);
+  }
   const text = issuesText(list, format, doc);
   if (out) { writeFileSync(out, text); console.log(`${list.length} issue${list.length === 1 ? '' : 's'} in ${relative(process.cwd(), out)} (${format}). Ask the developer before filing them in a tracker.`); }
   else process.stdout.write(text);

@@ -146,8 +146,9 @@ plugin as zips.
   than one person marked, and values two people set differently. Anyone can **Reply** under a note, theirs or a
   colleague's, agree or disagree with 👍 and 👎, **Assign** it to someone or @mention them, copy a **Link** that opens the page at it, and **Resolve** one that is settled; both travel in their own file (or live), and the page puts each
   note's thread together.
-- **Into the tracker:** `node tools/review.mjs issues <feedback file> --format md|csv|github` turns every note and
+- **Into the tracker:** `node tools/review.mjs issues <feedback file> --format md|csv|jira|github` turns every note and
   mark that asks for something into an issue with its place in the game, for the agent to file once you say yes.
+  `--format edl` puts them on a video editor's timeline as markers.
 - **Listen to recordings:** a `sound` panel puts a `.wav`, `.mp3` or `.m4a` in the page as a waveform with its length,
   loudness and peak against Today. Switch options mid-sound and it goes on from the same moment; **Match loudness**
   plays them all as loud as the quietest. Press the waveform to go there, drag along it to loop a stretch, and a pin or

@@ -277,7 +277,8 @@ DISAGREE b bar-width: Lee 640, Ana 760
 
 ```
 node tools/review.mjs issues boss-bar-team-r1.merged.json                 # a Markdown checklist
-node tools/review.mjs issues feedback.json --format csv --out issues.csv  # Jira, Linear, a sheet
+node tools/review.mjs issues feedback.json --format csv --out issues.csv  # Linear, a sheet
+node tools/review.mjs issues feedback.json --format jira --out jira.csv   # Jira's own CSV import: Summary, Priority, one Labels column each
 node tools/review.mjs issues feedback.json --format github                # [{ title, body, labels }]
 ```
 
@@ -287,6 +288,19 @@ a description with the mark, who made it, where the part lives in the game, the 
 labels (`review` and the meaning) and the reference (`b#2`) that the reply file uses, so closing the issue and
 answering the note stay one thing. The page never talks to a tracker: the agent files them with its own tools,
 after the developer says yes. Sample: `examples/team-review/boss-bar-team-r1.issues.md` and `.csv`.
+
+### Notes as markers on a video timeline
+
+For a cutscene, a trailer or any clip, the notes can go on the editor's own timeline:
+
+```
+node tools/review.mjs issues feedback.json --format edl --option b --fps 24 --out notes.edl
+```
+
+Each note with a time becomes a marker in the color of its meaning, a note on a stretch as long as the stretch, and the
+reviewer's name and the reference in the marker's name. In DaVinci Resolve, right-click the timeline, Timelines >
+Import > Timeline Markers from EDL; other editors read marker EDLs through their own tools. `--fps` is the timeline's
+frame rate and `--start` its first timecode (01:00:00:00, Resolve's default). Sample: `examples/cutscene-timing/notes.edl`.
 
 ### With no database: the reply as a file
 

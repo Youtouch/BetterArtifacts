@@ -21,7 +21,10 @@ decide where to use it. To report a problem, see [SECURITY.md](../SECURITY.md).
   account; the kit sends nothing anywhere else.
 - **From disk or `serve.mjs`** the kit's only network calls are to its own `/__review/` address on the same server
   (and, when you start one, a live review: below).
-  Feedback is also kept in the browser's local storage for that page.
+  Feedback is also kept in the browser's local storage for that page. So are private notes, which go nowhere else:
+  anyone who uses that browser profile can see them, and clearing the site's data removes them. What a reviewer
+  saw (New tags) is kept there too. Replies, reactions, resolves and assignments travel only inside the reviewer's
+  own feedback file or live review, never through a server of ours.
 - **The agent's own code** (a mount, a script in a template) can do anything a script on that page can. Treat a
   review page like any other code an agent writes for you: read it before you host it for other people, and keep
   mounts small.

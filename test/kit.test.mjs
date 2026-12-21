@@ -1980,6 +1980,34 @@ test('who has answered: the team from review.json with each decision, Not yet fo
   assert.deepEqual(errs, []);
 });
 
+test('private notes: kept on the page, never sent, not in the file, the summary or live; the others are numbered without them', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const S = w.ReviewKit.state, o = S.cur;
+  S.marks.push({ id: 'p1', opt: o, kind: 'pin', x: 100, y: 100, color: '#e0352b', label: 'ask Sam about this first' }, { id: 'p2', opt: o, kind: 'pin', x: 200, y: 120, color: '#ffb020', label: 'bigger' });
+  d.querySelector('[data-panel="feedback"]').click();
+  const plain = () => JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
+  assert.deepEqual(plain().options[o].marks.map((m) => [m.n, m.label]), [[1, 'ask Sam about this first'], [2, 'bigger']]);
+  d.querySelector('[data-private="p1"]').click();
+  assert.ok(S.marks.find((m) => m.id === 'p1').private);
+  const fb = plain();
+  assert.deepEqual(fb.options[o].marks.map((m) => [m.n, m.label]), [[1, 'bigger']], 'left out, and the next one is 1');
+  assert.ok(!/ask Sam/.test(fb.digest));
+  assert.ok(!/ask Sam/.test(JSON.stringify(fb.state)), 'not in the session a colleague restores');
+  assert.ok(!/ask Sam/.test(w.ReviewKit.summary()), 'not in the printed summary');
+  assert.match(d.querySelector('.rk-marklist .rk-priv').textContent, /Private: only on this page in this browser/);
+  const stored = Array.from({ length: w.localStorage.length }, (_, n) => w.localStorage.getItem(w.localStorage.key(n)));
+  assert.ok(stored.some((v) => /ask Sam/.test(v)), 'kept in this browser');
+  assert.equal(d.querySelector(`.rk-frame[data-opt="${o}"] .rk-mark[data-id="p2"] .rk-num`)?.textContent, '1', 'numbered without it on the picture');
+  // opening your own file keeps it
+  w.ReviewKit.open(fb);
+  assert.ok(S.marks.some((m) => m.id === 'p1' && m.private));
+  // shared again
+  d.querySelector('[data-panel="feedback"]').click();
+  d.querySelector('[data-private="p1"]').click();
+  assert.equal(plain().options[o].marks.length, 2);
+  assert.deepEqual(errs, []);
+});
+
 test('record your play: a mark made after playing carries the last seconds of input, and Replay plays them on every option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load(jump, (win) => fakeMedia(win, []));
   d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();

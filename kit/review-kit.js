@@ -7435,7 +7435,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-map-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .rk-model{position:absolute;inset:0;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}.rk-model canvas{flex:1;width:100%;min-height:0;display:block;cursor:grab;touch-action:none}.rk-model canvas:active{cursor:grabbing}
 .rk-m3dot,.rk-away>.rk-mark,.rk-away>.rk-othermark,.rk-away>.rk-resolved{display:none}.rk-away>.rk-m3dot{display:inline}.rk-behind{opacity:.32}
-.rk-model-info{padding:6px 10px;font-size:13px;opacity:.8}
+.rk-model-info{position:absolute;left:0;right:0;bottom:0;padding:.35em .8em .7em;font-size:13px;line-height:1.25;color:#fff;background:linear-gradient(transparent,#0009 45%);pointer-events:none}
 .rk-music{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 14px}
 .rk-music-head{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .rk-music-head small{opacity:.7;font-size:12px}

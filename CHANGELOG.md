@@ -9,6 +9,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ### Fixed
 - `check.mjs` reads a built page (the kit inside it) as the page alone: it no longer takes the kit's own source for the page's markup, and says so when handed a locked page or a review session.
+- The "Hold for …" button on an option's picture no longer shrinks to a letter or two when the option has a long name
+  (boss-bar-rounds at desktop size showed "Hold for r.."); it moves to its own line instead. The layout audit
+  (`ReviewKit.audit()`, run by the browser check) now flags an ellipsis that leaves only a few letters.
 
 ### Added (collaboration)
 - Live review: while you follow a presenter, the picture shows their values and moved parts on the option they show,

@@ -1869,6 +1869,8 @@ function audit() {
     // cut off: more text than room, where the page didn't ask for an ellipsis or a line limit
     if (own && cs.overflow !== 'visible' && cs.textOverflow !== 'ellipsis' && cs.webkitLineClamp === 'none'
       && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2)) add('cut off', el);
+    // an ellipsis is asked for, but so little room is left that only a letter or two shows ("Hold for r…")
+    if (own && cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1 && el.clientWidth < 3 * parseFloat(cs.fontSize)) add('cut off', el, 'only a few letters show');
     // a value wider than its box: the browser scrolls the text inside the box, so it can be measured without a canvas
     if (el.matches('input[type=text], input[type=number], input:not([type])') && el.value && el.scrollWidth > el.clientWidth + 1) add('cut off', el, 'value wider than its box');
   }
@@ -7244,10 +7246,10 @@ ${SUMMARY_CSS}
 .rk-onion{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:15}
 .rk-vp.rk-zoomed{cursor:grab}
 .rk-fhead i{font-style:normal;color:var(--rk-mute)}
-.rk-hold{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;border:1px solid var(--rk-line);background:var(--rk-soft);cursor:pointer;font-size:12px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.rk-hold{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;border:1px solid var(--rk-line);background:var(--rk-soft);cursor:pointer;font-size:12px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 .rk-hold:active,.rk-hold.rk-holding{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
 .rk-hold .rk-i{width:15px;height:15px}
-.rk-hold .rk-hn{font-style:normal;max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-hold .rk-hn{flex:none;font-style:normal;max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rk-wipe{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;z-index:20;cursor:ew-resize;touch-action:none;display:grid;place-items:center}
 .rk-wipe::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #0006}
 .rk-wipe i{position:relative;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0007}

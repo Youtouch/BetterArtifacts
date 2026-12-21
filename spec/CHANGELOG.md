@@ -19,6 +19,8 @@
   1.0 reader shows them as a mark.
 - Guides: `review.json` `guides` turns on an aspect mask, safe areas, thirds, a grid or a center cross; the feedback
   says which `guides` the person had on.
+- Live review: `review.json` `live` can turn live review off or name the STUN or TURN servers it uses. Feedback is
+  unchanged: each reviewer still sends their own.
 - A fourth document, the session document (`betterartifacts.session/1.3`): one person's feedback documents for
   several pages gone through in one sitting, and one digest for all of them.
 - The kit writes `betterartifacts.feedback/1.3`; `node tools/review.mjs merge` does too.

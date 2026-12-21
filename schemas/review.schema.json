@@ -203,6 +203,50 @@
       },
       "description": "Since 1.3: guides on from the start, over every picture."
     },
+    "live": {
+      "description": "Since 1.3: live review together (peer to peer, codes swapped by hand). false hides it; ice names the STUN or TURN servers to use instead of the default public STUN server.",
+      "anyOf": [
+        {
+          "type": "boolean",
+          "const": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ice": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "urls"
+                ],
+                "properties": {
+                  "urls": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "credential": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
     "tokens": {
       "type": "object",
       "additionalProperties": {

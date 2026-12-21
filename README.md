@@ -18,6 +18,8 @@ web projects, or just values in JSON files.
 straight from disk, publish it as a Claude artifact, put it on any static host or local server, or serve it from a
 pod. Feedback comes back as a file or as text you paste, and colleagues' feedback files merge into one.
 Several pages for one reviewer go into one file with `betterartifacts session` (one send for all of them).
+To review together on a call, the Live button links your browsers directly by two codes you swap in a chat: you
+see each other's marks and pointer and can follow one presenter, with no server of ours ([how it connects](docs/TRUST.md)).
 To send unannounced work outside the studio, `betterartifacts lock page.html` encrypts the page so it opens only
 with a passphrase ([what that protects](docs/TRUST.md)). More in [docs/PIPELINES.md](docs/PIPELINES.md).
 

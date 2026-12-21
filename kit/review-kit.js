@@ -3599,7 +3599,7 @@ function bindOverlay(vp) {
 const onion = { raf: 0, last: 0 };
 const ONION_FRAMES = () => Math.max(2, Math.min(12, +cfg.onion?.frames || 6));
 const ONION_EVERY = () => Math.max(0.02, Math.min(0.5, +cfg.onion?.every || 0.06)); // seconds of game time between frames
-function onionSources(sc) { return $$('canvas, video', sc).filter((x) => !x.classList.contains('rk-onion')); }
+function onionSources(sc) { return $$('canvas, video', sc).filter((x) => !x.classList.contains('rk-onion') && x.dataset.control !== 'wave'); }
 function setOnion(on) {
   S.onion = on;
   cancelAnimationFrame(onion.raf);

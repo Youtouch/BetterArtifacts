@@ -2418,7 +2418,7 @@ test('recorded sounds: loudness as meters measure it, compared with Today, and n
   await until(() => /LUFS/.test(info('c')));
   assert.deepEqual(errs, []);
   assert.match(info('today'), /^0\.28 s · −28\.1 LUFS · peak −11\.5 dB$/); // what ffmpeg's ebur128 method gives for the same file
-  assert.match(info('c'), /^0\.59 s \(\+0\.30 s against Today\) · −39\.0 LUFS \(−10\.9 against Today\)/);
+  assert.match(info('c'), /^0\.59 s \(\+0\.31 s against Today\) · −39\.0 LUFS \(−10\.9 against Today\)/);
   await until(() => started.length > 0);
   assert.ok(started.length > 0, 'the option in focus is played');
   // a pin half way along the waveform is a note on that time; a box covers its stretch

@@ -59,7 +59,7 @@ async function open(ctx, who) {
   page.on('pageerror', (e) => errors.push(`${who}: script error: ${e?.message || e}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon/i.test(m.text())) errors.push(`${who}: console: ${m.text()}`); });
   await page.goto(url, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.ReviewKit && document.querySelector('.rk .rk-top'), { timeout: 20000 });
+  await page.waitForFunction(() => window.ReviewKit && document.querySelector('.rk .rk-top'), { timeout: 20000, polling: 100 });
   await wait(400);
   return page;
 }
@@ -79,14 +79,14 @@ async function connect(a, an, b, bn) {
     if (i) { i.value = n; i.dispatchEvent(new Event('change', { bubbles: true })); }
   }, n);
   await box(a, () => document.querySelector('.rk-livebox [data-live="invite"]').click());
-  await a.waitForFunction(() => document.querySelector('.rk-livebox [data-livecode]')?.value, { timeout: 20000 });
+  await a.waitForFunction(() => document.querySelector('.rk-livebox [data-livecode]')?.value, { timeout: 20000, polling: 100 });
   const invite = await box(a, () => document.querySelector('.rk-livebox [data-livecode]').value);
   await box(b, (code) => {
     document.querySelector('.rk-livebox [data-live="join"]').click();
     document.querySelector('.rk-livebox [data-livein]').value = code;
     document.querySelector('.rk-livebox [data-live="answer"]').click();
   }, invite);
-  await b.waitForFunction(() => document.querySelector('.rk-livebox [data-livecode]')?.value, { timeout: 20000 });
+  await b.waitForFunction(() => document.querySelector('.rk-livebox [data-livecode]')?.value, { timeout: 20000, polling: 100 });
   const answer = await box(b, () => document.querySelector('.rk-livebox [data-livecode]').value);
   await box(a, (code) => {
     document.querySelector('.rk-livebox [data-livein]').value = code;
@@ -201,14 +201,18 @@ try {
     document.querySelector('[data-act="live"]').click();
     const i = document.querySelector('.rk-livebox [data-livename]'); i.value = n; i.dispatchEvent(new Event('change', { bubbles: true }));
   }, n);
+  // tabs behind another tab run their timers slowly and draw nothing: each comes to the front when it acts
+  await c1.bringToFront();
   await box(c1, () => document.querySelector('.rk-livebox [data-live="invite"]').click());
-  await c1.waitForFunction(() => document.querySelector('.rk-livebox [data-livecode]')?.value, { timeout: 20000 });
+  await c1.waitForFunction(() => document.querySelector('.rk-livebox [data-livecode]')?.value, { timeout: 20000, polling: 100 });
   const inv = await box(c1, () => document.querySelector('.rk-livebox [data-livecode]').value);
+  await c2.bringToFront();
   await box(c2, (code) => { document.querySelector('.rk-livebox [data-live="join"]').click(); document.querySelector('.rk-livebox [data-livein]').value = code; document.querySelector('.rk-livebox [data-live="answer"]').click(); }, inv);
   await check('one name in two tabs is caught, with what to do', c2, () => /Put another name in this window/.test(document.querySelector('.rk-livebox .rk-lerr')?.textContent || ''));
   await box(c2, () => { const i = document.querySelector('.rk-livebox [data-livename]'); i.value = 'Alex 2'; i.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('.rk-livebox [data-live="answer"]').click(); });
-  await c2.waitForFunction(() => document.querySelector('.rk-livebox [data-livecode]')?.value, { timeout: 20000 });
+  await c2.waitForFunction(() => document.querySelector('.rk-livebox [data-livecode]')?.value, { timeout: 20000, polling: 100 });
   const ans = await box(c2, () => document.querySelector('.rk-livebox [data-livecode]').value);
+  await c1.bringToFront();
   await box(c1, (code) => { document.querySelector('.rk-livebox [data-livein]').value = code; document.querySelector('.rk-livebox [data-live="accept"]').click(); }, ans);
   const joined2 = (await until(c1, () => window.ReviewKit.live().on, null, 25000)) && (await until(c2, () => window.ReviewKit.live().on, null, 25000));
   rows.push({ name: 'two tabs join once the second has its own name', ok: joined2 });
@@ -216,7 +220,9 @@ try {
   if (joined2) {
     for (const p of [c1, c2]) { await p.keyboard.press('3'); await p.evaluate(() => document.querySelector('[data-view="single"]')?.click()); }
     await feedbackTab(c1); await feedbackTab(c2);
+    await c2.bringToFront();
     await pin(c2, 'from the second tab');
+    await c1.bringToFront();
     await check('a mark from the other tab crosses', c1, () => window.ReviewKit.others().some((r) => r.name === 'Alex 2' && r.labels.includes('from the second tab')));
     await check('and is listed under Alex 2', c1, () => [...document.querySelectorAll('.rk-olist li')].some((li) => /from the second tab/.test(li.textContent)));
     await check('the first tab keeps its own name', c1, () => window.ReviewKit.live().with.includes('Alex 2') && !window.ReviewKit.live().with.includes('Alex'));

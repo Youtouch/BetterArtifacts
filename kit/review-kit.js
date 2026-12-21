@@ -329,7 +329,7 @@ function panelsHtml(c) {
         const c = `max(contrast(${v('color')}, ${B}), ${v('outline')} >= 1 ? contrast(${v('outline-color')}, ${B}) : 1, ${v('plate')} >= 0.5 ? contrast(${v('color')}, '#202020') : 1)`;
         const badge = solid && !/^(rgb|hsl)/.test(bg.trim()) ? `<b data-text="{${c} >= 4.5 ? '✓' : ${c} >= 3 ? '~' : '✗'} {fixed(${c}, 1)}:1" title="Contrast where the letters meet what is behind them (the text, its outline or its backing band, whichever is best): 4.5:1 reads for any text, 3:1 for large text"></b>` : '';
         const fill = `background:${solid ? pAttr(bg) : `center/cover url(${pAttr(bg)})`}`;
-        return `<div class="rk-lbl-row" ${bg.includes('{') ? 'data-style' : 'style'}="${fill}">${name ? `<small>${pAttr(name)}</small>` : ''}<span data-style="${pAttr(look)}">${pAttr(p.say ?? 'Press E to open')}</span>${badge}</div>`;
+        return `<div class="rk-lbl-row" ${bg.includes('{') || !solid ? 'data-style' : 'style'}="${fill}">${name ? `<small>${pAttr(name)}</small>` : ''}<span data-style="${pAttr(look)}">${pAttr(p.say ?? 'Press E to open')}</span>${badge}</div>`;
       }).join('')}</div>`;
     }
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;
@@ -1384,8 +1384,9 @@ const BLOCKS = {
       const runs = [], th = 28 / fh, pr = per();
       for (const f of seq) { const r = runs[runs.length - 1]; if (r && r.f === f) r.n++; else runs.push({ f, n: 1 }); }
       let at = 0;
+      strip.style.setProperty('--sheet', `url("${fileOf(src.replace(/["\\]/g, ''))}")`);
       strip.innerHTML = runs.map((r) => {
-        const pic = img ? ` style="background-image:url(&quot;${esc(src.replace(/["\\]/g, ''))}&quot;);background-size:${img.naturalWidth * th}px ${img.naturalHeight * th}px;background-position:-${(r.f % pr) * fw * th}px -${Math.floor(r.f / pr) * fh * th}px"` : '';
+        const pic = img ? ` style="background-image:var(--sheet);background-size:${img.naturalWidth * th}px ${img.naturalHeight * th}px;background-position:-${(r.f % pr) * fw * th}px -${Math.floor(r.f / pr) * fh * th}px"` : '';
         const c = `<button type="button" class="rk-spr-cell${n && r.f >= n ? ' rk-spr-bad' : ''}" data-control="seek" data-at="${at}" data-run="${r.n}" style="flex:${r.n} 1 0" title="${esc(`Frame ${r.f}${r.n > 1 ? `, held ${r.n} frames (${(r.n / fps).toFixed(2)} s)` : ''}${n && r.f >= n ? `: the sheet has only ${n} frames` : ''}`)}"><i${pic}></i>${r.f}${r.n > 1 ? `<small>×${r.n}</small>` : ''}</button>`;
         at += r.n;
         return c;

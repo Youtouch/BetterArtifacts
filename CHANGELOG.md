@@ -170,6 +170,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- Pictures with notes: a button in Feedback makes a picture of every moment you marked, on every option, with the notes
+  drawn in and written under it, and saves them in one `.zip` with the text the agent gets (one picture saves as a
+  `.png`). The page goes to each moment itself: the clip's frame, the animation's pose, the angle a model was turned to.
+  Colleagues' notes are in them while they show. The most asked-for review feature on Kitsu's board; Unity Asset
+  Manager and Frame.io put a picture on each comment. Print summary had one picture per option, at one moment.
 - Recorded sounds: a `sound` panel (`"data": { "sounds": { "coin": "sounds/coin.wav" } }`) shows each option's recording as
   a waveform on one timeline, with its length, loudness (LUFS, ITU-R BS.1770) and peak against Today. Switching options
   while it plays goes on from the same moment. Match loudness plays every option as loud as the quietest one, since the

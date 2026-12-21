@@ -2376,6 +2376,7 @@ function boot() {
   RK.votes = () => votes();
   RK.answered = () => [...(els.pbody?.querySelectorAll('.rk-alist li') || [])].map((li) => li.textContent);
   RK.thread = (who, ref) => { const m = findNote(who || '', ref); return m ? JSON.parse(JSON.stringify(thread(who || '', m))) : null; };
+  RK.pictures = () => notePictures(); // { files: [{ name, blob }], lost, failed }: a picture of each marked moment, notes drawn in
   RK.modelSpin = () => ({ at: modelSpinTime(), held: modelHeld() }); // where the models' own turning is, in seconds
   RK.audit = () => audit();
   if (/(^|[#&])rk-audit\b/.test(location.hash)) setTimeout(showAudit, 600);
@@ -4593,7 +4594,7 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So the agent can tell reviewers apart'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks to the agent">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy" title="Copy the feedback as text to paste anywhere">${ico('copy')}Copy feedback</button></div>
     <div class="rk-btns"><button class="rk-btn" data-act="save-file" title="Download your feedback as a file">${ico('save')}Save file</button><button class="rk-btn" data-act="open-file" title="Open a feedback file or your agent's reply (or drop it on the page)">${ico('open')}Open file</button>${canLink() ? `<button class="rk-btn" data-act="copy-link" title="A link that opens this page with your versions and changes, the option you look at and your pick">${ico('copy')}Copy link</button>` : ''}</div>
-    <div class="rk-btns"><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print summary</button><button class="rk-btn" data-act="save-summary" title="Download the same summary as a page to share">${ico('save')}Summary page</button></div>
+    <div class="rk-btns"><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print summary</button><button class="rk-btn" data-act="save-summary" title="Download the same summary as a page to share">${ico('save')}Summary page</button><button class="rk-btn" data-act="pictures" title="Save a picture of each moment you marked, with the notes drawn in and written under it">${ico('film')}Pictures with notes</button></div>
     <p class="rk-hint">${inSession() ? 'This page is part of a review session: Send all, beside the list of pages, sends every page at once. ' : ''}${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in your chat and saves the same feedback as a file.'} Open takes your saved file, a colleague's, or your agent's reply.</p>
     <details><summary title="See the text that will be sent">Preview what the agent gets</summary><pre class="rk-digest"></pre></details></div>`;
   queueMicrotask(seenSoon);
@@ -5152,6 +5153,7 @@ function onClick(e) {
   if (act === 'copy-link') return copyLink();
   if (act === 'save-file') { const n = saveFile(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); } // in an artifact frame the save says how it went
   if (act === 'open-file') return els.jsonfile.click();
+  if (act === 'pictures') { savePictures(); return; }
   if (act === 'print') return printSummary();
   if (act === 'save-summary') { const n = saveSummary(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); }
   if (act === 'dup') return duplicate(o);
@@ -7401,6 +7403,194 @@ function saveSummary() {
   const name = `${cfg.review}-r${cfg.round}${reviewerName() ? '-' + slug(reviewerName()) : ''}-summary.html`;
   download(name, `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(cfg.title)}: review summary</title>\n<style>${page.replace(/<\/style/gi, '<\\/style')}\n${SUMMARY_CSS}\nbody{margin:0;background:#fff}</style></head>\n<body><div class="rk-print">${summaryHTML()}</div></body></html>\n`, 'text/html');
   return name;
+}
+
+/* ---------- pictures with the notes drawn in ----------
+   The top review request on Kitsu's board (a download with the drawings burned in); Unity Asset Manager puts a
+   screenshot of the drawing on each comment, and Frame.io prints one per comment. For each option and moment that has notes, the
+   page goes there, copies what is on screen, draws the notes over it with the words under it, and saves the pictures
+   in one .zip with the text the agent gets. All in the browser, nothing is sent. */
+function shotGroups() {
+  const groups = new Map(), add = (who, m, n) => {
+    if (m.screen && !S.screens.includes(m.screen)) return;
+    const t = hasClock() && m.t != null ? r2(m.t) : null, v = m.model?.view, key = [m.opt, m.screen || '', t, v ? [v.yaw, v.pitch, v.zoom].map((x) => Math.round(x * 10)) : ''].join('|');
+    (groups.get(key) || groups.set(key, { opt: m.opt, screen: m.screen, t, model: m.model, notes: [] }).get(key)).notes.push({ who, m, n });
+  };
+  for (const o of S.opts) {
+    sentMarks(o.id).filter((m) => markShown(m)).forEach((m) => add('', m, markNo(m)));
+    if (S.showOthers && !blinded()) for (const r of others) r.marks.filter((m) => m.opt === o.id).forEach((m, i) => { if (markShown(m, r.name)) add(r.name, m, initial(r.name) + (i + 1)); });
+  }
+  return [...groups.values()].sort((a, b) => S.opts.findIndex((o) => o.id === a.opt) - S.opts.findIndex((o) => o.id === b.opt) || (a.t ?? 0) - (b.t ?? 0));
+}
+const loadImage = (src) => new Promise((ok, no) => { const i = new Image(), late = setTimeout(() => no(new Error('picture took too long')), 8000); i.onload = () => { clearTimeout(late); ok(i); }; i.onerror = () => { clearTimeout(late); no(new Error('picture')); }; i.src = src; });
+// a copy of what a picture, clip or canvas shows now, as a data: URL; throws where the browser won't let a page read it
+function pixels(el, w, h) {
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+// The option's picture as it stands: its page copied into an SVG picture, with every canvas, clip and image as pixels.
+async function stagePixels(st, w, h) {
+  const lost = { n: 0 }, copy = st.cloneNode(true), from = $$('canvas,video,img', st), to = $$('canvas,video,img', copy);
+  await Promise.all(from.map(async (el, i) => {
+    const img = document.createElement('img'), cs = getComputedStyle(el);
+    try {
+      if (el.tagName === 'VIDEO' && el.readyState < 2) throw new Error('clip');
+      const src = el.tagName === 'IMG' && /^data:/.test(el.currentSrc || el.src) ? el.currentSrc || el.src : pixels(el, el.videoWidth || el.naturalWidth || el.width, el.videoHeight || el.naturalHeight || el.height);
+      img.src = src;
+    } catch { lost.n++; return to[i].remove(); }
+    img.className = el.className; img.style.cssText = el.style.cssText;
+    for (const k of ['position', 'left', 'top', 'display', 'objectFit', 'objectPosition', 'transform', 'transformOrigin', 'opacity', 'filter', 'borderRadius', 'imageRendering', 'zIndex', 'margin', 'gridArea', 'alignSelf', 'justifySelf']) img.style[k] = cs[k];
+    img.style.width = `${el.offsetWidth}px`; img.style.height = `${el.offsetHeight}px`; img.style.flex = 'none'; img.style.maxWidth = 'none';
+    for (const [k, v] of Object.entries(el.dataset)) if (k !== 'src') img.dataset[k] = v;
+    to[i].replaceWith(img);
+  }));
+  // backgrounds that point at a file
+  const all = [st, ...$$('*', st)], twins = [copy, ...$$('*', copy)];
+  if (all.length === twins.length || !lost.n) await Promise.all(all.map(async (el, i) => {
+    const bg = getComputedStyle(el).backgroundImage, m = /url\("?((?!data:)[^")]+)"?\)/.exec(bg || '');
+    if (!m || !twins[i]) return;
+    try { const im = await loadImage(m[1]); twins[i].style.backgroundImage = bg.replace(m[0], `url("${pixels(im, im.naturalWidth, im.naturalHeight)}")`); } catch { lost.n++; }
+  }));
+  $$('.rk-marks,.rk-guides,.rk-onion,script', copy).forEach((x) => x.remove());
+  copy.style.transform = 'none'; copy.style.left = copy.style.top = '0';
+  const css = $$('style', document).map((s) => s.textContent).join('\n'), box = document.createElement('div');
+  box.className = els.root.className;
+  box.style.cssText = `${els.root.style.cssText};display:block;position:relative;inset:auto;width:${W}px;height:${H}px;overflow:hidden;color-scheme:${getComputedStyle(document.documentElement).colorScheme || 'light'}`;
+  box.append(copy);
+  const xml = new XMLSerializer().serializeToString(box);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${W} ${H}"><foreignObject x="0" y="0" width="${W}" height="${H}"><style xmlns="http://www.w3.org/1999/xhtml"><![CDATA[${css.replace(/\]\]>/g, '')}]]></style>${xml}</foreignObject></svg>`;
+  const im = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)), c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.drawImage(im, 0, 0, w, h);
+  g.getImageData(0, 0, 1, 1); // throws where the browser keeps such a copy to itself (older Safari)
+  return { c, lost: lost.n };
+}
+function stageCanvases(st, w, h) { // the way Save clip copies: canvases, clips and images only
+  const c = document.createElement('canvas'), sc = $('.rk-screen', st), r0 = sc.getBoundingClientRect(), k = (r0.width || W) / w; let lost = 0;
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = '#20242c'; g.fillRect(0, 0, w, h);
+  for (const x of $$('canvas,video,img', sc)) {
+    if (x.classList.contains('rk-onion')) continue;
+    const r = x.getBoundingClientRect(), one = document.createElement('canvas');
+    try { one.width = one.height = 1; const q = one.getContext('2d'); q.drawImage(x, 0, 0, 1, 1); q.getImageData(0, 0, 1, 1); g.drawImage(x, (r.left - r0.left) / k, (r.top - r0.top) / k, r.width / k, r.height / k); } catch { lost++; }
+  }
+  return { c, lost: lost + 1 };
+}
+const MARK_CSS = '.rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}.rk-mlabel,.rk-slabel,.rk-mreply,.rk-mtext{font-family:system-ui,sans-serif;font-weight:600}.rk-mlabel,.rk-slabel,.rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c}';
+async function noteShot(gr) {
+  const st = $(`.rk-frame[data-opt="${cssEsc(gr.opt)}"] .rk-stage:not(.rk-under)`, els.stages) || $('.rk-stage:not(.rk-under)', els.stages);
+  const w = Math.round(clamp(W, 960, 1600)), s = w / W, h = Math.round(H * s), k = 1 / Math.max(0.5, s);
+  let pic;
+  try { pic = await stagePixels(st, w, h); } catch (e) { console.warn('review kit: picture copied the simpler way', e); pic = stageCanvases(st, w, h); }
+  // the notes, over the picture; a note on a stretch says so at the top
+  let row = 0;
+  const marks = gr.notes.map(({ m, n }) => (m.kind === 'span' ? spanSvg(m, k, n, row++) : markSvg(m, k, n))).join('');
+  const over = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${W} ${H}"><style>${MARK_CSS}</style>${marks}</svg>`));
+  const probe = pic.c.getContext('2d'), o = opt(gr.opt), pad = 18, big = '700 19px system-ui,sans-serif', small = '16px system-ui,sans-serif';
+  const wrap = (text, font, room) => { probe.font = font; const lines = ['']; for (const word of String(text).split(/\s+/)) { const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word; if (probe.measureText(next).width <= room || !lines.at(-1)) lines[lines.length - 1] = next; else lines.push(word); } return lines; };
+  const said = gr.notes.map(({ who, m, n }) => ({ color: m.color, n: String(n), lines: wrap(`${who ? `${who}: ` : ''}${m.label || (m.voice ? 'voice note' : colorWord(m.color))}${PRIORITY[m.priority] ? ` (${PRIORITY[m.priority][0].toLowerCase()} priority)` : ''}`, small, w - pad * 2 - 40) }));
+  const at = [realLabel(o), gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t) ? ` (${momentOf(gr.t)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
+  const out = document.createElement('canvas');
+  out.width = w; out.height = h + pad * 2 + 26 + said.reduce((a, x) => a + x.lines.length * 22 + 6, 0) + 22;
+  const g = out.getContext('2d');
+  g.fillStyle = '#14171c'; g.fillRect(0, 0, out.width, out.height);
+  g.drawImage(pic.c, 0, 0); g.drawImage(over, 0, 0, w, h);
+  if (watermarkOn()) { g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); drawWatermark(g, w, h); g.restore(); }
+  let y = h + pad + 14;
+  g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = big; g.fillText(at, pad, y); y += 28;
+  for (const x of said) {
+    g.fillStyle = x.color; g.beginPath(); g.arc(pad + 11, y, 11, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.font = '700 12px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(x.n, pad + 11, y + 0.5); g.textAlign = 'left';
+    g.font = small; g.fillStyle = '#e4e7ee';
+    for (const l of x.lines) { g.fillText(l, pad + 34, y); y += 22; }
+    y += 6;
+  }
+  g.fillStyle = '#8d95a5'; g.font = '13px system-ui,sans-serif';
+  g.fillText(`${cfg.title}, round ${cfg.round}${reviewerName() ? `, ${reviewerName()}` : ''}, ${new Date().toLocaleDateString()}`, pad, y + 2);
+  const blob = await new Promise((ok) => out.toBlob(ok, 'image/png'));
+  if (!blob) throw new Error('no picture');
+  return { blob, lost: pic.lost };
+}
+// A .zip with the files as they are (pictures are already compressed).
+function zipOf(files) {
+  const T = zipOf.t ||= Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+  const parts = [], dir = [], d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), day = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  let at = 0;
+  for (const { name, data } of files) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < data.length; i++) crc = T[(crc ^ data[i]) & 255] ^ (crc >>> 8);
+    crc = (crc ^ 0xffffffff) >>> 0;
+    const nm = Uint8Array.from(unescape(encodeURIComponent(name)), (c) => c.charCodeAt(0));
+    const rec = (central) => {
+      const b = new Uint8Array((central ? 46 : 30) + nm.length), v = new DataView(b.buffer);
+      let o = 0; const u4 = (x) => { v.setUint32(o, x, true); o += 4; }, u2 = (x) => { v.setUint16(o, x, true); o += 2; };
+      u4(central ? 0x02014b50 : 0x04034b50); if (central) u2(20); u2(20); u2(0x800); u2(0); u2(time); u2(day); u4(crc); u4(data.length); u4(data.length); u2(nm.length); u2(0);
+      if (central) { u2(0); u2(0); u2(0); u4(0); u4(at); }
+      b.set(nm, o);
+      return b;
+    };
+    const head = rec(false);
+    dir.push(rec(true)); parts.push(head, data); at += head.length + data.length;
+  }
+  const size = dir.reduce((a, b) => a + b.length, 0), end = new Uint8Array(22), v = new DataView(end.buffer);
+  v.setUint32(0, 0x06054b50, true); v.setUint16(8, files.length, true); v.setUint16(10, files.length, true); v.setUint32(12, size, true); v.setUint32(16, at, true);
+  return new Blob([...parts, ...dir, end], { type: 'application/zip' });
+}
+let shotsBusy = false;
+async function notePictures(groups = shotGroups()) { // [{ name, blob }], leaving the page as it was
+  shotsBusy = true;
+  const was = { cur: S.cur, view: S.view, screen: S.screen, playing: S.playing, time: hasClock() ? loopTime() : null, sect: S.sect, z: S.z, view3: { ...MODEL_VIEW }, tool: S.tool }, files = [];
+  let lost = 0, failed = 0;
+  try {
+    setPlaying(false); S.view = 'single'; S.sect = null; S.z = { k: 1, x: 0, y: 0 }; S.tool = 'look';
+    for (const [i, gr] of groups.entries()) {
+      S.cur = gr.opt; if (gr.screen) S.screen = gr.screen;
+      renderAll();
+      if (gr.t != null) seek(gr.t);
+      await sleep(90); // the stage takes its size, mounts draw their first frame
+      if (gr.model) modelGo({ opt: gr.opt, model: gr.model });
+      for (const v of $$('.rk-screen video', els.stages)) if (v.seeking || v.readyState < 2) await Promise.race([new Promise((ok) => v.addEventListener('seeked', ok, { once: true })), sleep(900)]);
+      toast(`Drawing picture ${i + 1} of ${groups.length}…`, 4000);
+      await sleep(90);
+      try {
+        const { blob, lost: n } = await noteShot(gr);
+        lost += n ? 1 : 0;
+        const refs = gr.notes.map((x) => (x.who ? `${slug(x.who)}-` : '') + x.n).join('-');
+        files.push({ name: `${String(i + 1).padStart(2, '0')}-${slug(realLabel(opt(gr.opt)))}${gr.t != null ? `-${gr.t}s` : ''}-note-${refs}.png`.slice(0, 120), blob });
+      } catch (e) { console.warn('review kit: picture failed', e); failed++; }
+    }
+  } finally {
+    Object.assign(S, { cur: was.cur, view: was.view, screen: was.screen, sect: was.sect, z: was.z, tool: was.tool });
+    Object.assign(MODEL_VIEW, was.view3); MODEL_SPIN.until = 0;
+    renderAll();
+    if (was.time != null) seek(was.time);
+    if (was.playing) setPlaying(true);
+    renderTop();
+    shotsBusy = false;
+  }
+  return { files, lost, failed };
+}
+async function savePictures() {
+  if (shotsBusy) return;
+  const groups = shotGroups();
+  if (!groups.length) return toast('No notes to draw yet: pin, circle or write on an option first', 4000);
+  if (S.rounds || S.duel || S.retest) return toast('Finish comparing first, then save the pictures', 3000);
+  const { files, lost, failed } = await notePictures(groups);
+  if (!files.length) return toast('This browser won\'t let the page copy its own pictures. Print summary shows your notes on them.', 6000);
+  const base = `${cfg.review}-r${cfg.round}${reviewerName() ? '-' + slug(reviewerName()) : ''}`;
+  if (files.length === 1) download(`${base}-${files[0].name.slice(3)}`, files[0].blob, 'image/png');
+  else {
+    const list = await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) })));
+    list.push({ name: 'feedback.txt', data: Uint8Array.from(unescape(encodeURIComponent(digest())), (c) => c.charCodeAt(0)) });
+    download(`${base}-pictures.zip`, zipOf(list), 'application/zip');
+  }
+  const n = `${files.length} picture${files.length > 1 ? 's' : ''}`;
+  if (lost) toast(`${n} saved, but part of ${lost === 1 ? 'one' : lost} is missing: this browser keeps some pictures of a page to itself`, 7000);
+  else if (failed) toast(`${n} saved; ${failed} could not be made`, 5000);
+  else if (!window.claude?.use) toast(`${n} saved with ${groups.reduce((a, x) => a + x.notes.length, 0)} notes drawn in`, 4000);
 }
 
 /* ---------- toast ---------- */

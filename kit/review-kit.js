@@ -5321,7 +5321,7 @@ function assignSet(k, to) {
   e.assigned = { to, at: new Date().toISOString() };
   S.assignOpen = null;
   changed(); renderPanel();
-  toast(to ? `For ${isMe(to) ? 'you' : to}. They see it under "For me" once they open your file; nobody is notified` : 'Not for anyone now', 3200);
+  toast(!to ? 'Not for anyone now' : isMe(to) ? 'For you. It shows under "For me", and colleagues who open your file see you took it' : `For ${to}. They see it under "For me" once they open your file; nobody is notified`, 3200);
 }
 const noteResolved = (who, m) => !!thread(who, m).resolved;
 function reactToggle(k, x) {

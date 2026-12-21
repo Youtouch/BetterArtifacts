@@ -135,6 +135,8 @@ plugin as zips.
 - **Compare any two rounds:** History's "Compare two rounds" puts any earlier round's pick (or its Today) beside
   another round or an option on this page, as pictures side by side, with the values that differ, to see how far
   a feature has come since round 1.
+- **Save pictures with the notes drawn in:** Pictures with notes (in Feedback) goes to every moment you marked and saves
+  a picture of each, your marks on it and the words under it, in one zip for a ticket, a chat or a colleague.
 - **Print or share a summary:** Print summary (in Feedback, or the browser's own Print) gives one sheet: each
   option's picture with your marks numbered on it, the pick, stars, notes, what you changed, and the text the
   agent gets. Summary page saves the same as a page of its own, for a meeting or someone who doesn't review.

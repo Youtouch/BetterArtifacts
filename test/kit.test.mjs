@@ -2432,6 +2432,29 @@ test('recorded sounds: loudness as meters measure it, compared with Today, and n
   assert.equal(w.ReviewKit.feedback().options.today.marks[0].seenAs, 'matched loudness');
 });
 
+test('pictures with notes: one per marked moment, and a zip any tool opens', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const S = w.ReviewKit.state;
+  S.marks.push({ id: 'a1', opt: 'a', kind: 'pin', x: 10, y: 10, color: '#ff3b30', label: 'x' }, { id: 'a2', opt: 'a', kind: 'pin', x: 20, y: 10, color: '#ff3b30', label: 'y' }, { id: 'b1', opt: 'b', kind: 'pin', x: 10, y: 10, color: '#ff3b30', label: 'z', private: true });
+  const cur = S.cur, view = S.view;
+  const got = await w.ReviewKit.pictures();
+  assert.deepEqual(errs, []);
+  assert.equal(got.files.length + got.failed, 1, 'both notes on one picture, the private one on none'); // jsdom can't draw, so it is counted as failed
+  assert.deepEqual([S.cur, S.view], [cur, view], 'the page is left as it was');
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.ok(d.querySelector('[data-act="pictures"]'));
+});
+
+test('the zip the page writes opens elsewhere', async () => {
+  const src = kit.slice(kit.indexOf('function zipOf('), kit.indexOf('let shotsBusy'));
+  const { zipOf } = vm.runInNewContext(`${src}; ({ zipOf })`, { Blob, unescape });
+  const blob = zipOf([{ name: '01-héro-note-1.png', data: Uint8Array.of(1, 2, 3) }, { name: 'feedback.txt', data: new TextEncoder().encode('REVIEW hero r1') }]);
+  const file = pjoin(mkdtempSync(pjoin(tmpdir(), 'zip-')), 'a.zip');
+  writeFileSync(file, Buffer.from(await blob.arrayBuffer()));
+  const out = execFileSync('python3', ['-I', '-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip()); [print(n, z.read(n)) for n in z.namelist()]', file], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf8' } });
+  assert.match(out, /^None\n01-héro-note-1\.png b'\\x01\\x02\\x03'\nfeedback\.txt b'REVIEW hero r1'/);
+});
+
 test('notes of marks close together do not print over each other or over a pin', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, specToHtml } = await import('../tools/review.mjs');
   const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;

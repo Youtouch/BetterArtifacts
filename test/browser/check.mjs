@@ -282,6 +282,38 @@ async function phoneReview() {
 }
 
 // the gallery page itself
+// Pictures with the notes drawn in: made in the page from notes on a panel page, a 3D model, stills and a waveform. Each must be a
+// real picture (many colors, not one flat fill) and is kept with the page pictures, to be looked at.
+async function notePictures() {
+  const row = { page: 'note pictures', size: 'desktop', flow: 'pictures with notes', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  for (const d of ['hero-walk', 'cutscene-timing', 'team-review', 'pickup-sound']) {
+    if (only.length && !only.includes(d)) continue;
+    const { ctx, page, errors } = await open(pathToFileURL(join(site, 'examples', d, 'index.html')).href, SIZES[0]);
+    try {
+      await ready(page);
+      await wait(900);
+      const got = await page.evaluate(async () => {
+        const S = window.ReviewKit.state, o = S.opts[0], st = document.querySelector('.rk-stage'), W = st.offsetWidth, H = st.offsetHeight;
+        S.marks.push({ id: 'p1', opt: o.id, kind: 'pin', x: W * 0.5, y: H * 0.45, color: '#ff3b30', label: 'Too much here, tone it down', t: 0.3 }, { id: 'p2', opt: o.id, kind: 'circle', x: W * 0.3, y: H * 0.3, w: W * 0.2, h: H * 0.25, color: '#34c759', label: 'Keep this', t: 0.3 });
+        const { files, lost, failed } = await window.ReviewKit.pictures(), f = files.find((x) => x.name.includes('note-1-2')) || files[0];
+        if (!f) return { n: 0, lost, failed };
+        const bm = await createImageBitmap(f.blob), c = document.createElement('canvas'); c.width = 64; c.height = 64;
+        const g = c.getContext('2d'); g.drawImage(bm, 0, 0, bm.width, bm.height * 0.8, 0, 0, 64, 64);
+        const px = g.getImageData(0, 0, 64, 64).data, seen = new Set();
+        for (let i = 0; i < px.length; i += 4) seen.add(`${px[i] >> 4},${px[i + 1] >> 4},${px[i + 2] >> 4}`);
+        const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f.blob); });
+        return { n: files.length, lost, failed, name: f.name, w: bm.width, h: bm.height, colors: seen.size, url };
+      });
+      console.log(`     note pictures ${d}: ${got.n} made, ${got.lost} with something missing, ${got.failed} failed, ${got.w}x${got.h}, ${got.colors} colors`);
+      if (!got.n || got.failed || got.colors < 8) row.errors.push(`${d}: ${got.n} pictures, ${got.failed} failed, ${got.colors} colors`);
+      if (got.url) writeFileSync(join(out, `note-picture-${d}.png`), Buffer.from(got.url.split(',')[1], 'base64'));
+      row.errors.push(...errors.map((e) => `${d}: ${e}`));
+    } catch (e) { row.errors.push(`${d}: ${String(e?.message || e).split('\n')[0]}`); }
+    await ctx.close();
+  }
+  return row;
+}
+
 async function gallery(size) {
   const row = { page: 'gallery', size: size.name, errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(pathToFileURL(join(site, 'index.html')).href, size);
@@ -345,6 +377,8 @@ const hand = await handReview();
 if (hand) { report.pages.push(hand); console.log(`${hand.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review`); for (const e of [...hand.errors, ...hand.covered]) console.log('     ' + e); }
 const thumb = await phoneReview();
 if (thumb) { report.pages.push(thumb); console.log(`${thumb.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review by touch`); for (const e of [...thumb.errors, ...thumb.covered]) console.log('     ' + e); }
+const drawn = await notePictures();
+report.pages.push(drawn); console.log(`${drawn.errors.length ? 'FAIL' : 'ok  '} pictures with notes`); for (const e of drawn.errors) console.log('     ' + e);
 await browser.close();
 
 const bad = report.pages.filter((r) => r.errors.length);

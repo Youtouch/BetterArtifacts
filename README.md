@@ -17,7 +17,8 @@ web projects, or just values in JSON files.
 **Works anywhere a web page opens.** A page is one self-contained file with no server and no network calls: open it
 straight from disk, publish it as a Claude artifact, put it on any static host or local server, or serve it from a
 pod. Feedback comes back as a file or as text you paste, and colleagues' feedback files merge into one.
-More in [docs/PIPELINES.md](docs/PIPELINES.md).
+To send unannounced work outside the studio, `betterartifacts lock page.html` encrypts the page so it opens only
+with a passphrase ([what that protects](docs/TRUST.md)). More in [docs/PIPELINES.md](docs/PIPELINES.md).
 
 ```
 agent: builds the page from a JSON config + templates  ─►  you: compare, tweak, move, draw, rate, pick

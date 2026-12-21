@@ -15,6 +15,7 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
 
   build <review.json | page.html> <out-folder>   build one review page (one HTML file)
   check <page.html>                              check a page before building
+  lock <page.html> [out.html]                    encrypt a page; it opens with a passphrase
   new <folder> [export.json] [--from config]     start a review.json
   next <review.json> <feedback.json>             start the next round and a reply skeleton
   merge <folder | files>                         merge several reviewers' feedback
@@ -34,6 +35,7 @@ if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { console.log(HE
 else if (cmd === '--version' || cmd === '-v') { console.log(JSON.parse(readFileSync(tool('package.json'), 'utf8')).version); process.exit(0); }
 else if (cmd === 'build') argv = [tool(/\.html?$/i.test(args[0] || '') ? 'tools/build.mjs' : 'tools/review.mjs'), ...args];
 else if (cmd === 'check') argv = [tool('tools/check.mjs'), ...args];
+else if (cmd === 'lock') argv = [tool('tools/lock.mjs'), ...args];
 else if (REVIEW.includes(cmd)) argv = [tool('tools/review.mjs'), cmd, ...args];
 else if (FORMAT.includes(cmd)) argv = [tool('tools/format.mjs'), cmd, ...args];
 else if (cmd === 'conformance') argv = [tool('conformance/run.mjs'), ...args];

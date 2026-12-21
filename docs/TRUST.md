@@ -34,6 +34,13 @@ decide where to use it. To report a problem, see [SECURITY.md](../SECURITY.md).
   the browser when you press them and let go when you stop, and the sound stays inside your feedback (the screen
   video is a file you save). "Send my setup" shows the line it will send (browser, screen, refresh rate, inputs:
   what the browser tells any page) and leaves it out when unticked.
+- **A locked page** (`node tools/lock.mjs page.html`) is encrypted: AES-256 with an HMAC-SHA-256 tag, from a key
+  that PBKDF2-SHA-256 (310,000 rounds) makes from the passphrase. The file holds none of the page in the clear and
+  opens in the browser, with nothing sent anywhere (WebCrypto where the browser offers it, the same steps in plain
+  JavaScript elsewhere, for a pod served over plain http). What it doesn't do: anyone with the file can try
+  passphrases offline, so use a long one (four or more random words), and send it another way than the file.
+  Anyone who opens the page can save what they see, the feedback they write is kept unencrypted in their own
+  browser, and there is no expiry or taking it back: those need a server.
 - **The name watermark** (`"watermark": true`) draws the reviewer's name and the date across the pictures, the
   printed summary and saved clips. It discourages passing unannounced work around; it is not protection. The page
   is HTML that anyone can edit, and a screenshot of an edited page carries no name.

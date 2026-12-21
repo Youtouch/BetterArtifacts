@@ -33,6 +33,7 @@
     "./schema": "./tools/schema.mjs",
     "./review": "./tools/review.mjs",
     "./check": "./tools/check.mjs",
+    "./lock": "./tools/lock.mjs",
     "./kit": "./kit/review-kit.js",
     "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"

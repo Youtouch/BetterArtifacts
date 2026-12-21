@@ -8,6 +8,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added (collaboration)
+- Live review: while you follow a presenter, the picture shows their values and moved parts on the option they show,
+  marked with their name, so their tweaks are what you see; your own values stay in your panel and in what you send,
+  and come back when you stop following. A second window that joins with a name already in the review is asked for
+  another name first, since notes, replies and picks are kept by name (two windows of one browser start with the same
+  one). test/browser/live.mjs joins two windows over real WebRTC in Chrome and Firefox and checks that notes, marks,
+  pick, stars, decision, replies, reactions, assigning, resolve and a presenter's tweak cross, and a private note does
+  not.
 - Replies: every note in Feedback, your own or a colleague's, has Reply, as in Frame.io, SyncSketch, Figma, Ziflow,
   Kitsu and Unity Studio. A reply goes in your own feedback, so it reaches a colleague the way the rest does: in the
   file they open, or live in a live review. The page puts each note's thread together from every file it has,

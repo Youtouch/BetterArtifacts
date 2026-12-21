@@ -84,6 +84,10 @@ A mark is something the person drew on an option. Each has:
   doesn't say enough.
 - `images` (since 1.3): reference pictures the person attached to the mark ("make it like this"), each
   `{ name, type, width, height, data }` with `data` a `data:` URL.
+- `model` (since 1.3): the mark was made on a 3D model. `{ mesh, part, material, clip, point, tri, view }`: the model's name,
+  the glTF node and the material under the spot, the animation that was playing, the spot in the model's own units,
+  the triangle it is on (`[index, v, w]`), and `view: { yaw, pitch, zoom }`, the angle it was seen from in degrees.
+  Only `view` is always there: a mark beside the model has no spot. Agents **SHOULD** go by `part`, `material` and `point`, not by `at`.
 - `clip` (since 1.2): the file name of a short video of those seconds that the person saved beside the feedback
   document. The video itself is never inside the document.
 - `screen`, `seenAs`: the screen it was drawn on, the readability check it was drawn in.

@@ -170,6 +170,14 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- Notes that stay on a 3D model: a mark made on a model keeps the spot on its surface and the angle it was seen from. A
+  pin follows its spot as the model turns and moves, faint while the spot is on the far side; a circle, arrow or
+  drawing shows from the angle it was drawn at and is its number on the spot the rest of the time. The time beside a
+  mark (⟲) turns the model back to that angle at that moment, for your notes, a colleague's, and last round's in a retest.
+  The digest names what is under it (`on leg-left, colormap of the model hero, turned 35°, tilted 10°`), and the
+  feedback has the point in the model's own units. Models stand still while you draw or type, and in a live review
+  followers see the angle the presenter turned to. SyncSketch ties sketches to the camera, Maxon Review pins comments
+  to the surface. Review Format 1.3 (`model` on a mark).
 - glTF models in the 3D panel: `"models": { "hero": "models/hero.glb" }` (or a `.gltf` with its files beside it) puts a
   real game model in the page with its pictures, vertex colors, bones and morph targets, and plays its animations on
   the shared clock, so every option walks in step and frame stepping, slow motion and the loop work on it. Animation

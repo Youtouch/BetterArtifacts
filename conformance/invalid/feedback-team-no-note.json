@@ -1,0 +1,7 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "boss-bar",
+ "round": 1,
+ "options": { "b": { "label": "Chunky" } },
+ "team": [{ "on": "the boss name", "replies": [{ "text": "Agree" }] }]
+}

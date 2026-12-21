@@ -139,7 +139,8 @@ plugin as zips.
 - **Review as a team:** each reviewer saves a feedback file with their name. **Open file** puts a colleague's picks,
   stars, notes and marks beside yours (their marks in their initials), with the votes counted. The agent runs
   `node tools/review.mjs merge <folder>` to make one feedback file: votes, the pick with most votes, the spots more
-  than one person marked, and values two people set differently.
+  than one person marked, and values two people set differently. Anyone can **Reply** under a note, theirs or a
+  colleague's; the reply travels in their own file (or live), and the page puts each note's thread together.
 - **Into the tracker:** `node tools/review.mjs issues <feedback file> --format md|csv|github` turns every note and
   mark that asks for something into an issue with its place in the game, for the agent to file once you say yes.
 - **Look at a 3D model:** a `model` panel puts a model in the page (from an `.obj` file, read in at build) on a

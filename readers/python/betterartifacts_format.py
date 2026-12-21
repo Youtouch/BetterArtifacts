@@ -300,6 +300,15 @@ def summary(raw):
         out["priority"] = priority
         out["setup"] = isinstance(doc.get("setup"), dict)
         out["tags"] = tags
+        team = {}
+        for e in doc.get("team") or []:
+            if isinstance(e, dict) and isinstance(e.get("on"), str) and isinstance(e.get("replies"), list) and e["replies"]:
+                team.setdefault(e["on"], {})["replies"] = team.get(e["on"], {}).get("replies", 0) + len(e["replies"])
+        for oid, f in doc["options"].items():
+            for m in f.get("marks") or []:
+                if isinstance(m.get("thread"), list) and m["thread"]:
+                    team.setdefault("%s#%s" % (oid, m["n"]), {})["replies"] = len(m["thread"])
+        out["team"] = team
         out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")
         out["apply"] = {"option": a["option"], "set": {x["token"]: x["value"] for x in a["set"]}} if a else None

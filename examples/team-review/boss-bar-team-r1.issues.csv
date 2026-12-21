@@ -2,10 +2,12 @@ Title,Description,Labels,Reference,Option,Part,Where,Reviewer
 "Phase text fights the bar (Wide, phase)","From the review ""Boss health bar (team review)"" (boss-bar-team, round 1), option a ""Wide"".
 Dislike cross out on phase at (0.5, 0.13) of the screen.
 ""phase text fights the bar"" (Lee)
+Replies: Ana: ""Same on b: the phase line needs its own row""
 Reference: a#1 (answer it as a#1 in the reply file).","review dislike","a#1","a","phase","","Lee"
 "Name still too small (Chunky, boss-name)","From the review ""Boss health bar (team review)"" (boss-bar-team, round 1), option b ""Chunky"".
 Change circle on boss-name at (0.5, 0.04) of the screen.
 ""name still too small"" (Sam)
+Replies: Lee: ""Agree, and give it more room above the bar"" / Ana: ""Yes, my circle on b says the same""
 Reference: b#1 (answer it as b#1 in the reply file).","review change polish priority-medium","b#1","b","boss-name","","Sam"
 "A touch too wide on a small screen (Chunky, bar)","From the review ""Boss health bar (team review)"" (boss-bar-team, round 1), option b ""Chunky"".
 Change pin on bar at (0.72, 0.085) of the screen.

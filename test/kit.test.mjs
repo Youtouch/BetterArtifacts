@@ -2953,7 +2953,7 @@ test('text and box marks: write words on the picture, draw a box; an empty text 
   assert.ok(svg.querySelector('.rk-mark[data-kind="box"] rect'), 'a box drawn as a rectangle');
   d.querySelector('[data-tool="text"]').click();
   ptr(w, svg, 'pointerdown', 500, 400); ptr(w, svg, 'pointerup', 500, 400);
-  assert.match(inp.placeholder, /words to write on the picture/);
+  assert.match(inp.placeholder, /Words to write/);
   inp.value = 'TOO SMALL'; pop.dispatchEvent(new w.Event('submit', { cancelable: true }));
   const t = svg.querySelector('.rk-mark[data-kind="text"] .rk-mtext');
   assert.equal(t?.textContent, 'TOO SMALL', 'the words are on the picture');

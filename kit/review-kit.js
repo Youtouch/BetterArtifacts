@@ -328,8 +328,8 @@ function panelsHtml(c) {
         const B = /^\{[^{}]+\}$/.test(bg.trim()) ? bg.trim().slice(1, -1) : `'${bg.trim().replace(/'/g, '')}'`;
         const c = `max(contrast(${v('color')}, ${B}), ${v('outline')} >= 1 ? contrast(${v('outline-color')}, ${B}) : 1, ${v('plate')} >= 0.5 ? contrast(${v('color')}, '#202020') : 1)`;
         const badge = solid && !/^(rgb|hsl)/.test(bg.trim()) ? `<b data-text="{${c} >= 4.5 ? '✓' : ${c} >= 3 ? '~' : '✗'} {fixed(${c}, 1)}:1" title="Contrast where the letters meet what is behind them (the text, its outline or its backing band, whichever is best): 4.5:1 reads for any text, 3:1 for large text"></b>` : '';
-        const fill = `background:${solid ? pAttr(bg) : `center/cover url(${pAttr(bg)})`}`;
-        return `<div class="rk-lbl-row" ${bg.includes('{') || !solid ? 'data-style' : 'style'}="${fill}">${name ? `<small>${pAttr(name)}</small>` : ''}<span data-style="${pAttr(look)}">${pAttr(p.say ?? 'Press E to open')}</span>${badge}</div>`;
+        const fill = `background:${solid ? pAttr(bg) : `center/cover url(${pAttr(bg.includes('{') ? bg : fileOf(bg.trim()))})`}`;
+        return `<div class="rk-lbl-row" ${bg.includes('{') ? 'data-style' : 'style'}="${fill}">${name ? `<small>${pAttr(name)}</small>` : ''}<span data-style="${pAttr(look)}">${pAttr(p.say ?? 'Press E to open')}</span>${badge}</div>`;
       }).join('')}</div>`;
     }
     else if (kind === 'text') body = `<p class="rk-p-text" data-text="${pAttr(p.text)}"></p>`;

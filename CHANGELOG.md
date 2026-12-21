@@ -8,6 +8,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Fixed
+- Long notes on small pictures no longer run off the edge with their first or last words cut: their width is measured in
+  the page's own font instead of guessed per letter. The same for the line a time-span note writes at the top.
 - All options (G) hid the bottom of every picture when the options' rows were taller than the window: on `hero-walk`, the
   feet and the line under the model. Each picture is drawn whole, a little smaller, and the page scrolls only once they
   would be too small to read. The layout audit flags a picture its frame cuts.

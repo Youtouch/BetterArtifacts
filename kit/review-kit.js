@@ -2014,6 +2014,8 @@ const BLOCKS = {
     const box = el.firstChild, cv = $('canvas', el), out = $('.rk-sound-info', el), mb = $('.rk-sound-match', el);
     const mine = () => soundOf(String(tok('sound') ?? '')), speed = () => clamp(+tok('rate') || 1, 0.1, 8), secs = () => { const s = mine(); return s.buf ? s.len / speed() : 0; };
     const matchBy = () => { if (!soundMatch) return 0; const all = S.opts.map((o) => soundLoud(o.tokens, use)).filter((x) => x != null && x > -70), me = soundLoud(t, use); return all.length && me != null ? Math.min(0, Math.min(...all) - me) : 0; };
+    // quiet sounds are drawn taller, every option by the same amount, so a louder one still looks louder
+    const tall = () => clamp(10 ** (-Math.max(...S.opts.map((o) => { const q = soundOf(String(o.tokens[`${use}-sound`] ?? '')); return q.buf ? q.peak + (+o.tokens[`${use}-gain`] || 0) : -60; })) / 20), 1, 8);
     const stop = () => { if (!src) return; try { const ac = RK.audio(); amp.gain.setTargetAtTime(0, ac.currentTime, 0.004); src.stop(ac.currentTime + 0.03); } catch {} src = null; };
     const build = () => {
       const s = mine();
@@ -2027,13 +2029,13 @@ const BLOCKS = {
     };
     const draw = (now, L) => {
       const w = Math.max(1, Math.round((cv.clientWidth || 600) * Math.min(2, devicePixelRatio || 1))), h = Math.max(1, Math.round((cv.clientHeight || 160) * Math.min(2, devicePixelRatio || 1)));
-      const key = [w, h, L, now === null ? '' : Math.round(now / (L || 1) * w), S.sect ? `${S.sect.a},${S.sect.b}` : '', ctx.active?.(), soundMatch, drag?.b].join();
+      const up = tall(), key = [w, h, L, now === null ? '' : Math.round(now / (L || 1) * w), S.sect ? `${S.sect.a},${S.sect.b}` : '', ctx.active?.(), soundMatch, drag?.b, up].join();
       if (key === sig) return;
       sig = key;
       const g = cv.getContext?.('2d');
       if (!g) return;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      const s = mine(), acc = getComputedStyle(els.root).getPropertyValue('--rk-acc').trim() || '#5b5bf0', X = (q) => (q / (L || 1)) * w, mid = h / 2, k = 10 ** (((+tok('gain') || 0) + matchBy()) / 20);
+      const s = mine(), acc = getComputedStyle(els.root).getPropertyValue('--rk-acc').trim() || '#5b5bf0', X = (q) => (q / (L || 1)) * w, mid = h / 2, k = up * 10 ** (((+tok('gain') || 0) + matchBy()) / 20);
       g.clearRect(0, 0, w, h);
       const sel = drag?.b != null ? { a: Math.min(drag.a, drag.b), b: Math.max(drag.a, drag.b) } : S.sect;
       if (sel) { g.fillStyle = '#ffffff1c'; g.fillRect(X(sel.a), 0, X(sel.b) - X(sel.a), h); }
@@ -3994,11 +3996,25 @@ function tempMark(d) {
   if (d.kind === 'arrow') return { kind: 'arrow', x1: a.x, y1: a.y, x2: b.x, y2: b.y };
   return { kind: d.kind, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
 }
+// How wide words come out in the page's own font: letters differ by font and system, and a guess per letter cut long notes off.
+let inkAt = null;
+function inkW(t, size) {
+  inkAt ??= document.createElement('canvas').getContext?.('2d') || false;
+  if (!inkAt?.measureText) return t.length * size * 0.56;
+  inkAt.font = '600 100px system-ui,sans-serif';
+  return ((inkAt.measureText(t)?.width || t.length * 56) * size) / 100;
+}
+function fitWords(t, size, room, least = 8) { // the most of it that fits, with … when some is left out
+  if (inkW(t, size) <= room) return t;
+  let lo = Math.min(least, t.length), hi = t.length - 1;
+  while (lo < hi) { const n = (lo + hi + 1) >> 1; if (inkW(t.slice(0, n) + '…', size) <= room) lo = n; else hi = n - 1; }
+  return t.slice(0, lo).trimEnd() + '…';
+}
 // a note on a stretch of time: a line at the top of the picture, bright while the clock is inside its stretch
 function spanSvg(m, k, n, row = 0) {
   const on = clockless() || inSpan(m.span), c = esc(m.color), x = 14 * k, y = 14 * k + row * 34 * k, h = 28 * k;
-  const words = `${spanShort(m.span)}${m.label ? '  ' + m.label : ''}`, txt = words.length > 70 ? words.slice(0, 68) + '…' : words;
-  const w = Math.min(W - 28 * k, (34 + txt.length * 7.6) * k);
+  const words = `${spanShort(m.span)}${m.label ? '  ' + m.label : ''}`, txt = fitWords(words.length > 70 ? words.slice(0, 68) + '…' : words, 14, (W - 28 * k) / k - 48);
+  const w = Math.min(W - 28 * k, (48 + inkW(txt, 14)) * k);
   // outside its stretch it folds to its number, so it keeps clear of the picture until the clock gets there
   if (!on) return `<g class="rk-spanmark" data-kind="span" data-id="${esc(m.id || '')}" opacity="0.7"><title>${esc(words)}</title><circle cx="${x + h / 2}" cy="${y + h / 2}" r="${11 * k}" fill="#000c" stroke="${c}" stroke-width="${2 * k}"/>${n ? `<text x="${x + h / 2}" y="${y + h / 2}" font-size="${11 * k}" class="rk-num">${n}</text>` : ''}</g>`;
   return `<g class="rk-spanmark rk-on" data-kind="span" data-id="${esc(m.id || '')}" opacity="1"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#000d" stroke="${c}" stroke-width="${2 * k}"/>`
@@ -4033,7 +4049,7 @@ function markSvg(m, k, n) {
     shape = `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="${3 * k}" fill="none" ${sw}/>`;
     lx = m.x + m.w; ly = m.y;
   } else if (m.kind === 'text') { // the words themselves, written where they clicked
-    const words = String(m.label || (n === 0 ? '' : '…')), size = 22 * k, wide = words.length * size * 0.56;
+    const words = String(m.label || (n === 0 ? '' : '…')), size = 22 * k, wide = inkW(words.length > 80 ? words.slice(0, 78) + '…' : words, size);
     const tx0 = clamp(m.x, 4 * k, Math.max(4 * k, W - wide - 4 * k)), ty0 = clamp(m.y, size, H - 6 * k);
     shape = `<text x="${tx0}" y="${ty0}" font-size="${size}" font-weight="700" fill="${c}" stroke="#fff" stroke-width="${5 * k}" paint-order="stroke" class="rk-mtext">${esc(words.length > 80 ? words.slice(0, 78) + '…' : words)}</text>`;
     lx = tx0 - 14 * k; ly = ty0 - size * 0.35;
@@ -4044,13 +4060,13 @@ function markSvg(m, k, n) {
   const rep = n ? replyFor(m, n) : '';
   let rtext = rep ? '↳ ' + (rep.length > 70 ? rep.slice(0, 68) + '…' : rep) : '';
   // Labels stay on the picture: they go left of the mark near the right edge, and below the top edge.
-  const wide = Math.max(ltext.length * 14, rtext.length * 12) * 0.56 * k;
+  const wide = Math.max(inkW(ltext, 14 * k), inkW(rtext, 12 * k));
   // a pin's note on its left ends before the pin's head (lx is the head's right edge), not over it
   const gapL = (m.kind === 'pin' ? 32 : 16) * k;
-  const roomR = W - lx - 16 * k, roomL = lx - gapL;
+  const roomR = W - lx - 20 * k, roomL = lx - gapL - 4 * k;
   const left = wide > roomR && roomL > roomR;
-  const room = left ? roomL : roomR, fit = (t, size) => { const n = Math.max(8, Math.floor(room / (size * 0.56 * k))); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
-  if (wide > room) { ltext = fit(ltext, 14); rtext = fit(rtext, 12); }
+  const room = left ? roomL : roomR;
+  if (wide > room) { ltext = fitWords(ltext, 14 * k, room); rtext = fitWords(rtext, 12 * k, room); }
   const tx = left ? lx - gapL : lx + 16 * k, anchor = left ? ' text-anchor="end"' : '';
   ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k);
   const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(ltext)}</text>` : '';

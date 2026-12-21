@@ -127,6 +127,8 @@ async function checkPage(d, size) {
     for (const v of ['side', 'grid', 'single']) {
       if (await visible(page, `[data-view="${v}"]`)) {
         await tap(page, `[data-view="${v}"]`, row); await wait(200);
+        // a note's words stay on its picture
+        for (const x of await page.evaluate(() => [...document.querySelectorAll('.rk-stage .rk-mlabel, .rk-stage .rk-mreply, .rk-stage .rk-slabel')].filter((t) => { const a = t.getBoundingClientRect(), b = t.closest('.rk-stage').getBoundingClientRect(); return a.width && (a.left < b.left - 2 || a.right > b.right + 2); }).map((t) => t.textContent))) row.errors.push(`${v}: the note “${x}” runs off its picture`);
         if (v === 'grid' && !size.mobile) { row.auditAfterTips.push(...((await audit(page)) || [])); await shot(page, `${d}-${size.name}-grid`); }
       }
     }

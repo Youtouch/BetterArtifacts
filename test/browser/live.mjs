@@ -99,7 +99,8 @@ const feedbackTab = (p) => p.evaluate(() => document.querySelector('[data-panel=
 // A pin, made as a person makes one: the pin tool, a click on the picture, words, Enter.
 async function pin(p, text, x = 640, y = 380) {
   await p.keyboard.press('p');
-  const st = await p.$('.rk-frame .rk-stage');
+  const cur = await p.evaluate(() => window.ReviewKit.state.cur);
+  const st = await p.$(`.rk-frame[data-opt="${cur}"] .rk-stage`);
   const r = await st.boundingBox();
   await p.mouse.click(r.x + Math.min(r.width - 10, x - r.x + r.width / 4), r.y + r.height / 2);
   await p.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 5000 });
@@ -128,8 +129,8 @@ try {
   rows.push({ name: 'two browsers join', ok: joined });
   console.log(`${joined ? 'ok  ' : 'FAIL'} two browsers join`);
   if (!joined) throw new Error('not joined');
+  for (const p of [a, b]) { await p.keyboard.press('3'); await p.evaluate(() => document.querySelector('[data-view="single"]')?.click()); }
   await feedbackTab(a); await feedbackTab(b);
-  await a.keyboard.press('3'); await b.keyboard.press('3');
 
   // a note on the whole question
   await b.evaluate(() => { const t = document.querySelector('textarea[data-note="*"]'); t.value = 'Lou: the bar needs a frame'; t.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -180,12 +181,15 @@ try {
   // the presenter's tweaks reach the one following
   await box(a, () => document.querySelector('.rk-livebox [data-live="present"]')?.click() || (document.querySelector('[data-act="live"]').click(), document.querySelector('.rk-livebox [data-live="present"]')?.click()));
   await check('presenting reaches Lou', b, () => window.ReviewKit.live().presenter === 'Kim');
-  const tok = await a.evaluate(() => { const s = document.querySelector('[data-panel="tweak"]'); s?.click(); const i = document.querySelector('.rk-pbody input[type="range"]'); if (!i) return null; i.value = String(+i.min + (+i.max - +i.min) * 0.9); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); return { k: i.dataset.tk || i.dataset.k || i.closest('[data-k]')?.dataset.k, v: +i.value }; });
+  const tok = await a.evaluate(() => { const s = document.querySelector('[data-panel="tweak"]'); s?.click(); const i = document.querySelector('.rk-pbody input[type="range"][data-k]:not([data-alpha])'); if (!i) return null; i.value = String(+i.min + (+i.max - +i.min) * 0.9); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); return { k: i.dataset.k, v: +i.value }; });
   rows.push({ name: 'presenter has a slider to move', ok: !!tok });
-  if (tok?.k) await check('presenter’s tweak shows on Lou’s page', b, (t) => {
-    const s = window.ReviewKit.state; const o = s.opts.find((x) => x.id === s.cur);
-    return Math.abs(+(window.ReviewKit.liveView?.()?.tokens?.[t.k] ?? o?.tokens?.[t.k]) - t.v) < 1e-6;
-  }, tok);
+  if (tok?.k) {
+    await check('presenter’s tweak shows on Lou’s picture', b, (t) => {
+      const s = window.ReviewKit.state, sc = document.querySelector(`.rk-frame[data-opt="${s.cur}"] .rk-screen`);
+      return Math.abs(parseFloat(sc?.style.getPropertyValue('--' + t.k)) - t.v) < 1e-6;
+    }, tok);
+    await check('Lou’s own value is untouched', b, (t) => { const s = window.ReviewKit.state; return +s.opts.find((x) => x.id === s.cur).tokens[t.k] !== t.v; }, tok);
+  }
   await a.screenshot({ path: join(out, 'kim.jpg'), type: 'jpeg', quality: 75 });
   await b.screenshot({ path: join(out, 'lou.jpg'), type: 'jpeg', quality: 75 });
   await A.close(); await B.close();
@@ -193,16 +197,29 @@ try {
   // ---- two tabs of one browser, one name ----
   const C = await browser.createBrowserContext();
   const c1 = await open(C, 'tab 1'), c2 = await open(C, 'tab 2');
-  const joined2 = await connect(c1, 'Alex', c2, 'Alex');
-  rows.push({ name: 'two tabs with one name join', ok: joined2 });
-  console.log(`${joined2 ? 'ok  ' : 'FAIL'} two tabs with one name join`);
+  for (const [p, n] of [[c1, 'Alex'], [c2, 'Alex']]) await box(p, (n) => {
+    document.querySelector('[data-act="live"]').click();
+    const i = document.querySelector('.rk-livebox [data-livename]'); i.value = n; i.dispatchEvent(new Event('change', { bubbles: true }));
+  }, n);
+  await box(c1, () => document.querySelector('.rk-livebox [data-live="invite"]').click());
+  await c1.waitForFunction(() => document.querySelector('.rk-livebox [data-livecode]')?.value, { timeout: 20000 });
+  const inv = await box(c1, () => document.querySelector('.rk-livebox [data-livecode]').value);
+  await box(c2, (code) => { document.querySelector('.rk-livebox [data-live="join"]').click(); document.querySelector('.rk-livebox [data-livein]').value = code; document.querySelector('.rk-livebox [data-live="answer"]').click(); }, inv);
+  await check('one name in two tabs is caught, with what to do', c2, () => /Put another name in this window/.test(document.querySelector('.rk-livebox .rk-lerr')?.textContent || ''));
+  await box(c2, () => { const i = document.querySelector('.rk-livebox [data-livename]'); i.value = 'Alex 2'; i.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('.rk-livebox [data-live="answer"]').click(); });
+  await c2.waitForFunction(() => document.querySelector('.rk-livebox [data-livecode]')?.value, { timeout: 20000 });
+  const ans = await box(c2, () => document.querySelector('.rk-livebox [data-livecode]').value);
+  await box(c1, (code) => { document.querySelector('.rk-livebox [data-livein]').value = code; document.querySelector('.rk-livebox [data-live="accept"]').click(); }, ans);
+  const joined2 = (await until(c1, () => window.ReviewKit.live().on, null, 25000)) && (await until(c2, () => window.ReviewKit.live().on, null, 25000));
+  rows.push({ name: 'two tabs join once the second has its own name', ok: joined2 });
+  console.log(`${joined2 ? 'ok  ' : 'FAIL'} two tabs join once the second has its own name`);
   if (joined2) {
+    for (const p of [c1, c2]) { await p.keyboard.press('3'); await p.evaluate(() => document.querySelector('[data-view="single"]')?.click()); }
     await feedbackTab(c1); await feedbackTab(c2);
-    await c2.keyboard.press('3');
     await pin(c2, 'from the second tab');
-    await check('a mark from the other tab crosses', c1, () => window.ReviewKit.others().some((r) => r.labels.includes('from the second tab')));
-    await check('and is listed, not taken for your own', c1, () => [...document.querySelectorAll('.rk-olist li')].some((li) => /from the second tab/.test(li.textContent)));
-    await check('the first tab keeps no copy of the second tab’s mark as its own', c1, () => !window.ReviewKit.state.marks.some((m) => m.label === 'from the second tab'));
+    await check('a mark from the other tab crosses', c1, () => window.ReviewKit.others().some((r) => r.name === 'Alex 2' && r.labels.includes('from the second tab')));
+    await check('and is listed under Alex 2', c1, () => [...document.querySelectorAll('.rk-olist li')].some((li) => /from the second tab/.test(li.textContent)));
+    await check('the first tab keeps its own name', c1, () => window.ReviewKit.live().with.includes('Alex 2') && !window.ReviewKit.live().with.includes('Alex'));
   }
   await C.close();
 } catch (e) {

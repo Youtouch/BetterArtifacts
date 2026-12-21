@@ -3442,6 +3442,69 @@ test('live review: two pages connect by swapping codes, see each other’s notes
   assert.deepEqual(b.errs, []);
 });
 
+// Two pages joined live by hand, for the tests below: Ana invites, Ben (or whoever) answers.
+async function liveJoined(an = 'Ana', bn = 'Ben') {
+  const PC = fakeRtc();
+  const withRtc = (w) => { Object.assign(w, { RTCPeerConnection: PC, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, Response }); };
+  const a = await load(example, withRtc, 'https://a.test/'), b = await load(example, withRtc, 'https://b.test/');
+  const live = (p) => p.d.querySelector('.rk-livebox');
+  for (const [p, n] of [[a, an], [b, bn]]) {
+    p.d.querySelector('[data-act="live"]').click();
+    const i = live(p).querySelector('[data-livename]'); i.value = n; i.dispatchEvent(new p.w.Event('change', { bubbles: true }));
+  }
+  live(a).querySelector('[data-live="invite"]').click();
+  await until(() => live(a).querySelector('[data-livecode]'));
+  live(b).querySelector('[data-live="join"]').click();
+  live(b).querySelector('[data-livein]').value = live(a).querySelector('[data-livecode]').value;
+  live(b).querySelector('[data-live="answer"]').click();
+  await until(() => live(b).querySelector('[data-livecode]') || live(b).querySelector('.rk-lerr'));
+  return { a, b, live };
+}
+
+test('live review: one name in two windows is caught before they join', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { a, b, live } = await liveJoined('Alex', 'alex');
+  assert.match(live(b).querySelector('.rk-lerr').textContent, /Alex is already in this live review\. Put another name in this window/);
+  assert.equal(live(b).querySelector('[data-livecode]'), null, 'no answer made');
+  // with another name it goes through
+  const i = live(b).querySelector('[data-livename]'); i.value = 'Alex 2'; i.dispatchEvent(new b.w.Event('change', { bubbles: true }));
+  live(b).querySelector('[data-live="answer"]').click();
+  await until(() => live(b).querySelector('[data-livecode]'));
+  live(a).querySelector('[data-livein]').value = live(b).querySelector('[data-livecode]').value;
+  live(a).querySelector('[data-live="accept"]').click();
+  await until(() => a.w.ReviewKit.live().on && b.w.ReviewKit.live().on);
+  assert.deepEqual(JSON.parse(JSON.stringify(a.w.ReviewKit.live().with)), ['Alex 2']);
+  assert.deepEqual(a.errs, []);
+  assert.deepEqual(b.errs, []);
+});
+
+test('live review: a follower sees the presenter’s values on the picture, and keeps their own', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { a, b, live } = await liveJoined();
+  live(a).querySelector('[data-livein]').value = live(b).querySelector('[data-livecode]').value;
+  live(a).querySelector('[data-live="accept"]').click();
+  await until(() => a.w.ReviewKit.live().on && b.w.ReviewKit.live().on);
+  live(a).querySelector('[data-live="present"]').click();
+  await until(() => b.w.ReviewKit.live().presenter === 'Ana');
+  key(a.w, '3'); key(a.w, 's'); key(a.w, 's'); key(a.w, 's'); key(a.w, 's');
+  await until(() => b.w.ReviewKit.state.cur === 'b');
+  // Ana makes the HUD bigger
+  const own = b.w.ReviewKit.state.opts.find((o) => o.id === 'b').tokens['hud-scale'];
+  a.d.querySelector('[data-panel="tweak"]').click();
+  const r = a.d.querySelector('input[type="range"][data-k="hud-scale"]');
+  r.value = '1.4'; r.dispatchEvent(new a.w.Event('input', { bubbles: true })); r.dispatchEvent(new a.w.Event('change', { bubbles: true }));
+  const shown = (p) => p.d.querySelector('.rk-frame[data-opt="b"] .rk-screen')?.style.getPropertyValue('--hud-scale');
+  await until(() => shown(b) === '1.4', 4000);
+  assert.equal(shown(b), '1.4', 'Ben sees Ana’s value on the picture');
+  assert.equal(b.w.ReviewKit.state.opts.find((o) => o.id === 'b').tokens['hud-scale'], own, 'his own value is untouched');
+  assert.match(b.d.querySelector('.rk-frame[data-opt="b"] .rk-fhead').textContent, /Ana’s values/);
+  assert.equal(JSON.stringify(b.w.ReviewKit.feedback().options.b?.tokens || {}).includes('hud-scale'), false, 'and is not in what he sends');
+  // he stops following: his own values again
+  const fol = live(b).querySelector('[data-livefollow]'); fol.checked = false; fol.dispatchEvent(new b.w.Event('change', { bubbles: true }));
+  assert.equal(shown(b), String(own));
+  assert.doesNotMatch(b.d.querySelector('.rk-frame[data-opt="b"] .rk-fhead').textContent, /Ana’s values/);
+  assert.deepEqual(a.errs, []);
+  assert.deepEqual(b.errs, []);
+});
+
 test('live review: hidden without WebRTC and when the page turns it off; a page can name its own servers', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const plain = await load();
   assert.equal(plain.d.querySelector('[data-act="live"]').hidden, true, 'no RTCPeerConnection, no button');

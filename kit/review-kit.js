@@ -2348,7 +2348,7 @@ function renderStages() {
     const base = baseline(), canHold = !o.ghost && !blinded() && (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
     const under = S.view === 'wipe' || S.view === 'overlay' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
     const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
-    f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.ownHold === id ? `<em class="rk-flash">before your changes</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
+    f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.ownHold === id ? `<em class="rk-flash">before your changes</em>` : presenterShown(id) ? `<em class="rk-flash" title="You follow ${esc(LV.presenter)}: the picture shows their values here. Yours stay in your panel and in what you send.">${esc(LV.presenter)}’s values</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
       + `${canHold ? `<button class="rk-hold" data-hold="${esc(id)}" title="Hold to see ${esc(base.label)} in its place (or hold Space)">${ico('hold')}<span>Hold for </span><i class="rk-hn">${esc(base.label)}</i></button>` : ''}`
       + `${o.was && !S.flash && (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for </span><i class="rk-hn">round ${prevRound()}</i></button>` : ''}</header><div class="rk-vp"></div>`;
     const vp = $('.rk-vp', f);
@@ -2395,6 +2395,8 @@ function stageFromPage() {
 function buildStage(o, measuring) {
   if (!measuring && S.wasHold === o.id && o.was) o = { ...o, tokens: { ...o.tokens, ...o.was } };
   if (!measuring && S.ownHold === o.id) o = { ...o, tokens: { ...o.tokens, ...o.base }, layout: {} }; // as it was before your changes
+  const pt = !measuring && S.ownHold !== o.id ? presenterTokens(o.id) : null;
+  if (pt) o = { ...o, tokens: { ...o.tokens, ...pt.tokens }, layout: pt.layout };
   const st = document.createElement('div');
   st.className = 'rk-stage';
   st.style.width = W + 'px';
@@ -5691,7 +5693,7 @@ function sessionAnswer() {
    page's own "ice" list can add. Each browser sees the other's IP address, as in any peer-to-peer call. */
 const LIVE_STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
 const LIVE_COLORS = ['#ff7a45', '#36cfc9', '#b37feb', '#ffc53d', '#73d13d', '#ff85c0'];
-const LV = { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, follow: true, step: 'idle', code: '', err: '', busy: '', ptrs: {}, ptrAt: 0, ptrOn: false, last: '', sentAt: 0, fbTimer: 0, tick: 0, panelLater: false };
+const LV = { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, follow: true, step: 'idle', code: '', err: '', busy: '', ptrs: {}, ptrAt: 0, ptrOn: false, last: '', sentAt: 0, fbTimer: 0, tick: 0, panelLater: false, docs: {}, ptKey: '' };
 const liveOk = () => cfg.live !== false && !cfg.blind && typeof RTCPeerConnection === 'function';
 const liveOwnIce = () => Array.isArray(cfg.live?.ice) && cfg.live.ice.length ? cfg.live.ice : null;
 const liveStun = () => tryLS(() => localStorage.getItem('rk:live:stun')) !== '0';
@@ -5762,6 +5764,7 @@ async function liveJoin(code) {
   if (o.k !== 'offer') throw new Error(o.k === 'answer' ? 'That’s an answer code. Paste the invite they sent you.' : 'That isn’t an invite code.');
   if (o.review !== cfg.review) throw new Error(`That invite is for another review (${String(o.review).slice(0, 40)}).`);
   if (+o.round !== +cfg.round) throw new Error(`That invite is for round ${+o.round}; this page is round ${cfg.round}.`);
+  if (sameName(o.name, liveMe())) throw new Error(liveSameName(o.name));
   const pc = livePc();
   pc.addEventListener('datachannel', (e) => liveWire(pc, e.channel));
   await pc.setRemoteDescription({ type: 'offer', sdp: o.sdp });
@@ -5773,6 +5776,9 @@ async function liveJoin(code) {
   return liveEncode({ k: 'answer', id: o.id, sdp: pc.localDescription.sdp, name: liveMe() });
 }
 
+// Everyone's notes, replies and picks are kept by name, so two people with one name would read as one: in two windows of
+// one browser, both start with the name that browser keeps.
+const liveSameName = (n) => `${n} is already in this live review. Put another name in this window (say, ${n} 2) so your notes stay apart, then try again.`;
 function liveWire(pc, ch) {
   const peer = { pc, ch, name: '' };
   ch.addEventListener('open', () => {
@@ -5794,8 +5800,14 @@ function liveGot(peer, data) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'hi') {
     if (m.review !== cfg.review || +m.round !== +cfg.round) { toast('That live review is for another page.'); try { peer.ch.close(); } catch {} return; }
-    const was = peer.name;
-    peer.name = String(m.name || '').trim().slice(0, 40) || 'Guest';
+    const was = peer.name, nm = String(m.name || '').trim().slice(0, 40) || 'Guest';
+    if (LV.host && !was && (sameName(nm, liveMe()) || LV.peers.some((p) => p !== peer && sameName(p.name, nm)))) {
+      liveSend(peer, { t: 'taken', name: nm });
+      setTimeout(() => { try { peer.ch.close(); } catch {} }, 300);
+      LV.err = `${nm} tried to join, but someone here has that name. They need another name.`; LV.busy = ''; liveRender();
+      return;
+    }
+    peer.name = nm;
     if (!LV.host) { LV.hostName = peer.name; LV.presenter = typeof m.presenter === 'string' ? m.presenter.slice(0, 40) : null; }
     if (LV.host) liveCast({ t: 'peers', names: [liveMe(), ...LV.peers.map((p) => p.name)].filter(Boolean) });
     if (!was) toast(`${peer.name} joined the live review`);
@@ -5803,6 +5815,7 @@ function liveGot(peer, data) {
     liveRender();
     return;
   }
+  if (m.t === 'taken' && !LV.host) { LV.taken = true; LV.err = liveSameName(String(m.name || liveMe()).slice(0, 40)); LV.step = 'join'; LV.code = ''; liveRender(); return; }
   if (!peer.name) return;
   // The host passes each message on to everyone else, saying who it is from; a guest can only speak for itself.
   const from = LV.host || !m.from ? peer.name : String(m.from).trim().slice(0, 40);
@@ -5813,20 +5826,39 @@ function liveGot(peer, data) {
   else if (m.t === 'ptr') livePtr(from, m);
   else if (m.t === 'present') {
     if (m.on) LV.presenter = from; else if (LV.presenter === from) LV.presenter = null;
-    toast(m.on ? `${from} is presenting${LV.follow ? ': you follow their option, view and playhead' : ''}` : `${from} stopped presenting`);
-    liveRender();
+    toast(m.on ? `${from} is presenting${LV.follow ? ': you follow their option, view, playhead and values' : ''}` : `${from} stopped presenting`);
+    liveRender(); liveShowPresenter();
   } else if (m.t === 'peers' && !LV.host && Array.isArray(m.names)) { LV.names = m.names.map((n) => String(n).slice(0, 40)).slice(0, 30); liveRender(); }
   else if (m.t === 'bye' && !LV.host && from !== LV.hostName) liveLeft(from); // the host leaving ends it all, below
 }
 function liveFb(name, doc) {
   doc = { ...doc, reviewer: name };
   if (+doc.round !== +cfg.round) return;
+  LV.docs[name] = doc;
   addReviewer(doc, name);
   const r = others.find((x) => x.name.toLowerCase() === name.toLowerCase());
   if (r) r.live = true;
-  redrawAll();
+  if (!liveShowPresenter()) redrawAll();
   livePanel();
 }
+/* While you follow a presenter, the picture shows the presenter's values and moved parts on the option they show, so
+   their tweaks are what you see; your own values stay yours, in your panel and in what you send. */
+function presenterTokens(id) {
+  if (!liveOn() || !LV.follow || !LV.presenter || LV.presenter === liveMe()) return null;
+  const st = LV.docs[LV.presenter]?.state, so = Array.isArray(st?.opts) ? st.opts.find((x) => x && x.id === id) : null;
+  if (!so || !so.tokens || typeof so.tokens !== 'object') return null;
+  const t = {};
+  for (const [k] of tokDefs()) if (k in so.tokens) t[k] = so.tokens[k];
+  return { tokens: t, layout: so.layout && typeof so.layout === 'object' ? so.layout : {} };
+}
+function liveShowPresenter() { // a new look from the presenter redraws the pictures; returns whether it did
+  const pt = S.opts.map((o) => [o.id, presenterTokens(o.id)]), key = JSON.stringify(pt);
+  if (key === LV.ptKey) return false;
+  LV.ptKey = key;
+  renderStages();
+  return true;
+}
+const presenterShown = (id) => { const p = presenterTokens(id), o = opt(id); return !!p && !!o && (tokDefs().some(([k]) => k in p.tokens && !same(p.tokens[k], o.tokens[k])) || JSON.stringify(p.layout) !== JSON.stringify(o.layout || {})); };
 // Their notes land in the panel as they type, but never while you are typing in it.
 function livePanel() {
   const a = document.activeElement;
@@ -5840,8 +5872,9 @@ function liveLeft(name) {
   LV.ptrs[name]?.remove(); delete LV.ptrs[name];
   if (LV.presenter === name) LV.presenter = null;
   LV.names = LV.names.filter((n) => n !== name);
+  delete LV.docs[name];
   toast(`${name} left the live review`);
-  liveRender(); livePanel();
+  liveRender(); livePanel(); liveShowPresenter();
 }
 function liveGone(peer) {
   const i = LV.peers.indexOf(peer);
@@ -5851,10 +5884,12 @@ function liveGone(peer) {
   if (!peer.name) return;
   if (LV.host) { liveCast({ t: 'bye', from: peer.name }); liveCast({ t: 'peers', names: [liveMe(), ...LV.peers.map((p) => p.name)].filter(Boolean) }); liveLeft(peer.name); }
   else { // the host was the hub, so everyone else went with it
+    if (LV.taken) { LV.taken = false; return; }
     for (const n of [peer.name, ...LV.names]) { const r = others.find((x) => x.name === n); if (r) r.live = false; LV.ptrs[n]?.remove(); delete LV.ptrs[n]; }
     LV.names = []; LV.presenter = null; LV.step = 'idle';
+    LV.docs = {};
     toast(`The live review ended: ${peer.name} left. Your feedback is all still here.`, 5000);
-    liveRender(); livePanel();
+    liveRender(); livePanel(); liveShowPresenter();
   }
 }
 function liveLeave() {
@@ -5864,8 +5899,8 @@ function liveLeave() {
   try { LV.pc?.close(); } catch {}
   for (const r of others) r.live = false;
   for (const el of Object.values(LV.ptrs)) el.remove();
-  Object.assign(LV, { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, step: 'idle', code: '', err: '', busy: '', ptrs: {}, pc: null });
-  liveRender(); livePanel();
+  Object.assign(LV, { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, step: 'idle', code: '', err: '', busy: '', ptrs: {}, pc: null, docs: {} });
+  liveRender(); livePanel(); liveShowPresenter();
 }
 
 // Your feedback as it stands, for the others: what Send would say, without recordings and pictures (too big to stream).
@@ -5956,7 +5991,7 @@ function liveBox() {
   } else {
     const who = liveWho(), pres = LV.presenter;
     h += `<p class="rk-lwho">${[liveMe() + ' (you)', ...who].map((n) => `<span style="--c:${n.endsWith(' (you)') ? 'var(--rk-acc)' : liveColor(n)}">${esc(n)}${pres && (n === pres || n === pres + ' (you)') ? ' · presenting' : ''}</span>`).join('')}</p>`
-      + (pres === liveMe() ? `<p class="rk-hint">Everyone following sees your option, view and playhead.</p><div class="rk-lacts"><button class="rk-btn" data-live="unpresent">Stop presenting</button></div>`
+      + (pres === liveMe() ? `<p class="rk-hint">Everyone following sees your option, view, playhead and your values on the picture.</p><div class="rk-lacts"><button class="rk-btn" data-live="unpresent">Stop presenting</button></div>`
         : `<div class="rk-lacts"><button class="rk-btn" data-live="present">Present: others follow you</button></div>${pres ? `<label class="rk-lcheck"><input type="checkbox" data-livefollow ${LV.follow ? 'checked' : ''}><span>Follow ${esc(pres)}</span></label>` : ''}`)
       + `${err}${busy}<div class="rk-lacts">${LV.host ? `<button class="rk-btn" data-live="invite" ${LV.busy ? 'disabled' : ''}>Invite someone else</button>` : `<span class="rk-hint">${esc(LV.hostName)} can invite more people.</span>`}<button class="rk-btn" data-live="leave">Leave</button></div>`;
   }
@@ -6008,7 +6043,7 @@ function liveBind() {
   els.live.addEventListener('change', (e) => {
     const t = e.target;
     if (t.matches('[data-livestun]')) tryLS(() => localStorage.setItem('rk:live:stun', t.checked ? '1' : '0'));
-    if (t.matches('[data-livefollow]')) { LV.follow = t.checked; if (!LV.follow) toast('You look around on your own; tick it again to follow'); }
+    if (t.matches('[data-livefollow]')) { LV.follow = t.checked; if (!LV.follow) toast('You look around on your own, with your own values; tick it again to follow'); liveShowPresenter(); }
     if (t.matches('[data-livename]')) { setReviewer(t.value); changed(); if (watermarkOn()) refreshWatermark(); LV.err = ''; renderPanel(); }
   });
   els.live.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); liveToggle(false); } });

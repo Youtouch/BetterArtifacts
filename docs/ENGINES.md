@@ -135,7 +135,7 @@ change (`.github/workflows/engines.yml`). Try the first apply on files under sou
   values as the character's movement component, each with its `~` path.
 - **Video** (a cutscene, a capture of an effect in motion): `{ "video": "{clip}" }` with an `image`-style token per
   option, or `media` on each option. The timeline drives playback speed and scrubbing.
-- **Sound**: a capture of the real sound file per option (`media: { type: "audio" }`), or an `sfx` block to try
+- **Sound**: the real sound file of each option in a `sound` panel (`"data": { "sounds": { "coin": "sounds/coin.wav" } }`), or an `sfx` block to try
   shapes before anyone makes the asset.
 - **Balance**: a `table` block with the stats and `=expressions` for what follows from them (damage per second,
   time to kill), bound to the data table's rows.

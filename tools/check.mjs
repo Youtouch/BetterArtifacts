@@ -217,6 +217,12 @@ export function check(html) {
         if (bad.length) warns.push(`option "${o.id}": ${use}-order has ${bad.map((x) => `"${x}"`).join(', ')}, not ${count ? `a frame from 0 to ${count - 1}` : 'a frame number'}`);
       }
     }
+    if (name === 'sound' && use && uses[use] === 'sound') {
+      const list = cfg.data?.sounds || {};
+      if (!Object.keys(list).length) errors.push('data-block="sound" needs config "data.sounds": { "name": "sounds/file.wav" } (review.mjs reads the files named there)');
+      for (const [k, s] of Object.entries(list)) if (typeof s !== 'string' || !/^data:audio\//.test(s)) errors.push(`data.sounds.${k}: not a sound in the page (build with review.mjs, which reads the file)`);
+      for (const o of opts) { const m = (o.tokens || {})[`${use}-sound`]; if (m != null && !(m in list)) errors.push(`option "${o.id}": ${use}-sound "${m}" is not in data.sounds${near(String(m), Object.keys(list))}`); }
+    }
     if (name === 'model' && use && uses[use] === 'model') {
       const models = cfg.data?.models || {};
       if (!Object.keys(models).length) errors.push('data-block="model" needs config "data.models": { "name": "OBJ text" } (review.mjs reads the .obj files named there)');

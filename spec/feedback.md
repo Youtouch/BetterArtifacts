@@ -90,7 +90,8 @@ A mark is something the person drew on an option. Each has:
   Only `view` is always there: a mark beside the model has no spot. Agents **SHOULD** go by `part`, `material` and `point`, not by `at`.
 - `clip` (since 1.2): the file name of a short video of those seconds that the person saved beside the feedback
   document. The video itself is never inside the document.
-- `screen`, `seenAs`: the screen it was drawn on, the readability check it was drawn in.
+- `screen`, `seenAs`: the screen it was drawn on, the readability check it was drawn in (or `matched loudness`: the
+  options were played equally loud). A mark on a waveform has the `t`, or the `span`, of the spot it was drawn on.
 
 ### The mark reference
 

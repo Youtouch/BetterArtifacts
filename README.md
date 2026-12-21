@@ -6,7 +6,7 @@ a **review page**: one HTML file that shows **Today** next to **a few proposals*
 compare, tweak any value, move things, draw on them, rate and pick. Send turns all of it into a short, exact text the
 agent can act on, and its next round shows what it changed and answers each of your notes.
 
-**[Try the examples](https://youtouch.github.io/BetterArtifacts/)**: 30 review pages, nothing to install. Or
+**[Try the examples](https://youtouch.github.io/BetterArtifacts/)**: 31 review pages, nothing to install. Or
 [download them as a zip](https://github.com/Youtouch/BetterArtifacts/archive/refs/heads/gh-pages.zip), unzip and open
 `index.html`.
 
@@ -82,6 +82,7 @@ plugin as zips.
 | `examples/prompt-text` | **JSON only.** A button prompt in four looks (plain, outlined, on a dark band, big and bold) over two bright level stills, the sky color and the pause menu, with the contrast ratio on each color | [Open](https://youtouch.github.io/BetterArtifacts/examples/prompt-text/) |
 | `examples/level-layout` | **JSON only.** Four cave layouts drawn from rows of characters, each with its shortest route, enemies near it, item counts and a walker timing the route | [Open](https://youtouch.github.io/BetterArtifacts/examples/level-layout/) |
 | `examples/music-loop` | **JSON only.** An exploration theme synthesized in the page: key, scale, chords, tempo, melody and drum, bass, pad and lead layers, in four moods | [Open](https://youtouch.github.io/BetterArtifacts/examples/music-loop/) |
+| `examples/pickup-sound` | **JSON only.** Four recordings of a coin pickup from a real open-source platformer ([credits](examples/CREDITS.md)) as waveforms on one timeline, with length, loudness (LUFS) and peak against Today, and Match loudness so the louder one doesn't win by being louder. A pin on the waveform is a note on that moment | [Open](https://youtouch.github.io/BetterArtifacts/examples/pickup-sound/) |
 | `examples/dash-clips` | **JSON only.** Recorded gameplay clips of one dash, four ways, played in sync with the press marked on the timeline, frame steps and slow motion, next to the dash values each clip was recorded with. The clips are rendered from a real open-source game's models and animations ([credits](examples/CREDITS.md)) | [Open](https://youtouch.github.io/BetterArtifacts/examples/dash-clips/) |
 | `examples/boss-bar-rounds` | **JSON only, round 3.** A boss health bar after two rounds: last round's notes as a checklist the agent closed (done, a question, won't do), shown where they were made, and the decision log of rounds 1 and 2 | [Open](https://youtouch.github.io/BetterArtifacts/examples/boss-bar-rounds/) |
 | `examples/team-review` | **JSON only, a team.** The boss health bar reviewed by three colleagues: their picks, stars, notes and marks are on the page beside yours, `boss-bar-team-r1.merged.json` is what `review.mjs merge` made of their three files, and `boss-bar-team-r1.issues.md` and `.csv` what `review.mjs issues` made of that | [Open](https://youtouch.github.io/BetterArtifacts/examples/team-review/) |
@@ -145,6 +146,10 @@ plugin as zips.
   note's thread together.
 - **Into the tracker:** `node tools/review.mjs issues <feedback file> --format md|csv|github` turns every note and
   mark that asks for something into an issue with its place in the game, for the agent to file once you say yes.
+- **Listen to recordings:** a `sound` panel puts a `.wav`, `.mp3` or `.m4a` in the page as a waveform with its length,
+  loudness and peak against Today. Switch options mid-sound and it goes on from the same moment; **Match loudness**
+  plays them all as loud as the quietest. Press the waveform to go there, drag along it to loop a stretch, and a pin or
+  a box drawn on it is a note on that moment or stretch.
 - **Look at a 3D model:** a `model` panel puts a model in the page (an `.obj`, or a `.glb` or `.gltf` with its pictures and animations, read in at build) on a
   turntable in step with every option, with its triangle count against Today. Drag to turn all of them at once. Notes stay on the spot they were made on
   as it turns, and one press turns it back to the angle you drew from.

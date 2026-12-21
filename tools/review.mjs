@@ -332,10 +332,33 @@ export function historyOf(src, upTo) {
  * "others": ["feedback/sam.feedback.json", ...] puts colleagues' feedback for this round in the page, beside the
  * reviewer's own (read-only): what each picked, their stars, notes and marks. Only what the page shows is kept.
  */
+/* "data": { "sounds": { "coin": "sounds/coin.wav" } }: each recording is read into the page at build, since a page opened
+ * from disk may not read files beside it. */
+const AUDIO = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac', webm: 'audio/webm' };
+function withSounds(spec, src) {
+  const sounds = spec?.data?.sounds;
+  if (!sounds || typeof sounds !== 'object') return spec;
+  const base = dirname(resolve(src)), out = {};
+  let bytes = 0;
+  for (const [k, v] of Object.entries(sounds)) {
+    const ext = typeof v === 'string' && !/^data:/.test(v) ? (/\.(\w+)$/.exec(v.trim()) || [])[1]?.toLowerCase() : '';
+    if (!ext) { out[k] = v; continue; }
+    if (!AUDIO[ext]) throw new Error(`data.sounds.${k}: ${v}: use ${Object.keys(AUDIO).join(', ')}`);
+    if (v.includes('..') || isAbsolute(v.trim())) throw new Error(`data.sounds.${k}: ${v}: keep the file beside the review.json`);
+    const f = join(base, v.trim());
+    if (!existsSync(f)) throw new Error(`data.sounds.${k}: no file ${v}`);
+    const b = readFileSync(f);
+    bytes += b.length;
+    if (['ogg', 'opus', 'webm', 'flac'].includes(ext)) console.log(`note: ${v}: some Safari versions can't read .${ext}; .wav, .mp3 and .m4a play everywhere`);
+    out[k] = `data:${AUDIO[ext]};base64,${b.toString('base64')}`;
+  }
+  if (bytes > 8e6) console.log(`warn: the sounds add ${(bytes / 1e6).toFixed(1)} MB to the page; .mp3 or .m4a files make it open faster`);
+  return { ...spec, data: { ...spec.data, sounds: out } };
+}
 /* "data": { "models": { "chest": "models/chest.obj", "hero": "models/hero.glb" } }: each .obj, .glb or .gltf file is read
  * into the page at build (tools/gltf.mjs packs the glTF ones), so the page holds its models and needs no server. */
-export function withModels(spec, src) {
-  const models = spec?.data?.models;
+export function withModels(spec0, src) {
+  const spec = withSounds(spec0, src), models = spec?.data?.models;
   if (!models || typeof models !== 'object') return spec;
   const base = dirname(resolve(src)), out = {};
   for (const [k, v] of Object.entries(models)) {

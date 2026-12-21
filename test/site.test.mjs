@@ -19,6 +19,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const CONTROLS = { move: '[data-tool="move"]', sound: '[data-act="mute"]', backdrop: '[data-act="backdrop"]', checks: '[data-act="check"]', wipe: '[data-view="wipe"]', overlay: '[data-view="overlay"]', onion: '[data-act="onion"]', play: '.rk-media', history: '[data-panel="history"]' };
 const EXPECT = {
   'music-loop': { shown: ['sound', 'play'], hidden: ['move', 'backdrop', 'checks', 'wipe', 'overlay', 'onion', 'history'] },
+  'pickup-sound': { shown: ['sound', 'play'], hidden: ['move', 'backdrop', 'checks', 'wipe', 'overlay', 'onion', 'history'] },
   'cutscene-timing': { shown: ['play', 'checks'], hidden: ['sound', 'move', 'backdrop', 'onion'] },
   'chest-model': { shown: ['play', 'onion'], hidden: ['sound', 'move', 'backdrop'] },
   'hero-walk': { shown: ['play', 'onion', 'checks'], hidden: ['sound', 'move', 'backdrop'] },

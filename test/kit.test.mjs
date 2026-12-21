@@ -1846,6 +1846,55 @@ test('reactions: agree or disagree with a note in one tap; counts and names from
   assert.deepEqual(errs, []);
 });
 
+test('assign and mention: say who a note is for, @names light up, For me finds them; merge and issues carry the assignee', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
+  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'), (win) => win.localStorage.setItem('rk:reviewer', 'Mia'));
+  const plain = () => JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
+  // Ana gave her circle on b to Mia, and @mentioned her under Lee's note
+  assert.deepEqual(JSON.parse(JSON.stringify(w.ReviewKit.thread('Ana', 'b#1').assigned)), { to: 'Mia', by: 'Ana', at: '2026-12-13T16:03:00Z' });
+  w.ReviewKit.state.cur = 'b';
+  d.querySelector('[data-panel="feedback"]').click();
+  const hint = d.querySelector('.rk-forme');
+  assert.match(hint.textContent, /2 open notes are for you or mention you/);
+  hint.querySelector('[data-act="forme"]').click();
+  assert.ok(d.querySelector('[data-mfme]').checked);
+  const li = (n) => [...d.querySelectorAll('.rk-olist > li')].find((x) => new RegExp(n).test(x.querySelector('.rk-ohead b').textContent));
+  assert.match(li('Ana').textContent, /bigger name/);
+  assert.ok(!/name still too small/.test(li('Sam').textContent), 'For me hides the rest');
+  assert.match(li('Ana').querySelector('[data-assignopen]').textContent, /For you/);
+  d.querySelector('[data-act="mfilter-clear"]').click();
+  // Mia gives Lee's note back to Lee, from the names on the page
+  li('Lee').querySelector('[data-assignopen]').click();
+  const names = [...li('Lee').querySelectorAll('[data-assign]')].map((b) => b.dataset.to).filter(Boolean);
+  assert.deepEqual(names, ['Mia', 'Sam', 'Lee', 'Ana'], 'you, the colleagues on the page and review.json reviewers');
+  li('Lee').querySelector('[data-assign][data-to="Lee"]').click();
+  assert.match(li('Lee').querySelector('[data-assignopen]').textContent, /For Lee/);
+  // someone else, typed
+  li('Sam').querySelector('[data-assignopen]').click();
+  const typed = li('Sam').querySelector('[data-assignin]');
+  typed.value = 'Jo';
+  typed.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  const fb = plain();
+  assert.deepEqual(fb.team.filter((x) => x.assigned).map((x) => [x.on, x.assigned.to]), [['Lee:b#1', 'Lee'], ['Sam:b#1', 'Jo']]);
+  assert.match(fb.digest, /ON Lee:b#1 "a touch too wide on a small screen": assigned it to Lee/);
+  // a mention lights up (Ana's reply under Lee's note on a)
+  w.ReviewKit.state.cur = 'a';
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.ok([...d.querySelectorAll('.rk-at')].some((b) => b.textContent === '@Mia'));
+  // merge and issues
+  const files = ['sam', 'lee', 'ana'].map((n) => JSON.parse(readFileSync(new URL(`../examples/team-review/feedback/boss-bar-team-r1-${n}.feedback.json`, import.meta.url), 'utf8')));
+  const m = mergeFeedback([...files, { ...fb, status: 'sent' }]);
+  const ab = m.options.b.marks.find((x) => x.by === 'Ana'), lb = m.options.b.marks.find((x) => x.by === 'Lee');
+  assert.deepEqual([ab.assigned.to, ab.assigned.by, lb.assigned.to, lb.assigned.by], ['Mia', 'Ana', 'Lee', 'Mia']);
+  assert.match(m.digest, /→ for Mia \(assigned by Ana\)/);
+  const list = feedbackIssues(m);
+  assert.equal(list.find((x) => x.ref === `b#${ab.n}`).assignee, 'Mia');
+  assert.match(issuesText(list, 'csv'), /^Title,Description,Labels,Reference,Option,Part,Where,Reviewer,Assignee\r\n/);
+  assert.match(issuesText(list, 'md', m), /→ Mia/);
+  assert.deepEqual(errs, []);
+});
+
 test('record your play: a mark made after playing carries the last seconds of input, and Replay plays them on every option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load(jump, (win) => fakeMedia(win, []));
   d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();
@@ -2007,7 +2056,7 @@ test('issues: marks and notes become issues for a tracker, each with the referen
   assert.match(one[0].body, /In the game: Assets\/UI\/Minimap\.prefab\nAt 0\.6 s \(Contact \+0\.05s\)\.\nInput before the mark \(last 3 s\): Space at 0\.2 s for 0\.1 s\./);
   assert.equal(one[1].title, 'Not settled yet: still clips');
   const csv = issuesText(one, 'csv').split('\r\n');
-  assert.equal(csv[0], 'Title,Description,Labels,Reference,Option,Part,Where,Reviewer');
+  assert.equal(csv[0], 'Title,Description,Labels,Reference,Option,Part,Where,Reviewer,Assignee');
   assert.ok(csv[1].startsWith('"Covers the boss (Focused, minimap)",'));
   assert.deepEqual(JSON.parse(issuesText(one, 'github'))[0].labels, ['review', 'dislike']);
   assert.match(issuesText(one, 'md', doc), /^# Issues from HUD, round 2\n\n- \[ \] \*\*Covers the boss \(Focused, minimap\)\*\* `a#1` #dislike/);

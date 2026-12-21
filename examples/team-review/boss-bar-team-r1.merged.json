@@ -72,7 +72,7 @@
      "thread": [
       {
        "by": "Ana",
-       "text": "Same on b: the phase line needs its own row",
+       "text": "Same on b: the phase line needs its own row, @Mia",
        "at": "2026-12-13T16:01:00Z"
       }
      ]
@@ -179,7 +179,12 @@
       "ui text"
      ],
      "priority": "high",
-     "by": "Ana"
+     "by": "Ana",
+     "assigned": {
+      "to": "Mia",
+      "by": "Ana",
+      "at": "2026-12-13T16:03:00Z"
+     }
     }
    ],
    "rating": 4
@@ -237,5 +242,5 @@
    ]
   }
  ],
- "digest": "REVIEW boss-bar-team r1: Boss health bar (team review) (3 reviewers: Sam, Lee, Ana)\nQ: How should the boss health bar look?\nVOTES b \"Chunky\" 2 (Sam, Lee) ★4 | c \"Minimal\" 1 (Ana) ★3 | a \"Wide\" 0 ★2.5\nPICK b \"Chunky\" (most votes)\nSAME SPOT [boss-name] on b: marked by Sam, Ana\nSAME SPOT [bar] on b: marked by Sam, Lee\nDISAGREE b bar-width: Lee 640, Ana 760\nOVERALL Sam: \"Chunky reads best from the couch. The name needs to be bigger.\"\nOVERALL Lee: \"Chunky, but check it on the Steam Deck screen.\"\nOVERALL Ana: \"I like Minimal for a calm boss, Chunky for the big ones.\"\n[a] \"Wide\"\n  1. dislike cross out on phase \"phase text fights the bar\" (Lee)\n     ↳ Ana: \"Same on b: the phase line needs its own row\"\n[b] \"Chunky\"\n  1. change circle on boss-name [polish] (priority medium) \"name still too small\" (Sam)\n     ↳ Lee: \"Agree, and give it more room above the bar\"\n     ↳ Ana: \"Same as my circle on b: resolving this one so the agent works from mine\"\n     👍 Lee (agree)\n     ✓ resolved by Ana: settled, nothing to do\n  2. like pin on bar \"this thickness is right\" (Sam)\n  3. change pin on bar \"a touch too wide on a small screen\" (Lee)\n     👎 Ana (disagree)\n  4. change circle on boss-name [ui text] (priority high) \"bigger name, more space above it\" (Ana)\n[c] \"Minimal\"\n  note Sam: \"Too thin to read in a fight.\"\n  note Lee: \"Clean, but it disappears in the fire phase.\"\n  1. dislike pin on bar (priority low) \"vanishes against the fire, needs a dark frame\" (Ana)"
+ "digest": "REVIEW boss-bar-team r1: Boss health bar (team review) (3 reviewers: Sam, Lee, Ana)\nQ: How should the boss health bar look?\nVOTES b \"Chunky\" 2 (Sam, Lee) ★4 | c \"Minimal\" 1 (Ana) ★3 | a \"Wide\" 0 ★2.5\nPICK b \"Chunky\" (most votes)\nSAME SPOT [boss-name] on b: marked by Sam, Ana\nSAME SPOT [bar] on b: marked by Sam, Lee\nDISAGREE b bar-width: Lee 640, Ana 760\nOVERALL Sam: \"Chunky reads best from the couch. The name needs to be bigger.\"\nOVERALL Lee: \"Chunky, but check it on the Steam Deck screen.\"\nOVERALL Ana: \"I like Minimal for a calm boss, Chunky for the big ones.\"\n[a] \"Wide\"\n  1. dislike cross out on phase \"phase text fights the bar\" (Lee)\n     ↳ Ana: \"Same on b: the phase line needs its own row, @Mia\"\n[b] \"Chunky\"\n  1. change circle on boss-name [polish] (priority medium) \"name still too small\" (Sam)\n     ↳ Lee: \"Agree, and give it more room above the bar\"\n     ↳ Ana: \"Same as my circle on b: resolving this one so the agent works from mine\"\n     👍 Lee (agree)\n     ✓ resolved by Ana: settled, nothing to do\n  2. like pin on bar \"this thickness is right\" (Sam)\n  3. change pin on bar \"a touch too wide on a small screen\" (Lee)\n     👎 Ana (disagree)\n  4. change circle on boss-name [ui text] (priority high) \"bigger name, more space above it\" (Ana)\n     → for Mia (assigned by Ana)\n[c] \"Minimal\"\n  note Sam: \"Too thin to read in a fight.\"\n  note Lee: \"Clean, but it disappears in the fire phase.\"\n  1. dislike pin on bar (priority low) \"vanishes against the fire, needs a dark frame\" (Ana)"
 }

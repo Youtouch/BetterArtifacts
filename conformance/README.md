@@ -31,7 +31,7 @@ The runner calls your reader once per case as `<command> <file>`. It prints one 
 | `images` | feedback | since 1.3: `{ ref: count }` of reference pictures per mark (and `overall`), `{}` when none |
 | `priority`, `tags` | feedback | since 1.3: `{ ref: level }` and `{ ref: [label, ...] }` (sorted) for marks that have them, `{}` when none |
 | `setup` | feedback | since 1.3: `true` when the document says what the person reviewed on, else `false` |
-| `team` | feedback | since 1.3: `{ on: { replies, resolved, reactions } }` per note the document talks about: the number of replies, `resolved` (`true`, or `false` when opened again) when it says, and `{ emoji: count }` (a merged document: per mark, from `thread`, `resolved` and `reactions`), `{}` when none |
+| `team` | feedback | since 1.3: `{ on: { replies, resolved, reactions, assigned } }` per note the document talks about: the number of replies, `resolved` (`true`, or `false` when opened again) when it says, `{ emoji: count }`, and the name it is assigned to (a merged document: per mark, from `thread`, `resolved` and `reactions`), `{}` when none |
 | `accepted` | feedback | since 1.2: `{ option: [token, ...] }`, sorted, for every option with an `accepted` list, `{}` when none |
 | `pages` | session | since 1.3: `"<review> r<round>"` for each page, in order |
 | `replies` | reply | `{ ref: status }`, status one of `done`, `wontdo`, `question`, `answered` |

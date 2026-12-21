@@ -4398,6 +4398,7 @@ function onPanelInput(e) {
 function onPanelKey(e) {
   const t = e.target;
   if (t.dataset?.replyin != null && e.key === 'Enter') { e.preventDefault(); return replyAdd(t.dataset.replyin, t.value); }
+  if (t.dataset?.assignin != null && e.key === 'Enter') { e.preventDefault(); if (t.value.trim()) assignSet(t.dataset.assignin, t.value); return; }
   if (t.dataset?.replyin != null && e.key === 'Escape') { e.preventDefault(); S.replyOpen = null; return renderPanel(); }
   if (t.dataset?.newtag && e.key === 'Enter') { e.preventDefault(); const v = t.value; t.value = ''; setTag(t.dataset.newtag, v); queueMicrotask(() => $(`[data-newtag="${cssEsc(t.dataset.newtag)}"]`, els.pbody)?.focus()); }
 }
@@ -4406,6 +4407,7 @@ function onPanelChange(e) {
   tokEditing = null;
   if (t.dataset.mfilter) { (S.mf ||= {})[t.dataset.mfilter] = t.value; renderPanel(); redrawAll(); return; }
   if (t.dataset.mfres != null) { (S.mf ||= {}).res = t.checked; renderPanel(); redrawAll(); return; }
+  if (t.dataset.mfme != null) { (S.mf ||= {}).me = t.checked; renderPanel(); redrawAll(); return; }
   if (t.dataset.sendsetup != null) { S.sendSetup = t.checked; changed(); renderPanel(); return; }
   if (t.dataset.approval) { S.approval = APPROVAL[t.dataset.approval] ? t.dataset.approval : null; renderPanel(); changed(); }
   if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
@@ -4479,6 +4481,9 @@ function onClick(e) {
   if (d.resolve) return resolveToggle(d.resolve);
   if (d.react) return reactToggle(d.react, d.rx);
   if (d.reactopen) { S.reactOpen = d.reactopen; renderPanel(); return; }
+  if (d.assignopen) { S.assignOpen = S.assignOpen === d.assignopen ? null : d.assignopen; renderPanel(); return; }
+  if (d.assign != null && d.to != null) return assignSet(d.assign, d.to);
+  if (d.act === 'forme') { (S.mf ||= {}).me = true; renderPanel(); redrawAll(); return; }
   if (d.tagopen) { S.tagOpen = S.tagOpen === d.tagopen ? null : d.tagopen; renderPanel(); return; }
   if (d.pri && d.mark) return setPriority(d.mark, d.pri);
   if (d.tag && d.mark) return setTag(d.mark, d.tag);
@@ -5033,7 +5038,7 @@ function addReviewer(doc, name, baked = false) {
     marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t, span, tags, priority }) => ({ id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
   const cnt = {}; // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
-  for (const m of r.marks) { m.ref = `${m.opt}#${(cnt[m.opt] = (cnt[m.opt] || 0) + 1)}`; m.uid = m.docId || m.ref; }
+  for (const m of r.marks) { m.ref = `${m.opt}#${(cnt[m.opt] = (cnt[m.opt] || 0) + 1)}`; m.uid = m.docId ? `${m.opt}/${m.docId}` : m.ref; } // ids in hand-written files can repeat across options
   const i = others.findIndex((x) => x.name.toLowerCase() === r.name.toLowerCase());
   if (i >= 0) others[i] = r; else others.push(r);
   if (!baked) saveOthers();
@@ -5053,6 +5058,8 @@ function othersSection(o) {
   if (blinded()) return `<div class="rk-sec rk-others"><p class="rk-hint">${others.length} other reviewer${others.length > 1 ? 's' : ''} opened. You see theirs once you pick.</p></div>`;
   const lab = (id) => opt(id)?.label || id;
   let h = `<div class="rk-sec rk-others"><h4>Other reviewers (${others.length})</h4>`;
+  const mine = forMeCount();
+  if (mine && !S.mf?.me) h += `<p class="rk-hint rk-forme">${mine === 1 ? 'One open note is' : `${mine} open notes are`} for you or mention you. <button class="rk-link" data-act="forme">Show only those</button></p>`;
   const v = votes();
   if (v.length) h += `<ul class="rk-votes">${v.map((x) => `<li><b>${esc(x.label)}</b><span>${x.by.length ? `${x.by.length} pick${x.by.length > 1 ? 's' : ''} (${esc(x.by.join(', '))})` : 'no picks'}${x.stars ? ` · ★ ${x.stars}` : ''}</span></li>`).join('')}</ul>`;
   h += `<label class="rk-row rk-showlast" title="Show the other reviewers' marks on the picture"><span>Show their marks</span><input type="checkbox" data-showothers ${S.showOthers ? 'checked' : ''}></label><ul class="rk-olist">`;
@@ -5060,7 +5067,7 @@ function othersSection(o) {
     const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
     h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
-    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : ''}${m.label ? ` ${esc(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
     h += `</li>`;
   }
@@ -5079,7 +5086,9 @@ function othersSvg(optId, k) {
 
 /* ---------- talking about notes: replies (Frame.io, SyncSketch, Figma, Ziflow, Kitsu, ftrack, Linear, Unity Studio, Loom)
    and resolving them (Frame.io Mark as complete, SyncSketch, Figma, Ziflow, Linear, ftrack, Filestage's to-do list),
-   and reactions, the quickest way to agree or disagree (Frame.io, Ziflow, Kitsu, Loom, Linear, Unity Studio, Figma) ----------
+   and reactions, the quickest way to agree or disagree (Frame.io, Ziflow, Kitsu, Loom, Linear, Unity Studio, Figma),
+   who a note is for and @mentions (BetaHub and ftrack assign; Frame.io, SyncSketch, Figma, Ziflow, Kitsu, Loom mention).
+   Nobody is notified: that needs something that sends. "For me" finds them once their files are open. ----------
    Anyone can answer a note on the page, their own or a colleague's. What they say goes in their own feedback, as
    `team`, so it reaches colleagues the way the rest of it does: in the file they open, or live. There is no shared
    store: a thread is put together from everyone's files on each page. A note is named by who made it and its
@@ -5101,6 +5110,7 @@ function teamFrom(list) { // what a colleague's file says about notes, cleaned
     const rs = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim()).slice(0, 50).map((y) => ({ text: str(y.text, 1000), at: str(y.at, 40) }));
     if (rs.length) x.replies = rs;
     if (e.resolved && typeof e.resolved === 'object' && typeof e.resolved.done === 'boolean') x.resolved = { done: e.resolved.done, at: str(e.resolved.at, 40) };
+    if (e.assigned && typeof e.assigned === 'object' && typeof e.assigned.to === 'string') x.assigned = { to: str(e.assigned.to, 40).trim(), at: str(e.assigned.at, 40) };
     const rx = (Array.isArray(e.reactions) ? e.reactions : []).filter((y) => REACTIONS[y]);
     if (rx.length) x.reactions = [...new Set(rx)];
     if (Object.keys(x).length > 1 + ('id' in x)) out.push(x);
@@ -5120,21 +5130,60 @@ function aboutNote(e, writer, who, m) {
   return ref === (who ? m.ref : myRef(m));
 }
 // A note's thread from everyone's files: replies [{ by ('' for you), text, at }], oldest first; resolved { by, at } when
-// the newest resolve or reopen, from anyone, resolved it; reactions { emoji: [names] }.
+// the newest resolve or reopen, from anyone, resolved it; reactions { emoji: [names] }; assigned { to, by, at } from the
+// newest assignment (to '' takes it off).
 function thread(who, m) {
-  const t = { replies: [], resolved: null, reactions: {} };
-  let last = null;
+  const t = { replies: [], resolved: null, reactions: {}, assigned: null };
+  let last = null, asg = null;
   const add = (e, by) => {
     for (const x of e.replies || []) t.replies.push({ by, text: x.text, at: x.at || '' });
     if (e.resolved && (!last || String(e.resolved.at || '') >= String(last.at || ''))) last = { by, done: e.resolved.done, at: e.resolved.at || '' };
     for (const x of e.reactions || []) if (REACTIONS[x]) (t.reactions[x] ||= []).push(by);
+    if (e.assigned && (!asg || String(e.assigned.at || '') >= String(asg.at || ''))) asg = { to: e.assigned.to, by, at: e.assigned.at || '' };
   };
   const mine = S.team[noteKey(who, m)];
   if (mine) add(mine, '');
   for (const r of others) for (const e of r.team || []) if (!isMe(r.name) && aboutNote(e, r.name, who, m)) add(e, r.name);
   t.replies.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   if (last?.done) t.resolved = { by: last.by, at: last.at };
+  if (asg?.to) t.assigned = asg;
   return t;
+}
+// Everyone a note can be for: you, the colleagues whose files are on the page, the names review.json lists.
+function teamNames() {
+  const seen = new Map(), add = (n) => { n = String(n || '').trim().slice(0, 40); if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); };
+  add(reviewerName()); others.forEach((r) => add(r.name)); (Array.isArray(cfg.reviewers) ? cfg.reviewers : []).forEach((x) => add(typeof x === 'object' ? x?.name : x));
+  for (const e of Object.values(S.team || {})) if (e.assigned?.to) add(e.assigned.to);
+  return [...seen.values()];
+}
+// The known names a text @mentions ("@Ana", "@Ana Lopez"), longest name first so a longer one wins.
+function mentionsIn(text) {
+  const s = String(text || '').toLowerCase(), out = [];
+  for (const n of teamNames().sort((a, b) => b.length - a.length)) {
+    const at = s.indexOf('@' + n.toLowerCase());
+    if (at >= 0 && !/[\p{L}\p{N}_]/u.test(s.charAt(at + n.length + 1)) && !out.some((x) => sameName(x, n))) out.push(n);
+  }
+  return out;
+}
+const withMentions = (text) => { let h = esc(text); for (const n of mentionsIn(text)) h = h.replace(new RegExp('@' + esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (x) => `<b class="rk-at">${x}</b>`); return h; };
+// Notes for you: given to you, or naming you with @ in the note or a reply. Your own name needs to be set.
+function forMe(who, m) {
+  if (!reviewerName()) return false;
+  const t = thread(who, m);
+  if (t.assigned && isMe(t.assigned.to)) return true;
+  return [m.label, ...t.replies.filter((x) => x.by).map((x) => x.text)].some((x) => mentionsIn(x).some((n) => isMe(n)));
+}
+function forMeCount() {
+  return S.marks.filter((m) => forMe('', m) && !noteResolved('', m)).length + others.reduce((a, r) => a + r.marks.filter((m) => forMe(r.name, m) && !noteResolved(r.name, m)).length, 0);
+}
+function assignSet(k, to) {
+  const e = teamEntry(k);
+  if (!e) return toast('That note is no longer on the page.');
+  to = String(to || '').trim().slice(0, 40);
+  e.assigned = { to, at: new Date().toISOString() };
+  S.assignOpen = null;
+  changed(); renderPanel();
+  toast(to ? `For ${isMe(to) ? 'you' : to}. They see it under "For me" once they open your file; nobody is notified` : 'Not for anyone now', 3200);
 }
 const noteResolved = (who, m) => !!thread(who, m).resolved;
 function reactToggle(k, x) {
@@ -5201,6 +5250,7 @@ function teamDoc() {
     if (e.replies?.length) x.replies = e.replies.map((y) => ({ text: y.text, at: y.at }));
     if (e.resolved) x.resolved = { done: e.resolved.done, at: e.resolved.at };
     if (e.reactions?.length) x.reactions = [...e.reactions];
+    if (e.assigned) x.assigned = { to: e.assigned.to, at: e.assigned.at };
     if (Object.keys(x).length > 1 + ('id' in x)) out.push(x);
   }
   return out;
@@ -5216,13 +5266,17 @@ function threadHtml(who, m) {
   const mine = S.team[k]?.replies || [];
   let h = t.replies.map((x) => {
     const i = x.by ? -1 : mine.findIndex((y) => y.text === x.text && (y.at || '') === x.at);
-    return `<p class="rk-treply"><i title="${esc(x.by || 'You')}">${esc(initial(x.by || reviewerName() || 'You'))}</i><span><b>${esc(x.by || 'You')}</b> ${esc(x.text)}</span>${i >= 0 ? `<button class="rk-x" data-replydel="${esc(k)}" data-i="${i}" aria-label="Delete your reply" title="Delete your reply">×</button>` : ''}</p>`;
+    return `<p class="rk-treply"><i title="${esc(x.by || 'You')}">${esc(initial(x.by || reviewerName() || 'You'))}</i><span><b>${esc(x.by || 'You')}</b> ${withMentions(x.text)}</span>${i >= 0 ? `<button class="rk-x" data-replydel="${esc(k)}" data-i="${i}" aria-label="Delete your reply" title="Delete your reply">×</button>` : ''}</p>`;
   }).join('');
   if (t.resolved) h += `<p class="rk-tres">✓ Resolved by ${esc(t.resolved.by || 'you')}</p>`;
+  if (S.assignOpen === k) {
+    const names = teamNames();
+    h += `<div class="rk-tasg"><small>For</small>${names.map((n) => `<button class="rk-chip" data-assign="${esc(k)}" data-to="${esc(n)}" aria-pressed="${!!t.assigned && sameName(t.assigned.to, n)}">${esc(isMe(n) ? `${n} (you)` : n)}</button>`).join('')}<input class="rk-newtag" data-assignin="${esc(k)}" maxlength="40" placeholder="Name" aria-label="Someone else" title="Type a name and press Enter">${t.assigned ? `<button class="rk-link" data-assign="${esc(k)}" data-to="">Nobody</button>` : ''}</div>`;
+  }
   if (open) h += `<input class="rk-tin" data-replyin="${esc(k)}" maxlength="1000" placeholder="${esc(who ? `Reply to ${who}` : 'Add to your note')}, Enter to send" aria-label="${esc(who ? `Reply to ${who}'s note` : 'Reply under your note')}">`;
   const rx = Object.keys(REACTIONS).filter((x) => x === '👍' || x === '👎' || t.reactions[x] || S.reactOpen === k);
   const chip = (x) => { const by = t.reactions[x] || [], me = by.includes(''); return `<button class="rk-rx" data-react="${esc(k)}" data-rx="${esc(x)}" aria-pressed="${me}" aria-label="${esc(`${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}`)}" title="${esc(`${x} ${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}${me ? '. Tap to take yours back' : ''}`)}">${x}${by.length ? `<small>${by.length}</small>` : ''}</button>`; };
-  h += `<p class="rk-tacts">${open ? '' : `<button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button>`}<button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button><span class="rk-rxs">${rx.map(chip).join('')}${S.reactOpen === k ? '' : `<button class="rk-rx rk-rxmore" data-reactopen="${esc(k)}" aria-label="More reactions" title="More reactions: ${esc(Object.entries(REACTIONS).slice(2).map(([x, w]) => `${x} ${w}`).join(', '))}">+</button>`}</span></p>`;
+  h += `<p class="rk-tacts">${open ? '' : `<button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button>`}<button class="rk-link${t.assigned ? ' rk-for' : ''}" data-assignopen="${esc(k)}" aria-expanded="${S.assignOpen === k}" title="${esc(t.assigned ? `For ${t.assigned.to}${t.assigned.by ? `, set by ${t.assigned.by}` : ''}. Change who it is for` : 'Say who should take this note. It goes in your feedback; nobody is notified, they find it under For me')}">${t.assigned ? `For ${esc(isMe(t.assigned.to) ? 'you' : t.assigned.to)}` : 'Assign'}</button><button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button><span class="rk-rxs">${rx.map(chip).join('')}${S.reactOpen === k ? '' : `<button class="rk-rx rk-rxmore" data-reactopen="${esc(k)}" aria-label="More reactions" title="More reactions: ${esc(Object.entries(REACTIONS).slice(2).map(([x, w]) => `${x} ${w}`).join(', '))}">+</button>`}</span></p>`;
   return `<div class="rk-thread${t.resolved ? ' rk-isres' : ''}">${h}</div>`;
 }
 
@@ -5957,22 +6011,25 @@ function setPriority(id, k) {
   changed(); renderPanel(); redrawAll();
 }
 // Filters: who wrote it (you or a colleague), a label, a priority. They change what shows, never what is sent.
-const filtering = () => !!(S.mf && (S.mf.by || S.mf.tag || S.mf.pri || S.mf.res));
+const filtering = () => !!(S.mf && (S.mf.by || S.mf.tag || S.mf.pri || S.mf.res || S.mf.me));
 function markShown(m, who = '') {
   const f = S.mf; if (!f) return true;
   if (f.by && f.by !== (who || '__you__')) return false;
   if (f.tag && !(m.tags || []).some((t) => t.toLowerCase() === f.tag.toLowerCase())) return false;
   if (f.pri && m.priority !== f.pri) return false;
   if (f.res && noteResolved(isMe(who) || who === '__you__' ? '' : who, m)) return false;
+  if (f.me && !forMe(isMe(who) || who === '__you__' ? '' : who, m)) return false;
   return true;
 }
 function markFilters(o) {
+  const f0 = S.mf || {};
   const labs = pageLabels(), names = others.map((r) => r.name);
   const anyRes = S.marks.some((m) => noteResolved('', m)) || others.some((r) => r.marks.some((m) => noteResolved(r.name, m)));
-  const any = labs.length || names.length || anyRes || S.marks.some((m) => m.priority) || others.some((r) => r.marks.some((m) => m.priority));
+  const anyMe = forMeCount() > 0;
+  const any = labs.length || names.length || anyRes || anyMe || f0.me || S.marks.some((m) => m.priority) || others.some((r) => r.marks.some((m) => m.priority));
   if (!any) return '';
   const f = S.mf || {}, sel = (k, opts, word) => `<select data-mfilter="${k}" aria-label="${word}" title="${word}">${opts.map(([v, t]) => `<option value="${esc(v)}"${(f[k] || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  return `<div class="rk-mfilter">${ico('filter')}${names.length ? sel('by', [['', 'Everyone'], ['__you__', 'You'], ...names.map((n) => [n, n])], 'Show the notes of') : ''}${labs.length ? sel('tag', [['', 'Any label'], ...labs.map((t) => [t, t])], 'Show notes with the label') : ''}${sel('pri', [['', 'Any priority'], ...Object.entries(PRIORITY).map(([k, [w]]) => [k, w])], 'Show notes with the priority')}${anyRes || f.res ? `<label class="rk-mres" title="Hide notes someone resolved, in the list and on the picture"><input type="checkbox" data-mfres ${f.res ? 'checked' : ''}><span>Hide resolved</span></label>` : ''}${filtering() ? `<button class="rk-link" data-act="mfilter-clear">Show all</button>` : ''}</div>`;
+  return `<div class="rk-mfilter">${ico('filter')}${names.length ? sel('by', [['', 'Everyone'], ['__you__', 'You'], ...names.map((n) => [n, n])], 'Show the notes of') : ''}${labs.length ? sel('tag', [['', 'Any label'], ...labs.map((t) => [t, t])], 'Show notes with the label') : ''}${sel('pri', [['', 'Any priority'], ...Object.entries(PRIORITY).map(([k, [w]]) => [k, w])], 'Show notes with the priority')}${anyMe || f.me ? `<label class="rk-mres" title="Only notes given to you, or that name you with @"><input type="checkbox" data-mfme ${f.me ? 'checked' : ''}><span>For me</span></label>` : ''}${anyRes || f.res ? `<label class="rk-mres" title="Hide notes someone resolved, in the list and on the picture"><input type="checkbox" data-mfres ${f.res ? 'checked' : ''}><span>Hide resolved</span></label>` : ''}${filtering() ? `<button class="rk-link" data-act="mfilter-clear">Show all</button>` : ''}</div>`;
 }
 function overallRecordings() {
   let h = '';
@@ -6417,6 +6474,7 @@ function digest(doc) {
     const lab = teamLabel(x.on), said = (x.replies || []).map((y) => `replied "${oneLine(y.text)}"`);
     if (x.resolved) said.push(x.resolved.done ? 'resolved it' : 'opened it again');
     if (x.reactions?.length) said.push(`reacted ${x.reactions.map((y) => `${y} (${REACTIONS[y]})`).join(' ')}`);
+    if (x.assigned) said.push(x.assigned.to ? `assigned it to ${x.assigned.to}` : 'took the assignment off');
     if (said.length) L.push(`ON ${x.on}${lab ? ` "${lab}"` : ''}: ${said.join('; ')}`);
   }
   const where = {};
@@ -6600,7 +6658,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
 .rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}

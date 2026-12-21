@@ -75,6 +75,9 @@ How to read it:
 - `ON Sam:b#1 "name still too small": replied "gold would fight the fire phase"`: the developer answered a note on
   the page, a colleague's (`Sam:b#1`, Sam's b#1) or their own (`b#1`). Read the note and its replies together: an
   answer can narrow it or overrule it. In a merged file the replies sit under the mark they answer (`↳ Lee: "…"`).
+- `reacted 👍 (agree)` on an `ON` line, or `👍 Lee, Ana (agree) | 👎 Kim (disagree)` under a merged mark: who on the
+  team agrees or disagrees with that note. Weigh a note several people agree with higher; a disagreement is a
+  question for the developer.
 - `resolved it` on an `ON` line, `[resolved by Ana: settled, nothing to do]` after a mark, or `✓ resolved by Ana`
   under a merged mark: someone on the team settled that note (done, a duplicate, or no longer needed). Don't act on
   it; `review.mjs issues` leaves it out unless `--all`.
@@ -216,6 +219,8 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
   feedback (`team`), so a colleague who opens your file, or is in the same live review, sees it under their note,
   with everyone else's replies from the files on that page, oldest first. No server keeps the thread: it is put
   together from the files each page has.
+- **React to a note:** 👍 and 👎 under every note say you agree or disagree in one tap; + adds ❤️, 👀 (looking into
+  it) and ❓ (unclear). Each shows how many and, on hover, who.
 - **Resolve a note:** Resolve under a note settles it for everyone who opens your file; Reopen undoes it, and the
   newest of the two from anyone counts. Resolved notes fade on the picture, and **Hide resolved** in the filter row
   takes them out of the list and the picture.

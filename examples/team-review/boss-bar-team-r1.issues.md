@@ -11,6 +11,7 @@
   From the review "Boss health bar (team review)" (boss-bar-team, round 1), option b "Chunky".
   Change pin on bar at (0.72, 0.085) of the screen.
   "a touch too wide on a small screen" (Lee)
+  Disagreed: Ana.
   Reference: b#3 (answer it as b#3 in the reply file).
 
 - [ ] **Bigger name, more space above it (Chunky, boss-name)** `b#4` #change #ui-text #priority-high

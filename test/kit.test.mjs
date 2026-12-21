@@ -1758,7 +1758,7 @@ test('replies: anyone answers a note, theirs or a colleague\'s; threads come fro
   assert.equal(m.options.a.marks[0].thread[0].by, 'Ana');
   assert.ok(!m.team, 'every reply found its note');
   const lone = mergeFeedback([files[0], { ...files[2] }]);
-  assert.deepEqual(lone.team.map((x) => [x.on, x.by]), [['Lee:a#1', 'Ana']], 'a reply to a file that is not merged is kept');
+  assert.deepEqual(lone.team.map((x) => [x.on, x.by]), [['Lee:a#1', 'Ana'], ['Lee:b#1', 'Ana']], 'what is said about a file that is not merged is kept');
   assert.match(lone.digest, /ON Lee:a#1 \(not in these files\) Ana: "Same on b/);
   assert.match(feedbackIssues(m, { all: true }).find((x) => x.ref === `b#${b1.n}`).body, /Replies: Lee: "Agree/);
   assert.deepEqual(errs, []);
@@ -1806,6 +1806,43 @@ test('resolve: a note anyone settles fades, hides with the filter, reopens, and 
   const after = mergeFeedback([...files, { ...fb, reviewer: 'Kim', status: 'sent' }]);
   assert.ok(!after.options.b.marks.find((x) => x.by === 'Sam' && x.label === 'name still too small').resolved, 'Kim reopened it later');
   assert.ok(after.options.b.marks.find((x) => x.by === 'Kim').resolved, 'Kim resolved her own');
+  assert.deepEqual(errs, []);
+});
+
+test('reactions: agree or disagree with a note in one tap; counts and names from everyone, merged on the marks', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
+  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'));
+  const plain = () => JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
+  assert.deepEqual(JSON.parse(JSON.stringify(w.ReviewKit.thread('Sam', 'b#1').reactions)), { '👍': ['Lee'] });
+  assert.deepEqual(JSON.parse(JSON.stringify(w.ReviewKit.thread('Lee', 'b#1').reactions)), { '👎': ['Ana'] });
+  w.ReviewKit.state.cur = 'b';
+  d.querySelector('[data-panel="feedback"]').click();
+  const li = (n) => [...d.querySelectorAll('.rk-olist > li')].find((x) => new RegExp(n).test(x.querySelector('.rk-ohead b').textContent));
+  const up = () => li('Sam').querySelector('[data-rx="👍"]');
+  assert.equal(up().textContent, '👍1');
+  assert.match(up().title, /agree: Lee/);
+  up().click();
+  assert.equal(up().textContent, '👍2');
+  assert.equal(up().getAttribute('aria-pressed'), 'true');
+  let fb = plain();
+  assert.deepEqual(fb.team.find((x) => x.on === 'Sam:b#1').reactions, ['👍']);
+  assert.match(fb.digest, /ON Sam:b#1 "name still too small": reacted 👍 \(agree\)/);
+  // the rest are behind +
+  assert.ok(!li('Sam').querySelector('[data-rx="❓"]'));
+  li('Sam').querySelector('[data-reactopen]').click();
+  li('Sam').querySelector('[data-rx="❓"]').click();
+  up().click(); // and take the 👍 back
+  fb = plain();
+  assert.deepEqual(fb.team.find((x) => x.on === 'Sam:b#1').reactions, ['❓']);
+  assert.equal(up().textContent, '👍1');
+  const files = ['sam', 'lee', 'ana'].map((n) => JSON.parse(readFileSync(new URL(`../examples/team-review/feedback/boss-bar-team-r1-${n}.feedback.json`, import.meta.url), 'utf8')));
+  const m = mergeFeedback([...files, { ...fb, reviewer: 'Kim', status: 'sent' }]);
+  const sb = m.options.b.marks.find((x) => x.by === 'Sam' && x.label === 'name still too small');
+  assert.deepEqual(sb.reactions, { '👍': ['Lee'], '❓': ['Kim'] });
+  assert.match(m.digest, /👍 Lee \(agree\) \| ❓ Kim \(unclear\)/);
+  assert.match(m.digest, /👎 Ana \(disagree\)/);
+  assert.match(feedbackIssues(m, { all: true }).find((x) => x.ref === `b#${sb.n}`).body, /Agreed by Lee\./);
   assert.deepEqual(errs, []);
 });
 

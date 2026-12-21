@@ -308,12 +308,16 @@ def summary(raw):
                 team.setdefault(e["on"], {})["replies"] = team.get(e["on"], {}).get("replies", 0) + len(e["replies"])
             if isinstance(e.get("resolved"), dict) and isinstance(e["resolved"].get("done"), bool):
                 team.setdefault(e["on"], {})["resolved"] = e["resolved"]["done"]
+            if isinstance(e.get("reactions"), list) and e["reactions"]:
+                team.setdefault(e["on"], {})["reactions"] = {y: 1 for y in sorted(set(e["reactions"]))}
         for oid, f in doc["options"].items():
             for m in f.get("marks") or []:
                 if isinstance(m.get("thread"), list) and m["thread"]:
                     team.setdefault("%s#%s" % (oid, m["n"]), {})["replies"] = len(m["thread"])
                 if m.get("resolved"):
                     team.setdefault("%s#%s" % (oid, m["n"]), {})["resolved"] = True
+                if isinstance(m.get("reactions"), dict) and m["reactions"]:
+                    team.setdefault("%s#%s" % (oid, m["n"]), {})["reactions"] = {y: len(m["reactions"][y]) for y in sorted(m["reactions"])}
         out["team"] = team
         out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")

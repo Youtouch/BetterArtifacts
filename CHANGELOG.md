@@ -14,6 +14,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   oldest first, with no server keeping it. The digest says `ON Sam:b#1 "name still too small": replied "…"`;
   `review.mjs merge` puts each reply on the mark it answers (`thread`, `↳ Lee: "…"` in the digest), and issues carry
   them. team-review has a thread. Review Format 1.3 (`team`).
+- React to a note: 👍 agree and 👎 disagree under every note, and ❤️, 👀 (looking into it) and ❓ (unclear) one tap
+  away, as in Frame.io ("the quickest way to agree or disagree"), Ziflow, Kitsu, Loom, Linear, Unity Studio and Figma.
+  Each shows its count and who. The digest says `reacted 👍 (agree)`, merge lists who reacted on each mark
+  (`👍 Lee (agree)`), and issues say who agreed. In team-review Lee agrees with Sam and Ana disagrees with Lee.
 - Resolve a note: Resolve under any note settles it for the team (Frame.io's Mark as complete, SyncSketch,
   Figma, Ziflow, Linear, ftrack, Filestage's to-do list); Reopen takes it back, and the newest from anyone counts.
   Resolved notes fade on the picture, Hide resolved takes them out of the list and the picture, the digest marks

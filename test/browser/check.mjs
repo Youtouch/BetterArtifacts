@@ -84,6 +84,9 @@ async function open(url, size) {
   return { ctx, page, errors };
 }
 
+// A review page is ready when the kit has drawn its top bar. A locked page (tools/lock.mjs) shows only its passphrase
+// box, and a session (tools/session.mjs) its list of pages with each review in a frame: those are ready when they show.
+const ready = (page) => page.waitForFunction(() => document.querySelector('.rk .rk-top, #ba-lock, #ba-pages'), { timeout: 15000 });
 const audit = (page) => page.evaluate(() => (window.ReviewKit?.audit ? window.ReviewKit.audit().map(({ el, ...r }) => r) : null));
 // A click the way a person makes it, at the middle of the control. When something else sits on top of that point,
 // the person would hit that instead: the check says what covers it (a finding), then clicks the control directly.
@@ -110,7 +113,7 @@ async function checkPage(d, size) {
   const row = { page: d, size: size.name, errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(url, size);
   try {
-    await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
+    await ready(page);
     await wait(1500); // first frames, clips and models
     row.audit = (await audit(page)) || [];
     await shot(page, `${d}-${size.name}`);
@@ -322,7 +325,7 @@ async function withPolicy(d) {
   const row = { page: d, size: 'desktop, with the policy', errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(`http://127.0.0.1:${server.address().port}/examples/${d}/?csp`, SIZES[0]);
   try {
-    await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
+    await ready(page);
     await wait(1200);
     for (const k of ['2', '3', '1']) { await page.keyboard.press(k); await wait(120); }
     await wait(300);

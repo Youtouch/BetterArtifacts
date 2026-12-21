@@ -3376,7 +3376,7 @@ function popOpen(m, x, y) {
   inp.value = m.label || '';
   const vb = $('[data-voicepop]', f);
   if (vb) { vb.hidden = !canVoice(); vb.classList.toggle('rk-live', voiceRec?.target === m.id); }
-  inp.placeholder = m.kind === 'text' ? 'The words to write on the picture, Enter to save' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for the agent, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : m.kind === 'pin' ? 'Your comment, Enter to save' : 'Optional note, Enter to save';
+  inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for the agent, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : m.kind === 'pin' ? 'Your comment, Enter to save' : 'Optional note, Enter to save';
   f.hidden = false;
   const r = f.getBoundingClientRect();
   f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
@@ -5581,7 +5581,7 @@ function liveBox() {
   const nameRow = `<label class="rk-row"><span>Your name</span><input data-livename maxlength="40" value="${esc(reviewerName())}" placeholder="So they know who points where"></label>`;
   const how = liveOwnIce()
     ? `<p class="rk-hint">To find each other this page uses its own servers: ${esc(liveOwnIce().map((s) => [].concat(s.urls || []).join(' ')).join(', '))}.</p>`
-    : `<label class="rk-row rk-lstun"><input type="checkbox" data-livestun ${liveStun() ? 'checked' : ''}><span>Connect across networks. Each browser asks Google’s public STUN server for its public address; it sees your IP address, never the review. Untick to stay on your own network.</span></label>`;
+    : `<label class="rk-lcheck"><input type="checkbox" data-livestun ${liveStun() ? 'checked' : ''}><span>Connect across networks. Each browser asks Google’s public STUN server for its public address; it sees your IP address, never the review. Untick to stay on your own network.</span></label>`;
   const err = LV.err ? `<p class="rk-lerr" role="alert">${esc(LV.err)}</p>` : '';
   const busy = LV.busy ? `<p class="rk-hint">${esc(LV.busy)}</p>` : '';
   const codeBox = (label) => `<label class="rk-lcode"><span>${label}</span><textarea readonly rows="3" data-livecode>${esc(LV.code)}</textarea></label><button class="rk-btn" data-live="copy">${ico('copy')}<span>Copy the code</span></button>`;
@@ -5601,7 +5601,7 @@ function liveBox() {
     const who = liveWho(), pres = LV.presenter;
     h += `<p class="rk-lwho">${[liveMe() + ' (you)', ...who].map((n) => `<span style="--c:${n.endsWith(' (you)') ? 'var(--rk-acc)' : liveColor(n)}">${esc(n)}${pres && (n === pres || n === pres + ' (you)') ? ' · presenting' : ''}</span>`).join('')}</p>`
       + (pres === liveMe() ? `<p class="rk-hint">Everyone following sees your option, view and playhead.</p><div class="rk-lacts"><button class="rk-btn" data-live="unpresent">Stop presenting</button></div>`
-        : `<div class="rk-lacts"><button class="rk-btn" data-live="present">Present: others follow you</button></div>${pres ? `<label class="rk-row"><input type="checkbox" data-livefollow ${LV.follow ? 'checked' : ''}><span>Follow ${esc(pres)}</span></label>` : ''}`)
+        : `<div class="rk-lacts"><button class="rk-btn" data-live="present">Present: others follow you</button></div>${pres ? `<label class="rk-lcheck"><input type="checkbox" data-livefollow ${LV.follow ? 'checked' : ''}><span>Follow ${esc(pres)}</span></label>` : ''}`)
       + `${err}${busy}<div class="rk-lacts">${LV.host ? `<button class="rk-btn" data-live="invite" ${LV.busy ? 'disabled' : ''}>Invite someone else</button>` : `<span class="rk-hint">${esc(LV.hostName)} can invite more people.</span>`}<button class="rk-btn" data-live="leave">Leave</button></div>`;
   }
   return h;
@@ -6599,7 +6599,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-livebox{position:fixed;z-index:61;top:64px;right:12px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0006;display:grid;gap:8px;font-size:13px}
 .rk-livebox header{display:flex;align-items:center;justify-content:space-between}.rk-livebox p{margin:0}
 .rk-lcode{display:grid;gap:4px}.rk-lcode textarea{width:100%;box-sizing:border-box;font:11px/1.35 ui-monospace,monospace;word-break:break-all;resize:vertical}
-.rk-lacts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rk-lerr{color:#ff6b6b}.rk-lstun{align-items:flex-start}.rk-lstun span{font-size:12px;color:var(--rk-mute)}
+.rk-lacts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rk-lerr{color:#ff6b6b}.rk-lcheck{display:flex;gap:8px;align-items:flex-start}.rk-lcheck input{margin-top:2px;flex:none}.rk-lcheck span{font-size:12px;color:var(--rk-mute)}
 .rk-lwho{display:flex;flex-wrap:wrap;gap:6px}.rk-lwho span{border:1px solid var(--c);border-radius:99px;padding:2px 8px}
 .rk-liveb{position:relative}.rk-liveb[aria-pressed=true]{color:#36cfc9}.rk-lcount{position:absolute;top:-4px;right:-4px;font-size:10px;min-width:14px;line-height:14px;border-radius:7px;background:#36cfc9;color:#062;padding:0 3px}.rk-lcount:empty{display:none}
 .rk-lptr{position:absolute;z-index:20;pointer-events:none;transform-origin:0 0;transition:left .06s linear,top .06s linear}.rk-lptr i{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff8}.rk-lptr span{position:absolute;left:10px;top:6px;white-space:nowrap;font:600 12px/1.3 system-ui,sans-serif;background:var(--c);color:#111;border-radius:6px;padding:1px 6px}

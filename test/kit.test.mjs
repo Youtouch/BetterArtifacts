@@ -2434,6 +2434,7 @@ test('recorded sounds: loudness as meters measure it, compared with Today, and n
 
 test('pictures with notes: one per marked moment, and a zip any tool opens', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load();
+  w.Image = class { set src(v) { setTimeout(() => this.onerror?.(), 0); } }; // jsdom loads no pictures, and says nothing about it
   const S = w.ReviewKit.state;
   S.marks.push({ id: 'a1', opt: 'a', kind: 'pin', x: 10, y: 10, color: '#ff3b30', label: 'x' }, { id: 'a2', opt: 'a', kind: 'pin', x: 20, y: 10, color: '#ff3b30', label: 'y' }, { id: 'b1', opt: 'b', kind: 'pin', x: 10, y: 10, color: '#ff3b30', label: 'z', private: true });
   const cur = S.cur, view = S.view;

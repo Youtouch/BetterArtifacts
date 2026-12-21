@@ -157,6 +157,15 @@ How to read it:
 `apply.set[].value` is always text (`"6"`, `"true"`, `"#00ff88"`); convert it to the field's type. `src` is there
 only when the token said where it lives.
 
+## Several pages in one sitting
+
+`node tools/session.mjs a/review.json b/review.json c/index.html --out today.html --title "Thursday reviews"` puts
+several review pages in one file, the kit once. The reviewer goes through them with Next page and presses **Send
+all**: one `<title>.session.json` (Review Format 1.3, a feedback document per page they opened) and the same text
+copied to paste. Its digest starts `SESSION "Thursday reviews": 3 pages, 2 reviewed (from Sam)` and has each page's
+digest under `=== 1 of 3:`. `node tools/review.mjs split today.session.json` writes each page's feedback file, to
+read or to start that page's next round as usual.
+
 ## Replying on the page
 
 Write `agent/<review>` (claude-artifacts `db_write`). The page shows it live:

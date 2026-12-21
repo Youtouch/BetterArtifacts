@@ -1813,6 +1813,7 @@ function boot() {
   if (others.length) renderAll();
   connect();
   setupWatch();
+  sessionAnswer();
   if (linked) toast(linked, 6000);
   RK.state = S;
   RK.link = () => linkUrl();
@@ -4002,7 +4003,7 @@ function feedbackPanel(o) {
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks to the agent">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy" title="Copy the feedback as text to paste anywhere">${ico('copy')}Copy feedback</button></div>
     <div class="rk-btns"><button class="rk-btn" data-act="save-file" title="Download your feedback as a file">${ico('save')}Save file</button><button class="rk-btn" data-act="open-file" title="Open a feedback file or your agent's reply (or drop it on the page)">${ico('open')}Open file</button>${canLink() ? `<button class="rk-btn" data-act="copy-link" title="A link that opens this page with your versions and changes, the option you look at and your pick">${ico('copy')}Copy link</button>` : ''}</div>
     <div class="rk-btns"><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print summary</button><button class="rk-btn" data-act="save-summary" title="Download the same summary as a page to share">${ico('save')}Summary page</button></div>
-    <p class="rk-hint">${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in your chat and saves the same feedback as a file.'} Open takes your saved file, a colleague's, or your agent's reply.</p>
+    <p class="rk-hint">${inSession() ? 'This page is part of a review session: Send all, beside the list of pages, sends every page at once. ' : ''}${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in your chat and saves the same feedback as a file.'} Open takes your saved file, a colleague's, or your agent's reply.</p>
     <details><summary title="See the text that will be sent">Preview what the agent gets</summary><pre class="rk-digest"></pre></details></div>`;
   queueMicrotask(() => {
     const det = $('.rk-out details', els.pbody);
@@ -5298,6 +5299,21 @@ function drawWatermark(g, w, h) {
   const step = Math.max(220, (g.measureText?.(t)?.width || t.length * 8) + 80);
   for (let y = -h; y < h; y += 110) for (let x = -w; x < w; x += step) g.fillText(t, x + ((y / 110) % 2 ? step / 2 : 0), y);
   g.restore();
+}
+
+/* ---------- inside a review session ----------
+   tools/session.mjs puts several pages in one file, each in a frame of its own. "Send all" there asks each page for
+   its feedback. A page answers only inside such a frame (written into the session file itself, about:srcdoc), so a
+   site that frames a page from somewhere else can't read what someone wrote on it. */
+const inSession = () => { try { return location.href === 'about:srcdoc' && window.parent !== window; } catch { return false; } };
+function sessionAnswer() {
+  if (!inSession()) return;
+  addEventListener('message', (e) => {
+    if (e.source !== window.parent || e.data?.type !== 'ba-session:feedback') return;
+    let doc = null;
+    try { doc = JSON.parse(JSON.stringify(feedback('draft'))); delete doc.state; } catch {}
+    window.parent.postMessage({ type: 'ba-session:feedback-is', id: e.data.id, doc }, '*');
+  });
 }
 
 /* ---------- the reviewer's setup ----------

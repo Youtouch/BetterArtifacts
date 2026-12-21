@@ -28,6 +28,8 @@ const site = mkdtempSync(join(tmpdir(), 'ba-live-'));
 execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(root, 'examples/team-review/review.json'), join(site, 'team')], { stdio: 'pipe' });
 const server = createServer((req, res) => {
   const u = new URL(req.url, 'http://localhost');
+  // the kit asks for this on localhost, to save beside the page when tools/serve.mjs serves it; here it saves in the browser
+  if (u.pathname === '/__review/ping') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{}'); }
   if (u.pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
   let file = resolve(join(site, decodeURIComponent(u.pathname)));
   if (!file.startsWith(site + sep) || !existsSync(file)) { res.writeHead(404); return res.end(); }

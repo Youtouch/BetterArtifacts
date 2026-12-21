@@ -146,7 +146,8 @@ plugin as zips.
 - **Into the tracker:** `node tools/review.mjs issues <feedback file> --format md|csv|github` turns every note and
   mark that asks for something into an issue with its place in the game, for the agent to file once you say yes.
 - **Look at a 3D model:** a `model` panel puts a model in the page (an `.obj`, or a `.glb` or `.gltf` with its pictures and animations, read in at build) on a
-  turntable in step with every option, with its triangle count against Today. Drag to turn all of them at once.
+  turntable in step with every option, with its triangle count against Today. Drag to turn all of them at once. Notes stay on the spot they were made on
+  as it turns, and one press turns it back to the angle you drew from.
 - **Click through and listen:** flows of screens (title, settings, pause) with their entrance timing and UI sounds, balance tables that recompute as you drag, live particle previews, and captures from the engine.
 - **Play:** one timeline for every option: play, pause, scrub, frame step, slow motion down to 1/10, loop,
   sound on/off, with the agent's key moments ("Contact") marked on it. Tap a moment to go there, Shift + , and .

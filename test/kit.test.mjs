@@ -2352,6 +2352,45 @@ test('glTF models on the page: its animations are choices, its colors are its ow
   for (const c of ['clay', 'wire', 'uv']) assert.ok(checks.includes(c), c);
 });
 
+test('a mark on a 3D model keeps its spot on the surface and the angle it was seen from', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const src = new URL('../examples/hero-walk/review.json', import.meta.url).pathname, s = withModels(spec('hero-walk'), src);
+  s.view = 'single'; s.options[0].tokens['hero-spin'] = 0; s.options[0].tokens['hero-tilt'] = 0;
+  const sam = { round: 1, reviewer: 'Sam', review: 'hero-walk', options: { today: { label: 'Today', marks: [{ n: 1, kind: 'pin', at: [0.5, 0.5], meaning: 'change', label: 'too big', model: { mesh: 'hero', part: 'antenna', point: [0, 1, 0], view: { yaw: 90, pitch: 0, zoom: 1 } } }] } } };
+  const { w, d, errs } = await load(specToHtml({ ...s, others: [sam] }, 'review-kit.js'), (win) => {
+    // jsdom has no layout: every box is the stage, one pixel per unit
+    win.Element.prototype.getBoundingClientRect = function () { return { left: 0, top: 0, right: 1280, bottom: 900, width: 1280, height: 900, x: 0, y: 0 }; };
+    Object.defineProperty(win.HTMLElement.prototype, 'clientWidth', { get: () => 1280 });
+    Object.defineProperty(win.HTMLElement.prototype, 'clientHeight', { get: () => 900 });
+  });
+  await new Promise((r) => setTimeout(r, 80));
+  const S = w.ReviewKit.state;
+  key(w, '1'); key(w, ' '); // Today
+  d.querySelector('[data-act="play"]')?.click();
+  const svg = d.querySelector('.rk-frame[data-opt="today"] .rk-marks'), scale = +svg.closest('.rk-stage').dataset.scale || 1;
+  const go = (tool, a, b = a) => { d.querySelector(`[data-tool="${tool}"]`).click(); ptr(w, svg, 'pointerdown', a[0] * scale, a[1] * scale); if (b !== a) ptr(w, svg, 'pointermove', b[0] * scale, b[1] * scale); ptr(w, svg, 'pointerup', b[0] * scale, b[1] * scale); key(w, 'Escape'); };
+  go('pin', [640, 450]);
+  go('pin', [30, 30]);
+  assert.deepEqual(errs, []);
+  const [on, beside] = S.marks.slice(-2);
+  assert.equal(on.model.part, 'torso');
+  assert.equal(on.model.material, 'colormap');
+  assert.equal(on.model.point.length, 3);
+  assert.equal(beside.model.point, undefined, 'beside the model: only the angle');
+  const fb = w.ReviewKit.feedback(), m = fb.options.today.marks[0].model;
+  assert.deepEqual(Object.keys(m.view), ['yaw', 'pitch', 'zoom']);
+  assert.match(fb.digest, /\[on torso, colormap of the model hero, turned -?\d+°, tilted -?\d+°\]/);
+  // Sam's note is wrapped to follow the model too, and pressing it turns the model to Sam's angle
+  const g = [...d.querySelectorAll('.rk-frame[data-opt="today"] .rk-m3')];
+  assert.equal(g.length, 3);
+  assert.ok(g.every((x) => /translate/.test(x.getAttribute('transform') || '')));
+  d.querySelector('[data-panel="feedback"], [data-tab="feedback"]')?.click();
+  const back = d.querySelector('[data-m3go^="Sam|"]');
+  assert.ok(back, 'a link that turns the model to where the note was made');
+  back.click();
+  const now = d.querySelector('.rk-frame[data-opt="today"] .rk-model')._m.view();
+  assert.ok(Math.abs(now.yaw - 90) < 1, `turned to 90°, is ${now.yaw}`);
+});
+
 test('notes of marks close together do not print over each other or over a pin', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, specToHtml } = await import('../tools/review.mjs');
   const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;

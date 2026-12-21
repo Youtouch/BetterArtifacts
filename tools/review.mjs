@@ -251,9 +251,11 @@ const histFile = (src, round) => join(dirname(resolve(src)), `review.r${round}.j
 const roundFile = (src, kind, round) => join(dirname(resolve(src)), `${kind}.r${round}.json`);
 
 // What a mark or note was, in a few words, for the next round's checklist and the decision log.
+// "leg-left (iron) of the model hero, turned 35°, tilted 18°": where a mark on a 3D model sits, for people
+const onModel = (a) => `${[a.part, a.material && a.material !== a.part ? (a.part ? `(${a.material})` : a.material) : ''].filter(Boolean).join(' ')}${a.part || a.material ? ' of ' : ''}the model ${a.mesh || ''}${a.view ? `, turned ${Math.round(a.view.yaw)}°, tilted ${Math.round(a.view.pitch)}°` : ''}`;
 const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch', box: 'box around', text: 'text written on' };
 function markWhat(m) {
-  const on = m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
+  const on = m.model ? `on ${onModel(m.model)}` : m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
   const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';
   const at = Array.isArray(m.span) ? ` @${m.span[0]}-${m.span[1]}s` : m.t != null ? ` @${m.t}s` : '';
   const tags = Array.isArray(m.tags) && m.tags.length ? ` [${m.tags.join(', ')}]` : '', pri = ['high', 'medium', 'low'].includes(m.priority) ? ` (priority ${m.priority})` : '';
@@ -280,7 +282,7 @@ export function lastRoundOf(fb, reply = {}, round) {
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) {
       const key = `${id}#${m.n}`, r = replyStatus(rep[key] ?? (m.id && rep[m.id]));
-      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...r });
+      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...r });
     }
     if (f.note) items.push({ key: `${id}#note`, option: id, label: f.label || id, what: 'note', said: f.note, ...replyStatus(rep[`${id}#note`] ?? reply?.notes?.[id]) });
   }
@@ -365,7 +367,7 @@ export function withOthers(spec, src) {
     if (!d?.options || !d.reviewer) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: not a feedback file with a reviewer name`); continue; }
     const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
       label: f.label, ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}),
-      ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority }) => ({ n, ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}) })) } : {}),
+      ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model }) => ({ n, ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
     }]));
     // what they said about notes (replies, resolved), without anything else from their file
     const team = (Array.isArray(d.team) ? d.team : []).filter((e) => e && typeof e.on === 'string')
@@ -419,7 +421,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
     for (const m of f.marks || []) {
       if (m.meaning === 'like' && !all) continue;
       if (m.resolved && !all) continue; // someone on the team settled it
-      const on = m.kind === 'span' ? 'a stretch of the timeline' : m.on?.length ? m.on.join(', ') : m.region || 'the picture';
+      const on = m.kind === 'span' ? 'a stretch of the timeline' : m.model ? onModel(m.model) : m.on?.length ? m.on.join(', ') : m.region || 'the picture';
       const place = (m.on || []).map((p) => where[p]).find(Boolean) || '';
       const what = m.label ? cap(m.label) : `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}`;
       const by = m.by || doc.reviewer || '';

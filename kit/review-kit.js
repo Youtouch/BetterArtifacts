@@ -584,7 +584,7 @@ const MODEL_VIEW = { yaw: 0, pitch: 0, zoom: 1 }; // what the developer dragged,
 // While someone turns or zooms a model, the models stop turning by themselves, and pick up where they stopped
 // MODEL_HOLD seconds after the last drag or wheel. The turning runs on its own clock: the page clock minus the time held.
 const MODEL_HOLD = 3, MODEL_SPIN = { lag: 0, at: null, until: 0, dragging: false };
-const modelHeld = () => MODEL_SPIN.dragging || performance.now() < MODEL_SPIN.until;
+const modelHeld = () => MODEL_SPIN.dragging || !!popMark?.model || performance.now() < MODEL_SPIN.until;
 function modelSpinTime() {
   if (modelHeld()) { if (MODEL_SPIN.at === null) MODEL_SPIN.at = loopTime() - MODEL_SPIN.lag; return MODEL_SPIN.at; }
   if (MODEL_SPIN.at !== null) { MODEL_SPIN.lag = loopTime() - MODEL_SPIN.at; MODEL_SPIN.at = null; }
@@ -657,7 +657,7 @@ function objMesh(src, shared = { mats: [], r: 0 }) {
   const lines = new Float32Array(edges.size * 6);
   let e = 0;
   for (const [x, y] of edges.values()) for (const i of [x, y]) for (let q = 0; q < 3; q++) lines[e++] = (v[i][q] - c[q]) / r;
-  return { pos, flatN, smoothN, mat, lines, tris: n, verts: v.length, mats: mats.map((m) => [m, slot(m)]) };
+  return { pos, flatN, smoothN, mat, lines, tris: n, verts: v.length, mats: mats.map((m) => [m, slot(m)]), names: o.tris.map((f) => f[3]), scale: r, centre: c };
 }
 /* glTF models (a .glb, packed by tools/gltf.mjs into config data.models as a data: URL): nodes, skins, morph targets,
    base color pictures, vertex colors and animation clips. Posed here in plain JavaScript, so the picture, the wireframe,
@@ -805,6 +805,67 @@ function glbPose(g, clip, t) {
     }
     return { P, N };
   });
+}
+/* Notes on a 3D model (SyncSketch keeps a drawing with the camera it was made from, Maxon Review pins a comment to the
+   surface). A mark made on a model keeps the triangle under it and the angle it was seen from. A pin follows that spot as
+   the model turns and moves, faint when the spot is on the far side. A drawing shows only from the angle it was drawn at,
+   and is its number on the spot the rest of the time. */
+const deg = (x) => ((x % 360) + 540) % 360 - 180;
+const sameView = (a, b) => Math.abs(deg(a.yaw - b.yaw)) < 3 && Math.abs(a.pitch - b.pitch) < 3 && Math.abs(a.zoom / b.zoom - 1) < 0.05;
+const modelEls = (st) => $$('.rk-screen .rk-model', st).map((el) => el._m).filter(Boolean);
+function markOnModel(st, m) { // the model under a new mark, and the spot on it
+  const list = modelEls(st);
+  if (!list.length || m.kind === 'span') return;
+  const [x, y] = m.kind === 'arrow' ? [m.x2, m.y2] : m.kind === 'pen' && m.pts.length < 3 ? m.pts[0] : markCenter(m) || [NaN];
+  for (const M of list) {
+    const b = M.box(st);
+    if (!(x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)) continue;
+    let hit = M.pick(x - b.x, y - b.y), at = [x, y];
+    if (!hit && m.kind !== 'pin' && m.kind !== 'text') for (const p of m.pts || [[m.x1, m.y1], [m.x, m.y], [m.x + m.w, m.y + m.h]]) if (!hit && Number.isFinite(p[0])) { hit = M.pick(p[0] - b.x, p[1] - b.y); at = p; }
+    m.model = { ...M.what(), view: M.view(), ...(hit || {}) };
+    if (hit) m.spot = at.map(Math.round);
+    return;
+  }
+}
+const cleanModel = (x) => {
+  if (!x || typeof x !== 'object' || !x.view || !['yaw', 'pitch', 'zoom'].every((k) => Number.isFinite(x.view[k]))) return undefined;
+  const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite) ? [...a] : undefined, str = (v) => (typeof v === 'string' ? v.slice(0, 80) : undefined);
+  return { mesh: str(x.mesh), clip: str(x.clip), part: str(x.part), material: str(x.material), point: nums(x.point, 3), tri: nums(x.tri, 3), view: { yaw: +x.view.yaw, pitch: +x.view.pitch, zoom: Math.max(0.05, +x.view.zoom) } };
+};
+// a mark's drawing, wrapped so it can follow the model: its number on the spot, shown while the drawing isn't
+function onModel(m, k, n, svg) {
+  if (!m.model) return svg;
+  const c = markCenter(m) || [0, 0], [x, y] = m.spot || (m.kind === 'arrow' ? [m.x2, m.y2] : c);
+  return `<g class="rk-m3" data-x="${x}" data-y="${y}" data-flat="${m.kind === 'pin' || m.kind === 'text' ? 1 : ''}" data-m3="${esc(JSON.stringify(m.model))}"><g class="rk-m3dot"><title>${esc(m.label || 'Drawn from another angle')}</title><circle cx="${x}" cy="${y}" r="${11 * k}" fill="${esc(m.color)}" stroke="#fff" stroke-width="${1.5 * k}"/><text x="${x}" y="${y}" font-size="${12 * k}" class="rk-num">${esc(n)}</text></g>${svg}</g>`;
+}
+function modelMarks(st) { // every frame: move the marks to where their spots are now
+  const gs = $$('.rk-marks .rk-m3', st);
+  if (!gs.length) return;
+  const list = modelEls(st), boxes = new Map();
+  for (const g of gs) {
+    const a = (g._a ||= JSON.parse(g.dataset.m3)), M = list.find((x) => x.what().mesh === a.mesh) || list[0];
+    if (!M) continue;
+    const now = M.view(), same = sameView(now, a.view), flat = !!g.dataset.flat;
+    let dx = 0, dy = 0, behind = false;
+    if (a.point) {
+      const b = boxes.get(M) || boxes.set(M, M.box(st)).get(M), p = M.where(a);
+      if (p) { dx = p.x + b.x - g.dataset.x; dy = p.y + b.y - g.dataset.y; behind = p.behind; }
+      if (same && Math.hypot(dx, dy) < 1.5) dx = dy = 0;
+    }
+    const cls = `rk-m3${behind && !(same && !flat) ? ' rk-behind' : ''}${!flat && !same ? ' rk-away' : ''}`;
+    if (g.getAttribute('class') !== cls) g.setAttribute('class', cls);
+    g._d = [dx, dy];
+    g.setAttribute('transform', `translate(${dx.toFixed(1)} ${dy.toFixed(1)})`);
+  }
+}
+const modelLink = (who, m) => `<button class="rk-link" data-m3go="${esc(noteKey(who, m))}" title="Turn the model to where this was drawn${m.t != null ? `, at ${m.t} s` : ''}: ${esc(viewWords(m.model.view))}${modelWords(m.model) ? ` (${esc(modelWords(m.model))})` : ''}">${m.t != null ? `${m.t}s ` : ''}⟲</button>`;
+const modelWords = (a) => [a.part || a.mesh, a.material && a.material !== a.part ? a.material : ''].filter(Boolean).join(', ');
+const viewWords = (v) => `turned ${Math.round(deg(v.yaw))}°, tilted ${Math.round(v.pitch)}°`;
+// turn the models to the angle a note was made from, at its moment, and leave them there a while
+function modelGo(m, el) {
+  if (!m?.model) return;
+  const st = $(`.rk-frame[data-opt="${cssEsc(m.opt)}"] .rk-stage:not(.rk-under)`, els.stages) || $('.rk-stage:not(.rk-under)', els.stages), M = st && (modelEls(st).find((x) => x.what().mesh === m.model.mesh) || modelEls(st)[0]);
+  M?.turnTo(m.model.view);
 }
 // The same shape of mesh as objMesh gives, for a glTF model: pose(clip name, seconds) moves it.
 function glbMesh(src, shared = { mats: [], r: 0 }) {
@@ -1651,6 +1712,8 @@ const BLOCKS = {
     const lightDir = () => { const a = +tok('light') * Math.PI / 180, h = +tok('height') * Math.PI / 180; return [Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)]; };
     const frame = () => {
       raf = requestAnimationFrame(frame);
+      const stg = el.closest('.rk-stage');
+      if (stg && mesh) { move(); modelMarks(stg); }
       const shown = cv.getBoundingClientRect().width / (cv.clientWidth || 1), fs = Math.round(13 * clamp(1 / (shown || 1), 1, 2.8)); // the line under it stays readable when the picture is small
       if (fs !== infoSize) { infoSize = fs; out.style.fontSize = `${fs}px`; }
       const w = cv.clientWidth || 300, h = cv.clientHeight || 200, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1757,6 +1820,50 @@ const BLOCKS = {
     const end = () => { if (drag) modelHold(false); drag = null; };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('wheel', (e) => { e.preventDefault(); modelHold(false); MODEL_VIEW.zoom = Math.max(0.3, Math.min(4, MODEL_VIEW.zoom * Math.exp(-e.deltaY * 0.001))); }, { passive: false });
+    // for notes on the model: what is under a point of the picture, where a spot is now, and turning to an angle
+    const flatView = () => { const { yaw, pitch, zoom } = view(); return { R: rotM(yaw, pitch), k: Math.min(cv.clientWidth || 300, cv.clientHeight || 200) / 2 * 0.8 * zoom, w: cv.clientWidth || 300, h: cv.clientHeight || 200 }; };
+    const cast = (x, y) => { // the nearest triangle under a point in turned model units
+      const { R } = flatView(), P = mesh.pos, X = new Float32Array(9);
+      let best = null;
+      for (let f = 0; f < mesh.tris; f++) {
+        for (let c = 0; c < 3; c++) { const i = f * 9 + c * 3; X[c * 3] = R[0] * P[i] + R[3] * P[i + 1] + R[6] * P[i + 2]; X[c * 3 + 1] = R[1] * P[i] + R[4] * P[i + 1] + R[7] * P[i + 2]; X[c * 3 + 2] = R[2] * P[i] + R[5] * P[i + 1] + R[8] * P[i + 2]; }
+        const ar = (X[3] - X[0]) * (X[7] - X[1]) - (X[4] - X[1]) * (X[6] - X[0]);
+        if (Math.abs(ar) < 1e-12) continue;
+        const v = ((x - X[0]) * (X[7] - X[1]) - (y - X[1]) * (X[6] - X[0])) / ar, w = ((X[3] - X[0]) * (y - X[1]) - (X[4] - X[1]) * (x - X[0])) / ar;
+        if (v < -1e-4 || w < -1e-4 || v + w > 1.0001) continue;
+        const z = (1 - v - w) * X[2] + v * X[5] + w * X[8];
+        if (!best || z > best.z) best = { f, v, w, z };
+      }
+      return best;
+    };
+    const spotOf = (a) => { // where a kept spot is in the model now: on its triangle when the mesh is the same, else where it was
+      const P = mesh.pos, [f, v, w] = a.tri || [], i = f * 9;
+      if (a.tri && a.mesh === loaded && f < mesh.tris) return [0, 1, 2].map((c) => (1 - v - w) * P[i + c] + v * P[i + 3 + c] + w * P[i + 6 + c]);
+      return a.point.map((x, c) => (x - mesh.centre[c]) / mesh.scale);
+    };
+    let seen = { key: '', at: new Map() };
+    el.firstChild._m = {
+      what: () => ({ mesh: loaded, ...(clip ? { clip: clip.name } : {}) }),
+      view: () => { const v = view(); return { yaw: r2(deg(v.yaw * 180 / Math.PI)), pitch: r2(v.pitch * 180 / Math.PI), zoom: r2(v.zoom) }; },
+      box: (st) => { const r = cv.getBoundingClientRect(), b = st.getBoundingClientRect(), s = +st.dataset.scale || 1; return { x: (r.left - b.left) / s, y: (r.top - b.top) / s, w: r.width / s, h: r.height / s }; },
+      pick: (x, y) => {
+        if (!mesh) return null;
+        const { k, w, h } = flatView(), hit = cast((x - w / 2) / k, (h / 2 - y) / k);
+        if (!hit) return null;
+        const p = mesh.prims?.[mesh.tri[hit.f]], name = p ? p.mat.name : mesh.names?.[hit.f], tri = [hit.f, Math.round(hit.v * 1e4) / 1e4, Math.round(hit.w * 1e4) / 1e4];
+        return { ...(p ? { part: p.name } : {}), ...(name ? { material: name } : {}), point: spotOf({ tri, mesh: loaded }).map((q, c) => Math.round((q * mesh.scale + mesh.centre[c]) * 1e4) / 1e4), tri };
+      },
+      where: (a) => {
+        if (!mesh) return null;
+        const { R, k, w, h } = flatView(), q = spotOf(a), x = R[0] * q[0] + R[3] * q[1] + R[6] * q[2], y = R[1] * q[0] + R[4] * q[1] + R[7] * q[2], z = R[2] * q[0] + R[5] * q[1] + R[8] * q[2];
+        // whether something is in front of it: worked out again only when the model has turned or moved
+        const key = [...R.map((n) => n.toFixed(2)), posed.toFixed(1)].join(), id = `${a.tri || a.point}`;
+        if (seen.key !== key) seen = { key, at: new Map() };
+        if (!seen.at.has(id)) { const c = cast(x, y); seen.at.set(id, !!c && c.z > z + 0.02); }
+        return { x: w / 2 + x * k, y: h / 2 - y * k, behind: seen.at.get(id) };
+      },
+      turnTo: (v) => { modelHold(false); MODEL_VIEW.yaw = v.yaw - modelSpinTime() * +tok('spin'); MODEL_VIEW.pitch = v.pitch - +tok('tilt'); MODEL_VIEW.zoom = v.zoom / +tok('zoom'); MODEL_SPIN.until = performance.now() + 20000; },
+    };
     build();
     raf = requestAnimationFrame(frame);
     return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
@@ -3175,7 +3282,7 @@ function bindStage(st, o) {
       const L = (o.layout[hit.name] ||= {});
       drag = { kind: 'move', p0: p, dx: L.dx || 0, dy: L.dy || 0, el: hit.el, L, moved: false };
     } else if (S.tool === 'erase') {
-      const m = nearestMark(o.id, p, 24 / (+st.dataset.scale || 1));
+      const m = nearestMark(o.id, p, 24 / (+st.dataset.scale || 1), st);
       if (m) { pushUndo(); S.marks = S.marks.filter((x) => x !== m); drawMarks(st); renderPanel(); changed(); }
       return;
     } else if (S.tool === 'pin' || S.tool === 'text') {
@@ -3183,6 +3290,7 @@ function bindStage(st, o) {
     } else {
       drag = { kind: S.tool, p0: p, pts: [[Math.round(p.x), Math.round(p.y)]], p1: p };
     }
+    if (drag && drag.kind !== 'move' && modelEls(st).length) { modelHold(true); addEventListener('pointerup', () => modelHold(false), { once: true }); addEventListener('pointercancel', () => modelHold(false), { once: true }); } // models stand still while you draw on them
     svg.setPointerCapture(e.pointerId);
   });
   svg.addEventListener('pointermove', (e) => {
@@ -3448,6 +3556,7 @@ function addMark(o, st, m, e) {
   const ax = m.x ?? m.x1 ?? m.pts?.[0]?.[0], ay = m.y ?? m.y1 ?? m.pts?.[0]?.[1], sc = $('.rk-screen', st);
   const hit = sc && ax != null ? partAt(partsIn(sc), m.w ? ax + m.w / 2 : ax, m.h ? ay + m.h / 2 : ay) : null;
   if (hit) m.part = hit.name;
+  markOnModel(st, m);
   S.marks.push(m);
   drawMarks(st);
   renderPanel();
@@ -3488,11 +3597,12 @@ function spanTick() { // the clock moved: redraw only when a stretch note turns 
   const sig = [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
   if (sig !== spanSig) { spanSig = sig; redrawAll(); }
 }
-function nearestMark(optId, p, tol) {
+function nearestMark(optId, p0, tol, st) {
   let best = null, bd = tol;
   for (const m of S.marks) {
     if (m.opt !== optId || m.kind === 'span') continue;
-    const d = markDist(m, p);
+    const g = m.model && st && $(`.rk-m3 [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3'), [dx, dy] = g?._d || [0, 0], p = { x: p0.x - dx, y: p0.y - dy };
+    const d = g?.classList.contains('rk-away') ? Math.hypot(p.x - g.dataset.x, p.y - g.dataset.y) : markDist(m, p);
     if (d < bd) { bd = d; best = m; }
   }
   return best;
@@ -3546,13 +3656,14 @@ function drawMarks(st, temp) {
   }
   if (S.showMarks) {
     let row = 0;
-    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(m, k, markNo(m)); out += (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', m, k); }
+    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(m, k, markNo(m)); out += onModel(m, k, markNo(m), (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', m, k)); }
   }
   out += lastSvg(optId, k);
   out += othersSvg(optId, k);
   if (temp) out += markSvg({ ...tempMark(temp), color: S.color }, k, 0);
   svg.innerHTML = out;
   unstackLabels(svg, k);
+  modelMarks(st);
 }
 // Notes of marks close together would print over each other. A note that would sits on the other side of its own
 // mark if that side is free, and otherwise steps down below the last, with a thin line back to its mark.
@@ -4319,7 +4430,7 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint">Use the pin, pen, circle, arrow, cross, box or text on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So the agent can tell reviewers apart'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
@@ -4399,7 +4510,8 @@ function lastSvg(optId, k) {
   return lastItems().filter((x) => x.option === optId && Array.isArray(x.at)).map((x) => {
     const [, c, g] = STATUS[lastStatus(x)], cx = x.at[0] * W, cy = x.at[1] * H, r = 14 * k;
     const now = S.retest && S.retest.keys[S.retest.i] === x.key;
-    return `<g class="rk-lastmark${now ? ' rk-retestnow' : ''}">${now ? `<circle cx="${cx}" cy="${cy}" r="${r * 2.6}" fill="none" stroke="${c}" stroke-width="${3 * k}" class="rk-ring"/>` : ''}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" fill-opacity=".85" stroke="#fff" stroke-width="${2 * k}" stroke-dasharray="${4 * k} ${3 * k}"/><text x="${cx}" y="${cy}" font-size="${14 * k}" class="rk-num">${esc(g)}</text></g>`;
+    const lm = x.model && cleanModel(x.model), wrap = (g) => (lm ? onModel({ kind: 'pin', x: cx, y: cy, color: c, model: { ...lm, tri: undefined } }, k, g[1] || '', g[0]) : g[0]);
+    return wrap([`<g class="rk-lastmark${now ? ' rk-retestnow' : ''}">${now ? `<circle cx="${cx}" cy="${cy}" r="${r * 2.6}" fill="none" stroke="${c}" stroke-width="${3 * k}" class="rk-ring"/>` : ''}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" fill-opacity=".85" stroke="#fff" stroke-width="${2 * k}" stroke-dasharray="${4 * k} ${3 * k}"/><text x="${cx}" y="${cy}" font-size="${14 * k}" class="rk-num">${esc(g)}</text></g>`, g]);
   }).join('');
 }
 /* Accept or reject each change: a proposal's values that differ from the baseline, one at a time. A new version of
@@ -4478,6 +4590,7 @@ function goToNote(x) {
   if (x.screen && S.screens.includes?.(x.screen)) S.screen = x.screen;
   S.showLast = true;
   renderAll();
+  if (x.model) setTimeout(() => modelGo({ opt: S.cur, model: cleanModel(x.model) }), 60); // turned to the angle it was made from
   const L = loopLen();
   if (L && Array.isArray(x.span)) { S.sect = { a: x.span[0], b: x.span[1] }; seek(x.span[0]); if (!S.playing) setPlaying(true); }
   else if (L && x.t != null) { S.sect = null; if (S.playing) setPlaying(false); seek(+x.t); }
@@ -4845,6 +4958,7 @@ function onClick(e) {
   if (d.pickcolor) return startPick(d.pickcolor);
   if (d.spread) return spread(o, d.spread);
   if (d.nudge || d.nscale) return nudge(d.nudge, d.nscale);
+  if (d.m3go) { const t = keyNote(d.m3go); if (!t) return; if (t.m.opt !== S.cur) selectOpt(t.m.opt); if (t.m.t != null) { setPlaying(false); seek(+t.m.t); renderTop(); tick(true); } modelGo(t.m); return; }
   if (d.seek != null && d.seek !== '') { setPlaying(false); seek(+d.seek); renderTop(); tick(true); return; }
   if (d.loopspan || d.loop) { const m = d.loop ? { span: d.loop.split('-').map(Number) } : S.marks.find((x) => x.id === d.loopspan); if (m?.span && m.span.every(Number.isFinite)) { S.sect = { a: m.span[0], b: m.span[1] }; seek(m.span[0]); if (!S.playing) setPlaying(true); renderTop(); tick(true); toast(`Looping ${spanText(m.span)}`, 1500); } return; }
   const act = d.act;
@@ -5360,7 +5474,7 @@ function addReviewer(doc, name, baked = false) {
   if (!marks.length) // a file with no session: its marks become pins where they were made
     for (const [id, f] of Object.entries(fo)) for (const m of f?.marks || []) {
       const sp = Array.isArray(m.span) && m.span.length === 2 && m.span.every(Number.isFinite) ? { span: [...m.span], t: m.span[0] } : {};
-      const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}) };
+      const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}), ...(m.model ? { model: m.model } : {}) };
       if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
       else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * W, y: m.at[1] * H, color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
     }
@@ -5369,7 +5483,7 @@ function addReviewer(doc, name, baked = false) {
     approval: APPROVAL[doc.approval] ? doc.approval : null, status: ['sent', 'sent-then-edited', 'draft'].includes(doc.status) ? doc.status : null, at: String(doc.sentAt || doc.updatedAt || '').slice(0, 40),
     ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
     team: teamFrom(doc.team),
-    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t, span, tags, priority }) => ({ id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
+    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t, span, tags, priority, model, spot }) => ({ id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
   const cnt = {}; // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
   for (const m of r.marks) { m.ref = `${m.opt}#${(cnt[m.opt] = (cnt[m.opt] || 0) + 1)}`; m.uid = m.docId ? `${m.opt}/${m.docId}` : m.ref; } // ids in hand-written files can repeat across options
@@ -5425,7 +5539,7 @@ function othersSection(o) {
     const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
     h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
-    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
     h += `</li>`;
   }
@@ -5437,7 +5551,7 @@ function othersSvg(optId, k) {
   let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && (!m.screen || m.screen === S.screen)).length; // their notes on a stretch go under yours
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === optId);
-    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, m, k)}`; });
+    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += onModel(m, k, initial(r.name) + (i + 1), `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, m, k)}`); });
   }
   return out;
 }
@@ -5575,7 +5689,7 @@ function goNote(who, m) {
   S.panel = 'feedback';
   S.flashNote = noteKey(who, m);
   renderAll();
-  setTimeout(() => { redrawAll(); $('.rk-thread.rk-hl', els.pbody)?.closest('li')?.scrollIntoView?.({ block: 'center' }); }, 30); // once the stage has its size
+  setTimeout(() => { modelGo(m); redrawAll(); $('.rk-thread.rk-hl', els.pbody)?.closest('li')?.scrollIntoView?.({ block: 'center' }); }, 30); // once the stage has its size
   clearTimeout(goNote.t);
   goNote.t = setTimeout(() => { S.flashNote = null; redrawAll(); renderPanel(); }, 6000);
 }
@@ -6266,7 +6380,11 @@ function liveSoon() {
   LV.fbTimer = setTimeout(() => liveCast({ t: 'fb', doc: liveDoc() }), 600);
 }
 // The presenter's option, view and playhead, four times a second when they change (and each second while playing).
-const liveViewNow = () => ({ cur: S.cur, view: S.view, playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null });
+const liveModel = () => { // the angle the presenter turned a model to, while it stands still
+  const M = (!S.playing || modelHeld()) && modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0], v = M && M.view();
+  return v ? { m3: [r2(deg(v.yaw)), r2(v.pitch), r2(v.zoom)] } : {};
+};
+const liveViewNow = () => ({ cur: S.cur, view: S.view, playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
 function liveTick() {
   if (!liveOn() || LV.presenter !== liveMe()) return;
   const v = liveViewNow(), k = JSON.stringify({ ...v, time: v.playing ? null : v.time }), now = Date.now();
@@ -6283,6 +6401,7 @@ function liveFollow(m) {
     if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
     if (Math.abs(loopTime() - m.time) > (m.playing ? 0.3 : 0.02)) seek(m.time);
   }
+  if (Array.isArray(m.m3) && m.m3.length === 3 && m.m3.every(Number.isFinite)) modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0]?.turnTo({ yaw: m.m3[0], pitch: clamp(m.m3[1], -90, 90), zoom: clamp(m.m3[2], 0.05, 10) });
 }
 function livePresent(on) {
   LV.presenter = on ? liveMe() : null;
@@ -6819,6 +6938,7 @@ function region(x, y) {
 const pos = (x, y) => [r2(x / W), r2(y / H)];
 function markMeaning(m, parts) {
   const out = markWhere(m, parts);
+  if (m.model) out.model = cleanModel(m.model);
   if (m.voice?.audio) out.voice = { ...m.voice };
   if (m.images?.length) out.images = m.images.map((x) => ({ ...x }));
   if (m.tags?.length) out.tags = [...m.tags];
@@ -6998,7 +7118,7 @@ function digest(doc) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on' }[m.kind] || m.kind;
       const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
       if (m.priority || m.tags?.length) L[L.length - 1] += `${m.tags?.length ? ` [${m.tags.join(', ')}]` : ''}${m.priority ? ` (priority ${m.priority})` : ''}`;
@@ -7314,7 +7434,8 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-map-legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:4px 10px 8px;font-size:12px;opacity:.8}
 .rk-map-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .rk-model{position:absolute;inset:0;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}.rk-model canvas{flex:1;width:100%;min-height:0;display:block;cursor:grab;touch-action:none}.rk-model canvas:active{cursor:grabbing}
-.rk-model-info{padding:6px 10px;font-size:13px;opacity:.8}
+.rk-m3dot,.rk-away>.rk-mark,.rk-away>.rk-othermark,.rk-away>.rk-resolved{display:none}.rk-away>.rk-m3dot{display:inline}.rk-behind{opacity:.32}
+.rk-model-info{position:absolute;left:0;right:0;bottom:0;padding:.35em .8em .7em;font-size:13px;line-height:1.25;color:#fff;background:linear-gradient(transparent,#0009 45%);pointer-events:none}
 .rk-music{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 14px}
 .rk-music-head{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .rk-music-head small{opacity:.7;font-size:12px}

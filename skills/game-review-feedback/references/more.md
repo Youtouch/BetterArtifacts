@@ -31,5 +31,7 @@ feedback for you, wherever it was saved under its roots; the rest of this skill 
 ## Notes in a tracker
 
 The developer wants the notes in their tracker: `node tools/review.mjs issues <feedback or merged file> --format
-md|csv|github` turns each mark and note that asks for something into an issue (title, description, labels, the
-`b#2` reference, the place in the game). Show the list and ask before you file them with your own tracker tools.
+md|csv|jira|github` turns each mark and note that asks for something into an issue (title, description, labels, the
+`b#2` reference, the place in the game). Show the list and ask before you file them with your own tracker tools. For
+Jira's own CSV import use `--format jira`; for markers on a video editor's timeline, `--format edl --option <id> --fps
+<rate>` (DaVinci Resolve reads it).

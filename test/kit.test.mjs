@@ -2455,6 +2455,23 @@ test('the zip the page writes opens elsewhere', async () => {
   assert.match(out, /^None\n01-héro-note-1\.png b'\\x01\\x02\\x03'\nfeedback\.txt b'REVIEW hero r1'/);
 });
 
+test('notes as timeline markers (EDL) and as a CSV for Jira', async () => {
+  const { markersEdl } = await import('../tools/review.mjs');
+  const doc = { format: 'betterartifacts.feedback/1.3', review: 'cut', round: 1, title: 'Intro | cut', reviewer: 'Sam', options: { b: { label: 'Fast', marks: [
+    { n: 1, kind: 'pin', on: ['shot'], meaning: 'dislike', label: 'Too long, "drags"', t: 2.5, tags: ['bug', 'for audio'], priority: 'high' },
+    { n: 2, kind: 'span', on: [], meaning: 'like', label: 'Good | pace', t: 1, span: [1, 2.5] }, { n: 3, kind: 'pin', on: ['logo'], meaning: 'change', label: 'no time' }] } } };
+  const list = feedbackIssues(doc, { all: true }), e = markersEdl(list, { fps: 24, title: doc.title });
+  assert.deepEqual([e.markers, e.timeless], [2, 1]);
+  const L = e.text.split('\r\n');
+  assert.deepEqual(L.slice(0, 5), ['TITLE: Intro cut', 'FCM: NON-DROP FRAME', '', '001  001      V     C        01:00:01:00 01:00:01:01 01:00:01:00 01:00:01:01  ', ' |C:ResolveColorGreen |M:Sam: Good pace (b#2) |D:36']);
+  assert.equal(L[7], ' |C:ResolveColorRed |M:Sam: Too long, "drags" (b#1) |D:1');
+  assert.throws(() => markersEdl(list, { start: '1h' }), /write it as 01:00:00:00/);
+  const csv = issuesText(feedbackIssues(doc), 'jira').split('\r\n');
+  assert.equal(csv[0], 'Summary,Issue Type,Priority,Description,Labels,Labels,Labels,Labels,Labels');
+  assert.match(csv[1], /^"Too long, ""drags"" \(Fast, shot\)","Bug","High"/);
+  assert.match(issuesText(feedbackIssues(doc), 'jira'), /"review","dislike","bug","for-audio","priority-high"\r\n/);
+});
+
 test('notes of marks close together do not print over each other or over a pin', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, specToHtml } = await import('../tools/review.mjs');
   const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;

@@ -27,7 +27,7 @@ welcome: open an issue first for anything large.
 
 ## Later
 
-- **Studio pipelines.** Export to Jira, Linear, ShotGrid and ftrack; OpenTimelineIO for cutscene timing.
+- **Studio pipelines.** Export to ShotGrid and ftrack; OpenTimelineIO for cutscene timing.
 - **Studio trust.** An outside security review, and a data-handling statement studios can sign off on.
 - **More implementations.** Readers and writers in other tools and languages, listed in the README once they pass
   the conformance suite.

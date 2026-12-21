@@ -170,6 +170,14 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- glTF models in the 3D panel: `"models": { "hero": "models/hero.glb" }` (or a `.gltf` with its files beside it) puts a
+  real game model in the page with its pictures, vertex colors, bones and morph targets, and plays its animations on
+  the shared clock, so every option walks in step and frame stepping, slow motion and the loop work on it. Animation
+  and Animation speed are values like any other, and the line under the model says how long the clip is against Today.
+  SyncSketch, Frame.io (June 2026) and Maxon Review (November 2026) take the same files. The files are packed at build
+  (`node tools/gltf.mjs hero.glb` says what is in one): only what the panel draws is kept, and compressed files are
+  refused with how to export them. The readability checks (C) get three for models: clay, wireframe, and a checker
+  that shows where a picture is stretched. New example: `examples/hero-walk`.
 - Live review together: two or more reviewers on the same page see each other's marks, notes and pointer as they
   go, and can follow one presenter's option, view and playhead. The browsers connect directly (WebRTC): no
   BetterArtifacts server and no account; you swap an invite code and an answer code in any chat. Across two

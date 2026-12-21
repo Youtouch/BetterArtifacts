@@ -1,0 +1,29 @@
+{
+  "format": "betterartifacts.review/1.0",
+  "review": "hero-walk",
+  "title": "Hero walk cycle",
+  "question": "How should the hero's walk play at full speed? Turn the model, step the frames, and mark the pose that feels wrong.",
+  "search": "A 3D character animation review: the hero of a real open-source platformer (Kenney's Starter Kit 3D Platformer, CC0 art), read from its own glTF file with its picture and walk animation, playing in sync at four speeds and tints, with triangle counts, a clay view, a wireframe and a checker for stretched pictures.",
+  "view": "grid",
+  "loop": "auto",
+  "columns": 1,
+  "stage": { "width": 1280, "height": 900 },
+  "tokens": {
+    "hero": "model @Hero ~res://objects/player.tscn#hero"
+  },
+  "data": {
+    "models": {
+      "hero": "models/character.glb"
+    }
+  },
+  "where": { "hero": "res://models/character.glb" },
+  "panels": [
+    { "model": "hero", "part": "hero", "rows": 3 }
+  ],
+  "options": [
+    { "id": "today", "label": "Today", "summary": "The walk as it was made: quick, short steps.", "tokens": { "hero-mesh": "hero", "hero-clip": "walk", "hero-tilt": 10, "hero-bg": "#2b3140", "hero-shine": 0.1, "hero-ambient": 0.5 } },
+    { "id": "a", "label": "Unhurried", "summary": "Two thirds of the speed: each step reads, but the feet will slide unless the run speed drops too.", "tokens": { "hero-clip-speed": 0.65 } },
+    { "id": "b", "label": "Scurry", "summary": "Half as fast again: comic and urgent, close to a run.", "tokens": { "hero-clip-speed": 1.5 } },
+    { "id": "c", "label": "Warm", "summary": "A little slower, with a warm tint over the model's picture so the hero stands out from the grass.", "tokens": { "hero-clip-speed": 0.85, "hero-color": "#ffd9b8" } }
+  ]
+}

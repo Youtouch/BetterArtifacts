@@ -54,7 +54,7 @@ const browser = isWebkit
     browser: browserName === 'firefox' ? 'firefox' : 'chrome',
     executablePath: exe,
     headless: true,
-    args: browserName === 'firefox' ? [] : ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--allow-file-access-from-files'],
+    args: browserName === 'firefox' ? [] : ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--allow-file-access-from-files', '--enable-unsafe-swiftshader' /* WebGL with no graphics card */],
   });
 const version = (isWebkit ? 'WebKit/' : '') + await browser.version();
 console.log(`${browserName}: ${version}`);

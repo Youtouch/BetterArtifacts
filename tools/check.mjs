@@ -9,6 +9,9 @@ import { dirname, join } from 'node:path';
 const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
 const region = kitSrc.slice(kitSrc.indexOf('/*<normalize>*/'), kitSrc.indexOf('/*</normalize>*/'));
 const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml };')();
+const isGlb = (s) => typeof s === 'string' && s.startsWith('data:model/gltf-binary;base64,');
+// the names of the animations in a packed glTF model
+const glbClips = (s) => { try { const b = Buffer.from(s.slice(s.indexOf(',') + 1), 'base64'); return (JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')).animations || []).map((a, i) => a.name || `clip ${i + 1}`); } catch { return []; } };
 const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table', 'sequence', 'map', 'controls'];
 
 export function check(html) {
@@ -217,8 +220,15 @@ export function check(html) {
     if (name === 'model' && use && uses[use] === 'model') {
       const models = cfg.data?.models || {};
       if (!Object.keys(models).length) errors.push('data-block="model" needs config "data.models": { "name": "OBJ text" } (review.mjs reads the .obj files named there)');
-      for (const [k, s] of Object.entries(models)) if (typeof s !== 'string' || !/^v\s/m.test(s) || !/^f\s/m.test(s)) errors.push(`data.models.${k}: not OBJ text with v and f lines${typeof s === 'string' && /\.obj$/i.test(s) ? ' (build with review.mjs, which reads the file)' : ''}`);
+      for (const [k, s] of Object.entries(models)) if (!isGlb(s) && (typeof s !== 'string' || !/^v\s/m.test(s) || !/^f\s/m.test(s))) errors.push(`data.models.${k}: not OBJ text with v and f lines${typeof s === 'string' && /\.(obj|glb|gltf)$/i.test(s) ? ' (build with review.mjs, which reads the file)' : ''}`);
       for (const o of opts) { const m = (o.tokens || {})[`${use}-mesh`]; if (m != null && !(m in models)) errors.push(`option "${o.id}": ${use}-mesh "${m}" is not in data.models${near(String(m), Object.keys(models))}`); }
+      const clips = Object.fromEntries(Object.entries(models).filter(([, s]) => isGlb(s)).map(([k, s]) => [k, glbClips(s)])), all = [...new Set(Object.values(clips).flat())];
+      for (const o of opts) {
+        const c = (o.tokens || {})[`${use}-clip`], m = (o.tokens || {})[`${use}-mesh`] ?? Object.keys(models)[0];
+        if (c == null || c === 'none') continue;
+        if (!all.includes(c)) errors.push(`option "${o.id}": ${use}-clip "${c}" is not an animation of any model (they have ${all.join(', ') || 'none'})${near(String(c), all)}`);
+        else if (clips[m] && !clips[m].includes(c)) warns.push(`option "${o.id}": the model "${m}" has no "${c}" animation (it has ${clips[m].join(', ') || 'none'}), so it stands still`);
+      }
     }
     if (name === 'table') { const t = (tag.match(/data-table=["']([^"']+)["']/) || [])[1]; if (!t || !cfg.data?.[t]) errors.push(`data-block="table" needs data-table naming an entry in config "data"${t ? ` (no "${t}")` : ''}`); }
     else if (name === 'controls') {

@@ -6,7 +6,7 @@ a **review page**: one HTML file that shows **Today** next to **a few proposals*
 compare, tweak any value, move things, draw on them, rate and pick. Send turns all of it into a short, exact text the
 agent can act on, and its next round shows what it changed and answers each of your notes.
 
-**[Try the examples](https://youtouch.github.io/BetterArtifacts/)**: 18 review pages, nothing to install. Or
+**[Try the examples](https://youtouch.github.io/BetterArtifacts/)**: 30 review pages, nothing to install. Or
 [download them as a zip](https://github.com/Youtouch/BetterArtifacts/archive/refs/heads/gh-pages.zip), unzip and open
 `index.html`.
 
@@ -86,6 +86,7 @@ plugin as zips.
 | `examples/boss-bar-rounds` | **JSON only, round 3.** A boss health bar after two rounds: last round's notes as a checklist the agent closed (done, a question, won't do), shown where they were made, and the decision log of rounds 1 and 2 | [Open](https://youtouch.github.io/BetterArtifacts/examples/boss-bar-rounds/) |
 | `examples/team-review` | **JSON only, a team.** The boss health bar reviewed by three colleagues: their picks, stars, notes and marks are on the page beside yours, `boss-bar-team-r1.merged.json` is what `review.mjs merge` made of their three files, and `boss-bar-team-r1.issues.md` and `.csv` what `review.mjs issues` made of that | [Open](https://youtouch.github.io/BetterArtifacts/examples/team-review/) |
 | `examples/chest-model` | **JSON only, 3D.** A treasure chest four ways (flat lid, arched, iron-bound, low poly), built into the page from `.obj` files, turning in sync, with triangle counts against Today and the wood, iron and gold colors to tweak. Drag one to turn them all | [Open](https://youtouch.github.io/BetterArtifacts/examples/chest-model/) |
+| `examples/hero-walk` | **JSON only, 3D.** The hero of a real open-source platformer, straight from its glTF file with its picture and walk animation ([credits](examples/CREDITS.md)), at four speeds in sync: step the frames, turn it, and press C for clay, wireframe and a checker that shows stretched pictures | [Open](https://youtouch.github.io/BetterArtifacts/examples/hero-walk/) |
 | `examples/web-checkout` | **Not a game, JSON only.** A web shop's checkout form at desktop and phone width: guest checkout, express pay, address lookup, one or two steps, with the fields and seconds it asks of a buyer worked out live. The pick comes back as edits to `theme.json` and `checkout.config.ts` | [Open](https://youtouch.github.io/BetterArtifacts/examples/web-checkout/) |
 
 "JSON only" means the example's whole source is one `review.json` (plus pictures or models), built into a page by
@@ -144,7 +145,7 @@ plugin as zips.
   note's thread together.
 - **Into the tracker:** `node tools/review.mjs issues <feedback file> --format md|csv|github` turns every note and
   mark that asks for something into an issue with its place in the game, for the agent to file once you say yes.
-- **Look at a 3D model:** a `model` panel puts a model in the page (from an `.obj` file, read in at build) on a
+- **Look at a 3D model:** a `model` panel puts a model in the page (an `.obj`, or a `.glb` or `.gltf` with its pictures and animations, read in at build) on a
   turntable in step with every option, with its triangle count against Today. Drag to turn all of them at once.
 - **Click through and listen:** flows of screens (title, settings, pause) with their entrance timing and UI sounds, balance tables that recompute as you drag, live particle previews, and captures from the engine.
 - **Play:** one timeline for every option: play, pause, scrub, frame step, slow motion down to 1/10, loop,

@@ -2014,9 +2014,9 @@ const BLOCKS = {
     el.innerHTML = `<div class="rk-sound"><div class="rk-sound-head"><b>${esc(name)}</b><button type="button" class="rk-sound-match" data-control="match" title="Play every option as loud as the quietest one, since a louder sound tends to seem better">Match loudness</button></div><canvas data-control="wave" aria-label="Waveform: press to go there, drag to loop a stretch"></canvas><div class="rk-sound-info"></div></div>`;
     const box = el.firstChild, cv = $('canvas', el), out = $('.rk-sound-info', el), mb = $('.rk-sound-match', el);
     const mine = () => soundOf(String(tok('sound') ?? '')), speed = () => clamp(+tok('rate') || 1, 0.1, 8), secs = () => { const s = mine(); return s.buf ? s.len / speed() : 0; };
-    const matchBy = () => { if (!soundMatch) return 0; const all = S.opts.map((o) => soundLoud(o.tokens, use)).filter((x) => x != null && x > -70), me = soundLoud(t, use); return all.length && me != null ? Math.min(0, Math.min(...all) - me) : 0; };
+    const matchBy = (tk = t) => { if (!soundMatch) return 0; const all = S.opts.map((o) => soundLoud(o.tokens, use)).filter((x) => x != null && x > -70), me = soundLoud(tk, use); return all.length && me != null ? Math.min(0, Math.min(...all) - me) : 0; };
     // quiet sounds are drawn taller, every option by the same amount, so a louder one still looks louder
-    const tall = () => clamp(10 ** (-Math.max(...S.opts.map((o) => { const q = soundOf(String(o.tokens[`${use}-sound`] ?? '')); return q.buf ? q.peak + (+o.tokens[`${use}-gain`] || 0) : -60; })) / 20), 1, 8);
+    const tall = () => clamp(10 ** (-Math.max(...S.opts.map((o) => { const q = soundOf(String(o.tokens[`${use}-sound`] ?? '')); return q.buf ? q.peak + (+o.tokens[`${use}-gain`] || 0) + matchBy(o.tokens) : -60; })) / 20), 1, 12);
     const stop = () => { if (!src) return; try { const ac = RK.audio(); amp.gain.setTargetAtTime(0, ac.currentTime, 0.004); src.stop(ac.currentTime + 0.03); } catch {} src = null; };
     const build = () => {
       const s = mine();

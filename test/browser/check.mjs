@@ -78,7 +78,7 @@ async function open(url, size) {
     if (!NOISE.some((r) => r.test(t))) errors.push('console: ' + t);
   });
   // pages hold their own pictures, so index.html sent on by itself still shows them; the gallery page uses files beside it
-  if (/examples/.test(url)) page.on('request', (r) => { if (r.resourceType() === 'image' && r.url().startsWith('file:')) errors.push('a picture is read from beside the page: ' + r.url().split('/').slice(-2).join('/')); });
+  if (/examples/.test(url)) page.on('request', (r) => { if (/^file:.*\.(png|jpe?g|gif|webp|svg)$/i.test(r.url())) errors.push('a picture is read from beside the page: ' + r.url().split('/').slice(-2).join('/')); });
   if (!isWebkit) try {
     await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: 1, isMobile: !!size.mobile, hasTouch: !!size.mobile });
   } catch { await page.setViewport({ width: size.width, height: size.height }); } // Firefox: no touch emulation

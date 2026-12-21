@@ -86,10 +86,14 @@
    "id": "m1",
    "replies": [
     {
-     "text": "Yes, my circle on b says the same",
+     "text": "Same as my circle on b: resolving this one so the agent works from mine",
      "at": "2026-12-13T16:02:00Z"
     }
-   ]
+   ],
+   "resolved": {
+    "done": true,
+    "at": "2026-12-13T16:02:30Z"
+   }
   }
  ]
 }

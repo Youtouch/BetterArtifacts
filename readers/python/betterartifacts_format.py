@@ -302,12 +302,18 @@ def summary(raw):
         out["tags"] = tags
         team = {}
         for e in doc.get("team") or []:
-            if isinstance(e, dict) and isinstance(e.get("on"), str) and isinstance(e.get("replies"), list) and e["replies"]:
+            if not isinstance(e, dict) or not isinstance(e.get("on"), str):
+                continue
+            if isinstance(e.get("replies"), list) and e["replies"]:
                 team.setdefault(e["on"], {})["replies"] = team.get(e["on"], {}).get("replies", 0) + len(e["replies"])
+            if isinstance(e.get("resolved"), dict) and isinstance(e["resolved"].get("done"), bool):
+                team.setdefault(e["on"], {})["resolved"] = e["resolved"]["done"]
         for oid, f in doc["options"].items():
             for m in f.get("marks") or []:
                 if isinstance(m.get("thread"), list) and m["thread"]:
                     team.setdefault("%s#%s" % (oid, m["n"]), {})["replies"] = len(m["thread"])
+                if m.get("resolved"):
+                    team.setdefault("%s#%s" % (oid, m["n"]), {})["resolved"] = True
         out["team"] = team
         out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")

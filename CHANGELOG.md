@@ -14,6 +14,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   oldest first, with no server keeping it. The digest says `ON Sam:b#1 "name still too small": replied "…"`;
   `review.mjs merge` puts each reply on the mark it answers (`thread`, `↳ Lee: "…"` in the digest), and issues carry
   them. team-review has a thread. Review Format 1.3 (`team`).
+- Resolve a note: Resolve under any note settles it for the team (Frame.io's Mark as complete, SyncSketch,
+  Figma, Ziflow, Linear, ftrack, Filestage's to-do list); Reopen takes it back, and the newest from anyone counts.
+  Resolved notes fade on the picture, Hide resolved takes them out of the list and the picture, the digest marks
+  them `[resolved by Ana: settled, nothing to do]`, merge marks the mark `resolved`, and issues leave them out
+  unless `--all`. In team-review Ana resolves Sam's note as a duplicate of hers.
 
 ### Changed
 - Guides: a button on the left draws aspect masks (16:9, 2.39:1, 1.85:1, 21:9, 4:3, 1:1, 4:5, 9:16), TV and

@@ -3232,7 +3232,7 @@ function drawMarks(st, temp) {
   }
   if (S.showMarks) {
     let row = 0;
-    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) out += m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(m, k, markNo(m));
+    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(m, k, markNo(m)); out += noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv; }
   }
   out += lastSvg(optId, k);
   out += othersSvg(optId, k);
@@ -4405,6 +4405,7 @@ function onPanelChange(e) {
   const t = e.target;
   tokEditing = null;
   if (t.dataset.mfilter) { (S.mf ||= {})[t.dataset.mfilter] = t.value; renderPanel(); redrawAll(); return; }
+  if (t.dataset.mfres != null) { (S.mf ||= {}).res = t.checked; renderPanel(); redrawAll(); return; }
   if (t.dataset.sendsetup != null) { S.sendSetup = t.checked; changed(); renderPanel(); return; }
   if (t.dataset.approval) { S.approval = APPROVAL[t.dataset.approval] ? t.dataset.approval : null; renderPanel(); changed(); }
   if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
@@ -4475,6 +4476,7 @@ function onClick(e) {
   if (d.act === 'rcmp-stop') return roundsStop();
   if (d.replyopen) { S.replyOpen = d.replyopen; renderPanel(); queueMicrotask(() => $(`[data-replyin="${cssEsc(d.replyopen)}"]`, els.pbody)?.focus()); return; }
   if (d.replydel) return replyDel(d.replydel, +d.i);
+  if (d.resolve) return resolveToggle(d.resolve);
   if (d.tagopen) { S.tagOpen = S.tagOpen === d.tagopen ? null : d.tagopen; renderPanel(); return; }
   if (d.pri && d.mark) return setPriority(d.mark, d.pri);
   if (d.tag && d.mark) return setTag(d.mark, d.tag);
@@ -5068,12 +5070,13 @@ function othersSvg(optId, k) {
   let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && (!m.screen || m.screen === S.screen)).length; // their notes on a stretch go under yours
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === optId);
-    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += `<g class="rk-othermark">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>`; });
+    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>`; });
   }
   return out;
 }
 
-/* ---------- talking about notes: replies (Frame.io, SyncSketch, Figma, Ziflow, Kitsu, ftrack, Linear, Unity Studio, Loom) ----------
+/* ---------- talking about notes: replies (Frame.io, SyncSketch, Figma, Ziflow, Kitsu, ftrack, Linear, Unity Studio, Loom)
+   and resolving them (Frame.io Mark as complete, SyncSketch, Figma, Ziflow, Linear, ftrack, Filestage's to-do list) ----------
    Anyone can answer a note on the page, their own or a colleague's. What they say goes in their own feedback, as
    `team`, so it reaches colleagues the way the rest of it does: in the file they open, or live. There is no shared
    store: a thread is put together from everyone's files on each page. A note is named by who made it and its
@@ -5092,6 +5095,7 @@ function teamFrom(list) { // what a colleague's file says about notes, cleaned
     if (typeof e.id === 'string') x.id = str(e.id, 60);
     const rs = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim()).slice(0, 50).map((y) => ({ text: str(y.text, 1000), at: str(y.at, 40) }));
     if (rs.length) x.replies = rs;
+    if (e.resolved && typeof e.resolved === 'object' && typeof e.resolved.done === 'boolean') x.resolved = { done: e.resolved.done, at: str(e.resolved.at, 40) };
     if (Object.keys(x).length > 1 + ('id' in x)) out.push(x);
   }
   return out;
@@ -5108,15 +5112,30 @@ function aboutNote(e, writer, who, m) {
   if (e.id && (who ? m.docId : m.id)) return e.id === (who ? m.docId : m.id);
   return ref === (who ? m.ref : myRef(m));
 }
-// A note's thread from everyone's files: [{ by ('' for you), text, at }], oldest first
+// A note's thread from everyone's files: replies [{ by ('' for you), text, at }], oldest first; resolved { by, at } when
+// the newest resolve or reopen, from anyone, resolved it.
 function thread(who, m) {
-  const t = { replies: [] };
-  const add = (e, by) => { for (const x of e.replies || []) t.replies.push({ by, text: x.text, at: x.at || '' }); };
+  const t = { replies: [], resolved: null };
+  let last = null;
+  const add = (e, by) => {
+    for (const x of e.replies || []) t.replies.push({ by, text: x.text, at: x.at || '' });
+    if (e.resolved && (!last || String(e.resolved.at || '') >= String(last.at || ''))) last = { by, done: e.resolved.done, at: e.resolved.at || '' };
+  };
   const mine = S.team[noteKey(who, m)];
   if (mine) add(mine, '');
   for (const r of others) for (const e of r.team || []) if (!isMe(r.name) && aboutNote(e, r.name, who, m)) add(e, r.name);
   t.replies.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  if (last?.done) t.resolved = { by: last.by, at: last.at };
   return t;
+}
+const noteResolved = (who, m) => !!thread(who, m).resolved;
+function resolveToggle(k) {
+  const t = keyNote(k);
+  if (!t) return toast('That note is no longer on the page.');
+  const done = !noteResolved(t.who, t.m), e = teamEntry(k);
+  e.resolved = { done, at: new Date().toISOString() };
+  changed(); renderPanel(); redrawAll();
+  toast(done ? `Resolved${S.mf?.res ? ' and hidden: Show resolved brings it back' : ''}` : 'Open again', 1600);
 }
 function findNote(who, ref) {
   if (!who || isMe(who)) return S.marks.find((m) => myRef(m) === ref || m.id === ref) || null;
@@ -5162,6 +5181,7 @@ function teamDoc() {
     if (who) { if (!e.on) continue; x.on = e.on; if (e.id) x.id = e.id; }
     else { const m = S.marks.find((y) => y.id === k.slice(i + 1)); if (!m) continue; x.on = myRef(m); x.id = m.id; }
     if (e.replies?.length) x.replies = e.replies.map((y) => ({ text: y.text, at: y.at }));
+    if (e.resolved) x.resolved = { done: e.resolved.done, at: e.resolved.at };
     if (Object.keys(x).length > 1 + ('id' in x)) out.push(x);
   }
   return out;
@@ -5179,9 +5199,10 @@ function threadHtml(who, m) {
     const i = x.by ? -1 : mine.findIndex((y) => y.text === x.text && (y.at || '') === x.at);
     return `<p class="rk-treply"><i title="${esc(x.by || 'You')}">${esc(initial(x.by || reviewerName() || 'You'))}</i><span><b>${esc(x.by || 'You')}</b> ${esc(x.text)}</span>${i >= 0 ? `<button class="rk-x" data-replydel="${esc(k)}" data-i="${i}" aria-label="Delete your reply" title="Delete your reply">×</button>` : ''}</p>`;
   }).join('');
+  if (t.resolved) h += `<p class="rk-tres">✓ Resolved by ${esc(t.resolved.by || 'you')}</p>`;
   if (open) h += `<input class="rk-tin" data-replyin="${esc(k)}" maxlength="1000" placeholder="${esc(who ? `Reply to ${who}` : 'Add to your note')}, Enter to send" aria-label="${esc(who ? `Reply to ${who}'s note` : 'Reply under your note')}">`;
-  else h += `<p class="rk-tacts"><button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button></p>`;
-  return `<div class="rk-thread">${h}</div>`;
+  else h += `<p class="rk-tacts"><button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button><button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button></p>`;
+  return `<div class="rk-thread${t.resolved ? ' rk-isres' : ''}">${h}</div>`;
 }
 
 /* ---------- record your play ---------- */
@@ -5915,20 +5936,22 @@ function setPriority(id, k) {
   changed(); renderPanel(); redrawAll();
 }
 // Filters: who wrote it (you or a colleague), a label, a priority. They change what shows, never what is sent.
-const filtering = () => !!(S.mf && (S.mf.by || S.mf.tag || S.mf.pri));
+const filtering = () => !!(S.mf && (S.mf.by || S.mf.tag || S.mf.pri || S.mf.res));
 function markShown(m, who = '') {
   const f = S.mf; if (!f) return true;
   if (f.by && f.by !== (who || '__you__')) return false;
   if (f.tag && !(m.tags || []).some((t) => t.toLowerCase() === f.tag.toLowerCase())) return false;
   if (f.pri && m.priority !== f.pri) return false;
+  if (f.res && noteResolved(isMe(who) || who === '__you__' ? '' : who, m)) return false;
   return true;
 }
 function markFilters(o) {
   const labs = pageLabels(), names = others.map((r) => r.name);
-  const any = labs.length || names.length || S.marks.some((m) => m.priority) || others.some((r) => r.marks.some((m) => m.priority));
+  const anyRes = S.marks.some((m) => noteResolved('', m)) || others.some((r) => r.marks.some((m) => noteResolved(r.name, m)));
+  const any = labs.length || names.length || anyRes || S.marks.some((m) => m.priority) || others.some((r) => r.marks.some((m) => m.priority));
   if (!any) return '';
   const f = S.mf || {}, sel = (k, opts, word) => `<select data-mfilter="${k}" aria-label="${word}" title="${word}">${opts.map(([v, t]) => `<option value="${esc(v)}"${(f[k] || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  return `<div class="rk-mfilter">${ico('filter')}${names.length ? sel('by', [['', 'Everyone'], ['__you__', 'You'], ...names.map((n) => [n, n])], 'Show the notes of') : ''}${labs.length ? sel('tag', [['', 'Any label'], ...labs.map((t) => [t, t])], 'Show notes with the label') : ''}${sel('pri', [['', 'Any priority'], ...Object.entries(PRIORITY).map(([k, [w]]) => [k, w])], 'Show notes with the priority')}${filtering() ? `<button class="rk-link" data-act="mfilter-clear">Show all</button>` : ''}</div>`;
+  return `<div class="rk-mfilter">${ico('filter')}${names.length ? sel('by', [['', 'Everyone'], ['__you__', 'You'], ...names.map((n) => [n, n])], 'Show the notes of') : ''}${labs.length ? sel('tag', [['', 'Any label'], ...labs.map((t) => [t, t])], 'Show notes with the label') : ''}${sel('pri', [['', 'Any priority'], ...Object.entries(PRIORITY).map(([k, [w]]) => [k, w])], 'Show notes with the priority')}${anyRes || f.res ? `<label class="rk-mres" title="Hide notes someone resolved, in the list and on the picture"><input type="checkbox" data-mfres ${f.res ? 'checked' : ''}><span>Hide resolved</span></label>` : ''}${filtering() ? `<button class="rk-link" data-act="mfilter-clear">Show all</button>` : ''}</div>`;
 }
 function overallRecordings() {
   let h = '';
@@ -6363,12 +6386,15 @@ function digest(doc) {
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
       if (m.priority || m.tags?.length) L[L.length - 1] += `${m.tags?.length ? ` [${m.tags.join(', ')}]` : ''}${m.priority ? ` (priority ${m.priority})` : ''}`;
+      const own = m.id && S.marks.find((x) => x.id === m.id), res = own && thread('', own).resolved;
+      if (res) L[L.length - 1] += ` [resolved by ${res.by || 'me'}: settled, nothing to do]`;
       if (m.voice) L.push(`     voice: ${voiceLine(m.voice)}`);
       for (const x of m.images || []) L.push(`     image: ${imageLine(x)}`);
     }
   }
   for (const x of doc.team || []) { // what they said on notes, theirs or a colleague's
     const lab = teamLabel(x.on), said = (x.replies || []).map((y) => `replied "${oneLine(y.text)}"`);
+    if (x.resolved) said.push(x.resolved.done ? 'resolved it' : 'opened it again');
     if (said.length) L.push(`ON ${x.on}${lab ? ` "${lab}"` : ''}: ${said.join('; ')}`);
   }
   const where = {};
@@ -6552,9 +6578,9 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
 .rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
-.rk-othermark{opacity:.6}
+.rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
 .rk-lastlist li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start}
 .rk-lastlist p{margin:0 0 4px}

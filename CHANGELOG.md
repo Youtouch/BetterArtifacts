@@ -111,6 +111,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- Live review together: two or more reviewers on the same page see each other's marks, notes and pointer as they
+  go, and can follow one presenter's option, view and playhead. The browsers connect directly (WebRTC): no
+  BetterArtifacts server and no account; you swap an invite code and an answer code in any chat. Across two
+  networks each browser asks Google's public STUN server for its public address (it sees IP addresses, never the
+  review); untick the box to stay on your own network, or name your own STUN or TURN servers with
+  `"live": { "ice": [...] }`. Hidden in blind reviews and where the browser has no WebRTC.
 - Review sessions: `node tools/session.mjs <pages...> --out today.html` (or `betterartifacts session`) puts several
   review pages in one file, the kit and their pictures inside it once, so it opens like any page with no server. A
   list on the left shows each page and whether you said something on it, Next page (Alt + →) goes on, each page

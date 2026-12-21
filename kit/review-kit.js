@@ -1651,6 +1651,7 @@ const ICONS = {
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
   send: 'M3 11 21 3l-8 18-2-8z',
   copy: 'M8 8h12v12H8zM4 16V4h12',
+  live: 'M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8',
   single: 'M3 5h18v14H3z',
   wipe: 'M3 5h18v14H3zM12 3v18M9.5 12H7m10 0h-2.5',
   overlay: 'M3 8h12v12H3zM9 4h12v12H9z',
@@ -1814,6 +1815,7 @@ function boot() {
   connect();
   setupWatch();
   sessionAnswer();
+  liveBind();
   if (linked) toast(linked, 6000);
   RK.state = S;
   RK.link = () => linkUrl();
@@ -1826,6 +1828,7 @@ function boot() {
   RK.summary = () => summaryHTML(); // what Print summary prints
   window.addEventListener('beforeprint', () => { try { fillPrint(); } catch {} });
   RK.recording = () => (rec ? JSON.parse(JSON.stringify(rec)) : null);
+  RK.live = () => ({ on: liveOn(), host: LV.host, with: liveWho(), presenter: LV.presenter, following: LV.follow });
   RK.others = () => others.map((r) => ({ name: r.name, pick: r.pick, marks: r.marks.length }));
   RK.votes = () => votes();
   RK.modelSpin = () => ({ at: modelSpinTime(), held: modelHeld() }); // where the models' own turning is, in seconds
@@ -2037,6 +2040,7 @@ function changed() {
   clearTimeout(dbTimer);
   dbTimer = setTimeout(() => saveDb('draft'), 4000);
   renderSendState();
+  liveSoon();
 }
 function pushUndo() {
   undoStack.push(JSON.stringify(editable()));
@@ -2074,6 +2078,7 @@ function buildShell() {
       <button data-view="grid" title="All options (G)" aria-label="All options">${ico('grid')}</button>
     </div>
     <label class="rk-cmp" title="Compare with"><span>vs</span><select aria-label="Compare with"></select></label>
+    <button class="rk-icon rk-liveb" data-act="live" aria-label="Live review" aria-pressed="false" hidden>${ico('live')}<b class="rk-lcount"></b></button>
     <button class="rk-icon rk-helpb" data-act="help" title="Tools, gestures and shortcuts (?)" aria-label="Help">?</button>
     <button class="rk-btn rk-primary rk-send" data-act="send" title="Send your pick, stars, notes and marks to the agent">${ico('send')}<span class="rk-long">Send to agent</span><span class="rk-short">Send</span></button>
   </claude-header>
@@ -2132,6 +2137,7 @@ function buildShell() {
   <div class="rk-help rk-vals" role="dialog" aria-label="Every value side by side" hidden></div>
   <div class="rk-coach" hidden></div>
   <div class="rk-menu" role="menu" hidden></div>
+  <div class="rk-livebox" role="dialog" aria-label="Review together live" hidden></div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <filter id="rk-protan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.152286 1.052583 -0.204868 0 0 0.114503 0.786281 0.099216 0 0 -0.003882 -0.048116 1.051998 0 0 0 0 0 1 0"/></filter>
     <filter id="rk-deutan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0 0.280085 0.672501 0.047413 0 0 -0.011820 0.042940 0.968881 0 0 0 0 0 1 0"/></filter>
@@ -2145,7 +2151,7 @@ function buildShell() {
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
     scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals)', root), vals: $('.rk-vals', root),
     coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
-    jsonfile: $('.rk-jsonfile', root),
+    jsonfile: $('.rk-jsonfile', root), live: $('.rk-livebox', root),
   });
   els.jsonfile.addEventListener('change', () => { openFiles([...els.jsonfile.files]); els.jsonfile.value = ''; });
   S.fold = tryLS(() => localStorage.getItem('rk:fold')) === '1';
@@ -4522,6 +4528,7 @@ function onClick(e) {
   if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
   if (act === 'onion') return setOnion(!S.onion);
   if (act === 'check') { if (els.menu.hidden) openChecks(b); else els.menu.hidden = true; return; }
+  if (act === 'live') return liveToggle();
   if (act === 'guides') { if (els.menu.hidden || els.menu.dataset.kind !== 'guides') openGuides(b); else els.menu.hidden = true; return; }
   if (act === 'backdrop') {
     if (S.backdrop) { URL.revokeObjectURL(S.backdrop.url); S.backdrop = null; renderTools(); renderStages(); return; }
@@ -5038,7 +5045,7 @@ function othersSection(o) {
   h += `<label class="rk-row rk-showlast" title="Show the other reviewers' marks on the picture"><span>Show their marks</span><input type="checkbox" data-showothers ${S.showOthers ? 'checked' : ''}></label><ul class="rk-olist">`;
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
-    h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b><span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
+    h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
     if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : ''}${m.label ? ` ${esc(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
@@ -5314,6 +5321,347 @@ function sessionAnswer() {
     try { doc = JSON.parse(JSON.stringify(feedback('draft'))); delete doc.state; } catch {}
     window.parent.postMessage({ type: 'ba-session:feedback-is', id: e.data.id, doc }, '*');
   });
+}
+
+/* ---------- live review together ----------
+   Frame.io, SyncSketch and Ziflow let a team look at the same thing at the same time. Here the reviewers' browsers
+   talk to each other directly (WebRTC data channels): no BetterArtifacts server and no account. To connect, they
+   swap two codes by hand, in any chat or email: an invite from the one who starts, an answer back. The page works
+   the same without it; live only adds seeing each other's marks, notes and pointer as they happen, and following
+   one presenter's option, view and playhead. Each reviewer still sends their own feedback.
+   Finding each other: on one network the codes are enough. Across two networks each browser asks a public STUN
+   server for its public address (Google's, unless the page names its own in "live": { "ice": [...] }); that server
+   sees the two IP addresses, never the review. Strict company networks may also need a TURN relay, which only the
+   page's own "ice" list can add. Each browser sees the other's IP address, as in any peer-to-peer call. */
+const LIVE_STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
+const LIVE_COLORS = ['#ff7a45', '#36cfc9', '#b37feb', '#ffc53d', '#73d13d', '#ff85c0'];
+const LV = { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, follow: true, step: 'idle', code: '', err: '', busy: '', ptrs: {}, ptrAt: 0, ptrOn: false, last: '', sentAt: 0, fbTimer: 0, tick: 0, panelLater: false };
+const liveOk = () => cfg.live !== false && !cfg.blind && typeof RTCPeerConnection === 'function';
+const liveOwnIce = () => Array.isArray(cfg.live?.ice) && cfg.live.ice.length ? cfg.live.ice : null;
+const liveStun = () => tryLS(() => localStorage.getItem('rk:live:stun')) !== '0';
+const liveIce = () => liveOwnIce() || (liveStun() ? LIVE_STUN : []);
+const liveOn = () => LV.peers.some((p) => p.name);
+const liveColor = (n) => LIVE_COLORS[[...String(n)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % LIVE_COLORS.length];
+const liveMe = () => reviewerName() || 'Guest';
+function liveWho() { // everyone in the live review but you
+  const n = LV.host ? LV.peers.map((p) => p.name) : [LV.hostName, ...LV.names];
+  return [...new Set(n.filter((x) => x && x !== liveMe()))];
+}
+
+// The codes: the connection details (SDP) of one browser, squeezed and written in letters that survive any chat.
+async function liveEncode(o) {
+  const raw = new TextEncoder().encode(JSON.stringify(o));
+  let k = 'p', bytes = raw;
+  if (typeof CompressionStream === 'function' && typeof Response === 'function') {
+    try { bytes = new Uint8Array(await new Response(new Response(raw).body.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); k = 'z'; } catch { bytes = raw; k = 'p'; }
+  }
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return 'BALIVE1' + k + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function liveDecode(code) {
+  const m = String(code || '').replace(/\s+/g, '').match(/^BALIVE1([zp])([\w-]+)$/);
+  if (!m) throw new Error('That isn’t a live review code. A code starts with BALIVE1.');
+  let bytes = Uint8Array.from(atob(m[2].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  if (m[1] === 'z') {
+    if (typeof DecompressionStream !== 'function' || typeof Response !== 'function') throw new Error('This browser can’t read that code. Try a current Chrome, Edge, Firefox or Safari.');
+    bytes = new Uint8Array(await new Response(new Response(bytes).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  }
+  const o = JSON.parse(new TextDecoder().decode(bytes));
+  if (!o || typeof o !== 'object' || typeof o.sdp !== 'string') throw new Error('That code is damaged. Ask for it again.');
+  return o;
+}
+// No trickling: a code holds every way to reach this browser, so wait for the browser to list them (a few seconds at most).
+const liveGathered = (pc) => new Promise((ok) => {
+  if (pc.iceGatheringState === 'complete') return ok();
+  const t = setTimeout(ok, 5000);
+  pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); ok(); } });
+});
+const livePc = () => new RTCPeerConnection({ iceServers: liveIce() });
+
+async function liveInvite() {
+  const pc = livePc(), ch = pc.createDataChannel('betterartifacts-live', { ordered: true }), id = Math.random().toString(36).slice(2, 8);
+  LV.pending[id] = pc;
+  LV.host = true;
+  liveWire(pc, ch);
+  await pc.setLocalDescription(await pc.createOffer());
+  await liveGathered(pc);
+  return liveEncode({ k: 'offer', id, sdp: pc.localDescription.sdp, review: cfg.review, round: +cfg.round, name: liveMe() });
+}
+async function liveAccept(code) {
+  const o = await liveDecode(code);
+  if (o.k !== 'answer') throw new Error(o.k === 'offer' ? 'That’s an invite code. Paste the answer code they sent back.' : 'That isn’t an answer code.');
+  const pc = LV.pending[o.id];
+  if (!pc) throw new Error('That answer is for another invite. Make a new invite and send it again.');
+  await pc.setRemoteDescription({ type: 'answer', sdp: o.sdp });
+  delete LV.pending[o.id];
+  setTimeout(() => { // no route between the two browsers: say what usually fixes it
+    if (pc.connectionState === 'connected' || LV.peers.some((x) => x.pc === pc && x.name)) return;
+    LV.err = `Couldn’t connect.${liveOwnIce() || liveStun() ? '' : ' On two different networks, tick “Connect across networks” and make a new invite.'} Some company networks block direct connections; there, the page needs a TURN relay in "live": { "ice": [...] }.`;
+    LV.busy = ''; liveRender();
+  }, 20000);
+}
+async function liveJoin(code) {
+  const o = await liveDecode(code);
+  if (o.k !== 'offer') throw new Error(o.k === 'answer' ? 'That’s an answer code. Paste the invite they sent you.' : 'That isn’t an invite code.');
+  if (o.review !== cfg.review) throw new Error(`That invite is for another review (${String(o.review).slice(0, 40)}).`);
+  if (+o.round !== +cfg.round) throw new Error(`That invite is for round ${+o.round}; this page is round ${cfg.round}.`);
+  const pc = livePc();
+  pc.addEventListener('datachannel', (e) => liveWire(pc, e.channel));
+  await pc.setRemoteDescription({ type: 'offer', sdp: o.sdp });
+  await pc.setLocalDescription(await pc.createAnswer());
+  await liveGathered(pc);
+  LV.host = false;
+  LV.hostName = String(o.name || '').trim().slice(0, 40);
+  LV.pc = pc;
+  return liveEncode({ k: 'answer', id: o.id, sdp: pc.localDescription.sdp, name: liveMe() });
+}
+
+function liveWire(pc, ch) {
+  const peer = { pc, ch, name: '' };
+  ch.addEventListener('open', () => {
+    LV.peers.push(peer);
+    liveSend(peer, { t: 'hi', name: liveMe(), review: cfg.review, round: +cfg.round, kit: VERSION, presenter: LV.presenter });
+    liveSend(peer, { t: 'fb', doc: liveDoc() });
+  });
+  ch.addEventListener('message', (e) => liveGot(peer, e.data));
+  ch.addEventListener('close', () => liveGone(peer));
+  pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') liveGone(peer); });
+}
+function liveSend(peer, m) { try { if (peer.ch.readyState === 'open') peer.ch.send(JSON.stringify(m)); } catch {} }
+const liveCast = (m, except) => LV.peers.forEach((p) => p !== except && p.name && liveSend(p, m));
+
+function liveGot(peer, data) {
+  if (typeof data !== 'string' || data.length > 2e6) return;
+  let m;
+  try { m = JSON.parse(data); } catch { return; }
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'hi') {
+    if (m.review !== cfg.review || +m.round !== +cfg.round) { toast('That live review is for another page.'); try { peer.ch.close(); } catch {} return; }
+    const was = peer.name;
+    peer.name = String(m.name || '').trim().slice(0, 40) || 'Guest';
+    if (!LV.host) { LV.hostName = peer.name; LV.presenter = typeof m.presenter === 'string' ? m.presenter.slice(0, 40) : null; }
+    if (LV.host) liveCast({ t: 'peers', names: [liveMe(), ...LV.peers.map((p) => p.name)].filter(Boolean) });
+    if (!was) toast(`${peer.name} joined the live review`);
+    LV.step = 'on'; LV.code = ''; LV.err = '';
+    liveRender();
+    return;
+  }
+  if (!peer.name) return;
+  // The host passes each message on to everyone else, saying who it is from; a guest can only speak for itself.
+  const from = LV.host || !m.from ? peer.name : String(m.from).trim().slice(0, 40);
+  if (!from) return;
+  if (LV.host && ['fb', 'view', 'ptr', 'present'].includes(m.t)) liveCast({ ...m, from }, peer);
+  if (m.t === 'fb' && m.doc && typeof m.doc === 'object') liveFb(from, m.doc);
+  else if (m.t === 'view') { if (LV.presenter === from && LV.follow) liveFollow(m); }
+  else if (m.t === 'ptr') livePtr(from, m);
+  else if (m.t === 'present') {
+    if (m.on) LV.presenter = from; else if (LV.presenter === from) LV.presenter = null;
+    toast(m.on ? `${from} is presenting${LV.follow ? ': you follow their option, view and playhead' : ''}` : `${from} stopped presenting`);
+    liveRender();
+  } else if (m.t === 'peers' && !LV.host && Array.isArray(m.names)) { LV.names = m.names.map((n) => String(n).slice(0, 40)).slice(0, 30); liveRender(); }
+  else if (m.t === 'bye' && !LV.host && from !== LV.hostName) liveLeft(from); // the host leaving ends it all, below
+}
+function liveFb(name, doc) {
+  doc = { ...doc, reviewer: name };
+  if (+doc.round !== +cfg.round) return;
+  addReviewer(doc, name);
+  const r = others.find((x) => x.name.toLowerCase() === name.toLowerCase());
+  if (r) r.live = true;
+  redrawAll();
+  livePanel();
+}
+// Their notes land in the panel as they type, but never while you are typing in it.
+function livePanel() {
+  const a = document.activeElement;
+  if (a && els.pbody.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { LV.panelLater = true; return; }
+  LV.panelLater = false;
+  renderPanel();
+}
+function liveLeft(name) {
+  const r = others.find((x) => x.name === name);
+  if (r) r.live = false;
+  LV.ptrs[name]?.remove(); delete LV.ptrs[name];
+  if (LV.presenter === name) LV.presenter = null;
+  LV.names = LV.names.filter((n) => n !== name);
+  toast(`${name} left the live review`);
+  liveRender(); livePanel();
+}
+function liveGone(peer) {
+  const i = LV.peers.indexOf(peer);
+  if (i < 0) return;
+  LV.peers.splice(i, 1);
+  try { peer.pc.close(); } catch {}
+  if (!peer.name) return;
+  if (LV.host) { liveCast({ t: 'bye', from: peer.name }); liveCast({ t: 'peers', names: [liveMe(), ...LV.peers.map((p) => p.name)].filter(Boolean) }); liveLeft(peer.name); }
+  else { // the host was the hub, so everyone else went with it
+    for (const n of [peer.name, ...LV.names]) { const r = others.find((x) => x.name === n); if (r) r.live = false; LV.ptrs[n]?.remove(); delete LV.ptrs[n]; }
+    LV.names = []; LV.presenter = null; LV.step = 'idle';
+    toast(`The live review ended: ${peer.name} left. Your feedback is all still here.`, 5000);
+    liveRender(); livePanel();
+  }
+}
+function liveLeave() {
+  liveCast({ t: 'bye' });
+  for (const p of [...LV.peers]) { try { p.pc.close(); } catch {} }
+  for (const pc of Object.values(LV.pending)) try { pc.close(); } catch {}
+  try { LV.pc?.close(); } catch {}
+  for (const r of others) r.live = false;
+  for (const el of Object.values(LV.ptrs)) el.remove();
+  Object.assign(LV, { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, step: 'idle', code: '', err: '', busy: '', ptrs: {}, pc: null });
+  liveRender(); livePanel();
+}
+
+// Your feedback as it stands, for the others: what Send would say, without recordings and pictures (too big to stream).
+function liveDoc() {
+  let s = JSON.stringify({ ...feedback('draft'), reviewer: liveMe() }, (k, v) => (typeof v === 'string' && v.length > 2000 && v.startsWith('data:') ? undefined : v));
+  if (s.length > 1.5e6) { const d = JSON.parse(s); delete d.state; s = JSON.stringify(d); }
+  return JSON.parse(s);
+}
+function liveSoon() {
+  if (!liveOn()) return;
+  clearTimeout(LV.fbTimer);
+  LV.fbTimer = setTimeout(() => liveCast({ t: 'fb', doc: liveDoc() }), 600);
+}
+// The presenter's option, view and playhead, four times a second when they change (and each second while playing).
+const liveViewNow = () => ({ cur: S.cur, view: S.view, playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null });
+function liveTick() {
+  if (!liveOn() || LV.presenter !== liveMe()) return;
+  const v = liveViewNow(), k = JSON.stringify({ ...v, time: v.playing ? null : v.time }), now = Date.now();
+  if (k !== LV.last || (v.playing && now - LV.sentAt > 1000)) { LV.last = k; LV.sentAt = now; liveCast({ t: 'view', ...v }); }
+}
+function liveFollow(m) {
+  if (typeof m.cur === 'string' && opt(m.cur) && m.cur !== S.cur) selectOpt(m.cur);
+  if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(m.view) && m.view !== S.view) { S.view = m.view; renderTop(); renderStages(); }
+  if (hasClock() && Number.isFinite(m.time)) {
+    if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
+    if (Math.abs(loopTime() - m.time) > (m.playing ? 0.3 : 0.02)) seek(m.time);
+  }
+}
+function livePresent(on) {
+  LV.presenter = on ? liveMe() : null;
+  LV.last = '';
+  liveCast({ t: 'present', on: !!on });
+  liveRender();
+}
+
+// Pointers: where each of you points on the picture, with a name, twenty times a second at most.
+function livePtrSend(e) {
+  if (!liveOn()) return;
+  const now = Date.now();
+  if (e.type === 'pointermove' && now - LV.ptrAt < 50) return;
+  LV.ptrAt = now;
+  const f = e.type === 'pointermove' && e.target.closest?.('.rk-frame'), st = f && $('.rk-stage:not(.rk-under)', f);
+  if (!st) { if (LV.ptrOn) { LV.ptrOn = false; liveCast({ t: 'ptr', x: null }); } return; }
+  const p = toStage(st, e), k = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+  LV.ptrOn = true;
+  liveCast({ t: 'ptr', opt: f.dataset.opt, x: k(p.x / W), y: k(p.y / H) });
+}
+function livePtr(name, m) {
+  let el = LV.ptrs[name];
+  const f = m.x != null && $$('.rk-frame', els.stages).find((x) => x.dataset.opt === m.opt), st = f && $('.rk-stage:not(.rk-under)', f);
+  if (!st || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) { el?.remove(); delete LV.ptrs[name]; return; }
+  if (!el || el.parentElement !== st) {
+    el?.remove();
+    el = LV.ptrs[name] = document.createElement('div');
+    el.className = 'rk-lptr';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `<i></i><span>${esc(name)}</span>`;
+    el.style.setProperty('--c', liveColor(name));
+    st.append(el);
+  }
+  el.style.left = +m.x * W + 'px';
+  el.style.top = +m.y * H + 'px';
+  el.style.transform = `scale(${1 / (+st.dataset.scale || 1)})`;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.remove(); if (LV.ptrs[name] === el) delete LV.ptrs[name]; }, 8000);
+}
+
+function liveBox() {
+  const nameRow = `<label class="rk-row"><span>Your name</span><input data-livename maxlength="40" value="${esc(reviewerName())}" placeholder="So they know who points where"></label>`;
+  const how = liveOwnIce()
+    ? `<p class="rk-hint">To find each other this page uses its own servers: ${esc(liveOwnIce().map((s) => [].concat(s.urls || []).join(' ')).join(', '))}.</p>`
+    : `<label class="rk-row rk-lstun"><input type="checkbox" data-livestun ${liveStun() ? 'checked' : ''}><span>Connect across networks. Each browser asks Google’s public STUN server for its public address; it sees your IP address, never the review. Untick to stay on your own network.</span></label>`;
+  const err = LV.err ? `<p class="rk-lerr" role="alert">${esc(LV.err)}</p>` : '';
+  const busy = LV.busy ? `<p class="rk-hint">${esc(LV.busy)}</p>` : '';
+  const codeBox = (label) => `<label class="rk-lcode"><span>${label}</span><textarea readonly rows="3" data-livecode>${esc(LV.code)}</textarea></label><button class="rk-btn" data-live="copy">${ico('copy')}<span>Copy the code</span></button>`;
+  let h = `<header><b>Review together live</b><button class="rk-x" data-live="close" aria-label="Close" title="Close">×</button></header>`;
+  if (LV.step === 'idle') {
+    h += `<p>See each other’s marks, notes and pointer as you go, and follow one presenter. Your browsers talk directly, with no BetterArtifacts server: you swap two codes in any chat. Each of you still sends your own feedback.</p>${nameRow}${how}${err}${busy}`
+      + `<div class="rk-lacts"><button class="rk-btn rk-primary" data-live="invite" ${LV.busy ? 'disabled' : ''}>Invite someone</button><button class="rk-btn" data-live="join" ${LV.busy ? 'disabled' : ''}>Join with a code</button></div>`;
+  } else if (LV.step === 'invite') {
+    h += `<p>1. Send this invite to the person joining, in any chat.</p>${codeBox('Your invite')}<p>2. They paste it in this same page and send you an answer code. Paste it here.</p>`
+      + `<label class="rk-lcode"><span>Their answer</span><textarea rows="3" data-livein placeholder="BALIVE1…"></textarea></label>${err}${busy}<div class="rk-lacts"><button class="rk-btn rk-primary" data-live="accept" ${LV.busy ? 'disabled' : ''}>Connect</button><button class="rk-btn" data-live="back">${liveOn() ? 'Back' : 'Cancel'}</button></div>`;
+  } else if (LV.step === 'join') {
+    h += `${nameRow}<p>Paste the invite you were sent.</p><label class="rk-lcode"><span>The invite</span><textarea rows="3" data-livein placeholder="BALIVE1…"></textarea></label>${how}${err}${busy}`
+      + `<div class="rk-lacts"><button class="rk-btn rk-primary" data-live="answer" ${LV.busy ? 'disabled' : ''}>Make my answer</button><button class="rk-btn" data-live="back">Cancel</button></div>`;
+  } else if (LV.step === 'answer') {
+    h += `<p>Send this answer back to ${esc(LV.hostName || 'them')}. You’re connected as soon as they paste it.</p>${codeBox('Your answer')}${err}<div class="rk-lacts"><button class="rk-btn" data-live="leave">Cancel</button></div>`;
+  } else {
+    const who = liveWho(), pres = LV.presenter;
+    h += `<p class="rk-lwho">${[liveMe() + ' (you)', ...who].map((n) => `<span style="--c:${n.endsWith(' (you)') ? 'var(--rk-acc)' : liveColor(n)}">${esc(n)}${pres && (n === pres || n === pres + ' (you)') ? ' · presenting' : ''}</span>`).join('')}</p>`
+      + (pres === liveMe() ? `<p class="rk-hint">Everyone following sees your option, view and playhead.</p><div class="rk-lacts"><button class="rk-btn" data-live="unpresent">Stop presenting</button></div>`
+        : `<div class="rk-lacts"><button class="rk-btn" data-live="present">Present: others follow you</button></div>${pres ? `<label class="rk-row"><input type="checkbox" data-livefollow ${LV.follow ? 'checked' : ''}><span>Follow ${esc(pres)}</span></label>` : ''}`)
+      + `${err}${busy}<div class="rk-lacts">${LV.host ? `<button class="rk-btn" data-live="invite" ${LV.busy ? 'disabled' : ''}>Invite someone else</button>` : `<span class="rk-hint">${esc(LV.hostName)} can invite more people.</span>`}<button class="rk-btn" data-live="leave">Leave</button></div>`;
+  }
+  return h;
+}
+function liveRender() {
+  const b = $('[data-act="live"]', els.root);
+  if (b) {
+    const n = liveWho().length;
+    b.hidden = !liveOk();
+    b.setAttribute('aria-pressed', liveOn());
+    b.title = liveOn() ? `Live with ${liveWho().join(', ')}${LV.presenter ? `; ${LV.presenter === liveMe() ? 'you are' : LV.presenter + ' is'} presenting` : ''}` : 'Review together live: see each other’s marks and pointer, follow one presenter';
+    $('.rk-lcount', b).textContent = liveOn() && n ? String(n + 1) : '';
+  }
+  if (els.live && !els.live.hidden) {
+    const keep = $('[data-livein]', els.live)?.value || '';
+    els.live.innerHTML = liveBox();
+    const inp = $('[data-livein]', els.live); if (inp) inp.value = keep;
+  }
+}
+function liveToggle(open = els.live.hidden) {
+  els.live.hidden = !open;
+  if (open) { liveRender(); ($('[data-livein], [data-live="invite"], [data-live="present"]', els.live))?.focus(); }
+}
+async function liveDo(act) {
+  const needName = () => { if (reviewerName()) return false; LV.err = 'Put your name first, so the others know who is who.'; liveRender(); $('[data-livename]', els.live)?.focus(); return true; };
+  const run = async (busy, f) => {
+    LV.err = ''; LV.busy = busy; liveRender();
+    try { await f(); } catch (e) { LV.err = e?.message || String(e); }
+    LV.busy = ''; liveRender();
+  };
+  if (act === 'close') return liveToggle(false);
+  if (act === 'copy') {
+    const t = $('[data-livecode]', els.live);
+    try { await navigator.clipboard.writeText(LV.code); toast('Code copied: paste it in your chat'); } catch { t?.select(); toast('Select the code and copy it'); }
+    return;
+  }
+  if (act === 'join') { if (needName()) return; LV.step = 'join'; LV.err = ''; return liveRender(); }
+  if (act === 'back') { LV.step = liveOn() ? 'on' : 'idle'; LV.err = ''; if (!liveOn()) { for (const pc of Object.values(LV.pending)) try { pc.close(); } catch {} LV.pending = {}; } return liveRender(); }
+  if (act === 'invite') { if (needName()) return; return run('Making your invite (a few seconds)…', async () => { LV.code = await liveInvite(); LV.step = 'invite'; }); }
+  if (act === 'accept') { const v = $('[data-livein]', els.live)?.value; return run('Connecting…', async () => { await liveAccept(v); LV.busy = 'Connecting…'; }); }
+  if (act === 'answer') { if (needName()) return; const v = $('[data-livein]', els.live)?.value; return run('Making your answer (a few seconds)…', async () => { LV.code = await liveJoin(v); LV.step = 'answer'; }); }
+  if (act === 'present') return livePresent(true);
+  if (act === 'unpresent') return livePresent(false);
+  if (act === 'leave') return liveLeave();
+}
+function liveBind() {
+  els.live.addEventListener('click', (e) => { const b = e.target.closest('[data-live]'); if (b && !b.disabled) liveDo(b.dataset.live); });
+  els.live.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.matches('[data-livestun]')) tryLS(() => localStorage.setItem('rk:live:stun', t.checked ? '1' : '0'));
+    if (t.matches('[data-livefollow]')) { LV.follow = t.checked; if (!LV.follow) toast('You look around on your own; tick it again to follow'); }
+    if (t.matches('[data-livename]')) { setReviewer(t.value); changed(); if (watermarkOn()) refreshWatermark(); LV.err = ''; renderPanel(); }
+  });
+  els.live.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); liveToggle(false); } });
+  els.pbody.addEventListener('focusout', () => setTimeout(() => { if (LV.panelLater) livePanel(); }, 0));
+  els.stages.addEventListener('pointermove', livePtrSend);
+  els.stages.addEventListener('pointerleave', livePtrSend);
+  LV.tick = setInterval(liveTick, 250);
+  addEventListener('pagehide', () => { if (liveOn()) liveCast({ t: 'bye' }); });
+  liveRender();
 }
 
 /* ---------- the reviewer's setup ----------
@@ -6248,6 +6596,14 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-table small{margin-left:6px;font-size:.8em;white-space:nowrap}
 .rk-bcell small{margin-left:0;min-width:3.6em;text-align:left}
 .rk-table .rk-up{color:#3fb37f}.rk-table .rk-down{color:#e5534b}
+.rk-livebox{position:fixed;z-index:61;top:64px;right:12px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0006;display:grid;gap:8px;font-size:13px}
+.rk-livebox header{display:flex;align-items:center;justify-content:space-between}.rk-livebox p{margin:0}
+.rk-lcode{display:grid;gap:4px}.rk-lcode textarea{width:100%;box-sizing:border-box;font:11px/1.35 ui-monospace,monospace;word-break:break-all;resize:vertical}
+.rk-lacts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rk-lerr{color:#ff6b6b}.rk-lstun{align-items:flex-start}.rk-lstun span{font-size:12px;color:var(--rk-mute)}
+.rk-lwho{display:flex;flex-wrap:wrap;gap:6px}.rk-lwho span{border:1px solid var(--c);border-radius:99px;padding:2px 8px}
+.rk-liveb{position:relative}.rk-liveb[aria-pressed=true]{color:#36cfc9}.rk-lcount{position:absolute;top:-4px;right:-4px;font-size:10px;min-width:14px;line-height:14px;border-radius:7px;background:#36cfc9;color:#062;padding:0 3px}.rk-lcount:empty{display:none}
+.rk-lptr{position:absolute;z-index:20;pointer-events:none;transform-origin:0 0;transition:left .06s linear,top .06s linear}.rk-lptr i{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff8}.rk-lptr span{position:absolute;left:10px;top:6px;white-space:nowrap;font:600 12px/1.3 system-ui,sans-serif;background:var(--c);color:#111;border-radius:6px;padding:1px 6px}
+.rk-olive{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#36cfc9;margin:0 4px}
 .rk-menu{position:fixed;z-index:60;min-width:240px;max-width:min(320px,calc(100vw - 16px));background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;padding:6px;box-shadow:0 12px 40px #0006;display:grid;gap:2px}
 .rk-menu p{margin:4px 8px 6px;font-size:12px;color:var(--rk-mute)}
 .rk-menu button{all:unset;cursor:pointer;padding:9px 10px;border-radius:8px;font-size:13px;line-height:1.3}

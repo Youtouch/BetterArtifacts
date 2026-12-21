@@ -2999,3 +2999,153 @@ test('guides: aspect masks, safe areas, thirds and a grid over every option; the
   assert.match(two.w.ReviewKit.digest(), /grid of 8/);
   assert.deepEqual(errs, []);
 });
+
+// A stand-in for WebRTC: two pages in this process, linked when the offer and the answer codes are swapped by hand.
+function fakeRtc() {
+  const all = new Map();
+  let n = 0;
+  const later = (f) => setTimeout(f, 2);
+  class Channel extends EventTarget {
+    constructor(label) { super(); this.label = label; this.readyState = 'connecting'; this.peer = null; }
+    send(s) { const p = this.peer; later(() => { if (p && p.readyState === 'open') { const e = new Event('message'); e.data = s; p.dispatchEvent(e); } }); }
+    close() {
+      if (this.readyState === 'closed') return;
+      this.readyState = 'closed';
+      later(() => this.dispatchEvent(new Event('close')));
+      if (this.peer) this.peer.close();
+    }
+  }
+  class PC extends EventTarget {
+    constructor(cfg) { super(); this.cfg = cfg; this.id = ++n; this.iceGatheringState = 'new'; this.connectionState = 'new'; all.set(this.id, this); PC.made.push(cfg); }
+    createDataChannel(label) { return (this.ch = new Channel(label)); }
+    async createOffer() { return { type: 'offer', sdp: `v=0 offer ${this.id}` }; }
+    async createAnswer() { return { type: 'answer', sdp: `v=0 answer ${this.id}` }; }
+    async setLocalDescription(d) { this.localDescription = d; later(() => { this.iceGatheringState = 'complete'; this.dispatchEvent(new Event('icegatheringstatechange')); }); }
+    async setRemoteDescription(d) {
+      this.remoteDescription = d;
+      if (d.type !== 'answer') return;
+      const other = all.get(+d.sdp.split(' ').pop());
+      const ch = (other.ch = new Channel(this.ch.label));
+      ch.peer = this.ch; this.ch.peer = ch;
+      later(() => {
+        this.connectionState = other.connectionState = 'connected';
+        const e = new Event('datachannel'); e.channel = ch; other.dispatchEvent(e);
+        later(() => { for (const c of [this.ch, ch]) { c.readyState = 'open'; c.dispatchEvent(new Event('open')); } });
+      });
+    }
+    close() { this.connectionState = 'closed'; this.ch?.close(); this.dispatchEvent(new Event('connectionstatechange')); }
+  }
+  PC.made = [];
+  return PC;
+}
+
+test('live review: two pages connect by swapping codes, see each other’s notes and pointer, and follow a presenter', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const PC = fakeRtc();
+  // the browser parts jsdom lacks, lent from Node, so the codes are squeezed as in a browser
+  const withRtc = (w) => { Object.assign(w, { RTCPeerConnection: PC, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, Response }); };
+  const a = await load(example, withRtc, 'https://a.test/'), b = await load(example, withRtc, 'https://b.test/');
+  const live = (p) => p.d.querySelector('.rk-livebox');
+  const name = (p, v) => { const i = live(p).querySelector('[data-livename]'); i.value = v; i.dispatchEvent(new p.w.Event('change', { bubbles: true })); };
+  const press = (p, act) => live(p).querySelector(`[data-live="${act}"]`).click();
+  for (const p of [a, b]) {
+    const btn = p.d.querySelector('[data-act="live"]');
+    assert.equal(btn.hidden, false, 'the Live button shows where the browser has WebRTC');
+    btn.click();
+    assert.equal(live(p).hidden, false);
+  }
+  assert.match(live(a).textContent, /no BetterArtifacts server/);
+  assert.match(live(a).textContent, /Google’s public STUN server/, 'says plainly what it asks to find the other browser');
+  // a name comes first
+  press(a, 'invite');
+  assert.match(live(a).querySelector('.rk-lerr').textContent, /Put your name first/);
+  name(a, 'Ana'); name(b, 'Ben');
+  press(a, 'invite');
+  await until(() => live(a).querySelector('[data-livecode]'));
+  const invite = live(a).querySelector('[data-livecode]').value;
+  assert.match(invite, /^BALIVE1z[\w-]+$/, 'squeezed');
+  assert.deepEqual(JSON.parse(JSON.stringify(PC.made[0].iceServers)), [{ urls: 'stun:stun.l.google.com:19302' }]);
+  // Ben joins with it and sends an answer back
+  press(b, 'join');
+  live(b).querySelector('[data-livein]').value = 'hello';
+  press(b, 'answer');
+  await until(() => live(b).querySelector('.rk-lerr'));
+  assert.match(live(b).querySelector('.rk-lerr').textContent, /starts with BALIVE1/, 'a wrong code says what a code looks like');
+  live(b).querySelector('[data-livein]').value = invite;
+  press(b, 'answer');
+  await until(() => live(b).querySelector('[data-livecode]'));
+  const answer = live(b).querySelector('[data-livecode]').value;
+  // pasting the invite where the answer goes is caught
+  live(a).querySelector('[data-livein]').value = invite;
+  press(a, 'accept');
+  await until(() => live(a).querySelector('.rk-lerr'));
+  assert.match(live(a).querySelector('.rk-lerr').textContent, /That’s an invite code/);
+  live(a).querySelector('[data-livein]').value = answer;
+  press(a, 'accept');
+  await until(() => a.w.ReviewKit.live().on && b.w.ReviewKit.live().on);
+  assert.deepEqual(JSON.parse(JSON.stringify(a.w.ReviewKit.live().with)), ['Ben']);
+  assert.deepEqual(JSON.parse(JSON.stringify(b.w.ReviewKit.live().with)), ['Ana']);
+  assert.match(live(a).querySelector('.rk-lwho').textContent, /Ana \(you\).*Ben/);
+  assert.equal(a.d.querySelector('[data-act="live"] .rk-lcount').textContent, '2');
+  // Ben writes a note: it reaches Ana as another reviewer, marked live
+  b.d.querySelector('[data-panel="feedback"]').click();
+  a.d.querySelector('[data-panel="feedback"]').click();
+  const ta = b.d.querySelector('textarea[data-note="*"]');
+  ta.value = 'the minimap fights the quest log';
+  ta.dispatchEvent(new b.w.Event('input', { bubbles: true }));
+  await until(() => /quest log/.test(a.d.querySelector('.rk-others')?.textContent || ''), 4000);
+  assert.match(a.d.querySelector('.rk-others').textContent, /Ben.*live.*the minimap fights the quest log/s);
+  // Ana presents; Ben follows her option and view
+  press(a, 'present');
+  await until(() => b.w.ReviewKit.live().presenter === 'Ana');
+  assert.match(live(b).textContent, /Follow Ana/);
+  key(a.w, '3');
+  key(a.w, 'g');
+  await until(() => b.w.ReviewKit.state.cur === a.w.ReviewKit.state.cur && b.w.ReviewKit.state.view === a.w.ReviewKit.state.view, 3000);
+  assert.equal(b.w.ReviewKit.state.cur, 'b');
+  // Ana's pointer shows on Ben's picture with her name
+  const st = a.d.querySelector('.rk-frame[data-opt="b"] .rk-stage');
+  st.dispatchEvent(new a.w.MouseEvent('pointermove', { clientX: 100, clientY: 50, bubbles: true }));
+  await until(() => b.d.querySelector('.rk-frame[data-opt="b"] .rk-lptr'));
+  const lp = b.d.querySelector('.rk-frame[data-opt="b"] .rk-lptr');
+  assert.equal(lp.textContent, 'Ana');
+  assert.ok(Math.abs(parseFloat(lp.style.left) - 100) < 1, 'where she points');
+  // Ben stops following, then leaves: Ana keeps his feedback, no longer live
+  const fol = live(b).querySelector('[data-livefollow]');
+  fol.checked = false; fol.dispatchEvent(new b.w.Event('change', { bubbles: true }));
+  assert.equal(b.w.ReviewKit.live().following, false);
+  press(b, 'leave');
+  await until(() => !a.w.ReviewKit.live().on);
+  assert.equal(b.w.ReviewKit.live().on, false);
+  assert.ok(a.w.ReviewKit.others().some((r) => r.name === 'Ben'), 'his notes stay beside Ana’s');
+  assert.equal(a.d.querySelector('.rk-olive'), null);
+  // nothing about live goes into the feedback file
+  assert.equal('live' in a.w.ReviewKit.feedback(), false);
+  assert.deepEqual(a.errs, []);
+  assert.deepEqual(b.errs, []);
+});
+
+test('live review: hidden without WebRTC and when the page turns it off; a page can name its own servers', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const plain = await load();
+  assert.equal(plain.d.querySelector('[data-act="live"]').hidden, true, 'no RTCPeerConnection, no button');
+  const PC = fakeRtc(), withRtc = (w) => { Object.assign(w, { RTCPeerConnection: PC, TextEncoder, TextDecoder }); };
+  const off = await load(example.replace('"guides": { "safe": true }', '"guides": { "safe": true }, "live": false'), withRtc);
+  assert.equal(off.d.querySelector('[data-act="live"]').hidden, true);
+  const own = await load(example.replace('"guides": { "safe": true }', '"guides": { "safe": true }, "live": { "ice": [{ "urls": "turn:turn.studio.example:3478", "username": "u", "credential": "c" }] }'), withRtc, 'https://own.test/');
+  own.d.querySelector('[data-act="live"]').click();
+  const box = own.d.querySelector('.rk-livebox');
+  assert.match(box.textContent, /this page uses its own servers: turn:turn\.studio\.example:3478/);
+  assert.equal(box.querySelector('[data-livestun]'), null);
+  const i = box.querySelector('[data-livename]'); i.value = 'Kai'; i.dispatchEvent(new own.w.Event('change', { bubbles: true }));
+  box.querySelector('[data-live="invite"]').click();
+  await until(() => PC.made.length);
+  assert.equal(PC.made[0].iceServers[0].urls, 'turn:turn.studio.example:3478');
+  // unticking the box keeps it to the local network: no STUN at all
+  const PC2 = fakeRtc(), loc = await load(example, (w) => { Object.assign(w, { RTCPeerConnection: PC2, TextEncoder, TextDecoder }); }, 'https://loc.test/');
+  loc.d.querySelector('[data-act="live"]').click();
+  const lb = loc.d.querySelector('.rk-livebox'), cb = lb.querySelector('[data-livestun]');
+  cb.checked = false; cb.dispatchEvent(new loc.w.Event('change', { bubbles: true }));
+  const n2 = lb.querySelector('[data-livename]'); n2.value = 'Lu'; n2.dispatchEvent(new loc.w.Event('change', { bubbles: true }));
+  lb.querySelector('[data-live="invite"]').click();
+  await until(() => PC2.made.length);
+  assert.deepEqual(JSON.parse(JSON.stringify(PC2.made[0].iceServers)), []);
+});

@@ -19,7 +19,8 @@ decide where to use it. To report a problem, see [SECURITY.md](../SECURITY.md).
   remote images (`tools/check.mjs` warns about both). It asks for `db` (to save feedback), `user` (the reviewer's
   name), `dictation`, `sample` (Ask Claude for a variant) and `downloads` (Save file). Each is the reviewer's own
   account; the kit sends nothing anywhere else.
-- **From disk or `serve.mjs`** the kit's only network calls are to its own `/__review/` address on the same server.
+- **From disk or `serve.mjs`** the kit's only network calls are to its own `/__review/` address on the same server
+  (and, when you start one, a live review: below).
   Feedback is also kept in the browser's local storage for that page.
 - **The agent's own code** (a mount, a script in a template) can do anything a script on that page can. Treat a
   review page like any other code an agent writes for you: read it before you host it for other people, and keep
@@ -44,6 +45,17 @@ decide where to use it. To report a problem, see [SECURITY.md](../SECURITY.md).
 - **The name watermark** (`"watermark": true`) draws the reviewer's name and the date across the pictures, the
   printed summary and saved clips. It discourages passing unannounced work around; it is not protection. The page
   is HTML that anyone can edit, and a screenshot of an edited page carries no name.
+- **Live review** (the Live button) connects only when you make or paste a code. The browsers then talk directly
+  (WebRTC, encrypted by the browser), with no BetterArtifacts server: what goes across is each person's feedback as
+  they write it (without recordings and pictures), their pointer, and the presenter's option, view and playhead.
+  The codes hold your browser's network addresses, so send them only to the people you mean to review with. To
+  find each other across two networks, each browser asks a public STUN server for its public address: Google's
+  (stun.l.google.com) unless the page names its own in `"live": { "ice": [...] }`. That server sees your IP
+  address and nothing of the review; untick "Connect across networks" and no STUN server is asked, which works on
+  one network only. The other reviewers see your IP address, as in any peer-to-peer call. Some company networks
+  block direct connections; only a TURN relay (named in the page's `ice`) gets through those, and it carries the
+  traffic, still encrypted. It is off in blind reviews and hidden with `"live": false`. Notes from the others are
+  shown as text, like an opened file, and only the presenter you choose to follow moves your view.
 - **Opening a file** (a colleague's feedback, an agent reply) loads values and notes. Notes and labels are shown as
   text. An image value can name a web address, which a page opened from disk will load, so open files from people
   you work with.

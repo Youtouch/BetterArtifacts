@@ -14,17 +14,22 @@ const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table', 'sequence', 'map
 export function check(html) {
   const errors = [], warns = [];
   const m = html.match(/<script[^>]*id=["']rk-config["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!m && /id=["']ba-lock["']/.test(html)) return { errors: ['this page is locked (tools/lock.mjs): check the page before you lock it'], warns, info: {} };
+  if (!m && /id=["']ba-pages["']/.test(html)) return { errors: ['this is a review session (tools/session.mjs): check each page that goes in it'], warns, info: {} };
   if (!m) return { errors: ['no <script type="application/json" id="rk-config"> found'], warns, info: {} };
   let cfg;
   try { cfg = JSON.parse(m[1]); } catch (e) { return { errors: ['rk-config is not valid JSON: ' + e.message], warns, info: {} }; }
   if (!/<title>[^<]+<\/title>/i.test(html)) errors.push('missing <title>');
+  // A built page carries the kit inline: its source is full of markup in quotes, which is the kit's, not the page's.
+  const kitInline = /BetterArtifacts review kit/.test(html);
+  html = html.replace(/<script(?![^>]*\bsrc=)(?![^>]*application\/json)[^>]*>(?:(?!<\/script>)[\s\S])*?window\.ReviewKit\s*=[\s\S]*?<\/script>/gi, '<script></script>');
   // a page made of panels: check the template the kit will build from them
   if (cfg.panels != null) {
     if (!Array.isArray(cfg.panels) || !cfg.panels.length) errors.push('panels must be a list of panel objects');
     else if (!/data-template=["']panels["']/.test(html)) html = html.replace(/<\/body>|$/i, (m) => `<template data-template="panels">${panelsHtml(cfg)}</template>${m}`);
   }
   if (!/<meta\s+name=["']claude:search["']/i.test(html)) warns.push('missing <meta name="claude:search"> after the title');
-  if (!/review-kit(\.min)?\.js/.test(html) && !/BetterArtifacts review kit/.test(html)) errors.push('the page does not load review-kit.js');
+  if (!/review-kit(\.min)?\.js/.test(html) && !kitInline) errors.push('the page does not load review-kit.js');
 
   // templates and their parts
   const templates = {};

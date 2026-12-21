@@ -43,6 +43,22 @@ test('check.mjs accepts the example and catches mistakes', () => {
   assert.match(errs, /accent should be #rrggbb/);
 });
 
+test('check.mjs reads a built page, with the kit inside it, as the page alone', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'ba-built-'));
+  const root = new URL('..', import.meta.url).pathname;
+  execFileSync(process.execPath, [join(root, 'tools/build.mjs'), join(root, 'examples/unity-hud/index.html'), join(dir, 'hud')], { stdio: 'pipe' });
+  execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(root, 'examples/health-bar/review.json'), join(dir, 'bar')], { stdio: 'pipe' });
+  for (const d of ['hud', 'bar']) {
+    const html = readFileSync(join(dir, d, 'index.html'), 'utf8');
+    assert.match(html, /window\.ReviewKit\s*=/, 'the kit is inside');
+    assert.deepEqual(check(html).errors, [], d);
+  }
+});
+
 test('kit boots, renders all options and switches views', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load();
   assert.deepEqual(errs, []);

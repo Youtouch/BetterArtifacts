@@ -237,17 +237,21 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
   on screen in Feedback for a few seconds. A line above their notes says how many and on which options, with
   **Show only new** and **Mark all read**; New in the filter row does the same. The page remembers what you have
   seen in this browser.
+- **Who has answered:** with `reviewers` in `review.json`, Feedback lists the team: each one's decision (Approved,
+  Approved with changes, Changes required) and pick once their file is on the page, Not yet for the others, and
+  you. Nobody is reminded from the page.
 - **Resolve a note:** Resolve under a note settles it for everyone who opens your file; Reopen undoes it, and the
   newest of the two from anyone counts. Resolved notes fade on the picture, and **Hide resolved** in the filter row
   takes them out of the list and the picture.
 - **Built in:** `"others": ["feedback/<review>-r1-sam.feedback.json", …]` in `review.json` puts their feedback in
   the page at build time, for a reviewer who joins late. See `examples/team-review`.
-- **For the agent:** `node tools/review.mjs merge <folder or files> [--out file]` writes `<review>-r<round>.merged.json`,
+- **For the agent:** `node tools/review.mjs merge <folder or files> [--out file] [--review review.json]` writes `<review>-r<round>.merged.json`,
   a feedback document like any other (`next` takes it as it is), with `reviewers`, `votes`
   (`{ "<option>": { "picks": [names], "stars": { name: n }, "avg": 4.5 } }`), `pick` (most picks, then most stars;
   none on a tie), every note as `Name: text`, every mark with `by` and numbered again so the reply file has one key
   per mark, `conflicts` (a value two reviewers set differently: not applied) and `sameSpot` (a part marked by more
-  than one reviewer). Replies to a mark sit on it as `thread`. Its digest:
+  than one reviewer). Replies to a mark sit on it as `thread`. With `--review` (or `--expect Sam,Lee`), `notYet` lists
+  the team members who sent nothing, and the digest says `NOT YET Mia`: ask the developer whether to wait. Its digest:
 
 ```
 REVIEW boss-bar-team r1: Boss health bar (team review) (3 reviewers: Sam, Lee, Ana)

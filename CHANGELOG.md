@@ -14,6 +14,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   oldest first, with no server keeping it. The digest says `ON Sam:b#1 "name still too small": replied "…"`;
   `review.mjs merge` puts each reply on the mark it answers (`thread`, `↳ Lee: "…"` in the digest), and issues carry
   them. team-review has a thread. Review Format 1.3 (`team`).
+- Who has answered: with `reviewers` in review.json, Feedback lists the team with each one's decision and pick once
+  their file is on the page, Not yet for the rest, and you, as Filestage and Ziflow show each reviewer's status.
+  `review.mjs merge --review review.json` (or `--expect Sam,Lee`) lists who sent nothing in `notYet`, and the digest
+  says `NOT YET Mia`. team-review lists four people, one of them still to answer.
 - New since you last looked: a colleague's note, or a reply from someone else, carries a New tag until it has been
   on screen a moment, as Frame.io, Ziflow, Figma and Unity Studio mark unread comments. A line says how many and
   where, with Show only new and Mark all read, and New in the filter row shows only those. The page remembers

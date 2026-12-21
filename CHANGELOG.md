@@ -8,6 +8,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Fixed
+- All options (G) hid the bottom of every picture when the options' rows were taller than the window: on `hero-walk`, the
+  feet and the line under the model. Each picture is drawn whole, a little smaller, and the page scrolls only once they
+  would be too small to read. The layout audit flags a picture its frame cuts.
 - `check.mjs` reads a built page (the kit inside it) as the page alone: it no longer takes the kit's own source for the page's markup, and says so when handed a locked page or a review session.
 - The "Hold for …" button on an option's picture no longer shrinks to a letter or two when the option has a long name
   (boss-bar-rounds at desktop size showed "Hold for r.."); it moves to its own line instead. The layout audit

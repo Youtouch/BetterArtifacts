@@ -125,7 +125,10 @@ async function checkPage(d, size) {
     // a few real keys and clicks: each option, the views, the Feedback tab, back to Tweak
     for (const k of ['2', '3', '4', '1']) { await page.keyboard.press(k); await wait(120); }
     for (const v of ['side', 'grid', 'single']) {
-      if (await visible(page, `[data-view="${v}"]`)) { await tap(page, `[data-view="${v}"]`, row); await wait(200); }
+      if (await visible(page, `[data-view="${v}"]`)) {
+        await tap(page, `[data-view="${v}"]`, row); await wait(200);
+        if (v === 'grid' && !size.mobile) { row.auditAfterTips.push(...((await audit(page)) || [])); await shot(page, `${d}-${size.name}-grid`); }
+      }
     }
     if (size.mobile && await visible(page, '[data-act="sheet"]')) { await tap(page, '[data-act="sheet"]', row); await wait(300); }
     if (await visible(page, '[data-panel="feedback"]')) { await tap(page, '[data-panel="feedback"]', row); await wait(200); }

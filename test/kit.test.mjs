@@ -2391,6 +2391,47 @@ test('a mark on a 3D model keeps its spot on the surface and the angle it was se
   assert.ok(Math.abs(now.yaw - 90) < 1, `turned to 90°, is ${now.yaw}`);
 });
 
+test('recorded sounds: loudness as meters measure it, compared with Today, and notes on the waveform', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const src = new URL('../examples/pickup-sound/review.json', import.meta.url).pathname, s = withModels(spec('pickup-sound'), src);
+  assert.match(s.data.sounds.soft, /^data:audio\/wav;base64,/);
+  assert.throws(() => withModels({ data: { sounds: { x: 'sounds/none.wav' } } }, src), /data\.sounds\.x: no file/);
+  assert.throws(() => withModels({ data: { sounds: { x: '../secret.wav' } } }, src), /keep the file beside/);
+  assert.ok(check(specToHtml(spec('pickup-sound'), 'review-kit.js')).errors.some((e) => /data\.sounds\.today: not a sound in the page/.test(e)));
+  // a fake AudioContext that reads 16-bit wav files
+  const started = [];
+  const fake = (win) => {
+    const param = () => ({ value: 1, setTargetAtTime() {}, setValueAtTime() {}, exponentialRampToValueAtTime() {} });
+    win.AudioContext = class {
+      constructor() { this.state = 'running'; this.t0 = Date.now(); this.destination = {}; this.sampleRate = 44100; }
+      get currentTime() { return (Date.now() - this.t0) / 1000; }
+      resume() { return Promise.resolve(); }
+      decodeAudioData(ab, ok) { const b = Buffer.from(new Uint8Array(ab)), o = b.indexOf('data') + 8, n = (b.length - o) >> 1, d = Float32Array.from({ length: n }, (_, i) => b.readInt16LE(o + i * 2) / 32768); setTimeout(() => ok({ sampleRate: 44100, length: n, duration: n / 44100, numberOfChannels: 1, getChannelData: () => d })); }
+      createGain() { return { gain: param(), connect() {} }; }
+      createBufferSource() { return { playbackRate: param(), connect() {}, start: (w, at) => started.push(at), stop() {} }; }
+    };
+    win.Element.prototype.getBoundingClientRect = function () { return { left: 0, top: 0, right: 1000, bottom: 460, width: 1000, height: 460, x: 0, y: 0 }; };
+  };
+  const html = specToHtml(s, 'review-kit.js');
+  assert.deepEqual(check(html).errors, []);
+  const { w, d, errs } = await load(html, fake);
+  const info = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-sound-info`).textContent;
+  await until(() => /LUFS/.test(info('c')));
+  assert.deepEqual(errs, []);
+  assert.match(info('today'), /^0\.28 s · −28\.1 LUFS · peak −11\.5 dB$/); // what ffmpeg's ebur128 method gives for the same file
+  assert.match(info('c'), /^0\.59 s \(\+0\.31 s against Today\) · −39\.0 LUFS \(−10\.9 against Today\)/);
+  await until(() => started.length > 0);
+  assert.ok(started.length > 0, 'the option in focus is played');
+  // a pin half way along the waveform is a note on that time; a box covers its stretch
+  const len = w.ReviewKit.loop?.() || null, svg = d.querySelector('.rk-frame[data-opt="today"] .rk-marks'), k = +svg.closest('.rk-stage').dataset.scale || 1;
+  const go = (tool, a, b) => { d.querySelector(`[data-tool="${tool}"]`).click(); ptr(w, svg, 'pointerdown', a[0] * k, a[1] * k); if (b) ptr(w, svg, 'pointermove', b[0] * k, b[1] * k); ptr(w, svg, 'pointerup', (b || a)[0] * k, (b || a)[1] * k); key(w, 'Escape'); };
+  d.querySelector('.rk-sound-match').click();
+  go('pin', [500, 200]); go('box', [250, 100], [750, 300]);
+  const [pin, box] = w.ReviewKit.state.marks.slice(-2), at = Math.round(0.99 * 50) / 100;
+  assert.ok(Math.abs(pin.t - 0.5) < 0.02, `the pin is at ${pin.t} s of a loop of ${len ?? 'about 1 s'} (${at})`);
+  assert.ok(Math.abs(box.span[0] - 0.25) < 0.02 && Math.abs(box.span[1] - 0.75) < 0.02, String(box.span));
+  assert.equal(w.ReviewKit.feedback().options.today.marks[0].seenAs, 'matched loudness');
+});
+
 test('notes of marks close together do not print over each other or over a pin', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, specToHtml } = await import('../tools/review.mjs');
   const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;

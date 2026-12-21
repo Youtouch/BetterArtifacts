@@ -1,0 +1,32 @@
+{
+  "format": "betterartifacts.review/1.0",
+  "review": "pickup-sound",
+  "title": "Coin pickup sound",
+  "question": "Which sound should a coin make? The player hears it hundreds of times. Press Match loudness before you compare, then drop a pin on the waveform where something bothers you.",
+  "search": "A sound effect review: four recordings of a coin pickup from a real open-source platformer (Kenney's Starter Kit 3D Platformer, CC0) as waveforms on one timeline, with their length, loudness in LUFS and peak against today, playback with matched loudness, and notes on the waveform.",
+  "view": "grid",
+  "loop": "auto",
+  "columns": 1,
+  "stage": { "width": 1000, "height": 460 },
+  "tokens": {
+    "coin": "sound @Coin ~res://objects/coin.tscn#sound"
+  },
+  "data": {
+    "sounds": {
+      "today": "sounds/today.wav",
+      "bright": "sounds/bright.wav",
+      "two-notes": "sounds/two-notes.wav",
+      "soft": "sounds/soft.wav"
+    }
+  },
+  "where": { "coin": "res://sounds/coin.ogg" },
+  "panels": [
+    { "sound": "coin", "part": "coin" }
+  ],
+  "options": [
+    { "id": "today", "label": "Today", "summary": "The kit's own coin sound: one short ping.", "tokens": { "coin-sound": "today" } },
+    { "id": "a", "label": "Bright", "summary": "Higher and thinner, so it cuts through music and jumps.", "tokens": { "coin-sound": "bright" } },
+    { "id": "b", "label": "Two notes", "summary": "The ping and a fifth above it: says reward, and takes longer.", "tokens": { "coin-sound": "two-notes" } },
+    { "id": "c", "label": "Soft", "summary": "Lower and rounder with a short tail: the least tiring when coins come in rows.", "tokens": { "coin-sound": "soft" } }
+  ]
+}

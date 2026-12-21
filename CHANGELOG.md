@@ -170,6 +170,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   server and trackers moved to `references/more.md`.
 
 ### Added
+- Recorded sounds: a `sound` panel (`"data": { "sounds": { "coin": "sounds/coin.wav" } }`) shows each option's recording as
+  a waveform on one timeline, with its length, loudness (LUFS, ITU-R BS.1770) and peak against Today. Switching options
+  while it plays goes on from the same moment. Match loudness plays every option as loud as the quietest one, since the
+  louder of two sounds tends to win. A pin on the waveform is a note on that moment, a box or circle on that stretch;
+  pressing the waveform goes there and dragging loops a stretch. SyncSketch added audio review on request in 2024;
+  Frame.io, Pibox and Talkback have it, and Opusonix and SoundCloud match loudness. New example: `examples/pickup-sound`.
 - Notes that stay on a 3D model: a mark made on a model keeps the spot on its surface and the angle it was seen from. A
   pin follows its spot as the model turns and moves, faint while the spot is on the far side; a circle, arrow or
   drawing shows from the angle it was drawn at and is its number on the spot the rest of the time. The time beside a

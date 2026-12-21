@@ -123,6 +123,9 @@ const BLOCK_TOKENS = {
     shine: '0..1/0.05 =0.25 ?Strength of the highlights', spin: 'deg/s 0..180 =30 :Turn speed ?How fast the model turns', tilt: 'deg -45..70 =18 :Camera tilt ?How far the camera looks down', zoom: '0.4..2/0.05 =1 ?How close the camera is',
     flat: 'bool =true :Flat shading ?Shade each face in one tone, showing the polygons', wire: 'bool =false :Wireframe ?Draw the edges of every triangle', bg: 'color =#22262e :Background ?Color behind the model',
   },
+  sound: {
+    sound: 'text :Sound ?Which recording plays', gain: 'db -24..12/0.5 =0 :Volume ?Louder or quieter than the file', rate: '0.25..3/0.01 =1 :Pitch and speed ?Below 1 lower and slower, above 1 higher and faster',
+  },
   dialogue: {
     cps: '0..120/1 =40 :Text speed ?Letters typed a second. 0 shows each line whole at once', hold: 's 0..6/0.1 =1.2 :Hold ?How long a finished line or page stays before the next',
     width: 'px 240..1280 =720 :Box width ?Width of the dialogue box', lines: '1..6/1 =3 :Lines ?Lines of text the box holds', size: 'px 10..48 =24 :Text size ?Height of the letters',
@@ -261,7 +264,7 @@ const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
   // a shake panel takes "image" for the picture it shakes, so it is looked for first
-  const kinds = ['shake', 'popup', 'meter', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
+  const kinds = ['shake', 'popup', 'meter', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'sound', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -281,6 +284,7 @@ function panelsHtml(c) {
     else if (kind === 'sequence') body = `<div class="rk-p-fill" data-block="sequence" data-seq="${pAttr(p.sequence)}"></div>`;
     else if (kind === 'map') body = `<div class="rk-p-fill" data-block="map" data-map="${pAttr(p.map)}"${p.near != null ? ` data-near="${pAttr(p.near)}"` : ''}${p.speed != null ? ` data-speed="${pAttr(p.speed)}"` : ''}${p.route === false ? ' data-route="false"' : ''}></div>`;
     else if (kind === 'music') body = `<div class="rk-p-fill" data-block="music" data-use="${pAttr(p.music)}"></div>`;
+    else if (kind === 'sound') body = `<div class="rk-p-fill" data-block="sound" data-use="${pAttr(p.sound)}"></div>`;
     else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
     else if (kind === 'dialogue') body = `<div class="rk-p-fill" data-block="dialogue" data-use="${pAttr(p.dialogue)}" data-script="${pAttr(p.script || p.dialogue)}"${p.lang ? ` data-lang="${pAttr(p.lang)}"` : ''}${p.scene ? ` data-scene="${pAttr(p.scene)}"` : ''}></div>`;
     else if (kind === 'sprite') body = `<div class="rk-p-fill" data-block="sprite" data-use="${pAttr(p.sprite)}" data-frame="${pAttr(p.frame || '32x32')}"${p.count != null ? ` data-count="${pAttr(p.count)}"` : ''}></div>`;
@@ -911,6 +915,66 @@ function glbMesh(src, shared = { mats: [], r: 0 }) {
   return m;
 }
 const meshOf = (src) => (typeof src !== 'string' ? null : isGlb(src) ? glbMesh(src, modelsShared()) : objMesh(src, modelsShared()));
+/* Recorded sounds (config data.sounds, read into the page at build): decoded once, with their loudness (LUFS, ITU-R
+   BS.1770 with its two gates), peak and the outline drawn as a waveform. */
+const sounds = new Map();
+let soundMatch = false; // play every option as loud as the quietest one
+function soundOf(name) {
+  if (sounds.has(name)) return sounds.get(name);
+  const src = cfg.data?.sounds?.[name], s = { name, buf: null, error: '' };
+  sounds.set(name, s);
+  const ac = typeof src === 'string' && /^data:/.test(src) ? RK.audio() : null;
+  if (!ac?.decodeAudioData) { s.error = src == null ? `No sound "${name}" in config data.sounds` : /^data:/.test(src) ? 'This browser can\'t play sounds here' : `${name}: build the page with review.mjs, which reads the file in`; return s; }
+  const b = atob(src.slice(src.indexOf(',') + 1)), u8 = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u8[i] = b.charCodeAt(i);
+  const done = (buf) => { if (s.buf) return; Object.assign(s, { buf }, soundStats(buf)); for (const l of live) l.inst.heard?.(); renderTop(); }, no = () => { s.error = `This browser can't read ${name}: .wav, .mp3 and .m4a play everywhere`; for (const l of live) l.inst.heard?.(); };
+  try { ac.decodeAudioData(u8.buffer, done, no)?.then?.(done, no); } catch { no(); }
+  return s;
+}
+function soundStats(buf) {
+  const fs = buf.sampleRate, n = buf.length, ch = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
+  let peak = 0;
+  for (const d of ch) for (let i = 0; i < n; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; }
+  // K-weighting: a shelf that lifts the highs, then a high pass
+  const K1 = Math.tan(Math.PI * 1681.974450955533 / fs), Q1 = 0.7071752369554196, Vh = 10 ** (3.999843853973347 / 20), Vb = Vh ** 0.4996667741545416, a0 = 1 + K1 / Q1 + K1 * K1;
+  const K2 = Math.tan(Math.PI * 38.13547087602444 / fs), Q2 = 0.5003270373238773, c0 = 1 + K2 / Q2 + K2 * K2;
+  const S1 = [(Vh + Vb * K1 / Q1 + K1 * K1) / a0, 2 * (K1 * K1 - Vh) / a0, (Vh - Vb * K1 / Q1 + K1 * K1) / a0, 2 * (K1 * K1 - 1) / a0, (1 - K1 / Q1 + K1 * K1) / a0], S2 = [1, -2, 1, 2 * (K2 * K2 - 1) / c0, (1 - K2 / Q2 + K2 * K2) / c0];
+  const hop = Math.max(1, Math.round(fs * 0.1)), sums = new Float64Array(Math.ceil(n / hop)); // energy in 0.1 s steps, all channels
+  for (const d of ch) {
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0, u1 = 0, u2 = 0;
+    for (let i = 0; i < n; i++) {
+      const x = d[i], y = S1[0] * x + S1[1] * x1 + S1[2] * x2 - S1[3] * y1 - S1[4] * y2, z = y - 2 * y1 + y2 - S2[3] * u1 - S2[4] * u2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y; u2 = u1; u1 = z;
+      sums[(i / hop) | 0] += z * z;
+    }
+  }
+  const lk = (e) => -0.691 + 10 * Math.log10(e || 1e-12), blocks = [];
+  if (n < hop * 4) blocks.push(sums.reduce((a, b) => a + b, 0) / Math.max(1, n)); // shorter than one block: all of it
+  else for (let i = 0; i + 4 <= sums.length; i++) blocks.push((sums[i] + sums[i + 1] + sums[i + 2] + sums[i + 3]) / (hop * 4));
+  const mean = (l) => l.reduce((a, b) => a + b, 0) / (l.length || 1), loud = blocks.filter((e) => lk(e) > -70), gate = lk(mean(loud)) - 10;
+  const lufs = loud.length ? lk(mean(loud.filter((e) => lk(e) > gate))) : -70;
+  const cols = 1200, lo = new Float32Array(cols), hi = new Float32Array(cols);
+  for (let c = 0; c < cols; c++) { const a = Math.floor(c * n / cols), z = Math.max(a + 1, Math.floor((c + 1) * n / cols)); for (const d of ch) for (let i = a; i < z && i < n; i++) { if (d[i] < lo[c]) lo[c] = d[i]; if (d[i] > hi[c]) hi[c] = d[i]; } }
+  return { lufs, peak: 20 * Math.log10(peak || 1e-6), len: n / fs, lo, hi, channels: ch.length };
+}
+const signed = (n, d = 1) => `${n < 0 ? '−' : ''}${Math.abs(n).toFixed(d)}`;
+// how loud an option's sound plays: its own loudness and the gain set on it
+const soundLoud = (tokens, use) => { const s = soundOf(String(tokens[`${use}-sound`] ?? '')); return s.buf ? s.lufs + (+tokens[`${use}-gain`] || 0) : null; };
+// A mark made on a waveform is about the moment under it, not the moment that was playing: a pin says when, a box or a
+// circle says from when to when.
+function markOnSound(st, m) {
+  const c = markCenter(m);
+  if (!c || m.kind === 'span') return;
+  for (const M of $$('.rk-screen .rk-sound', st).map((el) => el._s).filter(Boolean)) {
+    const b = M.box(st), x = m.kind === 'arrow' ? m.x2 : c[0], y = m.kind === 'arrow' ? m.y2 : c[1], at = (q) => r2(clamp((q - b.x) / b.w, 0, 1) * M.len());
+    if (!M.len() || x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h) continue;
+    delete m.span;
+    m.t = at(x);
+    if (m.w > 16 && ['box', 'circle', 'cross'].includes(m.kind)) { m.span = [at(m.x), at(m.x + m.w)]; m.t = m.span[0]; }
+    if (soundMatch && !m.check) m.check = 'matched';
+    return;
+  }
+}
 // the language every dialogue box shows, once the reviewer picks one with a box's language buttons
 let dlgLang = '';
 const dlgLive = new Set();
@@ -1868,6 +1932,93 @@ const BLOCKS = {
     raf = requestAnimationFrame(frame);
     return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
   },
+  // Sound: a recording drawn as a waveform on the page's clock. Only the option in focus is heard, so switching options
+  // goes on from the same moment. Press the waveform to go there, drag along it to loop a stretch.
+  sound(el, tokens, ctx) {
+    let t = tokens, raf = 0, src = null, amp = null, from = 0, at0 = 0, rate = 1, sig = '', fs = 0, drag = null;
+    const use = el.dataset.use, name = el.dataset.label || hum(use || 'sound'), tok = (k) => t[`${use}-${k}`];
+    el.innerHTML = `<div class="rk-sound"><div class="rk-sound-head"><b>${esc(name)}</b><button type="button" class="rk-sound-match" data-control="match" title="Play every option as loud as the quietest one, since a louder sound tends to seem better">Match loudness</button></div><canvas data-control="wave" aria-label="Waveform: press to go there, drag to loop a stretch"></canvas><div class="rk-sound-info"></div></div>`;
+    const box = el.firstChild, cv = $('canvas', el), out = $('.rk-sound-info', el), mb = $('.rk-sound-match', el);
+    const mine = () => soundOf(String(tok('sound') ?? '')), speed = () => clamp(+tok('rate') || 1, 0.1, 8), secs = () => { const s = mine(); return s.buf ? s.len / speed() : 0; };
+    const matchBy = () => { if (!soundMatch) return 0; const all = S.opts.map((o) => soundLoud(o.tokens, use)).filter((x) => x != null && x > -70), me = soundLoud(t, use); return all.length && me != null ? Math.min(0, Math.min(...all) - me) : 0; };
+    const stop = () => { if (!src) return; try { const ac = RK.audio(); amp.gain.setTargetAtTime(0, ac.currentTime, 0.004); src.stop(ac.currentTime + 0.03); } catch {} src = null; };
+    const build = () => {
+      const s = mine();
+      if (s.buf) autoLen[ctx.option] = Math.max(0.5, secs() - 0.1); // the longest one and a breath before it starts again
+      else delete autoLen[ctx.option];
+      sig = '';
+      if (!s.buf) { out.textContent = s.error || 'Reading the sound…'; return; }
+      const base = ctx.option === ctx.baseline().id ? null : ctx.baseline().tokens, bs = base && soundOf(String(base[`${use}-sound`] ?? '')), bl = bs?.buf ? bs.len / clamp(+base[`${use}-rate`] || 1, 0.1, 8) : 0;
+      const g = +tok('gain') || 0, cmp = (d, unit, n, min) => (bs?.buf && Math.abs(d) >= min ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(n)}${unit} against ${ctx.baseline().label})` : ''), pk = s.peak + g;
+      out.innerHTML = `${secs().toFixed(2)} s${esc(cmp(secs() - bl, ' s', 2, 0.005))} · ${signed(s.lufs + g)} LUFS${esc(cmp(s.lufs + g - (bs?.buf ? soundLoud(base, use) : 0), '', 1, 0.05))} · peak ${signed(pk)} dB${pk > 0.05 ? ' <em>too loud: it will distort</em>' : ''}`;
+    };
+    const draw = (now, L) => {
+      const w = Math.max(1, Math.round((cv.clientWidth || 600) * Math.min(2, devicePixelRatio || 1))), h = Math.max(1, Math.round((cv.clientHeight || 160) * Math.min(2, devicePixelRatio || 1)));
+      const key = [w, h, L, now === null ? '' : Math.round(now / (L || 1) * w), S.sect ? `${S.sect.a},${S.sect.b}` : '', ctx.active?.(), soundMatch, drag?.b].join();
+      if (key === sig) return;
+      sig = key;
+      const g = cv.getContext?.('2d');
+      if (!g) return;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      const s = mine(), acc = getComputedStyle(els.root).getPropertyValue('--rk-acc').trim() || '#5b5bf0', X = (q) => (q / (L || 1)) * w, mid = h / 2, k = 10 ** (((+tok('gain') || 0) + matchBy()) / 20);
+      g.clearRect(0, 0, w, h);
+      const sel = drag?.b != null ? { a: Math.min(drag.a, drag.b), b: Math.max(drag.a, drag.b) } : S.sect;
+      if (sel) { g.fillStyle = '#ffffff1c'; g.fillRect(X(sel.a), 0, X(sel.b) - X(sel.a), h); }
+      g.fillStyle = '#ffffff26'; g.fillRect(0, Math.round(mid), w, 1);
+      // seconds, at a step that leaves room for the numbers
+      const step = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60].find((q) => X(q) > w / 12) || 120, px = Math.round(12 * h / (cv.clientHeight || 160) * (fs || 1));
+      g.font = `${px}px system-ui, sans-serif`;
+      for (let q = 0; q < L - 1e-6; q += step) { g.fillStyle = '#ffffff18'; g.fillRect(Math.round(X(q)), 0, 1, h); g.fillStyle = '#ffffffa0'; g.fillText(`${r2(q)} s`, X(q) + 4, h - 5); }
+      if (s.buf) {
+        const end = X(secs()), n = s.lo.length;
+        for (let x = 0; x < end; x++) {
+          const i = Math.min(n - 1, Math.floor((x / end) * n)), a = Math.min(1, s.hi[i] * k), b = Math.max(-1, s.lo[i] * k);
+          g.fillStyle = now !== null && x <= X(now) ? acc : '#aab2c5';
+          g.fillRect(x, mid - a * mid * 0.92, 1, Math.max(1, (a - b) * mid * 0.92));
+        }
+      }
+      if (now !== null) { g.fillStyle = '#fff'; g.fillRect(Math.round(X(now)) - 1, 0, 2, h); }
+    };
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const shown = cv.getBoundingClientRect().width / (cv.clientWidth || 1), z = clamp(1 / (shown || 1), 1, 2.6);
+      if (Math.abs(z - fs) > 0.02) { fs = z; box.style.setProperty('--z', z.toFixed(2)); sig = ''; }
+      if (mb.getAttribute('aria-pressed') !== String(soundMatch)) mb.setAttribute('aria-pressed', soundMatch);
+      const s = mine(), now = ctx.time(), L = loopLen(), ac = s.buf && RK.audio();
+      draw(now, L);
+      const want = ac && ac.state === 'running' && ctx.sound() && now < secs() - 0.005, sp = S.speed || 1, need2 = speed() * sp;
+      if (!want) return stop();
+      const pos = now * speed(), is = src ? at0 + (ac.currentTime - from) * rate : -1;
+      if (!src || src.buffer !== s.buf || rate !== need2 || Math.abs(is - pos) > 0.06 * Math.max(1, sp)) {
+        stop();
+        src = ac.createBufferSource(); amp = ac.createGain();
+        src.buffer = s.buf; src.playbackRate.value = rate = need2;
+        src.connect(amp); amp.connect(ac.destination);
+        from = ac.currentTime; at0 = pos;
+        amp.gain.value = 10 ** (((+tok('gain') || 0) + matchBy()) / 20);
+        src.start(0, Math.min(pos, s.buf.duration - 0.001));
+      } else amp.gain.setTargetAtTime(10 ** (((+tok('gain') || 0) + matchBy()) / 20), ac.currentTime, 0.01);
+    };
+    const timeAt = (e) => { const r = cv.getBoundingClientRect(); return clamp((e.clientX - r.left) / (r.width || 1), 0, 1) * loopLen(); };
+    cv.addEventListener('pointerdown', (e) => { if (e.button) return; RK.audio(); drag = { x: e.clientX, a: timeAt(e), b: null }; try { cv.setPointerCapture(e.pointerId); } catch {} });
+    cv.addEventListener('pointermove', (e) => { if (drag && (drag.b != null || Math.abs(e.clientX - drag.x) > 6)) drag.b = timeAt(e); });
+    cv.addEventListener('pointercancel', () => { drag = null; });
+    cv.addEventListener('pointerup', (e) => {
+      const d = drag; drag = null; sig = '';
+      if (!d) return;
+      ctx.focus?.();
+      const a = Math.min(d.a, d.b ?? d.a), b = Math.max(d.a, d.b ?? d.a);
+      if (d.b != null && b - a > 0.02) { S.sect = { a: r2(a), b: r2(b) }; seek(a); if (!S.playing) setPlaying(true); toast(`Looping ${spanText([a, b])}. J writes a note on this stretch`, 2500); }
+      else { if (S.sect && (a < S.sect.a || a > S.sect.b)) S.sect = null; seek(a); if (!S.playing) setPlaying(true); }
+      renderTop(); tick(true);
+    });
+    cv.addEventListener('click', (e) => e.stopPropagation());
+    mb.addEventListener('click', (e) => { e.stopPropagation(); soundMatch = !soundMatch; toast(soundMatch ? 'Every option plays as loud as the quietest one. Marks you make now say so' : 'Every option plays at its own loudness', 3000); });
+    box._s = { len: loopLen, box: (st) => { const r = cv.getBoundingClientRect(), b = st.getBoundingClientRect(), k = +st.dataset.scale || 1; return { x: (r.left - b.left) / k, y: (r.top - b.top) / k, w: r.width / k, h: r.height / k }; } };
+    build();
+    raf = requestAnimationFrame(frame);
+    return { update(n) { t = n; build(); }, heard: build, destroy() { cancelAnimationFrame(raf); stop(); delete autoLen[ctx.option]; } };
+  },
   music(el, tokens, ctx) {
     let t = tokens, raf = 0, prevStep = -1, song = null;
     const name = el.dataset.label || hum(el.dataset.use || 'music');
@@ -2091,7 +2242,7 @@ const CHECKS = [
   ['wire', 'Wireframe: every triangle\'s edges'],
   ['uv', 'Checker: is the picture stretched anywhere?'],
 ];
-const checkName = (c) => ({ values: 'values', squint: 'squint', protan: 'red-blind', deutan: 'green-blind', tritan: 'blue-blind', silhouette: 'silhouette', clay: 'clay', wire: 'wireframe', uv: 'checker' }[c] || '');
+const checkName = (c) => ({ values: 'values', squint: 'squint', protan: 'red-blind', deutan: 'green-blind', tritan: 'blue-blind', silhouette: 'silhouette', clay: 'clay', wire: 'wireframe', uv: 'checker', matched: 'matched loudness' }[c] || '');
 const hasSilhouettes = () => !!document.querySelector('template') && [...document.querySelectorAll('template')].some((t) => t.content.querySelector('[data-silhouette]'));
 
 /* ---------- state ---------- */
@@ -2136,10 +2287,10 @@ function pageNeeds() {
   const kinds = [...html.matchAll(/\brk-p rk-p-(\w+)/g)].map((m) => m[1]);
   const media = S.opts.map((o) => o.media?.type).filter(Boolean);
   const scripts = $$('script').map((x) => x.textContent).filter((t) => !t.includes('function buildShell(')).join('\n');
-  const soundRe = /data-block="(?:sfx|music)"|data-sfx|<audio|<video|rk-p-(?:sfx|music|video)\b|ReviewKit\.audio\(|\bRK\.audio\(|AudioContext|new Audio\(/;
+  const soundRe = /data-block="(?:sfx|music|sound)"|data-sfx|<audio|<video|rk-p-(?:sfx|music|video)\b|ReviewKit\.audio\(|\bRK\.audio\(|AudioContext|new Audio\(/;
   need.move = tpls.flatMap((t) => $$('[data-part]', t.content)).some((el) => !el.matches('.rk-panels, .rk-p') && !el.closest('.rk-p:not(.rk-p-html)'));
   need.sound = media.some((m) => m === 'video' || m === 'audio') || soundRe.test(html) || soundRe.test(scripts) || Object.values(cfg.tokens).some((d) => d.type === 'sfx');
-  need.audioOnly = kinds.length > 0 && kinds.every((k) => k === 'music' || k === 'sfx') && !media.some((m) => m !== 'audio');
+  need.audioOnly = kinds.length > 0 && kinds.every((k) => k === 'music' || k === 'sfx' || k === 'sound') && !media.some((m) => m !== 'audio');
   need.backdrop = !panelPage && !need.audioOnly;
   need.panels = panelPage;
   for (const k of ['move', 'sound', 'backdrop']) if (forced(k) !== null) need[k] = forced(k);
@@ -2361,6 +2512,11 @@ function loadConfig() {
       if (base) t.default = base.color;
       for (const o of opts) if (set[o.id] && set[o.id] !== t.default) o.tokens = { ...(o.tokens || {}), [key]: set[o.id] };
     });
+  }
+  const recs = Object.keys(c.data?.sounds || {});
+  for (const [k, b] of Object.entries(c.uses)) if (b === 'sound' && recs.length && c.tokens[`${k}-sound`]) {
+    const d = c.tokens[`${k}-sound`];
+    Object.assign(d, { type: 'select', options: recs, default: recs.includes(d.default) ? d.default : recs[0] });
   }
   // A sound's "Plays at" row only where an option plays it on the clock; otherwise it plays on click and the row means nothing
   for (const [k, b] of Object.entries(c.uses)) if (b === 'sfx' && c.tokens[`${k}-at`]) {
@@ -3443,7 +3599,7 @@ function bindOverlay(vp) {
 const onion = { raf: 0, last: 0 };
 const ONION_FRAMES = () => Math.max(2, Math.min(12, +cfg.onion?.frames || 6));
 const ONION_EVERY = () => Math.max(0.02, Math.min(0.5, +cfg.onion?.every || 0.06)); // seconds of game time between frames
-function onionSources(sc) { return $$('canvas, video', sc).filter((x) => !x.classList.contains('rk-onion')); }
+function onionSources(sc) { return $$('canvas, video', sc).filter((x) => !x.classList.contains('rk-onion') && x.dataset.control !== 'wave'); }
 function setOnion(on) {
   S.onion = on;
   cancelAnimationFrame(onion.raf);
@@ -3557,6 +3713,7 @@ function addMark(o, st, m, e) {
   const hit = sc && ax != null ? partAt(partsIn(sc), m.w ? ax + m.w / 2 : ax, m.h ? ay + m.h / 2 : ay) : null;
   if (hit) m.part = hit.name;
   markOnModel(st, m);
+  markOnSound(st, m);
   S.marks.push(m);
   drawMarks(st);
   renderPanel();
@@ -7435,6 +7592,9 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-map-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .rk-model{position:absolute;inset:0;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}.rk-model canvas{flex:1;width:100%;min-height:0;display:block;cursor:grab;touch-action:none}.rk-model canvas:active{cursor:grabbing}
 .rk-m3dot,.rk-away>.rk-mark,.rk-away>.rk-othermark,.rk-away>.rk-resolved{display:none}.rk-away>.rk-m3dot{display:inline}.rk-behind{opacity:.32}
+.rk-sound{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;user-select:none;-webkit-user-select:none;--z:1}.rk-sound canvas{flex:1;min-height:0;width:100%;height:0;touch-action:pan-y;cursor:pointer;background:#ffffff08;border-radius:8px}
+.rk-sound-head{display:flex;align-items:center;gap:10px;font-size:calc(14px*var(--z))}.rk-sound-match{margin-left:auto;font:inherit;font-size:calc(12px*var(--z));color:inherit;background:#ffffff14;border:1px solid #ffffff2e;border-radius:99px;padding:.3em .9em;cursor:pointer}.rk-sound-match[aria-pressed=true]{background:var(--rk-acc);border-color:var(--rk-acc);color:#fff}
+.rk-sound-info{font-size:calc(13px*var(--z));opacity:.85}.rk-sound-info em{color:#ff8b7e;font-style:normal}
 .rk-model-info{position:absolute;left:0;right:0;bottom:0;padding:.35em .8em .7em;font-size:13px;line-height:1.25;color:#fff;background:linear-gradient(transparent,#0009 45%);pointer-events:none}
 .rk-music{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 14px}
 .rk-music-head{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px}

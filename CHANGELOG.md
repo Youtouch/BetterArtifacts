@@ -7,7 +7,17 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (drawing)
+- Adjust your marks (Z): click a mark, or drag a box around several, then drag to move, a corner to resize, the round
+  handle to turn, or an arrow's ends. A color on the left recolors them, the arrow keys nudge, Delete takes them off.
+  The mark stays the same note, with its words, labels and replies, and what it points at is read again where it
+  lands. The most asked-for drawing tool on SyncSketch's board (24 votes).
+- The eraser rubs out part of a pen line when you drag it (a click still takes a whole mark off), as Kitsu's does.
+- Shift while drawing: straight pen lines, arrows at 45°, square boxes and round circles.
+
 ### Fixed
+- On a tablet or phone in All options, drawing up or down scrolled the page instead of drawing. It scrolls only with
+  the look tool now.
 - Feedback: the tick box of "Send my setup" was squeezed to nothing beside its words, so nobody could see it was on. The
   rows of buttons under it no longer touch. The layout audit flags a tick box with no width.
 - Long notes on small pictures no longer run off the edge with their first or last words cut: their width is measured in

@@ -3572,6 +3572,56 @@ test('text and box marks: write words on the picture, draw a box; an empty text 
   assert.deepEqual(errs, []);
 });
 
+test('adjust your marks: move, resize, turn, recolor, nudge and delete; the note stays the same one', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  key(w, '3');
+  const S = w.ReviewKit.state, svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
+  const drag = (a, b, o = {}) => { for (const [t, p] of [['pointerdown', a], ['pointermove', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]], ['pointermove', b], ['pointerup', b]]) svg.dispatchEvent(new w.MouseEvent(t, { clientX: p[0], clientY: p[1], button: 0, bubbles: true, ...o })); };
+  key(w, 'q'); drag([200, 150], [400, 250]);
+  const pop = d.querySelector('.rk-pop'); pop.querySelector('input').value = 'tighten this'; pop.dispatchEvent(new w.Event('submit', { cancelable: true }));
+  const at = () => { const m = S.marks[0]; return [m.x, m.y, m.w, m.h]; }, id = S.marks[0].id, from = at();
+  key(w, 'z');
+  assert.equal(S.tool, 'select');
+  drag([200, 200], [230, 260]);
+  assert.deepEqual([...at()], [from[0] + 30, from[1] + 60, from[2], from[3]], 'dragged by its edge');
+  const h = svg.querySelector('.rk-selh[data-how="se"]'), hx = +h.getAttribute('x') + +h.getAttribute('width') / 2, hy = +h.getAttribute('y') + +h.getAttribute('height') / 2;
+  drag([hx, hy], [hx + 100, hy + 50]);
+  assert.ok(at()[2] > from[2] + 60 && at()[3] > from[3] + 30, `made bigger: ${at()}`);
+  assert.ok(!svg.querySelector('[data-how="turn"]'), 'a box alone has nothing to turn');
+  const x = at()[0];
+  key(w, 'ArrowRight'); w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'ArrowRight' }));
+  assert.equal(at()[0], x + 1, 'nudged');
+  d.querySelector('.rk-tools [data-color="#34c759"]').click();
+  assert.equal(S.marks[0].color, '#34c759'); assert.equal(S.tool, 'select', 'a color recolors what is selected');
+  assert.deepEqual([S.marks.length, S.marks[0].id, S.marks[0].label], [1, id, 'tighten this'], 'still the same note');
+  // a pen line, turned a quarter with Shift
+  key(w, 'd'); drag([600, 400], [700, 400]);
+  key(w, 'z'); drag([590, 380], [710, 420]);
+  assert.equal(S.msel.length, 1, 'a box dragged around it selects it');
+  const t = svg.querySelector('[data-how="turn"]'), c = [650, 400], r = c[1] - +t.getAttribute('cy');
+  drag([+t.getAttribute('cx'), +t.getAttribute('cy')], [c[0] + r, c[1]], { shiftKey: true });
+  const p = S.marks[1].pts, q = p[p.length - 1];
+  assert.ok(Math.abs(p[0][0] - 650) <= 1 && Math.abs(q[0] - 650) <= 1 && Math.abs(q[1] - p[0][1]) >= 98, `standing up: ${JSON.stringify(p)}`);
+  key(w, 'Delete');
+  assert.equal(S.marks.length, 1);
+  key(w, 'z', { ctrlKey: true });
+  assert.equal(S.marks.length, 2, 'undo brings it back');
+  assert.deepEqual(errs, []);
+});
+
+test('the eraser rubs out part of a pen line, and it stays one note', () => {
+  const src = kit.slice(kit.indexOf('const penRuns ='), kit.indexOf('const selected =')) + kit.slice(kit.indexOf('function rubPen('), kit.indexOf('function rubMove('));
+  const { rubPen, penPath } = vm.runInNewContext(`${src}; ({ rubPen, penPath })`);
+  const m = { pts: [[0, 0], [100, 0]] };
+  assert.equal(rubPen(m, { x: 50, y: 40 }, 10), null, 'not touched');
+  assert.equal(JSON.stringify(rubPen(m, { x: 50, y: 0 }, 10)), JSON.stringify({ pts: [[0, 0], [40, 0], [60, 0], [100, 0]], cuts: [2] }));
+  assert.equal(JSON.stringify(rubPen(m, { x: 0, y: 0 }, 10)), JSON.stringify({ pts: [[10, 0], [100, 0]], cuts: [] }), 'an end only gets shorter');
+  const two = rubPen({ pts: [[0, 0], [40, 0], [60, 0], [100, 0]], cuts: [2] }, { x: 80, y: 0 }, 5);
+  assert.equal(JSON.stringify(two), JSON.stringify({ pts: [[0, 0], [40, 0], [60, 0], [75, 0], [85, 0], [100, 0]], cuts: [2, 4] }), 'a second gap');
+  assert.equal(penPath(two), 'M0 0L40 0M60 0L75 0M85 0L100 0');
+  assert.equal(rubPen({ pts: [[0, 0], [8, 0]] }, { x: 4, y: 0 }, 10).pts.length, 0, 'all of a short one');
+});
+
 test('guides: aspect masks, safe areas, thirds and a grid over every option; the digest says which were on', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { check: formatCheck } = await import('../tools/format.mjs');
   const { w, d, errs } = await load();

@@ -1356,14 +1356,15 @@ const BLOCKS = {
   // frame order (a repeated number holds that frame), with a strip of the frames in play order (each with its picture;
   // click one to jump to it) and the loop's length against the baseline. Onion skin shows the frame before, faded.
   sprite(el, tokens, ctx) {
-    let t = tokens, raf = 0, img = null, src = '', seq = [], key = '', g = null;
+    // a sheet with every frame on it, or numbered pictures ("frames/coin_##.webp", listed at build in data.frames)
+    let t = tokens, raf = 0, img = null, src = '', seq = [], key = '', g = null, list = null;
     const T = (k) => blockTok(el, t)(k);
     el.innerHTML = '<div class="rk-spr"><canvas></canvas><div class="rk-spr-strip"></div><div class="rk-seq-info"></div></div>';
     const cv = $('canvas', el), strip = $('.rk-spr-strip', el), info = $('.rk-seq-info', el);
     try { g = cv.getContext('2d'); } catch { g = null; }
-    const [fw, fh] = String(el.dataset.frame || '32x32').split(/[x×,]/).map((n) => Math.max(1, +n || 32));
-    const per = () => (img?.naturalWidth ? Math.max(1, Math.floor(img.naturalWidth / fw)) : 1);
-    const frames = () => +el.dataset.count || (img?.naturalWidth ? per() * Math.max(1, Math.floor(img.naturalHeight / fh)) : 0);
+    let [fw, fh] = String(el.dataset.frame || '32x32').split(/[x×,]/).map((n) => Math.max(1, +n || 32));
+    const per = () => (list ? 1 : img?.naturalWidth ? Math.max(1, Math.floor(img.naturalWidth / fw)) : 1);
+    const frames = () => (list ? list.length : 0) || +el.dataset.count || (img?.naturalWidth ? per() * Math.max(1, Math.floor(img.naturalHeight / fh)) : 0);
     const orderOf = (tk, n) => {
       const list = String(tk[`${el.dataset.use}-order`] ?? '').split(/[\s,_]+/).filter(Boolean).map(Number).filter((x) => Number.isInteger(x) && x >= 0);
       return list.length ? list : Array.from({ length: Math.max(1, n) }, (_, i) => i);
@@ -1371,7 +1372,11 @@ const BLOCKS = {
     const fpsOf = (tk) => Math.max(1, +tk[`${el.dataset.use}-fps`] || 12);
     const build = () => {
       const s = fillText(String(T('sheet') ?? ''), t);
-      if (s !== src) { src = s; img = null; if (s) { const im = new Image(); im.onload = () => { if (src === s) { img = im; key = ''; build(); } }; im.src = fileOf(s); } }
+      if (s !== src) {
+        src = s; img = null;
+        list = Array.isArray(cfg.data?.frames?.[s]) ? cfg.data.frames[s].map((f) => { const im = new Image(); im.onload = () => { if (src !== s) return; if (!img) { img = im; fw = im.naturalWidth || fw; fh = im.naturalHeight || fh; key = ''; build(); } }; im.src = fileOf(f); return { im, f }; }) : null;
+        if (s && !list) { const im = new Image(); im.onload = () => { if (src === s) { img = im; key = ''; build(); } }; im.src = fileOf(s); }
+      }
       const n = frames(), fps = fpsOf(t);
       seq = orderOf(t, n);
       const bt = ctx.option === ctx.baseline().id ? null : ctx.baseline().tokens, base = bt ? orderOf(bt, n).length / fpsOf(bt) : null;
@@ -1383,23 +1388,25 @@ const BLOCKS = {
       // the strip: one cell for each run of a frame in play order, as wide as the run; a held frame shows ×n
       const runs = [], th = 28 / fh, pr = per();
       for (const f of seq) { const r = runs[runs.length - 1]; if (r && r.f === f) r.n++; else runs.push({ f, n: 1 }); }
+      // a long run of pictures gets one cell for every few frames, so each stays wide enough to press
+      if (list && runs.length > 16) { const every = Math.ceil(seq.length / 16); runs.length = 0; for (let i = 0; i < seq.length; i += every) runs.push({ f: seq[i], n: Math.min(every, seq.length - i), some: true }); }
       let at = 0;
-      strip.style.setProperty('--sheet', `url("${fileOf(src.replace(/["\\]/g, ''))}")`);
+      if (!list) strip.style.setProperty('--sheet', `url("${fileOf(src.replace(/["\\]/g, ''))}")`);
       strip.innerHTML = runs.map((r) => {
-        const pic = img ? ` style="background-image:var(--sheet);background-size:${img.naturalWidth * th}px ${img.naturalHeight * th}px;background-position:-${(r.f % pr) * fw * th}px -${Math.floor(r.f / pr) * fh * th}px"` : '';
-        const c = `<button type="button" class="rk-spr-cell${n && r.f >= n ? ' rk-spr-bad' : ''}" data-control="seek" data-at="${at}" data-run="${r.n}" style="flex:${r.n} 1 0" title="${esc(`Frame ${r.f}${r.n > 1 ? `, held ${r.n} frames (${(r.n / fps).toFixed(2)} s)` : ''}${n && r.f >= n ? `: the sheet has only ${n} frames` : ''}`)}"><i${pic}></i>${r.f}${r.n > 1 ? `<small>×${r.n}</small>` : ''}</button>`;
+        const pic = list ? (list[r.f] ? ` style="background:center/contain no-repeat url(&quot;${esc(fileOf(list[r.f].f))}&quot;)"` : '') : img ? ` style="background-image:var(--sheet);background-size:${img.naturalWidth * th}px ${img.naturalHeight * th}px;background-position:-${(r.f % pr) * fw * th}px -${Math.floor(r.f / pr) * fh * th}px"` : '';
+        const c = `<button type="button" class="rk-spr-cell${n && r.f >= n ? ' rk-spr-bad' : ''}" data-control="seek" data-at="${at}" data-run="${r.n}" style="flex:${r.n} 1 0" title="${esc(`Frame ${r.f}${r.some ? ` and the ${r.n - 1} after it` : r.n > 1 ? `, held ${r.n} frames (${(r.n / fps).toFixed(2)} s)` : ''}${n && r.f >= n ? `: the sheet has only ${n} frames` : ''}`)}"><i${pic}></i>${r.f}${r.n > 1 && !r.some ? `<small>×${r.n}</small>` : ''}</button>`;
         at += r.n;
         return c;
       }).join('');
       $$('.rk-spr-cell', strip).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); ctx.focus?.(); ctx.pause?.(); ctx.seek?.((+b.dataset.at + 0.001) / fps); }));
-      const d = base == null ? 0 : len - base, held = runs.filter((r) => r.n > 1).length, bad = runs.filter((r) => n && r.f >= n).length;
-      info.textContent = `${seq.length} frames, ${len.toFixed(2)} s a loop at ${fps} fps${base != null && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''}${held ? ` · ${held} held` : ''}${n ? ` · the sheet has ${n}` : ''}${bad ? ` · ${bad} not in the sheet` : ''}`;
+      const d = base == null ? 0 : len - base, held = runs.filter((r) => r.n > 1 && !r.some).length, bad = runs.filter((r) => n && r.f >= n).length;
+      info.textContent = `${seq.length} frames, ${len.toFixed(2)} s a loop at ${fps} fps${base != null && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''}${held ? ` · ${held} held` : ''}${n ? ` · ${list ? `${n} pictures` : `the sheet has ${n}`}` : ''}${bad ? ` · ${bad} ${list ? 'missing' : 'not in the sheet'}` : ''}`;
     };
     const draw = (f, x, y, dw, dh, flip) => {
       const pr = per();
       g.save();
       if (flip) { g.translate(x * 2 + dw, 0); g.scale(-1, 1); }
-      g.drawImage(img, (f % pr) * fw, Math.floor(f / pr) * fh, fw, fh, x, y, dw, dh);
+      if (list) { const im = list[f]?.im; if (im?.naturalWidth) g.drawImage(im, x, y, dw, dh); } else g.drawImage(img, (f % pr) * fw, Math.floor(f / pr) * fh, fw, fh, x, y, dw, dh);
       g.restore();
     };
     const frame = () => {
@@ -1411,10 +1418,10 @@ const BLOCKS = {
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       g.fillStyle = T('bg') || '#20242c';
       g.fillRect(0, 0, w, h);
-      const sc = Math.max(0.25, Math.min(+T('scale') || 4, (h - 8) / fh, (w - 8) / fw)), dw = Math.round(fw * sc), dh = Math.round(fh * sc), x = Math.round((w - dw) / 2), y = Math.round((h - dh) / 2);
-      if (T('ground') !== false) { g.fillStyle = '#ffffff30'; g.fillRect(0, Math.round(y + dh - sc), w, Math.max(1, Math.round(sc / 2))); }
+      const sc = Math.max(list ? 0.02 : 0.25, Math.min(+T('scale') || 4, (h - 8) / fh, (w - 8) / fw)), dw = Math.round(fw * sc), dh = Math.round(fh * sc), x = Math.round((w - dw) / 2), y = Math.round((h - dh) / 2);
+      if (T('ground') !== false && !list) { g.fillStyle = '#ffffff30'; g.fillRect(0, Math.round(y + dh - sc), w, Math.max(1, Math.round(sc / 2))); }
       if (img) {
-        g.imageSmoothingEnabled = T('pixel') === false;
+        g.imageSmoothingEnabled = !!list || T('pixel') === false;
         const on = +T('onion') || 0, prev = seq[(i - 1 + L) % L];
         if (on > 0 && prev !== f) { g.globalAlpha = on * 0.6; draw(prev, x, y, dw, dh, T('flip')); g.globalAlpha = 1; }
         draw(f, x, y, dw, dh, T('flip'));

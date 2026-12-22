@@ -213,6 +213,7 @@ export function check(html) {
       for (const o of opts.length ? opts : [{ id: 'page', tokens: {} }]) {
         const oe = { ...env, ...(o.tokens || {}) }, sheet = oe[`${use}-sheet`], order = String(oe[`${use}-order`] ?? '').split(/[\s,_]+/).filter(Boolean);
         if (!sheet) { errors.push(`data-block="sprite": option "${o.id}" has no ${use}-sheet (the sprite sheet picture)`); break; }
+        if (/#/.test(sheet) && !cfg.data?.frames?.[sheet]) { errors.push(`option "${o.id}": ${use}-sheet "${sheet}": build the page with review.mjs, which lists the numbered pictures`); break; }
         const bad = order.filter((x) => !/^\d+$/.test(x) || (count && +x >= count));
         if (bad.length) warns.push(`option "${o.id}": ${use}-order has ${bad.map((x) => `"${x}"`).join(', ')}, not ${count ? `a frame from 0 to ${count - 1}` : 'a frame number'}`);
       }

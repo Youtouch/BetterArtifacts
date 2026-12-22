@@ -779,7 +779,7 @@ test('the Unreal inbox answers ping, export, capture and apply, and the digest A
 import { startServer } from '../tools/serve.mjs';
 import { mkdtempSync, existsSync as exists } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join as pjoin } from 'node:path';
+import { join as pjoin, dirname as pdirname } from 'node:path';
 
 test('local server: the page saves feedback to files and shows the agent\'s reply from a file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const db = mkdtempSync(pjoin(tmpdir(), 'rk-db-'));
@@ -2389,6 +2389,18 @@ test('a mark on a 3D model keeps its spot on the surface and the angle it was se
   back.click();
   const now = d.querySelector('.rk-frame[data-opt="today"] .rk-model')._m.view();
   assert.ok(Math.abs(now.yaw - 90) < 1, `turned to 90°, is ${now.yaw}`);
+});
+
+test('image sequences: numbered pictures become the frames, in number order', () => {
+  const src = new URL('../examples/coin-spin/review.json', import.meta.url).pathname, s = withModels(spec('coin-spin'), src);
+  assert.equal(s.data.frames['frames/coin_##.webp'].length, 24);
+  assert.equal(s.data.frames['frames/coin_##.webp'][10], 'frames/coin_10.webp');
+  assert.equal(filesOf(s, pdirname(src)).length, 24, 'every picture goes with the page');
+  const { errors } = check(specToHtml(s, 'review-kit.js'));
+  assert.deepEqual(errors, []);
+  assert.ok(check(specToHtml(spec('coin-spin'), 'review-kit.js')).errors.some((e) => /build the page with review\.mjs/.test(e)));
+  s.options[0].tokens['coin-sheet'] = 'frames/none_##.webp';
+  assert.throws(() => withModels(s, src), /no pictures with a number/);
 });
 
 test('color tables: .cube files are packed, wrong ones say why, and the picture goes through them', async () => {

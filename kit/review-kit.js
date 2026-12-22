@@ -5661,7 +5661,7 @@ function setCheck(c) {
   S.check = c || '';
   if (S.check === 'mirror' && ['select', 'move'].includes(S.tool)) setTool('look');
   renderTools(); renderStages();
-  if (S.check) toast(`${CHECKS.find((x) => x[0] === S.check)[1]}. Marks you make now say so. Press C or the button to change.`);
+  if (S.check) toast(`${CHECKS.find((x) => x[0] === S.check)[1].replace(/([^?])$/, '$1.')} Marks you make now say so. Press C or the button to change.`);
 }
 
 let downAt = null; // where the last press started, so a drag that ends on an option does not count as a click on it

@@ -3684,6 +3684,38 @@ test('timing in the next round\'s checklist, a merge and issues', async () => {
   assert.equal(t.status, 'done');
 });
 
+test('one note in several places: on other options and at other moments, still one note; copy and paste makes new ones', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { check: formatCheck } = await import('../tools/format.mjs');
+  const { w, d, errs } = await load();
+  const S = w.ReviewKit.state;
+  S.marks.push({ id: 'n1', opt: 'a', kind: 'pin', x: 200, y: 200, color: '#ff3b30', label: 'too bright' }, { id: 'n2', opt: 'a', kind: 'box', x: 300, y: 200, w: 80, h: 60, color: '#34c759', label: 'keep' });
+  key(w, '2'); d.querySelector('[data-panel="feedback"]').click();
+  assert.equal(S.cur, 'a');
+  d.querySelector('[data-alsoopen="n1"]').click();
+  d.querySelector('[data-alsoopt="b"][data-mark="n1"]').click();
+  d.querySelector('[data-alsoopt="c"][data-mark="n1"]').click();
+  d.querySelector('[data-alsoopt="c"][data-mark="n1"]').click();
+  assert.deepEqual(JSON.parse(JSON.stringify(S.marks[0].also)), { options: ['b'] }, 'on and off again');
+  key(w, '3');
+  const svg = () => d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
+  assert.match(svg().querySelector('.rk-copy').textContent, /a1/, 'numbered as the first one');
+  assert.match(svg().querySelector('.rk-copy').textContent, /too bright/);
+  S.marks[0].label = 'far too bright'; w.ReviewKit.open({ ...JSON.parse(JSON.stringify(w.ReviewKit.feedback())), reviewer: 'Sam' });
+  assert.match(svg().textContent, /far too bright/, 'one note: the words change there too');
+  const fb = JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
+  assert.deepEqual(fb.options.a.marks[0].also, { options: ['b'] });
+  assert.equal(fb.options.b?.marks, undefined, 'still one note');
+  assert.match(fb.digest, /1\. dislike pin .*"far too bright".* \[the same note also on b "/);
+  assert.match(fb.digest, /\[b\][^\n]*\n(?:  .*\n)*?  here too: a#1 "far too bright"/);
+  assert.deepEqual(formatCheck(fb).errors, []);
+  // a copy is a note of its own
+  key(w, '2'); key(w, 'z'); S.msel = ['n2']; key(w, 'c', { ctrlKey: true });
+  key(w, '3'); key(w, 'v', { ctrlKey: true });
+  const made = S.marks[2];
+  assert.deepEqual([made.opt, made.x, made.y, made.label, made.id === 'n2'], ['b', 300, 200, 'keep', false]);
+  assert.deepEqual(errs, []);
+});
+
 test('guides: aspect masks, safe areas, thirds and a grid over every option; the digest says which were on', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { check: formatCheck } = await import('../tools/format.mjs');
   const { w, d, errs } = await load();

@@ -23,6 +23,7 @@
   says which `guides` the person had on.
 - Live review: `review.json` `live` can turn live review off or name the STUN or TURN servers it uses. Feedback is
   unchanged: each reviewer still sends their own.
+- One note in several places: `also` on a mark names other options it applies to at the same spot, and other moments.
 - Timing tried on the page: `retime` on an option, stretches the person cut, held or played at another speed while
   watching, with the loop's length before and after. Replies answer it as `b#timing`.
 - A fourth document, the session document (`betterartifacts.session/1.3`): one person's feedback documents for

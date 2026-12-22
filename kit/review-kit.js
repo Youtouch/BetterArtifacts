@@ -3871,6 +3871,27 @@ function nudgeMarks(dx, dy) {
   for (const it of items) { delete it.m.model; delete it.m.spot; adjustTo(it, (x, y) => [x + dx, y + dy]); }
   settleMarks(st, list); redrawAll(); changed();
 }
+// Ctrl C and Ctrl V with the select tool: the marks as new notes of their own, at the same spot on the option in focus.
+function copyMarks(quiet) {
+  S.markClip = selected(S.cur).map((m) => ({ ...clone(m), from: m.opt }));
+  if (!quiet) toast(`${S.markClip.length} mark${S.markClip.length > 1 ? 's' : ''} copied. Go to another option and press ${/Mac|iP/.test(navigator.platform || '') ? '⌘' : 'Ctrl'} V`, 3000);
+}
+function pasteMarks(aside) {
+  const o = opt(S.cur), st = $(`.rk-frame[data-opt="${cssEsc(o.id)}"] .rk-stage:not(.rk-under)`, els.stages);
+  if (!st || o.guest || o.ghost) return toast('Marks go on this round\'s options of your own');
+  pushUndo();
+  const off = aside || S.markClip.some((m) => m.from === o.id) ? Math.round(24 / (+st.dataset.scale || 1)) : 0;
+  const made = S.markClip.map(({ from, ...m }, i) => {
+    const n = { ...clone(m), id: 'm' + Date.now().toString(36) + i + Math.random().toString(36).slice(2, 5), opt: o.id };
+    for (const q of ['also', 'play', 'clipFile', 'voice']) delete n[q]; // what belongs to the first one
+    if (off) for (const it of adjustItems([n], st)) adjustTo(it, (x, y) => [x + off, y + off]);
+    delete n.model; delete n.spot;
+    return n;
+  });
+  S.marks.push(...made); settleMarks(st, made);
+  S.msel = made.map((m) => m.id);
+  redrawAll(); renderPanel(); changed();
+}
 function dropSelected() {
   const gone = selected(S.cur);
   if (!gone.length) return;
@@ -4249,6 +4270,7 @@ function drawMarks(st, temp) {
     let row = 0;
     for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(m, k, markNo(m)); out += onModel(m, k, markNo(m), (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', m, k)); }
   }
+  if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m)) out += copySvg(m, k, markNo(m), '');
   out += lastSvg(optId, k);
   out += othersSvg(optId, k);
   if (temp) out += markSvg({ ...tempMark(temp), color: S.color }, k, 0);
@@ -4303,6 +4325,38 @@ function unstackLabels(svg, k) {
     }
     placed.push({ x: b.x + dx, y: b.y + dy, r: b.r + dx, b: b.b + dy, own: m });
   }
+}
+/* One note in several places (SyncSketch users' "Same comments on several frames" and "Copy notes from one video to
+   another"): a note can also be on other options, at the same spot, and at other moments. It stays one note: its words,
+   labels and replies change everywhere at once. m.also is { options: [id], times: [seconds] }. */
+const alsoOn = (m, optId) => m.opt !== optId && !!m.also?.options?.includes(optId);
+const copyName = (id, n) => (String(id).length <= 2 ? `${id}${n}` : `↗${n}`);
+const copySvg = (m, k, n, cls) => (m.kind === 'span' ? '' : `<g class="rk-copy ${cls}"><title>${esc(`The same note as ${n} on ${opt(m.opt)?.label || m.opt}`)}</title>${markSvg({ ...m, model: undefined, images: undefined, id: '' }, k, copyName(m.opt, n))}</g>`);
+const cleanAlso = (x) => {
+  const options = [...new Set((Array.isArray(x?.options) ? x.options : []).filter((v) => typeof v === 'string'))].slice(0, 20), times = [...new Set((Array.isArray(x?.times) ? x.times : []).filter((v) => Number.isFinite(v) && v >= 0).map(r2))].sort((a, b) => a - b).slice(0, 40);
+  return options.length || times.length ? { ...(options.length ? { options } : {}), ...(times.length ? { times } : {}) } : undefined;
+};
+function alsoSent(m) { // what goes in the feedback: only options that are still on the page
+  return cleanAlso({ options: (m.also?.options || []).filter((id) => id !== m.opt && opt(id) && !opt(id).guest), times: m.also?.times });
+}
+const alsoWords = (x, lab) => [x?.options?.length ? `also on ${x.options.map(lab).join(', ')}` : '', x?.times?.length ? `also at ${x.times.map((t) => `${t}s`).join(', ')}` : ''].filter(Boolean).join('; ');
+function alsoButton(m) {
+  const x = alsoSent(m), n = (x?.options?.length || 0) + (x?.times?.length || 0);
+  if (S.opts.filter((o) => !o.guest).length < 2 && !loopLen()) return '';
+  return `<button class="rk-chip" data-alsoopen="${esc(m.id)}" aria-expanded="${S.alsoOpen === m.id}" title="The same note on other options or at other moments. It stays one note: change it once and it changes everywhere">${ico('copy')}<span>${n ? `Also in ${n} place${n > 1 ? 's' : ''}` : 'Also…'}</span></button>`;
+}
+function alsoEditor(m) {
+  const L = loopLen(), x = m.also || {}, now = r2(loopTime());
+  return `<div class="rk-tagedit">${S.opts.length > 1 ? `<span class="rk-tagrow"><small>Also on</small>${S.opts.filter((o) => o.id !== m.opt && !o.guest).map((o) => `<button class="rk-chip" data-alsoopt="${esc(o.id)}" data-mark="${esc(m.id)}" aria-pressed="${!!x.options?.includes(o.id)}">${esc(o.label)}</button>`).join('')}</span>` : ''}
+    ${L && !m.model ? `<span class="rk-tagrow"><small>Also at</small>${(x.times || []).map((t) => `<span class="rk-alsot"><button class="rk-link" data-seek="${t}" title="Go to this moment">${t}s</button><button class="rk-x" data-alsodrop="${t}" data-mark="${esc(m.id)}" aria-label="Take ${t} s off" title="Take ${t} s off">×</button></span>`).join('')}<button class="rk-chip" data-alsonow="${esc(m.id)}" title="${S.playing ? 'Pause or scrub to the moment first' : `Add the moment shown now, ${now} s`}">+ The moment shown</button></span>` : ''}</div>`;
+}
+function setAlso(id, f) {
+  const m = S.marks.find((x) => x.id === id); if (!m) return;
+  pushUndo();
+  const x = { options: [...(m.also?.options || [])], times: [...(m.also?.times || [])] };
+  f(x, m);
+  m.also = cleanAlso(x); if (!m.also) delete m.also;
+  changed(); renderPanel(); redrawAll();
 }
 function tempMark(d) {
   const a = d.p0, b = d.p1;
@@ -5621,6 +5675,10 @@ function onClick(e) {
   if (d.act === 'forme') { (S.mf ||= {}).me = true; renderPanel(); redrawAll(); return; }
   if (d.act === 'unread') { (S.mf ||= {}).unread = true; renderPanel(); redrawAll(); return; }
   if (d.act === 'allread') { const n = markSeen(newNotes()); if (S.mf) S.mf.unread = false; renderPanel(); redrawAll(); toast(n ? 'All read' : 'Nothing new', 1500); return; }
+  if (d.alsoopen) { S.alsoOpen = S.alsoOpen === d.alsoopen ? null : d.alsoopen; renderPanel(); return; }
+  if (d.alsoopt) return setAlso(d.mark, (x) => { x.options = x.options.includes(d.alsoopt) ? x.options.filter((i) => i !== d.alsoopt) : [...x.options, d.alsoopt]; });
+  if (d.alsonow) { if (S.playing) { setPlaying(false); renderTop(); } const t = r2(loopTime()); return setAlso(d.alsonow, (x, m) => { if (Math.abs((m.t ?? -9) - t) < 0.02 || x.times.some((y) => Math.abs(y - t) < 0.02)) toast('The note is at this moment already. Scrub to another one'); else x.times.push(t); }); }
+  if (d.alsodrop) return setAlso(d.mark, (x) => { x.times = x.times.filter((t) => t !== +d.alsodrop); });
   if (d.tagopen) { S.tagOpen = S.tagOpen === d.tagopen ? null : d.tagopen; renderPanel(); return; }
   if (d.pri && d.mark) return setPriority(d.mark, d.pri);
   if (d.tag && d.mark) return setTag(d.mark, d.tag);
@@ -5798,6 +5856,11 @@ function bindKeys() {
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); return undo(e.shiftKey); }
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return undo(true); }
+    if ((e.ctrlKey || e.metaKey) && S.tool === 'select' && (k === 'c' || k === 'v' || k === 'd')) {
+      if (k === 'd' && selected(S.cur).length) { e.preventDefault(); copyMarks(true); return pasteMarks(true); }
+      if (k === 'c' && selected(S.cur).length) { e.preventDefault(); return copyMarks(); }
+      if (k === 'v' && S.markClip?.length) { e.preventDefault(); return pasteMarks(); }
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[1-9]$/.test(e.key) && S.opts[+e.key - 1]) return selectOpt(S.opts[+e.key - 1].id);
     if (e.key === ' ' && e.shiftKey && isEdited(opt(S.cur))) { e.preventDefault(); if (!e.repeat && !S.ownHold) ownHold(S.cur); return; }
@@ -6189,7 +6252,7 @@ function addReviewer(doc, name, baked = false) {
   if (!marks.length) // a file with no session: its marks become pins where they were made
     for (const [id, f] of Object.entries(fo)) for (const m of f?.marks || []) {
       const sp = Array.isArray(m.span) && m.span.length === 2 && m.span.every(Number.isFinite) ? { span: [...m.span], t: m.span[0] } : {};
-      const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}), ...(m.model ? { model: m.model } : {}) };
+      const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}), ...(m.model ? { model: m.model } : {}), ...(m.also ? { also: m.also } : {}) };
       if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
       else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * W, y: m.at[1] * H, color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
     }
@@ -6199,7 +6262,7 @@ function addReviewer(doc, name, baked = false) {
     ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
     team: teamFrom(doc.team),
     retime: Object.fromEntries(Object.entries(fo).map(([id, f]) => [id, cleanEdits(f?.retime?.edits)]).filter(([, e]) => e.length)),
-    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot }) => ({ id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
+    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot, also }) => ({ also: cleanAlso(also), id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
   const cnt = {}; // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
   for (const m of r.marks) { m.ref = `${m.opt}#${(cnt[m.opt] = (cnt[m.opt] || 0) + 1)}`; m.uid = m.docId ? `${m.opt}/${m.docId}` : m.ref; } // ids in hand-written files can repeat across options
@@ -6269,6 +6332,7 @@ function othersSvg(optId, k) {
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === optId);
     ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += onModel(m, k, initial(r.name) + (i + 1), `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, m, k)}`); });
+    for (const m of r.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += copySvg(m, k, initial(r.name) + m.ref.split('#')[1], 'rk-othermark');
   }
   return out;
 }
@@ -7345,8 +7409,8 @@ function voicePlayer(target) {
   return v?.audio ? `<span class="rk-voice"><audio controls preload="metadata" src="${esc(v.audio)}" aria-label="Your voice note, ${voiceSecs(v)}"></audio><small>${voiceSecs(v)}</small><button class="rk-x" data-voicedel="${esc(target)}" aria-label="Delete the voice note" title="Delete the voice note">×</button></span>` : '';
 }
 function markExtras(m) {
-  const parts = [`<button class="rk-chip rk-privbtn" data-private="${esc(m.id)}" aria-pressed="${!!m.private}" title="${m.private ? 'Share it again: it goes in what you send' : 'Keep this note to yourself: it stays on this page in this browser and is never sent'}">${ico('lock')}<span>${m.private ? 'Private' : 'Keep private'}</span></button>`, tagChips(m), voiceButton(m.id), voicePlayer(m.id), imageButton(m.id), imageThumbs(m.id)].filter(Boolean);
-  return (parts.length ? `<p class="rk-mextra" data-imgtarget="${esc(m.id)}">${parts.join('')}</p>` : '') + (S.tagOpen === m.id ? tagEditor(m) : '');
+  const parts = [`<button class="rk-chip rk-privbtn" data-private="${esc(m.id)}" aria-pressed="${!!m.private}" title="${m.private ? 'Share it again: it goes in what you send' : 'Keep this note to yourself: it stays on this page in this browser and is never sent'}">${ico('lock')}<span>${m.private ? 'Private' : 'Keep private'}</span></button>`, tagChips(m), alsoButton(m), voiceButton(m.id), voicePlayer(m.id), imageButton(m.id), imageThumbs(m.id)].filter(Boolean);
+  return (parts.length ? `<p class="rk-mextra" data-imgtarget="${esc(m.id)}">${parts.join('')}</p>` : '') + (S.tagOpen === m.id ? tagEditor(m) : '') + (S.alsoOpen === m.id ? alsoEditor(m) : '');
 }
 /* ---------- labels and priority on notes ----------
    A team's own note labels (bug, polish, for audio...: review.json "labels", plus any the reviewer adds) and a
@@ -7671,6 +7735,8 @@ function markMeaning(m, parts) {
   if (m.images?.length) out.images = m.images.map((x) => ({ ...x }));
   if (m.tags?.length) out.tags = [...m.tags];
   if (PRIORITY[m.priority]) out.priority = m.priority;
+  const also = alsoSent(m);
+  if (also) out.also = also;
   return out;
 }
 function markWhere(m, parts) {
@@ -7832,7 +7898,8 @@ function digest(doc) {
     for (const x of said) L.push(`  ${x.key} answer: "${oneLine(v[x.key].text)}"`);
   }
   for (const [id, f] of Object.entries(doc.options)) {
-    if (!f.from && Object.keys(f).every((k) => k === 'label' || k === 'rating')) continue;
+    const same1 = Object.entries(doc.options).flatMap(([a, x]) => (a === id ? [] : (x.marks || []).filter((m) => m.also?.options?.includes(id)).map((m) => `${a}#${m.n}${m.label ? ` "${oneLine(m.label)}"` : ''}`)));
+    if (!f.from && !same1.length && Object.keys(f).every((k) => k === 'label' || k === 'rating')) continue;
     L.push(`[${id}] "${f.label}"${f.from ? ` (my version, from ${f.from})` : ''}${f.askedClaude ? ` (Claude variant for "${oneLine(f.askedClaude)}")` : ''}`);
     const mix = reviewedOf(opt(id)) ? null : mixOf(opt(id));
     if (mix) L.push(`  mix: ${Object.entries(mix).map(([g, id]) => `${g} from ${id} "${lab(id)}"`).join('; ')}`);
@@ -7841,6 +7908,7 @@ function digest(doc) {
       L.push(`  changes from ${f.from} one by one: accepted ${f.accepted.length ? f.accepted.join(', ') : 'none'} (${f.accepted.length} of ${rv ? rv.keys.length : f.accepted.length + f.rejected.length})${f.rejected.length ? `; rejected ${f.rejected.join(', ')}` : ''}${open.length ? `; not decided ${open.join(', ')} (left as ${baseline().id})` : ''}`);
     }
     if (f.note) L.push(`  note: "${oneLine(f.note)}"`);
+    if (same1.length) L.push(`  here too: ${same1.join('; ')}`);
     if (f.retime) L.push(`  timing they tried and want: ${f.retime.edits.map((e) => editWords(e)).join('; ')}; the loop goes from ${s2(f.retime.length[0])} to ${s2(f.retime.length[1])} s`);
     if (f.tokens) L.push(`  values: ${Object.entries(f.tokens).map(([k, [a, b]]) => `${k} ${fmtVal(a)}→${fmtVal(b)}`).join('; ')}`);
     if (f.backToLastRound) L.push(`  put back to round ${prevRound()}: ${f.backToLastRound.join(', ')}`);
@@ -7850,6 +7918,7 @@ function digest(doc) {
       const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
       L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
+      if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
       if (m.priority || m.tags?.length) L[L.length - 1] += `${m.tags?.length ? ` [${m.tags.join(', ')}]` : ''}${m.priority ? ` (priority ${m.priority})` : ''}`;
@@ -8601,6 +8670,7 @@ ${SUMMARY_CSS}
 .rk-scrub input{width:100%;margin:0;padding:0!important;border:0!important;background:none!important;accent-color:var(--rk-acc);height:28px;touch-action:none}
 .rk-moments{position:absolute;inset:0;pointer-events:none}
 .rk-rt{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none}.rk-rt i{position:absolute;top:9px;bottom:9px;min-width:3px;border-radius:2px}.rk-rt i.rk-rt-cut{background:repeating-linear-gradient(135deg,#e0352b 0 3px,#e0352b44 3px 7px)}.rk-rt i.rk-rt-speed{background:#c27c0088}.rk-rt i.rk-rt-hold{background:#2d9cff;margin-left:-1px;top:4px;bottom:4px}
+.rk-alsot{display:inline-flex;align-items:center}.rk-copy{opacity:.75}
 .rk-rtdo{display:flex;flex-wrap:wrap;gap:6px}.rk-rtlist{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.rk-rtlist small{color:var(--rk-mute)}.rk-rtchip{display:inline-flex;align-items:center;gap:2px;padding:2px 2px 2px 10px;border-radius:99px;border:1px solid var(--rk-line);background:var(--rk-panel);font-size:12.5px;border-left:4px solid #c27c00}.rk-rtchip.rk-rt-cut{border-left-color:#e0352b}.rk-rtchip.rk-rt-hold{border-left-color:#2d9cff}.rk-rtchip button{min-width:28px;height:28px;border:0;border-radius:99px;background:none;color:inherit;cursor:pointer;font-size:15px}.rk-rtchip button:hover{background:var(--rk-soft)}.rk-rtsec p{margin:4px 0 8px}
 .rk-spans{position:absolute;left:0;right:0;bottom:1px;height:9px;pointer-events:none}.rk-spans i{position:absolute;bottom:calc(var(--row) * 3px);height:3px;min-width:3px;border-radius:2px;background:var(--c)}
 .rk-moments span{pointer-events:auto;cursor:pointer;border-radius:3px}.rk-moments span:hover{color:var(--rk-acc);text-decoration:underline}

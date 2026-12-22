@@ -5242,7 +5242,11 @@ function timingStart() {
   if (o.guest || o.ghost) return toast('This one is not yours to change. Look at one of this round\'s options');
   if (S.accept || S.retest || S.duel) return toast('Finish what the bar above the timeline asks first, or close it');
   S.timing = { sect: S.sect };
-  if (!S.sect) S.sect = sectAround(loopTime());
+  if (!S.sect) {
+    const L = loopLen(), t = loopTime(), w = clamp(L * 0.06, 0.1, 0.5);
+    S.sect = sectAround(t);
+    if (S.sect.b - S.sect.a > L * 0.6) S.sect = { a: r2(clamp(t - w, 0, L - 2 * w)), b: r2(clamp(t + w, 2 * w, L)) }; // no key moments to go by: a little around now
+  }
   S.rtOff = false;
   timingShow(); renderTop(); tick(true);
 }

@@ -329,6 +329,8 @@ def summary(raw):
                 if isinstance(m.get("reactions"), dict) and m["reactions"]:
                     team.setdefault("%s#%s" % (oid, m["n"]), {})["reactions"] = {y: len(m["reactions"][y]) for y in sorted(m["reactions"])}
         out["team"] = team
+        out["also"] = {"%s#%s" % (oid, m["n"]): {**({"options": sorted(m["also"]["options"])} if m["also"].get("options") else {}), **({"times": m["also"]["times"]} if m["also"].get("times") else {})}
+                       for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("also"), dict)}
         out["retime"] = {oid: [e["do"] for e in f["retime"]["edits"]] for oid, f in doc["options"].items() if isinstance(f.get("retime"), dict) and f["retime"].get("edits")}
         out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")

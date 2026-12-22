@@ -274,7 +274,8 @@ function markWhat(m) {
   const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';
   const at = Array.isArray(m.span) ? ` @${m.span[0]}-${m.span[1]}s` : m.t != null ? ` @${m.t}s` : '';
   const tags = Array.isArray(m.tags) && m.tags.length ? ` [${m.tags.join(', ')}]` : '', pri = ['high', 'medium', 'low'].includes(m.priority) ? ` (priority ${m.priority})` : '';
-  return `${m.meaning || ''} ${KIND_WORDS[m.kind] || m.kind || 'mark'} ${on}${to}${at}${tags}${pri}`.replace(/\s+/g, ' ').trim();
+  const also = m.also ? ` (the same note ${[m.also.options?.length ? `also on ${m.also.options.join(', ')}` : '', m.also.times?.length ? `also at ${m.also.times.map((t) => `${t}s`).join(', ')}` : ''].filter(Boolean).join('; ')})` : '';
+  return `${m.meaning || ''} ${KIND_WORDS[m.kind] || m.kind || 'mark'} ${on}${to}${at}${tags}${pri}${also}`.replace(/\s+/g, ' ').trim();
 }
 // The timing the person tried on an option: "hold 0.10 s at 0.42 s; cut 0.60-0.72 s (2.10 s becomes 2.08 s)".
 const secs = (n) => (+n).toFixed(2);
@@ -449,7 +450,7 @@ export function withOthers(spec, src) {
     if (!d?.options || !d.reviewer) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: not a feedback file with a reviewer name`); continue; }
     const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
       label: f.label, ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
-      ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model }) => ({ n, ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
+      ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, also }) => ({ n, ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
     }]));
     // what they said about notes (replies, resolved), without anything else from their file
     const team = (Array.isArray(d.team) ? d.team : []).filter((e) => e && typeof e.on === 'string')

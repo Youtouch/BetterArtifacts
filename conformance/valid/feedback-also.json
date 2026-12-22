@@ -1,0 +1,61 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "kit": "betterartifacts/review-kit@0.27.5",
+ "review": "dash",
+ "round": 1,
+ "status": "sent",
+ "stage": [
+  1280,
+  720
+ ],
+ "options": {
+  "a": {
+   "label": "Heavy",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "pin",
+     "meaning": "dislike",
+     "on": [
+      "trail"
+     ],
+     "region": "center",
+     "at": [
+      0.5,
+      0.5
+     ],
+     "label": "trail lingers",
+     "t": 0.4,
+     "also": {
+      "options": [
+       "c",
+       "b"
+      ],
+      "times": [
+       1.2,
+       1.8
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "kind": "pin",
+     "meaning": "like",
+     "on": [],
+     "region": "center",
+     "at": [
+      0.5,
+      0.6
+     ],
+     "t": 0.4
+    }
+   ]
+  },
+  "b": {
+   "label": "Snappy"
+  },
+  "c": {
+   "label": "Long"
+  }
+ }
+}

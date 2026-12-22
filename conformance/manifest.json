@@ -223,6 +223,30 @@
    "why": "1.3: a timing the person tried: a hold, a cut and a stretch played faster"
   },
   {
+   "file": "valid/feedback-also.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": null,
+   "refs": [
+    "a#1",
+    "a#2"
+   ],
+   "also": {
+    "a#1": {
+     "options": [
+      "b",
+      "c"
+     ],
+     "times": [
+      1.2,
+      1.8
+     ]
+    }
+   },
+   "why": "1.3: one note that is also on two other options and at two other moments keeps one reference"
+  },
+  {
    "file": "valid/feedback-approval.json",
    "kind": "feedback",
    "version": "1.3",

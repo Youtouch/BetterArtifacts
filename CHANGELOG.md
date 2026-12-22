@@ -7,6 +7,15 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (one note in several places)
+- Also… under a note puts it on other options at the same spot, and at other moments of the loop. It stays one note:
+  its words, labels and replies change everywhere at once, the agent reads `[the same note also on b "Slow burn"; also
+  at 1.2s]` and `here too: a#1` on the others, and answers it once. Copies show with the first one's number (`a1`).
+  From two of the most voted requests on SyncSketch's board: one comment on several frames (27 votes; a copy won't do,
+  since editing one leaves the others behind) and copying notes between videos (42).
+- With the select tool, Ctrl C and Ctrl V copy marks to another option as notes of their own; Ctrl D makes a copy
+  beside them. Review Format 1.3 (`also`).
+
 ### Added (timing)
 - Try the timing (Y, or the hourglass on the play bar): pick a stretch and cut it or play it at half to double speed, or
   hold the frame you are on, a frame at a time, and watch the option play that way at once: clips, animations, models

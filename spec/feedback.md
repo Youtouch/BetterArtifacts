@@ -78,6 +78,9 @@ A mark is something the person drew on an option. Each has:
   then `from`. A mark of kind `span` is a note on a stretch with no spot on the picture: `on` is empty and it has no
   `region` or `at`.
 - `play`: `{ seconds, speed, presses: [{ key, at, held }] }`: the input they gave just before the mark, on playable options.
+- `also` (since 1.3): other places the same note is about, `{ options: ["b", "c"], times: [1.2, 1.8] }`: options where it
+  applies at the same spot, and other moments in seconds of the loop. It is one note with one number; act on it in every
+  place it names, and answer it once.
 - `tags` (since 1.3): the note's labels, from the page's `labels` or typed by the person. `priority` (since 1.3):
   `high`, `medium` or `low`. Agents **SHOULD** work on `high` notes first.
 - `voice` (since 1.3): `{ audio, seconds }`, a spoken note on the mark, the sound inside the document as a `data:`

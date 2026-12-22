@@ -139,6 +139,7 @@ export function summary(raw) {
     out.setup = !!(doc.setup && typeof doc.setup === 'object' && !Array.isArray(doc.setup));
     out.tags = tags;
     out.team = teamSummary(doc);
+    out.also = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.also && typeof m.also === 'object').map((m) => [`${id}#${m.n}`, { ...(m.also.options ? { options: [...m.also.options].sort() } : {}), ...(m.also.times ? { times: m.also.times } : {}) }])));
     out.retime = Object.fromEntries(Object.entries(doc.options).filter(([, f]) => f.retime?.edits?.length).map(([id, f]) => [id, f.retime.edits.map((e) => e.do)]));
     out.accepted = Object.fromEntries(Object.entries(doc.options).filter(([, f]) => Array.isArray(f.accepted)).map(([id, f]) => [id, [...f.accepted].sort()]));
     out.apply = doc.apply ? { option: doc.apply.option, set: Object.fromEntries(doc.apply.set.map((x) => [x.token, x.value])) } : null;

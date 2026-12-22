@@ -254,6 +254,18 @@ async function timingReview() {
     if (new Set(seen.map(([t]) => t.toFixed(1))).size < 5) row.errors.push('timing: the clock is not running');
     await shot(page, `${d}-desktop-timing`);
     row.auditAfterTips = await page.evaluate(() => (window.ReviewKit.audit?.() || []).map((x) => (typeof x === 'string' ? x : JSON.stringify(x))));
+    // backwards: the clock goes down and the clip follows it, frame by frame
+    await page.keyboard.press('Escape');
+    for (let i = 0; i < 4; i++) await tap(page, '[data-act="speed"]', row);
+    await wait(400);
+    const back = await page.evaluate(() => new Promise((done) => {
+      const out = [], t0 = performance.now(), go = () => { const v = document.querySelector('.rk-stage:not(.rk-under) .rk-screen video'); out.push([window.ReviewKit.time(), v ? v.currentTime : 0, v ? `${v.currentTime.toFixed(2)} of ${v.duration}${v.seeking ? ' seeking' : ''}${v.paused ? ' paused' : ''} ready ${v.readyState}` : 'no clip']); if (performance.now() - t0 < 900) requestAnimationFrame(go); else done(out); };
+      go();
+    }));
+    const falls = (i) => back.slice(1).filter((x, n) => x[i] < back[n][i]).length, rises = (i) => back.slice(1).filter((x, n) => x[i] > back[n][i]).length;
+    if (!(falls(0) > 5 && rises(0) <= 1)) row.errors.push(`backwards: the clock fell ${falls(0)} times and rose ${rises(0)}`);
+    if (browserName === 'firefox' && /of NaN/.test(back.at(-1)[2])) row.skipped = 'backwards and timing: this Firefox has no codec for the clips, so only the clock was checked, not the clip';
+    else if (!(falls(1) > 3 && rises(1) <= 1)) row.errors.push(`backwards: the clip fell ${falls(1)} times and rose ${rises(1)} (first ${back[0][2]}; last ${back.at(-1)[2]}; ${back.length} moments)`);
     const dg = await page.evaluate(() => window.ReviewKit.digest());
     if (!/timing they tried and want: cut 0\.60-1\.10 s/.test(dg)) row.errors.push('timing: not in the digest');
     row.digest = dg;
@@ -439,7 +451,7 @@ if (hand) { report.pages.push(hand); console.log(`${hand.errors.length ? 'FAIL' 
 const thumb = await phoneReview();
 if (thumb) { report.pages.push(thumb); console.log(`${thumb.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review by touch`); for (const e of [...thumb.errors, ...thumb.covered]) console.log('     ' + e); }
 const timing = await timingReview();
-if (timing) { report.pages.push(timing); console.log(`${timing.errors.length ? 'FAIL' : 'ok  '} dash-clips timing`); for (const e of [...timing.errors, ...timing.auditAfterTips, ...timing.covered]) console.log('     ' + e); }
+if (timing) { report.pages.push(timing); console.log(`${timing.errors.length ? 'FAIL' : 'ok  '} dash-clips timing`); for (const e of [...timing.errors, ...timing.auditAfterTips, ...timing.covered, ...(timing.skipped ? ['not checked: ' + timing.skipped] : [])]) console.log('     ' + e); }
 const drawn = await notePictures();
 report.pages.push(drawn); console.log(`${drawn.errors.length ? 'FAIL' : 'ok  '} pictures with notes`); for (const e of drawn.errors) console.log('     ' + e);
 await browser.close();
@@ -451,6 +463,7 @@ const md = [`### ${browserName} ${version}`, '',
   `${report.pages.length} checks, ${bad.length} with errors, ${audited.length} with layout audit findings after the tips card.`, '',
   ...(bad.length ? ['**Errors**', '', ...bad.flatMap((r) => r.errors.map((e) => `- ${r.page} (${r.size}): ${e}`)), ''] : []),
   ...(report.pages.some((r) => r.covered?.length) ? ['**Covered controls** (something else sits on the middle of the control)', '', ...report.pages.flatMap((r) => (r.covered || []).map((c) => `- ${r.page} (${r.size}): ${c}`)), ''] : []),
+  ...report.pages.filter((r) => r.skipped).map((r) => `Not checked, ${r.page}: ${r.skipped}.\n`),
   ...(audited.length ? ['**Layout audit** (after the tips card closes)', '', ...audited.flatMap((r) => r.auditAfterTips.map((f) => `- ${r.page} (${r.size}): ${f.kind}, ${f.where}: “${f.text}”${f.detail ? ' ' + f.detail : ''}`)), ''] : []),
 ].join('\n');
 writeFileSync(join(out, 'report.md'), md + '\n');

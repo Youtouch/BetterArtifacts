@@ -480,7 +480,7 @@ test('readability checks: values, blur, color blindness, silhouettes; marks say 
   const { w, d, errs } = await load(sprite);
   d.querySelector('[data-act="check"]').click();
   const items = [...d.querySelectorAll('.rk-menu [data-check]')].map((b) => b.dataset.check);
-  assert.deepEqual(JSON.stringify(items), JSON.stringify(['', 'values', 'squint', 'protan', 'deutan', 'tritan', 'silhouette']));
+  assert.deepEqual(JSON.stringify(items), JSON.stringify(['', 'values', 'squint', 'protan', 'deutan', 'tritan', 'mirror', 'silhouette']));
   d.querySelector('.rk-menu [data-check="deutan"]').click();
   assert.equal(d.querySelector('.rk-menu').hidden, true);
   assert.equal(d.querySelector('.rk-stages').dataset.check, 'deutan');
@@ -3714,6 +3714,42 @@ test('one note in several places: on other options and at other moments, still o
   key(w, '3'); key(w, 'v', { ctrlKey: true });
   const made = S.marks[2];
   assert.deepEqual([made.opt, made.x, made.y, made.label, made.id === 'n2'], ['b', 300, 200, 'keep', false]);
+  assert.deepEqual(errs, []);
+});
+
+test('mirrored: the picture turns around, a mark lands where it belongs, and is drawn on the other side meanwhile', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  key(w, '3');
+  d.querySelector('[data-act="check"]').click();
+  d.querySelector('.rk-menu [data-check="mirror"]').click();
+  const S = w.ReviewKit.state, svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks'), W = w.ReviewKit.config?.stage?.width ?? 1920;
+  key(w, 'q'); ptr(w, svg, 'pointerdown', 200, 150); ptr(w, svg, 'pointermove', 300, 250); ptr(w, svg, 'pointerup', 300, 250);
+  const m = S.marks[0], drawn = +d.querySelector('.rk-frame[data-opt="b"] .rk-mark rect').getAttribute('x');
+  assert.equal(drawn, 200, 'drawn under the pointer');
+  assert.equal(m.x + m.w + drawn, W, 'kept where it is on the picture as it is');
+  assert.equal(m.check, 'mirror');
+  key(w, 'z');
+  assert.equal(S.check, '', 'adjusting works on the picture as it is');
+  assert.equal(+d.querySelector('.rk-frame[data-opt="b"] .rk-mark rect').getAttribute('x'), m.x);
+  assert.deepEqual(errs, []);
+});
+
+test('backwards: after slow motion the clock runs from the end to the start, in a section too, and sounds stay off', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const dir = mkdtempSync(pjoin(tmpdir(), 'ba-back-'));
+  execFileSync(process.execPath, [new URL('../tools/review.mjs', import.meta.url).pathname, new URL('../examples/health-bar/review.json', import.meta.url).pathname, dir], { stdio: 'pipe' });
+  const { w, d, errs } = await load(readFileSync(pjoin(dir, 'index.html'), 'utf8'));
+  const K = w.ReviewKit, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 4; i++) d.querySelector('[data-act="speed"]').click();
+  assert.equal(K.state.speed, -1);
+  assert.match(d.querySelector('[data-act="speed"]').textContent, /◀ 1×/);
+  K.state.sect = { a: 0.5, b: 1 };
+  const seen = [], when = []; for (let i = 0; i < 12; i++) { seen.push(K.time()); when.push(w.performance.now() / 1000); await wait(25); }
+  assert.ok(seen.every((t) => t >= 0.5 - 1e-6 && t <= 1 + 1e-6), `inside the section: ${seen}`);
+  const off = seen.slice(1).map((t, i) => { const d = seen[i] - t - (when[i + 1] - when[i]); return Math.abs(d - Math.round(d / 0.5) * 0.5); }); // round and round the half second
+  assert.ok(off.every((x) => x < 0.02), `back as fast as time goes by: ${off}`);
+  d.querySelector('[data-act="speed"]').click(); d.querySelector('[data-act="speed"]').click();
+  assert.equal(K.state.speed, 1);
+  const a = K.time(); await wait(40); assert.ok(K.time() !== a);
   assert.deepEqual(errs, []);
 });
 

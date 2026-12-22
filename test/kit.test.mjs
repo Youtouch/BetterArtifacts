@@ -3753,6 +3753,22 @@ test('backwards: after slow motion the clock runs from the end to the start, in 
   assert.deepEqual(errs, []);
 });
 
+test('a pen draws and the hand beside it does not', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  key(w, '3'); key(w, 'q');
+  const S = w.ReviewKit.state, svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
+  const draw = (type, x) => { for (const [t, dx] of [['pointerdown', 0], ['pointermove', 90], ['pointerup', 90]]) { const e = new w.MouseEvent(t, { clientX: x + dx, clientY: 200 + dx, button: 0, bubbles: true }); Object.defineProperty(e, 'pointerType', { value: type }); Object.defineProperty(e, 'pointerId', { value: type === 'pen' ? 2 : 3 }); svg.dispatchEvent(e); } };
+  draw('touch', 100);
+  assert.equal(S.marks.length, 1, 'a finger draws while no pen is in use');
+  draw('pen', 300);
+  assert.equal(S.marks.length, 2);
+  draw('touch', 500);
+  assert.equal(S.marks.length, 2, 'the hand leaves no mark after that');
+  draw('mouse', 600);
+  assert.equal(S.marks.length, 3);
+  assert.deepEqual(errs, []);
+});
+
 test('guides: aspect masks, safe areas, thirds and a grid over every option; the digest says which were on', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { check: formatCheck } = await import('../tools/format.mjs');
   const { w, d, errs } = await load();

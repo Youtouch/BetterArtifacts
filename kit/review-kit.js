@@ -3657,6 +3657,8 @@ function bindStage(st, o) {
   });
   svg.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || S.tool === 'look' || G.pinch || G.pts.size > 1) return;
+    if (e.pointerType === 'pen' && !G.pen) { G.pen = true; if (coarse()) toast('Your pen draws. Fingers and the palm of your hand only move the picture', 3500); }
+    if (G.pen && e.pointerType === 'touch') return; // a hand resting on the screen while the pen draws
     if (o.guest) { toast(`This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`, 5000); return; }
     e.preventDefault();
     popClose();
@@ -3998,7 +4000,7 @@ function bindVp(vp) {
       G.pinch = { vp, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: S.z.k, x0: S.z.x, y0: S.z.y, m0: { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top } };
       return;
     }
-    if (G.pts.size === 1 && S.tool === 'look' && e.button === 0) {
+    if (G.pts.size === 1 && (S.tool === 'look' || (G.pen && e.pointerType === 'touch')) && e.button === 0) {
       G.one = { vp, x: e.clientX, y: e.clientY, t: performance.now(), zx: S.z.x, zy: S.z.y, type: e.pointerType, moved: false };
     }
   }, true);
@@ -4008,6 +4010,11 @@ function bindVp(vp) {
     if (G.pinch && G.pts.size >= 2) {
       const [a, b] = [...G.pts.values()], P = G.pinch, r = P.vp.getBoundingClientRect();
       const d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+      if (S.view === 'grid' && S.tool !== 'look') { // with a drawing tool in hand, two fingers scroll the page of options
+        const y = (a.y + b.y) / 2;
+        if (P.sy != null) els.stages.scrollTop -= y - P.sy;
+        P.sy = y;
+      }
       zoomAround(P.vp, clamp(P.k0 * d / P.d0, 1, 8), P.m0, m, P);
       return;
     }
@@ -8795,6 +8802,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-main{padding-bottom:calc(var(--rk-sheet,54px) + var(--rk-bar))}
   .rk-tools{position:fixed;z-index:35;left:0;right:0;bottom:0;height:var(--rk-bar);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));flex-direction:row;align-items:center;border-right:0;border-top:1px solid var(--rk-line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
   .rk-tools button{width:44px;height:44px;flex:none}
+  .rk-tools [data-act="undo"]{position:sticky;right:0;z-index:1;background:var(--rk-panel);box-shadow:-10px 0 10px -4px var(--rk-panel),0 0 0 1px var(--rk-line);order:9}
   .rk-tools hr{width:0;height:28px;margin:0 3px;border:0;border-left:1px solid var(--rk-line)}
   .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;grid-template-rows:auto auto minmax(0,1fr);box-shadow:0 -8px 30px #0003;transition:height .22s ease}
   .rk[data-sheet=drag] .rk-panel{transition:none}

@@ -2640,6 +2640,11 @@ function loadConfig() {
       for (const o of opts) if (set[o.id] && set[o.id] !== t.default) o.tokens = { ...(o.tokens || {}), [key]: set[o.id] };
     });
   }
+  // numbered pictures are drawn smooth and without a ground line, so those two switches would do nothing
+  if (c.data?.frames) for (const [k, u] of Object.entries(c.uses)) if (u === 'sprite') {
+    const sheets = [c.tokens[`${k}-sheet`]?.default, ...(c.options || []).map((o) => o.tokens?.[`${k}-sheet`])].filter(Boolean);
+    if (sheets.length && sheets.every((s) => c.data.frames[s])) { delete c.tokens[`${k}-pixel`]; delete c.tokens[`${k}-ground`]; }
+  }
   const tabs = Object.keys(c.data?.luts || {});
   for (const [k, b] of Object.entries(c.uses)) if (b === 'lut' && c.tokens[`${k}-lut`]) {
     const d = c.tokens[`${k}-lut`];

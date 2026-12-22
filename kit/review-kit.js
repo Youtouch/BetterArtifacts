@@ -902,7 +902,7 @@ const cleanModel = (x) => {
 // a mark's drawing, wrapped so it can follow the model: its number on the spot, shown while the drawing isn't
 function onModel(m, k, n, svg) {
   if (!m.model) return svg;
-  const c = markCenter(m) || [0, 0], [x, y] = m.spot || (m.kind === 'arrow' ? [m.x2, m.y2] : c);
+  const c = markCenter(m) || [0, 0], [x0, y] = m.spot || (m.kind === 'arrow' ? [m.x2, m.y2] : c), x = mirrored() ? W - x0 : x0;
   return `<g class="rk-m3" data-x="${x}" data-y="${y}" data-flat="${m.kind === 'pin' || m.kind === 'text' ? 1 : ''}" data-m3="${esc(JSON.stringify(m.model))}"><g class="rk-m3dot"><title>${esc(m.label || 'Drawn from another angle')}</title><circle cx="${x}" cy="${y}" r="${11 * k}" fill="${esc(m.color)}" stroke="#fff" stroke-width="${1.5 * k}"/><text x="${x}" y="${y}" font-size="${12 * k}" class="rk-num">${esc(n)}</text></g>${svg}</g>`;
 }
 function modelMarks(st) { // every frame: move the marks to where their spots are now
@@ -916,12 +916,12 @@ function modelMarks(st) { // every frame: move the marks to where their spots ar
     let dx = 0, dy = 0, behind = false;
     if (a.point) {
       const b = boxes.get(M) || boxes.set(M, M.box(st)).get(M), p = M.where(a);
-      if (p) { dx = p.x + b.x - g.dataset.x; dy = p.y + b.y - g.dataset.y; behind = p.behind; }
+      if (p) { dx = (mirrored() ? b.w - p.x : p.x) + b.x - g.dataset.x; dy = p.y + b.y - g.dataset.y; behind = p.behind; }
       if (same && Math.hypot(dx, dy) < 1.5) dx = dy = 0;
     }
     const cls = `rk-m3${behind && !(same && !flat) ? ' rk-behind' : ''}${!flat && !same ? ' rk-away' : ''}`;
     if (g.getAttribute('class') !== cls) g.setAttribute('class', cls);
-    g._d = [dx, dy];
+    g._d = [mirrored() ? -dx : dx, dy];
     g.setAttribute('transform', `translate(${dx.toFixed(1)} ${dy.toFixed(1)})`);
   }
 }
@@ -3632,7 +3632,7 @@ function flipMark(m) {
   if (m.x != null) f.x = W - m.x - (m.w || 0);
   return f;
 }
-const shown = (m) => (mirrored() && !m.model ? flipMark(m) : m);
+const shown = (m) => (mirrored() ? flipMark(m) : m);
 function partsIn(sc) {
   const base = sc.getBoundingClientRect(), st = sc.closest('.rk-stage'), s = +(st?.dataset.scale) || 1;
   return $$('[data-part]', sc).map((el) => {
@@ -4244,7 +4244,7 @@ function nearestMark(optId, p0, tol, st) {
   for (const m of S.marks) {
     if (m.opt !== optId || m.kind === 'span') continue;
     const g = m.model && st && $(`.rk-m3 [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3'), [dx, dy] = g?._d || [0, 0], p = { x: p0.x - dx, y: p0.y - dy };
-    const d = g?.classList.contains('rk-away') ? Math.hypot(p.x - g.dataset.x, p.y - g.dataset.y) : markDist(m, p);
+    const d = g?.classList.contains('rk-away') ? Math.hypot(p.x - (mirrored() ? W - g.dataset.x : g.dataset.x), p.y - g.dataset.y) : markDist(m, p);
     if (d < bd) { bd = d; best = m; }
   }
   return best;

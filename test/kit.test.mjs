@@ -480,7 +480,7 @@ test('readability checks: values, blur, color blindness, silhouettes; marks say 
   const { w, d, errs } = await load(sprite);
   d.querySelector('[data-act="check"]').click();
   const items = [...d.querySelectorAll('.rk-menu [data-check]')].map((b) => b.dataset.check);
-  assert.deepEqual(JSON.stringify(items), JSON.stringify(['', 'values', 'squint', 'protan', 'deutan', 'tritan', 'silhouette']));
+  assert.deepEqual(JSON.stringify(items), JSON.stringify(['', 'values', 'squint', 'protan', 'deutan', 'tritan', 'mirror', 'silhouette']));
   d.querySelector('.rk-menu [data-check="deutan"]').click();
   assert.equal(d.querySelector('.rk-menu').hidden, true);
   assert.equal(d.querySelector('.rk-stages').dataset.check, 'deutan');
@@ -3743,10 +3743,10 @@ test('backwards: after slow motion the clock runs from the end to the start, in 
   assert.equal(K.state.speed, -1);
   assert.match(d.querySelector('[data-act="speed"]').textContent, /◀ 1×/);
   K.state.sect = { a: 0.5, b: 1 };
-  const seen = []; for (let i = 0; i < 12; i++) { seen.push(K.time()); await wait(25); }
+  const seen = [], when = []; for (let i = 0; i < 12; i++) { seen.push(K.time()); when.push(w.performance.now() / 1000); await wait(25); }
   assert.ok(seen.every((t) => t >= 0.5 - 1e-6 && t <= 1 + 1e-6), `inside the section: ${seen}`);
-  const down = seen.slice(1).filter((t, i) => t < seen[i]).length;
-  assert.ok(down >= 9, `going down: ${seen}`);
+  const off = seen.slice(1).map((t, i) => { const d = seen[i] - t - (when[i + 1] - when[i]); return Math.abs(d - Math.round(d / 0.5) * 0.5); }); // round and round the half second
+  assert.ok(off.every((x) => x < 0.02), `back as fast as time goes by: ${off}`);
   d.querySelector('[data-act="speed"]').click(); d.querySelector('[data-act="speed"]').click();
   assert.equal(K.state.speed, 1);
   const a = K.time(); await wait(40); assert.ok(K.time() !== a);

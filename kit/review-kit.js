@@ -4005,7 +4005,8 @@ function inkW(t, size) {
   inkAt ??= document.createElement('canvas').getContext?.('2d') || false;
   if (!inkAt?.measureText) return t.length * size * 0.56;
   inkAt.font = '600 100px system-ui,sans-serif';
-  return ((inkAt.measureText(t)?.width || t.length * 56) * size) / 100;
+  const w = inkAt.measureText(t)?.width;
+  return ((typeof w === 'number' && w ? w : t.length * 56) * size) / 100;
 }
 function fitWords(t, size, room, least = 8) { // the most of it that fits, with … when some is left out
   if (inkW(t, size) <= room) return t;

@@ -41,7 +41,7 @@ const RK = (window.ReviewKit = {
 let audioCtx = null;
 const clock = { base: 0, t0: performance.now(), pausedAt: 0, rate: 1 };
 const clockNow = () => clock.base + ((clock.pausedAt || performance.now()) - clock.t0) / 1000 * clock.rate;
-function clockSet(t) { clock.base = Math.max(0, t); clock.t0 = clock.pausedAt || performance.now(); }
+function clockSet(t) { clock.base = S.speed < 0 ? t : Math.max(0, t); clock.t0 = clock.pausedAt || performance.now(); }
 function clockPause() { if (!clock.pausedAt) clock.pausedAt = performance.now(); }
 function clockPlay() { if (clock.pausedAt) { const t = clockNow(); clock.pausedAt = 0; clockSet(t); } }
 function clockRate(r) { const t = clockNow(); clock.rate = r; clockSet(t); }
@@ -93,15 +93,23 @@ function rtNow() { // the timing on trial for the option in focus; the clock sta
   const L = cfg ? loopLen() : 0, pres = liveTiming(), e = L ? (pres !== undefined ? pres : S.rtOff ? null : retimeOf(S.cur)) : null, key = e ? L + JSON.stringify(e) : '';
   if (key !== RT.key) { RT.key = key; RT.map = e ? retimeMap(e, L) : null; }
   if (RT.map !== RT.last) {
-    const was = RT.last, p = clockNow(), n = was ? was.len : L, q = n ? (S.loop ? p % n : Math.min(p, n)) : p, g = was ? was.game(q) : q;
+    const was = RT.last, p = clockNow(), n = was ? was.len : L, q = n ? (S.loop ? wrap(p, n) : clamp(p, 0, n)) : p, g = was ? was.game(q) : q;
     RT.last = RT.map;
     clockSet(RT.map ? RT.map.play(g) : g);
   }
   return RT.map;
 }
-const playPos = () => { const r = rtNow(), t = clockNow(), n = r ? r.len : loopLen(); return n ? (S.loop ? t % n : Math.min(t, n)) : t; };
+const playPos = () => { const r = rtNow(), t = clockNow(), n = r ? r.len : loopLen(); return n ? (S.loop ? wrap(t, n) : clamp(t, 0, n)) : t; };
+const wrap = (t, n) => ((t % n) + n) % n; // backwards, the clock goes below zero
 function loopAt(L, sc) {
   const t = clockNow();
+  if (S.speed < 0) { // playing backwards: from the end to the start, again and again while it loops
+    if (sc && S.playing && sc.b > sc.a) {
+      if (t > sc.b + 0.001) { clockSet(sc.b); return sc.b; }
+      return S.loop ? sc.a + wrap(t - sc.a, sc.b - sc.a) : Math.max(t, sc.a);
+    }
+    return S.loop ? wrap(t, L) : clamp(t, 0, L);
+  }
   // a section (S.sect, set with [ and ]) loops just that stretch while playing; paused, the bar still reaches anywhere
   if (sc && S.playing && sc.b > sc.a) {
     if (t < sc.a - 0.001 || t > (S.loop ? Infinity : sc.b + 0.001)) { clockSet(sc.a); return sc.a; }
@@ -874,7 +882,7 @@ const sameView = (a, b) => Math.abs(deg(a.yaw - b.yaw)) < 3 && Math.abs(a.pitch 
 const modelEls = (st) => $$('.rk-screen .rk-model', st).map((el) => el._m).filter(Boolean);
 function markOnModel(st, m) { // the model under a new mark, and the spot on it
   const list = modelEls(st);
-  if (!list.length || m.kind === 'span') return;
+  if (!list.length || m.kind === 'span' || mirrored()) return;
   const [x, y] = m.kind === 'arrow' ? [m.x2, m.y2] : m.kind === 'pen' && m.pts.length < 3 ? m.pts[0] : markCenter(m) || [NaN];
   for (const M of list) {
     const b = M.box(st);
@@ -2402,12 +2410,13 @@ const CHECKS = [
   ['protan', 'Red-blind (protanopia)'],
   ['deutan', 'Green-blind (deuteranopia), the most common'],
   ['tritan', 'Blue-blind (tritanopia)'],
+  ['mirror', 'Mirrored left to right: is the picture balanced?'],
   ['silhouette', 'Silhouettes: can you tell the shapes apart?'],
   ['clay', 'Clay: the shape alone, with no colors or pictures'],
   ['wire', 'Wireframe: every triangle\'s edges'],
   ['uv', 'Checker: is the picture stretched anywhere?'],
 ];
-const checkName = (c) => ({ values: 'values', squint: 'squint', protan: 'red-blind', deutan: 'green-blind', tritan: 'blue-blind', silhouette: 'silhouette', clay: 'clay', wire: 'wireframe', uv: 'checker', matched: 'matched loudness' }[c] || '');
+const checkName = (c) => ({ values: 'values', squint: 'squint', protan: 'red-blind', deutan: 'green-blind', tritan: 'blue-blind', mirror: 'mirrored', silhouette: 'silhouette', clay: 'clay', wire: 'wireframe', uv: 'checker', matched: 'matched loudness' }[c] || '');
 const hasSilhouettes = () => !!document.querySelector('template') && [...document.querySelectorAll('template')].some((t) => t.content.querySelector('[data-silhouette]'));
 
 /* ---------- state ---------- */
@@ -2871,7 +2880,7 @@ function buildShell() {
         <button class="rk-icon" data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button>
         <output class="rk-time">0.00 s</output>
         <div class="rk-seg">
-          <button data-act="speed" class="rk-speed" title="Playback speed, for slow motion review" aria-label="Playback speed">1×</button>
+          <button data-act="speed" class="rk-speed" title="Playback speed: slow motion, then backwards" aria-label="Playback speed">1×</button>
           <button data-act="loop" title="Loop" aria-label="Loop">${ico('loop')}</button>
           <button data-act="sect" title="Loop one section: the stretch between the key moments around now. [ and ] set its ends here, and you can drag them" aria-label="Loop a section">${ico('sect')}</button>
           <button data-act="timing" title="Try the timing: cut a stretch, hold a moment, or play a stretch faster or slower, and send that as your note (Y)" aria-label="Try the timing">${ico('timing')}</button>
@@ -3017,7 +3026,7 @@ function renderTop() {
   tabsRoom();
   transportRoom();
   const sp = $('[data-act="speed"]', els.media);
-  if (sp) { sp.textContent = S.speed + '×'; sp.setAttribute('aria-pressed', S.speed !== 1); }
+  if (sp) { sp.textContent = S.speed < 0 ? `◀ ${pace()}×` : S.speed + '×'; sp.setAttribute('aria-pressed', S.speed !== 1); }
   renderMoments();
   const play = $('[data-act="play"]', els.media);
   if (play) play.innerHTML = ico(S.playing ? 'pause' : 'play');
@@ -3191,8 +3200,8 @@ function buildStage(o, measuring) {
       try {
         const ctx = {
           option: o.id, label: o.label, stage: { width: W, height: H }, loopLength: loopLen(),
-          get loop() { return S.loop; }, get playing() { return S.playing; }, get speed() { return S.speed; },
-          time: () => loopTime(), active: () => S.cur === o.id, sound: () => S.cur === o.id && !S.muted && S.playing && !scrubbing,
+          get loop() { return S.loop; }, get playing() { return S.playing; }, get speed() { return pace(); },
+          time: () => loopTime(), active: () => S.cur === o.id, sound: () => S.cur === o.id && !S.muted && S.speed > 0 && S.playing && !scrubbing,
           // a playable option: bring it into focus, and take the keyboard from the review shortcuts while playing
           // focus(state) returns false when bringing the option into focus re-drew it: the new mount gets state as ctx.resumed
           focus: (state) => {
@@ -3290,7 +3299,7 @@ function applyTokens(sc, o) {
   for (const el of $$('video,audio', sc)) {
     const rate = el.dataset.rkRate || o.media?.rate, vol = el.dataset.rkVolume || o.media?.volume;
     el.dataset.rkBase = rate && rate in o.tokens ? clamp(+o.tokens[rate], 0.1, 4) : 1;
-    el.playbackRate = clamp(+el.dataset.rkBase * S.speed, 0.0625, 16);
+    el.playbackRate = clamp(+el.dataset.rkBase * pace(), 0.0625, 16);
     if (vol && vol in o.tokens) el.volume = clamp(+o.tokens[vol], 0, 1);
   }
 }
@@ -3392,11 +3401,12 @@ function destroyMounts() {
   S.keysTaken = null; recStop();
   while (live.length) { const l = live.pop(); try { l.inst.destroy?.(); } catch (e) { console.error(e); } }
 }
-const SPEEDS = [1, 0.5, 0.25, 0.1];
+const SPEEDS = [1, 0.5, 0.25, 0.1, -1, -0.5]; // below zero: backwards
+const pace = () => Math.abs(S.speed || 1);
 function setPlaying(on) {
   S.playing = on;
   on ? clockPlay() : clockPause();
-  for (const m of $$('video,audio', els.stages)) on ? m.play().catch(() => {}) : m.pause();
+  for (const m of $$('video,audio', els.stages)) on && S.speed > 0 ? m.play().catch(() => {}) : m.pause();
   for (const l of live) try { on ? l.inst.play?.() : l.inst.pause?.(); } catch {}
   if (!on) syncMedia(loopTime());
 }
@@ -3419,7 +3429,7 @@ function mediaAct(act) {
   } else if (act === 'restart') {
     clockSet(0);
     setPlaying(true);
-    for (const m of ms) { m.currentTime = 0; m.play().catch(() => {}); }
+    for (const m of ms) { m.currentTime = 0; if (S.speed > 0) m.play().catch(() => {}); }
     for (const l of live) try { l.inst.replay?.(); } catch (e) { console.error(e); }
   } else if (act === 'step-' || act === 'step+') {
     if (S.playing) setPlaying(false);
@@ -3427,11 +3437,12 @@ function mediaAct(act) {
     if (r) { const p = clamp(playPos() + by, 0, r.len - 0.0005); seekPlay(p, r.game(p)); } // frame by frame through a hold and over a cut
     else seek(loopTime() + by);
   } else if (act === 'speed') {
+    const at = playPos();
     S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length];
-    clockRate(S.speed);
-    for (const m of ms) m.playbackRate = clamp((+m.dataset.rkBase || 1) * S.speed, 0.0625, 16);
-    for (const l of live) try { l.inst.rate?.(S.speed); } catch {}
-    toast(S.speed === 1 ? 'Normal speed' : `Slow motion: ${S.speed}×`, 1500);
+    clockRate(S.speed); clockSet(at);
+    for (const m of ms) m.playbackRate = clamp((+m.dataset.rkBase || 1) * pace(), 0.0625, 16);
+    for (const l of live) try { l.inst.rate?.(pace()); } catch {}
+    toast(S.speed === 1 ? 'Normal speed' : S.speed < 0 ? `Playing backwards${S.speed < -0.9 ? '' : `, at ${pace()}×`}, without sound` : `Slow motion: ${S.speed}×`, 1500);
   } else if (act === 'loop') {
     S.loop = !S.loop;
     for (const m of ms) m.loop = S.loop;
@@ -3537,9 +3548,16 @@ function syncMedia(t) {
   const r = rtNow(), rate = r ? r.rate(playPos()) : 1;
   for (const m of $$('video,audio', els.stages)) {
     const d = m.duration;
-    if (r || m._rt) { // the timing on trial: a clip goes as fast as the clock does here, and stands still in a hold
+    if (S.speed < 0) { // no browser plays a clip backwards: it is stepped to the clock's frame instead
+      if (!m.paused) m.pause();
+      m._held = true;
+      const w = clamp(t, 0, d - 0.001);
+      if (!m.seeking && m.readyState >= 1 && Math.abs(m.currentTime - w) > 0.02) try { m.currentTime = w; } catch {}
+      continue;
+    }
+    if (r || m._rt || m._held) { // the timing on trial: a clip goes as fast as the clock does here, and stands still in a hold
       m._rt = !!r;
-      const pr = clamp((+m.dataset.rkBase || 1) * (S.speed || 1) * (rate || 1), 0.0625, 16);
+      const pr = clamp((+m.dataset.rkBase || 1) * pace() * (rate || 1), 0.0625, 16);
       if (Math.abs(m.playbackRate - pr) > 0.001) m.playbackRate = pr;
       if (S.playing && !rate && !m.paused) { m.pause(); m._held = true; }
       else if (m._held && rate) { m._held = false; if (S.playing) m.play().catch(() => {}); }
@@ -3601,13 +3619,25 @@ const mediaTime = (st) => {
 /* ---------- pointer: move, marks ---------- */
 function toStage(st, e) {
   const r = st.getBoundingClientRect(), s = +st.dataset.scale || 1;
-  return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s };
+  const x = (e.clientX - r.left) / s;
+  return { x: mirrored() ? W - x : x, y: (e.clientY - r.top) / s };
 }
+/* Mirrored (Keyframe Pro's flip; Kitsu and SyncSketch users ask for it): only the picture turns around. Marks are kept
+   where they are on the picture as it is, and drawn on the other side while it is mirrored, with their words readable. */
+const mirrored = () => S.check === 'mirror';
+function flipMark(m) {
+  const f = { ...m };
+  if (m.pts) f.pts = m.pts.map((p) => [W - p[0], p[1]]);
+  if (m.x1 != null) { f.x1 = W - m.x1; f.x2 = W - m.x2; }
+  if (m.x != null) f.x = W - m.x - (m.w || 0);
+  return f;
+}
+const shown = (m) => (mirrored() && !m.model ? flipMark(m) : m);
 function partsIn(sc) {
   const base = sc.getBoundingClientRect(), st = sc.closest('.rk-stage'), s = +(st?.dataset.scale) || 1;
   return $$('[data-part]', sc).map((el) => {
     const r = el.getBoundingClientRect();
-    return { name: el.dataset.part, label: el.dataset.label || '', el, x: (r.left - base.left) / s, y: (r.top - base.top) / s, w: r.width / s, h: r.height / s };
+    return { name: el.dataset.part, label: el.dataset.label || '', el, x: (mirrored() ? base.right - r.right : r.left - base.left) / s, y: (r.top - base.top) / s, w: r.width / s, h: r.height / s };
   });
 }
 function partAt(parts, x, y) {
@@ -4066,7 +4096,7 @@ function setOnion(on) {
   const tick = () => {
     onion.raf = requestAnimationFrame(tick);
     const now = performance.now();
-    if (!S.playing || (now - onion.last) / 1000 * (S.speed || 1) < ONION_EVERY()) return;
+    if (!S.playing || (now - onion.last) / 1000 * pace() < ONION_EVERY()) return;
     onion.last = now;
     for (const st of $$('.rk-stage:not(.rk-under)', els.stages)) onionFrame(st);
   };
@@ -4268,14 +4298,14 @@ function drawMarks(st, temp) {
   }
   if (S.showMarks) {
     let row = 0;
-    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(m, k, markNo(m)); out += onModel(m, k, markNo(m), (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', m, k)); }
+    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(shown(m), k, markNo(m)); out += onModel(m, k, markNo(m), (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); }
   }
   if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m)) out += copySvg(m, k, markNo(m), '');
   out += lastSvg(optId, k);
   out += othersSvg(optId, k);
-  if (temp) out += markSvg({ ...tempMark(temp), color: S.color }, k, 0);
+  if (temp) out += markSvg({ ...shown(tempMark(temp)), color: S.color }, k, 0);
   out += selectionSvg(optId, st, k);
-  if (st._rub) out += `<circle class="rk-selbox" cx="${st._rub[0]}" cy="${st._rub[1]}" r="${st._rub[2]}" stroke-width="${1.5 * k}"/>`;
+  if (st._rub) out += `<circle class="rk-selbox" cx="${mirrored() ? W - st._rub[0] : st._rub[0]}" cy="${st._rub[1]}" r="${st._rub[2]}" stroke-width="${1.5 * k}"/>`;
   svg.innerHTML = out;
   unstackLabels(svg, k);
   modelMarks(st);
@@ -4331,7 +4361,7 @@ function unstackLabels(svg, k) {
    labels and replies change everywhere at once. m.also is { options: [id], times: [seconds] }. */
 const alsoOn = (m, optId) => m.opt !== optId && !!m.also?.options?.includes(optId);
 const copyName = (id, n) => (String(id).length <= 2 ? `${id}${n}` : `↗${n}`);
-const copySvg = (m, k, n, cls) => (m.kind === 'span' ? '' : `<g class="rk-copy ${cls}"><title>${esc(`The same note as ${n} on ${opt(m.opt)?.label || m.opt}`)}</title>${markSvg({ ...m, model: undefined, images: undefined, id: '' }, k, copyName(m.opt, n))}</g>`);
+const copySvg = (m, k, n, cls) => (m.kind === 'span' ? '' : `<g class="rk-copy ${cls}"><title>${esc(`The same note as ${n} on ${opt(m.opt)?.label || m.opt}`)}</title>${markSvg({ ...shown({ ...m, model: undefined }), images: undefined, id: '' }, k, copyName(m.opt, n))}</g>`);
 const cleanAlso = (x) => {
   const options = [...new Set((Array.isArray(x?.options) ? x.options : []).filter((v) => typeof v === 'string'))].slice(0, 20), times = [...new Set((Array.isArray(x?.times) ? x.times : []).filter((v) => Number.isFinite(v) && v >= 0).map(r2))].sort((a, b) => a - b).slice(0, 40);
   return options.length || times.length ? { ...(options.length ? { options } : {}), ...(times.length ? { times } : {}) } : undefined;
@@ -5612,6 +5642,7 @@ function openChecks(btn) {
 }
 function setCheck(c) {
   S.check = c || '';
+  if (S.check === 'mirror' && ['select', 'move'].includes(S.tool)) setTool('look');
   renderTools(); renderStages();
   if (S.check) toast(`${CHECKS.find((x) => x[0] === S.check)[1]}. Marks you make now say so. Press C or the button to change.`);
 }
@@ -5776,6 +5807,7 @@ function selectOpt(id) {
   renderPanel();
 }
 function setTool(t) {
+  if (mirrored() && (t === 'select' || t === 'move')) setCheck(''); // these work on the picture as it is
   S.tool = t;
   if (t !== 'move') S.sel = null;
   if (t !== 'select') S.msel = [];
@@ -6331,7 +6363,7 @@ function othersSvg(optId, k) {
   let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && (!m.screen || m.screen === S.screen)).length; // their notes on a stretch go under yours
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === optId);
-    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += onModel(m, k, initial(r.name) + (i + 1), `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(m, k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, m, k)}`); });
+    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += onModel(m, k, initial(r.name) + (i + 1), `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(shown(m), k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, shown(m), k)}`); });
     for (const m of r.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += copySvg(m, k, initial(r.name) + m.ref.split('#')[1], 'rk-othermark');
   }
   return out;
@@ -6657,7 +6689,7 @@ const recKeep = () => Math.max(2, Math.min(60, +cfg.record || 10));
 const keyName = (e) => (e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key);
 function recClock() {
   const now = performance.now();
-  if (S.playing) rec.clock += ((now - rec.last) / 1000) * (S.speed || 1);
+  if (S.playing) rec.clock += ((now - rec.last) / 1000) * pace();
   rec.last = now;
   return r3(rec.clock);
 }
@@ -6682,7 +6714,7 @@ function recFor(optId) {
   const all = [...rec.presses, ...Object.entries(rec.down).map(([key, at]) => ({ key, at, held: r3(end - at) }))];
   const presses = all.filter((p) => p.at + p.held >= from).sort((a, b) => a.at - b.at)
     .map((p) => ({ key: p.key, at: r3(Math.max(0, p.at - from)), held: r3(p.at + p.held - Math.max(from, p.at)) }));
-  return presses.length ? { seconds: r3(end - from), speed: S.speed || 1, presses } : null;
+  return presses.length ? { seconds: r3(end - from), speed: pace(), presses } : null;
 }
 function playLine(p, max = 40) {
   const ks = p.presses.slice(0, max).map((x) => `${x.key.replace(/^control:/, '')} @${x.at.toFixed(2)} for ${x.held.toFixed(2)}s`);
@@ -8501,6 +8533,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-stages[data-check="protan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-protan)}
 .rk-stages[data-check="deutan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-deutan)}
 .rk-stages[data-check="tritan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-tritan)}
+.rk-stages[data-check="mirror"] .rk-stage>:is(.rk-backdrop,.rk-screen){transform:scaleX(-1)}
 .rk-stages[data-check="silhouette"] [data-silhouette]{filter:brightness(0)}
 .rk-seg{display:flex;border:1px solid var(--rk-line);border-radius:9px;overflow:hidden;background:var(--rk-soft)}
 .rk-seg button{border:0;background:none;padding:8px 10px;cursor:pointer;min-height:38px;display:flex;align-items:center;gap:6px}
@@ -8535,7 +8568,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-fhead .rk-flash{color:var(--rk-acc)}
 .rk-v-grid .rk-fhead{cursor:pointer}
 .rk-vp{position:relative;overflow:hidden;background:var(--rk-stage);min-height:120px}
-.rk-guides{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-guides:empty{display:none}.rk-glabel{fill:#fff;fill-opacity:.85;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:#000;stroke-opacity:.6;stroke-width:3px}.rk-gchips{display:flex;flex-wrap:wrap;gap:2px}.rk-gchips button{padding:6px 8px!important}.rk-menu [aria-checked=true]{background:var(--rk-soft);font-weight:600}
+.rk-guides{filter:drop-shadow(0 0 1px #000c) drop-shadow(0 0 1px #0009);position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-guides:empty{display:none}.rk-glabel{fill:#fff;fill-opacity:.85;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:#000;stroke-opacity:.6;stroke-width:3px}.rk-gchips{display:flex;flex-wrap:wrap;gap:2px}.rk-gchips button{padding:6px 8px!important}.rk-menu [aria-checked=true]{background:var(--rk-soft);font-weight:600}
 .rk-wm{position:absolute;inset:0;z-index:6;pointer-events:none;background-repeat:repeat;user-select:none}
 /* a row takes the picture's shape while there is room; with less, each picture is drawn smaller, whole, down to a size that still reads */
 .rk-v-grid .rk-vp{aspect-ratio:${W}/${H};align-self:stretch;justify-self:stretch}

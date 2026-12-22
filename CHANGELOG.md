@@ -7,6 +7,14 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (looking at it another way)
+- Mirrored: the checks (C) can turn every picture left to right, to see whether it is balanced. Marks you draw meanwhile
+  land where they belong on the picture as it is. (Keyframe Pro's flip; asked for on Kitsu's board and by SyncSketch
+  users.)
+- Backwards: after slow motion, the speed button plays everything backwards, at normal or half speed and without
+  sound, clips too. SyncSketch users ask for it with J/K/L (13 votes) and were told browsers can't; here the page's
+  own clock runs backwards and clips are stepped to it.
+
 ### Added (one note in several places)
 - Also… under a note puts it on other options at the same spot, and at other moments of the loop. It stays one note:
   its words, labels and replies change everywhere at once, the agent reads `[the same note also on b "Slow burn"; also
@@ -33,6 +41,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Shift while drawing: straight pen lines, arrows at 45°, square boxes and round circles.
 
 ### Fixed
+- Guides have a dark edge, so safe areas, thirds and grids show on a white picture too (asked for on SyncSketch's board).
 - On a tablet or phone in All options, drawing up or down scrolled the page instead of drawing. It scrolls only with
   the look tool now.
 - Feedback: the tick box of "Send my setup" was squeezed to nothing beside its words, so nobody could see it was on. The

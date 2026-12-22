@@ -254,6 +254,17 @@ async function timingReview() {
     if (new Set(seen.map(([t]) => t.toFixed(1))).size < 5) row.errors.push('timing: the clock is not running');
     await shot(page, `${d}-desktop-timing`);
     row.auditAfterTips = await page.evaluate(() => (window.ReviewKit.audit?.() || []).map((x) => (typeof x === 'string' ? x : JSON.stringify(x))));
+    // backwards: the clock goes down and the clip follows it, frame by frame
+    await page.keyboard.press('Escape');
+    for (let i = 0; i < 4; i++) await tap(page, '[data-act="speed"]', row);
+    await wait(400);
+    const back = await page.evaluate(() => new Promise((done) => {
+      const out = [], t0 = performance.now(), go = () => { const v = document.querySelector('.rk-stage:not(.rk-under) .rk-screen video'); out.push([window.ReviewKit.time(), v ? v.currentTime : 0]); if (performance.now() - t0 < 900) requestAnimationFrame(go); else done(out); };
+      go();
+    }));
+    const falls = (i) => back.slice(1).filter((x, n) => x[i] < back[n][i]).length, rises = (i) => back.slice(1).filter((x, n) => x[i] > back[n][i]).length;
+    if (!(falls(0) > 5 && rises(0) <= 1)) row.errors.push(`backwards: the clock fell ${falls(0)} times and rose ${rises(0)}`);
+    if (!(falls(1) > 3 && rises(1) <= 1)) row.errors.push(`backwards: the clip fell ${falls(1)} times and rose ${rises(1)}`);
     const dg = await page.evaluate(() => window.ReviewKit.digest());
     if (!/timing they tried and want: cut 0\.60-1\.10 s/.test(dg)) row.errors.push('timing: not in the digest');
     row.digest = dg;

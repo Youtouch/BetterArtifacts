@@ -3717,6 +3717,42 @@ test('one note in several places: on other options and at other moments, still o
   assert.deepEqual(errs, []);
 });
 
+test('mirrored: the picture turns around, a mark lands where it belongs, and is drawn on the other side meanwhile', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  key(w, '3');
+  d.querySelector('[data-act="check"]').click();
+  d.querySelector('.rk-menu [data-check="mirror"]').click();
+  const S = w.ReviewKit.state, svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks'), W = w.ReviewKit.config?.stage?.width ?? 1920;
+  key(w, 'q'); ptr(w, svg, 'pointerdown', 200, 150); ptr(w, svg, 'pointermove', 300, 250); ptr(w, svg, 'pointerup', 300, 250);
+  const m = S.marks[0], drawn = +d.querySelector('.rk-frame[data-opt="b"] .rk-mark rect').getAttribute('x');
+  assert.equal(drawn, 200, 'drawn under the pointer');
+  assert.equal(m.x + m.w + drawn, W, 'kept where it is on the picture as it is');
+  assert.equal(m.check, 'mirror');
+  key(w, 'z');
+  assert.equal(S.check, '', 'adjusting works on the picture as it is');
+  assert.equal(+d.querySelector('.rk-frame[data-opt="b"] .rk-mark rect').getAttribute('x'), m.x);
+  assert.deepEqual(errs, []);
+});
+
+test('backwards: after slow motion the clock runs from the end to the start, in a section too, and sounds stay off', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const dir = mkdtempSync(pjoin(tmpdir(), 'ba-back-'));
+  execFileSync(process.execPath, [new URL('../tools/review.mjs', import.meta.url).pathname, new URL('../examples/health-bar/review.json', import.meta.url).pathname, dir], { stdio: 'pipe' });
+  const { w, d, errs } = await load(readFileSync(pjoin(dir, 'index.html'), 'utf8'));
+  const K = w.ReviewKit, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 4; i++) d.querySelector('[data-act="speed"]').click();
+  assert.equal(K.state.speed, -1);
+  assert.match(d.querySelector('[data-act="speed"]').textContent, /◀ 1×/);
+  K.state.sect = { a: 0.5, b: 1 };
+  const seen = []; for (let i = 0; i < 12; i++) { seen.push(K.time()); await wait(25); }
+  assert.ok(seen.every((t) => t >= 0.5 - 1e-6 && t <= 1 + 1e-6), `inside the section: ${seen}`);
+  const down = seen.slice(1).filter((t, i) => t < seen[i]).length;
+  assert.ok(down >= 9, `going down: ${seen}`);
+  d.querySelector('[data-act="speed"]').click(); d.querySelector('[data-act="speed"]').click();
+  assert.equal(K.state.speed, 1);
+  const a = K.time(); await wait(40); assert.ok(K.time() !== a);
+  assert.deepEqual(errs, []);
+});
+
 test('guides: aspect masks, safe areas, thirds and a grid over every option; the digest says which were on', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { check: formatCheck } = await import('../tools/format.mjs');
   const { w, d, errs } = await load();

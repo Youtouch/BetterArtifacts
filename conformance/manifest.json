@@ -204,6 +204,25 @@
    "why": "1.2: a version made by accepting one of option a's three changes and rejecting two; only the accepted one is applied"
   },
   {
+   "file": "valid/feedback-retime.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "b",
+   "refs": [
+    "b#note",
+    "b#timing"
+   ],
+   "retime": {
+    "b": [
+     "hold",
+     "cut",
+     "speed"
+    ]
+   },
+   "why": "1.3: a timing the person tried: a hold, a cut and a stretch played faster"
+  },
+  {
    "file": "valid/feedback-approval.json",
    "kind": "feedback",
    "version": "1.3",
@@ -422,6 +441,12 @@
    "kind": "feedback",
    "valid": false,
    "why": "a mark's span is [from, to]: two numbers"
+  },
+  {
+   "file": "invalid/feedback-hold-no-seconds.json",
+   "kind": "feedback",
+   "valid": false,
+   "why": "a hold says how many seconds"
   },
   {
    "file": "invalid/feedback-priority-urgent.json",

@@ -276,6 +276,10 @@ function markWhat(m) {
   const tags = Array.isArray(m.tags) && m.tags.length ? ` [${m.tags.join(', ')}]` : '', pri = ['high', 'medium', 'low'].includes(m.priority) ? ` (priority ${m.priority})` : '';
   return `${m.meaning || ''} ${KIND_WORDS[m.kind] || m.kind || 'mark'} ${on}${to}${at}${tags}${pri}`.replace(/\s+/g, ' ').trim();
 }
+// The timing the person tried on an option: "hold 0.10 s at 0.42 s; cut 0.60-0.72 s (2.10 s becomes 2.08 s)".
+const secs = (n) => (+n).toFixed(2);
+export const editWords = (e) => (e.do === 'hold' ? `hold ${secs(e.seconds)} s at ${secs(e.at)} s` : e.do === 'cut' ? `cut ${secs(e.from)}-${secs(e.to)} s` : `${secs(e.from)}-${secs(e.to)} s at ${e.rate}×`);
+export const retimeWords = (rt) => `${(rt.edits || []).map(editWords).join('; ')}${Array.isArray(rt.length) ? ` (${secs(rt.length[0])} s becomes ${secs(rt.length[1])} s)` : ''}`;
 // A reply is text or { status, text }. From text alone: "done: …", "won't do: …", a question mark at the end.
 export function replyStatus(v) {
   if (v && typeof v === 'object') return { status: ['done', 'question', 'wontdo', 'answered'].includes(v.status) ? v.status : v.text ? 'answered' : 'open', reply: String(v.text || '') };
@@ -299,6 +303,7 @@ export function lastRoundOf(fb, reply = {}, round) {
       const key = `${id}#${m.n}`, r = replyStatus(rep[key] ?? (m.id && rep[m.id]));
       items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...r });
     }
+    if (f.retime?.edits?.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: retimeWords(f.retime), t: f.retime.edits[0].at ?? f.retime.edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
     if (f.note) items.push({ key: `${id}#note`, option: id, label: f.label || id, what: 'note', said: f.note, ...replyStatus(rep[`${id}#note`] ?? reply?.notes?.[id]) });
   }
   if (fb.overall) items.push({ key: 'overall', option: '', label: 'Overall', what: '', said: fb.overall, ...replyStatus(rep.overall ?? reply?.message) });
@@ -443,7 +448,7 @@ export function withOthers(spec, src) {
     if (typeof x === 'string') try { d = feedbackDoc(readJson(join(base, x))); } catch (e) { console.log(`warn: ${x}: ${e.message}`); continue; }
     if (!d?.options || !d.reviewer) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: not a feedback file with a reviewer name`); continue; }
     const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
-      label: f.label, ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}),
+      label: f.label, ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
       ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model }) => ({ n, ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
     }]));
     // what they said about notes (replies, resolved), without anything else from their file
@@ -518,6 +523,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
       ].filter(Boolean).join('\n');
       out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, assignee: m.assigned?.to || '', labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(m.pinned ? ['pinned'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by, ...(Array.isArray(m.span) ? { t: m.span[0], end: m.span[1] } : Number.isFinite(m.t) ? { t: m.t } : {}), meaning: m.meaning || 'note', said: m.label || '', priority: m.priority || '' });
     }
+    for (const x of f.retimes || (f.retime?.edits?.length ? [{ by: doc.reviewer || '', ...f.retime }] : [])) out.push({ ref: `${id}#timing`, title: one(`Timing: ${x.edits.map(editWords).join('; ')} (${f.label || id})`), body: `${from}, the timing ${x.by || 'they'} tried on ${opt} and want${x.by ? 's' : ''}:\n${retimeWords(x)}`, labels: ['review', 'change', 'timing'], option: id, part: '', where: '', by: x.by });
     if (f.note) String(f.note).split('\n').filter((s) => s.trim()).forEach((line, i) => {
       const mm = doc.reviewers && /^([^:]{1,40}): (.*)$/.exec(line), by = mm ? mm[1] : doc.reviewer || '', text = mm ? mm[2] : line;
       out.push({ ref: `${id}:note${i ? i + 1 : ''}`, title: one(`${cap(text)} (${f.label || id})`), body: `${from}, note on ${opt}${by ? ` from ${by}` : ''}:\n"${text}"`, labels: ['review', 'note'], option: id, part: '', where: '', by });
@@ -605,6 +611,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
       const f = r.doc.options?.[id];
       if (!f) continue;
       if (f.note) notes.push(`${r.name}: ${f.note}`);
+      if (f.retime?.edits?.length) (out.retimes ||= []).push({ by: r.name, ...f.retime });
       for (const m of f.marks || []) {
         const mm = { ...m, n: marks.length + 1, by: r.name };
         marks.push(mm);
@@ -677,9 +684,10 @@ function mergedDigest(d, tie) {
   for (const line of String(d.overall || '').split('\n').filter(Boolean)) L.push(`OVERALL ${line.replace(/^([^:]+): /, '$1: "')}"`);
   for (const [k, x] of Object.entries(d.lastRound || {})) L.push(`LAST ROUND ${k}: ${x.ok === true ? 'agreed' : x.ok === false ? 'not yet' : 'mixed'}${x.text ? ` "${oneLine(x.text)}"` : ''}`);
   for (const [id, f] of Object.entries(d.options)) {
-    if (!f.note && !f.marks && !f.tokens && !f.layout && !f.from) continue;
+    if (!f.note && !f.marks && !f.tokens && !f.layout && !f.from && !f.retimes) continue;
     L.push(`[${id}] ${q(f.label)}${f.from ? ` (${f.by}'s version, from ${f.from})` : ''}`);
     for (const n of String(f.note || '').split('\n').filter(Boolean)) L.push(`  note ${n.replace(/^([^:]+): /, '$1: "')}"`);
+    for (const x of f.retimes || []) L.push(`  timing ${x.by} tried and wants: ${retimeWords(x)}`);
     if (f.tokens) L.push(`  values: ${Object.entries(f.tokens).map(([k, [a, b]]) => `${k} ${fv(a)}→${fv(b)}`).join('; ')}`);
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} (${e.by})`).join('; ')}`);
     for (const m of f.marks || []) {
@@ -778,6 +786,7 @@ export function nextRound(spec, fb, applied = false) {
     }
     const left = [];
     if (f.note) left.push(`note: "${f.note}"`);
+    for (const x of f.retimes || (f.retime?.edits?.length ? [f.retime] : [])) left.push(`timing${x.by ? ` (${x.by})` : ''}: ${retimeWords(x)}`);
     for (const m of f.marks || []) left.push(`${id}#${m.n} ${m.meaning || ''} ${m.kind || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}${m.label ? ` "${m.label}"` : ''}${m.by ? ` (${m.by})` : ''}`.replace(/\s+/g, ' '));
     if (f.layout) left.push(`layout: ${Object.keys(f.layout).join(', ')} (moved, scaled or hidden on the page)`);
     if (left.length) todo.push(`[${id}] ${f.label || id}: ${left.join(' | ')}`);
@@ -803,6 +812,7 @@ export function nextRound(spec, fb, applied = false) {
   const reply = { format: 'betterartifacts.reply/1.0', review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) reply.replies[`${id}#${m.n}`] = '';
+    if (f.retime?.edits?.length) reply.replies[`${id}#timing`] = '';
     if (f.note) reply.replies[`${id}#note`] = '';
   }
   if (fb.overall) reply.replies.overall = '';

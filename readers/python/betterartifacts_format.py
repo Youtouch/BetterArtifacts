@@ -285,6 +285,8 @@ def summary(raw):
                     priority["%s#%s" % (oid, m["n"])] = m["priority"]
                 if isinstance(m.get("tags"), list) and m["tags"]:
                     tags["%s#%s" % (oid, m["n"])] = sorted(str(t) for t in m["tags"])
+            if isinstance(f.get("retime"), dict) and f["retime"].get("edits"):
+                refs.append(oid + "#timing")
             if f.get("note"):
                 refs.append(oid + "#note")
         if doc.get("overall"):
@@ -327,6 +329,7 @@ def summary(raw):
                 if isinstance(m.get("reactions"), dict) and m["reactions"]:
                     team.setdefault("%s#%s" % (oid, m["n"]), {})["reactions"] = {y: len(m["reactions"][y]) for y in sorted(m["reactions"])}
         out["team"] = team
+        out["retime"] = {oid: [e["do"] for e in f["retime"]["edits"]] for oid, f in doc["options"].items() if isinstance(f.get("retime"), dict) and f["retime"].get("edits")}
         out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")
         out["apply"] = {"option": a["option"], "set": {x["token"]: x["value"] for x in a["set"]}} if a else None

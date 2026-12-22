@@ -52,6 +52,8 @@ Work through it in this order, because it goes from most explicit to least:
    - `idea`: a suggestion to consider, not a requirement. Say what you did with it.
    - `@0.62s` on an animated option: the moment in the loop. Map it to your timeline
      (in `impact-fx`, contact is at 0.55 s, so 0.62 s is just after contact).
+   - `timing they tried and want: hold …; cut …; … at 1.5×`: exact seconds they tried by eye. Change the values or keys
+     that set those moments until the option plays that way, and answer it as `b#timing`.
    - `@0.4-1.15s`, or `note on the stretch`: about the whole stretch, not one frame. Change what shapes all of it
      (a curve, a duration, a timing), not a single key.
    - Marks with no part name (`top-center (0.5,0.06)`) point at empty space or the backdrop.

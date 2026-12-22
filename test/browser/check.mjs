@@ -183,6 +183,7 @@ async function handReview() {
     // the circle adjusted: dragged by its edge, then made bigger by a corner, and still the same note
     const circle = () => page.evaluate(() => { const m = window.ReviewKit.state.marks[0]; return { x: m.x, y: m.y, w: m.w, h: m.h, id: m.id, label: m.label }; });
     const c0 = await circle();
+    await wait(120); // Chrome lets go of the closed label box on its next frame
     await page.keyboard.press('z');
     await page.mouse.move(x + 40, y); await page.mouse.down();
     await page.mouse.move(x + 70, y + 40, { steps: 6 }); await page.mouse.up();

@@ -10,6 +10,7 @@
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync, readdirSync, unlinkSync } from 'node:fs';
 import { generator } from './version.mjs';
 import { packGltf } from './gltf.mjs';
+import { packCube } from './lut.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check } from './check.mjs';
@@ -369,10 +370,30 @@ function withSounds(spec, src) {
   if (bytes > 8e6) console.log(`warn: the sounds add ${(bytes / 1e6).toFixed(1)} MB to the page; .mp3 or .m4a files make it open faster`);
   return { ...spec, data: { ...spec.data, sounds: out } };
 }
+/* "data": { "luts": { "warm": "luts/warm.cube", "night": "luts/night.png" } }: a .cube table is packed into the page; a
+ * strip (.png) is a picture like any other. */
+function withLuts(spec, src) {
+  const luts = spec?.data?.luts;
+  if (!luts || typeof luts !== 'object') return spec;
+  const base = dirname(resolve(src)), out = {};
+  for (const [k, v] of Object.entries(luts)) {
+    if (typeof v !== 'string' || /^data:/.test(v)) { out[k] = v; continue; }
+    if (v.includes('..') || isAbsolute(v.trim())) throw new Error(`data.luts.${k}: ${v}: keep the file beside the review.json`);
+    if (!existsSync(join(base, v.trim()))) throw new Error(`data.luts.${k}: no file ${v}`);
+    if (/\.cube$/i.test(v.trim())) {
+      let c;
+      try { c = packCube(join(base, v.trim())); } catch (e) { throw new Error(`data.luts.${k}: ${v}: ${e.message}`); }
+      if (c.clipped) console.log(`note: ${v}: some of its colors are brighter than white or darker than black, and are cut there`);
+      out[k] = c.data;
+    } else if (/\.(png|webp)$/i.test(v.trim())) out[k] = v.trim();
+    else throw new Error(`data.luts.${k}: ${v}: use a .cube file or the engine's strip as .png (Unreal 256x16, Unity 1024x32)`);
+  }
+  return { ...spec, data: { ...spec.data, luts: out } };
+}
 /* "data": { "models": { "chest": "models/chest.obj", "hero": "models/hero.glb" } }: each .obj, .glb or .gltf file is read
  * into the page at build (tools/gltf.mjs packs the glTF ones), so the page holds its models and needs no server. */
 export function withModels(spec0, src) {
-  const spec = withSounds(spec0, src), models = spec?.data?.models;
+  const spec = withLuts(withSounds(spec0, src), src), models = spec?.data?.models;
   if (!models || typeof models !== 'object') return spec;
   const base = dirname(resolve(src)), out = {};
   for (const [k, v] of Object.entries(models)) {

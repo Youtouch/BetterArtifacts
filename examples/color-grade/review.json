@@ -1,0 +1,25 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "color-grade",
+  "title": "Color grade",
+  "question": "Which color grade should the sky islands level ship with? Drag the wipe across the picture, and try each one at half strength.",
+  "search": "A color grading review on a still of a real open-source 3D platformer (Kenney's Starter Kit 3D Platformer, CC0 art): the look-up tables the engine's post-processing takes, a .cube file and Unreal's 256x16 strips, tried on the level at any strength, with brightness and color strength against today.",
+  "view": "wipe",
+  "stage": { "width": 960, "height": 540 },
+  "columns": 1,
+  "tokens": {
+    "shot": "image =stills/wide.webp @Picture :Shot ?The level still the grade is tried on",
+    "grade": "lut @Grade ~environments/sky_islands.tres#resource:adjustment_color_correction ?The color look-up table over the finished picture"
+  },
+  "data": {
+    "luts": { "golden": "luts/golden.cube", "night": "luts/night.png", "faded": "luts/faded.png" }
+  },
+  "panels": [{ "part": "level", "lut": "grade", "image": "{shot}" }],
+  "css": ".rk-panels{padding:0}.rk-p{border-radius:0}.rk-p-body{padding:0}",
+  "options": [
+    { "id": "today", "label": "Today", "summary": "No grade: the colors as the level renders them." },
+    { "id": "golden", "label": "Golden hour", "summary": "Warm lights and slightly blue shadows, for a friendly first level.", "tokens": { "grade-lut": "golden" } },
+    { "id": "night", "label": "Moonlight", "summary": "The same level turned to night: dark and blue, with most of the color gone. Check that the path still reads.", "tokens": { "grade-lut": "night" } },
+    { "id": "faded", "label": "Faded print", "summary": "Lifted blacks and washed colors, like an old photo, at three quarters of its strength.", "tokens": { "grade-lut": "faded", "grade-amount": 0.75 } }
+  ]
+}

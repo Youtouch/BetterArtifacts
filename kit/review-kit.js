@@ -123,6 +123,9 @@ const BLOCK_TOKENS = {
     shine: '0..1/0.05 =0.25 ?Strength of the highlights', spin: 'deg/s 0..180 =30 :Turn speed ?How fast the model turns', tilt: 'deg -45..70 =18 :Camera tilt ?How far the camera looks down', zoom: '0.4..2/0.05 =1 ?How close the camera is',
     flat: 'bool =true :Flat shading ?Shade each face in one tone, showing the polygons', wire: 'bool =false :Wireframe ?Draw the edges of every triangle', bg: 'color =#22262e :Background ?Color behind the model',
   },
+  lut: {
+    lut: 'text =none :Look ?Which color look-up table is laid over the picture', amount: '0..1/0.01 =1 :Strength ?0 leaves the picture as it is, 1 is the whole look',
+  },
   sound: {
     sound: 'text :Sound ?Which recording plays', gain: 'db -24..12/0.5 =0 :Volume ?Louder or quieter than the file', rate: '0.25..3/0.01 =1 :Pitch and speed ?Below 1 lower and slower, above 1 higher and faster',
   },
@@ -271,8 +274,8 @@ const filesInCss = (css) => String(css).replace(/url\(\s*(["']?)([^"')]+)\1\s*\)
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
-  // a shake panel takes "image" for the picture it shakes, so it is looked for first
-  const kinds = ['shake', 'popup', 'meter', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'sound', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
+  // these take "image" for the picture they work on, so they are looked for first
+  const kinds = ['shake', 'lut', 'popup', 'meter', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'sound', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -292,6 +295,7 @@ function panelsHtml(c) {
     else if (kind === 'sequence') body = `<div class="rk-p-fill" data-block="sequence" data-seq="${pAttr(p.sequence)}"></div>`;
     else if (kind === 'map') body = `<div class="rk-p-fill" data-block="map" data-map="${pAttr(p.map)}"${p.near != null ? ` data-near="${pAttr(p.near)}"` : ''}${p.speed != null ? ` data-speed="${pAttr(p.speed)}"` : ''}${p.route === false ? ' data-route="false"' : ''}></div>`;
     else if (kind === 'music') body = `<div class="rk-p-fill" data-block="music" data-use="${pAttr(p.music)}"></div>`;
+    else if (kind === 'lut') body = `<div class="rk-p-fill" data-block="lut" data-use="${pAttr(p.lut)}" data-image="${pAttr(p.image || '')}"></div>`;
     else if (kind === 'sound') body = `<div class="rk-p-fill" data-block="sound" data-use="${pAttr(p.sound)}"></div>`;
     else if (kind === 'model') body = `<div class="rk-p-fill" data-block="model" data-use="${pAttr(p.model)}"></div>`;
     else if (kind === 'dialogue') body = `<div class="rk-p-fill" data-block="dialogue" data-use="${pAttr(p.dialogue)}" data-script="${pAttr(p.script || p.dialogue)}"${p.lang ? ` data-lang="${pAttr(p.lang)}"` : ''}${p.scene ? ` data-scene="${pAttr(p.scene)}"` : ''}></div>`;
@@ -982,6 +986,67 @@ function markOnSound(st, m) {
     if (soundMatch && !m.check) m.check = 'matched';
     return;
   }
+}
+/* Color look-up tables (config data.luts): a .cube file packed at build (tools/lut.mjs), or the strip a game engine uses, a
+   picture of N slices of NxN (Unreal 256x16, Unity 1024x32). Red goes along a slice, blue from slice to slice; green runs
+   down in one engine and up in another, so the way it runs is read from the picture. */
+const luts = new Map();
+function lutOf(name, ready) {
+  if (luts.has(name)) { const l = luts.get(name); if (!l.n && !l.error) l.wait.push(ready); return l; }
+  const src = cfg.data?.luts?.[name], l = { n: 0, t: null, error: '', wait: [ready] };
+  luts.set(name, l);
+  const done = () => { const w = l.wait; l.wait = []; w.forEach((f) => f?.()); };
+  const m = /^data:application\/x-lut;size=(\d+);base64,(.*)$/s.exec(src || '');
+  if (m) {
+    const s = atob(m[2]), n = +m[1], t = new Float32Array(n * n * n * 3);
+    for (let i = 0; i < t.length; i++) t[i] = (s.charCodeAt(i * 2) | (s.charCodeAt(i * 2 + 1) << 8)) / 65535;
+    Object.assign(l, { n, t });
+  } else if (typeof src !== 'string') l.error = `No table "${name}" in config data.luts`;
+  else {
+    const im = new Image();
+    im.onload = () => {
+      const n = im.naturalHeight, bad = n < 2 || n > 64 || im.naturalWidth !== n * n;
+      if (bad) l.error = `${name} is ${im.naturalWidth}×${n}: a strip is as wide as its height times itself, like 256×16 or 1024×32`;
+      else try {
+        const c = document.createElement('canvas'); c.width = n * n; c.height = n;
+        const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+        const p = g.getImageData(0, 0, n * n, n).data, t = new Float32Array(n * n * n * 3);
+        let top = 0, bottom = 0;
+        for (let x = 0; x < n * n; x++) { top += p[x * 4 + 1]; bottom += p[((n - 1) * n * n + x) * 4 + 1]; }
+        for (let b = 0; b < n; b++) for (let y = 0; y < n; y++) for (let r = 0; r < n; r++) { const q = ((top > bottom ? n - 1 - y : y) * n * n + b * n + r) * 4, o = ((b * n + y) * n + r) * 3; for (let k = 0; k < 3; k++) t[o + k] = p[q + k] / 255; }
+        Object.assign(l, { n, t });
+      } catch { l.error = `This browser keeps ${name} to itself: build the page with review.mjs, which puts it inside`; }
+      done();
+    };
+    im.onerror = () => { l.error = `Could not read ${name}`; done(); };
+    im.src = fileOf(src);
+  }
+  return l;
+}
+// the picture's pixels through the table, between its colors as the engine does (trilinear)
+function throughLut(px, { n, t }, amount) {
+  const out = new Uint8ClampedArray(px.length), k = (n - 1) / 255, n3 = n * 3, nn3 = n * n * 3;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i] * k, g = px[i + 1] * k, b = px[i + 2] * k, r0 = Math.min(n - 2, r | 0), g0 = Math.min(n - 2, g | 0), b0 = Math.min(n - 2, b | 0), x = r - r0, y = g - g0, z = b - b0, o = b0 * nn3 + g0 * n3 + r0 * 3;
+    for (let c = 0; c < 3; c++) {
+      const q = o + c, a = t[q] + (t[q + 3] - t[q]) * x, e = t[q + n3] + (t[q + n3 + 3] - t[q + n3]) * x, f = t[q + nn3] + (t[q + nn3 + 3] - t[q + nn3]) * x, h = t[q + nn3 + n3] + (t[q + nn3 + n3 + 3] - t[q + nn3 + n3]) * x;
+      const lo = a + (e - a) * y, hi = f + (h - f) * y;
+      out[i + c] = px[i + c] + ((lo + (hi - lo) * z) * 255 - px[i + c]) * amount;
+    }
+    out[i + 3] = px[i + 3];
+  }
+  return out;
+}
+// what a look does to the picture, in numbers: brightness, color strength, and how much is lost to pure black or white
+function lookStats(px) {
+  let l = 0, s = 0, black = 0, white = 0;
+  const n = px.length / 4;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i], g = px[i + 1], b = px[i + 2], hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+    l += 0.2126 * r + 0.7152 * g + 0.0722 * b; s += hi ? (hi - lo) / hi : 0;
+    if (hi <= 2) black++; if (lo >= 253) white++;
+  }
+  return { light: l / n / 2.55, color: (s / n) * 100, black: (black / n) * 100, white: (white / n) * 100 };
 }
 // the language every dialogue box shows, once the reviewer picks one with a box's language buttons
 let dlgLang = '';
@@ -2027,6 +2092,42 @@ const BLOCKS = {
     raf = requestAnimationFrame(frame);
     return { update(n) { t = n; build(); }, heard: build, destroy() { cancelAnimationFrame(raf); stop(); delete autoLen[ctx.option]; } };
   },
+  // Lut: a still with a color look-up table over it, the file the engine's color grading takes.
+  lut(el, tokens, ctx) {
+    let t = tokens, src = '', im = null, dead = false, key = '';
+    const use = el.dataset.use, tok = (k) => t[`${use}-${k}`];
+    el.innerHTML = '<div class="rk-lut"><canvas></canvas><div class="rk-lut-info"></div></div>';
+    const cv = $('canvas', el), out = $('.rk-lut-info', el);
+    const pic = () => fileOf(el.dataset.image ? fillText(el.dataset.image, t) : '');
+    const graded = (px, tk) => { const name = String(tk[`${use}-lut`] ?? 'none'), a = clamp(+(tk[`${use}-amount`] ?? 1), 0, 1); if (name === 'none' || !a) return { px }; const l = lutOf(name, () => { if (!dead) { key = ''; build(); } }); return l.error ? { px, error: l.error } : l.n ? { px: throughLut(px, l, a), name } : { px, wait: true }; };
+    const build = () => {
+      const p = pic();
+      if (p !== src) { src = p; im = null; if (p) { const i = new Image(); i.onload = () => { if (!dead && src === p) { im = i; key = ''; build(); } }; i.onerror = () => { out.textContent = 'The picture could not be read'; }; i.src = p; } }
+      if (!im) { if (!p) out.textContent = 'This panel needs "image": the still the table is tried on'; return; }
+      const k = `${tok('lut')}|${tok('amount')}|${p.length}|${p.slice(-40)}`;
+      if (k === key) return;
+      const w = Math.min(1280, im.naturalWidth || 960), h = Math.round((im.naturalHeight || 540) * (w / (im.naturalWidth || 960))), g = cv.getContext?.('2d', { willReadFrequently: true });
+      if (!g) return;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      g.drawImage(im, 0, 0, w, h);
+      let data;
+      try { data = g.getImageData(0, 0, w, h); } catch { out.textContent = 'This browser keeps the picture to itself: build the page with review.mjs, which puts it inside'; return; }
+      const before = data.data, r = graded(before, t);
+      if (r.wait) return;
+      key = k;
+      const now = lookStats(r.px), base = ctx.option === ctx.baseline().id ? null : graded(before, ctx.baseline().tokens), was = base && !base.wait ? lookStats(base.px) : null;
+      if (base?.wait) key = '';
+      data.data.set(r.px); g.putImageData(data, 0, 0);
+      const cmp = (a) => { const d = was ? now[a] - was[a] : 0; return Math.abs(d) >= 0.5 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(0)})` : ''; };
+      const lost = [['black', now.black], ['white', now.white]].filter(([, x]) => x >= 1).map(([n, x]) => `${x.toFixed(0)}% pure ${n}${cmp(n)}`).join(', ');
+      out.textContent = r.error || `Brightness ${now.light.toFixed(0)}%${cmp('light')} · color ${now.color.toFixed(0)}%${cmp('color')}${lost ? ` · ${lost}` : ''}${was ? ` · against ${ctx.baseline().label}` : ''}`;
+    };
+    const size = () => { const k = cv.getBoundingClientRect().width / (cv.offsetWidth || 1); out.style.fontSize = `${Math.round(13 * clamp(1 / (k || 1), 1, 2.6))}px`; };
+    const ro2 = window.ResizeObserver ? new ResizeObserver(size) : null; ro2?.observe(els.stages);
+    requestAnimationFrame(size);
+    build();
+    return { update(n) { t = n; build(); }, destroy() { dead = true; ro2?.disconnect(); } };
+  },
   music(el, tokens, ctx) {
     let t = tokens, raf = 0, prevStep = -1, song = null;
     const name = el.dataset.label || hum(el.dataset.use || 'music');
@@ -2521,6 +2622,11 @@ function loadConfig() {
       if (base) t.default = base.color;
       for (const o of opts) if (set[o.id] && set[o.id] !== t.default) o.tokens = { ...(o.tokens || {}), [key]: set[o.id] };
     });
+  }
+  const tabs = Object.keys(c.data?.luts || {});
+  for (const [k, b] of Object.entries(c.uses)) if (b === 'lut' && c.tokens[`${k}-lut`]) {
+    const d = c.tokens[`${k}-lut`];
+    Object.assign(d, { type: 'select', options: ['none', ...tabs], default: tabs.includes(d.default) ? d.default : 'none' });
   }
   const recs = Object.keys(c.data?.sounds || {});
   for (const [k, b] of Object.entries(c.uses)) if (b === 'sound' && recs.length && c.tokens[`${k}-sound`]) {
@@ -7793,6 +7899,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-sound{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;user-select:none;-webkit-user-select:none;--z:1}.rk-sound canvas{flex:1;min-height:0;width:100%;height:0;touch-action:pan-y;cursor:pointer;background:#ffffff08;border-radius:8px}
 .rk-sound-head{display:flex;align-items:center;gap:10px;font-size:calc(14px*var(--z))}.rk-sound-match{margin-left:auto;font:inherit;font-size:calc(12px*var(--z));color:inherit;background:#ffffff14;border:1px solid #ffffff2e;border-radius:99px;padding:.3em .9em;cursor:pointer}.rk-sound-match[aria-pressed=true]{background:var(--rk-acc);border-color:var(--rk-acc);color:#fff}
 .rk-sound-info{font-size:calc(13px*var(--z));opacity:.85}.rk-sound-info em{color:#ff8b7e;font-style:normal}
+.rk-lut{position:absolute;inset:0;background:#000;display:grid;place-items:center;overflow:hidden}.rk-lut canvas{width:100%;height:100%;object-fit:contain}.rk-lut-info{position:absolute;left:0;right:0;bottom:0;padding:.35em .8em .6em;font-size:13px;line-height:1.25;color:#fff;background:linear-gradient(transparent,#000a 45%);pointer-events:none}
 .rk-model-info{position:absolute;left:0;right:0;bottom:0;padding:.35em .8em .7em;font-size:13px;line-height:1.25;color:#fff;background:linear-gradient(transparent,#0009 45%);pointer-events:none}
 .rk-music{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 14px}
 .rk-music-head{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px}

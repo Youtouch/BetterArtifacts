@@ -7,6 +7,14 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (timing)
+- Try the timing (Y, or the hourglass on the play bar): pick a stretch and cut it or play it at half to double speed, or
+  hold the frame you are on, a frame at a time, and watch the option play that way at once: clips, animations, models
+  and cutscenes alike. Switch between your timing and how it was built. It goes to the agent as exact seconds
+  (`hold 0.10 s at 0.42 s; cut 0.60-0.72 s`), into the printed summary, issues and the next round's checklist
+  (`b#timing`), and a colleague's shows with Try it. SyncSketch users ask for it twice over (skip or hold frames, 8
+  votes; retiming, 7); cutscene-timing has one from Sam. Review Format 1.3 (`retime`).
+
 ### Added (drawing)
 - Adjust your marks (Z): click a mark, or drag a box around several, then drag to move, a corner to resize, the round
   handle to turn, or an arrow's ends. A color on the left recolors them, the arrow keys nudge, Delete takes them off.

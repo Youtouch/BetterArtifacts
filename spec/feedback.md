@@ -60,6 +60,7 @@ pinned it, `reactions: { "👍": [names] }`, and
 | `from`, `values` | Their own version of option `from`, with all its values. |
 | `askedClaude` | The request an option made on the page was made from. |
 | `backToLastRound` | Tokens they set back to last round's value. |
+| `retime` | Since 1.3: the timing they tried on this option and want. `edits` is a list of `{ do: "cut", from, to }`, `{ do: "hold", at, seconds }` (stay on that frame for so much longer) and `{ do: "speed", from, to, rate }`, in seconds of the loop as the option plays it; `length` is the loop's length before and after. A reply answers it as `b#timing`. A merged document keeps each person's in `retimes: [{ by, edits, length }]`. |
 | `accepted`, `rejected` | Since 1.2, on their own version made by going through option `from`'s changes one at a time: the tokens whose change they accepted and rejected. `values` is the baseline with only the accepted ones changed; a change in neither list was not decided and stays as the baseline has it. |
 
 ## Marks

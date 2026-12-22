@@ -104,6 +104,10 @@ How to read it:
   - `@0.4-1.15s (Dash to Land +0.10s)`: the mark covers that whole stretch of the loop, not one moment (`span` in
     the JSON). `note on the stretch` is a note with no spot on the picture: it is about how that stretch feels or
     plays, like "the whole dash feels floaty". Look at every frame in it, not only the first.
+- `timing they tried and want: hold 0.10 s at 0.42 s (Contact); cut 0.60-0.72 s; 0.80-1.20 s at 1.5×; the loop goes
+  from 2.10 to 2.08 s`: they changed the timing on the page and watched it (`retime` in the JSON). Times are in the
+  option's own loop, as it plays now. Match it with the values that set those moments (startup, hold, travel time,
+  curve keys, frame durations); it is exact, so don't round it to a feeling. Answer it as `b#timing`.
 - `(my version, from a)`: the developer duplicated option a and changed it. Values are against a.
 - `changes from c one by one: accepted fill, trail (2 of 5); rejected bar-height, frame`: the developer went
   through option c's changes to Today one at a time. Their version is Today with only the accepted changes, its

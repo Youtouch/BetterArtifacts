@@ -224,6 +224,44 @@ async function handReview() {
 
 // The same review on a phone, with the finger: taps for every control, a circle drawn by touch where the browser
 // can (Chrome; WebKit here has taps only, so its circle is drawn with the pointer). Firefox has no touch emulation.
+// The timing tried on a page of recorded clips: a stretch cut and a frame held. The clip in front has to go with it:
+// never inside the cut, and standing still in the hold.
+async function timingReview() {
+  const d = 'dash-clips', row = { page: d, size: 'desktop', flow: 'timing', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  if (!pages.includes(d)) return null;
+  const { ctx, page, errors } = await open(pathToFileURL(join(site, 'examples', d, 'index.html')).href, SIZES[0]);
+  try {
+    await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
+    await wait(800);
+    for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
+    await tap(page, '[data-view="single"]', row);
+    await page.keyboard.press('2');
+    await page.keyboard.press('y');
+    await page.evaluate(() => { window.ReviewKit.state.sect = { a: 0.6, b: 1.1 }; });
+    await tap(page, '[data-rt="cut"]', row);
+    await wait(900);
+    const seen = await page.evaluate(() => new Promise((done) => {
+      const out = [], t0 = performance.now(), go = () => {
+        const v = document.querySelector('.rk-stage:not(.rk-under) .rk-screen video');
+        out.push([window.ReviewKit.time(), v ? v.currentTime : null, v ? v.seeking : false]);
+        if (performance.now() - t0 < 2600) requestAnimationFrame(go); else done(out);
+      };
+      go();
+    }));
+    const inside = seen.filter(([t]) => t > 0.62 && t < 1.08).length, clip = seen.filter(([t, v, busy]) => v != null && !busy && v > 0.72 && v < 1.0).length;
+    if (inside) row.errors.push(`timing: ${inside} of ${seen.length} moments shown are inside the cut`);
+    if (clip > seen.length * 0.1) row.errors.push(`timing: the clip shows the cut stretch in ${clip} of ${seen.length} moments`);
+    if (new Set(seen.map(([t]) => t.toFixed(1))).size < 5) row.errors.push('timing: the clock is not running');
+    await shot(page, `${d}-desktop-timing`);
+    row.auditAfterTips = await page.evaluate(() => (window.ReviewKit.audit?.() || []).map((x) => (typeof x === 'string' ? x : JSON.stringify(x))));
+    const dg = await page.evaluate(() => window.ReviewKit.digest());
+    if (!/timing they tried and want: cut 0\.60-1\.10 s/.test(dg)) row.errors.push('timing: not in the digest');
+    row.digest = dg;
+  } catch (e) { row.errors.push('timing stopped: ' + String(e?.message || e).split('\n')[0]); }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
 async function touchAt(page, sel, row) {
   const el = await page.$(sel);
   if (!el) throw new Error(`no ${sel} on the page`);
@@ -400,6 +438,8 @@ const hand = await handReview();
 if (hand) { report.pages.push(hand); console.log(`${hand.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review`); for (const e of [...hand.errors, ...hand.covered]) console.log('     ' + e); }
 const thumb = await phoneReview();
 if (thumb) { report.pages.push(thumb); console.log(`${thumb.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review by touch`); for (const e of [...thumb.errors, ...thumb.covered]) console.log('     ' + e); }
+const timing = await timingReview();
+if (timing) { report.pages.push(timing); console.log(`${timing.errors.length ? 'FAIL' : 'ok  '} dash-clips timing`); for (const e of [...timing.errors, ...timing.auditAfterTips, ...timing.covered]) console.log('     ' + e); }
 const drawn = await notePictures();
 report.pages.push(drawn); console.log(`${drawn.errors.length ? 'FAIL' : 'ok  '} pictures with notes`); for (const e of drawn.errors) console.log('     ' + e);
 await browser.close();

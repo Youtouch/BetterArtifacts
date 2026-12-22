@@ -56,10 +56,53 @@ const loopLen = () => (cfg && +cfg.loop) || mediaDuration() || (Object.keys(auto
 // An option can list its own moments (its dash ends sooner); they show while it is the option in focus.
 const moments = () => (S.opts && opt(S.cur)?.moments) || (Array.isArray(cfg.moments) ? cfg.moments : autoMoments);
 function loopTime() {
-  const t = clockNow(), L = loopLen();
-  if (!L) return t;
+  const L = loopLen(), r = rtNow();
+  if (!L) return clockNow();
+  const sc = S.timing ? null : S.sect; // while you try the timing, the section is the stretch to change, and all of it plays
+  return r ? r.game(loopAt(r.len, sc && { a: r.play(sc.a), b: r.play(sc.b) })) : loopAt(L, sc);
+}
+/* Try the timing (SyncSketch users' "Retiming" and "skip/hide frames", FrameSide's holds and cuts): edits on an option
+   that cut a stretch, hold a moment, or play a stretch faster or slower. The page keeps showing the game's own time
+   everywhere (the bar, moments, marks); only how fast the clock goes through it changes. retimeMap turns the time you
+   watch (play) into the game's time and back.
+   An edit is { do: 'cut', from, to }, { do: 'hold', at, seconds } or { do: 'speed', from, to, rate }. */
+function retimeMap(edits, L) {
+  const cut = (t) => edits.some((e) => e.do === 'cut' && t > e.from && t < e.to), holds = edits.filter((e) => e.do === 'hold' && e.at < L && !cut(e.at));
+  const ts = [...new Set([0, L, ...holds.map((e) => e.at), ...edits.flatMap((e) => (e.do === 'hold' ? [] : [e.from, e.to]))])].filter((t) => t >= 0 && t <= L).sort((a, b) => a - b), segs = [];
+  let p = 0;
+  const add = (g, to, rate, len) => { if (len > 1e-6) { segs.push({ p, g, to, rate, len }); p += len; } };
+  ts.forEach((a, i) => {
+    for (const h of holds) if (h.at === a) add(a, a, 0, h.seconds);
+    const b = ts[i + 1];
+    if (b == null) return;
+    const e = edits.find((x) => x.do !== 'hold' && x.from <= a && x.to >= b);
+    if (e?.do !== 'cut') { const rate = e?.rate || 1; add(a, b, rate, (b - a) / rate); }
+  });
+  if (!segs.length) return null; // everything cut: nothing to play
+  const at = (t) => { let s = segs[0]; for (const x of segs) if (x.p <= t + 1e-9) s = x; return s; };
+  return {
+    len: p, edits,
+    game: (t) => { const s = at(t); return s.rate ? Math.min(s.to, s.g + Math.max(0, t - s.p) * s.rate) : s.g; },
+    rate: (t) => at(t).rate,
+    play: (g) => { for (const s of segs) { if (g < s.g) return s.p; if (g <= s.to && (s.rate || g === s.g)) return s.rate ? (g === s.to && s !== segs[segs.length - 1] ? s.p + s.len : s.p + (g - s.g) / s.rate) : s.p; } return p; },
+  };
+}
+const RT = { key: '', map: null, last: null };
+const retimeOf = (id) => (S.retime?.[id]?.length ? S.retime[id] : null);
+function rtNow() { // the timing on trial for the option in focus; the clock stays at the same moment when it changes
+  const L = cfg ? loopLen() : 0, pres = liveTiming(), e = L ? (pres !== undefined ? pres : S.rtOff ? null : retimeOf(S.cur)) : null, key = e ? L + JSON.stringify(e) : '';
+  if (key !== RT.key) { RT.key = key; RT.map = e ? retimeMap(e, L) : null; }
+  if (RT.map !== RT.last) {
+    const was = RT.last, p = clockNow(), n = was ? was.len : L, q = n ? (S.loop ? p % n : Math.min(p, n)) : p, g = was ? was.game(q) : q;
+    RT.last = RT.map;
+    clockSet(RT.map ? RT.map.play(g) : g);
+  }
+  return RT.map;
+}
+const playPos = () => { const r = rtNow(), t = clockNow(), n = r ? r.len : loopLen(); return n ? (S.loop ? t % n : Math.min(t, n)) : t; };
+function loopAt(L, sc) {
+  const t = clockNow();
   // a section (S.sect, set with [ and ]) loops just that stretch while playing; paused, the bar still reaches anywhere
-  const sc = S.sect;
   if (sc && S.playing && sc.b > sc.a) {
     if (t < sc.a - 0.001 || t > (S.loop ? Infinity : sc.b + 0.001)) { clockSet(sc.a); return sc.a; }
     return S.loop ? sc.a + ((t - sc.a) % (sc.b - sc.a)) : Math.min(t, sc.b);
@@ -2298,6 +2341,7 @@ const ICONS = {
   mute: 'M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6',
   loop: 'M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4',
   sect: 'M8 4H5v16h3M16 4h3v16h-3M10 12h4',
+  timing: 'M5 4h14M5 20h14M7 4c0 5 5 5 5 8s-5 3-5 8M17 4c0 5-5 5-5 8s5 3 5 8',
   spannote: 'M3 5h18v10H10l-5 4v-4H3zM7 9h10M7 12h6',
   tick: 'M5 12.5l4.5 4.5L19 7',
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
@@ -2371,7 +2415,7 @@ let cfg, W, H, KEY;
 const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'tweak',
-  showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
+  retime: {}, showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
   wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'fit', fold: false, speed: 1, verdicts: {}, team: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
 };
 const undoStack = [], redoStack = [];
@@ -2426,6 +2470,7 @@ function applyNeeds() {
   hide('[data-act="backdrop"]', !need.backdrop);
   hide('[data-act="check"]', need.audioOnly);
   hide('[data-act="guides"]', need.audioOnly);
+  hide('[data-act="timing"]', need.audioOnly);
   hide('[data-view="wipe"], [data-view="overlay"]', need.audioOnly);
   hide('[data-act="onion"]', !need.onion);
 }
@@ -2699,7 +2744,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2738,8 +2783,10 @@ function restore(s) {
     if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
-  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
+  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'retime', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
+  if (!S.retime || typeof S.retime !== 'object') S.retime = {};
+  for (const [id, e] of Object.entries(S.retime)) S.retime[id] = cleanEdits(e);
   if (!S.team || typeof S.team !== 'object' || Array.isArray(S.team)) S.team = {};
   S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
@@ -2758,10 +2805,10 @@ function pushUndo() {
   if (undoStack.length > 80) undoStack.shift();
   redoStack.length = 0;
 }
-const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks });
+const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime });
 function applyEditable(json) { // a presenter's version lent to you stays as it is
   const e = JSON.parse(json);
-  S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks;
+  S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {};
   if (!opt(S.cur)) S.cur = S.opts[0].id;
   if (!opt(S.cmp)) S.cmp = S.opts[0].id;
 }
@@ -2820,13 +2867,14 @@ function buildShell() {
           <button data-act="restart" title="Restart everything together (R)" aria-label="Restart">${ico('restart')}</button>
         </div>
         <button class="rk-icon" data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button>
-        <div class="rk-scrub"><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
+        <div class="rk-scrub"><div class="rk-rt" aria-hidden="true"></div><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
         <button class="rk-icon" data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button>
         <output class="rk-time">0.00 s</output>
         <div class="rk-seg">
           <button data-act="speed" class="rk-speed" title="Playback speed, for slow motion review" aria-label="Playback speed">1×</button>
           <button data-act="loop" title="Loop" aria-label="Loop">${ico('loop')}</button>
           <button data-act="sect" title="Loop one section: the stretch between the key moments around now. [ and ] set its ends here, and you can drag them" aria-label="Loop a section">${ico('sect')}</button>
+          <button data-act="timing" title="Try the timing: cut a stretch, hold a moment, or play a stretch faster or slower, and send that as your note (Y)" aria-label="Try the timing">${ico('timing')}</button>
           <button data-act="spannote" title="A note on a stretch of time, like &quot;the whole dash feels floaty&quot;: it covers the looped section, or the stretch between the key moments around now (J). Marks you draw while a section loops cover it too" aria-label="Note on a stretch of time">${ico('spannote')}</button>
           <button data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
         </div>
@@ -2975,7 +3023,7 @@ function renderTop() {
   if (play) play.innerHTML = ico(S.playing ? 'pause' : 'play');
   $('[data-act="loop"]', els.media)?.setAttribute('aria-pressed', S.loop);
   $('[data-act="sect"]', els.media)?.setAttribute('aria-pressed', !!S.sect);
-  renderSect();
+  renderSect(); renderTiming();
   const mute = $('[data-act="mute"]', els.media);
   if (mute) { mute.innerHTML = ico(S.muted ? 'mute' : 'sound'); mute.setAttribute('aria-pressed', !S.muted); }
 }
@@ -3355,7 +3403,11 @@ function setPlaying(on) {
 function seek(t) {
   const L = loopLen();
   t = Math.max(0, L ? Math.min(t, L - 0.0005) : t);
-  clockSet(t);
+  const r = rtNow();
+  seekPlay(r ? r.play(t) : t, t);
+}
+function seekPlay(p, t = p) { // p: the time you watch; t: the game's time there
+  clockSet(p);
   for (const m of $$('video,audio', els.stages)) try { m.currentTime = m.duration ? t % m.duration : t; } catch {}
   for (const l of live) try { l.inst.seek?.(t); } catch {}
   tick(true);
@@ -3371,7 +3423,9 @@ function mediaAct(act) {
     for (const l of live) try { l.inst.replay?.(); } catch (e) { console.error(e); }
   } else if (act === 'step-' || act === 'step+') {
     if (S.playing) setPlaying(false);
-    seek(loopTime() + (act === 'step+' ? 1 : -1) / 30);
+    const r = rtNow(), by = (act === 'step+' ? 1 : -1) / 30;
+    if (r) { const p = clamp(playPos() + by, 0, r.len - 0.0005); seekPlay(p, r.game(p)); } // frame by frame through a hold and over a cut
+    else seek(loopTime() + by);
   } else if (act === 'speed') {
     S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length];
     clockRate(S.speed);
@@ -3403,6 +3457,7 @@ function sectAround(t) {
 }
 function toggleSect() {
   if (!loopLen()) return;
+  if (S.timing) { S.sect = sectAround(loopTime()); renderTop(); return; } // the section is the stretch to change: put it around now
   if (S.sect) { S.sect = null; toast('Looping the whole timeline', 1500); }
   else { S.sect = sectAround(loopTime()); seek(S.sect.a); toast(`Looping ${S.sect.a.toFixed(2)} to ${S.sect.b.toFixed(2)} s. \\ or the button loops everything again`, 2500); }
   renderTop(); tick(true);
@@ -3479,8 +3534,16 @@ function tick(force) {
 // late, it stalled while loading, the tab slept) is put back on it, and a paused clip shows the clock's frame,
 // so the moments on the bar and the frame on screen always agree.
 function syncMedia(t) {
+  const r = rtNow(), rate = r ? r.rate(playPos()) : 1;
   for (const m of $$('video,audio', els.stages)) {
     const d = m.duration;
+    if (r || m._rt) { // the timing on trial: a clip goes as fast as the clock does here, and stands still in a hold
+      m._rt = !!r;
+      const pr = clamp((+m.dataset.rkBase || 1) * (S.speed || 1) * (rate || 1), 0.0625, 16);
+      if (Math.abs(m.playbackRate - pr) > 0.001) m.playbackRate = pr;
+      if (S.playing && !rate && !m.paused) { m.pause(); m._held = true; }
+      else if (m._held && rate) { m._held = false; if (S.playing) m.play().catch(() => {}); }
+    }
     if (!(d > 0) || m.readyState < 1 || m.seeking) continue;
     const want = S.loop ? t % d : Math.min(t, d - 0.001), off = Math.abs(m.currentTime - want), gap = Math.min(off, d - off);
     if (gap > (S.playing ? 0.07 : 0.004)) try { m.currentTime = want; } catch {}
@@ -4077,7 +4140,7 @@ function addMark(o, st, m, e) {
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
   if (S.check) m.check = S.check;
   if (S.screens.length > 1) m.screen = S.screen;
-  if (S.sect && m.t != null && loopLen()) m.span = [S.sect.a, S.sect.b]; // drawn while a section loops: it covers that stretch
+  if (S.sect && !S.timing && m.t != null && loopLen()) m.span = [S.sect.a, S.sect.b]; // drawn while a section loops: it covers that stretch
   const play = recFor(o.id);
   if (play) { m.play = play; clipKeep(m); }
   const ax = m.x ?? m.x1 ?? m.pts?.[0]?.[0], ay = m.y ?? m.y1 ?? m.pts?.[0]?.[1], sc = $('.rk-screen', st);
@@ -4563,7 +4626,7 @@ function toggleHelp(force) {
         <section><h4>Keys</h4><ul class="rk-kbd">
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>Z</kbd> adjust your marks <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>Q</kbd> box <kbd>E</kbd> erase</li>
-          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section <kbd>J</kbd> note on a stretch</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>Shift</kbd>+<kbd>Space</kbd> hold: before your changes <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
+          ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section <kbd>J</kbd> note on a stretch <kbd>Y</kbd> try the timing: cut, hold, faster or slower</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>Shift</kbd>+<kbd>Space</kbd> hold: before your changes <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
         </ul></section>
       </div></div>`;
   }
@@ -4700,6 +4763,7 @@ function vary(src = opt(S.cur)) {
 /* Pick by elimination: two options side by side, keep the better one, the next comes in, until one is left. It becomes the pick. */
 function duelStart() {
   if (S.opts.length < 3) return toast('Two options: just pick one');
+  timingEnd();
   const order = S.opts.map((o) => o.id);
   const first = S.pick && order.includes(S.pick) ? S.pick : order[0];
   S.duel = { was: { view: S.view, cur: S.cur, cmp: S.cmp }, champ: first, queue: order.filter((x) => x !== first), beat: [], ties: 0, tied: {}, n: order.length };
@@ -4971,6 +5035,7 @@ function feedbackPanel(o) {
   html += lastRoundSection();
   if (!blinded() && agentMsg.notes[o.id]) html += `<div class="rk-sec"><p class="rk-reply rk-onote">${ico('reply')}<span><b>Your agent on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p></div>`;
   html += `<div class="rk-sec"><h4>Notes on ${esc(o.label)}</h4><div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
+  html += timingRow(o);
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
@@ -5064,7 +5129,96 @@ function lastSvg(optId, k) {
    you reject it. At the end that version is your pick, so APPLY carries only what you accepted. */
 const proposalChanges = (o) => (!o || o.mine || o.id === baseline().id || blinded() ? []
   : tokDefs().filter(([k, d]) => d.type !== 'image' && !same(o.tokens[k], baseline().tokens[k])).map(([k]) => k));
+/* ---------- try the timing ---------- */
+const s2 = (n) => (+n).toFixed(2);
+function cleanEdits(list) { // edits from a file or an older page: only ones that make sense
+  const n = (v) => Number.isFinite(v) && v >= 0;
+  return (Array.isArray(list) ? list : []).slice(0, 40).filter((e) => e && (e.do === 'hold' ? n(e.at) && e.seconds > 0 && e.seconds <= 10 : ['cut', 'speed'].includes(e.do) && n(e.from) && e.to > e.from && (e.do === 'cut' || (e.rate >= 0.05 && e.rate <= 20))))
+    .map((e) => (e.do === 'hold' ? { do: 'hold', at: r2(e.at), seconds: r2(e.seconds) } : { do: e.do, from: r2(e.from), to: r2(e.to), ...(e.do === 'speed' ? { rate: r2(e.rate) } : {}) }));
+}
+const editWords = (e, near = true) => { const mo = near && momentOf(e.do === 'hold' ? e.at : e.from), at = mo ? ` (${mo})` : ''; return e.do === 'hold' ? `hold ${s2(e.seconds)} s at ${s2(e.at)} s${at}` : e.do === 'cut' ? `cut ${s2(e.from)}-${s2(e.to)} s${at}` : `${s2(e.from)}-${s2(e.to)} s at ${e.rate}×${at}`; };
+const editStart = (e) => (e.do === 'hold' ? e.at : e.from);
+function retimeDoc(id) { // what goes in the feedback: the edits, in order, and the loop's length before and after
+  const e = retimeOf(id), L = loopLen(), m = e && L ? retimeMap(e, L) : null;
+  return m ? { edits: e.map((x) => ({ ...x })), length: [r2(L), r2(m.len)] } : null;
+}
+function timingStart() {
+  const o = opt(S.cur);
+  if (!loopLen()) return toast('Nothing here plays on a timeline');
+  if (o.guest || o.ghost) return toast('This one is not yours to change. Look at one of this round\'s options');
+  if (S.accept || S.retest || S.duel) return toast('Finish what the bar above the timeline asks first, or close it');
+  S.timing = { sect: S.sect };
+  if (!S.sect) S.sect = sectAround(loopTime());
+  S.rtOff = false;
+  timingShow(); renderTop(); tick(true);
+}
+function timingEnd() {
+  if (!S.timing) return;
+  S.sect = S.timing.sect; S.timing = null; S.rtOff = false;
+  els.walk.hidden = true; els.walk.innerHTML = ''; els.root.classList.remove('rk-walking');
+  renderTop(); renderPanel(); tick(true); requestAnimationFrame(fitAll);
+}
+function timingShow() {
+  if (!S.timing || !S.sect) return;
+  const o = opt(S.cur), e = retimeOf(o.id) || [], d = retimeDoc(o.id), sc = S.sect;
+  const chip = (x, i) => `<span class="rk-rtchip rk-rt-${x.do}">${esc(editWords(x, false))}${x.do === 'hold' ? `<button data-rt="less" data-v="${i}" title="One frame less" aria-label="Hold one frame less">−</button><button data-rt="more" data-v="${i}" title="One frame more" aria-label="Hold one frame more">+</button>` : ''}<button data-rt="drop" data-v="${i}" title="Take this off" aria-label="Take ${esc(editWords(x, false))} off">×</button></span>`;
+  els.walk.innerHTML = `<span class="rk-duelq"><b>Timing of ${esc(o.label)}</b> <small title="Drag the ends on the bar, or press [ and ] to set them here">the stretch ${s2(sc.a)} to ${s2(sc.b)} s</small></span>
+    <span class="rk-rtdo"><button class="rk-btn" data-rt="cut" title="Leave this stretch out">Cut it</button>${[0.5, 0.75, 1.5, 2].map((v) => `<button class="rk-btn" data-rt="speed" data-v="${v}" title="Play this stretch at ${v} times its speed">${v}×</button>`).join('')}<button class="rk-btn" data-rt="hold" title="Stay on the frame shown now a little longer; press again for more">Hold this frame</button></span>
+    <button class="rk-x" data-act="timing" title="Done (Esc). What you tried stays as your note on ${esc(o.label)}" aria-label="Done">×</button>
+    ${e.length ? `<span class="rk-rtlist">${e.map(chip).join('')}<small>${d ? `${s2(d.length[0])} s becomes ${s2(d.length[1])} s` : 'Nothing left to play'}</small><button class="rk-btn" data-rt="off" aria-pressed="${!!S.rtOff}" title="Switch between ${esc(o.label)} as it is and with your timing">${S.rtOff ? 'Playing as built' : 'Playing with your timing'}</button><button class="rk-link" data-rt="clear">Clear</button></span>` : ''}`;
+  els.walk.hidden = false;
+  els.root.classList.add('rk-walking');
+}
+function timingAct(act, v) {
+  const o = opt(S.cur), L = loopLen(), sc = S.sect;
+  if (!S.timing || !o || !L) return;
+  if (act === 'off') { S.rtOff = !S.rtOff; timingShow(); renderTiming(); if (!S.playing) setPlaying(true); renderTop(); return; }
+  let e = [...(retimeOf(o.id) || [])], from = null;
+  if (act === 'cut' || act === 'speed') {
+    if (sc.b - sc.a < 0.02) return toast('Drag the ends of the stretch apart first');
+    const a = Math.max(0, sc.a), b = Math.min(r2(L), sc.b), n = { do: act, from: a, to: b, ...(act === 'speed' ? { rate: +v } : {}) };
+    e = [...e.filter((x) => (x.do === 'hold' ? act !== 'cut' || x.at <= a || x.at >= b : x.to <= a || x.from >= b)), n]; // it takes the place of what overlaps
+    from = a;
+  } else if (act === 'hold') {
+    const at = r2(loopTime()), i = e.findIndex((x) => x.do === 'hold' && Math.abs(x.at - at) < 0.02);
+    if (i >= 0) e[i] = { ...e[i], seconds: r2(Math.min(10, e[i].seconds + 0.1)) }; else e.push({ do: 'hold', at, seconds: 0.1 });
+    from = at;
+  } else if (act === 'less' || act === 'more') {
+    const x = e[+v]; if (!x) return;
+    const s = r2(x.seconds + (act === 'more' ? 1 : -1) / 30);
+    if (s <= 0.01) e.splice(+v, 1); else e[+v] = { ...x, seconds: Math.min(10, s) };
+    from = x.at;
+  } else if (act === 'drop') e.splice(+v, 1);
+  else if (act === 'clear') e = [];
+  e.sort((a, b) => editStart(a) - editStart(b));
+  if (e.length && (retimeMap(e, L)?.len || 0) < 0.1) return toast('That would leave nothing to play');
+  pushUndo();
+  if (e.length) S.retime[o.id] = e; else delete S.retime[o.id];
+  S.rtOff = false;
+  if (from != null) { seek(Math.max(0, from - 0.4)); if (!S.playing) setPlaying(true); } // watch it from just before
+  timingShow(); renderTop(); renderPanel(); changed(); tick(true);
+}
+function renderTiming() { // the edits as bands on the bar
+  const box = $('.rk-rt', els.media), L = loopLen(), e = L && !S.rtOff ? retimeOf(S.cur) || [] : [];
+  $('[data-act="timing"]', els.media)?.setAttribute('aria-pressed', !!S.timing || e.length > 0);
+  if (S.timing) { if (opt(S.cur)?.guest) return timingEnd(); timingShow(); }
+  if (box) box.innerHTML = e.map((x) => { const a = clamp(editStart(x), 0, L), b = x.do === 'hold' ? a : clamp(x.to, 0, L); return `<i class="rk-rt-${x.do}" style="left:${(a / L) * 100}%;width:${((b - a) / L) * 100}%"></i>`; }).join('');
+}
+function timingRow(o) { // in Feedback: the timing you tried on this option
+  const d = retimeDoc(o.id);
+  return d ? `<div class="rk-sec rk-rtsec"><h4>Your timing for ${esc(o.label)}</h4><p>${esc(d.edits.map((e) => editWords(e)).join('; '))}. <small>${s2(d.length[0])} s becomes ${s2(d.length[1])} s.</small></p><button class="rk-btn" data-act="timing">${S.timing ? 'Done' : 'Change it'}</button></div>` : '';
+}
+function timingTry(name, id) { // a colleague's timing, on your page
+  const r = others.find((x) => x.name === name), e = r?.retime?.[id];
+  if (!e?.length || !opt(id)) return;
+  pushUndo(); S.retime[id] = e.map((x) => ({ ...x }));
+  if (id !== S.cur) selectOpt(id);
+  if (!S.timing) timingStart();
+  seek(0); setPlaying(true); renderAll(); changed();
+  toast(`${opt(id).label} plays with ${name}'s timing. It is yours to change now; Undo takes it off`, 4500);
+}
 function acceptStart(o = opt(S.cur)) {
+  timingEnd();
   const keys = proposalChanges(o);
   if (!keys.length) return toast(`${o?.label || 'This option'} has nothing that differs from ${baseline().label}`);
   pushUndo();
@@ -5451,7 +5605,7 @@ function onClick(e) {
   if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
   if (d.rate) { const n = +d.n; S.ratings[d.rate] = S.ratings[d.rate] === n ? n - 1 : n; if (!S.ratings[d.rate]) delete S.ratings[d.rate]; renderPanel(); renderTop(); changed(); return; }
   if (d.retestone) return retestStart(d.retestone);
-  if (d.act === 'retest') return retestStart();
+  if (d.act === 'retest') { timingEnd(); return retestStart(); }
   if (d.act === 'rcmp') return roundsStart();
   if (d.act === 'rcmp-stop') return roundsStop();
   if (d.replyopen) { S.replyOpen = d.replyopen; renderPanel(); queueMicrotask(() => $(`[data-replyin="${cssEsc(d.replyopen)}"]`, els.pbody)?.focus()); return; }
@@ -5480,6 +5634,9 @@ function onClick(e) {
   if (b.dataset.voicepop != null && popMark) return voiceToggle(popMark.id);
   if (b.dataset.imgpop != null && popMark) return pickImages(popMark.id);
   if (d.act === 'approval-clear') { S.approval = null; renderPanel(); changed(); return; }
+  if (d.act === 'timing') return S.timing ? timingEnd() : timingStart();
+  if (d.rt) return timingAct(d.rt, d.v);
+  if (d.rttry) return timingTry(d.rttry, d.v);
   if (d.act === 'accept') return acceptStart();
   if (d.act === 'accept-ok') return acceptSay(true);
   if (d.act === 'accept-no') return acceptSay(false);
@@ -5687,9 +5844,10 @@ function bindKeys() {
     if ((e.key === '[' || e.key === ']') && loopLen()) return setSectEnd(e.key === '[' ? 'a' : 'b', loopTime());
     if (e.key === '\\' && S.sect) return toggleSect();
     if (k === 'j' && loopLen()) return addSpanNote();
+    if (k === 'y' && loopLen() && !need.audioOnly) return S.timing ? timingEnd() : timingStart();
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
-    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -6040,6 +6198,7 @@ function addReviewer(doc, name, baked = false) {
     approval: APPROVAL[doc.approval] ? doc.approval : null, status: ['sent', 'sent-then-edited', 'draft'].includes(doc.status) ? doc.status : null, at: String(doc.sentAt || doc.updatedAt || '').slice(0, 40),
     ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
     team: teamFrom(doc.team),
+    retime: Object.fromEntries(Object.entries(fo).map(([id, f]) => [id, cleanEdits(f?.retime?.edits)]).filter(([, e]) => e.length)),
     marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot }) => ({ id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
   const cnt = {}; // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
@@ -6096,6 +6255,7 @@ function othersSection(o) {
     const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
     h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
+    if (r.retime?.[o.id]?.length) h += `<p class="rk-onote">Timing: ${esc(r.retime[o.id].map((e) => editWords(e)).join('; '))} <button class="rk-link" data-rttry="${esc(r.name)}" data-v="${esc(o.id)}" title="Play ${esc(o.label)} with ${esc(r.name)}'s timing">Try it</button></p>`;
     if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
     h += `</li>`;
@@ -6941,13 +7101,24 @@ const liveModel = () => { // the angle the presenter turned a model to, while it
   const M = (!S.playing || modelHeld()) && modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0], v = M && M.view();
   return v ? { m3: [r2(deg(v.yaw)), r2(v.pitch), r2(v.zoom)] } : {};
 };
-const liveViewNow = () => ({ cur: S.cur, view: S.view, playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
+const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
 function liveTick() {
   if (!liveOn() || LV.presenter !== liveMe()) return;
   const v = liveViewNow(), k = JSON.stringify({ ...v, time: v.playing ? null : v.time }), now = Date.now();
   if (k !== LV.last || (v.playing && now - LV.sentAt > 1000)) { LV.last = k; LV.sentAt = now; liveCast({ t: 'view', ...v }); }
 }
+// The timing the presenter plays the option with, while you follow: undefined when you follow nobody, null for none.
+function liveTiming() {
+  if (typeof LV === 'undefined' || !LV.follow || !LV.presenter || !liveOn() || LV.presenter === liveMe()) return undefined;
+  const e = LV.presOff ? null : LV.docs[LV.presenter]?.state?.retime?.[LV.presCur];
+  if (!Array.isArray(e) || !e.length) return null;
+  const k = JSON.stringify(e);
+  if (LV.rtKey !== k) { LV.rtKey = k; LV.rtEdits = cleanEdits(e); }
+  return LV.rtEdits.length ? LV.rtEdits : null;
+}
 function liveFollow(m) {
+  if (typeof m.cur === 'string') LV.presCur = m.cur;
+  LV.presOff = !!m.asBuilt;
   if (typeof m.cur === 'string') {
     const id = opt(m.cur) && !opt(m.cur).guest ? m.cur : guestId(LV.presenter, m.cur);
     LV.wantCur = opt(id) ? '' : m.cur; // their version comes with their next feedback
@@ -7577,6 +7748,8 @@ function optionFeedback(o) {
   if (o.byClaude) f.askedClaude = o.byClaude;
   if (S.ratings[o.id]) f.rating = S.ratings[o.id];
   if (S.notes[o.id]) f.note = S.notes[o.id];
+  const rt = retimeDoc(o.id);
+  if (rt) f.retime = rt;
   if (Object.keys(tokens).length) f.tokens = tokens;
   const back = Object.entries(o.was || {}).filter(([k, v]) => !same(v, o.base[k]) && same(o.tokens[k], v)).map(([k]) => k);
   if (back.length) f.backToLastRound = back;
@@ -7668,6 +7841,7 @@ function digest(doc) {
       L.push(`  changes from ${f.from} one by one: accepted ${f.accepted.length ? f.accepted.join(', ') : 'none'} (${f.accepted.length} of ${rv ? rv.keys.length : f.accepted.length + f.rejected.length})${f.rejected.length ? `; rejected ${f.rejected.join(', ')}` : ''}${open.length ? `; not decided ${open.join(', ')} (left as ${baseline().id})` : ''}`);
     }
     if (f.note) L.push(`  note: "${oneLine(f.note)}"`);
+    if (f.retime) L.push(`  timing they tried and want: ${f.retime.edits.map((e) => editWords(e)).join('; ')}; the loop goes from ${s2(f.retime.length[0])} to ${s2(f.retime.length[1])} s`);
     if (f.tokens) L.push(`  values: ${Object.entries(f.tokens).map(([k, [a, b]]) => `${k} ${fmtVal(a)}→${fmtVal(b)}`).join('; ')}`);
     if (f.backToLastRound) L.push(`  put back to round ${prevRound()}: ${f.backToLastRound.join(', ')}`);
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
@@ -7777,6 +7951,7 @@ function summaryHTML() {
     if (o.summary) h += `<p class="meta">${esc(o.summary)}</p>`;
     h += printPicture(o);
     if (f.note) h += `<p>"${esc(f.note)}"</p>`;
+    if (f.retime) h += `<p><b>Timing:</b> ${esc(f.retime.edits.map((e) => editWords(e)).join('; '))} (${s2(f.retime.length[0])} s becomes ${s2(f.retime.length[1])} s)</p>`;
     if (f.tokens) h += `<p><b>Changed:</b> ${Object.entries(f.tokens).map(([k, [a, b]]) => `${esc(tl[k] || k)} ${esc(fmtVal(a))} → ${esc(fmtVal(b))}`).join('; ')}</p>`;
     if (f.layout) h += `<p><b>Layout:</b> ${Object.entries(f.layout).map(([p, e]) => `${esc(p)} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}`).join('; ')}</p>`;
     const ms = sentMarks(o.id);
@@ -8425,6 +8600,8 @@ ${SUMMARY_CSS}
 .rk-scrub{position:relative;flex:1 1 160px;display:grid;align-items:center;min-height:38px}
 .rk-scrub input{width:100%;margin:0;padding:0!important;border:0!important;background:none!important;accent-color:var(--rk-acc);height:28px;touch-action:none}
 .rk-moments{position:absolute;inset:0;pointer-events:none}
+.rk-rt{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none}.rk-rt i{position:absolute;top:9px;bottom:9px;min-width:3px;border-radius:2px}.rk-rt i.rk-rt-cut{background:repeating-linear-gradient(135deg,#e0352b 0 3px,#e0352b44 3px 7px)}.rk-rt i.rk-rt-speed{background:#c27c0088}.rk-rt i.rk-rt-hold{background:#2d9cff;margin-left:-1px;top:4px;bottom:4px}
+.rk-rtdo{display:flex;flex-wrap:wrap;gap:6px}.rk-rtlist{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.rk-rtlist small{color:var(--rk-mute)}.rk-rtchip{display:inline-flex;align-items:center;gap:2px;padding:2px 2px 2px 10px;border-radius:99px;border:1px solid var(--rk-line);background:var(--rk-panel);font-size:12.5px;border-left:4px solid #c27c00}.rk-rtchip.rk-rt-cut{border-left-color:#e0352b}.rk-rtchip.rk-rt-hold{border-left-color:#2d9cff}.rk-rtchip button{min-width:28px;height:28px;border:0;border-radius:99px;background:none;color:inherit;cursor:pointer;font-size:15px}.rk-rtchip button:hover{background:var(--rk-soft)}.rk-rtsec p{margin:4px 0 8px}
 .rk-spans{position:absolute;left:0;right:0;bottom:1px;height:9px;pointer-events:none}.rk-spans i{position:absolute;bottom:calc(var(--row) * 3px);height:3px;min-width:3px;border-radius:2px;background:var(--c)}
 .rk-moments span{pointer-events:auto;cursor:pointer;border-radius:3px}.rk-moments span:hover{color:var(--rk-acc);text-decoration:underline}
 .rk-sect{position:absolute;top:7px;bottom:7px;background:color-mix(in srgb,var(--rk-acc) 22%,transparent);border-radius:4px;pointer-events:none}.rk-sect[hidden]{display:none}.rk-sect b{position:absolute;top:-5px;bottom:-5px;width:12px;margin-left:-6px;pointer-events:auto;cursor:ew-resize;touch-action:none;z-index:2}.rk-sect b::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:4px;border-radius:2px;background:var(--rk-acc)}.rk-sect b[data-sect="a"]{left:0}.rk-sect b[data-sect="b"]{left:100%}

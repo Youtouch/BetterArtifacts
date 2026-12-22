@@ -122,6 +122,8 @@ plugin as zips.
 - **Overlay and onion skin:** overlay puts one option over another, see-through with a slider, or shows only
   the differences (black where both match). Onion skin leaves a fading trail of the last frames on anything
   drawn in a canvas or a clip, to judge arcs, spacing and timing.
+- **Try the timing:** cut a stretch, hold a moment, or play a stretch faster or slower while you watch (Y). The agent
+  gets the exact seconds to hit, not "a bit snappier".
 - **Record your play:** a mark made while or just after playing carries the last seconds of input (which keys,
   when, how long held), so the agent can reproduce what you felt. **Replay your input** plays it again on every
   option at once. **Save clip** saves a short video of those seconds, with the keys you held drawn under the

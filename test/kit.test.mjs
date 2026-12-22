@@ -3622,6 +3622,68 @@ test('the eraser rubs out part of a pen line, and it stays one note', () => {
   assert.equal(rubPen({ pts: [[0, 0], [8, 0]] }, { x: 4, y: 0 }, 10).pts.length, 0, 'all of a short one');
 });
 
+test('try the timing: cuts, holds and speeds turn the time you watch into the game\'s time and back', () => {
+  const src = kit.slice(kit.indexOf('function retimeMap('), kit.indexOf('const RT = {'));
+  const { retimeMap } = vm.runInNewContext(`${src}; ({ retimeMap })`);
+  const m = retimeMap([{ do: 'hold', at: 0.4, seconds: 0.2 }, { do: 'cut', from: 0.6, to: 0.8 }, { do: 'speed', from: 1, to: 1.5, rate: 2 }], 2);
+  assert.ok(Math.abs(m.len - 1.75) < 1e-9, String(m.len));
+  for (const [p, g] of [[0, 0], [0.3, 0.3], [0.5, 0.4], [0.7, 0.5], [0.81, 0.81], [1.1, 1.2], [1.45, 1.7]]) assert.ok(Math.abs(m.game(p) - g) < 1e-6, `at ${p}: ${m.game(p)}`);
+  for (const g of [0, 0.2, 0.5, 0.9, 1.25, 1.9]) assert.ok(Math.abs(m.game(m.play(g)) - g) < 1e-6, `there and back at ${g}`);
+  assert.ok(Math.abs(m.game(m.play(0.7)) - 0.8) < 1e-6, 'nothing inside a cut: it goes to its end');
+  assert.equal(m.rate(0.5), 0); assert.equal(m.rate(1.1), 2);
+  assert.equal(retimeMap([{ do: 'cut', from: 0, to: 2 }], 2), null, 'all of it cut');
+});
+
+test('try the timing on the page: cut, hold and speed a stretch, switch back, send it; a colleague\'s can be tried', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { check: formatCheck } = await import('../tools/format.mjs');
+  const dir = mkdtempSync(pjoin(tmpdir(), 'ba-rt-'));
+  execFileSync(process.execPath, [new URL('../tools/review.mjs', import.meta.url).pathname, new URL('../examples/health-bar/review.json', import.meta.url).pathname, dir], { stdio: 'pipe' });
+  const { w, d, errs } = await load(readFileSync(pjoin(dir, 'index.html'), 'utf8'));
+  const S = w.ReviewKit.state;
+  key(w, '2');
+  const id = S.cur;
+  key(w, 'y');
+  assert.ok(!d.querySelector('.rk-walk').hidden, 'the timing bar is open');
+  S.sect = { a: 0.4, b: 0.7 };
+  d.querySelector('[data-rt="cut"]').click();
+  assert.deepEqual(JSON.parse(JSON.stringify(S.retime[id])), [{ do: 'cut', from: 0.4, to: 0.7 }]);
+  S.sect = { a: 0.6, b: 0.9 };
+  d.querySelector('[data-rt="speed"][data-v="1.5"]').click();
+  assert.deepEqual(JSON.parse(JSON.stringify(S.retime[id])), [{ do: 'speed', from: 0.6, to: 0.9, rate: 1.5 }], 'it takes the place of what overlaps');
+  d.querySelector('[data-rt="hold"]').click();
+  const hold = S.retime[id].findIndex((x) => x.do === 'hold');
+  assert.ok(hold >= 0, 'a hold at the moment shown');
+  d.querySelector(`[data-rt="more"][data-v="${hold}"]`).click();
+  assert.equal(S.retime[id].find((x) => x.do === 'hold').seconds, 0.13, 'one frame more');
+  assert.equal(d.querySelectorAll('.rk-rt i').length, 2, 'both on the bar');
+  d.querySelector('[data-rt="off"]').click();
+  assert.equal(d.querySelectorAll('.rk-rt i').length, 0, 'as built');
+  key(w, 'Escape');
+  assert.ok(d.querySelector('.rk-walk').hidden);
+  assert.ok(!S.sect, 'the section is as it was');
+  const fb = JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
+  assert.equal(fb.options[id].retime.edits.length, 2);
+  assert.match(fb.digest, /timing they tried and want: .*hold 0\.13 s at .*0\.60-0\.90 s at 1\.5×.*; the loop goes from/);
+  assert.deepEqual(formatCheck(fb).errors, []);
+  key(w, 'z', { ctrlKey: true }); key(w, 'z', { ctrlKey: true });
+  assert.equal(S.retime[id].length, 1, 'undo goes back a step at a time');
+  // a colleague's file
+  w.ReviewKit.open({ ...fb, reviewer: 'Sam' });
+  d.querySelector('[data-panel="feedback"]').click();
+  d.querySelector('[data-rttry="Sam"]').click();
+  assert.equal(S.retime[id].length, 2, 'Sam\'s timing is on the page');
+  assert.deepEqual(errs, []);
+});
+
+test('timing in the next round\'s checklist, a merge and issues', async () => {
+  const R = await import('../tools/review.mjs');
+  const fb = JSON.parse(readFileSync(new URL('../conformance/valid/feedback-retime.json', import.meta.url), 'utf8'));
+  const items = R.lastRoundOf(fb, { replies: { 'b#timing': 'done: matched' } }, 1).items;
+  const t = items.find((x) => x.key === 'b#timing');
+  assert.equal(t.said, 'hold 0.10 s at 0.40 s; cut 0.60-0.72 s; 0.80-1.20 s at 1.5× (2.00 s becomes 1.85 s)');
+  assert.equal(t.status, 'done');
+});
+
 test('guides: aspect masks, safe areas, thirds and a grid over every option; the digest says which were on', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { check: formatCheck } = await import('../tools/format.mjs');
   const { w, d, errs } = await load();

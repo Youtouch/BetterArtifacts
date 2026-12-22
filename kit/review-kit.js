@@ -328,7 +328,7 @@ function panelsHtml(c) {
         const B = /^\{[^{}]+\}$/.test(bg.trim()) ? bg.trim().slice(1, -1) : `'${bg.trim().replace(/'/g, '')}'`;
         const c = `max(contrast(${v('color')}, ${B}), ${v('outline')} >= 1 ? contrast(${v('outline-color')}, ${B}) : 1, ${v('plate')} >= 0.5 ? contrast(${v('color')}, '#202020') : 1)`;
         const badge = solid && !/^(rgb|hsl)/.test(bg.trim()) ? `<b data-text="{${c} >= 4.5 ? '✓' : ${c} >= 3 ? '~' : '✗'} {fixed(${c}, 1)}:1" title="Contrast where the letters meet what is behind them (the text, its outline or its backing band, whichever is best): 4.5:1 reads for any text, 3:1 for large text"></b>` : '';
-        const fill = `background:${solid ? pAttr(bg) : `center/cover url(${pAttr(bg)})`}`;
+        const fill = `background:${solid ? pAttr(bg) : `center/cover url(${pAttr(bg.includes('{') ? bg : fileOf(bg.trim()))})`}`;
         return `<div class="rk-lbl-row" ${bg.includes('{') ? 'data-style' : 'style'}="${fill}">${name ? `<small>${pAttr(name)}</small>` : ''}<span data-style="${pAttr(look)}">${pAttr(p.say ?? 'Press E to open')}</span>${badge}</div>`;
       }).join('')}</div>`;
     }
@@ -1384,8 +1384,9 @@ const BLOCKS = {
       const runs = [], th = 28 / fh, pr = per();
       for (const f of seq) { const r = runs[runs.length - 1]; if (r && r.f === f) r.n++; else runs.push({ f, n: 1 }); }
       let at = 0;
+      strip.style.setProperty('--sheet', `url("${fileOf(src.replace(/["\\]/g, ''))}")`);
       strip.innerHTML = runs.map((r) => {
-        const pic = img ? ` style="background-image:url(&quot;${esc(src.replace(/["\\]/g, ''))}&quot;);background-size:${img.naturalWidth * th}px ${img.naturalHeight * th}px;background-position:-${(r.f % pr) * fw * th}px -${Math.floor(r.f / pr) * fh * th}px"` : '';
+        const pic = img ? ` style="background-image:var(--sheet);background-size:${img.naturalWidth * th}px ${img.naturalHeight * th}px;background-position:-${(r.f % pr) * fw * th}px -${Math.floor(r.f / pr) * fh * th}px"` : '';
         const c = `<button type="button" class="rk-spr-cell${n && r.f >= n ? ' rk-spr-bad' : ''}" data-control="seek" data-at="${at}" data-run="${r.n}" style="flex:${r.n} 1 0" title="${esc(`Frame ${r.f}${r.n > 1 ? `, held ${r.n} frames (${(r.n / fps).toFixed(2)} s)` : ''}${n && r.f >= n ? `: the sheet has only ${n} frames` : ''}`)}"><i${pic}></i>${r.f}${r.n > 1 ? `<small>×${r.n}</small>` : ''}</button>`;
         at += r.n;
         return c;
@@ -2013,7 +2014,9 @@ const BLOCKS = {
     el.innerHTML = `<div class="rk-sound"><div class="rk-sound-head"><b>${esc(name)}</b><button type="button" class="rk-sound-match" data-control="match" title="Play every option as loud as the quietest one, since a louder sound tends to seem better">Match loudness</button></div><canvas data-control="wave" aria-label="Waveform: press to go there, drag to loop a stretch"></canvas><div class="rk-sound-info"></div></div>`;
     const box = el.firstChild, cv = $('canvas', el), out = $('.rk-sound-info', el), mb = $('.rk-sound-match', el);
     const mine = () => soundOf(String(tok('sound') ?? '')), speed = () => clamp(+tok('rate') || 1, 0.1, 8), secs = () => { const s = mine(); return s.buf ? s.len / speed() : 0; };
-    const matchBy = () => { if (!soundMatch) return 0; const all = S.opts.map((o) => soundLoud(o.tokens, use)).filter((x) => x != null && x > -70), me = soundLoud(t, use); return all.length && me != null ? Math.min(0, Math.min(...all) - me) : 0; };
+    const matchBy = (tk = t) => { if (!soundMatch) return 0; const all = S.opts.map((o) => soundLoud(o.tokens, use)).filter((x) => x != null && x > -70), me = soundLoud(tk, use); return all.length && me != null ? Math.min(0, Math.min(...all) - me) : 0; };
+    // quiet sounds are drawn taller, every option by the same amount, so a louder one still looks louder
+    const tall = () => clamp(10 ** (-Math.max(...S.opts.map((o) => { const q = soundOf(String(o.tokens[`${use}-sound`] ?? '')); return q.buf ? q.peak + (+o.tokens[`${use}-gain`] || 0) + matchBy(o.tokens) : -60; })) / 20), 1, 12);
     const stop = () => { if (!src) return; try { const ac = RK.audio(); amp.gain.setTargetAtTime(0, ac.currentTime, 0.004); src.stop(ac.currentTime + 0.03); } catch {} src = null; };
     const build = () => {
       const s = mine();
@@ -2027,13 +2030,13 @@ const BLOCKS = {
     };
     const draw = (now, L) => {
       const w = Math.max(1, Math.round((cv.clientWidth || 600) * Math.min(2, devicePixelRatio || 1))), h = Math.max(1, Math.round((cv.clientHeight || 160) * Math.min(2, devicePixelRatio || 1)));
-      const key = [w, h, L, now === null ? '' : Math.round(now / (L || 1) * w), S.sect ? `${S.sect.a},${S.sect.b}` : '', ctx.active?.(), soundMatch, drag?.b].join();
+      const up = tall(), key = [w, h, L, now === null ? '' : Math.round(now / (L || 1) * w), S.sect ? `${S.sect.a},${S.sect.b}` : '', ctx.active?.(), soundMatch, drag?.b, up].join();
       if (key === sig) return;
       sig = key;
       const g = cv.getContext?.('2d');
       if (!g) return;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      const s = mine(), acc = getComputedStyle(els.root).getPropertyValue('--rk-acc').trim() || '#5b5bf0', X = (q) => (q / (L || 1)) * w, mid = h / 2, k = 10 ** (((+tok('gain') || 0) + matchBy()) / 20);
+      const s = mine(), acc = getComputedStyle(els.root).getPropertyValue('--rk-acc').trim() || '#5b5bf0', X = (q) => (q / (L || 1)) * w, mid = h / 2, k = up * 10 ** (((+tok('gain') || 0) + matchBy()) / 20);
       g.clearRect(0, 0, w, h);
       const sel = drag?.b != null ? { a: Math.min(drag.a, drag.b), b: Math.max(drag.a, drag.b) } : S.sect;
       if (sel) { g.fillStyle = '#ffffff1c'; g.fillRect(X(sel.a), 0, X(sel.b) - X(sel.a), h); }
@@ -2528,6 +2531,8 @@ function audit() {
     const kids = [...ctl.children].filter(shown).map((k) => k.getBoundingClientRect()).filter((r) => r.height);
     if (kids.length > 1 && Math.max(...kids.map((r) => r.top)) > Math.min(...kids.map((r) => r.bottom)) - 2) add('wrapped', ctl.closest('.rk-row') || ctl, 'control row on two lines');
   }
+  // a tick box its row squeezed to nothing: the words are there and nothing to tick
+  for (const box of $$('.rk-panel input[type="checkbox"]', els.root)) { const r = box.getBoundingClientRect(), row = box.parentElement.getBoundingClientRect(); if (row.width && row.height && r.width < 8 && getComputedStyle(box).opacity !== '0' && getComputedStyle(box).position !== 'absolute') add('squeezed', box.parentElement, 'its tick box has no width'); }
   // on top of each other: two pieces of text in the kit's own controls whose boxes cross
   // only the part a reader can see counts: text scrolled out of a scrolling area sits under its neighbours without overlapping anything
   const clipTo = (el, r) => {
@@ -3994,11 +3999,26 @@ function tempMark(d) {
   if (d.kind === 'arrow') return { kind: 'arrow', x1: a.x, y1: a.y, x2: b.x, y2: b.y };
   return { kind: d.kind, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
 }
+// How wide words come out in the page's own font: letters differ by font and system, and a guess per letter cut long notes off.
+let inkAt = null;
+function inkW(t, size) {
+  inkAt ??= document.createElement('canvas').getContext?.('2d') || false;
+  if (!inkAt?.measureText) return t.length * size * 0.56;
+  inkAt.font = '600 100px system-ui,sans-serif';
+  const w = inkAt.measureText(t)?.width;
+  return ((typeof w === 'number' && w ? w : t.length * 56) * size) / 100;
+}
+function fitWords(t, size, room, least = 8) { // the most of it that fits, with … when some is left out
+  if (inkW(t, size) <= room) return t;
+  let lo = Math.min(least, t.length), hi = t.length - 1;
+  while (lo < hi) { const n = (lo + hi + 1) >> 1; if (inkW(t.slice(0, n) + '…', size) <= room) lo = n; else hi = n - 1; }
+  return t.slice(0, lo).trimEnd() + '…';
+}
 // a note on a stretch of time: a line at the top of the picture, bright while the clock is inside its stretch
 function spanSvg(m, k, n, row = 0) {
   const on = clockless() || inSpan(m.span), c = esc(m.color), x = 14 * k, y = 14 * k + row * 34 * k, h = 28 * k;
-  const words = `${spanShort(m.span)}${m.label ? '  ' + m.label : ''}`, txt = words.length > 70 ? words.slice(0, 68) + '…' : words;
-  const w = Math.min(W - 28 * k, (34 + txt.length * 7.6) * k);
+  const words = `${spanShort(m.span)}${m.label ? '  ' + m.label : ''}`, txt = fitWords(words.length > 70 ? words.slice(0, 68) + '…' : words, 14, (W - 28 * k) / k - 48);
+  const w = Math.min(W - 28 * k, (48 + inkW(txt, 14)) * k);
   // outside its stretch it folds to its number, so it keeps clear of the picture until the clock gets there
   if (!on) return `<g class="rk-spanmark" data-kind="span" data-id="${esc(m.id || '')}" opacity="0.7"><title>${esc(words)}</title><circle cx="${x + h / 2}" cy="${y + h / 2}" r="${11 * k}" fill="#000c" stroke="${c}" stroke-width="${2 * k}"/>${n ? `<text x="${x + h / 2}" y="${y + h / 2}" font-size="${11 * k}" class="rk-num">${n}</text>` : ''}</g>`;
   return `<g class="rk-spanmark rk-on" data-kind="span" data-id="${esc(m.id || '')}" opacity="1"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#000d" stroke="${c}" stroke-width="${2 * k}"/>`
@@ -4033,7 +4053,7 @@ function markSvg(m, k, n) {
     shape = `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="${3 * k}" fill="none" ${sw}/>`;
     lx = m.x + m.w; ly = m.y;
   } else if (m.kind === 'text') { // the words themselves, written where they clicked
-    const words = String(m.label || (n === 0 ? '' : '…')), size = 22 * k, wide = words.length * size * 0.56;
+    const words = String(m.label || (n === 0 ? '' : '…')), size = 22 * k, wide = inkW(words.length > 80 ? words.slice(0, 78) + '…' : words, size);
     const tx0 = clamp(m.x, 4 * k, Math.max(4 * k, W - wide - 4 * k)), ty0 = clamp(m.y, size, H - 6 * k);
     shape = `<text x="${tx0}" y="${ty0}" font-size="${size}" font-weight="700" fill="${c}" stroke="#fff" stroke-width="${5 * k}" paint-order="stroke" class="rk-mtext">${esc(words.length > 80 ? words.slice(0, 78) + '…' : words)}</text>`;
     lx = tx0 - 14 * k; ly = ty0 - size * 0.35;
@@ -4044,13 +4064,13 @@ function markSvg(m, k, n) {
   const rep = n ? replyFor(m, n) : '';
   let rtext = rep ? '↳ ' + (rep.length > 70 ? rep.slice(0, 68) + '…' : rep) : '';
   // Labels stay on the picture: they go left of the mark near the right edge, and below the top edge.
-  const wide = Math.max(ltext.length * 14, rtext.length * 12) * 0.56 * k;
+  const wide = Math.max(inkW(ltext, 14 * k), inkW(rtext, 12 * k));
   // a pin's note on its left ends before the pin's head (lx is the head's right edge), not over it
   const gapL = (m.kind === 'pin' ? 32 : 16) * k;
-  const roomR = W - lx - 16 * k, roomL = lx - gapL;
+  const roomR = W - lx - 20 * k, roomL = lx - gapL - 4 * k;
   const left = wide > roomR && roomL > roomR;
-  const room = left ? roomL : roomR, fit = (t, size) => { const n = Math.max(8, Math.floor(room / (size * 0.56 * k))); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
-  if (wide > room) { ltext = fit(ltext, 14); rtext = fit(rtext, 12); }
+  const room = left ? roomL : roomR;
+  if (wide > room) { ltext = fitWords(ltext, 14 * k, room); rtext = fitWords(rtext, 12 * k, room); }
   const tx = left ? lx - gapL : lx + 16 * k, anchor = left ? ' text-anchor="end"' : '';
   ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k);
   const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(ltext)}</text>` : '';
@@ -7709,7 +7729,7 @@ async function savePictures() {
   const n = `${files.length} picture${files.length > 1 ? 's' : ''}`;
   if (lost) toast(`${n} saved, but part of ${lost === 1 ? 'one' : lost} is missing: this browser keeps some pictures of a page to itself`, 7000);
   else if (failed) toast(`${n} saved; ${failed} could not be made`, 5000);
-  else if (!window.claude?.use) toast(`${n} saved with ${groups.reduce((a, x) => a + x.notes.length, 0)} notes drawn in`, 4000);
+  else if (!window.claude?.use) { const k = groups.reduce((a, x) => a + x.notes.length, 0); toast(`${n} saved with ${k} note${k > 1 ? 's' : ''} drawn in`, 4000); }
 }
 
 /* ---------- toast ---------- */
@@ -7798,7 +7818,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-lastmark text{fill:#fff}
 .rk-hist p{margin:4px 0}.rk-hist h4 small{font-weight:400;color:var(--rk-mute)}
 .rk-hnow{border-left:3px solid var(--rk-acc);padding-left:10px}
-.rk-who input{width:100%}.rk-setup{flex-wrap:wrap;align-items:flex-start;gap:2px 8px}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
+.rk-who input{width:100%}.rk-row.rk-setup{display:flex;flex-wrap:wrap;align-items:flex-start;gap:2px 8px;margin-bottom:8px}.rk-setup input{flex:none;width:auto;margin:0}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
 .rk-off{display:none!important}
 .rk-panels{position:absolute;inset:0;display:grid;gap:16px;padding:20px;grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
 .rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:12px;background:#ffffff0a;overflow:hidden}
@@ -8080,7 +8100,7 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 .rk-mixt{width:100%;border-collapse:separate;border-spacing:3px;font-size:12px;table-layout:fixed}.rk-mixt th{font-weight:600;color:var(--rk-mute);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-mixt th small{display:block;font-weight:400;font-size:10px;overflow:hidden;text-overflow:ellipsis}.rk-mixt tbody th{text-align:left;width:34%}.rk-mixc{width:100%;min-height:30px;display:flex;gap:3px;align-items:center;justify-content:center;border:1px solid var(--rk-line);border-radius:7px;background:none;color:inherit;cursor:pointer;padding:0}.rk-mixc:hover{border-color:var(--rk-acc)}.rk-mixc.rk-on{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent);box-shadow:inset 0 0 0 1px var(--rk-acc)}.rk-mixc i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px #0004}.rk-mixc b{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--rk-mute)}.rk-mixc.rk-on b{background:var(--rk-acc);border-color:var(--rk-acc)}
 .rk-chip{border:1px solid var(--rk-line);background:var(--rk-soft);border-radius:99px;padding:3px 9px;cursor:pointer;font-size:12px!important}
 .rk-chip:hover{border-color:var(--rk-acc)}
-.rk-btns{display:flex;gap:6px;flex-wrap:wrap}
+.rk-btns{display:flex;gap:6px;flex-wrap:wrap}.rk-btns+.rk-btns{margin-top:6px}
 .rk-selname{font-weight:650}
 .rk-list{list-style:none;padding:0;margin:8px 0 0;font-size:12px}
 .rk-list li{display:flex;gap:8px;justify-content:space-between;padding:3px 0}

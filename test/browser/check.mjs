@@ -77,6 +77,8 @@ async function open(url, size) {
     const t = m.text();
     if (!NOISE.some((r) => r.test(t))) errors.push('console: ' + t);
   });
+  // pages hold their own pictures, so index.html sent on by itself still shows them; the gallery page uses files beside it
+  if (/examples/.test(url)) page.on('request', (r) => { if (/^file:.*\.(png|jpe?g|gif|webp|svg)$/i.test(r.url())) errors.push('a picture is read from beside the page: ' + r.url().split('/').slice(-2).join('/')); });
   if (!isWebkit) try {
     await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: 1, isMobile: !!size.mobile, hasTouch: !!size.mobile });
   } catch { await page.setViewport({ width: size.width, height: size.height }); } // Firefox: no touch emulation
@@ -127,11 +129,14 @@ async function checkPage(d, size) {
     for (const v of ['side', 'grid', 'single']) {
       if (await visible(page, `[data-view="${v}"]`)) {
         await tap(page, `[data-view="${v}"]`, row); await wait(200);
+        // a note's words stay on its picture
+        for (const x of await page.evaluate(() => [...document.querySelectorAll('.rk-stage .rk-mlabel, .rk-stage .rk-mreply, .rk-stage .rk-slabel')].filter((t) => { const a = t.getBoundingClientRect(), b = t.closest('.rk-stage').getBoundingClientRect(); return a.width && (a.left < b.left - 2 || a.right > b.right + 2); }).map((t) => t.textContent))) row.errors.push(`${v}: the note “${x}” runs off its picture`);
         if (v === 'grid' && !size.mobile) { row.auditAfterTips.push(...((await audit(page)) || [])); await shot(page, `${d}-${size.name}-grid`); }
       }
     }
     if (size.mobile && await visible(page, '[data-act="sheet"]')) { await tap(page, '[data-act="sheet"]', row); await wait(300); }
     if (await visible(page, '[data-panel="feedback"]')) { await tap(page, '[data-panel="feedback"]', row); await wait(200); }
+    row.auditAfterTips.push(...((await audit(page)) || []));
     await shot(page, `${d}-${size.name}-feedback`);
     if (await visible(page, '[data-panel="tweak"]')) { await tap(page, '[data-panel="tweak"]', row); await wait(150); }
     if (await visible(page, '[data-act="play"]')) { await tap(page, '[data-act="play"]', row); await wait(400); await tap(page, '[data-act="play"]', row); }

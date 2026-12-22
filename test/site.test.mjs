@@ -20,6 +20,7 @@ const CONTROLS = { move: '[data-tool="move"]', sound: '[data-act="mute"]', backd
 const EXPECT = {
   'music-loop': { shown: ['sound', 'play'], hidden: ['move', 'backdrop', 'checks', 'wipe', 'overlay', 'onion', 'history'] },
   'pickup-sound': { shown: ['sound', 'play'], hidden: ['move', 'backdrop', 'checks', 'wipe', 'overlay', 'onion', 'history'] },
+  'coin-spin': { shown: ['play', 'onion'], hidden: ['move', 'sound'] },
   'color-grade': { shown: ['wipe'], hidden: ['move', 'sound', 'onion', 'play'] },
   'cutscene-timing': { shown: ['play', 'checks'], hidden: ['sound', 'move', 'backdrop', 'onion'] },
   'chest-model': { shown: ['play', 'onion'], hidden: ['sound', 'move', 'backdrop'] },

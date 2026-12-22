@@ -189,6 +189,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   `.png`). The page goes to each moment itself: the clip's frame, the animation's pose, the angle a model was turned to.
   Colleagues' notes are in them while they show. The most asked-for review feature on Kitsu's board; Unity Asset
   Manager and Frame.io put a picture on each comment. Print summary had one picture per option, at one moment.
+- Image sequences: a sprite's sheet can be numbered pictures, `"frames/turn_####.webp"`, the way Blender and game engines
+  write a render, with the same frame rate, order, strip and stepping as a sprite sheet. Asked for on Kitsu's board and
+  planned there. New example: `examples/coin-spin`.
 - Color look-up tables: a `lut` panel lays the files an engine's color grading takes over a still, a 3D `.cube` or the
   strip Unreal (256×16) and Unity (1024×32) use, at any strength, in every view and on the wipe. The line under the
   picture says what the table did to brightness and color strength against Today, and how much is lost to pure black

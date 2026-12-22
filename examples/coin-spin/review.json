@@ -1,0 +1,21 @@
+{
+  "format": "betterartifacts.review/1.1",
+  "review": "coin-spin",
+  "title": "Coin spin",
+  "question": "How should the coin spin in the HUD? Step through the frames, and mark the one where it reads worst.",
+  "search": "A review of a rendered image sequence: 24 numbered pictures of a game coin turning once (Kenney's Starter Kit 3D Platformer, CC0 art), played at two frame rates, with the front held, and on half the pictures, all on one clock.",
+  "view": "grid",
+  "loop": "auto",
+  "columns": 1,
+  "stage": { "width": 800, "height": 560 },
+  "tokens": {
+    "coin": "sprite @Coin ~res://ui/coin_spin.tres#frames"
+  },
+  "panels": [{ "sprite": "coin", "part": "coin", "rows": 3 }],
+  "options": [
+    { "id": "today", "label": "Today", "summary": "All 24 pictures once each at 24 a second: a steady turn every second.", "tokens": { "coin-sheet": "frames/coin_##.webp", "coin-fps": 24 } },
+    { "id": "slow", "label": "Slow", "summary": "The same pictures at 14 a second: calmer, but each step starts to show.", "tokens": { "coin-fps": 14 } },
+    { "id": "hold", "label": "Hold the face", "summary": "Stops on the front for a third of a second, so the coin reads as a coin, then turns once.", "tokens": { "coin-order": "0 0 0 0 0 0 0 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23" } },
+    { "id": "half", "label": "Half the pictures", "summary": "Every second picture at 12 a second: half the memory. Check whether the turn still looks smooth at this size.", "tokens": { "coin-order": "0 2 4 6 8 10 12 14 16 18 20 22", "coin-fps": 12 } }
+  ]
+}

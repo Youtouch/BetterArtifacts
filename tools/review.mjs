@@ -370,6 +370,25 @@ function withSounds(spec, src) {
   if (bytes > 8e6) console.log(`warn: the sounds add ${(bytes / 1e6).toFixed(1)} MB to the page; .mp3 or .m4a files make it open faster`);
   return { ...spec, data: { ...spec.data, sounds: out } };
 }
+/* A sprite's sheet can be numbered pictures, the way renderers write them: "frames/coin_##.webp" is every coin_00.webp,
+ * coin_01.webp and on. The page gets the list in data.frames. */
+function withFrames(spec, src) {
+  const base = dirname(resolve(src)), found = {};
+  const walk = (v) => {
+    if (v && typeof v === 'object') return Object.values(v).forEach(walk);
+    const m = typeof v === 'string' && /^(?:image\s+)?=?([\w./-]*\/)?([\w.-]*)(#+)([\w.-]*\.(?:png|jpe?g|webp|gif))$/i.exec(v);
+    if (!m || v.includes('..') || isAbsolute(m[1] || '')) return;
+    const dir = m[1] || '', q = (s) => s.replace(/[.-]/g, '\\$&'), re = new RegExp(`^${q(m[2])}(\\d{${m[3].length},})${q(m[4])}$`, 'i'), name = dir + m[2] + m[3] + m[4];
+    const list = existsSync(join(base, dir)) ? readdirSync(join(base, dir)).map((f) => [f, re.exec(f)]).filter(([, x]) => x).map(([f, x]) => [+x[1], dir + f]).sort((a, b) => a[0] - b[0]) : [];
+    if (!list.length) throw new Error(`${name}: no pictures with a number there`);
+    if (list.length > 300) throw new Error(`${name}: ${list.length} pictures; make a clip of them for a video panel (300 is the most a page takes)`);
+    const gap = list.findIndex(([n], i) => i && n !== list[i - 1][0] + 1);
+    if (gap > 0) console.log(`note: ${name}: nothing between ${list[gap - 1][0]} and ${list[gap][0]}`);
+    found[name] = list.map(([, f]) => f);
+  };
+  walk(spec?.tokens); walk(spec?.options);
+  return Object.keys(found).length ? { ...spec, data: { ...spec.data, frames: found } } : spec;
+}
 /* "data": { "luts": { "warm": "luts/warm.cube", "night": "luts/night.png" } }: a .cube table is packed into the page; a
  * strip (.png) is a picture like any other. */
 function withLuts(spec, src) {
@@ -393,7 +412,7 @@ function withLuts(spec, src) {
 /* "data": { "models": { "chest": "models/chest.obj", "hero": "models/hero.glb" } }: each .obj, .glb or .gltf file is read
  * into the page at build (tools/gltf.mjs packs the glTF ones), so the page holds its models and needs no server. */
 export function withModels(spec0, src) {
-  const spec = withLuts(withSounds(spec0, src), src), models = spec?.data?.models;
+  const spec = withFrames(withLuts(withSounds(spec0, src), src), src), models = spec?.data?.models;
   if (!models || typeof models !== 'object') return spec;
   const base = dirname(resolve(src)), out = {};
   for (const [k, v] of Object.entries(models)) {

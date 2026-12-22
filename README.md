@@ -115,7 +115,7 @@ plugin as zips.
 - **Know where it lives:** each part can say where it is in the game (a prefab, a node, a source file). The page
   shows it under your marks and the selected part, and the agent gets a `WHERE` line, so it opens the right file.
 - **Hear back:** the agent's replies show under each mark and on each option, so the conversation stays on the picture.
-- **Draw:** pin, pen, circle, arrow, cross, in four meanings (dislike, change, like, idea), each with a label and,
+- **Draw:** pin, pen, circle, arrow, cross, box and text, moved, resized and turned afterwards, in four meanings (dislike, change, like, idea), each with a label and,
   for anything animated, the moment in the loop.
 - **Rate and say:** stars, a pick, notes per option and overall, with dictation.
 - **Play it:** gameplay options can be played with the keyboard or on-screen buttons, not only watched.

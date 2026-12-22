@@ -2273,6 +2273,7 @@ function musicPlay(song, step, T) {
 const ICONS = {
   look: 'M5 3l13 8-6 1.5L9.5 19z',
   move: 'M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5',
+  select: 'M8 4H4v4M16 4h4v4M8 20H4v-4M16 20h4v-4M9 8.5l8 3.5-3.5 1.2-1.3 3.6z',
   pin: 'M12 21s-6-5.6-6-10.5a6 6 0 0 1 12 0C18 15.4 12 21 12 21zM12 8.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   pen: 'M4 20l4-1L19 8l-3-3L5 16zM14 6l3 3',
@@ -2338,6 +2339,7 @@ const colorWord = (c) => MARK_COLORS.find((m) => m.c === c)?.word || c;
 const TOOLS = [
   ['look', 'Look and play (H)', 'h'],
   ['move', 'Move, scale or hide parts (V)', 'v'],
+  ['select', 'Adjust your marks: drag to move, corners to resize, the round handle to turn (Z)', 'z'],
   ['pin', 'Pin a comment (P)', 'p'],
   ['pen', 'Draw freehand (D)', 'd'],
   ['circle', 'Circle something (O)', 'o'],
@@ -2345,7 +2347,7 @@ const TOOLS = [
   ['cross', 'Cross something out (X)', 'x'],
   ['box', 'Draw a box (Q)', 'q'],
   ['text', 'Write text on the picture', ''],
-  ['erase', 'Erase a mark (E)', 'e'],
+  ['erase', 'Erase: click a mark to take it off, or rub out part of a pen line (E)', 'e'],
 ];
 
 // Ways to look at every option at once, for readability: values, blur, three kinds of color blindness, silhouettes.
@@ -3554,7 +3556,12 @@ function partAt(parts, x, y) {
 function bindStage(st, o) {
   const svg = $('.rk-marks', st);
   let drag = null;
-  st._cancel = () => { if (drag) { if (drag.kind === 'move' && drag.moved) { drag.L.dx = drag.dx; drag.L.dy = drag.dy; styleLayout(drag.el, drag.L); } drag = null; drawMarks(st); } };
+  st._cancel = () => { if (drag) { if (drag.kind === 'move' && drag.moved) { drag.L.dx = drag.dx; drag.L.dy = drag.dy; styleLayout(drag.el, drag.L); } if (drag.how) adjustCancel(drag); if (drag.cut) changed(); drag = null; st._rub = null; drawMarks(st); } };
+  svg.addEventListener('dblclick', (e) => {
+    if (S.tool !== 'select' || o.guest) return;
+    const m = markHit(o.id, toStage(st, e), st);
+    if (m) popOpen(m, e.clientX, e.clientY);
+  });
   svg.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || S.tool === 'look' || G.pinch || G.pts.size > 1) return;
     if (o.guest) { toast(`This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`, 5000); return; }
@@ -3574,10 +3581,13 @@ function bindStage(st, o) {
       if (!hit) return;
       const L = (o.layout[hit.name] ||= {});
       drag = { kind: 'move', p0: p, dx: L.dx || 0, dy: L.dy || 0, el: hit.el, L, moved: false };
+    } else if (S.tool === 'select') {
+      drag = adjustStart(st, o, p, e);
+      renderPanel(); drawMarks(st);
     } else if (S.tool === 'erase') {
       const m = nearestMark(o.id, p, 24 / (+st.dataset.scale || 1), st);
-      if (m) { pushUndo(); S.marks = S.marks.filter((x) => x !== m); drawMarks(st); renderPanel(); changed(); }
-      return;
+      if (!m || m.kind === 'pen') drag = { kind: 'rub', p0: p, p1: p, m, moved: false }; // a pen line: a click takes it off, dragging rubs out part of it
+      else { pushUndo(); S.marks = S.marks.filter((x) => x !== m); drawMarks(st); renderPanel(); changed(); return; }
     } else if (S.tool === 'pin' || S.tool === 'text') {
       drag = { kind: S.tool, p0: p, p1: p };
     } else {
@@ -3593,6 +3603,8 @@ function bindStage(st, o) {
       return;
     }
     const p = toStage(st, e);
+    if (drag.how) { adjustMove(st, drag, p, e.shiftKey); return; }
+    if (drag.kind === 'rub') return rubMove(st, o, drag, p);
     if (drag.kind === 'move') {
       if (!drag.moved) { pushUndo(); drag.moved = true; }
       let dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
@@ -3601,8 +3613,12 @@ function bindStage(st, o) {
       styleLayout(drag.el, drag.L);
       drawMarks(st);
     } else if (drag.kind !== 'pin' && drag.kind !== 'text') {
-      drag.p1 = p;
-      if (drag.kind === 'pen') {
+      drag.p1 = e.shiftKey ? keepStraight(drag, p) : p;
+      if (drag.kind === 'pen' && e.shiftKey) { // Shift: a straight line from where the pen was
+        drag.from ??= drag.pts.length;
+        drag.pts = [...drag.pts.slice(0, drag.from), [Math.round(p.x), Math.round(p.y)]];
+      } else if (drag.kind === 'pen') {
+        drag.from = null;
         const l = drag.pts[drag.pts.length - 1];
         if (Math.hypot(p.x - l[0], p.y - l[1]) > 4 / (+st.dataset.scale || 1)) drag.pts.push([Math.round(p.x), Math.round(p.y)]);
       }
@@ -3612,6 +3628,13 @@ function bindStage(st, o) {
   const end = (e) => {
     if (!drag || G.pinch) return;
     const d = drag; drag = null;
+    if (d.how) return adjustEnd(st, o, d);
+    if (d.kind === 'rub') {
+      st._rub = null;
+      if (d.moved) { if (d.cut) { changed(); renderPanel(); } }
+      else if (d.m) { pushUndo(); S.marks = S.marks.filter((x) => x !== d.m); changed(); renderPanel(); }
+      return drawMarks(st);
+    }
     if (d.kind === 'pin') return addMark(o, st, { kind: 'pin', x: d.p0.x, y: d.p0.y }, e);
     if (d.kind === 'text') return addMark(o, st, { kind: 'text', x: d.p0.x, y: d.p0.y }, e);
     if (d.kind === 'move') {
@@ -3632,7 +3655,218 @@ function bindStage(st, o) {
     addMark(o, st, m, e);
   };
   svg.addEventListener('pointerup', end);
-  svg.addEventListener('pointercancel', () => { drag = null; drawMarks(st); });
+  svg.addEventListener('pointercancel', () => { st._cancel(); });
+}
+
+/* Adjust your marks (SyncSketch users' "Select Tool for Sketches"): with the select tool, click a mark or drag a box around
+   several, then drag them to move, a corner to resize (Shift keeps the shape), the round handle to turn (Shift steps by
+   15 degrees), or an arrow's ends. A color on the left recolors them, the arrow keys nudge, Delete takes them off. The
+   mark stays the same note: its words, replies and labels go with it. */
+const penRuns = (m) => { const c = [0, ...(m.cuts || []), m.pts.length]; return c.slice(1).map((b, i) => m.pts.slice(c[i], b)).filter((r) => r.length); };
+const penPath = (m) => penRuns(m).map((r) => 'M' + r.map((p) => p.join(' ')).join('L')).join('');
+const selected = (optId) => (S.msel || []).map((id) => S.marks.find((m) => m.id === id)).filter((m) => m && m.opt === optId && m.kind !== 'span' && (!m.screen || m.screen === S.screen) && markShown(m));
+const followed = (m, st) => (m.model && $(`.rk-m3 [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3')?._d) || [0, 0]; // how far a mark on a model has moved with it
+function markBox(m, k) { // [left, top, right, bottom] of what is drawn, in stage pixels
+  if (m.kind === 'pin') { const r = 13 * k, up = m.y > r * 2.8; return [m.x - r * 0.7, up ? m.y - r * 2.6 : m.y, m.x + r * 0.7, up ? m.y : m.y + r * 2.6]; }
+  if (m.kind === 'text') { const z = 22 * k * (m.size || 1); return [m.x, m.y - z, m.x + inkW(m.label || '…', z), m.y + z * 0.25]; }
+  const ps = m.kind === 'pen' ? m.pts : m.kind === 'arrow' ? [[m.x1, m.y1], [m.x2, m.y2]] : [[m.x, m.y], [m.x + m.w, m.y + m.h]], xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+const boxOf = (list, st, k) => list.map((m) => { const b = markBox(m, k), [dx, dy] = followed(m, st); return [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy]; }).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+function markHit(optId, p, st) { // the mark under the pointer: its line, or else the smallest one around it
+  const k = 1 / (+st.dataset.scale || 1), near = nearestMark(optId, p, (coarse() ? 22 : 12) * k, st);
+  if (near) return near;
+  let best = null, size = Infinity;
+  for (const m of S.marks) {
+    if (m.opt !== optId || m.kind === 'span' || (m.screen && m.screen !== S.screen) || !markShown(m)) continue;
+    const b = boxOf([m], st, k), a = (b[2] - b[0]) * (b[3] - b[1]);
+    if (p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] && a < size) { best = m; size = a; }
+  }
+  return best;
+}
+function handles(list, st, k) { // where the handles are: { how: [x, y] }, and the box around the selection
+  const b = boxOf(list, st, k), pad = 8 * k, [l, t, r, bt] = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+  if (list.length === 1 && list[0].kind === 'arrow') { const m = list[0], [dx, dy] = followed(m, st); return { box: [l, t, r, bt], at: { p1: [m.x1 + dx, m.y1 + dy], p2: [m.x2 + dx, m.y2 + dy] } }; }
+  if (list.every((m) => m.kind === 'pin') && list.length < 2) return { box: [l, t, r, bt], at: {} };
+  const at = { nw: [l, t], ne: [r, t], se: [r, bt], sw: [l, bt] };
+  if (list.length > 1 || list[0].kind === 'pen') at.turn = [(l + r) / 2, t > 34 * k ? t - 26 * k : bt + 26 * k];
+  return { box: [l, t, r, bt], at };
+}
+function selectionSvg(optId, st, k) {
+  if (S.tool !== 'select') return '';
+  let out = '';
+  const list = selected(optId);
+  if (list.length) {
+    const { box: [l, t, r, b], at } = handles(list, st, k);
+    out += `<rect class="rk-selbox" x="${l}" y="${t}" width="${r - l}" height="${b - t}" stroke-width="${1.5 * k}" stroke-dasharray="${5 * k} ${4 * k}"/>`;
+    if (at.turn) out += `<path class="rk-selbox" d="M${at.turn[0]} ${at.turn[1] < t ? t : b}V${at.turn[1]}" stroke-width="${1.5 * k}"/>`;
+    for (const [how, [x, y]] of Object.entries(at)) out += how === 'nw' || how === 'ne' || how === 'se' || how === 'sw' ? `<rect class="rk-selh" data-how="${how}" x="${x - 6 * k}" y="${y - 6 * k}" width="${12 * k}" height="${12 * k}" rx="${2 * k}" stroke-width="${1.5 * k}"/>` : `<circle class="rk-selh" data-how="${how}" cx="${x}" cy="${y}" r="${7 * k}" stroke-width="${1.5 * k}"/>`;
+  }
+  const q = st._lasso;
+  if (q) out += `<rect class="rk-selbox" x="${q[0]}" y="${q[1]}" width="${q[2] - q[0]}" height="${q[3] - q[1]}" stroke-width="${1.5 * k}"/>`;
+  return out;
+}
+const GEO = ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2', 'size'];
+const adjustItems = (list, st) => list.map((m) => { // each mark as it was, its shape where it shows now
+  const [dx, dy] = followed(m, st), g = Object.fromEntries(GEO.filter((q) => m[q] != null).map((q) => [q, m[q]]));
+  for (const q of ['x', 'x1', 'x2']) if (g[q] != null) g[q] += dx;
+  for (const q of ['y', 'y1', 'y2']) if (g[q] != null) g[q] += dy;
+  if (m.pts) g.pts = m.pts.map((p) => [p[0] + dx, p[1] + dy]);
+  return { m, was: { ...m }, g };
+});
+function adjustStart(st, o, p, e) {
+  const k = 1 / (+st.dataset.scale || 1), list = selected(o.id);
+  if (list.length) {
+    const h = handles(list, st, k), tol = (coarse() ? 24 : 12) * k;
+    const near = Object.entries(h.at).map(([how, q]) => [how, Math.hypot(q[0] - p.x, q[1] - p.y)]).filter((x) => x[1] <= tol).sort((a, b) => a[1] - b[1])[0];
+    if (near) return { how: near[0], p0: p, box: h.box, items: adjustItems(list, st) };
+  }
+  const m = markHit(o.id, p, st);
+  if (!m) {
+    const b = list.length ? handles(list, st, k).box : null;
+    if (b && list.length > 1 && !e.shiftKey && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3]) return { how: 'move', p0: p, items: adjustItems(list, st) };
+    if (!e.shiftKey) S.msel = [];
+    return { how: 'lasso', p0: p, keep: [...S.msel || []], items: [] };
+  }
+  const on = list.includes(m);
+  if (e.shiftKey) S.msel = on ? S.msel.filter((id) => id !== m.id) : [...list.map((x) => x.id), m.id];
+  else if (!on) S.msel = [m.id];
+  return { how: 'move', p0: p, items: adjustItems(selected(o.id), st) };
+}
+function adjustTo(it, f, by = 1) { // put a mark's shape through f(x, y)
+  const { m, g } = it, rd = (q) => q.map(Math.round);
+  if (g.pts) m.pts = g.pts.map((q) => rd(f(q[0], q[1])));
+  else if (g.x1 != null) { [m.x1, m.y1] = rd(f(g.x1, g.y1)); [m.x2, m.y2] = rd(f(g.x2, g.y2)); }
+  else if (g.w != null) {
+    if (by === 'turn') { const c = f(g.x + g.w / 2, g.y + g.h / 2); [m.x, m.y] = rd([c[0] - g.w / 2, c[1] - g.h / 2]); }
+    else { const a = f(g.x, g.y), z = f(g.x + g.w, g.y + g.h); [m.x, m.y] = rd([Math.min(a[0], z[0]), Math.min(a[1], z[1])]); [m.w, m.h] = rd([Math.max(8, Math.abs(z[0] - a[0])), Math.max(8, Math.abs(z[1] - a[1]))]); }
+  } else {
+    [m.x, m.y] = rd(f(g.x, g.y));
+    if (m.kind === 'text' && by > 0 && by !== 1) m.size = r2(clamp((g.size || 1) * by, 0.5, 6));
+  }
+}
+function adjustMove(st, d, p, shift) {
+  const k = 1 / (+st.dataset.scale || 1);
+  let dx = p.x - d.p0.x, dy = p.y - d.p0.y;
+  if (!d.moved && Math.hypot(dx, dy) < 3 * k) return;
+  if (d.how === 'lasso') {
+    d.moved = true;
+    const q = st._lasso = [Math.min(p.x, d.p0.x), Math.min(p.y, d.p0.y), Math.max(p.x, d.p0.x), Math.max(p.y, d.p0.y)], optId = $('.rk-screen', st).dataset.option;
+    const inside = S.marks.filter((m) => { if (m.opt !== optId || m.kind === 'span' || (m.screen && m.screen !== S.screen) || !markShown(m)) return false; const b = boxOf([m], st, k); return b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]; });
+    S.msel = [...new Set([...d.keep, ...inside.map((m) => m.id)])];
+    return drawMarks(st);
+  }
+  if (!d.items.length) return;
+  if (!d.moved) { d.moved = true; pushUndo(); for (const { m } of d.items) { delete m.model; delete m.spot; } }
+  let f, by = 1;
+  if (d.how === 'move') { if (shift) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0); f = (x, y) => [x + dx, y + dy]; }
+  else if (d.how === 'p1' || d.how === 'p2') {
+    const { m, g } = d.items[0], fixed = d.how === 'p1' ? { x: g.x2, y: g.y2 } : { x: g.x1, y: g.y1 }, q = shift ? keepStraight({ kind: 'arrow', p0: fixed }, p) : p;
+    adjustTo(d.items[0], (x, y) => [x, y]); m['x' + d.how[1]] = Math.round(q.x); m['y' + d.how[1]] = Math.round(q.y);
+    return drawMarks(st);
+  } else if (d.how === 'turn') {
+    const [l, t, r, b] = d.box, cx = (l + r) / 2, cy = (t + b) / 2;
+    let a = Math.atan2(p.y - cy, p.x - cx) - Math.atan2(d.p0.y - cy, d.p0.x - cx);
+    if (shift) a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12);
+    const c = Math.cos(a), s = Math.sin(a);
+    f = (x, y) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]; by = 'turn';
+  } else {
+    const [l, t, r, b] = d.box, hx = d.how[1] === 'w' ? l : r, hy = d.how[0] === 'n' ? t : b, ax = l + r - hx, ay = t + b - hy;
+    let sx = (hx + dx - ax) / (hx - ax), sy = (hy + dy - ay) / (hy - ay);
+    const least = (v) => Math.sign(v || 1) * Math.max(0.05, Math.abs(v));
+    sx = least(sx); sy = least(sy);
+    if (shift || d.items.every((x) => x.m.kind === 'text')) { const q = Math.max(Math.abs(sx), Math.abs(sy)); sx = Math.sign(sx) * q; sy = Math.sign(sy) * q; }
+    f = (x, y) => [ax + (x - ax) * sx, ay + (y - ay) * sy]; by = Math.sqrt(Math.abs(sx * sy));
+  }
+  for (const it of d.items) adjustTo(it, f, by);
+  drawMarks(st);
+}
+function adjustEnd(st, o, d) {
+  st._lasso = null;
+  if (d.moved && d.how !== 'lasso') { settleMarks(st, d.items.map((x) => x.m)); changed(); }
+  renderPanel(); drawMarks(st);
+}
+function adjustCancel(d) { // a second finger landed, or the pointer was taken away: back to where they were
+  for (const st of $$('.rk-stage', els.stages)) st._lasso = null;
+  if (!d.moved || !d.items.length) return;
+  for (const { m, was } of d.items) { for (const q of Object.keys(m)) delete m[q]; Object.assign(m, was); }
+  undoStack.pop();
+}
+function settleMarks(st, list) { // what is under a mark after it moved: the part, the spot on a model, the moment on a waveform
+  const parts = partsIn($('.rk-screen', st));
+  for (const m of list) {
+    const x = m.x ?? m.x1 ?? m.pts?.[0]?.[0], y = m.y ?? m.y1 ?? m.pts?.[0]?.[1], hit = partAt(parts, m.w ? x + m.w / 2 : x, m.h ? y + m.h / 2 : y);
+    if (hit) m.part = hit.name; else delete m.part;
+    markOnModel(st, m); markOnSound(st, m);
+  }
+}
+function nudgeMarks(dx, dy) {
+  const st = $(`.rk-frame[data-opt="${cssEsc(S.cur)}"] .rk-stage:not(.rk-under)`, els.stages), list = selected(S.cur);
+  if (!st || !list.length) return;
+  if (tokEditing !== 'nudge') { pushUndo(); tokEditing = 'nudge'; }
+  const items = adjustItems(list, st);
+  for (const it of items) { delete it.m.model; delete it.m.spot; adjustTo(it, (x, y) => [x + dx, y + dy]); }
+  settleMarks(st, list); redrawAll(); changed();
+}
+function dropSelected() {
+  const gone = selected(S.cur);
+  if (!gone.length) return;
+  pushUndo(); S.marks = S.marks.filter((m) => !gone.includes(m)); S.msel = [];
+  redrawAll(); renderPanel(); changed();
+  toast(`${gone.length} mark${gone.length > 1 ? 's' : ''} taken off. Undo brings ${gone.length > 1 ? 'them' : 'it'} back`);
+}
+// Shift while drawing: an arrow snaps to 45 degrees, a box, circle or cross is as tall as it is wide.
+function keepStraight(d, p) {
+  const dx = p.x - d.p0.x, dy = p.y - d.p0.y;
+  if (d.kind === 'arrow') { const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), l = dx * Math.cos(a) + dy * Math.sin(a); return { x: d.p0.x + l * Math.cos(a), y: d.p0.y + l * Math.sin(a) }; }
+  if (d.kind === 'pen') return p;
+  const l = Math.max(Math.abs(dx), Math.abs(dy));
+  return { x: d.p0.x + (dx < 0 ? -l : l), y: d.p0.y + (dy < 0 ? -l : l) };
+}
+/* Rub out part of a pen line, as Kitsu's eraser does. The line stays one mark: `cuts` lists the points a new piece starts at. */
+function rubPen(m, c, r) { // what is left of a line outside the circle at c, or null when it isn't touched
+  const out = [];
+  let hit = false;
+  for (const run of penRuns(m)) {
+    let cur = [];
+    const end = () => { if (cur.length > 1) out.push(cur); cur = []; };
+    for (let i = 1; i < run.length; i++) {
+      const a = run[i - 1], b = run[i], dx = b[0] - a[0], dy = b[1] - a[1], fx = a[0] - c.x, fy = a[1] - c.y;
+      const A = dx * dx + dy * dy, B = 2 * (fx * dx + fy * dy), D = B * B - 4 * A * (fx * fx + fy * fy - r * r), q = Math.sqrt(Math.max(0, D));
+      const t0 = A && D > 0 ? (-B - q) / (2 * A) : 2, t1 = A && D > 0 ? (-B + q) / (2 * A) : 2;
+      if (t1 <= 0 || t0 >= 1) { if (!cur.length) cur.push(a); cur.push(b); continue; }
+      hit = true;
+      const at = (t) => [Math.round(a[0] + dx * t), Math.round(a[1] + dy * t)];
+      if (t0 > 0) { if (!cur.length) cur.push(a); cur.push(at(t0)); }
+      end();
+      if (t1 < 1) cur = [at(t1), b];
+    }
+    end();
+  }
+  if (!hit) return null;
+  const long = (x) => x.reduce((l, p, i) => (i ? l + Math.hypot(p[0] - x[i - 1][0], p[1] - x[i - 1][1]) : 0), 0);
+  const pts = [], cuts = [];
+  for (const x of out.filter((y) => long(y) > r * 0.4)) { if (pts.length) cuts.push(pts.length); pts.push(...x); } // crumbs go too
+  return { pts, cuts };
+}
+function rubMove(st, o, d, p) {
+  const k = 1 / (+st.dataset.scale || 1), r = (coarse() ? 16 : 10) * k;
+  if (!d.moved && Math.hypot(p.x - d.p0.x, p.y - d.p0.y) < 4 * k) return;
+  d.moved = true;
+  const from = d.p1, n = Math.max(1, Math.ceil(Math.hypot(p.x - from.x, p.y - from.y) / (r * 0.8)));
+  for (const m of S.marks.filter((x) => x.opt === o.id && x.kind === 'pen' && (!x.screen || x.screen === S.screen) && markShown(x))) {
+    const [dx, dy] = followed(m, st);
+    for (let i = 0; i <= n; i++) {
+      const left = rubPen(m, { x: from.x + ((p.x - from.x) * i) / n - dx, y: from.y + ((p.y - from.y) * i) / n - dy }, r);
+      if (!left) continue;
+      if (!d.cut) { pushUndo(); d.cut = true; }
+      if (!left.pts.length) { S.marks = S.marks.filter((x) => x.id !== m.id); break; }
+      m.pts = left.pts;
+      if (left.cuts.length) m.cuts = left.cuts; else delete m.cuts;
+    }
+  }
+  d.p1 = p; st._rub = [p.x, p.y, r];
+  drawMarks(st);
 }
 
 /* Gestures on a viewport: pinch or ctrl+wheel to zoom, drag to pan when zoomed (look tool) or with two fingers,
@@ -3908,7 +4142,7 @@ function segDist(p, a, b) {
 }
 function markDist(m, p) {
   if (m.kind === 'pin') return Math.hypot(p.x - m.x, p.y - m.y);
-  if (m.kind === 'pen') { let d = 1e9; for (let i = 1; i < m.pts.length; i++) d = Math.min(d, segDist(p, m.pts[i - 1], m.pts[i])); return d; }
+  if (m.kind === 'pen') { let d = 1e9; for (const r of penRuns(m)) for (let i = 1; i < r.length; i++) d = Math.min(d, segDist(p, r[i - 1], r[i])); return d; }
   if (m.kind === 'arrow') return segDist(p, [m.x1, m.y1], [m.x2, m.y2]);
   const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
   if (m.kind === 'text') return Math.hypot(p.x - m.x, p.y - m.y) < 60 ? 0 : Math.hypot(p.x - m.x, p.y - m.y);
@@ -3955,6 +4189,8 @@ function drawMarks(st, temp) {
   out += lastSvg(optId, k);
   out += othersSvg(optId, k);
   if (temp) out += markSvg({ ...tempMark(temp), color: S.color }, k, 0);
+  out += selectionSvg(optId, st, k);
+  if (st._rub) out += `<circle class="rk-selbox" cx="${st._rub[0]}" cy="${st._rub[1]}" r="${st._rub[2]}" stroke-width="${1.5 * k}"/>`;
   svg.innerHTML = out;
   unstackLabels(svg, k);
   modelMarks(st);
@@ -4048,7 +4284,7 @@ function markSvg(m, k, n) {
     if (n) shape += `<text x="${m.x}" y="${m.y - r * 1.75 * up}" font-size="${12 * k}" class="rk-num">${n}</text>`;
     lx = m.x + r; ly = m.y - r * 2.2 * up;
   } else if (m.kind === 'pen') {
-    shape = `<polyline points="${m.pts.map((p) => p.join(',')).join(' ')}" fill="none" ${sw}/>`;
+    shape = `<path d="${penPath(m)}" fill="none" stroke-linejoin="round" ${sw}/>`;
     lx = m.pts[0][0]; ly = m.pts[0][1];
   } else if (m.kind === 'arrow') {
     const ang = Math.atan2(m.y2 - m.y1, m.x2 - m.x1), L = 22 * k;
@@ -4065,7 +4301,7 @@ function markSvg(m, k, n) {
     shape = `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="${3 * k}" fill="none" ${sw}/>`;
     lx = m.x + m.w; ly = m.y;
   } else if (m.kind === 'text') { // the words themselves, written where they clicked
-    const words = String(m.label || (n === 0 ? '' : '…')), size = 22 * k, wide = inkW(words.length > 80 ? words.slice(0, 78) + '…' : words, size);
+    const words = String(m.label || (n === 0 ? '' : '…')), size = 22 * k * (m.size || 1), wide = inkW(words.length > 80 ? words.slice(0, 78) + '…' : words, size);
     const tx0 = clamp(m.x, 4 * k, Math.max(4 * k, W - wide - 4 * k)), ty0 = clamp(m.y, size, H - 6 * k);
     shape = `<text x="${tx0}" y="${ty0}" font-size="${size}" font-weight="700" fill="${c}" stroke="#fff" stroke-width="${5 * k}" paint-order="stroke" class="rk-mtext">${esc(words.length > 80 ? words.slice(0, 78) + '…' : words)}</text>`;
     lx = tx0 - 14 * k; ly = ty0 - size * 0.35;
@@ -4316,17 +4552,17 @@ function toggleHelp(force) {
       <ol class="rk-steps">
         <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and grid views are at the top.' : 'Side by side, wipe, overlay and grid views are at the top. Overlay shows one through the other, or only what differs.'}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
         <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, <b>Mix and match</b> takes each group from any proposal, <b>Every value side by side</b> (T) lays out all the values in one table, <b>Three variations</b> (I) makes three versions near the one you look at, and you can make your own version.</li>
-        <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked.</li>
+        <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked. <i>Adjust your marks</i> moves, resizes and turns what you drew${touch ? '' : ' (Z)'}, and the eraser rubs out part of a pen line.</li>
         <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
       </ol>
       <div class="rk-keys">
         <section><h4>${touch ? 'Touch' : 'Mouse and trackpad'}</h4><ul>
           ${touch ? '<li>Pinch to zoom, drag with two fingers to move around, double tap to reset</li><li>Swipe left or right to change option</li><li>Drag the line in wipe view</li><li>Pull the panel handle up or down</li>'
-            : `<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li>${need.audioOnly ? '' : '<li>Drag the line in wipe view</li>'}${need.move ? '<li>Shift while moving a part keeps it straight</li>' : ''}`}
+            : `<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li>${need.audioOnly ? '' : '<li>Drag the line in wipe view</li>'}${need.move ? '<li>Shift while moving a part keeps it straight</li>' : ''}<li>Shift while drawing: straight lines, arrows at 45°, square boxes and round circles</li>`}
         </ul></section>
         <section><h4>Keys</h4><ul class="rk-kbd">
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
-          <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>Q</kbd> box <kbd>E</kbd> erase</li>
+          <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>Z</kbd> adjust your marks <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>Q</kbd> box <kbd>E</kbd> erase</li>
           ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section <kbd>J</kbd> note on a stretch</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>Shift</kbd>+<kbd>Space</kbd> hold: before your changes <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
         </ul></section>
       </div></div>`;
@@ -5199,7 +5435,8 @@ function onClick(e) {
   if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
   if (d.view) { S.view = d.view; renderTop(); renderStages(); changed(); return; }
   if (d.tool) return setTool(d.tool);
-  if (d.color) { S.color = d.color; if (['look', 'move', 'erase'].includes(S.tool)) S.tool = 'pen'; renderTools(); redrawAll(); return; }
+  if (d.color && S.tool === 'select' && selected(S.cur).length) { pushUndo(); for (const m of selected(S.cur)) m.color = d.color; S.color = d.color; renderTools(); redrawAll(); renderPanel(); changed(); return; }
+  if (d.color) { S.color = d.color; if (['look', 'select', 'move', 'erase'].includes(S.tool)) S.tool = 'pen'; renderTools(); redrawAll(); return; }
   if (d.act === 'fold') return setFold(!S.fold);
   if (d.panel) {
     if (S.fold && !narrow()) setFold(false);
@@ -5326,6 +5563,11 @@ function selectOpt(id) {
 function setTool(t) {
   S.tool = t;
   if (t !== 'move') S.sel = null;
+  if (t !== 'select') S.msel = [];
+  else {
+    if (!S.showMarks) S.showMarks = true;
+    if (!S.marks.some((m) => m.opt === S.cur && m.kind !== 'span')) toast(`Nothing of yours is drawn on ${opt(S.cur).label} yet. Once there is, this moves, resizes and turns it.`, 4500);
+  }
   renderTools(); redrawAll(); renderPanel();
 }
 function layoutAct(o, part, act) {
@@ -5408,6 +5650,11 @@ function bindKeys() {
       return;
     }
     if (k === 'b' && opt(S.cur)?.was) { if (!e.repeat && !S.wasHold) { S.wasHold = S.cur; S.wasBy = 'key'; renderStages(); } return; }
+    if (S.tool === 'select' && S.msel?.length) {
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return dropSelected(); }
+      if (e.key === 'Escape') { S.msel = []; return redrawAll(); }
+      if (e.key.startsWith('Arrow')) { e.preventDefault(); const n = e.shiftKey ? 10 : 1; return nudgeMarks(e.key === 'ArrowLeft' ? -n : e.key === 'ArrowRight' ? n : 0, e.key === 'ArrowUp' ? -n : e.key === 'ArrowDown' ? n : 0); }
+    }
     const tool = TOOLS.find((t) => t[2] && t[2] === k);
     if (tool) return tool[0] === 'move' && !need.move ? undefined : setTool(tool[0]);
     if (k === 'g') { S.view = S.view === 'grid' ? 'single' : 'grid'; renderTop(); renderStages(); return; }
@@ -5793,7 +6040,7 @@ function addReviewer(doc, name, baked = false) {
     approval: APPROVAL[doc.approval] ? doc.approval : null, status: ['sent', 'sent-then-edited', 'draft'].includes(doc.status) ? doc.status : null, at: String(doc.sentAt || doc.updatedAt || '').slice(0, 40),
     ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
     team: teamFrom(doc.team),
-    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label, screen, t, span, tags, priority, model, spot }) => ({ id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
+    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot }) => ({ id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
   const cnt = {}; // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
   for (const m of r.marks) { m.ref = `${m.opt}#${(cnt[m.opt] = (cnt[m.opt] || 0) + 1)}`; m.uid = m.docId ? `${m.opt}/${m.docId}` : m.ref; } // ids in hand-written files can repeat across options
@@ -7275,7 +7522,7 @@ function markWhere(m, parts) {
     const xs = m.pts.map((p) => p[0]), ys = m.pts.map((p) => p[1]);
     const bx = Math.min(...xs), by = Math.min(...ys), bw = Math.max(...xs) - bx, bh = Math.max(...ys) - by;
     const a = m.pts[0], z = m.pts[m.pts.length - 1];
-    const closed = m.pts.length > 4 && Math.hypot(z[0] - a[0], z[1] - a[1]) < 0.25 * Math.hypot(bw, bh);
+    const closed = m.pts.length > 4 && !m.cuts?.length && Math.hypot(z[0] - a[0], z[1] - a[1]) < 0.25 * Math.hypot(bw, bh);
     on = closed ? names(parts.filter((p) => inBox(p, bx, by, bw, bh))) : names(m.pts.map((p) => partAt(parts, p[0], p[1])));
     if (closed && !on.length) on = names([partAt(parts, bx + bw / 2, by + bh / 2)]);
     at = [bx + bw / 2, by + bh / 2];
@@ -8060,7 +8307,8 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-marks{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:10}
 .rk[data-tool=look] .rk-marks{pointer-events:none}
 .rk[data-tool=pen] .rk-marks,.rk[data-tool=circle] .rk-marks,.rk[data-tool=arrow] .rk-marks,.rk[data-tool=cross] .rk-marks{cursor:crosshair}
-.rk[data-tool=pin] .rk-marks{cursor:copy}.rk[data-tool=erase] .rk-marks{cursor:not-allowed}.rk[data-tool=move] .rk-marks{cursor:move}
+.rk[data-tool=pin] .rk-marks{cursor:copy}.rk[data-tool=erase] .rk-marks{cursor:not-allowed}.rk[data-tool=move] .rk-marks{cursor:move}.rk[data-tool=select] .rk-marks{cursor:default}.rk[data-tool=select] .rk-mark{cursor:move}
+.rk-selbox{fill:none;stroke:#2d9cff;pointer-events:none}.rk-selh{fill:#fff;stroke:#2d9cff;cursor:pointer}
 .rk-marks polyline,.rk-marks path,.rk-marks ellipse{stroke-linecap:round;stroke-linejoin:round}
 .rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}
 .rk-mlabel,.rk-slabel{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}
@@ -8185,7 +8433,7 @@ ${SUMMARY_CSS}
 .rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;flex:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .rk-speed{font-variant-numeric:tabular-nums;min-width:44px;justify-content:center}
 .rk-vp{touch-action:none}
-.rk-v-grid .rk-vp{touch-action:pan-y}
+.rk[data-tool=look] .rk-v-grid .rk-vp{touch-action:pan-y}
 .rk-v-wipe,.rk-v-overlay{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .rk-olay{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:#000b;color:#fff;font-size:12px;max-width:calc(100% - 20px)}
 .rk-olay span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:9em}.rk-olay input{width:min(180px,30vw);accent-color:#fff}

@@ -180,6 +180,20 @@ async function handReview() {
     await page.type('.rk-pop:not([hidden]) input', 'too busy here');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
+    // the circle adjusted: dragged by its edge, then made bigger by a corner, and still the same note
+    const circle = () => page.evaluate(() => { const m = window.ReviewKit.state.marks[0]; return { x: m.x, y: m.y, w: m.w, h: m.h, id: m.id, label: m.label }; });
+    const c0 = await circle();
+    await page.keyboard.press('z');
+    await page.mouse.move(x + 40, y); await page.mouse.down();
+    await page.mouse.move(x + 70, y + 40, { steps: 6 }); await page.mouse.up();
+    const c1 = await circle();
+    const corner = await page.evaluate(() => { const r = document.querySelector('.rk-selh[data-how="se"]')?.getBoundingClientRect(); return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    if (corner) { await page.mouse.move(corner.x, corner.y); await page.mouse.down(); await page.mouse.move(corner.x + 40, corner.y + 30, { steps: 6 }); await page.mouse.up(); }
+    const c2 = await circle();
+    await shot(page, `${d}-desktop-adjust`);
+    if (!(c1.x > c0.x && c1.y > c0.y && c1.w === c0.w && c1.h === c0.h)) row.errors.push(`adjust: the circle did not move (${JSON.stringify([c0, c1])})`);
+    if (!(corner && c2.w > c1.w && c2.h > c1.h && c2.id === c0.id && c2.label === 'too busy here')) row.errors.push(`adjust: the circle did not grow, or is not the same note (${JSON.stringify([c1, c2])})`);
+    await page.keyboard.press('h');
     await tap(page, '[data-panel="feedback"]', row);
     await wait(150);
     await tap(page, '[data-rate="c"][data-n="4"]', row);

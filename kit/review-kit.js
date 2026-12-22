@@ -3993,6 +3993,12 @@ function bindVp(vp) {
   vp.addEventListener('pointerdown', (e) => {
     if (e.target.closest?.('.rk-wipe, [data-control]')) return; // the wipe line and game controls handle their own input
     G.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (G.pts.size === 2 && S.view === 'grid' && S.tool !== 'look') { // a drawing tool in hand: two fingers scroll the page of options
+      for (const st of $$('.rk-stage', els.stages)) st._cancel?.();
+      const [a, b] = [...G.pts.values()];
+      G.pinch = { vp, scroll: (a.y + b.y) / 2 };
+      return;
+    }
     if (G.pts.size === 2 && zoomable()) {
       for (const st of $$('.rk-stage', els.stages)) st._cancel?.();
       G.one = null;
@@ -4008,13 +4014,10 @@ function bindVp(vp) {
     if (!G.pts.has(e.pointerId)) return;
     G.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (G.pinch && G.pts.size >= 2) {
-      const [a, b] = [...G.pts.values()], P = G.pinch, r = P.vp.getBoundingClientRect();
+      const [a, b] = [...G.pts.values()], P = G.pinch;
+      if (P.scroll != null) { const y = (a.y + b.y) / 2; els.stages.scrollTop -= y - P.scroll; P.scroll = y; return; }
+      const r = P.vp.getBoundingClientRect();
       const d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
-      if (S.view === 'grid' && S.tool !== 'look') { // with a drawing tool in hand, two fingers scroll the page of options
-        const y = (a.y + b.y) / 2;
-        if (P.sy != null) els.stages.scrollTop -= y - P.sy;
-        P.sy = y;
-      }
       zoomAround(P.vp, clamp(P.k0 * d / P.d0, 1, 8), P.m0, m, P);
       return;
     }

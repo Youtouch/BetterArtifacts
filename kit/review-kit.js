@@ -5248,8 +5248,10 @@ function timingStart() {
     if (S.sect.b - S.sect.a > L * 0.6) S.sect = { a: r2(clamp(t - w, 0, L - 2 * w)), b: r2(clamp(t + w, 2 * w, L)) }; // no key moments to go by: a little around now
   }
   S.rtOff = false;
+  roomToWatch();
   timingShow(); renderTop(); tick(true);
 }
+const roomToWatch = () => { if (narrow() && els.root.dataset.sheet !== 'peek') setSheet('peek'); }; // on a phone the panel covers half: out of the way of what the bar is about
 function timingEnd() {
   if (!S.timing) return;
   S.sect = S.timing.sect; S.timing = null; S.rtOff = false;
@@ -5326,6 +5328,7 @@ function acceptStart(o = opt(S.cur)) {
   for (const k of keys) t.tokens[k] = base.tokens[k];
   S.opts.push(t);
   S.accept = { id: t.id, i: 0, was: { view: S.view } };
+  roomToWatch();
   acceptShow();
 }
 function acceptShow() {
@@ -5704,7 +5707,7 @@ function onClick(e) {
   if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
   if (d.rate) { const n = +d.n; S.ratings[d.rate] = S.ratings[d.rate] === n ? n - 1 : n; if (!S.ratings[d.rate]) delete S.ratings[d.rate]; renderPanel(); renderTop(); changed(); return; }
   if (d.retestone) return retestStart(d.retestone);
-  if (d.act === 'retest') { timingEnd(); return retestStart(); }
+  if (d.act === 'retest') { timingEnd(); roomToWatch(); return retestStart(); }
   if (d.act === 'rcmp') return roundsStart();
   if (d.act === 'rcmp-stop') return roundsStop();
   if (d.replyopen) { S.replyOpen = d.replyopen; renderPanel(); queueMicrotask(() => $(`[data-replyin="${cssEsc(d.replyopen)}"]`, els.pbody)?.focus()); return; }
@@ -8810,6 +8813,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-tools{position:fixed;z-index:35;left:0;right:0;bottom:0;height:var(--rk-bar);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));flex-direction:row;align-items:center;border-right:0;border-top:1px solid var(--rk-line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
   .rk-tools button{width:44px;height:44px;flex:none}
   .rk-tools [data-act="undo"]{position:sticky;right:0;z-index:1;background:var(--rk-panel);box-shadow:-10px 0 10px -4px var(--rk-panel),0 0 0 1px var(--rk-line);order:9}
+  .rk-rtdo{gap:4px}.rk-rtdo .rk-btn{padding:6px 9px}
   .rk-tools hr{width:0;height:28px;margin:0 3px;border:0;border-left:1px solid var(--rk-line)}
   .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;grid-template-rows:auto auto minmax(0,1fr);box-shadow:0 -8px 30px #0003;transition:height .22s ease}
   .rk[data-sheet=drag] .rk-panel{transition:none}

@@ -259,12 +259,12 @@ async function timingReview() {
     for (let i = 0; i < 4; i++) await tap(page, '[data-act="speed"]', row);
     await wait(400);
     const back = await page.evaluate(() => new Promise((done) => {
-      const out = [], t0 = performance.now(), go = () => { const v = document.querySelector('.rk-stage:not(.rk-under) .rk-screen video'); out.push([window.ReviewKit.time(), v ? v.currentTime : 0]); if (performance.now() - t0 < 900) requestAnimationFrame(go); else done(out); };
+      const out = [], t0 = performance.now(), go = () => { const v = document.querySelector('.rk-stage:not(.rk-under) .rk-screen video'); out.push([window.ReviewKit.time(), v ? v.currentTime : 0, v ? `${v.currentTime.toFixed(2)} of ${v.duration}${v.seeking ? ' seeking' : ''}${v.paused ? ' paused' : ''} ready ${v.readyState}` : 'no clip']); if (performance.now() - t0 < 900) requestAnimationFrame(go); else done(out); };
       go();
     }));
     const falls = (i) => back.slice(1).filter((x, n) => x[i] < back[n][i]).length, rises = (i) => back.slice(1).filter((x, n) => x[i] > back[n][i]).length;
     if (!(falls(0) > 5 && rises(0) <= 1)) row.errors.push(`backwards: the clock fell ${falls(0)} times and rose ${rises(0)}`);
-    if (!(falls(1) > 3 && rises(1) <= 1)) row.errors.push(`backwards: the clip fell ${falls(1)} times and rose ${rises(1)}`);
+    if (!(falls(1) > 3 && rises(1) <= 1)) row.errors.push(`backwards: the clip fell ${falls(1)} times and rose ${rises(1)} (first ${back[0][2]}; last ${back.at(-1)[2]}; ${back.length} moments)`);
     const dg = await page.evaluate(() => window.ReviewKit.digest());
     if (!/timing they tried and want: cut 0\.60-1\.10 s/.test(dg)) row.errors.push('timing: not in the digest');
     row.digest = dg;

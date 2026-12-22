@@ -41,6 +41,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Shift while drawing: straight pen lines, arrows at 45°, square boxes and round circles.
 
 ### Fixed
+- Drawing with a pen on a tablet: once the pen has drawn, a hand resting on the screen no longer leaves marks; fingers
+  move and zoom the picture. With a drawing tool in hand, two fingers scroll All options.
+- On a phone, the panel moves down when you try the timing, retest or go through changes one by one, so the picture
+  isn't squeezed to a strip above it.
+- On a phone, Undo sat behind a long swipe of the toolbar; it stays in sight at its end now.
 - Guides have a dark edge, so safe areas, thirds and grids show on a white picture too (asked for on SyncSketch's board).
 - On a tablet or phone in All options, drawing up or down scrolled the page instead of drawing. It scrolls only with
   the look tool now.

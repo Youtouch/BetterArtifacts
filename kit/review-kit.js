@@ -3657,6 +3657,8 @@ function bindStage(st, o) {
   });
   svg.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || S.tool === 'look' || G.pinch || G.pts.size > 1) return;
+    if (e.pointerType === 'pen' && !G.pen) { G.pen = true; if (coarse()) toast('Your pen draws. Fingers and the palm of your hand only move the picture', 3500); }
+    if (G.pen && e.pointerType === 'touch') return; // a hand resting on the screen while the pen draws
     if (o.guest) { toast(`This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`, 5000); return; }
     e.preventDefault();
     popClose();
@@ -3991,6 +3993,12 @@ function bindVp(vp) {
   vp.addEventListener('pointerdown', (e) => {
     if (e.target.closest?.('.rk-wipe, [data-control]')) return; // the wipe line and game controls handle their own input
     G.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (G.pts.size === 2 && S.view === 'grid' && S.tool !== 'look') { // a drawing tool in hand: two fingers scroll the page of options
+      for (const st of $$('.rk-stage', els.stages)) st._cancel?.();
+      const [a, b] = [...G.pts.values()];
+      G.pinch = { vp, scroll: (a.y + b.y) / 2 };
+      return;
+    }
     if (G.pts.size === 2 && zoomable()) {
       for (const st of $$('.rk-stage', els.stages)) st._cancel?.();
       G.one = null;
@@ -3998,7 +4006,7 @@ function bindVp(vp) {
       G.pinch = { vp, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: S.z.k, x0: S.z.x, y0: S.z.y, m0: { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top } };
       return;
     }
-    if (G.pts.size === 1 && S.tool === 'look' && e.button === 0) {
+    if (G.pts.size === 1 && (S.tool === 'look' || (G.pen && e.pointerType === 'touch')) && e.button === 0) {
       G.one = { vp, x: e.clientX, y: e.clientY, t: performance.now(), zx: S.z.x, zy: S.z.y, type: e.pointerType, moved: false };
     }
   }, true);
@@ -4006,7 +4014,9 @@ function bindVp(vp) {
     if (!G.pts.has(e.pointerId)) return;
     G.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (G.pinch && G.pts.size >= 2) {
-      const [a, b] = [...G.pts.values()], P = G.pinch, r = P.vp.getBoundingClientRect();
+      const [a, b] = [...G.pts.values()], P = G.pinch;
+      if (P.scroll != null) { const y = (a.y + b.y) / 2; els.stages.scrollTop -= y - P.scroll; P.scroll = y; return; }
+      const r = P.vp.getBoundingClientRect();
       const d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
       zoomAround(P.vp, clamp(P.k0 * d / P.d0, 1, 8), P.m0, m, P);
       return;
@@ -5232,10 +5242,16 @@ function timingStart() {
   if (o.guest || o.ghost) return toast('This one is not yours to change. Look at one of this round\'s options');
   if (S.accept || S.retest || S.duel) return toast('Finish what the bar above the timeline asks first, or close it');
   S.timing = { sect: S.sect };
-  if (!S.sect) S.sect = sectAround(loopTime());
+  if (!S.sect) {
+    const L = loopLen(), t = loopTime(), w = clamp(L * 0.06, 0.1, 0.5);
+    S.sect = sectAround(t);
+    if (S.sect.b - S.sect.a > L * 0.6) S.sect = { a: r2(clamp(t - w, 0, L - 2 * w)), b: r2(clamp(t + w, 2 * w, L)) }; // no key moments to go by: a little around now
+  }
   S.rtOff = false;
+  roomToWatch();
   timingShow(); renderTop(); tick(true);
 }
+const roomToWatch = () => { if (narrow() && els.root.dataset.sheet !== 'peek') setSheet('peek'); }; // on a phone the panel covers half: out of the way of what the bar is about
 function timingEnd() {
   if (!S.timing) return;
   S.sect = S.timing.sect; S.timing = null; S.rtOff = false;
@@ -5312,6 +5328,7 @@ function acceptStart(o = opt(S.cur)) {
   for (const k of keys) t.tokens[k] = base.tokens[k];
   S.opts.push(t);
   S.accept = { id: t.id, i: 0, was: { view: S.view } };
+  roomToWatch();
   acceptShow();
 }
 function acceptShow() {
@@ -5644,7 +5661,7 @@ function setCheck(c) {
   S.check = c || '';
   if (S.check === 'mirror' && ['select', 'move'].includes(S.tool)) setTool('look');
   renderTools(); renderStages();
-  if (S.check) toast(`${CHECKS.find((x) => x[0] === S.check)[1]}. Marks you make now say so. Press C or the button to change.`);
+  if (S.check) toast(`${CHECKS.find((x) => x[0] === S.check)[1].replace(/([^?])$/, '$1.')} Marks you make now say so. Press C or the button to change.`);
 }
 
 let downAt = null; // where the last press started, so a drag that ends on an option does not count as a click on it
@@ -5690,7 +5707,7 @@ function onClick(e) {
   if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
   if (d.rate) { const n = +d.n; S.ratings[d.rate] = S.ratings[d.rate] === n ? n - 1 : n; if (!S.ratings[d.rate]) delete S.ratings[d.rate]; renderPanel(); renderTop(); changed(); return; }
   if (d.retestone) return retestStart(d.retestone);
-  if (d.act === 'retest') { timingEnd(); return retestStart(); }
+  if (d.act === 'retest') { timingEnd(); roomToWatch(); return retestStart(); }
   if (d.act === 'rcmp') return roundsStart();
   if (d.act === 'rcmp-stop') return roundsStop();
   if (d.replyopen) { S.replyOpen = d.replyopen; renderPanel(); queueMicrotask(() => $(`[data-replyin="${cssEsc(d.replyopen)}"]`, els.pbody)?.focus()); return; }
@@ -8795,6 +8812,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-main{padding-bottom:calc(var(--rk-sheet,54px) + var(--rk-bar))}
   .rk-tools{position:fixed;z-index:35;left:0;right:0;bottom:0;height:var(--rk-bar);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));flex-direction:row;align-items:center;border-right:0;border-top:1px solid var(--rk-line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
   .rk-tools button{width:44px;height:44px;flex:none}
+  .rk-tools [data-act="undo"]{position:sticky;right:0;z-index:1;background:var(--rk-panel);box-shadow:-10px 0 10px -4px var(--rk-panel),0 0 0 1px var(--rk-line);order:9}
+  .rk-rtdo{gap:4px}.rk-rtdo .rk-btn{padding:6px 9px}
   .rk-tools hr{width:0;height:28px;margin:0 3px;border:0;border-left:1px solid var(--rk-line)}
   .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;grid-template-rows:auto auto minmax(0,1fr);box-shadow:0 -8px 30px #0003;transition:height .22s ease}
   .rk[data-sheet=drag] .rk-panel{transition:none}

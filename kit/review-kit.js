@@ -3551,8 +3551,8 @@ function syncMedia(t) {
     if (S.speed < 0) { // no browser plays a clip backwards: it is stepped to the clock's frame instead
       if (!m.paused) m.pause();
       m._held = true;
-      const w = clamp(t, 0, Math.max(0, d - 0.05)), now = performance.now(); // not the very end: Firefox can hang there on a clip that loops
-      if ((!m.seeking || now - (m._sk || 0) > 250) && m.readyState >= 1 && Math.abs(m.currentTime - w) > 0.02) try { m._sk = now; m.currentTime = w; } catch {}
+      const w = clamp(t, 0, d - 0.001);
+      if (!m.seeking && m.readyState >= 1 && Math.abs(m.currentTime - w) > 0.02) try { m.currentTime = w; } catch {}
       continue;
     }
     if (r || m._rt || m._held) { // the timing on trial: a clip goes as fast as the clock does here, and stands still in a hold

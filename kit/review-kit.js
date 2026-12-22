@@ -2531,6 +2531,8 @@ function audit() {
     const kids = [...ctl.children].filter(shown).map((k) => k.getBoundingClientRect()).filter((r) => r.height);
     if (kids.length > 1 && Math.max(...kids.map((r) => r.top)) > Math.min(...kids.map((r) => r.bottom)) - 2) add('wrapped', ctl.closest('.rk-row') || ctl, 'control row on two lines');
   }
+  // a tick box its row squeezed to nothing: the words are there and nothing to tick
+  for (const box of $$('.rk-panel input[type="checkbox"]', els.root)) { const r = box.getBoundingClientRect(), row = box.parentElement.getBoundingClientRect(); if (row.width && row.height && r.width < 8 && getComputedStyle(box).opacity !== '0' && getComputedStyle(box).position !== 'absolute') add('squeezed', box.parentElement, 'its tick box has no width'); }
   // on top of each other: two pieces of text in the kit's own controls whose boxes cross
   // only the part a reader can see counts: text scrolled out of a scrolling area sits under its neighbours without overlapping anything
   const clipTo = (el, r) => {
@@ -7726,7 +7728,7 @@ async function savePictures() {
   const n = `${files.length} picture${files.length > 1 ? 's' : ''}`;
   if (lost) toast(`${n} saved, but part of ${lost === 1 ? 'one' : lost} is missing: this browser keeps some pictures of a page to itself`, 7000);
   else if (failed) toast(`${n} saved; ${failed} could not be made`, 5000);
-  else if (!window.claude?.use) toast(`${n} saved with ${groups.reduce((a, x) => a + x.notes.length, 0)} notes drawn in`, 4000);
+  else if (!window.claude?.use) { const k = groups.reduce((a, x) => a + x.notes.length, 0); toast(`${n} saved with ${k} note${k > 1 ? 's' : ''} drawn in`, 4000); }
 }
 
 /* ---------- toast ---------- */
@@ -7815,7 +7817,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-lastmark text{fill:#fff}
 .rk-hist p{margin:4px 0}.rk-hist h4 small{font-weight:400;color:var(--rk-mute)}
 .rk-hnow{border-left:3px solid var(--rk-acc);padding-left:10px}
-.rk-who input{width:100%}.rk-setup{flex-wrap:wrap;align-items:flex-start;gap:2px 8px}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
+.rk-who input{width:100%}.rk-row.rk-setup{display:flex;flex-wrap:wrap;align-items:flex-start;gap:2px 8px;margin-bottom:8px}.rk-setup input{flex:none;width:auto;margin:0}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
 .rk-off{display:none!important}
 .rk-panels{position:absolute;inset:0;display:grid;gap:16px;padding:20px;grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
 .rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:12px;background:#ffffff0a;overflow:hidden}
@@ -8097,7 +8099,7 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 .rk-mixt{width:100%;border-collapse:separate;border-spacing:3px;font-size:12px;table-layout:fixed}.rk-mixt th{font-weight:600;color:var(--rk-mute);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-mixt th small{display:block;font-weight:400;font-size:10px;overflow:hidden;text-overflow:ellipsis}.rk-mixt tbody th{text-align:left;width:34%}.rk-mixc{width:100%;min-height:30px;display:flex;gap:3px;align-items:center;justify-content:center;border:1px solid var(--rk-line);border-radius:7px;background:none;color:inherit;cursor:pointer;padding:0}.rk-mixc:hover{border-color:var(--rk-acc)}.rk-mixc.rk-on{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent);box-shadow:inset 0 0 0 1px var(--rk-acc)}.rk-mixc i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px #0004}.rk-mixc b{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--rk-mute)}.rk-mixc.rk-on b{background:var(--rk-acc);border-color:var(--rk-acc)}
 .rk-chip{border:1px solid var(--rk-line);background:var(--rk-soft);border-radius:99px;padding:3px 9px;cursor:pointer;font-size:12px!important}
 .rk-chip:hover{border-color:var(--rk-acc)}
-.rk-btns{display:flex;gap:6px;flex-wrap:wrap}
+.rk-btns{display:flex;gap:6px;flex-wrap:wrap}.rk-btns+.rk-btns{margin-top:6px}
 .rk-selname{font-weight:650}
 .rk-list{list-style:none;padding:0;margin:8px 0 0;font-size:12px}
 .rk-list li{display:flex;gap:8px;justify-content:space-between;padding:3px 0}

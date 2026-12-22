@@ -136,6 +136,7 @@ async function checkPage(d, size) {
     }
     if (size.mobile && await visible(page, '[data-act="sheet"]')) { await tap(page, '[data-act="sheet"]', row); await wait(300); }
     if (await visible(page, '[data-panel="feedback"]')) { await tap(page, '[data-panel="feedback"]', row); await wait(200); }
+    row.auditAfterTips.push(...((await audit(page)) || []));
     await shot(page, `${d}-${size.name}-feedback`);
     if (await visible(page, '[data-panel="tweak"]')) { await tap(page, '[data-panel="tweak"]', row); await wait(150); }
     if (await visible(page, '[data-act="play"]')) { await tap(page, '[data-act="play"]', row); await wait(400); await tap(page, '[data-act="play"]', row); }

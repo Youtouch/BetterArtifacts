@@ -8,6 +8,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Fixed
+- Feedback: the tick box of "Send my setup" was squeezed to nothing beside its words, so nobody could see it was on. The
+  rows of buttons under it no longer touch. The layout audit flags a tick box with no width.
 - Long notes on small pictures no longer run off the edge with their first or last words cut: their width is measured in
   the page's own font instead of guessed per letter. The same for the line a time-span note writes at the top.
 - All options (G) hid the bottom of every picture when the options' rows were taller than the window: on `hero-walk`, the

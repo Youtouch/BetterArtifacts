@@ -1,6 +1,8 @@
 # Pipelines: where a review page lives
 
-Every pipeline builds the same folder (`index.html` plus its media). What differs is how the developer opens it
+Every pipeline builds the same folder: `index.html`, with the kit, sounds, 3D models and pictures inside it (from a
+`review.json`; pictures up to 3 MB each, 12 MB in all), and clips and larger pictures beside it. With nothing beside it,
+`index.html` can be sent on by itself; the build says when something stays outside. What differs is how the developer opens it
 and how the feedback comes back.
 
 | Pipeline | The page lives | Feedback comes back | Agent's replies |

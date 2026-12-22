@@ -121,8 +121,10 @@ export function pageHtml(file) {
   let html;
   if (/\.json$/i.test(file)) html = specToHtml(withRounds(withOthers(withModels(JSON.parse(text), src), src), src));
   else html = text.replace(/<script\s+src=["'][^"']*review-kit(?:\.min)?\.js["'][^>]*>\s*<\/script>/i, () => `<script>\n${kitText()}\n</script>`);
+  const own = new Set(Object.keys(JSON.parse(/<script type="application\/json" id="rk-files">\s*([\s\S]*?)\s*<\/script>/.exec(html)?.[1] || '{}')));
   const seen = new Map(), kit = `<script>\n${kitText()}\n</script>`;
   const inline = (part) => part.replace(/(?<![\w:/.-])((?:[\w-]+\/)*[\w.-]+\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a))(?![\w/-])/gi, (rel) => {
+    if (own.has(rel)) return rel; // already in the page
     if (seen.has(rel)) return seen.get(rel);
     const f = normalize(join(base, rel));
     let out = rel;

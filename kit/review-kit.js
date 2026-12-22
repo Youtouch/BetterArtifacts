@@ -2558,6 +2558,11 @@ function audit() {
       if (r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom) { add('covered', btn, 'under the ' + (cover.classList.contains('rk-coach') ? 'tips card' : 'message')); }
     }
   }
+  // an option's picture taller than its frame: its bottom is hidden, and nothing says so
+  for (const vp of $$('.rk-frame .rk-vp', els.root).filter(shown)) {
+    const a = vp.getBoundingClientRect(), f = vp.closest('.rk-frame').getBoundingClientRect();
+    if (a.bottom > f.bottom + 2) add('cut off', vp, `the frame hides the bottom ${Math.round(a.bottom - f.bottom)} px of the picture`);
+  }
   // panels: content taller or wider than the panel, so part of it can't be seen
   for (const p of $$('.rk-stages .rk-p', els.root).filter(shown)) {
     if (p.scrollHeight > p.clientHeight + 4 || p.scrollWidth > p.clientWidth + 4) add('cut off', p, `panel shows ${p.clientHeight} of ${p.scrollHeight} px`);
@@ -7997,7 +8002,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-stages{display:grid;gap:10px;padding:10px;min-height:0;overflow:auto;background:var(--rk-bg)}
 .rk-v-single{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .rk-v-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
-.rk-v-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-content:start}
+.rk-v-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-content:start;grid-auto-rows:minmax(${Math.round(clamp(340 * H / W, 90, 240)) + 40}px,max-content)}
 .rk-frame{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;border-radius:12px;background:var(--rk-panel);border:1px solid var(--rk-line);overflow:hidden;overflow:clip}
 .rk-frame.rk-on{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
 .rk-fhead{display:flex;gap:8px;align-items:center;padding:4px 10px;font-size:13px;flex-wrap:wrap;min-height:38px}
@@ -8009,7 +8014,8 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-vp{position:relative;overflow:hidden;background:var(--rk-stage);min-height:120px}
 .rk-guides{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-guides:empty{display:none}.rk-glabel{fill:#fff;fill-opacity:.85;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:#000;stroke-opacity:.6;stroke-width:3px}.rk-gchips{display:flex;flex-wrap:wrap;gap:2px}.rk-gchips button{padding:6px 8px!important}.rk-menu [aria-checked=true]{background:var(--rk-soft);font-weight:600}
 .rk-wm{position:absolute;inset:0;z-index:6;pointer-events:none;background-repeat:repeat;user-select:none}
-.rk-v-grid .rk-vp{aspect-ratio:${W}/${H}}
+/* a row takes the picture's shape while there is room; with less, each picture is drawn smaller, whole, down to a size that still reads */
+.rk-v-grid .rk-vp{aspect-ratio:${W}/${H};align-self:stretch;justify-self:stretch}
 .rk-stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;isolation:isolate}
 .rk-backdrop{position:absolute;inset:0;background-size:cover;background-position:center}
 .rk-backdrop>video{width:100%;height:100%;object-fit:cover}

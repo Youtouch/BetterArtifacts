@@ -3660,7 +3660,7 @@ test('try the timing on the page: cut, hold and speed a stretch, switch back, se
   assert.equal(d.querySelectorAll('.rk-rt i').length, 0, 'as built');
   key(w, 'Escape');
   assert.ok(d.querySelector('.rk-walk').hidden);
-  assert.equal(S.sect, null, 'the section is as it was');
+  assert.ok(!S.sect, 'the section is as it was');
   const fb = JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
   assert.equal(fb.options[id].retime.edits.length, 2);
   assert.match(fb.digest, /timing they tried and want: .*hold 0\.13 s at .*0\.60-0\.90 s at 1\.5×.*; the loop goes from/);

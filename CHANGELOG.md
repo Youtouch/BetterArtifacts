@@ -7,6 +7,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (languages)
+- The buttons, hints and questions of a review page can be in French, Spanish, German, Portuguese, Japanese or Chinese: *Language of the
+  buttons and hints* in the page maker, `"lang": "fr"` in a review.json, or several with the page following each reader's browser. What
+  comes back stays the same for tools and agents. The lines are in `kit/words.txt`, made by a machine: corrections are welcome
+  ([docs/LANGUAGES.md](docs/LANGUAGES.md)).
+
 ### Fixed (the four 3D examples)
 - On a computer without a working graphics chip (a remote desktop, a virtual machine) they froze the page for half a minute. The page
   comes first now, and there the options show as still pictures. `#3d` at the end of the address asks for the scene all the same.

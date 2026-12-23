@@ -43,8 +43,8 @@ function keep(item, name) {
   const ext = item.ext || (/\.([a-z0-9]+)$/i.exec(name) || [])[1]?.toLowerCase() || 'png';
   const file = fileName(item.kind, ext);
   files[file] = { type: item.blob.type, blob: item.blob, ...(item.text ? { text: item.text } : {}), ...(item.url ? { url: item.url } : {}), ...(item.full ? { full: item.full } : {}), size: item.blob.size };
-  const { kind, w, h: hh, dur, clear, audio, thumb, note, triangles } = item;
-  return { kind, file, ...(w ? { w, h: hh } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), thumb, ...(note ? { note } : {}), ...(triangles ? { triangles } : {}), from: name };
+  const { kind, w, h: hh, dur, clear, audio, thumb, note, triangles, odd } = item;
+  return { kind, file, ...(w ? { w, h: hh } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(odd ? { odd } : {}), thumb, ...(note ? { note } : {}), ...(triangles ? { triangles } : {}), from: name };
 }
 /** Reads dropped files into items: numbered pictures become one animation. */
 async function take(list) {

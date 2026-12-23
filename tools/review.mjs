@@ -633,7 +633,7 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   const keep = histFile(src, spec.round || 1);
   if (existsSync(keep)) { console.error(`error: ${keep} exists: round ${spec.round || 1} was already moved on`); process.exit(1); }
   let made;
-  try { made = nextRound(spec, fb, applied); } catch (e) { console.error(`error: ${fbFile}: ${badFile(feedbackDoc(fb), e)}`); process.exit(1); }
+  try { made = nextRound(spec, fb, applied); } catch (e) { console.error(`error: ${args.filter((a) => a !== '--applied').slice(1).join(', ')}: ${badFile(feedbackDoc(fb), e)}`); process.exit(1); }
   const { spec: next, reply, todo } = made;
   copyFileSync(src, keep);
   writeFileSync(src, compactJson(next));

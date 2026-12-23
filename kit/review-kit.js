@@ -7808,7 +7808,7 @@ function bindKeys() {
     if (heldBy && e.key === heldBy) { e.preventDefault(); return heldEnd(); }
     if (e.key === ' ' && S.flash) { e.preventDefault(); S.flash = false; renderStages(); }
     if ((e.key === ' ' || e.key === 'Shift') && S.ownHold) ownHold(null);
-    if (letter(e) === 'b' && S.wasHold && S.wasBy === 'key') { S.wasHold = null; S.wasBy = null; renderStages(); }
+    if (keyOf(e).toLowerCase() === 'b' && S.wasHold && S.wasBy === 'key') { S.wasHold = null; S.wasBy = null; renderStages(); }
     if (e.key.startsWith('Arrow') && tokEditing === 'nudge') { tokEditing = null; renderPanel(); }
   });
   addEventListener('blur', () => { heldBy = null; if (S.flash || S.wasHold || S.ownHold) { S.flash = false; S.wasHold = null; S.ownHold = null; renderStages(); } });

@@ -81,6 +81,7 @@ function wrongFile(name, e) {
 async function take(list) {
   const bad = [];
   for (const f of [...list]) {
+    names.add(f.name);
     const bytes = new Uint8Array(await f.arrayBuffer()), text = new TextDecoder().decode(bytes);
     if (S.way === 'from') {
       if (!S.files.some((x) => x.name === f.name && x.text === text)) S.files = [...S.files, { id: ++nth, name: f.name, bytes, text }];
@@ -111,12 +112,14 @@ const font = {
     const pad = Math.ceil((edge?.r || 0) + size * 0.4), w = Math.ceil(font.wide(text, size) * (bold ? 1.1 : 1)) + pad * 2 + 1, h = Math.ceil(size * 1.5) + pad * 2, x0 = Math.floor(x) - pad, y0 = Math.floor(y - size * 1.1) - pad;
     if (!text) return [];
     pen.canvas.width = w; pen.canvas.height = h;
-    const mask = (draw) => { pen.clearRect(0, 0, w, h); pen.font = face(size, bold); pen.lineJoin = 'round'; draw(x - x0, y - y0); const d = pen.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3]; return m; };
-    return [...(edge ? [{ mask: mask((a, b) => { pen.lineWidth = edge.r * 2; pen.strokeText(text, a, b); pen.fillText(text, a, b); }), x: x0, y: y0, w, h, color: edge.color, a: edge.a }] : []), { mask: mask((a, b) => pen.fillText(text, a, b)), x: x0, y: y0, w, h, color }];
+    const own = /\p{Extended_Pictographic}/u.test(text); // an emoji has colors of its own; as a flat shape it is a blob
+    const mask = (draw, ink) => { pen.clearRect(0, 0, w, h); pen.fillStyle = ink ? `rgb(${ink.join()})` : '#000'; pen.font = face(size, bold); pen.lineJoin = 'round'; draw(x - x0, y - y0); const d = pen.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3]; return ink ? { mask: m, rgba: d } : { mask: m }; };
+    return [...(edge ? [{ ...mask((a, b) => { pen.lineWidth = edge.r * 2; pen.strokeText(text, a, b); pen.fillText(text, a, b); }), x: x0, y: y0, w, h, color: edge.color, a: edge.a }] : []), { ...mask((a, b) => pen.fillText(text, a, b), own && color), x: x0, y: y0, w, h, color }];
   },
 };
 // what a module says, as a sentence: a file's name keeps its small letter, and what to type on the command line is left out
-const sentence = (s) => { s = s.replace(/ \(--[^()]*\)/g, ''); return `${/^\S*[._]/.test(s.split(' ')[0]) ? s[0] : s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?…]$/.test(s) ? '' : '.'}`; };
+const names = new Set(); // every file they gave
+const sentence = (s) => { s = s.replace(/ \(--[^()]*\)/g, ''); return `${/^\S*[._]/.test(s) || [...names].some((n) => s.startsWith(n)) ? s[0] : s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?…]$/.test(s) ? '' : '.'}`; };
 const extras = () => S.extra[S.app.id] || [];
 const given = () => S.docs.map((x) => x.doc); // the feedback, and the review.json if it was added
 async function make() {

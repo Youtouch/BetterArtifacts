@@ -85,11 +85,11 @@ export function codeFrames(code, base) {
  * One option at a time, since each option is its own cut; `start` is where the timeline begins (Resolve: 01:00:00:00), with a
  * semicolon before the frames when the timeline counts drop-frame. */
 export function markersEdl(list, { fps = 30, rate = fps, start = '01:00:00:00', title = 'Review notes' } = {}) {
-  if (!Number.isInteger(+fps) || fps < 1 || fps > 240) throw new Error(`--fps ${fps}: a whole number of frames a second`);
+  if (!Number.isInteger(+fps) || fps < 1 || fps > 240) throw new Error(`frame rate ${fps}: a whole number of frames a second`);
   fps = +fps;
   const from = codeFrames(start, fps), COLOR = { dislike: 'Red', change: 'Yellow', like: 'Green', idea: 'Blue' };
-  if (!from) throw new Error(`--start ${start}: write it as 01:00:00:00`);
-  if (from.drop && rate === fps) throw new Error(`--start ${start}: only 29.97 and 59.94 count drop-frame; write it as 01:00:00:00`);
+  if (!from) throw new Error(`timeline start ${start}: write it as 01:00:00:00`);
+  if (from.drop && rate === fps) throw new Error(`timeline start ${start}: only 29.97 and 59.94 count drop-frame. Set the frame rate to the timeline's own, or write the start as 01:00:00:00`);
   // Emoji come out garbled in Resolve's reader (checked by hand in 20.3 by github.com/yusufipk/OpenFrame), so they stay out
   const text = (s) => String(s).replace(/[\u{10000}-\u{10ffff}][\u200d\ufe0f]*/gu, '').replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   const at = list.filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t), used = new Set(), code = (f) => frameCode(from.frame + f, fps, from.drop);
@@ -98,7 +98,7 @@ export function markersEdl(list, { fps = 30, rate = fps, start = '01:00:00:00', 
     let f = Math.round(x.t * rate);
     while (used.has(f)) f++; // one marker to a frame
     used.add(f);
-    const a = code(f), b = code(f + 1), len = x.end > x.t ? Math.max(1, Math.round((x.end - x.t) * rate)) : 1, n = String(i + 1).padStart(3, '0');
+    const a = code(f), b = code(f + 1), len = x.end > x.t ? Math.max(1, Math.round(x.end * rate) - f) : 1, n = String(i + 1).padStart(3, '0');
     L.push(`${n}  001      V     C        ${a} ${b} ${a} ${b}  `, ` |C:ResolveColor${COLOR[x.meaning] || 'Blue'} |M:${text(`${x.by ? `${x.by}: ` : ''}${x.said || x.meaning} (${x.ref})`)} |D:${len}`, '');
   });
   return { text: L.join('\r\n') + '\r\n', markers: at.length, timeless: list.length - at.length };
@@ -128,7 +128,7 @@ export function issuesText(list, format = 'md', doc = {}) {
 
 /** Frame rates as editors name them: 23.976, 29.97 and 59.94 are 24, 30 and 60 frames counted at 1000/1001 speed. */
 export function frameRate(fps) {
-  const v = +fps;
+  const v = +String(fps).trim().replace(',', '.'); // 23,976 is how much of the world writes it
   if (!Number.isFinite(v) || v < 1 || v > 240) throw new Error(`frame rate ${fps}: a number of frames a second, like 24, 29.97 or 60`);
   const base = Math.round(v), ntsc = Math.abs(v - (base * 1000) / 1001) < 0.02 && Math.abs(v - base) > 0.001;
   if (!ntsc && Math.abs(v - base) > 0.001) throw new Error(`frame rate ${fps}: use a whole number, or 23.976, 29.97, 47.952, 59.94`);

@@ -54,11 +54,14 @@ Every note with a time becomes a composition marker, with a label color for what
 idea). A note on a stretch is as long as the stretch. After Effects imports no marker files, so what you get is a small script that adds
 them.
 
+On [the connections page](https://youtouch.github.io/BetterArtifacts/connect/), drop the feedback file (add everyone's),
+choose **After Effects**, and save. You get a `.jsx`, which is the script.
+
+Or with Node:
+
 ```
 npx github:Youtouch/BetterArtifacts export feedback.json --to after-effects --option b
 ```
-
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 1. Open the composition the review was made from, and click in its timeline.
 2. **File > Scripts > Run Script File**, and pick the `.jsx`.

@@ -1,4 +1,5 @@
 import { markersEdl, frameRate } from '../notes.mjs';
+import { refOf } from '../timeline.mjs';
 
 export default {
   id: 'resolve', name: 'DaVinci Resolve', group: 'Video', ext: 'edl', takes: 'timed',
@@ -10,6 +11,6 @@ export default {
   },
   write({ notes, title, options }) {
     const r = frameRate(options.fps);
-    return { text: markersEdl(notes.map((x) => ({ ...x, said: x.title })), { fps: r.base, rate: r.fps, start: options.start, title }).text };
+    return { text: markersEdl(notes.map((x) => ({ ...x, said: x.title, ref: refOf(x) })), { fps: r.base, rate: r.fps, start: options.start, title }).text };
   },
 };

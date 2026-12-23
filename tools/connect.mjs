@@ -81,7 +81,9 @@ export function bundle(files) {
 export function connectPage() {
   const all = ['to', 'from'].flatMap((w) => names(w).map((f) => join(dir, w, f)));
   const js = bundle([join(dir, 'notes.mjs'), ...all]).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-  return generatorTag(readFileSync(join(dir, 'page.html'), 'utf8').replace('/*CONNECT*/', () => `${js}\nconst ORDER = ${JSON.stringify(ORDER)};`));
+  // the empty review page travels inside as text, so "Into a review" gives a finished page
+  const empty = JSON.stringify(pageTemplate()).replace(/</g, '\\u003c');
+  return generatorTag(readFileSync(join(dir, 'page.html'), 'utf8').replace('/*CONNECT*/', () => `${js}\nconst ORDER = ${JSON.stringify(ORDER)};`).replace('/*RK-TEMPLATE*/', () => empty));
 }
 
 /** The kit with two empty slots, for apps that make a review page themselves by filling them in (connect/apps/review_page.py). */

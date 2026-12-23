@@ -12,8 +12,8 @@ function crc(b) {
 }
 const SIGN = [137, 80, 78, 71, 13, 10, 26, 10];
 
-/** RGBA pixels (straight alpha) as a .png. */
-export async function encodePng({ width, height, data }) {
+/** RGBA pixels (straight alpha) as a .png, with their color profile (an ICC file) when they have one of their own. */
+export async function encodePng({ width, height, data, icc }) {
   let solid = true;
   for (let i = 3; i < data.length; i += 4) if (data[i] < 255) { solid = false; break; }
   const n = solid ? 3 : 4, row = width * n, raw = new Uint8Array((row + 1) * height);
@@ -37,7 +37,7 @@ export async function encodePng({ width, height, data }) {
   };
   const head = new Uint8Array(13), hv = new DataView(head.buffer);
   hv.setUint32(0, width); hv.setUint32(4, height); head[8] = 8; head[9] = solid ? 2 : 6;
-  const parts = [Uint8Array.from(SIGN), chunk('IHDR', head), chunk('IDAT', packed), chunk('IEND', new Uint8Array(0))], out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0));
+  const parts = [Uint8Array.from(SIGN), chunk('IHDR', head), ...(icc ? [chunk('iCCP', Uint8Array.of(73, 67, 67, 0, 0, ...await deflate(icc)))] : []), chunk('IDAT', packed), chunk('IEND', new Uint8Array(0))], out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0));
   let at = 0;
   for (const p of parts) { out.set(p, at); at += p.length; }
   return out;

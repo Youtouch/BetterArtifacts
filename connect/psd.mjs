@@ -140,11 +140,11 @@ export function writePsd({ width, height, layers }) {
 }
 
 // Blocks in a layer that mean it isn't just pixels: Photoshop works these out itself, so a reader without them must say so
-const NEEDS = { lfx2: 'layer effects', lrFX: 'layer effects', SoCo: 'fill layers', GdFl: 'fill layers', PtFl: 'fill layers', ...Object.fromEntries('levl curv hue hue2 blnc brit CgEd mixr nvrt post thrs selc grdm phfl expA vibA clrL blwh'.split(' ').map((k) => [k, 'adjustment layers'])) };
+const NEEDS = { lfx2: 'layer effects', lrFX: 'layer effects', ...Object.fromEntries('levl curv hue hue2 blnc brit CgEd mixr nvrt post thrs selc grdm phfl expA vibA clrL blwh'.split(' ').map((k) => [k, 'adjustment layers'])) };
 export const isPsd = (b) => b[0] === 0x38 && b[1] === 0x42 && b[2] === 0x50 && b[3] === 0x53;
 /**
  * A .psd as { width, height, merged, real, layers }: `merged` the picture as the app saw it ({ width, height, data } in RGBA; `real` false when the
- * app saved the file without one), `layers` as writePsd takes them, with `needs` where a layer has more to it than pixels.
+ * app saved the file without one), `icc` its color profile, `layers` as writePsd takes them, with `needs` where a layer has more to it than pixels.
  */
 export function readPsd(b, { layers: want = true } = {}) {
   if (!isPsd(b)) throw new Error('not a .psd');
@@ -156,10 +156,10 @@ export function readPsd(b, { layers: want = true } = {}) {
   const colors = mode === 3 ? 3 : 1;
   let at = 26;
   at += 4 + u4(at);
-  let real = true;
-  for (let p = at + 4, end = at + 4 + u4(at); p + 11 < end;) { // the image resources: only whether the merged picture is a real one
+  let real = true, icc = null;
+  for (let p = at + 4, end = at + 4 + u4(at); p + 11 < end;) { // the image resources: whether the merged picture is a real one, and the color profile
     const id = v.getUint16(p + 4), name = (b[p + 6] + 2) & ~1, n = u4(p + 6 + name), d = p + 10 + name;
-    if (id === 1057) real = b[d + 4] !== 0;
+    if (id === 1057) real = b[d + 4] !== 0; else if (id === 1039 && n > 128) icc = b.slice(d, d + n);
     p = d + ((n + 1) & ~1);
   }
   at += 4 + u4(at);
@@ -175,7 +175,7 @@ export function readPsd(b, { layers: want = true } = {}) {
       for (let c = 0; c < cn; c++, p += 6) l.planes.push([v.getInt16(p), u4(p + 2)]);
       l.blend = text(p + 4, 4); l.opacity = b[p + 8] / 255; l.clip = b[p + 9] === 1; l.hidden = !!(b[p + 10] & 2);
       const end = p + 16 + u4(p + 12); p += 16;
-      if (u4(p) >= 18) { const [my, mx, my1, mx1] = [4, 8, 12, 16].map((k) => v.getInt32(p + k)); l.mask = { x: mx, y: my, width: mx1 - mx, height: my1 - my, out: b[p + 20], off: !!(b[p + 21] & 2) }; }
+      if (u4(p) >= 18) { const [my, mx, my1, mx1] = [4, 8, 12, 16].map((k) => v.getInt32(p + k)); l.mask = { x: mx, y: my, width: mx1 - mx, height: my1 - my, out: b[p + 20], off: !!(b[p + 21] & 2) }; if (b[p + 21] & 16) l.needs.push('soft masks'); }
       p += 4 + u4(p); p += 4 + u4(p);
       const len = b[p]; l.name = new TextDecoder('latin1').decode(b.subarray(p + 1, p + 1 + len)); p += (len + 4) & ~3;
       while (p + 12 <= end) {
@@ -183,10 +183,17 @@ export function readPsd(b, { layers: want = true } = {}) {
         if (key === 'luni') { l.name = ''; for (let k = 0; k < u4(d); k++) { const c = v.getUint16(d + 4 + k * 2); if (c) l.name += String.fromCharCode(c); } }
         else if (key === 'lsct' || key === 'lsdk') { l.section = u4(d); if (size >= 12) l.blend = text(d + 8, 4); }
         else if (key === 'iOpa') l.fill = b[d] / 255;
+        else if (key === 'vmsk' || key === 'vsms') l.vector = !(u4(d + 4) & 4);
+        else if (key === 'SoCo' || key === 'GdFl' || key === 'PtFl') l.filled = true;
+        else if (key === 'artb') l.needs.push('artboards');
+        else if (key === 'knko') { if (b[d]) l.needs.push('knockout'); }
+        else if (key === 'clbl') { if (!b[d]) l.needs.push('unusual clipping'); }
         else if (key === 'lfx2' ? /enab/.test(text(d, Math.min(size, 60000))) : NEEDS[key]) l.needs.push(NEEDS[key]);
+        if (key === 'iOpa' && b[d] < 255 && !/norm|mul |scrn|dark|lite/.test(l.blend)) l.needs.push('fill opacity');
         p = d + size; while (p < end && size % 2 && b[p] !== 0x38) p++; // some writers pad, some don't
         if (p + 12 <= end && text(p, 4) !== '8BIM' && text(p, 4) !== '8B64') p = (p + 3) & ~3;
       }
+      if (l.vector && !l.filled) l.needs.push('vector masks'); // a shape's own pixels are already cut out, a picture's aren't
       p = end; recs.push(l);
     }
     for (const l of recs) {
@@ -204,7 +211,8 @@ export function readPsd(b, { layers: want = true } = {}) {
         }
         p += n;
       }
-      if (l.mask && !l.mask.off && (mask || l.planes.some(([id]) => id === -2))) for (let y = 0; y < l.height; y++) for (let x = 0; x < l.width; x++) {
+      if (l.mask && !l.mask.off && l.section) l.cover = { ...l.mask, data: mask }; // a group's: for whoever puts it together
+      else if (l.mask && !l.mask.off && (mask || l.planes.some(([id]) => id === -2))) for (let y = 0; y < l.height; y++) for (let x = 0; x < l.width; x++) {
         const mx = x + l.x - l.mask.x, my = y + l.y - l.mask.y, m = mask && mx >= 0 && my >= 0 && mx < l.mask.width && my < l.mask.height ? mask[my * l.mask.width + mx] : l.mask.out;
         if (m < 255) data[(y * l.width + x) * 4 + 3] *= m / 255;
       }
@@ -214,7 +222,7 @@ export function readPsd(b, { layers: want = true } = {}) {
     for (const l of recs) {
       const plain = { name: l.name, hidden: l.hidden, opacity: l.opacity * (l.fill ?? 1), blend: l.blend, ...(l.clip ? { clip: true } : {}), ...(l.needs.length ? { needs: [...new Set(l.needs)] } : {}) };
       if (l.section === 3) stack.push([]);
-      else if (l.section === 1 || l.section === 2) { const children = stack.length > 1 ? stack.pop() : []; stack.at(-1).push({ ...plain, open: l.section === 1, children }); }
+      else if (l.section === 1 || l.section === 2) { const children = stack.length > 1 ? stack.pop() : []; stack.at(-1).push({ ...plain, ...(l.cover ? { cover: l.cover } : {}), open: l.section === 1, children }); }
       else stack.at(-1).push({ ...plain, x: l.x, y: l.y, width: l.width, height: l.height, data: l.data });
     }
     while (stack.length > 1) { const rest = stack.pop(); stack.at(-1).push(...rest); }
@@ -231,7 +239,7 @@ export function readPsd(b, { layers: want = true } = {}) {
     for (let i = 0, d = d0; i < one.length; i++, d += 4) { merged[d] = one[i]; if (c === 0 && colors === 1) merged[d + 1] = merged[d + 2] = one[i]; }
   }
   if (n > colors) for (let i = 0; i < merged.length; i += 4) { const a = merged[i + 3] / 255; if (a && a < 1) for (let c = 0; c < 3; c++) merged[i + c] = 255 + (merged[i + c] - 255) / a; } // take the white back out
-  return { width: W, height: H, real, merged: { width: W, height: H, data: merged }, layers: out };
+  return { width: W, height: H, real, icc: mode === 3 ? icc : null, merged: { width: W, height: H, data: merged }, layers: out };
 }
 function channel(b, p, w, h, how, end) {
   const out = new Uint8Array(w * h);

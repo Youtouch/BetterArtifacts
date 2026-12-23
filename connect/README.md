@@ -34,7 +34,8 @@ in `notes.mjs`. Throw an `Error` with a sentence a person can act on.
 
 **Into a review**, `connect/from/<id>.mjs`: the same fields, with `accept: ['.json']` for the files it reads and
 `read({ files, options })`, where a file is `{ name, text, bytes }` (`text` for text files, `bytes` a `Uint8Array`); it returns
-`{ files: [{ name, text | bytes }], say }`.
+`{ files: [{ name, text | bytes }], say }`. One that writes a `review.json` with its pictures adds `makes: 'review'`: the connections page then
+saves one finished review page instead of the parts, and shows `then` (steps for someone with only a browser) in place of `how`.
 
 Rules
 - No `node:` imports, no network, no libraries: the page runs the same files. Import only from files in `connect/`, and from

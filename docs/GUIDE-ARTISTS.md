@@ -36,13 +36,14 @@ version in place, so nobody has to remember what changed.
 Photoshop, Illustrator, Blender, After Effects and camera raw files don't open in a browser. Export a copy first; the
 page maker says which kind.
 
-**A whole shoot or icon pack?** One sheet where your client keeps, doubts or drops each picture, up to the number you
-agreed: [many pictures in one review](PICTURES.md). It takes one command for now.
+**A whole shoot or icon pack?** Drop the folder. People go through the pictures one by one and say keep, maybe or no, up to the
+number you agreed. The file names come back, ready to paste into Lightroom or your file browser.
 
 ## Good to know
 
 - **Your files stay with you.** The page maker works inside your browser and uploads nothing. The page you send is an
-  ordinary file: whoever has it can see it, and can pass it on.
+  ordinary file: whoever has it can see it, and can pass it on. *More choices > Lock it with a passphrase* keeps it to the
+  people you give the passphrase to.
 - **Not swayed by names.** *More choices > Hide the names until they pick* keeps everyone honest.
 - **Try one first:** [an icon at every size](https://youtouch.github.io/BetterArtifacts/examples/item-icons/), [color looks](https://youtouch.github.io/BetterArtifacts/examples/color-grade/),
   [four recordings of one sound](https://youtouch.github.io/BetterArtifacts/examples/pickup-sound/).

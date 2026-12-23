@@ -107,7 +107,7 @@ export async function wordsReview(file, size, t) {
     row.auditAfterTips.push(...((await t.audit(page)) || []));
     row.digest = await S(() => window.ReviewKit.digest());
     want(/1\. change words \[headline\] "Plans for evryone" → "Plans for everyone, and for every team"/.test(row.digest), `the headline is not in the digest:\n${row.digest}`);
-    want(/2\. change words \[team\] "Learn more" → "See what is in it" everywhere it says this .*\[the same note also on a "Loud", b "Green"\]/.test(row.digest), 'the repeated words are not in the digest');
+    want(/2\. change words \[team\] "Learn more" → "See what is in it" everywhere it says this .*\[the same note also on today "Today", b "Green"\]/.test(row.digest), 'the repeated words are not in the digest');
     want(/3\. change words \[plans\] "Try it" → "Give it a go" \(in "Start small\. Press Try it to see it work\."\)/.test(row.digest), 'the piece of a line does not say its line');
     want(/4\. \w+ pin \[buy\] "bigger"\n     on <\[data-testid="buy-button"\] "Pay \$24"> \d+×\d+, 18px #ffffff on #3b5bdb, padding 12 26/.test(row.digest), `the note does not say its element:\n${row.digest}`);
     want(/cta Buy now→Pay \$24/.test(row.digest), 'the button is not a changed value');

@@ -12,6 +12,8 @@ export const ICONS = {
   cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5"/>',
   text: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>',
   pin: '<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="m13.8 17 2.2 2.2 4-4.4"/>',
+  screens: '<rect x="3" y="4" width="12" height="9" rx="1.8"/><path d="M18 8h1.2A1.8 1.8 0 0 1 21 9.8v8.4a1.8 1.8 0 0 1-1.8 1.8H9.8A1.8 1.8 0 0 1 8 18.2V16.5"/><path d="m12 16.5 2 1.8 3.6-4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   dots: '<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
   up: '<path d="M12 19V5m0 0-5 5m5-5 5 5"/>', down: '<path d="M12 5v14m0 0 5-5m-5 5-5-5"/>', swap: '<path d="M4 9h14m0 0-3.5-3.5M18 9l-3.5 3.5M20 15H6m0 0 3.5-3.5M6 15l3.5 3.5"/>',

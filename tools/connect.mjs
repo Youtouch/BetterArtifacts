@@ -3,6 +3,7 @@
 //   node tools/connect.mjs                                          what there is
 //   node tools/connect.mjs export <feedback.json...> --to premiere [--option b] [--fps 24] [--out file]
 //   node tools/connect.mjs import <app> <files...> [--out folder]
+//   node tools/connect.mjs template [out.html]                      an empty review page for add-ons to fill in (connect/apps/)
 //   node tools/connect.mjs page [out.html]                          the same as one web page, for people without Node
 // It writes files and nothing else: no app is called and nothing is uploaded.
 import { readFileSync, writeFileSync, readdirSync, existsSync, statSync, mkdirSync } from 'node:fs';
@@ -10,6 +11,7 @@ import { join, dirname, relative, resolve, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { allNotes, timedNotes, timedOption, optionLabel, feedbackOf } from '../connect/notes.mjs';
 import { generatorTag } from './version.mjs';
+import { specToHtml } from './review.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), dir = join(root, 'connect');
 const ORDER = ['Video', 'Sound', 'Art', 'Design', 'Trackers', 'Code'];
@@ -75,12 +77,20 @@ export function connectPage() {
   return generatorTag(readFileSync(join(dir, 'page.html'), 'utf8').replace('/*CONNECT*/', () => `${js}\nconst ORDER = ${JSON.stringify(ORDER)};`));
 }
 
+/** The kit with two empty slots, for apps that make a review page themselves by filling them in (connect/apps/review_page.py). */
+export function pageTemplate() {
+  const mark = '__RK_SLOT__';
+  return specToHtml({ title: 'RK-TITLE', review: mark, search: 'A review page made from inside another app.' }, 'inline', { [mark]: mark })
+    .replace(/(<script type="application\/json" id="rk-config">\n)[\s\S]*?(\n<\/script>)/, '$1/*RK-CONFIG*/$2')
+    .replace(/(<script type="application\/json" id="rk-files">\n)[\s\S]*?(\n<\/script>)/, '$1/*RK-FILES*/$2');
+}
+
 async function main(argv) {
   const [cmd, ...args] = argv;
   const flag = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
   const fail = (m) => { console.error(m); process.exit(1); };
-  if (cmd === 'page') {
-    const out = args[0] || 'connect.html', html = connectPage();
+  if (cmd === 'page' || cmd === 'template') {
+    const out = args[0] || (cmd === 'page' ? 'connect.html' : 'template.html'), html = cmd === 'page' ? connectPage() : pageTemplate();
     mkdirSync(dirname(resolve(out)), { recursive: true });
     writeFileSync(out, html);
     return console.log(`built ${relative(process.cwd(), resolve(out))} (${Math.round(html.length / 1024)} KB, one file)`);

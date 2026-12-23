@@ -7,8 +7,9 @@ import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { connections, exportNotes, connectPage } from '../tools/connect.mjs';
+import { connections, exportNotes, connectPage, pageTemplate } from '../tools/connect.mjs';
 import { timedNotes, frameRate, allNotes } from '../connect/notes.mjs';
+import { check as formatCheck } from '../tools/format.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
@@ -68,4 +69,23 @@ test('the command: lists the apps, writes the file, and says what went wrong in 
   assert.match(run('export', 'package.json', '--to', 'resolve').stderr, /not a feedback file/);
   execFileSync(process.execPath, [cli, 'connect', 'page', join(out, '../page.html')], { cwd: root });
   assert.doesNotMatch(readFileSync(join(out, '../page.html'), 'utf8'), /https?:\/\/(?!github\.com|youtouch\.github\.io|www\.w3\.org)[\w.]+\/[^"'\s]*\.(js|css)/, 'the page loads nothing');
+});
+
+test('an app can make a review page itself: the template and the Python that fills it', (t) => {
+  const tpl = pageTemplate();
+  for (const slot of ['RK-TITLE', '/*RK-CONFIG*/', '/*RK-FILES*/']) assert.equal(tpl.split(slot).length, 2, `${slot} is there once`);
+  const py = ['python3', 'python'].find((p) => spawnSync(p, ['--version']).status === 0);
+  if (!py) return t.skip('no Python');
+  const dir = mkdtempSync(join(tmpdir(), 'app-page-')), out = join(dir, 'page.html');
+  execFileSync(process.execPath, [join(root, 'tools/connect.mjs'), 'template', join(dir, 'template.html')]);
+  const code = `import sys; sys.path.insert(0, sys.argv[1]); from review_page import *
+spec, files = image_review("Hero pose", "Hero </script> pose", [("Today", sys.argv[3]), ("Wider", sys.argv[3])], size=(320, 200))
+write_page(sys.argv[2] + "/template.html", sys.argv[2] + "/page.html", spec, files)`;
+  const pic = join(root, 'engines/unreal/BetterArtifacts/Resources/Icon128.png');
+  execFileSync(py, ['-c', code, join(root, 'connect/apps'), dir, pic]);
+  const html = readFileSync(out, 'utf8'), json = (id) => JSON.parse(new RegExp(`id="${id}">\\n([\\s\\S]*?)\\n</script>`).exec(html)[1]);
+  assert.equal(json('rk-config').title, 'Hero </script> pose');
+  assert.deepEqual(json('rk-config').options.map((o) => [o.id, o.label]), [['today', 'Today'], ['a', 'Wider']]);
+  assert.match(json('rk-files')['a.png'], /^data:image\/png;base64,/);
+  assert.deepEqual(formatCheck(json('rk-config')).errors, []);
 });

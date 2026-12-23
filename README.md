@@ -31,8 +31,8 @@ nothing to install, free and open source.
    your browser and uploads nothing. Or let a coding agent build the page from your project.
 2. **Send it.** It is one file, for email, chat or your own web server ([on phones, send a link](docs/SHARE.md)), and its
    buttons can be [in the reader's language](docs/LANGUAGES.md).
-3. **Get the answer.** A pick, stars, and notes drawn at the exact spot and moment. Several people's answers are counted
-   together.
+3. **Review together.** [Invite teammates live](docs/SHARE.md#review-together-live) to point at a detail, reply on the
+   picture and vote. Or open the standalone file offline and send feedback later. The page counts everyone's picks.
 4. **Go again.** The next round answers each note, and shows what changed.
 
 On the page people can lay one option over another, stop on a frame, slow a clip to a tenth, hear sounds equally loud, turn a

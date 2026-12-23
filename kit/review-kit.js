@@ -14,7 +14,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.28.0';
+const VERSION = '0.28.1';
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -5302,9 +5302,16 @@ function syncMedia(t) {
       if (!m.paused) m.pause();
       m._held = true;
       const w = clamp(t, 0, d - 0.001);
-      if (!m.seeking && m.readyState >= 1 && Math.abs(m.currentTime - w) > 0.02) try { m.currentTime = w; } catch {}
+      // WebKit can leave a paused clip seeking even with a decoded frame. Give each seek
+      // time to finish before replacing a stuck request with the current clock position.
+      const now = performance.now();
+      if (!m.seeking) m._seekSince = 0;
+      else if (!m._seekSince) m._seekSince = now;
+      if (m.seeking && (m.readyState < 2 || now - m._seekSince < 150)) continue;
+      if (m.readyState >= 1 && Math.abs(m.currentTime - w) > 0.02) try { m.currentTime = w; m._seekSince = now; } catch {}
       continue;
     }
+    m._seekSince = 0;
     if (r || m._rt || m._held) { // the timing on trial: a clip goes as fast as the clock does here, and stands still in a hold
       m._rt = !!r;
       const pr = clamp((+m.dataset.rkBase || 1) * pace() * (rate || 1), 0.0625, 16);

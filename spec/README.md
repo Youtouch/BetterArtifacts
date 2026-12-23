@@ -1,9 +1,10 @@
-# BetterArtifacts Review Format 1.0
+# BetterArtifacts Review Format 1.x
 
-Status: **1.0, stable.** Published 2026-12-14. Editors: the BetterArtifacts maintainers ([CODEOWNERS](../.github/CODEOWNERS)).
+The stable base is **1.0**, published 2026-12-14. The [changelog](CHANGELOG.md) covers released additions through **1.2**
+and the **1.3 draft** supported by the current reader. The BetterArtifacts [maintainers](../.github/CODEOWNERS) edit the format.
 
-The Review Format is how an agent and a person review game work together, with any tool on either side. It has
-three JSON documents:
+The Review Format lets an agent and a person review work together with any tool on either side.
+The original three JSON documents cover one review. The fourth groups feedback across several reviews.
 
 | Document | Who writes it | What it is | Schema |
 |---|---|---|---|
@@ -39,8 +40,8 @@ they are in bold. Everything else is explanation.
 
 1. A document is one JSON object ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)), UTF-8, in a file or in a database value.
 2. Writers **MUST** put a `format` field in the object: `betterartifacts.<document>/<major>.<minor>`, where
-   `<document>` is `review`, `feedback`, `reply` or, since 1.3, `session`. For this version: `betterartifacts.review/1.0`,
-   `betterartifacts.feedback/1.0`, `betterartifacts.reply/1.0`. Writers **SHOULD** put it first.
+   `<document>` is `review`, `feedback`, `reply` or, since 1.3, `session`. Examples include `betterartifacts.review/1.0`,
+   `betterartifacts.feedback/1.2`, `betterartifacts.reply/1.0` and `betterartifacts.session/1.3`. Writers **SHOULD** put it first.
 3. A document with no `format` field was written before 1.0. Readers **MUST** read it as version 1.0 of the
    document its shape says (below). Version 1.0 is exactly what those files already contained.
 4. Readers **MUST** ignore fields they do not know, at any depth, and keep them when they copy a document
@@ -75,7 +76,7 @@ The version is `MAJOR.MINOR`. Each document has its own, but they move together 
 - A **major** version (2.0) changes or removes something a reader relied on. It comes with a migration in
   `tools/format.mjs migrate` and a release note in [CHANGELOG.md](CHANGELOG.md).
 - The kit's own version (`kit/review-kit.js`, `package.json`) is separate: the kit can change a lot while the
-  format stays at 1.0.
+  document version stays the same.
 
 `node tools/format.mjs validate <file or folder>` checks documents against the schemas.
 `node tools/format.mjs migrate <file>` adds `format` to files from before 1.0, changing nothing else.
@@ -93,7 +94,7 @@ The [conformance suite](../conformance/README.md) has valid and invalid document
 a runner that checks any reader, in any language. A reader that passes it can say it reads Review Format 1.0.
 Two readers pass it today: the reference reader (`tools/format.mjs`) and a separate one in Python
 (`readers/python/`).
-Every example in `examples/` is also a valid 1.0 document, checked on every change.
+The `review.json` files in `examples/` use different 1.x minor versions. Validate them with `node tools/format.mjs validate examples`.
 
 ## Pages
 

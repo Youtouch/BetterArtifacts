@@ -1,6 +1,6 @@
 {
   "name": "betterartifacts",
-  "version": "0.28.0",
+  "version": "0.28.1",
   "description": "Review pages: Today beside your proposals, live and side by side. People tweak, draw, pick and press Send; the agent reads the exact feedback.",
   "mcpServers": {
     "betterartifacts": {

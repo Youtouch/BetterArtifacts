@@ -300,13 +300,38 @@ async function timingReview() {
     for (let i = 0; i < 4; i++) await tap(page, '[data-act="speed"]', row);
     await wait(400);
     const back = await page.evaluate(() => new Promise((done) => {
-      const out = [], t0 = performance.now(), go = () => { const v = document.querySelector('.rk-stage:not(.rk-under) .rk-screen video'); out.push([window.ReviewKit.time(), v ? v.currentTime : 0, v ? `${v.currentTime.toFixed(2)} of ${v.duration}${v.seeking ? ' seeking' : ''}${v.paused ? ' paused' : ''} ready ${v.readyState}` : 'no clip']); if (performance.now() - t0 < 900) requestAnimationFrame(go); else done(out); };
+      const clock = [], frames = [], start = performance.now();
+      let t0;
+      const go = () => {
+        const v = document.querySelector('.rk-stage:not(.rk-under) .rk-screen video');
+        const t = window.ReviewKit.time(), now = performance.now();
+        // A pending forward seek can finish after the speed change. Start at the first
+        // aligned frame, with a deadline so a stalled clip still fails the check.
+        if (!t0 && v && Math.abs(t - v.currentTime) > 0.05 && now - start < 1000) return requestAnimationFrame(go);
+        t0 ??= now;
+        clock.push(t);
+        if (v) frames.push(v.currentTime);
+        if (performance.now() - t0 < 900) return requestAnimationFrame(go);
+        done({ clock, frames, noCodec: !!v && Number.isNaN(v.duration) });
+      };
       go();
     }));
-    const falls = (i) => back.slice(1).filter((x, n) => x[i] < back[n][i]).length, rises = (i) => back.slice(1).filter((x, n) => x[i] > back[n][i]).length;
-    if (!(falls(0) > 5 && rises(0) <= 1)) row.errors.push(`backwards: the clock fell ${falls(0)} times and rose ${rises(0)}`);
-    if (browserName === 'firefox' && /of NaN/.test(back.at(-1)[2])) row.skipped = 'backwards and timing: this Firefox has no codec for the clips, so only the clock was checked, not the clip';
-    else if (!(falls(1) > 3 && rises(1) <= 1)) row.errors.push(`backwards: the clip fell ${falls(1)} times and rose ${rises(1)} (first ${back[0][2]}; last ${back.at(-1)[2]}; ${back.length} moments)`);
+    const backwards = (name, times, min, jitter) => {
+      let prev = times[0], falls = 0, wraps = 0;
+      for (const t of times.slice(1)) {
+        // WebKit reports the requested time, then rounds it to the decoded frame. Match
+        // syncMedia's 20 ms tolerance. Keep the anchor so slow forward drift still counts.
+        if (Math.abs(t - prev) <= jitter) continue;
+        if (t < prev) falls++;
+        else if (prev < 0.5 && t > 1.5) wraps++; // the two-second clip looped
+        else row.errors.push(`backwards: ${name} advanced from ${prev} to ${t}`);
+        prev = t;
+      }
+      if (falls < min || wraps > 1) row.errors.push(`backwards: ${name} fell ${falls} times and looped ${wraps} times in ${times.length} samples`);
+    };
+    backwards('clock', back.clock, 6, 0);
+    if (browserName === 'firefox' && back.noCodec) row.skipped = 'backwards and timing: this Firefox has no codec for the clips, so only the clock was checked, not the clip';
+    else backwards('clip', back.frames, 4, 0.02);
     const dg = await page.evaluate(() => window.ReviewKit.digest());
     if (!/timing they tried and want: cut 0\.60-1\.10 s/.test(dg)) row.errors.push('timing: not in the digest');
     row.digest = dg;

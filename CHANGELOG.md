@@ -7,6 +7,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Fixed (clip playback)
+- Reverse playback recovers when a paused video gets stuck seeking in WebKit. The clip cutter requests a preview frame before the first scrub.
+
 ### Added (languages)
 - The buttons, hints and questions of a review page can be in French, Spanish, German, Portuguese, Japanese or Chinese: *Language of the
   buttons and hints* in the page maker, `"lang": "fr"` in a review.json, or several with the page following each reader's browser. What

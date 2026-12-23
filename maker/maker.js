@@ -694,7 +694,8 @@ async function recordTake() {
 function cutClip(x) {
   const f = files[x.file], src = f.full?.blob || f.blob, W = f.full?.w || x.w, H = f.full?.h || x.h, long = f.full?.dur || x.dur, url = URL.createObjectURL(src), part = { from: 0, to: long, side: Math.min(1280, Math.max(W, H)) };
   let run = 0;
-  const v = h('video', { src: url, muted: true, playsInline: true, controls: false }), about = h('p.hint', { role: 'status' }), t1 = (n) => `${n.toFixed(1)} s`;
+  // WebKit may stop at metadata for a paused clip. The cutter needs a frame before the first scrub.
+  const v = h('video', { preload: 'auto', muted: true, playsInline: true, controls: false, src: url }), about = h('p.hint', { role: 'status' }), t1 = (n) => `${n.toFixed(1)} s`;
   const bar = (key, label) => { const out = h('output'), r = h('input', { type: 'range', min: '0', max: String(long), step: '0.05', value: String(part[key]), 'aria-label': label, oninput: () => {
     part[key] = +r.value; if (key === 'from' && part.from > part.to - 0.2) part.from = Math.max(0, part.to - 0.2); if (key === 'to' && part.to < part.from + 0.2) part.to = Math.min(long, part.from + 0.2);
     r.value = part[key]; v.pause(); v.currentTime = part[key]; tell();

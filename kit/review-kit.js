@@ -7569,7 +7569,7 @@ const prTo = (a, unit) => `${pnum(a[0], unit)} ${unit}, ${pnum(a[1], unit)} ${un
 function printPage(optId, screen = S.screen) {
   const it = cfg.set ? setItem(screen) : null, p = printOf(cfg, it);
   if (!p) return null;
-  const all = it && itemSize(it), px = it ? (okSize(it.sizes[optId]) ? it.sizes[optId] : okSize(it.size) ? it.size : null) : [cfg.stage.width, cfg.stage.height];
+  const all = it && itemSize(it), px = it ? [it.sizes[optId], it.sizes[opt(optId)?.from], it.size].find(okSize) : [cfg.stage.width, cfg.stage.height];
   if (!px) return null;
   return onItem(screen, () => {
     const f = printFit(p, px), bw = it ? (px[0] / all[0]) * W : W, bh = it ? (px[1] / all[1]) * H : H, kx = bw / f.size[0], ky = bh / f.size[1];
@@ -7626,10 +7626,10 @@ async function printScan() {
   if (S.panel === 'feedback') renderPanel();
 }
 // What a printer would send back: too few pixels for the size, no bleed, or another shape than the page.
-function printIssues() {
+function printIssues(items = cfg.set?.items) {
   const out = [], few = (dpi, p) => dpi < p.dpi * 0.97;
   if (!cfg.set) for (const o of S.opts) { const p = printOf(cfg); for (const x of PR.pics[o.id] || []) if (few(x.dpi, p)) out.push({ option: o.id, ...x, want: p.dpi, why: 'low' }); }
-  else for (const it of cfg.set.items) for (const o of S.opts) {
+  else for (const it of items) for (const o of S.opts) {
     const src = itemSrc(it, o), pg = src && !o.mine && !o.guest ? printPage(o.id, it.id) : null, base = { id: it.id, file: it.file, ...(S.opts.length > 1 ? { option: o.id } : {}), px: pg?.px };
     if (!pg) continue;
     if (!pg.fits) { out.push({ ...base, why: 'shape', want: printSize(pg.p) }); continue; }
@@ -7638,7 +7638,7 @@ function printIssues() {
   }
   return out;
 }
-const cellPrint = (it) => { const x = hasPrint() && printIssues().find((y) => y.id === it.id); return x ? `<small class="rk-cpr" title="${esc(issueWords(x))}">${x.why === 'low' ? `${x.dpi} dpi` : x.why === 'bleed' ? 'no bleed' : 'wrong shape'}</small>` : ''; };
+const cellPrint = (it) => { const x = hasPrint() && printIssues([it])[0]; return x ? `<small class="rk-cpr" title="${esc(issueWords(x))}">${x.why === 'low' ? `${x.dpi} dpi` : x.why === 'bleed' ? 'no bleed' : 'wrong shape'}</small>` : ''; };
 const issueWords = (x) => (x.why === 'low' ? `${x.px.join(' × ')} px is ${x.dpi} dpi at this size; ${x.want} is asked for` : x.why === 'bleed' ? `no bleed in the picture: ${x.want} is asked for on each side` : `${x.px.join(' × ')} px is not the shape of a ${x.want} page`);
 function printDoc() {
   const p = printOf(cfg), bad = printIssues();
@@ -7676,18 +7676,18 @@ function realSize(on = !S.real) {
   toast(`This is its printed size on this screen. Press Real size again${coarse() ? '' : ', or 0,'} to go back`, 5000);
 }
 function realSet() {
-  const v0 = pxPerMm() || (narrow() ? 6.2 : 96 / 25.4), up = narrow(), [w, h] = up ? [CARD[1], 26] : CARD; // on a phone only the card's short side fits: its top end is drawn
+  const v0 = pxPerMm() || (narrow() ? 6.2 : 96 / 25.4), up = narrow(), inch = printPage(S.cur)?.p.unit === 'in', len = inch ? '2 inches' : '5 cm', [w, h] = up ? [CARD[1], 26] : CARD; // on a phone only the card's short side fits: its top end is drawn
   els.cal ||= els.root.appendChild(Object.assign(document.createElement('div'), { className: 'rk-help rk-cal' }));
   els.cal.setAttribute('role', 'dialog'); els.cal.setAttribute('aria-label', 'Set the size of this screen');
   els.cal.innerHTML = `<div class="rk-helpcard"><header><b>How large is this screen?</b><button class="rk-x" data-act="real-close" aria-label="Close" title="Close">×</button></header>
     <p>A browser can't tell, so set it once. Hold ${up ? 'the short side of a bank card' : 'a bank card'} against the screen and move the slider until the outline is as ${up ? 'wide' : 'large'} as the card.</p>
-    <div class="rk-calpic"><div class="rk-calcard"${up ? ' data-up' : ''}><span>Bank card</span></div><div class="rk-calrule"><span>5 cm</span></div></div>
+    <div class="rk-calpic"><div class="rk-calcard"${up ? ' data-up' : ''}><span>Bank card</span></div><div class="rk-calrule"><span>${len}</span></div></div>
     <input type="range" min="0" max="1000" step="1" aria-label="Size of the outline" title="Drag, or press ← and → for small steps">
-    <p class="rk-hint">No card at hand? Make the line 5 cm long with a ruler. It is kept in this browser, for this screen: do it again when you move to another one.</p>
+    <p class="rk-hint">No card at hand? Make the line ${len} long with a ruler. It is kept in this browser, for this screen: do it again when you move to another one.</p>
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="real-ok" title="Keep this and show the printed size">It matches</button><button class="rk-btn" data-act="real-close" title="Leave it as it was">Cancel</button></div></div>`;
   els.cal.hidden = false;
   // even steps in ratio, from a wall screen (1 px to a mm) to a small phone (14)
-  const r = $('input', els.cal), of = () => 14 ** (r.value / 1000), draw = () => { S.calmm = of(); Object.assign($('.rk-calcard', els.cal).style, { width: `${w * S.calmm}px`, height: `${h * S.calmm}px`, borderRadius: `${3.18 * S.calmm}px ${3.18 * S.calmm}px ${up ? '0 0' : ''}` }); $('.rk-calrule', els.cal).style.width = `${50 * S.calmm}px`; };
+  const r = $('input', els.cal), of = () => 14 ** (r.value / 1000), draw = () => { S.calmm = of(); Object.assign($('.rk-calcard', els.cal).style, { width: `${w * S.calmm}px`, height: `${h * S.calmm}px`, borderRadius: `${3.18 * S.calmm}px ${3.18 * S.calmm}px ${up ? '0 0' : ''}` }); $('.rk-calrule', els.cal).style.width = `${(inch ? 50.8 : 50) * S.calmm}px`; };
   r.value = Math.round((Math.log(clamp(v0, 1, 14)) / Math.log(14)) * 1000);
   r.addEventListener('input', draw);
   draw(); r.focus();

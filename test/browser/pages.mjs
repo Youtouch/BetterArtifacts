@@ -72,6 +72,18 @@ export function printPage(dir) {
   return join(out, 'index.html');
 }
 
+// One flyer in two versions, each a single picture with its bleed, standing up.
+export function flyerPage(dir) {
+  const src = join(dir, 'flyer-src'), out = join(dir, 'flyer');
+  mkdirSync(src, { recursive: true });
+  const flyer = (c) => png(1080, 1515, (px, py) => { const x = px / 5 - 3, y = py / 5 - 3, r = (y - 200) % 14; return Math.hypot(x - 105, y - 90) < 50 ? [255, 220, 130] : y > 200 && y < 280 && r < 5 && x > 20 && x < 185 - ((Math.floor(y / 14) * 23) % 40) ? [250, 250, 250] : c; });
+  writeFileSync(join(src, 'blue.png'), flyer([38, 90, 128])); writeFileSync(join(src, 'red.png'), flyer([150, 60, 60]));
+  writeFileSync(join(src, 'review.json'), JSON.stringify({ format: 'betterartifacts.review/1.3', review: 'lake-flyer', title: 'Lake flyer', question: 'Which one goes to print?', print: { width: 210, height: 297, bleed: 3, safe: 8, fold: [{ y: 148.5 }] },
+    tokens: { shot: 'image =blue.png' }, panels: [{ image: '{shot}', part: 'flyer' }], options: [{ id: 'today', label: 'Blue', summary: 'Calm.' }, { id: 'a', label: 'Red', summary: 'Louder.', tokens: { shot: 'red.png' } }] }));
+  execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(src, 'review.json'), out], { stdio: 'pipe' });
+  return join(out, 'index.html');
+}
+
 export function testPages(dir) {
   const src = join(dir, 'src'), put = (p, b) => { mkdirSync(dirname(join(src, p)), { recursive: true }); writeFileSync(join(src, p), b); };
   for (let n = 1; n <= 14; n++) put(`shoot/${n > 9 ? 'evening/' : ''}DSC_${String(n).padStart(4, '0')} (web).png`, n % 3 ? photo(n, 480, 320) : photo(n, 320, 480));

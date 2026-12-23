@@ -24,7 +24,7 @@ import { join, extname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { checklistPage, printPage, testPages } from './pages.mjs';
+import { checklistPage, flyerPage, printPage, testPages } from './pages.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -563,6 +563,28 @@ async function printReview(url, size) {
   return row;
 }
 
+// One flyer in two versions: each picture is the page, standing up in every layout, with its marks and its resolution.
+async function flyerReview(url, size) {
+  const row = { page: 'print-flyer', size: size.name, flow: 'print', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  const { ctx, page, errors } = await open(url, size);
+  const want = (ok, what) => { if (!ok) row.errors.push(`print-flyer: ${what}`); };
+  try {
+    await ready(page);
+    await wait(900);
+    for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
+    const look = () => page.evaluate(() => { const v = document.querySelector('.rk-vp').getBoundingClientRect(), i = document.querySelector('.rk-prpage img').getBoundingClientRect(), t = document.querySelector('.rk-prl.rk-prc').getBoundingClientRect(); return { in: i.left >= v.left - 1 && i.right <= v.right + 1 && i.bottom <= v.bottom + 1, shape: i.width / i.height, h: Math.round(i.height), trim: ((t.left - i.left) / i.width) * 216 }; });
+    const a = await look();
+    want(a.in && Math.abs(a.shape - 216 / 303) < 0.01 && a.h > 200 && Math.abs(a.trim - 3) < 0.8, `the flyer is cut or out of shape: ${JSON.stringify(a)}`);
+    want(await page.evaluate(() => /[a-z]+\.png: 1080 × 1515 px is 127 dpi/.test(document.querySelector('.rk-prsec').textContent)), 'its resolution is not said');
+    await shot(page, `print-flyer-${size.name}`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    if (!size.mobile) { await page.keyboard.press('s'); await wait(300); await shot(page, `print-flyer-${size.name}-side`); }
+  } catch (e) { row.errors.push('print-flyer stopped: ' + String(e?.message || e).split('\n')[0]); }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
 async function gallery(size) {
   const row = { page: 'gallery', size: size.name, errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(pathToFileURL(join(site, 'index.html')).href, size);
@@ -636,7 +658,7 @@ if (!only.length || only.some((x) => x.startsWith('set-'))) {
     for (const e of [...row.errors, ...row.covered, ...row.audit, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
   }
 }
-for (const [name, make, go] of [['checklist', checklistPage, checklistReview], ['print', printPage, printReview]]) if (!only.length || only.includes(name)) {
+for (const [name, make, go] of [['checklist', checklistPage, checklistReview], ['print', printPage, printReview], ['print-flyer', flyerPage, flyerReview]]) if (!only.length || only.includes(name)) {
   const url = pathToFileURL(make(mkdtempSync(join(tmpdir(), 'ba-pages-')))).href;
   for (const size of SIZES) {
     const row = await go(url, size);

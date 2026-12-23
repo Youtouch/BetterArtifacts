@@ -15,7 +15,7 @@ main{flex:1;display:flex;flex-direction:column}
 main>section{width:100%;max-width:1040px;margin:0 auto;padding:0 20px}
 h2{font-size:19px;line-height:1.3;font-weight:650;letter-spacing:-.01em}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:550;text-align:left}
+.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:550;text-align:left}
 .btn:hover:not(:disabled){background:var(--soft)}.btn:disabled{opacity:.4}
 .btn.quiet{border-color:transparent;background:none;color:var(--mute)}.btn.quiet:hover{background:var(--soft);color:var(--ink)}
 .btn.main{background:var(--acc);border-color:var(--acc);color:#fff}.btn.main:hover{background:color-mix(in srgb,var(--acc) 88%,#000)}

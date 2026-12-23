@@ -32,6 +32,9 @@ let seq = 0;
 const fresh = () => ({ round: 1, title: '', question: '', from: tryLS(() => localStorage.getItem('bm:from')) || '', reviewers: [], view: 'auto', blind: false, behind: 'auto', options: [], slots: [] });
 let pass = ''; // the passphrase, when the page is to be locked: kept in this tab only, never in the draft
 const has = () => !!st && (st.options.length > 0 || (!!st.set && st.set.pics.length + st.set.old.length > 0));
+// A sample nobody changed is not their work: it is not kept, and leaving it asks nothing.
+const look = () => JSON.stringify([st.title, st.question, st.options.map((o) => [o.label, o.summary, o.items.map((x) => x.file || x.text)]), st.set && [st.set.limit, st.set.pics.map((x) => x.file), st.set.old.map((x) => x.file)]]);
+const untouched = () => !!st.sample && st.sample === look();
 const errors = []; // files that could not be used, each with why
 
 function fileName(kind, ext) { const n = ++seq; return kind === 'picture' ? `pictures/r${st.round}-${n}.${ext}` : kind === 'clip' ? `clips/r${st.round}-${n}.${ext}` : `${kind}s/r${st.round}-${n}.${ext}`; }
@@ -140,8 +143,9 @@ async function sample(s) {
   st.title = s.sample.title; if (s.sample.behind) st.behind = s.sample.behind;
   if (s.set) {
     const list = s.sample.files.map(([f, name, side]) => { const m = /^data:([^;,]+);base64,(.*)$/s.exec(SAMPLES[f]); return [new File([Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))], name, { type: m[1] }), side]; });
-    st.set.limit = s.sample.limit || ''; st.sample = true;
+    st.set.limit = s.sample.limit || '';
     for (const side of new Set(list.map((x) => x[1] || ''))) await addToSet(list.filter((x) => (x[1] || '') === side).map((x) => x[0]), side === 'now' ? 'pics' : side);
+    st.sample = look();
     return scrollTo(0, 0);
   }
   if (s.sample.words) st.options = s.sample.words.map(([w, label, summary]) => ({ label, summary, items: [{ kind: 'words', text: w }] }));
@@ -155,13 +159,13 @@ async function sample(s) {
     busy('');
   }
   if (s.now) st.options[0].now = true;
-  st.sample = true;
+  st.sample = look();
   changed(true); scrollTo(0, 0);
 }
 
 /* ---------- a page and its feedback, coming back ---------- */
 async function answers(pages, said) {
-  if (pages.length && has() && !st.made && !st.sample && !confirm('Open this review page? What you put together here will be gone.')) return;
+  if (pages.length && has() && !st.made && !untouched() && !confirm('Open this review page? What you put together here will be gone.')) return;
   try {
     if (pages.length) {
       const f = pages[0];
@@ -306,13 +310,13 @@ async function openBig() { const no = ready(); if (no) return toast(no, true); c
 
 /* ---------- drawing the page ---------- */
 let storeTimer = 0;
-function store() { clearTimeout(storeTimer); storeTimer = setTimeout(() => { if (has()) draft.save({ st, files: Object.fromEntries(Object.entries(files).map(([k, { view, ...f }]) => [k, f])), start: start?.id || '', at: Date.now() }); }, 1200); }
+function store() { clearTimeout(storeTimer); storeTimer = setTimeout(() => { if (has() && !untouched()) draft.save({ st, files: Object.fromEntries(Object.entries(files).map(([k, { view, ...f }]) => [k, f])), start: start?.id || '', at: Date.now() }); }, 1200); }
 function changed(structure = false) { if (st?.made && !structure) st.made = null; if (structure) render(); preview(structure); foot(); store(); }
 function render() {
   const main = $('main');
   document.body.dataset.at = st ? (st.last ? 'round' : 'make') : page ? 'waiting' : 'start';
   main.replaceChildren(...(st ? workView() : page ? (page.foreign && page.docs.length ? readView() : waitingView()) : startView()));
-  $('.top .again').hidden = !st && !page;
+  $('.top .again').hidden = !st && !page; $('.top .see').hidden = !!st || !!page;
   foot(); fitPreview();
 }
 function dropZone(cls, title, line, { accept = '', option = null, slot = null, side = '', multiple = true, icon = 'drop', folder = false } = {}) {
@@ -334,7 +338,7 @@ function startView() {
     h('p.lead', 'Drop your pictures, clips, sounds or 3D models. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
     saved,
     dropZone('big', 'Drop your files here', 'or press to choose them. You can also paste a picture.'),
-    h('p.safe', { html: `${ico('lock')}<span>Your files stay on this computer. Nothing is uploaded, there is no account, and it works offline.</span>` })),
+    h('p.safe', { html: `${ico('lock')}<span>Your files stay on this device. Nothing is uploaded, there is no account, and it works offline.</span>` })),
   h('section',
     h('h2', 'What do you want an answer on?'),
     h('div.starts', STARTS.map((s) => h('div.start', h('button.go', { type: 'button', onclick: () => { begin(s); history.replaceState(null, '', `#${s.id}`); changed(true); scrollTo(0, 0); } }, h('span.si', { html: ico(s.icon) }), h('b', s.title), h('span', s.line)), h('button.try', { type: 'button', onclick: () => sample(s), 'aria-label': `Try "${s.title}" with a sample` }, 'Try a sample'))))),
@@ -554,7 +558,7 @@ function done(blob, name) {
   document.body.append(d); d.showModal();
 }
 async function reset() {
-  if (has() && !st.made && !st.sample && !confirm('Start over? What you put together here will be gone.')) return;
+  if (has() && !st.made && !untouched() && !confirm('Start over? What you put together here will be gone.')) return;
   draft.drop(); clearTimeout(storeTimer); st = null; page = null; start = null; files = {}; errors.length = 0;
   document.body.classList.remove('pv-open');
   history.replaceState(null, '', location.href.split('#')[0]);
@@ -572,7 +576,7 @@ addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; lift(); } }
 addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
 addEventListener('drop', (e) => { dragN = 0; lift(); if (!e.dataTransfer?.files.length) return; e.preventDefault(); dropped(e.dataTransfer).then((f) => addFiles(f)); });
 addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])]; if (!f.length) return; e.preventDefault(); addFiles(f); });
-addEventListener('beforeunload', (e) => { if (has() && !st.made && !st.sample) { e.preventDefault(); e.returnValue = ''; } });
+addEventListener('beforeunload', (e) => { if (has() && !st.made && !untouched()) { e.preventDefault(); e.returnValue = ''; } });
 document.addEventListener('click', (e) => { for (const d of $$('details.menu[open]')) if (!d.contains(e.target) || e.target.closest('details.menu button')) d.open = false; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $$('details.menu[open]').forEach((d) => { d.open = false; $('summary', d).focus(); }); document.body.classList.remove('pv-open'); } });
 $('.top .again').onclick = reset;

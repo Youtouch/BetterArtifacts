@@ -785,6 +785,18 @@ const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x
 // Starts round N+1 from round N's feedback: keeps round N as review.r<N>.json, folds the developer's own tweaks
 // into the options they made them on, turns "my version" into an option, and (applied=true, once the pick was
 // written into the game) makes the pick the new Today. Returns the new spec, a reply skeleton and what's left to do.
+// The next round of many pictures: the ones settled (a clear no, or an accepted change) are not asked about again.
+function nextSet(next, fb) {
+  if (!next.set || !fb.set) return { todo: [], changes: [] };
+  const set = (next.set = Array.isArray(next.set) ? { items: next.set } : next.set), done = fb.set.ask === 'changes' ? 'accept' : 'no', said = new Map(fb.set.items.map((x) => [x.file, x]));
+  const todo = fb.set.items.filter((x) => x.verdict !== done && (x.verdict === 'reject' || x.note)).map((x) => `${x.file}${x.verdict ? ` (${{ reject: 'rejected', accept: 'accepted', keep: 'kept', maybe: 'maybe', no: 'no' }[x.verdict] || x.verdict})` : ''}${x.note ? `: "${x.note}"` : ''}`);
+  if (!Array.isArray(set.items)) { todo.unshift(`the set reads its pictures from a folder: take out the ones settled (${[...said.values()].filter((x) => x.verdict === done).map((x) => x.file).join(', ') || 'none'})`); return { todo, changes: [] }; }
+  const n = set.items.length, name = (x) => (typeof x === 'string' ? x : x.file || x.image || x.after || x.before || '').split('/').pop();
+  set.items = set.items.filter((x) => (said.get(x.file) || said.get(name(x)))?.verdict !== done);
+  const gone = n - set.items.length;
+  if (!set.items.length) todo.unshift('every picture is settled: there is no next round to make');
+  return { todo, changes: gone ? [`${gone} picture${gone === 1 ? '' : 's'} you ${done === 'no' ? 'said no to' : 'accepted'} ${gone === 1 ? 'is' : 'are'} not here again.`] : [] };
+}
 export function nextRound(spec, fb, applied = false) {
   fb = feedbackDoc(fb);
   const round = (spec.round || 1) + 1;
@@ -793,6 +805,7 @@ export function nextRound(spec, fb, applied = false) {
   next.round = round;
   delete next.changes;
   next.options = (next.options || []).map(({ was, new: isNew, changes, ...o }) => o);
+  const setTodo = nextSet(next, fb);
   const todo = [], changes = [];
   const byId = () => Object.fromEntries(next.options.map((o) => [o.id, o]));
   const fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
@@ -836,6 +849,8 @@ export function nextRound(spec, fb, applied = false) {
     todo.unshift(`option ${picked.id} now equals Today: give it a new idea, or remove it`);
   }
   next.changes = changes;
+  todo.push(...setTodo.todo); changes.push(...setTodo.changes);
+  if (!next.options.length) delete next.options; // a set says its own
   const reply = { format: 'betterartifacts.reply/1.0', review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) reply.replies[`${id}#${m.n}`] = '';

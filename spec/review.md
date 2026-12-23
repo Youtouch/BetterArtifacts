@@ -129,7 +129,7 @@ An item is a picture's path or `data:` URL, or an object:
 | `id` | What verdicts, notes and marks refer to (a mark's `screen`). Made from `file` when left out. |
 | `label`, `group`, `note` | The name shown; a heading to show it under; a line about it. |
 | `size`, `sizes` | `[width, height]` in pixels, or per option id. Pages use it before the picture is loaded and to give marks in its own pixels. |
-| `replaces` | The file an accepted picture is to be copied over, for tools. |
+| `replaces` | The file an accepted picture is to be copied over, as a path from the `review.json`, for tools. |
 
 Without `options`, a set of before and after has two: `today` (Before) and `a` (After). A set of single pictures has
 one, `set`.

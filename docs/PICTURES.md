@@ -25,6 +25,9 @@ SET 62 pictures: 12 kept, 3 maybe, 40 no, 7 not decided; up to 15 asked for
   note on DSC_0418.jpg: "Crop the left side"
 ```
 
+`accept review.json feedback.json --to kept/` copies the pictures they kept into a folder. For a second round with the
+ones they said no to left out, run `node tools/review.mjs next` as for any review.
+
 Browsers can't show `.tif`, `.psd` or camera raw files. Export `.jpg` copies, and give each its original's name with
 `file` (below), so the names that come back are the ones on your disk.
 
@@ -40,6 +43,36 @@ Each change is shown before and after, side by side, under the wipe or overlaid 
 wrong. Nothing to compare means no page: the command says so and ends well, so it can run in a script.
 
 A long page opens at its top, as wide as fits, and both sides scroll together.
+
+### Put the accepted ones in place
+
+```bash
+node tools/set.mjs accept reviews/new-theme/review.json new-theme-r1.feedback.json --dry   # say what it would do
+node tools/set.mjs accept reviews/new-theme/review.json new-theme-r1.feedback.json
+```
+
+Each accepted picture is copied over the old one, and one that was accepted as gone is removed. Rejected and undecided ones are
+left as they are and listed, with the note on each. A file that changed after the review was made is not
+written over; the command says so and ends with an error, so a script notices.
+
+When the rejected ones are fixed, take the screenshots again and go on with round 2, which asks only about what is still open:
+
+```bash
+node tools/set.mjs compare screens/before screens/after --out reviews/new-theme --next new-theme-r1.feedback.json
+```
+
+### Playwright's screenshots
+
+`npx playwright test` leaves every screenshot that differs in `test-results`. Name that folder alone:
+
+```bash
+node tools/set.mjs compare test-results --out reviews/screens
+```
+
+It takes the last retry of each and finds the reference in the project by its content, so `accept` updates only the snapshots
+you said yes to, where `--update-snapshots` takes all of them. A screenshot with no reference yet is shown, but
+Playwright has to write that one itself. BackstopJS and anything else that keeps two folders works with
+`compare <reference> <test>`.
 
 ## In a review.json of your own
 

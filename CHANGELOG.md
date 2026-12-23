@@ -7,6 +7,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (accepted pictures go into place)
+- `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
+  accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;
+  `--dry` only says what it would do. For a review to choose from, `--to <folder>` copies the ones kept.
+- `betterartifacts compare test-results` reads a Playwright run: every screenshot that differs, before and after, and `accept`
+  updates only the snapshots you said yes to. Asked for on Playwright's tracker as an accept button in its report
+  (#24310), where the answer is that a static report can't write files; here the page says what, and a command writes.
+- `compare … --next <feedback.json>` makes round 2 of a comparison: what was accepted and still looks the same is not asked
+  about again, and rejected ones come back with your notes.
+
 ### Added (many pictures in one review)
 - `betterartifacts choose <folder> --out <folder> --limit 15` makes one page of a whole folder of pictures: a sheet of all of them,
   or one at a time, with Keep (Y), Maybe (J) and No (N) on each, a count against the limit, filters, and a note and

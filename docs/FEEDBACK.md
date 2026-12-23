@@ -156,7 +156,7 @@ SET 62 pictures: 12 kept, 3 maybe, 40 no, 7 not decided; up to 15 asked for
 ```
 
 With before and after it says `accepted` and `rejected`, and lists `REJECTED` and `NOT DECIDED` ones. Do what each verdict
-says and nothing to the ones not decided. Merged, it lists `EVERYONE SAYS KEEP`, and `NOT AGREED` with who said what.
+says and nothing to the ones not decided; `node tools/set.mjs accept` puts accepted pictures in place. Merged, it lists `EVERYONE SAYS KEEP`, and `NOT AGREED` with who said what.
 [PICTURES.md](PICTURES.md) has the rest.
 
 ## Feedback document

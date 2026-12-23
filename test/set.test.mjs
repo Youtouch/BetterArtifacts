@@ -25,6 +25,77 @@ function folder(files) {
 }
 const tool = (...a) => spawnSync(process.execPath, [join(root, 'tools/set.mjs'), ...a], { encoding: 'utf8' });
 
+const fbOf = (dir, verdicts, more = {}) => {
+  const f = join(dir, 'sent.json');
+  writeFileSync(f, JSON.stringify({ format: 'betterartifacts.feedback/1.3', review: 'page', round: 1, status: 'sent', options: {}, set: { ask: 'changes', total: 9, items: Object.entries(verdicts).map(([file, v]) => ({ id: file.replace(/\W+/g, '-'), file, ...(v.verdict || v.note ? v : { verdict: v }) })) }, ...more }));
+  return f;
+};
+const at = (cwd, ...a) => spawnSync(process.execPath, [join(root, 'tools/set.mjs'), ...a], { encoding: 'utf8', cwd });
+
+test('accept: accepted pictures replace the old files; rejected, undecided and since changed ones are left alone', () => {
+  const dir = folder({ 'old/a.png': flat(8, 8), 'old/b.png': flat(8, 8), 'old/c.png': flat(8, 8), 'old/gone.png': flat(8, 8), 'new/a.png': flat(8, 8, [1, 1, 1]), 'new/b.png': flat(8, 8, [2, 2, 2]), 'new/c.png': flat(8, 8, [3, 3, 3]), 'new/ui/fresh.png': flat(8, 8, [4, 4, 4]) });
+  assert.equal(at(dir, 'compare', 'old', 'new', '--out', 'page').status, 0);
+  const rv = JSON.parse(readFileSync(join(dir, 'page/review.json'), 'utf8'));
+  assert.equal(rv.set.items[0].replaces, '../old/a.png');
+  const fb = fbOf(dir, { 'a.png': 'accept', 'b.png': { verdict: 'reject', note: 'too dark' }, 'c.png': 'accept', 'gone.png': 'accept', 'ui/fresh.png': 'accept' });
+  writeFileSync(join(dir, 'old/c.png'), flat(8, 8, [9, 9, 9])); // someone saved a newer one meanwhile
+  const dry = at(dir, 'accept', 'page/review.json', fb, '--dry');
+  assert.match(dry.stdout, /would write: old\/a\.png/);
+  assert.ok(readFileSync(join(dir, 'old/a.png')).equals(flat(8, 8)), '--dry writes nothing');
+  const r = at(dir, 'accept', 'page/review.json', fb);
+  assert.equal(r.status, 1, 'one could not be done');
+  assert.match(r.stdout, /wrote: old\/a\.png[^]*not done: c\.png: the file changed after the review was made[^]*removed: old\/gone\.png[^]*wrote: old\/ui\/fresh\.png[^]*left as it is: b\.png: rejected, "too dark"[^]*3 changes accepted, 1 left, 1 not done/);
+  assert.ok(readFileSync(join(dir, 'old/a.png')).equals(flat(8, 8, [1, 1, 1])));
+  assert.ok(readFileSync(join(dir, 'old/c.png')).equals(flat(8, 8, [9, 9, 9])), 'the newer one is kept');
+  assert.equal(existsSync(join(dir, 'old/gone.png')), false);
+  assert.match(at(dir, 'accept', 'page/review.json', fb).stdout, /already done: old\/a\.png/, 'twice does no harm');
+  assert.match(at(join(dir, 'page'), 'accept', 'review.json', fb).stdout, /outside this folder/);
+  assert.match(at(dir, 'accept', 'page/review.json', fbOf(dir, { 'a.png': 'accept' }, { status: 'draft' })).stderr, /has not pressed Send/);
+});
+
+test('compare --next: accepted and still the same is not asked again; a rejected one comes back with its note', () => {
+  const dir = folder({ 'old/a.png': flat(8, 8), 'old/b.png': flat(8, 8), 'new/a.png': flat(8, 8, [1, 1, 1]), 'new/b.png': flat(8, 8, [2, 2, 2]) });
+  at(dir, 'compare', 'old', 'new', '--out', 'page', '--title', 'Theme');
+  const fb = fbOf(dir, { 'a.png': 'accept', 'b.png': { verdict: 'reject', note: 'too dark' } });
+  writeFileSync(join(dir, 'new/b.png'), flat(8, 8, [5, 5, 5]));
+  const r = at(dir, 'compare', 'old', 'new', '--out', 'page', '--next', fb);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /to do: b\.png \(rejected\): "too dark"/);
+  const rv = JSON.parse(readFileSync(join(dir, 'page/review.json'), 'utf8'));
+  assert.deepEqual([rv.round, rv.title, rv.set.items.map((x) => x.file)], [2, 'Theme', ['b.png']]);
+  assert.deepEqual(rv.changes, ['1 change you accepted is not here again.', '1 picture you rejected is back to look at.']);
+  assert.ok(readFileSync(join(dir, 'page/after/b.png')).equals(flat(8, 8, [2, 2, 2])), 'round 1 keeps its pictures');
+  assert.ok(existsSync(join(dir, 'page/review.r1.json')) && existsSync(join(dir, 'page/feedback.r1.json')));
+  assert.match(at(dir, 'accept', 'page/review.json', fbOf(dir, { 'b.png': 'accept' }, { round: 2 })).stdout, /wrote: old\/b\.png/);
+});
+
+test('compare a Playwright run: the last retry, its reference found by what is in it, then accepted into place', () => {
+  const ref = flat(20, 10), dir = folder({ 'tests/home.spec.ts-snapshots/hero-chromium-linux.png': ref, 'tests/home.spec.ts-snapshots/hero-firefox-linux.png': ref, 'tests/other.png': ref,
+    'test-results/home-hero-chromium/hero-expected.png': ref, 'test-results/home-hero-chromium/hero-actual.png': flat(20, 10, [1, 1, 1]), 'test-results/home-hero-chromium/hero-diff.png': ref, 'test-results/home-hero-chromium/test-failed-1.png': ref,
+    'test-results/home-hero-chromium-retry1/hero-expected.png': ref, 'test-results/home-hero-chromium-retry1/hero-actual.png': flat(20, 10, [2, 2, 2]), 'test-results/cart-chromium/cart-actual.png': flat(6, 6) });
+  assert.equal(at(dir, 'compare', 'test-results', '--out', 'page').status, 0);
+  const { items } = JSON.parse(readFileSync(join(dir, 'page/review.json'), 'utf8')).set;
+  assert.deepEqual(items.map((x) => [x.file, x.replaces, !!x.before]), [['cart-chromium/cart.png', undefined, false], ['home-hero-chromium/hero.png', '../tests/home.spec.ts-snapshots/hero-chromium-linux.png', true]]);
+  const r = at(dir, 'accept', 'page/review.json', fbOf(dir, { 'cart-chromium/cart.png': 'accept', 'home-hero-chromium/hero.png': 'accept' }));
+  assert.match(r.stdout, /not done: cart-chromium\/cart\.png: nothing says which file it replaces/);
+  assert.ok(readFileSync(join(dir, 'tests/home.spec.ts-snapshots/hero-chromium-linux.png')).equals(flat(20, 10, [2, 2, 2])), 'the last retry');
+  assert.ok(readFileSync(join(dir, 'tests/home.spec.ts-snapshots/hero-firefox-linux.png')).equals(ref), "the other browser's twin is left");
+  assert.match(at(dir, 'compare', 'tests', '--out', 'none').stdout, /No screenshots that differ/);
+});
+
+test('accept --to copies the pictures kept, under their own names; next leaves out the ones refused', () => {
+  const dir = folder({ 'shoot/1.png': flat(4, 4), 'shoot/2.png': flat(4, 4, [2, 2, 2]), 'shoot/x/3.png': flat(4, 4, [3, 3, 3]) });
+  at(dir, 'choose', 'shoot', '--out', 'page');
+  const fb = fbOf(dir, {}, { set: { ask: 'choose', total: 3, items: [{ id: '1', file: '1.png', verdict: 'no' }, { id: 'x-3', file: 'x/3.png', verdict: 'keep' }] } });
+  assert.match(at(dir, 'accept', 'page/review.json', fb, '--to', 'kept').stdout, /copied the 1 picture they kept to kept: x\/3\.png/);
+  assert.ok(existsSync(join(dir, 'kept/x/3.png')) && !existsSync(join(dir, 'kept/1.png')));
+  const r = spawnSync(process.execPath, [join(root, 'tools/review.mjs'), 'next', 'page/review.json', fb], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const rv = JSON.parse(readFileSync(join(dir, 'page/review.json'), 'utf8'));
+  assert.deepEqual([rv.round, rv.options, rv.set.items.map((x) => x.file)], [2, undefined, ['2.png', 'x/3.png']]);
+  assert.equal(spawnSync(process.execPath, [join(root, 'tools/review.mjs'), 'page/review.json', 'page'], { cwd: dir }).status, 0, 'and it builds');
+});
+
 async function open(file) {
   const errs = [];
   const dom = new JSDOM(readFileSync(file, 'utf8'), {

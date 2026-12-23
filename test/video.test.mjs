@@ -36,3 +36,14 @@ test('sizes stay even and in shape', () => {
   assert.deepEqual(fit(333, 251, 1280), [334, 252]);
   assert.ok(bitsFor(1280, 720) > 2.5e6 && bitsFor(1280, 720) < 3.5e6);
 });
+
+test('a clip written in pieces is read too', async () => {
+  const u4 = (...n) => { const b = Buffer.alloc(n.length * 4); n.forEach((x, i) => b.writeUInt32BE(x >>> 0, i * 4)); return b; }, box = (t, ...p) => { const b = Buffer.concat(p); return Buffer.concat([u4(b.length + 8), Buffer.from(t), b]); };
+  const m = await readMp4(clip), whole = Buffer.from(writeMp4({ video: { width: 64, height: 64, avcC: m.video.description, list: [] } }));
+  // the same header with no samples of its own, the defaults of its track, and two pieces
+  const moovAt = whole.indexOf('moov') - 4, moov = whole.subarray(moovAt, moovAt + whole.readUInt32BE(moovAt)), withEx = box('moov', moov.subarray(8), box('mvex', box('trex', u4(0, 1, 1, 3000, 0, 0x10000))));
+  const piece = (at, sizes) => { const make = (off) => box('moof', box('mfhd', u4(0, 1)), box('traf', box('tfhd', u4(0x20000, 1)), box('tfdt', u4(0, at)), box('trun', u4(0x205, sizes.length, off, 0x2000000, ...sizes)))); const head = make(0); return Buffer.concat([make(head.length + 8), box('mdat', ...sizes.map((n, i) => Buffer.alloc(n, i + 1)))]); };
+  const file = new Blob([whole.subarray(0, moovAt), withEx, piece(0, [5, 6]), piece(6000, [7])]), got = (await readMp4(file)).video.list;
+  assert.deepEqual(got.map((s) => [s.size, s.key, Math.round(s.t * 90000)]), [[5, true, 0], [6, false, 3000], [7, true, 6000]]);
+  assert.deepEqual([...new Uint8Array(await file.slice(got[1].at, got[1].at + 6).arrayBuffer())], [2, 2, 2, 2, 2, 2]);
+});

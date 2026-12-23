@@ -500,6 +500,7 @@ function workView() {
       errors.length ? h('div.bad', { role: 'alert' }, h('span', { html: ico('warn') }), h('ul', errors.map((e) => h('li', h('b', e.name), ' ', e.why))), h('button.x', { type: 'button', 'aria-label': 'Hide', html: ico('x'), onclick: () => { errors.length = 0; render(); } })) : null,
       h('ol.opts', st.options.map(optionCard)),
       h('div.add', dropZone(st.options.length ? 'more' : 'mid', st.options.length ? (start?.words ? 'Add a file' : 'Add more') : start?.drop || 'Drop your files here', st.options.length ? '' : 'or press to choose them. You can also paste a picture.', { accept: st.options.length ? '' : start?.accept, icon: st.options.length ? 'plus' : 'drop', folder: start?.id === 'page' }),
+        canRecord() && (!start || ['clip', 'change', 'one'].includes(start.id) || clipsIn().length) ? btn('rec', 'Record the screen', recordTake, 'quiet') : null,
         btn('text', 'Type some words', () => { st.options.push({ label: letterName(st.options.length), summary: '', items: [{ kind: 'words', text: '' }], ...(st.round > 1 ? { isNew: true } : {}) }); changed(true); $$('.opt textarea.words').pop()?.focus(); }, 'quiet')),
       !st.options.length && start?.sample ? h('p.hint', 'Nothing at hand? ', h('button.link', { type: 'button', onclick: () => sample(start) }, 'Try it with a sample')) : null),
     st.options.length ? settings() : null);
@@ -551,6 +552,27 @@ async function shrinkAll() {
   for (const [i, x] of list.entries()) { say(i, 0); try { if (await putClip(x, { side: 1280, onStep: (k) => say(i, k) }) === null) small++; } catch (e) { errors.push({ name: `Clip ${i + 1}`, why: e.message }); } }
   busy(''); if (small) toast(`${small > 1 ? `${small} clips were` : 'One clip was'} about as small as it gets already. Cut it shorter instead.`, true);
   changed(true);
+}
+/* A take straight from the screen: for whoever has no capture tool at hand. It stays in this browser like any dropped file. */
+const canRecord = () => !!navigator.mediaDevices?.getDisplayMedia && typeof MediaRecorder === 'function' && !coarse();
+async function recordTake() {
+  let cam;
+  try { cam = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60 }, audio: true }); } catch (e) { if (e.name !== 'NotAllowedError') toast('This browser could not record the screen.', true); return; }
+  const type = ['video/mp4;codecs=avc1.42E02A,mp4a.40.2', 'video/mp4;codecs=avc1.64002A,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '', rec = new MediaRecorder(cam, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 1e7 }), got = [], t0 = Date.now();
+  const clock = h('b', '0:00'), bar = h('div.recbar', { role: 'status' }, h('i.dot'), h('span', 'Recording'), clock, h('button.btn.main', { type: 'button', onclick: () => rec.stop() }, h('span', 'Stop')));
+  const tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 600) rec.stop(); }, 250);
+  rec.ondataavailable = (e) => { if (e.data.size) got.push(e.data); };
+  rec.onstop = async () => {
+    clearInterval(tick); bar.remove(); cam.getTracks().forEach((t) => t.stop());
+    const mp4 = /mp4/.test(rec.mimeType || type), blob = new Blob(got, { type: mp4 ? 'video/mp4' : 'video/webm' }), had = new Set(clipsIn());
+    const n = 1 + Math.max(0, ...(st?.options || []).map((o) => +(/^Take (\d+)$/.exec(o.label) || [])[1] || 0));
+    if (!blob.size) return toast('Nothing was recorded.', true);
+    await addFiles([new File([blob], `Take ${n}.${mp4 ? 'mp4' : 'webm'}`, { type: blob.type })]);
+    const x = clipsIn().find((y) => !had.has(y)), o = st?.options.find((y) => y.items.includes(x));
+    if (o) { o.label = `Take ${n}`; changed(true); if (mp4 && canShrink()) cutClip(x); } // the start is mostly someone finding their window
+  };
+  cam.getVideoTracks()[0].addEventListener('ended', () => { if (rec.state !== 'inactive') rec.stop(); });
+  document.body.append(bar); rec.start(1000);
 }
 function cutClip(x) {
   const f = files[x.file], src = f.full?.blob || f.blob, W = f.full?.w || x.w, H = f.full?.h || x.h, long = f.full?.dur || x.dur, url = URL.createObjectURL(src), part = { from: 0, to: long, side: Math.min(1280, Math.max(W, H)) };

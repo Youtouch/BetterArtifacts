@@ -49,6 +49,40 @@ function samplesOf(b, stbl) {
   }
   return out.filter((x) => x.at != null && x.dts != null);
 }
+/* A recording written in pieces (Chrome's own, OBS when it is told to) keeps its list of samples beside each piece. */
+async function piecesOf(blob, moov, top, track) {
+  const v = view(moov), out = [], base = { dur: 0, size: 0, flags: 0 }, mvex = find(moov, 'mvex', top.at, top.end); let next = 0;
+  if (mvex) for (const x of boxes(moov, mvex.at, mvex.end)) if (x.type === 'trex' && v.getUint32(x.at + 4) === track) Object.assign(base, { dur: v.getUint32(x.at + 12), size: v.getUint32(x.at + 16), flags: v.getUint32(x.at + 20) });
+  for (let p = 0; p + 8 <= blob.size;) {
+    const h = new Uint8Array(await blob.slice(p, p + 16).arrayBuffer()), hv = view(h);
+    let n = hv.getUint32(0); if (n === 1) n = hv.getUint32(8) * 2 ** 32 + hv.getUint32(12); else if (n === 0) n = blob.size - p;
+    if (n < 8) break;
+    if (code(h, 4) === 'moof') {
+      const b = new Uint8Array(await blob.slice(p, p + n).arrayBuffer()), w = view(b), moof = find(b, 'moof');
+      for (const traf of boxes(b, moof.at, moof.end)) {
+        if (traf.type !== 'traf') continue;
+        const tf = find(b, 'tfhd', traf.at, traf.end), on = w.getUint32(tf.at) & 0xffffff, d = { ...base }; let q = tf.at + 8, from = p;
+        if (w.getUint32(tf.at + 4) !== track) continue;
+        if (on & 1) { from = Number(w.getBigUint64(q)); q += 8; } if (on & 2) q += 4;
+        if (on & 8) { d.dur = w.getUint32(q); q += 4; } if (on & 16) { d.size = w.getUint32(q); q += 4; } if (on & 32) d.flags = w.getUint32(q);
+        const td = find(b, 'tfdt', traf.at, traf.end); if (td) next = b[td.at] ? Number(w.getBigUint64(td.at + 4)) : w.getUint32(td.at + 4);
+        let at = from;
+        for (const run of boxes(b, traf.at, traf.end)) {
+          if (run.type !== 'trun') continue;
+          const has = w.getUint32(run.at) & 0xffffff; let r = run.at + 8, first = null;
+          if (has & 1) { at = from + w.getInt32(r); r += 4; } if (has & 4) { first = w.getUint32(r); r += 4; }
+          for (let i = 0; i < w.getUint32(run.at + 4); i++) {
+            const s = { dur: d.dur, size: d.size, flags: i === 0 && first != null ? first : d.flags }; let late = 0;
+            if (has & 0x100) { s.dur = w.getUint32(r); r += 4; } if (has & 0x200) { s.size = w.getUint32(r); r += 4; } if (has & 0x400) { s.flags = w.getUint32(r); r += 4; } if (has & 0x800) { late = w.getInt32(r); r += 4; }
+            out.push({ at, size: s.size, dur: s.dur, dts: next, pts: next + late, key: !(s.flags & 0x10000) }); at += s.size; next += s.dur;
+          }
+        }
+      }
+    }
+    p += n;
+  }
+  return out;
+}
 /** What an MP4 or MOV file holds: { video, sound }, each with its samples (where they are, when they show), without their data. */
 export async function readMp4(blob) {
   let moov = null;
@@ -69,10 +103,12 @@ export async function readMp4(blob) {
     let shift = 0; // an edit list says how much of the start is left out, or comes later
     const elst = find(moov, 'edts/elst', trak.at, trak.end);
     if (elst) { const wide = moov[elst.at] === 1, step = wide ? 20 : 12; for (let i = 0, p = elst.at + 8; i < v.getUint32(elst.at + 4); i++, p += step) { const m = wide ? Number(v.getBigInt64(p + 8)) : v.getInt32(p + 4), d = wide ? Number(v.getBigUint64(p)) : v.getUint32(p); if (m === -1) shift += d / movie; else { shift -= m / scale; break; } } }
-    const list = samplesOf(moov, stbl).map((s) => ({ at: s.at, size: s.size, key: s.key, dts: s.dts / scale + shift, t: s.pts / scale + shift, dur: s.dur / scale }));
-    if (!list.length) throw new Error('This clip is written in pieces, which can\'t be made smaller here. Save it as a plain MP4 first.');
+    const tk = find(moov, 'tkhd', trak.at, trak.end); let raw = samplesOf(moov, stbl);
+    if (!raw.length) raw = await piecesOf(blob, moov, top, v.getUint32(tk.at + (moov[tk.at] ? 20 : 12)));
+    const list = raw.map((s) => ({ at: s.at, size: s.size, key: s.key, dts: s.dts / scale + shift, t: s.pts / scale + shift, dur: s.dur / scale }));
+    if (!list.length) { if (what === 'sound') continue; throw new Error('This clip has no pictures in it that can be read.'); }
     if (what === 'video') {
-      const tk = find(moov, 'tkhd', trak.at, trak.end), m = tk.at + (moov[tk.at] ? 52 : 40), [a, b] = [v.getInt32(m), v.getInt32(m + 4)];
+      const m = tk.at + (moov[tk.at] ? 52 : 40), [a, b] = [v.getInt32(m), v.getInt32(m + 4)];
       out.video = { ...codecOf(moov, entry), width: v.getUint16(entry + 32), height: v.getUint16(entry + 34), turn: b > 0 ? 90 : b < 0 ? 270 : a < 0 ? 180 : 0, list };
       if (!out.video.codec) throw new Error('This clip uses a format that can\'t be made smaller here.');
     } else {

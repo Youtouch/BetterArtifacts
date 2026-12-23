@@ -26,7 +26,7 @@ const EXT = {
   picture: [...ART, 'png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg', 'avif', 'bmp', 'heic', 'heif', 'ico', ...RASTER],
   clip: ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv'],
   sound: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac'],
-  model: ['glb', 'gltf', 'obj'],
+  model: ['glb', 'gltf', 'obj', 'fbx', 'stl', 'ply'],
   page: ['html', 'htm'],
 };
 export const extOf = (name) => (/\.([a-z0-9]+)$/i.exec(String(name)) || [])[1]?.toLowerCase() || '';
@@ -44,7 +44,7 @@ const EXPORT = {
   clip: 'Export it from Clip Studio as PSD or PNG', eps: 'Export it as SVG or PNG',
   indd: 'Export its pages from InDesign as a PDF', fig: 'Export the frames from Figma as PNG or SVG', sketch: 'Export the artboards from Sketch as PNG or SVG', xd: 'Export the artboards as PNG',
   dds: 'Export it as PNG',
-  fbx: 'Export it as GLB (Blender, Maya, Unity and Godot can)', blend: 'Export it from Blender as GLB', dae: 'Export it as GLB', usd: 'Export it as GLB', usdz: 'Export it as GLB', stl: 'Open it in Blender and export it as GLB', max: 'Export it from 3ds Max as GLB', ma: 'Export it from Maya as GLB', mb: 'Export it from Maya as GLB', ztl: 'Export it from ZBrush as GLB or OBJ',
+  blend: 'Export it from Blender as GLB or FBX', dae: 'Export it as GLB', usd: 'Export it as GLB', usdz: 'Export it as GLB', max: 'Export it from 3ds Max as FBX or GLB', ma: 'Export it from Maya as FBX or GLB', mb: 'Export it from Maya as FBX or GLB', ztl: 'Export it from ZBrush as GLB or OBJ',
   avi: 'Export it as MP4 (H.264)', wmv: 'Export it as MP4 (H.264)', prproj: 'Export the sequence from Premiere as MP4', aep: 'Render the composition as MP4', drp: 'Export the timeline from Resolve as MP4',
   aif: 'Export it as WAV or MP3', aiff: 'Export it as WAV or MP3', mid: 'Render it as WAV or MP3', midi: 'Render it as WAV or MP3', flp: 'Render it from FL Studio as WAV or MP3', als: 'Export it from Live as WAV or MP3', logicx: 'Bounce it from Logic as WAV or MP3',
   doc: 'Copy its text and use "Type some words"', docx: 'Copy its text and use "Type some words"', txt: 'Copy its text and use "Type some words"', md: 'Copy its text and use "Type some words"',

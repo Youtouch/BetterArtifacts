@@ -117,7 +117,7 @@ export function pluginEngineVersion() { return JSON.parse(readFileSync(join(UNRE
 
 function zip(dir, file) {
   rmSync(file, { force: true });
-  execFileSync('zip', ['-qrX', file, '.'], { cwd: dir });
+  execFileSync('zip', ['-qrX', resolve(file), '.'], { cwd: dir }); // zip runs in another folder, so the name can't be relative
   return file;
 }
 

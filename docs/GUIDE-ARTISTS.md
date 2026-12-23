@@ -33,7 +33,7 @@ version in place, so nobody has to remember what changed.
 | Renders | PNG, OpenEXR, Radiance HDR | Bright parts end at white, as on a normal screen |
 | Animation, film, motion design | MP4 (H.264), WebM, an Aseprite file, or numbered pictures | Clips play in step. People stop on a frame and mark it |
 | Music, sound effects, voice | MP3, WAV, M4A | One button makes them all equally loud, so the loudest doesn't win |
-| 3D models | GLB, glTF, OBJ | They can be turned. A note stays on its spot |
+| 3D models | FBX, GLB, glTF, OBJ, STL, PLY | They can be turned, and an animation in the file plays. A note stays on its spot |
 | Brochures, decks, comics, portfolios | PDF | People go through it page by page. Drop two PDFs to compare versions |
 | Web pages, prototypes, small web games | HTML files, their folders, or a `.zip` | They work on the page; notes stay on their spot |
 | Names, taglines, titles | Just type them | |

@@ -6843,7 +6843,7 @@ function onClick(e) {
   if (act === 'sent-close') { els.sent.hidden = true; els.send.focus(); return; }
   if (act === 'copy') return copyDigest();
   if (act === 'copy-link') return copyLink();
-  if (act === 'save-file') { const n = saveFile(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); } // in an artifact frame the save says how it went
+  if (act === 'save-file') { const n = saveFile(); return window.claude?.use || inApp() ? undefined : toast(`Saved as ${n}`); } // in an artifact frame the save says how it went
   if (act === 'open-file') return els.jsonfile.click();
   if (act === 'pictures') { savePictures(); return; }
   if (act === 'print') return printSummary();
@@ -7176,15 +7176,16 @@ function sentFiles(name, doc) {
 }
 function sentCard(name, copied, text, doc) {
   sentText = text;
-  const share = doc && (byPerson() || narrow()) ? sentFiles(name, doc) : null, who = esc(toWhom()), has = doc ? recap(doc) : [];
+  const file = !!name;
+  const share = file && doc && (byPerson() || narrow()) ? sentFiles(name, doc) : null, who = esc(toWhom()), has = doc ? recap(doc) : [];
   if (doc && !doc.pick && !cfg.set && S.opts.length > 1) has.unshift('No pick');
   const plain = byPerson() ? '' : `<p>For a person, <button class="rk-link" data-sentplain title="The same feedback in full sentences, with no codes or file paths">copy it in plain words</button> instead.</p>`;
-  const asText = `<section>${ico('copy')}<div><b>${byPerson() ? 'Or as text' : copied ? 'Copied as text' : 'As text'}</b><p>${copied ? byPerson() ? 'It is copied: paste it in a message. The file is better, since it also holds what you drew.' : 'Paste it in the chat with your agent.' : 'This browser blocked copying. Press Copy, or select the text below.'}</p>${plain}</div><button class="rk-btn${copied || byPerson() ? '' : ' rk-primary'}" data-act="copy" title="Copy the feedback as text to paste anywhere">${copied ? 'Copy again' : 'Copy'}</button></section>`;
-  const asFile = `<section>${ico('save')}<div><b>${byPerson() ? 'The file' : 'Saved as a file'}</b><p><code>${esc(name)}</code> is in your downloads. ${byPerson() ? 'Everything you picked, wrote and drew is in it.' : 'It also holds what you drew, so a colleague can open it on this page.'}</p></div>${share ? `<button class="rk-btn${byPerson() ? ' rk-primary' : ''}" data-sentshare title="Send the file with an app on this device">Send it</button>` : `<button class="rk-btn" data-act="save-file" title="Download your feedback as a file">Save again</button>`}</section>`;
-  els.sent.innerHTML = `<div class="rk-helpcard rk-sentcard"><header><b>${ico('tick')}${byPerson() ? `Now send the file to ${who}` : copied ? 'Copied. Now paste it in your chat' : 'Your feedback is ready to hand over'}</b><button class="rk-x" data-act="sent-close" aria-label="Close" title="Close">×</button></header>
+  const asText = `<section>${ico('copy')}<div><b>${byPerson() && file ? 'Or as text' : copied ? 'Copied as text' : 'As text'}</b><p>${copied ? byPerson() ? `It is copied: paste it in a message.${file ? ' The file is better, since it also holds what you drew.' : ''}` : 'Paste it in the chat with your agent.' : 'This browser blocked copying. Press Copy, or select the text below.'}</p>${plain}</div><button class="rk-btn${copied || byPerson() ? '' : ' rk-primary'}" data-act="copy" title="Copy the feedback as text to paste anywhere">${copied ? 'Copy again' : 'Copy'}</button></section>`;
+  const asFile = !file ? `<section>${ico('save')}<div><b>To send a file too</b><p>${esc(upper(inApp()))}'s own browser can't save one. Open this page in ${ownBrowser()} when you want to send your drawings as well.</p></div></section>` : `<section>${ico('save')}<div><b>${byPerson() ? 'The file' : 'Saved as a file'}</b><p><code>${esc(name)}</code> is in your downloads. ${byPerson() ? 'Everything you picked, wrote and drew is in it.' : 'It also holds what you drew, so a colleague can open it on this page.'}</p></div>${share ? `<button class="rk-btn${byPerson() ? ' rk-primary' : ''}" data-sentshare title="Send the file with an app on this device">Send it</button>` : `<button class="rk-btn" data-act="save-file" title="Download your feedback as a file">Save again</button>`}</section>`;
+  els.sent.innerHTML = `<div class="rk-helpcard rk-sentcard"><header><b>${ico('tick')}${byPerson() ? file ? `Now send the file to ${who}` : copied ? `Copied. Now send it to ${who}` : `Now send this to ${who}` : copied ? 'Copied. Now paste it in your chat' : 'Your feedback is ready to hand over'}</b><button class="rk-x" data-act="sent-close" aria-label="Close" title="Close">×</button></header>
     ${has.length ? `<p class="rk-recap">${has.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
     <p class="rk-hint">${byPerson() ? 'Nothing was uploaded, so they don\'t have it yet.' : 'This page has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.'}</p>
-    <div class="rk-handover">${byPerson() ? asFile + asText : asText + asFile}</div>
+    <div class="rk-handover">${byPerson() && file ? asFile + asText : asText + asFile}</div>
     ${reviewerName() ? '' : `<label class="rk-row rk-who"><span>Your name</span><input data-sentname maxlength="40" placeholder="So they know whose it is" title="Add it and the text is copied and the file saved again, with your name"></label>`}
     <details${copied ? '' : ' open'}><summary title="See the text that was sent">See the text</summary><pre class="rk-digest">${esc(text)}</pre></details>
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="sent-close" title="Back to the page">Done</button><button class="rk-btn" data-act="print" title="Print one summary, or save it as a PDF: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print or save a PDF</button></div></div>`;
@@ -7213,7 +7214,7 @@ async function send() {
     // No database here (a file, a static host, a pod): the feedback leaves as text to paste and as a file.
     const doc = feedback('sent');
     doc.sentAt = new Date().toISOString();
-    const name = saveFile(doc);
+    const name = inApp() ? '' : saveFile(doc); // no file to be had there: the text is the feedback
     const text = byPerson() ? plainText(doc) : doc.digest, copied = await copyText(text);
     return sentCard(name, copied, text, doc);
   }
@@ -7292,8 +7293,22 @@ async function copyDigest() {
   toast('Copy was blocked. The text is selected below: press Ctrl+C or Cmd+C.', 6000);
 }
 async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* the old way below: a page over plain http, or in an app's own browser, has no clipboard */ }
+  const t = document.createElement('textarea'), was = document.activeElement;
+  t.value = text; t.readOnly = true; t.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px';
+  document.body.append(t); t.focus({ preventScroll: true }); t.select(); t.setSelectionRange(0, text.length);
+  const ok = !!tryLS(() => document.execCommand('copy'));
+  t.remove(); was?.focus?.({ preventScroll: true });
+  return ok;
 }
+// A link tapped in LinkedIn, Facebook and the like opens in the app's own browser, where a download does nothing or puts
+// the file in place of the page. The name of that app, or '' in a browser that can save.
+function inApp() {
+  const u = navigator.userAgent || '', m = /(LinkedIn)App|(FBA[NV]|FB_IAB|FB4A)|(Instagram)|(Twitter)|(TikTok|musical_ly|Bytedance)|(Snapchat)|(Pinterest)\/|(MicroMessenger)|\b(Line)\/\d/.exec(u);
+  if (!m) return /; wv\)/.test(u) ? 'this app' : '';
+  return m[2] ? 'Facebook' : m[4] ? 'X' : m[5] ? 'TikTok' : m[8] ? 'WeChat' : m.slice(1).find(Boolean);
+}
+const ownBrowser = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Safari' : 'Chrome');
 function showDigestSelected(text) {
   S.panel = 'feedback'; S.digestOpen = true; if (S.fold) setFold(false); renderPanel();
   const pre = $('.rk-digest', els.pbody);
@@ -7338,6 +7353,7 @@ function download(name, text, type = 'application/json') {
     });
     return;
   }
+  if (inApp()) { toast(`${upper(inApp())}'s own browser can't save files. Open this page in ${ownBrowser()} for that, from the menu at the top.`, 6000); return; }
   const blob = URL.createObjectURL && window.Blob;
   if (!blob && typeof text !== 'string') { toast('This browser can\'t save that file here.'); return; }
   const url = blob ? URL.createObjectURL(text instanceof Blob ? text : new Blob([text], { type })) : `data:${type};charset=utf-8,${encodeURIComponent(text)}`;

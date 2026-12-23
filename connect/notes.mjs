@@ -1,12 +1,7 @@
 // The notes in a feedback document, as a plain list that every connection writes out in its own app's format.
 // Nothing here (or anywhere in connect/) reads a file or needs Node, so the same code runs on the command line and in
 // the one-file page that tools/connect.mjs builds.
-// "leg-left (iron) of the model hero, turned 35°, tilted 18°": where a mark on a 3D model sits, for people
-export const onModel = (a) => `${[a.part, a.material && a.material !== a.part ? (a.part ? `(${a.material})` : a.material) : ''].filter(Boolean).join(' ')}${a.part || a.material ? ' of ' : ''}the model ${a.mesh || ''}${a.view ? `, turned ${Math.round(a.view.yaw)}°, tilted ${Math.round(a.view.pitch)}°` : ''}`;
-// The timing the person tried on an option: "hold 0.10 s at 0.42 s; cut 0.60-0.72 s (2.10 s becomes 2.08 s)".
-const secs = (n) => (+n).toFixed(2);
-export const editWords = (e) => (e.do === 'hold' ? `hold ${secs(e.seconds)} s at ${secs(e.at)} s` : e.do === 'cut' ? `cut ${secs(e.from)}-${secs(e.to)} s` : `${secs(e.from)}-${secs(e.to)} s at ${e.rate}×`);
-export const retimeWords = (rt) => `${(rt.edits || []).map(editWords).join('; ')}${Array.isArray(rt.length) ? ` (${secs(rt.length[0])} s becomes ${secs(rt.length[1])} s)` : ''}`;
+import { onModel, editWords, retimeWords } from '../tools/rounds.mjs';
 /* Issues for a tracker, from a feedback file or a merged one: one per mark that asks for something (dislike,
  * change, idea; likes only with all), one per option note line, one per last-round note marked "not yet".
  * The page never talks to a tracker: the agent turns these into issues with its own tools, after the developer

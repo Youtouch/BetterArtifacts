@@ -26,7 +26,8 @@ in `notes.mjs`. Throw an `Error` with a sentence a person can act on.
 `{ files: [{ name, text | bytes }], say }`.
 
 Rules
-- No `node:` imports, no network, no libraries: the page runs the same files. Import only from other files in `connect/`.
+- No `node:` imports, no network, no libraries: the page runs the same files. Import only from files in `connect/`, and from
+  `tools/rounds.mjs` (rounds, replies, `mergeFeedback`), which keeps to the same rules.
 - Write `import { a, b } from './x.mjs';` on one line and `export default {`, `export const`, `export function` at the start of a line:
   the page's small bundler reads those forms and no others.
 - Each has a test with a file the real app wrote or a reader that isn't ours, and a guide in `docs/connect/<id>.md` that says what

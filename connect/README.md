@@ -19,7 +19,7 @@ export default {
 ```
 
 `docs` are feedback documents (one or several people's, or a merged one); `notes` comes from `timedNotes` or `feedbackIssues`
-in `notes.mjs`. Throw an `Error` with a sentence a person can act on.
+in `notes.mjs`. `timeline.mjs` has what marker files share: a marker's words, and times as frames. Throw an `Error` with a sentence a person can act on.
 
 **Into a review**, `connect/from/<id>.mjs`: the same fields, with `accept: ['.json']` for the files it reads and
 `read({ files, options })`, where a file is `{ name, text, bytes }` (`text` for text files, `bytes` a `Uint8Array`); it returns

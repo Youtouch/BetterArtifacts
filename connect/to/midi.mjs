@@ -15,7 +15,7 @@ function track(events, last) { // [tick, ...bytes], in order
 }
 export default {
   id: 'midi', guide: 'sound', name: 'Pro Tools, Logic, Cubase, Studio One', group: 'Sound', ext: 'mid', takes: 'timed',
-  what: 'A MIDI file with no notes in it, only your review notes as markers.',
+  what: 'Notes as markers, in a MIDI file these programs read. It makes no sound.',
   how: [
     "Set the tempo here to your session's own first, or the markers land in the wrong places.",
     'Pro Tools: File > Import > MIDI, into a session with no markers yet.',

@@ -16,8 +16,9 @@ export default {
   ],
   write({ notes }) {
     const list = notes.map((x) => `    (${+x.t.toFixed(4)}, ${x.end > x.t ? +x.end.toFixed(4) : 'None'}, (${RGB[x.meaning] || RGB.idea}), ${py(markerLine(x, 80))}, ${py(cut(markerNote(x), 2000))}),`);
+    // 'import' apart from its line: the page's bundler takes a line that starts with it for one of ours
     return { text: `# Review notes as marked frames in Sequencer: File > Execute Python Script (Unreal 5.4 or later)
-import unreal
+${'import'} unreal
 
 # seconds from the start of playback, end of the stretch, color, name, words
 NOTES = [

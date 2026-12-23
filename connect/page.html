@@ -186,5 +186,9 @@ function draw() {
 }
 const named = (e) => `${e.tagName}${e.type || ''} ${e.getAttribute('aria-label') || (e.labels?.[0] || e).firstChild?.textContent || e.textContent}`;
 addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => e.preventDefault());
+if (window.opener) { // opened from the page maker, which hands the feedback over inside the browser
+  addEventListener('message', (e) => { if (e.source === window.opener && Array.isArray(e.data?.feedback)) take(e.data.feedback.map((d, i) => new File([JSON.stringify(d)], `${d.reviewer || 'feedback'}-${i + 1}.json`))); });
+  window.opener.postMessage('connect: ready', '*');
+}
 draw();
 </script></body></html>

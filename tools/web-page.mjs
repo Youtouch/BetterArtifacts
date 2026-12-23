@@ -71,6 +71,8 @@ export function packPage(path, get, files = []) {
     let tag = all;
     if (name === 'link') {
       const rel = attr(tag, 'rel')?.value || '', href = attr(tag, 'href')?.value || '';
+      const sheet = /^\s*stylesheet\s*$/i.test(rel) && !/\s(?:onload|disabled)\b/i.test(tag) && beside(path, href, top), at = sheet && get(sheet);
+      if (at) { used.add(sheet); const keep = ['id', 'media', 'title'].map((k) => attr(tag, k)?.all || '').join(''); return `<style${keep}>${css(textOf(at.bytes), sheet).replace(/<\/(?=style)/gi, '<\\/')}</style>`; } // in the page itself: Safari holds a style sheet at a data: address back, and scripts can't read one
       if (/stylesheet|icon/i.test(rel)) { if (beside(path, href)) tag = tag.replace(/\s(?:integrity|crossorigin)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, ''); return put(tag, 'href'); }
       if (/preload|prefetch|manifest/i.test(rel) && beside(path, href)) return ''; // what they load ahead is in the page now
       far(href); return tag;

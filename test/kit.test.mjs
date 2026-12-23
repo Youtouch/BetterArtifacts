@@ -1,4 +1,5 @@
 // Smoke tests for the review kit in jsdom (no layout, so geometry is not checked here).
+import { readSaid } from '../maker/said.js';
 import { test as run, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -174,6 +175,9 @@ test('tweaks, marks, notes and ratings end up in the digest and feedback', { ski
   assert.match(dg, /values: accent #ff9d47→#00ff88; hud-scale 1→1\.2/);
   assert.match(dg, /1\. dislike circle .*"too busy here"/);
   assert.match(dg, /2\. dislike arrow .*→ top-right/);
+  const [back] = readSaid(dg); // the page maker reads the copied text back
+  assert.deepEqual([back.review, back.pick, back.options.c.rating, back.options.c.marks.map((m) => m.kind).join(), back.options.c.marks[0].label], ['combat-hud', 'c', 4, 'circle,arrow', 'too busy here']);
+  assert.equal(back.options.c.note, 'Love the corners, the ability bar is too far right');
   const fb = w.ReviewKit.feedback();
   assert.equal(fb.pick, 'c');
   assert.equal(fb.options.c.marks.length, 2);

@@ -68,6 +68,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Command line: files from other people can't write outside the project, run commands or pass for instructions; printed commands work through
   npx.
 
+### Faster and lighter
+- A paused page stands still: the built-in panels and the play bar ask for no frames until something changes, where they
+  kept drawing sixty times a second. Easier on a laptop's battery, and pages with many options answer at once.
+- While playing, options scrolled out of sight wait until you scroll to them (sound and the option in focus go on).
+- Reviews with hundreds of notes from several people switch options, open Feedback and take marks several times faster.
+- Drawing, moving a slider and panning no longer draw every mark again.
+- 3D models are read once for the page, not once for every option that shows them.
+- Typing stays quick with voice notes and pictures in the draft: a big draft is saved once a second, and at once when you leave
+  the page. Pictures written into the page itself are not copied into the draft, which could make it too big to save.
+
 ### Added (see what changed on a picture)
 - On a page of changed pictures, a dashed line goes around each place that is not the same before and after, the bar says how many, and
   Shift and → goes to the next one, close enough to see. Argos and Percy do this; here the page

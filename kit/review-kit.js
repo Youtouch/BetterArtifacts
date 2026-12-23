@@ -841,7 +841,12 @@ function modelHold(dragging) {
   if (MODEL_SPIN.at === null) MODEL_SPIN.at = loopTime() - MODEL_SPIN.lag;
 }
 // OBJ text -> vertices and triangles, with each triangle's material by name.
+const objs = new Map(); // read once, for the page's config, the materials and every option that shows it
 function objParse(src) {
+  if (!objs.has(src)) objs.set(src, objRead(src));
+  return objs.get(src);
+}
+function objRead(src) {
   const v = [], raw = [];
   let cur = '';
   for (const line of String(src).split('\n')) {
@@ -895,7 +900,7 @@ function objMesh(src, shared = { mats: [], r: 0 }) {
       for (let q = 0; q < 3; q++) { pos[f * 9 + k * 3 + q] = (v[i][q] - c[q]) / r; flatN[f * 9 + k * 3 + q] = nn[q] / len; acc[i][q] += nn[q]; }
       mat[f * 3 + k] = m;
     });
-    for (const [x, y] of [[a, b], [b, d], [d, a]]) edges.set(x < y ? `${x},${y}` : `${y},${x}`, [x, y]);
+    for (const [x, y] of [[a, b], [b, d], [d, a]]) edges.set(x < y ? x * v.length + y : y * v.length + x, [x, y]);
   });
   tris.forEach(([a, b, d], f) => [a, b, d].forEach((i, k) => { const s = acc[i], l = Math.hypot(...s) || 1; for (let q = 0; q < 3; q++) smoothN[f * 9 + k * 3 + q] = s[q] / l; }));
   const lines = new Float32Array(edges.size * 6);
@@ -1251,7 +1256,13 @@ function glbMesh(src, shared = { mats: [], r: 0 }) {
   m.pose('', 0);
   return m;
 }
-const meshOf = (src) => (typeof src !== 'string' ? null : isGlb(src) ? glbMesh(src, modelsShared()) : objMesh(src, modelsShared()));
+const meshes = new Map(); // an OBJ's shape never changes, so options share it; a glTF one is posed, so each option has its own
+const meshOf = (src) => {
+  if (typeof src !== 'string') return null;
+  if (isGlb(src)) return glbMesh(src, modelsShared());
+  if (!meshes.has(src)) meshes.set(src, objMesh(src, modelsShared()));
+  return meshes.get(src);
+};
 /* Recorded sounds (config data.sounds, read into the page at build): decoded once, with their loudness (LUFS, ITU-R
    BS.1770 with its two gates), peak and the outline drawn as a waveform. */
 const sounds = new Map();
@@ -1264,7 +1275,7 @@ function soundOf(name) {
   if (!ac?.decodeAudioData) { s.error = src == null ? `No sound "${name}" in config data.sounds` : /^data:/.test(src) ? 'This browser can\'t play sounds here' : `${name}: build the page with review.mjs, which reads the file in`; return s; }
   const b = atob(src.slice(src.indexOf(',') + 1)), u8 = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) u8[i] = b.charCodeAt(i);
-  const done = (buf) => { if (s.buf) return; Object.assign(s, { buf }, soundStats(buf)); for (const l of live) l.inst.heard?.(); renderTop(); }, no = () => { s.error = `This browser can't read ${name}: .wav, .mp3 and .m4a play everywhere`; for (const l of live) l.inst.heard?.(); };
+  const done = (buf) => { if (s.buf) return; poke(); Object.assign(s, { buf }, soundStats(buf)); for (const l of live) l.inst.heard?.(); renderTop(); }, no = () => { s.error = `This browser can't read ${name}: .wav, .mp3 and .m4a play everywhere`; for (const l of live) l.inst.heard?.(); };
   try { ac.decodeAudioData(u8.buffer, done, no)?.then?.(done, no); } catch { no(); }
   return s;
 }
@@ -1376,11 +1387,37 @@ function lookStats(px) {
 // the language every dialogue box shows, once the reviewer picks one with a box's language buttons
 let dlgLang = '';
 const dlgLive = new Set();
+/* One loop draws everything that moves by itself: the play bar and the built-in panels. It runs while the page plays, and
+   for a moment after something changed (poke), and stops when nothing moves: a paused page costs no battery. A panel out
+   of sight waits until it is scrolled to, unless it makes sound or is the option in focus. */
+const beat = { raf: 0, until: 0, list: new Map() };
+function poke(ms = 700) {
+  beat.until = Math.max(beat.until, performance.now() + ms);
+  if (!beat.raf) beat.raf = requestAnimationFrame(pump);
+}
+function nextFrame(fn, el, heard) {
+  const x = beat.list.get(fn);
+  if (x) x.due = true; else { beat.list.set(fn, { el, heard, due: true }); poke(); }
+}
+const stopFrame = (fn) => beat.list.delete(fn);
+function pump(t) {
+  beat.raf = 0;
+  tick(); clipTick();
+  for (const [fn, x] of [...beat.list]) {
+    x.box ??= x.el.closest('.rk-frame');
+    if (x.box?._off && !x.heard && x.box.dataset.opt !== S.cur) continue;
+    x.due = false;
+    try { fn(t); } catch (e) { console.error(e); }
+    if (!x.due) beat.list.delete(fn);
+  }
+  if (S.playing) setupSeen.step?.(t);
+  if (!beat.raf && (performance.now() < beat.until || (S.playing && (!els.media.hidden || beat.list.size)))) beat.raf = requestAnimationFrame(pump);
+}
 const blockTok = (el, t) => { const p = el.dataset.use || el.dataset.block; return (k) => t[`${p}-${k}`]; };
 const BLOCKS = {
   // Particles: deterministic, so every option shows the same moment and scrubbing works.
   particles(el, tokens, ctx) {
-    let t = tokens, raf = 0;
+    let t = tokens;
     if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
     const cv = document.createElement('canvas');
     cv.className = 'rk-block-canvas';
@@ -1388,7 +1425,7 @@ const BLOCKS = {
     const g = cv.getContext('2d');
     const [ox, oy] = (el.dataset.origin || '0.5,0.5').split(',').map(Number);
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       if (!g) return;
       const w = el.clientWidth || 300, h = el.clientHeight || 300;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -1397,15 +1434,16 @@ const BLOCKS = {
       const life = Math.max(0.05, +T('life')), rate = +T('rate'), burst = Math.round(+T('burst')), k = +T('drag'), grav = +T('gravity');
       const c0 = hexRgb(T('color')), c1 = hexRgb(T('color-end')), shape = T('shape');
       g.globalCompositeOperation = T('glow') ? 'lighter' : 'source-over';
+      const [angle, spread, speed, jit, size, size1, fade] = ['angle', 'spread', 'speed', 'jitter', 'size', 'size-end', 'fade'].map((q) => +T(q));
       const draw = (i, age) => {
         if (age < 0 || age > life) return;
-        const a = (+T('angle') + (rnd(i, 1) - 0.5) * +T('spread')) * Math.PI / 180, v = +T('speed') * (0.6 + 0.8 * rnd(i, 2));
-        const vx = Math.cos(a) * v, vy = Math.sin(a) * v, j = +T('jitter') * Math.sqrt(rnd(i, 3)), ja = rnd(i, 4) * Math.PI * 2;
+        const a = (angle + (rnd(i, 1) - 0.5) * spread) * Math.PI / 180, v = speed * (0.6 + 0.8 * rnd(i, 2));
+        const vx = Math.cos(a) * v, vy = Math.sin(a) * v, j = jit * Math.sqrt(rnd(i, 3)), ja = rnd(i, 4) * Math.PI * 2;
         const e = k > 0 ? (1 - Math.exp(-k * age)) / k : age;
         const x = ox * w + Math.cos(ja) * j + vx * e, y = oy * h + Math.sin(ja) * j + vy * e + grav * (k > 0 ? (age - e) / k : 0.5 * age * age);
-        const p = age / life, sz = Math.max(0, +T('size') + (+T('size-end') - +T('size')) * p);
+        const p = age / life, sz = Math.max(0, size + (size1 - size) * p);
         const col = c0.map((c, n) => Math.round(c + (c1[n] - c) * p));
-        g.globalAlpha = Math.max(0, 1 - +T('fade') * p);
+        g.globalAlpha = Math.max(0, 1 - fade * p);
         g.fillStyle = g.strokeStyle = `rgb(${col})`;
         if (shape === 'square') g.fillRect(x - sz / 2, y - sz / 2, sz, sz);
         else if (shape === 'streak') {
@@ -1425,15 +1463,15 @@ const BLOCKS = {
       for (let i = 0; i < Math.min(burst, 2000); i++) draw(100000 + i, time - start);
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     };
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; }, destroy() { cancelAnimationFrame(raf); cv.remove(); } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; }, destroy() { stopFrame(frame); cv.remove(); } };
   },
   // Motion: children with data-motion (or all children) enter on the shared clock with the chosen easing.
   motion(el, tokens, ctx) {
-    let t = tokens, raf = 0;
+    let t = tokens;
     const items = () => { const m = [...el.querySelectorAll('[data-motion]')]; return m.length ? m : [...el.children]; };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       const T = blockTok(el, t), time = ctx.time(), ease = EASE[T('ease')] || EASE.linear, dist = +T('distance');
       items().forEach((it, i) => {
         const p = Math.min(1, Math.max(0, (time - +T('delay') - i * +T('stagger')) / Math.max(0.01, +T('duration')))), e = ease(p), r = 1 - e;
@@ -1443,17 +1481,17 @@ const BLOCKS = {
         it.style.opacity = T('fade') || from === 'fade' ? String(Math.min(1, Math.max(0, p < 1 ? Math.min(1, p * 1.6) : 1))) : '';
       });
     };
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; }, destroy() { cancelAnimationFrame(raf); for (const it of items()) { it.style.transform = ''; it.style.opacity = ''; } } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; }, destroy() { stopFrame(frame); for (const it of items()) { it.style.transform = ''; it.style.opacity = ''; } } };
   },
   // Curve: draws the easing of a motion set (data-use) and a dot riding it on the clock.
   curve(el, tokens, ctx) {
-    let t = tokens, raf = 0;
+    let t = tokens;
     el.innerHTML = '<svg class="rk-curve" viewBox="-6 -26 112 132" preserveAspectRatio="xMidYMid meet"><rect x="0" y="0" width="100" height="80"/><path class="rk-cpath"/><line class="rk-cnow" y1="-20" y2="100"/><circle r="3.5"/><text x="0" y="98"></text></svg>';
     const path = el.querySelector('.rk-cpath'), dot = el.querySelector('circle'), now = el.querySelector('.rk-cnow'), label = el.querySelector('text');
     let key = '';
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       const T = blockTok(el, t), ease = EASE[T('ease')] || EASE.linear, dur = Math.max(0.01, +T('duration'));
       if (key !== T('ease')) {
         key = T('ease');
@@ -1465,12 +1503,12 @@ const BLOCKS = {
       now.setAttribute('x1', p * 100); now.setAttribute('x2', p * 100);
       label.textContent = `${T('ease')} · ${Math.round(dur * 1000)} ms`;
     };
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; key = ''; }, destroy() { cancelAnimationFrame(raf); } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; key = ''; }, destroy() { stopFrame(frame); } };
   },
   // Sfx: a small synth sound that plays when the clock passes its time, on the option in focus. A button auditions it.
   sfx(el, tokens, ctx) {
-    let t = tokens, raf = 0, prev = ctx.time();
+    let t = tokens, prev = ctx.time();
     const name = el.dataset.label || hum(el.dataset.use || 'sound');
     el.innerHTML = `<button class="rk-sfx" data-control="play" type="button" title="Play this sound"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path/></svg><b></b><small></small></button>`;
     const btn = el.querySelector('button'), path = el.querySelector('path');
@@ -1512,21 +1550,21 @@ const BLOCKS = {
     };
     btn.addEventListener('click', (e) => { e.stopPropagation(); ctx.focus?.(); play(); });
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el, true);
       const time = ctx.time(), at = +blockTok(el, t)('at');
       if (at >= 0 && ctx.sound() && ((prev < at && time >= at) || (time < prev && at <= time))) play();
       prev = time;
     };
     draw();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; draw(); if (ctx.active() && !ctx.playing) play(); }, destroy() { cancelAnimationFrame(raf); }, audition: play };
+    nextFrame(frame, el, true);
+    return { update(n) { t = n; draw(); if (ctx.active() && !ctx.playing) play(); }, destroy() { stopFrame(frame); }, audition: play };
   },
   // Sequence: a cutscene (or any run of timed beats) on the shared clock: the shot on screen, its line, and a strip of
   // every beat sized by its duration. Lines too fast to read are flagged. Click a beat to jump to it.
   sequence(el, tokens, ctx) {
     const spec = cfg.data?.[el.dataset.seq];
     if (!spec) { el.textContent = `No data "${el.dataset.seq}" in config`; return {}; }
-    let t = tokens, raf = 0, seq = null, base = null, key = '';
+    let t = tokens, seq = null, base = null, key = '';
     el.innerHTML = `<div class="rk-seq"><div class="rk-seq-screen"><div class="rk-seq-layer"></div><div class="rk-seq-layer"></div><p class="rk-seq-say"></p><span class="rk-seq-tag"></span></div><div class="rk-seq-strip"></div><div class="rk-seq-info"></div></div>`;
     const [la, lb] = $$('.rk-seq-layer', el), say = $('.rk-seq-say', el), tag = $('.rk-seq-tag', el), strip = $('.rk-seq-strip', el), info = $('.rk-seq-info', el);
     const paint = (layer, b) => {
@@ -1551,7 +1589,7 @@ const BLOCKS = {
       info.textContent = `${seq.total.toFixed(1)} s, ${seq.beats.length} beats${base && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} s against ${ctx.baseline().label})` : ''}${fast ? ` · ${fast} line${fast > 1 ? 's' : ''} too fast to read` : ''}`;
     };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       const time = ctx.time(), bs = seq.beats;
       let i = bs.findIndex((b) => time >= b.start && time < b.start + b.dur);
       const cur = i < 0 ? null : bs[i], next = cur ? bs[i + 1] : null;
@@ -1567,14 +1605,14 @@ const BLOCKS = {
       strip.querySelectorAll('.rk-seq-beat').forEach((b, n) => b.classList.toggle('rk-on', n === i));
     };
     build();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; build(); }, destroy() { stopFrame(frame); delete autoLen[ctx.option]; } };
   },
   // Dialogue: the lines of a scene typed into a text box on the shared clock, in the language the page shows, with a
   // strip of every line sized by its time. Lines too long for the box (cut, or taking more pages) are flagged for the
   // shown language and named for the others; lines on screen too briefly to read are flagged too. Click one to jump to it.
   dialogue(el, tokens, ctx) {
-    let t = tokens, raf = 0, sc = null, key = '', plan = [];
+    let t = tokens, sc = null, key = '', plan = [];
     const relang = () => build();
     dlgLive.add(relang);
     const T = (k) => blockTok(el, t)(k);
@@ -1650,7 +1688,7 @@ const BLOCKS = {
       info.textContent = parts.join(' · ');
     };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       if (!sc) return;
       if (guessed && ++tick % 20 === 1) { probe.textContent = 'x'; if (probe.scrollHeight) { key = ''; build(); } }
       const w = scene.clientWidth || 600, k = Math.min(1, (w - 16) / sc.box.width);
@@ -1674,15 +1712,15 @@ const BLOCKS = {
       strip.querySelectorAll('.rk-seq-beat').forEach((b, n) => b.classList.toggle('rk-on', n === i));
     };
     build();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); dlgLive.delete(relang); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; build(); }, destroy() { stopFrame(frame); dlgLive.delete(relang); delete autoLen[ctx.option]; } };
   },
   // Sprite: a frame-by-frame animation from a sprite sheet, played on the shared clock at the option's frame rate and
   // frame order (a repeated number holds that frame), with a strip of the frames in play order (each with its picture;
   // click one to jump to it) and the loop's length against the baseline. Onion skin shows the frame before, faded.
   sprite(el, tokens, ctx) {
     // a sheet with every frame on it, or numbered pictures ("frames/coin_##.webp", listed at build in data.frames)
-    let t = tokens, raf = 0, img = null, src = '', seq = [], key = '', g = null, list = null;
+    let t = tokens, img = null, src = '', seq = [], key = '', g = null, list = null;
     const T = (k) => blockTok(el, t)(k);
     el.innerHTML = '<div class="rk-spr"><canvas></canvas><div class="rk-spr-strip"></div><div class="rk-seq-info"></div></div>';
     const cv = $('canvas', el), strip = $('.rk-spr-strip', el), info = $('.rk-seq-info', el);
@@ -1699,8 +1737,8 @@ const BLOCKS = {
       const s = fillText(String(T('sheet') ?? ''), t);
       if (s !== src) {
         src = s; img = null;
-        list = Array.isArray(cfg.data?.frames?.[s]) ? cfg.data.frames[s].map((f) => { const im = new Image(); im.onload = () => { if (src !== s) return; if (!img) { img = im; fw = im.naturalWidth || fw; fh = im.naturalHeight || fh; key = ''; build(); } }; im.src = fileOf(f); return { im, f }; }) : null;
-        if (s && !list) { const im = new Image(); im.onload = () => { if (src === s) { img = im; key = ''; build(); } }; im.src = fileOf(s); }
+        list = Array.isArray(cfg.data?.frames?.[s]) ? cfg.data.frames[s].map((f) => { const im = new Image(); im.onload = () => { if (src !== s) return; poke(); if (!img) { img = im; fw = im.naturalWidth || fw; fh = im.naturalHeight || fh; key = ''; build(); } }; im.src = fileOf(f); return { im, f }; }) : null;
+        if (s && !list) { const im = new Image(); im.onload = () => { if (src === s) { poke(); img = im; key = ''; build(); } }; im.src = fileOf(s); }
       }
       const n = frames(), fps = fpsOf(t);
       seq = orderOf(t, n);
@@ -1735,7 +1773,7 @@ const BLOCKS = {
       g.restore();
     };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       const fps = fpsOf(t), L = Math.max(1, seq.length), i = Math.floor(ctx.time() * fps + 1e-6) % L, f = seq[i] ?? 0;
       strip.querySelectorAll('.rk-spr-cell').forEach((b) => { const a = +b.dataset.at; b.classList.toggle('rk-on', i >= a && i < a + +b.dataset.run); });
       if (!g) return;
@@ -1753,14 +1791,14 @@ const BLOCKS = {
       }
     };
     build();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; build(); }, destroy() { stopFrame(frame); delete autoLen[ctx.option]; } };
   },
   // Shake: a screen shake at a hit on the shared clock, on a picture (or a stand-in scene): strength, roll, speed,
   // how it dies down, hit stop, flash and punch zoom, with a graph of the shake over the loop and how long it takes
   // to settle against the baseline.
   shake(el, tokens, ctx) {
-    let t = tokens, raf = 0, v = {}, graphL = 0;
+    let t = tokens, v = {}, graphL = 0;
     el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene"><div class="rk-shk-pic"></div><i class="rk-shk-ring"></i><i class="rk-shk-flash"></i></div><div class="rk-shk-graph"><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path></path></svg><i class="rk-seq-head"></i></div><div class="rk-seq-info"></div></div>';
     const pic = $('.rk-shk-pic', el), ring = $('.rk-shk-ring', el), flash = $('.rk-shk-flash', el), path = $('.rk-shk-graph path', el), head = $('.rk-shk-graph .rk-seq-head', el), info = $('.rk-seq-info', el);
     const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.shake).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
@@ -1782,7 +1820,7 @@ const BLOCKS = {
       info.textContent = `Settles ${settle.toFixed(2)} s after the hit${b && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''} · up to ${Math.round(peak)} px${+v.rot ? ` and ${(+v.rot).toFixed(1)}°` : ''}${+v.hitstop ? ` · freezes ${Math.round(+v.hitstop)} ms` : ''}${+v.flash ? ' · flash' : ''}${+v.zoom ? ` · ${+v.zoom}% zoom` : ''}`;
     };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       const time = ctx.time(), s = shakeAt(v, time), w = pic.parentElement.clientWidth || 400, k = w / 640;
       pic.style.transform = `translate(${(s.x * k).toFixed(2)}px,${(s.y * k).toFixed(2)}px) rotate(${s.rot.toFixed(3)}deg) scale(${(s.zoom * 1.08).toFixed(4)})`;
       flash.style.opacity = s.flash.toFixed(3);
@@ -1795,8 +1833,8 @@ const BLOCKS = {
       head.style.left = `${Math.min(100, ((time % L) / L) * 100)}%`;
     };
     build();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; build(); }, destroy() { stopFrame(frame); delete autoLen[ctx.option]; } };
   },
   // Controls: a gamepad drawn with each action at its button (as Xbox, PlayStation or Switch), with the buttons that
   // carry two actions and the actions pressed together that need the same thumb.
@@ -1846,7 +1884,7 @@ const BLOCKS = {
   // Camera: a side-scrolling camera following a hero on a set run through a drawn level, with the dead zone, a map of
   // the whole level with the view on it, and how far the hero gets from the middle and how long the camera drifts.
   camera(el, tokens, ctx) {
-    let t = tokens, raf = 0, v = {};
+    let t = tokens, v = {};
     el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene"><canvas class="rk-cam"></canvas></div><div class="rk-seq-info"></div></div>';
     const cv = $('canvas', el), info = $('.rk-seq-info', el);
     let g = null;
@@ -1873,7 +1911,7 @@ const BLOCKS = {
       c.fillStyle = '#4a3a2a'; c.fillRect(X(2850), Y(560), 8 * k, 240 * k); c.fillStyle = '#e55'; c.fillRect(X(2858), Y(560), 60 * k, 40 * k);
     };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       if (!g) return;
       const w = Math.max(1, Math.round(cv.clientWidth || 400)), h = Math.max(1, Math.round(cv.clientHeight || 225));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -1897,13 +1935,13 @@ const BLOCKS = {
       g.fillStyle = '#b8a9ff'; g.fillRect(mx + s.hx * mk - 2, my + s.hy * mk - 5, 4, 5);
     };
     build();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; build(); }, destroy() { stopFrame(frame); delete autoLen[ctx.option]; } };
   },
   // Meter: a health bar taking a run of hits and a heal on the shared clock: the trail of what was lost, the flash, the
   // low color and pulse, with how long the trail shows after a hit.
   meter(el, tokens, ctx) {
-    let t = tokens, raf = 0, v = {};
+    let t = tokens, v = {};
     el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene"><div class="rk-shk-pic"></div><div class="rk-mtr"><div class="rk-mtr-bar"><i class="rk-mtr-trail"></i><i class="rk-mtr-fill"></i><i class="rk-mtr-ticks"></i><i class="rk-mtr-flash"></i></div><b class="rk-mtr-num"></b></div></div><div class="rk-seq-info"></div></div>';
     const pic = $('.rk-shk-pic', el), bar = $('.rk-mtr-bar', el), fill = $('.rk-mtr-fill', el), trail = $('.rk-mtr-trail', el), ticks = $('.rk-mtr-ticks', el), flash = $('.rk-mtr-flash', el), num = $('.rk-mtr-num', el), info = $('.rk-seq-info', el);
     const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.meter).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
@@ -1922,7 +1960,7 @@ const BLOCKS = {
       info.textContent = `${s > 0 ? `What a hit takes stays in view ${s.toFixed(2)} s` : 'What a hit takes vanishes at once'}${b != null && Math.abs(s - b) > 0.005 ? ` (${b > 0 ? `${b.toFixed(2)} s` : 'at once'} in ${ctx.baseline().label})` : ''} · low below ${Math.round(+v.low || 0)}%${v.pulse === true || v.pulse === 'true' ? ', pulsing' : ''}${+v.flash ? ' · flash' : ''}`;
     };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       const time = ctx.time(), m = meterAt(v, time), col = (c, d) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : d);
       fill.style.width = `${m.hp.toFixed(2)}%`; trail.style.width = `${m.trail.toFixed(2)}%`;
       fill.style.background = m.low ? col(v['low-color'], '#e55353') : col(v.color, '#4cc38a');
@@ -1931,12 +1969,12 @@ const BLOCKS = {
       num.textContent = `${Math.round(m.hp)} / 100`;
     };
     build();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; build(); }, destroy() { stopFrame(frame); delete autoLen[ctx.option]; } };
   },
   // Popup: damage numbers popping over a target on the shared clock, with how many are on screen at once.
   popup(el, tokens, ctx) {
-    let t = tokens, raf = 0, v = {};
+    let t = tokens, v = {};
     el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene rk-dmg"><div class="rk-shk-pic"></div><i class="rk-dmg-at"></i><div class="rk-dmg-layer"></div></div><div class="rk-seq-info"></div></div>';
     const pic = $('.rk-shk-pic', el), layer = $('.rk-dmg-layer', el), info = $('.rk-seq-info', el), spans = [];
     const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.popup).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
@@ -1951,7 +1989,7 @@ const BLOCKS = {
       info.textContent = `Up to ${n} number${n === 1 ? '' : 's'} on screen at once${b != null && b !== n ? ` (${b} in ${ctx.baseline().label})` : ''} · each stays ${(+v.life || 0.8).toFixed(2)} s · ${(+v.rate || 3)} hits a second`;
     };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       const now = popupsAt(v, ctx.time()), w = layer.parentElement.clientWidth || 400, k = Math.max(0.4, w / 640);
       while (spans.length < now.length) { const sp = document.createElement('b'); layer.appendChild(sp); spans.push(sp); }
       spans.forEach((sp, i) => {
@@ -1963,13 +2001,13 @@ const BLOCKS = {
       });
     };
     build();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; build(); }, destroy() { stopFrame(frame); delete autoLen[ctx.option]; } };
   },
   // Transition: one scene giving way to the next on the shared clock (dip to a color, cross-fade, wipe, closing
   // circle or push), with a strip of how hidden the screen is over the loop and how long the player sees nothing.
   transition(el, tokens, ctx) {
-    let t = tokens, raf = 0, v = {}, graphL = 0;
+    let t = tokens, v = {}, graphL = 0;
     el.innerHTML = '<div class="rk-shk"><div class="rk-shk-scene rk-trn"><div class="rk-trn-a"><b>A</b></div><div class="rk-trn-b"><b>B</b></div><i class="rk-trn-cover"></i></div><div class="rk-shk-graph"><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path></path></svg><i class="rk-seq-head"></i></div><div class="rk-seq-info"></div></div>';
     const A = $('.rk-trn-a', el), B = $('.rk-trn-b', el), cover = $('.rk-trn-cover', el), path = $('.rk-shk-graph path', el), head = $('.rk-shk-graph .rk-seq-head', el), info = $('.rk-seq-info', el);
     const valsOf = (tk) => Object.fromEntries(Object.keys(BLOCK_TOKENS.transition).map((k) => [k, tk[`${el.dataset.use}-${k}`]]));
@@ -1986,7 +2024,7 @@ const BLOCKS = {
       info.textContent = `The change takes ${s0.len.toFixed(2)} s${b && Math.abs(d) > 0.005 ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s against ${ctx.baseline().label})` : ''} · ${s0.dark > 0.005 ? `the screen is hidden for ${s0.dark.toFixed(2)} s` : 'both scenes stay in view'}`;
     };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       const time = ctx.time(), s = transAt(v, time), sc = A.parentElement, w = sc.clientWidth || 400, h = sc.clientHeight || 225;
       const col = /^#[0-9a-f]{3,8}$/i.test(v.color || '') ? v.color : '#000000', soft = Math.max(0, +v.soft || 0), dir = v.dir || 'right';
       A.style.opacity = '1'; B.style.opacity = '1'; A.style.transform = B.style.transform = ''; cover.style.background = 'none';
@@ -2014,13 +2052,13 @@ const BLOCKS = {
       head.style.left = `${Math.min(100, ((time % L) / L) * 100)}%`;
     };
     build();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; build(); }, destroy() { stopFrame(frame); delete autoLen[ctx.option]; } };
   },
   // Map: a level layout from rows of characters, with the shortest route from S to E, what lies near it, and a walker
   // that takes the route at the panel's speed (tiles per second) on the shared clock.
   map(el, tokens, ctx) {
-    let t = tokens, raf = 0, info = null, base = null;
+    let t = tokens, info = null, base = null;
     el.innerHTML = '<div class="rk-map"><canvas></canvas><div class="rk-map-info"></div><div class="rk-map-legend"></div></div>';
     const cv = $('canvas', el), g = cv.getContext('2d'), out = $('.rk-map-info', el), leg = $('.rk-map-legend', el);
     const near = +el.dataset.near || 2, speed = +el.dataset.speed || 0, showRoute = el.dataset.route !== 'false';
@@ -2045,7 +2083,7 @@ const BLOCKS = {
       leg.innerHTML = ['#', ...shown].map((c) => `<span><i style="background:${esc(info.legend[c].color)}"></i>${esc(info.legend[c].label || c)}${info.counts[c] ? ` ${info.counts[c]}` : ''}</span>`).join('');
     };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       if (!g || !info) return;
       const w = cv.clientWidth || 300, h = cv.clientHeight || 200;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -2068,8 +2106,8 @@ const BLOCKS = {
       }
     };
     build();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; build(); }, destroy() { stopFrame(frame); delete autoLen[ctx.option]; } };
   },
   // Music: a four-bar loop written from the tokens (key, scale, chords, tempo, layers), played in step with the shared
   // clock on the option in focus, and drawn as a step grid of the bar that is playing.
@@ -2077,11 +2115,12 @@ const BLOCKS = {
   // clock, or a glTF model with its pictures, playing one of its animations. Drag to turn it (every option turns
   // together), wheel to zoom. WebGL, with a flat-shaded 2D fallback.
   model(el, tokens, ctx) {
-    let t = tokens, raf = 0, mesh = null, baseMesh = null, gl = null, prog = null, bufs = null, wireBuf = null, g2 = null, soft = null;
+    let t = tokens, mesh = null, baseMesh = null, gl = null, prog = null, bufs = null, wireBuf = null, g2 = null, soft = null;
     el.innerHTML = '<div class="rk-model"><canvas></canvas><div class="rk-model-info"></div></div>';
     const cv = $('canvas', el), out = $('.rk-model-info', el);
     const tok = (k) => blockTok(el, t)(k);
     const loadMesh = (name) => meshOf(cfg.data?.models?.[name]);
+    const places = {}; // where the shader's inputs are: asking the card each time makes it wait
     let clip = null, posed = -1, loaded = '', baseLoaded = '', infoSize = 13, texs = new Map(); // the animation, the time the shape stands at, and the pictures on the card
     try { gl = cv.getContext('webgl', { preserveDrawingBuffer: true, antialias: true }) || null; } catch { gl = null; }
     if (gl) {
@@ -2111,6 +2150,7 @@ const BLOCKS = {
       texs.set(m, null);
       const im = new Image();
       im.onload = () => {
+        poke();
         if (!gl) { // the preview without WebGL reads the picture's pixels
           try { const c = document.createElement('canvas'), w = Math.min(512, im.width), h = Math.min(512, im.height); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h); texs.set(m, { w, h, data: g.getImageData(0, 0, w, h).data }); } catch {}
           return;
@@ -2181,7 +2221,7 @@ const BLOCKS = {
       return [cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy]; }; // column-major 3x3: pitch(x) * yaw(y)
     const lightDir = () => { const a = +tok('light') * Math.PI / 180, h = +tok('height') * Math.PI / 180; return [Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)]; };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el);
       const stg = el.closest('.rk-stage');
       if (stg && mesh) { move(); modelMarks(stg); }
       const shown = cv.getBoundingClientRect().width / (cv.clientWidth || 1), fs = Math.round(13 * clamp(1 / (shown || 1), 1, 2.8)); // the line under it stays readable when the picture is small
@@ -2199,7 +2239,7 @@ const BLOCKS = {
         const sx = asp >= 1 ? s / asp : s, sy = asp >= 1 ? s : s * asp;
         // orthographic-ish with a little depth for the depth test; z flipped so +z faces the camera
         const mvp = [R[0] * sx, R[1] * sy, -R[2] * 0.5, 0, R[3] * sx, R[4] * sy, -R[5] * 0.5, 0, R[6] * sx, R[7] * sy, -R[8] * 0.5, 0, 0, 0, 0, 1];
-        const U = (n) => gl.getUniformLocation(prog, n), A = (n) => gl.getAttribLocation(prog, n);
+        const U = (n) => (n in places ? places[n] : (places[n] = gl.getUniformLocation(prog, n))), A = (n) => places['a:' + n] ?? (places['a:' + n] = gl.getAttribLocation(prog, n));
         gl.uniformMatrix4fv(U('mvp'), false, mvp); gl.uniformMatrix3fv(U('rot'), false, R);
         gl.uniform3fv(U('c0'), cols[0]); gl.uniform3fv(U('c1'), cols[1]); gl.uniform3fv(U('c2'), cols[2]);
         gl.uniform3fv(U('L'), lightDir()); gl.uniform1f(U('amb'), +tok('ambient')); gl.uniform1f(U('shine'), +tok('shine'));
@@ -2286,10 +2326,10 @@ const BLOCKS = {
     let drag = null;
     // the models stop turning by themselves while you do, and start again a few seconds after you let go
     cv.addEventListener('pointerdown', (e) => { modelHold(true); drag = { x: e.clientX, y: e.clientY, yaw: MODEL_VIEW.yaw, pitch: MODEL_VIEW.pitch }; try { cv.setPointerCapture(e.pointerId); } catch {} });
-    cv.addEventListener('pointermove', (e) => { if (!drag) return; MODEL_VIEW.yaw = drag.yaw + (e.clientX - drag.x) * 0.5; MODEL_VIEW.pitch = Math.max(-80, Math.min(80, drag.pitch + (e.clientY - drag.y) * 0.4)); });
+    cv.addEventListener('pointermove', (e) => { if (!drag) return; poke(); MODEL_VIEW.yaw = drag.yaw + (e.clientX - drag.x) * 0.5; MODEL_VIEW.pitch = Math.max(-80, Math.min(80, drag.pitch + (e.clientY - drag.y) * 0.4)); });
     const end = () => { if (drag) modelHold(false); drag = null; };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-    cv.addEventListener('wheel', (e) => { e.preventDefault(); modelHold(false); MODEL_VIEW.zoom = Math.max(0.3, Math.min(4, MODEL_VIEW.zoom * Math.exp(-e.deltaY * 0.001))); }, { passive: false });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); poke(); modelHold(false); MODEL_VIEW.zoom = Math.max(0.3, Math.min(4, MODEL_VIEW.zoom * Math.exp(-e.deltaY * 0.001))); }, { passive: false });
     // for notes on the model: what is under a point of the picture, where a spot is now, and turning to an angle
     const flatView = () => { const { yaw, pitch, zoom } = view(); return { R: rotM(yaw, pitch), k: Math.min(cv.clientWidth || 300, cv.clientHeight || 200) / 2 * 0.8 * zoom, w: cv.clientWidth || 300, h: cv.clientHeight || 200 }; };
     const cast = (x, y) => { // the nearest triangle under a point in turned model units
@@ -2332,16 +2372,16 @@ const BLOCKS = {
         if (!seen.at.has(id)) { const c = cast(x, y); seen.at.set(id, !!c && c.z > z + 0.02); }
         return { x: w / 2 + x * k, y: h / 2 - y * k, behind: seen.at.get(id) };
       },
-      turnTo: (v) => { modelHold(false); MODEL_VIEW.yaw = v.yaw - modelSpinTime() * +tok('spin'); MODEL_VIEW.pitch = v.pitch - +tok('tilt'); MODEL_VIEW.zoom = v.zoom / +tok('zoom'); MODEL_SPIN.until = performance.now() + 20000; },
+      turnTo: (v) => { poke(); modelHold(false); MODEL_VIEW.yaw = v.yaw - modelSpinTime() * +tok('spin'); MODEL_VIEW.pitch = v.pitch - +tok('tilt'); MODEL_VIEW.zoom = v.zoom / +tok('zoom'); MODEL_SPIN.until = performance.now() + 20000; },
     };
     build();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el);
+    return { update(n) { t = n; build(); }, destroy() { stopFrame(frame); delete autoLen[ctx.option]; gl?.getExtension('WEBGL_lose_context')?.loseContext(); } };
   },
   // Sound: a recording drawn as a waveform on the page's clock. Only the option in focus is heard, so switching options
   // goes on from the same moment. Press the waveform to go there, drag along it to loop a stretch.
   sound(el, tokens, ctx) {
-    let t = tokens, raf = 0, src = null, amp = null, from = 0, at0 = 0, rate = 1, sig = '', fs = 0, drag = null;
+    let t = tokens, src = null, amp = null, from = 0, at0 = 0, rate = 1, sig = '', fs = 0, drag = null;
     const use = el.dataset.use, name = el.dataset.label || hum(use || 'sound'), tok = (k) => t[`${use}-${k}`];
     el.innerHTML = `<div class="rk-sound"><div class="rk-sound-head"><b>${esc(name)}</b><button type="button" class="rk-sound-match" data-control="match" title="Play every option as loud as the quietest one, since a louder sound tends to seem better">Match loudness</button></div><canvas data-control="wave" aria-label="Waveform: press to go there, drag to loop a stretch"></canvas><div class="rk-sound-info"></div></div>`;
     const box = el.firstChild, cv = $('canvas', el), out = $('.rk-sound-info', el), mb = $('.rk-sound-match', el);
@@ -2388,7 +2428,7 @@ const BLOCKS = {
       if (now !== null) { g.fillStyle = '#fff'; g.fillRect(Math.round(X(now)) - 1, 0, 2, h); }
     };
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el, true);
       const shown = cv.getBoundingClientRect().width / (cv.clientWidth || 1), z = clamp(1 / (shown || 1), 1, 2.6);
       if (Math.abs(z - fs) > 0.02) { fs = z; box.style.setProperty('--z', z.toFixed(2)); sig = ''; }
       if (mb.getAttribute('aria-pressed') !== String(soundMatch)) mb.setAttribute('aria-pressed', soundMatch);
@@ -2409,7 +2449,7 @@ const BLOCKS = {
     };
     const timeAt = (e) => { const r = cv.getBoundingClientRect(); return clamp((e.clientX - r.left) / (r.width || 1), 0, 1) * loopLen(); };
     cv.addEventListener('pointerdown', (e) => { if (e.button) return; RK.audio(); drag = { x: e.clientX, a: timeAt(e), b: null }; try { cv.setPointerCapture(e.pointerId); } catch {} });
-    cv.addEventListener('pointermove', (e) => { if (drag && (drag.b != null || Math.abs(e.clientX - drag.x) > 6)) drag.b = timeAt(e); });
+    cv.addEventListener('pointermove', (e) => { if (drag && (drag.b != null || Math.abs(e.clientX - drag.x) > 6)) { drag.b = timeAt(e); poke(); } });
     cv.addEventListener('pointercancel', () => { drag = null; });
     cv.addEventListener('pointerup', (e) => {
       const d = drag; drag = null; sig = '';
@@ -2424,8 +2464,8 @@ const BLOCKS = {
     mb.addEventListener('click', (e) => { e.stopPropagation(); soundMatch = !soundMatch; toast(soundMatch ? 'Every option plays as loud as the quietest one. Marks you make now say so' : 'Every option plays at its own loudness', 3000); });
     box._s = { len: loopLen, box: (st) => { const r = cv.getBoundingClientRect(), b = st.getBoundingClientRect(), k = +st.dataset.scale || 1; return { x: (r.left - b.left) / k, y: (r.top - b.top) / k, w: r.width / k, h: r.height / k }; } };
     build();
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); }, heard: build, destroy() { cancelAnimationFrame(raf); stop(); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el, true);
+    return { update(n) { t = n; build(); }, heard: build, destroy() { stopFrame(frame); stop(); delete autoLen[ctx.option]; } };
   },
   // Page: a web page or a prototype (one .html file) as it is, in a sealed frame of its own width, made to fit the panel.
   page(el, tokens, ctx) {
@@ -2511,7 +2551,7 @@ const BLOCKS = {
     return { update(n) { t = n; build(); }, destroy() { dead = true; ro2?.disconnect(); } };
   },
   music(el, tokens, ctx) {
-    let t = tokens, raf = 0, prevStep = -1, song = null;
+    let t = tokens, prevStep = -1, song = null;
     const name = el.dataset.label || hum(el.dataset.use || 'music');
     el.innerHTML = `<div class="rk-music"><button type="button" class="rk-music-head" data-control="play" title="Play or stop this music"><b>${esc(name)}</b><small></small></button><div class="rk-music-grid"></div></div>`;
     const small = $('small', el), grid = $('.rk-music-grid', el);
@@ -2531,7 +2571,7 @@ const BLOCKS = {
     };
     $('.rk-music-head', el).addEventListener('click', (e) => { e.stopPropagation(); ctx.focus?.(); RK.audio(); });
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      nextFrame(frame, el, true);
       const step = Math.floor((ctx.time() * song.tempo) / 15);
       if (step === prevStep) return;
       if (ctx.sound() && step > prevStep && step - prevStep <= 2) try { musicPlay(song, step, blockTok(el, t)); } catch (e) { console.warn(e); }
@@ -2539,8 +2579,8 @@ const BLOCKS = {
       draw(step);
     };
     build(); draw(0);
-    raf = requestAnimationFrame(frame);
-    return { update(n) { t = n; build(); prevStep = -1; }, destroy() { cancelAnimationFrame(raf); delete autoLen[ctx.option]; } };
+    nextFrame(frame, el, true);
+    return { update(n) { t = n; build(); prevStep = -1; }, destroy() { stopFrame(frame); delete autoLen[ctx.option]; } };
   },
   // Table: rows and computed columns from config data, with bars and the change against the baseline.
   table(el, tokens, ctx) {
@@ -3113,10 +3153,14 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 function snapshot() {
   return {
     v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, screen: cfg.set ? S.screen : undefined, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
-    opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
+    opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, tokens: ownTokens(o), layout: o.layout })),
     at: Date.now(),
   };
 }
+// A picture written into the page itself stays out of the draft unless you changed it: the page has it, and a few of them
+// would be more than a browser keeps, so nothing at all would be saved.
+const inPage = (o, k, v) => typeof v === 'string' && v.length > 2000 && v === o.base[k];
+const ownTokens = (o) => (tokDefs().some(([k]) => inPage(o, k, o.tokens[k])) ? Object.fromEntries(Object.entries(o.tokens).filter(([k, v]) => !inPage(o, k, v))) : o.tokens);
 function hideNames(saved) {
   const own = S.opts.filter((o) => !o.mine), mine = S.opts.filter((o) => o.mine);
   let order = tryLS(() => JSON.parse(localStorage.getItem(KEY + ':order')));
@@ -3148,7 +3192,7 @@ function restore(s) {
   if (!s || s.v !== 1) return;
   for (const so of s.opts || []) {
     const o = opt(so.id);
-    if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
+    if (o) { if (so.tokens) for (const [k] of tokDefs()) if (!(k in so.tokens) && inPage(o, k, o.base[k])) o.tokens[k] = o.base[k]; Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
   for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'retime', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
@@ -3164,22 +3208,34 @@ function restore(s) {
   if (opt(s.cur)) S.cur = s.cur;
   if (opt(s.cmp)) S.cmp = s.cmp;
 }
+// A draft with voice notes or pictures in it takes a while to write, so a big one is written once a second at most, and
+// at once when the page is hidden or left. A small one is written with every change.
+let draftTimer = 0, draftBig = false;
+function writeDraft() {
+  clearTimeout(draftTimer); draftTimer = 0;
+  tryLS(() => { const s = JSON.stringify(snapshot()); draftBig = s.length > 2e5; localStorage.setItem(draftKey(), s); });
+}
+const draftNow = () => { if (draftTimer) writeDraft(); };
+addEventListener('pagehide', draftNow);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') draftNow(); });
 function changed() {
   dirty = true;
-  tryLS(() => localStorage.setItem(draftKey(), JSON.stringify(snapshot())));
+  if (draftBig) draftTimer ||= setTimeout(writeDraft, 1000); else writeDraft();
   clearTimeout(dbTimer);
   dbTimer = setTimeout(() => saveDb('draft'), 4000);
   renderSendState();
   liveSoon();
 }
 function pushUndo() {
-  undoStack.push(JSON.stringify(editable()));
+  undoStack.push(copyOf(editable()));
   if (undoStack.length > 80) undoStack.shift();
   redoStack.length = 0;
 }
 const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime, setv: S.setv });
-function applyEditable(json) { // a presenter's version lent to you stays as it is
-  const e = JSON.parse(json);
+// A copy for undo. Text is shared with the original, so 80 steps back don't hold 80 copies of every picture and voice note;
+// so are the points of pen lines, which are never changed in place, only replaced.
+const copyOf = (x, k) => (Array.isArray(x) ? (k === 'pts' ? x : x.map((y) => copyOf(y))) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined).map(([q, v]) => [q, copyOf(v, q)])) : x);
+function applyEditable(e) { // a presenter's version lent to you stays as it is
   S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {}; S.setv = e.setv || {};
   if (!opt(S.cur)) S.cur = S.opts[0].id;
   if (!opt(S.cmp)) S.cmp = S.opts[0].id;
@@ -3187,7 +3243,7 @@ function applyEditable(json) { // a presenter's version lent to you stays as it 
 function undo(redo) {
   const from = redo ? redoStack : undoStack, to = redo ? undoStack : redoStack;
   if (!from.length) return toast(redo ? 'Nothing to redo' : 'Nothing to undo');
-  to.push(JSON.stringify(editable()));
+  to.push(copyOf(editable()));
   applyEditable(from.pop());
   renderAll(); changed();
 }
@@ -3383,15 +3439,18 @@ function buildShell() {
   foldApply();
   // Every control explains itself on hover: a control with no tooltip of its own, or from its row, takes its
   // spoken name or its placeholder, so nothing a reviewer can press or type in is left without one.
-  const tipAll = () => {
-    for (const c of $$('button, select, input:not([type=hidden]), textarea, summary, [role=button], [role=tab]', root)) {
+  const TIPS = 'button, select, input:not([type=hidden]), textarea, summary, [role=button], [role=tab]';
+  const tipAll = (list) => {
+    for (const c of list) {
       if (c.closest('[title]')) continue;
       const t = c.getAttribute('aria-label') || c.getAttribute('placeholder') || (c.tagName === 'BUTTON' || c.tagName === 'SUMMARY' ? c.textContent.trim() : '');
       if (t) c.title = t;
     }
   };
-  if (typeof MutationObserver === 'function') { let q = false; new MutationObserver(() => { if (!q) { q = true; queueMicrotask(() => { q = false; tipAll(); }); } }).observe(root, { childList: true, subtree: true }); }
-  tipAll();
+  if (typeof MutationObserver === 'function') new MutationObserver((recs) => { // only what was just added: the clock's text changes sixty times a second
+    for (const r of recs) for (const x of r.addedNodes) tipAll(x.nodeType === 1 ? [...(x.matches(TIPS) ? [x] : []), ...$$(TIPS, x)] : r.target.matches(TIPS) ? [r.target] : []);
+  }).observe(root, { childList: true, subtree: true });
+  tipAll($$(TIPS, root));
   // Drop feedback or reply files anywhere on the page to open them.
   root.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
   root.addEventListener('drop', (e) => {
@@ -3450,7 +3509,7 @@ function buildShell() {
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } else if (e.key === 'Tab') within(els.pop, e); });
   window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); askRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
-  document.fonts?.ready?.then(() => { tabsRoom(); askRoom(); fitAll(); });
+  document.fonts?.ready?.then(() => { tabsRoom(); askRoom(); for (const x of $$('.rk-marks', els.stages)) x._drawn = null; fitAll(); });
   bindTransport();
   bindSheet();
   bindHold();
@@ -3480,7 +3539,7 @@ function renderTop() {
   if (S.cmp === S.cur) { S.cmp = els.cmp.value; }
   const hasMedia = hasClock();
   const was = els.media.hidden;
-  els.media.hidden = !hasMedia;
+  els.media.hidden = !hasMedia; poke();
   if (was && hasMedia) requestAnimationFrame(fitAll);
   tabsRoom();
   transportRoom();
@@ -3533,7 +3592,7 @@ function transportRoom() {
 
 function renderTools() {
   const on = MARKING.includes(S.tool), press = (sel, v) => $$(sel, els.root).forEach((b) => b.setAttribute('aria-pressed', !!v));
-  els.root.dataset.tool = S.tool;
+  els.root.dataset.tool = S.tool; poke();
   pictureNames();
   els.root.classList.toggle('rk-ismarking', on);
   els.marking.hidden = !on;
@@ -3601,7 +3660,7 @@ function sideFit() {
   el.classList.toggle('rk-above', above > beside * 1.25);
 }
 
-let ro;
+let ro, sight;
 function renderStages() { keepPlace(els.stages, drawStages); }
 function drawStages() {
   const media = captureMedia();
@@ -3612,7 +3671,7 @@ function drawStages() {
   els.stages.style.setProperty('--rk-squint', `${Math.max(2, W / 240)}px`);
   els.stages.style.setProperty('--n', S.opts.length);
   els.stages.innerHTML = '';
-  ro?.disconnect();
+  ro?.disconnect(); sight?.disconnect();
   if (cfg.set) {
     if (S.view === 'grid' && !S.rounds) return renderSheet();
     S.itemView = S.view;
@@ -3622,6 +3681,7 @@ function drawStages() {
     S.zFor = S.screen; S.zShape = `${W}x${H}`;
   }
   ro = new ResizeObserver((ents) => ents.forEach((e) => fit(e.target)));
+  sight = window.IntersectionObserver ? new IntersectionObserver((ents) => { for (const e of ents) { if (e.target._off && e.isIntersecting) poke(); e.target._off = !e.isIntersecting; } }, { root: els.stages, rootMargin: '200px' }) : null;
   const ids = shownIds();
   for (const [i, id] of ids.entries()) {
     const o = opt(id) || ghostOf(id);
@@ -3656,6 +3716,7 @@ function drawStages() {
     bindVp(vp);
     els.stages.append(f);
     ro.observe(vp);
+    if (sight) { f._off = S.view === 'grid' && i > 5; sight.observe(f); } // until it is known, the first ones are in sight
   }
   pictureNames();
   restoreMedia(media);
@@ -4157,7 +4218,8 @@ function tokenCss(d, v) {
   return String(v);
 }
 function applyTokens(sc, o) {
-  for (const [k, d] of tokDefs()) sc.style.setProperty('--' + k, tokenCss(d, o.tokens[k]));
+  const set = (sc._set ||= {}); // what is there already stays: setting a picture again reads all of it again
+  for (const [k, d] of tokDefs()) if (!(k in set) || set[k] !== o.tokens[k]) { set[k] = o.tokens[k]; sc.style.setProperty('--' + k, tokenCss(d, o.tokens[k])); }
   for (const [k, d] of tokDefs()) if (d.type === 'bool') sc.classList.toggle('is-' + k, !!o.tokens[k]);
   // bindings with no script: data-text="HP {hp} of {max-hp}", data-show="labels && size > 12", data-style="width: {hp / max-hp * 100}%"
   const env = o.tokens;
@@ -4236,6 +4298,7 @@ function fit(vp) {
   const w = vp.clientWidth, h = vp.clientHeight;
   if (!w || !h) return;
   const s0 = longPicture() ? Math.min(1, w / W) : Math.min(w / W, h / H);
+  if (+vp.dataset.fit !== s0) poke();
   vp.dataset.fit = s0;
   if (S.z.y > 1e8) clampPan(vp); // the top of a long picture
   const z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
@@ -4286,7 +4349,7 @@ function destroyMounts() {
 const SPEEDS = [1, 0.5, 0.25, 0.1, -1, -0.5]; // below zero: backwards
 const pace = () => Math.abs(S.speed || 1);
 function setPlaying(on) {
-  S.playing = on;
+  S.playing = on; poke();
   on ? clockPlay() : clockPause();
   for (const m of $$('video,audio', els.stages)) on && S.speed > 0 ? m.play().catch(() => {}) : m.pause();
   for (const l of live) try { on ? l.inst.play?.() : l.inst.pause?.(); } catch {}
@@ -4299,6 +4362,7 @@ function seek(t) {
   seekPlay(r ? r.play(t) : t, t);
 }
 function seekPlay(p, t = p) { // p: the time you watch; t: the game's time there
+  poke();
   clockSet(p);
   for (const m of $$('video,audio', els.stages)) try { m.currentTime = m.duration ? t % m.duration : t; } catch {}
   for (const l of live) try { l.inst.seek?.(t); } catch {}
@@ -4399,7 +4463,7 @@ function bindSect() {
 }
 
 /* The transport: a scrub bar over the loop, with ticks for the config's key moments. */
-let scrubbing = false, scrubWasPlaying = false, tickRaf = 0;
+let scrubbing = false, scrubWasPlaying = false;
 function bindTransport() {
   const sc = els.scrub;
   sc.addEventListener('pointerdown', () => { scrubbing = true; scrubWasPlaying = S.playing; if (S.playing) setPlaying(false); renderTop(); });
@@ -4409,8 +4473,9 @@ function bindTransport() {
   sc.addEventListener('pointercancel', done);
   sc.addEventListener('change', done);
   bindSect();
-  const loop = () => { tickRaf = requestAnimationFrame(loop); tick(); clipTick(); };
-  tickRaf = requestAnimationFrame(loop);
+  // what can change a paused picture: a press, a key outside a text field, the window's size (values and the clock poke on their own)
+  for (const ev of ['pointerdown', 'pointerup', 'click', 'keydown', 'change', 'resize']) addEventListener(ev, (e) => { if (ev !== 'keydown' || !e.target.closest?.('textarea,input:not([type=range])')) poke(); }, true);
+  poke();
 }
 function tick(force) {
   if (els.media.hidden || (!force && !S.playing)) return;
@@ -5231,7 +5296,7 @@ function renderSpans() {
   const ms = L && S.showMarks ? S.marks.filter((m) => m.opt === S.cur && Array.isArray(m.span) && (!m.screen || m.screen === S.screen)) : [];
   box.innerHTML = ms.map((m, i) => `<i style="left:${(clamp(m.span[0], 0, L) / L) * 100}%;width:${(Math.max(0, clamp(m.span[1], 0, L) - clamp(m.span[0], 0, L)) / L) * 100}%;--c:${esc(m.color)};--row:${i % 3}"></i>`).join('');
 }
-const spansOn = () => [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
+const spansOn = () => { let ids = ''; for (const l of [S.marks, ...others.map((r) => r.marks)]) for (const m of l) if (m.kind === 'span' && m.span && inSpan(m.span)) ids += m.id + ','; return ids; };
 function spanTick() { // the clock moved: redraw only when a stretch note turned on or off since its picture was drawn
   const now = spansOn();
   if ($$('.rk-marks', els.stages).some((svg) => (svg._spans || '') !== now)) redrawAll();
@@ -5297,24 +5362,40 @@ function drawMarks(st, temp) {
   }
   if (S.showMarks) {
     let row = 0;
-    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(shown(m), k, markNo(m)); out += onModel(m, k, markNo(m), (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); }
+    let sent = 0;
+    for (const m of S.marks) {
+      if (m.opt !== optId) continue;
+      const no = m.private ? 'P' : ++sent; // as markNo counts them
+      if ((!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, no, row++) : markSvg(shown(m), k, no); out += onModel(m, k, no, (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); }
+    }
   }
   if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m)) out += copySvg(m, k, markNo(m), '');
   out += lastSvg(optId, k);
   out += othersSvg(optId, k);
-  if (temp) out += markSvg({ ...shown(tempMark(temp)), color: S.color }, k, 0);
-  out += selectionSvg(optId, st, k) + aimSvg(optId, k);
-  if (st._rub) out += `<circle class="rk-selbox" cx="${mirrored() ? W - st._rub[0] : st._rub[0]}" cy="${st._rub[1]}" r="${st._rub[2]}" stroke-width="${1.5 * k}"/>`;
-  svg.innerHTML = out;
+  // the marks are drawn again only when they differ from what is there; the line being drawn, the selection's handles, the
+  // keyboard's crosshair and the eraser's ring change with every move of the pointer and have a group of their own
+  if (svg._drawn !== out) {
+    svg.innerHTML = out;
+    svg._drawn = unstackLabels(svg, k) === false ? null : out;
+    svg._now = '';
+  }
+  let now = temp ? markSvg({ ...shown(tempMark(temp)), color: S.color }, k, 0) : '';
+  now += selectionSvg(optId, st, k) + aimSvg(optId, k);
+  if (st._rub) now += `<circle class="rk-selbox" cx="${mirrored() ? W - st._rub[0] : st._rub[0]}" cy="${st._rub[1]}" r="${st._rub[2]}" stroke-width="${1.5 * k}"/>`;
+  if (svg._now !== now) {
+    svg._now = now;
+    let g = $(':scope > .rk-now', svg);
+    if (!now) g?.remove(); else { if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'rk-now'); svg.append(g); } g.innerHTML = now; }
+  }
   const mine = S.showMarks ? S.marks.filter((m) => m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) : [];
   if (mine.length) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', mine.map(markWords).join('. ')); svg.removeAttribute('aria-hidden'); } else { svg.setAttribute('aria-hidden', 'true'); svg.removeAttribute('role'); svg.removeAttribute('aria-label'); }
   drawDiffs(st, optId, k);
-  unstackLabels(svg, k);
   modelMarks(st);
   webMarks(st);
 }
 // Notes of marks close together would print over each other. A note that would sits on the other side of its own
 // mark if that side is free, and otherwise steps down below the last, with a thin line back to its mark.
+// Answers false when nothing could be measured (the picture isn't laid out yet), so it is tried again.
 function unstackLabels(svg, k) {
   const box = (els) => {
     try {
@@ -5325,6 +5406,7 @@ function unstackLabels(svg, k) {
   const marks = $$('g.rk-mark', svg).map((g) => ({ g, texts: $$('.rk-mlabel, .rk-mreply', g), shapes: $$('path, circle, ellipse, rect, line, polyline', g).filter((e) => !e.classList.contains('rk-mlead')) }));
   if (!marks.length || typeof marks[0].g.getBBox !== 'function') return;
   for (const m of marks) { $$('.rk-mlead', m.g).forEach((e) => e.remove()); m.texts.forEach((t) => t.removeAttribute('transform')); m.shape = box(m.shapes); }
+  if (!marks.some((m) => m.shape)) return false;
   const pins = marks.filter((m) => m.shape && m.g.dataset.kind === 'pin').map((m) => ({ ...m.shape, own: m }));
   const placed = [...pins], pad = 3 * k;
   for (const m of marks) {
@@ -6142,7 +6224,7 @@ function tokenRow(o, k, d) {
   }
   return `<div class="rk-row rk-tok${ch ? ' rk-changed' : ''}" role="group" aria-label="${esc(d.label)}"${d.hint ? ` title="${esc(d.hint)}"` : ''}><span>${esc(d.label)}${was}</span><div class="rk-ctl">${ctl.replace(/<(input|select)(?![^>]*aria-label)/g, (x) => `${x} aria-label="${esc(d.label)}"`)}</div>${reset}</div>`;
 }
-const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+const same = (a, b) => a === b || String(a).toLowerCase() === String(b).toLowerCase();
 const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 255);
 
 function feedbackPanel(o) {
@@ -6604,6 +6686,7 @@ function setToken(o, k, v) {
   changed();
 }
 function updateTokensLive(o) {
+  poke();
   for (const sc of $$(`.rk-screen[data-option="${cssEsc(o.id)}"]`, els.stages)) applyTokens(sc, o);
   for (const l of live) if (l.opt === o.id) try { l.inst.update?.({ ...o.tokens }); } catch (e) { console.error(e); }
   requestAnimationFrame(redrawAll);
@@ -7166,6 +7249,7 @@ async function connect() {
     if (snap?.exists) {
       const data = snap.data();
       const saved = st?.exists ? st.data() : data.state; // pages before 0.8 kept the session inside the feedback
+      draftNow();
       const local = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
       if (saved && (!local || (saved.at || 0) > (local.at || 0))) { restore(clone(saved)); renderAll(); }
       lastSent = data.status === 'sent' ? data.sentAt : null;
@@ -7635,6 +7719,25 @@ function aboutNote(e, writer, who, m) {
   if (e.id && (who ? m.docId : m.id)) return e.id === (who ? m.docId : m.id);
   return ref === (who ? m.ref : myRef(m));
 }
+// What colleagues' files say about each note, found by whose note it is and its reference or id instead of read through for
+// every note: with a few hundred notes and replies that is the difference between a pause and none.
+const said = { from: null, by: new Map() };
+function entriesOn(who, m) { // [[entry, writer]], in the order of the files
+  const from = [reviewerName(), ...others.flatMap((r) => [r.name, r.team])];
+  if (!said.from || said.from.length !== from.length || from.some((x, i) => x !== said.from[i])) {
+    said.from = from; said.by = new Map(); let at = 0;
+    const put = (k, x) => { const l = said.by.get(k); if (l) l.push(x); else said.by.set(k, [x]); };
+    for (const r of others) if (!isMe(r.name)) for (const e of r.team || []) {
+      const [a, ref] = noteTarget(e, r.name), w = a.trim().toLowerCase(), x = [e, r.name, at++];
+      if (!ref) continue;
+      put(`${w}|${ref}`, x); if (e.id) put(`${w}|${ref.split('#')[0]}|${e.id}`, x);
+    }
+  }
+  if (!said.by.size) return [];
+  const w = String(who ?? '').trim().toLowerCase(), id = who ? m.docId : m.id;
+  const l = [...(said.by.get(`${w}|${who ? m.ref : myRef(m)}`) || []), ...((id && said.by.get(`${w}|${m.opt}|${id}`)) || [])];
+  return [...new Set(l)].filter(([e, by]) => aboutNote(e, by, who, m)).sort((a, b) => a[2] - b[2]);
+}
 // A note's thread from everyone's files: replies [{ by ('' for you), text, at }], oldest first; resolved { by, at } when
 // the newest resolve or reopen, from anyone, resolved it; reactions { emoji: [names] }; assigned { to, by, at } from the
 // newest assignment (to '' takes it off); pinned { by, at } as resolved is, from the newest pin or unpin.
@@ -7650,7 +7753,7 @@ function thread(who, m) {
   };
   const mine = S.team[noteKey(who, m)];
   if (mine) add(mine, '');
-  for (const r of others) for (const e of r.team || []) if (!isMe(r.name) && aboutNote(e, r.name, who, m)) add(e, r.name);
+  for (const [e, by] of entriesOn(who, m)) add(e, by);
   t.replies.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   if (last?.done) t.resolved = { by: last.by, at: last.at };
   if (pin?.done) t.pinned = { by: pin.by, at: pin.at };
@@ -8583,19 +8686,20 @@ function setupWatch() {
   addEventListener('pointerdown', (e) => setupSeen.input.add(e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse'), true);
   addEventListener('gamepadconnected', (e) => { if (e.gamepad?.id) setupSeen.pads.add(padName(e.gamepad.id)); });
   if (typeof requestAnimationFrame !== 'function') return;
-  // the display's refresh: the median gap between the first 40 frames; then frames per second while the page runs
+  // the display's refresh: the median gap between the first 40 frames; frames per second for the first seconds, and then
+  // while the page plays (pump calls step): counting frames on a page that stands still would keep it awake
   const gaps = [];
   let last = 0, sec = 0, n = 0;
   const step = (t) => {
     if (last && gaps.length < 40 && t - last > 1) gaps.push(t - last);
     if (gaps.length === 40 && !setupSeen.hz) { const g = [...gaps].sort((a, b) => a - b)[20]; setupSeen.hz = snapHz(1000 / g); }
-    if (!sec) sec = t;
+    if (!sec || t - last > 500) { sec = t; n = 0; } // it was standing still: count from here
     if (document.visibilityState !== 'hidden') n++;
     if (t - sec >= 1000) { if (document.visibilityState !== 'hidden' && t - sec < 1500) { setupSeen.fps.push(Math.round((n * 1000) / (t - sec))); if (setupSeen.fps.length > 60) setupSeen.fps.shift(); } sec = t; n = 0; }
     last = t;
-    requestAnimationFrame(step);
   };
-  requestAnimationFrame(step);
+  const first = (t) => { step(t); if (!setupSeen.hz || setupSeen.fps.length < 3) requestAnimationFrame(first); else setupSeen.step = step; };
+  requestAnimationFrame(first);
 }
 const snapHz = (hz) => [24, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 170, 175, 180, 200, 240, 280, 300, 360].find((r) => Math.abs(hz - r) / r < 0.04) || Math.round(hz);
 const padName = (id) => String(id).replace(/\s*\(.*$/, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Gamepad';

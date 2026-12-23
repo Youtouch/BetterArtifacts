@@ -7575,13 +7575,14 @@ function openGuides() {
     + `<p>Safe areas</p>${SAFES.map(([v, l]) => item('safe', v, l, g.safe === v)).join('')}`)
     + `<p>Composition</p><div class="rk-gchips">${item('thirds', '', 'Thirds', g.thirds)}${item('center', '', 'Center', g.center)}${[0, 4, 8, 16].map((n) => item('grid', n, n ? `Grid ${n}` : 'No grid', g.grid === n)).join('')}</div>`);
 }
+const drawGuides = () => $$('.rk-guides', els.root).forEach((x) => { x.innerHTML = guidesSvg($('.rk-screen', x.parentElement)?.dataset.option); });
 function setGuide(k, v) {
   const g = guideState();
   if (k === 'aspect') g.aspect = ASPECTS.includes(v) ? v : '';
   else if (k === 'safe') g.safe = +v || 0;
   else if (k === 'grid') g.grid = +v || 0;
   else g[k] = !g[k];
-  $$('.rk-guides', els.root).forEach((x) => { x.innerHTML = guidesSvg($('.rk-screen', x.parentElement)?.dataset.option); });
+  drawGuides();
   renderTools(); changed();
   openGuides(); // the menu stays open to try another
 }
@@ -7600,22 +7601,22 @@ const prTo = (a, unit) => `${pnum(a[0], unit)} ${unit}, ${pnum(a[1], unit)} ${un
 function printPage(optId, screen = S.screen) {
   const it = cfg.set ? setItem(screen) : null, p = printOf(cfg, it);
   if (!p) return null;
-  const all = it && itemSize(it), px = it ? [it.sizes[optId], it.sizes[opt(optId)?.from], it.size].find(okSize) : [cfg.stage.width, cfg.stage.height];
+  const all = it && itemSize(it), px = it ? [it.sizes[optId], it.sizes[opt(optId)?.from], it.size].find(okSize) : PR.whole[optId] || PR.whole[opt(optId)?.from] || [cfg.stage.width, cfg.stage.height];
   if (!px) return null;
   return onItem(screen, () => {
-    const f = printFit(p, px), bw = it ? (px[0] / all[0]) * W : W, bh = it ? (px[1] / all[1]) * H : H, kx = bw / f.size[0], ky = bh / f.size[1];
-    return { p, ...f, px, kx, ky, bw, bh, x: f.bleed * kx, y: f.bleed * ky, w: p.width * kx, h: p.height * ky };
+    const f = printFit(p, px), s = it ? 0 : Math.min(W / px[0], H / px[1]), bw = it ? (px[0] / all[0]) * W : px[0] * s, bh = it ? (px[1] / all[1]) * H : px[1] * s, kx = bw / f.size[0], ky = bh / f.size[1], ox = it ? 0 : (W - bw) / 2, oy = it ? 0 : (H - bh) / 2;
+    return { p, ...f, px, kx, ky, ox, oy, bw, bh, x: ox + f.bleed * kx, y: oy + f.bleed * ky, w: p.width * kx, h: p.height * ky };
   });
 }
 function printSvg(optId) {
   const g = guideState(), pg = printPage(optId);
   if (!pg || !pg.fits) return '';
-  const { p, x, y, w, h, bw, bh, kx, ky } = pg, path = (d, cls) => `<path d="${d}" class="rk-prw"/><path d="${d}" class="rk-prl ${cls}"/>`, rect = (a, b, c, d, cls) => path(`M${a} ${b}h${c}v${d}h${-c}z`, cls);
+  const { p, x, y, w, h, ox, oy, bw, bh, kx, ky } = pg, path = (d, cls) => `<path d="${d}" class="rk-prw"/><path d="${d}" class="rk-prl ${cls}"/>`, rect = (a, b, c, d, cls) => path(`M${a} ${b}h${c}v${d}h${-c}z`, cls);
   // words keep their size on screen, however far the picture is zoomed (--rk-k, set by fit)
   const word = (a, b, dx, dy, t, cls, how = 'start') => `<g style="transform:translate(${a}px,${b}px) scale(var(--rk-k,1))"><text x="${dx}" y="${dy}" text-anchor="${how}" class="rk-prt ${cls}">${esc(t)}</text></g>`;
   let out = '';
-  if (g.cut && pg.bleed) out += `<path d="M0 0H${bw}V${bh}H0zM${x} ${y}v${h}h${w}v${-h}z" class="rk-prcut" fill-rule="evenodd"/>`;
-  if (g.bleed && p.bleed) out += pg.bleed ? rect(0, 0, bw, bh, 'rk-prb') + word(x + w, y, -6, 16, `Bleed ${p.bleed} ${p.unit}`, 'rk-prb', 'end') : word(x + w, y, -6, 16, 'No bleed in this picture', 'rk-prb', 'end');
+  if (g.cut && pg.bleed) out += `<path d="M${ox} ${oy}h${bw}v${bh}h${-bw}zM${x} ${y}v${h}h${w}v${-h}z" class="rk-prcut" fill-rule="evenodd"/>`;
+  if (g.bleed && p.bleed) out += pg.bleed ? rect(ox, oy, bw, bh, 'rk-prb') + word(x + w, y, -6, 16, `Bleed ${p.bleed} ${p.unit}`, 'rk-prb', 'end') : word(x + w, y, -6, 16, 'No bleed in this picture', 'rk-prb', 'end');
   if (g.margin && p.safe) out += rect(x + p.safe * kx, y + p.safe * ky, w - 2 * p.safe * kx, h - 2 * p.safe * ky, 'rk-prs') + word(x + p.safe * kx, y + h - p.safe * ky, 6, -6, `Safe, ${p.safe} ${p.unit} in`, 'rk-prs');
   if (g.trim) out += rect(x, y, w, h, 'rk-prc') + word(x, y, 6, 16, `Trim ${printSize(p)}`, 'rk-prc');
   if (g.folds) for (const f of p.fold) out += f.x ? path(`M${x + f.x * kx} ${y}v${h}`, 'rk-prf') + word(x + f.x * kx, y + h / 2, 6, 0, `Fold ${f.x} ${p.unit}`, 'rk-prf') : path(`M${x} ${y + f.y * ky}h${w}`, 'rk-prf') + word(x + w / 2, y + f.y * ky, 0, -6, `Fold ${f.y} ${p.unit}`, 'rk-prf');
@@ -7635,7 +7636,7 @@ function printEdge(m, p) { // what matters about where it is: cut off, or closer
 const markPrint = (m) => (m.print ? ` at ${prTo(m.print.at, m.print.unit)}${m.print.size ? ` (${pnum(m.print.size[0], m.print.unit)} × ${pnum(m.print.size[1], m.print.unit)} ${m.print.unit})` : ''}${m.px ? `, ${m.px.join(',')} px` : ''}${printEdge(m, printOf(cfg, cfg.set && m.screen ? setItem(m.screen) : null))}` : '');
 // Pictures placed on a page that isn't a set: how many of their pixels go to an inch, as InDesign's effective ppi. Read once,
 // from a copy of each option off screen, when its pictures have loaded.
-const PR = { pics: {} };
+const PR = { pics: {}, whole: {} }; // whole: the size of a picture that is the page, from edge to edge
 async function printScan() {
   if (!hasPrint() || cfg.set) return;
   const box = document.createElement('div');
@@ -7652,14 +7653,21 @@ async function printScan() {
       const file = i.dataset.src ? fillText(i.dataset.src, o.tokens) : o.media?.src || i.getAttribute('src') || '';
       return { file: /^data:/.test(file) ? '' : file.split('/').pop(), px: [i.naturalWidth, i.naturalHeight], dpi: Math.round(Math[fit === 'contain' ? 'max' : 'min'](...by) * PRINT_UNITS[pg.p.unit]) };
     }).filter((x) => Number.isFinite(x.dpi) && x.dpi > 0);
+    if (imgs.length === 1 && imgs[0].naturalWidth && (o.media?.type === 'image' || $('.rk-prpage', st)) && getComputedStyle(imgs[0]).objectFit !== 'cover') PR.whole[o.id] = [imgs[0].naturalWidth, imgs[0].naturalHeight];
   }
   box.remove();
-  if (S.panel === 'feedback') renderPanel();
+  drawGuides();
+  if (S.panel === 'feedback') livePanel(); // not while they are typing in it
 }
 // What a printer would send back: too few pixels for the size, no bleed, or another shape than the page.
 function printIssues(items = cfg.set?.items) {
   const out = [], few = (dpi, p) => dpi < p.dpi * 0.97;
-  if (!cfg.set) for (const o of S.opts) { const p = printOf(cfg); for (const x of PR.pics[o.id] || []) if (few(x.dpi, p)) out.push({ option: o.id, ...x, want: p.dpi, why: 'low' }); }
+  if (!cfg.set) for (const o of S.opts) {
+    const p = printOf(cfg), px = PR.whole[o.id], f = px && printFit(p, px), base = { option: o.id, file: PR.pics[o.id]?.[0]?.file || '', px };
+    for (const x of PR.pics[o.id] || []) if (few(x.dpi, p)) out.push({ option: o.id, ...x, want: p.dpi, why: 'low' });
+    if (f && !f.fits) out.push({ ...base, why: 'shape', want: printSize(p) });
+    else if (f?.noBleed) out.push({ ...base, why: 'bleed', want: `${p.bleed} ${p.unit}` });
+  }
   else for (const it of items) for (const o of S.opts) {
     const src = itemSrc(it, o), pg = src && !o.mine && !o.guest ? printPage(o.id, it.id) : null, base = { id: it.id, file: it.file, ...(S.opts.length > 1 ? { option: o.id } : {}), px: pg?.px };
     if (!pg) continue;
@@ -7678,7 +7686,7 @@ function printDoc() {
 function printDigest() {
   const p = printOf(cfg), bad = printIssues(), which = (x) => [x.file, x.option && (cfg.set ? `(${x.option})` : `on ${x.option}`)].filter(Boolean).join(' ');
   return [...(p ? [`PRINT ${printSize(p)} once cut${p.bleed ? `, ${p.bleed} ${p.unit} bleed` : ''}${p.safe ? `, ${p.safe} ${p.unit} safe margin` : ''}; places on it are from the top left corner of the cut page`] : []),
-    ...['low', 'bleed', 'shape'].flatMap((w) => { const l = bad.filter((x) => x.why === w); return l.length ? [`  ${{ low: 'LOW RESOLUTION', bleed: 'NO BLEED', shape: 'WRONG SHAPE' }[w]} ${l.slice(0, 12).map((x) => `${which(x)}: ${issueWords(x)}`).join('; ')}${l.length > 12 ? `; and ${l.length - 12} more` : ''}`] : []; })];
+    ...['low', 'bleed', 'shape'].flatMap((w) => { const l = bad.filter((x) => x.why === w); return l.length ? [`  ${{ low: 'LOW RESOLUTION', bleed: 'NO BLEED', shape: 'WRONG SHAPE' }[w]} ${l.slice(0, 12).map((x) => `${which(x)}${w === 'bleed' ? ` (${x.want} is asked for)` : `: ${issueWords(x)}`}`).join('; ')}${l.length > 12 ? `; and ${l.length - 12} more` : ''}`] : []; })];
 }
 function printSection(o) {
   const pg = hasPrint() && !o.guest && printPage(o.id);

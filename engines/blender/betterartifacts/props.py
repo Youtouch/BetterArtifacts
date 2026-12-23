@@ -7,9 +7,9 @@ from . import notes
 from .common import settings
 
 KINDS = (
-    ("PICTURES", "Pictures", "Stills: the view, a render, or picture files", "IMAGE_DATA", 0),
-    ("CLIP", "Clip", "The animation, every version side by side on one play bar", "FILE_MOVIE", 1),
-    ("MODEL", "Model", "The selected objects as a 3D model the reviewer can turn", "MESH_DATA", 2),
+    ("PICTURES", "Pictures", "Stills: the view, a render, or picture files"),
+    ("CLIP", "Clip", "The animation, every version side by side on one play bar"),
+    ("MODEL", "Model", "The selected objects as a 3D model the reviewer can turn"),
 )
 
 

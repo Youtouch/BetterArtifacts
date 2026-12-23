@@ -57,12 +57,12 @@ class ViewPlane(CameraPlane):
 class ModelPlane:
     """A plane through the spot on the model, facing the side it was seen from. The page's model is glTF: y up."""
 
-    def __init__(self, model, spot, stage, scale):
+    def __init__(self, model, at, spot, stage, scale):
         yaw, pitch, zoom = (float(model["view"][k]) for k in ("yaw", "pitch", "zoom"))
         self.right, self.up, self.toward = view_axes(yaw, pitch)
         unit = min(stage) / 2 * 0.8 * zoom / scale  # pixels of the stage for one unit of the scene
         self.w, self.h = stage[0] / unit, stage[1] / unit
-        self.at, self.spot = from_gltf(model["point"]), spot
+        self.at, self.spot = at, spot
         self.lift = scale * 0.01
 
     def point(self, u, v):
@@ -204,7 +204,7 @@ class Drawing:
             # a key holds until the next one, so each key has every drawing that shows from there on
             for at in sorted({n[3] for n in mine} | {n[4] for n in mine if n[4] is not None}):
                 self._key(data, layer, at, [n for n in mine if n[3] <= at and (n[4] is None or at < n[4])], slots)
-            layer.lock = True
+            layer.use_lights, layer.lock = False, True  # the same colors in a dark scene
 
     def _key(self, data, layer, at, notes, slots):
         frame = layer.frames.new(at)
@@ -222,7 +222,7 @@ class Drawing:
         data.stroke_thickness_space = "SCREENSPACE"
         for pts, slot, _ in strokes:
             s = frame.strokes.new()
-            s.display_mode, s.line_width, s.material_index = "3DSPACE", 6, slot
+            s.display_mode, s.line_width, s.material_index = "3DSPACE", 4, slot
             s.points.add(len(pts))
             for point, co in zip(s.points, pts):
                 point.co, point.pressure, point.strength = co, 1.0, 1.0

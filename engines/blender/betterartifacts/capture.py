@@ -48,6 +48,7 @@ def view_data(scene, rv3d, space, through_camera, frame):
     if through_camera:
         camera = common.camera_at(scene, frame)
         return {"camera": camera.name if camera else ""}
+    rv3d.update()
     return {"view": {"matrix": [list(r) for r in rv3d.view_matrix.inverted()], "ortho": rv3d.view_perspective == "ORTHO", "lens": space.lens,
                      "distance": rv3d.view_distance, "location": list(rv3d.view_location), "rotation": list(rv3d.view_rotation)}}
 
@@ -391,7 +392,7 @@ class BA_OT_add_frames(ClipOperator, FilesOperator, Operator):
 
 
 def bounds(context, objects):
-    """The page's center and size of these objects (glbParse in the kit): the middle of the box around them, and the farthest point from it."""
+    """The size and center the page gives these objects (glbParse in the kit): the farthest point from the middle of the box around them, and that middle."""
     graph = context.evaluated_depsgraph_get()
     points = []
     for o in objects:
@@ -404,10 +405,10 @@ def bounds(context, objects):
             points += [e.matrix_world @ v.co for v in mesh.vertices]
             e.to_mesh_clear()
     if not points:
-        return 1.0
+        return 1.0, [0, 0, 0]
     lo, hi = [min(p[k] for p in points) for k in range(3)], [max(p[k] for p in points) for k in range(3)]
     mid = [(a + b) / 2 for a, b in zip(lo, hi)]
-    return max(sum((p[k] - mid[k]) ** 2 for k in range(3)) ** 0.5 for p in points) or 1.0
+    return max(sum((p[k] - mid[k]) ** 2 for k in range(3)) ** 0.5 for p in points) or 1.0, mid
 
 
 def reason(e):
@@ -439,7 +440,7 @@ class BA_OT_add_model(Operator):
             want = {
                 "filepath": path, "export_format": "GLB", "use_selection": True, "export_apply": True, "export_animations": False, "export_skins": False,
                 "export_morph": True, "export_try_sparse_sk": False, "export_cameras": False, "export_lights": False, "export_yup": True, "export_extras": False,
-                "export_tangents": False, "export_draco_mesh_compression_enable": False, "export_current_frame": True, "will_save_settings": False}
+                "export_tangents": False, "export_image_format": "WEBP", "export_image_quality": 85, "export_image_webp_fallback": False, "export_draco_mesh_compression_enable": False, "export_current_frame": True, "will_save_settings": False}
             has = {p.identifier for p in bpy.ops.export_scene.gltf.get_rna_type().properties}
             try:
                 bpy.ops.export_scene.gltf(**{k: v for k, v in want.items() if k in has})
@@ -448,7 +449,8 @@ class BA_OT_add_model(Operator):
                     bpy.ops.object.mode_set(mode=mode)
             if not os.path.exists(path):
                 raise Problem("Blender's glTF exporter didn't write the model")
-            data = {"frame": scene.frame_current, "scale": bounds(context, objects), "parts": {o.name: [list(r) for r in o.matrix_world] for o in objects}}
+            scale, center = bounds(context, objects)
+            data = {"frame": scene.frame_current, "scale": scale, "center": center, "parts": {o.name: [list(r) for r in o.matrix_world] for o in objects}}
             what = objects[0].name if len(objects) == 1 else "%d objects" % len(objects)
             add_version(scene, "", path, what, data, "MODEL")
         except (Problem, RuntimeError) as e:

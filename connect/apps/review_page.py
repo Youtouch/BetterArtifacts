@@ -180,7 +180,7 @@ def slim_glb(data):
     for a in doc.get("animations", []):
         for s in a["samplers"]:
             s["input"], s["output"] = accessor(s["input"]), accessor(s["output"])
-    images, textures, used = [], [], {}
+    images, textures, used, pictures = [], [], {}, {}
     for m in doc.get("materials", []):
         pbr = m.get("pbrMetallicRoughness", {})
         slim = {"baseColorFactor": pbr.get("baseColorFactor", [1, 1, 1, 1])}
@@ -190,10 +190,12 @@ def slim_glb(data):
             source = t.get("extensions", {}).get("EXT_texture_webp", {}).get("source", t.get("source"))
             if source is not None and "bufferView" in doc["images"][source]:
                 if tex["index"] not in used:
-                    im = doc["images"][source]
-                    images.append({"mimeType": im.get("mimeType", "image/png"), "bufferView": view(im["bufferView"])})
+                    if source not in pictures:
+                        im = doc["images"][source]
+                        pictures[source] = len(images)
+                        images.append({"mimeType": im.get("mimeType", "image/png"), "bufferView": view(im["bufferView"])})
                     used[tex["index"]] = len(textures)
-                    textures.append(dict({k: t[k] for k in ("sampler",) if k in t}, source=len(images) - 1))
+                    textures.append(dict({k: t[k] for k in ("sampler",) if k in t}, source=pictures[source]))
                 slim["baseColorTexture"] = dict(tex, index=used[tex["index"]])
         m["pbrMetallicRoughness"] = slim
         for k in ("normalTexture", "occlusionTexture", "emissiveTexture", "emissiveFactor", "extensions", "extras"):

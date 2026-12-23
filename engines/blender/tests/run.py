@@ -2,6 +2,7 @@
     node tools/blender-addon.mjs /tmp/addon --no-zip
     blender -b --factory-startup --python-exit-code 1 -P engines/blender/tests/run.py -- /tmp/addon/blender
 With a display (xvfb-run -a blender --factory-startup ...) it also takes pictures and playblasts of the 3D view."""
+import base64
 import json
 import math
 import os
@@ -391,6 +392,14 @@ def a_model_goes_out_and_its_notes_come_back():
     mat.use_nodes = True
     mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.8, 0.1, 0.1, 1)
     box.data.materials.append(mat)
+    shader = mat.node_tree.nodes["Principled BSDF"]
+    box.data.uv_layers.new()
+    for name, socket in (("Color", "Base Color"), ("Rough", "Roughness")):  # the page draws the first only
+        node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        node.image = bpy.data.images.new(name, 256, 256)
+        node.image.pixels = [0.2, 0.6, 0.9, 1] * (256 * 256)
+        node.image.pack()
+        mat.node_tree.links.new(node.outputs["Color"], shader.inputs[socket])
     key = bpy.data.objects.new("Keyed", bpy.data.meshes.new_from_object(box))
     key.location = (0, 0, 0)
     key.shape_key_add(name="Basis")
@@ -410,25 +419,33 @@ def a_model_goes_out_and_its_notes_come_back():
     ops.make_page()
     spec, _ = spec_of(s.page)
     assert spec["data"]["models"]["today"].startswith("data:model/gltf-binary;base64,")
+    glb = base64.b64decode(spec["data"]["models"]["today"].split(",")[1])
+    gltf = json.loads(glb[20:20 + int.from_bytes(glb[12:16], "little")])
+    assert sorted(n["name"] for n in gltf["nodes"] if "mesh" in n) == ["Box é", "Keyed"]
+    assert [i["mimeType"] for i in gltf["images"]] == ["image/webp"] and gltf["textures"][0]["source"] == 0, gltf.get("images")
+    assert {m["name"]: "baseColorTexture" in m["pbrMetallicRoughness"] for m in gltf["materials"]} == {"Skin": True}
+    beveled = next(m for m in gltf["meshes"] if m["name"].startswith("Box"))
+    assert gltf["accessors"][beveled["primitives"][0]["attributes"]["POSITION"]]["count"] > 24, "modifiers are applied"
     # a corner of the box as the page would say it: glTF, y up
     p = box.matrix_world @ Vector((1, 0, 0))
     model = {"mesh": "today", "part": "Box é", "material": "Skin", "point": [p.x, p.z, -p.y], "tri": [0, 0.2, 0.2], "view": {"yaw": -40, "pitch": 18, "zoom": 1}}
     path = feedback("model", spec, "Ana", {}, [
         ("today", {"kind": "circle", "x": 600, "y": 400, "w": 80, "h": 80, "label": "too round", "meaning": "dislike", "model": model, "spot": [640, 440]}),
-        ("today", {"kind": "pin", "x": 5, "y": 5, "label": "beside it", "meaning": "idea", "model": {"mesh": "today", "view": model["view"]}})])
+        ("today", {"kind": "pin", "x": 5, "y": 5, "label": "beside it", "meaning": "idea", "t": 2.5, "model": {"mesh": "today", "view": model["view"]}})])
     local = Vector((1, 0, 0))
     box.location, box.rotation_euler = (-5, 0, 0), (0, 0, 0)  # it moved since
     ops.open_notes(filepath=path)
     bpy.context.view_layer.update()
-    empty, = [o for o in scene.objects if o.type == "EMPTY" and o.get("betterartifacts")]
+    beside, empty = sorted((o for o in scene.objects if o.type == "EMPTY" and o.get("betterartifacts")), key=lambda o: o.name)
     assert empty.name == "Ana: too round (today#1)" and empty.parent == box
     assert (empty.matrix_world.translation - box.matrix_world @ local).length < 1e-4, "the spot follows the object"
-    gp, = drawings(scene)
+    assert not beside.parent and beside.name == "Ana: beside it (today#2)" and len(scene.timeline_markers) == 2, "a still model has no time"
+    gp = next(o for o in drawings(scene) if o.parent == box)
     ring = strokes(gp, "Ana", 50)[0][:-1]
     mid = sum((Vector(q) for q in ring), Vector()) / len(ring)
     assert (mid - box.matrix_world @ local).length < 0.1, "the loop is around the spot"
     n = s.notes[0]
-    assert n.placed and not s.notes[1].placed
+    assert n.placed and s.notes[1].placed
     assert ops.go(index=0) == {"FINISHED"} and bpy.context.view_layer.objects.active == box
     # the view the page turns to: right, up and toward the viewer keep a right-handed frame, and yaw 0 looks along +Y
     from betterartifacts.place import view_axes, view_rotation
@@ -438,6 +455,17 @@ def a_model_goes_out_and_its_notes_come_back():
     assert close(r.cross(up), to) and close(view_rotation(30, 20) @ Vector((0, 0, 1)), to)
     ops.remove_notes()
     assert not [o for o in scene.objects if o.get("betterartifacts")]
+
+
+@test
+def the_panel_uses_names_this_blender_has():
+    prop = bpy.types.UILayout.bl_rna.functions["prop"].parameters
+    icons = set(prop["icon"].enum_items.keys())
+    folder = os.path.dirname(addon.__file__)
+    used = {n for f in ("ui.py", "props.py") for n in re.findall(r'icon="(\w+)"', open(os.path.join(folder, f), encoding="utf-8").read())}
+    assert len(used) > 10 and used <= icons, used - icons
+    assert all(addon.ui.dot(m) not in ("NONE", "DOT") for m in review_notes.RGB)
+    assert ("placeholder" in prop) == (bpy.app.version >= (4, 1, 0))
 
 
 @test
@@ -512,6 +540,25 @@ if not bpy.app.background:
         u, v, _ = world_to_camera_view(scene, cam, box.location)
         assert close(red(s.pictures[-1].path), (u, 1 - v), 0.01)
         assert "camera" in json.loads(s.pictures[-1].data)
+
+    @test
+    def undo_takes_it_back():
+        scene, box, cam = fresh()
+        path = os.path.join(tmp, "undo.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"review": "u", "round": 1, "options": {"b": {"label": "B", "marks": [{"n": 1, "kind": "pin", "t": 0.5, "at": [0.5, 0.5], "label": "x"}]}}}, f)
+        bpy.ops.ed.undo_push(message="before")
+        ops.open_notes("EXEC_DEFAULT", True, filepath=path)
+        assert len(bpy.context.scene.timeline_markers) == 3 and drawings(bpy.context.scene)
+        bpy.ops.ed.undo()
+        in_window()
+        scene = bpy.context.scene
+        assert len(scene.timeline_markers) == 2 and not drawings(scene) and not scene.betterartifacts.notes
+        bpy.ops.ed.redo()
+        in_window()
+        scene = bpy.context.scene
+        assert len(scene.timeline_markers) == 3 and scene.betterartifacts.notes[0].anchor == drawings(scene)[0]
+        bpy.ops.wm.redraw_timer(type="DRAW_WIN_SWAP", iterations=2)
 
 print("%d checks ok in Blender %s%s" % (len(done), bpy.app.version_string, "" if bpy.app.background else " with a window"))
 sys.stdout.flush()

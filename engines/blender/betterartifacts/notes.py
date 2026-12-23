@@ -103,7 +103,9 @@ def load(scene, paths):
         for n in order:
             of = source.get(n["option"], n["option"])  # their own version of an option shows that option's pictures
             take = takes.get(of)
-            spans = frames_of(n, take, scene, tokens_of(docs, n))
+            # a still model turns on the page's clock, which has nothing to do with the scene's
+            still = page and page["kind"] == "MODEL" or n["model"] and not n["model"].get("clip")
+            spans = [] if still else frames_of(n, take, scene, tokens_of(docs, n))
             item = s.notes.add()
             item.name, item.who, item.ref, item.meaning, item.option, item.doc = n["title"], n["who"], n["ref"], n["meaning"], n["option"], n["doc"]
             item.timed = bool(spans)
@@ -261,27 +263,30 @@ def camera_of(scene, take, frame):
 
 
 def put_on_model(scene, note, data, take, page, drawing):
-    model = data["model"]
-    if not isinstance(model.get("point"), list) or len(model["point"]) != 3:
-        return
-    part = scene.objects.get(str(model.get("part") or ""))
-    was = (take.get("parts") or {}).get(model.get("part"))
-    # where the object stood when the model was sent, so the note stays on it wherever it is now
-    home = Matrix(was).inverted_safe() if part and was else Matrix() if not part else part.matrix_world.inverted_safe()
-    d = drawing(("part", part.name if part else ""), "Review notes, " + (part.name if part else "model"))
-    obj = d.object()
-    if part and not obj.parent:
-        obj.parent = part
-    scale = max([t.get("scale", 1.0) for _, _, t in page["options"]] or [1.0]) if page else 1.0
+    model, shape = data["model"], data.get("shape")
     start, stage = min(0, scene.frame_start, scene.frame_preview_start), data["stage"] or [1280, 960]
-    at = place.from_gltf(model["point"])
-    shape, spot = data.get("shape"), data.get("spot")
-    if shape and shape["kind"] in ("pin", "text"):
-        spot = spot or shape["points"][0]
+    scale = max([t.get("scale", 1.0) for _, _, t in page["options"]] or [1.0]) if page else 1.0
+    point = model.get("point")
+    if isinstance(point, list) and len(point) == 3:
+        at, spot, name = place.from_gltf(point), data.get("spot"), str(model.get("part") or "")
+        if shape and shape["kind"] in ("pin", "text"):
+            spot = spot or shape["points"][0]
+    elif shape and "center" in take:  # drawn beside the model: on a plane through its middle, facing the way it was seen
+        at, spot, name = Vector(take["center"]), [0.5, 0.5], ""
+    else:
+        return
+    part, was = scene.objects.get(name) if name else None, (take.get("parts") or {}).get(name)
+    # where the object stood when the model was sent, so the note stays on it wherever it is now
+    home = Matrix(was).inverted_safe() if part and was else part.matrix_world.inverted_safe() if part else Matrix()
     if shape and spot and isinstance(model.get("view"), dict):
-        plane = place.ModelPlane(model, spot, stage, scale)
-        lines = [[home @ plane.point(*p) for p in line] for line in place.lines(shape, stage[0] / stage[1])]
-        d.add(note.who, note.meaning, lines, start, None, scale * 0.008)
+        d = drawing(("part", part.name if part else ""), "Review notes, " + (part.name if part else "model"))
+        obj = d.object()
+        if part and not obj.parent:
+            obj.parent = part
+        plane = place.ModelPlane(model, at, spot, stage, scale)
+        d.add(note.who, note.meaning, [[home @ plane.point(*p) for p in line] for line in place.lines(shape, stage[0] / stage[1])], start, None, scale * 0.008)
+        if not point:
+            at = plane.point(*place.words_at(shape))
     e = bpy.data.objects.new(short(marker_name(note, set()), 60), None)
     e.empty_display_type, e.empty_display_size = "SPHERE", scale * 0.02
     place.finish(e, place.collection(scene))
@@ -295,7 +300,7 @@ def put_on_model(scene, note, data, take, page, drawing):
 def go(context, note):
     """To the note's frame, and to the camera, the view or the side of the model it was made on."""
     scene, data = context.scene, data_of(note)
-    if note.timed or data.get("shape") and not data.get("model"):
+    if note.timed or note.placed:
         scene.frame_set(note.frame)
     found = common.view3d(context)
     s = settings(scene)

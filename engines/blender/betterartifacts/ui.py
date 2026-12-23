@@ -8,7 +8,6 @@ from bpy.types import Panel, UIList
 
 from . import common, notes, page, props
 from .common import icon, settings
-from .review_notes import WORDS
 
 DOTS = {"dislike": "01", "change": "03", "like": "04", "idea": "05", "note": "09"}
 
@@ -29,12 +28,7 @@ def wrap(layout, context, text, indent=0):
 
 class BA_UL_versions(UIList):
     def draw_item(self, _context, layout, _data, item, _icon, _active, _name, index):
-        row = layout.row(align=True)
-        row.prop(item, "name", text="", emboss=False, icon="HOME" if index == 0 else "BLANK1")
-        side = row.row()
-        side.alignment = "RIGHT"
-        side.active = False
-        side.label(text=item.detail)
+        layout.prop(item, "name", text="", emboss=False, icon="HOME" if index == 0 else "BLANK1")
 
     def draw_filter(self, _context, _layout):
         pass
@@ -44,8 +38,9 @@ class BA_UL_notes(UIList):
     def draw_item(self, context, layout, data, item, _icon, _active, _name, _index):
         row = layout.row(align=True)
         row.active = not item.done
-        row.label(text="%s: %s" % (item.who, item.name) if item.who else item.name, icon=dot(item.meaning))
-        side = row.row(align=True)
+        alone = len({n.who for n in data.notes if n.who}) < 2  # with one reviewer, the room goes to the words
+        row.label(text="%s: %s" % (item.who, item.name) if item.who and not alone else item.name, icon=dot(item.meaning))
+        side = row.row()
         side.alignment = "RIGHT"
         if item.timed:
             side.label(text=str(item.frame) if item.end <= item.frame else "%d-%d" % (item.frame, item.end))
@@ -99,6 +94,11 @@ class BA_PT_send(Side, Panel):
                 col.separator()
                 col.operator("betterartifacts.version", text="", icon="TRIA_UP").act = "UP"
                 col.operator("betterartifacts.version", text="", icon="TRIA_DOWN").act = "DOWN"
+            i = getattr(s, at)
+            if 0 <= i < len(items):
+                row = layout.row()
+                row.active = False
+                row.label(text=items[i].detail)
         else:
             wrap(layout, context, {"PICTURES": "Take one picture, change the scene, take another. The page shows them side by side.",
                                    "CLIP": "Take a playblast of each version. They play side by side, frame for frame, with your timeline markers as key moments.",
@@ -159,10 +159,10 @@ class BA_PT_notes(Side, Panel):
         data = notes.data_of(note)
         row = box.row()
         about = "%s (%s)" % (data["label"], note.ref) if note.option else "The whole round" if note.ref == "overall" else "Last round"
-        row.label(text="%s on %s" % (WORDS.get(note.meaning, "Note"), about) if note.option else about, icon=dot(note.meaning))
+        row.label(text=about, icon=dot(note.meaning))
         if note.timed or note.placed:
             row.operator("betterartifacts.go", text="", icon="VIEWZOOM", emboss=False)
-        wrap(box, context, note.name)
+        wrap(box, context, "%s: %s" % (note.who, note.name) if note.who else note.name)
         more = ([data["priority"].capitalize() + " priority"] if data.get("priority") else []) + data.get("tags", [])
         if more:
             box.label(text=", ".join(more), icon="BOOKMARKS")

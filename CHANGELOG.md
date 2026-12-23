@@ -92,6 +92,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.
+- The front page starts with a small review to do on the spot: drag between two looks, tap to leave a note, pick one, and see what
+  comes back. Files dropped on it open in the page maker. Links to it, and to every example, show a picture when they are shared.
+- On a phone, the page maker offers to send the page with an app, and says so when it is open inside another app's small browser.
 
 ### Changed (notes and pictures side by side)
 - A note in Feedback shows its whole text. Voice, Image and More sit under it; label, private, other places, reply, assign,

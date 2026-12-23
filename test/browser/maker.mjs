@@ -132,7 +132,7 @@ await step('web pages', async (row) => {
   const p = await open(at); await until(p.page, () => { const w = [...document.querySelectorAll('.rk-screen [data-block="page"]')].map((e) => e._w); return w.length === 2 && w.every((x) => x.ready); }); await wait(700);
   for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) .rk-primary')?.click()); await wait(150); }
   await shot(p.page, '18-web-page');
-  const spot = (n, y) => p.page.evaluate(([i, d]) => { const e = document.querySelectorAll('.rk-screen [data-block="page"]')[i], r = e.getBoundingClientRect(), f = e._w.f; return { x: r.x + 100 * f, y: r.y + d * f }; }, [n, y]);
+  const spot = (n, y) => p.page.evaluate(([i, d]) => { const e = document.querySelectorAll('.rk-screen [data-block="page"]')[i], r = e.getBoundingClientRect(), f = e._w.f * r.width / e.offsetWidth; return { x: r.x + 100 * f, y: r.y + d * f }; }, [n, y]);
   let b = await spot(0, 150); await p.page.mouse.click(b.x, b.y); // the page itself answers
   await p.page.evaluate(() => { document.querySelectorAll('.rk-screen [data-block="page"]')[0]._w.by(120); }); await wait(700);
   const ys = await p.page.evaluate(() => [...document.querySelectorAll('.rk-screen [data-block="page"]')].map((e) => Math.round(e._w.y)));

@@ -17,6 +17,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Tall pictures, like screens of a phone app, stand next to each other in All: three of them were in two columns taller than the window,
   and in one column on a tablet.
 - With many options the names in the tabs stay whole and the row scrolls to the one you go to; on a small window they were cut to "Firs…".
+- On a phone the closed panel shows the question. With tall pictures, or two at a time, it was in sight nowhere until the panel was opened.
+- A note's words on the picture go on in a second line where one is too short for them.
+- In All, the picture you go to by its name or its number comes into sight.
 
 ### Fixed (the four 3D examples)
 - On a computer without a working graphics chip (a remote desktop, a virtual machine) they froze the page for half a minute. The page

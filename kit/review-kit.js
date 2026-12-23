@@ -2762,6 +2762,7 @@ const ICONS = {
   sliders: 'M4 7h9M17 7h3M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 17h3M11 17h9M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   back: 'M14 6l-6 6 6 6',
   down: 'M7 10l5 5 5-5',
+  up: 'M7 14l5-5 5 5',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7L11.5 6.8M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5',
   people: 'M9 5a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 9 5zM3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M15.5 5.4a3 3 0 0 1 0 5.6M17.5 14.4c2.2.6 3.5 2.5 3.5 5.1',
   help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.1.9-1.1 1.7M12 16.5h.01',
@@ -3778,6 +3779,7 @@ function buildShell() {
     </main>
     <aside class="rk-panel" aria-label="Your review">
       <button class="rk-grip" data-act="sheet" aria-label="Show or hide the panel" title="Show or hide the panel"><i></i></button>
+      <button class="rk-peekq" data-act="sheet" title="Pick one, rate them and write notes"><span></span>${ico('up')}</button>
       <div class="rk-phead"><div class="rk-seg rk-ptabs" role="tablist" aria-label="Panel">
         <button role="tab" id="rk-t-feedback" aria-controls="rk-pbody" data-panel="feedback" title="Pick an option, rate them and write notes">Feedback<span class="rk-count"></span></button><button role="tab" id="rk-t-tweak" aria-controls="rk-pbody" data-panel="tweak" title="Change the values of the option you see">Tweak</button><button role="tab" id="rk-t-history" aria-controls="rk-pbody" data-panel="history" title="Earlier rounds and what came of each note" hidden>History</button>
       </div><button class="rk-icon rk-fold" data-act="fold" aria-pressed="false" title="Hide the panel so the pictures get the whole width (F)" aria-label="Hide the panel">${ico('fold')}</button></div>
@@ -3881,6 +3883,7 @@ function buildShell() {
   els.q.textContent = cfg.question || '';
   els.q.title = cfg.question || '';
   els.ask.innerHTML = askHtml(); els.ask.title = cfg.question || '';
+  $('.rk-peekq span', els.root).innerHTML = cfg.question ? askHtml() : 'Pick one and say why';
   placeViews(); themeApply();
   els.title.title = cfg.title || '';
   root.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; }, true);
@@ -5940,6 +5943,12 @@ function fitWords(t, size, room, least = 8) { // the most of it that fits, with 
   while (lo < hi) { const n = (lo + hi + 1) >> 1; if (inkW(t.slice(0, n) + '…', size) <= room) lo = n; else hi = n - 1; }
   return (cutAt(t, lo) || t.slice(0, lo)).trimEnd() + '…';
 }
+// Words too long for one line on the picture go on in a second one, parted at a space.
+function twoLines(t, size, room) {
+  let a = '';
+  for (const w of t.split(' ')) { const next = a ? `${a} ${w}` : w; if (inkW(next, size) > room) break; a = next; }
+  return a && a.length < t.length ? [a, fitWords(t.slice(a.length + 1), size, room, 1)] : [fitWords(t, size, room, 1), ''];
+}
 // a note on a stretch of time: a line at the top of the picture, bright while the clock is inside its stretch
 function spanSvg(m, k, n, row = 0) {
   const on = clockless() || inSpan(m.span), c = esc(m.color), x = 14 * k, y = 14 * k + row * 34 * k, h = 28 * k;
@@ -5997,17 +6006,19 @@ function markSvg(m, k, n) {
   const gapL = (m.kind === 'pin' ? 32 : 16) * k;
   const roomR = W - lx - 20 * k, roomL = lx - gapL - 4 * k;
   const left = wide > roomR && roomL > roomR;
+  let line2 = '';
   const room = left ? roomL : roomR;
   if (room < 40 * k) ltext = rtext = ''; // a sliver of a picture: the number is there, the words are in the list
-  else if (wide > room) { ltext = fitWords(ltext, 14 * k, room, 1); rtext = fitWords(rtext, 12 * k, room, 1); }
+  else if (wide > room) { [ltext, line2] = twoLines(ltext, 14 * k, room); rtext = fitWords(rtext, 12 * k, room, 1); }
   const tx = left ? lx - gapL : lx + 16 * k, anchor = left ? ' text-anchor="end"' : '';
-  ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k);
-  const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(bidi(ltext, m.label))}</text>` : '';
-  const rtxt = rtext ? `<text x="${tx}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}"${anchor}>${esc(bidi(rtext, rep))}</text>` : '';
+  const drop = line2 ? 17 * k : 0;
+  ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k - drop);
+  const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(bidi(ltext, m.label))}${line2 ? `<tspan x="${tx}" dy="${drop}">${esc(bidi(line2, m.label))}</tspan>` : ''}</text>` : '';
+  const rtxt = rtext ? `<text x="${tx}" y="${ly + 22 * k + drop}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}"${anchor}>${esc(bidi(rtext, rep))}</text>` : '';
   let pic = '';
   const im = m.images?.[0];
   if (im?.data && n && !isRef(im.data)) { // the first reference picture, small, under the note
-    const pw = 84 * k, ph = Math.min(84 * k, pw * (im.height / im.width || 1)), px = left ? tx - pw : tx, py = clamp(ly + (rtext ? 30 : 12) * k, 0, H - ph);
+    const pw = 84 * k, ph = Math.min(84 * k, pw * (im.height / im.width || 1)), px = left ? tx - pw : tx, py = clamp(ly + (rtext ? 30 : 12) * k + drop, 0, H - ph);
     pic = `<image class="rk-mref" href="${esc(im.data)}" x="${px}" y="${py}" width="${pw}" height="${ph}" preserveAspectRatio="xMidYMid meet"><title>${esc(im.name || 'Reference picture')}</title></image><rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="none" stroke="${c}" stroke-width="${2 * k}"/>`;
   }
   return `<g class="rk-mark" data-kind="${esc(m.kind)}" data-id="${esc(m.id || '')}">${shape}${tag}${lab}${rtxt}${pic}</g>`;
@@ -6163,9 +6174,9 @@ function foldApply() {
   }
   requestAnimationFrame(() => { askRoom(); fitAll(); transportRoom(); });
 }
-/* On phones the panel is a bottom sheet: a peek strip with the tabs, half height to tweak while watching
+/* On phones the panel is a bottom sheet: a peek strip with the question, which is in sight nowhere else then, half height to tweak while watching
    the stage above it, or full height to write. Drag the grip or tap it. */
-const SHEET_PEEK = 54;
+const SHEET_PEEK = 76;
 function sheetHeights() {
   const vh = window.visualViewport?.height || innerHeight;
   return { peek: SHEET_PEEK, half: Math.round(vh * 0.46), full: Math.max(200, Math.round(vh - 150)), fit: fitSheet(vh) ?? SHEET_PEEK };
@@ -7392,7 +7403,7 @@ function onClick(e) {
   if ('check' in d && b.closest('.rk-menu')) { menuClose(byKey); return setCheck(d.check); }
   if (cfg.set && setClick(d)) return;
   if (d.guide && b.closest('.rk-menu')) return setGuide(d.guide, d.v);
-  if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
+  if (d.opt && b.closest('.rk-tabs')) return goOpt(d.opt);
   if (d.view) { S.view = d.view; if (cfg.set) renderScreens(); renderTop(); renderStages(); changed(); return; }
   if (d.tool) return setTool(d.tool);
   if (d.color && S.tool === 'select' && selected(S.cur).length) { pushUndo(); for (const m of selected(S.cur)) m.color = d.color; S.color = d.color; renderTools(); redrawAll(); renderPanel(); changed(); return; }
@@ -7406,13 +7417,13 @@ function onClick(e) {
   if (d.reset) { pushUndo(); o.tokens[d.reset] = o.base[d.reset]; updateTokensLive(o); tweakSync(o); changed(); return; }
   if (d.mix) return mixInto(o, d.mix, d.group);
   if (d.take) return takeValue(d.take, d.tk);
-  if (d.optVals) { selectOpt(d.optVals); if (!els.vals.hidden) keepPlace(els.vals, () => { els.vals.innerHTML = valsTable(); }); return; }
+  if (d.optVals) { goOpt(d.optVals); if (!els.vals.hidden) keepPlace(els.vals, () => { els.vals.innerHTML = valsTable(); }); return; }
   if (d.layAct && S.sel) return layoutAct(o, S.sel.part, d.layAct);
   if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
   if (d.rate) return rate(d.rate, S.ratings[d.rate] === +d.n ? +d.n - 1 : +d.n);
   if (d.retestone) return retestStart(d.retestone);
   if (d.act === 'retest') { timingEnd(); return retestStart(); }
-  if (d.seeopt) { selectOpt(d.seeopt); return toPart('.rk-others'); }
+  if (d.seeopt) { goOpt(d.seeopt); return toPart('.rk-others'); }
   if (d.act === 'toteam') return toPart('.rk-others');
   if (d.act === 'tolast') return toPart('.rk-last');
   if (d.rcmpwith) { S.rcmpSel = { ...roundsDefault(), a: d.rcmpwith }; (S.folds ||= {}).rcmp = true; roundsStart(); return toPart('.rk-rcmp'); }
@@ -7536,6 +7547,11 @@ function rate(id, n) {
   if (n) S.ratings[id] = n; else delete S.ratings[id];
   renderPanel(); renderTop(); changed();
   if (byKey && had) $(`.rk-star[data-rate="${cssEsc(id)}"][data-n="${n || 1}"]`, els.pbody)?.focus();
+}
+// Gone to by its name or its number, an option further down All comes into sight. Pressed on its own picture nothing may move.
+function goOpt(id) {
+  selectOpt(id);
+  if (S.view === 'grid') $(`.rk-frame[data-opt="${cssEsc(id)}"]`, els.stages)?.scrollIntoView?.({ block: 'nearest', behavior: window.matchMedia?.('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 }
 function selectOpt(id) {
   if (!opt(id)) return;
@@ -7680,7 +7696,7 @@ function arrowsIn(t, e) {
   if (!box || t.tagName !== 'BUTTON') return false;
   const l = $$('button', box).filter(usable), to = l[end != null ? (end + l.length) % l.length : (l.indexOf(t) + step + l.length) % l.length];
   if (!to) return false;
-  if (box.matches('[role=tablist]')) { const d = to.dataset; to.focus(); if (d.opt) selectOpt(d.opt); else { S.panel = d.panel; renderPanel(); redrawAll(); } } else to.focus();
+  if (box.matches('[role=tablist]')) { const d = to.dataset; to.focus(); if (d.opt) goOpt(d.opt); else { S.panel = d.panel; renderPanel(); redrawAll(); } } else to.focus();
   return true;
 }
 let heldBy = null; // a Hold button held with Space or Enter
@@ -7762,7 +7778,7 @@ function bindKeys() {
       if (k === 'v' && S.markClip?.length) { e.preventDefault(); return pasteMarks(); }
     }
     if ((e.ctrlKey || e.metaKey || e.altKey) && !altGr) return;
-    if (/^[1-9]$/.test(key) && S.opts[+key - 1]) return selectOpt(S.opts[+key - 1].id);
+    if (/^[1-9]$/.test(key) && S.opts[+key - 1]) return goOpt(S.opts[+key - 1].id);
     if (e.key === ' ' && e.shiftKey && isEdited(opt(S.cur))) { e.preventDefault(); if (!e.repeat && !S.ownHold) ownHold(S.cur); return; }
     if (e.key === ' ' && !blinded() && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
       e.preventDefault();
@@ -11134,7 +11150,7 @@ ${SUMMARY_CSS}
 .rk-wl{left:8px}.rk-wr{right:8px}
 .rk-under .rk-marks{display:none}
 .rk-over .rk-marks{z-index:12}
-.rk-grip{display:none}
+.rk-grip,.rk-peekq{display:none}
 .rk-picking .rk-vp{cursor:crosshair;box-shadow:inset 0 0 0 3px var(--rk-acc)}
 .rk-nudge{display:grid;grid-template-columns:repeat(3,40px) 12px 40px 40px;grid-template-rows:repeat(3,40px);gap:4px;margin:8px 0}
 .rk-nudge [data-nudge="0,-1"]{grid-area:1/2}.rk-nudge [data-nudge="-1,0"]{grid-area:2/1}.rk-nudge .rk-nstep{grid-area:2/2;font-size:11px}
@@ -11216,7 +11232,9 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-grip{display:grid;flex:none;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}
   .rk-grip i{width:44px;height:5px;border-radius:3px;background:var(--rk-line)}
   .rk-phead{margin:0 8px 6px}.rk-fold{display:none}
-  .rk[data-sheet=peek] .rk-pbody{visibility:hidden}
+  .rk[data-sheet=peek] .rk-pbody{visibility:hidden}.rk[data-sheet=peek] :is(.rk-phead,.rk-coach){display:none}.rk-ismarking .rk-panel{visibility:hidden}
+  .rk[data-sheet=peek] .rk-peekq{display:flex;align-items:center;gap:10px;flex:none;height:52px;margin-top:-4px;padding:0 16px 6px;border:0;background:none;text-align:start;font-size:14px;line-height:1.35}
+  .rk-peekq span{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.rk-peekq .rk-i{color:var(--rk-mute)}
   .rk-stages{padding:6px;gap:6px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
   .rk-v-grid{grid-template-columns:minmax(0,1fr)}
@@ -11251,7 +11269,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
 @media (max-width:760px) and (max-height:420px){
   body{overflow:auto}.rk,.rk .rk-body{display:block;height:auto}.rk .rk-body{padding-bottom:var(--rk-bar)}
   .rk .rk-main{padding-bottom:0}.rk .rk-main>.rk-stages{flex:none;overflow:visible;grid-template-rows:none;grid-auto-rows:calc(56vw + 40px)}.rk .rk-main>.rk-stages.rk-sheet{grid-auto-rows:auto}
-  .rk .rk-panel{position:static;height:auto;overflow:visible;box-shadow:none}.rk .rk-grip{display:none}.rk .rk-pbody{flex:none;visibility:visible!important;overflow:visible}
+  .rk .rk-panel{position:static;height:auto;overflow:visible;box-shadow:none}.rk .rk-panel :is(.rk-grip,.rk-peekq){display:none}.rk .rk-panel .rk-phead{display:flex}.rk.rk-ismarking .rk-panel{visibility:visible}.rk .rk-pbody{flex:none;visibility:visible!important;overflow:visible}
   .rk .rk-title b,.rk .rk-title span{white-space:normal}.rk .rk-toast{bottom:calc(var(--rk-bar) + 8px)}
 }
 @media (prefers-reduced-motion:reduce){.rk *:not(.rk-screen *),.rk *:not(.rk-screen *)::before,.rk *:not(.rk-screen *)::after{transition:none!important;animation:none!important}}

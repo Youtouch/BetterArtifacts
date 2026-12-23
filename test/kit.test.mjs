@@ -129,7 +129,7 @@ test('layout audit runs, and #rk-audit puts its list on the page', { skip: !JSDO
   assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-tabs button>span\{[^}]*text-overflow:ellipsis/, 'a long option name shortens instead of running under its badge');
   assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-tabrow \.rk-tabs\{order:5;flex:1 1 100%\}/, 'tabs that do not fit beside the title get a row of their own');
   assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /@container \(max-width:700px\)\{[^@]*\.rk-v-grid\{grid-auto-rows:max-content\}/, 'in a narrow play area each option keeps its full picture');
-  assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-transport>\.rk-time\{flex:1 1 0;min-width:4\.5em;overflow:hidden;text-overflow:ellipsis\}/, 'in a narrow play bar the time readout shortens before the buttons take a third line');
+  assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /@container \(max-width:620px\)\{[^@]*\.rk-time i\{display:none\}/, 'a narrow play bar shows the time alone, so its buttons stay on one line');
   assert.doesNotMatch([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-measure \.rk-tabs/, 'tab measuring does not borrow the off-screen measure box');
   await new Promise((r) => setTimeout(r, 700));
   assert.match(d.querySelector('.rk-audit')?.textContent || '', /Layout audit: nothing found/);
@@ -1030,7 +1030,8 @@ test('music: the loop plays from its tokens in step with the clock, on the optio
   const log = [];
   const { w, d, errs } = await load(html, (w) => fakeMedia(w, log));
   assert.deepEqual(errs, []);
-  await new Promise((r) => setTimeout(r, 700));
+  // A busy machine draws its frames late, so wait for the notes rather than for a fixed time.
+  for (let i = 0; i < 80 && log.filter((k) => k === 'osc').length <= 3; i++) await new Promise((r) => setTimeout(r, 100));
   assert.ok(log.filter((k) => k === 'osc').length > 3, 'the option in focus plays');
   const head = () => d.querySelector('.rk-frame .rk-music-head small').textContent;
   key(w, '1'); await new Promise((r) => setTimeout(r, 30));

@@ -61,6 +61,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   if there is none. On an untouched page Send first says there is nothing to send yet.
 - All options picks the number of columns that makes every picture largest (four are two by two, not three and one).
 
+- The play bar is one line at every size: play, frame steps, the timeline, speed and sound, and one Timing menu with
+  every speed by name, start again, loop, loop one stretch, a note on a stretch, and trying another timing.
+
 ### Fixed (a quieter page)
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.

@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { generatorTag } from './version.mjs';
 import { lockHtml } from './lock.mjs';
 import { sessionHtml, pageHtml } from './session.mjs';
+import { makerHtml } from './maker.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2] || join(root, 'site');
@@ -147,6 +148,9 @@ ${cards.map(card).join('\n')}
 </main></body></html>
 `;
 writeFileSync(join(out, 'index.html'), generatorTag(index));
+// The page maker: drop files, get a review page (maker/)
+mkdirSync(join(out, 'make'), { recursive: true });
+writeFileSync(join(out, 'make', 'index.html'), await makerHtml());
 writeFileSync(join(out, '.nojekyll'), '');
 // The Review Format schemas, at the address their $id names (https://youtouch.github.io/BetterArtifacts/schemas/1.0/...)
 mkdirSync(join(out, 'schemas', '1.0'), { recursive: true });

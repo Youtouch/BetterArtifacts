@@ -125,6 +125,19 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+// The first n units of a text, never ending inside a letter: an emoji, a Thai or Hindi syllable, an e with its accent.
+function cutAt(s, n) {
+  s = String(s ?? '');
+  if (s.length <= n) return s;
+  if (typeof Intl === 'object' && Intl.Segmenter) { const i = (cutAt.seg ||= new Intl.Segmenter()).segment(s.slice(0, n + 64)).containing(n)?.index; if (i) return s.slice(0, i); }
+  return s.slice(0, n - /^[\udc00-\udfff]/.test(s.slice(n)));
+}
+const firstLetter = (s) => { const x = [...String(s)]; let i = 1; while (i < x.length && (/^[\p{M}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]/u.test(x[i]) || x[i - 1] === '\u200d')) i++; return x.slice(0, i).join(''); };
+// Words drawn on a picture get no dir="auto" from the browser: Arabic and Hebrew sentences are wrapped so their
+// numbers, brackets and full stops stay in place. In the page itself, CSS does it (unicode-bidi: plaintext).
+const RTL = '[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]', RTL_ANY = new RegExp(RTL), RTL_FIRST = new RegExp(`^(?:(?!${RTL})\\P{L})*${RTL}`, 'u');
+const bidi = (s, by = s) => (RTL_FIRST.test(by) ? `\u2067${s}\u2069` : RTL_ANY.test(s) ? `\u2066${s}\u2069` : s);
+const quoted = (s) => esc(s).replace(/&quot;(.*?)&quot;/g, (m, x) => (RTL_ANY.test(x) ? `&quot;<bdi>${x}</bdi>&quot;` : m)); // the text the agent gets, as it shows on the page
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const r2 = (n) => Math.round(n * 100) / 100;
 const humanize = (k) => k.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
@@ -332,6 +345,7 @@ function panelsHtml(c) {
   const cells = c.panels.map((p, i) => {
     const kind = kinds.find((k) => k in p) || 'html';
     let part = String(p.part || p.title || (kind === 'html' ? 'panel' : `${kind}-${pList(p[kind])[0] ?? i + 1}`)).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '');
+    part ||= String(p.part || p.title).toLowerCase().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || `panel-${i + 1}`; // a title in Japanese or Arabic names its part too
     while (used.has(part)) part += '-' + (i + 1);
     used.add(part);
     const st = [p.span && `grid-column:span ${p.span}`, p.rows && `grid-row:span ${p.rows}`, p.bg && `background:${p.bg}`, p.color && `color:${p.color}`, p.size && `font-size:${p.size}px`].filter(Boolean).join(';');
@@ -1411,7 +1425,7 @@ const BLOCKS = {
       who.textContent = l.name;
       who.style.color = l.color || '';
       face.style.background = l.image ? `center/cover url("${fileOf(l.image.replace(/["\\]/g, ''))}")` : l.color || '#666';
-      face.textContent = l.image ? '' : (l.name || '?').slice(0, 1);
+      face.textContent = l.image ? '' : firstLetter(l.name || '?');
       more.hidden = !(shown >= chars.length && p < pages.length - 1);
       cutb.hidden = !l.cut;
       cutb.textContent = l.cut ? `Cut: needs ${l.need} lines` : '';
@@ -2697,7 +2711,7 @@ function loadConfig() {
   if (!el) throw new Error('missing <script type="application/json" id="rk-config">');
   let c;
   try { c = JSON.parse(el.textContent); } catch (e) { throw new Error('rk-config is not valid JSON: ' + e.message); }
-  c.review = String(c.review || 'review').replace(/[^\w-]/g, '-');
+  c.review = String(c.review || 'review').replace(/[^\w-]/g, /[a-z\d]/i.test(c.review || 'review') ? '-' : (x) => x.codePointAt(0).toString(36)); // a name with no such letter still gets an id of its own
   c.round = c.round || 1;
   c.title = c.title || document.title || 'Review';
   c.stage = Object.assign(Array.isArray(c.panels) && c.panels.length ? { width: 1280, height: 720 } : { width: 1920, height: 1080 }, c.stage);
@@ -3101,7 +3115,7 @@ function buildShell() {
   els.pbody.addEventListener('input', onPanelInput);
   els.walk.addEventListener('input', (e) => { // Retest: what is still wrong
     const k = e.target.dataset?.retestwhy; if (!k) return;
-    const v = (S.verdicts[k] ||= {}); v.text = e.target.value.slice(0, 300); changed();
+    const v = (S.verdicts[k] ||= {}); v.text = cutAt(e.target.value, 300); changed();
   });
   els.walk.addEventListener('keydown', (e) => {
     if (!e.target.dataset?.retestwhy) return;
@@ -3111,6 +3125,10 @@ function buildShell() {
     if (!('find' in (e.target.dataset || {}))) return;
     if (e.key === 'Enter') { e.preventDefault(); $('.rk-tok:not([hidden]) [data-k]', els.pbody)?.focus(); }
     if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ''; S.find = ''; applyFind(); }
+  });
+  els.pbody.addEventListener('keydown', (e) => { // "12,5": a browser set to a language that writes 12.5 drops the comma and takes 125
+    if (e.key !== ',' || e.target.type !== 'number' || (1.5).toLocaleString().includes(',')) return;
+    e.preventDefault(); document.execCommand?.('insertText', false, '.');
   });
   els.pbody.addEventListener('change', onPanelChange);
   els.pbody.addEventListener('keydown', onPanelKey);
@@ -3649,7 +3667,15 @@ function applyTokens(sc, o) {
   const env = o.tokens;
   for (const el of $$('[data-text]', sc)) el.textContent = fillText(el.dataset.text, env);
   for (const el of $$('[data-show]', sc)) el.classList.toggle('rk-off', !evalExpr(el.dataset.show, env));
-  for (const el of $$('[data-src]', sc)) { const u = fileOf(fillText(el.dataset.src, env)); if (el.getAttribute('src') !== u) el.setAttribute('src', u); }
+  for (const el of $$('[data-src]', sc)) {
+    const f = fillText(el.dataset.src, env), u = fileOf(f);
+    if (el.getAttribute('src') === u) continue;
+    if (el.matches('.rk-p-img')) { // says which file is missing, in place of an empty panel
+      const box = el.parentElement, say = (t) => { if (t) box.dataset.nopic = t; else delete box.dataset.nopic; };
+      say(); el.onerror = () => say(f && `${el.tagName === 'VIDEO' ? 'This clip' : 'This picture'} didn't load: ${/^data:/.test(f) ? 'its file is damaged' : f}`);
+    }
+    el.setAttribute('src', u);
+  }
   for (const el of $$('[data-style]', sc)) for (const decl of el.dataset.style.split(';')) {
     const i = decl.indexOf(':');
     if (i > 0) el.style.setProperty(decl.slice(0, i).trim(), filesInCss(fillText(decl.slice(i + 1).trim(), env)));
@@ -4781,18 +4807,18 @@ function fitWords(t, size, room, least = 8) { // the most of it that fits, with 
   if (inkW(t, size) <= room) return t;
   let lo = Math.min(least, t.length), hi = t.length - 1;
   while (lo < hi) { const n = (lo + hi + 1) >> 1; if (inkW(t.slice(0, n) + '…', size) <= room) lo = n; else hi = n - 1; }
-  return t.slice(0, lo).trimEnd() + '…';
+  return (cutAt(t, lo) || t.slice(0, lo)).trimEnd() + '…';
 }
 // a note on a stretch of time: a line at the top of the picture, bright while the clock is inside its stretch
 function spanSvg(m, k, n, row = 0) {
   const on = clockless() || inSpan(m.span), c = esc(m.color), x = 14 * k, y = 14 * k + row * 34 * k, h = 28 * k;
-  const words = `${spanShort(m.span)}${m.label ? '  ' + m.label : ''}`, txt = fitWords(words.length > 70 ? words.slice(0, 68) + '…' : words, 14, (W - 28 * k) / k - 48);
+  const words = `${spanShort(m.span)}${m.label ? '  ' + m.label : ''}`, txt = fitWords(words.length > 70 ? cutAt(words, 68) + '…' : words, 14, (W - 28 * k) / k - 48);
   const w = Math.min(W - 28 * k, (48 + inkW(txt, 14)) * k);
   // outside its stretch it folds to its number, so it keeps clear of the picture until the clock gets there
   if (!on) return `<g class="rk-spanmark" data-kind="span" data-id="${esc(m.id || '')}" opacity="0.7"><title>${esc(words)}</title><circle cx="${x + h / 2}" cy="${y + h / 2}" r="${11 * k}" fill="#000c" stroke="${c}" stroke-width="${2 * k}"/>${n ? `<text x="${x + h / 2}" y="${y + h / 2}" font-size="${11 * k}" class="rk-num">${n}</text>` : ''}</g>`;
   return `<g class="rk-spanmark rk-on" data-kind="span" data-id="${esc(m.id || '')}" opacity="1"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#000d" stroke="${c}" stroke-width="${2 * k}"/>`
     + `<circle cx="${x + h / 2}" cy="${y + h / 2}" r="${10 * k}" fill="${c}"/>${n ? `<text x="${x + h / 2}" y="${y + h / 2}" font-size="${12 * k}" class="rk-num">${n}</text>` : ''}`
-    + `<text x="${x + h + 6 * k}" y="${y + h / 2 + 5 * k}" font-size="${14 * k}" class="rk-slabel" stroke-width="${3 * k}">${esc(txt)}</text></g>`;
+    + `<text x="${x + h + 6 * k}" y="${y + h / 2 + 5 * k}" font-size="${14 * k}" class="rk-slabel" stroke-width="${3 * k}">${esc(bidi(txt, m.label || ''))}</text></g>`;
 }
 const clockless = () => !loopLen();
 function markSvg(m, k, n) {
@@ -4822,16 +4848,18 @@ function markSvg(m, k, n) {
     shape = `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="${3 * k}" fill="none" ${sw}/>`;
     lx = m.x + m.w; ly = m.y;
   } else if (m.kind === 'text') { // the words themselves, written where they clicked
-    const words = String(m.label || (n === 0 ? '' : '…')), size = 22 * k * (m.size || 1), wide = inkW(words.length > 80 ? words.slice(0, 78) + '…' : words, size);
-    const tx0 = clamp(m.x, 4 * k, Math.max(4 * k, W - wide - 4 * k)), ty0 = clamp(m.y, size, H - 6 * k);
-    shape = `<text x="${tx0}" y="${ty0}" font-size="${size}" font-weight="700" fill="${c}" stroke="#fff" stroke-width="${5 * k}" paint-order="stroke" class="rk-mtext">${esc(words.length > 80 ? words.slice(0, 78) + '…' : words)}</text>`;
+    const all = String(m.label || (n === 0 ? '' : '…')), size = 22 * k * (m.size || 1), left = (n ? 28 : 4) * k, room = W - left - 4 * k; // its number is on its left
+    const words = fitWords(all.length > 80 ? cutAt(all, 78) + '…' : all, size, room, 1), wide = inkW(words, size);
+    const tx0 = clamp(m.x, left, Math.max(left, W - wide - 4 * k)), ty0 = clamp(m.y, size, H - 6 * k);
+    shape = `<text x="${tx0}" y="${ty0}" font-size="${size}" font-weight="700" fill="${c}" stroke="#fff" stroke-width="${5 * k}" paint-order="stroke" class="rk-mtext">${esc(bidi(words, all))}</text>`;
     lx = tx0 - 14 * k; ly = ty0 - size * 0.35;
   }
   let tag = '';
+  if (m.kind !== 'pin') { lx = clamp(lx, 12 * k, Math.max(12 * k, W - 12 * k)); ly = clamp(ly, 12 * k, Math.max(12 * k, H - 12 * k)); } // the number stays on the picture whole
   if (n && m.kind !== 'pin') tag = `<circle cx="${lx}" cy="${ly}" r="${11 * k}" fill="${c}"/><text x="${lx}" y="${ly}" font-size="${12 * k}" class="rk-num">${n}</text>`;
-  let ltext = m.label && m.kind !== 'text' ? (m.label.length > 60 ? m.label.slice(0, 58) + '…' : m.label) : '';
+  let ltext = m.label && m.kind !== 'text' ? (m.label.length > 60 ? cutAt(m.label, 58) + '…' : m.label) : '';
   const rep = n ? replyFor(m, n) : '';
-  let rtext = rep ? '↳ ' + (rep.length > 70 ? rep.slice(0, 68) + '…' : rep) : '';
+  let rtext = rep ? '↳ ' + (rep.length > 70 ? cutAt(rep, 68) + '…' : rep) : '';
   // Labels stay on the picture: they go left of the mark near the right edge, and below the top edge.
   const wide = Math.max(inkW(ltext, 14 * k), inkW(rtext, 12 * k));
   // a pin's note on its left ends before the pin's head (lx is the head's right edge), not over it
@@ -4839,11 +4867,12 @@ function markSvg(m, k, n) {
   const roomR = W - lx - 20 * k, roomL = lx - gapL - 4 * k;
   const left = wide > roomR && roomL > roomR;
   const room = left ? roomL : roomR;
-  if (wide > room) { ltext = fitWords(ltext, 14 * k, room); rtext = fitWords(rtext, 12 * k, room); }
+  if (room < 40 * k) ltext = rtext = ''; // a sliver of a picture: the number is there, the words are in the list
+  else if (wide > room) { ltext = fitWords(ltext, 14 * k, room, 1); rtext = fitWords(rtext, 12 * k, room, 1); }
   const tx = left ? lx - gapL : lx + 16 * k, anchor = left ? ' text-anchor="end"' : '';
   ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k);
-  const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(ltext)}</text>` : '';
-  const rtxt = rtext ? `<text x="${tx}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}"${anchor}>${esc(rtext)}</text>` : '';
+  const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(bidi(ltext, m.label))}</text>` : '';
+  const rtxt = rtext ? `<text x="${tx}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}"${anchor}>${esc(bidi(rtext, rep))}</text>` : '';
   let pic = '';
   const im = m.images?.[0];
   if (im?.data && n) { // the first reference picture, small, under the note
@@ -5217,7 +5246,7 @@ function vary(src = opt(S.cur)) {
     for (const k of pick) { const to = varyStep(k, src.tokens[k], r); if (!same(to, src.tokens[k])) { tokens[k] = to; moved.push(k); } }
     if (!moved.length) continue;
     S.seq = (S.seq || 0) + 1;
-    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${src.label} ~${'ABC'[i]}`.slice(0, 40), mine: true, guest: undefined, from: src.from || src.id, real: undefined, tokens,
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: cutAt(src.label, 37) + ` ~${'ABC'[i]}`, mine: true, guest: undefined, from: src.from || src.id, real: undefined, tokens,
       summary: `Near ${src.label}: ${moved.map((k) => `${cfg.tokens[k].label} ${tokVal(k, src.tokens[k])} → ${tokVal(k, tokens[k])}`).join(', ')}` };
     if (!src.mine) o.base = { ...src.base };
     S.opts.push(o); made.push(o);
@@ -5521,7 +5550,7 @@ function feedbackPanel(o) {
   queueMicrotask(() => {
     const det = $('.rk-out details', els.pbody);
     if (!det) return;
-    const fill = () => { S.digestOpen = det.open; if (det.open) $('.rk-digest', det).textContent = digest(); };
+    const fill = () => { S.digestOpen = det.open; if (det.open) $('.rk-digest', det).innerHTML = quoted(digest()); };
     det.open = !!S.digestOpen; fill();
     det.addEventListener('toggle', fill);
   });
@@ -5954,6 +5983,7 @@ function updateTokensLive(o) {
 function onPanelInput(e) {
   const t = e.target, o = opt(S.cur);
   if ('find' in t.dataset) { S.find = t.value; return applyFind(); }
+  if (t.type === 'number' && !t.value) return; // emptied to type a new one, or not a number yet ("-"): not a zero
   if (t.dataset.k) {
     const k = t.dataset.k, d = cfg.tokens[k];
     let v = t.type === 'checkbox' ? t.checked : t.value;
@@ -6255,7 +6285,7 @@ function spread(src, k) {
   const unit = unitText(d.unit) || (d.type === 'px' ? 'px' : '');
   const made = vals.map((val) => {
     S.seq = (S.seq || 0) + 1;
-    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${d.label} ${val}${unit}`.slice(0, 40), mine: true, guest: undefined, from: src.from || src.id, summary: `${src.label} with ${d.label} at ${val}${unit}`, real: undefined };
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${cutAt(d.label, 39 - `${val}${unit}`.length)} ${val}${unit}`, mine: true, guest: undefined, from: src.from || src.id, summary: `${src.label} with ${d.label} at ${val}${unit}`, real: undefined };
     if (!src.mine) o.base = { ...src.base };
     o.tokens = { ...o.tokens, [k]: val };
     S.opts.push(o);
@@ -6270,6 +6300,12 @@ function spread(src, k) {
 /* ---------- keyboard ---------- */
 function bindKeys() {
   const typing = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  // While a Japanese, Chinese or Korean word is being put together, Enter and Escape are the keyboard's own: they take or drop the word.
+  els.root.addEventListener('keydown', (e) => { if (e.isComposing || e.keyCode === 229) e.stopPropagation(); }, true);
+  // The letter of a shortcut by its place where the keyboard writes another alphabet (Russian, Greek, Hebrew, Arabic),
+  // and the number by its key where numbers need Shift (French).
+  const letter = (e) => (/^Key[A-Z]$/.test(e.code) && e.key.length < 3 && /^[^\x00-\x7f]/.test(e.key) ? e.code[3] : e.key).toLowerCase();
+  const digit = (e) => (/^\d$/.test(e.key) ? e.key : !e.shiftKey && !e.altKey && /^[^a-z\d=/,.<>?[\]\\]$/i.test(e.key) ? /^Digit(\d)$/.exec(e.code)?.[1] ?? '' : '');
   // record your play: keys and on-screen controls of the playable option that has the keyboard
   addEventListener('keydown', (e) => { if (S.keysTaken && !e.repeat && !typing(e.target) && e.key !== 'Escape') recDown(keyName(e)); }, true);
   addEventListener('keyup', (e) => recUp(keyName(e)), true);
@@ -6281,7 +6317,7 @@ function bindKeys() {
   addEventListener('keydown', (e) => {
     if (typing(e.target)) return;
     if (S.keysTaken && S.keysTaken === S.cur) return; // a playable option has the keyboard
-    const k = e.key.toLowerCase();
+    const k = letter(e), num = digit(e);
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); return undo(e.shiftKey); }
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return undo(true); }
     if ((e.ctrlKey || e.metaKey) && S.tool === 'select' && (k === 'c' || k === 'v' || k === 'd')) {
@@ -6289,8 +6325,8 @@ function bindKeys() {
       if (k === 'c' && selected(S.cur).length) { e.preventDefault(); return copyMarks(); }
       if (k === 'v' && S.markClip?.length) { e.preventDefault(); return pasteMarks(); }
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^[1-9]$/.test(e.key) && S.opts[+e.key - 1]) return selectOpt(S.opts[+e.key - 1].id);
+    if ((e.ctrlKey || e.metaKey || e.altKey) && !(e.altKey && /^[[\]\\]$/.test(e.key))) return; // [ ] and \ are typed with AltGr or Option on many keyboards
+    if (+num && S.opts[num - 1]) return selectOpt(S.opts[num - 1].id);
     if (e.key === ' ' && e.shiftKey && isEdited(opt(S.cur))) { e.preventDefault(); if (!e.repeat && !S.ownHold) ownHold(S.cur); return; }
     if (e.key === ' ' && !blinded() && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
       e.preventDefault();
@@ -6338,7 +6374,7 @@ function bindKeys() {
     if (k === 'j' && loopLen()) return addSpanNote();
     if (k === 'y' && loopLen() && !need.audioOnly) return S.timing ? timingEnd() : timingStart();
     if (e.key === '?') return toggleHelp();
-    if (e.key === '0') return resetZoom();
+    if (num === '0') return resetZoom();
     if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); if (cfg.set && S.view !== 'grid' && !S.sel) return setAll(); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
@@ -6355,7 +6391,7 @@ function bindKeys() {
   addEventListener('keyup', (e) => {
     if (e.key === ' ' && S.flash) { S.flash = false; renderStages(); }
     if ((e.key === ' ' || e.key === 'Shift') && S.ownHold) ownHold(null);
-    if (e.key.toLowerCase() === 'b' && S.wasHold && S.wasBy === 'key') { S.wasHold = null; S.wasBy = null; renderStages(); }
+    if (letter(e) === 'b' && S.wasHold && S.wasBy === 'key') { S.wasHold = null; S.wasBy = null; renderStages(); }
     if (e.key.startsWith('Arrow') && tokEditing === 'nudge') { tokEditing = null; renderPanel(); }
   });
   addEventListener('blur', () => { if (S.flash || S.wasHold || S.ownHold) { S.flash = false; S.wasHold = null; S.ownHold = null; renderStages(); } });
@@ -6561,7 +6597,7 @@ function openLink() {
     const dup = S.opts.find((o) => o.mine && o.label === String(label) && Object.keys(tokens).every((k) => same(tokens[k], o.tokens[k])));
     if (dup) { ids[id] = dup.id; continue; }
     S.seq = (S.seq || 0) + 1;
-    const o = { ...clone(src), id: `mine-${S.seq}`, label: String(label || 'Shared version').slice(0, 40), mine: true, guest: undefined, from: src.id, summary: '', real: undefined, base: { ...src.base }, tokens };
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: cutAt(label || 'Shared version', 40), mine: true, guest: undefined, from: src.id, summary: '', real: undefined, base: { ...src.base }, tokens };
     S.opts.push(o); ids[id] = o.id; n++;
   }
   const map = (id) => ids[id] || (opt(id) ? id : null);
@@ -6594,14 +6630,18 @@ function showDigestSelected(text) {
 let reviewer = null;
 /* The name: kept for this browser, and for this window too, so a reload keeps it. A window given a name of its own (a
    second window of one browser in a live review, where the two must differ) keeps its own draft beside the browser's. */
-const reviewerName = () => (reviewer ??= String(tryLS(() => sessionStorage.getItem('rk:reviewer')) || tryLS(() => localStorage.getItem('rk:reviewer')) || '').trim().slice(0, 40));
+const reviewerName = () => (reviewer ??= cutAt(String(tryLS(() => sessionStorage.getItem('rk:reviewer')) || tryLS(() => localStorage.getItem('rk:reviewer')) || '').trim(), 40));
 const setReviewer = (n, windowOnly = false) => {
-  reviewer = String(n).trim().slice(0, 40);
+  reviewer = cutAt(String(n).trim(), 40);
   tryLS(() => sessionStorage.setItem('rk:reviewer', reviewer));
   if (!windowOnly) tryLS(() => localStorage.setItem('rk:reviewer', reviewer));
 };
 const draftKey = () => { const w = reviewerName(), b = String(tryLS(() => localStorage.getItem('rk:reviewer')) || '').trim(); return w && b && !sameName(w, b) ? `${KEY}@${slug(w)}` : KEY; };
-const slug = (s) => String(s).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
+// Letters of any language stay, so two reviewers called 山田 and 李雷 don't share one file name and one draft.
+const slug = (s) => {
+  const x = String(s).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '');
+  return cutAt(x || [...String(s)].map((c) => c.codePointAt(0).toString(36)).join(''), 24);
+};
 const fileName = (doc) => `${cfg.review}-r${cfg.round}${doc.reviewer ? '-' + slug(doc.reviewer) : ''}.feedback.json`;
 // The file holds what the agent reads (digest first) and, last, the page's session, so Open can pick up where it stopped.
 function saveFile(doc) {
@@ -6686,7 +6726,7 @@ function addReviewer(doc, name, baked = false) {
       else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * onItem(m.screen, () => W), y: m.at[1] * onItem(m.screen, () => H), color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
     }
   const r = {
-    name: String(doc.reviewer).trim().slice(0, 40), pick: doc.pick || null, overall: String(doc.overall || ''),
+    name: cutAt(String(doc.reviewer).trim(), 40), pick: doc.pick || null, overall: String(doc.overall || ''),
     approval: APPROVAL[doc.approval] ? doc.approval : null, status: ['sent', 'sent-then-edited', 'draft'].includes(doc.status) ? doc.status : null, at: String(doc.sentAt || doc.updatedAt || '').slice(0, 40),
     ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
     team: teamFrom(doc.team),
@@ -6714,7 +6754,7 @@ function votes() {
 /* Who has answered (Filestage's status per reviewer, Ziflow's decision per reviewer, Miro's who has finished voting):
    the team from review.json "reviewers", with everyone whose file is on the page, and what each one decided. */
 function answeredSection() {
-  const team = (Array.isArray(cfg.reviewers) ? cfg.reviewers : []).map((x) => String(typeof x === 'object' ? x?.name ?? '' : x ?? '').trim().slice(0, 40)).filter(Boolean);
+  const team = (Array.isArray(cfg.reviewers) ? cfg.reviewers : []).map((x) => cutAt(String(typeof x === 'object' ? x?.name ?? '' : x ?? '').trim(), 40)).filter(Boolean);
   if (!team.length) return '';
   const rows = [], seenNames = new Set(), hide = blinded();
   const row = (name, r, you) => {
@@ -6755,7 +6795,7 @@ function othersSection(o) {
   }
   return h + `</ul></div>`;
 }
-const initial = (n) => (String(n).trim()[0] || '?').toUpperCase();
+const initial = (n) => (firstLetter(String(n).trim()) || '?').toUpperCase();
 function othersSvg(optId, k) {
   if (!others.length || !S.showOthers || !S.showMarks || blinded()) return '';
   let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && (!m.screen || m.screen === S.screen)).length; // their notes on a stretch go under yours
@@ -6789,7 +6829,7 @@ const REF_RE = /^(?:(.+):)?([^:#\s]+#\d+)$/;
 // The reactions a note takes, with what each tells the agent. Agree and disagree always show; the rest are one tap away.
 const REACTIONS = { '👍': 'agree', '👎': 'disagree', '❤️': 'love it', '👀': 'looking into it', '❓': 'unclear' };
 function teamFrom(list) { // what a colleague's file says about notes, cleaned
-  const out = [], str = (v, n) => String(v ?? '').slice(0, n);
+  const out = [], str = cutAt;
   for (const e of Array.isArray(list) ? list.slice(0, 500) : []) {
     if (!e || typeof e !== 'object' || !REF_RE.test(String(e.on || ''))) continue;
     const x = { on: str(e.on, 120) };
@@ -6841,7 +6881,7 @@ function thread(who, m) {
 }
 // Everyone a note can be for: you, the colleagues whose files are on the page, the names review.json lists.
 function teamNames() {
-  const seen = new Map(), add = (n) => { n = String(n || '').trim().slice(0, 40); if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); };
+  const seen = new Map(), add = (n) => { n = cutAt(String(n || '').trim(), 40); if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); };
   add(reviewerName()); others.forEach((r) => add(r.name)); (Array.isArray(cfg.reviewers) ? cfg.reviewers : []).forEach((x) => add(typeof x === 'object' ? x?.name : x));
   for (const e of Object.values(S.team || {})) if (e.assigned?.to) add(e.assigned.to);
   return [...seen.values()];
@@ -6916,7 +6956,7 @@ function noteFromLink() {
 }
 function goLinked(who, ref) {
   const m = findNote(who, ref), w = isMe(who) ? '' : who;
-  if (m) { S.pendingNote = null; goNote(w, m); return `${w ? `${w}'s` : 'Your'} note ${ref}${m.label ? `: “${oneLine(m.label).slice(0, 60)}”` : ''}`; }
+  if (m) { S.pendingNote = null; goNote(w, m); return `${w ? `${w}'s` : 'Your'} note ${ref}${m.label ? `: “${cutAt(oneLine(m.label), 60)}”` : ''}`; }
   S.pendingNote = { who, ref };
   return w ? `This link is to ${w}'s note ${ref}. Open ${w}'s feedback file (Open file) and the page goes there.` : `This link is to your note ${ref}, which isn't on this page. Open your feedback file to see it.`;
 }
@@ -6960,7 +7000,7 @@ function newLine() {
 function assignSet(k, to) {
   const e = teamEntry(k);
   if (!e) return toast('That note is no longer on the page.');
-  to = String(to || '').trim().slice(0, 40);
+  to = cutAt(String(to || '').trim(), 40);
   e.assigned = { to, at: new Date().toISOString() };
   S.assignOpen = null;
   changed(); renderPanel();
@@ -7016,7 +7056,7 @@ function teamEntry(k) {
   return e;
 }
 function replyAdd(k, text) {
-  text = String(text || '').trim().slice(0, 1000);
+  text = cutAt(String(text || '').trim(), 1000);
   if (!text) return;
   const e = teamEntry(k);
   if (!e) return toast('That note is no longer on the page.');
@@ -7052,7 +7092,7 @@ function teamDoc() {
 function teamLabel(on) { // the note's own words, to give a digest line its context
   const [, who, ref] = REF_RE.exec(on) || [];
   const m = findNote(who || '', ref);
-  return m?.label ? oneLine(m.label).slice(0, 80) : '';
+  return m?.label ? cutAt(oneLine(m.label), 80) : '';
 }
 function threadHtml(who, m) {
   if (blinded()) return '';
@@ -7293,7 +7333,7 @@ const guidesLine = (x) => [x.aspect && `${x.aspect} mask`, Array.isArray(x.safe)
 const watermarkOn = () => !!cfg.watermark;
 function watermarkText() {
   const who = reviewerName() || 'Unnamed reviewer', w = cfg.watermark;
-  const extra = typeof w === 'string' ? w.trim().slice(0, 40) : w && typeof w === 'object' && w.text ? String(w.text).slice(0, 40) : '';
+  const extra = typeof w === 'string' ? cutAt(w.trim(), 40) : w && typeof w === 'object' && w.text ? cutAt(w.text, 40) : '';
   return [who, new Date().toISOString().slice(0, 10), extra].filter(Boolean).join(' · ');
 }
 function watermarkHtml() {
@@ -7421,7 +7461,7 @@ async function liveJoin(code) {
   await pc.setLocalDescription(await pc.createAnswer());
   await liveGathered(pc);
   LV.host = false;
-  LV.hostName = String(o.name || '').trim().slice(0, 40);
+  LV.hostName = cutAt(String(o.name || '').trim(), 40);
   LV.pc = pc;
   return liveEncode({ k: 'answer', id: o.id, sdp: pc.localDescription.sdp, name: liveMe() });
 }
@@ -7450,7 +7490,7 @@ function liveGot(peer, data) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'hi') {
     if (m.review !== cfg.review || +m.round !== +cfg.round) { toast('That live review is for another page.'); try { peer.ch.close(); } catch {} return; }
-    const was = peer.name, nm = String(m.name || '').trim().slice(0, 40) || 'Guest';
+    const was = peer.name, nm = cutAt(String(m.name || '').trim(), 40) || 'Guest';
     if (LV.host && !was && (sameName(nm, liveMe()) || LV.peers.some((p) => p !== peer && sameName(p.name, nm)))) {
       liveSend(peer, { t: 'taken', name: nm });
       setTimeout(() => { try { peer.ch.close(); } catch {} }, 300);
@@ -7458,17 +7498,17 @@ function liveGot(peer, data) {
       return;
     }
     peer.name = nm;
-    if (!LV.host) { LV.hostName = peer.name; LV.presenter = typeof m.presenter === 'string' ? m.presenter.slice(0, 40) : null; }
+    if (!LV.host) { LV.hostName = peer.name; LV.presenter = typeof m.presenter === 'string' ? cutAt(m.presenter, 40) : null; }
     if (LV.host) liveCast({ t: 'peers', names: [liveMe(), ...LV.peers.map((p) => p.name)].filter(Boolean) });
     if (!was) toast(`${peer.name} joined the live review`);
     LV.step = 'on'; LV.code = ''; LV.err = '';
     liveRender();
     return;
   }
-  if (m.t === 'taken' && !LV.host) { LV.taken = true; LV.clash = true; LV.err = liveSameName(String(m.name || liveMe()).slice(0, 40)); LV.step = 'join'; LV.code = ''; liveRender(); return; }
+  if (m.t === 'taken' && !LV.host) { LV.taken = true; LV.clash = true; LV.err = liveSameName(cutAt(m.name || liveMe(), 40)); LV.step = 'join'; LV.code = ''; liveRender(); return; }
   if (!peer.name) return;
   // The host passes each message on to everyone else, saying who it is from; a guest can only speak for itself.
-  const from = LV.host || !m.from ? peer.name : String(m.from).trim().slice(0, 40);
+  const from = LV.host || !m.from ? peer.name : cutAt(String(m.from).trim(), 40);
   if (!from) return;
   if (LV.host && ['fb', 'view', 'ptr', 'present'].includes(m.t)) liveCast({ ...m, from }, peer);
   if (m.t === 'fb' && m.doc && typeof m.doc === 'object') liveFb(from, m.doc);
@@ -7478,7 +7518,7 @@ function liveGot(peer, data) {
     if (m.on) LV.presenter = from; else if (LV.presenter === from) LV.presenter = null;
     toast(m.on ? `${from} is presenting${LV.follow ? ': you follow their option, view, playhead and values' : ''}` : `${from} stopped presenting`);
     liveRender(); liveGuests(); liveShowPresenter();
-  } else if (m.t === 'peers' && !LV.host && Array.isArray(m.names)) { LV.names = m.names.map((n) => String(n).slice(0, 40)).slice(0, 30); liveRender(); }
+  } else if (m.t === 'peers' && !LV.host && Array.isArray(m.names)) { LV.names = m.names.map((n) => cutAt(n, 40)).slice(0, 30); liveRender(); }
   else if (m.t === 'bye' && !LV.host && from !== LV.hostName) liveLeft(from); // the host leaving ends it all, below
 }
 function liveFb(name, doc) {
@@ -7507,7 +7547,7 @@ function liveGuests() {
   for (const o of S.opts.filter((x) => x.guest && x.id !== want)) { S.opts.splice(S.opts.indexOf(o), 1); changed = true; if (S.cur === o.id) S.cur = (opt(o.from) || S.opts[0]).id; if (S.cmp === o.id) S.cmp = S.opts.find((x) => x.id !== S.cur)?.id; }
   if (so) {
     const tokens = { ...fullTokens(), ...(so.tokens || {}) };
-    const g = { ...so, id: want, label: `${name}: ${String(so.label || 'their version')}`.slice(0, 60), mine: false, guest: name, real: undefined, tokens, base: { ...fullTokens(), ...(so.base || so.tokens || {}) }, layout: so.layout && typeof so.layout === 'object' ? so.layout : {} };
+    const g = { ...so, id: want, label: cutAt(`${name}: ${String(so.label || 'their version')}`, 60), mine: false, guest: name, real: undefined, tokens, base: { ...fullTokens(), ...(so.base || so.tokens || {}) }, layout: so.layout && typeof so.layout === 'object' ? so.layout : {} };
     const i = S.opts.findIndex((x) => x.id === want);
     if (i < 0) { S.opts.push(g); changed = true; } else if (JSON.stringify(S.opts[i].tokens) !== JSON.stringify(g.tokens) || JSON.stringify(S.opts[i].layout) !== JSON.stringify(g.layout) || S.opts[i].label !== g.label) { S.opts[i] = g; changed = true; }
     if (LV.wantCur === so.id) { LV.wantCur = ''; if (S.cur !== want) { S.cur = want; changed = true; } }
@@ -7844,7 +7884,7 @@ function markExtras(m) {
    priority per note, High, Medium or Low (PlaytestCloud, Frame.io, SyncSketch, Figma, BugHerd). Filters in
    Feedback show only one author's, one label's or one priority's notes, in the list and on the picture. */
 const PRIORITY = { high: ['High', '#e0352b'], medium: ['Medium', '#c27c00'], low: ['Low', '#6b7280'] };
-const labelName = (x) => String(x && typeof x === 'object' ? x.name ?? x.label ?? '' : x ?? '').trim().slice(0, 24);
+const labelName = (x) => cutAt(String(x && typeof x === 'object' ? x.name ?? x.label ?? '' : x ?? '').trim(), 24);
 function pageLabels() {
   const seen = new Map(), add = (n) => { n = labelName(n); if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); };
   (Array.isArray(cfg.labels) ? cfg.labels : []).forEach(add);
@@ -8060,7 +8100,7 @@ async function attachImages(t, files) {
     if (!r || r.data.length > IMG_BYTES) { toast(`${f.name || 'That picture'} is too big to keep here. Try a smaller one or a screenshot`); continue; }
     if (!added) pushUndo();
     const ext = (/^data:image\/(\w+)/.exec(r.data)?.[1] || 'png').replace('jpeg', 'jpg');
-    list.push({ name: String(f.name || `reference-${list.length + 1}.${ext}`).slice(0, 80), type: /^data:([^;,]+)/.exec(r.data)?.[1] || f.type, width: r.width, height: r.height, data: r.data });
+    list.push({ name: cutAt(f.name || `reference-${list.length + 1}.${ext}`, 80), type: /^data:([^;,]+)/.exec(r.data)?.[1] || f.type, width: r.width, height: r.height, data: r.data });
     added++;
   }
   if (!added) return;
@@ -8106,7 +8146,7 @@ function fitToken(k, v) {
   if (d.type === 'px' || d.type === 'number') return Number.isFinite(+v) ? clamp(+v, d.min ?? -1e9, d.max ?? 1e9) : undefined;
   if (d.type === 'select') return (d.options || []).some((x) => same(optVal(x), v)) ? v : undefined;
   if (d.type === 'bool') return !!v;
-  return typeof v === 'string' ? v.slice(0, 500) : undefined;
+  return typeof v === 'string' ? cutAt(v, 500) : undefined;
 }
 
 /* ---------- Claude variants ---------- */
@@ -8125,7 +8165,7 @@ function bindAsk() {
       const t = (res && res.tokens) || {};
       pushUndo();
       S.seq = (S.seq || 0) + 1;
-      const o = { ...clone(src), id: `mine-${S.seq}`, label: String(res.label || 'Claude variant').slice(0, 40), mine: true, guest: undefined, real: undefined, from: src.from || src.id, summary: String(res.why || want).slice(0, 200), byClaude: want };
+      const o = { ...clone(src), id: `mine-${S.seq}`, label: cutAt(res.label || 'Claude variant', 40), mine: true, guest: undefined, real: undefined, from: src.from || src.id, summary: cutAt(res.why || want, 200), byClaude: want };
       if (!src.mine) o.base = { ...src.base };
       for (const [k, v] of Object.entries(t)) { const fit = fitToken(k, v); if (fit !== undefined) o.tokens[k] = fit; }
       S.opts.push(o); S.cur = o.id; inp.value = '';
@@ -8371,7 +8411,7 @@ function digest(doc) {
   if (Object.keys(where).length) L.push(`WHERE ${Object.entries(where).map(([p, s]) => `${p}=${s}`).join('; ')}`);
   if (doc.apply?.set.length) L.push(`APPLY ${doc.apply.option}: ${applyLine(doc.apply.set)}`);
   if (L.length <= 2) L.push('(no feedback yet)');
-  return L.join('\n');
+  return L.map((l) => l.replace(/[\n\v\f\r\x85\u2028\u2029]+/g, ' ')).join('\n'); // a name or a value with a line break in it starts no line of its own
 }
 // "A#x=1; A#y=2" is written "A#x=1; #y=2": an entry that starts with # (Unity) or . (Unreal) is in the asset before it.
 const srcAsset = (src) => { const h = src.indexOf('#'); if (h > 0) return src.slice(0, h); const m = /^(\/[^.]*)\./.exec(src); return m ? m[1] : null; };
@@ -8383,7 +8423,10 @@ function applyLine(set) {
     prev = a; return `${short}=${x.value}`;
   }).join('; ');
 }
-const oneLine = (s) => String(s).replace(/\s+/g, ' ').trim().slice(0, 600);
+const oneLine = (s) => { // on one line; a very long one says that it was cut, so nobody takes it for the whole note
+  s = String(s).replace(/\s+/g, ' ').trim();
+  return s.length > 4000 ? `${cutAt(s, 4000)}… (cut: the whole text is in the feedback file)` : s;
+};
 const fmtVal = (v) => (typeof v === 'number' ? r2(v) : String(v));
 const tokVal = (k, v) => { const x = (cfg.tokens[k]?.options || []).find((o) => same(optVal(o), v)); return x !== undefined ? optLabel(x) : fmtVal(v); }; // a value as the page shows it
 const sgn = (n) => (n >= 0 ? '+' : '') + n;
@@ -8402,16 +8445,17 @@ const SUMMARY_CSS = `.rk-print{font:13px/1.45 system-ui,-apple-system,"Segoe UI"
 .rk-print .pic .rk-stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}
 .rk-print .rk-backdrop,.rk-print .rk-screen{position:absolute;inset:0}.rk-print .rk-backdrop{background-size:cover;background-position:center}
 .rk-print .rk-marks{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.rk-print .rk-marks text{text-rendering:geometricPrecision}
 .rk-print .rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}
 .rk-print .rk-mlabel,.rk-print .rk-slabel,.rk-print .rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}
 .rk-print ol{margin:6px 0;padding-left:22px}.rk-print li i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .rk-print code{font:12px ui-monospace,Menlo,Consolas,monospace;color:#444}.rk-print p{margin:4px 0}
 .rk-print pre{white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;background:#f4f4f4;padding:10px;border-radius:4px}
-.rk-print h3{font-size:14px;margin:18px 0 4px}`;
+.rk-print h3{font-size:14px;margin:18px 0 4px}.rk-print :is(h1,h2,p,li){unicode-bidi:plaintext;overflow-wrap:anywhere}`;
 // A set's summary: the list of what was kept or accepted, then each picture that has marks, with them on it.
 function setSummary(x) {
   return (SET_WORDS[x.ask] || []).map((w) => { const l = x.items.filter((i) => i.verdict === w[0]); return l.length ? `<h3>${esc(w[1])} (${l.length})</h3><p>${l.map((i) => esc(i.file)).join(', ')}</p>` : ''; }).join('')
-    + x.items.filter((i) => i.note).map((i) => `<p><b>${esc(i.file)}:</b> "${esc(i.note)}"</p>`).join('');
+    + x.items.filter((i) => i.note).map((i) => `<p><b>${esc(i.file)}:</b> "<bdi>${esc(i.note)}</bdi>"</p>`).join('');
 }
 function setMarked(o, f) {
   const was = S.screen, ms = sentMarks(o.id);
@@ -8419,7 +8463,7 @@ function setMarked(o, f) {
   try {
     for (const id of S.screens.filter((x) => ms.some((m) => m.screen === x))) {
       S.screen = id;
-      h += `<section><h2>${esc(setItem(id).label)}${S.opts.length > 1 ? ` <small>${esc(o.label)}</small>` : ''}</h2>${printPicture(o)}<ol>${ms.map((m, i) => (m.screen === id ? `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i>${esc(colorWord(m.color))}, ${esc(f.marks?.[i]?.region || '')}${m.label ? `: "${esc(m.label)}"` : ''}</li>` : '')).join('')}</ol></section>`;
+      h += `<section><h2>${esc(setItem(id).label)}${S.opts.length > 1 ? ` <small>${esc(o.label)}</small>` : ''}</h2>${printPicture(o)}<ol>${ms.map((m, i) => (m.screen === id ? `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i>${esc(colorWord(m.color))}, ${esc(f.marks?.[i]?.region || '')}${m.label ? `: "<bdi>${esc(m.label)}</bdi>"` : ''}</li>` : '')).join('')}</ol></section>`;
     }
   } finally { S.screen = was; }
   return h;
@@ -8453,11 +8497,11 @@ function summaryHTML() {
   const doc = feedback(lastSent ? 'sent' : 'draft');
   const tl = Object.fromEntries(tokDefs().map(([k, d]) => [k, d.label || k]));
   const stars = (n) => `<span class="stars" title="${n} of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
-  let h = `<header><h1>${esc(cfg.title)}</h1>${cfg.question ? `<p class="q">${esc(cfg.question)}</p>` : ''}<p class="meta">${esc(cfg.review)}, round ${esc(cfg.round)}${doc.reviewer ? `, from ${esc(doc.reviewer)}` : ''}, ${esc(new Date().toLocaleString())}</p></header>`;
+  let h = `<header><h1>${esc(cfg.title)}</h1>${cfg.question ? `<p class="q">${esc(cfg.question)}</p>` : ''}<p class="meta">${esc(cfg.review)}, round ${esc(cfg.round)}${doc.reviewer ? `, from <bdi>${esc(doc.reviewer)}</bdi>` : ''}, ${esc(new Date().toLocaleString())}</p></header>`;
   h += `<p class="pick">${cfg.set && !doc.pick ? '' : doc.pick ? `Pick: <b>${esc(realLabel(opt(doc.pick)))}</b>` : 'No pick yet'}${APPROVAL[doc.approval] ? ` · <b>${esc(APPROVAL[doc.approval][0])}</b>` : ''}</p>`;
-  if (doc.overall) h += `<p class="overall">"${esc(doc.overall)}"</p>`;
+  if (doc.overall) h += `<p class="overall">"<bdi>${esc(doc.overall)}</bdi>"</p>`;
   if (others.length) {
-    h += `<p><b>${esc(others.length + 1)} reviewers:</b> ${votes().map((v) => `${esc(realLabel(opt(v.id)) || v.label)}${v.by.length ? `, picked by ${esc(v.by.join(', '))}` : ''}${v.stars ? `, ${v.stars}★ average` : ''}`).join('; ') || 'no picks yet'}.</p>`;
+    h += `<p><b>${esc(others.length + 1)} reviewers:</b> ${votes().map((v) => `<bdi>${esc(realLabel(opt(v.id)) || v.label)}</bdi>${v.by.length ? `, picked by ${v.by.map((x) => `<bdi>${esc(x)}</bdi>`).join(', ')}` : ''}${v.stars ? `, ${v.stars}★ average` : ''}`).join('; ') || 'no picks yet'}.</p>`;
   }
   if (doc.set) h += setSummary(doc.set);
   for (const o of S.opts) {
@@ -8466,15 +8510,15 @@ function summaryHTML() {
     h += `<section${doc.pick === o.id ? ' class="picked"' : ''}><h2>${esc(realLabel(o))}${n ? ' ' + stars(n) : ''}${doc.pick === o.id ? ' <span class="tag">Picked</span>' : ''}</h2>`;
     if (o.summary) h += `<p class="meta">${esc(o.summary)}</p>`;
     h += printPicture(o);
-    if (f.note) h += `<p>"${esc(f.note)}"</p>`;
+    if (f.note) h += `<p>"<bdi>${esc(f.note)}</bdi>"</p>`;
     if (f.retime) h += `<p><b>Timing:</b> ${esc(f.retime.edits.map((e) => editWords(e)).join('; '))} (${s2(f.retime.length[0])} s becomes ${s2(f.retime.length[1])} s)</p>`;
     if (f.tokens) h += `<p><b>Changed:</b> ${Object.entries(f.tokens).map(([k, [a, b]]) => `${esc(tl[k] || k)} ${esc(fmtVal(a))} → ${esc(fmtVal(b))}`).join('; ')}</p>`;
     if (f.layout) h += `<p><b>Layout:</b> ${Object.entries(f.layout).map(([p, e]) => `${esc(p)} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}`).join('; ')}</p>`;
     const ms = sentMarks(o.id);
-    if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "<bdi>${esc(m.label)}</bdi>"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
     h += `</section>`;
   }
-  h += `<h3>What the agent gets</h3><pre>${esc(doc.digest)}</pre>`;
+  h += `<h3>What the agent gets</h3><pre>${quoted(doc.digest)}</pre>`;
   return h;
 }
 function fillPrint() {
@@ -8568,7 +8612,7 @@ function stageCanvases(st, w, h) { // the way Save clip copies: canvases, clips 
   }
   return { c, lost: lost + 1 };
 }
-const MARK_CSS = '.rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}.rk-mlabel,.rk-slabel,.rk-mreply,.rk-mtext{font-family:system-ui,sans-serif;font-weight:600}.rk-mlabel,.rk-slabel,.rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c}';
+const MARK_CSS = 'text{text-rendering:geometricPrecision}.rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}.rk-mlabel,.rk-slabel,.rk-mreply,.rk-mtext{font-family:system-ui,sans-serif;font-weight:600}.rk-mlabel,.rk-slabel,.rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c}';
 async function noteShot(gr) {
   const st = $(`.rk-frame[data-opt="${cssEsc(gr.opt)}"] .rk-stage:not(.rk-under)`, els.stages) || $('.rk-stage:not(.rk-under)', els.stages);
   const w = Math.round(clamp(W, 960, 1600)), s = w / W, h = Math.round(H * s), k = 1 / Math.max(0.5, s);
@@ -8579,9 +8623,20 @@ async function noteShot(gr) {
   const marks = gr.notes.map(({ m, n }) => (m.kind === 'span' ? spanSvg(m, k, n, row++) : markSvg(m, k, n))).join('');
   const over = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${W} ${H}"><style>${MARK_CSS}</style>${marks}</svg>`));
   const probe = pic.c.getContext('2d'), o = opt(gr.opt), pad = 18, big = '700 19px system-ui,sans-serif', small = '16px system-ui,sans-serif';
-  const wrap = (text, font, room) => { probe.font = font; const lines = ['']; for (const word of String(text).split(/\s+/)) { const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word; if (probe.measureText(next).width <= room || !lines.at(-1)) lines[lines.length - 1] = next; else lines.push(word); } return lines; };
-  const said = gr.notes.map(({ who, m, n }) => ({ color: m.color, n: String(n), lines: wrap(`${who ? `${who}: ` : ''}${m.label || (m.voice ? 'voice note' : colorWord(m.color))}${PRIORITY[m.priority] ? ` (${PRIORITY[m.priority][0].toLowerCase()} priority)` : ''}`, small, w - pad * 2 - 40) }));
-  const at = [realLabel(o), gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t) ? ` (${momentOf(gr.t)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
+  const wrap = (text, font, room) => { probe.font = font; const lines = [''], fits = (t) => probe.measureText(t).width <= room;
+    for (let word of String(text).split(/\s+/)) {
+      const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+      if (fits(next)) { lines[lines.length - 1] = next; continue; }
+      if (lines.at(-1)) lines.push('');
+      while (!fits(word)) { // Japanese, Chinese and Thai have no spaces to break at, nor has a web address
+        let lo = 1, hi = word.length; while (lo < hi) { const n = (lo + hi + 1) >> 1; if (fits(word.slice(0, n))) lo = n; else hi = n - 1; }
+        const part = cutAt(word, lo) || word.slice(0, lo); lines[lines.length - 1] = part; lines.push(''); word = word.slice(part.length);
+      }
+      lines[lines.length - 1] = word;
+    }
+    return lines; };
+  const said = gr.notes.map(({ who, m, n }) => ({ color: m.color, n: String(n), lines: wrap(`${who ? `${who}: ` : ''}${m.label || (m.voice ? 'voice note' : colorWord(m.color))}${PRIORITY[m.priority] ? ` (${PRIORITY[m.priority][0].toLowerCase()} priority)` : ''}`, small, w - pad * 2 - 40).map((l) => bidi(l, m.label || who || '')) }));
+  const at = [bidi(realLabel(o)), gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t) ? ` (${momentOf(gr.t)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
   const out = document.createElement('canvas');
   out.width = w; out.height = h + pad * 2 + 26 + said.reduce((a, x) => a + x.lines.length * 22 + 6, 0) + 22;
   const g = out.getContext('2d');
@@ -8598,7 +8653,7 @@ async function noteShot(gr) {
     y += 6;
   }
   g.fillStyle = '#8d95a5'; g.font = '13px system-ui,sans-serif';
-  g.fillText(`${cfg.title}, round ${cfg.round}${reviewerName() ? `, ${reviewerName()}` : ''}, ${new Date().toLocaleDateString()}`, pad, y + 2);
+  g.fillText(`${bidi(cfg.title)}, round ${cfg.round}${reviewerName() ? `, ${bidi(reviewerName())}` : ''}, ${new Date().toLocaleDateString()}`, pad, y + 2);
   const blob = await new Promise((ok) => out.toBlob(ok, 'image/png'));
   if (!blob) throw new Error('no picture');
   return { blob, lost: pic.lost };
@@ -8648,7 +8703,7 @@ async function notePictures(groups = shotGroups()) { // [{ name, blob }], leavin
         const { blob, lost: n } = await noteShot(gr);
         lost += n ? 1 : 0;
         const refs = gr.notes.map((x) => (x.who ? `${slug(x.who)}-` : '') + x.n).join('-');
-        files.push({ name: `${String(i + 1).padStart(2, '0')}-${slug(realLabel(opt(gr.opt)))}${gr.t != null ? `-${gr.t}s` : ''}-note-${refs}.png`.slice(0, 120), blob });
+        files.push({ name: `${String(i + 1).padStart(2, '0')}-${slug(realLabel(opt(gr.opt)))}${gr.t != null ? `-${gr.t}s` : ''}-note-${cutAt(refs, 60)}.png`, blob });
       } catch (e) { console.warn('review kit: picture failed', e); failed++; }
     }
   } finally {
@@ -8791,7 +8846,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-hist p{margin:4px 0}.rk-hist h4 small{font-weight:400;color:var(--rk-mute)}
 .rk-who input{width:100%}.rk-row.rk-setup{display:flex;flex-wrap:wrap;align-items:flex-start;gap:2px 8px;margin-bottom:8px}.rk-setup input{flex:none;width:auto;margin:0}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
 .rk-off{display:none!important}
-.rk-panels{position:absolute;inset:0;display:grid;gap:16px;padding:20px;grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
+.rk-panels{position:absolute;inset:0;display:grid;gap:min(16px,8%);padding:min(20px,10%);grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
 .rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:12px;background:#ffffff0a;overflow:hidden}
 .rk-p h3{margin:0;padding:10px 14px 0;font-size:14px;font-weight:600;opacity:.75}
 .rk-p-body{position:relative;flex:1;min-height:0;padding:10px 14px}
@@ -8915,7 +8970,8 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-p-item{padding:8px 12px;border-radius:8px;background:#ffffff14}
 .rk-p-row{display:flex;flex-wrap:wrap;gap:10px;height:100%}
 .rk-p-row>[data-block=sfx]{flex:1 1 140px;min-height:80px}
-.rk-p-text{margin:0;font-size:1.4em;font-weight:600}
+.rk-p-text{margin:0;font-size:1.4em;font-weight:600;overflow-wrap:break-word;unicode-bidi:plaintext}
+.rk-p-body[data-nopic]:after{content:attr(data-nopic);position:absolute;inset:0;display:grid;place-content:center;padding:12px;text-align:center;font:600 max(12px,1.1em)/1.4 system-ui,sans-serif;color:#ffb4ab;background:#1d2027;overflow-wrap:anywhere}
 .rk-p-sw{display:flex;flex-direction:column;gap:6px;width:96px;font-size:12px}
 .rk-p-sw i{display:block;height:64px;border-radius:10px;border:1px solid #fff3}
 
@@ -9043,6 +9099,11 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk[data-tool=pin] .rk-marks{cursor:copy}.rk[data-tool=erase] .rk-marks{cursor:not-allowed}.rk[data-tool=move] .rk-marks{cursor:move}.rk[data-tool=select] .rk-marks{cursor:default}.rk[data-tool=select] .rk-mark{cursor:move}
 .rk-selbox{fill:none;stroke:#2d9cff;pointer-events:none}.rk-selh{fill:#fff;stroke:#2d9cff;cursor:pointer}
 .rk-marks polyline,.rk-marks path,.rk-marks ellipse{stroke-linecap:round;stroke-linejoin:round}
+/* a person's words read in their own direction (Arabic, Hebrew), and a word longer than its line breaks instead of running over what is beside it */
+.rk :is(.rk-title,.rk-tabs,.rk-ask-q,.rk-fhead,.rk-panel,.rk-coach,.rk-banner,.rk-walk,.rk-vals,.rk-menu,.rk-pop,.rk-fly) :is(b,p,span,li,h3,h4,em,i,small,button,label,summary,option,textarea,input,th,td,q),.rk .rk-ask-q{unicode-bidi:plaintext}
+.rk :is(.rk-title,.rk-tabs,.rk-fhead,.rk-rate) *{text-align:left}
+.rk-panel,.rk-coach,.rk-banner,.rk-ask-q{overflow-wrap:break-word}.rk-fhead b,.rk-rate span,.rk-sec h3,.rk-pill{overflow-wrap:anywhere;min-width:0}
+.rk-marks text{text-rendering:geometricPrecision}
 .rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}
 .rk-mlabel,.rk-slabel{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}
 .rk-part{fill:none;stroke:#5b5bf0aa;stroke-dasharray:6 6;vector-effect:non-scaling-stroke;stroke-width:1}
@@ -9107,8 +9168,8 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 .rk-appr{display:flex;flex-wrap:wrap;gap:6px}.rk-appr label{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:4px 10px;border:1px solid var(--rk-line);border-radius:8px;cursor:pointer;white-space:nowrap;font-size:13px}.rk-appr input{position:absolute;opacity:0;pointer-events:none}.rk-appr label:focus-within{outline:2px solid var(--rk-acc);outline-offset:1px}.rk-appr label:has(input:checked){font-weight:600;border-color:currentColor}.rk-appr .rk-apr-approved:has(input:checked),.rk-hapr.rk-apr-approved b{color:#1f9d4c}.rk-appr .rk-apr-approved-with-changes:has(input:checked),.rk-hapr.rk-apr-approved-with-changes b{color:#c27c00}.rk-appr .rk-apr-changes-required:has(input:checked),.rk-hapr.rk-apr-changes-required b{color:#e0352b}.rk-appr label:has(input:checked){background:color-mix(in srgb,currentColor 10%,transparent)}
 .rk-rate li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:9px}.rk-rate li:has(input:checked){background:color-mix(in srgb,#34c759 14%,transparent);font-weight:600}.rk-rate label{flex:1}
 .rk-rate li.rk-cur{background:var(--rk-soft)}
-.rk-rate label{display:flex;gap:8px;align-items:center;cursor:pointer}
-.rk-rate input{accent-color:#34c759;width:18px;height:18px}
+.rk-rate label{display:flex;gap:8px;align-items:center;cursor:pointer;min-width:0}
+.rk-rate input{accent-color:#34c759;width:18px;height:18px;flex:none}
 .rk .rk-star{border:0;background:none;cursor:pointer;font-size:19px;color:light-dark(#c9ced8,#454c59);padding:0 1px;line-height:1}
 .rk .rk-star:hover{color:light-dark(#e0a93a,#c08f1f)}
 .rk .rk-star[aria-pressed=true]{color:light-dark(#e59f00,#f5b400)}

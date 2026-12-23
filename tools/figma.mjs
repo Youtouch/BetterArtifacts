@@ -165,7 +165,15 @@ async function send(args, { call, log, flags, ask }) {
 export async function figma(argv, { api, token = process.env.FIGMA_TOKEN, log = console.log, sleep, ask } = {}) {
   const cmd = argv[0], args = argv.slice(1), flags = {}, rest = [];
   const COMMANDS = { comments, review, send }, TAKES = { comments: ['out', 'resolved'], review: ['out', 'title', 'question', 'scale'], send: ['all', 'dry', 'yes', 'review'] };
-  if (!Object.hasOwn(COMMANDS, cmd ?? '')) throw new Error('usage:\n  betterartifacts figma comments <file link>                    open comments, for an agent or another app\n  betterartifacts figma review <frame link> <frame link...>     a review page of the frames\n  betterartifacts figma send <feedback.json>                    the notes as comments on the frames');
+  const usage = `usage:
+  betterartifacts figma comments <file link> [--out folder] [--resolved]     open comments, for an agent or another app
+  betterartifacts figma review <frame link> <frame link...> [--out folder] [--title t] [--question q] [--scale 2]
+                                                                             a review page of the frames
+  betterartifacts figma send <feedback.json...> [file link] [--all] [--dry] [--yes] [--review review.json]
+                                                                             the notes as comments on the frames
+It reads your token from FIGMA_TOKEN. send shows the comments and asks before it posts; --dry only shows them.`;
+  if (argv.some((a) => a === '--help' || a === '-h') || cmd === 'help') return log(usage);
+  if (!Object.hasOwn(COMMANDS, cmd ?? '')) throw new Error(usage);
   for (let i = 0; i < args.length; i++) {
     const m = /^--([a-z]+)(?:=(.*))?$/s.exec(args[i]);
     if (!m) { rest.push(args[i]); continue; }

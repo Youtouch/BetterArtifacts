@@ -42,8 +42,9 @@ From InDesign, export a PDF. Blender and After Effects files don't open in a bro
 page maker says which kind. A `.zip` opens as it is.
 
 **Straight from your app:** add-ons for [Blender](connect/blender.md) and [Krita](connect/krita.md) make the page for you and bring the notes
-back, onto your timeline or as layers. Notes also come back as [layers in a .psd](connect/psd.md), or as markers in [Premiere](connect/premiere.md),
-[Final Cut](connect/final-cut.md), [Resolve](connect/resolve.md), [After Effects](connect/after-effects.md) and [sound programs](connect/sound.md).
+back, onto your timeline or as layers. There are new ones for [Nuke](connect/nuke.md), [Maya](connect/maya.md) and
+[After Effects](connect/after-effects.md), not yet tried in the apps themselves. Notes also come back as [layers in a .psd](connect/psd.md),
+or as markers in [Premiere](connect/premiere.md), [Final Cut](connect/final-cut.md), [Resolve](connect/resolve.md) and [sound programs](connect/sound.md).
 
 **A whole shoot or icon pack?** Drop the folder. People go through the pictures one by one and say keep, maybe or no, up to the
 number you agreed. The file names come back, ready to paste into Lightroom or your file browser.

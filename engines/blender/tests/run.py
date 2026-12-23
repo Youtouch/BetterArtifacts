@@ -354,6 +354,12 @@ def pictures_and_files():
     json.dump(doc, open(path, "w", encoding="utf-8"))
     docs = review_notes.read_files([path])
     assert "came without its shape" in notes.load(scene, [path]), docs
+    # opening it again with a colleague's file keeps the ticks and the answers
+    s.notes[0].done, s.notes[1].answer = True, "on it"
+    said = {n.ref: (n.done, n.answer) for n in s.notes}
+    json.dump(dict(doc, reviewer="Someone else", options={}, overall="Lovely"), open(path + "2.json", "w", encoding="utf-8"))
+    notes.load(scene, [path, path + "2.json"])
+    assert {n.ref: (n.done, n.answer) for n in s.notes if n.ref in said and n.ref != "overall"} == {k: v for k, v in said.items() if k != "overall"} and any(n.who == "Someone else" for n in s.notes)
 
 
 @test

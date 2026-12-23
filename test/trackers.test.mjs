@@ -88,7 +88,7 @@ test('each CSV has the columns its tracker reads, and Python reads the same word
 test('Trello: one line per note with all of it, since a card is only its title', () => {
   const lines = issue({ app: 'trello' }).text.split('\n');
   assert.equal(lines.length, 8); assert.equal(lines[7], '');
-  assert.match(lines[0], /^He said "bigger", twice, 100% · option Chunky, gold · Change pin on boss-name .* · In the game: Assets\/UI\/Boss_Bar\.prefab#Canvas\/Name · For Mia .* · from Zoë · priority high · labels: .* \[boss-bar r2 b#1\]$/);
+  assert.match(lines[0], /^He said "bigger", twice, 100% · option Chunky, gold · Change on boss-name, .* · In the game: Assets\/UI\/Boss_Bar\.prefab#Canvas\/Name · For Mia .* · from Zoë · priority high · labels: .* \[boss-bar r2 b#1\]$/);
   assert.match(lines[1], /^First line second, line \/close @octocat/);
   assert.equal(lines[1].split('octocat').length, 2, 'the words are there once');
 });

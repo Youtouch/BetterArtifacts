@@ -7,6 +7,17 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Changed (longer notes, one printed session, plainer issues)
+- The box for a note on the picture grows with what you write, up to six lines, and so does the box for a reply. A note can have 1000
+  characters now, up from 300.
+- A review session prints as one document: the card after Send all has Print, for paper or a PDF, with what was said on each page first
+  and then every page's summary with its marked pictures.
+- An issue made from a mark with no words says what was done: "Problem: crossed out phase, 50% across and 13% down the picture"
+  instead of "Dislike cross out on phase at (0.5, 0.13) of the screen".
+- Tall pictures, like screens of a phone app, stand next to each other in All: three of them were in two columns taller than the window,
+  and in one column on a tablet.
+- With many options the names in the tabs stay whole and the row scrolls to the one you go to; on a small window they were cut to "Firs…".
+
 ### Fixed (the four 3D examples)
 - On a computer without a working graphics chip (a remote desktop, a virtual machine) they froze the page for half a minute. The page
   comes first now, and there the options show as still pictures. `#3d` at the end of the address asks for the scene all the same.

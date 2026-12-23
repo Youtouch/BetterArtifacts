@@ -155,7 +155,7 @@ test('tweaks, marks, notes and ratings end up in the digest and feedback', { ski
   ptr(w, svg, 'pointerdown', 100, 100); ptr(w, svg, 'pointermove', 300, 260); ptr(w, svg, 'pointerup', 300, 260);
   const pop = d.querySelector('.rk-pop');
   assert.equal(pop.hidden, false, 'label popover opens');
-  pop.querySelector('input').value = 'too busy here';
+  pop.querySelector('textarea').value = 'too busy here';
   pop.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   key(w, 'a');
   ptr(w, svg, 'pointerdown', 1700, 900); ptr(w, svg, 'pointermove', 1700, 120); ptr(w, svg, 'pointerup', 1700, 120);
@@ -243,14 +243,14 @@ test('keyboard: a mark is placed, named, moved and deleted without a mouse', { s
   assert.equal(d.activeElement.getAttribute('role'), 'application', 'a screen reader leaves the arrow keys to the page');
   assert.match(d.activeElement.getAttribute('aria-label'), /^Picture of Focused\. Arrow keys move the crosshair, Enter puts the note there$/);
   await soon(); assert.ok(d.querySelector('.rk-frame[data-opt="a"] .rk-aim'), 'the crosshair shows');
-  press(w, 'ArrowDown', { shiftKey: true }); press(w, 'Enter'); await soon(); on('.rk-pop input');
+  press(w, 'ArrowDown', { shiftKey: true }); press(w, 'Enter'); await soon(); on('.rk-pop textarea');
   assert.match(d.activeElement.getAttribute('aria-label'), /wrong here/);
   d.activeElement.value = 'Too small'; d.querySelector('.rk-pop').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); on('.rk-vp');
   const m = st.marks[0]; assert.deepEqual([m.kind, m.x, m.y, m.label], ['pin', 1920 / 2 + 8, 1080 / 2 + 48, 'Too small']);
   assert.match(d.querySelector('.rk-frame[data-opt="a"] .rk-marks').getAttribute('aria-label'), /^Note 1, Problem, pin.*: Too small$/, 'the picture says what is on it');
   // a box: Enter where it starts, Enter where it ends; Escape takes a started one back
   press(w, 'q'); press(w, 'Enter'); press(w, 'Escape'); assert.equal(st.marks.length, 1);
-  press(w, 'Enter'); press(w, 'ArrowRight', { shiftKey: true }); press(w, 'ArrowDown', { shiftKey: true }); press(w, 'Enter'); await soon(); on('.rk-pop input'); press(w, 'Escape'); on('.rk-vp');
+  press(w, 'Enter'); press(w, 'ArrowRight', { shiftKey: true }); press(w, 'ArrowDown', { shiftKey: true }); press(w, 'Enter'); await soon(); on('.rk-pop textarea'); press(w, 'Escape'); on('.rk-vp');
   assert.deepEqual([st.marks[1].kind, st.marks[1].w, st.marks[1].h], ['box', 48, 48]);
   // Adjust: Enter goes from mark to mark, the arrows move it
   press(w, 'z'); press(w, 'Enter'); press(w, 'ArrowRight'); assert.equal(st.marks[0].x, 1920 / 2 + 9);
@@ -399,7 +399,7 @@ test('round 2: timeline, frame steps, key moments, wipe, hold, help and the phon
   key(w, 'p');
   const svg = d.querySelector('.rk-marks');
   ptr(w, svg, 'pointerdown', 640, 330); ptr(w, svg, 'pointerup', 640, 330);
-  const inp = d.querySelector('.rk-pop input');
+  const inp = d.querySelector('.rk-pop textarea');
   inp.value = 'sparks die too fast';
   d.querySelector('.rk-pop').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   assert.match(w.ReviewKit.digest(), /@0\.62s \(Contact \+0\.07s\)/);
@@ -721,7 +721,7 @@ test('screens: a flow you click through, marks remember their screen, UI sounds 
   key(w, 'p');
   const svg = d.querySelector('.rk-marks');
   ptr(w, svg, 'pointerdown', 50, 50); ptr(w, svg, 'pointerup', 50, 50);
-  d.querySelector('.rk-pop input').value = 'Bars too thin';
+  d.querySelector('.rk-pop textarea').value = 'Bars too thin';
   d.querySelector('.rk-pop').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   assert.match(w.ReviewKit.digest(), /"Bars too thin".*\[on the settings screen\]/);
   key(w, 'h');
@@ -2689,7 +2689,7 @@ test('printable summary: every option with its marks, the pick and notes, printe
   key(w, 'p');
   const svg = d.querySelector('.rk-frame[data-opt="a"] .rk-marks');
   ptr(w, svg, 'pointerdown', 300, 200); ptr(w, svg, 'pointerup', 300, 200);
-  const lab = d.querySelector('.rk-pop input, .rk-pop textarea');
+  const lab = d.querySelector('.rk-pop textarea');
   if (lab) { lab.value = 'too thin'; lab.dispatchEvent(new w.Event('input', { bubbles: true })); }
   key(w, 'Escape');
   w.ReviewKit.state.marks[0].label = 'too thin';
@@ -3655,8 +3655,8 @@ test('notes on a stretch of time: J notes the looped section, marks drawn while 
   key(w, 'j');
   const pop = d.querySelector('.rk-pop');
   assert.equal(pop.hidden, false, 'it asks for the note');
-  assert.match(pop.querySelector('input').placeholder, /over this stretch/);
-  pop.querySelector('input').value = 'the whole cut feels slow';
+  assert.match(pop.querySelector('textarea').placeholder, /over this stretch/);
+  pop.querySelector('textarea').value = 'the whole cut feels slow';
   pop.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   // a pin drawn while the section loops covers it too
   key(w, 'p');
@@ -4194,7 +4194,7 @@ test('text and box marks: write words on the picture, draw a box; an empty text 
   assert.equal(w.ReviewKit.state.tool, 'box', 'Q is the box');
   const svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
   ptr(w, svg, 'pointerdown', 200, 150); ptr(w, svg, 'pointermove', 420, 300); ptr(w, svg, 'pointerup', 420, 300);
-  const pop = d.querySelector('.rk-pop'), inp = pop.querySelector('input');
+  const pop = d.querySelector('.rk-pop'), inp = pop.querySelector('textarea');
   inp.value = 'tighten this'; pop.dispatchEvent(new w.Event('submit', { cancelable: true }));
   assert.ok(svg.querySelector('.rk-mark[data-kind="box"] rect'), 'a box drawn as a rectangle');
   d.querySelector('[data-tool="text"]').click();
@@ -4212,6 +4212,14 @@ test('text and box marks: write words on the picture, draw a box; an empty text 
   assert.match(fb.digest, /1\. dislike box around .* "tighten this"/);
   assert.match(fb.digest, /2\. dislike text written on .* "TOO SMALL"/);
   assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
+  // a longer note: the box takes several lines, a pasted line break becomes a space, Enter saves and Shift + Enter doesn't
+  ptr(w, svg, 'pointerdown', 520, 420); ptr(w, svg, 'pointerup', 520, 420);
+  inp.value = 'one\n two'; inp.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(inp.value, 'one two');
+  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true }));
+  assert.equal(pop.hidden, false);
+  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  assert.equal(pop.hidden, true); assert.equal(w.ReviewKit.state.marks.at(-1).label, 'one two');
   assert.deepEqual(errs, []);
 });
 
@@ -4221,7 +4229,7 @@ test('adjust your marks: move, resize, turn, recolor, nudge and delete; the note
   const S = w.ReviewKit.state, svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
   const drag = (a, b, o = {}) => { for (const [t, p] of [['pointerdown', a], ['pointermove', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]], ['pointermove', b], ['pointerup', b]]) svg.dispatchEvent(new w.MouseEvent(t, { clientX: p[0], clientY: p[1], button: 0, bubbles: true, ...o })); };
   key(w, 'q'); drag([200, 150], [400, 250]);
-  const pop = d.querySelector('.rk-pop'); pop.querySelector('input').value = 'tighten this'; pop.dispatchEvent(new w.Event('submit', { cancelable: true }));
+  const pop = d.querySelector('.rk-pop'); pop.querySelector('textarea').value = 'tighten this'; pop.dispatchEvent(new w.Event('submit', { cancelable: true }));
   const at = () => { const m = S.marks[0]; return [m.x, m.y, m.w, m.h]; }, id = S.marks[0].id, from = at();
   key(w, 'z');
   assert.equal(S.tool, 'select');
@@ -4273,7 +4281,7 @@ test('undo with everything else: a version you picked, words still being typed, 
   assert.equal(S.images.length, 0); undo(); assert.equal(S.images[0].name, 'glow.png');
   // a note's words still in the box
   key(w, 'p');
-  const svg = d.querySelector('.rk-marks'), input = d.querySelector('.rk-pop input');
+  const svg = d.querySelector('.rk-marks'), input = d.querySelector('.rk-pop textarea');
   ptr(w, svg, 'pointerdown', 50, 50); ptr(w, svg, 'pointerup', 50, 50);
   input.value = 'half written';
   d.querySelector('[data-act="undo"]').click();
@@ -4882,7 +4890,7 @@ test('opening your own file can be undone whole, and words in the note box are k
   key(w, 'z', { ctrlKey: true });
   d.querySelector('[data-view="single"]').click(); key(w, '2'); key(w, 'p');
   const svg = d.querySelector('.rk-marks'); ptr(w, svg, 'pointerdown', 40, 40); ptr(w, svg, 'pointerup', 40, 40);
-  d.querySelector('.rk-pop input').value = 'never pressed Enter';
+  d.querySelector('.rk-pop textarea').value = 'never pressed Enter';
   w.dispatchEvent(new w.Event('pagehide'));
   assert.ok(JSON.parse(w.localStorage.getItem('rk:combat-hud:r1')).marks.some((m) => m.label === 'never pressed Enter'));
   assert.deepEqual(errs, []);

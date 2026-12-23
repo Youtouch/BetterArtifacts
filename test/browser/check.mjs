@@ -180,8 +180,8 @@ async function handReview() {
     const x = box.x + box.width * 0.3, y = box.y + box.height * 0.3;
     await page.mouse.move(x, y); await page.mouse.down();
     await page.mouse.move(x + 80, y + 50, { steps: 8 }); await page.mouse.up();
-    await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
-    await page.type('.rk-pop:not([hidden]) input', 'too busy here');
+    await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 });
+    await page.type('.rk-pop:not([hidden]) textarea', 'too busy here');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
     // the circle adjusted: dragged by its edge, then made bigger by a corner, and still the same note
@@ -241,7 +241,7 @@ async function keyReview() {
     await to('.rk-tabs [role="tab"]'); await press('ArrowRight'); await at('.rk-tabs [data-opt="b"]', 'an arrow on the options');
     await to('.rk-tools [data-tool="pin"]'); await press('Enter', 'ArrowRight', 'ArrowDown'); await at('.rk-frame[data-opt="b"] .rk-vp', 'the arrows with Note in hand');
     await shot(page, `${d}-desktop-crosshair`);
-    await press('Enter'); await page.waitForFunction(() => document.activeElement?.matches('.rk-pop input'), { timeout: 3000 });
+    await press('Enter'); await page.waitForFunction(() => document.activeElement?.matches('.rk-pop textarea'), { timeout: 3000 });
     await page.keyboard.type('Too crowded'); await press('Enter'); await at('.rk-vp', 'naming the note');
     await press('h'); await to('[data-pick]'); await press(' ', 'ArrowDown', 'ArrowDown'); await at('[data-pick="b"]', 'picking');
     await to('[data-rate="b"]'); await press('ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight'); await at('[data-rate="b"][data-n="4"]', 'the stars');
@@ -358,8 +358,8 @@ async function phoneReview() {
       await page.mouse.move(x, y); await page.mouse.down();
       await page.mouse.move(x + 64, y + 40, { steps: 8 }); await page.mouse.up();
     }
-    await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
-    await page.focus('.rk-pop:not([hidden]) input');
+    await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 });
+    await page.focus('.rk-pop:not([hidden]) textarea');
     await page.keyboard.type('too busy here');
     await page.keyboard.press('Enter');
     await wait(200);
@@ -514,8 +514,8 @@ async function setReview(kind, url, size) {
       await page.keyboard.press('p');
       const box = await (await page.$('.rk-frame:last-child .rk-vp')).boundingBox();
       await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5);
-      await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
-      await page.type('.rk-pop:not([hidden]) input', 'this corner');
+      await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 });
+      await page.type('.rk-pop:not([hidden]) textarea', 'this corner');
       await page.keyboard.press('Enter');
       await wait(150);
       await page.keyboard.press('h');

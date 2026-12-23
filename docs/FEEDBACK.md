@@ -200,7 +200,8 @@ only when the token said where it lives.
 several review pages in one file, the kit once. The pages are in a bar at the top, each with what was said on it. The
 reviewer goes through them with Next page (or Alt and the arrow keys) and presses **Send all**: it first says which pages
 have nothing on them, then saves one `<title>.session.json` (Review Format 1.3, a feedback document per page they said
-something on) and copies the same text to paste. After a reload the pages and what was done on them come back. Its digest starts `SESSION "Thursday reviews": 3 pages, 2 reviewed (from Sam)` and has each page's
+something on) and copies the same text to paste. **Print** there makes one document of it, for paper or a PDF: a first sheet with
+what was said on each page, then every page's own summary with the marked pictures. After a reload the pages and what was done on them come back. Its digest starts `SESSION "Thursday reviews": 3 pages, 2 reviewed (from Sam)` and has each page's
 digest under `=== 1 of 3:`. `node tools/review.mjs split today.session.json` writes each page's feedback file, to
 read or to start that page's next round as usual.
 

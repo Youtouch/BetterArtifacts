@@ -54,6 +54,21 @@ test('the session page: a list, one frame per page as you go, Next page, and a d
   assert.match(dig, /^SESSION "Two pages": 2 pages, 1 reviewed \(from Sam\)$/m);
   assert.match(dig, /^=== 1 of 2: $/m);
   assert.match(dig, /^=== 2 of 2: damage-numbers r1 "[^"]+": not reviewed$/m);
+  // Send all, then Print: a sheet with every page's line, then the sheet each page made, each with its own styles
+  const wait = async (f) => { for (let i = 0; i < 80 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); assert.ok(f()); };
+  let printed = 0; w.print = () => { printed++; };
+  for (const f of fs) f.contentWindow.postMessage = (m) => setTimeout(() => from(f, m.type === 'ba-session:sheet'
+    ? { type: 'ba-session:sheet-is', id: m.id, sheet: { html: `<h1>Sheet ${f.dataset.n}</h1>`, css: ':root{--a:1}:root[data-theme=dark]{--a:2}@font-face{font-family:x}' } }
+    : { type: 'ba-session:feedback-is', id: m.id, doc: { digest: 'd', pick: 'a' }, any: true, said: 'Picked it', plain: 'p' }));
+  d.getElementById('ba-send').click();
+  await wait(() => d.querySelector('[data-print]'));
+  d.querySelector('[data-print]').click();
+  await wait(() => printed === 1);
+  const secs = [...d.querySelectorAll('#ba-sheet>section')];
+  assert.equal(secs.length, 3); assert.match(secs[0].textContent, /Two pages.*Picked it/s);
+  assert.match(secs[2].shadowRoot.innerHTML, /Sheet 2/); assert.match(secs[2].shadowRoot.innerHTML, /:host\{--a:1\}:host\(\[data-theme=dark\]\)/);
+  assert.equal(d.querySelectorAll('#ba-sheet>style').length, 2, 'fonts count for the whole document');
+  assert.equal(fs[0].hidden, true); assert.equal(d.title, 'Two pages');
   w.close();
 });
 
@@ -78,6 +93,12 @@ test('a page answers the session with its feedback, only inside a session\'s own
   assert.equal(got[0].id, 7);
   assert.equal(got[0].doc.pick, 'c');
   assert.equal(got[0].doc.state, undefined);
+  // its printed sheet, for the session's one document: markup and styles, and nothing left behind on the page
+  w.dispatchEvent(new w.MessageEvent('message', { data: { type: 'ba-session:sheet', id: 8 }, source: parent }));
+  for (let i = 0; i < 60 && got.length < 2; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(got[1].type, 'ba-session:sheet-is'); assert.equal(got[1].id, 8);
+  assert.match(got[1].sheet.html, /Review summary, round/); assert.match(got[1].sheet.html, /Picked/); assert.match(got[1].sheet.css, /\.rk-print/);
+  assert.equal(w.document.querySelector('.rk-print'), null);
   w.document.querySelector('[data-panel="feedback"]').click();
   assert.match(w.document.querySelector('.rk-out .rk-hint').textContent, /part of a review session/);
   w.close();

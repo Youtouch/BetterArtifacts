@@ -58,7 +58,7 @@ test('what a file leaves out, it says', async () => {
 test('a set of pictures: notes and rejected changes become issues, and their answers come back to the picture', async () => {
   assert.deepEqual(trackerNotes([theme]).map((x) => [x.ref, x.title]), [['today#1', 'This light "too" hard (pay.png)'], ['picture#cart', 'Rejected change (cart.png)'], ['picture#pay', 'Crop the left side, please (pay.png)']]);
   assert.match(exportNotes(await app('trello'), [theme]).text, /On the picture cart\.png: the change is rejected by Lea/);
-  assert.match(feedbackIssues(shoot)[0].body, /pin on DSC 03\.jpg at 288, 192 px/);
+  assert.match(feedbackIssues(shoot)[0].body, /Problem on DSC 03\.jpg, at 288, 192 px/);
   const taken = { ...theme, options: {}, overall: '', set: { ...theme.set, items: [{ id: 'home', file: 'home.png', verdict: 'accept', note: 'nice' }] } };
   assert.equal(feedbackIssues(taken).length, 0, 'words on a change they took ask for nothing');
   const issues = trackerNotes([theme]).map((x) => ({ id: x.ref, text: `[theme r1 ${x.ref}]`, state: 'done', said: `about ${x.part || x.ref}` }));

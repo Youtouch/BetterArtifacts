@@ -3578,7 +3578,7 @@ function flushDraft(closing) {
   if (caps.db && rev !== dbRev) { clearTimeout(dbTimer); saveDb('draft', null, closing); if (closing) dbTimer = setTimeout(() => saveDb('draft'), 4000); } // still here after all: the rest too
 }
 function flushNote() {
-  if (popMark) { const v = $('input', els.pop).value.trim(); if (v && v !== popMark.label) { popMark.label = v; changed(); } }
+  if (popMark) { const v = $('textarea', els.pop).value.trim(); if (v && v !== popMark.label) { popMark.label = v; changed(); } }
 }
 function bindKeeping() {
   addEventListener('storage', (e) => {
@@ -3827,7 +3827,7 @@ function buildShell() {
   <div class="rk-banner" hidden></div>
   <div class="rk-toast" aria-hidden="true"></div>
   <div class="rk-sr" data-say role="status" aria-live="polite"></div><div class="rk-sr" data-alert role="alert"></div>
-  <form class="rk-pop" aria-label="Say what the mark means" hidden><input maxlength="300" aria-label="What do you mean?" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" aria-label="Dictate" title="Dictate" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button></form>
+  <form class="rk-pop" aria-label="Say what the mark means" hidden><textarea rows="1" maxlength="1000" aria-label="What do you mean?" placeholder="What do you mean? Enter to save"></textarea><button type="button" class="rk-mic" aria-label="Dictate" title="Dictate" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button></form>
   <div class="rk-measure" aria-hidden="true"></div>
   <div class="rk-help" role="dialog" aria-modal="true" aria-label="How to review" hidden></div>
   <div class="rk-help rk-vals" role="dialog" aria-modal="true" aria-label="Every value side by side" hidden></div>
@@ -3927,7 +3927,8 @@ function buildShell() {
     toast('Backdrop set for this visit. View > Your own backdrop takes it away again.');
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
-  els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } else if (e.key === 'Tab') within(els.pop, e); });
+  els.pop.addEventListener('input', (e) => { const t = e.target; if (/\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' '); popFit(); });
+  els.pop.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && e.target.matches('textarea')) { e.preventDefault(); popCommit(); } else if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } else if (e.key === 'Tab') within(els.pop, e); });
   window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); askRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
   document.fonts?.ready?.then(() => { tabsRoom(); askRoom(); for (const x of $$('.rk-marks', els.stages)) x._drawn = null; fitAll(); });
   bindTransport();
@@ -3990,11 +3991,21 @@ function askRoom() {
   c.remove('rk-longask');
   if (els.ask.clientHeight && els.ask.scrollHeight > els.ask.clientHeight + 2) c.add('rk-longask');
 }
+// In a row that scrolls, the option you went to comes into sight; where you scrolled the row yourself, it stays.
+let tabSeen = null;
+function tabInSight() {
+  const box = els.tabs, b = tabSeen === S.cur || box.scrollWidth <= box.clientWidth + 1 ? null : $('[aria-selected=true]', box);
+  tabSeen = S.cur;
+  if (!b) return;
+  const a = b.getBoundingClientRect(), r = box.getBoundingClientRect(), pad = 28; // a piece of the next one shows there is more
+  if (a.left < r.left + pad) box.scrollLeft += a.left - r.left - pad; else if (a.right > r.right - pad) box.scrollLeft += a.right - r.right + pad;
+}
 // option tabs that don't fit beside the title move to a row of their own, so no name is cut to a stub
-function tabsRoom() {
+function tabsRoom() { tabsFit(); tabInSight(); }
+function tabsFit() {
   const top = els.tabs.parentElement;
   if (!top) return;
-  top.classList.remove('rk-tabrow', 'rk-tabdots');
+  top.classList.remove('rk-tabrow', 'rk-tabdots', 'rk-tabtight');
   if (innerWidth <= 760 || !top.clientWidth) return;
   const width = () => { top.classList.add('rk-tabmeasure'); const x = els.tabs.scrollWidth; top.classList.remove('rk-tabmeasure'); return x; };
   const need = width();
@@ -4004,7 +4015,7 @@ function tabsRoom() {
   if (need <= room) return;
   // "changed" and "new" shrink to a dot before the tabs take a row of their own
   top.classList.add('rk-tabdots');
-  if (width() > room) { top.classList.remove('rk-tabdots'); top.classList.add('rk-tabrow'); if (width() > els.tabs.clientWidth) top.classList.add('rk-tabdots'); }
+  if (width() > room) { top.classList.remove('rk-tabdots'); top.classList.add('rk-tabrow'); if (width() > els.tabs.clientWidth) top.classList.add('rk-tabdots'); if (width() > els.tabs.clientWidth) top.classList.add('rk-tabtight'); }
 }
 function transportRoom() {
   els.root.style.setProperty('--rk-tp', els.media.hidden ? '0px' : Math.round(els.media.getBoundingClientRect().height || 44) + 'px');
@@ -4057,7 +4068,7 @@ function gridFit() {
   const cs = getComputedStyle(el), gap = parseFloat(cs.columnGap) || 10, n = el.children.length;
   const w = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0), h = el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
   if (!(w > 0 && h > 0) || !n) return;
-  const head = 36, least = Math.min(w, narrow() ? w : 300);
+  const head = 36, least = Math.min(w, narrow() ? w : 300, narrow() ? w : Math.sqrt(50700 * W / H)); // a tall picture reads at less width: the same area as 300 × 169
   let best = null;
   for (let c = 1; c <= n; c++) {
     const rows = Math.ceil(n / c), cw = (w - gap * (c - 1)) / c, ch = (h - gap * (rows - 1)) / rows - head;
@@ -6014,7 +6025,7 @@ const replyText = (v) => String((v && typeof v === 'object' ? v.text : v) || '')
 let popMark = null;
 function popOpen(m, x, y) {
   popMark = m;
-  const f = els.pop, inp = $('input', f);
+  const f = els.pop, inp = $('textarea', f);
   inp.value = m.label || '';
   const vb = $('[data-voicepop]', f);
   if (vb) { vb.hidden = !canVoice(); vb.classList.toggle('rk-live', voiceRec?.target === m.id); }
@@ -6022,20 +6033,27 @@ function popOpen(m, x, y) {
   inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for ${toWhom()}, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : (MARK_COLORS.find((x) => x.c === m.color)?.ask || 'What do you mean?') + ' Enter to save';
   inp.setAttribute('aria-label', inp.placeholder);
   f.hidden = false;
-  const r = f.getBoundingClientRect();
-  f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
-  f.style.top = clamp(y + 12, 8, innerHeight - r.height - 8) + 'px';
+  popAt = [x, y]; popFit();
   setTimeout(() => inp.focus(), 0);
+}
+// The box grows with a long note (six lines, then it scrolls) and stays on the screen while it does.
+let popAt = [0, 0];
+function popFit() {
+  const f = els.pop;
+  growText($('textarea', f));
+  const r = f.getBoundingClientRect();
+  f.style.left = clamp(popAt[0] + 12, 8, innerWidth - r.width - 8) + 'px';
+  f.style.top = clamp(popAt[1] + 12, 8, innerHeight - r.height - 8) + 'px';
 }
 function popCommit() {
   if (!popMark) return popClose();
-  const v = $('input', els.pop).value.trim();
+  const v = $('textarea', els.pop).value.trim();
   if (v !== popMark.label) { popMark.label = v; changed(); }
   popClose();
   redrawAll(); renderPanel();
 }
 function popClose(discard) {
-  const v = $('input', els.pop).value.trim();
+  const v = $('textarea', els.pop).value.trim();
   if (popMark && !discard && v && v !== popMark.label) { popMark.label = v; changed(); redrawAll(); renderPanel(); }
   const m = popMark, had = els.pop.contains(document.activeElement);
   els.pop.hidden = true; popMark = null;
@@ -6768,7 +6786,7 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}" role="img" aria-label="${meaning(m.color)}" title="${meaning(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : m.web ? webLink('', m) : `<span title="${esc(m.kind)}">${meaning(m.color) || esc(m.kind)}</span>`}</span><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete ${m.private ? 'this private note' : `note ${no}`}" title="Take this mark off">×</button><textarea data-mlabel="${esc(m.id)}" rows="1" placeholder="Add a note" aria-label="${esc(m.private ? 'Private note' : `Note ${no}`)}, ${meaning(m.color)} ${esc(m.kind)}" maxlength="300">${esc(m.label)}</textarea>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}" role="img" aria-label="${meaning(m.color)}" title="${meaning(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : m.web ? webLink('', m) : `<span title="${esc(m.kind)}">${meaning(m.color) || esc(m.kind)}</span>`}</span><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete ${m.private ? 'this private note' : `note ${no}`}" title="Take this mark off">×</button><textarea data-mlabel="${esc(m.id)}" rows="1" placeholder="Add a note" aria-label="${esc(m.private ? 'Private note' : `Note ${no}`)}, ${meaning(m.color)} ${esc(m.kind)}" maxlength="1000">${esc(m.label)}</textarea>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" aria-label="Notes on the whole question" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += answeredSection();
@@ -7285,6 +7303,8 @@ function onPanelInput(e) {
   } else if (t.dataset.mlabel) {
     const m = S.marks.find((x) => x.id === t.dataset.mlabel);
     if (m) { if (/\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' '); m.label = t.value; growText(t); redrawAll(); changed(); }
+  } else if (t.dataset.replyin != null) {
+    growText(t);
   } else if (t.dataset.actInput === 'rename') {
     o.label = t.value.trim() || o.label; renderTop(); changed();
   } else if (t.dataset.vtext) {
@@ -8682,7 +8702,7 @@ function threadHtml(who, m) {
     const names = teamNames();
     h += `<div class="rk-tasg"><small>For</small>${names.map((n) => `<button class="rk-chip" data-assign="${esc(k)}" data-to="${esc(n)}" aria-pressed="${!!t.assigned && sameName(t.assigned.to, n)}">${esc(isMe(n) ? `${n} (you)` : n)}</button>`).join('')}<input class="rk-newtag" data-assignin="${esc(k)}" maxlength="40" placeholder="Name" aria-label="Someone else" title="Type a name and press Enter">${t.assigned ? `<button class="rk-link" data-assign="${esc(k)}" data-to="">Nobody</button>` : ''}</div>`;
   }
-  if (open) h += `<input class="rk-tin" data-replyin="${esc(k)}" maxlength="1000" placeholder="${esc(who ? `Reply to ${who}` : 'Add to your note')}, Enter to send" aria-label="${esc(who ? `Reply to ${who}'s note` : 'Reply under your note')}">`;
+  if (open) h += `<textarea class="rk-tin" rows="1" data-replyin="${esc(k)}" maxlength="1000" placeholder="${esc(who ? `Reply to ${who}` : 'Add to your note')}, Enter to send" aria-label="${esc(who ? `Reply to ${who}'s note` : 'Reply under your note')}"></textarea>`;
   const rx = Object.keys(REACTIONS).filter((x) => x === '👍' || x === '👎' || t.reactions[x] || S.reactOpen === k);
   const chip = (x) => { const by = t.reactions[x] || [], me = by.includes(''); return `<button class="rk-rx" data-react="${esc(k)}" data-rx="${esc(x)}" aria-pressed="${me}" aria-label="${esc(`${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}`)}" title="${esc(`${x} ${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}${me ? '. Tap to take yours back' : ''}`)}">${x}${by.length ? `<small>${by.length}</small>` : ''}</button>`; };
   h += `<p class="rk-tacts">${open ? '' : `<button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button>`}<button class="rk-link${t.assigned ? ' rk-for' : ''}" data-assignopen="${esc(k)}" aria-expanded="${S.assignOpen === k}" title="${esc(t.assigned ? `For ${t.assigned.to}${t.assigned.by ? `, set by ${t.assigned.by}` : ''}. Change who it is for` : 'Say who should take this note. It goes in your feedback; nobody is notified, they find it under For me')}">${t.assigned ? `For ${esc(isMe(t.assigned.to) ? 'you' : t.assigned.to)}` : 'Assign'}</button><button class="rk-link" data-pin="${esc(k)}" aria-pressed="${!!t.pinned}" title="${t.pinned ? 'Unpin it' : 'Keep it in sight for the whole team: everyone who opens your file sees it pinned'}">${t.pinned ? 'Unpin' : 'Pin'}</button><button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button>${canLink() ? `<button class="rk-link" data-notelink="${esc(k)}" title="Copy a link that opens this page at this note">Link</button>` : ''}<span class="rk-rxs">${rx.map(chip).join('')}${S.reactOpen === k ? '' : `<button class="rk-rx rk-rxmore" data-reactopen="${esc(k)}" aria-label="More reactions" title="More reactions: ${esc(Object.entries(REACTIONS).slice(2).map(([x, w]) => `${x} ${w}`).join(', '))}">+</button>`}</span></p>`;
@@ -8967,7 +8987,9 @@ function sessionAnswer() {
     });
   }
   addEventListener('message', (e) => {
-    if (e.source !== window.parent || e.data?.type !== 'ba-session:feedback') return;
+    if (e.source !== window.parent) return;
+    if (e.data?.type === 'ba-session:sheet') return sessionSheet().catch(() => null).then((sheet) => tellSession('sheet-is', { id: e.data.id, sheet }));
+    if (e.data?.type !== 'ba-session:feedback') return;
     let doc = null, more = {};
     try { doc = JSON.parse(JSON.stringify(feedback('draft'))); delete doc.state; more = { any: saidAnything(), said: recap(doc).join(', '), plain: plainText(doc) }; } catch {}
     window.parent.postMessage({ type: 'ba-session:feedback-is', id: e.data.id, doc, ...more }, '*');
@@ -9760,7 +9782,7 @@ let dictTarget = null;
 function setupDictation(d) {
   d.onFinal?.(({ text }) => {
     if (!dictTarget || !text) return;
-    if (dictTarget === 'pop') { const i = $('input', els.pop); i.value = (i.value ? i.value + ' ' : '') + text; return; }
+    if (dictTarget === 'pop') { const i = $('textarea', els.pop); i.value = (i.value ? i.value + ' ' : '') + text; popFit(); return; }
     const ta = $(`[data-note="${cssEsc(dictTarget)}"]`, els.pbody);
     const cur = dictTarget === '*' ? S.overall : S.notes[dictTarget] || '';
     const v = (cur ? cur.replace(/\s*$/, ' ') : '') + text;
@@ -10277,19 +10299,35 @@ function printFrame(v) {
     if (v.readyState >= 2) go(); else v.addEventListener('loadeddata', go, { once: true });
   });
 }
+// A picture or a clip still being read would print as an empty box: a promise to wait for, or null when all are there.
+function picturesRead(box) {
+  const wait = [...$$('img', box).filter((x) => !x.complete).map((x) => x.decode?.().catch(() => {})), ...$$('video', box).filter((v) => v.getAttribute('src')).map(printFrame)];
+  return wait.length ? Promise.race([Promise.all(wait), new Promise((ok) => setTimeout(ok, 2500))]) : null;
+}
 async function printSummary() {
   if (printing) return;
   printing = true;
-  const box = hiddenDrawings() ? await withAll(fillPrint) : fillPrint(), was = document.title;
-  const wait = [...$$('img', box).filter((x) => !x.complete).map((x) => x.decode?.().catch(() => {})), ...$$('video', box).filter((v) => v.getAttribute('src')).map(printFrame)];
-  // a picture or a clip still being read would print as an empty box
-  if (wait.length) await Promise.race([Promise.all(wait), new Promise((ok) => setTimeout(ok, 2500))]);
+  const box = hiddenDrawings() ? await withAll(fillPrint) : fillPrint(), was = document.title, wait = picturesRead(box);
+  if (wait) await wait;
   document.title = `${cfg.title}, round ${cfg.round}${reviewerName() ? `, ${reviewerName()}` : ''}`; // the name a saved PDF gets
   addEventListener('afterprint', () => { document.title = was; }, { once: true });
   try { window.print(); } catch { document.title = was; toast('This page can\'t print here. Save the summary as a page (in More) and print that.', 6000); }
   // some browsers come back from print() before they read the page
   const off = () => { printing = false; };
   addEventListener('afterprint', off, { once: true }); setTimeout(off, 1500);
+}
+// The same sheet for a session, which prints its pages' sheets as one document: with its styles, and clips as pictures.
+async function sessionSheet() {
+  if (printing) return null;
+  printing = true;
+  try {
+    const box = hiddenDrawings() ? await withAll(fillPrint) : fillPrint();
+    await picturesRead(box);
+    for (const v of $$('video', box)) { try { const i = new Image(); i.src = pixels(v, v.videoWidth || v.width, v.videoHeight || v.height); i.className = v.className; i.style.cssText = v.style.cssText; v.replaceWith(i); } catch {} }
+    const html = box.innerHTML, css = $$('style').map((x) => x.textContent).join('\n');
+    box.remove();
+    return { html, css };
+  } finally { printing = false; }
 }
 // The saved summary has no kit, so this keeps its pictures as wide as the window lets them be: a phone reads it too.
 const SUMMARY_FIT = `(function(){function fit(full){document.querySelectorAll('.pic').forEach(function(p){var d=p.dataset,w=full===true?+d.w:Math.min(innerWidth>600?+d.w:9999,p.parentElement.clientWidth);p.style.width=w+'px';p.style.height=Math.round(w*d.sh/d.sw)+'px';p.querySelector('.rk-stage').style.transform='scale('+w/d.sw+')'})}fit();addEventListener('resize',fit);addEventListener('beforeprint',function(){fit(true)});addEventListener('afterprint',fit)})()`;
@@ -10603,6 +10641,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
 .rk-tabs [aria-selected=true] .rk-badge{background:none;box-shadow:inset 0 0 0 1px currentColor;color:inherit}
 .rk-v-grid .rk-hold[data-holdwas] span{display:none}
+.rk-tabtight .rk-tabs kbd{display:none}.rk-tabtight .rk-tabs button{padding:6px 9px;flex:none}.rk-tabtight .rk-tabs button>span{max-width:22ch}
 .rk-tabdots .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
 .rk-tabs small{font-size:10px;letter-spacing:-1px;color:light-dark(#b97f00,#f5b400)}
@@ -10618,7 +10657,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
 .rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc-t);font-weight:600}.rk-priv{opacity:.92}.rk-priv>b svg{width:13px;height:13px;color:var(--rk-mute)}.rk-privnote{grid-column:2/-1;margin:0;font-size:11px;color:var(--rk-mute)}.rk-privbtn[aria-pressed=true]{border-color:var(--rk-ink);font-weight:600}.rk-privbtn svg{width:13px;height:13px;margin-right:4px;vertical-align:-2px}.rk-alist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.rk-alist li{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:13px;min-width:0}.rk-alist i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}.rk-alist b{max-width:calc(100% - 110px)}.rk-alist small{flex:1 1 84px;color:var(--rk-mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-apill{padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;background:var(--rk-soft)}.rk-apill.rk-apr-approved{color:#1f9d4c;background:color-mix(in srgb,#1f9d4c 14%,transparent)}.rk-apill.rk-apr-approved-with-changes{color:#c27c00;background:color-mix(in srgb,#c27c00 14%,transparent)}.rk-apill.rk-apr-changes-required{color:#e0352b;background:color-mix(in srgb,#e0352b 14%,transparent)}.rk-apill.rk-wait{color:var(--rk-mute);background:transparent;border:1px dashed var(--rk-line)}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc-t);font-weight:600}.rk-priv{opacity:.92}.rk-priv>b svg{width:13px;height:13px;color:var(--rk-mute)}.rk-privnote{grid-column:2/-1;margin:0;font-size:11px;color:var(--rk-mute)}.rk-privbtn[aria-pressed=true]{border-color:var(--rk-ink);font-weight:600}.rk-privbtn svg{width:13px;height:13px;margin-right:4px;vertical-align:-2px}.rk-alist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.rk-alist li{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:13px;min-width:0}.rk-alist i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}.rk-alist b{max-width:calc(100% - 110px)}.rk-alist small{flex:1 1 84px;color:var(--rk-mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-apill{padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;background:var(--rk-soft)}.rk-apill.rk-apr-approved{color:#1f9d4c;background:color-mix(in srgb,#1f9d4c 14%,transparent)}.rk-apill.rk-apr-approved-with-changes{color:#c27c00;background:color-mix(in srgb,#c27c00 14%,transparent)}.rk-apill.rk-apr-changes-required{color:#e0352b;background:color-mix(in srgb,#e0352b 14%,transparent)}.rk-apill.rk-wait{color:var(--rk-mute);background:transparent;border:1px dashed var(--rk-line)}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{display:block;width:100%;min-height:30px;font-size:13px!important;line-height:1.4;padding:5px 7px!important;resize:none;overflow:hidden;field-sizing:content}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
@@ -11031,7 +11070,7 @@ ${SUMMARY_CSS}
 .rk-pop{position:fixed;z-index:50;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:10px;box-shadow:0 8px 30px #0005;width:min(380px,90vw)}
 .rk-pop[hidden]{display:none}
 .rk-p-page .rk-p-body{padding:0}.rk-web{position:relative;height:100%;margin:0 auto;overflow:hidden;background:#fff}.rk-web iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:#fff;color-scheme:normal}.rk-web-info{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:#333;padding:16px;text-align:center}.rk-web-info[hidden]{display:none}
-.rk-pop input{flex:1 0 100%;font-size:16px!important}.rk-pop>:last-child{margin-left:auto}
+.rk-pop textarea{flex:1 0 100%;font-size:16px!important;line-height:1.4;max-height:calc(6lh + 18px);resize:none}.rk-pop>:last-child{margin-left:auto}
 .rk-pop .rk-mic{position:static}
 .rk-toast{position:fixed;left:50%;width:max-content;bottom:calc(18px + var(--rk-tp,0px));transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:80;font-size:14px}
 .rk-toast:not(.rk-show){visibility:hidden}.rk-toast.rk-show{opacity:1;transform:translate(-50%,0)}.rk-toast:has(button){display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;width:max-content}.rk-toast button{border:0;border-radius:7px;background:#ffffff24;color:#fff;font-weight:600;padding:8px 14px;min-height:36px;cursor:pointer;white-space:nowrap;flex:none}.rk-toast button:hover{background:#ffffff3a}.rk-toast.rk-show button{pointer-events:auto}

@@ -1,0 +1,15 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "release-42",
+ "round": 1,
+ "options": {},
+ "set": {
+  "ask": "choose",
+  "items": [
+   {
+    "file": "a.png",
+    "verdict": "keep"
+   }
+  ]
+ }
+}

@@ -1,13 +1,13 @@
 # review.json in one page
 
 `node tools/review.mjs new <folder> [export.json]` writes a starter;
-`… capture review.json inbox/capture.json` asks the engine for a picture per option;
+`… capture review.json inbox/capture.json` asks the engine for a shot per option;
 `… review.json out/` makes the page; fix its errors.
 All: `skills/game-review-page/references/format.md`.
 
 ```json
 { "review": "inventory", "round": 1, "title": "Inventory screen",
-  "question": "Which layout should we build?", "search": "One sentence on what the page shows.",
+  "question": "Which layout should we build?", "search": "Inventory layout options.",
   "view": "grid", "loop": 4, "columns": 2, "stage": { "width": 1280, "height": 720 },
   "tokens": {
     "cols":   "4..12 =6 @Grid :Columns ~Assets/UI/Inv.asset#grid.columns",
@@ -20,14 +20,13 @@ All: `skills/game-review-page/references/format.md`.
               { "text": "{cols} columns, {mode}", "title": "Grid" } ],
   "options": [
     { "id": "today", "label": "Today", "summary": "What ships now." },
-    { "id": "a", "label": "Dense", "summary": "The idea in a line.", "tokens": { "cols": 10, "shot": "captures/a.png" } }
+    { "id": "a", "label": "Dense", "summary": "More slots.", "tokens": { "cols": 10, "shot": "captures/a.png" } }
   ] }
 ```
 
-**Top:** `review` (id, same every round), `round`, `title`, `question` (what the
-reader answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds or `"auto"`: the timeline),
-`columns`, `stage` (pixels), `theme` (
-`{"accent": "#e8b64c", "mode": "dark"}`), `blind` (hide names till the pick). `labels` (`["bug"]`: note labels). `checklist` (`["Logo is new"]`). `sweep` (`"height 10 14 18"`: option per value). `lang` (`"fr"`). `widths` (`[390, 1280]`: live pages at each).
+**Top:** `review` (stable id), `round`, `title`, `question`,
+`search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds or `"auto"` for timeline),
+`columns`, `stage` (pixels), `theme` (`{"accent": "#e8b64c", "mode": "dark"}`), `blind` (hide names until pick). `labels` (`["bug"]`). `checklist` (`["Logo is new"]`). `sweep` (`"height 10 14"`: option per value). `lang` (`"fr"`). `widths` (`[390, 1280]`: live pages at each).
 
 **Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?tooltip`
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.

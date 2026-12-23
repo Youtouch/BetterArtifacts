@@ -15,20 +15,22 @@ const dirOf = () => mkdtempSync(join(tmpdir(), 'ba-text-'));
 let jsdom;
 try { jsdom = createRequire(import.meta.url)('jsdom'); } catch {}
 const inPage = { skip: !jsdom && 'jsdom not installed' };
-const spec = (x = {}) => ({ review: 'words', round: 1, title: 'Bar', question: 'Which?', stage: { width: 960, height: 540 }, tokens: { size: '0..100/0.5 =20 @Bar :Size', say: 'text =Hi @Bar :Words' }, panels: [{ text: '{say} {size}', title: 'Bar' }], options: [{ id: 'today', label: 'Today', summary: 'Now.' }, { id: 'a', label: 'Wide', summary: 'More.', tokens: { size: 40 } }], ...x });
+const spec = (x = {}) => ({ review: 'words', round: 1, title: 'Bar', question: 'Which?', view: 'grid', stage: { width: 960, height: 540 }, tokens: { size: '0..100/0.5 =20 @Bar :Size', say: 'text =Hi @Bar :Words' }, panels: [{ text: '{say} {size}', title: 'Bar' }], options: [{ id: 'today', label: 'Today', summary: 'Now.' }, { id: 'a', label: 'Wide', summary: 'More.', tokens: { size: 40 } }], ...x });
 const opened = [];
 after(() => { for (const w of opened) w.close(); });
-async function load(json) {
+async function load(json, name) {
   const kit = readFileSync(join(root, 'kit/review-kit.js'), 'utf8').replace(/<\/script/g, '<\\/script');
   const dom = new jsdom.JSDOM(specToHtml(json, 'review-kit.js').replace(/<script src="[^"]*review-kit\.js"><\/script>/, () => `<script>${kit}</script>`), {
     runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.test/', virtualConsole: new jsdom.VirtualConsole(),
-    beforeParse(w) { w.ResizeObserver = class { observe() {} disconnect() {} }; if (!w.CSS) w.CSS = {}; w.CSS.escape ||= (s) => String(s).replace(/["\\]/g, '\\$&'); },
+    // jsdom has no layout: a picture area with a size, so the marks are drawn
+    beforeParse(w) { for (const [k, v] of [['clientWidth', 600], ['clientHeight', 400]]) Object.defineProperty(w.HTMLElement.prototype, k, { get: () => v }); if (name) w.localStorage.setItem('rk:reviewer', name); w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.ResizeObserver = class { observe() {} disconnect() {} }; if (!w.CSS) w.CSS = {}; w.CSS.escape ||= (s) => String(s).replace(/["\\]/g, '\\$&'); },
   });
   opened.push(dom.window);
   await new Promise((r) => setTimeout(r, 60));
   return { w: dom.window, d: dom.window.document, S: dom.window.ReviewKit.state, RK: dom.window.ReviewKit };
 }
 const key = (w, el, k, o = {}) => el.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+const drawnNow = () => new Promise((r) => setTimeout(r, 80)); // the page draws on the next frame
 const whole = (s) => !/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(s);
 
 test('a name, a value or a note with line breaks starts no line of its own in the digest; a very long note says it was cut', inPage, async () => {
@@ -48,9 +50,12 @@ test('a name, a value or a note with line breaks starts no line of its own in th
 test('names and labels are never cut inside a letter', inPage, async () => {
   const { w, d, S, RK } = await load(spec()), astro = '👩🏽‍🚀';
   S.marks.push({ id: 'p1', opt: 'today', kind: 'pin', color: '#e0352b', x: 100, y: 100, label: 'a' + astro.repeat(30) }, { id: 'p2', opt: 'today', kind: 'text', color: '#e0352b', x: 100, y: 300, label: 'ab' + astro.repeat(30) });
+  S.cur = 'today';
+  RK.open(RK.feedback());
   const doc = RK.feedback(); doc.reviewer = 'abc' + astro.repeat(12); doc.options.a = { label: 'Wide', note: 'x' };
   RK.open(doc);
   RK.open({ ...doc, reviewer: '🦊 Fox' });
+  await drawnNow();
   const drawn = [...d.querySelectorAll('.rk-marks text')].map((t) => t.textContent);
   assert.ok(drawn.length > 2 && drawn.every(whole), drawn.join(' | '));
   assert.ok(RK.others().every((o) => whole(o.name)));
@@ -63,7 +68,9 @@ test('names and labels are never cut inside a letter', inPage, async () => {
 test('Arabic and Hebrew notes keep their order on the picture; the number and the words stay on it', inPage, async () => {
   const { w, d, S, RK } = await load(spec()), ar = 'اجعله 24px على الأقل (HUD).';
   S.marks.push({ id: 'p1', opt: 'today', kind: 'pin', color: '#e0352b', x: 100, y: 100, label: ar }, { id: 'p2', opt: 'today', kind: 'box', color: '#e0352b', x: 860, y: 0, w: 100, h: 50, label: 'corner' }, { id: 'p3', opt: 'today', kind: 'text', color: '#e0352b', x: 0, y: 300, label: 'Far too many words '.repeat(4) });
+  S.cur = 'today';
   RK.open(RK.feedback());
+  await drawnNow();
   const at = (id) => d.querySelector(`.rk-marks [data-id="${id}"]`);
   assert.equal(at('p1').querySelector('.rk-mlabel').textContent, `\u2067${ar}\u2069`);
   const tag = at('p2').querySelector('circle');
@@ -77,9 +84,7 @@ test('Arabic and Hebrew notes keep their order on the picture; the number and th
 test('two reviewers with names in other alphabets get files of their own', inPage, async () => {
   const names = [];
   for (const n of ['山田', '李雷', 'Élodie Lefèvre', '🦊']) {
-    const { w, RK } = await load(spec());
-    w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {};
-    w.localStorage.setItem('rk:reviewer', n);
+    const { RK } = await load(spec(), n);
     names.push(RK.saveFile());
   }
   assert.equal(new Set(names).size, 4, names.join(' '));
@@ -94,8 +99,10 @@ test('a panel titled in Japanese has a part name, so a mark says what it is on',
 test('Enter that takes a Japanese word sends nothing; shortcuts work on Russian and French keyboards', inPage, async () => {
   const { w, d, S, RK } = await load(spec());
   S.marks.push({ id: 'p1', opt: 'today', kind: 'pin', color: '#e0352b', x: 100, y: 100, label: 'n' });
+  S.cur = 'today';
   RK.open(RK.feedback());
-  d.querySelector('.rk-panel [data-replyto], .rk-panel [data-reply]')?.click();
+  await drawnNow();
+  d.querySelector('[data-replyopen]')?.click();
   const inp = d.querySelector('[data-replyin]');
   assert.ok(inp, 'the reply box is open');
   inp.value = 'にほん';

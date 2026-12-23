@@ -938,7 +938,7 @@ const cleanModel = (x) => {
 function onModel(m, k, n, svg) {
   if (!m.model) return svg;
   const c = markCenter(m) || [0, 0], [x0, y] = m.spot || (m.kind === 'arrow' ? [m.x2, m.y2] : c), x = mirrored() ? W - x0 : x0;
-  return `<g class="rk-m3" data-x="${x}" data-y="${y}" data-flat="${m.kind === 'pin' || m.kind === 'text' ? 1 : ''}" data-m3="${esc(JSON.stringify(m.model))}"><g class="rk-m3dot"><title>${esc(m.label || 'Drawn from another angle')}</title><circle cx="${x}" cy="${y}" r="${11 * k}" fill="${esc(m.color)}" stroke="#fff" stroke-width="${1.5 * k}"/><text x="${x}" y="${y}" font-size="${12 * k}" class="rk-num">${esc(n)}</text></g>${svg}</g>`;
+  return `<g class="rk-m3" data-x="${x}" data-y="${y}" data-flat="${m.kind === 'pin' || m.kind === 'text' ? 1 : ''}" data-m3="${esc(JSON.stringify(m.model))}"><g class="rk-m3dot"><title>${esc(m.label || 'Drawn from another angle')}</title><circle cx="${x}" cy="${y}" r="${11 * k}" fill="${esc(m.color)}" stroke="#fff" stroke-width="${1.5 * k}"/><text x="${x}" y="${y}" font-size="${12 * k}" dy=".36em" class="rk-num">${esc(n)}</text></g>${svg}</g>`;
 }
 function modelMarks(st) { // every frame: move the marks to where their spots are now
   const gs = $$('.rk-marks .rk-m3', st);
@@ -2278,7 +2278,7 @@ const BLOCKS = {
         const bar = c.bar ? `<span class="rk-btrack" aria-hidden="true"><i class="rk-bar" style="width:${Math.max(0, Math.min(100, ((+v || 0) / max[c.key]) * 100))}%"></i>${b != null && delta ? `<i class="rk-bar0" style="left:${Math.max(0, Math.min(100, ((+b || 0) / max[c.key]) * 100))}%"></i>` : ''}</span>` : '';
         const d = delta ? `<small class="${(delta > 0) === !c.lowerIsBetter ? 'rk-up' : 'rk-down'}">${delta > 0 ? '▲' : '▼'}${fmt(Math.abs(delta), c.fmt)}</small>` : '';
         return c.bar ? `<td class="rk-barcell"><div class="rk-bcell">${bar}<span class="rk-bval">${esc(fmt(v, c.fmt))}</span>${d}</div></td>`
-          : `<td${typeof v === 'number' ? ' class="rk-num"' : ''}><span>${esc(fmt(v, c.fmt))}</span>${d}</td>`;
+          : `<td${typeof v === 'number' ? ' dy=".36em" class="rk-num"' : ''}><span>${esc(fmt(v, c.fmt))}</span>${d}</td>`;
       }).join('')}</tr>`).join('')}</tbody></table>`;
     };
     render(tokens);
@@ -3126,8 +3126,8 @@ function buildShell() {
     if (e.key === 'Enter') { e.preventDefault(); $('.rk-tok:not([hidden]) [data-k]', els.pbody)?.focus(); }
     if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ''; S.find = ''; applyFind(); }
   });
-  els.pbody.addEventListener('keydown', (e) => { // "12,5": a browser set to a language that writes 12.5 drops the comma and takes 125
-    if (e.key !== ',' || e.target.type !== 'number' || (1.5).toLocaleString().includes(',')) return;
+  els.pbody.addEventListener('keydown', (e) => { // "12,5": many browsers drop the comma and take 125; all of them read 12.5
+    if (e.key !== ',' || e.target.type !== 'number' || e.ctrlKey || e.metaKey) return;
     e.preventDefault(); document.execCommand?.('insertText', false, '.');
   });
   els.pbody.addEventListener('change', onPanelChange);
@@ -3480,6 +3480,7 @@ function setPicture(o) {
   if (all && all[0] <= 160) img.style.imageRendering = 'pixelated';
   if (all && own) { img.style.width = `${(own[0] / all[0]) * 100}%`; img.style.height = `${(own[1] / all[1]) * 100}%`; } // versions of different sizes line up at the top left
   else if (!all) img.addEventListener('load', () => { if (!img.naturalWidth || itemSize(it)) return; it.size = [img.naturalWidth, img.naturalHeight]; if (setItem(S.screen) === it) { S.screen = it.id; if (S.view !== 'grid') renderStages(); } }, { once: true });
+  img.onerror = () => { const p = document.createElement('p'); p.className = 'rk-setnone'; p.textContent = `${it.label} didn't load`; img.replaceWith(p); };
   img.src = fileOf(src);
   return img;
 }
@@ -3673,6 +3674,7 @@ function applyTokens(sc, o) {
     if (el.matches('.rk-p-img')) { // says which file is missing, in place of an empty panel
       const box = el.parentElement, say = (t) => { if (t) box.dataset.nopic = t; else delete box.dataset.nopic; };
       say(); el.onerror = () => say(f && `${el.tagName === 'VIDEO' ? 'This clip' : 'This picture'} didn't load: ${/^data:/.test(f) ? 'its file is damaged' : f}`);
+      if (el.tagName === 'IMG') el.onload = () => { if (el.naturalWidth <= 64) el.style.imageRendering = 'pixelated'; }; // pixel art stays sharp
     }
     el.setAttribute('src', u);
   }
@@ -4812,13 +4814,13 @@ function fitWords(t, size, room, least = 8) { // the most of it that fits, with 
 // a note on a stretch of time: a line at the top of the picture, bright while the clock is inside its stretch
 function spanSvg(m, k, n, row = 0) {
   const on = clockless() || inSpan(m.span), c = esc(m.color), x = 14 * k, y = 14 * k + row * 34 * k, h = 28 * k;
-  const words = `${spanShort(m.span)}${m.label ? '  ' + m.label : ''}`, txt = fitWords(words.length > 70 ? cutAt(words, 68) + '…' : words, 14, (W - 28 * k) / k - 48);
+  const from = spanShort(m.span) + '  ', words = m.label ? from + m.label : from.trim(), txt = fitWords(words.length > 70 ? cutAt(words, 68) + '…' : words, 14, (W - 28 * k) / k - 48);
   const w = Math.min(W - 28 * k, (48 + inkW(txt, 14)) * k);
   // outside its stretch it folds to its number, so it keeps clear of the picture until the clock gets there
-  if (!on) return `<g class="rk-spanmark" data-kind="span" data-id="${esc(m.id || '')}" opacity="0.7"><title>${esc(words)}</title><circle cx="${x + h / 2}" cy="${y + h / 2}" r="${11 * k}" fill="#000c" stroke="${c}" stroke-width="${2 * k}"/>${n ? `<text x="${x + h / 2}" y="${y + h / 2}" font-size="${11 * k}" class="rk-num">${n}</text>` : ''}</g>`;
+  if (!on) return `<g class="rk-spanmark" data-kind="span" data-id="${esc(m.id || '')}" opacity="0.7"><title>${esc(words)}</title><circle cx="${x + h / 2}" cy="${y + h / 2}" r="${11 * k}" fill="#000c" stroke="${c}" stroke-width="${2 * k}"/>${n ? `<text x="${x + h / 2}" y="${y + h / 2}" font-size="${11 * k}" dy=".36em" class="rk-num">${n}</text>` : ''}</g>`;
   return `<g class="rk-spanmark rk-on" data-kind="span" data-id="${esc(m.id || '')}" opacity="1"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#000d" stroke="${c}" stroke-width="${2 * k}"/>`
-    + `<circle cx="${x + h / 2}" cy="${y + h / 2}" r="${10 * k}" fill="${c}"/>${n ? `<text x="${x + h / 2}" y="${y + h / 2}" font-size="${12 * k}" class="rk-num">${n}</text>` : ''}`
-    + `<text x="${x + h + 6 * k}" y="${y + h / 2 + 5 * k}" font-size="${14 * k}" class="rk-slabel" stroke-width="${3 * k}">${esc(bidi(txt, m.label || ''))}</text></g>`;
+    + `<circle cx="${x + h / 2}" cy="${y + h / 2}" r="${10 * k}" fill="${c}"/>${n ? `<text x="${x + h / 2}" y="${y + h / 2}" font-size="${12 * k}" dy=".36em" class="rk-num">${n}</text>` : ''}`
+    + `<text x="${x + h + 6 * k}" y="${y + h / 2 + 5 * k}" font-size="${14 * k}" class="rk-slabel" stroke-width="${3 * k}">${esc(m.label ? txt.slice(0, from.length) + bidi(txt.slice(from.length), m.label) : txt)}</text></g>`;
 }
 const clockless = () => !loopLen();
 function markSvg(m, k, n) {
@@ -4828,7 +4830,7 @@ function markSvg(m, k, n) {
   if (m.kind === 'pin') {
     const r = 13 * k, up = m.y > r * 2.8 ? 1 : -1; // a pin near the top edge hangs down so its head stays on the picture
     shape = `<path d="M${m.x} ${m.y} l${-r * 0.6} ${-r * 1.3 * up} a${r} ${r} 0 1 ${up > 0 ? 1 : 0} ${r * 1.2} 0 z" fill="${c}" stroke="#fff" stroke-width="${1.5 * k}"/>`;
-    if (n) shape += `<text x="${m.x}" y="${m.y - r * 1.75 * up}" font-size="${12 * k}" class="rk-num">${n}</text>`;
+    if (n) shape += `<text x="${m.x}" y="${m.y - r * 1.75 * up}" font-size="${12 * k}" dy=".36em" class="rk-num">${n}</text>`;
     lx = m.x + r; ly = m.y - r * 2.2 * up;
   } else if (m.kind === 'pen') {
     shape = `<path d="${penPath(m)}" fill="none" stroke-linejoin="round" ${sw}/>`;
@@ -4856,7 +4858,7 @@ function markSvg(m, k, n) {
   }
   let tag = '';
   if (m.kind !== 'pin') { lx = clamp(lx, 12 * k, Math.max(12 * k, W - 12 * k)); ly = clamp(ly, 12 * k, Math.max(12 * k, H - 12 * k)); } // the number stays on the picture whole
-  if (n && m.kind !== 'pin') tag = `<circle cx="${lx}" cy="${ly}" r="${11 * k}" fill="${c}"/><text x="${lx}" y="${ly}" font-size="${12 * k}" class="rk-num">${n}</text>`;
+  if (n && m.kind !== 'pin') tag = `<circle cx="${lx}" cy="${ly}" r="${11 * k}" fill="${c}"/><text x="${lx}" y="${ly}" font-size="${12 * k}" dy=".36em" class="rk-num">${n}</text>`;
   let ltext = m.label && m.kind !== 'text' ? (m.label.length > 60 ? cutAt(m.label, 58) + '…' : m.label) : '';
   const rep = n ? replyFor(m, n) : '';
   let rtext = rep ? '↳ ' + (rep.length > 70 ? cutAt(rep, 68) + '…' : rep) : '';
@@ -5618,7 +5620,7 @@ function lastSvg(optId, k) {
     const [, c, g] = STATUS[lastStatus(x)], cx = x.at[0] * W, cy = x.at[1] * H, r = 14 * k;
     const now = S.retest && S.retest.keys[S.retest.i] === x.key;
     const lm = x.model && cleanModel(x.model), wrap = (g) => (lm ? onModel({ kind: 'pin', x: cx, y: cy, color: c, model: { ...lm, tri: undefined } }, k, g[1] || '', g[0]) : g[0]);
-    return wrap([`<g class="rk-lastmark${now ? ' rk-retestnow' : ''}">${now ? `<circle cx="${cx}" cy="${cy}" r="${r * 2.6}" fill="none" stroke="${c}" stroke-width="${3 * k}" class="rk-ring"/>` : ''}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" fill-opacity=".85" stroke="#fff" stroke-width="${2 * k}" stroke-dasharray="${4 * k} ${3 * k}"/><text x="${cx}" y="${cy}" font-size="${14 * k}" class="rk-num">${esc(g)}</text></g>`, g]);
+    return wrap([`<g class="rk-lastmark${now ? ' rk-retestnow' : ''}">${now ? `<circle cx="${cx}" cy="${cy}" r="${r * 2.6}" fill="none" stroke="${c}" stroke-width="${3 * k}" class="rk-ring"/>` : ''}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" fill-opacity=".85" stroke="#fff" stroke-width="${2 * k}" stroke-dasharray="${4 * k} ${3 * k}"/><text x="${cx}" y="${cy}" font-size="${14 * k}" dy=".36em" class="rk-num">${esc(g)}</text></g>`, g]);
   }).join('');
 }
 /* Accept or reject each change: a proposal's values that differ from the baseline, one at a time. A new version of
@@ -8446,7 +8448,7 @@ const SUMMARY_CSS = `.rk-print{font:13px/1.45 system-ui,-apple-system,"Segoe UI"
 .rk-print .rk-backdrop,.rk-print .rk-screen{position:absolute;inset:0}.rk-print .rk-backdrop{background-size:cover;background-position:center}
 .rk-print .rk-marks{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .rk-print .rk-marks text{text-rendering:geometricPrecision}
-.rk-print .rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}
+.rk-print .rk-num{fill:#fff;font-weight:700;text-anchor:middle;font-family:system-ui,sans-serif}
 .rk-print .rk-mlabel,.rk-print .rk-slabel,.rk-print .rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}
 .rk-print ol{margin:6px 0;padding-left:22px}.rk-print li i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .rk-print code{font:12px ui-monospace,Menlo,Consolas,monospace;color:#444}.rk-print p{margin:4px 0}
@@ -8612,7 +8614,7 @@ function stageCanvases(st, w, h) { // the way Save clip copies: canvases, clips 
   }
   return { c, lost: lost + 1 };
 }
-const MARK_CSS = 'text{text-rendering:geometricPrecision}.rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}.rk-mlabel,.rk-slabel,.rk-mreply,.rk-mtext{font-family:system-ui,sans-serif;font-weight:600}.rk-mlabel,.rk-slabel,.rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c}';
+const MARK_CSS = 'text{text-rendering:geometricPrecision}.rk-num{fill:#fff;font-weight:700;text-anchor:middle;font-family:system-ui,sans-serif}.rk-mlabel,.rk-slabel,.rk-mreply,.rk-mtext{font-family:system-ui,sans-serif;font-weight:600}.rk-mlabel,.rk-slabel,.rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c}';
 async function noteShot(gr) {
   const st = $(`.rk-frame[data-opt="${cssEsc(gr.opt)}"] .rk-stage:not(.rk-under)`, els.stages) || $('.rk-stage:not(.rk-under)', els.stages);
   const w = Math.round(clamp(W, 960, 1600)), s = w / W, h = Math.round(H * s), k = 1 / Math.max(0.5, s);
@@ -8831,7 +8833,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
 .rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-priv{opacity:.92}.rk-priv>b svg{width:13px;height:13px;color:var(--rk-mute)}.rk-privnote{grid-column:2/-1;margin:0;font-size:11px;color:var(--rk-mute)}.rk-privbtn[aria-pressed=true]{border-color:var(--rk-ink);font-weight:600}.rk-privbtn svg{width:13px;height:13px;margin-right:4px;vertical-align:-2px}.rk-alist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.rk-alist li{display:flex;gap:6px;align-items:center;font-size:13px;min-width:0}.rk-alist i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}.rk-alist small{color:var(--rk-mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-apill{padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;background:var(--rk-soft)}.rk-apill.rk-apr-approved{color:#1f9d4c;background:color-mix(in srgb,#1f9d4c 14%,transparent)}.rk-apill.rk-apr-approved-with-changes{color:#c27c00;background:color-mix(in srgb,#c27c00 14%,transparent)}.rk-apill.rk-apr-changes-required{color:#e0352b;background:color-mix(in srgb,#e0352b 14%,transparent)}.rk-apill.rk-wait{color:var(--rk-mute);background:transparent;border:1px dashed var(--rk-line)}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-priv{opacity:.92}.rk-priv>b svg{width:13px;height:13px;color:var(--rk-mute)}.rk-privnote{grid-column:2/-1;margin:0;font-size:11px;color:var(--rk-mute)}.rk-privbtn[aria-pressed=true]{border-color:var(--rk-ink);font-weight:600}.rk-privbtn svg{width:13px;height:13px;margin-right:4px;vertical-align:-2px}.rk-alist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.rk-alist li{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:13px;min-width:0}.rk-alist i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}.rk-alist b{max-width:calc(100% - 110px)}.rk-alist small{flex:1 1 84px;color:var(--rk-mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-apill{padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;background:var(--rk-soft)}.rk-apill.rk-apr-approved{color:#1f9d4c;background:color-mix(in srgb,#1f9d4c 14%,transparent)}.rk-apill.rk-apr-approved-with-changes{color:#c27c00;background:color-mix(in srgb,#c27c00 14%,transparent)}.rk-apill.rk-apr-changes-required{color:#e0352b;background:color-mix(in srgb,#e0352b 14%,transparent)}.rk-apill.rk-wait{color:var(--rk-mute);background:transparent;border:1px dashed var(--rk-line)}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
@@ -8847,7 +8849,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-who input{width:100%}.rk-row.rk-setup{display:flex;flex-wrap:wrap;align-items:flex-start;gap:2px 8px;margin-bottom:8px}.rk-setup input{flex:none;width:auto;margin:0}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
 .rk-off{display:none!important}
 .rk-panels{position:absolute;inset:0;display:grid;gap:min(16px,8%);padding:min(20px,10%);grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
-.rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:12px;background:#ffffff0a;overflow:hidden}
+.rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:min(12px,6%);background:#ffffff0a;overflow:hidden}
 .rk-p h3{margin:0;padding:10px 14px 0;font-size:14px;font-weight:600;opacity:.75}
 .rk-p-body{position:relative;flex:1;min-height:0;padding:10px 14px}
 .rk-p-image .rk-p-body,.rk-p-video .rk-p-body,.rk-p-particles .rk-p-body,.rk-p-sequence .rk-p-body,.rk-p-map .rk-p-body{padding:0}
@@ -9099,12 +9101,13 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk[data-tool=pin] .rk-marks{cursor:copy}.rk[data-tool=erase] .rk-marks{cursor:not-allowed}.rk[data-tool=move] .rk-marks{cursor:move}.rk[data-tool=select] .rk-marks{cursor:default}.rk[data-tool=select] .rk-mark{cursor:move}
 .rk-selbox{fill:none;stroke:#2d9cff;pointer-events:none}.rk-selh{fill:#fff;stroke:#2d9cff;cursor:pointer}
 .rk-marks polyline,.rk-marks path,.rk-marks ellipse{stroke-linecap:round;stroke-linejoin:round}
+/* a mark's number is centered with dy, not dominant-baseline: at the letter sizes of a 16 px stage that one is a whole letter off */
 /* a person's words read in their own direction (Arabic, Hebrew), and a word longer than its line breaks instead of running over what is beside it */
 .rk :is(.rk-title,.rk-tabs,.rk-ask-q,.rk-fhead,.rk-panel,.rk-coach,.rk-banner,.rk-walk,.rk-vals,.rk-menu,.rk-pop,.rk-fly) :is(b,p,span,li,h3,h4,em,i,small,button,label,summary,option,textarea,input,th,td,q),.rk .rk-ask-q{unicode-bidi:plaintext}
-.rk :is(.rk-title,.rk-tabs,.rk-fhead,.rk-rate) *{text-align:left}
+.rk :is(.rk-title,.rk-tabs,.rk-fhead,.rk-rate) *,.rk .rk-ask-q{text-align:left}
 .rk-panel,.rk-coach,.rk-banner,.rk-ask-q{overflow-wrap:break-word}.rk-fhead b,.rk-rate span,.rk-sec h3,.rk-pill{overflow-wrap:anywhere;min-width:0}
 .rk-marks text{text-rendering:geometricPrecision}
-.rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}
+.rk-num{fill:#fff;font-weight:700;text-anchor:middle;font-family:system-ui,sans-serif}
 .rk-mlabel,.rk-slabel{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}
 .rk-part{fill:none;stroke:#5b5bf0aa;stroke-dasharray:6 6;vector-effect:non-scaling-stroke;stroke-width:1}
 .rk-part.rk-hov{stroke:#8f8ff5;stroke-dasharray:none;stroke-width:1.5}

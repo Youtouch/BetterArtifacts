@@ -20,7 +20,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Pixel-size stages (16×16) show their picture; a picture or clip that doesn't load says which file.
 - Enter that takes a Japanese, Chinese or Korean word no longer sends the reply or closes the label. Shortcuts work on
   Russian, Greek, Hebrew and Arabic keyboards, and 1 to 9 without Shift on French ones.
-- An emptied number box no longer sets the value to its lowest, and 12,5 is 12.5 in a browser set to English.
+- An emptied number box no longer sets the value to its lowest, and typing 12,5 gives 12.5, not 125.
 - `review.mjs` finds pictures with spaces, brackets or other alphabets in their names and `captures\a.png` from Windows,
   says which pictures are missing, and reads JSON with a byte order mark or in UTF-16; `apply` keeps a file's line ends.
 

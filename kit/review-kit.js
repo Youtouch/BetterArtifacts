@@ -6979,7 +6979,15 @@ function checkDigest(x) {
     ...x.items.filter((i) => i.verdict !== 'fail' && i.note).map((i) => `  note on ${q(i)}${i.verdict ? ` (${CK[i.verdict][1]})` : ''}: "${oneLine(i.note)}"`),
     ...(open.length ? [`  NOT ANSWERED ${open.map((i) => q(i) + tag(i)).join('; ')}`] : [])];
 }
-const checkSummary = (x) => `<h3>Checklist</h3><ul class="cks">${x.items.map((i) => { const w = CK[i.verdict]; return `<li><b style="color:${w ? w[3] : '#555'}">${w ? `${w[2]} ${esc(w[0])}` : 'Not answered'}</b> ${esc(i.text)}${i.for ? ` <small>(for ${esc(i.for.join(', '))})</small>` : ''}${i.note ? `: "${esc(i.note)}"` : ''}</li>`; }).join('')}</ul>`;
+const ckFacts = (i) => [CK[i.verdict]?.[0] || 'Not answered', i.required && 'required', i.for && `for ${i.for.join(', ')}`].filter(Boolean);
+const checkSummary = (x) => `<h3>Checklist</h3><ul class="cks">${x.items.map((i) => { const w = CK[i.verdict]; return `<li><i style="background:${w ? w[3] : '#8a8a90'}">${w ? w[2] : '?'}</i><span><b>${esc(i.text)}</b><small>${esc([...ckFacts(i), i.note && `"${i.note}"`].filter(Boolean).join(' · '))}</small></span></li>`; }).join('')}</ul>`;
+// The same in plain words, for a mail: what failed, and what nobody answered.
+function checkPlain(x) {
+  const bad = x.items.filter((i) => i.verdict === 'fail'), open = x.items.filter((i) => !i.verdict), rest = x.items.filter((i) => i.verdict && i.verdict !== 'fail');
+  if (!rest.length && !bad.length && !x.items.some((i) => i.note)) return [];
+  return [`Checklist: ${[bad.length && `${bad.length} failed`, rest.length && `${rest.length} fine or not needed`, open.length && `${open.length} not answered`].filter(Boolean).join(', ')}`,
+    ...[...bad, ...open, ...rest.filter((i) => i.note)].map((i) => `- ${i.text}: ${ckFacts(i).join(', ')}${i.note ? `. "${i.note}"` : ''}`)];
+}
 const STATUS = {
   __proto__: null,
   done: ['Done', '#34c759', '✓'], question: ['Asks you', '#ffb020', '?'], wontdo: ["Won't do", '#8e8e93', '×'],
@@ -10446,6 +10454,7 @@ function plainText(doc) {
   if (doc.overall) L.push(`Overall: ${q(doc.overall)}`);
   for (const w of doc.set ? SET_WORDS[doc.set.ask] || [] : []) { const l = doc.set.items.filter((x) => x.verdict === w[0]); if (l.length) L.push(`${w[1]} (${l.length}): ${l.map((x) => x.file).join(', ')}`); }
   for (const x of doc.set?.items || []) if (x.note) L.push(`${x.file}: ${q(x.note)}`);
+  if (doc.checklist) L.push(...checkPlain(doc.checklist));
   for (const [id, f] of Object.entries(doc.options)) {
     const o = opt(id), b = [];
     if (f.note) b.push(q(f.note));
@@ -10474,7 +10483,7 @@ const SUMMARY_CSS = `.rk-print{font:13px/1.5 system-ui,-apple-system,"Segoe UI",
 ~.stars{color:#b7791f;letter-spacing:1px;font-size:14px;white-space:nowrap}~.tag{background:#e3f6e8;color:#14692c;border-radius:99px;padding:1px 10px;font-size:12px;font-weight:600}
 ~.rk-sum{display:flex;border:1px solid #d9dde4;border-radius:10px;break-inside:avoid;overflow:hidden}~.rk-sum div{flex:1 1 0;min-width:0;padding:10px 14px;border-left:1px solid #d9dde4}~.rk-sum div:first-child{border-left:0}
 ~.rk-sum small{display:block;font-size:12px;color:#5d6573}~.rk-sum b{font-size:17px;line-height:1.3;overflow-wrap:anywhere}~.rk-sum .stars{margin-left:8px}
-~.cks{margin:4px 0;padding-left:18px}~.overall{margin:14px 0 0;padding:2px 0 2px 14px;border-left:3px solid #5b5bf0;font-size:15px;white-space:pre-line}~.rk-ssaid{white-space:pre-line;font-size:14px}
+~.overall{margin:14px 0 0;padding:2px 0 2px 14px;border-left:3px solid #5b5bf0;font-size:15px;white-space:pre-line}~.rk-ssaid{white-space:pre-line;font-size:14px}
 ~table{width:100%;border-collapse:collapse;margin:6px 0;break-inside:avoid}~th,~td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid #e4e7ec;vertical-align:top}~th{font-size:12px;font-weight:400;color:#5d6573}
 ~section{break-inside:avoid;margin:26px 0 0}~.rk-srest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;break-inside:avoid;margin-bottom:18px}~.rk-srest h3{grid-column:1/-1}~.rk-srest section{margin:0}~.rk-srest h2{font-size:14px}~.rk-srest .meta{font-size:12px}
 ~ol,~ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px}~li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;break-inside:avoid}
@@ -10550,6 +10559,7 @@ function summaryHTML() {
   else if (!cfg.set && S.opts.length > 1) cell('Pick', 'No pick yet');
   if (APPROVAL[doc.approval]) cell('Decision', esc(APPROVAL[doc.approval][0]));
   if (doc.set) for (const w of SET_WORDS[doc.set.ask] || []) { const k = doc.set.items.filter((x) => x.verdict === w[0]).length; if (k) cell(esc(w[1]), `${k} of ${doc.set.total}`); }
+  if (doc.checklist) { const c = (v) => doc.checklist.items.filter((i) => i.verdict === v).length, bad = c('fail'), open = c(undefined); cell('Checklist', bad ? `${bad} failed` : open ? `${open} not answered` : 'All answered'); }
   if (n) cell('Notes', n);
   if (cells.length) h += `<div class="rk-sum">${cells.join('')}</div>`;
   if (doc.overall) h += `<p class="overall">${esc(doc.overall)}</p>`;

@@ -5,6 +5,7 @@ import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gathe
 import { VERDICTS, notedPages, addDoc, addPics, countOf, pairs, picsOf, saidLine, saidOn, sayName, sideOf, withoutRoot } from './set.js';
 import { dataUrl, draft, dropped, isPage, madeKey, pathOf, readItem, readPages, shelf, size, sumOf, onePerPhoto, opened } from './files.js';
 import { RASTER } from './raster.js';
+import { headAt } from '../tools/web-page.mjs';
 import { isPdf, pdfPages } from './pdf.js';
 import { fitSaid, readSaid } from './said.js';
 import { bitsFor, canShrink, fit, shrinkClip } from './video.js';
@@ -39,6 +40,7 @@ const has = () => !!st && (st.options.length > 0 || (!!st.set && st.set.pics.len
 // A sample nobody changed is not their work: it is not kept, and leaving it asks nothing.
 const look = () => JSON.stringify([st.title, st.at, st.question, st.options.map((o) => [o.label, o.summary, o.items.map((x) => x.file || x.text)]), st.set && [st.set.limit, st.set.pics.map((x) => x.file), st.set.old.map((x) => x.file), (st.set.docs || []).map((d) => [d.label, d.pages.map((x) => x.file)])], st.last && [st.last.replies, st.last.message, st.last.decision]]);
 const untouched = () => !!st.sample && st.sample === look();
+const INSIDE = /function webInside\(\) \{[\s\S]*?\n\}(?=\n)/.exec(KIT)?.[0] || '()=>{}';
 const errors = []; // files that could not be used, each with why
 const later = []; // the same, from a step before the files are read
 
@@ -610,7 +612,7 @@ function thumb(x, notes = []) {
 }
 function mini(x) { // the page itself, small: it can't be pressed and can't reach anything
   const f = h('iframe', { sandbox: 'allow-scripts', tabindex: '-1', 'aria-hidden': 'true', title: '', loading: 'lazy' });
-  files[x.file]?.blob?.text().then((t) => { f.srcdoc = t; });
+  files[x.file]?.blob?.text().then((t) => { const at = headAt(t); f.srcdoc = `${t.slice(0, at)}<script>(${INSIDE})()</script>${t.slice(at)}`; }); // with what the review page puts in, so a game finds its levels
   return f;
 }
 /* Clips that are too big to send: cut to the part that matters, at a size that is enough. The file they dropped stays as it is. */

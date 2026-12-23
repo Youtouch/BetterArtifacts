@@ -241,3 +241,9 @@ PICK today "Fox"`;
   fitSaid(ana, set);
   assert.deepEqual(S.saidOn(ana, set).map((x) => [x.verdict, x.notes.length, x.marks.map((m) => m.at.join()).join()]), [['keep', 0, ''], ['maybe', 1, '0.5,0.25'], ['no', 0, '']]);
 });
+
+test('a corrected document takes the place of the version it is named after', () => {
+  const set = { ask: 'pages', docs: [] }, p = (n) => [{ file: n }];
+  S.addDoc(set, 'Calm', p(1)); S.addDoc(set, 'Loud', p(2)); S.addDoc(set, 'leaflet calm v2', p(3)); S.addDoc(set, 'Third', p(4));
+  assert.deepEqual(set.docs.map((d) => [d.id, d.label, d.pages[0].file]), [['a', 'Calm', 3], ['b', 'Loud', 2], ['c', 'Third', 4]]);
+});

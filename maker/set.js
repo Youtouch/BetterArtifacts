@@ -52,7 +52,8 @@ export function pairs(set) {
 const LETTER = (i) => 'abcdefghijklmnopqrstuvwxyz'[i] || `v${i + 1}`;
 /** Puts a document in: a new version, or the new pages of the one with that name. */
 export function addDoc(set, label, pages) {
-  const same = set.docs.find((d) => d.label === label);
+  const words = (s) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !/^(v?\d+|new|final|version)$/.test(w)), mine = new Set(words(label)); // "leaflet calm v2" is the next "Calm"
+  const like = set.docs.filter((d) => { const w = words(d.label); return w.length && w.every((x) => mine.has(x)); }), same = set.docs.find((d) => d.label === label) || (like.length === 1 ? like[0] : null);
   if (same) { same.pages = pages; return same; }
   let i = 0; while (set.docs.some((d) => d.id === LETTER(i))) i++;
   const doc = { id: LETTER(i), label, pages }; set.docs.push(doc);

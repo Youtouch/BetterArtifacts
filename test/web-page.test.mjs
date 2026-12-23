@@ -20,7 +20,7 @@ test('a page is packed with its styles, scripts and pictures, and says what it c
     'site/index.html': '<!doctype html><html><head><link rel="stylesheet" href="css/a.css" integrity="sha256-x" crossorigin><link href="https://fonts.example.com/f.css" rel="stylesheet"></head><body style="background:url(bg.svg)"><img src="./pic.png?v=2" srcset="pic.png 1x, big.png 2x" alt=""><script>const s = "<img src=no.png>";</script><script type="module" src="/js/app.js"></script><a href="other.html">x</a><!-- <img src="gone.png"> --></body></html>',
     'site/css/a.css': '@import "b.css"; body { background: url("../bg.svg#top") }', 'site/css/b.css': 'p { color: red }', 'site/bg.svg': '<svg/>', 'site/pic.png': 'P', 'site/js/app.js': 'go()',
   }));
-  const css = inside(html, /href="data:text\/css;base64,([^"]+)"/);
+  const css = /<style>([^]*?)<\/style>/.exec(html)[1];
   assert.match(css, /@import "data:text\/css;base64,/);
   assert.match(css, /url\("data:image\/svg\+xml;base64,[^"]+#top"\)/);
   assert.ok(!/integrity/.test(html), 'a changed file would not pass its own check');
@@ -59,7 +59,7 @@ test('betterartifacts pages: files or folders in, a review page out that checks'
     const html = readFileSync(join(dir, at, 'index.html'), 'utf8'), { spec, files } = P.readPage(html);
     assert.deepEqual(spec.options.map((o) => [o.id, o.label, o.summary]), [['today', 'Loud', 'Loud'], ['a', 'Calm', 'Calm']]);
     assert.equal(spec.panels.length, at === 'both' ? 2 : 1);
-    assert.match(inside(files['pages/calm.html'], /base64,(.*)$/), /data:text\/css;base64/);
+    assert.match(inside(files['pages/calm.html'], /base64,(.*)$/), /<style>h1\{color:teal\}<\/style>/);
   }
 });
 

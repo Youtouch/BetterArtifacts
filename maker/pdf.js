@@ -13,9 +13,12 @@ let lib = null;
 async function reader() {
   if (lib) return lib;
   let urls;
-  try { urls = await Promise.all(PARTS.map(async ([p, integrity]) => { const r = await fetch(AT + p, { integrity, referrerPolicy: 'no-referrer', credentials: 'omit' }); if (!r.ok) throw new Error(String(r.status)); return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'text/javascript' })); })); } catch { throw new Error('To read a PDF, this page fetches Mozilla\'s PDF reader from the internet, and it could not. Your file is not sent. Try again online, or export the pages as PNG.'); }
-  const got = await import(urls[0]);
-  got.GlobalWorkerOptions.workerSrc = urls[1];
+  try { urls = await Promise.all(PARTS.map(async ([p, integrity]) => { const r = await fetch(AT + p, { integrity, referrerPolicy: 'no-referrer', credentials: 'omit' }); if (!r.ok) throw new Error(String(r.status)); const bytes = await r.arrayBuffer(); return { bytes, url: URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' })) }; })); } catch { throw new Error('To read a PDF, this page fetches Mozilla\'s PDF reader from the internet, and it could not. Your file is not sent. Try again online, or export the pages as PNG.'); }
+  let got; // Safari takes no module from a blob: address on a page opened from a file, but does from a data: one
+  try { got = await import(urls[0].url); got.GlobalWorkerOptions.workerSrc = urls[1].url; } catch {
+    const inline = ({ bytes }) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(new Blob([bytes], { type: 'text/javascript' })); });
+    got = await import(await inline(urls[0])); globalThis.pdfjsWorker = await import(await inline(urls[1])); // reads in the page itself
+  }
   return (lib = got);
 }
 /** How large to draw a page: sharp enough to read and zoom, 1,600 pixels on its short side at most and 2,800 on its long one. */

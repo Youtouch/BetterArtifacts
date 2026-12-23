@@ -101,7 +101,7 @@ for (const id of ['screen', 'page', 'doc', 'change', 'clip', 'sound', 'model', '
   const { page, errors, close } = await open(maker);
   const { STARTS } = await import('../../maker/starts.js'), i = STARTS.findIndex((x) => x.id === id);
   await page.evaluate((n) => document.querySelectorAll('.start .try')[n].click(), i);
-  await until(page, () => document.querySelector('.opt, .bad')); await quiet(page); await wait(400);
+  await until(page, () => document.querySelector('.opt, .doc, .bad')); await quiet(page); await wait(400);
   const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || '');
   if (bad && !(name === 'firefox' && id === 'clip')) row.errors.push(bad);
   if (bad) { row.skipped = bad; await close(); return; }

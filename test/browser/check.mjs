@@ -5,7 +5,7 @@
 //     and after the tips card is closed,
 //   - a few real clicks and keys (options, views, the Feedback tab) raise no error,
 //   - one full review by hand on unity-hud: a tweak, a circle with a label, stars, a pick and a note end up in the
-//     feedback document; and the same review on a phone by touch (Chrome and WebKit),
+//     feedback document; one with the keyboard alone; and the same review on a phone by touch (Chrome and WebKit),
 //   - every example, served over http with the Content Security Policy that docs/TRUST.md gives, boots and takes a
 //     few keys with nothing blocked.
 // It saves a picture of each page at each size, and a report (report.json, report.md).
@@ -221,6 +221,38 @@ async function handReview() {
   } catch (e) {
     row.errors.push('hand review stopped: ' + String(e?.message || e).split('\n')[0]);
   }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
+// One review with the keyboard alone, from the first Tab to Send: the focus may never fall back to the top of the page.
+async function keyReview() {
+  const d = 'unity-hud', row = { page: d, size: 'desktop', flow: 'review by keyboard', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  if (!pages.includes(d)) return null;
+  const { ctx, page, errors } = await open(pathToFileURL(join(site, 'examples', d, 'index.html')).href, SIZES[0]);
+  const has = (sel) => page.evaluate((s) => !!document.activeElement?.matches(s), sel);
+  const to = async (sel) => { for (let i = 0; i < 90; i++) { if (await has(sel)) return; await page.keyboard.press('Tab'); } throw new Error(`Tab never reached ${sel}`); };
+  const at = async (sel, after) => { await wait(60); if (!(await has(sel))) row.errors.push(`keyboard: after ${after} the focus is on ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 90))}, not ${sel}`); };
+  const press = async (...keys) => { for (const k of keys) await page.keyboard.press(k); };
+  try {
+    await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
+    await wait(500);
+    await to('.rk-tabs [role="tab"]'); await press('ArrowRight'); await at('.rk-tabs [data-opt="b"]', 'an arrow on the options');
+    await to('.rk-tools [data-tool="pin"]'); await press('Enter', 'ArrowRight', 'ArrowDown'); await at('.rk-frame[data-opt="b"] .rk-vp', 'the arrows with Note in hand');
+    await shot(page, `${d}-desktop-crosshair`);
+    await press('Enter'); await page.waitForFunction(() => document.activeElement?.matches('.rk-pop input'), { timeout: 3000 });
+    await page.keyboard.type('Too crowded'); await press('Enter'); await at('.rk-vp', 'naming the note');
+    await press('h'); await to('[data-pick]'); await press(' ', 'ArrowDown', 'ArrowDown'); await at('[data-pick="b"]', 'picking');
+    await to('[data-rate="b"]'); await press('ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight'); await at('[data-rate="b"][data-n="4"]', 'the stars');
+    await to('textarea[data-note="b"]'); await page.keyboard.type('Keep the corners');
+    await to('[data-mlabel]'); await to('.rk-out [data-act="send"]'); await press('Enter');
+    await page.waitForFunction(() => document.querySelector('.rk-sent')?.contains(document.activeElement), { timeout: 5000 });
+    await press('Escape'); await at('.rk-out [data-act="send"]', 'closing what Send says');
+    const dg = await page.evaluate(() => window.ReviewKit.digest());
+    for (const [re, what] of [[/PICK b /, 'the pick'], [/stars b=4\/5/, 'the stars'], [/Too crowded/, 'the note on the picture'], [/Keep the corners/, 'the note']]) if (!re.test(dg)) row.errors.push(`keyboard: ${what} is not in the digest`);
+    row.digest = dg;
+  } catch (e) { row.errors.push('keyboard review stopped: ' + String(e?.message || e).split('\n')[0]); }
   row.errors.push(...errors);
   await ctx.close();
   return row;
@@ -564,6 +596,8 @@ for (const d of pages) {
 server.close();
 const hand = await handReview();
 if (hand) { report.pages.push(hand); console.log(`${hand.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review`); for (const e of [...hand.errors, ...hand.covered]) console.log('     ' + e); }
+const keys = await keyReview();
+if (keys) { report.pages.push(keys); console.log(`${keys.errors.length ? 'FAIL' : 'ok  '} unity-hud review by keyboard`); for (const e of keys.errors) console.log('     ' + e); }
 const thumb = await phoneReview();
 if (thumb) { report.pages.push(thumb); console.log(`${thumb.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review by touch`); for (const e of [...thumb.errors, ...thumb.covered]) console.log('     ' + e); }
 const timing = await timingReview();

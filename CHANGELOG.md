@@ -32,6 +32,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - *Type in an answer*: someone told you in a message or on the phone, and it counts with the others.
 - Big clips: cut one to the part that matters and to a size that is enough, or make them all smaller in one press. It happens in the
   browser, the sound stays, and your own file is not touched. MP4 and MOV, where the browser has WebCodecs.
+- `.mkv` captures from OBS work as they are: the same pictures and sound go into an MP4, untouched. A clip in a format that only
+  some browsers play (HEVC, AV1) says so, with a button that makes it play everywhere.
+- *Record the screen* in the page maker makes a take without a capture tool, then lets you cut it to the part that matters.
 - Eleven starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.

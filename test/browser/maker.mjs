@@ -41,7 +41,7 @@ async function open(file, size = 'desktop', dark = false) {
 }
 const shot = (page, n) => page.screenshot({ path: join(out, n + '.jpg'), type: 'jpeg', quality: 82 });
 // Files dropped on an element, as real File objects.
-const MIME = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', wav: 'audio/wav', obj: '', glb: '', json: 'application/json', html: 'text/html', psd: '' };
+const MIME = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', mkv: '', wav: 'audio/wav', obj: '', glb: '', json: 'application/json', html: 'text/html', psd: '' };
 const drop = (page, sel, list) => page.evaluate(([s, fs]) => {
   const dt = new DataTransfer();
   for (const [n, type, b64] of fs) dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], n, { type }));
@@ -168,6 +168,41 @@ await step('a clip made smaller', async (row) => {
   const now = await page.evaluate(() => ({ tag: document.querySelector('.opt .tag')?.textContent, note: document.querySelector('.opt .note')?.textContent, toast: document.querySelector('.toast.on')?.textContent }));
   if (now.toast || !/^(1\.0|0\.9|1\.1) s$/.test(now.tag) || !/is now/.test(now.note)) row.errors.push(JSON.stringify(now));
   await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1500); await shot(page, '20-cut-done');
+  row.errors.push(...errors); await close();
+});
+
+// OBS's own files
+await step('an .mkv clip', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', ['test/files/video/obs.mkv', 'test/files/video/obs.mkv']);
+  await until(page, () => document.querySelectorAll('.opt').length === 2 || document.querySelector('.bad')); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || '');
+  if (bad && name === 'chrome') row.errors.push(bad); else if (bad) { row.skipped = bad; console.log(`      skipped: ${bad}`); }
+  else if ((await page.evaluate(() => document.querySelector('.opt .tag').textContent)) !== '1.0 s') row.errors.push('its length is wrong');
+  row.errors.push(...errors); await close();
+});
+
+// a take from the screen: the screen is a drawing here, the rest is real
+await step('record the screen', async (row) => {
+  const { page, errors, close } = await open(maker), { STARTS } = await import('../../maker/starts.js');
+  const can = await page.evaluate(() => {
+    if (!navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder !== 'function') return false;
+    navigator.mediaDevices.getDisplayMedia = async () => { const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d'); let i = 0; setInterval(() => { g.fillStyle = `hsl(${i * 7} 70% 50%)`; g.fillRect(0, 0, 640, 360); g.fillStyle = '#fff'; g.fillRect((i++ * 9) % 600, 150, 40, 40); }, 33); return c.captureStream(30); };
+    return true;
+  });
+  if (!can) { row.skipped = 'this browser cannot record'; console.log(`      skipped: ${row.skipped}`); await close(); return; }
+  await page.evaluate((n) => document.querySelectorAll('.start .go')[n].click(), STARTS.findIndex((x) => x.id === 'clip')); await wait(200);
+  await click(page, '.add .btn', 'Record the screen'); await until(page, () => document.querySelector('.recbar')); await wait(2300); await shot(page, '21-recording');
+  await click(page, '.recbar .btn'); await until(page, () => document.querySelector('.opt')); await quiet(page); await wait(800);
+  const now = await page.evaluate(() => ({ name: document.querySelector('.opt .name').value, tag: document.querySelector('.opt .tag')?.textContent, cutter: !!document.querySelector('.cutter'), type: MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42E02A,mp4a.40.2') && typeof VideoEncoder === 'function' }));
+  await shot(page, '21-recorded');
+  if (now.name !== 'Take 1' || !(parseFloat(now.tag) > 1) || now.cutter !== now.type) row.errors.push(JSON.stringify(now));
+  if (now.cutter) { // and cut: a recording is written in pieces
+    await page.evaluate(() => { const b = document.querySelectorAll('.cutbar input')[1]; b.value = 1; b.dispatchEvent(new Event('input', { bubbles: true })); }); await click(page, '.cutter .main');
+    await until(page, () => !document.querySelector('.cutter') || document.querySelector('.toast.on'), undefined, 40000);
+    const t = await page.evaluate(() => [document.querySelector('.opt .tag')?.textContent, document.querySelector('.toast.on')?.textContent || '']);
+    if (t[1] ? !/would not be any smaller/.test(t[1]) : !/^(0\.9|1\.0|1\.1) s$/.test(t[0])) row.errors.push(`cut: ${t}`);
+  }
   row.errors.push(...errors); await close();
 });
 

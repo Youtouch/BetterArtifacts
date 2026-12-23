@@ -56,6 +56,7 @@ export async function fileIssues(argv, { log = console.log, input = process.stdi
   const args = [...argv], flag = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args.splice(i, 2)[1] : undefined; }, on = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 && !!args.splice(i, 1); };
   const repo = flag('repo'), people = flag('people'), dry = on('dry'), yes = on('yes'), all = on('all'), make = on('labels');
   const odd = args.find((a) => a.startsWith('--')), usage = 'usage: betterartifacts file-issues <feedback.json...> --repo owner/name [--dry] [--yes] [--all] [--labels] [--people "Mia=mia-dev"]\n  --dry     show what would be filed, create nothing\n  --yes     don\'t ask (for scripts)\n  --labels  also make the labels the repository doesn\'t have\n  --all     likes and the overall note too\n  --people  who is who on GitHub, to assign notes';
+  if (/^(--help|-h)$/.test(odd ?? args[0])) return log(usage);
   if (odd) throw new Error(`${odd}: not something this takes\n${usage}`);
   if (!args.length || !repo) throw new Error(usage);
   if (!/^([\w.-]+\/)?[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`--repo ${repo}: write it as owner/name`);

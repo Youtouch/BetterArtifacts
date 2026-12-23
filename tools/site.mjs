@@ -12,9 +12,10 @@ import { generatorTag } from './version.mjs';
 import { lockHtml } from './lock.mjs';
 import { sessionHtml, pageHtml } from './session.mjs';
 import { makerHtml } from './maker.mjs';
-import { connectPage } from './connect.mjs';
+import { connectPage, pageTemplate } from './connect.mjs';
 import { buildBlender } from './blender-addon.mjs';
 import { buildArtAddons } from './art-addons.mjs';
+import { buildEngines, buildEditorAddons } from './engines.mjs';
 import { cardTags, frontPage, lostPage } from './front.mjs';
 import { SHORT, TRY } from './gallery.mjs';
 
@@ -92,11 +93,14 @@ writeFileSync(join(out, 'make', 'index.html'), (await makerHtml()).replace('</ti
 // Notes to and from other apps, with nothing to install (connect/)
 mkdirSync(join(out, 'connect'), { recursive: true });
 writeFileSync(join(out, 'connect', 'index.html'), connectPage());
-// The add-ons for art apps, under names that stay the same from version to version, for the guides to link to
+// The add-ons for art apps and game engines, under names that stay the same from version to version, for the guides to link to
 try {
-  for (const file of [buildBlender({ out: join(out, 'add-ons') }), ...buildArtAddons({ out: join(out, 'add-ons') })]) renameSync(file, file.replace(/-\d+\.\d+\.\d+(?=\.)/, ''));
+  const to = { out: join(out, 'add-ons') }, godot = buildEngines({ ...to, unreal: [] }).filter((f) => f.endsWith('.zip'));
+  for (const file of [buildBlender(to), ...buildArtAddons(to), ...godot, ...buildEditorAddons(to)]) renameSync(file, file.replace(/-\d+\.\d+\.\d+(?=\.)/, ''));
 } catch (e) { if (e.code !== 'ENOENT') throw e; console.log('note: no zip program here, so the add-ons are left out'); }
-rmSync(join(out, 'add-ons', 'blender'), { recursive: true, force: true });
+mkdirSync(join(out, 'add-ons'), { recursive: true });
+writeFileSync(join(out, 'add-ons', 'template.html'), pageTemplate()); // for the Unity package installed from git, which can't have it
+for (const dir of ['blender', 'engines']) rmSync(join(out, 'add-ons', dir), { recursive: true, force: true });
 writeFileSync(join(out, '.nojekyll'), '');
 // The Review Format schemas, at the address their $id names (https://youtouch.github.io/BetterArtifacts/schemas/1.0/...)
 mkdirSync(join(out, 'schemas', '1.0'), { recursive: true });

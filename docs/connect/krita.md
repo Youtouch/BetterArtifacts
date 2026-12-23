@@ -22,6 +22,8 @@ Reviewers draw and write on the page, and **Send** gives them a feedback file to
 Each person gets a group on top of your layers, and each note is a layer in it, named with its words and tagged with a color (red problem, orange change, green keep, blue idea).
 Hide or delete a layer when it's done; delete the group to take them all off.
 
+When you add the picture as the next version, the groups called "Notes from …" stay out of it. Notes the team settled don't come in.
+
 - The notes land where they were drawn, also when your picture is bigger or smaller than the one they saw. If it has been cropped, they are only close.
 - One page holds up to 27 versions. A picture with a side over 3000 pixels is made smaller in the page; your own file isn't touched.
 - Versions live in the docker until you close Krita. The page keeps them.

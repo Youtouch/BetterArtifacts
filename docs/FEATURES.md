@@ -10,9 +10,9 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   ([how](PICTURES.md)).
 - **Compare working web pages:** mockups or prototypes as they are, at computer or phone size, scrolled together. Press things,
   then pin a note: it stays on its spot and names the element ([how](QUICKSTART-WEB.md#whole-pages-instead-of-one-part)).
-- **Tweak:** a control for every token, grouped; a find box (/) that keeps only the values whose name, group or hint match what you type; a dropper to take any color from the picture; mix and match: a small board with a row for each group and a column for each proposal, where one tap takes that group from that proposal into your own version; every value side by side (T): a table with a row for each value and a column for each option, where a tap takes one value; three variations (I): three versions near the one you look at, each moving a few values a small step, made on the page; "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant" when the page is published as a Claude artifact.
+- **Tweak:** a control for every token, grouped; a find box (/) that keeps only the values whose name, group or hint match what you type; a dropper to take any color from the picture; mix and match: a small board with a row for each group and a column for each proposal, where one tap takes that group from that proposal into your own version; every value side by side (T): a table with a row for each value and a column for each option, where a tap takes one value; three variations (I): three versions near the one you look at, each moving a few values a small step, made on the page, and "Keep only this one" to clear the others; "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant" when the page is published as a Claude artifact.
 - **Accept or reject each change:** a proposal that changes five values doesn't have to be taken or left whole.
-  Tweak's "Accept or reject each change" goes through them one at a time (Y or N), each shown on the picture while
+  Tweak's "Go through each change", in Ways to explore, goes through them one at a time (Y or N), each shown on the picture while
   you judge it. The accepted ones make a version of your own, your pick, so only they go into the game.
 - **Judge blind:** with `"blind": true` names and order stay hidden until the pick, for feel and sound.
 - **Move:** drag, scale, hide, reorder any named part of the screen; nudge buttons for touch.
@@ -43,16 +43,19 @@ You need none of this to review: look, pick one, say why, press Send. This is th
 - **Close the loop:** from round 2, your notes from last round come back as a checklist, each closed by the agent
   (done, a question for you, won't do), shown where you made it; you agree or reopen each one. **Retest** walks
   through the fixes one at a time: each brings its option into focus at the moment it was made (or loops its
-  stretch), rings the spot, and asks Fixed or Still wrong (Y or N). The **History** tab is a decision log of every
+  stretch), rings the spot, and asks Fixed or Still wrong (Y or N). A settled note folds to one line. The **History** tab is a decision log of every
   round, with how each round's fixes held up when retested, carried inside the page.
 - **Compare any two rounds:** History's "Compare two rounds" puts any earlier round's pick (or its Today) beside
   another round or an option on this page, as pictures side by side, with the values that differ, to see how far
-  a feature has come since round 1.
+  a feature has come since round 1. *See it beside this round* on a round in the log does it in one press.
 - **Save pictures with the notes drawn in:** Pictures with notes (in Feedback) goes to every moment you marked and saves
   a picture of each, your marks on it and the words under it, in one zip for a ticket, a chat or a colleague.
-- **Print or share a summary:** Print summary (in Feedback, or the browser's own Print) gives one sheet: each
-  option's picture with your marks numbered on it, the pick, stars, notes, what you changed, and the text the
-  agent gets. Summary page saves the same as a page of its own, for a meeting or someone who doesn't review.
+- **Print or share a summary:** Print or save a PDF (in More, or the browser's own Print) gives one sheet for someone who
+  never opens the page: the pick, your decision and what you said overall, then each option you said something about with
+  your marks numbered on its picture and the words under it, what colleagues said, and the other options small. Save the
+  summary as a page keeps the same as one file that opens anywhere, on a phone too.
+- **Send, in words for who gets it:** Send copies a short exact text for an agent. The card that follows also copies the
+  same feedback in plain words, for a mail or a ticket. A page made by a person copies the plain words by itself.
 - **Review as a team:** each reviewer saves a feedback file with their name. **Open file** puts a colleague's picks,
   stars, notes and marks beside yours (their marks in their initials), with the votes counted. The agent runs
   `node tools/review.mjs merge <folder>` to make one feedback file: votes, the pick with most votes, the spots more

@@ -58,7 +58,7 @@ ${pictures && Object.keys(pictures).length ? `<script type="application/json" id
 `;
 }
 
-export const BLOCKS = ['particles', 'motion', 'sfx', 'music', 'curve', 'image', 'video'];
+export const BLOCKS = ['particles', 'motion', 'sfx', 'music', 'curve', 'image', 'video', 'page'];
 export const tokenParts = (v) => {
   const s = String(v).trim();
   const def = s.match(/(?:^|\s)=(\S+)/), where = s.match(/(?:^|\s)~(\S+)/);
@@ -95,7 +95,7 @@ export function resolvedValues(spec) {
 export function withHistory(spec, prev) {
   if (!prev || !(spec.round > 1)) return spec;
   const now = resolvedValues(spec), then = resolvedValues(prev);
-  const media = (k) => /^(image|video)\b/.test(String(spec.tokens?.[k] ?? prev.tokens?.[k] ?? '')) || k === 'shot';
+  const media = (k) => /^(image|video|page)\b/.test(String(spec.tokens?.[k] ?? prev.tokens?.[k] ?? '')) || k === 'shot';
   const options = (spec.options || []).map((o) => {
     if (o.was || o.new) return o;
     if (!then[o.id]) return { ...o, new: true };
@@ -112,9 +112,11 @@ export function withHistory(spec, prev) {
 // What a mark or note was, in a few words, for the next round's checklist and the decision log.
 // "leg-left (iron) of the model hero, turned 35°, tilted 18°": where a mark on a 3D model sits, for people
 export const onModel = (a) => `${[a.part, a.material && a.material !== a.part ? (a.part ? `(${a.material})` : a.material) : ''].filter(Boolean).join(' ')}${a.part || a.material ? ' of ' : ''}the model ${a.mesh || ''}${a.view ? `, turned ${Math.round(a.view.yaw)}°, tilted ${Math.round(a.view.pitch)}°` : ''}`;
+// "“Buy now” (.hero > button), 640 px down": where a mark on a web page points, for people
+export const onWeb = (a) => [[a.text ? `“${a.text}”` : '', a.selector ? (a.text ? `(${a.selector})` : a.selector) : ''].filter(Boolean).join(' '), a.y ? `${a.y} px down` : 'at the top'].filter(Boolean).join(', ');
 const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch', box: 'box around', text: 'text written on' };
 function markWhat(m) {
-  const on = m.model ? `on ${onModel(m.model)}` : m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
+  const on = m.model ? `on ${onModel(m.model)}` : m.web ? `on ${onWeb(m.web)}` : m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
   const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';
   const at = Array.isArray(m.span) ? ` @${m.span[0]}-${m.span[1]}s` : m.t != null ? ` @${m.t}s` : '';
   const tags = Array.isArray(m.tags) && m.tags.length ? ` [${m.tags.join(', ')}]` : '', pri = ['high', 'medium', 'low'].includes(m.priority) ? ` (priority ${m.priority})` : '';
@@ -146,7 +148,7 @@ export function lastRoundOf(fb, reply = {}, round) {
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) {
       const key = `${id}#${m.n}`, r = replyStatus(rep[key] ?? (m.id && rep[m.id]));
-      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...r });
+      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...(m.web ? { web: m.web } : {}), ...r });
     }
     if (f.retime?.edits?.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: retimeWords(f.retime), t: f.retime.edits[0].at ?? f.retime.edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
     if (f.note) items.push({ key: `${id}#note`, option: id, label: f.label || id, what: 'note', said: f.note, ...replyStatus(rep[`${id}#note`] ?? reply?.notes?.[id]) });
@@ -188,7 +190,7 @@ export function roundEntry(k, { spec = {}, fb, reply = {}, after = {}, next = {}
 export function colleague(d) {
   const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
     label: f.label, ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
-    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, also }) => ({ n, ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
+    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, web, also }) => ({ n, ...(web ? { web } : {}), ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
   }]));
   // what they said about notes (replies, resolved), without anything else from their file
   const team = (Array.isArray(d.team) ? d.team : []).filter((e) => e && typeof e.on === 'string')
@@ -467,7 +469,7 @@ export function nextRound(spec, fb, applied = false) {
       if (typeof t === 'string' && / =\S+/.test(' ' + t.trim())) {
         const parts = tokenParts(t), val = parts.text ? String(v).replace(/ /g, '_') : String(v);
         next.tokens[k] = (' ' + t.trim()).replace(/ =\S+/, ' =' + val).trim();
-      } else if (k !== 'shot' && !/^(image|video)\b/.test(String(t ?? ''))) extra[k] = v; // block values stay on Today itself
+      } else if (k !== 'shot' && !/^(image|video|page)\b/.test(String(t ?? ''))) extra[k] = v; // block values stay on Today itself
     }
     if (Object.keys(extra).length) first.tokens = { ...(first.tokens || {}), ...extra };
     const picked = byId()[fb.pick];

@@ -2,12 +2,13 @@
 // feedback it got) to the options of the next round. No file reading and no buttons here, so Node's tests run it too.
 import { expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, oneLine, roundEntry, specPage } from '../tools/rounds.mjs';
 import { fromSet, picsOf, setOf, setQuestion, setTitle } from './set.js';
+import { WIDTHS, pagePanels } from '../tools/web-page.mjs';
 
 /* A review being made:
  *   { id, round, title, question, from, reviewers, view, blind, behind, options, last }, or `set` for many pictures (set.js)
  * An option: { id?, label, summary, items: [item], was: [item], now, isNew }
  * An item is one file (or a set of numbered pictures, or typed words), by its name in `files`:
- *   { kind: 'picture' | 'clip' | 'sound' | 'model' | 'frames' | 'words', file, w, h, dur, list, fps, text }
+ *   { kind: 'picture' | 'clip' | 'sound' | 'model' | 'frames' | 'words' | 'page', file, w, h, dur, list, fps, text }
  * files: { name: { type, url } }: url is what the page gets, a data: URL (or a blob: URL for the preview). */
 export const KINDS = {
   picture: { one: 'picture', many: 'pictures', token: 'shot' },
@@ -16,12 +17,14 @@ export const KINDS = {
   sound: { one: 'sound', many: 'sounds', token: 'sound' },
   model: { one: '3D model', many: '3D models', token: 'model' },
   words: { one: 'text', many: 'texts', token: 'words' },
+  page: { one: 'web page', many: 'web pages', token: 'page' },
 };
 const EXT = {
   picture: ['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg', 'avif', 'bmp', 'heic', 'heif', 'tif', 'tiff', 'ico'],
   clip: ['mp4', 'webm', 'mov', 'm4v', 'ogv'],
   sound: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac'],
   model: ['glb', 'gltf', 'obj'],
+  page: ['html', 'htm'],
 };
 export const extOf = (name) => (/\.([a-z0-9]+)$/i.exec(String(name)) || [])[1]?.toLowerCase() || '';
 export function kindOf(name, type = '') {
@@ -92,7 +95,7 @@ export function numbered(files) {
 /* ---------- the page's config ---------- */
 export const kindsIn = (st) => [...new Set(st.options.flatMap((o) => o.items.map((x) => x.kind)))];
 const DEFAULT_Q = {
-  picture: 'Which one works best, and why?', clip: 'Which take works best, and why?', frames: 'Which one moves best?', sound: 'Which one sounds right?', model: 'Which model should we go with?', words: 'Which words work best?',
+  picture: 'Which one works best, and why?', clip: 'Which take works best, and why?', frames: 'Which one moves best?', sound: 'Which one sounds right?', model: 'Which model should we go with?', words: 'Which words work best?', page: 'Which page works best, and what would you change?',
 };
 export function defaultQuestion(st) {
   if (st.set) return setQuestion(st.set);
@@ -107,6 +110,8 @@ export function stageOf(st) {
   const n = Math.max(1, ...st.options.map((o) => o.items.length)), all = st.options.flatMap((o) => o.items), seen = all.filter((x) => x.w && x.h);
   const cols = n === 1 ? 1 : n <= 4 && seen.length && seen.every((x) => x.h > x.w * 1.2) ? n : Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
   let w = 1280, h = 720, small = false;
+  const web = all.length && all.every((x) => x.kind === 'page') && n === 1 && pagePanels('page', st.at);
+  if (web) return { ...web.stage, cols: web.columns, small, gap: st.at === 'both' ? 16 : 0 };
   if (seen.length) {
     const shapes = new Map();
     for (const x of seen) { const k = Math.round((x.w / x.h) * 50); if (!shapes.has(k)) shapes.set(k, []); shapes.get(k).push(x); }
@@ -117,7 +122,8 @@ export function stageOf(st) {
     w = Math.round(w * up * down); h = Math.round(h * up * down);
     if (w / h > 4) h = Math.round(w / 4); // a strip still needs room for notes
     if (h / w > 4) w = Math.round(h / 4);
-  } else if (all.every((x) => x.kind === 'sound')) [w, h] = [1000, 420];
+  } else if (all.some((x) => x.kind === 'page')) h = 800;
+  else if (all.every((x) => x.kind === 'sound')) [w, h] = [1000, 420];
   else if (all.every((x) => x.kind === 'model')) [w, h] = [1280, 900];
   else if (all.every((x) => x.kind === 'words')) [w, h] = [1000, 460];
   const gap = n > 1 ? 16 : 0;
@@ -133,7 +139,7 @@ function valuesOf(items, uses) {
   items.forEach((x, i) => {
     const k = tokenOf(x.kind, i);
     uses?.add(`${x.kind}|${i}`);
-    if (x.kind === 'picture' || x.kind === 'clip') t[k] = x.file;
+    if (['picture', 'clip', 'page'].includes(x.kind)) t[k] = x.file;
     else if (x.kind === 'words') t[k] = x.text || '';
     else if (x.kind === 'sound') t[`${k}-sound`] = keyOf(x.file);
     else if (x.kind === 'model') t[`${k}-mesh`] = keyOf(x.file);
@@ -188,6 +194,12 @@ export function specOf(st) {
         tokens[t] = { type: 'image', default: first.file };
         if (mixed) values.forEach((v) => { v[t] ??= first.file; });
         panels.push({ [kind === 'clip' ? 'video' : 'image']: `{${t}}`, ...(kind === 'clip' && st.options.some((o) => o.items[i]?.audio) ? { sound: true } : {}), ...p });
+      } else if (kind === 'page') {
+        const first = st.options.map((o) => o.items[i]).find((x) => x?.kind === kind), two = st.at === 'both' && slots === 1;
+        tokens[t] = `page =${first.file}`;
+        if (mixed) values.forEach((v) => { v[t] ??= first.file; });
+        if (two) pagePanels(t, 'both').panels.forEach((q, j) => panels.push({ ...q, part: j ? 'phone' : 'computer', ...(p.show ? { show: p.show } : {}) }));
+        else panels.push({ page: `{${t}}`, width: st.at === 'phone' ? WIDTHS.phone : WIDTHS.computer, ...p, part: called ? part : slots > 1 ? part : 'web-page' });
       } else if (kind === 'words') {
         tokens[t] = { type: 'text', label: slots > 1 ? `Words ${i + 1}` : 'Words', group: 'Words', hint: 'Change them here to suggest your own', default: st.options.map((o) => o.items[i]).find((x) => x?.kind === kind)?.text || '' };
         panels.push({ html: `<div class="bm-words" data-text="{${t}}"></div>`, ...p });
@@ -214,9 +226,9 @@ export function specOf(st) {
   return {
     format: 'betterartifacts.review/1.3', review: reviewId(st), round: st.round || 1, title: st.title || defaultTitle(st), question: st.question || defaultQuestion(st),
     search: `${st.title || defaultTitle(st)}: ${st.options.map((o) => o.label).join(', ')}. ${st.question || defaultQuestion(st)}`,
-    maker: { v: 1, ...((st.slots || []).some(Boolean) ? { slots: st.slots.map((x) => x || '') } : {}), ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title }) => ({ kind, ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
+    maker: { v: 1, ...(st.at && st.at !== 'computer' && kinds.includes('page') ? { at: st.at } : {}), ...((st.slots || []).some(Boolean) ? { slots: st.slots.map((x) => x || '') } : {}), ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title }) => ({ kind, ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
     ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}),
-    view: n === 1 ? 'single' : st.view && st.view !== 'auto' ? st.view : n === 2 ? 'side' : 'grid', ...(loop ? { loop } : {}), ...(st.blind && n > 1 ? { blind: true } : {}),
+    view: n === 1 ? 'single' : st.view && st.view !== 'auto' ? st.view : n === 2 ? 'side' : kinds.includes('page') ? 'single' : 'grid', ...(loop ? { loop } : {}), ...(st.blind && n > 1 ? { blind: true } : {}),
     theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[behindOf(st)] || '#14171d' },
     columns: S.cols, stage: { width: S.width, height: S.height }, css, tokens, panels, ...(Object.keys(data).length ? { data } : {}), options,
     ...(st.changes?.length ? { changes: st.changes } : {}),
@@ -237,7 +249,7 @@ export function pageParts(st, files) {
   }
   if (st.set) picsOf(st.set).forEach((p) => need.add(p.file));
   for (const o of st.options) for (const x of [...o.items, ...(o.was || [])]) {
-    if (x.kind === 'picture' || x.kind === 'clip') need.add(x.file);
+    if (['picture', 'clip', 'page'].includes(x.kind)) need.add(x.file);
     if (x.kind === 'frames') x.list.forEach((f) => need.add(f));
   }
   // an earlier round's pick, to look at again in History
@@ -280,7 +292,7 @@ export function fromPage({ spec, files: pics }) {
       return { ...x, file: v[t] };
     }),
   }));
-  const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set) } : {}) };
+  const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', at: spec.maker.at || 'computer', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set) } : {}) };
   return { st, files };
 }
 /** Feedback files for one page, as one: { fb, fbs }. Says in plain words when they are for another page. */

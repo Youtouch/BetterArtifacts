@@ -4048,7 +4048,10 @@ function besidePick(id) {
   else if (S.picks.length > 3) return toast('Four at most: press one again to take it out', 2500);
   else S.picks.push(id);
   S.screen = id;
+  els.stages.classList.add('rk-picks');
+  const held = els.stages.contains(document.activeElement);
   for (const x of setShown()) refreshCell(x.id);
+  if (held) $(`.rk-cell[data-cell="${cssEsc(id)}"] .rk-cpic`, els.stages)?.focus({ preventScroll: true });
   renderScreens();
 }
 function besideGo(ids = S.picks) {

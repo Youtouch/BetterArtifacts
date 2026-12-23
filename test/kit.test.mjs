@@ -1044,6 +1044,90 @@ test('music: the loop plays from its tokens in step with the clock, on the optio
   assert.match(w.ReviewKit.feedback().digest, /APPLY c: Assets\/Audio\/ForestTheme\.asset#theme\.\w+=[^;]+.*; #theme\.tempo=72|APPLY c: Assets\/Audio\/ForestTheme\.asset#theme\.tempo=72/);
 });
 
+/* What keeps big reviews and paused pages light. These count redraws and writes, never milliseconds. */
+const LIGHT = {
+  review: 'light', round: 1, title: 'Light', question: 'Which?', view: 'grid', loop: 4,
+  tokens: { enter: 'motion @Motion', size: 'px 0..80 =20 @Layout :Size', shot: 'image =data:image/png;base64,' + 'A'.repeat(300000) },
+  panels: [{ motion: 'enter', items: 2, part: 'mo' }, { image: '{shot}', part: 'pic' }],
+  options: [{ id: 'today', label: 'Today', summary: 'Now.' }, { id: 'a', label: 'A', summary: 'Next.', tokens: { size: 30, shot: 'data:image/png;base64,' + 'B'.repeat(300000) } }],
+};
+const rest = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('a paused page asks for no frames until something changes, and one out of sight waits', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  let io, frames = 0;
+  const { w, d, errs } = await load(specToHtml(LIGHT, 'review-kit.js'), (w) => {
+    fakeMedia(w, []);
+    w.IntersectionObserver = class { constructor(cb) { io = { cb, seen: [] }; } observe(e) { io.seen.push(e); } disconnect() {} };
+  });
+  assert.deepEqual(errs, []);
+  const item = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-p-motion .rk-p-body *[style*="transform"], .rk-frame[data-opt="${id}"] [data-block="motion"] > *`);
+  const S = w.ReviewKit.state;
+  await until(() => item('today')?.style.opacity !== '' && item('a')?.style.opacity !== '');
+  const raf = w.requestAnimationFrame.bind(w);
+  w.requestAnimationFrame = (f) => { frames++; return raf(f); };
+  await rest(3400); // the first seconds measure the screen's refresh rate
+  // out of sight: today stands still while the option in focus plays on
+  const far = io.seen.find((f) => f.dataset.opt !== S.cur), near = io.seen.find((f) => f.dataset.opt === S.cur);
+  io.cb([{ target: far, isIntersecting: false }, { target: near, isIntersecting: true }]);
+  item(far.dataset.opt).style.opacity = '0.123'; item(near.dataset.opt).style.opacity = '0.123';
+  await until(() => item(near.dataset.opt).style.opacity !== '0.123');
+  assert.notEqual(item(near.dataset.opt).style.opacity, '0.123', 'the one in sight is drawn');
+  assert.equal(item(far.dataset.opt).style.opacity, '0.123', 'the one out of sight waits');
+  d.querySelector('.rk-media [data-act="play"]').click();
+  assert.equal(S.playing, false);
+  const quiet = async () => { let was; do { was = frames; await rest(300); } while (frames !== was); };
+  await Promise.race([quiet(), rest(8000)]);
+  const was = frames;
+  await rest(400);
+  assert.equal(frames, was, 'paused: nothing asks for a frame');
+  // back in sight, it catches up although the page is paused
+  io.cb([{ target: far, isIntersecting: true }]);
+  await until(() => item(far.dataset.opt).style.opacity !== '0.123');
+  assert.notEqual(item(far.dataset.opt).style.opacity, '0.123');
+  // a value changed on a paused page is drawn
+  item(near.dataset.opt).style.opacity = '0.123';
+  const r = d.querySelector('.rk-pbody input[type=range][data-k]'); r.value = r.max; r.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await until(() => item(near.dataset.opt).style.opacity !== '0.123');
+  assert.notEqual(item(near.dataset.opt).style.opacity, '0.123');
+  // playing again asks for frames again
+  d.querySelector('.rk-media [data-act="play"]').click();
+  const at = frames; await until(() => frames > at + 3);
+  assert.ok(frames > at + 3);
+  assert.deepEqual(errs, []);
+});
+
+test('marks are drawn again only when they change; the line being drawn has a group of its own; tips look at what was added', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(specToHtml(LIGHT, 'review-kit.js'), (w) => fakeMedia(w, []));
+  const S = w.ReviewKit.state;
+  d.querySelector('.rk-media [data-act="play"]').click();
+  S.marks = [1, 2, 3].map((i) => ({ id: 'm' + i, opt: S.cur, kind: 'box', x: 100 * i, y: 100, w: 50, h: 50, color: '#ff3b30', label: 'n' + i }));
+  const svg = () => d.querySelector(`.rk-frame[data-opt="${S.cur}"] .rk-marks`);
+  d.querySelector('[data-panel="feedback"]').click(); d.querySelector('[data-tool="look"]').click(); // taking a tool draws the marks
+  const first = svg().querySelector('.rk-mark');
+  assert.ok(first);
+  const ta = d.querySelector('.rk-pbody textarea[data-note]'); ta.value = 'hello'; ta.dispatchEvent(new w.Event('input', { bubbles: true }));
+  d.querySelector('[data-panel="tweak"]').click();
+  const r = d.querySelector('.rk-pbody input[type=range][data-k]'); r.value = r.max; r.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await rest(80);
+  assert.equal(svg().querySelector('.rk-mark'), first, 'a note or a value changed: the marks stay as they are');
+  key(w, 'd'); d.querySelector('.rk-marking [data-tool="pen"]').click();
+  const kept = svg().querySelector('.rk-mark');
+  ptr(w, svg(), 'pointerdown', 10, 10); ptr(w, svg(), 'pointermove', 60, 60); ptr(w, svg(), 'pointermove', 90, 40);
+  assert.equal(svg().querySelectorAll('.rk-now .rk-mark').length, 1, 'the line being drawn');
+  assert.equal(svg().querySelector('.rk-mark'), kept, 'drawing leaves the others alone');
+  ptr(w, svg(), 'pointerup', 90, 40);
+  assert.equal(svg().querySelector('.rk-now'), null);
+  assert.equal(svg().querySelectorAll('.rk-mark').length, 4);
+  // tips: the clock's text sets off no search of the whole page, and a new button still explains itself
+  let searches = 0; const qa = w.Element.prototype.querySelectorAll;
+  w.Element.prototype.querySelectorAll = function (s) { if (/\[role=tab\]/.test(s) && this.classList.contains('rk')) searches++; return qa.call(this, s); };
+  for (let i = 0; i < 5; i++) { d.querySelector('.rk-media [data-act="step+"]').click(); await rest(5); }
+  assert.equal(searches, 0);
+  const b = d.createElement('p'); b.innerHTML = '<button>Try it</button>'; d.querySelector('.rk-pbody').append(b); await rest(5);
+  assert.equal(b.firstChild.title, 'Try it');
+  assert.deepEqual(errs, []);
+});
+
 test('docs/REVIEW-JSON.md: its example builds clean, and the one-page reference stays small', () => {
   const md = readFileSync(new URL('../docs/REVIEW-JSON.md', import.meta.url), 'utf8');
   const spec = JSON.parse(md.split('```json')[1].split('```')[0]);

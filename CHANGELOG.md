@@ -7,6 +7,14 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Faster and lighter
+- A paused page stands still: the built-in panels and the play bar ask for no frames until something changes, where they
+  kept drawing sixty times a second. Easier on a laptop's battery, and pages with many options answer at once.
+- While playing, options scrolled out of sight wait until you scroll to them (sound and the option in focus go on).
+- Reviews with hundreds of notes from several people switch options, open Feedback and take marks several times faster.
+- Drawing, moving a slider and panning no longer draw every mark again.
+- 3D models are read once for the page, not once for every option that shows them.
+
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
   accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;

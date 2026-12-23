@@ -4,7 +4,25 @@ export const DOORS = [
   { icon: 'brush', who: 'Artists and designers', line: 'Drawings, logos, clips, sounds or models. Drop your versions and send one file; your client or your friends draw on it and pick.', go: ['make/', 'Make a page'], guide: 'docs/GUIDE-ARTISTS.md', see: ['item-icons', 'color-grade', 'pickup-sound'] },
   { icon: 'pad', who: 'Solo game developers', line: 'Stop guessing alone. Put today next to three ideas, playing live, and choose with your eyes, your ears or your hands.', go: ['examples/jump-feel/', 'Play one'], guide: 'docs/GUIDE-SOLO-DEVS.md', see: ['jump-feel', 'impact-fx', 'unity-hud'] },
   { icon: 'team', who: 'Game studios', line: 'Everyone notes on the same picture, votes are counted, and every round keeps its decision. Nothing is uploaded.', go: ['examples/team-review/', 'See a team review'], guide: 'docs/GUIDE-STUDIOS.md', see: ['team-review', 'boss-bar-rounds', 'cutscene-timing'] },
-  { icon: 'screen', who: 'App and web teams', line: 'Compare screens before anyone writes the final code. Notes come back exact enough for a colleague or a coding agent.', go: ['examples/web-checkout/', 'See a checkout'], guide: 'docs/GUIDE-SOFTWARE-TEAMS.md', see: ['web-checkout', 'menu-flow', 'prompt-text'] },
+  { icon: 'screen', who: 'App and web teams', line: 'Compare screens or working mockups before anyone writes the final code. Notes come back exact enough for a colleague or a coding agent.', go: ['examples/web-checkout/', 'See a checkout'], guide: 'docs/GUIDE-SOFTWARE-TEAMS.md', see: ['web-checkout', 'menu-flow', 'prompt-text'] },
+];
+// Where notes can go, on the front page. docs/connect/README.md says how each works and which were tried in the app itself.
+export const APPS = [
+  ['Drawing', 'Photoshop, Krita, Procreate, Clip Studio, Aseprite'],
+  ['3D and engines', 'Blender, Unity, Unreal, Godot'],
+  ['Video', 'Premiere Pro, DaVinci Resolve, Final Cut Pro, After Effects, Avid'],
+  ['Sound', 'Pro Tools, Logic, Reaper, Cubase, Audition'],
+  ['Trackers', 'GitHub, Jira, Linear, GitLab, Trello, Asana, Notion'],
+  ['Coding agents', 'Claude Code, Codex, Gemini CLI, Cursor, Copilot'],
+];
+// The showpieces at the top of the front page, best first. Each can have share.jpg (1200 x 627) and show.mp4 (a silent loop)
+// beside its page; without them its preview is shown.
+export const SHOW = [
+  { d: 'jump-feel', title: 'Play four jumps', line: 'Run and jump in four versions at once, then keep the one that feels right.' },
+  { d: 'dash-clips', title: 'Stop on the exact frame', line: 'Four takes play in step. Freeze them, draw on the frame that feels wrong.' },
+  { d: 'color-grade', title: 'Slide between looks', line: 'Four moods for one picture. Drag the line, turn the strength up or down.' },
+  { d: 'hero-walk', title: 'Turn a character around', line: 'One walk at four speeds. Spin it, stop it, pin a note on a foot.' },
+  { d: 'pickup-sound', title: 'Hear them equally loud', line: 'Four sounds, one coin. The loudest no longer wins by being loud.' },
 ];
 // SHORT is the one line on a card: what is in the picture and what you can do with it, in words anyone knows.
 export const GROUPS = {

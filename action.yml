@@ -1,0 +1,90 @@
+# After your visual tests: one page with every screen that changed, before beside after, to accept or reject one by one.
+# It is uploaded as an artifact of the run and described in the job's summary. Nothing else leaves the runner.
+# Guide: docs/connect/pull-requests.md
+name: Before/after review
+description: The screens a pull request changes, on one page to accept or reject. Reads Playwright, BackstopJS, jest-image-snapshot, Storybook, Cypress, reg-cli, Unity and Unreal test results, or the pictures the branch itself changes.
+author: BetterArtifacts authors
+branding:
+  icon: image
+  color: purple
+inputs:
+  path:
+    description: The folder or report with the test results. Left out, the whole checkout is looked through.
+    default: '.'
+  runner:
+    description: 'auto, git (the pictures this branch changes), or one of playwright, backstop, jest, cypress, cypress-regression, loki, unity, unreal, reg. With auto, when the tests left nothing to look at, the pictures this branch changes are shown.'
+    default: auto
+  before:
+    description: Two plain folders instead of test results, the one before…
+    default: ''
+  after:
+    description: …and the one after.
+    default: ''
+  base:
+    description: 'Compare with this branch or commit in git. Left out, a pull request is compared with the branch it goes into, a push with the commit before it.'
+    default: ''
+  name:
+    description: The artifact's name. In a matrix, give each job its own.
+    default: before-after-review
+  title:
+    description: The page's title.
+    default: ''
+  comment:
+    description: 'true: also write one comment on the pull request, updated by later runs. The job then needs "permissions: pull-requests: write".'
+    default: 'false'
+  retention-days:
+    description: How long GitHub keeps the artifacts. Left out, the repository's own setting.
+    default: ''
+outputs:
+  changed:
+    description: How many screens changed.
+    value: ${{ steps.build.outputs.changed }}
+  review-url:
+    description: The page, which opens in the browser for people who can see the repository. Empty when nothing changed or the pictures are too large for one file.
+    value: ${{ steps.page.outputs.artifact-url }}
+  files-url:
+    description: The same review as a zip, with its pictures and review.json.
+    value: ${{ steps.files.outputs.artifact-url }}
+  folder:
+    description: The review's folder on the runner.
+    value: ${{ steps.build.outputs.folder }}
+runs:
+  using: composite
+  steps:
+    # inputs go in through env, never into the script's text: a branch or file name must not be able to run anything
+    - id: build
+      shell: bash
+      env:
+        IN_PATH: ${{ inputs.path }}
+        IN_RUNNER: ${{ inputs.runner }}
+        IN_BEFORE: ${{ inputs.before }}
+        IN_AFTER: ${{ inputs.after }}
+        IN_BASE: ${{ inputs.base }}
+        IN_NAME: ${{ inputs.name }}
+        IN_TITLE: ${{ inputs.title }}
+      run: node "$GITHUB_ACTION_PATH/tools/shots-ci.mjs" build
+    # v7: one file, not zipped, so its link opens the page
+    - id: page
+      if: steps.build.outputs.page != ''
+      uses: actions/upload-artifact@v7
+      with:
+        path: ${{ steps.build.outputs.page }}
+        archive: false
+        overwrite: true
+        retention-days: ${{ inputs.retention-days }}
+    - id: files
+      if: steps.build.outputs.folder != ''
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.build.outputs.name }}
+        path: ${{ steps.build.outputs.folder }}
+        overwrite: true
+        retention-days: ${{ inputs.retention-days }}
+    - shell: bash
+      env:
+        STATE: ${{ steps.build.outputs.state }}
+        REVIEW_URL: ${{ steps.page.outputs.artifact-url }}
+        FILES_URL: ${{ steps.files.outputs.artifact-url }}
+        IN_COMMENT: ${{ inputs.comment }}
+        GH_TOKEN: ${{ inputs.comment == 'true' && github.token || '' }}
+      run: node "$GITHUB_ACTION_PATH/tools/shots-ci.mjs" report

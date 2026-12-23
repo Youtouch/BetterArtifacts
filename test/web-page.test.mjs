@@ -20,17 +20,34 @@ test('a page is packed with its styles, scripts and pictures, and says what it c
     'site/index.html': '<!doctype html><html><head><link rel="stylesheet" href="css/a.css" integrity="sha256-x" crossorigin><link href="https://fonts.example.com/f.css" rel="stylesheet"></head><body style="background:url(bg.svg)"><img src="./pic.png?v=2" srcset="pic.png 1x, big.png 2x" alt=""><script>const s = "<img src=no.png>";</script><script type="module" src="/js/app.js"></script><a href="other.html">x</a><!-- <img src="gone.png"> --></body></html>',
     'site/css/a.css': '@import "b.css"; body { background: url("../bg.svg#top") }', 'site/css/b.css': 'p { color: red }', 'site/bg.svg': '<svg/>', 'site/pic.png': 'P', 'site/js/app.js': 'go()',
   }));
-  const css = inside(html, /href="data:text\/css;base64,([^"]+)"/);
+  const css = /<style>([^]*?)<\/style>/.exec(html)[1];
   assert.match(css, /@import "data:text\/css;base64,/);
   assert.match(css, /url\("data:image\/svg\+xml;base64,[^"]+#top"\)/);
   assert.ok(!/integrity/.test(html), 'a changed file would not pass its own check');
-  assert.equal(inside(html, /src="data:text\/javascript;base64,([^"]+)"/), 'go()');
+  assert.match(html, /<head><script type="importmap">[^]*<script type="module">import "rk:\/js\/app\.js";<\/script>/);
+  assert.equal(inside(html, /"rk:\/js\/app\.js":"data:text\/javascript;base64,([^"]+)"/), 'go()');
   assert.equal(inside(html, /<img src="data:image\/png;base64,([^"]+)"/), 'P');
   assert.match(html, /const s = "<img src=no\.png>"/, 'nothing inside a script is touched');
   assert.deepEqual(missing, ['site/big.png']);
   assert.deepEqual(remote, ['fonts.example.com']);
   assert.equal(beside('a/b.html', '../c.css'), 'c.css');
   assert.equal(beside('a/b.html', 'https://x.y/z'), null);
+});
+
+test('a small web game goes in whole: its modules, and what its scripts load by themselves', () => {
+  const files = {
+    'game/index.html': '<!doctype html><html><head><script type="importmap">{"imports":{"lib":"./vendor/lib.js","kit/":"./kit/","far":"https://cdn.example.com/x.js"}}</script></head><body><script type="module" src="main.js"></script></body></html>',
+    'game/main.js': 'import { a } from "./a.js";\nimport lib from "lib";\nexport * from \'./b.js\';\nconst later = import("./a.js"), at = new URL("w.wasm", import.meta.url);', 'game/a.js': 'import "./b.js"; export const a = 1;', 'game/b.js': 'import { a } from "./a.js"; export const b = 2;',
+    'game/vendor/lib.js': 'export default 3', 'game/kit/x.js': 'export default 4', 'game/levels/one.json': '{"w":3}', 'game/w.wasm': 'W', 'game/src/main.ts': 'no', 'game/main.js.map': 'no', 'other/z.png': 'no',
+  };
+  const r = packPage('game/index.html', site(files), Object.keys(files)), map = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(r.html)[1]).imports, rest = JSON.parse(/id="rk-beside">(.*?)<\/script>/.exec(r.html)[1]);
+  assert.deepEqual([r.missing, r.remote, r.left], [[], ['cdn.example.com'], []]);
+  assert.deepEqual(Object.keys(map).sort(), ['far', 'kit/x.js', 'lib', 'rk:/a.js', 'rk:/b.js', 'rk:/kit/x.js', 'rk:/main.js', 'rk:/vendor/lib.js']);
+  const main = Buffer.from(map['rk:/main.js'].split(',')[1], 'base64').toString();
+  assert.match(main, /from "rk:\/a\.js"[^]*from "lib"[^]*from 'rk:\/b\.js'[^]*import\("rk:\/a\.js"\)[^]*new URL\("w\.wasm", "https:\/\/beside\.invalid\/main\.js"\)/);
+  assert.deepEqual(Object.keys(rest).sort(), ['levels/one.json', 'w.wasm']);
+  assert.equal((r.html.match(/type="importmap"/g) || []).length, 1);
+  assert.ok(!/rk-beside/.test(packPage('p/index.html', site({ 'p/index.html': '<p>no scripts</p>', 'p/a.png': 'x' }), ['p/a.png']).html), 'a page that runs nothing takes only what it names');
 });
 
 test('betterartifacts pages: files or folders in, a review page out that checks', () => {
@@ -42,7 +59,7 @@ test('betterartifacts pages: files or folders in, a review page out that checks'
     const html = readFileSync(join(dir, at, 'index.html'), 'utf8'), { spec, files } = P.readPage(html);
     assert.deepEqual(spec.options.map((o) => [o.id, o.label, o.summary]), [['today', 'Loud', 'Loud'], ['a', 'Calm', 'Calm']]);
     assert.equal(spec.panels.length, at === 'both' ? 2 : 1);
-    assert.match(inside(files['pages/calm.html'], /base64,(.*)$/), /data:text\/css;base64/);
+    assert.match(inside(files['pages/calm.html'], /base64,(.*)$/), /<style>h1\{color:teal\}<\/style>/);
   }
 });
 
@@ -58,4 +75,19 @@ test('page maker: web pages as options, at two sizes, and into the next round wi
   assert.equal(r.st.at, 'both');
   assert.equal(r.st.options[1].items[0].file, 'pages/r1-2.html');
   assert.match(JSON.stringify(lastRoundOf(r.st.last.fb)), /Buy now.*640 px down/);
+});
+
+test('page maker: pages dropped loose or as folders come in with what is beside them', async () => {
+  const { readPages } = await import('../maker/files.js');
+  const file = (path, text) => { const f = new File([text], path.split('/').pop()); if (path.includes('/')) Object.defineProperty(f, 'webkitRelativePath', { value: path }); return f; };
+  const css = file('look.css', 'b{}'), a = file('a.html', '<link rel="stylesheet" href="look.css"><h1>A</h1>'), b = file('b.html', '<h1>B</h1>'), loose = await readPages([a, b], [css]);
+  const html = await Promise.all(loose.out.map((x) => x.item.blob.text()));
+  assert.match(html[0], /<style>b\{\}<\/style><h1>A/);
+  assert.equal(html[1], '<h1>B</h1>');
+  assert.ok(loose.used.has(css) && !loose.out[0].item.note);
+  const twins = await readPages([file('index.html', 'one'), file('index.html', 'two')], []);
+  assert.deepEqual(await Promise.all(twins.out.map((x) => x.item.blob.text())), ['one', 'two']);
+  const g = await readPages([file('w/calm/index.html', '<script src="m.js"></script>'), file('w/calm/about.html', 'x')], [file('w/calm/m.js', '1'), file('w/calm/l.json', '{}')]);
+  assert.deepEqual(g.out.map((x) => x.name), ['calm.html']);
+  assert.match(await g.out[0].item.blob.text(), /"l\.json"/);
 });

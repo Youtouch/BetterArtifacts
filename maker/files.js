@@ -1,7 +1,10 @@
 // Reading the files someone drops, in their browser. Nothing here sends anything anywhere.
 import { packGltfBytes } from '../tools/gltf-pack.mjs';
-import { extOf, howToExport, kindOf } from './page.js';
+import { ART, extOf, howToExport, kindOf } from './page.js';
+import { artFrames, artPicture } from './art.js';
 import { isPage, packPage } from '../tools/web-page.mjs';
+import { RASTER, RAW, readRaster } from './raster.js';
+import { unzip } from './zip.js';
 import { canShrink, readClip, shrinkClip, toMp4 } from './video.js';
 
 const MB = 1e6;
@@ -13,8 +16,27 @@ const toBlob = (c, type, q) => new Promise((ok) => c.toBlob(ok, type, q));
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac' };
 const EVERYWHERE = ['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg'];
 
+// EXIF counts eight ways to hold a camera: how to draw each one upright.
+const TURNS = { 2: (x, w) => x.transform(-1, 0, 0, 1, w, 0), 3: (x, w, h) => x.transform(-1, 0, 0, -1, w, h), 4: (x, w, h) => x.transform(1, 0, 0, -1, 0, h), 5: (x) => x.transform(0, 1, 1, 0, 0, 0), 6: (x, w, h) => x.transform(0, 1, -1, 0, h, 0), 7: (x, w, h) => x.transform(0, -1, -1, 0, h, w), 8: (x, w) => x.transform(0, -1, 1, 0, 0, w) };
+/** A raw file, TIFF, EXR or HDR as a picture every browser shows. */
+async function shown(file, e) {
+  const r = await readRaster(new Uint8Array(await file.arrayBuffer()), e), turn = TURNS[r.turn];
+  if (r.jpeg && !turn) return { blob: new Blob([r.jpeg], { type: 'image/jpeg' }) };
+  let from;
+  if (r.jpeg) { from = new Image(); from.src = URL.createObjectURL(new Blob([r.jpeg], { type: 'image/jpeg' })); await once(from, 'load'); } else { from = canvas(r.w, r.h); from.getContext('2d').putImageData(new ImageData(r.data, r.w, r.h), 0, 0); }
+  let c = from;
+  if (turn) { c = r.turn > 4 ? canvas(r.h, r.w) : canvas(r.w, r.h); const x = c.getContext('2d'); turn(x, r.w, r.h); x.drawImage(from, 0, 0, r.w, r.h); }
+  if (r.jpeg) URL.revokeObjectURL(from.src);
+  const blob = await toBlob(c, r.jpeg ? 'image/jpeg' : 'image/png', 0.94); if (!blob) throw new Error('This picture is too big for this browser.');
+  return { blob, about: r.about };
+}
 async function picture(blob, name, sheet = '') {
   const e = extOf(name);
+  if (RASTER.includes(e)) {
+    const r = await shown(blob, e), out = await picture(r.blob, r.blob.type === 'image/png' ? 'a.png' : 'a.jpg', sheet), note = [r.about, out.note].filter(Boolean).join(' ');
+    return { ...out, ext: out.ext || (r.blob.type === 'image/png' ? 'png' : 'jpg'), ...(note ? { note } : {}) };
+  }
+  if (ART.includes(e)) { const a = await artPicture(new Uint8Array(await blob.arrayBuffer()), e), it = await picture(a.blob, 'art.png', sheet); return { ...it, ext: it.ext || 'png', note: [a.note, it.note].filter(Boolean).join(' ') || undefined }; }
   if (e === 'svg' || blob.type === 'image/svg+xml') { // an SVG with no size of its own has none in Firefox
     const text = await blob.text(), root = /<svg\b[^>]*>/i.exec(text)?.[0] || '', vb = /viewBox=["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(root);
     if (root && !(/\swidth=["'][\d.]+(px)?["']/i.test(root) && /\sheight=["'][\d.]+(px)?["']/i.test(root))) {
@@ -24,7 +46,7 @@ async function picture(blob, name, sheet = '') {
   }
   const url = URL.createObjectURL(blob), im = new Image();
   im.src = url;
-  try { await once(im, 'load'); } catch { URL.revokeObjectURL(url); throw new Error(e === 'heic' || e === 'heif' ? 'This browser can\'t open HEIC photos. Export it as JPEG.' : /^tiff?$/.test(e) ? 'This browser can\'t open TIFF. Export it as PNG.' : 'This picture can\'t be opened. Is the file complete?'); }
+  try { await once(im, 'load'); } catch { URL.revokeObjectURL(url); throw new Error(e === 'heic' || e === 'heif' ? 'This browser can\'t open HEIC photos. Export it as JPEG.' : 'This picture can\'t be opened. Is the file complete?'); }
   const w = im.naturalWidth || 1024, h = im.naturalHeight || 1024;
   const t = canvas(Math.min(96, w), Math.min(96, h)), cx = t.getContext('2d', { willReadFrequently: true });
   let clear = false;
@@ -101,11 +123,13 @@ export async function readPages(htmls, all) {
   const tops = homes.filter((d, i) => !homes.slice(0, i).some((x) => d.startsWith(`${x}/`))), under = (p, d) => p.startsWith(`${d}/`);
   const list = htmls.filter((f) => { const p = pathOf(f), d = tops.find((x) => under(p, x)); return !d || (dir(p) === d && /^index\.html?$/i.test(f.name)); });
   const bytes = new Map(), used = new Set(htmls.filter((f) => !list.includes(f)));
-  for (const f of all) if (f.size < 60 * MB) bytes.set(pathOf(f), { f, bytes: new Uint8Array(await f.arrayBuffer()), type: f.type });
+  for (const f of [...all, ...htmls]) if (f.size < 60 * MB) bytes.set(pathOf(f), { f, bytes: new Uint8Array(await f.arrayBuffer()), type: f.type });
   const get = (p) => { const near = p.replace(/^.*\//, ''), x = bytes.get(p) || (() => { const l = [...bytes.values()].filter((y) => pathOf(y.f) === y.f.name && y.f.name === near); return l.length === 1 ? l[0] : null; })(); if (x) used.add(x.f); return x || null; };
+  const own = new Map(); for (const f of list) own.set(f, { f, bytes: new Uint8Array(await f.arrayBuffer()), type: f.type }); // two loose files can have one name
   const out = list.map((f) => {
-    const { html, missing, remote } = packPage(pathOf(f), get), up = dir(pathOf(f)).split('/').filter((x) => !/^(dist|build|out|public|www|html)$/i.test(x)), says = [];
+    const { html, missing, remote, left } = packPage(pathOf(f), (p) => (p === pathOf(f) ? own.get(f) : get(p)), [...bytes.keys()].filter((p) => p.includes('/'))), up = dir(pathOf(f)).split('/').filter((x) => !/^(dist|build|out|public|www|html)$/i.test(x)), says = [];
     if (missing.length) says.push(`It uses ${missing.length === 1 ? 'a file' : `${missing.length} files`} you didn't drop (${missing.slice(0, 3).map((x) => x.replace(/^.*\//, '')).join(', ')}${missing.length > 3 ? '…' : ''}). Drop its whole folder.`);
+    if (left.length) says.push(`${left.length === 1 ? 'One file was' : `${left.length} files were`} left out, because the folder is over 90 MB.`);
     if (remote.length) says.push(`It loads parts from ${remote.slice(0, 2).join(' and ')}${remote.length > 2 ? ` and ${remote.length - 2} more` : ''}, so people need to be online to see it right.`);
     return { name: /^index\.html?$/i.test(f.name) && up.length ? `${up.at(-1)}.html` : f.name, item: { kind: 'page', ext: 'html', blob: new Blob([html], { type: 'text/html' }), thumb: '', ...(says.length ? { note: says.join(' ') } : {}) } };
   });
@@ -113,6 +137,8 @@ export async function readPages(htmls, all) {
   return { out, used };
 }
 export { isPage };
+/** The animations in an Aseprite file, or none when it is one picture. A file on its own gives one for each of its tags. */
+export const readSprites = async (file, alone) => (/\.(ase|aseprite)$/i.test(file.name) ? artFrames(new Uint8Array(await file.arrayBuffer()), alone) : []);
 /** One dropped file as an item, or an error in plain words. */
 export async function readItem(file, beside = [], sheet = '') {
   const kind = kindOf(file.name, file.type), how = howToExport(file.name);
@@ -122,6 +148,20 @@ export async function readItem(file, beside = [], sheet = '') {
   return kind === 'picture' ? picture(typed, file.name, sheet) : kind === 'clip' ? clip(typed, file.name) : kind === 'sound' ? sound(typed, file.name) : model(file, file.name, beside);
 }
 
+/** What is inside each .zip of a list, in its place: { files, no } with the ones that could not be opened. */
+export async function opened(list) {
+  const files = [], no = [];
+  for (const f of list) if (extOf(f.name) !== 'zip') files.push(f); else try {
+    const top = f.name.replace(/\.zip$/i, '');
+    for (const x of await unzip(new Uint8Array(await f.arrayBuffer()))) { const y = new File([x.bytes], x.path.split('/').pop(), { type: TYPES[extOf(x.path)] || '', lastModified: f.lastModified }); y.rel = `${top}/${x.path}`; files.push(y); }
+  } catch (e) { no.push({ name: f.name, why: e.message }); }
+  return { files, no };
+}
+/** Cameras write each photo twice, raw and JPEG: the JPEG is enough to choose from. */
+export function onePerPhoto(list) {
+  const bare = (f) => pathOf(f).replace(/\.[^./]+$/, '').toLowerCase(), have = new Set(list.filter((f) => /\.(jpe?g|heic)$/i.test(f.name)).map(bare));
+  return list.filter((f) => !(RAW.includes(extOf(f.name)) && have.has(bare(f))));
+}
 /** The files of a drop, folders opened: each has its path in `rel`. Call it in the drop itself, before anything waits. */
 export function dropped(dt) {
   const plain = [...dt.files], entries = [...(dt.items || [])].filter((i) => i.kind === 'file').map((i) => i.webkitGetAsEntry?.()).filter(Boolean);

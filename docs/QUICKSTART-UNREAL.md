@@ -143,6 +143,13 @@ show it again, and send `reply.r1.json` filled in as the reply.
 `next` needs the feedback as a file (serve.mjs, or the claude database saved to a file). With a pasted digest,
 edit `review.json` by hand: `"round": 2`, `changes`, and per option `was` or `"new": true`.
 
+## Without an agent
+
+A **Review** menu in Unreal's menu bar is for the developer: open feedback files, show what a note is about, answer it,
+apply the pick, and make a page from pictures of the viewport. The plugin has it; with the single Python file,
+`doctor --fix` installs it, and `import review_kit_panel; review_kit_panel.start()` in `init_unreal.py` starts it.
+Guide to send them: [connect/engines.md](connect/engines.md).
+
 ## If something goes wrong
 
 Run `node ../BetterArtifacts/tools/review.mjs doctor` first: it names most of these.

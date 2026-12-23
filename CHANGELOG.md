@@ -7,12 +7,68 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (your apps)
+- Reviews fit into the apps you already use: [the list](docs/connect/README.md), each with a guide that says what was tried in the
+  app itself. `betterartifacts export feedback.json --to <app>` and `betterartifacts import <app> <files>`, or
+  [the connections page](https://youtouch.github.io/BetterArtifacts/connect/), which does the same in a browser with nothing to
+  install. What came first was decided by what people ask review tools for.
+- Video and sound: notes as markers in Premiere Pro, Final Cut Pro, After Effects, Avid Media Composer, Unreal Sequencer, Pro
+  Tools, Logic Pro, Cubase, Studio One, Reaper, Adobe Audition and Audacity; Resolve at 23.976, 29.97 and 59.94 and on drop-frame
+  timelines. Markers from those editors become a review page's key moments.
+- Figma, with your own token: a file's open comments for your agent (`betterartifacts figma comments`), frames as a review,
+  and your notes back as comments at their spots.
+- Pull requests: `uses: Youtouch/BetterArtifacts@main` after your visual tests puts one page with every changed screen on the run.
+  `betterartifacts shots` does it on your computer, for Playwright, Storybook, Jest, Cypress, BackstopJS, Loki, reg-cli, Unity,
+  Unreal, two folders or a git branch, and `shots apply` puts the accepted pictures in the reference folder. `betterartifacts pr`
+  writes a review as a comment, with its pictures, and never posts it.
+- A Blender add-on (4.0 and newer): pictures, playblasts and models out as one page; notes back as timeline markers, drawings on
+  the camera view and spots on the model.
+- A Krita plugin that makes the page and brings notes back as layers. Notes as a layered `.psd` for Photoshop, Procreate, Clip
+  Studio and others. Photoshop and Aseprite files into a review page, in the browser. New and not yet tried in the apps
+  themselves: an Aseprite extension and a Photoshop script.
+- Nuke, Maya and After Effects, new and not yet tried in the apps themselves: send frames, playblasts or the work area as a review page
+  from inside the app; notes come back in a list, on the timeline and as drawings.
+- Notes inside the engines, with no agent: a Review dock in Godot, a window in Unity and a menu in Unreal open the feedback, select the
+  thing a note is about, take your answer, write the reply and put the picked values in after showing them. They also make a page from
+  pictures of the scene. `doctor --fix` installs them. Tried in Godot; not yet in Unity or Unreal.
+- Trackers: files that Linear, Jira, GitLab, Azure DevOps, Trello, Codecks, Asana, ClickUp and Notion import;
+  `betterartifacts file-issues` files them on GitHub with your own `gh`, after asking and never twice. Closed issues come back as
+  the next round's answers.
+- Values: `new --from` and `apply` read and write CSS, SCSS, Less, Tailwind `@theme`, theme objects in `.ts` and `.js`, and design
+  tokens, and change nothing but the value. The pick also exports as CSS variables or design tokens.
+- Agents: `betterartifacts setup` puts the skills and the MCP server into Claude Code, Codex, Gemini CLI, Cursor, Copilot, Windsurf,
+  Zed and opencode, and `--remove` takes them out. A plugin for Claude Code and Codex, and a Gemini CLI extension. The MCP server
+  gains `wait_for_feedback` and `export_notes`, and with `--write` also `build_review` and `reply_feedback`.
+
+### Fixed (your apps)
+- `.psd` files with 16 bits a channel are read, layers included.
+- Every command names all its options with `--help`, and `export --to <app> --help` that app's own.
+- Notes on a set of pictures, and changes you rejected, reach trackers and `.psd` files, and their answers come back.
+- Exports leave out what the team settled, keep replies and who a note is for, and say what they left out.
+- The connections page has sample notes to try and lists the add-ons, shows the apps first, explains a wrong file, takes session files and works from the keyboard.
+- Reviews named in any script keep an id of their own, and Godot's captures no longer hang in an idle editor.
+
+### Fixed (merged feedback)
+- A merged file keeps the object in the game that a note points to, and says who left a spoken note.
+- In a merged file, the later lines of someone's note keep their author when they become issues.
+- Command line: files from other people can't write outside the project, run commands or pass for instructions; printed commands work through
+  npx.
+
+### Added (see what changed on a picture)
+- On a page of changed pictures, a dashed line goes around each place that is not the same before and after, the bar says how many, and
+  Shift and → goes to the next one, close enough to see. Argos and Percy do this; here the page
+  works it out itself, with no service. Edges of letters that come out a little different are not counted.
+- What was only pushed down by something new above it is not outlined, and the panel says how far it moved.
+- The same change on several pictures, like one header color on twenty screens, is accepted or rejected in one press, after
+  a verdict on the first (Percy's "snapshot grouping with matching diffs"). One undo takes it back.
+- Feedback says where a rejected picture differs, in its own pixels.
+
 ### Added (working web pages)
 - Compare working web pages: mockups, prototypes, single-file web games. Each one runs in a sealed frame, at computer size,
   phone size or both, and they scroll together. People can press things, then draw and pin notes on them; a note stays on its
   spot while the page scrolls and says which element it points at (`web` in the feedback file, Review Format 1.3).
-- In the page maker, drop the `.html` files or their folders: styles, scripts and pictures beside them go in too, and it says
-  what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
+- In the page maker, drop the `.html` files or their folders: styles, scripts, modules and pictures beside them go in too, with
+  what the scripts load by themselves, so two builds of a small web game can be played side by side. It says what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
 
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
@@ -29,16 +85,31 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Options made of several files can say what each one shows, such as Computer and Phone.
 - An iPhone or a mail app shows a saved page without running it. A page from the page maker still shows its question and a plain
   picture of each option there, by number, so people can answer.
+- Feedback that came as text in a chat (*Copy my feedback as text*) can be pasted on the page maker: the pick, stars and notes count
+  like the file's. Several people's messages at once work too.
 - *Type in an answer*: someone told you in a message or on the phone, and it counts with the others.
 - Big clips: cut one to the part that matters and to a size that is enough, or make them all smaller in one press. It happens in the
   browser, the sound stays, and your own file is not touched. MP4 and MOV, where the browser has WebCodecs.
 - `.mkv` captures from OBS work as they are: the same pictures and sound go into an MP4, untouched. A clip in a format that only
   some browsers play (HEVC, AV1) says so, with a button that makes it play everywhere.
 - *Record the screen* in the page maker makes a take without a capture tool, then lets you cut it to the part that matters.
-- Eleven starting points, by what you want to show, each with a sample to try.
+- Camera raw files (CR2, CR3, NEF, ARW, RAF, RW2, ORF, DNG and more) work as they are: people see the picture the camera made, and
+  the names that come back are your raw files'. A photo that is there twice, raw and JPEG, goes in once.
+- TIFF (16 bits and print colors too), OpenEXR and Radiance HDR renders open in the page maker, in every browser.
+- Drop a `.zip`: a web build or a client's folder opens in place. Illustrator's `.ai` files open like a PDF.
+- Drop a PDF (a brochure, a deck, a comic, a portfolio) and people go through it page by page, with notes drawn on each. Several
+  PDFs are versions of one document, page against page. The PDF is read in the browser and not sent; the reader (Mozilla's
+  pdf.js) is fetched the first time you use one.
+- Twelve starting points, by what you want to show, each with a sample to try.
+- Drop files from drawing apps as they are: Photoshop (`.psd`), Krita (`.kra`), Aseprite (`.aseprite`, playing with its own
+  timing, each tag an option), OpenRaster and Targa. No export first.
+- *Take the notes to your app*, beside the answers, opens the connections page with the feedback already in it.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.
+- The front page starts with a small review to do on the spot: drag between two looks, tap to leave a note, pick one, and see what
+  comes back. Files dropped on it open in the page maker. Links to it, and to every example, show a picture when they are shared.
+- On a phone, the page maker offers to send the page with an app, and says so when it is open inside another app's small browser.
 
 ### Changed (notes and pictures side by side)
 - A note in Feedback shows its whole text. Voice, Image and More sit under it; label, private, other places, reply, assign,
@@ -120,6 +191,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - With all options shown, every option that changed can be held for the round before; only the last one had the button.
 - A second row of option tabs that is still too short keeps the names and shows "changed" as a dot, and three panel tabs
   fit a narrow panel.
+- In a frame that may not use gamepads (a session, some hosts), new Chrome versions stopped the page while it read the reviewer's setup.
+
 - A note on a stretch could stay unfolded after a jump to another moment.
 - Pages in a review session said "SecurityError" in the console where the browser keeps gamepads from framed pages.
 - Links inside the panel looked like plain text, because every button took the text's color.

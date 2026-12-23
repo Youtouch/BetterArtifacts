@@ -30,6 +30,7 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 
 - `checklist`: what to go through before the decision, see Checklist below.
 - `theme`: the page in the game's look. `{ "accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif" }`.
+- `from`: `"Mia"`: the person the feedback goes back to, when a person sends the page rather than an agent. The page then says "Send the file to Mia" where it would speak of the agent.
 - `onion`: `{ "frames": 6, "every": 0.06 }`: the onion skin's trail length and the game time between its frames. The developer turns it on (N); it trails canvases and clips.
 - `controls`: `{ "move": true, "sound": false, "backdrop": true, "onion": true }`: the kit shows a control only where the page has something for it (move for parts smaller than a whole panel, Sound where anything can play a sound, backdrop on pages drawn over the stage, onion skin when a canvas or clip moves; music-only pages drop the picture tools). Set one here to force it on or off.
 - `where`: `{ "part": "where it lives in the game" }`, see Templates below.
@@ -296,7 +297,7 @@ Expressions use token names (dashes are fine), numbers, `+ - * / % ( ) ? : < > =
 ```
 
 Every panel takes `title`, `part` (its name in feedback), `span`, `rows`, `bg`, `color`, `size` and `show`.
-A `video` panel plays in step with the timeline; its optional `rate` names a number token (0.1 to 4) for its playback speed.
+A `video` panel plays in step with the timeline; its optional `rate` names a number token (0.1 to 4) for its playback speed. `"sound": true` lets the option in front be heard (off until the reviewer presses Sound).
 With panels, the page can be a single JSON file: `node tools/review.mjs review.json dist/<review>` writes the page
 (with the kit inside) and copies the pictures, clips and sounds it names. Add `"search"` (one or two sentences)
 and, if an `html` panel needs styles, `"css"`.

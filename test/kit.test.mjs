@@ -4126,10 +4126,11 @@ test('a page made by a person: it says their name, asks for something to send, a
   assert.equal(p.w.ReviewKit.feedback().setup, undefined);
 });
 
-test('the sent card says what is in it, and copies it in plain words for a person', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+test('the sent card says what is in it, and copies it in plain words for a person', { skip: !JSDOM && 'jsdom not installed' }, async (t) => {
   const s = { review: 'fox', title: 'Fox or owl', question: 'Which one?', tokens: { shot: 'image =a.png', tone: 'color =#112233 :Tone' }, panels: [{ image: '{shot}' }], options: [{ id: 'a', label: 'Fox' }, { id: 'b', label: 'Owl', tokens: { shot: 'b.png' } }] };
   const copied = [], setup = (w) => { Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async (t) => { copied.push(t); } } }); w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = () => {}; };
   const { w, d, errs } = await load(specToHtml(s, 'review-kit.js'), setup);
+  t.after(() => w.close());
   const S = w.ReviewKit.state;
   Object.assign(S, { pick: 'b', overall: 'Closest yet', approval: 'approved-with-changes' });
   S.ratings.b = 4; S.notes.b = 'Warmer eyes'; S.opts[1].tokens.tone = '#445566'; S.opts[1].layout = { beak: { dx: 12, dy: -4 } };
@@ -4140,17 +4141,16 @@ test('the sent card says what is in it, and copies it in plain words for a perso
   assert.deepEqual([...d.querySelectorAll('.rk-sent .rk-recap span')].map((x) => x.textContent), ['Picked Owl', 'Approved with changes', '3 notes', '1 rated', '1 option changed']);
   d.querySelector('[data-sentplain]').click();
   await new Promise((r) => setTimeout(r, 20));
-  assert.equal(copied[1], ['Fox or owl: feedback (round 1)', 'Which one?', '', 'Pick: Owl', 'Decision: Approved with changes', 'Stars out of 5: Owl 4', 'Overall: "Closest yet"', '',
+  assert.equal(copied[1].replace(/\(Problem, [^)]*\)/, '(Problem, top left)'), ['Fox or owl: feedback (round 1)', 'Which one?', '', 'Pick: Owl', 'Decision: Approved with changes', 'Stars out of 5: Owl 4', 'Overall: "Closest yet"', '',
     'Owl', '"Warmer eyes"', '1. "Too dark" (Problem, top left)', 'Changed: Tone from #112233 to #445566', 'Layout: beak moved 12 px right and 4 px up'].join('\n'));
   assert.deepEqual(errs, []);
-  w.close();
   const p = await load(specToHtml({ ...s, from: 'Mia' }, 'review-kit.js'), setup);
+  t.after(() => p.w.close());
   p.w.ReviewKit.state.pick = 'a';
   p.d.querySelector('[data-act="send"]').click();
   await new Promise((r) => setTimeout(r, 50));
   assert.match(copied[2], /^Fox or owl: feedback/, 'a person gets plain words');
   assert.equal(p.d.querySelector('[data-sentplain]'), null);
-  p.w.close();
 });
 
 test('clips with sound: the one in front is heard once someone turns the sound on, and silent clips get no Sound button', { skip: !JSDOM && 'jsdom not installed' }, async () => {

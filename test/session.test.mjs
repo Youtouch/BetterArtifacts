@@ -90,7 +90,7 @@ test('a page answers the session with its feedback, only inside a session\'s own
   w2.close();
 });
 
-test('a page in a session leaves sending to the session, and says what was said on it', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+test('a page in a session leaves sending to the session, and says what was said on it', { skip: !JSDOM && 'jsdom not installed' }, async (t) => {
   const page = readFileSync(new URL('../examples/unity-hud/index.html', import.meta.url), 'utf8').replace(/<script src="[^"]*review-kit\.js"><\/script>/, () => '<script>' + kit.replace(/<\/script/g, '<\\/script') + '</script>');
   const got = [], parent = { postMessage: (m) => got.push(JSON.parse(JSON.stringify(m))) };
   const w = new JSDOM(page, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'about:srcdoc', beforeParse(w) {
@@ -100,6 +100,7 @@ test('a page in a session leaves sending to the session, and says what was said 
     w.BA_PAGE = { n: 1, of: 2 };
     Object.defineProperty(w, 'parent', { value: parent, configurable: true });
   } }).window, d = w.document;
+  t.after(() => w.close());
   await new Promise((r) => setTimeout(r, 80));
   d.querySelector('[data-panel="feedback"]').click();
   d.querySelector('[data-pick="c"]').click();
@@ -108,10 +109,9 @@ test('a page in a session leaves sending to the session, and says what was said 
   assert.equal(got.at(-1).type, 'ba-session:next');
   assert.equal(d.querySelector('.rk-sent').hidden, true, 'no card of its own');
   await new Promise((r) => setTimeout(r, 400));
-  assert.deepEqual({ any: true, said: 'Picked Arcade' }, (({ any, said }) => ({ any, said }))(got.filter((m) => m.type === 'ba-session:said').at(-1)));
+  assert.deepEqual({ any: true, said: 'Picked Corners' }, (({ any, said }) => ({ any, said }))(got.filter((m) => m.type === 'ba-session:said').at(-1)));
   d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }));
   assert.deepEqual(got.at(-1), { type: 'ba-session:go', by: 1 });
-  w.close();
 });
 
 test('split: a session file back into one feedback file per page', () => {

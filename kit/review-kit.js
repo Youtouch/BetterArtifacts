@@ -8658,14 +8658,16 @@ function setMarked(o, f) {
   } finally { S.screen = was; }
   return h;
 }
+// A 3D model, a waveform or a score is drawn by the page once it runs, so only the option on screen has it.
+const liveScreen = (id) => (els.stages && $(`.rk-frame[data-opt="${cssEsc(id)}"] .rk-screen`, els.stages)) || null;
+const drawnLive = (o, st) => { const l = liveScreen(o.id); return !!l && $$('*', l).length > $$('.rk-screen *', st).length; };
 function printPicture(o, max = PRINT_W) {
   const st = buildStage(o, true), s = Math.min(max / W, PRINT_H / H), k = 1 / s, w = Math.round(W * s);
   // drawings in a canvas are copied from the option on screen, when it is there
-  const live = els.stages && $(`.rk-frame[data-opt="${cssEsc(o.id)}"] .rk-screen`, els.stages);
+  const live = liveScreen(o.id);
   if (live) {
     const from = $$('canvas', live);
-    // a 3D model or a waveform is drawn by the page once it runs: the option on screen is copied with it
-    if (from.length !== $$('canvas', st).length) $('.rk-screen', st).replaceWith(live.cloneNode(true));
+    if (drawnLive(o, st)) { const copy = live.cloneNode(true); $$('audio', copy).forEach((x) => x.remove()); $('.rk-screen', st).replaceWith(copy); }
     $$('canvas', st).forEach((c, i) => {
       try {
         if (!from[i] || !from[i].width) return;
@@ -8739,8 +8741,8 @@ function fillPrint() {
   document.body.prepend(box);
   return box;
 }
-// Models and waveforms are only there for the options on screen, so all of them are shown while the summary is made.
-const hiddenDrawings = () => $$('canvas', els.stages).length > 0 && S.opts.length > 1 && S.view !== 'grid' && !cfg.set && !S.rounds && !S.duel && !S.retest;
+// So all the options are shown while a summary with such drawings is made.
+const hiddenDrawings = () => S.opts.length > 1 && S.view !== 'grid' && !cfg.set && !S.rounds && !S.duel && !S.retest && S.opts.some((o) => drawnLive(o, buildStage(o, true)));
 async function withAll(make) {
   const v = S.view;
   try { S.view = 'grid'; renderStages(); await new Promise((ok) => setTimeout(ok, 900)); return make(); } finally { S.view = v; renderStages(); }
@@ -8766,7 +8768,9 @@ async function printSummary() {
   document.title = `${cfg.title}, round ${cfg.round}${reviewerName() ? `, ${reviewerName()}` : ''}`; // the name a saved PDF gets
   addEventListener('afterprint', () => { document.title = was; }, { once: true });
   try { window.print(); } catch { document.title = was; toast('This page can\'t print here. Save the summary as a page (in More) and print that.', 6000); }
-  printing = false;
+  // some browsers come back from print() before they read the page
+  const off = () => { printing = false; };
+  addEventListener('afterprint', off, { once: true }); setTimeout(off, 1500);
 }
 // The saved summary has no kit, so this keeps its pictures as wide as the window lets them be: a phone reads it too.
 const SUMMARY_FIT = `(function(){function fit(full){document.querySelectorAll('.pic').forEach(function(p){var d=p.dataset,w=full===true?+d.w:Math.min(innerWidth>600?+d.w:9999,p.parentElement.clientWidth);p.style.width=w+'px';p.style.height=Math.round(w*d.sh/d.sw)+'px';p.querySelector('.rk-stage').style.transform='scale('+w/d.sw+')'})}fit();addEventListener('resize',fit);addEventListener('beforeprint',function(){fit(true)});addEventListener('afterprint',fit)})()`;

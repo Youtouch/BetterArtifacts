@@ -1,8 +1,10 @@
-// Photoshop files (.psd), written and read in plain JavaScript: 8-bit RGB with layers, groups and a merged picture.
+// Photoshop files (.psd), written and read in plain JavaScript: RGB with layers, groups and a merged picture. It writes 8 bits a
+// channel and reads 16 too, as 8: a page shows no more.
 // Follows Adobe's own description of the format: https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/
 // A layer is { name, x, y, width, height, data (RGBA, straight alpha), hidden, opacity (0 to 1), blend, color } and a group
 // { name, children, hidden, open, color }. Lists run from the bottom of the picture up, as the file does.
 
+import { inflate } from './png.mjs';
 const LABEL = { red: 1, orange: 2, yellow: 3, green: 4, blue: 5, violet: 6, gray: 7 }; // the color tag beside a layer's name
 const isGroup = (l) => Array.isArray(l.children);
 
@@ -146,17 +148,24 @@ export const isPsd = (b) => b[0] === 0x38 && b[1] === 0x42 && b[2] === 0x50 && b
  * A .psd as { width, height, merged, real, layers }: `merged` the picture as the app saw it ({ width, height, data } in RGBA; `real` false when the
  * app saved the file without one), `icc` its color profile, `layers` as writePsd takes them, with `needs` where a layer has more to it than pixels.
  */
+/** The same with layers that are zipped, as Photoshop keeps them at 16 bits a channel. */
+export async function openPsd(b, options) {
+  const zipped = new Map(), first = readPsd(b, { ...options, zipped });
+  if (!zipped.size) return first;
+  for (const [at, end] of zipped) try { zipped.set(at, await inflate(b.subarray(at, end))); } catch { throw new Error('this .psd is damaged or cut short'); }
+  return readPsd(b, { ...options, zipped });
+}
 export function readPsd(b, options) {
   if (!isPsd(b)) throw new Error('not a .psd');
   try { return parse(b, options); } catch (e) { throw e instanceof RangeError ? new Error('this .psd is damaged or cut short') : e; }
 }
-function parse(b, { layers: want = true } = {}) {
+function parse(b, { layers: want = true, zipped } = {}) {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u4 = (p) => v.getUint32(p), text = (p, n) => String.fromCharCode(...b.subarray(p, p + n));
   if (v.getUint16(4) !== 1) throw new Error('a .psb (large document) can\'t be read here: save it as .psd');
   const chans = v.getUint16(12), H = u4(14), W = u4(18), depth = v.getUint16(22), mode = v.getUint16(24);
   if (mode !== 3 && mode !== 1) throw new Error(`${{ 0: 'a bitmap', 2: 'an indexed', 4: 'a CMYK', 7: 'a multichannel', 8: 'a duotone', 9: 'a Lab' }[mode] || 'this'} document can't be read here: choose Image > Mode > RGB Color and save it again, or export a .png`);
-  if (depth !== 8) throw new Error(`${depth} bits a channel can't be read here: choose Image > Mode > 8 Bits/Channel and save a copy, or export a .png`);
-  const colors = mode === 3 ? 3 : 1;
+  if (depth !== 8 && depth !== 16) throw new Error(`${depth} bits a channel can't be read here: choose Image > Mode > 8 Bits/Channel and save a copy, or export a .png`);
+  const colors = mode === 3 ? 3 : 1, deep = depth / 8;
   let at = 26;
   at += 4 + u4(at);
   let real = true, icc = null;
@@ -168,8 +177,13 @@ function parse(b, { layers: want = true } = {}) {
   at += 4 + u4(at);
   const after = at + 4 + u4(at), out = [];
   let clearMerged = false;
-  if (u4(at) && u4(at + 4)) {
-    let p = at + 8, n = v.getInt16(p);
+  let list = u4(at) && u4(at + 4) ? at + 8 : 0;
+  if (!list && u4(at) > 12) for (let p = at + 12 + u4(at + 8); p + 12 < after && /^8B(IM|64)$/.test(text(p, 4));) { // at 16 bits the layers are in a block of their own
+    if (text(p + 4, 4) === 'Lr16') { list = p + 12; break; }
+    p += 12 + ((u4(p + 8) + 3) & ~3);
+  }
+  if (list) {
+    let p = list, n = v.getInt16(p);
     clearMerged = n < 0; n = Math.abs(n); p += 2;
     const recs = [];
     for (let i = 0; want && i < n; i++) {
@@ -207,8 +221,10 @@ function parse(b, { layers: want = true } = {}) {
       for (const [id, n] of l.planes) {
         const isMask = id === -2, w = isMask ? l.mask?.width : l.width, h = isMask ? l.mask?.height : l.height, how = n >= 2 ? v.getUint16(p) : 0;
         if (n > 2 && w > 0 && h > 0 && (id >= -1 && id < colors || isMask)) {
-          if (how > 1) throw new Error(`the layer "${l.name}" is packed in a way that can't be read here: save the file again from Photoshop, or export a .png`);
-          const one = channel(b, p + 2, w, h, how, p + n);
+          if (how > 1 && (!zipped || how > 3)) throw new Error(`the layer "${l.name}" is packed in a way that can't be read here: save the file again from Photoshop, or export a .png`);
+          const open = how > 1 && zipped.get(p + 2);
+          if (how > 1 && !open?.length || typeof open === 'number') { zipped.set(p + 2, p + n); p += n; continue; } // openPsd opens it and comes back
+          const one = how > 1 ? unzipped(open, w, h, deep, how === 3) : channel(b, p + 2, w, h, how, p + n, deep);
           if (isMask) mask = one;
           else for (let i = 0, d = id === -1 ? 3 : id; i < px; i++, d += 4) { data[d] = one[i]; if (id === 0 && colors === 1) data[d + 1] = data[d + 2] = one[i]; }
         }
@@ -235,18 +251,34 @@ function parse(b, { layers: want = true } = {}) {
   for (let i = 3; i < merged.length; i += 4) merged[i] = 255;
   let p = after + 2 + (how ? H * chans * 2 : 0);
   for (let c = 0; c < n; c++) {
-    const one = new Uint8Array(W * H);
-    if (!how) one.set(b.subarray(p + c * W * H, p + (c + 1) * W * H));
-    else for (let y = 0; y < H; y++) { const len = v.getUint16(after + 2 + (c * H + y) * 2); unpack(b, p, p + len, one, y * W, W); p += len; }
+    const row = W * deep, all = new Uint8Array(row * H);
+    if (!how) all.set(b.subarray(p + c * row * H, p + (c + 1) * row * H));
+    else for (let y = 0; y < H; y++) { const len = v.getUint16(after + 2 + (c * H + y) * 2); unpack(b, p, p + len, all, y * row, row); p += len; }
+    const one = to8(all, deep);
     const d0 = c === colors ? 3 : c;
     for (let i = 0, d = d0; i < one.length; i++, d += 4) { merged[d] = one[i]; if (c === 0 && colors === 1) merged[d + 1] = merged[d + 2] = one[i]; }
   }
   if (n > colors) for (let i = 0; i < merged.length; i += 4) { const a = merged[i + 3] / 255; if (a && a < 1) for (let c = 0; c < 3; c++) merged[i + c] = 255 + (merged[i + c] - 255) / a; } // take the white back out
   return { width: W, height: H, real, icc: mode === 3 ? icc : null, merged: { width: W, height: H, data: merged }, layers: out };
 }
-function channel(b, p, w, h, how, end) {
-  const out = new Uint8Array(w * h);
-  if (!how) { out.set(b.subarray(p, p + w * h)); return out; }
-  for (let y = 0, q = p + h * 2; y < h; y++) { const n = (b[p + y * 2] << 8) | b[p + y * 2 + 1]; unpack(b, q, Math.min(end, q + n), out, y * w, w); q += n; }
+function channel(b, p, w, h, how, end, deep) {
+  const row = w * deep, out = new Uint8Array(row * h);
+  if (!how) { out.set(b.subarray(p, p + row * h)); return to8(out, deep); }
+  for (let y = 0, q = p + h * 2; y < h; y++) { const n = (b[p + y * 2] << 8) | b[p + y * 2 + 1]; unpack(b, q, Math.min(end, q + n), out, y * row, row); q += n; }
+  return to8(out, deep);
+}
+function unzipped(src, w, h, deep, steps) { // with steps, each value is what it adds to the one before it in the row
+  const out = new Uint8Array(w * h * deep);
+  out.set(src.subarray(0, out.length));
+  if (steps) for (let y = 0; y < h; y++) for (let x = 1, i = (y * w + 1) * deep; x < w; x++, i += deep) {
+    if (deep === 1) { out[i] += out[i - 1]; continue; }
+    const v = ((out[i] << 8) | out[i + 1]) + ((out[i - 2] << 8) | out[i - 1]); out[i] = v >> 8; out[i + 1] = v;
+  }
+  return to8(out, deep);
+}
+function to8(all, deep) {
+  if (deep === 1) return all;
+  const out = new Uint8Array(all.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = Math.round(((all[i * 2] << 8) | all[i * 2 + 1]) / 257);
   return out;
 }

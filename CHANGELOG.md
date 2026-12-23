@@ -41,6 +41,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   gains `wait_for_feedback` and `export_notes`, and with `--write` also `build_review` and `reply_feedback`.
 
 ### Fixed (your apps)
+- `.psd` files with 16 bits a channel are read, layers included.
+- Every command names all its options with `--help`, and `export --to <app> --help` that app's own.
 - Notes on a set of pictures, and changes you rejected, reach trackers and `.psd` files, and their answers come back.
 - Exports leave out what the team settled, keep replies and who a note is for, and say what they left out.
 - The connections page has sample notes to try and lists the add-ons, shows the apps first, explains a wrong file, takes session files and works from the keyboard.

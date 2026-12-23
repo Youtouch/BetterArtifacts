@@ -12,7 +12,7 @@ import { asOrder } from '../connect/from/aseprite.mjs';
 import { check as formatCheck } from '../tools/format.mjs';
 import { exportNotes, connections, pixels, pageTemplate } from '../tools/connect.mjs';
 import { encodePng, decodePng } from '../connect/png.mjs';
-import { writePsd, readPsd } from '../connect/psd.mjs';
+import { writePsd, readPsd, openPsd } from '../connect/psd.mjs';
 import { strokeFont, wrap } from '../connect/draw.mjs';
 import { notesByPerson, layerName } from '../connect/layers.mjs';
 import { reviewPictures, shownPictures } from '../connect/review-page.mjs';
@@ -206,8 +206,14 @@ test('Photoshop files: what Photoshop saved, whole or a group at a time', async 
   assert.notDeepEqual(groups.files[1].bytes, groups.files[2].bytes);
   await assert.rejects(from.read({ files: [{ name: 'a.psd', bytes: writePsd({ width: 2, height: 2, layers: [] }) }], options: { compare: 'groups' } }), /no groups at the top/);
   assert.throws(() => readPsd(sample('masks3.psd').slice(0, 9000)), /damaged or cut short/);
-  const deep = sample('masks3.psd'); deep[23] = 16;
-  await assert.rejects(from.read({ files: [{ name: 'deep.psd', bytes: deep }] }), /deep\.psd: 16 bits a channel.*8 Bits\/Channel/);
+  const bits = sample('masks3.psd'); bits[23] = 32;
+  await assert.rejects(from.read({ files: [{ name: 'light.psd', bytes: bits }] }), /light\.psd: 32 bits a channel.*8 Bits\/Channel/);
+  // 16 bits a channel: Photoshop zips the layers and puts them in a block of their own
+  const deep = await openPsd(sample('deep.psd')), zipped = new Map(); readPsd(sample('deep.psd'), { zipped });
+  assert.ok(zipped.size, 'zipped layers'); assert.throws(() => readPsd(sample('deep.psd')), /packed in a way/);
+  assert.deepEqual(deep.layers.map((l) => [l.name, l.x, l.y, l.width, l.height]), [['Background', 0, 0, 5, 5], ['Background copy', 0, 0, 5, 5], ['Background copy 2', 4, 1, 1, 3]]);
+  near(render(deep.layers, 5, 5, odd), deep.merged.data, 1);
+  assert.equal(readPsd(sample('deep.psd'), { layers: false }).merged.data.length, 100);
 });
 
 test('the Aseprite extension, run by Lua with a stand-in for the app', (t) => {

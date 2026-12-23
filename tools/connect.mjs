@@ -84,9 +84,16 @@ async function main(argv) {
   }
   if (cmd === 'export' || cmd === 'import') {
     const list = await connections(cmd === 'export' ? 'to' : 'from');
-    const id = cmd === 'export' ? flag('to') : args.shift(), app = list.find((x) => x.id === id);
-    const usage = cmd === 'export' ? 'usage: betterartifacts export <feedback.json...> --to <app> [--option b] [--out file]' : 'usage: betterartifacts import <app> <files...> [--out folder]';
-    if (!app) fail(`${id ? `no connection "${id}"` : usage}\n${list.map((x) => `  ${x.id.padEnd(14)}${x.name}: ${x.what}`).join('\n')}`);
+    const help = ['--help', '-h'].some((h) => { const i = args.indexOf(h); return i >= 0 && args.splice(i, 1); }), to = args.indexOf('--to');
+    const id = cmd === 'export' ? (help && to === args.length - 1 ? undefined : flag('to')) : args.shift(), app = list.find((x) => x.id === id);
+    const usage = (cmd === 'export' ? `usage: betterartifacts export <feedback.json... | folder> --to ${id || '<app>'} [--option b] [--all] [--out file]
+  --option  one version's notes (the timed apps take one version at a time; without it, the pick)
+  --all     likes and the note on the whole round too
+  --out     where to save it; - prints it` : `usage: betterartifacts import ${id || '<app>'} <files...> [--out folder]`).replaceAll('betterartifacts ', `${ME} `);
+    const own = (x) => [...Object.entries(x.options || {}).map(([k, o]) => `  --${k.padEnd(8)}${o.label}${o.choices ? `: ${o.choices.join(', ')}` : ''} (${o.value === '' ? 'can be left out' : `${o.value} if left out`})${o.help ? `: ${o.help}` : ''}`), ...(x.extra ? [`  --${x.extra.id.padEnd(8)}${x.extra.label}. ${x.extra.help || ''}`] : [])].join('\n');
+    const all = list.map((x) => `  ${x.id.padEnd(14)}${x.name}: ${x.what}`).join('\n');
+    if (help) return console.log(app ? `${usage}\n${own(app)}\n\n${app.name}: ${app.what}\n${(app.how || []).map((h, i) => `${i + 1}. ${typed(h)}`).join('\n')}`.replace(/\n\n\n/, '\n\n') : `${usage}\n\nOne app's own options: ${ME} ${cmd} ${cmd === 'export' ? '--to <app>' : '<app>'} --help\n${all}`);
+    if (!app) fail(`${id ? `no connection "${id}"` : usage}\n${all}`);
     const out = flag('out'), option = flag('option'), options = {};
     if (cmd === 'export') { const i = args.indexOf('--all'); if (i >= 0) { args.splice(i, 1); options.all = true; } }
     for (const k of Object.keys(app.options || {})) { const v = flag(k); if (v !== undefined) options[k] = v; }

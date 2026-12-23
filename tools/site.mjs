@@ -131,7 +131,7 @@ ul.grid{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:re
 .card h2{font-size:17px;margin:0}.pic{display:block;width:calc(100% + 32px);height:auto;aspect-ratio:8/5;object-fit:cover;object-position:top left;margin:-14px -16px 8px;border-radius:14px 14px 0 0;border-bottom:1px solid var(--line);background:var(--line)}.open:hover .pic{filter:brightness(1.05)}.open{color:inherit;text-decoration:none}.open:hover h2{color:var(--acc)}
 .tag{display:inline-block;margin-top:4px;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--acc);color:#fff}
 .card p{margin:0}.card small{color:var(--mute);margin-top:auto}details summary{cursor:pointer;color:var(--mute);font-size:13px}
-details p{font-size:13px;color:var(--mute)}.files{margin:4px 0 0;padding-left:18px;font-size:13px}a{color:var(--acc)}
+details p{font-size:13px;color:var(--mute)}.files{margin:4px 0 0;padding-left:18px;font-size:13px}a{color:light-dark(#4d4dc6,#9495f0)}
 </style></head><body><main>
 <h1>BetterArtifacts examples</h1>
 <p class="lead">Review pages for game work: Today next to a few proposals. Tweak values, draw on the picture, pick one, and send your feedback to the agent that made the page.</p>

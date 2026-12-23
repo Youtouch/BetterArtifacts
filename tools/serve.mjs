@@ -100,12 +100,12 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
       else {
         const pages = readdirSync(file).filter((d) => existsSync(join(file, d, 'index.html')));
         const clean = (t) => String(t).replace(/[<&]/g, '');
-        return send(200, `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Review pages</title><body style="font:16px system-ui;padding:24px;max-width:640px"><h1>Review pages</h1><ul style="padding:0;list-style:none">${pages.map((d) => {
+        return send(200, `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Review pages</title><body style="font:16px system-ui;padding:24px;max-width:640px"><main><h1>Review pages</h1><ul style="padding:0;list-style:none">${pages.map((d) => {
           const st = reviewStatus(db, d), thumb = pageThumb(join(file, d)), href = encodeURIComponent(d) + '/';
           const pic = thumb ? `<a href="${href}" tabindex="-1"><img src="${href}captures/${encodeURIComponent(thumb)}" alt="" width="96" height="54" style="object-fit:cover;border-radius:4px;background:#eef;flex:none"></a>` : '';
           const before = st.earlier.length ? `<br><small style="color:#889">${st.earlier.map((r) => clean(r.text)).join(' · ')}</small>` : '';
           return `<li style="margin:0 0 14px;display:flex;gap:12px;align-items:flex-start">${pic}<span><a href="${href}" style="font-weight:600">${clean(st.title || d)}</a><br><small style="color:#667">${clean(st.text)}</small>${before}</span></li>`;
-        }).join('')}</ul>`, TYPES['.html']);
+        }).join('')}</ul></main>`, TYPES['.html']);
       }
     }
     if (!existsSync(file)) return send(404, { error: 'not found' });

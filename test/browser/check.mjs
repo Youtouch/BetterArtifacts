@@ -114,10 +114,29 @@ async function readyExample(page, d, row) {
   await page.keyboard.press('3');
   await page.waitForFunction(() => document.querySelector('#presets button:nth-child(3)[aria-pressed=true]') &&
     document.querySelector('#duck').value === '14' && document.querySelector('#clock').textContent !== '00:00.00');
-  const before = await page.evaluate(() => document.querySelector('#clock').textContent);
-  await wait(300);
-  if (before === await page.evaluate(() => document.querySelector('#clock').textContent))
-    row.errors.push('the mixer clock did not advance during playback');
+  // Loop seeks to the cue even while the audio device is starting. Require sustained forward
+  // progress after that seek, rather than assuming playback has started at a fixed wall time.
+  const playback = await page.evaluate(() => new Promise((resolve) => {
+    const clock = document.querySelector('#clock'), play = document.querySelector('#play');
+    const seconds = () => { const [m, s] = clock.textContent.split(':').map(Number); return m * 60 + s; };
+    let start = seconds(), previous = start, advances = 0;
+    const timer = setTimeout(() => {
+      cancelAnimationFrame(frame);
+      resolve(`the mixer clock did not advance during playback (${play.textContent} at ${clock.textContent}, ${advances} advances)`);
+    }, 5000);
+    function check() {
+      const now = seconds();
+      if (now < previous) { start = now; advances = 0; } // wrapped the loop or changed snapshot
+      if (now > previous) advances++;
+      previous = now;
+      if (advances >= 2 && now - start >= 0.2 && play.textContent === 'Pause') {
+        clearTimeout(timer);
+        resolve(null);
+      } else frame = requestAnimationFrame(check);
+    }
+    let frame = requestAnimationFrame(check);
+  }));
+  if (playback) row.errors.push(playback);
   await tap(page, '#play', row);
 }
 const audit = (page) => page.evaluate(() => (window.ReviewKit?.audit ? window.ReviewKit.audit().map(({ el, ...r }) => r) : null));

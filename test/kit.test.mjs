@@ -30,6 +30,8 @@ async function load(html = example, beforeParse = () => {}, url = 'https://examp
   const w = dom.window;
   opened.push(w);
   await new Promise((r) => setTimeout(r, 50));
+  // a page opens on Feedback; most of these tests change values, so they start on Tweak (a phone keeps its panel as it opened)
+  if (!w.matchMedia?.('(max-width: 760px)')?.matches && !w.document.querySelector('.rk[data-fold]') && !/#rk-note/.test(url)) w.document.querySelector('[data-panel="tweak"]')?.click();
   return { w, d: w.document, errs };
 }
 const until = async (f, ms = 3000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await new Promise((r) => setTimeout(r, 20)); };

@@ -29,11 +29,22 @@ export function expandSweep(spec) {
 
 /* Some places show a web page without running it: the file preview of an iPhone or iPad, a mail or chat app, a cloud
    drive. There the page would be an empty white sheet, so it says what to do instead. Where it runs, it is gone at once. */
-export const NOT_RUNNING = `<div id="rk-asleep" style="max-width:34em;margin:12vh auto;padding:0 24px;font:17px/1.5 system-ui,sans-serif"><h1 style="font-size:22px">This page needs a web browser</h1><p>You are looking at a preview, which can't run it. On a computer, save the file and open it with Chrome, Edge, Firefox or Safari.</p><p>On an iPhone or iPad, a saved file always opens like this. Ask whoever sent it for a link instead, or open it on a computer.</p></div>
-<script>document.getElementById('rk-asleep').remove()</script>`;
+const ASLEEP = "document.getElementById('rk-asleep').remove()";
+/** `still` is what can be shown without running: { title, question, many, items: [{ name, text, words, picture (a data: URL) }] }. */
+export function notRunning(still = null) {
+  const wrap = (s) => `<div id="rk-asleep" style="max-width:${still ? 44 : 34}em;margin:${still ? '28px' : '12vh'} auto;padding:0 20px;font:17px/1.5 system-ui,sans-serif">${s}</div>\n<script>${ASLEEP}</script>`;
+  if (!still?.items?.length) return wrap(`<h1 style="font-size:22px">This page needs a web browser</h1><p>You are looking at a preview, which can't run it. On a computer, save the file and open it with Chrome, Edge, Firefox or Safari.</p><p>On an iPhone or iPad, a saved file always opens like this. Ask whoever sent it for a link instead, or open it on a computer.</p>`);
+  const n = still.items.length, pic = (x) => (x.picture ? `<img src="${escHtml(x.picture)}" alt="" style="display:block;max-width:100%;margin:6px auto 0;border-radius:8px">` : '');
+  const ask = still.many === 'changes' ? 'reply with the numbers that look wrong' : still.many ? 'reply with the numbers you would keep' : n > 1 ? 'reply with the number you would pick, and why' : 'reply with what you would change';
+  return wrap(`<h1 style="font-size:24px;line-height:1.25;margin:0 0 6px">${escHtml(still.title)}</h1><p style="margin:0 0 12px">${escHtml(still.question)}</p>
+<p style="margin:0 0 20px;padding:12px 14px;border-radius:10px;background:#ecebff;color:#14171c">This is a preview, so you can look but not draw. For now, ${ask}. To compare them up close and draw on them, open the file in a browser on a computer, or ask for a link.</p>
+<ol style="list-style:none;margin:0;padding:0${still.many ? ';display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px' : ''}">
+${still.items.map((x, i) => `<li style="margin:0 0 ${still.many ? 0 : 26}px;min-width:0;overflow-wrap:anywhere${still.many ? ';font-size:14px' : ''}"><b>${n > 1 ? `${i + 1}. ` : ''}${escHtml(x.name)}</b>${x.text ? `<br>${escHtml(x.text)}` : ''}${x.words ? `<p style="margin:8px 0 0;padding:14px;border:1px solid #c9cdd4;border-radius:10px;font-size:20px;white-space:pre-wrap">${escHtml(x.words)}</p>` : ''}${pic(x)}</li>`).join('\n')}
+</ol>`);
+}
 
 /** The page itself: the config, the pictures built into it, and the kit (its script tag comes from the caller). */
-export function specPage(spec, { kitTag, pictures = null, generator = 'BetterArtifacts' }) {
+export function specPage(spec, { kitTag, pictures = null, still = null, generator = 'BetterArtifacts' }) {
   spec = expandSweep(spec);
   const { search = '', css = '', sweepError, ...cfg } = spec;
   if (sweepError) throw new Error(sweepError);
@@ -48,7 +59,7 @@ export function specPage(spec, { kitTag, pictures = null, generator = 'BetterArt
 <meta name="claude:search" content="${escHtml(search || cfg.question || cfg.title || '')}">
 ${css ? `<style>\n${css}\n</style>\n` : ''}</head>
 <body>
-${NOT_RUNNING}
+${notRunning(still)}
 <script type="application/json" id="rk-config">
 ${json}
 </script>

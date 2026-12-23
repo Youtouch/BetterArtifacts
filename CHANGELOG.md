@@ -11,8 +11,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Compare working web pages: mockups, prototypes, single-file web games. Each one runs in a sealed frame, at computer size,
   phone size or both, and they scroll together. People can press things, then draw and pin notes on them; a note stays on its
   spot while the page scrolls and says which element it points at (`web` in the feedback file, Review Format 1.3).
-- In the page maker, drop the `.html` files or their folders: styles, scripts and pictures beside them go in too, and it says
-  what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
+- In the page maker, drop the `.html` files or their folders: styles, scripts, modules and pictures beside them go in too, with
+  what the scripts load by themselves, so two builds of a small web game can be played side by side. It says what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
 
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
@@ -27,6 +27,14 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   itself, and *Pages you made* opens each one again. Nothing is sent anywhere, and you can take a page off the list.
 - Feedback shared from a phone as a `.txt` file is read too. `make/#clip` opens a starting point, `make/#clip-sample` its sample.
 - Options made of several files can say what each one shows, such as Computer and Phone.
+- An iPhone or a mail app shows a saved page without running it. A page from the page maker still shows its question and a plain
+  picture of each option there, by number, so people can answer.
+- *Type in an answer*: someone told you in a message or on the phone, and it counts with the others.
+- Big clips: cut one to the part that matters and to a size that is enough, or make them all smaller in one press. It happens in the
+  browser, the sound stays, and your own file is not touched. MP4 and MOV, where the browser has WebCodecs.
+- `.mkv` captures from OBS work as they are: the same pictures and sound go into an MP4, untouched. A clip in a format that only
+  some browsers play (HEVC, AV1) says so, with a button that makes it play everywhere.
+- *Record the screen* in the page maker makes a take without a capture tool, then lets you cut it to the part that matters.
 - Eleven starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.

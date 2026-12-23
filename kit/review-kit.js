@@ -980,6 +980,26 @@ function webInside() {
   const say = (m) => parent.postMessage({ rk: 1, ...m }, '*'), mem = () => { const o = new Map(); return { getItem: (k) => (o.has(String(k)) ? o.get(String(k)) : null), setItem: (k, v) => { o.set(String(k), String(v)); }, removeItem: (k) => { o.delete(String(k)); }, clear: () => o.clear(), key: (i) => [...o.keys()][i] ?? null, get length() { return o.size; } }; };
   for (const k of ['localStorage', 'sessionStorage']) try { window[k].length; } catch { try { Object.defineProperty(window, k, { value: mem(), configurable: true }); } catch {} }
   for (const k of ['pushState', 'replaceState']) { const was = history[k]; history[k] = function (...a) { try { return was.apply(history, a); } catch { return undefined; } }; }
+  // files packed with the page, for what its scripts load by themselves: a game's levels, pictures and sounds
+  let files; const made = {};
+  const here = (u) => {
+    if (u == null || (typeof u !== 'string' && !(u instanceof URL))) return null;
+    if (!files) { const el = document.getElementById('rk-beside'); if (!el) return null; files = JSON.parse(el.textContent); }
+    let p = String(u).replace(/[?#].*$/, '');
+    for (const b of ['https://beside.invalid/', document.baseURI.replace(/[^/]*$/, '')]) if (b && p.startsWith(b)) { p = p.slice(b.length); break; }
+    if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(p)) return null;
+    const out = []; try { p = decodeURIComponent(p); } catch {} for (const x of p.split('/')) { if (x === '..') out.pop(); else if (x && x !== '.') out.push(x); }
+    p = out.join('/'); if (!Object.hasOwn(files, p)) return null;
+    if (!made[p]) { const m = /^data:([^;,]*);base64,(.*)$/s.exec(files[p]), b = atob(m[2]), n = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) n[i] = b.charCodeAt(i); made[p] = URL.createObjectURL(new Blob([n], { type: m[1] })); files[p] = ''; }
+    return made[p];
+  };
+  const get = window.fetch; if (get) window.fetch = function (u, o) { const h = here(u instanceof Request ? u.url : u); return h ? get.call(window, h) : get.call(window, u, o); };
+  const xhr = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (how, u, ...a) { return xhr.call(this, how, here(u) || u, ...a); };
+  for (const [C, k] of [['HTMLImageElement', 'src'], ['HTMLMediaElement', 'src'], ['HTMLScriptElement', 'src'], ['HTMLSourceElement', 'src'], ['HTMLLinkElement', 'href']]) try { const at = window[C].prototype, d = Object.getOwnPropertyDescriptor(at, k); Object.defineProperty(at, k, { ...d, set(v) { d.set.call(this, here(v) || v); } }); } catch {}
+  const attr = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { return attr.call(this, k, (/^(src|href)$/i.test(k) && !/^(a|area|base)$/i.test(this.localName) && here(v)) || v); };
+  for (const k of ['Worker', 'FontFace']) if (window[k]) { const Was = window[k]; window[k] = class extends Was { constructor(a, b, c) { if (k === 'Worker') super(here(a) || a, b); else super(a, typeof b === 'string' ? b.replace(/url\((["']?)([^"')]+)\1\)/g, (all, q, u) => { const h = here(u); return h ? `url(${h})` : all; }) : b, c); } }; }
+  if (window.Audio) { const A = window.Audio; window.Audio = function (u) { const a = new A(); if (u != null) a.src = u; return a; }; window.Audio.prototype = A.prototype; }
+  if (window.AudioWorklet) { const add = AudioWorklet.prototype.addModule; AudioWorklet.prototype.addModule = function (u, o) { return add.call(this, here(u) || u, o); }; }
   let told = null, wait = 0, inner = null;
   const doc = () => document.scrollingElement || document.documentElement;
   const root = () => { // what scrolls: the page, or the biggest box in it that does

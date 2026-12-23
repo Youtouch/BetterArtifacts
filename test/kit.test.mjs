@@ -18,7 +18,8 @@ let nth = 0;
 const test = (...a) => (nth++ % parts === part ? run(...a) : undefined);
 
 const opened = [];
-after(() => { for (const w of opened) w.close(); });
+let closed = false; // the pages are gone: a message still on its way between two of them has nowhere to arrive
+after(() => { closed = true; for (const w of opened) w.close(); });
 async function load(html = example, beforeParse = () => {}, url = 'https://example.test/') {
   const errs = [];
   const virtualConsole = new VirtualConsole(); // what the page prints, without jsdom's note for every canvas it can't draw
@@ -3814,7 +3815,7 @@ test('guides: aspect masks, safe areas, thirds and a grid over every option; the
 function fakeRtc() {
   const all = new Map();
   let n = 0;
-  const later = (f) => setTimeout(f, 2);
+  const later = (f) => setTimeout(() => { if (!closed) f(); }, 2);
   class Channel extends EventTarget {
     constructor(label) { super(); this.label = label; this.readyState = 'connecting'; this.peer = null; }
     send(s) { const p = this.peer; later(() => { if (p && p.readyState === 'open') { const e = new Event('message'); e.data = s; p.dispatchEvent(e); } }); }

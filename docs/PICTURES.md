@@ -6,6 +6,9 @@ changed the theme and needs someone to say whether 40 screens are still right.
 
 It is one page, like the others: open the file, host it anywhere, or publish it. Nothing is uploaded.
 
+**Without the command line:** drop the folder, or a before and an after folder, on the
+[page maker](https://youtouch.github.io/BetterArtifacts/make/). The rest of this page is for the commands.
+
 ## Choose from a folder
 
 ```bash

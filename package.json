@@ -60,7 +60,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
+    "test": "node test/run.mjs",
     "check": "node tools/check.mjs",
     "build": "node tools/build.mjs",
     "review": "node tools/review.mjs",

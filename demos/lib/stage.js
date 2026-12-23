@@ -40,8 +40,8 @@ function loop(now) {
     if (g.stuck === 5) { g.quality = .4; g.turns = true; }
     if (g.stuck > 12 || g.crawl > 40) { g.gaveUp = true; for (const v of g.views) { v.still(true); v.say('A still picture: 3D is slow on this device'); } }
   }
-  if (drew) { // the picture gets coarser when the machine can't keep up, and finer again when it can
-    if (dt > .03) { g.slow++; g.fast = 0; } else if (dt < .019) { g.fast++; g.slow = Math.max(0, g.slow - .5); }
+  if (drew) { // the picture gets coarser when the machine can't keep up, and finer again when it can. A phone saving power runs at 30 a second (33 ms) whatever we do: two steps down at most for that
+    if (dt > .04 || (dt > .03 && g.quality > .65)) { g.slow++; g.fast = 0; } else if (dt < .019) { g.fast++; g.slow = Math.max(0, g.slow - .5); }
     if (g.slow > 14) { if (g.quality <= .4) g.turns = true; g.quality = Math.max(.4, g.quality * .8); g.slow = 0; }
     if (g.fast > 420) { g.quality = Math.min(1, g.quality * 1.12); g.fast = 0; }
   }

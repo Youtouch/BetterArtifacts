@@ -3756,6 +3756,78 @@ test('one note in several places: on other options and at other moments, still o
 });
 
 test('mirrored: the picture turns around, a mark lands where it belongs, and is drawn on the other side meanwhile', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+test('undo with everything else: a version you picked, words still being typed, elimination and changes one by one', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const S = w.ReviewKit.state, act = (a) => d.querySelector(`[data-act="${a}"]`).click(), undo = () => key(w, 'z', { ctrlKey: true }), redo = () => key(w, 'y', { ctrlKey: true });
+  act('dup'); const id = S.cur; S.pick = id;
+  act('del-opt');
+  assert.equal(S.pick, null);
+  undo(); assert.equal(S.pick, id, 'the pick comes back with the version');
+  undo(); assert.equal(S.pick, null, 'no pick of a version that is not there'); assert.ok(!/PICK/.test(w.ReviewKit.digest()));
+  redo(); assert.equal(S.pick, id);
+  // elimination, with a version undone in the middle
+  key(w, 'u'); assert.ok(S.duel);
+  undo(); assert.equal(S.duel, null, 'the comparison stops: one of its options is gone');
+  // changes one by one, undone
+  key(w, '3'); act('accept'); assert.ok(S.accept);
+  undo(); assert.equal(S.accept, null); assert.equal(d.querySelector('.rk-walk').hidden, true);
+  // a reference picture on the whole round, taken off by mistake
+  S.images = [{ name: 'glow.png', width: 1, height: 1, data: 'data:image/png;base64,AA==' }];
+  d.querySelector('[data-panel="feedback"]').click(); d.querySelector('[data-imgdel="*"]').click();
+  assert.equal(S.images.length, 0); undo(); assert.equal(S.images[0].name, 'glow.png');
+  // a note's words still in the box
+  key(w, 'p');
+  const svg = d.querySelector('.rk-marks'), input = d.querySelector('.rk-pop input');
+  ptr(w, svg, 'pointerdown', 50, 50); ptr(w, svg, 'pointerup', 50, 50);
+  input.value = 'half written';
+  d.querySelector('[data-act="undo"]').click();
+  assert.equal(S.marks.length, 0); assert.equal(d.querySelector('.rk-pop').hidden, true);
+  redo(); assert.equal(S.marks[0].label, 'half written');
+  assert.deepEqual(errs, []);
+});
+
+test('marks on another screen: the eraser leaves what is not shown, and paste goes to the screen in front', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(readFileSync(new URL('../examples/menu-flow/index.html', import.meta.url), 'utf8'));
+  const S = w.ReviewKit.state, [one, two] = S.screens, cur = S.cur;
+  const box = (id, screen, more = {}) => ({ id, opt: cur, kind: 'box', x: 100, y: 100, w: 80, h: 60, color: '#e0352b', label: id, t: null, screen, ...more });
+  S.marks.push(box('a', one), box('b', two, { tags: ['bug'] }));
+  d.querySelector(`[data-screenpick="${two}"]`).click();
+  const st = d.querySelector(`.rk-frame[data-opt="${cur}"] .rk-stage:not(.rk-under)`), k = +st.dataset.scale || 1, svg = st.querySelector('.rk-marks');
+  const click = () => { ptr(w, svg, 'pointerdown', 100 * k, 130 * k); ptr(w, svg, 'pointerup', 100 * k, 130 * k); };
+  d.querySelector('[data-tool="erase"]').click();
+  click(); assert.deepEqual([...S.marks].map((m) => m.id), ['a'], 'the one in front goes');
+  click(); assert.deepEqual([...S.marks].map((m) => m.id), ['a'], 'the one on the other screen stays');
+  S.mf = { tag: 'bug' }; d.querySelector(`[data-screenpick="${one}"]`).click();
+  click(); assert.equal(S.marks.length, 1, 'nor one the filter hides'); S.mf = null;
+  d.querySelector('[data-tool="select"]').click(); S.msel = ['a'];
+  key(w, 'c', { ctrlKey: true });
+  d.querySelector(`[data-screenpick="${two}"]`).click();
+  key(w, 'v', { ctrlKey: true });
+  assert.deepEqual([S.marks[1].screen, S.marks[1].x], [two, 100], 'pasted on the screen in front, at the same spot');
+  assert.deepEqual(errs, []);
+});
+
+test('shortcuts on other keyboards, and with a slider or a pick in focus', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(specToHtml(spec('cutscene-timing'), 'review-kit.js'), (w) => fakeMedia(w, []));
+  const S = w.ReviewKit.state;
+  key(w, 'ы', { code: 'KeyS' }); assert.equal(S.view, 'side', 'Russian: the key where S is');
+  key(w, '"', { code: 'Digit3' }); assert.equal(S.cur, S.opts[2].id, 'French: the number row without Shift');
+  key(w, '[', { code: 'Digit8', ctrlKey: true, altKey: true }); assert.ok(S.sect, 'German: [ with AltGr'); S.sect = null;
+  key(w, '[', { code: 'BracketLeft', metaKey: true }); assert.equal(S.sect, null, 'Cmd [ is the browser going back');
+  const t0 = w.ReviewKit.time(); key(w, '.', { code: 'Comma', shiftKey: true });
+  assert.ok(Math.abs(w.ReviewKit.time() - t0 - 1 / 30) < 0.02, 'French: . needs Shift and is still one frame');
+  const on = (el, k, o = {}) => el.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+  const range = d.querySelector('.rk-pbody input[type="range"][data-k]'), kk = range.dataset.k, o = S.opts[2], was = o.tokens[kk];
+  range.value = range.max === String(was) ? range.min : range.max; range.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.notEqual(S.opts[2].tokens[kk], was);
+  on(range, 'z', { ctrlKey: true }); assert.equal(S.opts[2].tokens[kk], was, 'Ctrl Z with the slider still in focus');
+  d.querySelector('[data-panel="feedback"]').click();
+  const pick = d.querySelector('[data-pick]');
+  on(pick, 's'); assert.equal(S.view, 'single', 'S after a pick');
+  on(d.querySelector('.rk-pbody textarea'), 's'); assert.equal(S.view, 'single', 'words stay words');
+  assert.deepEqual(errs, []);
+});
+
   const { w, d, errs } = await load();
   key(w, '3');
   d.querySelector('[data-act="check"]').click();

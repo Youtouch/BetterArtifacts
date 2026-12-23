@@ -2900,7 +2900,13 @@ function undo(redo) {
 const toolButton = ([t, tip]) => `<button data-tool="${t}" title="${tip}" aria-label="${tip}">${ico(t)}</button>`;
 const railTool = (t, name) => { const tip = TOOLS.find((x) => x[0] === t)[1]; return `<button data-tool="${t}" title="${tip}" aria-label="${tip}">${ico(t)}<span>${name}</span></button>`; };
 const flyRow = (attrs, icon, name, key, tip, end = '') => `<button ${attrs} title="${esc(tip)}">${ico(icon)}<span>${esc(name)}</span>${end}${key ? `<kbd>${key}</kbd>` : ''}</button>`;
+  const setv = S.setv, marks = S.marks;
 const flyOf = (name) => $(`.rk-fly[data-name="${name}"]`, els.root);
+  if (cfg.set && S.view !== 'grid') { // show the picture it changed
+    const lone = (a, b) => a.filter((m) => !b.some((x) => x.id === m.id)).map((m) => m.screen);
+    const ids = [...new Set([...S.screens.filter((id) => setv[id] !== S.setv[id]), ...lone(marks, S.marks), ...lone(S.marks, marks)])];
+    if (ids.length === 1 && S.screens.includes(ids[0])) S.screen = ids[0];
+  }
 function flyClose(focus) {
   for (const f of $$('.rk-fly', els.root)) if (!f.hidden) { f.hidden = true; if (focus) f._by?.focus(); }
   for (const b of $$('[data-fly]', els.root)) b.setAttribute('aria-expanded', 'false');
@@ -4289,7 +4295,7 @@ function pasteMarks(aside) {
   const o = opt(S.cur), st = $(`.rk-frame[data-opt="${cssEsc(o.id)}"] .rk-stage:not(.rk-under)`, els.stages);
   if (!st || o.guest || o.ghost) return toast('Marks go on this round\'s options of your own');
   pushUndo();
-  const off = aside || S.markClip.some((m) => m.from === o.id) ? Math.round(24 / (+st.dataset.scale || 1)) : 0;
+  const off = aside || S.markClip.some((m) => m.from === o.id && (!m.screen || m.screen === S.screen)) ? Math.round(24 / (+st.dataset.scale || 1)) : 0;
   const made = S.markClip.map(({ from, ...m }, i) => {
     const n = { ...clone(m), id: 'm' + Date.now().toString(36) + i + Math.random().toString(36).slice(2, 5), opt: o.id };
     for (const q of ['also', 'play', 'clipFile', 'voice']) delete n[q]; // what belongs to the first one
@@ -4310,6 +4316,7 @@ function dropSelected() {
 }
 // Shift while drawing: an arrow snaps to 45 degrees, a box, circle or cross is as tall as it is wide.
 function keepStraight(d, p) {
+    if (n.screen) n.screen = S.screen; // on the screen or picture they are looking at
   const dx = p.x - d.p0.x, dy = p.y - d.p0.y;
   if (d.kind === 'arrow') { const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), l = dx * Math.cos(a) + dy * Math.sin(a); return { x: d.p0.x + l * Math.cos(a), y: d.p0.y + l * Math.sin(a) }; }
   if (d.kind === 'pen') return p;
@@ -4631,7 +4638,7 @@ function spanTick() { // the clock moved: redraw only when a stretch note turns 
 function nearestMark(optId, p0, tol, st) {
   let best = null, bd = tol;
   for (const m of S.marks) {
-    if (m.opt !== optId || m.kind === 'span') continue;
+    if (m.opt !== optId || m.kind === 'span' || (m.screen && m.screen !== S.screen) || !markShown(m)) continue; // only what can be seen can be hit
     const g = m.model && st && $(`.rk-m3 [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3'), [dx, dy] = g?._d || [0, 0], p = { x: p0.x - dx, y: p0.y - dy };
     const d = g?.classList.contains('rk-away') ? Math.hypot(p.x - (mirrored() ? W - g.dataset.x : g.dataset.x), p.y - g.dataset.y) : markDist(m, p);
     if (d < bd) { bd = d; best = m; }

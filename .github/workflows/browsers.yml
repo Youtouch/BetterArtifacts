@@ -39,6 +39,17 @@ jobs:
       - name: Install WebKit
         if: matrix.browser == 'webkit'
         run: npx playwright-core install --with-deps webkit # the WebKit build the locked playwright-core expects
+      # Give headless Firefox an audio device for the Vault 09 transport. Its clock is
+      # AudioContext.currentTime, which can stay at zero on runners with no output.
+      - name: Start a virtual audio output for Firefox
+        if: matrix.browser == 'firefox' && (!inputs.only || contains(inputs.only, 'vault-09'))
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=vault rate=48000 channels=2
+          pactl set-default-sink vault
+          pactl info
       - name: Find the installed browser
         if: matrix.browser != 'webkit'
         run: |

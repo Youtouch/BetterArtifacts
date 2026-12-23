@@ -165,6 +165,8 @@ async function handReview() {
     await tap(page, '[data-view="single"]', row);
     await page.keyboard.press('4'); // the fourth tab: option c
     await wait(200);
+    await tap(page, '[data-panel="tweak"]', row); // the page opens on Feedback
+    await wait(150);
     // a tweak typed into the color box, like a person pasting a hex
     const hex = await page.$('.rk-pbody input.rk-hex[data-k="accent"]');
     await hex.click();
@@ -329,6 +331,8 @@ async function phoneReview() {
     await page.keyboard.type('too busy here');
     await page.keyboard.press('Enter');
     await wait(200);
+    await touchAt(page, '[data-tool="look"]', row); // done marking: the panel comes back
+    await wait(250);
     await touchAt(page, '[data-panel="feedback"]', row);
     await wait(250);
     await touchAt(page, '[data-rate="c"][data-n="4"]', row);

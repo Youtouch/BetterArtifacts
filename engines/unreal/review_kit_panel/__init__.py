@@ -391,7 +391,7 @@ class Panel:
         for name, doc in replies:
             self.save("replies/" + name, json.dumps(doc, ensure_ascii=False, indent=1))
         unreal.SystemLibrary.launch_url(as_url(self.home("replies")))
-        tell("%s in ReviewKit/replies. Send %s: they choose Open file on their review page and see your answers." % (
+        tell("%s in ReviewKit/replies. Send %s: they drop it on their review page (or use its ··· menu, Open a feedback file) and see your answers." % (
             "%s is" % replies[0][0] if len(replies) == 1 else "%d reply files are" % len(replies), "it back" if len(replies) == 1 else "each reviewer theirs"))
 
     def apply(self, i, label):

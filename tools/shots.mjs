@@ -13,9 +13,10 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, lstatSync
 import { join, dirname, basename, resolve, relative, extname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readRunner, RUNNERS, PICTURE, slash, walk } from './runners.mjs';
 import { readPng, pngDiff } from './png.mjs';
-import { ME, word, ran } from './say.mjs';
+import { ME, guide, word, ran } from './say.mjs';
 import { inside } from './config-edit.mjs';
 import { oneLine } from './rounds.mjs';
 import { isFeedback } from '../connect/notes.mjs';
@@ -111,7 +112,10 @@ export function buildReview(r, out, { title = '', question = '', max = 400 } = {
   if (mine) for (const d of ['before', 'after']) rmSync(join(out, d), { recursive: true, force: true }); // last run's
   const items = r.items.slice(0, max);
   for (const x of items) { if (x.before) put(`before/${x.keep}`, x.before); if (x.after) put(`after/${x.keep}`, x.after); }
-  const id = basename(resolve(out)).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'shots';
+  // the page keeps what somebody decided under this name. With other pictures it is another review, or last run's answers would be on these
+  const seen = createHash('sha256');
+  for (const x of items) for (const v of [x.file, x.before || '', x.after || '']) seen.update(v).update('\0');
+  const id = `${basename(resolve(out)).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'shots'}-${seen.digest('hex').slice(0, 6)}`;
   const spec = { format: 'betterartifacts.review/1.3', review: id, round: 1, title: title || 'What changed on screen', question: question || 'Which of these changes are right?',
     search: `${plural(items.length)} that changed, before and after, to accept or reject one by one.`, shots: { from: r.name, runner: r.id, ...(r.commit ? { against: r.commit } : {}) },
     set: { ask: 'changes', ...(r.same ? { same: r.same } : {}), items: items.map((x) => ({ file: x.file, label: x.label, ...(x.group ? { group: x.group } : {}), ...(x.note ? { note: x.note } : {}), ...(x.before ? { before: `before/${x.keep}` } : {}), ...(x.after ? { after: `after/${x.keep}` } : {}), ...(x.replaces ? { replaces: x.replaces } : {}) })) } };
@@ -149,7 +153,7 @@ export function verdicts(docs) {
  * restore, a rejected change that is already in the project (git, or a new picture the runner wrote) is put back. */
 export function applyShots(docs, review, { root = projectRoot(), dry = false, restore = false } = {}) {
   const said = verdicts(docs), done = [], skipped = [], open = [], rejected = [], top = realpathSync(root), items = review.spec?.set?.items || [];
-  for (const d of docs) if (d.review && d.review !== review.spec.review) throw new Error(`the feedback is about "${d.review}", and this review is "${review.spec.review}": give the right one with --review`);
+  for (const d of docs) if (d.review && d.review !== review.spec.review) throw new Error(`the feedback is about "${d.review}", and this review is "${review.spec.review}": ${earlier(d.review, review.spec.review) ? EARLIER : 'give the right one with --review'}`);
   // a review can come from anywhere: write pictures only, and only inside the project, whatever its "replaces" says
   const target = (r) => {
     if (!r) return [null, 'the review doesn\'t say which file it is'];
@@ -183,15 +187,20 @@ export function applyShots(docs, review, { root = projectRoot(), dry = false, re
   return { done, skipped, open, rejected };
 }
 
-/* The review a feedback file answers: beside it, or where `shots` puts one. */
-function reviewFor(doc, file) {
-  const near = [dirname(resolve(file)), dirname(dirname(resolve(file))), join(process.cwd(), 'review', doc.review), join(process.cwd(), 'reviews', doc.review), join(dirname(resolve(file)), doc.review)];
-  for (const d of near) for (const n of ['review.json', 'index.html']) {
+/** The review a feedback file answers: beside it, in review/<its name>, or here, or in any folder of review/ and reviews/,
+ * which is where `shots` puts one. Without it the same folder's page from another run, whose name differs, and '' when there is none. */
+export function reviewFor(doc, file) {
+  const home = dirname(resolve(file)), all = (d) => { try { return readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(d, e.name)); } catch { return []; } };
+  let other = '';
+  for (const d of new Set([home, dirname(home), join(home, doc.review), process.cwd(), ...['review', 'reviews'].flatMap((n) => [join(process.cwd(), n), ...all(join(process.cwd(), n))])])) for (const n of ['review.json', 'index.html']) {
     const f = join(d, n);
-    try { if (existsSync(f) && openReview(f).spec.review === doc.review) return f; } catch { /* not a review */ }
+    try { const id = existsSync(f) && openReview(f).spec.review; if (id === doc.review) return f; if (id && earlier(doc.review, id)) other ||= f; } catch { /* not a review */ }
   }
-  throw new Error(`which review is this feedback about? Add --review <the folder or page of "${doc.review}">`);
+  return other;
 }
+const EARLIER = 'it was made for an earlier run, and the pictures have changed since. Decide on the page there is now, or make that run\'s page again';
+/* The same folder, other pictures: the end of the name says so (buildReview). */
+const earlier = (a, b) => a !== b && /-[0-9a-f]{6}$/.test(a) && /-[0-9a-f]{6}$/.test(b) && a.slice(0, -7) === b.slice(0, -7);
 export function readFeedback(files) {
   const lost = files.find((f) => !existsSync(f));
   if (lost) throw new Error(`no file or folder ${lost}`);
@@ -206,11 +215,22 @@ export function readFeedback(files) {
   return docs;
 }
 
-const USAGE = `usage: betterartifacts shots [folder | report] [--out review/shots] [--runner name] [--title t] [--question q]
-       betterartifacts shots --git main [folder]
-       betterartifacts shots <before folder> <after folder>
-       betterartifacts shots apply <feedback.json...> [--review <folder | page.html>] [--dry] [--restore]
-runners: ${Object.keys(RUNNERS).join(', ')}, git`;
+const USAGE = `usage: ${ME} shots [folder | report]                    what a visual test runner left here
+       ${ME} shots --git main [folder]            the pictures this branch changes
+       ${ME} shots <before folder> <after folder>
+       ${ME} shots apply <feedback.json...>       the accepted pictures into the project
+
+The first three make one page to accept or reject each change on:
+  --out f       its folder (review/shots)
+  --runner r    ${Object.keys(RUNNERS).join(', ')} or git, when several left results
+  --all         also the pictures that are the same
+  --title t, --question q   the words at the top of the page
+apply writes the accepted ones over the reference pictures, in this project only:
+  --review r    the page's folder, or the page, when it isn't in review/ here
+  --dry         say what it would write, write nothing
+  --restore     also put back the rejected ones that are in the project already
+Exit code 1: something could not be taken over, and it says what.
+Guides: ${guide('connect/playwright.md')}, ${guide('connect/visual-tests.md')}`;
 export async function findShots({ at = [], runner = '', base, out = '', cwd = process.cwd(), committed = false } = {}) {
   const root = projectRoot(cwd), missing = at.find((a) => !existsSync(a));
   if (missing) throw new Error(`no file or folder ${missing}`);
@@ -232,7 +252,9 @@ async function main(argv) {
   if (apply) {
     const at = take('--review'), dry = flag('--dry'), restore = flag('--restore');
     if (!args.length || args.some((a) => a.startsWith('--'))) fail(USAGE, 2);
-    const docs = readFeedback(args), review = openReview(at || reviewFor(docs[0], args[0]));
+    const docs = readFeedback(args), found = at || reviewFor(docs[0], args[0]);
+    if (!found) throw new Error(`which review is this feedback about? "${docs[0].review}" is not beside it or in review/ here. Add --review <its folder, or its page>, or run this in the project's folder`);
+    const review = openReview(found);
     if (review.spec.set && !review.spec.shots) throw new Error(`this review was not made with "shots", so its files are found another way: ${ME} accept <its review.json> <the feedback file>`);
     const r = applyShots(docs, review, { dry, restore });
     for (const [f, how] of r.done) console.log(`  ${f}: ${dry && how !== 'already there' ? `would be ${how}` : how}`);
@@ -254,6 +276,6 @@ async function main(argv) {
   for (const x of r.items) console.log(`  ${x.file}: ${x.what || 'changed'}${x.replaces ? '' : ' (its reference picture was not found, so it can\'t be taken over)'}`);
   if (b.left) console.log(`note: only the first ${b.spec.set.items.length} are on the page; ${b.left} more changed.`);
   const page = slash(relative(process.cwd(), b.page));
-  console.log(`${plural(r.items.length)} to look at${r.same ? `, ${r.same} the same` : ''}: open ${page}${b.alone ? ' (one file, can be sent on by itself)' : ' (send its whole folder: the pictures are too large for one file)'}\nThen: ${ME} shots apply <the feedback file> --review ${word(relative(process.cwd(), resolve(out)) || '.')}${r.id === 'git' ? ' --restore   (accepted ones are on this branch already; it puts the rejected ones back)' : ''}`);
+  console.log(`${plural(r.items.length)} to look at${r.same ? `, ${r.same} the same` : ''}: open ${page}${b.alone ? ' (one file, can be sent on by itself)' : ' (send its whole folder: the pictures are too large for one file)'}\nThen: ${ME} shots apply <the feedback file> --review ${word(relative(process.cwd(), resolve(out)) || '.')}${r.id === 'git' ? ' --restore\nThe accepted ones are on this branch already: that puts the rejected ones back.' : ''}`);
 }
 if (ran(import.meta.url)) await main(process.argv.slice(2)).catch((e) => { console.error(`error: ${e.message}`); process.exit(1); });

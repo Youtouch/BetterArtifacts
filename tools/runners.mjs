@@ -186,7 +186,13 @@ function playwrightFolder(files, ctx) {
   const r = { pairs: [], say: [] };
   for (const t of tests) {
     const x = fromTests([t], { ...ctx, find: (b, h) => ctx.find(b, [...h, ...t.hint.split('-').slice(-2).reverse()]) });
-    r.pairs.push(...x.pairs.map((p) => { const tail = /-snapshots\//.test(slash(p.ref)) ? basename(p.ref, extname(p.ref)).slice(basename(p.name).replace(/ /g, '-').length + 1) : ''; return { ...p, who: tail.replace(/-?(linux|darwin|win32)$/, '') }; }));
+    r.pairs.push(...x.pairs.map((p) => {
+      if (!/-snapshots\//.test(slash(p.ref))) return { ...p, who: '' };
+      const stem = basename(p.ref, extname(p.ref)), said = basename(p.name).replace(/ /g, '-');
+      // a long name is cut in the middle here, around five letters of a hash; the reference has it whole
+      const end = stem.startsWith(said) ? '' : /-[0-9a-f]{5}-(.+)$/.exec(said)?.[1], cut = end ? stem.lastIndexOf(end) : -1, at = cut < 0 ? said.length : cut + end.length;
+      return { ...p, ...(cut < 0 ? {} : { name: p.name.slice(0, p.name.lastIndexOf('/') + 1) + words(stem.slice(0, at)) }), who: stem.slice(at + 1).replace(/-?(linux|darwin|win32)$/, '') };
+    }));
   }
   return r;
 }

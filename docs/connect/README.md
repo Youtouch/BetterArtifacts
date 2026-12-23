@@ -26,10 +26,11 @@ programs that read the format; each guide says how. If one doesn't work for you,
 | [Krita](krita.md) | A docker: versions out, notes back as layers | Yes |
 | [Photoshop, Procreate, Clip Studio and others](psd.md) | A `.psd` with the notes as layers | Krita and GIMP |
 | [Photoshop](photoshop.md), [Aseprite](aseprite.md) | Files into a review page, in the browser; a script and an extension that do it from inside | No |
+| [Kdenlive](kdenlive.md) | Notes as guides, in the color of what they ask for | Yes |
 | [Premiere Pro](premiere.md), [Final Cut Pro](final-cut.md), [DaVinci Resolve](resolve.md), [Avid](avid.md) | Notes as markers | No |
-| [Pro Tools, Logic, Cubase, Studio One, Reaper, Audition, Audacity](sound.md) | Notes as markers or labels | Audacity |
+| [Pro Tools, Logic, Cubase, Studio One, Ardour, Reaper, Audition, Audacity](sound.md) | Notes as markers or labels | Audacity, Ardour |
 | [Unreal Sequencer](sequencer.md) | Notes as marked frames | No |
-| [Any editor's markers](markers.md) | Your timeline's markers as the review page's key moments | No |
+| [Any editor's markers](markers.md) | Your timeline's markers as the review page's key moments | Audacity |
 | [GitHub issues](github.md) | Issues filed with your own `gh`; closed ones answer the notes next round | The list, not the filing |
 | [Jira](jira.md), [Linear](linear.md), [GitLab](gitlab.md), [Azure DevOps](azure-devops.md), [Trello](trello.md), [Asana](asana.md), [ClickUp](clickup.md), [Notion](notion.md), [Codecks](codecks.md) | A file each one imports, and the answers back ([how that works](trackers.md)) | No |
 | [CSS, Sass, Tailwind, theme files](css.md), [design tokens](design-tokens.md) | Values read from your code, and the pick written back | Yes |

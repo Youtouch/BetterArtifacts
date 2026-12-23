@@ -23,6 +23,8 @@ npx github:Youtouch/BetterArtifacts new reviews/buttons --from tokens/base.token
 npx github:Youtouch/BetterArtifacts apply feedback.json
 ```
 
+What happens between the two is in [CSS](css.md#in-your-own-files): fill in the options, build the page, pick, send.
+
 `apply` writes the pick back into the same file, whichever way that file writes its values, and changes nothing else in it. This works for `.tokens`,
 `.tokens.json` and any `.json` that has `$value` in it.
 

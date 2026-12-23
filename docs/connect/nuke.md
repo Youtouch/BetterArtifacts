@@ -38,7 +38,8 @@ Reviewers press **Send feedback** and send you the `.feedback.json` file they ge
 1. **Review > Bring notes in…** takes one or several of those files.
 2. The window lists them: frame, who, what. Click one to go to its frame and see the reviewer's drawing over the picture.
 3. Each person's notes are also on a sticky note in the node graph, beside the node they saw.
-4. Tick **Done** or write an answer, then **Write replies**. Send each reviewer their `.reply.json`: they open it on their page with **Open file**.
+4. Tick **Done** or write an answer, then **Write replies**. Send each reviewer their `.reply.json`: they drop it on their page
+   (or press **···** there and choose **Open a feedback file**).
 
 **Remove all notes** takes the sticky notes out again.
 

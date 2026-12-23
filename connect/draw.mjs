@@ -181,7 +181,8 @@ export function boundsOf(shapes) {
 /**
  * Shapes painted one over the other, as a layer { x, y, width, height, data }, or null when none of it is on the picture. A shape is
  * { lines: [[[x, y], …], …], r } (strokes with round ends, r half their width; one point is a dot), { fill: [[x, y], …], r } (a filled outline,
- * r bigger all round) or { mask, x, y, w, h }, each with a color [r, g, b] and maybe a (0 to 1).
+ * r bigger all round) or { mask, x, y, w, h }, each with a color [r, g, b] and maybe a (0 to 1). A mask can bring colors of its own
+ * instead (rgba, four numbers a pixel), for words with an emoji in them.
  */
 export function paint(shapes, W, H) {
   const [l, t, r, b] = boundsOf(shapes), x0 = Math.max(0, Math.floor(l - 1)), y0 = Math.max(0, Math.floor(t - 1)), x1 = Math.min(W, Math.ceil(r + 1)), y1 = Math.min(H, Math.ceil(b + 1));
@@ -208,7 +209,8 @@ export function paint(shapes, W, H) {
     const al = s.a ?? 1;
     for (let i = 0; i < cover.length; i++) if (cover[i] > 0) {
       const a = cover[i] * al, d = i * 4, u = data[d + 3] / 255, o = a + u * (1 - a);
-      for (let c = 0; c < 3; c++) data[d + c] = (s.color[c] * a + data[d + c] * u * (1 - a)) / o;
+      const from = s.rgba ? ((Math.floor(i / w) + y0 - Math.round(s.y)) * s.w + (i % w) + x0 - Math.round(s.x)) * 4 : 0;
+      for (let c = 0; c < 3; c++) data[d + c] = ((s.rgba ? s.rgba[from + c] : s.color[c]) * a + data[d + c] * u * (1 - a)) / o;
       data[d + 3] = o * 255;
     }
   }

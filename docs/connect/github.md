@@ -12,7 +12,8 @@ You need [gh](https://cli.github.com), signed in once with `gh auth login`.
 - **It asks first.** You see the list, and nothing is created until you type `y`. `--yes` skips the question, for scripts.
 - **A note is filed once.** Each issue has a hidden line saying which note it is about. Run it again after more people reviewed, and only the new notes are filed.
 - **Labels** the repository has are set; others are written in the text. `--labels` makes them.
-- **People:** `--people "Mia=mia-dev"` assigns Mia's notes to that account, if it can be assigned there.
+- **People:** `--people "Mia=mia-dev"` assigns the notes somebody gave to Mia on the page (**Assign**, under a note) to that account, if it can be assigned there. Who wrote
+  a note is in its text.
 - An `@name` or `#12` in a note stays plain text, so nobody is notified by accident.
 - On a public repository anyone can read the notes and who wrote them. It says so before it asks.
 

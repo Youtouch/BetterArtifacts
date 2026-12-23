@@ -62,7 +62,7 @@ export default {
       const tops = p.layers.filter((l) => l.children);
       if (tops.length < 2) throw new Error(`${f.name} has ${tops.length ? 'one group' : 'no groups'} at the top: put each version in a group of its own, or compare files`);
       for (const g of tops) shots.push({ label: g.name, width, height, icc: p.icc, data: render(p.layers.map((l) => (l.children ? { ...l, hidden: l !== g } : l)), width, height, odd) });
-      say.push('The lowest group is Today; change the order in review.json.');
+      say.push('The lowest group is Today. For another one, move its group to the bottom of the layers and save the file again.');
     }
     if (odd.size) say.push(`These layers use ${[...odd].join(', ')}, which only Photoshop draws: the picture here is without them. For the exact one, export each version as a .png.`);
     const labels = unlike(shots.map((s) => s.label)), ids = optionIds(shots.length), out = [];

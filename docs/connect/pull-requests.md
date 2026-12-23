@@ -21,14 +21,15 @@ pictures into the repository, with this run's number already in them.
 
 It finds out by itself what your tests left: Playwright, Storybook, Jest, Cypress, BackstopJS, Loki, reg-cli, Unity or Unreal
 ([the list](visual-tests.md)). When they left nothing, because they pass, it shows the pictures the branch itself changes: updated
-snapshots, icons, textures. So a pull request with new snapshots in it gets its page too.
+snapshots, icons, textures. So a pull request with new snapshots in it gets its page too. This is also so with `runner` or `path` set: a folder that
+isn't there because every test passed is no error.
 
 | Setting | |
 |---|---|
 | `path` | The folder with the results, when looking through the whole checkout finds the wrong ones. |
 | `runner` | `playwright`, `jest`, `unity`…, or `git` for only the pictures the branch changes. |
 | `before`, `after` | Two plain folders to compare. |
-| `base` | What to compare with in git, when it isn't the branch the pull request goes into. |
+| `base` | What to compare with in git, when it isn't the branch the pull request goes into. A run started by hand and a branch's first push have nothing to compare with unless you set it. |
 | `name` | The artifact's name. Give each job of a matrix its own: `name: screens-${{ matrix.shard }}`. |
 | `title` | The page's title. |
 | `comment` | `true` writes one comment on the pull request and keeps it up to date. Off unless you ask. |
@@ -87,7 +88,7 @@ gh pr comment --body-file pr/review.md --attach pr/before.png --attach pr/after.
 - `@name` and `#12` in a note stay plain text, so nobody is pinged and no issue is closed by accident.
 
 **Checked:** the action's steps on this repository's own pull requests (`.github/workflows/visual-action.yml`), with Playwright
-results; and on a computer, with a one-commit-deep merge checkout like GitHub's; the comment against a stand-in for GitHub's API. The text of `pr` for reviews
+results; and on a computer, with a one-commit-deep merge checkout like GitHub's, failed and passing tests, and names in Japanese and emoji; the comment against a stand-in for GitHub's API. The text of `pr` for reviews
 of values, of pictures, and of several people. **Not checked:** how the page behaves when opened
 straight from GitHub's link (if anything is missing there, download the second artifact and open its `index.html`); a comment on a real pull request; `gh --attach` (nothing was
 posted); Windows and macOS runners.

@@ -251,6 +251,24 @@ await step('before and after', async (row) => {
   row.errors.push(...errors); await close();
 });
 
+await step('a locked page', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await click(page, '.start .try'); await until(page, () => document.querySelectorAll('.opt').length === 3); await quiet(page);
+  await page.evaluate(() => { document.querySelector('.opt-more').open = true; }); await click(page, '.lockf .btn');
+  const pass = await page.evaluate(() => document.querySelector('.lockf input').value);
+  if (!/^([a-z]{4}-){3}[a-z]{4}$/.test(pass)) row.errors.push(`passphrase: ${pass}`);
+  await shot(page, '16-lock'); await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, `locked-${file}`); writeFileSync(at, html);
+  await wait(300); await shot(page, '16-lock-done');
+  if (/rk-config/.test(html)) row.errors.push('the page is not encrypted');
+  const p = await open(at); await p.page.focus('#ba-pass'); await p.page.keyboard.type(pass); await p.page.keyboard.press('Enter');
+  await until(p.page, () => document.querySelector('.rk .rk-top')); row.errors.push(...p.errors); await p.close();
+  await page.evaluate(() => document.querySelector('dialog')?.close()); await click(page, '.top .again'); await wait(200);
+  await drop(page, 'window', [[file, html]]); await until(page, () => document.querySelector('dialog form'));
+  await page.keyboard.type(pass); await shot(page, '16-unlock'); await page.keyboard.press('Enter');
+  await until(page, () => /Now drop the feedback/.test(document.querySelector('main').textContent));
+  row.errors.push(...errors); await close();
+});
+
 // the gallery's front page: every size, and finding an example with the search box and the chips
 const site = join(dir, 'site');
 execFileSync(process.execPath, [join(root, 'tools/site.mjs'), site], { stdio: 'ignore' });

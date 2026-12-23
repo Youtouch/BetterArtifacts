@@ -93,6 +93,8 @@ input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px;bord
 .check{display:flex;gap:10px;align-items:flex-start;margin-top:18px;cursor:pointer}.check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--acc)}.check b{display:block;font-weight:600;font-size:14px}
 .opt-more{margin-top:16px}.opt-more summary{width:fit-content;cursor:pointer;color:var(--acc-t);font-weight:600;font-size:14px;padding:4px 0}.opt-more[open] summary{margin-bottom:12px}
 
+.lockf .row{flex-wrap:nowrap}.lockf .row input{flex:1;min-width:0}.passm code{font:600 17px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;user-select:all}.passm small{color:var(--mute)}.done form{position:relative;padding:28px;display:grid;gap:14px}.done form>.x{position:absolute;top:14px;right:14px}
+
 /* many pictures */
 .sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px 8px}.sheet li{position:relative;min-width:0;font-size:12.5px;line-height:1.35}.sheet .th{width:100%;height:auto;aspect-ratio:4/3}.sheet li>span{display:block;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sheet small{display:block;color:var(--mute);overflow-wrap:anywhere}
 .sheet .x{position:absolute;top:4px;right:4px;width:26px;height:26px;background:#000a;color:#fff;opacity:0}.sheet li:hover .x,.sheet .x:focus-visible{opacity:1}@media (pointer:coarse){.sheet .x{opacity:1}}

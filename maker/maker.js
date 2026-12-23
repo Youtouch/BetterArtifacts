@@ -5,6 +5,7 @@ import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gathe
 import { VERDICTS, addPics, countOf, pairs, picsOf, saidLine, saidOn, sayName, sideOf, withoutRoot } from './set.js';
 import { dataUrl, draft, dropped, pathOf, readItem, size, sumOf } from './files.js';
 import { colleague, specPage } from '../tools/rounds.mjs';
+import { lockInBrowser, lockedIn, openLocked } from '../tools/lock-page.mjs';
 
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const text = (id) => document.getElementById(id)?.textContent || '';
@@ -29,6 +30,7 @@ const tryLS = (f) => { try { return f(); } catch { return null; } };
 let st = null, files = {}, start = null, page = null; // page: the review page opened, waiting for its feedback files
 let seq = 0;
 const fresh = () => ({ round: 1, title: '', question: '', from: tryLS(() => localStorage.getItem('bm:from')) || '', reviewers: [], view: 'auto', blind: false, behind: 'auto', options: [], slots: [] });
+let pass = ''; // the passphrase, when the page is to be locked: kept in this tab only, never in the draft
 const has = () => !!st && (st.options.length > 0 || (!!st.set && st.set.pics.length + st.set.old.length > 0));
 const errors = []; // files that could not be used, each with why
 
@@ -124,7 +126,7 @@ function asOptions() {
 }
 function nameBlanks() { st.options.forEach((o, i) => { if (!o.label) o.label = start?.now && i < 2 && st.options.length === 2 ? ['Before', 'After'][i] : letterName(i); }); }
 function begin(s = null) {
-  start = s; st = fresh(); files = {}; seq = 0; page = null;
+  start = s; st = fresh(); files = {}; seq = 0; page = null; pass = '';
   if (s) Object.assign(st, { question: s.question || '', view: s.view || 'auto', blind: !!s.blind });
   if (s?.set) st.set = { ask: s.set, limit: '', pics: [], old: [] };
   if (s?.words) st.options = [0, 1].map((i) => ({ label: letterName(i), summary: '', items: [{ kind: 'words', text: '' }] }));
@@ -160,7 +162,9 @@ async function answers(pages, said) {
     if (pages.length) {
       const f = pages[0];
       busy('Reading the review page');
-      const p = readPage(await f.text());
+      let html = await f.text(); const shut = lockedIn(html);
+      if (shut) { busy(''); html = await unlock(shut, f.name); if (html == null) return; busy('Reading the review page'); }
+      const p = readPage(html);
       fromPage(p); // says why, when the next round can't be made here
       page = { ...p, name: f.name, docs: [] };
     }
@@ -176,6 +180,16 @@ async function answers(pages, said) {
     if (page.docs.length) openRound(); else { st = null; render(); }
   } catch (e) { toast(e.message, true); }
   busy('');
+}
+/** Asks for the passphrase of a locked page: its HTML, or null when they'd rather not. */
+function unlock(shut, name) {
+  return new Promise((ok) => {
+    let html = null;
+    const say = h('p.hint', { role: 'status' }), input = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, 'aria-label': 'Passphrase', placeholder: 'Passphrase' }), go = h('button.btn.main', { type: 'submit' }, h('span', 'Open it'));
+    const d = h('dialog.done', { onclose: () => { d.remove(); ok(html); } }, h('form', { onsubmit: async (e) => { e.preventDefault(); go.disabled = true; say.textContent = 'Opening…'; await new Promise((r) => setTimeout(r, 30)); const got = await openLocked(shut, input.value).catch(() => null); go.disabled = false; if (got == null) { say.textContent = 'That passphrase doesn\'t open it.'; input.select(); return; } html = got; pass = input.value; d.close(); } },
+      h('button.x', { type: 'button', 'aria-label': 'Close', html: ico('x'), onclick: () => d.close() }), h('span.ok', { html: ico('lock') }), h('h2', 'This page is locked'), h('p', `Type the passphrase you gave ${name}. It is opened here, in your browser.`), input, say, h('div.row', go)));
+    document.body.append(d); d.showModal(); input.focus();
+  });
 }
 async function blobOf(u) { return (await fetch(u)).blob(); }
 async function hydrate(fs) { // data: URLs from a page, as blobs with a thumbnail
@@ -236,9 +250,12 @@ async function getPage() {
   if (no) return toast(no, true);
   if (weight() > 400e6) return toast('This is too much for one page (over 400 MB). Make the clips shorter or smaller.', true);
   reviewId(st);
-  busy('Making the page');
+  if (pass && pass.length < 8) return toast('The passphrase needs 8 characters or more. See More choices.', true);
+  busy(pass ? 'Making and locking the page' : 'Making the page');
   try {
-    const html = await build(), blob = new Blob([html], { type: 'text/html' }), name = pageName(st);
+    let html = await build();
+    if (pass) { await new Promise((r) => setTimeout(r, 30)); html = await lockInBrowser(html, pass); }
+    const blob = new Blob([html], { type: 'text/html' }), name = pageName(st);
     saveAs(blob, name);
     st.made = { name, size: blob.size, at: Date.now() };
     store();
@@ -249,10 +266,10 @@ async function getPage() {
 const message = () => {
   if (st.set) {
     const n = countOf(st.set), c = st.set.ask === 'changes';
-    return `${st.round > 1 ? `Round ${st.round} is ready: only what is still open.` : c ? `Could you check ${n === 1 ? 'this change' : `these ${n} changes`}?` : `Could you go through these ${n} pictures?`} ${st.question || defaultQuestion(st)}\n\nOpen the attached file in a browser on a computer. ${c ? 'Accept or reject each one' : 'Say keep, maybe or no on each one'}${st.set.limit ? `, up to ${st.set.limit} to keep` : ''}. You can write and draw on them too. Then press Send feedback. That saves a small file: please send it back to me.`;
+    return `${st.round > 1 ? `Round ${st.round} is ready: only what is still open.` : c ? `Could you check ${n === 1 ? 'this change' : `these ${n} changes`}?` : `Could you go through these ${n} pictures?`} ${st.question || defaultQuestion(st)}\n\nOpen the attached file in a browser on a computer. ${c ? 'Accept or reject each one' : 'Say keep, maybe or no on each one'}${st.set.limit ? `, up to ${st.set.limit} to keep` : ''}. You can write and draw on them too. Then press Send feedback. That saves a small file: please send it back to me.${pass ? ' The page asks for a passphrase, which I\'ll send you separately.' : ''}`;
   }
   const q = st.question || defaultQuestion(st), n = st.options.length;
-  return `${st.round > 1 ? `Round ${st.round} is ready: your notes are in.` : `Could you look at ${n > 1 ? `these ${n} versions` : 'this'}?`} ${q}\n\nOpen the attached file in a browser on a computer. Draw or write on it, ${n > 1 ? 'pick one, ' : ''}and press Send feedback. That saves a small file: please send it back to me.${st.blind ? ' The names stay hidden until you pick.' : ''}`;
+  return `${st.round > 1 ? `Round ${st.round} is ready: your notes are in.` : `Could you look at ${n > 1 ? `these ${n} versions` : 'this'}?`} ${q}\n\nOpen the attached file in a browser on a computer. Draw or write on it, ${n > 1 ? 'pick one, ' : ''}and press Send feedback. That saves a small file: please send it back to me.${pass ? ' The page asks for a passphrase, which I\'ll send you separately.' : ''}${st.blind ? ' The names stay hidden until you pick.' : ''}`;
 };
 
 /* ---------- the preview: the real page, in a frame ---------- */
@@ -487,10 +504,14 @@ function settings() {
   const from = h('input', { type: 'text', value: st.from, maxlength: '40', placeholder: 'Mia', autocomplete: 'given-name', oninput: () => { st.from = from.value.trim(); tryLS(() => localStorage.setItem('bm:from', st.from)); changed(); } });
   const who = h('input', { type: 'text', value: st.reviewers.join(', '), maxlength: '300', placeholder: 'Sam, Lee, Ana', oninput: () => { st.reviewers = who.value.split(/[,;]/).map((x) => x.trim()).filter(Boolean).slice(0, 30); changed(); } });
   const blind = h('input', { type: 'checkbox', checked: st.blind, onchange: () => { st.blind = blind.checked; changed(); } });
+  // made of syllables, so it can be read out on the phone: about 50 bits
+  const words = () => { const c = 'bdfgklmnprstvzjh', v = 'aeiou', r = crypto.getRandomValues(new Uint32Array(16)); let i = 0; return [0, 1, 2, 3].map(() => [0, 1].map(() => c[r[i++] % 16] + v[r[i++] % 5]).join('')).join('-'); };
+  const lock = h('input', { type: 'text', value: pass, maxlength: '100', placeholder: 'No passphrase', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, oninput: () => { pass = lock.value.trim(); foot(); } });
   const kinds = set ? ['picture'] : kindsIn(st), n = set ? 1 : st.options.length;
   return h('div.step', h('h2', 'About the page'), h('div.two', field('Title', title), field('Your name', from, 'They send their notes back to you.')),
     h('details.opt-more', { open: tryLS(() => sessionStorage.getItem('bm:more')) === '1', ontoggle: (e) => tryLS(() => sessionStorage.setItem('bm:more', e.target.open ? '1' : '')) }, h('summary', 'More choices'),
       field('Who will review it (optional)', who, 'The page then shows who has not answered yet.'),
+      h('div.field.lockf', h('label', { for: (lock.id = 'lock') }, 'Lock it with a passphrase (optional)'), h('div.row', lock, btn('', 'Make one up', () => { lock.value = pass = words(); foot(); })), h('small', 'The page is encrypted and opens only with it. Send it another way than the page, and keep it: nobody can bring it back.')),
       n > 1 ? choice('How it opens', 'view', [['auto', 'Best fit'], ['side', 'Side by side'], ['wipe', 'Wipe'], ['grid', 'All'], ['single', 'One at a time']]) : null,
       kinds.some((k) => ['picture', 'frames'].includes(k)) ? choice('Behind the pictures', 'behind', [['auto', 'Best fit'], ['white', 'White'], ['grey', 'Grey'], ['dark', 'Dark'], ['checker', 'Checker']]) : null,
       n > 1 ? h('label.check', blind, h('span', h('b', 'Hide the names until they pick'), h('small', 'So nobody is swayed by which one is yours or the current one.'))) : null));
@@ -503,6 +524,7 @@ function done(blob, name) {
     h('span.ok', { html: ico('check') }), h('h2', st.last ? `Round ${st.round} is ready` : 'Your review page is ready'),
     h('p', h('b', name), ` (${size(blob.size)}) is in your downloads.`),
     h('ol', h('li', h('b', 'Send the file'), ' by email, chat or a shared drive.'), h('li', h('b', 'They open it in a browser,'), ' mark what they notice and press Send feedback. That saves a small file for you.'), h('li', h('b', 'Drop that file here'), ' with the page, and you see every answer and can make the next round.')),
+    pass ? h('div.msg.passm', h('span.lab', 'The passphrase'), h('code', pass), h('div.row', btn('copy', 'Copy the passphrase', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(pass); $('span', b).textContent = 'Copied'; } catch { toast('This browser blocked copying. Select it and copy it by hand.', true); } })), h('small', 'Send it another way than the page, by phone for example. Without it nobody can open the page, not even you.')) : null,
     h('div.msg', h('span.lab', 'A message to go with it'), msg, h('div.row', btn('copy', 'Copy the message', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(msg.value); } catch { msg.select(); document.execCommand('copy'); } $('span', b).textContent = 'Copied'; }), share ? btn('share', 'Share the file', () => navigator.share({ files: [file], text: msg.value }).catch(() => {})) : null, btn('save', 'Download again', () => saveAs(blob, name), 'quiet'))),
     h('p.hint', 'On an iPhone a page sent as a file opens without its buttons. For phones, ', h('a', { href: 'https://github.com/Youtouch/BetterArtifacts/blob/main/docs/SHARE.md', target: '_blank', rel: 'noopener' }, 'put it on a link'), ' instead.')));
   document.body.append(d); d.showModal();

@@ -7086,7 +7086,7 @@ function paintAt(st, p) {
   return { hex: toHex(acc[0], acc[1], acc[2]) };
 }
 const WORDS_AT = (el, x, y) => [...el.childNodes].some((n) => { if (n.nodeType !== 3 || !n.textContent.trim()) return false; const g = document.createRange(); g.selectNodeContents(n); return [...g.getClientRects()].some((r) => x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 && y <= r.bottom + 3); });
-function wordsAt(st, p) { // the element whose own words are under a point
+function textAt(st, p) { // the element whose own words are under a point
   const b = st.getBoundingClientRect(), s = scaleOf(st), sc = $('.rk-screen', st);
   return stackAt(st, p).find((el) => sc.contains(el) && !isPicture(el) && !inSvg(el) && WORDS_AT(el, b.left + p.x * s, b.top + p.y * s)) || null;
 }
@@ -7209,7 +7209,7 @@ const stackAtAny = (st, p) => { const b = st.getBoundingClientRect(), s = scaleO
 function measTarget(st, p) { // what a click here would measure
   const base = { opt: $('.rk-screen', st).dataset.option, screen: S.screen || undefined }, was = S.meas?.opt === base.opt ? S.meas : null;
   if (S.measMode === 'color') {
-    const one = was?.kind === 'pts' && was.pts.length === 1 && measOn(st, was)?.doc ? was : null, el = !one && wordsAt(st, p);
+    const one = was?.kind === 'pts' && was.pts.length === 1 && measOn(st, was)?.doc ? was : null, el = !one && textAt(st, p);
     if (el) { const b = rectIn(el, st); return { ...base, kind: 'words', r: elRef(el, st), at: [(p.x - b.x) / b.w, (p.y - b.y) / b.h] }; }
     return { ...base, kind: 'pts', pts: [...(one ? one.pts : []), { x: p.x, y: p.y }] };
   }
@@ -7538,7 +7538,6 @@ function renderPanel() {
   keepPlace(els.pbody, () => {
     els.pbody.innerHTML = S.panel === 'tweak' ? tweakPanel(o) : S.panel === 'history' ? historyPanel() : feedbackPanel(o);
     for (const x of $$('h3,h4', els.pbody)) x.setAttribute('aria-level', 2); // right under the page's title
-    if (active?.dataset?.ck && !els.pbody.contains(active)) $(ckBtn(active.dataset.ck, active.dataset.v), els.pbody)?.focus({ preventScroll: true }); // a colleague's notes came in while you go through the checklist
   $$('textarea[data-mlabel]', els.pbody).forEach(growText);
   });
   edBar(o);

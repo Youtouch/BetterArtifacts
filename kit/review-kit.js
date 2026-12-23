@@ -9698,7 +9698,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-tools button{flex:1 1 0;min-height:48px}.rk-railview{display:flex!important}.rk-tools [data-act="redo"]{display:none}
   .rk-rtdo{gap:4px}.rk-rtdo .rk-btn{padding:6px 9px}
   .rk-tools hr{display:none}
-  .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;overflow:hidden;box-shadow:0 -8px 30px #0003;transition:height .22s ease}
+  .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;overflow:clip;box-shadow:0 -8px 30px #0003;transition:height .22s ease}
   .rk[data-sheet=drag] .rk-panel{transition:none}
   .rk-grip{display:grid;flex:none;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}
   .rk-grip i{width:44px;height:5px;border-radius:3px;background:var(--rk-line)}

@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from
 import { dirname, join, resolve, relative, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from './check.mjs';
+import { picturesIn } from './review.mjs';
 import { generatorTag } from './version.mjs';
 import { waiting } from './rounds.mjs';
 
@@ -17,6 +18,13 @@ let html = readFileSync(src, 'utf8');
 const { errors, warns, info } = check(html);
 for (const w of warns) console.log('warn: ' + w);
 if (errors.length) { for (const e of errors) console.log('error: ' + e); process.exit(1); }
+
+// Keep local pictures in hand-written pages too, including preloads and CSS backgrounds.
+const base = dirname(resolve(src));
+const image = /(\b(?:src|href)\s*=\s*|url\(\s*)(["'])((?:[\w-]+\/)*[\w.-]+\.(?:png|jpe?g|gif|webp|avif|svg))\2/gi;
+const files = new Set(Array.from(html.matchAll(image), m => m[3]));
+const { pictures } = picturesIn([...files].filter(f => existsSync(join(base, f))), base);
+html = html.replace(image, (all, before, quote, file) => pictures[file] ? before + quote + pictures[file] + quote : all);
 
 const kit = readFileSync(join(root, '../kit/review-kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
 let inlined = false;
@@ -32,7 +40,6 @@ html = generatorTag(html);
 if (!inlined) console.log('warn: no <script src=".../review-kit.js"> tag found, nothing inlined');
 
 mkdirSync(out, { recursive: true });
-const base = dirname(resolve(src));
 const copied = [];
 for (const m of html.matchAll(/\b(?:src|href)=["']([^"'#:?]+)["']/g)) {
   const rel = m[1];

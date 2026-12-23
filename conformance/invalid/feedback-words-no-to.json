@@ -1,0 +1,26 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "checkout",
+ "round": 1,
+ "status": "sent",
+ "stage": [
+  1280,
+  880
+ ],
+ "pick": "b",
+ "options": {
+  "b": {
+   "label": "Express first",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "words",
+     "on": [],
+     "words": {
+      "from": "Email"
+     }
+    }
+   ]
+  }
+ }
+}

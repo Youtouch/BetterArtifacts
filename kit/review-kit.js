@@ -2883,7 +2883,7 @@ function undo(redo) {
    out, and while marking, the shapes and what a mark means; anything that changes how you look at the pictures is a row
    in the View menu, anything that takes feedback in or out is a row in the More menu. Only Send is in solid color. */
 const toolButton = ([t, tip]) => `<button data-tool="${t}" title="${tip}" aria-label="${tip}">${ico(t)}</button>`;
-const railTool = (t, name) => { const tip = TOOLS.find((x) => x[0] === t)[1]; return `<button data-tool="${t}" title="${tip}" aria-label="${tip}">${ico(t)}<span>${name}</span></button>`; };
+const railTool = (t, name) => { const tip = TOOLS.find((x) => x[0] === t)[1]; return `<button data-tool="${t}" title="${tip}" aria-label="${name}: ${tip}">${ico(t)}<span>${name}</span></button>`; };
 const flyRow = (attrs, icon, name, key, tip, end = '') => `<button ${attrs} title="${esc(tip)}">${ico(icon)}<span>${esc(name)}</span>${end}${key ? `<kbd>${key}</kbd>` : ''}</button>`;
 const flyOf = (name) => $(`.rk-fly[data-name="${name}"]`, els.root);
 function flyClose(focus) {
@@ -2899,7 +2899,7 @@ function flyToggle(name, btn, byKey) {
   f.hidden = false; f._by = by;
   by.setAttribute('aria-expanded', 'true');
   hang(f, by);
-  if (byKey) $$('button', f).find((b) => b.getClientRects().length)?.focus({ preventScroll: true });
+  if (byKey) stops(f)[0]?.focus({ preventScroll: true });
 }
 // a menu under its button, kept on the screen; on a phone, over the bar at the bottom or under the top row
 function hang(f, by) {
@@ -2908,13 +2908,17 @@ function hang(f, by) {
   Object.assign(f.style, { bottom: '', left: Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px', top: (under ? r.bottom + 6 : Math.max(8, Math.min(r.top - 6 - h, innerHeight - h - 8))) + 'px' });
 }
 // a list opened from the View menu (guides, checks) takes the menu's place, with a way back
-function menuFromView(html) {
+const viewButton = () => { const all = $$('[data-fly="view"]', els.root).filter((b) => !b.closest('.rk-menu')); return all.find((b) => b.getClientRects().length) || all[0]; };
+function menuFromView(html, name) {
+  const first = els.menu.hidden, by = viewButton();
   flyClose();
-  els.menu.innerHTML = `<button class="rk-menuback" data-fly="view" title="Back to the View menu">${ico('back')}<span>View</span></button>` + html;
+  els.menu.setAttribute('aria-label', name);
+  keepPlace(els.menu, () => { els.menu.innerHTML = `<button class="rk-menuback" role="menuitem" data-fly="view" title="Back to the View menu">${ico('back')}<span>View</span></button>` + html; });
   els.menu.hidden = false;
-  const by = $$('[data-fly="view"]', els.root).find((b) => b.getClientRects().length && !b.closest('.rk-menu'));
   if (by) hang(els.menu, by);
+  if (first && byKey) ($('[aria-checked="true"]', els.menu) || $('button', els.menu)).focus({ preventScroll: true });
 }
+function menuClose(focus) { if (els.menu.hidden) return; els.menu.hidden = true; if (focus) viewButton()?.focus({ preventScroll: true }); }
 // on a phone the layout of the options is in the View menu; elsewhere it sits above the pictures
 function placeViews() {
   const views = $('.rk-views', els.root), cmp = els.cmpWrap, home = $('.rk-bar', els.root), fly = $('.rk-flyviews', els.root);
@@ -2938,27 +2942,27 @@ function buildShell() {
   const root = document.createElement('div');
   root.className = 'rk';
   root.innerHTML = `
-  <claude-header class="rk-top">
-    <div class="rk-title"><b></b><span></span></div>
+  <claude-header class="rk-top" role="banner">
+    <div class="rk-title"><b role="heading" aria-level="1"></b><span></span></div>
     <div class="rk-tabs" role="tablist" aria-label="Options"></div>
     <button class="rk-btn rk-livepill" data-act="live-now" title="Who is here, and who presents" hidden><i></i>Live<b class="rk-lcount"></b></button>
-    <button class="rk-icon rk-moreb" data-fly="more" aria-haspopup="true" aria-expanded="false" title="More: review together, open or save a file, print, help" aria-label="More">${ico('more')}</button>
+    <button class="rk-icon rk-moreb" data-fly="more" aria-expanded="false" title="More: review together, open or save a file, print, help" aria-label="More">${ico('more')}</button>
     <button class="rk-btn rk-primary rk-send" data-act="send" title="Send your pick, stars, notes and marks">${ico('send')}<span class="rk-long">Send feedback</span><span class="rk-short">Send</span></button>
   </claude-header>
   <div class="rk-body">
-    <div class="rk-tools" role="toolbar" aria-label="Tools">
+    <div class="rk-tools" role="group" aria-label="Tools">
       ${railTool('look', 'Look')}${railTool('pin', 'Note')}
       <button data-act="draw" title="Draw on the picture: pen (D), circle (O), arrow (A), cross (X), box (Q) or text" aria-label="Draw on the picture">${ico('pen')}<span>Draw</span></button>
       ${railTool('move', 'Move')}
       <hr>
       <button data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">${ico('undo')}<span>Undo</span></button>
       <button data-act="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">${ico('redo')}<span>Redo</span></button>
-      <button class="rk-railview" data-fly="view" aria-haspopup="true" aria-expanded="false" title="How the options are laid out, and aids like guides" aria-label="View">${ico('sliders')}<span>View</span></button>
+      <button class="rk-railview" data-fly="view" aria-expanded="false" title="How the options are laid out, and aids like guides" aria-label="View">${ico('sliders')}<span>View</span></button>
     </div>
     <main class="rk-main">
       <div class="rk-bar">
         <p class="rk-ask-q"></p>
-        <div class="rk-marking" role="toolbar" aria-label="Marking" hidden>
+        <div class="rk-marking" role="group" aria-label="Marking" hidden>
           <div class="rk-shapes" role="group" aria-label="Shape">${TOOLS.filter(([t]) => DRAWS.includes(t)).map(toolButton).join('')}</div>
           <div class="rk-means" role="group" aria-label="What the mark means">${MARK_COLORS.map((m) => `<button class="rk-sw" data-color="${m.c}" title="${m.label}" aria-label="${m.label}" style="--c:${m.c}"><i></i><span>${m.name}</span></button>`).join('')}</div>
           <div class="rk-edits" role="group" aria-label="Your marks">${TOOLS.filter(([t]) => ['select', 'erase'].includes(t)).map(toolButton).join('')}</div>
@@ -2969,11 +2973,11 @@ function buildShell() {
           <button data-view="side" title="Side by side (S)" aria-label="Side by side">${ico('side')}<span>Side by side</span></button>
           <button data-view="wipe" title="Wipe: one over the other, drag the line (W)" aria-label="Wipe compare">${ico('wipe')}<span>Wipe</span></button>
           <button data-view="overlay" title="Overlay: one on top of the other, see-through, or only the differences (L)" aria-label="Overlay compare">${ico('overlay')}<span>Overlay</span></button>
-          <button data-view="grid" title="${cfg.set ? 'Every picture (G)' : 'All options (G)'}" aria-label="${cfg.set ? 'Every picture' : 'All options'}">${ico('grid')}<span>All</span></button>
+          <button data-view="grid" title="${cfg.set ? 'Every picture (G)' : 'All options (G)'}" aria-label="${cfg.set ? 'All: every picture' : 'All options'}">${ico('grid')}<span>All</span></button>
         </div>
-        <button class="rk-icon rk-viewb" data-fly="view" aria-haspopup="true" aria-expanded="false" title="View aids: marks, guides, readability checks, your own backdrop" aria-label="View aids">${ico('sliders')}</button>
+        <button class="rk-icon rk-viewb" data-fly="view" aria-expanded="false" title="View aids: marks, guides, readability checks, your own backdrop" aria-label="View aids">${ico('sliders')}</button>
       </div>
-      <nav class="rk-screens" hidden></nav>
+      <nav class="rk-screens" aria-label="${cfg.set ? 'Pictures' : 'Screens'}" hidden></nav>
       <div class="rk-stages"></div>
       <div class="rk-duel" role="group" aria-label="Pick by elimination" hidden></div>
       <div class="rk-duel rk-walk" role="group" aria-label="One at a time" hidden></div>
@@ -2985,7 +2989,7 @@ function buildShell() {
         <button class="rk-icon" data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button>
         <div class="rk-scrub"><div class="rk-rt" aria-hidden="true"></div><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
         <button class="rk-icon" data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button>
-        <output class="rk-time">0.00 s</output>
+        <output class="rk-time" aria-live="off">0.00 s</output>
         <div class="rk-seg">
           <button data-act="speed" class="rk-speed" title="Playback speed: slow motion, then backwards" aria-label="Playback speed">1×</button>
           <button data-act="loop" title="Loop" aria-label="Loop">${ico('loop')}</button>
@@ -2996,13 +3000,13 @@ function buildShell() {
         </div>
       </div>
     </main>
-    <aside class="rk-panel">
+    <aside class="rk-panel" aria-label="Your review">
       <button class="rk-grip" data-act="sheet" aria-label="Show or hide the panel" title="Show or hide the panel"><i></i></button>
-      <div class="rk-phead"><div class="rk-seg rk-ptabs" role="tablist">
-        <button data-panel="feedback" title="Pick an option, rate them and write notes">Feedback<span class="rk-count"></span></button><button data-panel="tweak" title="Change the values of the option you see">Tweak</button><button data-panel="history" title="Earlier rounds and what came of each note" hidden>History</button>
+      <div class="rk-phead"><div class="rk-seg rk-ptabs" role="tablist" aria-label="Panel">
+        <button role="tab" id="rk-t-feedback" aria-controls="rk-pbody" data-panel="feedback" title="Pick an option, rate them and write notes">Feedback<span class="rk-count"></span></button><button role="tab" id="rk-t-tweak" aria-controls="rk-pbody" data-panel="tweak" title="Change the values of the option you see">Tweak</button><button role="tab" id="rk-t-history" aria-controls="rk-pbody" data-panel="history" title="Earlier rounds and what came of each note" hidden>History</button>
       </div><button class="rk-icon rk-fold" data-act="fold" aria-pressed="false" title="Hide the panel so the pictures get the whole width (F)" aria-label="Hide the panel">${ico('fold')}</button></div>
       <div class="rk-coach" hidden></div>
-      <div class="rk-pbody"></div>
+      <div class="rk-pbody" id="rk-pbody" role="tabpanel"></div>
     </aside>
   </div>
   <input type="file" accept="image/*,video/*" hidden class="rk-file">
@@ -3032,12 +3036,13 @@ function buildShell() {
     ${flyRow('data-act="help" class="rk-helpb"', 'help', 'Help and shortcuts', '?', 'Tools, gestures and shortcuts (?)')}
   </div>
   <div class="rk-banner" hidden></div>
-  <div class="rk-toast" role="status" aria-live="polite"></div>
-  <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button></form>
+  <div class="rk-toast" aria-hidden="true"></div>
+  <div class="rk-sr" data-say role="status" aria-live="polite"></div><div class="rk-sr" data-alert role="alert"></div>
+  <form class="rk-pop" aria-label="Say what the mark means" hidden><input maxlength="300" aria-label="What do you mean?" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button></form>
   <div class="rk-measure" aria-hidden="true"></div>
-  <div class="rk-help" role="dialog" aria-label="How to review" hidden></div>
-  <div class="rk-help rk-vals" role="dialog" aria-label="Every value side by side" hidden></div>
-  <div class="rk-help rk-sent" role="dialog" aria-label="Your feedback" hidden></div>
+  <div class="rk-help" role="dialog" aria-modal="true" aria-label="How to review" hidden></div>
+  <div class="rk-help rk-vals" role="dialog" aria-modal="true" aria-label="Every value side by side" hidden></div>
+  <div class="rk-help rk-sent" role="dialog" aria-modal="true" aria-label="Your feedback" hidden></div>
   <div class="rk-menu" role="menu" hidden></div>
   <div class="rk-livebox" role="dialog" aria-label="Review together live" hidden></div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -3049,7 +3054,7 @@ function buildShell() {
   Object.assign(els, {
     root, title: $('.rk-title b', root), q: $('.rk-title span', root), ask: $('.rk-ask-q', root), marking: $('.rk-marking', root), tabs: $('.rk-tabs', root), cmp: $('.rk-cmp select', root),
     cmpWrap: $('.rk-cmp', root), media: $('.rk-media', root), stages: $('.rk-stages', root), duel: $('.rk-duel:not(.rk-walk)', root), walk: $('.rk-walk', root), tools: $('.rk-tools', root),
-    pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
+    pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), say: $('[data-say]', root), alert: $('[data-alert]', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
     scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals):not(.rk-sent)', root), sent: $('.rk-sent', root), vals: $('.rk-vals', root),
     coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
@@ -3097,7 +3102,7 @@ function buildShell() {
     attachImages(t, imgs);
   });
   root.addEventListener('click', onClick);
-  root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); if (e.target === els.vals) toggleVals(false); if (e.target === els.sent) els.sent.hidden = true; });
+  root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); if (e.target === els.vals) toggleVals(false); if (e.target === els.sent) dialog(els.sent, false); });
   els.cmp.addEventListener('change', () => { S.cmp = els.cmp.value; renderStages(); changed(); });
   els.pbody.addEventListener('input', onPanelInput);
   els.walk.addEventListener('input', (e) => { // Retest: what is still wrong
@@ -3125,7 +3130,7 @@ function buildShell() {
     toast('Backdrop set for this visit. View > Your own backdrop takes it away again.');
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
-  els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
+  els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } else if (e.key === 'Tab') within(els.pop, e); });
   window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
   document.fonts?.ready?.then(() => { tabsRoom(); fitAll(); });
   bindTransport();
@@ -3146,11 +3151,11 @@ function renderAll() {
 
 const hasClock = () => S.opts.some((o) => o.media && o.media.type !== 'image') || Object.keys(mounts).length > 0 || !!S.backdrop?.video || !!cfg.loop;
 function renderTop() {
-  els.tabs.innerHTML = S.opts.map((o, i) => {
+  keepPlace(els.tabs, () => { els.tabs.innerHTML = S.opts.map((o, i) => {
     const r = S.ratings[o.id];
-    return `<button role="tab" data-opt="${esc(o.id)}" aria-selected="${o.id === S.cur}" title="${esc(o.label)}${o.summary && o.summary !== o.label ? ': ' + esc(o.summary) : ''} (${i + 1})">
-      <kbd>${i + 1}</kbd><span>${esc(o.label)}</span>${o.isNew ? `<em class="rk-badge" title="New this round">new</em>` : hasChanges(o) ? `<em class="rk-badge" title="Changed since round ${prevRound()}">changed</em>` : ''}${S.pick === o.id ? '<i class="rk-pickdot" title="Your pick"></i>' : ''}${r ? `<small>${'★'.repeat(r)}</small>` : ''}</button>`;
-  }).join('');
+    return `<button role="tab" data-opt="${esc(o.id)}" aria-selected="${o.id === S.cur}" tabindex="${o.id === S.cur ? 0 : -1}" title="${esc(o.label)}${o.summary && o.summary !== o.label ? ': ' + esc(o.summary) : ''} (${i + 1})">
+      <kbd>${i + 1}</kbd><span>${esc(o.label)}</span>${o.isNew ? `<em class="rk-badge" title="New this round">new</em>` : hasChanges(o) ? `<em class="rk-badge" title="Changed since round ${prevRound()}">changed</em>` : ''}${S.pick === o.id ? '<i class="rk-pickdot" role="img" aria-label="Your pick" title="Your pick"></i>' : ''}${r ? `<small role="img" aria-label="${r} star${r > 1 ? 's' : ''}">${'★'.repeat(r)}</small>` : ''}</button>`;
+  }).join(''); });
   $$('[data-view]', els.root).forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === S.view));
   els.cmpWrap.hidden = S.view !== 'side' || !!S.rounds;
   els.cmp.innerHTML = S.opts.filter((o) => o.id !== S.cur).map((o) => `<option value="${esc(o.id)}" ${o.id === S.cmp ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
@@ -3162,10 +3167,10 @@ function renderTop() {
   tabsRoom();
   transportRoom();
   const sp = $('[data-act="speed"]', els.media);
-  if (sp) { sp.textContent = S.speed < 0 ? `◀ ${pace()}×` : S.speed + '×'; sp.setAttribute('aria-pressed', S.speed !== 1); }
+  if (sp) { sp.textContent = S.speed < 0 ? `◀ ${pace()}×` : S.speed + '×'; sp.setAttribute('aria-label', `Playback speed ${S.speed < 0 ? `◀ ${pace()}× backwards` : S.speed + '×'}`); sp.setAttribute('aria-pressed', S.speed !== 1); }
   renderMoments();
   const play = $('[data-act="play"]', els.media);
-  if (play) play.innerHTML = ico(S.playing ? 'pause' : 'play');
+  if (play) { play.innerHTML = ico(S.playing ? 'pause' : 'play'); play.setAttribute('aria-label', S.playing ? 'Pause' : 'Play'); }
   $('[data-act="loop"]', els.media)?.setAttribute('aria-pressed', S.loop);
   $('[data-act="sect"]', els.media)?.setAttribute('aria-pressed', !!S.sect);
   renderSect(); renderTiming();
@@ -3195,6 +3200,7 @@ function transportRoom() {
 function renderTools() {
   const on = MARKING.includes(S.tool), press = (sel, v) => $$(sel, els.root).forEach((b) => b.setAttribute('aria-pressed', !!v));
   els.root.dataset.tool = S.tool;
+  pictureNames();
   els.root.classList.toggle('rk-ismarking', on);
   els.marking.hidden = !on;
   els.marking.dataset.kind = S.tool === 'pin' ? 'pin' : 'draw';
@@ -3250,7 +3256,8 @@ function gridFit() {
 }
 
 let ro;
-function renderStages() {
+function renderStages() { keepPlace(els.stages, drawStages); }
+function drawStages() {
   const media = captureMedia();
   destroyMounts();
   els.stages.className = `rk-stages rk-v-${S.view}`;
@@ -3278,10 +3285,10 @@ function renderStages() {
     const note = (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay') && o.summary ? `<span title="${esc(o.summary)}">${esc(o.summary)}</span>` : '';
     const base = baseline(), canHold = !o.ghost && !blinded() && (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
     const under = S.view === 'wipe' || S.view === 'overlay' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
-    const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
+    const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b role="heading" aria-level="2">${esc(o.label)}</b>`;
     f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.ownHold === id ? `<em class="rk-flash">before your changes</em>` : presenterShown(id) ? `<em class="rk-flash" title="You follow ${esc(LV.presenter)}: the picture shows their values here. Yours stay in your panel and in what you send.">${esc(LV.presenter)}’s values</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
       + `${canHold ? `<button class="rk-hold" data-hold="${esc(id)}" title="Hold to see ${esc(base.label)} in its place (or hold Space)">${ico('hold')}<span>Hold for </span><i class="rk-hn">${esc(base.label)}</i></button>` : ''}`
-      + `${o.was && !S.flash && (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for </span><i class="rk-hn">round ${prevRound()}</i></button>` : ''}</header><div class="rk-vp"></div>`;
+      + `${o.was && !S.flash && (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for </span><i class="rk-hn">round ${prevRound()}</i></button>` : ''}</header><div class="rk-vp" tabindex="0"></div>`;
     const vp = $('.rk-vp', f);
     if (under) {
       const bottom = buildStage(under, false);
@@ -3303,6 +3310,7 @@ function renderStages() {
     els.stages.append(f);
     ro.observe(vp);
   }
+  pictureNames();
   restoreMedia(media);
   if (!need.stageSet) stageFromPage();
   const onionOk = forced('onion') ?? (hasClock() && $$('.rk-screen', els.stages).some((sc) => onionSources(sc).length > 0));
@@ -3347,7 +3355,7 @@ function buildStage(o, measuring) {
   sc.dataset.option = o.id;
   sc.dataset.template = o.template;
   const t = findTemplate(o.template);
-  if (o.media) sc.append(mediaEl(o.media, measuring)); // a template, if any, sits on top of the media
+  if (o.media) sc.append(mediaEl(o.media, measuring, [o.label, o.summary].filter(Boolean).join(': '))); // a template, if any, sits on top of the media
   if (t) sc.append(t.content.cloneNode(true));
   else if (cfg.set) sc.append(setPicture(o));
   else if (!o.media) sc.innerHTML = `<p class="rk-missing">No template "${esc(o.template)}" for option ${esc(o.id)}</p>`;
@@ -3434,7 +3442,7 @@ function renderScreens() {
   if (!els.screens) return;
   if (cfg.set) return renderSetBar();
   els.screens.hidden = S.screens.length < 2;
-  els.screens.innerHTML = `<span>Screen</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" title="Show the ${esc(humanize(n).toLowerCase())} screen" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join('');
+  keepPlace(els.screens, () => { els.screens.innerHTML = `<span>Screen</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" title="Show the ${esc(humanize(n).toLowerCase())} screen" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join(''); });
 }
 
 /* ---------- a set: many pictures in one review ----------
@@ -3549,7 +3557,7 @@ function refreshCell(id) {
   const c = $(`.rk-cell[data-cell="${cssEsc(id)}"]`, els.stages);
   if (!c) return;
   const img = $('img', c); // the picture stays: only what is said about it is drawn again
-  c.innerHTML = cellHtml(setItem(id));
+  keepPlace(c, () => { c.innerHTML = cellHtml(setItem(id)); });
   if (img) $('img', c).replaceWith(img);
 }
 function renderSheet() {
@@ -3567,7 +3575,8 @@ function setTally() { // "12 of 15 kept"
   const n = cfg.set.items.length - setCount('');
   return `<b class="rk-setn">${n} of ${cfg.set.items.length} decided</b>`;
 }
-function renderSetBar() {
+function renderSetBar() { keepPlace(els.screens, drawSetBar); }
+function drawSetBar() {
   const el = els.screens, it = setItem(S.screen), n = cfg.set.items.length, i = S.screens.indexOf(S.screen);
   el.hidden = false;
   el.classList.add('rk-setbar');
@@ -3597,7 +3606,7 @@ function setSection() {
     h += `</div>`;
   }
   const said = othersSaid(it.id);
-  h += `<div class="rk-sec"><h4>Note on ${esc(it.label)}</h4>${it.note ? `<p class="rk-hint">${esc(it.note)}</p>` : ''}${said.length && !blinded() ? `<p class="rk-hint">${said.map(([who, x]) => `${esc(who)}: ${esc(x[1])}`).join(' · ')}</p>` : ''}<div class="rk-ta"><textarea data-note="item:${esc(it.id)}" rows="2" title="Note on ${esc(it.label)}" placeholder="About this one picture">${esc(S.notes[`item:${it.id}`] || '')}</textarea></div></div>`;
+  h += `<div class="rk-sec"><h4>Note on ${esc(it.label)}</h4>${it.note ? `<p class="rk-hint">${esc(it.note)}</p>` : ''}${said.length && !blinded() ? `<p class="rk-hint">${said.map(([who, x]) => `${esc(who)}: ${esc(x[1])}`).join(' · ')}</p>` : ''}<div class="rk-ta"><textarea data-note="item:${esc(it.id)}" rows="2" aria-label="Note on ${esc(it.label)}" title="Note on ${esc(it.label)}" placeholder="About this one picture">${esc(S.notes[`item:${it.id}`] || '')}</textarea></div></div>`;
   return h;
 }
 const setNames = () => cfg.set.items.filter((x) => S.setv[x.id] === setWords()[0]?.[0]).map((x) => x.file);
@@ -3646,10 +3655,10 @@ function setDigest(x) {
   return L;
 }
 
-function mediaEl(m, measuring) {
+function mediaEl(m, measuring, label) {
   const wrap = document.createElement('div');
   wrap.className = 'rk-media-wrap rk-media-' + m.type;
-  if (m.type === 'image') wrap.innerHTML = `<img src="${esc(fileOf(m.src))}" alt="">`;
+  if (m.type === 'image') wrap.innerHTML = `<img src="${esc(fileOf(m.src))}" alt="${esc(m.alt || label || '')}">`;
   else if (m.type === 'video') wrap.innerHTML = measuring ? '' : `<video src="${esc(m.src)}" playsinline muted ${S.loop ? 'loop' : ''} preload="auto"></video>`;
   else if (m.type === 'audio') wrap.innerHTML = `<div class="rk-audio"><b>${esc(m.title || '')}</b>${measuring ? '' : `<audio src="${esc(m.src)}" controls preload="auto" ${S.loop ? 'loop' : ''}></audio>`}</div>`;
   return wrap;
@@ -3921,6 +3930,7 @@ function tick(force) {
   const m = momentOf(t);
   els.time.textContent = `${t.toFixed(2)} s${m ? ` · ${m}` : ''}`;
   els.time.title = els.time.textContent;
+  if (!S.playing) els.scrub.setAttribute('aria-valuetext', els.time.textContent);
   syncMedia(t);
   spanTick();
 }
@@ -4113,13 +4123,16 @@ function bindStage(st, o) {
       else if (d.m) { pushUndo(); S.marks = S.marks.filter((x) => x !== d.m); changed(); renderPanel(); }
       return drawMarks(st);
     }
-    if (d.kind === 'pin') return addMark(o, st, { kind: 'pin', x: d.p0.x, y: d.p0.y }, e);
-    if (d.kind === 'text') return addMark(o, st, { kind: 'text', x: d.p0.x, y: d.p0.y }, e);
     if (d.kind === 'move') {
       if (d.moved) { cleanLayout(o); changed(); renderPanel(); }
       drawMarks(st);
       return;
     }
+    place(d, e);
+  };
+  const place = st._place = (d, e) => { // the pointer was let go, or Enter pressed: what was drawn becomes a mark
+    if (d.kind === 'pin') return addMark(o, st, { kind: 'pin', x: d.p0.x, y: d.p0.y }, e);
+    if (d.kind === 'text') return addMark(o, st, { kind: 'text', x: d.p0.x, y: d.p0.y }, e);
     const a = d.p0, b = d.p1, dist = Math.hypot(b.x - a.x, b.y - a.y);
     let m;
     if (d.kind === 'pen') { if (d.pts.length < 2) return drawMarks(st); m = { kind: 'pen', pts: simplify(d.pts, 2) }; }
@@ -4134,6 +4147,99 @@ function bindStage(st, o) {
   };
   svg.addEventListener('pointerup', end);
   svg.addEventListener('pointercancel', () => { st._cancel(); });
+}
+
+/* The picture with the keyboard. Tab goes to it. With Note or a drawing tool the arrow keys move a crosshair (Shift: further)
+   and Enter puts the mark there; a shape takes Enter twice, where it starts and where it ends. With Adjust, Enter goes from
+   mark to mark and the arrows move it; with Move, from part to part. With Look, + and - zoom and the arrows move around. */
+let aim = null, aimT = 0; // { opt, x, y, d }: d is a shape that is started
+const AIMS = () => S.tool === 'pin' || S.tool === 'erase' || DRAWS.includes(S.tool);
+const stageOf = (id) => $(`.rk-frame[data-opt="${cssEsc(id)}"] .rk-stage:not(.rk-under)`, els.stages);
+function pictureKey(t, e) {
+  const vp = t.matches('.rk-vp') ? t : null, arrow = e.key.startsWith('Arrow'), busy = S.duel || S.accept || S.retest || cfg.set;
+  if (!vp && !(AIMS() && arrow && !busy && (t === document.body || t.closest('.rk-tools,.rk-marking')))) return false;
+  const id = vp ? vp.parentElement.dataset.opt : S.cur, o = opt(id), st = stageOf(id), go = e.key === 'Enter' || e.key === ' ';
+  if (!o || !st) return false;
+  const to = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], s = +st.dataset.scale || 1;
+  if (AIMS()) {
+    if (aim?.opt !== id) aim = { opt: id, x: W / 2, y: H / 2 };
+    if (to) {
+      const n = (e.shiftKey ? 48 : 8) / s;
+      aim.x = clamp(aim.x + to[0] * n * (mirrored() ? -1 : 1), 0, W); aim.y = clamp(aim.y + to[1] * n, 0, H);
+      if (aim.d) { aim.d.p1 = { x: aim.x, y: aim.y }; aim.d.pts.push([Math.round(aim.x), Math.round(aim.y)]); }
+      if (!vp) $('.rk-vp', st.closest('.rk-frame'))?.focus({ preventScroll: true });
+      const box = st.closest('.rk-vp'), r = box.getBoundingClientRect(), p = fromStage(st, aim); // zoomed in: the picture follows
+      const dx = Math.max(0, r.left + 20 - p.x) - Math.max(0, p.x - r.right + 20), dy = Math.max(0, r.top + 20 - p.y) - Math.max(0, p.y - r.bottom + 20);
+      if ((dx || dy) && (S.z.k > 1.001 || longPicture())) { S.z.x += dx; S.z.y += dy; clampPan(box); fitAll(); }
+      drawMarks(st);
+      clearTimeout(aimT); aimT = setTimeout(() => say(aimAt(st)), 350);
+      return true;
+    }
+    if (e.key === 'Escape' && aim.d) { aim.d = null; drawMarks(st); say('Taken back'); return true; }
+    if (!go) return false;
+    if (o.guest) { toast(`This is ${o.guest}’s version, shown while you follow. Draw on an option of your own.`, 5000); return true; }
+    if (id !== S.cur) selectOpt(id);
+    const p = { x: aim.x, y: aim.y };
+    if (S.tool === 'erase') {
+      const m = nearestMark(id, p, 24 / s, st);
+      if (!m) { toast('No mark of yours here'); return true; }
+      pushUndo(); S.marks = S.marks.filter((x) => x !== m); drawMarks(st); renderPanel(); changed(); say('Mark taken off');
+      return true;
+    }
+    if (S.tool === 'pin' || S.tool === 'text') st._place({ kind: S.tool, p0: p }, fromStage(st, aim));
+    else if (!aim.d) { aim.d = { kind: S.tool, p0: p, p1: p, pts: [[Math.round(p.x), Math.round(p.y)]] }; toast('It starts here. Go on with the arrow keys, Enter ends it, Escape takes it back', 4000); }
+    else { const d = aim.d; aim.d = null; st._place(d, fromStage(st, aim)); }
+    return true;
+  }
+  if (S.tool === 'select' && go) {
+    const l = S.marks.filter((m) => m.opt === id && m.kind !== 'span' && (!m.screen || m.screen === S.screen) && markShown(m));
+    if (!l.length) return true;
+    if (id !== S.cur) selectOpt(id);
+    const m = l[(l.findIndex((x) => x.id === S.msel?.[0]) + 1) % l.length];
+    S.msel = [m.id]; redrawAll(); say(`${markWords(m)}. The arrow keys move it, Delete takes it off${l.length > 1 ? ', Enter goes to the next' : ''}`);
+    return true;
+  }
+  if (S.tool === 'move' && go) {
+    const l = partsIn($('.rk-screen', st)), p = l[(l.findIndex((x) => S.sel?.opt === id && x.name === S.sel.part) + 1) % l.length];
+    if (!p) return true;
+    if (id !== S.cur) selectOpt(id);
+    S.sel = { opt: id, part: p.name }; renderPanel(); redrawAll(); say(`${p.label || p.name}. The arrow keys move it, Enter goes to the next part`);
+    return true;
+  }
+  if (S.tool !== 'look') return false;
+  if (go && S.view === 'grid') { if (id === S.cur) { S.view = 'single'; renderTop(); renderStages(); changed(); } else selectOpt(id); return true; }
+  if (zoomable() && !S.duel && /^[+=-]$/.test(e.key)) {
+    const m = { x: vp.clientWidth / 2, y: vp.clientHeight / 2 };
+    zoomAround(vp, clamp(S.z.k * (e.key === '-' ? 1 / 1.25 : 1.25), 1, 8), m, m, { k0: S.z.k, x0: S.z.x, y0: S.z.y });
+    say(`${Math.round(S.z.k * 100)}%`);
+    return true;
+  }
+  if (to && zoomable() && !busy && (S.z.k > 1.001 || longPicture()) || (to?.[1] && cfg.set && zoomable() && longPicture())) {
+    S.z.x -= to[0] * 60; S.z.y -= to[1] * 60; clampPan(vp); fitAll();
+    return true;
+  }
+  return false;
+}
+function fromStage(st, p) { const r = st.getBoundingClientRect(), s = +st.dataset.scale || 1; return { x: r.left + (mirrored() ? W - p.x : p.x) * s, y: r.top + p.y * s, get clientX() { return this.x; }, get clientY() { return this.y; } }; }
+function aimAt(st) {
+  const hit = partAt(partsIn($('.rk-screen', st)), aim.x, aim.y);
+  return `${hit ? (hit.label || humanize(hit.name)) + ', ' : ''}${Math.round((aim.x / W) * 100)}% across, ${Math.round((aim.y / H) * 100)}% down`;
+}
+function aimSvg(optId, k) {
+  if (aim?.opt !== optId || !AIMS() || !document.activeElement?.matches?.('.rk-vp')) return '';
+  const x = mirrored() ? W - aim.x : aim.x, y = aim.y, d = `M${x} 0V${y - 9 * k}M${x} ${y + 9 * k}V${H}M0 ${y}H${x - 9 * k}M${x + 9 * k} ${y}H${W}`, ring = `cx="${x}" cy="${y}" r="${9 * k}" fill="none"`;
+  return `<g class="rk-aim"><path d="${d}" stroke="#000" stroke-width="${3 * k}" opacity=".55"/><path d="${d}" stroke="#fff" stroke-width="${1.2 * k}"/><circle ${ring} stroke="#000" stroke-width="${5 * k}"/><circle ${ring} stroke="#fff" stroke-width="${2.4 * k}"/></g>`;
+}
+// A mark in words, for who can't see it: "Note 2, Problem, circle on Health bar: Too big"
+const meaning = (c) => MARK_COLORS.find((m) => m.c === c)?.name || '';
+const markWords = (m) => `Note ${m.private ? '(private)' : markNo(m)}, ${[meaning(m.color), m.kind === 'span' ? spanText(m.span) : m.kind].filter(Boolean).join(', ')}${m.part ? ` on ${humanize(m.part)}` : ''}${m.t != null && m.kind !== 'span' && loopLen() ? ` at ${m.t} s` : ''}${m.label ? `: ${m.label}` : ''}`;
+function pictureNames() { // the picture says what it is, what is on it, and what the keys do with the tool in hand
+  const does = AIMS() ? `. Arrow keys move the crosshair, Enter ${S.tool === 'erase' ? 'takes off the mark there' : S.tool === 'pin' || S.tool === 'text' ? 'puts the note there' : 'starts and ends the shape'}` : S.tool === 'select' ? '. Enter picks a mark, the arrow keys move it' : S.tool === 'move' ? '. Enter picks a part, the arrow keys move it' : '';
+  for (const vp of $$('.rk-vp', els.stages)) {
+    const id = vp.parentElement.dataset.opt, o = opt(id) || ghostOf(id);
+    vp.setAttribute('role', does ? 'application' : 'group'); // with a tool in hand a screen reader leaves the arrow keys to the page
+    vp.setAttribute('aria-label', `Picture of ${cfg.set ? `${setItem(S.screen).label}, ` : ''}${o?.label || id}${does}`);
+  }
 }
 
 /* Adjust your marks (SyncSketch users' "Select Tool for Sketches"): with the select tool, click a mark or drag a box around
@@ -4566,6 +4672,7 @@ function bindHold() {
   });
   addEventListener('pointerup', release);
   addEventListener('pointercancel', release);
+  for (const ev of ['focusin', 'focusout']) els.stages.addEventListener(ev, (e) => { if (e.target.matches('.rk-vp') && AIMS()) setTimeout(redrawAll, 0); });
   els.stages.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold],[data-holdwas]')) e.preventDefault(); });
   els.stages.addEventListener('pointerover', (e) => {
     const h = S.tool === 'look' && e.pointerType !== 'touch' && e.target.closest('.rk-screen [data-sfx-hover]');
@@ -4683,6 +4790,7 @@ function drawMarks(st, temp) {
   const optId = $('.rk-screen', st).dataset.option;
   const s = +st.dataset.scale || 1, k = 1 / s;
   let out = '';
+  if (aim?.opt === optId && aim.d && !temp) { if (aim.d.kind === S.tool) temp = aim.d; else aim.d = null; }
   if (S.tool === 'move') {
     const sc = $('.rk-screen', st);
     for (const p of partsIn(sc)) {
@@ -4699,9 +4807,11 @@ function drawMarks(st, temp) {
   out += lastSvg(optId, k);
   out += othersSvg(optId, k);
   if (temp) out += markSvg({ ...shown(tempMark(temp)), color: S.color }, k, 0);
-  out += selectionSvg(optId, st, k);
+  out += selectionSvg(optId, st, k) + aimSvg(optId, k);
   if (st._rub) out += `<circle class="rk-selbox" cx="${mirrored() ? W - st._rub[0] : st._rub[0]}" cy="${st._rub[1]}" r="${st._rub[2]}" stroke-width="${1.5 * k}"/>`;
   svg.innerHTML = out;
+  const mine = S.showMarks ? S.marks.filter((m) => m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) : [];
+  if (mine.length) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', mine.map(markWords).join('. ')); svg.removeAttribute('aria-hidden'); } else { svg.setAttribute('aria-hidden', 'true'); svg.removeAttribute('role'); svg.removeAttribute('aria-label'); }
   unstackLabels(svg, k);
   modelMarks(st);
 }
@@ -4890,7 +5000,9 @@ function popOpen(m, x, y) {
   inp.value = m.label || '';
   const vb = $('[data-voicepop]', f);
   if (vb) { vb.hidden = !canVoice(); vb.classList.toggle('rk-live', voiceRec?.target === m.id); }
+  if (f.hidden) f._from = placeOf();
   inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for the agent, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : (MARK_COLORS.find((x) => x.c === m.color)?.ask || 'What do you mean?') + ' Enter to save';
+  inp.setAttribute('aria-label', inp.placeholder);
   f.hidden = false;
   const r = f.getBoundingClientRect();
   f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
@@ -4907,8 +5019,9 @@ function popCommit() {
 function popClose(discard) {
   const v = $('input', els.pop).value.trim();
   if (popMark && !discard && v && v !== popMark.label) { popMark.label = v; changed(); redrawAll(); renderPanel(); }
-  const m = popMark;
+  const m = popMark, had = els.pop.contains(document.activeElement);
   els.pop.hidden = true; popMark = null;
+  if (m) leave(els.pop, had);
   if (m?.kind === 'text' && !m.label && !m.voice && !m.images?.length) { S.marks = S.marks.filter((x) => x !== m); redrawAll(); renderPanel(); changed(); } // nothing written: no mark
 }
 const redrawAll = () => { $$('.rk-stage', els.stages).forEach((st) => drawMarks(st)); renderSpans(); };
@@ -5086,6 +5199,16 @@ function bindPopViewport() {
 }
 
 /* Help: what every tool does, with the mouse and keyboard and with touch. Shown once as a short coach. */
+const lettersOn = () => tryLS(() => localStorage.getItem('rk:letters')) !== '0';
+const DIALOGS = '.rk-help:not([hidden])';
+function dialog(box, show, first = '.rk-helpcard') { // the keyboard goes into it and stays there; closing gives it back
+  const had = box.contains(document.activeElement);
+  if (show === !box.hidden) return;
+  box.hidden = !show;
+  if (!show) return leave(box, had);
+  $('.rk-helpcard', box)?.setAttribute('tabindex', '-1');
+  enter(box, $(first, box) || $('.rk-helpcard', box));
+}
 function toggleHelp(force) {
   const show = force ?? els.help.hidden;
   if (show) {
@@ -5100,17 +5223,18 @@ function toggleHelp(force) {
       <div class="rk-keys">
         <section><h4>${touch ? 'Touch' : 'Mouse and trackpad'}</h4><ul>
           ${touch ? '<li>Pinch to zoom, drag with two fingers to move around, double tap to reset</li><li>Swipe left or right to change option</li><li>Drag the line in wipe view</li><li>Pull the panel handle up or down</li>'
-            : `<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li>${need.audioOnly ? '' : '<li>Drag the line in wipe view</li>'}${need.move ? '<li>Shift while moving a part keeps it straight</li>' : ''}<li>Shift while drawing: straight lines, arrows at 45°, square boxes and round circles</li>`}
+            : `<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li>${need.audioOnly ? '' : '<li>Drag the line in wipe view</li>'}${need.move ? '<li>Shift while moving a part keeps it straight</li>' : ''}<li>Shift while drawing: straight lines, arrows at 45°, square boxes and round circles</li><li>No mouse: <kbd>Tab</kbd> to the picture. With <i>Note</i> or <i>Draw</i>, the arrow keys move a crosshair and <kbd>Enter</kbd> puts the mark there. With <i>Look</i>, <kbd>+</kbd> and <kbd>-</kbd> zoom</li>`}
         </ul></section>
         <section><h4>Keys</h4><ul class="rk-kbd">
           ${cfg.set ? `<li><kbd>←</kbd> <kbd>→</kbd> the picture before or after <kbd>G</kbd> every picture${setWords().map((w) => ` <kbd>${w[2].toUpperCase()}</kbd> ${w[1].toLowerCase()}`).join('')}</li>` : ''}
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>Z</kbd> adjust your marks <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>Q</kbd> box <kbd>E</kbd> erase</li>
           ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section <kbd>J</kbd> note on a stretch <kbd>Y</kbd> try the timing: cut, hold, faster or slower</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>Shift</kbd>+<kbd>Space</kbd> hold: before your changes <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
-        </ul></section>
+        </ul>${touch ? '' : `<label class="rk-letters"><input type="checkbox" data-letters ${lettersOn() ? 'checked' : ''}> Letters and numbers work as shortcuts</label>`}</section>
       </div></div>`;
+    $('[data-letters]', els.help)?.addEventListener('change', (e) => { tryLS(() => (e.target.checked ? localStorage.removeItem('rk:letters') : localStorage.setItem('rk:letters', '0'))); });
   }
-  els.help.hidden = !show;
+  dialog(els.help, show);
 }
 function news() {
   const nk = `rk:news:${cfg.review}:r${cfg.round}`;
@@ -5155,21 +5279,18 @@ function coach() {
 }
 
 function renderPanel() {
-  $$('[data-panel]', els.panel).forEach((b) => b.setAttribute('aria-selected', b.dataset.panel === S.panel));
   const o = opt(S.cur);
-  const active = document.activeElement;
-  const keep = active && els.pbody.contains(active) ? { id: active.dataset.k || active.dataset.note, s: active.dataset.find != null ? active.value.length : active.selectionStart } : null;
   $('[data-panel="history"]', els.panel).hidden = !historyList().length;
   if (S.panel === 'history' && !historyList().length) S.panel = 'feedback';
-  els.pbody.innerHTML = S.panel === 'tweak' ? tweakPanel(o) : S.panel === 'history' ? historyPanel() : feedbackPanel(o);
-  if (keep?.id) {
-    const el = els.pbody.querySelector(`[data-k="${cssEsc(keep.id)}"],[data-note="${cssEsc(keep.id)}"]`);
-    if (el && el.tagName !== 'SELECT' && el.type !== 'range' && el.type !== 'color') { el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch {} }
-  }
+  $$('[data-panel]', els.panel).forEach((b) => { b.setAttribute('aria-selected', b.dataset.panel === S.panel); b.tabIndex = b.dataset.panel === S.panel ? 0 : -1; });
+  els.pbody.setAttribute('aria-labelledby', 'rk-t-' + S.panel);
+  keepPlace(els.pbody, () => {
+    els.pbody.innerHTML = S.panel === 'tweak' ? tweakPanel(o) : S.panel === 'history' ? historyPanel() : feedbackPanel(o);
+    for (const x of $$('h3,h4', els.pbody)) x.setAttribute('aria-level', 2); // right under the page's title
+  });
   const mix = $('.rk-mix', els.pbody);
   mix?.addEventListener('toggle', () => { S.mixOpen = mix.open; });
   applyFind();
-  if (active?.dataset?.find != null && !els.pbody.contains(active)) { const f = $('[data-find]', els.pbody); if (f) { f.focus(); try { f.setSelectionRange(keep?.s ?? 0, keep?.s ?? 0); } catch {} } }
   renderSendState();
 }
 
@@ -5271,13 +5392,15 @@ function duelShow() {
   S.view = 'side'; S.cmp = D.champ; S.cur = next;
   const round = D.n - D.queue.length, of = D.n - 1;
   const L = opt(D.champ), R = opt(next);
-  els.duel.innerHTML = `<span class="rk-duelq"><b>Which is better?</b> <small>${round} of ${of}</small></span>
+  const first = els.duel.hidden;
+  keepPlace(els.duel, () => { els.duel.innerHTML = `<span class="rk-duelq"><b>Which is better?</b> <small>${round} of ${of}</small></span>
     <button class="rk-btn" data-act="duel-l" title="Keep ${esc(L.label)} (←)">${ico('stepb')}${esc(L.label)}</button>
     <button class="rk-btn" data-act="duel-tie" title="Too close to call: see the other one again later (=)">Too close</button>
     <button class="rk-btn" data-act="duel-r" title="Keep ${esc(R.label)} (→)">${esc(R.label)}${ico('stepf')}</button>
-    <button class="rk-x" data-act="duel" title="Stop (Esc)" aria-label="Stop">×</button>`;
+    <button class="rk-x" data-act="duel" title="Stop (Esc)" aria-label="Stop">×</button>`; });
   els.duel.hidden = false;
   els.root.classList.add('rk-dueling');
+  ask(els.duel, first);
   renderAll();
 }
 function duelChoose(side) {
@@ -5294,6 +5417,7 @@ function duelChoose(side) {
 }
 function duelEnd(done) {
   const D = S.duel; if (!D) return;
+  const had = els.duel.contains(document.activeElement);
   S.duel = null; els.duel.hidden = true; els.duel.innerHTML = ''; els.root.classList.remove('rk-dueling');
   Object.assign(S, { view: D.was.view, cmp: D.was.cmp });
   if (done) {
@@ -5302,7 +5426,7 @@ function duelEnd(done) {
     S.duelLog = { win: D.champ, beat: [...new Set(D.beat)], ties: D.ties };
     if (blinded()) { S.blindPick = S.pick; showNames(); }
   } else S.cur = opt(D.was.cur) ? D.was.cur : S.cur;
-  renderAll();
+  renderAll(); leave(els.duel, had);
   if (done) { changed(); toast(`${opt(D.champ).label} is your pick. It beat ${[...new Set(D.beat)].map((x) => opt(x)?.label).filter(Boolean).join(', ')}.`); }
 }
 
@@ -5341,7 +5465,7 @@ function tweakPanel(o) {
   flyOf('ways').innerHTML = ways;
   html += `<div class="rk-btns rk-vers">
     ${has || need.move ? `<button class="rk-btn" data-act="dup" title="Copy ${esc(o.label)} so you can change it and send it as your own. ${esc(o.label)} stays as it is">${ico('plus')}Make my version</button>` : ''}
-    ${ways ? `<button class="rk-btn" data-fly="ways" aria-haspopup="true" aria-expanded="false" title="Go through the changes one by one, see every value in a table, or get three variations">Ways to explore${ico('down')}</button>` : ''}
+    ${ways ? `<button class="rk-btn" data-fly="ways" aria-expanded="false" title="Go through the changes one by one, see every value in a table, or get three variations">Ways to explore${ico('down')}</button>` : ''}
     ${isEdited(o) ? `<button class="rk-btn rk-holdown" data-holdown title="Hold to see ${esc(o.label)} as it was before your changes (Shift + Space)">${ico('hold')}Hold: before my changes</button><button class="rk-btn" data-act="reset-opt" title="Undo your changes to this option">${ico('undo')}Reset ${esc(o.label)}</button>` : ''}
     ${o.mine ? `<button class="rk-btn rk-danger" data-act="del-opt" title="Delete your version">Delete</button>` : ''}</div></div>`;
   if (Object.values(groups).flat().length >= 8) html += `<div class="rk-find"><input type="search" data-find value="${esc(S.find || '')}" placeholder="Find a value" aria-label="Find a value" title="Type part of a name to show only those values (/). Enter goes to the first one" autocomplete="off" spellcheck="false"><small></small></div>`;
@@ -5450,15 +5574,14 @@ function valsTable() {
   }
   return `<div class="rk-helpcard rk-valscard"><header><b>Every value side by side</b><button class="rk-x" data-act="vals" aria-label="Close" title="Close">×</button></header>
     <p class="rk-hint">Tinted values differ from ${esc(base.label)}. Tap one to use it in ${esc(o.label)}${o.mine ? '' : ', as a version of your own'}.</p>
-    <div class="rk-vscroll"><table class="rk-valt"><thead><tr><th></th>${cols.map((x, i) => `<th class="${x.id === o.id ? 'rk-vcur' : ''}"><button data-opt-vals="${esc(x.id)}" title="Look at ${esc(x.label)}">${i + 1} ${esc(x.label)}</button></th>`).join('')}</tr></thead>
+    <div class="rk-vscroll"><table class="rk-valt"><thead><tr><td></td>${cols.map((x, i) => `<th class="${x.id === o.id ? 'rk-vcur' : ''}"><button data-opt-vals="${esc(x.id)}" title="Look at ${esc(x.label)}">${i + 1} ${esc(x.label)}</button></th>`).join('')}</tr></thead>
     <tbody>${rows || `<tr><td colspan="${cols.length + 1}" class="rk-hint">Every option has the same values.</td></tr>`}</tbody></table></div>
     ${hidden || all ? `<button class="rk-btn" data-act="vals-all" title="${all ? 'Only show the values that differ between options' : 'Also show the values every option shares'}">${all ? 'Only what differs' : `Show all (${hidden} more the same everywhere)`}</button>` : ''}</div>`;
 }
 function toggleVals(force) {
   const show = force ?? els.vals.hidden;
   if (show) els.vals.innerHTML = valsTable();
-  els.vals.hidden = !show;
-  if (show) $('.rk-x', els.vals)?.focus();
+  dialog(els.vals, show, '.rk-x');
 }
 function takeValue(srcId, k) {
   const src = opt(srcId), o = opt(S.cur); if (!src || !o || same(src.tokens[k], o.tokens[k])) return;
@@ -5467,7 +5590,7 @@ function takeValue(srcId, k) {
   t.tokens[k] = src.tokens[k];
   if (t === o) { updateTokensLive(t); renderPanel(); } else renderAll();
   changed();
-  els.vals.innerHTML = valsTable();
+  keepPlace(els.vals, () => { els.vals.innerHTML = valsTable(); });
   toast(`${cfg.tokens[k].label} from ${src.label}${t === o ? '' : `, in ${t.label}`}`);
 }
 
@@ -5493,12 +5616,12 @@ const numRowsOf = (o) => tokDefs().filter(([kk, x]) =>
 function tokenRow(o, k, d) {
   const v = o.tokens[k], ch = !same(v, o.base[k]);
   const was = o.was && k in o.was && !same(o.was[k], o.base[k]) ? `<small class="rk-was" title="Round ${prevRound()} value">was ${esc(tokVal(k, o.was[k]))}</small>` : '';
-  const reset = ch ? `<button class="rk-reset" data-reset="${esc(k)}" title="Back to ${esc(String(o.base[k]))}">↺</button>` : '<i></i>';
+  const reset = ch ? `<button class="rk-reset" data-reset="${esc(k)}" aria-label="${esc(d.label)} back to ${esc(String(o.base[k]))}" title="Back to ${esc(String(o.base[k]))}">↺</button>` : '<i></i>';
   let ctl = '';
   if (d.type === 'color') {
     const hex = String(v).slice(0, 7), a = alphaOf(v);
-    ctl = `<input type="color" data-k="${esc(k)}" value="${esc(hex)}"><input class="rk-hex" data-k="${esc(k)}" data-hex value="${esc(v)}" maxlength="9" spellcheck="false">`
-      + (d.alpha ? `<input type="range" data-k="${esc(k)}" data-alpha min="0" max="255" value="${a}" title="Opacity">` : '')
+    ctl = `<input type="color" data-k="${esc(k)}" value="${esc(hex)}"><input class="rk-hex" data-k="${esc(k)}" data-hex value="${esc(v)}" aria-label="${esc(d.label)}, as a code" maxlength="9" spellcheck="false">`
+      + (d.alpha ? `<input type="range" data-k="${esc(k)}" data-alpha min="0" max="255" value="${a}" aria-label="${esc(d.label)}, opacity" title="Opacity">` : '')
       + `<button class="rk-dropper${picking === k ? ' rk-on' : ''}" data-pickcolor="${esc(k)}" title="Take this color from the picture" aria-label="Take ${esc(d.label)} from the picture">${ico('dropper')}</button>`;
   } else if (d.type === 'px' || d.type === 'number') {
     const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
@@ -5516,34 +5639,34 @@ function tokenRow(o, k, d) {
   } else {
     ctl = `<input data-k="${esc(k)}" value="${esc(v)}">`;
   }
-  return `<div class="rk-row rk-tok${ch ? ' rk-changed' : ''}"${d.hint ? ` title="${esc(d.hint)}"` : ''}><span>${esc(d.label)}${was}</span><div class="rk-ctl">${ctl}</div>${reset}</div>`;
+  return `<div class="rk-row rk-tok${ch ? ' rk-changed' : ''}" role="group" aria-label="${esc(d.label)}"${d.hint ? ` title="${esc(d.hint)}"` : ''}><span>${esc(d.label)}${was}</span><div class="rk-ctl">${ctl.replace(/<(input|select)(?![^>]*aria-label)/g, (x) => `${x} aria-label="${esc(d.label)}"`)}</div>${reset}</div>`;
 }
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 255);
 
 function feedbackPanel(o) {
-  const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" title="${n} of 5: how close it is" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
+  const stars = (id) => [1, 2, 3, 4, 5].map((n) => { const at = S.ratings[id] || 0; return `<button class="rk-star${at >= n ? ' rk-lit' : ''}" role="radio" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} star${n > 1 ? 's' : ''}" title="${n} of 5: how close it is" aria-checked="${at === n}" tabindex="${n === (at || 1) ? 0 : -1}">${at >= n ? '★' : '☆'}</button>`; }).join('');
   const news = newsSection() + lastRoundSection();
   let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? esc(cfg.question) : 'Which one?'}</h4><ul class="rk-rate">`;
-  for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
+  for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars" role="radiogroup" aria-label="Stars for ${esc(x.label)}">${stars(x.id)}</span></li>`;
   html += `</ul><p class="rk-hint">Pick the one to build on. Stars say how close each one is.${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
   if (cfg.set) html = setSection() + (cfg.set.ask === 'pages' && S.opts.length > 1 ? html : '');
   html = news + html;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
-  if (!cfg.set || (cfg.set.ask === 'pages' && S.opts.length > 1)) html += `<div class="rk-sec rk-about"><h3>${esc(o.label)}</h3>${o.summary ? `<p>${esc(o.summary)}</p>` : ''}${!blinded() && agentMsg.notes[o.id] ? `<p class="rk-reply rk-onote">${ico('reply')}<span><b>The answer on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p>` : ''}<div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works on ${esc(o.label)}, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
+  if (!cfg.set || (cfg.set.ask === 'pages' && S.opts.length > 1)) html += `<div class="rk-sec rk-about"><h3>${esc(o.label)}</h3>${o.summary ? `<p>${esc(o.summary)}</p>` : ''}${!blinded() && agentMsg.notes[o.id] ? `<p class="rk-reply rk-onote">${ico('reply')}<span><b>The answer on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p>` : ''}<div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" aria-label="Notes on ${esc(o.label)}" title="Notes on ${esc(o.label)}" placeholder="What works on ${esc(o.label)}, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
   html += timingRow(o);
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}" role="img" aria-label="${meaning(m.color)}" title="${meaning(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : `<span title="${esc(m.kind)}">${meaning(m.color) || esc(m.kind)}</span>`}</span><input data-mlabel="${esc(m.id)}" aria-label="${esc(m.private ? 'Private note' : `Note ${no}`)}, ${meaning(m.color)} ${esc(m.kind)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete ${m.private ? 'this private note' : `note ${no}`}">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.</p>`;
-  html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
+  html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" aria-label="Notes on the whole question" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += othersSection(o);
   html += answeredSection();
   if (cfg.set?.ask !== 'choose') html += approvalSection(); // keep, maybe and no are the decision there
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So they know whose it is'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
-    <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks">${ico('send')}Send feedback</button><button class="rk-btn" data-fly="more" aria-haspopup="true" aria-expanded="false" title="Save it as a file, copy it, print a summary, open a colleague's file">Other ways${ico('down')}</button></div>
+    <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks">${ico('send')}Send feedback</button><button class="rk-btn" data-fly="more" aria-expanded="false" title="Save it as a file, copy it, print a summary, open a colleague's file">Other ways${ico('down')}</button></div>
     <p class="rk-hint">${inSession() ? 'This page is part of a review session: Send all, beside the list of pages, sends every page at once. ' : ''}${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in a chat and saves the same feedback as a file.'}</p>
     <details><summary title="See the text that will be sent">See the text that is sent</summary><pre class="rk-digest"></pre></details></div>`;
   queueMicrotask(seenSoon);
@@ -5658,19 +5781,26 @@ const roomToWatch = () => { if (narrow() && els.root.dataset.sheet !== 'peek') s
 function timingEnd() {
   if (!S.timing) return;
   S.sect = S.timing.sect; S.timing = null; S.rtOff = false;
-  els.walk.hidden = true; els.walk.innerHTML = ''; els.root.classList.remove('rk-walking');
+  const had = walkClose();
   renderTop(); renderPanel(); tick(true); requestAnimationFrame(fitAll);
+  leave(els.walk, had);
 }
+function walkDraw(html) { // the bar for going through things one by one
+  const first = els.walk.hidden;
+  keepPlace(els.walk, () => { els.walk.innerHTML = html; });
+  els.walk.hidden = false;
+  els.root.classList.add('rk-walking');
+  ask(els.walk, first);
+}
+function walkClose() { const had = els.walk.contains(document.activeElement); els.walk.hidden = true; els.walk.innerHTML = ''; els.root.classList.remove('rk-walking'); return had; }
 function timingShow() {
   if (!S.timing || !S.sect) return;
   const o = opt(S.cur), e = retimeOf(o.id) || [], d = retimeDoc(o.id), sc = S.sect;
   const chip = (x, i) => `<span class="rk-rtchip rk-rt-${x.do}">${esc(editWords(x, false))}${x.do === 'hold' ? `<button data-rt="less" data-v="${i}" title="One frame less" aria-label="Hold one frame less">−</button><button data-rt="more" data-v="${i}" title="One frame more" aria-label="Hold one frame more">+</button>` : ''}<button data-rt="drop" data-v="${i}" title="Take this off" aria-label="Take ${esc(editWords(x, false))} off">×</button></span>`;
-  els.walk.innerHTML = `<span class="rk-duelq"><b>Timing of ${esc(o.label)}</b> <small title="Drag the ends on the bar, or press [ and ] to set them here">the stretch ${s2(sc.a)} to ${s2(sc.b)} s</small></span>
+  walkDraw(`<span class="rk-duelq"><b>Timing of ${esc(o.label)}</b> <small title="Drag the ends on the bar, or press [ and ] to set them here">the stretch ${s2(sc.a)} to ${s2(sc.b)} s</small></span>
     <span class="rk-rtdo"><button class="rk-btn" data-rt="cut" title="Leave this stretch out">Cut it</button>${[0.5, 0.75, 1.5, 2].map((v) => `<button class="rk-btn" data-rt="speed" data-v="${v}" title="Play this stretch at ${v} times its speed">${v}×</button>`).join('')}<button class="rk-btn" data-rt="hold" title="Stay on the frame shown now a little longer; press again for more">Hold this frame</button></span>
     <button class="rk-x" data-act="timing" title="Done (Esc). What you tried stays as your note on ${esc(o.label)}" aria-label="Done">×</button>
-    ${e.length ? `<span class="rk-rtlist">${e.map(chip).join('')}<small>${d ? `${s2(d.length[0])} s becomes ${s2(d.length[1])} s` : 'Nothing left to play'}</small><button class="rk-btn" data-rt="off" aria-pressed="${!!S.rtOff}" title="Switch between ${esc(o.label)} as it is and with your timing">${S.rtOff ? 'Playing as built' : 'Playing with your timing'}</button><button class="rk-link" data-rt="clear">Clear</button></span>` : ''}`;
-  els.walk.hidden = false;
-  els.root.classList.add('rk-walking');
+    ${e.length ? `<span class="rk-rtlist">${e.map(chip).join('')}<small>${d ? `${s2(d.length[0])} s becomes ${s2(d.length[1])} s` : 'Nothing left to play'}</small><button class="rk-btn" data-rt="off" aria-pressed="${!!S.rtOff}" title="Switch between ${esc(o.label)} as it is and with your timing">${S.rtOff ? 'Playing as built' : 'Playing with your timing'}</button><button class="rk-link" data-rt="clear">Clear</button></span>` : ''}`);
 }
 function timingAct(act, v) {
   const o = opt(S.cur), L = loopLen(), sc = S.sect;
@@ -5743,13 +5873,11 @@ function acceptShow() {
   if (S.view === 'side') S.cmp = R.from;
   const unit = d.unit && d.type !== 'select' ? ` ${unitText(d.unit)}` : '', val = (v) => d.type === 'bool' ? (v ? 'on' : 'off') : tokVal(k, v) + unit;
   const said = R.acc.includes(k) ? 'ok' : R.rej.includes(k) ? 'no' : '';
-  els.walk.innerHTML = `<span class="rk-duelq"><b>Change ${A.i + 1} of ${R.keys.length}:</b> ${esc(d.label)} ${esc(val(base.tokens[k]))} → <b>${esc(val(src?.tokens[k]))}</b> <small>from ${esc(src?.label || R.from)}${d.group ? ` · ${esc(d.group)}` : ''}</small></span>
+  walkDraw(`<span class="rk-duelq"><b>Change ${A.i + 1} of ${R.keys.length}:</b> ${esc(d.label)} ${esc(val(base.tokens[k]))} → <b>${esc(val(src?.tokens[k]))}</b> <small>from ${esc(src?.label || R.from)}${d.group ? ` · ${esc(d.group)}` : ''}</small></span>
     <button class="rk-btn" data-act="accept-ok" aria-pressed="${said === 'ok'}" title="Keep this change (Y)">✓ Accept</button>
     <button class="rk-btn" data-act="accept-no" aria-pressed="${said === 'no'}" title="Leave it as ${esc(base.label)} has it (N)">✗ Reject</button>
     ${A.i ? `<button class="rk-btn" data-act="accept-back" title="The change before (←)">Back</button>` : ''}
-    <button class="rk-x" data-act="accept-stop" title="Stop here (Esc): what you decided so far stays" aria-label="Stop">×</button>`;
-  els.walk.hidden = false;
-  els.root.classList.add('rk-walking');
+    <button class="rk-x" data-act="accept-stop" title="Stop here (Esc): what you decided so far stays" aria-label="Stop">×</button>`);
   renderAll();
 }
 function acceptSay(ok) {
@@ -5773,7 +5901,7 @@ function acceptBack() {
 function acceptEnd(done) {
   const A = S.accept; if (!A) return;
   S.accept = null;
-  els.walk.hidden = true; els.walk.innerHTML = ''; els.root.classList.remove('rk-walking');
+  const had = walkClose();
   const t = opt(A.id);
   if (t) {
     const R = t.reviewed, k = R.keys[A.i];
@@ -5782,7 +5910,7 @@ function acceptEnd(done) {
     const open = R.keys.length - R.acc.length - R.rej.length;
     toast(`${t.label} is your pick: ${R.acc.length} of ${R.keys.length} changes accepted${open ? `, ${open} not decided (left as ${baseline().label})` : ''}. Only what you accepted goes into the game`, 5000);
   }
-  renderAll(); changed();
+  renderAll(); changed(); leave(els.walk, had);
 }
 const reviewedOf = (o) => (o?.mine && o.reviewed && Array.isArray(o.reviewed.keys) ? o.reviewed : null);
 /* Retest: last round's fixes one at a time, in this round's build. Each one brings its option into focus, goes to the
@@ -5811,15 +5939,13 @@ function retestShow() {
   if (!x) return retestEnd();
   goToNote(x);
   const v = S.verdicts[x.key] || {}, many = R.keys.length > 1;
-  els.walk.innerHTML = R.why
+  walkDraw(R.why
     ? `<span class="rk-duelq"><b>What is still wrong?</b> <small>${esc(x.label || '')} ${esc(x.key)}</small></span><input class="rk-walkin" data-retestwhy="${esc(x.key)}" value="${esc(v.text || '')}" maxlength="300" placeholder="A few words, Enter to go on" aria-label="What is still wrong"><button class="rk-btn rk-primary" data-act="retest-next" title="Go on (Enter)">${many && R.i < R.keys.length - 1 ? 'Next' : 'Done'}</button><button class="rk-x" data-act="retest-stop" title="Stop (Esc)" aria-label="Stop">×</button>`
     : `<span class="rk-duelq"><b>${many ? `Retest ${R.i + 1} of ${R.keys.length}:` : 'Retest:'}</b> ${esc(x.label || '')} ${esc(x.what || '')}${x.said ? ` “${esc(x.said)}”` : ''}${x.reply ? ` <small>· ${esc(x.reply)}</small>` : ''}</span>
     <button class="rk-btn" data-act="retest-ok" aria-pressed="${v.ok === true}" title="Fixed: it looks right in this build (Y)">✓ Fixed</button>
     <button class="rk-btn" data-act="retest-no" aria-pressed="${v.ok === false}" title="Still wrong in this build (N)">✗ Still wrong</button>
     ${many ? `<button class="rk-btn" data-act="retest-skip" title="Leave this one for now (→)">Skip</button>` : ''}
-    <button class="rk-x" data-act="retest-stop" title="Stop (Esc)" aria-label="Stop">×</button>`;
-  els.walk.hidden = false;
-  els.root.classList.add('rk-walking');
+    <button class="rk-x" data-act="retest-stop" title="Stop (Esc)" aria-label="Stop">×</button>`);
   redrawAll();
   if (R.why) setTimeout(() => $('.rk-walkin', els.walk)?.focus(), 0);
 }
@@ -5844,10 +5970,10 @@ function retestNext() {
 function retestEnd(done) {
   const R = S.retest; if (!R) return;
   S.retest = null;
-  els.walk.hidden = true; els.walk.innerHTML = ''; els.root.classList.remove('rk-walking');
+  const had = walkClose();
   Object.assign(S, { view: R.was.view, cur: opt(R.was.cur) ? R.was.cur : S.cur, sect: R.was.sect });
   S.panel = 'feedback';
-  renderAll();
+  renderAll(); leave(els.walk, had);
   if (R.done) {
     const vs = R.keys.map((k) => S.verdicts[k]).filter((v) => v?.seen), still = vs.filter((v) => v.ok === false).length;
     toast(`Retested ${vs.length}: ${vs.length - still} fixed${still ? `, ${still} still wrong` : ''}`);
@@ -6054,7 +6180,7 @@ const hasModels = (pics) => Object.values(cfg.uses || {}).includes('model') && O
 const checkList = () => CHECKS.filter(([c]) => (c === 'silhouette' ? hasSilhouettes() : c === 'clay' || c === 'wire' ? hasModels() : c === 'uv' ? hasModels(true) : true));
 function openChecks() {
   els.menu.dataset.kind = 'checks';
-  menuFromView(`<p>See every option as:</p>` + checkList().map(([c, label]) => `<button role="menuitemradio" data-check="${c}" aria-checked="${(S.check || '') === c}">${esc(label)}</button>`).join(''));
+  menuFromView(`<p>See every option as:</p>` + checkList().map(([c, label]) => `<button role="menuitemradio" data-check="${c}" aria-checked="${(S.check || '') === c}">${esc(label)}</button>`).join(''), 'See every option as');
 }
 function setCheck(c) {
   S.check = c || '';
@@ -6088,9 +6214,9 @@ function onClick(e) {
   if (b.dataset.fly) return flyToggle(b.dataset.fly, b, e.detail === 0);
   if ('theme' in b.dataset) return setTheme(b.dataset.theme);
   // rows that switch something stay open, so the picture can be seen changing; the others are done once pressed
-  if (b.closest('.rk-fly') && !['marks', 'onion'].includes(b.dataset.act) && !b.dataset.view) flyClose();
+  if (b.closest('.rk-fly') && !['marks', 'onion'].includes(b.dataset.act) && !b.dataset.view) flyClose(byKey);
   const d = b.dataset, o = opt(S.cur);
-  if ('check' in d && b.closest('.rk-menu')) { els.menu.hidden = true; return setCheck(d.check); }
+  if ('check' in d && b.closest('.rk-menu')) { menuClose(byKey); return setCheck(d.check); }
   if (cfg.set && setClick(d)) return;
   if (d.guide && b.closest('.rk-menu')) return setGuide(d.guide, d.v);
   if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
@@ -6107,10 +6233,10 @@ function onClick(e) {
   if (d.reset) { pushUndo(); o.tokens[d.reset] = o.base[d.reset]; updateTokensLive(o); renderPanel(); changed(); return; }
   if (d.mix) return mixInto(o, d.mix, d.group);
   if (d.take) return takeValue(d.take, d.tk);
-  if (d.optVals) { selectOpt(d.optVals); if (!els.vals.hidden) els.vals.innerHTML = valsTable(); return; }
+  if (d.optVals) { selectOpt(d.optVals); if (!els.vals.hidden) keepPlace(els.vals, () => { els.vals.innerHTML = valsTable(); }); return; }
   if (d.layAct && S.sel) return layoutAct(o, S.sel.part, d.layAct);
   if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
-  if (d.rate) { const n = +d.n; S.ratings[d.rate] = S.ratings[d.rate] === n ? n - 1 : n; if (!S.ratings[d.rate]) delete S.ratings[d.rate]; renderPanel(); renderTop(); changed(); return; }
+  if (d.rate) return rate(d.rate, S.ratings[d.rate] === +d.n ? +d.n - 1 : +d.n);
   if (d.retestone) return retestStart(d.retestone);
   if (d.act === 'retest') { timingEnd(); roomToWatch(); return retestStart(); }
   if (d.act === 'rcmp') return roundsStart();
@@ -6166,7 +6292,12 @@ function onClick(e) {
   if (d.oremove) { const i = others.findIndex((r) => r.name === d.oremove); if (i >= 0) others.splice(i, 1); saveOthers(); redrawAll(); renderPanel(); return; }
   if (d.replay) { const m = S.marks.find((x) => x.id === d.replay); if (m?.play) replayPlay(m.play); return; }
   if (d.clip) { const m = S.marks.find((x) => x.id === d.clip); if (m) saveClip(m); return; }
-  if (d.mdel) { pushUndo(); S.marks = S.marks.filter((m) => m.id !== d.mdel); redrawAll(); renderPanel(); changed(); return; }
+  if (d.mdel) {
+    const l = $$('[data-mlabel]', els.pbody).map((x) => x.dataset.mlabel), i = l.indexOf(d.mdel), next = l[i + 1] || l[i - 1];
+    pushUndo(); S.marks = S.marks.filter((m) => m.id !== d.mdel); redrawAll(); renderPanel(); changed(); say('Note deleted. Undo brings it back');
+    if (byKey) (next ? $(`[data-mlabel="${cssEsc(next)}"]`, els.pbody) : $('.rk-frame.rk-on .rk-vp', els.stages) || $('.rk-vp', els.stages))?.focus({ preventScroll: true });
+    return;
+  }
   if (d.mic) return dictate(b, d.mic);
   if (b.classList.contains('rk-mic') && b.closest('.rk-pop')) return dictate(b, 'pop');
   if (d.pickcolor) return startPick(d.pickcolor);
@@ -6188,7 +6319,7 @@ function onClick(e) {
   if (act === 'duel-l') return duelChoose('l');
   if (act === 'duel-r') return duelChoose('r');
   if (act === 'duel-tie') return duelChoose('tie');
-  if (act === 'vals-all') { S.valsAll = !S.valsAll; els.vals.innerHTML = valsTable(); return; }
+  if (act === 'vals-all') { S.valsAll = !S.valsAll; keepPlace(els.vals, () => { els.vals.innerHTML = valsTable(); }); return; }
   if (act === 'help') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return toggleHelp(); }
   if (act === 'coach-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); news(); return; }
   if (act === 'news-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(els.coach.dataset.news, '1')); delete els.coach.dataset.news; return renderPanel(); }
@@ -6206,7 +6337,7 @@ function onClick(e) {
   if (act === 'spannote') return addSpanNote();
   if (act === 'sect') return toggleSect();
   if (act === 'send') return send();
-  if (act === 'sent-close') { els.sent.hidden = true; els.send.focus(); return; }
+  if (act === 'sent-close') { dialog(els.sent, false); els.send.focus(); return; }
   if (act === 'copy') return copyDigest();
   if (act === 'copy-link') return copyLink();
   if (act === 'save-file') { const n = saveFile(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); } // in an artifact frame the save says how it went
@@ -6219,6 +6350,12 @@ function onClick(e) {
   if (act === 'del-opt') { pushUndo(); S.opts = S.opts.filter((x) => x !== o); S.marks = S.marks.filter((m) => m.opt !== o.id); if (S.pick === o.id) S.pick = null; S.cur = S.opts[0].id; renderAll(); changed(); }
 }
 
+function rate(id, n) {
+  const had = document.activeElement?.matches?.('.rk-star');
+  if (n) S.ratings[id] = n; else delete S.ratings[id];
+  renderPanel(); renderTop(); changed();
+  if (byKey && had) $(`.rk-star[data-rate="${cssEsc(id)}"][data-n="${n || 1}"]`, els.pbody)?.focus();
+}
 function selectOpt(id) {
   if (!opt(id)) return;
   const before = moments();
@@ -6297,9 +6434,87 @@ function spread(src, k) {
   toast(`${made.length} versions of ${src.label}: ${d.label} ${vals.join(' / ')}${unit}. Pick or star the best, delete the rest.`);
 }
 
-/* ---------- keyboard ---------- */
+/* ---------- keyboard: the place of a person who works without a mouse ----------
+   The page is drawn again after most presses, which takes the control in use away. Whoever works with the keyboard would
+   start again at the top of the page each time, so the same control gets the focus back, or the one now in its place. */
+let byKey = true; // how the page is used right now: with keys, until the pointer is pressed, and again from the next Tab
+const writes = (t) => !!t?.tagName && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !/^(range|color|checkbox|radio|button|file)$/.test(t.type)));
+const usable = (el) => el.isConnected && !el.disabled && !el.closest('[hidden]') && (!els.root.getClientRects().length || (el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'));
+const stops = (box) => $$('a[href],button,input,select,textarea,summary,[tabindex]', box).filter((x) => x.tabIndex >= 0 && usable(x));
+function placeOf(box = els.root, a = document.activeElement) {
+  if (!a || a === box || !box.contains(a) || a.closest('.rk-screen')) return null;
+  const own = [...a.attributes].filter((x) => x.name.startsWith('data-')).map((x) => `[${x.name}="${cssEsc(x.value)}"]`).join('');
+  const sel = a.tagName.toLowerCase() + (/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(a.tagName) ? own : a.classList[0] ? '.' + a.classList[0] : '');
+  let caret = null; try { caret = writes(a) ? [a.selectionStart, a.selectionEnd] : null; } catch {}
+  return { box, sel, n: $$(sel, box).indexOf(a), at: stops(box).indexOf(a), caret };
+}
+function backTo(p) {
+  if (!p) return;
+  const all = $$(p.sel, p.box), list = stops(p.box);
+  const el = [all[p.n], ...all].find((x) => x && usable(x)) || (p.box === els.stages && $('.rk-cell[data-on] .rk-cpic, .rk-frame.rk-on .rk-vp, .rk-vp', p.box)) || list[Math.min(Math.max(0, p.at), list.length - 1)];
+  el?.focus({ preventScroll: true });
+  if (p.caret && el && writes(el)) try { el.setSelectionRange(...p.caret); } catch {}
+}
+function keepPlace(box, draw) { // draw box again; after a press of the pointer only a field being typed in gets the focus back, so the shortcuts keep working
+  const a = document.activeElement, p = a && box.contains(a) && (byKey || writes(a)) ? placeOf(box, a) : null;
+  draw();
+  const now = document.activeElement;
+  if (p && now !== a && (!now || now === document.body)) backTo(p);
+}
+// Something opened over the page or under the pictures (a dialog, a menu, a question): the keyboard goes there, and back when it closes.
+function enter(box, el) { if (!box.contains(document.activeElement)) box._from = placeOf(); el?.focus({ preventScroll: true }); }
+function leave(box, had = box.contains(document.activeElement)) {
+  const p = box._from, now = document.activeElement; box._from = null;
+  if (byKey && (had || !now || now === document.body)) backTo(p);
+}
+// A question bar: what it asks is said, and a press on a button that opened it goes on to its own first button.
+function ask(bar, first) {
+  const a = document.activeElement;
+  const q = $('.rk-duelq', bar)?.textContent.replace(/\s+/g, ' ').trim();
+  if (first || q !== bar._q) say(bar._q = q);
+  if (first) enter(bar, byKey && a && a !== document.body ? $('button', bar) : null);
+}
+function within(box, e) { // Tab goes round inside a box that is open over the page
+  const l = stops(box), i = l.indexOf(document.activeElement);
+  if (!l.length || (e.shiftKey ? i > 0 : i >= 0 && i < l.length - 1)) return;
+  e.preventDefault(); l[e.shiftKey ? l.length - 1 : 0].focus();
+}
+// Arrow keys inside a control made of several buttons: the option tabs, the panel tabs, the stars of one option, a menu
+function arrowsIn(t, e) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], end = e.key === 'Home' ? 0 : e.key === 'End' ? -1 : null;
+  if (!step && end == null) return false;
+  if (t.matches('.rk-star')) {
+    const id = t.dataset.rate, n = end === 0 ? 1 : end === -1 ? 5 : clamp((S.ratings[id] || 0) + (e.key === 'ArrowDown' ? -1 : e.key === 'ArrowUp' ? 1 : step), 0, 5);
+    rate(id, n); if (!n) say('No stars');
+    return true;
+  }
+  const box = t.closest('[role=tablist],.rk-menu,.rk-fly');
+  if (!box || t.tagName !== 'BUTTON') return false;
+  const l = $$('button', box).filter(usable), to = l[end != null ? (end + l.length) % l.length : (l.indexOf(t) + step + l.length) % l.length];
+  if (!to) return false;
+  if (box.matches('[role=tablist]')) { const d = to.dataset; to.focus(); if (d.opt) selectOpt(d.opt); else { S.panel = d.panel; renderPanel(); redrawAll(); } } else to.focus();
+  return true;
+}
+let heldBy = null; // a Hold button held with Space or Enter
+function holdKey(t, e) {
+  const b = t.closest('[data-hold],[data-holdwas],[data-holdown]');
+  if (!b) return false;
+  e.preventDefault();
+  if (e.repeat || heldBy) return true;
+  heldBy = e.key;
+  if (b.dataset.hold != null) { S.flash = true; renderStages(); } else if (b.dataset.holdwas != null) { S.wasHold = b.dataset.holdwas; S.wasBy = 'key'; renderStages(); } else ownHold(S.cur);
+  return true;
+}
+function heldEnd() {
+  heldBy = null;
+  if (S.flash) { S.flash = false; renderStages(); }
+  if (S.wasHold && S.wasBy === 'key') { S.wasHold = null; S.wasBy = null; renderStages(); }
+  if (S.ownHold) ownHold(null);
+}
 function bindKeys() {
   const typing = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  addEventListener('pointerdown', () => { byKey = false; }, true);
+  addEventListener('keydown', (e) => { if (e.key === 'Tab') byKey = true; }, true);
   // record your play: keys and on-screen controls of the playable option that has the keyboard
   addEventListener('keydown', (e) => { if (S.keysTaken && !e.repeat && !typing(e.target) && e.key !== 'Escape') recDown(keyName(e)); }, true);
   addEventListener('keyup', (e) => recUp(keyName(e)), true);
@@ -6308,10 +6523,38 @@ function bindKeys() {
     if (c && S.keysTaken && c.dataset.control !== 'play' && c.closest('.rk-screen')?.dataset.option === S.keysTaken) recDown('control:' + c.dataset.control);
   }, true);
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { for (const k of Object.keys(rec?.down || {})) if (k.startsWith('control:')) recUp(k); }, true);
+  // Tab out of a field whose value was typed: the panel is drawn again on the way out, and the next control with it
+  els.pbody.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const t = e.target, p = placeOf(els.pbody, t);
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (!p || t.isConnected || (a && a !== document.body && !(els.pbody.contains(a) && $$(p.sel, els.pbody)[p.n] === a))) return;
+      const was = $$(p.sel, els.pbody)[p.n], l = stops(els.root), i = l.indexOf(was);
+      l[i < 0 ? 0 : i + (e.shiftKey ? -1 : 1)]?.focus();
+    }, 0);
+  });
+  // a menu closes when the keyboard moves on
+  for (const f of $$('.rk-fly,.rk-menu', els.root)) f.addEventListener('focusout', (e) => { const to = e.relatedTarget; if (to && !f.contains(to) && !to.closest('[data-fly]')) f === els.menu ? menuClose() : flyClose(); });
   addEventListener('keydown', (e) => {
-    if (typing(e.target)) return;
+    const t = e.target?.matches ? e.target : document.body, over = $$(DIALOGS, els.root).pop();
+    if (over) { // a dialog: nothing behind it answers
+      if (e.key === 'Tab') return within(over, e);
+      if (e.key === 'Escape') { e.preventDefault(); return dialog(over, false); }
+      if (writes(t) || (over === els.sent) || (over === els.help && e.key !== '?')) return;
+    }
+    if (e.key === 'Escape' && t.closest('.rk-fly,.rk-menu')) { e.preventDefault(); return els.menu.hidden ? flyClose(true) : menuClose(true); }
+    if (writes(t) || t.tagName === 'SELECT') return;
     if (S.keysTaken && S.keysTaken === S.cur) return; // a playable option has the keyboard
-    const k = e.key.toLowerCase();
+    const k = e.key.toLowerCase(), press = e.key === 'Enter' || (e.key === ' ' && byKey);
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (press && holdKey(t, e)) return;
+      if (press && t.closest('button,a[href],summary,input,audio,video')) return; // the control in hand is pressed, not a shortcut
+      if (t.matches('input[type=range],input[type=radio],audio,video') && /^(Arrow|Home|End|Page)/.test(e.key)) return;
+      if (arrowsIn(t, e)) return e.preventDefault();
+      if (pictureKey(t, e)) return e.preventDefault();
+      if (!lettersOn() && e.key.length === 1 && e.key !== ' ') return;
+    }
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); return undo(e.shiftKey); }
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return undo(true); }
     if ((e.ctrlKey || e.metaKey) && S.tool === 'select' && (k === 'c' || k === 'v' || k === 'd')) {
@@ -6369,7 +6612,7 @@ function bindKeys() {
     if (k === 'y' && loopLen() && !need.audioOnly) return S.timing ? timingEnd() : timingStart();
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
-    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (!els.sent.hidden) { els.sent.hidden = true; return; } if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); if (cfg.set && S.view !== 'grid' && !S.sel) return setAll(); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (!els.menu.hidden) return menuClose(true); if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); if (cfg.set && S.view !== 'grid' && !S.sel) return setAll(); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -6383,12 +6626,13 @@ function bindKeys() {
     }
   });
   addEventListener('keyup', (e) => {
-    if (e.key === ' ' && S.flash) { S.flash = false; renderStages(); }
+    if (heldBy && e.key === heldBy) { e.preventDefault(); return heldEnd(); }
+    if (e.key === ' ' && S.flash) { e.preventDefault(); S.flash = false; renderStages(); }
     if ((e.key === ' ' || e.key === 'Shift') && S.ownHold) ownHold(null);
     if (e.key.toLowerCase() === 'b' && S.wasHold && S.wasBy === 'key') { S.wasHold = null; S.wasBy = null; renderStages(); }
     if (e.key.startsWith('Arrow') && tokEditing === 'nudge') { tokEditing = null; renderPanel(); }
   });
-  addEventListener('blur', () => { if (S.flash || S.wasHold || S.ownHold) { S.flash = false; S.wasHold = null; S.ownHold = null; renderStages(); } });
+  addEventListener('blur', () => { heldBy = null; if (S.flash || S.wasHold || S.ownHold) { S.flash = false; S.wasHold = null; S.ownHold = null; renderStages(); } });
 }
 
 /* ---------- capabilities ---------- */
@@ -6439,6 +6683,7 @@ function showBanner(m) {
   const x = document.createElement('button'); x.textContent = '×'; x.className = 'rk-x'; x.setAttribute('aria-label', 'Hide'); x.title = 'Hide';
   x.onclick = () => { els.banner.hidden = true; };
   els.banner.append(b, sp, x);
+  say(b.textContent + sp.textContent);
 }
 // The same db interface as the artifact's, over tools/serve.mjs: doc(path).get(), .set(data), .onSnapshot(cb).
 async function localDb() {
@@ -6535,7 +6780,8 @@ function sentCard(name, copied, text) {
     ${reviewerName() ? '' : `<label class="rk-row rk-who"><span>Your name</span><input data-sentname maxlength="40" placeholder="So they know whose it is" title="Add it and the text is copied and the file saved again, with your name"></label>`}
     <details><summary title="See the text that was sent">See the text</summary><pre class="rk-digest">${esc(text)}</pre></details>
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="sent-close" title="Back to the page">Done</button><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print a summary</button></div></div>`;
-  els.sent.hidden = false;
+  if (!els.sent.hidden) $('.rk-helpcard', els.sent)?.setAttribute('tabindex', '-1');
+  dialog(els.sent, true);
   $('[data-sentname]', els.sent)?.addEventListener('change', (e) => { if (!e.target.value.trim()) return; setReviewer(e.target.value); changed(); renderPanel(); if (watermarkOn()) refreshWatermark(); send(); });
   if (copied) $('.rk-btns .rk-primary', els.sent)?.focus();
 }
@@ -6563,7 +6809,7 @@ async function send() {
   const ok = await saveDbSent(sentAt);
   els.send.disabled = false;
   if (ok) { lastSent = sentAt; toast(`Sent. Tell your agent "feedback is in" (review ${cfg.review}, round ${cfg.round}).`, 6000); }
-  else { toast('Could not save it for the agent. Use Copy feedback and paste it in your chat instead.', 7000); }
+  else { toast('Could not save it for the agent. Use Copy feedback and paste it in your chat instead.', 7000, true); }
 }
 async function saveDbSent(sentAt) {
   try {
@@ -7321,7 +7567,7 @@ function openGuides() {
   els.menu.dataset.kind = 'guides';
   menuFromView(`<p>Aspect mask</p><div class="rk-gchips">${['', ...ASPECTS].map((a) => item('aspect', a, a || 'None', g.aspect === a)).join('')}</div>`
     + `<p>Safe areas</p>${SAFES.map(([v, l]) => item('safe', v, l, g.safe === v)).join('')}`
-    + `<p>Composition</p><div class="rk-gchips">${item('thirds', '', 'Thirds', g.thirds)}${item('center', '', 'Center', g.center)}${[0, 4, 8, 16].map((n) => item('grid', n, n ? `Grid ${n}` : 'No grid', g.grid === n)).join('')}</div>`);
+    + `<p>Composition</p><div class="rk-gchips">${item('thirds', '', 'Thirds', g.thirds)}${item('center', '', 'Center', g.center)}${[0, 4, 8, 16].map((n) => item('grid', n, n ? `Grid ${n}` : 'No grid', g.grid === n)).join('')}</div>`, 'Guides');
 }
 function setGuide(k, v) {
   const g = guideState();
@@ -7752,12 +7998,15 @@ function liveRender() {
   if (els.root) tabsRoom();
   if (els.live && !els.live.hidden) {
     const keep = $('[data-livein]', els.live)?.value || '';
-    els.live.innerHTML = liveBox();
+    keepPlace(els.live, () => { els.live.innerHTML = liveBox(); });
     const inp = $('[data-livein]', els.live); if (inp) inp.value = keep;
   }
 }
 function liveToggle(open = els.live.hidden) {
+  const had = els.live.contains(document.activeElement);
   els.live.hidden = !open;
+  if (!open) return leave(els.live, had);
+  enter(els.live);
   if (open) { liveRender(); ($('[data-livein], [data-live="invite"], [data-live="present"]', els.live))?.focus(); }
 }
 async function liveDo(act) {
@@ -8734,9 +8983,16 @@ async function savePictures() {
 }
 
 /* ---------- toast ---------- */
-let toastT = 0;
-function toast(msg, ms = 3000) {
-  els.toast.textContent = msg;
+let toastT = 0, sayT = 0, sayList = [];
+// Said by a screen reader when it is done with what it is reading; loud: at once, for what went wrong. Not for what changes while it plays.
+function say(msg, loud) {
+  if (!msg) return;
+  if (loud) { els.alert.textContent = ''; els.alert.textContent = msg; return; }
+  sayList.push(msg); clearTimeout(sayT);
+  sayT = setTimeout(() => { els.say.textContent = ''; els.say.textContent = sayList.splice(0).join(' '); }, 120);
+}
+function toast(msg, ms = 3000, loud) {
+  els.toast.textContent = msg; say(msg, loud);
   els.toast.classList.add('rk-show');
   clearTimeout(toastT);
   toastT = setTimeout(() => els.toast.classList.remove('rk-show'), ms);

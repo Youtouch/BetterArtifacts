@@ -29,7 +29,7 @@ test('numbered pictures are one animation; six or more, evenly numbered', () => 
 });
 
 test('files a browser cannot show say how to export them', () => {
-  for (const n of ['a.psd', 'b.fbx', 'c.blend', 'e.avi']) assert.ok(P.howToExport(n), n);
+  for (const n of ['a.psb', 'a.xcf', 'b.fbx', 'c.blend', 'e.avi']) assert.ok(P.howToExport(n), n);
   assert.equal(P.kindOf('x.GLB'), 'model');
   assert.equal(P.kindOf('noname', 'image/png'), 'picture');
 });

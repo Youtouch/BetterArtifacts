@@ -1,7 +1,7 @@
 // Starting points, by what someone wants an answer on. Each sets the question, how the page opens and what the drop
 // area asks for. "sample" names files from examples/ that tools/maker.mjs puts in the page, to try it with nothing at hand.
 export const STARTS = [
-  { id: 'art', icon: 'brush', title: 'A drawing, logo or design', line: 'Two or more versions of the same thing', drop: 'Drop the versions here', accept: 'image/*', question: 'Which one should we go with, and what would you change?',
+  { id: 'art', icon: 'brush', title: 'A drawing, logo or design', line: 'PNG, JPEG, SVG, Photoshop, Krita or Aseprite files', drop: 'Drop the versions here', accept: 'image/*', question: 'Which one should we go with, and what would you change?',
     sample: { title: 'Potion icon', behind: 'grey', files: [['item-icons/icons/today.png', 'Thin line', ''], ['item-icons/icons/bold.png', 'Bold outline', 'Holds its shape when it is small.'], ['item-icons/icons/big.png', 'Fewer details', 'One bubble and a bigger bottle.']] } },
   { id: 'screen', icon: 'screen', title: 'A screen or a page', line: 'Screenshots of an app, a website or a game menu', drop: 'Drop the screenshots here', accept: 'image/*', question: 'Which screen is easier to use? Mark what gets in the way.', view: 'side',
     sample: { title: 'Inventory screen', files: [['unity-inventory/captures/today.svg', 'Small slots', 'Everything on one screen.'], ['unity-inventory/captures/a.svg', 'Bigger slots and tabs', 'Fewer items at once, easier to read.'], ['unity-inventory/captures/b.svg', 'Grid and details', 'A pane that describes the selected item.']] } },

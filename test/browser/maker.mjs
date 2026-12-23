@@ -281,14 +281,25 @@ await step('record the screen', async (row) => {
   row.errors.push(...errors); await close();
 });
 
+// drawing apps' own files, dropped as they are
+await step('Photoshop and Aseprite files', async (row) => {
+  const { page, errors, close } = await open(maker), art = 'test/files/art';
+  await drop(page, 'window', [`${art}/hidden-groups.psd`, `${art}/masks3.psd`, `${art}/linked_cels.aseprite`]);
+  await until(page, () => document.querySelectorAll('.opt').length === 3); await quiet(page);
+  await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1200); await shot(page, '19-art');
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || ''); if (bad) row.errors.push(bad);
+  if (!(await page.evaluate(() => [...document.querySelectorAll('.opt .th img')].length === 3 && [...document.querySelectorAll('.opt .th img')].every((x) => x.naturalWidth)))) row.errors.push('a card has no picture');
+  row.errors.push(...errors); await close();
+});
+
 // 3. the whole way round: my own files, the page, two people's feedback, round 2 and its page
 await step('there and back', async (row) => {
   const { page, errors, close } = await open(maker), icons = ['today', 'bold', 'big'].map((n) => `examples/item-icons/icons/${n}.png`);
-  await drop(page, 'window', [...icons, ['sketch.psd', '8BPS']]);
+  await drop(page, 'window', [...icons, ['sketch.psb', '8BPS']]);
   await until(page, () => document.querySelectorAll('.opt').length === 3); await quiet(page);
   const names = await page.evaluate(() => [...document.querySelectorAll('.opt .name')].map((x) => x.value));
   if (names.join() !== 'Big,Bold,Today') row.errors.push(`names: ${names}`);
-  if (!/Save it from Photoshop/.test(await page.evaluate(() => document.querySelector('.bad')?.textContent || ''))) row.errors.push('a .psd gets no advice');
+  if (!/Save it from Photoshop/.test(await page.evaluate(() => document.querySelector('.bad')?.textContent || ''))) row.errors.push('a .psb gets no advice');
   await type(page, '.q', 'Which potion reads best when it is small?');
   await type(page, '.two .field:nth-child(1) input', 'Potion icon');
   await type(page, '.two .field:nth-child(2) input', 'Mia');

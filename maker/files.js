@@ -1,6 +1,7 @@
 // Reading the files someone drops, in their browser. Nothing here sends anything anywhere.
 import { packGltfBytes } from '../tools/gltf-pack.mjs';
-import { extOf, howToExport, kindOf } from './page.js';
+import { ART, extOf, howToExport, kindOf } from './page.js';
+import { artFrames, artPicture } from './art.js';
 import { isPage, packPage } from '../tools/web-page.mjs';
 import { RASTER, RAW, readRaster } from './raster.js';
 import { unzip } from './zip.js';
@@ -35,6 +36,7 @@ async function picture(blob, name, sheet = '') {
     const r = await shown(blob, e), out = await picture(r.blob, r.blob.type === 'image/png' ? 'a.png' : 'a.jpg', sheet), note = [r.about, out.note].filter(Boolean).join(' ');
     return { ...out, ext: out.ext || (r.blob.type === 'image/png' ? 'png' : 'jpg'), ...(note ? { note } : {}) };
   }
+  if (ART.includes(e)) { const a = await artPicture(new Uint8Array(await blob.arrayBuffer()), e), it = await picture(a.blob, 'art.png', sheet); return { ...it, ext: it.ext || 'png', note: [a.note, it.note].filter(Boolean).join(' ') || undefined }; }
   if (e === 'svg' || blob.type === 'image/svg+xml') { // an SVG with no size of its own has none in Firefox
     const text = await blob.text(), root = /<svg\b[^>]*>/i.exec(text)?.[0] || '', vb = /viewBox=["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(root);
     if (root && !(/\swidth=["'][\d.]+(px)?["']/i.test(root) && /\sheight=["'][\d.]+(px)?["']/i.test(root))) {
@@ -135,6 +137,8 @@ export async function readPages(htmls, all) {
   return { out, used };
 }
 export { isPage };
+/** The animations in an Aseprite file, or none when it is one picture. A file on its own gives one for each of its tags. */
+export const readSprites = async (file, alone) => (/\.(ase|aseprite)$/i.test(file.name) ? artFrames(new Uint8Array(await file.arrayBuffer()), alone) : []);
 /** One dropped file as an item, or an error in plain words. */
 export async function readItem(file, beside = [], sheet = '') {
   const kind = kindOf(file.name, file.type), how = howToExport(file.name);

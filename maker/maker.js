@@ -3,8 +3,9 @@
 import { STARTS } from './starts.js';
 import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gather, kindsIn, kindOf, letterName, niceNames, notesOf, numbered, numbersIn, pageHtml, pageName, readPage, reviewId, slug, specOf, startRound, typedAnswer, votesOf } from './page.js';
 import { VERDICTS, notedPages, addDoc, addPics, countOf, pairs, picsOf, saidLine, saidOn, sayName, sideOf, withoutRoot } from './set.js';
-import { dataUrl, draft, dropped, isPage, madeKey, pathOf, readItem, readPages, shelf, size, sumOf, onePerPhoto, opened } from './files.js';
+import { dataUrl, draft, dropped, isPage, madeKey, pathOf, readItem, readPages, readSprites, shelf, size, sumOf, onePerPhoto, opened } from './files.js';
 import { RASTER } from './raster.js';
+import { ART } from './page.js';
 import { headAt } from '../tools/web-page.mjs';
 import { isPdf, pdfPages } from './pdf.js';
 import { fitSaid, readSaid } from './said.js';
@@ -67,7 +68,15 @@ async function take(list) {
   for (const f of [...models, ...todo.filter((x) => !models.includes(x))]) {
     if (used.has(f)) { step(); continue; }
     if (/\.bin$/i.test(f.name) && models.length) { step(); continue; }
-    try { const item = await readItem(f, todo); item.used?.forEach((x) => used.add(x)); out.push({ item: keep(item, f.name), name: f.name }); } catch (e) { errors.push({ name: f.name, why: e.message }); }
+    try {
+      const moves = await readSprites(f, total === 1);
+      if (moves.length) {
+        const n = ++seq, names = moves[0].blobs.map((b, i) => { const k = `frames/r${st.round}-${n}_${String(i).padStart(3, '0')}.png`; files[k] = { type: b.type, blob: b, size: b.size }; return k; });
+        for (const [i, m] of moves.entries()) out.push({ item: { kind: 'frames', file: `frames/r${st.round}-${n}-${i + 1}_###.png`, list: m.order.map((x) => names[x]), from: m.order.map((x) => `frame ${x + 1}`), fps: m.fps, w: m.w, h: m.h, clear: true, thumb: URL.createObjectURL(m.blobs[m.order[0]]) }, name: m.name || f.name });
+        step(); continue;
+      }
+      const item = await readItem(f, todo); item.used?.forEach((x) => used.add(x)); out.push({ item: keep(item, f.name), name: f.name });
+    } catch (e) { errors.push({ name: f.name, why: e.message }); }
     step();
   }
   for (const s of asSets) {
@@ -450,7 +459,7 @@ function render() {
   foot(); fitPreview();
 }
 function dropZone(cls, title, line, { accept = '', option = null, slot = null, side = '', multiple = true, icon = 'drop', folder = false } = {}) {
-  const input = h('input', { type: 'file', multiple, accept: accept.replace('image/*', `image/*,${RASTER.map((x) => `.${x}`).join()},.pdf,.ai,.zip`) || null, tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...input.files]; input.value = ''; addFiles(f, { option, slot, side }); } });
+  const input = h('input', { type: 'file', multiple, accept: accept.replace('image/*', `image/*,${[...ART, ...RASTER].map((x) => `.${x}`).join()},.pdf,.ai,.zip`) || null, tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...input.files]; input.value = ''; addFiles(f, { option, slot, side }); } });
   const dir = folder && 'webkitdirectory' in HTMLInputElement.prototype ? h('input', { type: 'file', webkitdirectory: '', tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...dir.files].filter((x) => !x.name.startsWith('.')); dir.value = ''; addFiles(f, { side }); } }) : null;
   const z = h(`div.drop.${cls}`, { ondragover: (e) => { e.preventDefault(); z.classList.add('over'); }, ondragleave: () => z.classList.remove('over'), ondrop: (e) => { e.preventDefault(); e.stopPropagation(); lift(); z.classList.remove('over'); dropped(e.dataTransfer).then((f) => addFiles(f, { option, slot, side })); } },
     h('button.dropb', { type: 'button', onclick: () => input.click() }, h('span.dropi', { html: ico(icon) }), h('b', title), line ? h('span', line) : null), input, dir, dir && !coarse() ? btn('', 'Choose a folder', () => dir.click(), 'quiet pickdir') : null);

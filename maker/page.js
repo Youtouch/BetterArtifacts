@@ -1,9 +1,10 @@
 // What the page maker makes: from the options someone put together to a review page, and back again from a page (and the
 // feedback it got) to the options of the next round. No file reading and no buttons here, so Node's tests run it too.
 import { expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, oneLine, roundEntry, specPage } from '../tools/rounds.mjs';
+import { fromSet, picsOf, setOf, setQuestion, setTitle } from './set.js';
 
 /* A review being made:
- *   { id, round, title, question, from, reviewers, view, blind, behind, options, last }
+ *   { id, round, title, question, from, reviewers, view, blind, behind, options, last }, or `set` for many pictures (set.js)
  * An option: { id?, label, summary, items: [item], was: [item], now, isNew }
  * An item is one file (or a set of numbered pictures, or typed words), by its name in `files`:
  *   { kind: 'picture' | 'clip' | 'sound' | 'model' | 'frames' | 'words', file, w, h, dur, list, fps, text }
@@ -94,11 +95,12 @@ const DEFAULT_Q = {
   picture: 'Which one works best, and why?', clip: 'Which take works best, and why?', frames: 'Which one moves best?', sound: 'Which one sounds right?', model: 'Which model should we go with?', words: 'Which words work best?',
 };
 export function defaultQuestion(st) {
+  if (st.set) return setQuestion(st.set);
   if (st.options.length === 1) return 'What would you change?';
   const k = kindsIn(st);
   return k.length === 1 ? DEFAULT_Q[k[0]] : 'Which one works best, and why?';
 }
-export const defaultTitle = (st) => { const k = kindsIn(st), n = st.options.length; return n ? `${n} ${k.length === 1 ? (n === 1 ? KINDS[k[0]].one : KINDS[k[0]].many) : 'options'}`.replace(/^1 /, 'One ') : ''; };
+export const defaultTitle = (st) => { if (st.set) return setTitle(st.set); const k = kindsIn(st), n = st.options.length; return n ? `${n} ${k.length === 1 ? (n === 1 ? KINDS[k[0]].one : KINDS[k[0]].many) : 'options'}`.replace(/^1 /, 'One ') : ''; };
 const r2 = (x) => Math.round(x * 100) / 100;
 /** The size of the picture area, in pixels: the shape most items have, as big as the biggest. */
 export function stageOf(st) {
@@ -147,8 +149,19 @@ function giveIds(st) {
   const free = [...'abcdefghijklmnopqrstuvwxyz'].filter((c) => !used.has(c));
   for (const o of st.options) if (!o.id) o.id = free.shift() || `o${used.size + 1}`;
 }
+function setSpec(st) {
+  const set = setOf(st.set), title = st.title || setTitle(st.set), question = st.question || setQuestion(st.set), back = st.behind && st.behind !== 'auto' ? st.behind : '';
+  return {
+    format: 'betterartifacts.review/1.3', review: reviewId(st), round: st.round || 1, title, question,
+    search: `${title}: ${set.items.length} pictures, ${set.ask === 'changes' ? 'before and after, to accept or reject' : 'to keep or not'}.`,
+    maker: { v: 1, ...(back ? { behind: back } : {}) }, ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}),
+    ...(back ? { theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[back] } } : {}), set,
+    ...(st.changes?.length ? { changes: st.changes } : {}),
+  };
+}
 /** The review.json of a review being made. */
 export function specOf(st) {
+  if (st.set) return setSpec(st);
   giveIds(st);
   const uses = new Set(), S = stageOf(st), slots = Math.max(1, ...st.options.map((o) => o.items.length));
   const options = st.options.map((o) => {
@@ -222,6 +235,7 @@ export function pageParts(st, files) {
     spec = { ...spec, ...(list.items.length ? { lastRound: list } : {}), history: [...past, entry] };
     if (fbs?.length > 1 || !merged.sentAt) entry.date ||= merged.updatedAt || '';
   }
+  if (st.set) picsOf(st.set).forEach((p) => need.add(p.file));
   for (const o of st.options) for (const x of [...o.items, ...(o.was || [])]) {
     if (x.kind === 'picture' || x.kind === 'clip') need.add(x.file);
     if (x.kind === 'frames') x.list.forEach((f) => need.add(f));
@@ -255,7 +269,7 @@ export function fromPage({ spec, files: pics }) {
   for (const [n, u] of Object.entries(pics)) files[n] = { type: typeOf(u), url: u };
   for (const [k, u] of Object.entries(spec.data?.sounds || {})) files[`sounds/${k}`] = { type: typeOf(u), url: u };
   for (const [k, u] of Object.entries(spec.data?.models || {})) files[`models/${k}`] = /^data:/.test(u) ? { type: 'model/gltf-binary', url: u } : { type: 'text/plain', url: '', text: u };
-  const options = (spec.options || []).map((o) => ({
+  const options = (spec.set ? [] : spec.options || []).map((o) => ({
     id: String(o.id), label: o.label || '', summary: o.summary || '', ...(o.id === 'today' ? { now: true } : {}),
     items: (spec.maker.items?.[o.id] || []).map((x, i) => {
       const t = tokenOf(x.kind, i), v = o.tokens || {};
@@ -266,7 +280,7 @@ export function fromPage({ spec, files: pics }) {
       return { ...x, file: v[t] };
     }),
   }));
-  const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', view: spec.maker.view || 'auto', slots: (spec.panels || []).map((p) => p.title).filter(Boolean), options };
+  const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', view: spec.maker.view || 'auto', slots: (spec.panels || []).map((p) => p.title).filter(Boolean), options, ...(spec.set ? { set: fromSet(spec.set) } : {}) };
   return { st, files };
 }
 /** Feedback files for one page, as one: { fb, fbs }. Says in plain words when they are for another page. */
@@ -283,7 +297,10 @@ export function gather(spec, docs) {
 export function startRound({ spec, files: pics }, docs) {
   const { fb, fbs } = gather(spec, docs), { st, files } = fromPage({ spec, files: pics });
   const { spec: next, reply } = nextRound({ ...spec, lastRound: undefined, history: undefined }, fb);
-  for (const o of next.options) {
+  if (st.set) { // the pictures that are settled stay behind
+    st.set = fromSet(next.set); delete st.set.same0;
+    st.changes = next.changes || [];
+  } else for (const o of next.options) {
     const mine = st.options.find((x) => x.id === String(o.id));
     if (mine) { mine.was = mine.items.map((x) => ({ ...x })); mine.items.forEach((x, i) => { if (x.kind === 'words') x.text = o.tokens?.[tokenOf('words', i)] ?? x.text; }); continue; }
     const from = st.options.find((x) => x.id === String(o.extends)); // someone's own version, as an option of its own
@@ -298,7 +315,7 @@ export function notesOf(fb) {
   const out = {}, names = (s) => { const m = /^([^:\n]{1,40}): ([\s\S]*)$/.exec(s); return fb.status === 'merged' && m ? { who: m[1], text: m[2] } : { who: fb.reviewer || '', text: s }; };
   for (const [id, f] of Object.entries(fb.options || {})) {
     const list = (out[id] = []);
-    for (const m of f.marks || []) list.push({ key: `${id}#${m.n}`, kind: 'mark', n: m.n, meaning: m.meaning || '', text: m.label || '', who: m.by || fb.reviewer || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), shape: m.kind });
+    for (const m of f.marks || []) if (!m.screen) list.push({ key: `${id}#${m.n}`, kind: 'mark', n: m.n, meaning: m.meaning || '', text: m.label || '', who: m.by || fb.reviewer || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), shape: m.kind });
     if (f.note) { const parts = fb.status === 'merged' ? String(f.note).split(/\n(?=[^:\n]{1,40}: )/) : [f.note]; list.push({ key: `${id}#note`, kind: 'note', parts: parts.map(names) }); }
   }
   if (fb.overall) out[''] = [{ key: 'overall', kind: 'overall', parts: (fb.status === 'merged' ? String(fb.overall).split(/\n(?=[^:\n]{1,40}: )/) : [fb.overall]).map(names) }];

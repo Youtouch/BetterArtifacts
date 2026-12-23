@@ -7,15 +7,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
-### Added (measuring)
-- Measure and colors, in View (or `-`): drag from edge to edge for a length, and the ends catch on the edges in the picture;
-  press a flat area for the room around it. On live markup, click an element for its size, padding and text size, and a
-  second one for the distance between them. The same measure shows on every option on screen: 24 px here, 40 px there.
-- Color reads a pixel, two give their contrast with a plain verdict (WCAG 2.2 AA and AAA), and text in live markup is
-  read with what is behind it. A picture the browser won't let the page read still takes lengths, and the bar says why not colors.
-- Keep as a note makes it a mark with its numbers: `"make this 24" [measured 40 px wide; today 24 px]`. Otherwise it leaves
-  nothing behind. PageProof's ruler makes a comment this way, and Ziflow measures too; Figma users ask for spacing,
-  padding and color checks of the built page against the design. `measure` on a mark, Review Format 1.3.
+### Added (make a page without an agent)
+- The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
+  or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to
+  read everyone's answers and make the next round. It runs in the browser, from a link or a saved file, and uploads nothing.
+- Drop a whole folder and people go through the pictures one by one, keeping up to the number you ask for. Drop a before and
+  an after folder and they accept or reject each picture that changed. The file names come back, to copy or save as a list.
+- Ten starting points, by what you want to show, each with a sample to try.
+- Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
+  that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
+- The gallery's front page has a way in for each kind of person, groups, and a search box.
 
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
@@ -39,7 +40,20 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   give the spot in the picture's own pixels. Several people's verdicts merge: what everyone keeps, and where they
   don't agree. `set` in `review.json` and in feedback, Review Format 1.3; see [docs/PICTURES.md](docs/PICTURES.md).
 
+### Added (measuring)
+- Measure and colors, in View (or `-`): drag from edge to edge for a length, and the ends catch on the edges in the picture;
+  press a flat area for the room around it. On live markup, click an element for its size, padding and text size, and a
+  second one for the distance between them. The same measure shows on every option on screen: 24 px here, 40 px there.
+- Color reads a pixel, two give their contrast with a plain verdict (WCAG 2.2 AA and AAA), and text in live markup is
+  read with what is behind it. A picture the browser won't let the page read still takes lengths, and the bar says why not colors.
+- Keep as a note makes it a mark with its numbers: `"make this 24" [measured 40 px wide; today 24 px]`. Otherwise it leaves
+  nothing behind. PageProof's ruler makes a comment this way, and Ziflow measures too; Figma users ask for spacing,
+  padding and color checks of the built page against the design. `measure` on a mark, Review Format 1.3.
+
 ### Changed (a quieter page)
+- The question is read whole: its first sentence in bold, and a line of its own above the pictures when it is long. On a phone
+  it heads the Feedback tab only.
+- "New" and "changed" on the option tabs shrink to a dot before the tabs take a second row.
 - The 22 unnamed icons on the left are now a few tools with their names: Look, Note, Draw, Move, Undo, Redo. The shapes
   and what a mark means (Problem, Change, Keep, Idea) show above the pictures while you mark, by name.
 - The question sits above the pictures, beside how they are laid out (One, Side by side, Wipe, Overlay, All), by name.

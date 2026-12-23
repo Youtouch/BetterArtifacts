@@ -47,6 +47,7 @@ the review.json: it knows which numbers are px, rem or ms. `--selector .card` pu
 - A name set in several places is only written when its address says which one. Set twice in the same block, it is skipped.
 - A plain `0` is not turned into a size, since it could be px or rem.
 - Forty values are read at most. For a big file, name a part.
+- A file that can hold commands (`package.json`, `.vscode/`, `.claude/` and the like) is never written, since a feedback file can come from anybody.
 - `.jsx`, `.tsx`, `.sass` and `rec2020` colors are not read.
 
 **Checked:** 764 published stylesheets (Tailwind, Bootstrap, Radix, Primer, Open Props and others, 109,978 custom properties) are read the same as by

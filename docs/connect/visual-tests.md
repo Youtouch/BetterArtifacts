@@ -13,7 +13,7 @@ before beside after. Accept or reject each one, press **Send feedback**, and:
 npx github:Youtouch/BetterArtifacts shots apply <the file it saved>
 ```
 
-puts the accepted ones where that runner keeps its reference pictures. Playwright has [its own guide](playwright.md); for a link on
+puts the accepted ones where that runner keeps its reference pictures. A picture somebody changed after the page was made is left alone, and it says so. Playwright has [its own guide](playwright.md); for a link on
 every pull request, see [pull-requests.md](pull-requests.md).
 
 | Runner | It reads | Accepted pictures go to |

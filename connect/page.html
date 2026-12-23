@@ -34,7 +34,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <p class="lead" id="lead"></p>
 <div class="ways" role="tablist" id="ways"></div>
 <div id="root"></div>
-<p class="addons" id="addons">From inside the app: an add-on for <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/blender.md">Blender</a>, <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/krita.md">Krita</a>, <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/aseprite.md">Aseprite</a> or <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/photoshop.md">Photoshop</a> makes the review page and, in Blender and Krita, brings the notes back. <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/README.md">Every app, with its guide</a>.</p>
+<p class="addons" id="addons">From inside the app: an add-on for <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/blender.md">Blender</a>, <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/krita.md">Krita</a>, <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/aseprite.md">Aseprite</a> or <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/photoshop.md">Photoshop</a> makes the review page and, in Blender and Krita, brings the notes back. <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/README.md">Every app, with its guide</a>. Only have pictures, clips or a 3D model? <a href="https://youtouch.github.io/BetterArtifacts/make/">The page maker</a> puts them on a review page.</p>
 <footer>Runs in this browser: nothing is uploaded, and the page works offline. Part of <a href="https://github.com/Youtouch/BetterArtifacts">BetterArtifacts</a>.</footer>
 </main>
 <script type="application/json" id="empty-page">/*RK-TEMPLATE*/</script>
@@ -85,7 +85,7 @@ async function take(list) {
       for (const doc of (j?.pages || j?.data?.pages) ? splitSession(j).map((x) => x.doc) : [apartReview([j]).review || feedbackOf(j)]) S.docs = [...S.docs.filter((x) => !(x.name === f.name && again(x.doc, doc))), { id: ++nth, name: f.name, doc }];
     } catch (e) { bad.push(wrongFile(f.name, e)); }
   }
-  if (S.way === 'from' && !S.app && S.files.length) { const can = APPS.from.filter((a) => S.files.every((f) => a.accept.includes(ends(f.name)))); if (can.length === 1) [S.app] = can; }
+  if (S.way === 'from' && S.files.length && !(S.app && S.files.some((f) => S.app.accept.includes(ends(f.name))))) { const can = APPS.from.filter((a) => S.files.every((f) => a.accept.includes(ends(f.name)))); if (can.length === 1) [S.app] = can; }
   S.err = bad; S.option = ''; draw();
 }
 const chosen = () => Object.fromEntries(Object.entries(S.app.options || {}).map(([k, o]) => [k, S.opt[`${S.app.id}.${k}`] ?? o.value]));
@@ -109,7 +109,8 @@ const font = {
     return [...(edge ? [{ mask: mask((a, b) => { pen.lineWidth = edge.r * 2; pen.strokeText(text, a, b); pen.fillText(text, a, b); }), x: x0, y: y0, w, h, color: edge.color, a: edge.a }] : []), { mask: mask((a, b) => pen.fillText(text, a, b)), x: x0, y: y0, w, h, color }];
   },
 };
-const sentence = (s) => `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? '' : '.'}`;
+// what a module says, as a sentence: a file's name keeps its small letter, and what to type on the command line is left out
+const sentence = (s) => { s = s.replace(/ \(--[^()]*\)/g, ''); return `${/^\S*[._]/.test(s.split(' ')[0]) ? s[0] : s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?…]$/.test(s) ? '' : '.'}`; };
 const extras = () => S.extra[S.app.id] || [];
 const given = () => S.docs.map((x) => x.doc); // the feedback, and the review.json if it was added
 async function make() {
@@ -125,7 +126,7 @@ function fields(extra) {
 }
 function result() {
   const box = el('section', { class: 'out', 'aria-label': S.app.name }, el('h3', {}, S.app.name), el('p', {}, S.app.what)), msg = el('div', { role: 'status' });
-  const tell = (say, bad) => msg.replaceChildren(...(Array.isArray(say) ? say : [say]).filter(Boolean).map((s) => el('p', { class: bad ? 'bad' : 'say' }, s)));
+  const tell = (say, bad) => msg.replaceChildren(...(Array.isArray(say) ? say : [say]).filter(Boolean).map((s) => el('p', { class: bad ? 'bad' : 'say' }, sentence(s))));
   if (S.way === 'to') {
     let g, n = 0, ids = [];
     const words = S.app.takes === 'values' ? 'value' : 'note', loose = S.app.takes === 'notes' && !S.app.all;
@@ -142,7 +143,7 @@ function result() {
         el('span', {}, extras().length ? `${extras().map((f) => f.name).join(', ')}, or ` : `${x.label}: drop it here, or `, el('b', {}, extras().length ? 'choose another' : 'choose it')), el('small', {}, x.help));
       box.append(zone);
     }
-    box.append(el('button', { class: 'go', disabled: !n, onclick: async (e) => { const b = e.currentTarget; b.disabled = true; tell('Working on it…'); await new Promise((r) => setTimeout(r, 30)); try { const r = await make(); save(r.file, r.text ?? r.bytes); tell([`Saved ${r.file}.`, ...(r.say || [])]); } catch (e) { tell(sentence(e.message), true); } b.disabled = false; b.focus({ preventScroll: true }); } }, n ? `Save ${n} ${words}${n > 1 ? 's' : ''} for ${S.app.name}` : 'Add the feedback file first'));
+    box.append(el('button', { class: 'go', disabled: !n, onclick: async (e) => { const b = e.currentTarget; b.disabled = true; tell('Working on it…'); await new Promise((r) => setTimeout(r, 30)); try { const r = await make(); save(r.file, r.text ?? r.bytes); tell([`Saved ${r.file}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } b.disabled = false; b.focus({ preventScroll: true }); } }, n ? `Save ${n} ${words}${n > 1 ? 's' : ''} for ${S.app.name}` : 'Add the feedback file first'));
   } else {
     const go = (parts) => async (e) => {
       const b = e.currentTarget; b.disabled = true; tell('Working on it…'); await new Promise((r) => setTimeout(r, 30));
@@ -150,7 +151,7 @@ function result() {
         const r = await S.app.read({ files: S.files, options: chosen() }), spec = r.files.find((f) => f.name === 'review.json');
         if (spec && !parts) { const name = `${slug(JSON.parse(spec.text).review)}.html`; save(name, await reviewPage(r.files)); tell([`Saved ${name}: the review page, one file. Open it, or send it to anyone.`, ...(r.say || [])]); }
         else { for (const f of r.files) { save(f.name.replace(/[\\/]/g, '-'), f.text ?? f.bytes); await new Promise((r) => setTimeout(r, 150)); } tell([`Saved ${r.files.map((f) => f.name).join(', ')}.`, ...(r.say || [])]); }
-      } catch (e) { tell(sentence(e.message), true); }
+      } catch (e) { tell(e.message, true); }
       b.disabled = false; b.focus({ preventScroll: true });
     };
     box.append(fields(null), el('button', { class: 'go', disabled: !S.files.length, onclick: go(false) }, S.files.length ? S.app.makes === 'review' ? 'Make the review page' : 'Convert and save' : `Add the ${S.app.accept.join(' or ')} file first`));
@@ -166,8 +167,8 @@ function draw() {
   document.getElementById('h').textContent = h; document.getElementById('lead').textContent = lead;
   document.getElementById('ways').hidden = !APPS.from.length;
   document.getElementById('ways').replaceChildren(...[['to', 'Notes out'], ['from', 'Into a review']].map(([w, t]) => el('button', { role: 'tab', 'aria-selected': String(S.way === w), tabindex: S.way === w ? '0' : '-1', onclick: () => turn(w), onkeydown: (e) => { if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); turn(w === 'to' ? 'from' : 'to'); document.querySelector('#ways [aria-selected=true]').focus(); } } }, t)));
-  const input = el('input', { type: 'file', multiple: true, 'aria-label': drop, ...(S.way === 'from' && S.app ? { accept: S.app.accept.join(',') } : {}), onchange: (e) => take(e.target.files) });
-  const zone = el('label', { class: 'drop', ondragover: (e) => { e.preventDefault(); zone.classList.add('over'); }, ondragleave: () => zone.classList.remove('over'), ondrop: (e) => { e.preventDefault(); take(e.dataTransfer.files); } }, input, el('span', {}, `${drop}, or `, el('b', {}, S.way === 'to' ? 'choose it' : 'choose them')), el('small', {}, S.way === 'from' && S.app ? `For ${S.app.name}: ${S.app.accept.join(' or ')}` : hint));
+  const input = el('input', { type: 'file', multiple: true, 'aria-label': drop, onchange: (e) => take(e.target.files) });
+  const zone = el('label', { class: 'drop', ondragover: (e) => { e.preventDefault(); zone.classList.add('over'); }, ondragleave: () => zone.classList.remove('over'), ondrop: (e) => { e.preventDefault(); take(e.dataTransfer.files); } }, input, el('span', {}, `${drop}, or `, el('b', {}, S.way === 'to' ? 'choose it' : 'choose them')), el('small', {}, S.way === 'from' && S.app ? `For ${S.app.name}: ${S.app.accept.join(' or ')}${S.app.group === 'Trackers' ? ', and that round\'s reply file (reply.r….json) if you have it' : ''}` : hint));
   const have = S.way === 'to' ? S.docs.map(({ id, name, doc }) => [id, name, apartReview([doc]).review || Array.isArray(doc.options) ? `${doc.title || doc.review}: the review itself` : `${doc.title || doc.review}, round ${doc.round}${doc.reviewer ? `, from ${doc.reviewer}` : doc.reviewers ? `, from ${doc.reviewers.join(', ')}` : ` (${name})`}`]) : S.files.map((f) => [f.id, f.name, f.name]);
   const off = (id) => { S.docs = S.docs.filter((x) => x.id !== id); S.files = S.files.filter((x) => x.id !== id); S.err = []; draw(); };
   const files = have.length ? el('ul', { class: 'files' }, ...have.map(([id, name, about]) => el('li', {}, el('span', {}, about), el('button', { 'aria-label': `Take ${name} off`, onclick: () => off(id) }, 'Remove')))) : null;

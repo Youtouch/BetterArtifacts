@@ -177,7 +177,7 @@ export function timedNotes(docs, option) {
     for (const m of f.marks || []) {
       const span = Array.isArray(m.span) ? m.span : null, t = span ? +span[0] : m.t;
       if (m.resolved) continue;
-      const x = { option: id, by: m.by || d.reviewer || '', ref: ref(m.n), meaning: m.meaning || 'note', said: lineOf(m.label), labels: Array.isArray(m.tags) ? m.tags.map(lineOf) : [], priority: m.priority || '', at: m.at || null };
+      const x = { option: id, by: m.by || d.reviewer || '', ref: ref(m.n), meaning: m.meaning || 'note', said: lineOf(m.label), labels: Array.isArray(m.tags) ? m.tags.map(lineOf) : [], priority: m.priority || '', at: m.at || null, ...(m.thread?.length ? { replies: m.thread.map((r) => ({ by: r.by || '', said: lineOf(r.text) })) } : {}) };
       x.title = x.said || `${x.meaning}${m.on?.length ? ` on ${m.on.join(', ')}` : ''}`;
       for (const o of new Set([id, ...(m.also?.options || [])])) if (want(o)) { // the same note on another option, at the same time in its loop
         if (Number.isFinite(t)) out.push({ ...x, option: o, t, ...(span && +span[1] > t ? { end: +span[1] } : {}) });

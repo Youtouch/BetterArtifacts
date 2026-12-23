@@ -85,6 +85,7 @@ export function mdBody(x, { gap = '\n', labels = [] } = {}) {
 export const htmlBody = (x) => [...x.lines, refLine(x)].map((l) => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`).join('');
 /** All of a note in one line, for trackers where a card is only its title. */
 export function oneLineNote(x) {
+  if (x.labels.includes('timing')) x = { ...x, said: '' }; // its title says "Timing"
   const said = x.said ? `"${x.said}"` : '', rest = said ? x.lines.join('\n').replace(said.split('\n').map((s) => s.trim()).filter(Boolean).join('\n'), '') : x.lines.join('\n');
   const more = rest.split('\n').slice(1).map((s) => s.replace(/^\s*\([^()]*\)\s*$/, '').replace(/\.$/, '').trim()).filter((s) => s && !(x.by && s === `From ${x.by}`));
   const parts = [x.said ? x.said.charAt(0).toUpperCase() + x.said.slice(1) : x.title, x.label && x.option ? `option ${x.label}` : '', ...more, x.by ? `from ${x.by}` : '', x.priority ? `priority ${x.priority}` : '', ownLabels(x).length ? `labels: ${ownLabels(x).join(', ')}` : ''];

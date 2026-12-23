@@ -155,7 +155,8 @@ SET 62 pictures: 12 kept, 3 maybe, 40 no, 7 not decided; up to 15 asked for
   1. dislike pin top-left, at 312,220 px "this light" [on DSC_0412.NEF]
 ```
 
-With before and after it says `accepted` and `rejected`, and lists `REJECTED` and `NOT DECIDED` ones. Do what each verdict
+With before and after it says `accepted` and `rejected`, and lists `REJECTED` and `NOT DECIDED` ones. `what changed on home.png: 2 places, …` gives where a
+rejected picture differs, in its own pixels (left,top widthxheight): look there first. Do what each verdict
 says and nothing to the ones not decided; `node tools/set.mjs accept` puts accepted pictures in place. Merged, it lists `EVERYONE SAYS KEEP`, and `NOT AGREED` with who said what.
 [PICTURES.md](PICTURES.md) has the rest.
 

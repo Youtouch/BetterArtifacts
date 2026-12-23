@@ -361,12 +361,15 @@ export function readRunner(at, { runner = '', root, cwd = process.cwd(), skip } 
   const dir = statSync(at).isFile() ? dirname(resolve(at)) : resolve(at), files = statSync(at).isFile() ? [resolve(at)] : walk(dir, { skip });
   if (runner && !RUNNERS[runner]) throw new Error(`no runner "${runner}": there is ${Object.keys(RUNNERS).join(', ')}, git`);
   const ctx = { dir, root, cwd, find: finder(root, skip) }, found = [];
+  let broken = '';
   for (const [id, r] of Object.entries(RUNNERS)) {
     if (runner && id !== runner) continue;
-    const x = r.read(files, ctx);
+    let x = null;
+    try { x = r.read(files, ctx); } catch (e) { broken ||= `${typeof r.name === 'function' ? r.name(files) : r.name} left results here that can't be read, cut short or from a version this doesn't know (${e.message})`; }
     if (x) found.push({ id, name: typeof r.name === 'function' ? r.name(files) : r.name, ...x });
   }
   const best = found.find((x) => x.pairs.length) || found[0];
+  if (broken && !best?.pairs.length) throw new Error(broken);
   if (!best) return null;
   const more = found.filter((x) => x !== best && x.pairs.length);
   if (more.length) best.say.push(`${more.map((x) => x.name).join(', ')} left pictures here too; to see those: --runner ${more[0].id} (in the action, runner: ${more[0].id}).`);

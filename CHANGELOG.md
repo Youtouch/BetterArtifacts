@@ -37,6 +37,24 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ### Fixed (merged feedback)
 - In a merged file, the later lines of someone's note keep their author when they become issues.
+- Command line: files from other people can't write outside the project, run commands or pass for instructions; printed commands work through
+  npx.
+
+### Added (see what changed on a picture)
+- On a page of changed pictures, a dashed line goes around each place that is not the same before and after, the bar says how many, and
+  Shift and → goes to the next one, close enough to see. Argos and Percy do this; here the page
+  works it out itself, with no service. Edges of letters that come out a little different are not counted.
+- What was only pushed down by something new above it is not outlined, and the panel says how far it moved.
+- The same change on several pictures, like one header color on twenty screens, is accepted or rejected in one press, after
+  a verdict on the first (Percy's "snapshot grouping with matching diffs"). One undo takes it back.
+- Feedback says where a rejected picture differs, in its own pixels.
+
+### Added (working web pages)
+- Compare working web pages: mockups, prototypes, single-file web games. Each one runs in a sealed frame, at computer size,
+  phone size or both, and they scroll together. People can press things, then draw and pin notes on them; a note stays on its
+  spot while the page scrolls and says which element it points at (`web` in the feedback file, Review Format 1.3).
+- In the page maker, drop the `.html` files or their folders: styles, scripts, modules and pictures beside them go in too, with
+  what the scripts load by themselves, so two builds of a small web game can be played side by side. It says what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
 
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
@@ -47,8 +65,19 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Lock a page with a passphrase from the page maker (*More choices*), in the browser; no command needed.
 - Feedback on a page an agent made can be dropped on the page maker too, to read everyone's votes and notes in one place and
   save them as one file for the agent.
+- The page maker remembers the pages you made in this browser, with the answers they got: a feedback file finds its page by
+  itself, and *Pages you made* opens each one again. Nothing is sent anywhere, and you can take a page off the list.
+- Feedback shared from a phone as a `.txt` file is read too. `make/#clip` opens a starting point, `make/#clip-sample` its sample.
 - Options made of several files can say what each one shows, such as Computer and Phone.
-- Ten starting points, by what you want to show, each with a sample to try.
+- An iPhone or a mail app shows a saved page without running it. A page from the page maker still shows its question and a plain
+  picture of each option there, by number, so people can answer.
+- *Type in an answer*: someone told you in a message or on the phone, and it counts with the others.
+- Big clips: cut one to the part that matters and to a size that is enough, or make them all smaller in one press. It happens in the
+  browser, the sound stays, and your own file is not touched. MP4 and MOV, where the browser has WebCodecs.
+- `.mkv` captures from OBS work as they are: the same pictures and sound go into an MP4, untouched. A clip in a format that only
+  some browsers play (HEVC, AV1) says so, with a button that makes it play everywhere.
+- *Record the screen* in the page maker makes a take without a capture tool, then lets you cut it to the part that matters.
+- Eleven starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.
@@ -119,6 +148,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
 ### Fixed (a quieter page)
+- In a frame that may not use gamepads (a session, some hosts), new Chrome versions stopped the page while it read the reviewer's setup.
+
 - A note on a stretch could stay unfolded after a jump to another moment.
 - Pages in a review session said "SecurityError" in the console where the browser keeps gamepads from framed pages.
 - Links inside the panel looked like plain text, because every button took the text's color.

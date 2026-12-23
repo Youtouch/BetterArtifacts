@@ -29,7 +29,7 @@ and the rest is the same content as structured fields.
 | `images` | `[{ name, type, width, height, data }]` | | Since 1.3: reference pictures on the whole round. `data` is the picture as a `data:` URL. |
 | `team` | `[{ on, id, replies }]` | | Since 1.3: what the person said about notes on the page, their own or a colleague's (below). |
 | `recordings` | `[{ file, seconds }]` | | Since 1.3: videos of their screen with their voice, saved by them as files beside the document. Only the names are here. |
-| `set` | `{ ask, total, limit, items: [{ id, file, verdict, note }] }` | | Since 1.3: what they said about the pictures of a set (`review.json` `set`), only the ones they said something about. `verdict` is `keep`, `maybe` or `no` when choosing, `accept` or `reject` for changes; an item without one has only a note. |
+| `set` | `{ ask, total, limit, items: [{ id, file, verdict, note, changed }] }` | | Since 1.3: what they said about the pictures of a set (`review.json` `set`), only the ones they said something about. `verdict` is `keep`, `maybe` or `no` when choosing, `accept` or `reject` for changes; an item without one has only a note. `changed` on a rejected one says where the picture differs: `{ places: [{ before, after }], share, moved }`, as in `review.json`. |
 | `lastRound` | `{ ref: { ok, text, retested } }` | | Round 2+: their verdict on how each of last round's notes was closed. `ok: false` means not settled (for a fix: still wrong). `retested: true` (since 1.2) when they checked it again in this round's build, at the spot, before saying so. |
 | `blind` | `{ revealed, pickedBlind }` | | On blind reviews: whether the pick was made before names were shown. |
 | `apply` | `{ option, set: [{ token, value, src }] }` | | The picked option's values that differ from Today, ready to write into the game. `value` is always text. `src` is the token's `~path`. |
@@ -94,6 +94,10 @@ A mark is something the person drew on an option. Each has:
   the glTF node and the material under the spot, the animation that was playing, the spot in the model's own units,
   the triangle it is on (`[index, v, w]`), and `view: { yaw, pitch, zoom }`, the angle it was seen from in degrees.
   Only `view` is always there: a mark beside the model has no spot. Agents **SHOULD** go by `part`, `material` and `point`, not by `at`.
+- `web` (since 1.3): the mark was made on a web page shown live. `{ y, panel, selector, text }`: how far the page was scrolled in
+  its own pixels, the panel it is in when there are several, a CSS selector for the element under the mark and what that
+  element says. Only `y` is always there. Agents **SHOULD** go by `selector` and `text`, not by `at`, which is where the mark
+  sat in the panel at that moment.
 - `clip` (since 1.2): the file name of a short video of those seconds that the person saved beside the feedback
   document. The video itself is never inside the document.
 - `px` (since 1.3): on a picture of a set, `at` in that picture's own pixels, `[x, y]` from its top left. `screen` is then the item's id.

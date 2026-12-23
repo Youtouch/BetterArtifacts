@@ -2,6 +2,7 @@
 
 ## 1.3 (unreleased)
 
+- Web pages as options: a `page` panel and token in a review, and `web: { y, panel, selector, text }` on marks made on one.
 - The reviewer's decision: `approval` is `approved`, `approved-with-changes` or `changes-required`, the three
   answers review tools such as Ziflow, Workfront Proof and Filestage give. It tells the agent whether to build the
   pick and stop, or make another round. A merged document carries each reviewer's in `approvals` and the strictest
@@ -39,7 +40,8 @@
 - Many pictures in one review: `review.json` `set` lists pictures to choose from (`keep`, `maybe`, `no`, with a
   `limit`), changes to accept or reject one by one, or the pages of a document in several versions. It takes the place
   of `panels`, and `options` can be left out. Feedback answers in `set.items`, a verdict and a note per picture, and
-  marks on one carry its id in `screen` and the spot in its own pixels in `px`.
+  marks on one carry its id in `screen` and the spot in its own pixels in `px`. Where two versions of a picture differ is `changed` on an item,
+  in `review.json` when a tool worked it out, and in feedback on the ones that were rejected.
 - The kit writes `betterartifacts.feedback/1.3`; `node tools/review.mjs merge` does too.
 
 ## 1.2 (2026-12-19)

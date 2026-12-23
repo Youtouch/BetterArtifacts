@@ -214,7 +214,7 @@ test('apply writes pictures only, only inside the project, and only what everyon
   const now = flat(9, 9, [1, 2, 3]), d = folder({ 'ui/a.png': flat(9, 9), 'ui/gone.png': flat(9, 9), 'src/app.js': 'x' }), away = folder({ 'secret.png': 'x' });
   symlinkSync(away, join(d, 'link'));
   const item = (file, replaces, more = {}) => ({ file, replaces, before: 'b', after: 'after/x.png', ...more });
-  const review = { spec: { review: 'r', set: { items: [item('ok', 'ui/a.png'), item('up', '../evil.png'), item('abs', join(away, 'secret.png')), item('link', 'link/secret.png'), item('code', 'src/app.js'), item('hook', '.git/x.png'), item('gone', 'ui/gone.png', { after: undefined }), item('nowhere', undefined), item('split', 'ui/split.png'), item('open', 'ui/open.png')] } }, picture: (p) => (p === 'after/x.png' ? now : null) };
+  const review = { spec: { review: 'r', set: { items: [item('ok', 'ui/a.png'), item('up', '../evil.png'), item('abs', join(away, 'secret.png')), item('link', 'link/secret.png'), item('code', 'src/app.js'), item('hook', '.git/x.png'), item('gone', 'ui/gone.png', { after: undefined }), item('nowhere', undefined), item('split', 'ui/split.png'), item('open', 'ui/open.png')] } }, picture: (p) => (p === 'after/x.png' ? now : p === 'b' ? flat(9, 9) : null) };
   const all = (v) => ({ review: 'r', options: {}, reviewer: v === 'accept' ? 'Ana' : 'Sam', set: { items: review.spec.set.items.filter((x) => x.file !== 'open').map((x) => ({ id: x.file, file: x.file, verdict: x.file === 'split' ? v : 'accept' })) } });
   const r = applyShots([all('accept'), all('reject')], review, { root: d });
   assert.deepEqual(r.done, [['ui/a.png', 'written'], ['ui/gone.png', 'deleted']]);

@@ -8,10 +8,10 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync, readdirSync } from 'node:fs';
 import { join, dirname, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { pathToFileURL } from 'node:url';
 import { figmaLink, commentsFeedback, commentNodes, framesIn, framesReview, notesToPost, notPosted, postBody } from '../connect/figma-notes.mjs';
 import { feedbackOf } from '../connect/notes.mjs';
 import { compactJson } from './review.mjs';
+import { ME, word, ran } from './say.mjs';
 
 const SCOPES = { comments: ['file_comments:read', 'file_content:read'], review: ['file_content:read', 'file_comments:read'], send: ['file_comments:read', 'file_comments:write'] };
 const needs = (what) => `a token with ${SCOPES[what].join(' and ')}`;
@@ -22,7 +22,7 @@ const span = (s) => (s < 90 ? `${Math.ceil(s)} seconds` : s < 5400 ? `${Math.cei
 /** Calls to the API. A limit is waited out when Figma asks for a minute or less, and otherwise said in words. */
 export function figmaApi({ token, api = 'https://api.figma.com', what = 'comments', log = console.log, sleep = (s) => new Promise((r) => setTimeout(r, s * 1000)), patience = 65 }) {
   token = String(token || '').trim();
-  if (!token) throw new Error(`Figma needs your own token in FIGMA_TOKEN: ${needs(what)}. ${HOW}. Then, for this terminal: export FIGMA_TOKEN=… (PowerShell: $env:FIGMA_TOKEN="…"). Without a token, save the API's answer and use: betterartifacts import figma <comments.json>`);
+  if (!token) throw new Error(`Figma needs your own token in FIGMA_TOKEN: ${needs(what)}. ${HOW}. Then, for this terminal: export FIGMA_TOKEN=… (PowerShell: $env:FIGMA_TOKEN="…"). Without a token, save the API's answer and use: ${ME} import figma <comments.json>`);
   if (!/^[\x21-\x7e]+$/.test(token)) throw new Error('FIGMA_TOKEN has spaces or odd characters in it: copy the token again'); // never let fetch quote it in an error
   return async function call(path, body) {
     for (let tries = 0; ; tries++) {
@@ -67,7 +67,7 @@ async function comments(args, { call, log, out, flags }) {
   mkdirSync(dirname(resolve(file)), { recursive: true });
   writeFileSync(file, JSON.stringify(r.doc, null, 1) + '\n');
   log(r.doc.digest);
-  log(`\nwrote ${rel(file)}. For a tracker or another app: betterartifacts export ${rel(file)} --to <app>`);
+  log(`\nwrote ${rel(file)}. For a tracker or another app: ${ME} export ${word(rel(file))} --to <app>`);
 }
 
 async function review(args, { call, log, out, flags, download }) {
@@ -119,8 +119,8 @@ async function review(args, { call, log, out, flags, download }) {
   put('review.json', compactJson(r.spec));
   const n = r.others.reduce((t, x) => t + Object.values(x.doc.options).reduce((a, o) => a + o.marks.length, 0), 0);
   log(`wrote ${rel(at)}: ${r.spec.options.map((o) => `${o.id} "${o.label}"`).join(', ')}${n ? `, with ${n} open comment${n === 1 ? '' : 's'} from Figma` : ''}`);
-  log(`Then: betterartifacts build ${rel(at)} ${rel(join(dir, 'out'))}`);
-  log('When the feedback is in: betterartifacts figma send <feedback.json> puts the notes on the frames as comments.');
+  log(`Then: ${ME} build ${word(rel(at))} ${word(rel(join(dir, 'out')))}`);
+  log(`When the feedback is in: ${ME} figma send <feedback.json> puts the notes on the frames as comments.`);
 }
 
 async function send(args, { call, log, flags, ask }) {
@@ -130,6 +130,7 @@ async function send(args, { call, log, flags, ask }) {
   const read = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${f}: ${e.code === 'ENOENT' ? 'no such file' : e.message}`); } };
   const paths = files.flatMap((f) => (existsSync(f) && statSync(f).isDirectory() ? readdirSync(f).filter((n) => /\.feedback\.json$/i.test(n)).sort().map((n) => join(f, n)) : [f]));
   const docs = paths.map((f) => { try { return feedbackOf(read(f)); } catch (e) { throw new Error(e.message.startsWith(f) ? e.message : `${f}: ${e.message}`); } });
+  if (!docs.length) throw new Error(`no feedback file in ${files.join(', ')}`);
   if (docs.length > 1 && docs.some((d) => d.review !== docs[0].review)) throw new Error('these files are from different reviews: send one review at a time');
   if (docs.some((d) => d.source?.app === 'figma')) throw new Error('these notes came from Figma: they are there already');
   // the review.json knows each option's frame too, for notes that are on no spot
@@ -149,7 +150,7 @@ async function send(args, { call, log, flags, ask }) {
   if (there) log(`${there} already in Figma`);
   if (!todo.length) return log('nothing new to post');
   log(`${todo.length} comment${todo.length === 1 ? '' : 's'} to post, in your name:`);
-  for (const p of todo) log(`  ${p.reply ? p.frame : `"${p.frame}" at ${p.x},${p.y}px`}: ${p.message.replace(/\s+/g, ' ').slice(0, 200)}`);
+  for (const p of todo) log(`  ${p.reply ? p.frame : `"${p.frame}" at ${p.x},${p.y}px`}: ${p.message.replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').slice(0, 200)}`);
   if (flags.dry) return log('nothing was posted (--dry)');
   if (!flags.yes) { const a = await ask(`Post ${todo.length === 1 ? 'it' : 'them'} to Figma, where everyone with the file can read ${todo.length === 1 ? 'it' : 'them'}? y/N `); if (!/^y(es)?$/i.test(String(a || '').trim())) return log('nothing was posted'); }
   let done = 0;
@@ -171,7 +172,7 @@ export async function figma(argv, { api, token = process.env.FIGMA_TOKEN, log = 
     if (m[1] === 'token') throw new Error('keep the token off the command line, where the shell\'s history keeps it: put it in FIGMA_TOKEN');
     if (!TAKES[cmd].includes(m[1])) throw new Error(`--${m[1]}: figma ${cmd} takes ${TAKES[cmd].map((x) => `--${x}`).join(', ')}`);
     if (['resolved', 'all', 'dry', 'yes'].includes(m[1])) flags[m[1]] = true;
-    else { flags[m[1]] = m[2] ?? args[++i]; if (flags[m[1]] === undefined) throw new Error(`--${m[1]} needs a value`); }
+    else { flags[m[1]] = m[2] ?? args[++i]; if (flags[m[1]] === undefined || (m[2] === undefined && /^--/.test(flags[m[1]]))) throw new Error(`--${m[1]} needs a value`); }
   }
   if (!rest.length) return COMMANDS[cmd](rest, { flags }); // its usage, before asking for a token
   const call = figmaApi({ token, api, what: cmd, log, sleep });
@@ -189,6 +190,6 @@ export async function figma(argv, { api, token = process.env.FIGMA_TOKEN, log = 
   };
   return COMMANDS[cmd](rest, { call, log, flags, out: flags.out, ask, download });
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (ran(import.meta.url)) {
   try { await figma(process.argv.slice(2)); } catch (e) { console.error(/^usage/.test(e.message) ? e.message : `error: ${e.message}`); process.exit(1); }
 }

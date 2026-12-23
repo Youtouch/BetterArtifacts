@@ -185,11 +185,11 @@ export function writeCss(old, text, name = '') {
     return { now: n + unit };
   }
   if (was.type === 'bool') return /^(true|false)$/.test(t) ? { now: t } : { why: `"${t}" is not true or false` };
-  if (!t || /[;{}\n]|\/\*|\*\/|\/\//.test(t) || (t.match(/["']/g) || []).length % 2 || t.split('(').length !== t.split(')').length) return { why: `"${t.slice(0, 60)}" would break the file` };
+  if (!t || /[;{}\n\r\f]|\/\*|\*\/|\/\//.test(t) || (t.match(/["']/g) || []).length % 2 || t.split('(').length !== t.split(')').length) return { why: `"${t.slice(0, 60)}" would break the file` };
   return { now: t };
 }
-const quoteLike = (q, s) => (q === '"' ? JSON.stringify(s) : q + s.replace(/[\\`']/g, (c) => (c === '\\' || c === q ? `\\${c}` : c)).replace(/\$\{/g, q === '`' ? '\\${' : '${').replace(/\n/g, '\\n') + q);
-const unquote = (l) => (l.q === '"' ? JSON.parse(l.raw) : l.raw.slice(1, -1).replace(/\\n/g, '\n').replace(/\\(.)/g, '$1'));
+const quoteLike = (q, s) => (q === '"' ? JSON.stringify(s) : q + s.replace(/[\\`']/g, (c) => (c === '\\' || c === q ? `\\${c}` : c)).replace(/\$\{/g, q === '`' ? '\\${' : '${').replace(/\n/g, '\\n').replace(/\r/g, '\\r') + q);
+const unquote = (l) => (l.q === '"' ? JSON.parse(l.raw) : l.raw.slice(1, -1).replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\(.)/g, '$1'));
 
 // Every value the page could change, whatever the file: { name, field, group, v: { type, value, unit }, set(text) -> { edits } or { why } }
 function entries(text, rel) {

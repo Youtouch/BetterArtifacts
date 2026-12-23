@@ -1,12 +1,12 @@
 // The two steps of action.yml around the uploads. `build` finds the before and after pictures and makes the review;
 // `report` writes the job's summary and, when asked to, one pull request comment. Everything comes in through the
 // environment, never through a script's text, and nothing here needs a token except the comment.
-import { readFileSync, writeFileSync, appendFileSync, mkdirSync, copyFileSync, rmSync, realpathSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { findShots, settle, buildReview, projectRoot, plural } from './shots.mjs';
+import { ran } from './say.mjs';
 
 const E = process.env, one = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').trim();
 const output = (o) => { const t = Object.entries(o).map(([k, v]) => `${k}=${one(v)}\n`).join(''); if (E.GITHUB_OUTPUT) appendFileSync(E.GITHUB_OUTPUT, t); else console.log(t); };
@@ -54,7 +54,7 @@ async function build() {
 }
 
 /* Words from a pull request's file names and tests, made harmless in Markdown: no HTML, no link, no table cell ended, nobody mentioned. */
-export const md = (s) => one(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/([\\`*_[\]|~])/g, '\\$1').replace(/([@#])(?=\w)/g, '$1\u200b').replace(/\b(https?):\/\//gi, '$1:\u200b//').replace(/^([-+]|\d+\.)(?=\s)/, '\\$1');
+export const md = (s) => one(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/([\\`*_[\]|~])/g, '\\$1').replace(/([@#])(?=\w)/g, '$1\u200b').replace(/\b(https?):\/\//gi, '$1:\u200b//').replace(/\bwww\./gi, '$&\u200b').replace(/^([-+]|\d+\.)(?=\s)/, '\\$1');
 export function reportText(state, { review = '', files = '', run = '', repo = '', server = 'https://github.com', head = '', most = 60 } = {}) {
   const px = (z) => (z ? `${z[0]}×${z[1]}` : ''), L = [];
   if (!state.count) return `### No screens changed\n\n${state.same ? `${plural(state.same)} compared (${md(state.from)}), all the same.` : 'No picture differs from its reference.'}\n`;
@@ -96,4 +96,4 @@ async function report() {
   if (state.count) say('notice', 'Before/after review', `${plural(state.count, 'screen')} changed. ${link(E.REVIEW_URL) || link(E.FILES_URL) || 'See the job summary.'}`);
   if (one(E.IN_COMMENT) === 'true') { const marker = `<!-- betterartifacts:${state.name} -->`; await comment(`${marker}\n${text}`, marker); }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) await ({ build, report }[process.argv[2]] || (() => { throw new Error('usage: shots-ci.mjs build | report'); }))().catch((e) => { say('error', 'Before/after review', e.message); process.exit(1); });
+if (ran(import.meta.url)) await ({ build, report }[process.argv[2]] || (() => { throw new Error('usage: shots-ci.mjs build | report'); }))().catch((e) => { say('error', 'Before/after review', e.message); process.exit(1); });

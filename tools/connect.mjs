@@ -15,6 +15,7 @@ import { exportNotes, gather } from '../connect/run.mjs';
 import { generatorTag } from './version.mjs';
 import { specToHtml } from './review.mjs';
 import { decodePng, isPng } from '../connect/png.mjs';
+import { ME, ran } from './say.mjs';
 
 export { exportNotes };
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), dir = join(root, 'connect');
@@ -70,10 +71,11 @@ export function pageTemplate() {
     .replace(/(<script type="application\/json" id="rk-files">\n)[\s\S]*?(\n<\/script>)/, '$1/*RK-FILES*/$2');
 }
 
+const typed = (s) => s.replace(/(^|[^\w/])betterartifacts (?=[a-z])/g, `$1${ME} `); // the page prints these too, and knows no npx
 async function main(argv) {
   const [cmd, ...args] = argv;
-  const flag = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
   const fail = (m) => { console.error(m); process.exit(1); };
+  const flag = (n) => { const i = args.indexOf(`--${n}`); if (i < 0) return undefined; const v = args.splice(i, 2)[1]; if (n !== 'to' && (v === undefined || v.startsWith('--'))) fail(`error: --${n} needs a value`); return v; };
   if (cmd === 'page' || cmd === 'template') {
     const out = args[0] || (cmd === 'page' ? 'connect.html' : 'template.html'), html = cmd === 'page' ? connectPage() : pageTemplate();
     mkdirSync(dirname(resolve(out)), { recursive: true });
@@ -94,9 +96,12 @@ async function main(argv) {
     if (odd) fail(`${odd}: ${app.name} takes ${[...Object.entries(app.options || {}).map(([k, o]) => `--${k} (${o.label}, ${o.value})`), ...(app.extra ? [`--${app.extra.id} <file> (${app.extra.label})`] : [])].join(', ') || 'no options'}`);
     if (!args.length) fail(usage);
     try {
+      const lost = [...args, ...extras].find((f) => !existsSync(f));
+      if (lost) throw new Error(`no file or folder ${lost}`);
       if (cmd === 'export') {
         const docs = args.flatMap((f) => (statSync(f).isDirectory() ? readdirSync(f).filter((n) => /\.feedback\.json$/i.test(n)).sort().map((n) => join(f, n)) : [f]))
           .map((f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${f}: ${e.message}`); } });
+        if (!docs.length) throw new Error(`no feedback file in ${args.join(', ')}`);
         const ready = app.prepare && await app.prepare({ docs: gather(app, docs, { option, all: options.all }).docs, files: extras.map((f) => ({ name: basename(f), bytes: new Uint8Array(readFileSync(f)) })), picture: pixels });
         const r = exportNotes(app, docs, { option, options, ready }), dest = out || r.file;
         if (dest === '-') return process.stdout.write(r.text ?? Buffer.from(r.bytes));
@@ -104,7 +109,7 @@ async function main(argv) {
         writeFileSync(dest, r.text ?? r.bytes);
         console.log(`${r.count} ${app.takes === 'values' ? 'value' : 'note'}${r.count === 1 ? '' : 's'} for ${app.name} in ${relative(process.cwd(), resolve(dest))}`);
         for (const s of r.say) console.log(`note: ${s}`);
-        app.how.forEach((s, i) => console.log(`${i + 1}. ${s}`));
+        app.how.forEach((s, i) => console.log(`${i + 1}. ${typed(s)}`));
       } else {
         const files = args.map((f) => { const b = readFileSync(f); return { name: basename(f), bytes: new Uint8Array(b), text: b.toString('utf8') }; });
         const r = await app.read({ files, options: Object.fromEntries(Object.entries(app.options || {}).map(([k, o]) => [k, options[k] ?? o.value])) });
@@ -114,8 +119,8 @@ async function main(argv) {
           if (f.fresh && existsSync(p) && !args.some((a) => resolve(a) === resolve(p))) fail(`error: ${relative(process.cwd(), resolve(p))} is already there. Give it with the other files, so its answers are kept, or name another folder with --out`);
           mkdirSync(dirname(resolve(p)), { recursive: true }); writeFileSync(p, f.text ?? f.bytes); console.log(`wrote ${relative(process.cwd(), resolve(p))}`);
         }
-        for (const s of r.say || []) console.log(`note: ${s}`);
-        (app.how || []).forEach((s, i) => console.log(`${i + 1}. ${s}`));
+        for (const s of r.say || []) console.log(`note: ${typed(s)}`);
+        (app.how || []).forEach((s, i) => console.log(`${i + 1}. ${typed(s)}`));
       }
     } catch (e) { fail(`error: ${e.message}`); }
     return;
@@ -130,4 +135,4 @@ async function main(argv) {
   }
   console.log('Without Node: https://youtouch.github.io/BetterArtifacts/connect/ does the same in a browser. Guides: docs/connect/');
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));
+if (ran(import.meta.url)) await main(process.argv.slice(2));

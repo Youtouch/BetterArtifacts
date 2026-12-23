@@ -4,7 +4,7 @@
 // here may import a Node module.
 
 export const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-export const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+export const oneLine = (s) => String(s ?? '').replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); // no codes a terminal would obey either
 
 // "sweep": "jump 10 12 14" (or {"token":"jump","values":[10,12,14]}) adds one option per value, Today with only
 // that value changed: a tuning sweep in one line instead of three options.
@@ -29,11 +29,22 @@ export function expandSweep(spec) {
 
 /* Some places show a web page without running it: the file preview of an iPhone or iPad, a mail or chat app, a cloud
    drive. There the page would be an empty white sheet, so it says what to do instead. Where it runs, it is gone at once. */
-export const NOT_RUNNING = `<div id="rk-asleep" style="max-width:34em;margin:12vh auto;padding:0 24px;font:17px/1.5 system-ui,sans-serif"><h1 style="font-size:22px">This page needs a web browser</h1><p>You are looking at a preview, which can't run it. On a computer, save the file and open it with Chrome, Edge, Firefox or Safari.</p><p>On an iPhone or iPad, a saved file always opens like this. Ask whoever sent it for a link instead, or open it on a computer.</p></div>
-<script>document.getElementById('rk-asleep').remove()</script>`;
+const ASLEEP = "document.getElementById('rk-asleep').remove()";
+/** `still` is what can be shown without running: { title, question, many, items: [{ name, text, words, picture (a data: URL) }] }. */
+export function notRunning(still = null) {
+  const wrap = (s) => `<div id="rk-asleep" style="max-width:${still ? 44 : 34}em;margin:${still ? '28px' : '12vh'} auto;padding:0 20px;font:17px/1.5 system-ui,sans-serif">${s}</div>\n<script>${ASLEEP}</script>`;
+  if (!still?.items?.length) return wrap(`<h1 style="font-size:22px">This page needs a web browser</h1><p>You are looking at a preview, which can't run it. On a computer, save the file and open it with Chrome, Edge, Firefox or Safari.</p><p>On an iPhone or iPad, a saved file always opens like this. Ask whoever sent it for a link instead, or open it on a computer.</p>`);
+  const n = still.items.length, pic = (x) => (x.picture ? `<img src="${escHtml(x.picture)}" alt="" style="display:block;max-width:100%;margin:6px auto 0;border-radius:8px">` : '');
+  const ask = still.many === 'changes' ? 'reply with the numbers that look wrong' : still.many ? 'reply with the numbers you would keep' : n > 1 ? 'reply with the number you would pick, and why' : 'reply with what you would change';
+  return wrap(`<h1 style="font-size:24px;line-height:1.25;margin:0 0 6px">${escHtml(still.title)}</h1><p style="margin:0 0 12px">${escHtml(still.question)}</p>
+<p style="margin:0 0 20px;padding:12px 14px;border-radius:10px;background:#ecebff;color:#14171c">This is a preview, so you can look but not draw. For now, ${ask}. To compare them up close and draw on them, open the file in a browser on a computer, or ask for a link.</p>
+<ol style="list-style:none;margin:0;padding:0${still.many ? ';display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px' : ''}">
+${still.items.map((x, i) => `<li style="margin:0 0 ${still.many ? 0 : 26}px;min-width:0;overflow-wrap:anywhere${still.many ? ';font-size:14px' : ''}"><b>${n > 1 ? `${i + 1}. ` : ''}${escHtml(x.name)}</b>${x.text ? `<br>${escHtml(x.text)}` : ''}${x.words ? `<p style="margin:8px 0 0;padding:14px;border:1px solid #c9cdd4;border-radius:10px;font-size:20px;white-space:pre-wrap">${escHtml(x.words)}</p>` : ''}${pic(x)}</li>`).join('\n')}
+</ol>`);
+}
 
 /** The page itself: the config, the pictures built into it, and the kit (its script tag comes from the caller). */
-export function specPage(spec, { kitTag, pictures = null, generator = 'BetterArtifacts' }) {
+export function specPage(spec, { kitTag, pictures = null, still = null, generator = 'BetterArtifacts' }) {
   spec = expandSweep(spec);
   const { search = '', css = '', sweepError, ...cfg } = spec;
   if (sweepError) throw new Error(sweepError);
@@ -48,7 +59,7 @@ export function specPage(spec, { kitTag, pictures = null, generator = 'BetterArt
 <meta name="claude:search" content="${escHtml(search || cfg.question || cfg.title || '')}">
 ${css ? `<style>\n${css}\n</style>\n` : ''}</head>
 <body>
-${NOT_RUNNING}
+${notRunning(still)}
 <script type="application/json" id="rk-config">
 ${json}
 </script>
@@ -58,7 +69,7 @@ ${pictures && Object.keys(pictures).length ? `<script type="application/json" id
 `;
 }
 
-export const BLOCKS = ['particles', 'motion', 'sfx', 'music', 'curve', 'image', 'video'];
+export const BLOCKS = ['particles', 'motion', 'sfx', 'music', 'curve', 'image', 'video', 'page'];
 export const tokenParts = (v) => {
   const s = String(v).trim();
   const def = s.match(/(?:^|\s)=(\S+)/), where = s.match(/(?:^|\s)~(\S+)/);
@@ -95,7 +106,7 @@ export function resolvedValues(spec) {
 export function withHistory(spec, prev) {
   if (!prev || !(spec.round > 1)) return spec;
   const now = resolvedValues(spec), then = resolvedValues(prev);
-  const media = (k) => /^(image|video)\b/.test(String(spec.tokens?.[k] ?? prev.tokens?.[k] ?? '')) || k === 'shot';
+  const media = (k) => /^(image|video|page)\b/.test(String(spec.tokens?.[k] ?? prev.tokens?.[k] ?? '')) || k === 'shot';
   const options = (spec.options || []).map((o) => {
     if (o.was || o.new) return o;
     if (!then[o.id]) return { ...o, new: true };
@@ -112,9 +123,11 @@ export function withHistory(spec, prev) {
 // What a mark or note was, in a few words, for the next round's checklist and the decision log.
 // "leg-left (iron) of the model hero, turned 35°, tilted 18°": where a mark on a 3D model sits, for people
 export const onModel = (a) => `${[a.part, a.material && a.material !== a.part ? (a.part ? `(${a.material})` : a.material) : ''].filter(Boolean).join(' ')}${a.part || a.material ? ' of ' : ''}the model ${a.mesh || ''}${a.view ? `, turned ${Math.round(a.view.yaw)}°, tilted ${Math.round(a.view.pitch)}°` : ''}`;
+// "“Buy now” (.hero > button), 640 px down": where a mark on a web page points, for people
+export const onWeb = (a) => [[a.text ? `“${a.text}”` : '', a.selector ? (a.text ? `(${a.selector})` : a.selector) : ''].filter(Boolean).join(' '), a.y ? `${a.y} px down` : 'at the top'].filter(Boolean).join(', ');
 const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch', box: 'box around', text: 'text written on' };
 function markWhat(m) {
-  const on = m.model ? `on ${onModel(m.model)}` : m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
+  const on = m.model ? `on ${onModel(m.model)}` : m.web ? `on ${onWeb(m.web)}` : m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
   const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';
   const at = Array.isArray(m.span) ? ` @${m.span[0]}-${m.span[1]}s` : m.t != null ? ` @${m.t}s` : '';
   const tags = Array.isArray(m.tags) && m.tags.length ? ` [${m.tags.join(', ')}]` : '', pri = ['high', 'medium', 'low'].includes(m.priority) ? ` (priority ${m.priority})` : '';
@@ -152,7 +165,7 @@ export function lastRoundOf(fb, reply = {}, round) {
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) {
       const key = `${id}#${m.n}`, r = replyStatus(rep[key] ?? (m.id && rep[m.id]));
-      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...r });
+      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...(m.web ? { web: m.web } : {}), ...r });
     }
     const rts = retimesOf(f);
     if (rts.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: rts.map((x) => `${x.by ? `${x.by}: ` : ''}${retimeWords(x)}`).join('\n'), t: rts[0].edits[0].at ?? rts[0].edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
@@ -197,7 +210,7 @@ export function roundEntry(k, { spec = {}, fb, reply = {}, after = {}, next = {}
 export function colleague(d) {
   const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
     label: f.label, ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
-    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, also }) => ({ n, ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
+    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, web, also }) => ({ n, ...(web ? { web } : {}), ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
   }]));
   // what they said about notes (replies, resolved), without anything else from their file
   const team = (Array.isArray(d.team) ? d.team : []).filter((e) => e && typeof e.on === 'string')
@@ -313,6 +326,7 @@ function mergeSet(rs) {
     if (!x || x.id == null) continue;
     const it = items.get(x.id) || items.set(x.id, { id: x.id, file: x.file || String(x.id), by: {} }).get(x.id);
     if (x.verdict) (it.by[x.verdict] ||= []).push(r.name);
+    if (x.changed) it.changed ||= x.changed;
     if (x.note) it.note = [it.note, `${r.name}: ${x.note}`].filter(Boolean).join('\n');
   }
   const list = [...items.values()].map(({ by, ...x }) => { const said = Object.keys(by); return { ...x, ...(said.length === 1 && by[said[0]].length === docs.length ? { verdict: said[0] } : {}), ...(said.length ? { by } : {}) }; });
@@ -365,7 +379,7 @@ function mergedDigest(d, tie) {
   }
   for (const x of d.team || []) { for (const y of x.replies || []) L.push(`ON ${x.on} (not in these files) ${x.by}: ${q(y.text)}`); if (x.resolved?.done) L.push(`ON ${x.on} (not in these files) resolved by ${x.by}`); if (x.pinned?.done) L.push(`ON ${x.on} (not in these files) pinned by ${x.by}`); if (x.assigned?.to) L.push(`ON ${x.on} (not in these files) assigned to ${x.assigned.to} by ${x.by}`); }
   if (d.apply?.set?.length) L.push(`APPLY ${d.apply.option}: ${d.apply.set.map((x) => `${x.src || x.token}=${x.value}`).join('; ')}`);
-  return L.join('\n');
+  return L.map((l) => l.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g, ' ')).join('\n'); // a title or a value with a new line in it must not look like a line of ours
 }
 // What reviewers said on notes (Review Format 1.3 `team`), put on the merged marks they are about: each reply goes in
 // the mark's `thread` with who wrote it, oldest first; the newest resolve or reopen from anyone decides `resolved`. What is about a note that none of these files has stays in
@@ -422,12 +436,14 @@ function approvalsOf(rs) {
   if (!vals.length) return {};
   return { approval: APPROVALS[Math.max(...vals.map((a) => APPROVALS.indexOf(a)))], approvals };
 }
+/** A review's id as the start of a file name: whatever a file says its review is called, it stays in its folder. */
+export const fileId = (s) => oneLine(s).replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').replace(/^[.-]+/, '') || 'review';
 /** A session file (tools/session.mjs, Review Format 1.3): [{ name, doc }], one feedback document per page. */
 export function splitSession(s) {
   s = s?.data?.pages ? s.data : s;
   if (!s || !Array.isArray(s.pages)) throw new Error('not a session file: it has no "pages"');
   const slug = (x) => String(x).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
-  return s.pages.filter((d) => d && d.review && d.options).map((d) => ({ name: `${d.review}-r${d.round || 1}${d.reviewer ? '-' + slug(d.reviewer) : ''}.feedback.json`, doc: d }));
+  return s.pages.filter((d) => d && d.review && d.options).map((d) => ({ name: `${fileId(d.review)}-r${+d.round || 1}${d.reviewer ? '-' + slug(d.reviewer) : ''}.feedback.json`, doc: d }));
 }
 // A feedback file as the db or the local server returns it, or wrapped by a tool.
 export const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x.data : x?.value?.review ? x.value : x?.doc?.review ? x.doc : x);
@@ -489,7 +505,7 @@ export function nextRound(spec, fb, applied = false) {
       if (typeof t === 'string' && / =\S+/.test(' ' + t.trim())) {
         const parts = tokenParts(t), val = parts.text ? String(v).replace(/ /g, '_') : String(v);
         next.tokens[k] = (' ' + t.trim()).replace(/ =\S+/, ' =' + val).trim();
-      } else if (k !== 'shot' && !/^(image|video)\b/.test(String(t ?? ''))) extra[k] = v; // block values stay on Today itself
+      } else if (k !== 'shot' && !/^(image|video|page)\b/.test(String(t ?? ''))) extra[k] = v; // block values stay on Today itself
     }
     if (Object.keys(extra).length) first.tokens = { ...(first.tokens || {}), ...extra };
     const picked = byId()[fb.pick];

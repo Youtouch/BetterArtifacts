@@ -4,12 +4,12 @@
 // It writes review.md and the pictures, and prints the gh command that posts them. It never posts anything itself.
 // `gh pr comment --attach` came with GitHub CLI 2.99 (September 2026) and swaps the local paths in the text for the uploaded ones:
 // https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli
-import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, readdirSync, rmSync, realpathSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, readdirSync, rmSync } from 'node:fs';
 import { join, dirname, resolve, relative, extname } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { readFeedback, openReview, verdicts, plural } from './shots.mjs';
 import { md } from './shots-ci.mjs';
 import { slash } from './runners.mjs';
+import { word, ran } from './say.mjs';
 import { mergeFeedback, resolvedValues, tokenParts } from './rounds.mjs';
 import { allNotes } from '../connect/notes.mjs';
 
@@ -121,7 +121,7 @@ export function prText(docs, { review = null, before = null, after = null, pictu
 
 async function main(argv) {
   const args = [...argv], usage = 'usage: betterartifacts pr <feedback.json... | review folder> [--review <folder | page.html>] [--out pr] [--before a.png --after b.png] [--pictures 10]';
-  const take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
+  const take = (f) => { const i = args.indexOf(f); if (i < 0) return undefined; const v = args.splice(i, 2)[1]; if (v === undefined || v.startsWith('--')) throw new Error(`${f} needs a value\n${usage}`); return v; };
   const at = take('--review'), out0 = take('--out'), b = take('--before'), a = take('--after'), max = Math.max(0, Math.min(25, +(take('--pictures') ?? 10) || 0));
   if (!args.length || args.some((x) => x.startsWith('--'))) { console.error(usage); process.exit(2); }
   const missing = [...args, at, b, a].find((x) => x && !existsSync(x));
@@ -142,10 +142,10 @@ async function main(argv) {
   mkdirSync(out, { recursive: true });
   for (const f of r.files) writeFileSync(join(out, f.name), f.bytes);
   writeFileSync(join(out, 'review.md'), r.text);
-  const q = (p) => { const s = slash(relative(process.cwd(), resolve(p))) || '.'; return /^[\w./-]+$/.test(s) ? s : `"${s.replace(/(["$`\\])/g, '\\$1')}"`; };
+  const q = (p) => word(relative(process.cwd(), resolve(p)) || '.');
   console.log(`wrote ${slash(relative(process.cwd(), resolve(out, 'review.md')))}${r.files.length ? ` and ${plural(r.files.length)}` : ''}`);
   for (const s of r.say) console.log(`note: ${s}`);
   console.log(`To post it on this branch's pull request (nothing has been posted):\n  gh pr comment --body-file ${q(join(out, 'review.md'))}${r.files.map((f) => ` --attach ${q(join(out, f.name))}`).join('')}`);
   if (r.files.length) console.log('--attach needs GitHub CLI 2.99 or newer and write access to the repository. Without it, paste the text in the comment box and drag the pictures in.');
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) await main(process.argv.slice(2)).catch((e) => { console.error(`error: ${e.message}`); process.exit(1); });
+if (ran(import.meta.url)) await main(process.argv.slice(2)).catch((e) => { console.error(`error: ${e.message}`); process.exit(1); });

@@ -20,6 +20,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Words, stars and focus rings can be read in light, dark and with any `theme.accent`; Windows' high contrast shows what is on.
 - When the system asks for less motion, the page's own movement stops and moving options wait for Play.
 - Zoomed in to 300 or 400%, or on a small phone on its side, the page scrolls instead of leaving no room for the picture.
+### Added (for the agents)
+- `betterartifacts read <feedback | folder>`: what came back, as short as an agent can act on it. The decision first, then their words
+  marked as theirs, the values to write with what the project has now, and the next command. Several people's files count as one.
+- `apply` and `next` take several people's files or their folder too. `apply --skip shake` leaves out a value their words rule out,
+  `--root` names the project, and it lists the notes no value covers.
+- A feedback file can come from anybody, so values the review never had are left out and named, by `read`, `apply`, `next` and the MCP server.
+- Seven jobs that agents are measured on, with their projects: `test/agents/`.
+
+### Fixed (for the agents)
+- `apply` run from the wrong folder says so and ends with an error; it used to end well with nothing written.
 
 ### Added (your apps)
 - Reviews fit into the apps you already use: [the list](docs/connect/README.md), each with a guide that says what was tried in the

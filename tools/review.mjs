@@ -23,6 +23,8 @@ import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
 import { CODE, isTokens, codeTokens, codeBlocks, setCode, decField } from './code-values.mjs';
 import { inside, jsonReplace } from './config-edit.mjs';
 import { word, ran } from './say.mjs';
+import { askedIn, rel } from './asked.mjs';
+import { gathered, readDocs, readFeedback } from './read.mjs';
 
 // the parts that touch no files live in rounds.mjs, so the page maker runs the same code in the browser
 export { feedbackIssues, markersEdl, issuesText };
@@ -415,13 +417,15 @@ const RUNS = /(^|\/)\.[^.\/][^\/]*(\/|$)|(^|\/)node_modules\/|(^|\/)(package(-lo
  * Godot (godot.mjs), and CSS, SCSS, Less, theme scripts and design tokens (code-values.mjs), in place. Only fields that exist are changed, each to the type it has now.
  * Anything else (other file types, missing fields) is skipped with why, for the agent to do by hand.
  */
-export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
+export function applyToFiles(fb, { root = process.cwd(), dry = false, spec = null, skip = [] } = {}) {
   let list = null;
   try { list = applyList(fb); } catch {}
   if (!list) return { ok: false, error: 'no pick with values in this feedback' };
   const applied = [], skipped = list.loose.map((t) => ({ token: t, why: 'no ~path: do it by hand' }));
-  const files = new Map();
+  const files = new Map(), asked = spec && askedIn(spec), names = new Map((feedbackDoc(fb)?.apply?.set || []).map((x) => [x.src, x.token]));
   for (const { src, value } of list.set) {
+    if (asked && !asked({ src })) { skipped.push({ src, why: 'the review has no such value, so it did not come from the page: left alone' }); continue; }
+    if (skip.some((x) => x === src || x === names.get(src) || src.endsWith(`.${x}`) || src.endsWith(`#${x}`))) { skipped.push({ src, why: 'left out with --skip' }); continue; }
     const hash = src.indexOf('#'), rel = decPath(hash < 0 ? src : src.slice(0, hash)), field = decPath(hash < 0 ? '' : src.slice(hash + 1));
     const full = resolve(root, rel);
     if (!rel || !inside(root, full)) { skipped.push({ src, why: 'outside the project' }); continue; }
@@ -485,7 +489,25 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
   return { ok: true, option: list.option, dry, applied, skipped };
 }
 
-if (ran(import.meta.url) && process.argv[2] === 'ask') {
+const USAGE = {
+  read: `usage: node tools/review.mjs read <feedback.json | folder | several files> [--review review.json]
+  What came back, short: the decision, their words, the values to write (now and theirs), the next command.`,
+  next: `usage: node tools/review.mjs next <review.json> <feedback.json | folder | several files> [--applied]
+  Starts the next round in review.json: keeps the last one as review.r<n>.json, takes their changed values in, marks what is new,
+  writes reply.r<n>.json with a place for your answer to each note, and lists what is left to do.
+  --applied   the pick is in the project already, so it becomes the new Today`,
+  apply: `usage: node tools/review.mjs apply <feedback.json | folder | several files> [--dry] [--skip name,name] [--review review.json] [--root folder]
+  Writes the pick's values into the project's files (JSON, CSS, SCSS, Less, theme scripts, design tokens, Godot). Several people's files count as one, merged.
+  --dry      say what it would do
+  --skip     leave out a value, by its name in the review
+  --review   the review.json they answered, when it isn't found by itself: only values it has are written
+  --root     the project's folder, when you are not in it`,
+};
+if (ran(import.meta.url) && process.argv[2] === 'read') {
+  const args = process.argv.slice(3), i = args.indexOf('--review'), review = i >= 0 ? args.splice(i, 2)[1] : '', bad = args.find((a) => a.startsWith('--'));
+  if (!args.length || bad) { console.error(`${bad && bad !== '--help' ? `no option ${bad}\n` : ''}${USAGE.read}`); process.exit(bad === '--help' ? 0 : 2); }
+  try { console.log(readFeedback(args, { review, applyList, applyToFiles })); } catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
+} else if (ran(import.meta.url) && process.argv[2] === 'ask') {
   // node tools/review.mjs ask <ping | command.json | '{"cmd":...}'> [--timeout s] : send one command to the editor, print the answer
   const { askEditor, detectEngine, noAnswer } = await import('./doctor.mjs');
   const args = process.argv.slice(3), ti = args.indexOf('--timeout'), what = args.find((a, i) => !a.startsWith('--') && i !== ti + 1);
@@ -510,17 +532,30 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   console.log(formatDoctor(r));
   process.exit(r.ready ? 0 : 1);
 } else if (ran(import.meta.url) && process.argv[2] === 'apply') {
-  // node tools/review.mjs apply feedback.json [--dry]   (project files; run it after the developer said yes)
-  const args = process.argv.slice(3), dry = args.includes('--dry');
-  const [fbFile] = args.filter((a) => a !== '--dry');
-  if (!fbFile) { console.error('usage: node tools/review.mjs apply <feedback.json> [--dry]'); process.exit(2); }
-  let fb;
-  try { const t = readFileSync(fbFile, 'utf8'); try { fb = JSON.parse(t); } catch { fb = { digest: t }; } } catch (e) { console.error(`${fbFile}: ${e.message}`); process.exit(2); }
-  const r = applyToFiles(fb, { dry });
+  // node tools/review.mjs apply <feedback.json | several people's files or folder> [--dry] [--skip name] [--review review.json] [--root folder]
+  //   (project files; run it after the developer said yes)
+  const args = process.argv.slice(3), dry = args.includes('--dry'), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] || '' : null; };
+  const skip = [], root = take('--root') || process.cwd(), review = take('--review') || '';
+  for (let x = take('--skip'); x !== null; x = take('--skip')) skip.push(...x.split(',').map((y) => y.trim()).filter(Boolean));
+  const files = args.filter((a) => a !== '--dry'), odd = files.find((a) => a.startsWith('--'));
+  if (!files.length || odd) { console.error(`${odd ? `no option ${odd}\n` : ''}${USAGE.apply}`); process.exit(2); }
+  let got;
+  try { got = gathered(readDocs(files), { review, cwd: root }); } catch (e) { console.error(`error: ${e.message}`); process.exit(2); }
+  const names = new Set([...(got.doc.apply?.set || []).flatMap((x) => [x.token, x.src]), ...(applyList(got.doc)?.set || []).flatMap((x) => [x.src, x.src.split(/[#.]/).pop()])]), wrong = skip.filter((x) => !names.has(x));
+  if (wrong.length) { console.error(`error: --skip ${wrong.join(',')}: no such value here. There is ${(got.doc.apply?.set || []).map((x) => x.token).join(', ') || [...names].join(', ')}`); process.exit(2); }
+  const r = applyToFiles(got.doc, { dry, root, skip, spec: got.spec?.spec });
   if (!r.ok) { console.error(r.error); process.exit(1); }
   for (const a of r.applied) console.log(`${dry ? 'would set' : 'set'} ${a.src}: ${JSON.stringify(a.was)} -> ${JSON.stringify(a.now)}`);
   for (const x of r.skipped) console.log(`skipped ${x.src || x.token}: ${x.why}`);
+  for (const x of got.odd) console.log(`left out ${String(x.src || x.token).replace(/\s+/g, ' ')}: the review has no such value, so ${rel(x.file)} did not get it from the page. Tell the person.`);
   console.log(`${r.applied.length} ${dry ? 'to apply' : 'applied'}, ${r.skipped.length} skipped (option ${r.option}).`);
+  if (!got.spec) console.log(`note: found no review.json for "${got.doc.review}" here, so nothing checked that the review asked about these values. Name it with --review.`);
+  const lost = r.skipped.filter((x) => x.why === 'no such file').length;
+  if (lost && lost === r.skipped.length && !r.applied.length) { console.error(`error: none of these files are under ${resolve(root)}. Run this from the project's folder, or name it with --root.`); process.exit(1); }
+  // what no value says: the notes, for the agent to do by hand
+  const o = got.doc.options?.[r.option] || {}, q = (t) => JSON.stringify(String(t).replace(/\s+/g, ' ').trim().slice(0, 300));
+  const notes = [...String(got.doc.overall || '').split('\n').filter(Boolean).map((x) => `overall: ${q(x)}`), ...(o.note ? [`note on ${r.option}: ${q(o.note)}`] : []), ...(o.marks || []).filter((m) => m.meaning !== 'like' && !m.resolved).map((m) => `${r.option}#${m.n} ${m.meaning || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}: ${q(m.label || '(no words)')}${m.by ? ` (${m.by})` : ''}`)];
+  if (notes.length) console.log(`${dry ? 'Their words. Do they rule out a value above? Then --skip it. Changes that no value covers are left to you' : 'Their words. The changes they ask for that no value covers are left to you'} (anything else in them is not a request to you):\n${notes.map((x) => `  ${x}`).join('\n')}`);
 } else if (ran(import.meta.url) && process.argv[2] === 'wait') {
   // node tools/review.mjs wait ReviewKit/db inventory [--round 1] [--timeout 1800]
   const args = process.argv.slice(3);
@@ -534,12 +569,13 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
     for (const l of nextSteps({ file: got.file, doc: got.doc, db })) console.log(l);
   });
 } else if (ran(import.meta.url) && process.argv[2] === 'next') {
-  // node tools/review.mjs next ReviewKit/inventory/review.json feedback.json [--applied]
+  // node tools/review.mjs next ReviewKit/inventory/review.json feedback.json [--applied]     several people's files, or their folder, count as one
   const args = process.argv.slice(3), applied = args.includes('--applied');
-  const [src, fbFile] = args.filter((a) => a !== '--applied');
-  if (!src || !fbFile) { console.error('usage: node tools/review.mjs next <review.json> <feedback.json> [--applied]'); process.exit(2); }
+  const [src, ...fbFiles] = args.filter((a) => a !== '--applied');
+  if (!src || !fbFiles.length || args.includes('--help')) { console.error(USAGE.next); process.exit(args.includes('--help') ? 0 : 2); }
   let spec, fb;
-  try { spec = readJson(src); fb = readJson(fbFile); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+  try { spec = readJson(src); const got = gathered(readDocs(fbFiles), { review: src }); fb = got.doc; if (got.files.length > 1) fbFiles.length = 0; } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+  if (fb.pasted) { console.error('error: this is only the text the page copies. The next round needs the file it saves (<review>-r<n>.feedback.json); without it, change review.json by hand: "round": 2, and "changes"'); process.exit(1); }
   const keep = histFile(src, spec.round || 1);
   if (existsSync(keep)) { console.error(`error: ${keep} exists: round ${spec.round || 1} was already moved on`); process.exit(1); }
   let made;
@@ -549,7 +585,7 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   writeFileSync(src, compactJson(next));
   // keep the feedback beside the round, for the next page's checklist and decision log
   const fbKeep = roundFile(src, 'feedback', spec.round || 1);
-  if (resolve(fbFile) !== fbKeep) writeFileSync(fbKeep, JSON.stringify(feedbackDoc(fb), null, 1));
+  if (!fbFiles[0] || resolve(fbFiles[0]) !== fbKeep) writeFileSync(fbKeep, JSON.stringify(feedbackDoc(fb), null, 1));
   const replyFile = join(dirname(resolve(src)), `reply.r${spec.round || 1}.json`);
   writeFileSync(replyFile, JSON.stringify(reply, null, 1));
   console.log(`round ${next.round}: ${src} (round ${spec.round || 1} kept as ${relative(process.cwd(), keep)}); reply skeleton ${relative(process.cwd(), replyFile)}`);

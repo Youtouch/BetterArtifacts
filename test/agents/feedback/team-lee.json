@@ -1,0 +1,171 @@
+{
+ "kit": "betterartifacts/review-kit@0.27.5",
+ "review": "jump-feel",
+ "round": 1,
+ "status": "sent",
+ "updatedAt": "2026-12-22T15:00:00.000Z",
+ "reviewer": "Lee",
+ "pick": "b",
+ "digest": "REVIEW jump-feel r1: Jump feel (from Lee)\nQ: Which jump should the hero have?\nPICK b \"Snappy\" | stars b=5 c=2/5\nOVERALL \"Snappy, for the speedrunners.\"\nSETUP Chrome 143 on Windows; screen 2560×1440, window 1720×1240; 144 Hz display\n[b] \"Snappy\"\n  1. change pin [landing] \"shake at 0.2 at most\"\nAPPLY b: config/player.json#jump.height=3; #jump.timeToApex=0.32; #jump.fallMultiplier=2.4; #camera.landShake=0.3",
+ "apply": {
+  "option": "b",
+  "set": [
+   {
+    "token": "height",
+    "value": "3",
+    "src": "config/player.json#jump.height"
+   },
+   {
+    "token": "apex",
+    "value": "0.32",
+    "src": "config/player.json#jump.timeToApex"
+   },
+   {
+    "token": "fall",
+    "value": "2.4",
+    "src": "config/player.json#jump.fallMultiplier"
+   },
+   {
+    "token": "shake",
+    "value": "0.3",
+    "src": "config/player.json#camera.landShake"
+   }
+  ]
+ },
+ "overall": "Snappy, for the speedrunners.",
+ "title": "Jump feel",
+ "question": "Which jump should the hero have?",
+ "stage": [
+  1280,
+  720
+ ],
+ "format": "betterartifacts.feedback/1.3",
+ "setup": {
+  "browser": "Chrome 143",
+  "os": "Windows",
+  "screen": [
+   2560,
+   1440
+  ],
+  "pixelRatio": 1,
+  "window": [
+   1720,
+   1240
+  ],
+  "refreshHz": 144,
+  "color": "srgb"
+ },
+ "options": {
+  "b": {
+   "label": "Snappy",
+   "rating": 5,
+   "marks": [
+    {
+     "n": 1,
+     "id": "mjh1x9b",
+     "kind": "pin",
+     "on": [
+      "landing"
+     ],
+     "region": "bottom-left",
+     "at": [
+      0.25,
+      0.78
+     ],
+     "meaning": "change",
+     "label": "shake at 0.2 at most",
+     "t": null
+    }
+   ]
+  },
+  "c": {
+   "label": "Heavy",
+   "rating": 2
+  }
+ },
+ "state": {
+  "v": 1,
+  "cur": "b",
+  "cmp": "today",
+  "view": "grid",
+  "marks": [
+   {
+    "kind": "pin",
+    "x": 320,
+    "y": 560,
+    "id": "mjh1x9b",
+    "opt": "b",
+    "color": "#ffb020",
+    "label": "shake at 0.2 at most",
+    "t": null
+   }
+  ],
+  "verdicts": {},
+  "ratings": {
+   "b": 5,
+   "c": 2
+  },
+  "pick": "b",
+  "approval": null,
+  "guides": {
+   "aspect": "",
+   "safe": 0,
+   "thirds": false,
+   "grid": 0,
+   "center": false
+  },
+  "retime": {},
+  "setv": {},
+  "team": {},
+  "notes": {},
+  "overall": "Snappy, for the speedrunners.",
+  "seq": 1,
+  "opts": [
+   {
+    "id": "today",
+    "tokens": {
+     "height": 3.2,
+     "apex": 0.42,
+     "fall": 1.6,
+     "coyote": 0.08,
+     "shake": 0.15
+    },
+    "layout": {}
+   },
+   {
+    "id": "a",
+    "tokens": {
+     "height": 3.8,
+     "apex": 0.55,
+     "fall": 1.2,
+     "coyote": 0.08,
+     "shake": 0.15
+    },
+    "layout": {}
+   },
+   {
+    "id": "b",
+    "tokens": {
+     "height": 3,
+     "apex": 0.32,
+     "fall": 2.4,
+     "coyote": 0.08,
+     "shake": 0.3
+    },
+    "layout": {}
+   },
+   {
+    "id": "c",
+    "tokens": {
+     "height": 2.8,
+     "apex": 0.38,
+     "fall": 3,
+     "coyote": 0.08,
+     "shake": 0.6
+    },
+    "layout": {}
+   }
+  ],
+  "at": 1797951600000
+ }
+}

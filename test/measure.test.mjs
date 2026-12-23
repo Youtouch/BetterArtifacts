@@ -29,7 +29,7 @@ test('a measurement goes with its note into the merge, the issues and the next r
   assert.equal(m.options.a.marks.filter((x) => x.measure?.px === 23).length, 2);
   assert.match(m.digest, /change measurement on form \[measured 23 px between .*; today 16 px\] "make this 16" \(Sam\)/);
   const issue = feedbackIssues(doc)[0];
-  assert.match(issue.body, /Change measurement on form.*\n"make this 16".*\nMeasured 23 px between div\.f "Email" and div\.btn "Pay"; today 16 px\./);
+  assert.match(issue.body, /Change: measured form.*\n"make this 16".*\nMeasured 23 px between div\.f "Email" and div\.btn "Pay"; today 16 px\./);
   assert.match(lastRoundOf(doc).items[0].what, /change measurement on form \[measured 23 px between/);
 });
 

@@ -6210,10 +6210,11 @@ function drawMarks(st, temp) {
   let now = temp ? markSvg({ ...shown(tempMark(temp)), color: S.color }, k, 0) : '';
   now += selectionSvg(optId, st, k) + aimSvg(optId, k);
   if (st._rub) now += `<circle class="rk-selbox" cx="${mirrored() ? W - st._rub[0] : st._rub[0]}" cy="${st._rub[1]}" r="${st._rub[2]}" stroke-width="${1.5 * k}"/>`;
+  if (measuring()) now += `<g class="rk-mm">${measSvg(st, k)}</g>`;
   if (svg._now !== now) {
     svg._now = now;
     let g = $(':scope > .rk-now', svg);
-    if (!now) g?.remove(); else { if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'rk-now'); svg.append(g); } g.innerHTML = now + (measuring() ? `<g class="rk-mm">${measSvg(st, k)}</g>` : ''); }
+    if (!now) g?.remove(); else { if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'rk-now'); svg.append(g); } g.innerHTML = now; }
   }
   const mine = S.showMarks ? S.marks.filter((m) => m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) : [];
   if (mine.length) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', mine.map(markWords).join('. ')); svg.removeAttribute('aria-hidden'); } else { svg.setAttribute('aria-hidden', 'true'); svg.removeAttribute('role'); svg.removeAttribute('aria-label'); }
@@ -7184,7 +7185,7 @@ function measSvg(st, k) {
   return out;
 }
 function drawMeas() {
-  for (const { st } of measStages()) { const g = $('.rk-mm', st); if (g) g.innerHTML = measSvg(st, 1 / scaleOf(st)); }
+  for (const { st } of measStages()) { const g = $('.rk-mm', st); if (g) { g.innerHTML = measSvg(st, 1 / scaleOf(st)); g.ownerSVGElement._now = null; } }
   measRead();
 }
 function measRead() { // what the bar says

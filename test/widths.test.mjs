@@ -78,7 +78,7 @@ test('switching widths, and a note that belongs to one', { skip: !JSDOM && 'jsdo
   go.click();
   assert.equal(S.width, 390);
   assert.equal(d.querySelectorAll('.rk-marks .rk-mark').length, 1);
-  const fb = w.ReviewKit.feedback(), [m1, m2] = fb.options.a.marks;
+  const fb = JSON.parse(JSON.stringify(w.ReviewKit.feedback())), [m1, m2] = fb.options.a.marks;
   assert.deepEqual([m1.width, m1.px, m1.at], [390, [78, 506], [0.2, 0.6]]);
   assert.deepEqual([m2.width, m2.px, m2.at], [1280, [640, 80], [0.5, 0.1]], 'its place is worked out at its own width');
   assert.match(fb.digest, /"cut off" \[at 390 px, Phone, 506 px down\]/);

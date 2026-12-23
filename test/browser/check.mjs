@@ -611,7 +611,7 @@ async function checklistReview(url, size) {
     await wait(600);
     for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
     if (size.mobile) {
-      await tap(page, '[data-panel="feedback"]', row); await wait(300);
+      if (await S(() => document.querySelector('.rk').dataset.sheet) === 'peek') { await tap(page, '[data-panel="feedback"]', row); await wait(300); } // the panel already fills what the picture leaves
       await tap(page, '[data-ck="logo-2026-one"][data-v="fail"]', row); await wait(150);
       await tap(page, '[data-ck="colors-from-summer-palette"][data-v="pass"]', row); await wait(150);
     } else {

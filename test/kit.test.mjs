@@ -335,11 +335,17 @@ test('effect page: mounts run in sync, only the option in focus makes sound, sou
   assert.deepEqual(check(fx).errors, []);
   assert.deepEqual(check(fx).warns, []);
   const log = [];
-  const { w, d, errs } = await load(fx, (win) => fakeMedia(win, log));
+  // Count exactly one impact even if a busy runner takes longer than a full loop to start.
+  let now = 0;
+  const { w, d, errs } = await load(fx, (win) => {
+    win.performance.now = () => now;
+    fakeMedia(win, log);
+  });
   assert.equal(d.querySelectorAll('.rk-frame').length, 4);
   assert.equal(d.querySelectorAll('.rk-screen canvas.fx').length, 4, 'one effect canvas per option');
   assert.equal(d.querySelector('[data-act="mute"]').closest('.rk-media').hidden, false, 'media controls shown for mounts');
-  await new Promise((r) => setTimeout(r, 750)); // past the moment of contact
+  now = 750; // past the moment of contact
+  await new Promise((r) => w.requestAnimationFrame(() => w.requestAnimationFrame(r)));
   const osc = log.filter((k) => k === 'osc').length;
   assert.equal(osc, 5, 'option a alone plays: a thump and four metal partials');
   // a sound tweak on the option in focus plays the sound again

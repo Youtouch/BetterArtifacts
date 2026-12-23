@@ -3,6 +3,9 @@
 //   betterartifacts-krita-X.Y.Z.zip                  for Krita's Tools > Scripts > Import Python Plugin from File
 //   betterartifacts-aseprite-X.Y.Z.aseprite-extension  double-click, or Edit > Preferences > Extensions > Add Extension
 //   betterartifacts-photoshop-X.Y.Z.zip              a script and its empty page, for File > Scripts > Browse
+//   betterartifacts-after-effects-X.Y.Z.zip          a panel and its empty page, for After Effects' ScriptUI Panels folder
+//   betterartifacts-nuke-X.Y.Z.zip                   a folder for ~/.nuke
+//   betterartifacts-maya-X.Y.Z.zip                   a Python package for Maya's scripts folder
 // Usage: node tools/art-addons.mjs [out=dist] [--no-zip]
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync } from 'node:fs';
 import { join, dirname, relative, resolve } from 'node:path';
@@ -47,11 +50,33 @@ export function stagePhotoshop(dir) {
   writeFileSync(join(to, 'LICENSE.txt'), licenseText());
   return dir;
 }
+export function stageAfterEffects(dir) {
+  rmSync(dir, { recursive: true, force: true });
+  const to = join(dir, 'BetterArtifacts for After Effects');
+  copy(join(root, 'engines/after-effects'), to);
+  writeFileSync(join(to, 'BetterArtifacts Review.html'), pageTemplate());
+  writeFileSync(join(to, 'LICENSE.txt'), licenseText());
+  return dir;
+}
+/** Nuke and Maya: the app's own few files, the window and the lists they share (connect/apps) and the empty page. */
+function stagePython(from, dir, pack) {
+  rmSync(dir, { recursive: true, force: true });
+  copy(join(root, from), dir);
+  const to = join(dir, pack);
+  for (const f of ['review_desk.py', 'review_window.py', 'review_notes.py', 'review_page.py']) copy(join(root, 'connect/apps', f), join(to, f));
+  writeFileSync(join(to, 'template.html'), pageTemplate());
+  writeFileSync(join(to, 'LICENSE.txt'), licenseText());
+  writeFileSync(join(to, 'NOTICE.txt'), readFileSync(join(root, 'NOTICE'), 'utf8'));
+  return to;
+}
+export function stageNuke(dir) { stagePython('engines/nuke', join(dir, 'betterartifacts'), 'betterartifacts_nuke'); return dir; }
+export function stageMaya(dir) { stagePython('engines/maya', dir, 'betterartifacts_maya'); return dir; }
 export function buildArtAddons({ out = join(root, 'dist'), zips = true } = {}) {
   out = resolve(out); // zip runs in another folder
   const v = kitVersion(), made = [];
   mkdirSync(out, { recursive: true });
-  for (const [name, stage, ext] of [['krita', stageKrita, 'zip'], ['aseprite', stageAseprite, 'aseprite-extension'], ['photoshop', stagePhotoshop, 'zip']]) {
+  for (const [name, stage, ext] of [['krita', stageKrita, 'zip'], ['aseprite', stageAseprite, 'aseprite-extension'], ['photoshop', stagePhotoshop, 'zip'],
+    ['after-effects', stageAfterEffects, 'zip'], ['nuke', stageNuke, 'zip'], ['maya', stageMaya, 'zip']]) {
     const dir = stage(join(out, name));
     made.push(zips ? zip(dir, join(out, `betterartifacts-${name}-${v}.${ext}`)) : dir);
     if (zips) rmSync(dir, { recursive: true, force: true });

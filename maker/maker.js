@@ -422,7 +422,7 @@ function setView() {
     changes
       ? h('div.step', h('h2', st.last ? `Round ${st.round}: ${plural(n, 'change')}` : n ? plural(n, 'change') : 'The pictures'), bad,
         st.last ? h('p.hint', 'Drop the corrected pictures under After, with the same names. What was accepted is not here any more.') : null,
-        h('div.sides', side('old', 'Before', 'Drop what you had'), side('pics', 'After', 'Drop what you have now')),
+        h('div.sides', side('old', 'Before', 'Drop the old ones'), side('pics', 'After', 'Drop the new ones')),
         same ? h('p.hint', `${plural(same, 'more picture is', 'more pictures are')} the same before and after, so ${same === 1 ? 'it is' : 'they are'} left out.`) : null,
         n ? h('ul.pairs', list.map(pair)) : has() ? h('p.hint', S.old.length && S.pics.length ? 'Every picture is the same on both sides.' : 'Pictures are paired by their name.') : start?.sample ? h('p.hint', 'Nothing at hand? ', h('button.link', { type: 'button', onclick: () => sample(start) }, 'Try it with a sample')) : null)
       : h('div.step', h('h2', st.last ? `Round ${st.round}: ${plural(n, 'picture')}` : n ? plural(n, 'picture') : 'The pictures'), bad,

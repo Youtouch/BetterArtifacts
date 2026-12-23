@@ -1,6 +1,6 @@
 # Credits for material by others in the examples
 
-Most examples are drawn by their own pages or by scripts in this repository. Ten use material from a real
+Most examples are drawn by their own pages or by scripts in this repository. The ones below use material from a real
 open-source game, used under its own licenses, which allow it here:
 
 | Example | What it uses | From | License |
@@ -13,8 +13,11 @@ open-source game, used under its own licenses, which allow it here:
 | `coin-spin` | The kit's coin (`models/coin.glb` with its picture), rendered to 24 pictures by `make-frames.py` | the same kit | as above |
 | `color-grade` | One of the `cutscene-timing` stills (the wide shot); its three color tables are made by `make-luts.mjs` | the same kit | as above |
 | `hit-shake` | One of the `cutscene-timing` stills (the hero on the path) | the same kit | as above |
+| `damage-numbers`, `health-bar` | One `cutscene-timing` still each (the hero; the path) | the same kit | as above |
 | `prompt-text`, `scene-transition` | Two of the `cutscene-timing` stills (the wide shot and the path) | the same kit | as above |
 | `cutscene-timing` | The name card and the coin counter are set in Lilita One, the font the kit ships | Lilita One by Juan Montoreano | [SIL Open Font License 1.1](https://openfontlicense.org/) (the font file is not in this repository; only pictures of text set in it) |
+
+The page maker's sample picture (`maker/samples/wide-golden.webp`) is the wide shot, too.
 
 CC0 asks for no credit; we give it anyway. The scripts that make these files (`make-clips.sh` and
 `render-dash.py`, `make-stills.sh` with `render-shots.py` and `compose-shots.py`) are this project's own, under

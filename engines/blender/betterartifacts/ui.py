@@ -39,7 +39,7 @@ class BA_UL_notes(UIList):
         row = layout.row(align=True)
         row.active = not item.done
         alone = len({n.who for n in data.notes if n.who}) < 2  # with one reviewer, the room goes to the words
-        row.label(text="%s: %s" % (item.who, item.name) if item.who and not alone else item.name, icon=dot(item.meaning))
+        row.label(text="%s · %s" % (item.name, item.who) if item.who and not alone else item.name, icon=dot(item.meaning))  # the words first: the sidebar is narrow
         side = row.row()
         side.alignment = "RIGHT"
         if item.timed:

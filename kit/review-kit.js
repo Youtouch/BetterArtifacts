@@ -3213,6 +3213,8 @@ function showNames() {
   const names = S.opts.filter((o) => o.real).map((o) => `${o.label} is ${o.real.label}`);
   realNames();
   S.revealed = true;
+  renderAll(); changed();
+  toast(names.join(' · '), 8000);
 }
 /* ---------- what comes from outside ----------
    A feedback file, an agent's reply, a link, a colleague's live page and an old draft can hold anything: another program
@@ -3605,7 +3607,7 @@ let draftTimer = 0, draftBig = false;
 function writeDraft() {
   clearTimeout(draftTimer); draftTimer = 0;
   keepDraft();
-  draftBig = DR.light || DR.text.length > 2e5;
+  draftBig = DR.text.length > 2e5 || (DR.light && DR.full > 2e5);
 }
 const draftNow = () => { if (draftTimer) writeDraft(); };
 function changed() {

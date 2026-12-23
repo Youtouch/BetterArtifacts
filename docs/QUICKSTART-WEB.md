@@ -88,3 +88,15 @@ edit `review.json` by hand: `"round": 2`, `changes`, and per option `was` or `"n
 - Values come from the project, never invented. A proposal that needs a new field says so.
 - Apply nothing before the developer picks and says yes, and only on files under source control.
 - For feel, motion or sound, where knowing which is Today sways the pick, add `"blind": true`.
+
+## Whole pages instead of one part
+
+When the choice is between finished mockups, each a page of its own, there is nothing to set up:
+
+```bash
+node tools/pages.mjs now.html idea-a.html idea-b/ --now --at both --out reviews/landing
+```
+
+Each page (a file, or a folder with an `index.html`) is packed with the styles, scripts and pictures beside it and runs in a
+sealed frame. It has no storage shared with other pages and links that leave are off. A page that needs a server of its own, or
+a build step, has to be built first; frameworks that write one static folder work once their paths are relative.

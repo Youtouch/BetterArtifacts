@@ -8,6 +8,8 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   each, up to the number you ask for; or the screens a change touched, before and after, to accept or reject one by
   one. Each has its own note and marks, given in its own pixels, and the file names come back
   ([how](PICTURES.md)).
+- **Compare working web pages:** mockups or prototypes as they are, at computer or phone size, scrolled together. Press things,
+  then pin a note: it stays on its spot and names the element ([how](QUICKSTART-WEB.md#whole-pages-instead-of-one-part)).
 - **Go through a checklist:** what has to be right before you decide, each Yes, No or Doesn't apply, with a note, and a button that
   shows where to look. The agent gets what failed first, and it comes back in the next round
   ([how](../skills/game-review-page/references/format.md#checklist)).

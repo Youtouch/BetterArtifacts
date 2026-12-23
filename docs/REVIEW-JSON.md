@@ -2,7 +2,7 @@
 
 `node tools/review.mjs new <folder> [export.json]` writes a starter;
 `… capture review.json inbox/capture.json` asks the engine for a picture per option;
-`… review.json out/` makes the page; fix what it prints.
+`… review.json out/` makes the page; fix its errors.
 All: `skills/game-review-page/references/format.md`.
 
 ```json

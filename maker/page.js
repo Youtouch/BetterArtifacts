@@ -175,7 +175,7 @@ export function specOf(st) {
     const here = Object.keys(KINDS).filter((k) => has(k, i));
     for (const kind of here) {
       const t = tokenOf(kind, i), values = options.map((o) => o.tokens), mixed = here.length > 1 || options.some((o, j) => (st.options[j].items[i]?.kind || '') !== kind);
-      const part = names[i] ? slug(names[i]) : slots > 1 ? `${KINDS[kind].one}-${i + 1}` : KINDS[kind].one;
+      const called = slug(names[i] || ''), part = called && !names.slice(0, i).some((x) => slug(x) === called) ? called : slots > 1 ? `${KINDS[kind].one}-${i + 1}` : KINDS[kind].one;
       const p = { part, ...(names[i] ? { title: names[i] } : {}) };
       if (mixed) { // each option shows the panel of the kind it has; the others keep an empty name there
         const on = `${t}-on`;
@@ -214,7 +214,7 @@ export function specOf(st) {
   return {
     format: 'betterartifacts.review/1.3', review: reviewId(st), round: st.round || 1, title: st.title || defaultTitle(st), question: st.question || defaultQuestion(st),
     search: `${st.title || defaultTitle(st)}: ${st.options.map((o) => o.label).join(', ')}. ${st.question || defaultQuestion(st)}`,
-    maker: { v: 1, ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title }) => ({ kind, ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
+    maker: { v: 1, ...((st.slots || []).some(Boolean) ? { slots: st.slots.map((x) => x || '') } : {}), ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title }) => ({ kind, ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
     ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}),
     view: n === 1 ? 'single' : st.view && st.view !== 'auto' ? st.view : n === 2 ? 'side' : 'grid', ...(loop ? { loop } : {}), ...(st.blind && n > 1 ? { blind: true } : {}),
     theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[behindOf(st)] || '#14171d' },
@@ -280,7 +280,7 @@ export function fromPage({ spec, files: pics }) {
       return { ...x, file: v[t] };
     }),
   }));
-  const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', view: spec.maker.view || 'auto', slots: (spec.panels || []).map((p) => p.title).filter(Boolean), options, ...(spec.set ? { set: fromSet(spec.set) } : {}) };
+  const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set) } : {}) };
   return { st, files };
 }
 /** Feedback files for one page, as one: { fb, fbs }. Says in plain words when they are for another page. */

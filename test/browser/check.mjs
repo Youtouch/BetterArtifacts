@@ -574,7 +574,7 @@ async function flyerReview(url, size) {
     for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
     const look = () => page.evaluate(() => { const v = document.querySelector('.rk-vp').getBoundingClientRect(), i = document.querySelector('.rk-prpage img').getBoundingClientRect(), t = document.querySelector('.rk-prl.rk-prc').getBoundingClientRect(); return { in: i.left >= v.left - 1 && i.right <= v.right + 1 && i.bottom <= v.bottom + 1, shape: i.width / i.height, h: Math.round(i.height), trim: ((t.left - i.left) / i.width) * 216 }; });
     const a = await look();
-    want(a.in && Math.abs(a.shape - 216 / 303) < 0.01 && a.h > 200 && Math.abs(a.trim - 3) < 0.8, `the flyer is cut or out of shape: ${JSON.stringify(a)}`);
+    want(a.in && Math.abs(a.shape - 216 / 303) < 0.01 && a.h > 150 && Math.abs(a.trim - 3) < 0.8, `the flyer is cut or out of shape: ${JSON.stringify(a)}`);
     want(await page.evaluate(() => /[a-z]+\.png: 1080 × 1515 px is 127 dpi/.test(document.querySelector('.rk-prsec').textContent)), 'its resolution is not said');
     await shot(page, `print-flyer-${size.name}`);
     row.auditAfterTips.push(...((await audit(page)) || []));

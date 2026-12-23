@@ -237,7 +237,7 @@ export function specOf(st) {
     maker: { v: 1, ...(st.paper ? { paper: st.paper } : {}), ...(st.at && st.at !== 'computer' && kinds.includes('page') ? { at: st.at } : {}), ...((st.slots || []).some(Boolean) ? { slots: st.slots.map((x) => x || '') } : {}), ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title, paper }) => ({ kind, ...(paper ? { paper } : {}), ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
     ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}), ...(st.lang ? { lang: st.lang } : {}), ...checksSpec(st), ...printSpec(st), ...widthsSpec(st),
     view: n === 1 ? 'single' : st.view && st.view !== 'auto' ? st.view : n === 2 ? 'side' : kinds.includes('page') ? 'single' : 'grid', ...(loop ? { loop } : {}), ...(st.blind && n > 1 ? { blind: true } : {}),
-    theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[behindOf(st)] || '#14171d' },
+    theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[behindOf(st)] || '#14171d', ...(atWidths(st) ? { stage: '#dfe3ea' } : {}) }, // room beside a narrow page
     columns: S.cols, stage: { width: S.width, height: S.height }, css, tokens, panels, ...(Object.keys(data).length ? { data } : {}), options,
     ...(st.changes?.length ? { changes: st.changes } : {}),
   };

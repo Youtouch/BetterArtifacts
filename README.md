@@ -2,13 +2,17 @@
 
 **Show people the options. Get a clear answer.**
 
+[![Two looks of a game level. The line slides between day and night, two notes land on the picture, and Night is picked](docs/pictures/hero.webp)](https://youtouch.github.io/BetterArtifacts/)
+
 A review page is one HTML file that shows your options next to each other: pictures, screens, clips, sounds, 3D models, working web
 pages, or something you can play. People compare them, draw on them, pick one, and send exact notes back. No account, no server,
 nothing to install, free and open source.
 
-[![Four takes of a dash, playing in step, each with its values](examples/dash-clips/preview.webp)](https://youtouch.github.io/BetterArtifacts/examples/dash-clips/)
+### [Try it right now](https://youtouch.github.io/BetterArtifacts/) · [Make a page from your own files](https://youtouch.github.io/BetterArtifacts/make/)
 
-### [Make a page](https://youtouch.github.io/BetterArtifacts/make/) · [Look at the examples](https://youtouch.github.io/BetterArtifacts/)
+| [![Four versions of a jump to play](examples/jump-feel/preview.webp)](https://youtouch.github.io/BetterArtifacts/examples/jump-feel/) | [![Four recorded takes in step](examples/dash-clips/preview.webp)](https://youtouch.github.io/BetterArtifacts/examples/dash-clips/) | [![A checkout at two sizes, four ways](examples/web-checkout/preview.webp)](https://youtouch.github.io/BetterArtifacts/examples/web-checkout/) |
+|---|---|---|
+| **Play it.** Jump in four versions, keep the one that feels right. | **Stop it.** Freeze four takes on the same frame and draw on it. | **Compare it.** A shop's checkout, on a computer and a phone. |
 
 ## Who it is for
 
@@ -41,9 +45,8 @@ It builds the page with live values from your project, you pick, and the pick go
 works with [Unity](docs/QUICKSTART-UNITY.md), [Unreal](docs/QUICKSTART-UNREAL.md), [Godot](docs/QUICKSTART-GODOT.md), and
 [web projects or anything with values in JSON](docs/QUICKSTART-WEB.md).
 
-**If you are the agent:** read the quickstart for your project from the line above, then
-[docs/REVIEW-JSON.md](docs/REVIEW-JSON.md). That is all you need (about 3,000 tokens). More, with skills, an MCP server and what each
-step costs: [docs/WITH-AN-AGENT.md](docs/WITH-AN-AGENT.md).
+**If you are the agent:** [AGENTS.md](AGENTS.md) has the one command for each job, and that is mostly all you need. More, with skills, an MCP
+server and what jobs cost: [docs/WITH-AN-AGENT.md](docs/WITH-AN-AGENT.md).
 
 ## Your work stays yours
 

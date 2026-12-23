@@ -13,7 +13,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 from . import common, place
 from .common import Problem, settings
-from .review_notes import RGB, answer_of, notes_of, read_files, reply_docs
+from .review_notes import RGB, answer_of, note_frames, notes_of, read_files, reply_docs, tokens_of
 
 _busy = False  # while the add-on itself changes a value that has an update
 
@@ -52,35 +52,8 @@ def page_for(scene, docs):
 
 
 def frames_of(note, take, scene, tokens):
-    """The note's moments as [first frame, last frame] in the scene. Page times have two decimals, so half of one is forgiven."""
-    fps = take["fps"] if take and "fps" in take else common.fps_of(scene)
-    if tokens.get("fps"):  # they changed the speed on the page while they looked
-        fps = tokens["fps"]
-    start, step = (take["start"], take["step"]) if take and "fps" in take else (scene.frame_start, 1)
-    order, count = tokens.get("order"), take.get("count") if take else None
-
-    def frame(t):
-        i = math.floor(t * fps + 0.005 * fps + 1e-6)
-        if order:
-            i = order[max(0, min(len(order) - 1, i))]
-        if count:
-            i = max(0, min(count - 1, i))
-        return start + i * step
-    return [[frame(a), frame(b) if b is not None else frame(a)] for a, b in note["times"]]
-
-
-def tokens_of(docs, note):
-    """The clip's frame rate and frame order as the reviewer set them on that version, where they changed them."""
-    f = docs[note["doc"]]["options"].get(note["option"]) or {}
-    changed = {k: v[1] for k, v in (f.get("tokens") or {}).items() if isinstance(v, list) and len(v) == 2} if isinstance(f.get("tokens"), dict) else {}
-    changed.update(f.get("values") or {} if isinstance(f.get("values"), dict) else {})
-    out = {}
-    fps, order = changed.get("shot-fps"), str(changed.get("shot-order") or "").replace(",", " ").replace("_", " ").split()
-    if isinstance(fps, (int, float)) and fps > 0:
-        out["fps"] = fps
-    if order and all(x.isdigit() for x in order):
-        out["order"] = [int(x) for x in order]
-    return out
+    """The note's moments as [first frame, last frame] in the scene."""
+    return note_frames(note, take, scene.frame_start, common.fps_of(scene), tokens)
 
 
 def load(scene, paths):
@@ -93,6 +66,10 @@ def load(scene, paths):
     s, page = settings(scene), page_for(scene, docs)
     takes = {oid: d for oid, _, d in page["options"]} if page else {}
     source = {oid: f.get("from") for d in docs for oid, f in d["options"].items() if isinstance(f, dict) and f.get("from")}
+    # opening the files again, or with a colleague's this time, keeps what was ticked and answered
+    whose = lambda d: (d["review"], d.get("round", 1), " ".join((d.get("reviewer") or "").lower().split()))
+    was = [whose(d) for d in json.loads(s.docs or "[]")]
+    kept = {(was[n.doc], n.ref, n.name): (n.done, n.answer) for n in s.notes if n.doc < len(was) and (n.done or n.answer)}
     place.clear(scene)
     remove_markers(scene)
     _busy = True
@@ -111,7 +88,7 @@ def load(scene, paths):
             item.timed = bool(spans)
             item.frame = spans[0][0] if spans else take["frame"] if take and "frame" in take else scene.frame_current
             item.end = spans[0][1] if spans else item.frame
-            item.done = n["resolved"]
+            item.done, item.answer = kept.get((whose(docs[n["doc"]]), n["ref"], n["title"]), (n["resolved"], ""))
             item.data = json.dumps({k: n[k] for k in ("shape", "model", "replies", "also", "tags", "priority", "label", "kind")}
                                    | {"spans": spans, "spot": n.get("spot"), "stage": docs[n["doc"]].get("stage"), "take": of})
             if n["option"]:

@@ -13,18 +13,19 @@ p{margin:0 0 10px}.lead{color:var(--mute);max-width:60ch;margin-bottom:22px}
 .ways [aria-selected=true]{color:var(--ink);border-color:var(--acc);font-weight:600}
 .drop{display:block;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);padding:26px 20px;text-align:center;cursor:pointer}
 .drop:hover,.drop.over{border-color:var(--acc)}.drop:focus-within{outline:2px solid var(--acc);outline-offset:2px}.drop input{position:absolute;opacity:0;pointer-events:none}
-.drop b{color:var(--acc)}.drop small{display:block;color:var(--mute);margin-top:4px}
+.drop b{color:var(--acc);white-space:nowrap}.drop small{display:block;color:var(--mute);margin-top:4px}
 .drop.small{padding:14px 16px;background:var(--bg);margin:14px 0;font-size:15px}
 .files{list-style:none;margin:12px 0 0;padding:0}.files li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}.files span{color:var(--mute);flex:1;min-width:0;overflow-wrap:anywhere}.files button{border:0;background:none;color:var(--mute);font:inherit;cursor:pointer;padding:0 6px}.files button:hover{color:var(--ink)}
 .step{margin-top:30px}.group{display:flex;gap:8px 14px;align-items:baseline;margin:0 0 10px}.group>b{flex:0 0 84px;font-weight:400;color:var(--mute);font-size:14px}.apps{display:flex;flex-wrap:wrap;gap:8px}
-.apps button{border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;border-radius:8px;padding:7px 13px;cursor:pointer}.apps button:hover{border-color:var(--acc)}.apps [aria-pressed=true]{background:var(--soft);border-color:var(--acc);font-weight:600}
+.apps button,.apps a{border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;border-radius:8px;padding:7px 13px;cursor:pointer}.apps button:hover,.apps a:hover{border-color:var(--acc)}.apps a{text-decoration:none}.apps [aria-pressed=true]{background:var(--soft);border-color:var(--acc);font-weight:600}
 .out{margin-top:20px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:20px}
 .fields{display:flex;flex-wrap:wrap;gap:12px 18px;margin:14px 0}.fields label{display:grid;gap:4px;font-size:14px}.fields small{color:var(--mute)}
 input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;max-width:100%}
 .go{border:0;border-radius:8px;background:var(--acc);color:var(--on);font:inherit;font-weight:600;padding:10px 18px;cursor:pointer}.go:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .also{border:0;background:none;color:var(--acc);font:inherit;cursor:pointer;padding:10px 14px}
-.how{margin:16px 0 0;padding-left:22px}.how li{margin:4px 0}.say{color:var(--mute);margin:12px 0 0}.bad{color:var(--bad);margin:12px 0 0}
+.tick{display:flex;gap:8px;align-items:center;margin:0 0 14px;font-size:15px}.tick input{width:18px;height:18px;margin:0;accent-color:var(--acc)}
+.how{margin:16px 0 0;padding-left:22px}.how li{margin:4px 0}.say .also{padding:0}.say{color:var(--mute);margin:12px 0 0}.bad{color:var(--bad);margin:12px 0 0}
 .addons{margin:34px 0 0;max-width:68ch}footer{margin-top:18px;color:var(--mute);font-size:14px}a{color:var(--acc)}
 @media (max-width:560px){main{padding-top:24px}.group{display:block}.group>b{display:block;margin-bottom:6px}}
 [hidden]{display:none!important}
@@ -33,22 +34,28 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <p class="lead" id="lead"></p>
 <div class="ways" role="tablist" id="ways"></div>
 <div id="root"></div>
-<p class="addons" id="addons">From inside the app: an add-on for <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/blender.md">Blender</a>, <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/krita.md">Krita</a>, <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/aseprite.md">Aseprite</a> or <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/photoshop.md">Photoshop</a> makes the review page and, in Blender and Krita, brings the notes back. <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/README.md">Every app, with its guide</a>.</p>
+<section class="step"><h2>Or work from inside the app</h2>
+<div class="group"><b>Add-ons</b><div class="apps"><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/engines.md">Godot</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/engines.md">Unity</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/engines.md">Unreal</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/blender.md">Blender</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/maya.md">Maya</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/nuke.md">Nuke</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/after-effects.md">After Effects</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/krita.md">Krita</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/photoshop.md">Photoshop</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/aseprite.md">Aseprite</a></div></div>
+<div class="group"><b>Commands</b><div class="apps"><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/figma.md">Figma</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/pull-requests.md">GitHub pull requests</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/visual-tests.md">Playwright and other tests</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/css.md">Your code's values</a><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/agents.md">AI agents</a></div></div></section>
+<p class="addons"><a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/README.md">Every app, with its guide and what was tried in it</a>. Only have pictures, clips or a 3D model? <a href="https://youtouch.github.io/BetterArtifacts/make/">The page maker</a> puts them on a review page.</p>
 <footer>Runs in this browser: nothing is uploaded, and the page works offline. Part of <a href="https://github.com/Youtouch/BetterArtifacts">BetterArtifacts</a>.</footer>
 </main>
 <script type="application/json" id="empty-page">/*RK-TEMPLATE*/</script>
 <script type="module">
 /*CONNECT*/
-const { timedOption, optionLabel, feedbackOf, apartReview } = M['notes.mjs'], { exportNotes, gather, slug } = M['run.mjs'];
+const { timedOption, optionLabel, feedbackOf, apartReview } = M['notes.mjs'], { splitSession } = M['../tools/rounds.mjs'], { exportNotes, gather, slug } = M['run.mjs'];
 const docsOf = (list) => apartReview(list).docs;
 const list = (way) => Object.entries(M).filter(([k]) => k.startsWith(way + '/')).map(([, m]) => m.default)
   .sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || a.name.localeCompare(b.name));
 const APPS = { to: list('to'), from: list('from') };
 const TEXT = {
-  to: ['Take your review notes to another app', 'Send on a review page saves a feedback file. Put it here and get your notes as markers, layers or tickets in the app you work in.', 'Drop the feedback file here', 'Several people reviewed? Add everyone\'s files. For CSS and design tokens, add the review.json too.'],
-  from: ['Bring something into a review', 'Turn what another app wrote into files a review page opens.', 'Drop the files here', ''],
+  to: ['Take your review notes to another app', 'Send on a review page saves a file whose name ends in .feedback.json. Put it here and get your notes as markers, layers or tickets in the app you work in.', 'Drop the feedback file here', 'Several people reviewed? Add everyone\'s files. For CSS and design tokens, add the review.json too.'],
+  from: ['Bring something into a review', 'Animations, versions of a picture, markers, comments or closed tickets from another app: as a review page, or as a file for one.', 'Drop the files here', 'Not sure which ones? Choose where they are from below.'],
 };
-const S = { way: location.hash === '#in' && APPS.from.length ? 'from' : 'to', docs: [], files: [], app: null, opt: {}, extra: {}, option: '', err: '' };
+// for a first look, with no file of your own
+const SAMPLE = [['Ana', [['dislike', 'The hit lands too late', { t: 1.25 }], ['change', 'Hold this pose longer', { span: [2, 2.75] }]]], ['Kim', [['like', 'Great landing', { t: 3.5 }], ['idea', 'Shake the camera here?', { t: 1.5 }]]]]
+  .map(([reviewer, marks]) => ({ format: 'review-feedback', version: '1.3', review: 'sample-clip', title: 'Sample clip', round: 1, status: 'final', reviewer, pick: 'a', options: { a: { label: 'New timing', marks: marks.map(([meaning, label, when], i) => ({ n: i + 1, id: `${reviewer}${i}`, kind: when.span ? 'span' : 'pin', meaning, label, at: [0.4 + i / 10, 0.5], ...when })) } } }));
+const S = { way: location.hash === '#in' && APPS.from.length ? 'from' : 'to', docs: [], files: [], app: null, opt: {}, extra: {}, option: '', all: false, err: [] };
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k in e && typeof v !== 'string' ? (e[k] = v) : v != null && e.setAttribute(k, v); e.append(...kids.filter((x) => x != null && x !== false)); return e; };
 const save = (name, data) => { const a = el('a', { href: URL.createObjectURL(new Blob([data])), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 // review.json and its files as one finished page, the way connect/apps/review_page.py does it
@@ -60,15 +67,32 @@ async function reviewPage(files) {
   return JSON.parse(document.getElementById('empty-page').textContent).replace('RK-TITLE', () => String(spec.title || spec.review).replace(/&/g, '&amp;').replace(/</g, '&lt;'))
     .replace('/*RK-CONFIG*/', () => put(spec)).replace('/*RK-FILES*/', () => put(inside));
 }
+let nth = 0;
+const ends = (name) => (/\.\w+$/.exec(name) || [''])[0].toLowerCase(), ids = (d) => Object.values(d.options || {}).flatMap((f) => (f?.marks || []).map((m) => m.id)).filter(Boolean);
+// The same file added again takes the place of the one before; another person's, or another version's, with the same name doesn't.
+const again = (a, b) => a.review === b.review && +a.round === +b.round && (a.reviewer || '') === (b.reviewer || '') && (!!a.reviewer || Array.isArray(a.options) || !ids(a).length || !ids(b).length || ids(a).some((x) => ids(b).includes(x)));
+function wrongFile(name, e) {
+  if (/^\.html?$/.test(ends(name))) return `${name} is a review page. Open it, press Send feedback there, and drop the file it saves here (its name ends in .feedback.json)`;
+  if (/^\.(png|jpe?g|webp|gif|svg|psd|mp4|webm|mov)$/.test(ends(name))) return `${name} is a picture or a video. This takes the file that Send saves on the review page (its name ends in .feedback.json)`;
+  if (/\.reply\.|^reply\./.test(name)) return `${name} is a reply file. It goes with a tracker's export, under Into a review`;
+  if (e instanceof SyntaxError) return `${name} can't be read: ${ends(name) === '.json' ? 'it is damaged or only half there. Save it again from the review page' : 'this takes the file that Send saves on the review page (its name ends in .feedback.json)'}`;
+  return `${name}: ${e.message}`;
+}
 async function take(list) {
-  S.err = '';
-  for (const f of list) {
+  const bad = [];
+  for (const f of [...list]) {
     const bytes = new Uint8Array(await f.arrayBuffer()), text = new TextDecoder().decode(bytes);
-    if (S.way === 'from') { S.files = [...S.files.filter((x) => x.name !== f.name), { name: f.name, bytes, text }]; continue; }
-    try { const j = JSON.parse(text), doc = apartReview([j]).review || feedbackOf(j); S.docs = [...S.docs.filter((x) => x.name !== f.name), { name: f.name, doc }]; }
-    catch (e) { S.err = `${f.name}: ${e instanceof SyntaxError ? 'not a feedback file from a review page' : e.message}`; }
+    if (S.way === 'from') {
+      if (!S.files.some((x) => x.name === f.name && x.text === text)) S.files = [...S.files, { id: ++nth, name: f.name, bytes, text }];
+      continue;
+    }
+    try {
+      const j = JSON.parse(text.replace(/^\ufeff/, ''));
+      for (const doc of (j?.pages || j?.data?.pages) ? splitSession(j).map((x) => x.doc) : [apartReview([j]).review || feedbackOf(j)]) S.docs = [...S.docs.filter((x) => !(x.name === f.name && again(x.doc, doc))), { id: ++nth, name: f.name, doc }];
+    } catch (e) { bad.push(wrongFile(f.name, e)); }
   }
-  S.option = ''; draw();
+  if (S.way === 'from' && S.files.length && !(S.app && S.files.some((f) => S.app.accept.includes(ends(f.name))))) { const can = APPS.from.filter((a) => S.files.every((f) => a.accept.includes(ends(f.name)))); if (can.length === 1) [S.app] = can; }
+  S.err = bad; S.option = ''; draw();
 }
 const chosen = () => Object.fromEntries(Object.entries(S.app.options || {}).map(([k, o]) => [k, S.opt[`${S.app.id}.${k}`] ?? o.value]));
 // Pictures as pixels, and words in the browser's own letters, for connections that draw (extra and prepare in connect/README.md)
@@ -91,11 +115,13 @@ const font = {
     return [...(edge ? [{ mask: mask((a, b) => { pen.lineWidth = edge.r * 2; pen.strokeText(text, a, b); pen.fillText(text, a, b); }), x: x0, y: y0, w, h, color: edge.color, a: edge.a }] : []), { mask: mask((a, b) => pen.fillText(text, a, b)), x: x0, y: y0, w, h, color }];
   },
 };
+// what a module says, as a sentence: a file's name keeps its small letter, and what to type on the command line is left out
+const sentence = (s) => { s = s.replace(/ \(--[^()]*\)/g, ''); return `${/^\S*[._]/.test(s.split(' ')[0]) ? s[0] : s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?…]$/.test(s) ? '' : '.'}`; };
 const extras = () => S.extra[S.app.id] || [];
 const given = () => S.docs.map((x) => x.doc); // the feedback, and the review.json if it was added
 async function make() {
-  const app = S.app, ready = app.prepare && await app.prepare({ docs: given(), files: extras(), picture, font });
-  return exportNotes(app, given(), { option: S.option, options: chosen(), ready });
+  const app = S.app, ready = app.prepare && await app.prepare({ docs: gather(app, given()).docs, files: extras(), picture, font });
+  return exportNotes(app, given(), { option: S.option, options: { ...chosen(), all: app.takes === 'notes' && S.all }, ready });
 }
 function fields(extra) {
   return el('div', { class: 'fields' }, extra, ...Object.entries(S.app.options || {}).map(([k, o]) => {
@@ -105,21 +131,25 @@ function fields(extra) {
   }));
 }
 function result() {
-  const box = el('section', { class: 'out', 'aria-live': 'polite' }, el('h3', {}, S.app.name), el('p', {}, S.app.what)), msg = el('div');
-  const tell = (say, bad) => msg.replaceChildren(...(Array.isArray(say) ? say : [say]).filter(Boolean).map((s) => el('p', { class: bad ? 'bad' : 'say' }, s)));
+  const box = el('section', { class: 'out', 'aria-label': S.app.name }, el('h3', {}, S.app.name), el('p', {}, S.app.what)), msg = el('div', { role: 'status' });
+  const tell = (say, bad) => msg.replaceChildren(...(Array.isArray(say) ? say : [say]).filter(Boolean).map((s) => el('p', { class: bad ? 'bad' : 'say' }, sentence(s))));
   if (S.way === 'to') {
-    let g, n = 0;
-    const words = S.app.takes === 'values' ? 'value' : 'note', { ids } = S.app.takes === 'timed' ? timedOption(docsOf(given())) : { ids: [] };
-    if (S.app.takes === 'timed' && !ids.includes(S.option)) S.option = timedOption(docsOf(given())).option || ids[0] || '';
-    try { g = gather(S.app, given(), { option: S.option }); n = (g.values || g.notes).length; } catch (e) { box.append(el('p', { class: 'bad' }, `${e.message.charAt(0).toUpperCase()}${e.message.slice(1)}.`)); return box; }
+    let g, n = 0, ids = [];
+    const words = S.app.takes === 'values' ? 'value' : 'note', loose = S.app.takes === 'notes' && !S.app.all;
+    const likes = loose && S.docs.length ? el('label', { class: 'tick' }, el('input', { type: 'checkbox', checked: S.all, onchange: (e) => { S.all = e.target.checked; draw(); } }), 'Also what they like, and the note on the whole round') : null;
+    if (S.docs.length) try {
+      if (S.app.takes === 'timed') { const t = timedOption(docsOf(given())); ids = t.ids; if (!ids.includes(S.option)) S.option = t.option || ids[0] || ''; }
+      g = gather(S.app, given(), { option: S.option, all: loose && S.all }); n = (g.values || g.notes).length;
+    } catch (e) { box.append(el('p', { class: 'bad' }, sentence(e.message)), ...(likes ? [likes] : [])); return box; }
     box.append(fields(ids.length > 1 ? el('label', {}, 'Notes on', el('select', { onchange: (e) => { S.option = e.target.value; draw(); } }, ...ids.map((id) => el('option', { value: id, selected: id === S.option }, optionLabel(g.docs, id)))), el('small', {}, 'each is its own cut')) : null));
+    if (likes) box.append(likes);
     if (S.app.extra) {
       const x = S.app.extra, put = async (list) => { S.extra[S.app.id] = await Promise.all([...list].map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))); draw(); };
       const zone = el('label', { class: 'drop small', ondragover: (e) => { e.preventDefault(); zone.classList.add('over'); }, ondragleave: () => zone.classList.remove('over'), ondrop: (e) => { e.preventDefault(); e.stopPropagation(); put(e.dataTransfer.files); } }, el('input', { type: 'file', accept: x.accept, multiple: true, onchange: (e) => put(e.target.files) }),
         el('span', {}, extras().length ? `${extras().map((f) => f.name).join(', ')}, or ` : `${x.label}: drop it here, or `, el('b', {}, extras().length ? 'choose another' : 'choose it')), el('small', {}, x.help));
       box.append(zone);
     }
-    box.append(el('button', { class: 'go', disabled: !n, onclick: async (e) => { const b = e.currentTarget; b.disabled = true; tell('Working on it…'); await new Promise((r) => setTimeout(r, 30)); try { const r = await make(); save(r.file, r.text ?? r.bytes); tell([`Saved ${r.file}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } b.disabled = false; } }, n ? `Save ${n} ${words}${n > 1 ? 's' : ''} for ${S.app.name}` : 'Nothing here asks for a change'));
+    box.append(el('button', { class: 'go', disabled: !n, onclick: async (e) => { const b = e.currentTarget; b.disabled = true; tell('Working on it…'); await new Promise((r) => setTimeout(r, 30)); try { const r = await make(); save(r.file, r.text ?? r.bytes); tell([`Saved ${r.file}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } b.disabled = false; b.focus({ preventScroll: true }); } }, n ? `Save ${n} ${words}${n > 1 ? 's' : ''} for ${S.app.name}` : 'Add the feedback file first'));
   } else {
     const go = (parts) => async (e) => {
       const b = e.currentTarget; b.disabled = true; tell('Working on it…'); await new Promise((r) => setTimeout(r, 30));
@@ -128,27 +158,37 @@ function result() {
         if (spec && !parts) { const name = `${slug(JSON.parse(spec.text).review)}.html`; save(name, await reviewPage(r.files)); tell([`Saved ${name}: the review page, one file. Open it, or send it to anyone.`, ...(r.say || [])]); }
         else { for (const f of r.files) { save(f.name.replace(/[\\/]/g, '-'), f.text ?? f.bytes); await new Promise((r) => setTimeout(r, 150)); } tell([`Saved ${r.files.map((f) => f.name).join(', ')}.`, ...(r.say || [])]); }
       } catch (e) { tell(e.message, true); }
-      b.disabled = false;
+      b.disabled = false; b.focus({ preventScroll: true });
     };
-    box.append(fields(null), el('button', { class: 'go', disabled: !S.files.length, onclick: go(false) }, S.files.length ? S.app.makes === 'review' ? 'Make the review page' : 'Convert and save' : 'Add the files first'));
+    box.append(fields(null), el('button', { class: 'go', disabled: !S.files.length, onclick: go(false) }, S.files.length ? S.app.makes === 'review' ? 'Make the review page' : 'Convert and save' : `Add the ${S.app.accept.join(' or ')} file first`));
     if (S.app.makes === 'review' && S.files.length) box.append(el('button', { class: 'also', title: 'review.json and the pictures, for an agent or the command line', onclick: go(true) }, 'Save its parts instead'));
   }
   box.append(msg, el('ol', { class: 'how' }, ...((S.app.makes === 'review' && S.app.then) || S.app.how || []).map((s) => el('li', {}, s))));
   return box;
 }
+const turn = (way) => { Object.assign(S, { way, app: null, err: [] }); draw(); };
 function draw() {
+  const at = document.activeElement, was = at && at !== document.body && at.closest('main') ? named(at) : '';
   const apps = APPS[S.way], [h, lead, drop, hint] = TEXT[S.way], root = document.getElementById('root');
   document.getElementById('h').textContent = h; document.getElementById('lead').textContent = lead;
   document.getElementById('ways').hidden = !APPS.from.length;
-  document.getElementById('ways').replaceChildren(...[['to', 'Notes out'], ['from', 'Into a review']].map(([w, t]) => el('button', { role: 'tab', 'aria-selected': String(S.way === w), onclick: () => { Object.assign(S, { way: w, app: null, err: '' }); draw(); } }, t)));
-  const input = el('input', { type: 'file', multiple: true, onchange: (e) => take(e.target.files) });
-  const zone = el('label', { class: 'drop', ondragover: (e) => { e.preventDefault(); zone.classList.add('over'); }, ondragleave: () => zone.classList.remove('over'), ondrop: (e) => { e.preventDefault(); take(e.dataTransfer.files); } }, input, el('span', {}, `${drop}, or `, el('b', {}, 'choose it')), hint ? el('small', {}, hint) : null);
-  const have = S.way === 'to' ? S.docs.map(({ name, doc }) => [name, Array.isArray(doc.options) ? `${doc.title || doc.review}: the review itself` : `${doc.title || doc.review}, round ${doc.round}${doc.reviewer ? `, from ${doc.reviewer}` : doc.reviewers ? `, from ${doc.reviewers.join(', ')}` : ''}`]) : S.files.map((f) => [f.name, f.name]);
-  const off = (name) => { S.docs = S.docs.filter((x) => x.name !== name); S.files = S.files.filter((x) => x.name !== name); draw(); };
-  const files = have.length ? el('ul', { class: 'files' }, ...have.map(([name, about]) => el('li', {}, el('span', {}, about), el('button', { 'aria-label': `Take ${name} off`, onclick: () => off(name) }, 'Remove')))) : null;
-  const pick = have.length || S.way === 'from' ? el('section', { class: 'step' }, el('h2', {}, S.way === 'to' ? 'Where should the notes go?' : 'Where are they from?'), ...[...new Set(apps.map((a) => a.group))].map((g) => el('div', { class: 'group' }, el('b', {}, g), el('div', { class: 'apps' }, ...apps.filter((a) => a.group === g).map((a) => el('button', { 'aria-pressed': String(S.app === a), onclick: () => { S.app = a; draw(); } }, a.name)))))) : null;
-  root.replaceChildren(...[zone, S.err ? el('p', { class: 'bad' }, S.err) : null, files, pick, S.app && (have.length || S.way === 'from') ? result() : null].filter(Boolean));
+  document.getElementById('ways').replaceChildren(...[['to', 'Notes out'], ['from', 'Into a review']].map(([w, t]) => el('button', { role: 'tab', 'aria-selected': String(S.way === w), tabindex: S.way === w ? '0' : '-1', onclick: () => turn(w), onkeydown: (e) => { if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); turn(w === 'to' ? 'from' : 'to'); document.querySelector('#ways [aria-selected=true]').focus(); } } }, t)));
+  const input = el('input', { type: 'file', multiple: true, 'aria-label': drop, onchange: (e) => take(e.target.files) });
+  const zone = el('label', { class: 'drop', ondragover: (e) => { e.preventDefault(); zone.classList.add('over'); }, ondragleave: () => zone.classList.remove('over'), ondrop: (e) => { e.preventDefault(); take(e.dataTransfer.files); } }, input, el('span', {}, `${drop}, or `, el('b', {}, S.way === 'to' ? 'choose it' : 'choose them')), el('small', {}, S.way === 'from' && S.app ? `For ${S.app.name}: ${S.app.accept.join(' or ')}${S.app.group === 'Trackers' ? ', and that round\'s reply file (reply.r….json) if you have it' : ''}` : hint));
+  const have = S.way === 'to' ? S.docs.map(({ id, name, doc }) => [id, name, apartReview([doc]).review || Array.isArray(doc.options) ? `${doc.title || doc.review}: the review itself` : `${doc.title || doc.review}, round ${doc.round}${doc.reviewer ? `, from ${doc.reviewer}` : doc.reviewers ? `, from ${doc.reviewers.join(', ')}` : ` (${name})`}`]) : S.files.map((f) => [f.id, f.name, f.name]);
+  const off = (id) => { S.docs = S.docs.filter((x) => x.id !== id); S.files = S.files.filter((x) => x.id !== id); S.err = []; draw(); };
+  const files = have.length ? el('ul', { class: 'files' }, ...have.map(([id, name, about]) => el('li', {}, el('span', {}, about), el('button', { 'aria-label': `Take ${name} off`, onclick: () => off(id) }, 'Remove')))) : null;
+  const pick = el('section', { class: 'step' }, el('h2', {}, S.way === 'to' ? 'Where should the notes go?' : 'Where are they from?'), ...[...new Set(apps.map((a) => a.group))].map((g) => el('div', { class: 'group' }, el('b', {}, g), el('div', { class: 'apps' }, ...apps.filter((a) => a.group === g).map((a) => el('button', { 'aria-pressed': String(S.app === a), onclick: () => { S.app = a; draw(); const out = root.querySelector('.out'); if (out.getBoundingClientRect().top > innerHeight - 120) out.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } }, a.name))))));
+  const sample = S.way === 'to' && !S.docs.length ? el('p', { class: 'say' }, 'No file yet? ', el('button', { class: 'also', onclick: () => { S.docs = SAMPLE.map((doc) => ({ id: ++nth, name: `sample-${doc.reviewer}.feedback.json`, doc })); S.err = []; draw(); } }, 'Try it with sample notes')) : null;
+  root.replaceChildren(...[zone, ...S.err.map((s) => el('p', { class: 'bad', role: 'alert' }, sentence(s))), sample, files, pick, S.app ? result() : null].filter(Boolean));
+  // everything is new, so the keyboard goes back to where it was
+  if (was) ([...document.querySelectorAll('main button,main input,main select')].find((e) => named(e) === was) || input).focus({ preventScroll: true });
 }
+const named = (e) => `${e.tagName}${e.type || ''} ${e.getAttribute('aria-label') || (e.labels?.[0] || e).firstChild?.textContent || e.textContent}`;
 addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => e.preventDefault());
+if (window.opener) { // opened from the page maker, which hands the feedback over inside the browser
+  addEventListener('message', (e) => { if (e.source === window.opener && Array.isArray(e.data?.feedback)) take(e.data.feedback.map((d, i) => new File([JSON.stringify(d)], `${d.reviewer || 'feedback'}-${i + 1}.json`))); });
+  window.opener.postMessage('connect: ready', '*');
+}
 draw();
 </script></body></html>

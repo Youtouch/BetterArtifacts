@@ -21,6 +21,8 @@ npx github:Youtouch/BetterArtifacts export sam.feedback.json lee.feedback.json -
 - The review page is the best thing to add: it holds the picture of every option and says exactly where each one sits. With only a picture, the
   notes are placed as if it filled the page.
 - With neither, the notes come on a clear background, to drag over your own file.
+- In a review of [many pictures](../PICTURES.md), each picture with notes is a group. Pictures the page keeps in a folder beside it, or any you add
+  by themselves, are matched by name.
 - When several options have notes, each is a group. The one that was picked is showing; the others are hidden under it.
 - `--words no` (or **Words on the picture: no**) leaves the words off the picture. They stay in the layers' names.
 - The connections page writes every language, in your computer's own letters, and reads PNG, JPEG, WebP and whatever else your browser shows. The

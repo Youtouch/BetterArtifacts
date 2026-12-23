@@ -39,7 +39,7 @@ Reviewers press **Send feedback** and send you the `.feedback.json` file they ge
 
 Each version is its own take, so choose whose notes to see above the list. Tick **Done** when you dealt with a note (it leaves the scene)
 or write an answer, then **Write replies**: one `.reply.json` for each reviewer, in `review/replies`. They open it on their page
-with **Open file**, and see your answer under each note.
+with **Open file**, and see your answer under each note. Open the files again, or with one more reviewer's: your ticks and answers stay.
 
 **Remove all notes** takes out what the add-on made, and nothing of yours.
 

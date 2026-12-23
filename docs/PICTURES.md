@@ -115,3 +115,9 @@ at about 1600 px wide: 60 of them fit in the page, and nobody waits for the larg
 
 Each saves a feedback file. **Open file** shows a colleague's verdicts on the sheet, with their initial. `node
 tools/review.mjs merge <folder>` lists what everyone keeps, and where they don't agree.
+
+## Answers
+
+`next` writes a line in the reply file for each picture with a note or a rejected change, as `picture#` and its id (`"picture#cart": "done: …"`), beside
+the ones for marks. The next round's page shows each answer, and **Go there** opens that picture. Issue trackers and other apps get the same notes: see
+[your apps](connect/README.md).

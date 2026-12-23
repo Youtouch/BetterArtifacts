@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { nextRound, lastRoundOf, roundEntry, specPage } from '../tools/rounds.mjs';
+import { nextRound, lastRoundOf, roundEntry, specPage, mergeFeedback } from '../tools/rounds.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
@@ -29,4 +29,11 @@ test('a round made with no files: next round, checklist, decision log and page',
   const html = specPage({ ...next, lastRound: list, history: [h] }, { kitTag: '<script src="kit.js"></script>', pictures: { 'pictures/a.png': 'data:image/png;base64,AA==' } });
   assert.match(html, /id="rk-files"/);
   assert.match(html, /<title>Logo<\/title>/);
+});
+
+test('a merged file keeps what a note points to in the game, and says who left a spoken note', () => {
+  const doc = (reviewer, o = {}) => ({ format: 'review-feedback', version: '1.3', review: 'hud', round: 1, reviewer, options: { a: { label: 'A', marks: [{ n: 1, id: 'm1', kind: 'pin', meaning: 'change', at: [0.5, 0.5], on: [reviewer] }], where: { [reviewer]: `Hud/${reviewer}` } } }, ...o });
+  const m = mergeFeedback([doc('Ana'), doc('Bo', { overall: 'Close', voice: { audio: 'data:audio/webm;base64,AA==', seconds: 12.4 } })]);
+  assert.deepEqual(m.options.a.where, { Ana: 'Hud/Ana', Bo: 'Hud/Bo' });
+  assert.equal(m.overall, 'Bo: Close\nBo: (a spoken note of 12 s, in their own file)');
 });

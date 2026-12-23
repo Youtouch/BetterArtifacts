@@ -40,7 +40,7 @@
     if (i < 0) throw new Error('"Review page.html" is not the empty review page that came with this script.');
     return text.substring(0, i) + value + text.substring(i + slot.length);
   }
-  function slug(s) { s = String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').replace(/-+$/, ''); return s || 'picture'; }
+  function slug(s) { s = String(s).toLowerCase().replace(/[^a-z0-9\u0080-\uffff]+/g, '-').replace(/^-+/, '').replace(/-+$/, ''); return s || 'picture'; }
   function plainName(doc) { return String(doc.name).replace(/\.[^.]*$/, ''); }
 
   // The document as it shows now, as a small file's bytes: { type, data, width, height }
@@ -92,8 +92,10 @@
   }
 
   function page(empty, title, question, list) {
-    var options = [], files = [], i, id, name, spec;
+    var options = [], files = [], i, j, n, id, name, spec, label;
     for (i = 0; i < list.length; i++) {
+      label = list[i].label; // two comps or files of one name: Hero, Hero (2)
+      for (j = 0, n = 2; j < i; j++) if (list[j].label === list[i].label) { list[i].label = label + ' (' + n++ + ')'; j = -1; }
       id = i ? String.fromCharCode(96 + i) : 'today';
       name = id + '.' + list[i].shot.type;
       options.push('{"id":' + quote(id) + ',"label":' + quote(list[i].label) + ',"summary":"","media":{"type":"image","src":' + quote(name) + '}}');

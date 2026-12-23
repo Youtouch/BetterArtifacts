@@ -74,9 +74,9 @@ test('each CSV has the columns its tracker reads, and Python reads the same word
   assert.match(cell('azure-devops', 2, 'Description'), /<p>@octocat see #12 &lt;b&gt;now&lt;\/b&gt;" \(Zoë\)<\/p>/);
   const bug = csvRows(issue({ app: 'azure-devops', options: { bug: 'Bug' } }).text);
   assert.deepEqual([bug[0][3], bug[1][0], bug[1][2], /bigger/.test(bug[1][3]), bug[2][0], bug[2][3]], ['Repro Steps', 'Bug', '', true, 'Task', '']);
-  const people = { people: 'mia = mia@studio.com, Bo=bo' };
-  assert.equal(csvRows(issue({ app: 'asana', options: people }).text)[1][2], 'mia@studio.com');
-  assert.deepEqual(csvRows(issue({ app: 'jira', options: people }).text).slice(0, 2).map((r) => r[4]), ['Assignee', 'mia@studio.com']);
+  const people = { people: 'mia = mia@example.com, Bo=bo' };
+  assert.equal(csvRows(issue({ app: 'asana', options: people }).text)[1][2], 'mia@example.com');
+  assert.deepEqual(csvRows(issue({ app: 'jira', options: people }).text).slice(0, 2).map((r) => r[4]), ['Assignee', 'mia@example.com']);
   assert.match(csvRows(issue({ app: 'gitlab', options: { people: 'Mia=@mia.dev' } }).text)[1][1], /\n\/assign @mia\.dev$/);
   assert.equal(accounts('')('Mia'), '');
   if (!py) return t.skip('no Python');

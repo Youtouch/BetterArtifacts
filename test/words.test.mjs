@@ -78,7 +78,7 @@ test('change words: typed on the page, shown at once, sent as old and new, undon
   const m = fb.options.today.marks[0];
   assert.deepEqual([m.kind, m.meaning, m.words], ['words', 'change', { from: 'Plans for evryone', to: 'Plans for everyone' }]);
   assert.match(fb.digest, /1\. change words .*"Plans for evryone" → "Plans for everyone"/);
-  assert.match(p.w.ReviewKit.summary(), /Plans for evryone<\/span> → /, 'in the printed summary');
+  assert.match(p.w.ReviewKit.summary(), /“Plans for evryone” → “Plans for everyone”/, 'in the printed summary');
   p.press('today', 'Try it'); p.type('Give it a go'); p.keep();
   assert.match(p.texts('today'), /Press Give it a go to see it work/, 'the words around it stay');
   // undo, one suggestion at a time; Esc leaves things as they were

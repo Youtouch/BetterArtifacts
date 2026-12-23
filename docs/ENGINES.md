@@ -38,6 +38,12 @@ PICK b "Grid and details" | stars a=3 b=4/5
 APPLY b: Assets/UI/InventoryTheme.asset#grid.columns=6; #showDetails=true; ...
 ```
 
+## For people without an agent
+
+The same packages have a panel for the developer: a Review dock in Godot, a window in Unity, a menu in Unreal. It opens
+feedback files as a list, selects what a note is about (through the option's `where`), writes the reply files, applies the pick
+and makes a page from pictures of the scene. Guide: [connect/engines.md](connect/engines.md).
+
 ## What `~path` means
 
 `~` says where a value lives, so the pick can be written back. The kit doesn't read it; it hands it back in
@@ -62,7 +68,7 @@ Three ways in, all running the same JSON commands (`ping`, `export`, `capture`, 
   `ReviewKit/outbox/<name>.json` about a second later.
 - **Batch (editor closed):** `Unity -batchmode -projectPath . -executeMethod ReviewKitBridge.RunFromCommandLine
   -reviewCommand cmd.json -reviewResult result.json`.
-- **Menu (the developer):** *Tools > Review Kit > Copy Tokens From Selection*, *Apply Feedback From Clipboard*,
+- **Menu (the developer):** *Tools > Review Kit > Review Notes*, *Copy Tokens From Selection*, *Apply Feedback From Clipboard*,
   *Apply Feedback From File...*, *Ask Before Applying*.
 
 `capture` switches Screen Space Overlay canvases to the camera while it renders, then puts them back. `apply` takes
@@ -115,7 +121,7 @@ closed ([QUICKSTART-GODOT.md](QUICKSTART-GODOT.md)). The add-on, for Godot 4.2+,
 - **Capture:** renders the scene once per option, with that option's values, in a viewport of its own, to
   `<out>/<option>.png`. The scene in the editor is not changed. 3D scenes use the named `camera`, the scene's first
   Camera3D, or the editor's view.
-- **Menu (the developer):** *Project > Tools > Review Kit > Copy Tokens From Selection*, *Apply Feedback From
+- **Menu (the developer):** *Project > Tools > Review Kit > Review Notes*, *Copy Tokens From Selection*, *Apply Feedback From
   Clipboard*, *Apply Feedback From File...*, *Ask Before Applying*, *Open the Guide*.
 - **Apply** writes each file's values as one undo step (Edit > Undo), saves the scene or resource, and answers with
   `applied` and `skipped`. It also sets values that Godot left at their default, which `review.mjs apply` can't.

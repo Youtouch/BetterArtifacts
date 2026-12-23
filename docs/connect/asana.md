@@ -1,7 +1,7 @@
 # Asana
 
 ```
-npx github:Youtouch/BetterArtifacts export feedback.json --to asana --people "Mia=mia@studio.com"
+npx github:Youtouch/BetterArtifacts export feedback.json --to asana --people "Mia=mia@example.com"
 ```
 
 or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).

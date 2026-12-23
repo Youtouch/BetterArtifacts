@@ -11,4 +11,4 @@ export function srcOf(src) {
 }
 /** --gap for --gap, $gap and @gap; a property like padding as it is. */
 export const cssName = (s) => (/^[$@]/.test(s) ? `--${s.slice(1).replace(/\./g, '-')}` : s);
-export const fileSlug = (s) => String(s || 'review').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'review';
+export const fileSlug = (s) => String(s || '').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'review';

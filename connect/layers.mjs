@@ -7,16 +7,38 @@ const TAG = { dislike: 'red', change: 'orange', like: 'green', idea: 'blue' }, W
 const words = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const fin = (...v) => v.every(Number.isFinite);
 
+/** Which version of a set's pictures its notes are on, when they don't say. */
+const mainOf = (doc) => (doc.set.ask === 'choose' ? 'set' : doc.set.ask === 'changes' ? 'a' : doc.pick || 'today');
+/** One key for a picture of a set in one of its versions. */
+export const pictureKey = (item, opt) => (opt === 'set' ? item : `${item}-${opt}`);
+/** The stage the page draws a picture of a set on: its own shape, 800 to 1600 wide (itemStage in kit/review-kit.js). */
+export const pictureStage = (w, h) => { const W = Math.min(1600, Math.max(800, w)); return [Math.round(W), Math.max(1, Math.round((h * W) / w))]; };
+/** A review of many pictures as one where each picture is an option of its own, which is how its notes are drawn. */
+export function picturesApart(doc) {
+  if (!Array.isArray(doc.set?.items)) return doc;
+  const files = new Map(doc.set.items.map((x) => [x.id, x.file || x.id])), names = { today: 'before', a: 'after' }, options = {}, state = [];
+  const at = (item, opt) => (options[pictureKey(item, opt)] ||= { label: `${files.get(item) || item}${opt === 'set' ? '' : ` (${doc.set.ask === 'changes' ? names[opt] || opt : doc.options[opt]?.label || opt})`}`, marks: [], item, version: opt });
+  for (const [opt, f] of Object.entries(doc.options || {})) for (const m of f.marks || []) {
+    if (!m.screen) continue;
+    const o = at(m.screen, opt), z = m.px && m.at?.[0] > 0 && m.at[1] > 0 && m.px[0] > 0 && m.px[1] > 0 ? [m.px[0] / m.at[0], m.px[1] / m.at[1]] : null;
+    if (z) o.stage ||= pictureStage(...z);
+    o.marks.push({ ...m, ref: `${opt}#${m.n}`, screen: undefined });
+    const own = (doc.state?.marks || []).find((x) => x && x.id != null && x.id === m.id && x.opt === opt);
+    if (own) state.push({ ...own, opt: pictureKey(m.screen, opt) });
+  }
+  for (const x of doc.set.items) if (x.note) at(x.id, mainOf(doc)).note = x.verdict === 'reject' && !doc.reviewers ? `Rejected: ${x.note}` : x.note;
+  return { ...doc, options, state: { marks: state } };
+}
 /** The marks of one person's file on one option, with what was really drawn where the file still has the page's session, or a pin at the spot. */
 export function drawnMarks(doc, id) {
-  const [W, H] = doc.stage || [1280, 720], own = Array.isArray(doc.state?.marks) ? doc.state.marks : [], out = [];
+  const [W, H] = doc.options?.[id]?.stage || doc.stage || [1280, 720], own = Array.isArray(doc.state?.marks) ? doc.state.marks : [], out = [];
   const add = (opt, copy) => { for (const m of doc.options?.[opt]?.marks || []) {
     if (m.resolved || (copy && !m.also?.options?.includes(id))) continue;
     const g = own.find((x) => x && x.opt === opt && x.id != null && x.id === m.id && x.kind === (m.kind === 'loop' ? 'pen' : m.kind));
     const ok = g && (g.kind === 'pen' ? Array.isArray(g.pts) && g.pts.length && g.pts.every((p) => Array.isArray(p) && fin(p[0], p[1])) : g.kind === 'arrow' ? fin(g.x1, g.y1, g.x2, g.y2) : ['pin', 'text'].includes(g.kind) ? fin(g.x, g.y) : fin(g.x, g.y, g.w, g.h));
     const at = Array.isArray(m.at) && fin(+m.at[0], +m.at[1]) ? [m.at[0] * W, m.at[1] * H] : null;
     const shape = m.kind === 'span' ? { kind: 'words' } : ok ? { ...g } : at ? { kind: 'pin', x: at[0], y: at[1] } : { kind: 'words' };
-    out.push({ ...shape, n: copy ? `${opt}${m.n}` : `${m.n}`, ref: `${opt}#${m.n}`, by: m.by || doc.reviewer || '', meaning: m.meaning, color: ok ? g.color : '', said: String(m.label || '').trim(), t: m.t, span: m.span, screen: m.screen, on: m.on, voice: !!m.voice, replies: m.thread || [] });
+    out.push({ ...shape, n: copy ? `${opt}${m.n}` : `${m.n}`, ref: m.ref || `${opt}#${m.n}`, by: m.by || doc.reviewer || '', meaning: m.meaning, color: ok ? g.color : '', said: String(m.label || '').trim(), t: m.t, span: m.span, screen: m.screen, on: m.on, voice: !!m.voice, replies: m.thread || [] });
   } };
   add(id, false);
   for (const o of Object.keys(doc.options || {})) if (o !== id) add(o, true);
@@ -30,9 +52,13 @@ export function notesByPerson(docs, id, { overall = true } = {}) {
     const who = docs.length > 1 && d.reviewer ? [...words(d.reviewer)][0].toUpperCase() : '';
     for (const m of drawnMarks(d, id)) of(m.by).push({ ...m, n: who + m.n });
     const f = d.options?.[id] || {};
-    for (const [text, what] of [[f.note, 'Note'], ...(overall ? [[d.overall, 'Overall']] : [])]) for (const line of d.reviewers ? String(text || '').split('\n') : [String(text || '')]) {
-      const named = d.reviewers && /^([^:]{1,40}): (.*)$/.exec(line), by = named && d.reviewers.includes(named[1]) ? named[1] : d.reviewer || '', said = (by && named?.[1] === by ? named[2] : line).trim();
-      if (said) of(by).push({ kind: 'words', n: '', what, by, said, meaning: '' });
+    for (const [text, what] of [[f.note, 'Note'], ...(overall ? [[d.overall, 'Overall']] : [])]) {
+      let by = d.reviewer || '';
+      for (const line of d.reviewers ? String(text || '').split('\n') : [String(text || '')]) {
+        const name = (d.reviewers || []).find((n) => line.startsWith(`${n}: `)), said = (name ? line.slice(name.length + 2) : line).trim();
+        by = name || by; // the lines after a name are the same person's
+        if (said) of(by).push({ kind: 'words', n: '', what, by, said, meaning: '' });
+      }
     }
   }
   return [...people].map(([name, marks]) => ({ name: words(name) || 'Notes', marks })).filter((p) => p.marks.length);

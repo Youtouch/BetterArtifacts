@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Take your review notes to another app</title>
+<meta name="description" content="Turn the feedback from a BetterArtifacts review page into markers, layers or tickets in the app you work in. Runs in your browser; nothing is uploaded.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#101216);--card:light-dark(#fff,#1a1d23);--ink:light-dark(#14171c,#e9ecf1);--mute:light-dark(#5d6573,#9aa3b2);--line:light-dark(#dde1e7,#2b3039);--acc:light-dark(#4a4ae0,#8f8fff);--on:light-dark(#fff,#101216);--soft:light-dark(#ecebff,#25264a);--bad:light-dark(#b3261e,#ff9a91)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:860px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px;text-wrap:balance}h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600}h3{font-size:19px;margin:0 0 4px}
+p{margin:0 0 10px}.lead{color:var(--mute);max-width:60ch;margin-bottom:22px}
+.ways{display:flex;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line)}
+.ways button{border:0;background:none;color:var(--mute);font:inherit;padding:10px 12px;margin-bottom:-1px;border-bottom:2px solid transparent;cursor:pointer}
+.ways [aria-selected=true]{color:var(--ink);border-color:var(--acc);font-weight:600}
+.drop{display:block;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);padding:26px 20px;text-align:center;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--acc)}.drop:focus-within{outline:2px solid var(--acc);outline-offset:2px}.drop input{position:absolute;opacity:0;pointer-events:none}
+.drop b{color:var(--acc)}.drop small{display:block;color:var(--mute);margin-top:4px}
+.files{list-style:none;margin:12px 0 0;padding:0}.files li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}.files span{color:var(--mute);flex:1;min-width:0;overflow-wrap:anywhere}.files button{border:0;background:none;color:var(--mute);font:inherit;cursor:pointer;padding:0 6px}.files button:hover{color:var(--ink)}
+.step{margin-top:30px}.group{display:flex;gap:8px 14px;align-items:baseline;margin:0 0 10px}.group>b{flex:0 0 84px;font-weight:400;color:var(--mute);font-size:14px}.apps{display:flex;flex-wrap:wrap;gap:8px}
+.apps button{border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;border-radius:8px;padding:7px 13px;cursor:pointer}.apps button:hover{border-color:var(--acc)}.apps [aria-pressed=true]{background:var(--soft);border-color:var(--acc);font-weight:600}
+.out{margin-top:20px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:20px}
+.fields{display:flex;flex-wrap:wrap;gap:12px 18px;margin:14px 0}.fields label{display:grid;gap:4px;font-size:14px}.fields small{color:var(--mute)}
+input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;max-width:100%}
+.go{border:0;border-radius:8px;background:var(--acc);color:var(--on);font:inherit;font-weight:600;padding:10px 18px;cursor:pointer}.go:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.how{margin:16px 0 0;padding-left:22px}.how li{margin:4px 0}.say{color:var(--mute);margin:12px 0 0}.bad{color:var(--bad);margin:12px 0 0}
+footer{margin-top:44px;color:var(--mute);font-size:14px}a{color:var(--acc)}
+@media (max-width:560px){main{padding-top:24px}.group{display:block}.group>b{display:block;margin-bottom:6px}}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1 id="h">Take your review notes to another app</h1>
+<p class="lead" id="lead"></p>
+<div class="ways" role="tablist" id="ways"></div>
+<div id="root"></div>
+<footer>Runs in this browser: nothing is uploaded, and the page works offline. Part of <a href="https://github.com/Youtouch/BetterArtifacts">BetterArtifacts</a>.</footer>
+</main>
+<script type="module">
+/*CONNECT*/
+const { allNotes, timedNotes, timedOption, optionLabel, feedbackOf } = M['notes.mjs'];
+const list = (way) => Object.entries(M).filter(([k]) => k.startsWith(way + '/')).map(([, m]) => m.default)
+  .sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || a.name.localeCompare(b.name));
+const APPS = { to: list('to'), from: list('from') };
+const TEXT = {
+  to: ['Take your review notes to another app', 'Send on a review page saves a feedback file. Put it here and get your notes as markers, layers or tickets in the app you work in.', 'Drop the feedback file here', 'Several people reviewed? Add everyone\'s files.'],
+  from: ['Bring something into a review', 'Turn what another app wrote into files a review page opens.', 'Drop the files here', ''],
+};
+const S = { way: location.hash === '#in' && APPS.from.length ? 'from' : 'to', docs: [], files: [], app: null, opt: {}, option: '', err: '' };
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k in e && typeof v !== 'string' ? (e[k] = v) : v != null && e.setAttribute(k, v); e.append(...kids.filter((x) => x != null && x !== false)); return e; };
+const slug = (s) => String(s || 'review').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
+const save = (name, data) => { const a = el('a', { href: URL.createObjectURL(new Blob([data])), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+async function take(list) {
+  S.err = '';
+  for (const f of list) {
+    const bytes = new Uint8Array(await f.arrayBuffer()), text = new TextDecoder().decode(bytes);
+    if (S.way === 'from') { S.files = [...S.files.filter((x) => x.name !== f.name), { name: f.name, bytes, text }]; continue; }
+    try { const doc = feedbackOf(JSON.parse(text)); S.docs = [...S.docs.filter((x) => x.name !== f.name), { name: f.name, doc }]; }
+    catch (e) { S.err = `${f.name}: ${e instanceof SyntaxError ? 'not a feedback file from a review page' : e.message}`; }
+  }
+  S.option = ''; draw();
+}
+const values = () => Object.fromEntries(Object.entries(S.app.options || {}).map(([k, o]) => [k, S.opt[`${S.app.id}.${k}`] ?? o.value]));
+function make() {
+  const docs = S.docs.map((x) => x.doc), app = S.app, timed = app.takes === 'timed';
+  const option = timed ? S.option || timedOption(docs).option : '', notes = timed ? timedNotes(docs, option) : allNotes(docs, { all: false });
+  const label = timed ? optionLabel(docs, option) : '', d = docs[0];
+  const r = app.write({ docs, notes, option, label, title: `${d.title || d.review}${label ? ` ${label}` : ''}`, options: values() });
+  return { ...r, count: notes.length, file: r.file || `${slug(d.review)}-r${d.round}${timed ? `-${slug(option)}` : ''}.${app.id}.${app.ext}` };
+}
+function fields(extra) {
+  return el('div', { class: 'fields' }, extra, ...Object.entries(S.app.options || {}).map(([k, o]) => {
+    const key = `${S.app.id}.${k}`, set = (e) => { S.opt[key] = e.target.value; };
+    const box = o.choices ? el('select', { onchange: set }, ...o.choices.map((c) => el('option', { value: c, selected: String(S.opt[key] ?? o.value) === String(c) }, c))) : el('input', { value: String(S.opt[key] ?? o.value), size: Math.max(8, String(o.value).length + 2), oninput: set });
+    return el('label', {}, o.label, box, o.help ? el('small', {}, o.help) : null);
+  }));
+}
+function result() {
+  const box = el('section', { class: 'out', 'aria-live': 'polite' }, el('h3', {}, S.app.name), el('p', {}, S.app.what)), msg = el('div');
+  const tell = (say, bad) => msg.replaceChildren(...(Array.isArray(say) ? say : [say]).filter(Boolean).map((s) => el('p', { class: bad ? 'bad' : 'say' }, s)));
+  if (S.way === 'to') {
+    const docs = S.docs.map((x) => x.doc), timed = S.app.takes === 'timed', { ids, option } = timed ? timedOption(docs) : { ids: [], option: '' };
+    if (timed && !ids.length) { box.append(el('p', { class: 'bad' }, 'No note here has a time, so there are no markers to make. Notes get a time on review pages with a play bar.')); return box; }
+    if (timed && !S.option) S.option = option || ids[0];
+    box.append(fields(timed && ids.length > 1 ? el('label', {}, 'Notes on', el('select', { onchange: (e) => { S.option = e.target.value; draw(); } }, ...ids.map((id) => el('option', { value: id, selected: id === S.option }, optionLabel(docs, id)))), el('small', {}, 'each is its own cut')) : null));
+    const n = timed ? timedNotes(docs, S.option).length : allNotes(docs, { all: false }).length;
+    box.append(el('button', { class: 'go', disabled: !n, onclick: () => { try { const r = make(); save(r.file, r.text ?? r.bytes); tell([`Saved ${r.file}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } } }, n ? `Save ${n} note${n > 1 ? 's' : ''} for ${S.app.name}` : 'Nothing here asks for a change'));
+  } else {
+    box.append(fields(null), el('button', { class: 'go', disabled: !S.files.length, onclick: async () => { try { const r = await S.app.read({ files: S.files, options: values() }); for (const f of r.files) save(f.name, f.text ?? f.bytes); tell([`Saved ${r.files.map((f) => f.name).join(', ')}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } } }, S.files.length ? 'Convert and save' : 'Add the files first'));
+  }
+  box.append(msg, el('ol', { class: 'how' }, ...(S.app.how || []).map((s) => el('li', {}, s))));
+  return box;
+}
+function draw() {
+  const apps = APPS[S.way], [h, lead, drop, hint] = TEXT[S.way], root = document.getElementById('root');
+  document.getElementById('h').textContent = h; document.getElementById('lead').textContent = lead;
+  document.getElementById('ways').hidden = !APPS.from.length;
+  document.getElementById('ways').replaceChildren(...[['to', 'Notes out'], ['from', 'Into a review']].map(([w, t]) => el('button', { role: 'tab', 'aria-selected': String(S.way === w), onclick: () => { Object.assign(S, { way: w, app: null, err: '' }); draw(); } }, t)));
+  const input = el('input', { type: 'file', multiple: true, onchange: (e) => take(e.target.files) });
+  const zone = el('label', { class: 'drop', ondragover: (e) => { e.preventDefault(); zone.classList.add('over'); }, ondragleave: () => zone.classList.remove('over'), ondrop: (e) => { e.preventDefault(); take(e.dataTransfer.files); } }, input, el('span', {}, `${drop}, or `, el('b', {}, 'choose it')), hint ? el('small', {}, hint) : null);
+  const have = S.way === 'to' ? S.docs.map(({ name, doc }) => [name, `${doc.title || doc.review}, round ${doc.round}${doc.reviewer ? `, from ${doc.reviewer}` : doc.reviewers ? `, from ${doc.reviewers.join(', ')}` : ''}`]) : S.files.map((f) => [f.name, f.name]);
+  const off = (name) => { S.docs = S.docs.filter((x) => x.name !== name); S.files = S.files.filter((x) => x.name !== name); draw(); };
+  const files = have.length ? el('ul', { class: 'files' }, ...have.map(([name, about]) => el('li', {}, el('span', {}, about), el('button', { 'aria-label': `Take ${name} off`, onclick: () => off(name) }, 'Remove')))) : null;
+  const pick = have.length || S.way === 'from' ? el('section', { class: 'step' }, el('h2', {}, S.way === 'to' ? 'Where should the notes go?' : 'Where are they from?'), ...[...new Set(apps.map((a) => a.group))].map((g) => el('div', { class: 'group' }, el('b', {}, g), el('div', { class: 'apps' }, ...apps.filter((a) => a.group === g).map((a) => el('button', { 'aria-pressed': String(S.app === a), onclick: () => { S.app = a; draw(); } }, a.name)))))) : null;
+  root.replaceChildren(...[zone, S.err ? el('p', { class: 'bad' }, S.err) : null, files, pick, S.app && (have.length || S.way === 'from') ? result() : null].filter(Boolean));
+}
+addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => e.preventDefault());
+draw();
+</script></body></html>

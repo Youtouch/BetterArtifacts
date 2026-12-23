@@ -7,6 +7,20 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Fixed (with the keyboard, a screen reader, or a page zoomed in)
+- A whole review works without a mouse. With Note or a drawing tool the arrow keys move a crosshair over the picture and Enter puts
+  the mark there; Adjust and Move go from mark to mark and part to part with Enter; + and - zoom the picture in hand.
+- Every press used to send the keyboard back to the top of the page. The control in use now keeps its place, and closing a menu,
+  a dialog, the label box or a question bar goes back to where it was opened. Dialogs keep Tab inside.
+- Space and Enter press the button in hand; Space on a button used to show Today instead. The option tabs, panel tabs, stars and
+  menus work with the arrow keys, and Hold works while Space or Enter is down.
+- Screen readers get a name for every control, what is marked on each picture, headings, and one quiet place for messages; the
+  running clock is no longer read out many times a second.
+- Letters as shortcuts can be switched off in Help, for speech input.
+- Words, stars and focus rings can be read in light, dark and with any `theme.accent`; Windows' high contrast shows what is on.
+- When the system asks for less motion, the page's own movement stops and moving options wait for Play.
+- Zoomed in to 300 or 400%, or on a small phone on its side, the page scrolls instead of leaving no room for the picture.
+
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
   or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to
@@ -21,6 +35,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.
+
+### Changed (notes and pictures side by side)
+- A note in Feedback shows its whole text. Voice, Image and More sit under it; label, private, other places, reply, assign,
+  pin, resolve and reactions wait behind More until the note uses them or a colleague's feedback is open.
+- Side by side puts two wide pictures one above the other when that makes them at least a quarter bigger.
 
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones

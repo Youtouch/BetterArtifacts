@@ -18,7 +18,8 @@ other, draw on them, pick one and press **Send feedback**, which saves a small f
 
 ## Read the answer, make round two
 
-Open the page maker again and drop **the page and their file** (or several people's files) on it. You see who picked
+Open the page maker again and drop **the page and their file** (or several people's files) on it. If they pasted their
+feedback as text in a chat, copy it and paste it there. You see who picked
 what, and every note at its place on the picture. Put in the new versions, answer each note with *Done*, *Not doing it*
 or a question, and get the page for round two. Their notes come back to them as a checklist, and one key shows the last
 version in place, so nobody has to remember what changed.

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as P from '../maker/page.js';
 import * as S from '../maker/set.js';
+import { fitSaid, readSaid } from '../maker/said.js';
 import { check } from '../tools/check.mjs';
 import { bundle, makerHtml } from '../tools/maker.mjs';
 
@@ -206,4 +207,37 @@ test('a document in two versions: one question per page, a pick, and the next ro
   assert.equal(p2.spec.lastRound.items.find((x) => x.key === 'b#1').status, 'done');
   const said2 = P.typedAnswer(page.spec, { who: 'Ana', pick: 'a', text: 'Too loud' });
   assert.equal(said2.pick, 'a');
+});
+
+test('feedback copied as text and pasted from a chat is read like the file', () => {
+  const text = `Sam, 14:02
+> REVIEW fox-or-owl-ab12 r1: Fox or owl (final) (from Sam)
+> Q: Which one?
+> PICK a "Owl" | stars today=2 a=4/5
+> APPROVED WITH CHANGES: build a "Owl" with the notes below taken in; no new round
+> OVERALL "Close. Nearly "there"."
+> [today] "Fox"
+>   note: "Too angry"
+> [a] "Owl"
+>   1. change circle top-left, at 200,150 px \u201cRounder eyes\u201d
+>   2. like pin [beak] "Nice" @1.5s (priority high)
+See you tomorrow!
+
+REVIEW fox-or-owl-ab12 r1: Fox or owl (final) (from Lee)
+PICK today "Fox"`;
+  const [sam, lee, more] = readSaid(text);
+  assert.equal(more, undefined);
+  assert.deepEqual([sam.review, sam.round, sam.title, sam.reviewer, sam.pick, sam.approval], ['fox-or-owl-ab12', 1, 'Fox or owl (final)', 'Sam', 'a', 'approved-with-changes']);
+  assert.deepEqual([sam.options.today.rating, sam.options.a.rating, sam.options.today.note, sam.overall], [2, 4, 'Too angry', 'Close. Nearly "there".']);
+  assert.deepEqual(sam.options.a.marks.map((m) => [m.n, m.kind, m.meaning, m.label, m.t]), [[1, 'circle', 'change', 'Rounder eyes', undefined], [2, 'pin', 'like', 'Nice', 1.5]]);
+  assert.doesNotMatch(sam.digest, /tomorrow/);
+  assert.equal(lee.pick, 'today');
+  const spec = { review: 'fox-or-owl-ab12', round: 1, options: [{ id: 'today', label: 'Fox' }, { id: 'a', label: 'Owl' }] };
+  assert.equal(P.votesOf(P.gather(spec, [sam, lee].map((d) => fitSaid(d, spec))).fb, spec.options).reduce((n, v) => n + v.picks.length, 0), 2);
+  assert.deepEqual(readSaid('Can you review this? I like the REVIEW page.'), []);
+  // many pictures: the kept ones are named, and with none left open the others are a no
+  const set = { review: 'shoot-1', round: 1, options: [{ id: 'set', label: 'The pictures' }], set: { ask: 'choose', items: ['a.jpg', 'b.jpg', 'c.jpg'].map((file, i) => ({ id: `p${i}`, file, image: file, size: [100, 200] })) } };
+  const [ana] = readSaid('REVIEW shoot-1 r1: Shoot (from Ana)\nSET 3 pictures: 1 kept, 1 maybe, 1 no, 0 not decided\n  KEPT a.jpg\n  MAYBE b.jpg\n  note on b.jpg: "Dark"\n[set] "The pictures"\n  1. change pin center, at 50,50 px "Crop" [on b.jpg]');
+  fitSaid(ana, set);
+  assert.deepEqual(S.saidOn(ana, set).map((x) => [x.verdict, x.notes.length, x.marks.map((m) => m.at.join()).join()]), [['keep', 0, ''], ['maybe', 1, '0.5,0.25'], ['no', 0, '']]);
 });

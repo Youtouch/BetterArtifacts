@@ -5,6 +5,7 @@ import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gathe
 import { VERDICTS, notedPages, addDoc, addPics, countOf, pairs, picsOf, saidLine, saidOn, sayName, sideOf, withoutRoot } from './set.js';
 import { dataUrl, draft, dropped, isPage, madeKey, pathOf, readItem, readPages, shelf, size, sumOf } from './files.js';
 import { isPdf, pdfPages } from './pdf.js';
+import { fitSaid, readSaid } from './said.js';
 import { bitsFor, canShrink, fit, shrinkClip } from './video.js';
 import { colleague, specPage } from '../tools/rounds.mjs';
 import { lockInBrowser, lockedIn, openLocked } from '../tools/lock-page.mjs';
@@ -227,7 +228,7 @@ async function answers(pages, said) {
       if (!p.foreign) await shelf.put({ key: madeKey(p.spec.review, p.spec.round), title: p.spec.title, name: f.name, at: f.lastModified || Date.now() }, f);
     }
     const docs = [];
-    for (const f of said) { let d; try { d = JSON.parse(await f.text()); } catch { throw new Error(`${f.name} is not a feedback file.`); } docs.push(...(Array.isArray(d.pages) ? d.pages : [d])); }
+    for (const f of said) { let d; const text = await f.text(); try { d = JSON.parse(text); } catch { const l = readSaid(text); if (!l.length) throw new Error(`${f.name} is not a feedback file.`); docs.push(...l); continue; } docs.push(...(Array.isArray(d.pages) ? d.pages : [d])); }
     if (docs.length) {
       if (!page && st?.last && docs.some((d) => String(d.review) === String(st.last.spec.review))) page = { ...st.last.source, docs: st.last.fbs, foreign: false };
       const about = docs.find((d) => d?.review && d.options), fits = page && about && madeKey(page.spec.review, page.spec.round) === madeKey(about.review, about.round);
@@ -237,6 +238,7 @@ async function answers(pages, said) {
         if (mine) page = mine;
       }
       if (!page) throw new Error('That is feedback. Drop the review page you sent as well (the .html file), so the two go together.');
+      docs.forEach((d) => fitSaid(d, page.spec));
       gather(page.spec, docs);
       const who = new Map([...page.docs, ...docs].map((d) => [String(d.reviewer || JSON.stringify(d)).toLowerCase(), d]));
       page.docs = [...who.values()];
@@ -478,7 +480,7 @@ function startView() {
     h('div.starts', STARTS.map((s) => h('div.start', h('button.go', { type: 'button', onclick: () => { begin(s); history.replaceState(null, '', `#${s.id}`); changed(true); scrollTo(0, 0); } }, h('span.si', { html: ico(s.icon) }), h('b', s.title), h('span', s.line)), h('button.try', { type: 'button', onclick: () => sample(s), 'aria-label': `Try "${s.title}" with a sample` }, 'Try a sample'))))),
   h('section.back',
     h('div', h('h2', 'Got feedback back?'), h('p', 'Drop the feedback files you got, with the review page you sent. A page you made in this browser is found by itself. You see who picked what and every note in one place, and you can make the next round from there.')),
-    dropZone('small', 'Drop the feedback', '.json files, and the .html page if it was made elsewhere', { accept: '.html,.htm,.json,.txt', icon: 'inbox' }), made),
+    dropZone('small', 'Drop the feedback', '.json files, or paste it if it came as text. Add the .html page if it was made elsewhere', { accept: '.html,.htm,.json,.txt', icon: 'inbox' }), made),
   h('section.also', h('p', 'Working with a coding agent or a game engine? ', h('a', { href: 'https://github.com/Youtouch/BetterArtifacts#readme' }, 'BetterArtifacts on GitHub'), ' makes the same pages live, with values to tweak. ', h('a', { href: 'https://youtouch.github.io/BetterArtifacts/' }, 'See what they look like'), '.'),
     btn('save', 'Keep this maker on your computer', () => saveAs(new Blob([SOURCE], { type: 'text/html' }), 'review-maker.html'), 'quiet', 'One file. Open it any time, with no internet.'))];
 }
@@ -486,7 +488,7 @@ const SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML; // as i
 function when(t) { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? 'just now' : m < 60 * 20 ? 'earlier today' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }); }
 function waitingView() {
   return [h('section.hero', h('h1', page.spec.title || 'Your review page'), h('p.lead', `This is round ${page.spec.round || 1}, with ${page.spec.set ? `${page.spec.set.items.length} ${page.spec.set.ask === 'pages' ? 'pages' : 'pictures'}` : (page.spec.options || []).length < 2 ? 'one thing to look at' : `${page.spec.options.length} options`}. Now drop the feedback you got back.`),
-    dropZone('big', 'Drop the feedback files here', 'They end in .feedback.json. Several people? Drop them all.', { accept: '.json,.txt', icon: 'inbox' }),
+    dropZone('big', 'Drop the feedback files here', 'They end in .feedback.json. Several people? Drop them all. Got text in a chat? Copy it and paste it here.', { accept: '.json,.txt', icon: 'inbox' }),
     h('div.row', page.foreign ? null : btn('edit', 'Change the page instead', editPage), typeBtn(page.spec, 'Someone told you? Type it in'), btn('', 'Start over', reset, 'quiet')))];
 }
 function field(label, input, hint) { const id = input.id || (input.id = `f${Math.random().toString(36).slice(2, 7)}`); return h('div.field', h('label', { for: id }, label), input, hint ? h('small', hint) : null); }
@@ -813,7 +815,12 @@ addEventListener('dragenter', (e) => { if (e.dataTransfer?.types.includes('Files
 addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; lift(); } });
 addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
 addEventListener('drop', (e) => { dragN = 0; lift(); if (!e.dataTransfer?.files.length) return; e.preventDefault(); dropped(e.dataTransfer).then((f) => addFiles(f)); });
-addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])]; if (!f.length) return; e.preventDefault(); addFiles(f); });
+addEventListener('paste', (e) => {
+  const f = [...(e.clipboardData?.files || [])], text = f.length ? '' : e.clipboardData?.getData('text/plain') || '';
+  if (readSaid(text).length) { e.preventDefault(); $('dialog')?.close(); return answers([], [new File([text], 'What you pasted')]); } // an answer that came as text
+  if (!f.length) return;
+  e.preventDefault(); addFiles(f);
+});
 addEventListener('beforeunload', (e) => { if (has() && !st.made && !untouched()) { e.preventDefault(); e.returnValue = ''; } });
 document.addEventListener('click', (e) => { for (const d of $$('details.menu[open]')) if (!d.contains(e.target) || e.target.closest('details.menu button')) d.open = false; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $$('details.menu[open]').forEach((d) => { d.open = false; $('summary', d).focus(); }); document.body.classList.remove('pv-open'); } });

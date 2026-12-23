@@ -29,6 +29,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Options made of several files can say what each one shows, such as Computer and Phone.
 - An iPhone or a mail app shows a saved page without running it. A page from the page maker still shows its question and a plain
   picture of each option there, by number, so people can answer.
+- Feedback that came as text in a chat (*Copy my feedback as text*) can be pasted on the page maker: the pick, stars and notes count
+  like the file's. Several people's messages at once work too.
 - *Type in an answer*: someone told you in a message or on the phone, and it counts with the others.
 - Big clips: cut one to the part that matters and to a size that is enough, or make them all smaller in one press. It happens in the
   browser, the sound stays, and your own file is not touched. MP4 and MOV, where the browser has WebCodecs.

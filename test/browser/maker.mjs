@@ -202,6 +202,55 @@ await step('the draft is kept', async (row) => {
   row.errors.push(...errors); await close();
 });
 
+// many pictures: one page to keep some, two people, and the next round; then two sides of a change, paired by name
+await step('many pictures', async (row) => {
+  const { page, errors, close } = await open(maker), stills = ['wide', 'hero', 'path', 'reveal', 'falling', 'handoff', 'title'].map((n) => `examples/cutscene-timing/stills/${n}.webp`), icons = ['today', 'bold', 'big'].map((n) => `examples/item-icons/icons/${n}.png`);
+  await drop(page, 'window', [...stills, ...icons]);
+  await until(page, () => document.querySelectorAll('.sheet li').length === 10); await quiet(page);
+  if (!/one by one/.test(await page.evaluate(() => document.querySelector('.lots')?.textContent || ''))) row.errors.push('nothing says why they are not side by side');
+  await page.evaluate(() => { const l = document.querySelector('.lim'); l.value = '3'; l.dispatchEvent(new Event('input', { bubbles: true })); });
+  await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1500); await shot(page, '14-many');
+  row.errors.push(...(await cut(page)).map((x) => 'many: ' + x));
+  await type(page, '.two .field:nth-child(1) input', 'Store page');
+  await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, file); writeFileSync(at, html);
+  const said = [];
+  for (const [who, keys] of [['Sam', 'yyny'], ['Lee', 'yjnn']]) {
+    const p = await open(at); await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(900);
+    if (who === 'Sam') await shot(p.page, '14-many-page');
+    for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) .rk-primary')?.click()); await wait(120); }
+    await p.page.evaluate((w) => { document.querySelector('[data-panel="feedback"]')?.click(); const el = document.querySelector('[data-reviewer]'); if (el) { el.value = w; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); } document.querySelector('.rk-sheet [data-item], [data-item]')?.click(); }, who);
+    await wait(400);
+    for (const k of keys) { await p.page.keyboard.press(k); await wait(180); }
+    if (who === 'Sam') await shot(p.page, '14-many-one');
+    await p.page.evaluate(() => document.querySelector('[data-act="send"]').click());
+    const got = await saved(p.page); said.push(got); row.errors.push(...p.errors); await p.close();
+  }
+  const d = JSON.parse(said[0][1]);
+  if (d.set?.items?.filter((x) => x.verdict === 'keep').length !== 3) row.errors.push(`Sam's verdicts: ${JSON.stringify(d.set?.items?.map((x) => x.verdict))}`);
+  await page.evaluate(() => document.querySelector('dialog')?.close()); await click(page, '.top .again'); await wait(200);
+  await drop(page, 'window', [[file, html], ...said]);
+  await until(page, () => document.querySelector('.said h1')); await quiet(page); await wait(500); await shot(page, '14-many-answers');
+  const line = await page.evaluate(() => document.querySelector('.said h1').textContent);
+  if (!/not agreed/.test(line)) row.errors.push(`the answer reads: ${line}`);
+  if ((await page.evaluate(() => document.querySelectorAll('.grp .sheet li').length)) !== 9) row.errors.push('the one both said no to is still in round 2');
+  await page.evaluate(() => { window.__saved.length = 0; }); await click(page, '.foot .main'); const [f2] = await saved(page);
+  if (f2 !== 'store-page-round-2.html') row.errors.push(`round 2 is ${f2}`);
+  row.errors.push(...errors); await close();
+});
+await step('before and after', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await page.evaluate(() => [...document.querySelectorAll('.start')].find((x) => /before and after/.test(x.textContent) && /Two folders/.test(x.textContent)).querySelector('.try').click());
+  await until(page, () => document.querySelectorAll('.pair').length === 3); await quiet(page);
+  const again = (n) => [n, readFileSync(join(root, 'examples/item-icons/icons/rim.png'))];
+  await drop(page, 'window', [again('rim-before.png'), again('rim-after.png'), ['fresh-after.png', readFileSync(join(root, 'examples/item-icons/icons/big.png'))]]);
+  await until(page, () => document.querySelectorAll('.pair').length === 4); await quiet(page);
+  if (!/1 more picture is the same/.test(await page.evaluate(() => document.querySelector('.form').textContent))) row.errors.push('two files that are the same are not left out');
+  await wait(1800); await shot(page, '15-changes'); row.errors.push(...(await cut(page)).map((x) => 'changes: ' + x));
+  await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, file); writeFileSync(at, html);
+  const p = await open(at); await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(900); await shot(p.page, '15-changes-page'); row.errors.push(...p.errors); await p.close();
+  row.errors.push(...errors); await close();
+});
+
 // the gallery's front page: every size, and finding an example with the search box and the chips
 const site = join(dir, 'site');
 execFileSync(process.execPath, [join(root, 'tools/site.mjs'), site], { stdio: 'ignore' });

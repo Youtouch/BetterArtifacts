@@ -11,7 +11,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
   or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to
   read everyone's answers and make the next round. It runs in the browser, from a link or a saved file, and uploads nothing.
-- Eight starting points, by what you want to show, each with a sample to try.
+- Drop a whole folder and people go through the pictures one by one, keeping up to the number you ask for. Drop a before and
+  an after folder and they accept or reject each picture that changed. The file names come back, to copy or save as a list.
+- Ten starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.

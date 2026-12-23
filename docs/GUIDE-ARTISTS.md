@@ -36,8 +36,8 @@ version in place, so nobody has to remember what changed.
 Photoshop, Illustrator, Blender, After Effects and camera raw files don't open in a browser. Export a copy first; the
 page maker says which kind.
 
-**A whole shoot or icon pack?** One sheet where your client keeps, doubts or drops each picture, up to the number you
-agreed: [many pictures in one review](PICTURES.md). It takes one command for now.
+**A whole shoot or icon pack?** Drop the folder. People go through the pictures one by one and say keep, maybe or no, up to the
+number you agreed. The file names come back, ready to paste into Lightroom or your file browser.
 
 ## Good to know
 

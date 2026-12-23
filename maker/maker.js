@@ -282,7 +282,18 @@ async function filesFor(preview) {
   }
   return out;
 }
-const build = async (preview = false) => pageHtml(preview ? { ...st, id: 'preview' } : st, await filesFor(preview), { kit: KIT, generator: GENERATOR });
+// Small plain pictures of the options, for places that show the page without running it: an iPhone's file preview, a mail app
+async function smallPictures() {
+  const out = {}, side = st.set ? 320 : 900, all = st.set ? picsOf(st.set).slice(0, 120) : st.options.map((o) => o.items.find((x) => x.thumb && x.kind !== 'words')).filter(Boolean);
+  for (const x of all) try {
+    const im = new Image(); im.src = x.thumb || files[x.file].view || (files[x.file].view = URL.createObjectURL(files[x.file].blob)); await im.decode();
+    const k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, im.naturalWidth * k); c.height = Math.max(1, im.naturalHeight * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    out[x.file] = c.toDataURL('image/jpeg', 0.8);
+  } catch {} // a preview without this one
+  return out;
+}
+const build = async (preview = false) => pageHtml(preview ? { ...st, id: 'preview' } : st, await filesFor(preview), { kit: KIT, generator: GENERATOR, ...(preview ? {} : { shown: await smallPictures() }) });
 function ready() {
   if (st.set) return countOf(st.set) ? '' : st.set.ask === 'changes' ? (has() ? 'Nothing differs between the two yet. Add the other side.' : 'Add the pictures from before and after first.') : 'Add some pictures first.';
   if (!st.options.length) return 'Add something to review first.';

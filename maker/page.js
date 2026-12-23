@@ -259,9 +259,18 @@ export function pageParts(st, files) {
   if (spec.data?.models) spec.data.models = Object.fromEntries(Object.entries(spec.data.models).map(([k, f]) => [k, files[f].text ?? url(f)]));
   return { spec, pictures };
 }
-export function pageHtml(st, files, { kit, generator }) {
+/** What a preview that can't run the page shows instead: the options as plain pictures (`shown`: file to a small data: URL). */
+export function stillOf(st, shown = {}) {
+  const base = { title: st.title || defaultTitle(st), question: st.question || defaultQuestion(st) };
+  if (st.set) return { ...base, many: st.set.ask, items: picsOf(st.set).filter((p) => shown[p.file]).slice(0, 120).map((p) => ({ name: `${p.name || ''}${st.set.ask === 'changes' ? (st.set.old.includes(p) ? ' (before)' : ' (after)') : ''}`, picture: shown[p.file] })) };
+  return { ...base, items: st.options.map((o, i) => {
+    const x = o.items.find((y) => shown[y.file]) || {}, w = o.items.find((y) => y.kind === 'words'), k = kindsIn({ options: [o] }).filter((y) => y !== 'picture' && y !== 'words');
+    return { name: st.blind && st.options.length > 1 ? letterName(i) : o.label || letterName(i), text: [st.blind ? '' : o.summary, k.length ? `(${k.map((y) => KINDS[y].one).join(', ')}: it plays on a computer)` : ''].filter(Boolean).join(' '), words: w?.text || '', picture: shown[x.file] || '' };
+  }) };
+}
+export function pageHtml(st, files, { kit, generator, shown }) {
   const { spec, pictures } = pageParts(st, files);
-  return specPage(spec, { kitTag: `<script>\n${kit}\n</script>`, pictures, generator });
+  return specPage(spec, { kitTag: `<script>\n${kit}\n</script>`, pictures, still: shown ? stillOf(st, shown) : null, generator });
 }
 export const pageName = (st) => `${slug(st.title || defaultTitle(st)) || 'review'}${(st.round || 1) > 1 ? `-round-${st.round}` : ''}.html`;
 

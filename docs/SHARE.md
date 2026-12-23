@@ -12,8 +12,9 @@ Email, chat, a shared drive, a USB stick. They save it and open it, and it runs 
 
 ## They are on a phone or a tablet: send a link
 
-iPhones and iPads open a saved HTML file as a preview that can't run it, so buttons and drawing don't work. Android
-phones differ. A link works everywhere.
+iPhones and iPads open a saved HTML file as a preview that can't run it. A page from the page maker still shows its question
+and a plain picture of each option there, so people can answer "2, because…", but not draw or press anything. Android phones
+differ. A link works everywhere.
 
 A link means the page is on the internet or on your own network, so ask first whether it may be. Any place that serves
 plain web pages will do:

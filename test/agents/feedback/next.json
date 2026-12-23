@@ -1,0 +1,479 @@
+{
+ "kit": "betterartifacts/review-kit@0.27.5",
+ "review": "jump-feel",
+ "round": 1,
+ "status": "sent",
+ "updatedAt": "2026-12-22T15:00:00.000Z",
+ "pick": "b",
+ "digest": "REVIEW jump-feel r1: Jump feel\nQ: Which jump should the hero have?\nPICK b \"Snappy\" | stars a=1 b=4 c=4/5\nCHANGES REQUIRED: make another round to review\nOVERALL \"Close. I want something between Snappy and Heavy, and I still need to see one with more help on ledges.\"\nSETUP Chrome 143 on Windows; screen 2560×1440, window 1720×1240; 144 Hz display\n[a] \"Floaty\"\n  1. dislike pin [arc] \"no more floaty ones\"\n[b] \"Snappy\"\n  values: height 3→3.4\n  1. change stroke [page] \"shake a bit less\"\n  2. idea pin [arc] \"could coyote time be longer?\"\n[c] \"Heavy\"\n  note: \"Love the weight, but the jump is too low.\"\nAPPLY b: config/player.json#jump.height=3.4; #jump.timeToApex=0.32; #jump.fallMultiplier=2.4; #camera.landShake=0.3",
+ "apply": {
+  "option": "b",
+  "set": [
+   {
+    "token": "height",
+    "value": "3.4",
+    "src": "config/player.json#jump.height"
+   },
+   {
+    "token": "apex",
+    "value": "0.32",
+    "src": "config/player.json#jump.timeToApex"
+   },
+   {
+    "token": "fall",
+    "value": "2.4",
+    "src": "config/player.json#jump.fallMultiplier"
+   },
+   {
+    "token": "shake",
+    "value": "0.3",
+    "src": "config/player.json#camera.landShake"
+   }
+  ]
+ },
+ "overall": "Close. I want something between Snappy and Heavy, and I still need to see one with more help on ledges.",
+ "title": "Jump feel",
+ "question": "Which jump should the hero have?",
+ "stage": [
+  1280,
+  720
+ ],
+ "format": "betterartifacts.feedback/1.3",
+ "approval": "changes-required",
+ "setup": {
+  "browser": "Chrome 143",
+  "os": "Windows",
+  "screen": [
+   2560,
+   1440
+  ],
+  "pixelRatio": 1,
+  "window": [
+   1720,
+   1240
+  ],
+  "refreshHz": 144,
+  "color": "srgb"
+ },
+ "options": {
+  "a": {
+   "label": "Floaty",
+   "rating": 1,
+   "marks": [
+    {
+     "n": 1,
+     "id": "mjh3x9a",
+     "kind": "pin",
+     "on": [
+      "arc"
+     ],
+     "region": "top-center",
+     "at": [
+      0.5,
+      0.25
+     ],
+     "meaning": "dislike",
+     "label": "no more floaty ones",
+     "t": null
+    }
+   ]
+  },
+  "b": {
+   "label": "Snappy",
+   "rating": 4,
+   "tokens": {
+    "height": [
+     3,
+     3.4
+    ]
+   },
+   "marks": [
+    {
+     "n": 1,
+     "id": "mjh1x9b",
+     "kind": "pen",
+     "on": [
+      "page"
+     ],
+     "region": "bottom-center",
+     "at": [
+      0.47,
+      0.71
+     ],
+     "meaning": "change",
+     "label": "shake a bit less",
+     "t": null
+    },
+    {
+     "n": 2,
+     "id": "mjh2x9b",
+     "kind": "pin",
+     "on": [
+      "arc"
+     ],
+     "region": "top-center",
+     "at": [
+      0.5,
+      0.25
+     ],
+     "meaning": "idea",
+     "label": "could coyote time be longer?",
+     "t": null
+    }
+   ]
+  },
+  "c": {
+   "label": "Heavy",
+   "rating": 4,
+   "note": "Love the weight, but the jump is too low."
+  }
+ },
+ "state": {
+  "v": 1,
+  "cur": "b",
+  "cmp": "today",
+  "view": "grid",
+  "marks": [
+   {
+    "kind": "pen",
+    "pts": [
+     [
+      430,
+      489
+     ],
+     [
+      436,
+      503
+     ],
+     [
+      442,
+      494
+     ],
+     [
+      448,
+      508
+     ],
+     [
+      454,
+      499
+     ],
+     [
+      460,
+      490
+     ],
+     [
+      466,
+      507
+     ],
+     [
+      472,
+      498
+     ],
+     [
+      478,
+      512
+     ],
+     [
+      484,
+      503
+     ],
+     [
+      490,
+      494
+     ],
+     [
+      496,
+      508
+     ],
+     [
+      502,
+      502
+     ],
+     [
+      508,
+      516
+     ],
+     [
+      514,
+      507
+     ],
+     [
+      520,
+      498
+     ],
+     [
+      526,
+      512
+     ],
+     [
+      532,
+      503
+     ],
+     [
+      538,
+      520
+     ],
+     [
+      544,
+      511
+     ],
+     [
+      550,
+      502
+     ],
+     [
+      556,
+      516
+     ],
+     [
+      562,
+      507
+     ],
+     [
+      568,
+      498
+     ],
+     [
+      574,
+      515
+     ],
+     [
+      580,
+      506
+     ],
+     [
+      586,
+      520
+     ],
+     [
+      592,
+      511
+     ],
+     [
+      598,
+      502
+     ],
+     [
+      604,
+      516
+     ],
+     [
+      610,
+      510
+     ],
+     [
+      616,
+      524
+     ],
+     [
+      622,
+      515
+     ],
+     [
+      628,
+      506
+     ],
+     [
+      634,
+      520
+     ],
+     [
+      640,
+      511
+     ],
+     [
+      646,
+      528
+     ],
+     [
+      652,
+      519
+     ],
+     [
+      658,
+      510
+     ],
+     [
+      664,
+      524
+     ],
+     [
+      670,
+      515
+     ],
+     [
+      676,
+      529
+     ],
+     [
+      682,
+      523
+     ],
+     [
+      688,
+      514
+     ],
+     [
+      694,
+      528
+     ],
+     [
+      700,
+      519
+     ],
+     [
+      706,
+      510
+     ],
+     [
+      712,
+      524
+     ],
+     [
+      718,
+      518
+     ],
+     [
+      724,
+      532
+     ],
+     [
+      730,
+      523
+     ],
+     [
+      736,
+      514
+     ],
+     [
+      742,
+      528
+     ],
+     [
+      748,
+      519
+     ],
+     [
+      754,
+      536
+     ],
+     [
+      760,
+      527
+     ],
+     [
+      766,
+      518
+     ],
+     [
+      772,
+      532
+     ],
+     [
+      778,
+      523
+     ],
+     [
+      784,
+      537
+     ]
+    ],
+    "id": "mjh1x9b",
+    "opt": "b",
+    "color": "#ffb020",
+    "label": "shake a bit less",
+    "t": null
+   },
+   {
+    "kind": "pin",
+    "x": 640,
+    "y": 180,
+    "id": "mjh2x9b",
+    "opt": "b",
+    "color": "#2d9cff",
+    "label": "could coyote time be longer?",
+    "t": null
+   },
+   {
+    "kind": "pin",
+    "x": 640,
+    "y": 180,
+    "id": "mjh3x9a",
+    "opt": "a",
+    "color": "#ff3b30",
+    "label": "no more floaty ones",
+    "t": null
+   }
+  ],
+  "verdicts": {},
+  "ratings": {
+   "a": 1,
+   "b": 4,
+   "c": 4
+  },
+  "pick": "b",
+  "approval": "changes-required",
+  "guides": {
+   "aspect": "",
+   "safe": 0,
+   "thirds": false,
+   "grid": 0,
+   "center": false
+  },
+  "retime": {},
+  "setv": {},
+  "team": {},
+  "notes": {
+   "c": "Love the weight, but the jump is too low."
+  },
+  "overall": "Close. I want something between Snappy and Heavy, and I still need to see one with more help on ledges.",
+  "seq": 3,
+  "opts": [
+   {
+    "id": "today",
+    "tokens": {
+     "height": 3.2,
+     "apex": 0.42,
+     "fall": 1.6,
+     "coyote": 0.08,
+     "shake": 0.15
+    },
+    "layout": {}
+   },
+   {
+    "id": "a",
+    "tokens": {
+     "height": 3.8,
+     "apex": 0.55,
+     "fall": 1.2,
+     "coyote": 0.08,
+     "shake": 0.15
+    },
+    "layout": {}
+   },
+   {
+    "id": "b",
+    "tokens": {
+     "height": 3.4,
+     "apex": 0.32,
+     "fall": 2.4,
+     "coyote": 0.08,
+     "shake": 0.3
+    },
+    "layout": {}
+   },
+   {
+    "id": "c",
+    "tokens": {
+     "height": 2.8,
+     "apex": 0.38,
+     "fall": 3,
+     "coyote": 0.08,
+     "shake": 0.6
+    },
+    "layout": {}
+   }
+  ],
+  "at": 1797951600000
+ }
+}

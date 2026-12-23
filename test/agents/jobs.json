@@ -1,0 +1,9 @@
+{
+  "ui": { "who": "software team", "ask": "Our upgrade dialog (src/upgrade-dialog.html, its values are in src/theme.json) looks flat. Before you change anything, show me what we have now next to three ideas on a BetterArtifacts review page, so I can compare them, change values and pick." },
+  "before-after": { "who": "studio", "ask": "We made the text bigger in our game's menus. screens/before and screens/after hold the same screens from both builds. Make me a BetterArtifacts review page where I can go through what changed and accept or reject each screen." },
+  "clip": { "who": "solo developer", "ask": "I recorded four takes of the dash, in captures/ (see notes.txt). Make me a BetterArtifacts review page where they play in step, so I can slow them down, mark moments and pick one." },
+  "pictures": { "who": "artist", "ask": "My client should choose 6 of the portraits in portraits/ for the website. Make them a BetterArtifacts review page for that. I'm Mia, and I'll send them the page by email." },
+  "apply": { "who": "solo developer", "ask": "I answered the jump review (reviews/jump-feel). My answer is in reviews/jump-feel-r1.feedback.json. I'm happy with it, so go ahead and put it in the game." },
+  "next": { "who": "studio", "ask": "My answer to the jump review (reviews/jump-feel) is in reviews/jump-feel-r1.feedback.json. Make the next round, and answer my notes on it." },
+  "team": { "who": "studio", "ask": "Sam, Lee and Ana answered the jump review (reviews/jump-feel); their files are in feedback/. Tell me what the team decided and where they disagree, and put the winner's values in the game." }
+}

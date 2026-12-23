@@ -94,6 +94,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   what the scripts load by themselves, so two builds of a small web game can be played side by side. It says what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
 
 ### Added (make a page without an agent)
+- iPhone photos (HEIC) in every browser, upright and in their own colors.
 - Written work: Word files with their headings, lists, tables and pictures, Markdown, plain text and CSV tables, one draft beside
   another, with notes on the words. AIFF sounds. A 3D model's card shows the model.
 - 3D files as they are: FBX, as bytes or as text, with its materials, pictures, bones and animations; STL and PLY. A picture dropped

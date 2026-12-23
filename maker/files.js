@@ -3,6 +3,7 @@ import { packGltfBytes } from '../tools/gltf-pack.mjs';
 import { MESH, faces, readMesh } from './mesh.js';
 import { TEXT, readText } from './doc.js';
 import { aiffToWav } from './aiff.js';
+import { heicPixels } from './heic.js';
 import { ART, extOf, howToExport, kindOf } from './page.js';
 import { artFrames, artPicture } from './art.js';
 import { isPage, packPage } from '../tools/web-page.mjs';
@@ -49,14 +50,19 @@ async function picture(blob, name, sheet = '') {
   }
   const url = URL.createObjectURL(blob), im = new Image();
   im.src = url;
-  try { await once(im, 'load'); } catch { URL.revokeObjectURL(url); throw new Error(e === 'heic' || e === 'heif' ? 'This browser can\'t open HEIC photos. Export it as JPEG.' : 'This picture can\'t be opened. Is the file complete?'); }
+  const phone = /^hei[cf]$/.test(e);
+  try { await once(im, 'load'); } catch {
+    URL.revokeObjectURL(url); if (!phone) throw new Error('This picture can\'t be opened. Is the file complete?');
+    const p = await heicPixels(new Uint8Array(await blob.arrayBuffer())), c = canvas(p.w, p.h); let d; try { d = new ImageData(p.data, p.w, p.h, p.p3 ? { colorSpace: 'display-p3' } : {}); } catch { d = new ImageData(p.data, p.w, p.h); }
+    c.getContext('2d').putImageData(d, 0, 0); const out = await picture(await toBlob(c, 'image/jpeg', 0.92), 'photo.jpg', sheet); return { ...out, ext: out.ext || 'jpg' };
+  }
   const w = im.naturalWidth || 1024, h = im.naturalHeight || 1024;
   const t = canvas(Math.min(96, w), Math.min(96, h)), cx = t.getContext('2d', { willReadFrequently: true });
   let clear = false;
   try { cx.drawImage(im, 0, 0, t.width, t.height); const d = cx.getImageData(0, 0, t.width, t.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 200) n++; clear = n > d.length / 4 * 0.02; } catch {}
   const redraw = async (max, type) => { const k = Math.min(1, max / Math.max(w, h)), c = canvas(w * k, h * k), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return { blob: await toBlob(c, type, 0.92), w: c.width, h: c.height }; };
   let out = { kind: 'picture', blob, w, h, clear, thumb: url };
-  if (!EVERYWHERE.includes(e) && !['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'].includes(blob.type)) { const r = await redraw(4096, 'image/png'); if (r.blob) out = { ...out, ...r, ext: 'png' }; }
+  if (!EVERYWHERE.includes(e) && !['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'].includes(blob.type)) { const r = await redraw(4096, phone ? 'image/jpeg' : 'image/png'); if (r.blob) out = { ...out, ...r, ext: phone ? 'jpg' : 'png' }; }
   // one of many: photos go in as large as a screen shows them; screenshots stay as they are
   else if (sheet === 'choose' && e !== 'gif' && e !== 'svg' && (Math.max(w, h) > 2000 || blob.size > 0.7 * MB)) {
     let r = await redraw(1800, 'image/webp');

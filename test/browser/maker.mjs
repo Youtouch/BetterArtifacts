@@ -228,6 +228,14 @@ await step('a clip made smaller', async (row) => {
   row.errors.push(...errors); await close();
 });
 
+await step('iPhone photos', async (row) => { // the reader comes from the internet, as for a PDF
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', ['test/files/raster/phone.heic', 'test/files/raster/phone-turned.heic']);
+  await until(page, () => document.querySelectorAll('.opt').length === 2 || document.querySelector('.bad'), null, 40000); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || ''); if (bad) row.errors.push(bad);
+  const wide = await page.evaluate(() => [...document.querySelectorAll('.opt .th img')].map((x) => `${x.naturalWidth}x${x.naturalHeight}`).sort().join()); if (wide !== '600x900,900x600') row.errors.push(`they read as ${wide}`);
+  await shot(page, '30-heic'); row.errors.push(...errors); await close();
+});
 await step('Word and Markdown', async (row) => {
   const { page, errors, close } = await open(maker);
   await drop(page, 'window', ['test/files/text/scene.docx', ['draft two.md', '# The Lighthouse Keeper\n\nThe door **bursts** open.\n\n- A lamp\n- A key\n']]);

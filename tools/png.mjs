@@ -11,7 +11,7 @@ export function readPng(b, most = 64e6) {
   const idat = [];
   for (let i = 8; i + 8 <= b.length;) {
     const n = b.readUInt32BE(i), k = b.toString('latin1', i + 4, i + 8), d = b.subarray(i + 8, i + 8 + n);
-    if (k === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); depth = d[8]; type = d[9]; laced = d[12]; }
+    if (k === 'IHDR') { if (d.length < 13) return null; w = d.readUInt32BE(0); h = d.readUInt32BE(4); depth = d[8]; type = d[9]; laced = d[12]; }
     else if (k === 'PLTE') pal = d; else if (k === 'tRNS') trns = d; else if (k === 'IDAT') idat.push(d); else if (k === 'IEND') break;
     i += n + 12;
   }

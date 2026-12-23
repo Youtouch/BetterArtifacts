@@ -61,6 +61,7 @@ export function readGit(root, base, { inside = '', committed = false, skip = () 
 }
 function readFolders(before, after) {
   const pics = (d) => new Map(walk(resolve(d)).filter((f) => PICTURE.test(f)).map((f) => [slash(relative(resolve(d), f)), f])), a = pics(before), b = pics(after);
+  if (!a.size && !b.size) throw new Error(`no pictures in ${before} or ${after}`);
   return { id: 'folders', name: 'two folders', say: [], pairs: [...new Set([...a.keys(), ...b.keys()])].map((p) => ({ name: basename(p).replace(/\.\w+$/, ''), group: dirname(p).replace(/^\.$/, ''), who: '', before: a.get(p) || null, after: b.get(p) || null, ref: join(resolve(before), p), isNew: !a.has(p), note: '' })) };
 }
 
@@ -126,7 +127,7 @@ export function openReview(at) {
   const f = statSync(at).isDirectory() ? ['review.json', 'index.html'].map((n) => join(at, n)).find(existsSync) || readdirSync(at).filter((n) => /\.html?$/i.test(n)).map((n) => join(at, n))[0] : at;
   if (!f) throw new Error(`${at}: no review.json or page in it`);
   const text = readFileSync(f, 'utf8');
-  if (!/\.html?$/i.test(f)) return { spec: JSON.parse(text), picture: (p) => { const x = resolve(dirname(f), p); if (relative(dirname(resolve(f)), x).startsWith('..')) throw new Error(`${p}: not in the review's folder`); return existsSync(x) ? readFileSync(x) : null; } };
+  if (!/\.html?$/i.test(f)) return { spec: JSON.parse(text), picture: (p) => { const x = resolve(dirname(f), p); if (relative(dirname(resolve(f)), x).startsWith('..') || isAbsolute(relative(dirname(resolve(f)), x))) throw new Error(`${p}: not in the review's folder`); return existsSync(x) ? readFileSync(x) : null; } };
   const part = (id) => { const m = new RegExp(`<script type="application/json" id="${id}">([\\s\\S]*?)</script>`).exec(text); return m ? JSON.parse(m[1]) : null; }, spec = part('rk-config'), files = part('rk-files') || {};
   if (!spec) throw new Error(`${f}: not a review page`);
   return { spec, picture: (p) => { const d = files[p]; if (typeof d === 'string') return Buffer.from(d.slice(d.indexOf(',') + 1), 'base64'); const x = resolve(dirname(f), p); return !relative(dirname(resolve(f)), x).startsWith('..') && existsSync(x) ? readFileSync(x) : null; } };
@@ -159,9 +160,12 @@ export function applyShots(docs, review, { root = projectRoot(), dry = false, re
     if (existsSync(real) && slash(realpathSync(real)) !== slash(real)) return [null, 'it is a link to another file'];
     return [real, ''];
   };
-  const write = (x, from) => {
+  const write = (x, from, other) => {
     const [p, why] = target(x.replaces);
     if (!p) return skipped.push([x.file, why]);
+    // never over somebody's newer picture: what is there now has to be one of the two the review showed
+    const now = existsSync(p) ? readFileSync(p) : null, was = (f) => { const b = f && review.picture(f); return !!b && b.equals(now); };
+    if (now && !isPointer(now) && !was(from) && !was(other)) return skipped.push([x.file, 'it changed after this review was made: run shots again']);
     if (!from) { if (existsSync(p)) { if (!dry) rmSync(p); done.push([x.replaces, 'deleted']); } return null; }
     const b = review.picture(from);
     if (!b) return skipped.push([x.file, `its picture is not in the review (${from})`]);
@@ -171,8 +175,8 @@ export function applyShots(docs, review, { root = projectRoot(), dry = false, re
   };
   for (const x of items) {
     const v = said.get(x.file) || [...said.values()].find((s) => s.id && s.id === x.id);
-    if (v?.verdict === 'accept') write(x, x.after);
-    else if (v?.verdict === 'reject') { rejected.push([x.file, v.notes.map((n) => n.text).join(' / ')]); if (restore) write(x, x.before); }
+    if (v?.verdict === 'accept') write(x, x.after, x.before);
+    else if (v?.verdict === 'reject') { rejected.push([x.file, v.notes.map((n) => n.text).join(' / ')]); if (restore) write(x, x.before, x.after); }
     else open.push([x.file, v && Object.keys(v.by).length > 1 ? Object.entries(v.by).map(([k, who]) => `${k}: ${who.filter(Boolean).join(', ') || 'someone'}`).join('; ') : 'not decided']);
   }
   return { done, skipped, open, rejected };

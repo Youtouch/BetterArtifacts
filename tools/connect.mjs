@@ -15,7 +15,7 @@ import { exportNotes } from '../connect/run.mjs';
 import { generatorTag } from './version.mjs';
 import { specToHtml } from './review.mjs';
 import { decodePng, isPng } from '../connect/png.mjs';
-import { ran } from './say.mjs';
+import { ME, ran } from './say.mjs';
 
 export { exportNotes };
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), dir = join(root, 'connect');
@@ -71,6 +71,7 @@ export function pageTemplate() {
     .replace(/(<script type="application\/json" id="rk-files">\n)[\s\S]*?(\n<\/script>)/, '$1/*RK-FILES*/$2');
 }
 
+const typed = (s) => s.replace(/(^|[^\w/])betterartifacts (?=[a-z])/g, `$1${ME} `); // the page prints these too, and knows no npx
 async function main(argv) {
   const [cmd, ...args] = argv;
   const flag = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
@@ -108,7 +109,7 @@ async function main(argv) {
         writeFileSync(dest, r.text ?? r.bytes);
         console.log(`${r.count} ${app.takes === 'values' ? 'value' : 'note'}${r.count === 1 ? '' : 's'} for ${app.name} in ${relative(process.cwd(), resolve(dest))}`);
         for (const s of r.say) console.log(`note: ${s}`);
-        app.how.forEach((s, i) => console.log(`${i + 1}. ${s}`));
+        app.how.forEach((s, i) => console.log(`${i + 1}. ${typed(s)}`));
       } else {
         const files = args.map((f) => { const b = readFileSync(f); return { name: basename(f), bytes: new Uint8Array(b), text: b.toString('utf8') }; });
         const r = await app.read({ files, options: Object.fromEntries(Object.entries(app.options || {}).map(([k, o]) => [k, options[k] ?? o.value])) });
@@ -118,8 +119,8 @@ async function main(argv) {
           if (f.fresh && existsSync(p) && !args.some((a) => resolve(a) === resolve(p))) fail(`error: ${relative(process.cwd(), resolve(p))} is already there. Give it with the other files, so its answers are kept, or name another folder with --out`);
           mkdirSync(dirname(resolve(p)), { recursive: true }); writeFileSync(p, f.text ?? f.bytes); console.log(`wrote ${relative(process.cwd(), resolve(p))}`);
         }
-        for (const s of r.say || []) console.log(`note: ${s}`);
-        (app.how || []).forEach((s, i) => console.log(`${i + 1}. ${s}`));
+        for (const s of r.say || []) console.log(`note: ${typed(s)}`);
+        (app.how || []).forEach((s, i) => console.log(`${i + 1}. ${typed(s)}`));
       }
     } catch (e) { fail(`error: ${e.message}`); }
     return;

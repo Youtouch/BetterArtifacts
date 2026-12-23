@@ -48,6 +48,7 @@ export function stagePhotoshop(dir) {
   return dir;
 }
 export function buildArtAddons({ out = join(root, 'dist'), zips = true } = {}) {
+  out = resolve(out); // zip runs in another folder
   const v = kitVersion(), made = [];
   mkdirSync(out, { recursive: true });
   for (const [name, stage, ext] of [['krita', stageKrita, 'zip'], ['aseprite', stageAseprite, 'aseprite-extension'], ['photoshop', stagePhotoshop, 'zip']]) {

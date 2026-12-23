@@ -34,6 +34,7 @@ export function stageBlender(out) {
 }
 
 export function buildBlender({ out = join(root, 'dist'), zip = true } = {}) {
+  out = resolve(out); // zip runs in another folder
   mkdirSync(out, { recursive: true });
   const dir = stageBlender(out);
   if (!zip) return dir;

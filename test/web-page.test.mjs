@@ -76,3 +76,18 @@ test('page maker: web pages as options, at two sizes, and into the next round wi
   assert.equal(r.st.options[1].items[0].file, 'pages/r1-2.html');
   assert.match(JSON.stringify(lastRoundOf(r.st.last.fb)), /Buy now.*640 px down/);
 });
+
+test('page maker: pages dropped loose or as folders come in with what is beside them', async () => {
+  const { readPages } = await import('../maker/files.js');
+  const file = (path, text) => { const f = new File([text], path.split('/').pop()); if (path.includes('/')) Object.defineProperty(f, 'webkitRelativePath', { value: path }); return f; };
+  const css = file('look.css', 'b{}'), a = file('a.html', '<link rel="stylesheet" href="look.css"><h1>A</h1>'), b = file('b.html', '<h1>B</h1>'), loose = await readPages([a, b], [css]);
+  const html = await Promise.all(loose.out.map((x) => x.item.blob.text()));
+  assert.match(html[0], /href="data:text\/css;base64,[^"]+"><h1>A/);
+  assert.equal(html[1], '<h1>B</h1>');
+  assert.ok(loose.used.has(css) && !loose.out[0].item.note);
+  const twins = await readPages([file('index.html', 'one'), file('index.html', 'two')], []);
+  assert.deepEqual(await Promise.all(twins.out.map((x) => x.item.blob.text())), ['one', 'two']);
+  const g = await readPages([file('w/calm/index.html', '<script src="m.js"></script>'), file('w/calm/about.html', 'x')], [file('w/calm/m.js', '1'), file('w/calm/l.json', '{}')]);
+  assert.deepEqual(g.out.map((x) => x.name), ['calm.html']);
+  assert.match(await g.out[0].item.blob.text(), /"l\.json"/);
+});

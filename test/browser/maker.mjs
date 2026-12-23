@@ -192,6 +192,12 @@ await step('a clip made smaller', async (row) => {
 });
 
 // OBS's own files
+await step('nothing usable was dropped', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', [['menu.sketch', 'x']]); await until(page, () => document.querySelector('.bad')); await shot(page, '23-nothing');
+  if (!/Export the artboards/.test(await page.evaluate(() => document.querySelector('.bad').textContent))) row.errors.push('no advice');
+  row.errors.push(...errors); await close();
+});
 await step('an .mkv clip', async (row) => {
   const { page, errors, close } = await open(maker);
   await drop(page, 'window', ['test/files/video/obs.mkv', 'test/files/video/obs.mkv']);
@@ -243,7 +249,7 @@ await step('there and back', async (row) => {
   let [file, html] = await saved(page);
   if (file !== 'potion-icon.html') row.errors.push(`file name ${file}`);
   const first = join(dir, file); writeFileSync(first, html);
-  { // where nothing runs, like an iPhone's file preview: the question and the options as plain pictures
+  if (name !== 'firefox') { // where nothing runs, like an iPhone's file preview (Firefox's driver can't switch scripts off): the question and the options as plain pictures
     const ctx = webkit ? await browser.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false }) : await browser.createBrowserContext(), p = await ctx.newPage();
     if (!webkit) { await p.setViewport({ width: 390, height: 844 }); await p.setJavaScriptEnabled(false); }
     await p.goto(pathToFileURL(first).href, { waitUntil: 'load' }); await wait(300); await shot(p, '8-asleep');

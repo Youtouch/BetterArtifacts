@@ -215,6 +215,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
 ### Fixed (a quieter page)
+- In the browser inside LinkedIn, Facebook, Instagram and other apps, where a download does nothing, Send copies the feedback and says how to
+  get the file. Copying also works on a page served over plain http, where browsers have no clipboard.
 - The number of people in a live review sits in the Live button; it was in the corner of the window.
 - With all options shown, every option that changed can be held for the round before; only the last one had the button.
 - A second row of option tabs that is still too short keeps the names and shows "changed" as a dot, and three panel tabs

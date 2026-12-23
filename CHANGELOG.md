@@ -97,6 +97,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   on the frame you saw, not somewhere else on the timeline.
 - Shortcuts work on Russian, Greek and other alphabets, on a French number row and with AltGr for `[` and `]`, and after a
   click on a pick or a tick box. Ctrl Z works with a slider in focus.
+- Drawing on an earlier round, while comparing two, no longer breaks the page.
 - Live review: followers go to the presenter's screen in a flow, and a pointer shows only on the screen it is on.
 
 ### Fixed (a quieter page)

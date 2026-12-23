@@ -1771,7 +1771,7 @@ test('own versions of two reviewers with one id stay apart: on the page, in a me
   assert.equal(m.options['mine-1-lee'].marks[0].thread[0].text, 'too small');
   assert.ok(!m.options['mine-1'].marks[0].thread);
   const s2 = nextRound({ review: m.review, round: 1, options: [{ id: 'today', label: 'Today' }, { id: 'a', label: 'A' }] }, m).spec;
-  assert.deepEqual(s2.options.slice(2).map((o) => [o.id, o.tokens['hud-scale']]), [['mine-1', 1.1], ['mine-1-lee', 0.8]]);
+  assert.deepEqual(s2.options.slice(2).map((o) => [o.id, o.label, o.tokens['hud-scale']]), [['mine-1', 'My version 1 (Sam)', 1.1], ['mine-1-lee', 'My version 1 (Lee)', 0.8]]);
   // on the page: Sam's version is not mine
   const { w, d, errs } = await load(), S = w.ReviewKit.state;
   key(w, '3'); d.querySelector('[data-act="dup"]').click(); S.pick = 'mine-1';
@@ -2969,7 +2969,7 @@ test('a section of the timeline loops on its own; key moments are buttons, and S
 
 test('pausing while a stretch loops stops on the frame that was showing, forwards and backwards', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load(specToHtml(spec('cutscene-timing'), 'review-kit.js'), (w) => fakeMedia(w, []));
-  const S = w.ReviewKit.state, act = (a) => d.querySelector(`.rk-media [data-act="${a}"]`).click(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const S = w.ReviewKit.state, act = (a) => d.querySelector(`[data-act="${a}"]`).click(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   S.sect = { a: 1, b: 1.2 }; act('restart');
   for (const back of [false, true]) {
     if (back) while (S.speed > 0) act('speed');
@@ -3411,6 +3411,7 @@ test('compare any two rounds: an earlier round\'s pick beside another round or t
   const svg = frames[0].querySelector('.rk-marks');
   ptr(w, svg, 'pointerdown', 300, 200); ptr(w, svg, 'pointerup', 300, 200);
   assert.equal(st.marks.length, 0);
+  assert.ok(st.opts.some((o) => o.id === st.cur), 'and pressing there does not take the focus off this round');
   const sb2 = d.querySelector('[data-rcmp="b"]');
   sb2.value = 'r2'; sb2.dispatchEvent(new w.Event('change', { bubbles: true }));
   assert.match(d.querySelector('.rk-frame[data-opt="@b"] .rk-fhead').textContent, /Round 2: Trail/);

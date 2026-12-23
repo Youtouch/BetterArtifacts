@@ -477,9 +477,10 @@ export function nextRound(spec, fb, applied = false) {
       if (!byId()[nid]) {
         // gone through one by one, it is Today with what they accepted: built on the proposal, what they rejected would come back
         const from = f.accepted ? next.options[0]?.id : f.from;
-        next.options.push({ id: nid, label: f.label || 'Your version', summary: `Your version of ${byId()[f.from]?.label || f.from}, from round ${round - 1}.`,
+        const whose = f.by ? `${f.by}'s` : 'Your'; // merged, there can be one from each reviewer
+        next.options.push({ id: nid, label: f.by ? `${f.label || 'My version'} (${f.by})` : f.label || 'Your version', summary: `${whose} version of ${byId()[f.from]?.label || f.from}, from round ${round - 1}.`,
           ...(byId()[from] ? { extends: from } : {}), tokens: Object.fromEntries(tweaks.map(([k, [, b]]) => [k, b])) });
-        changes.push(`Your version of ${byId()[f.from]?.label || f.from} is an option now.`);
+        changes.push(`${whose} version of ${byId()[f.from]?.label || f.from} is an option now.`);
       }
     } else if (tweaks.length && byId()[id]) {
       const o = byId()[id];

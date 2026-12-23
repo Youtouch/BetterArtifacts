@@ -4101,6 +4101,7 @@ function partAt(parts, x, y) {
 }
 
 const guestSay = (o) => `This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`;
+const GHOST_SAY = 'This is an earlier round, shown to compare. Marks go on this round\'s options: Back to this round in History';
 function bindStage(st, o) {
   const svg = $('.rk-marks', st);
   let drag = null;
@@ -4114,7 +4115,7 @@ function bindStage(st, o) {
     if (e.button !== 0 || S.tool === 'look' || G.pinch || G.pts.size > 1) return;
     if (e.pointerType === 'pen' && !G.pen) { G.pen = true; if (coarse()) toast('Your pen draws. Fingers and the palm of your hand only move the picture', 3500); }
     if (G.pen && e.pointerType === 'touch') return; // a hand resting on the screen while the pen draws
-    if (o.guest) { toast(guestSay(o), 5000); return; }
+    if (o.guest || o.ghost) { toast(o.ghost ? GHOST_SAY : guestSay(o), 5000); return; }
     e.preventDefault();
     popClose();
     if (o.id !== S.cur) { S.cur = o.id; renderTop(); renderPanel(); $$('.rk-frame', els.stages).forEach((f) => f.classList.toggle('rk-on', f.dataset.opt === o.id)); }
@@ -4653,7 +4654,6 @@ function hoverPart(st, p) {
 }
 
 function addMark(o, st, m, e) {
-  if (o.ghost) { toast('This is an earlier round, shown to compare. Marks go on this round\'s options: Back to this round in History'); drawMarks(st); return; }
   pushUndo();
   for (const k of ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2']) if (m[k] != null) m[k] = Math.round(m[k]);
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
@@ -4705,9 +4705,9 @@ function renderSpans() {
 }
 let spanSig = '';
 function spanTick() { // the clock moved: redraw only when a stretch note turns on or off
-  const sig = [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
-  if (sig !== spanSig) { spanSig = sig; redrawAll(); }
+  if (spansNow() !== spanSig) redrawAll();
 }
+const spansNow = () => [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
 function nearestMark(optId, p0, tol, st) {
   let best = null, bd = tol;
   for (const m of S.marks) {
@@ -4985,7 +4985,7 @@ function popClose(discard) {
   els.pop.hidden = true; popMark = null;
   if (m?.kind === 'text' && !m.label && !m.voice && !m.images?.length) { S.marks = S.marks.filter((x) => x !== m); redrawAll(); renderPanel(); changed(); } // nothing written: no mark
 }
-const redrawAll = () => { $$('.rk-stage', els.stages).forEach((st) => drawMarks(st)); renderSpans(); };
+const redrawAll = () => { spanSig = spansNow(); $$('.rk-stage', els.stages).forEach((st) => drawMarks(st)); renderSpans(); };
 
 /* ---------- panel ---------- */
 /* Take a color from the picture: the browser's own eyedropper where there is one (it reads real pixels anywhere

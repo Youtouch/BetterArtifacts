@@ -40,7 +40,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   shapes sit right above the tools and the panel steps aside.
 - Only Send is in solid color. "Send to agent" is "Send feedback", since a person may be the one reading it.
 
+- The panel opens on Feedback: which one, then the option in front with its note and marks, then the whole question,
+  your decision and Send. Saving, copying, printing and opening files are in More (or "Other ways", beside Send).
+- Tweak starts with the option, Make my version and one "Ways to explore" menu (go through each change, every value side
+  by side, three variations). Mix and match folds away, and ×3 and the color dropper show on the row in hand.
+
 ### Fixed (a quieter page)
+- Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.
 
 ### Added (looking at it another way)

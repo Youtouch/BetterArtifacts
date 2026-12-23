@@ -213,7 +213,7 @@ async function sample(s) {
     st.set.limit = s.sample.limit || '';
     if (s.set === 'pages') { for (const v of new Set(list.map((x) => x[1]))) await documents(list.filter((x) => x[1] === v).map(([f]) => { f.rel = `${v}/${f.name}`; return f; }), false, ''); st.set.docs.forEach((d, i) => { d.label = [...new Set(list.map((x) => x[1]))][i]; }); }
     else for (const side of new Set(list.map((x) => x[1] || ''))) await addToSet(list.filter((x) => (x[1] || '') === side).map((x) => x[0]), side === 'now' ? 'pics' : side);
-    st.sample = look();
+    st.sample = look(); changed(true);
     return scrollTo(0, 0);
   }
   if (s.sample.words) st.options = s.sample.words.map(([w, label, summary]) => ({ label, summary, items: [{ kind: 'words', text: w }] }));
@@ -430,7 +430,7 @@ const INAPP = /LinkedInApp/i.test(navigator.userAgent) ? 'LinkedIn' : /FBAN|FBAV
 function phoneNote() {
   if (!coarse() || innerWidth > 700) return null;
   const real = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'Safari' : 'Chrome';
-  return h('div.phone', INAPP ? [h('p', h('b', INAPP === 'an app' ? 'This is an app\'s own small browser. ' : `This is ${INAPP}'s own small browser. `), `The samples below work here. To make a page and keep it, open this one in ${real}.`), btn('copy', 'Copy the link', async (e) => { const b = e.currentTarget, u = location.href.split('#')[0]; try { await navigator.clipboard.writeText(u); $('span', b).textContent = 'Copied'; } catch { prompt('Copy this address:', u); } })]
+  return h('div.phone', INAPP ? [h('p', h('b', INAPP === 'an app' ? 'This is an app\'s own small browser. ' : `This is ${INAPP}'s own small browser. `), `The samples work here. To make a page and keep it, open this one in ${real}.`), btn('copy', 'Copy the link', async (e) => { const b = e.currentTarget, u = location.href.split('#')[0]; try { await navigator.clipboard.writeText(u); $('span', b).textContent = 'Copied'; } catch { prompt('Copy this address:', u); } })]
     : h('p', h('b', 'On a phone? '), 'Pictures, clips and sounds work well. For folders, web pages and 3D models, a computer is easier.'));
 }
 const wide = () => matchMedia('(min-width:1000px)').matches;

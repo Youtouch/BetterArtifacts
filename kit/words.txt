@@ -3032,3 +3032,293 @@ de Welche sollen wir behalten?
 pt Quais devemos manter?
 ja どれを残しますか？
 zh 我们该保留哪些？
+
+# the checklist, print sheets, measuring and suggested words
+
+Checklist
+fr Liste de contrôle
+es Lista de control
+de Checkliste
+pt Lista de verificação
+ja チェックリスト
+zh 检查清单
+
+The checklist
+fr La liste de contrôle
+es La lista de control
+de Die Checkliste
+pt A lista de verificação
+ja チェックリスト
+zh 检查清单
+
+All answered
+fr Tout est répondu
+es Todo respondido
+de Alles beantwortet
+pt Tudo respondido
+ja すべて回答済み
+zh 已全部回答
+
+Not answered
+fr Sans réponse
+es Sin responder
+de Nicht beantwortet
+pt Sem resposta
+ja 未回答
+zh 未回答
+
+A note on this check
+fr Une note sur ce point
+es Una nota sobre este punto
+de Eine Notiz zu diesem Punkt
+pt Uma nota sobre este ponto
+ja この項目へのメモ
+zh 对此项的批注
+
+What is wrong?
+fr Qu'est-ce qui ne va pas ?
+es ¿Qué está mal?
+de Was stimmt nicht?
+pt O que está errado?
+ja どこが問題ですか？
+zh 哪里不对？
+
+Say why, if it helps
+fr Dites pourquoi, si c'est utile
+es Di por qué, si ayuda
+de Sagen Sie warum, wenn es hilft
+pt Diga por quê, se ajudar
+ja 必要なら理由を書いてください
+zh 如有帮助，请说明原因
+
+Send your feedback as it is
+fr Envoyer vos retours tels quels
+es Enviar tus comentarios como están
+de Ihr Feedback so senden, wie es ist
+pt Enviar seu retorno como está
+ja このまま送る
+zh 按现在的内容发送
+
+Go on
+fr Continuer
+es Continuar
+de Weiter
+pt Continuar
+ja 続ける
+zh 继续
+
+Go to the next page as it is
+fr Aller à la page suivante telle quelle
+es Ir a la página siguiente tal cual
+de So wie es ist zur nächsten Seite
+pt Ir para a próxima página como está
+ja このまま次のページへ
+zh 直接前往下一页
+
+Add a note
+fr Ajouter une note
+es Añadir una nota
+de Notiz hinzufügen
+pt Adicionar uma nota
+ja メモを追加
+zh 添加批注
+
+Change the words
+fr Changer les mots
+es Cambiar las palabras
+de Worte ändern
+pt Mudar as palavras
+ja 言葉を変える
+zh 修改文字
+
+Change words: press any text on the page and type what it should say
+fr Changer les mots : appuyez sur un texte de la page et écrivez ce qu'il devrait dire
+es Cambiar palabras: pulsa cualquier texto de la página y escribe lo que debería decir
+de Worte ändern: Drücken Sie auf einen Text der Seite und schreiben Sie, was dort stehen soll
+pt Mudar palavras: aperte qualquer texto da página e escreva o que ele deveria dizer
+ja 言葉を変える：ページの文字を押して、正しい言葉を入力してください
+zh 修改文字：点页面上的任意文字，输入应有的内容
+
+Type the new words. The page shows them as you go.
+fr Écrivez les nouveaux mots. La page les montre au fur et à mesure.
+es Escribe las palabras nuevas. La página las muestra al momento.
+de Schreiben Sie die neuen Worte. Die Seite zeigt sie sofort.
+pt Escreva as novas palavras. A página mostra na hora.
+ja 新しい言葉を入力してください。ページにすぐ表示されます。
+zh 输入新的文字，页面会即时显示。
+
+Too long: it runs out of its place here
+fr Trop long : cela dépasse de sa place ici
+es Demasiado largo: aquí no cabe
+de Zu lang: Es passt hier nicht hinein
+pt Longo demais: não cabe aqui
+ja 長すぎて、ここに収まりません
+zh 太长了，这里放不下
+
+Press on words that are real text in the page.
+fr Appuyez sur des mots qui sont du vrai texte dans la page.
+es Pulsa palabras que sean texto real de la página.
+de Drücken Sie auf Worte, die echter Text der Seite sind.
+pt Aperte palavras que sejam texto de verdade na página.
+ja ページ内の文字（テキスト）を押してください。
+zh 请点页面中真正的文字。
+
+For words inside a picture, use Text to write over them.
+fr Pour des mots dans une image, utilisez Texte pour écrire par-dessus.
+es Para palabras dentro de una imagen, usa Texto para escribir encima.
+de Für Worte in einem Bild schreiben Sie mit Text darüber.
+pt Para palavras dentro de uma imagem, use Texto para escrever por cima.
+ja 画像の中の文字は、「文字」で上から書いてください。
+zh 图片中的文字，请用“文字”工具写在上面。
+
+Measure and colors
+fr Mesures et couleurs
+es Medidas y colores
+de Maße und Farben
+pt Medidas e cores
+ja 寸法と色
+zh 测量与颜色
+
+Measure sizes and distances, read colors and check contrast (-)
+fr Mesurer tailles et distances, lire les couleurs et vérifier le contraste (-)
+es Medir tamaños y distancias, leer colores y comprobar el contraste (-)
+de Größen und Abstände messen, Farben ablesen und Kontrast prüfen (-)
+pt Medir tamanhos e distâncias, ler cores e conferir o contraste (-)
+ja 大きさや距離を測り、色とコントラストを確認 (-)
+zh 测量尺寸和距离、读取颜色并检查对比度 (-)
+
+Drag from edge to edge, or click something for its size
+fr Glissez d'un bord à l'autre, ou cliquez sur un élément pour sa taille
+es Arrastra de borde a borde, o haz clic en algo para ver su tamaño
+de Von Kante zu Kante ziehen oder etwas anklicken, um die Größe zu sehen
+pt Arraste de borda a borda, ou clique em algo para ver o tamanho
+ja 端から端までドラッグするか、クリックして大きさを表示
+zh 从一边拖到另一边，或点击某物查看尺寸
+
+Drag from edge to edge, or tap something for its size
+fr Glissez d'un bord à l'autre, ou touchez un élément pour sa taille
+es Arrastra de borde a borde, o toca algo para ver su tamaño
+de Von Kante zu Kante ziehen oder etwas antippen, um die Größe zu sehen
+pt Arraste de borda a borda, ou toque em algo para ver o tamanho
+ja 端から端までドラッグするか、タップして大きさを表示
+zh 从一边拖到另一边，或点按某物查看尺寸
+
+Click a color.
+fr Cliquez sur une couleur.
+es Haz clic en un color.
+de Klicken Sie auf eine Farbe.
+pt Clique em uma cor.
+ja 色をクリックしてください。
+zh 点击一种颜色。
+
+A second click gives the contrast between the two
+fr Un second clic donne le contraste entre les deux
+es Un segundo clic da el contraste entre los dos
+de Ein zweiter Klick zeigt den Kontrast zwischen beiden
+pt Um segundo clique mostra o contraste entre as duas
+ja もう一度クリックすると、2色のコントラストを表示します
+zh 再点一次显示两者的对比度
+
+Tap a color.
+fr Touchez une couleur.
+es Toca un color.
+de Tippen Sie auf eine Farbe.
+pt Toque em uma cor.
+ja 色をタップしてください。
+zh 点按一种颜色。
+
+A second tap gives the contrast between the two
+fr Un second appui donne le contraste entre les deux
+es Un segundo toque da el contraste entre los dos
+de Ein zweites Tippen zeigt den Kontrast zwischen beiden
+pt Um segundo toque mostra o contraste entre as duas
+ja もう一度タップすると、2色のコントラストを表示します
+zh 再点按一次显示两者的对比度
+
+Real size
+fr Taille réelle
+es Tamaño real
+de Echte Größe
+pt Tamanho real
+ja 実物大
+zh 实际大小
+
+Facing pages
+fr Pages en vis-à-vis
+es Páginas enfrentadas
+de Doppelseiten
+pt Páginas opostas
+ja 見開き
+zh 对开页
+
+Dim what is cut off
+fr Assombrir ce qui sera coupé
+es Oscurecer lo que se corta
+de Abdunkeln, was abgeschnitten wird
+pt Escurecer o que será cortado
+ja 切り落とす部分を暗くする
+zh 将裁掉的部分变暗
+
+May look soft
+fr Peut paraître flou
+es Puede verse borroso
+de Kann unscharf wirken
+pt Pode parecer borrado
+ja ぼやける可能性あり
+zh 可能不够清晰
+
+Will look blurred
+fr Paraîtra flou
+es Se verá borroso
+de Wird unscharf
+pt Vai ficar borrado
+ja ぼやけます
+zh 会模糊
+
+Desktop
+fr Ordinateur
+es Ordenador
+de Computer
+pt Computador
+ja パソコン
+zh 电脑
+
+Tablet
+fr Tablette
+es Tableta
+de Tablet
+pt Tablet
+ja タブレット
+zh 平板
+
+Phone
+fr Téléphone
+es Teléfono
+de Handy
+pt Celular
+ja スマホ
+zh 手机
+
+Private note
+fr Note privée
+es Nota privada
+de Private Notiz
+pt Nota particular
+ja 自分用のメモ
+zh 私人批注
+
+Note deleted.
+fr Note supprimée.
+es Nota eliminada.
+de Notiz gelöscht.
+pt Nota excluída.
+ja メモを削除しました。
+zh 批注已删除。
+
+Undo brings it back
+fr Annuler la rétablit
+es Deshacer la recupera
+de Zurück holt sie wieder
+pt Desfazer traz de volta
+ja 「元に戻す」で復元できます
+zh 可通过撤销恢复

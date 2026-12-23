@@ -35,6 +35,7 @@
     "./check": "./tools/check.mjs",
     "./lock": "./tools/lock.mjs",
     "./session": "./tools/session.mjs",
+    "./connect": "./tools/connect.mjs",
     "./kit": "./kit/review-kit.js",
     "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
@@ -44,6 +45,7 @@
     "kit/",
     "maker/",
     "tools/",
+    "connect/",
     "schemas/",
     "spec/",
     "conformance/",

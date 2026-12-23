@@ -33,14 +33,16 @@ Most of them take a folder: put the page in a new folder, name it `index.html`, 
 **Google Drive, Dropbox and OneDrive don't show web pages.** People have to download the file, so they count as sending the
 file, not as a link.
 
-**For work that isn't announced:** `betterartifacts lock page.html` makes a copy that opens only with a passphrase. Send the
-passphrase another way than the page. [What that protects, and what it doesn't](TRUST.md).
+**For work that isn't announced:** lock the page. In the page maker it is under *More choices > Lock it with a passphrase*; for any
+other page, `betterartifacts lock page.html`. Only people with the passphrase can open it. Send the passphrase another way than
+the page. [What that protects, and what it doesn't](TRUST.md).
 
 ## What comes back
 
 They press **Send feedback**. That saves a small file whose name ends in `.feedback.json`, and copies the same as text. They send you
-the file. Drop it on the [page maker](https://youtouch.github.io/BetterArtifacts/make/) together with the page, and you see their pick and their notes, and can make the
-next round.
+the file. Drop it on the [page maker](https://youtouch.github.io/BetterArtifacts/make/), and you see their pick and their notes, and can make the
+next round. A page you made in the same browser is found by itself; on another computer, or for a page an agent made, drop the
+page's `.html` file with it.
 
 The page itself never sends anything, wherever it is. That is also why nobody's answers appear on the link: they are
 in the files.

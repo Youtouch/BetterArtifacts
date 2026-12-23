@@ -111,7 +111,7 @@ export function withHistory(spec, prev) {
 
 // What a mark or note was, in a few words, for the next round's checklist and the decision log.
 // "leg-left (iron) of the model hero, turned 35°, tilted 18°": where a mark on a 3D model sits, for people
-const onModel = (a) => `${[a.part, a.material && a.material !== a.part ? (a.part ? `(${a.material})` : a.material) : ''].filter(Boolean).join(' ')}${a.part || a.material ? ' of ' : ''}the model ${a.mesh || ''}${a.view ? `, turned ${Math.round(a.view.yaw)}°, tilted ${Math.round(a.view.pitch)}°` : ''}`;
+export const onModel = (a) => `${[a.part, a.material && a.material !== a.part ? (a.part ? `(${a.material})` : a.material) : ''].filter(Boolean).join(' ')}${a.part || a.material ? ' of ' : ''}the model ${a.mesh || ''}${a.view ? `, turned ${Math.round(a.view.yaw)}°, tilted ${Math.round(a.view.pitch)}°` : ''}`;
 const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch', box: 'box around', text: 'text written on' };
 function markWhat(m) {
   const on = m.model ? `on ${onModel(m.model)}` : m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
@@ -381,14 +381,23 @@ function mergedDigest(d, tie) {
 // What reviewers said on notes (Review Format 1.3 `team`), put on the merged marks they are about: each reply goes in
 // the mark's `thread` with who wrote it, oldest first; the newest resolve or reopen from anyone decides `resolved`. What is about a note that none of these files has stays in
 // `team`, with `by`.
-// One reviewer's own file says these in `team` alone: put on their marks too, so a note they resolved reads as resolved.
-export function withTeam(fb) {
-  if (!fb?.options || fb.status === 'merged' || !Array.isArray(fb.team) || !fb.team.length) return fb;
-  const options = Object.fromEntries(Object.entries(fb.options).map(([id, f]) => [id, f?.marks ? { ...f, marks: f.marks.map((m) => ({ ...m })) } : f])), byNote = new Map(), name = oneLine(fb.reviewer) || 'the reviewer', who = name.toLowerCase();
-  for (const [id, f] of Object.entries(options)) for (const m of f?.marks || []) { byNote.set(`${who}|ref:${id}#${m.n}`, m); if (typeof m.id === 'string') byNote.set(`${who}|id:${id}#${m.id}`, m); }
-  teamOnMarks([{ name, doc: fb }], byNote);
-  return { ...fb, options };
+// Files from the page say these in `team` alone: put on the marks they are about, in every file given, so a note someone
+// resolved reads as resolved.
+export function withTeams(docs) {
+  const own = (d) => d?.options && d.status !== 'merged', byNote = new Map(), rs = [];
+  if (!docs.some((d) => own(d) && Array.isArray(d.team) && d.team.length)) return docs;
+  const out = docs.map((d) => {
+    if (!own(d)) return d;
+    const name = oneLine(d.reviewer) || 'the reviewer', who = name.toLowerCase();
+    const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, f?.marks ? { ...f, marks: f.marks.map((m) => ({ ...m })) } : f]));
+    for (const [id, f] of Object.entries(options)) for (const m of f?.marks || []) { byNote.set(`${who}|ref:${id}#${m.n}`, m); if (typeof m.id === 'string') byNote.set(`${who}|id:${id}#${m.id}`, m); }
+    rs.push({ name, doc: d });
+    return { ...d, options, team: [] }; // said on the marks now, once
+  });
+  teamOnMarks(rs, byNote);
+  return out;
 }
+const withTeam = (d) => withTeams([d])[0];
 const REACTION_WORDS = { '👍': 'agree', '👎': 'disagree', '❤️': 'love it', '👀': 'looking into it', '❓': 'unclear' };
 function teamOnMarks(rs, byNote) {
   const left = [], last = new Map(), asgs = new Map(), pins = new Map(); // the newest resolve or reopen, assignment and pin or unpin, per mark

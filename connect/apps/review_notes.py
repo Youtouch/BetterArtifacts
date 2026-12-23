@@ -205,6 +205,37 @@ def _said(add, ref, option, label, text, me, many):
             add(ref, option, label, m.group(1) if m else me, m.group(2) if m else line)
 
 
+def tokens_of(docs, note):
+    """The clip's frame rate and frame order as the reviewer set them on that version, where they changed them."""
+    f = docs[note["doc"]]["options"].get(note["option"]) or {}
+    changed = {k: v[1] for k, v in (f.get("tokens") or {}).items() if isinstance(v, list) and len(v) == 2} if isinstance(f.get("tokens"), dict) else {}
+    changed.update(f.get("values") or {} if isinstance(f.get("values"), dict) else {})
+    out = {}
+    fps, order = changed.get("shot-fps"), str(changed.get("shot-order") or "").replace(",", " ").replace("_", " ").split()
+    if isinstance(fps, (int, float)) and fps > 0:
+        out["fps"] = fps
+    if order and all(x.isdigit() for x in order):
+        out["order"] = [int(x) for x in order]
+    return out
+
+
+def note_frames(note, take, first, fps, tokens):
+    """The note's moments as [first frame, last frame] in the app. take: what was kept of the clip, { fps, start, step, count }; without it
+    times count from the frame first. tokens: tokens_of(). Page times have two decimals, so half of one is forgiven."""
+    clip = take if take and "fps" in take else {}
+    fps = tokens.get("fps") or clip.get("fps") or fps  # they can change the speed on the page while they look
+    start, step, order, count = clip.get("start", first), clip.get("step", 1), tokens.get("order"), clip.get("count")
+
+    def frame(t):
+        i = math.floor(t * fps + 0.005 * fps + 1e-6)
+        if order:
+            i = order[max(0, min(len(order) - 1, i))]
+        if count:
+            i = max(0, min(count - 1, i))
+        return start + i * step
+    return [[frame(a), frame(b) if b is not None else frame(a)] for a, b in note["times"]]
+
+
 def reply_docs(docs, answers, message=""):
     """The reply files, one for each feedback document that got an answer: [(file name, document)].
     answers: {(document number, ref): {status, text}}."""

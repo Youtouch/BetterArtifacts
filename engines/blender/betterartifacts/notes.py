@@ -13,7 +13,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 from . import common, place
 from .common import Problem, settings
-from .review_notes import RGB, answer_of, notes_of, read_files, reply_docs
+from .review_notes import RGB, answer_of, note_frames, notes_of, read_files, reply_docs, tokens_of
 
 _busy = False  # while the add-on itself changes a value that has an update
 
@@ -52,35 +52,8 @@ def page_for(scene, docs):
 
 
 def frames_of(note, take, scene, tokens):
-    """The note's moments as [first frame, last frame] in the scene. Page times have two decimals, so half of one is forgiven."""
-    fps = take["fps"] if take and "fps" in take else common.fps_of(scene)
-    if tokens.get("fps"):  # they changed the speed on the page while they looked
-        fps = tokens["fps"]
-    start, step = (take["start"], take["step"]) if take and "fps" in take else (scene.frame_start, 1)
-    order, count = tokens.get("order"), take.get("count") if take else None
-
-    def frame(t):
-        i = math.floor(t * fps + 0.005 * fps + 1e-6)
-        if order:
-            i = order[max(0, min(len(order) - 1, i))]
-        if count:
-            i = max(0, min(count - 1, i))
-        return start + i * step
-    return [[frame(a), frame(b) if b is not None else frame(a)] for a, b in note["times"]]
-
-
-def tokens_of(docs, note):
-    """The clip's frame rate and frame order as the reviewer set them on that version, where they changed them."""
-    f = docs[note["doc"]]["options"].get(note["option"]) or {}
-    changed = {k: v[1] for k, v in (f.get("tokens") or {}).items() if isinstance(v, list) and len(v) == 2} if isinstance(f.get("tokens"), dict) else {}
-    changed.update(f.get("values") or {} if isinstance(f.get("values"), dict) else {})
-    out = {}
-    fps, order = changed.get("shot-fps"), str(changed.get("shot-order") or "").replace(",", " ").replace("_", " ").split()
-    if isinstance(fps, (int, float)) and fps > 0:
-        out["fps"] = fps
-    if order and all(x.isdigit() for x in order):
-        out["order"] = [int(x) for x in order]
-    return out
+    """The note's moments as [first frame, last frame] in the scene."""
+    return note_frames(note, take, scene.frame_start, common.fps_of(scene), tokens)
 
 
 def load(scene, paths):

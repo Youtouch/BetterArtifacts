@@ -3,7 +3,7 @@
 import { STARTS } from './starts.js';
 import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gather, kindsIn, kindOf, letterName, niceNames, notesOf, numbered, pageHtml, pageName, readPage, reviewId, slug, specOf, startRound, votesOf } from './page.js';
 import { VERDICTS, addPics, countOf, pairs, picsOf, saidLine, saidOn, sayName, sideOf, withoutRoot } from './set.js';
-import { dataUrl, draft, dropped, pathOf, readItem, size, sumOf } from './files.js';
+import { dataUrl, draft, dropped, madeKey, pathOf, readItem, shelf, size, sumOf } from './files.js';
 import { colleague, specPage } from '../tools/rounds.mjs';
 import { lockInBrowser, lockedIn, openLocked } from '../tools/lock-page.mjs';
 
@@ -33,7 +33,7 @@ const fresh = () => ({ round: 1, title: '', question: '', from: tryLS(() => loca
 let pass = ''; // the passphrase, when the page is to be locked: kept in this tab only, never in the draft
 const has = () => !!st && (st.options.length > 0 || (!!st.set && st.set.pics.length + st.set.old.length > 0));
 // A sample nobody changed is not their work: it is not kept, and leaving it asks nothing.
-const look = () => JSON.stringify([st.title, st.question, st.options.map((o) => [o.label, o.summary, o.items.map((x) => x.file || x.text)]), st.set && [st.set.limit, st.set.pics.map((x) => x.file), st.set.old.map((x) => x.file)]]);
+const look = () => JSON.stringify([st.title, st.question, st.options.map((o) => [o.label, o.summary, o.items.map((x) => x.file || x.text)]), st.set && [st.set.limit, st.set.pics.map((x) => x.file), st.set.old.map((x) => x.file)], st.last && [st.last.replies, st.last.message, st.last.decision]]);
 const untouched = () => !!st.sample && st.sample === look();
 const errors = []; // files that could not be used, each with why
 
@@ -45,12 +45,10 @@ function keep(item, name) {
   const { kind, w, h: hh, dur, clear, audio, thumb, note, triangles } = item;
   return { kind, file, ...(w ? { w, h: hh } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), thumb, ...(note ? { note } : {}), ...(triangles ? { triangles } : {}), from: name };
 }
-/** Reads dropped files into items: numbered pictures become one animation, a review page or feedback goes its own way. */
+/** Reads dropped files into items: numbered pictures become one animation. */
 async function take(list) {
-  let all = [...list].filter((f) => f.size || f.name).sort(byName);
+  const all = [...list].filter((f) => f.size || f.name).sort(byName);
   if (!all.length) return [];
-  const pages = all.filter((f) => /\.html?$/i.test(f.name)), said = all.filter((f) => /\.json$/i.test(f.name));
-  if (pages.length || said.length) { await answers(pages, said); all = all.filter((f) => !pages.includes(f) && !said.includes(f)); if (!all.length) return []; }
   errors.length = 0;
   const out = [], sets = numbered(all), inSet = new Set();
   const asSets = start?.id === 'one' ? [] : sets.filter((s) => start?.id === 'clip' || !CAMERA.test(s.name)); // a camera numbers its photos too
@@ -79,13 +77,15 @@ async function take(list) {
 const loose = (list) => list.length >= 9 && list.every((f) => kindOf(f.name, f.type) === 'picture') && !numbered(list).some((s) => s.list.length > list.length / 2 && !CAMERA.test(s.name));
 const CAMERA = /^(img|dsc|dscn|dscf|pxl|image|photo|picture|screenshot|scan)$/i;
 async function addFiles(list, { option = null, slot = null, side = '' } = {}) {
-  const had = !!st, pics = [...list].filter((f) => !/\.(html?|json)$/i.test(f.name));
+  const pages = [...list].filter((f) => /\.html?$/i.test(f.name)), said = [...list].filter((f) => /\.(json|txt)$/i.test(f.name)); // a phone's share sheet sends the feedback as .txt
+  const pics = [...list].filter((f) => !pages.includes(f) && !said.includes(f));
+  if (pages.length || said.length) { await answers(pages, said); if (!st || !pics.length) return; } // a review page or feedback goes its own way
+  const had = !!st;
   if (st?.set && pics.length) return addToSet(pics, side);
   // a whole folder of pictures is gone through one by one: nobody compares forty side by side
   if (!option && !st?.last && !st?.options.length && (!start || ['art', 'screen'].includes(start.id)) && loose(pics)) { const was = start; begin(null); start = was; st.set = { ask: 'choose', limit: '', pics: [], old: [] }; st.lots = true; return addToSet(pics); }
   if (!st) begin(start);
-  const got = await take(list);
-  if (!st) return; // the files were a review page: that opened instead
+  const got = await take(pics);
   if (got.length) {
     if (option) {
       if (slot == null) option.items.push(...got.map((x) => x.item)); else { option.items[slot] = got[0].item; if (st.round > 1) option.touched = true; got.slice(1).forEach((x) => option.items.push(x.item)); }
@@ -170,22 +170,54 @@ async function answers(pages, said) {
     if (pages.length) {
       const f = pages[0];
       busy('Reading the review page');
-      let html = await f.text(); const shut = lockedIn(html);
-      if (shut) { busy(''); html = await unlock(shut, f.name); if (html == null) return; busy('Reading the review page'); }
-      const p = readPage(html);
-      if (p.spec.maker) fromPage(p); // says why, when it can't be read
-      page = { ...p, html, name: f.name, docs: [], foreign: !p.spec.maker }; // foreign: an agent or a script made it, so its next round comes from there
+      const p = await openPage(await f.text(), f.name);
+      if (!p) return busy('');
+      page = p;
+      if (!p.foreign) await shelf.put({ key: madeKey(p.spec.review, p.spec.round), title: p.spec.title, name: f.name, at: f.lastModified || Date.now() }, f);
     }
     const docs = [];
     for (const f of said) { let d; try { d = JSON.parse(await f.text()); } catch { throw new Error(`${f.name} is not a feedback file.`); } docs.push(...(Array.isArray(d.pages) ? d.pages : [d])); }
     if (docs.length) {
       if (!page && st?.last && docs.some((d) => String(d.review) === String(st.last.spec.review))) page = { ...st.last.source, docs: st.last.fbs, foreign: false };
+      const about = docs.find((d) => d?.review && d.options), fits = page && about && madeKey(page.spec.review, page.spec.round) === madeKey(about.review, about.round);
+      if (!pages.length && about && !fits) { // a page made here before: it is still in this browser
+        const mine = await shelved(madeKey(about.review, about.round));
+        if (mine === false) return busy('');
+        if (mine) page = mine;
+      }
       if (!page) throw new Error('That is feedback. Drop the review page you sent as well (the .html file), so the two go together.');
       gather(page.spec, docs);
       const who = new Map([...page.docs, ...docs].map((d) => [String(d.reviewer || JSON.stringify(d)).toLowerCase(), d]));
       page.docs = [...who.values()];
+      if (!page.foreign) shelf.say(madeKey(page.spec.review, page.spec.round), page.docs);
     }
-    if (page.docs.length && !page.foreign) openRound(); else { st = null; render(); scrollTo(0, 0); }
+    if (page.docs.length && !page.foreign) await openRound(); else { st = null; render(); scrollTo(0, 0); }
+  } catch (e) { toast(e.message, true); }
+  busy('');
+}
+/** A review page as it is read back, or null when it is locked and stays that way. */
+async function openPage(html, name) {
+  const shut = lockedIn(html);
+  if (shut) { busy(''); html = await unlock(shut, name); if (html == null) return null; busy('Reading the review page'); }
+  const p = readPage(html);
+  if (p.spec.maker) fromPage(p); // says why, when it can't be read
+  return { ...p, html, name, docs: [], foreign: !p.spec.maker }; // foreign: an agent or a script made it, so its next round comes from there
+}
+/** A page made here before, with the feedback it already got: null when it isn't here, false when they'd rather not. */
+async function shelved(key) {
+  const about = (await shelf.list()).find((x) => x.key === key), got = about && await shelf.get(key);
+  if (!got) return null;
+  if (has() && !st.made && !untouched() && !confirm(`Open "${about.title}"? What you put together here will be gone.`)) return false;
+  busy('Reading the review page');
+  const p = await openPage(got.html, about.name);
+  if (!p) return false;
+  p.docs = got.docs;
+  return p;
+}
+async function openShelved(key) {
+  try {
+    const p = await shelved(key);
+    if (p) { page = p; if (p.docs.length) await openRound(); else { st = null; render(); scrollTo(0, 0); } } else if (p === null) toast('That page is not in this browser any more. Drop its .html file instead.', true);
   } catch (e) { toast(e.message, true); }
   busy('');
 }
@@ -218,6 +250,7 @@ async function openRound() {
   st.last.source = { spec: page.spec, files: page.files, name: page.name, html: page.html };
   await hydrate(files); await thumbs();
   page = null;
+  st.sample = look(); // nothing of theirs to lose until they change something
   changed(true);
   scrollTo(0, 0);
 }
@@ -267,6 +300,7 @@ async function getPage() {
     saveAs(blob, name);
     st.made = { name, size: blob.size, at: Date.now() };
     store();
+    shelf.put({ key: madeKey(st.id, st.round), title: st.title || (st.set ? defaultQuestion(st) : defaultTitle(st)), name, at: Date.now(), round: st.round, ...(pass ? { locked: true } : {}) }, blob);
     done(blob, name);
   } catch (e) { toast(`The page could not be made: ${e.message}`, true); }
   busy('');
@@ -333,6 +367,15 @@ function startView() {
     saved.hidden = false;
     saved.append(h('span', { html: ico('back') }), h('p', h('b', d.st.title || defaultTitle(d.st)), ` is still here from ${when(d.at)}.`), btn('', 'Go on with it', async () => { st = d.st; files = d.files; start = STARTS.find((s) => s.id === d.start) || null; seq = Object.keys(files).length + 100; for (const o of st.options) for (const x of o.items) if (/^blob:/.test(x.thumb || '')) x.thumb = ''; if (st.set) for (const x of [...st.set.pics, ...st.set.old]) x.thumb = ''; await thumbs(); changed(true); }, 'main'), btn('', 'Forget it', () => { draft.drop(); saved.hidden = true; }));
   });
+  const made = h('div.made', { hidden: true });
+  shelf.list().then((all) => {
+    if (!all.length) return;
+    const row = (x) => { const n = +x.key.split('/').pop(), el = h('li', h('button.mk', { type: 'button', onclick: () => openShelved(x.key) }, h('span', { html: ico(x.locked ? 'lock' : 'inbox') }), h('b', x.title || x.name), h('span', [n > 1 ? `Round ${n}` : '', x.who ? plural(x.who, 'answer') : 'No answers yet', when(x.at)].filter(Boolean).join(', '))),
+      h('button.x', { type: 'button', title: 'Take it off this list', 'aria-label': `Take ${x.title || x.name} off this list`, html: ico('x'), onclick: async () => { await shelf.drop(x.key); el.remove(); if (!$('li', made)) made.hidden = true; } })); return el; };
+    const first = all.slice(0, 5), rest = all.slice(5), list = h('ul', first.map(row));
+    made.append(h('h3', 'Pages you made'), list, rest.length ? btn('', `Show ${rest.length} more`, (e) => { e.currentTarget.remove(); list.append(...rest.map(row)); }, 'quiet') : '', h('p.hint', 'Kept in this browser only. The files you downloaded are not touched.'));
+    made.hidden = false;
+  });
   return [h('section.hero',
     h('h1', 'Show the options. Get a clear answer.'),
     h('p.lead', 'Drop your pictures, clips, sounds or 3D models. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
@@ -343,8 +386,8 @@ function startView() {
     h('h2', 'What do you want an answer on?'),
     h('div.starts', STARTS.map((s) => h('div.start', h('button.go', { type: 'button', onclick: () => { begin(s); history.replaceState(null, '', `#${s.id}`); changed(true); scrollTo(0, 0); } }, h('span.si', { html: ico(s.icon) }), h('b', s.title), h('span', s.line)), h('button.try', { type: 'button', onclick: () => sample(s), 'aria-label': `Try "${s.title}" with a sample` }, 'Try a sample'))))),
   h('section.back',
-    h('div', h('h2', 'Got feedback back?'), h('p', 'Drop the review page you sent and the feedback files you got. You see who picked what and every note in one place, and you can make the next round from there.')),
-    dropZone('small', 'Drop the page and the feedback', '.html and .json files', { accept: '.html,.htm,.json', icon: 'inbox' })),
+    h('div', h('h2', 'Got feedback back?'), h('p', 'Drop the feedback files you got, with the review page you sent. A page you made in this browser is found by itself. You see who picked what and every note in one place, and you can make the next round from there.')),
+    dropZone('small', 'Drop the feedback', '.json files, and the .html page if it was made elsewhere', { accept: '.html,.htm,.json,.txt', icon: 'inbox' }), made),
   h('section.also', h('p', 'Working with a coding agent or a game engine? ', h('a', { href: 'https://github.com/Youtouch/BetterArtifacts#readme' }, 'BetterArtifacts on GitHub'), ' makes the same pages live, with values to tweak. ', h('a', { href: 'https://youtouch.github.io/BetterArtifacts/' }, 'See what they look like'), '.'),
     btn('save', 'Keep this maker on your computer', () => saveAs(new Blob([SOURCE], { type: 'text/html' }), 'review-maker.html'), 'quiet', 'One file. Open it any time, with no internet.'))];
 }
@@ -352,7 +395,7 @@ const SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML; // as i
 function when(t) { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? 'just now' : m < 60 * 20 ? 'earlier today' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }); }
 function waitingView() {
   return [h('section.hero', h('h1', page.spec.title || 'Your review page'), h('p.lead', `This is round ${page.spec.round || 1}, with ${page.spec.set ? `${page.spec.set.items.length} pictures` : (page.spec.options || []).length < 2 ? 'one thing to look at' : `${page.spec.options.length} options`}. Now drop the feedback you got back.`),
-    dropZone('big', 'Drop the feedback files here', 'They end in .feedback.json. Several people? Drop them all.', { accept: '.json', icon: 'inbox' }),
+    dropZone('big', 'Drop the feedback files here', 'They end in .feedback.json. Several people? Drop them all.', { accept: '.json,.txt', icon: 'inbox' }),
     h('div.row', page.foreign ? null : btn('edit', 'Change the page instead', editPage), btn('', 'Start over', reset, 'quiet')))];
 }
 function field(label, input, hint) { const id = input.id || (input.id = `f${Math.random().toString(36).slice(2, 7)}`); return h('div.field', h('label', { for: id }, label), input, hint ? h('small', hint) : null); }
@@ -379,7 +422,7 @@ function setView() {
     changes
       ? h('div.step', h('h2', st.last ? `Round ${st.round}: ${plural(n, 'change')}` : n ? plural(n, 'change') : 'The pictures'), bad,
         st.last ? h('p.hint', 'Drop the corrected pictures under After, with the same names. What was accepted is not here any more.') : null,
-        h('div.sides', side('old', 'Before', 'Drop what you had'), side('pics', 'After', 'Drop what you have now')),
+        h('div.sides', side('old', 'Before', 'Drop the old ones'), side('pics', 'After', 'Drop the new ones')),
         same ? h('p.hint', `${plural(same, 'more picture is', 'more pictures are')} the same before and after, so ${same === 1 ? 'it is' : 'they are'} left out.`) : null,
         n ? h('ul.pairs', list.map(pair)) : has() ? h('p.hint', S.old.length && S.pics.length ? 'Every picture is the same on both sides.' : 'Pictures are paired by their name.') : start?.sample ? h('p.hint', 'Nothing at hand? ', h('button.link', { type: 'button', onclick: () => sample(start) }, 'Try it with a sample')) : null)
       : h('div.step', h('h2', st.last ? `Round ${st.round}: ${plural(n, 'picture')}` : n ? plural(n, 'picture') : 'The pictures'), bad,
@@ -404,7 +447,7 @@ function setAnswers() {
     h('div.blocks', block('Not agreed', said.filter((x) => x.split), true), ...VERDICTS[ask].map(([v, words], i) => block(words, said.filter((x) => x.verdict === v), i === 0 || v === 'reject', true)), block('Not decided', said.filter((x) => !x.verdict && !x.split), false, true)),
     noted.length ? [h('h2', `Notes on ${plural(noted.length, 'picture')}`), h('ul.notes.on-pics', noted.map((x) => h('li', h('div.on', thumbs[x.id] ? h('img', { src: thumbs[x.id], alt: '' }) : null, h('b', sayName(x.name))), x.notes.map((n) => h('p', who.length > 1 && n.who ? h('b', `${n.who}: `) : null, n.text)), x.marks.length ? h('ul.notes', x.marks.map(noteRow)) : null)))] : null,
     over.length ? h('ul.notes', over.map(noteRow)) : null,
-    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json', icon: 'plus' })),
+    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' })),
     countOf(st.set) ? [h('h2', 'Make the next round'), h('p.hint', ask === 'changes' ? 'Only what was not accepted by everyone is asked about again.' : 'What everyone said no to stays behind. Take out more, or ask for fewer.')] : h('p.hint', ask === 'changes' ? 'Everything is accepted. There is nothing left to ask.' : 'Nothing is left to choose from.'));
 }
 function workView() {
@@ -493,7 +536,7 @@ function answersView() {
     h('p.eyebrow', `Round ${L.spec.round || 1}, ${n === 1 ? (fb.reviewer || 'one person') : `${n} people`}`), h('h1', leadOf(fb, votes, n)),
     votesList(votes),
     over.length ? h('ul.notes', over.map(noteRow)) : null,
-    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json', icon: 'plus' })),
+    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' })),
     h('h2', 'Make the next round'), h('p.hint', 'Put in the new versions, say what you did about each note, and send it again. Notes you answer come back as a checklist.'),
     field('A word to go with it (optional)', m));
 }
@@ -520,7 +563,7 @@ function readView() {
     h('div.row.acts', btn('eye', 'See it all on the page', () => seeAnswers(page, fbs), 'main'),
       text ? btn('copy', 'Copy it as text', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(text); $('span', b).textContent = 'Copied'; } catch { toast('This browser blocked copying. Save the file instead.', true); } }) : null,
       n > 1 ? btn('save', 'Save it as one file', () => saveAs(new Blob([JSON.stringify(fb, null, 1)], { type: 'application/json' }), `${slug(String(page.spec.review))}-r${page.spec.round || 1}.merged.json`)) : null,
-      dropZone('tiny', 'Add more feedback', '', { accept: '.json', icon: 'plus' })),
+      dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' })),
     h('p.hint', `An agent or a script made this page, so its next round comes from there. Give it ${n > 1 ? 'the one file' : 'the feedback file'}, or paste the text.`)))];
 }
 function choice(label, key, list) {
@@ -554,7 +597,7 @@ function done(blob, name) {
     h('button.x', { type: 'button', 'aria-label': 'Close', html: ico('x'), onclick: () => d.close() }),
     h('span.ok', { html: ico('check') }), h('h2', st.last ? `Round ${st.round} is ready` : 'Your review page is ready'),
     h('p', h('b', name), ` (${size(blob.size)}) is in your downloads.`),
-    h('ol', h('li', h('b', 'Send the file'), ' by email, chat or a shared drive.'), h('li', h('b', 'They open it in a browser,'), ' mark what they notice and press Send feedback. That saves a small file for you.'), h('li', h('b', 'Drop that file here'), ' with the page, and you see every answer and can make the next round.')),
+    h('ol', h('li', h('b', 'Send the file'), ' by email, chat or a shared drive.'), h('li', h('b', 'They open it in a browser,'), ' mark what they notice and press Send feedback. That saves a small file for you.'), h('li', h('b', 'Drop that file here'), ' when you get it. This browser remembers the page, and you see every answer and can make the next round.')),
     pass ? h('div.msg.passm', h('span.lab', 'The passphrase'), h('code', pass), h('div.row', btn('copy', 'Copy the passphrase', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(pass); $('span', b).textContent = 'Copied'; } catch { toast('This browser blocked copying. Select it and copy it by hand.', true); } })), h('small', 'Send it another way than the page, by phone for example. Without it nobody can open the page, not even you.')) : null,
     h('div.msg', h('span.lab', 'A message to go with it'), msg, h('div.row', btn('copy', 'Copy the message', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(msg.value); } catch { msg.select(); document.execCommand('copy'); } $('span', b).textContent = 'Copied'; }), share ? btn('share', 'Share the file', () => navigator.share({ files: [file], text: msg.value }).catch(() => {})) : null, btn('save', 'Download again', () => saveAs(blob, name), 'quiet'))),
     h('p.hint', 'On an iPhone a page sent as a file opens without its buttons. For phones, ', h('a', { href: 'https://github.com/Youtouch/BetterArtifacts/blob/main/docs/SHARE.md', target: '_blank', rel: 'noopener' }, 'put it on a link'), ' instead.')));
@@ -584,5 +627,6 @@ document.addEventListener('click', (e) => { for (const d of $$('details.menu[ope
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $$('details.menu[open]').forEach((d) => { d.open = false; $('summary', d).focus(); }); document.body.classList.remove('pv-open'); } });
 $('.top .again').onclick = reset;
 $('.top .brand').onclick = (e) => { if (st || page) { e.preventDefault(); reset(); } };
-{ const s = STARTS.find((x) => x.id === location.hash.slice(1)); if (s) { begin(s); } }
-if (location.hash === '#sample') sample(STARTS[0]); else render();
+// make/#clip opens that starting point, make/#clip-sample the same with its sample, make/#sample the first one's
+const [, at, trial] = /^#(.*?)(-?sample)?$/.exec(location.hash) || [], from = STARTS.find((x) => x.id === at) || (trial ? STARTS[0] : null);
+if (from && trial) sample(from); else if (from) { begin(from); changed(true); } else render();

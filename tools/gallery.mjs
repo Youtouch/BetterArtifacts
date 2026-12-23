@@ -4,7 +4,7 @@ export const DOORS = [
   { icon: 'brush', who: 'Artists and designers', line: 'Drawings, logos, clips, sounds or models. Drop your versions and send one file; your client or your friends draw on it and pick.', go: ['make/', 'Make a page'], guide: 'docs/GUIDE-ARTISTS.md', see: ['item-icons', 'color-grade', 'pickup-sound'] },
   { icon: 'pad', who: 'Solo game developers', line: 'Stop guessing alone. Put today next to three ideas, playing live, and choose with your eyes, your ears or your hands.', go: ['examples/jump-feel/', 'Play one'], guide: 'docs/GUIDE-SOLO-DEVS.md', see: ['jump-feel', 'impact-fx', 'unity-hud'] },
   { icon: 'team', who: 'Game studios', line: 'Everyone notes on the same picture, votes are counted, and every round keeps its decision. Nothing is uploaded.', go: ['examples/team-review/', 'See a team review'], guide: 'docs/GUIDE-STUDIOS.md', see: ['team-review', 'boss-bar-rounds', 'cutscene-timing'] },
-  { icon: 'screen', who: 'App and web teams', line: 'Compare screens before anyone writes the final code. Notes come back exact enough for a colleague or a coding agent.', go: ['examples/web-checkout/', 'See a checkout'], guide: 'docs/GUIDE-SOFTWARE-TEAMS.md', see: ['web-checkout', 'menu-flow', 'prompt-text'] },
+  { icon: 'screen', who: 'App and web teams', line: 'Compare screens or working mockups before anyone writes the final code. Notes come back exact enough for a colleague or a coding agent.', go: ['examples/web-checkout/', 'See a checkout'], guide: 'docs/GUIDE-SOFTWARE-TEAMS.md', see: ['web-checkout', 'menu-flow', 'prompt-text'] },
 ];
 // SHORT is the one line on a card: what is in the picture and what you can do with it, in words anyone knows.
 export const GROUPS = {

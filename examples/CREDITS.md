@@ -27,3 +27,20 @@ Apache 2.0. They need a clone of the kit, Blender 4 and ffmpeg or Pillow.
 The dash itself, the cutscene's shots and lines, and the values on both pages are made up for the examples: the
 kit has no dash and no cutscene. The pictures are rendered from the game's assets, not captured from the game
 running in Godot.
+
+## The showpieces
+
+The pictures, models, animation and sounds of `emberwing`, `sunward`, `tap-to-pay` and `lowlight` are made for this project by
+the code in `demos/`. The games, the app, the festival, its acts and all names on them are invented. They are built with:
+
+| What | Used in | By | License |
+| --- | --- | --- | --- |
+| [three.js](https://threejs.org) | all four (inside each `scene.js`) | the three.js authors | [MIT](https://github.com/mrdoob/three.js/blob/dev/LICENSE) |
+| Anton | `sunward`, `lowlight` | The Anton Project Authors, 2020 | SIL Open Font License 1.1 |
+| Figtree | `tap-to-pay`, words on the shared pictures | The Figtree Project Authors, 2022 | SIL Open Font License 1.1 |
+| Archivo | `lowlight` | The Archivo Project Authors, 2020 | SIL Open Font License 1.1 |
+| Space Grotesk | `lowlight` | The Space Grotesk Project Authors, 2020 | SIL Open Font License 1.1 |
+| JetBrains Mono | `lowlight` | The JetBrains Mono Project Authors, 2020 | SIL Open Font License 1.1 |
+| Bowlby One | `lowlight`, cut down to a few letters and given another name, as its license asks | Vernon Adams, 2011 | SIL Open Font License 1.1 |
+
+The fonts are cut down to the letters used. Their license is in [`demos/OFL.txt`](../demos/OFL.txt).

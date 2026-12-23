@@ -12,6 +12,10 @@ whose art is CC0 1.0, some with text set in Lilita One (SIL Open Font License 1.
 examples/CREDITS.md says which example uses what. The drawing files in test/files/art come from
 two MIT projects, asefile and psd-tools: see test/files/art/LICENSES.txt.
 
+The scenes in demos/ (examples emberwing, sunward, tap-to-pay and lowlight) include three.js
+(Copyright 2010-2026 three.js authors, MIT License) and cut-down copies of the fonts Anton, Figtree,
+Archivo, Space Grotesk, JetBrains Mono and Bowlby One (SIL Open Font License 1.1, demos/OFL.txt).
+
 "BetterArtifacts" is the project's name; see TRADEMARKS.md for how to name
 modified versions. Apache License 2.0, section 4(d): if you redistribute this
 work or a work derived from it, include a readable copy of this NOTICE file.

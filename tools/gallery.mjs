@@ -1,10 +1,10 @@
 // What the gallery's front page says about each example, and how they are grouped. tools/site.mjs draws the page.
 // The four ways in, by who someone is: what they get, where to start, and three examples close to their own work.
 export const DOORS = [
-  { icon: 'brush', who: 'Artists and designers', line: 'Drawings, logos, clips, sounds or models. Drop your versions and send one file; your client or your friends draw on it and pick.', go: ['make/', 'Make a page'], guide: 'docs/GUIDE-ARTISTS.md', see: ['item-icons', 'color-grade', 'pickup-sound'] },
-  { icon: 'pad', who: 'Solo game developers', line: 'Stop guessing alone. Put today next to three ideas, playing live, and choose with your eyes, your ears or your hands.', go: ['examples/jump-feel/', 'Play one'], guide: 'docs/GUIDE-SOLO-DEVS.md', see: ['jump-feel', 'impact-fx', 'unity-hud'] },
-  { icon: 'team', who: 'Game studios', line: 'Everyone notes on the same picture, votes are counted, and every round keeps its decision. Nothing is uploaded.', go: ['examples/team-review/', 'See a team review'], guide: 'docs/GUIDE-STUDIOS.md', see: ['team-review', 'boss-bar-rounds', 'cutscene-timing'] },
-  { icon: 'screen', who: 'App and web teams', line: 'Compare screens or working mockups before anyone writes the final code. Notes come back exact enough for a colleague or a coding agent.', go: ['examples/web-checkout/', 'See a checkout'], guide: 'docs/GUIDE-SOFTWARE-TEAMS.md', see: ['web-checkout', 'menu-flow', 'prompt-text'] },
+  { icon: 'brush', who: 'Artists and designers', line: 'Drawings, logos, clips, sounds or models. Drop your versions and send one file; your client or your friends draw on it and pick.', go: ['make/', 'Make a page'], guide: 'docs/GUIDE-ARTISTS.md', see: ['lowlight', 'color-grade', 'pickup-sound'] },
+  { icon: 'pad', who: 'Solo game developers', line: 'Stop guessing alone. Put today next to three ideas, playing live, and choose with your eyes, your ears or your hands.', go: ['examples/sunward/', 'Play one'], guide: 'docs/GUIDE-SOLO-DEVS.md', see: ['sunward', 'jump-feel', 'impact-fx'] },
+  { icon: 'team', who: 'Game studios', line: 'Everyone notes on the same picture, votes are counted, and every round keeps its decision. Nothing is uploaded.', go: ['examples/team-review/', 'See a team review'], guide: 'docs/GUIDE-STUDIOS.md', see: ['emberwing', 'team-review', 'boss-bar-rounds'] },
+  { icon: 'screen', who: 'App and web teams', line: 'Compare screens or working mockups before anyone writes the final code. Notes come back exact enough for a colleague or a coding agent.', go: ['examples/tap-to-pay/', 'See a payment'], guide: 'docs/GUIDE-SOFTWARE-TEAMS.md', see: ['tap-to-pay', 'web-checkout', 'menu-flow'] },
 ];
 // Where notes can go, on the front page. docs/connect/README.md says how each works and which were tried in the app itself.
 export const APPS = [
@@ -18,11 +18,10 @@ export const APPS = [
 // The showpieces at the top of the front page, best first. Each can have share.jpg (1200 x 627) and show.mp4 (a silent loop)
 // beside its page; without them its preview is shown.
 export const SHOW = [
-  { d: 'jump-feel', title: 'Play four jumps', line: 'Run and jump in four versions at once, then keep the one that feels right.' },
-  { d: 'dash-clips', title: 'Stop on the exact frame', line: 'Four takes play in step. Freeze them, draw on the frame that feels wrong.' },
-  { d: 'color-grade', title: 'Slide between looks', line: 'Four moods for one picture. Drag the line, turn the strength up or down.' },
-  { d: 'hero-walk', title: 'Turn a character around', line: 'One walk at four speeds. Spin it, stop it, pin a note on a foot.' },
-  { d: 'pickup-sound', title: 'Hear them equally loud', line: 'Four sounds, one coin. The loudest no longer wins by being loud.' },
+  { d: 'emberwing', title: 'Choose the bird of fire', line: 'Four summons rise at once, in real 3D. Freeze the moment, turn up the sparks, pick yours.' },
+  { d: 'sunward', title: 'Fly it, then decide', line: 'One boost, four ways it can feel. Take the controls of each and keep the one that thrills you.' },
+  { d: 'tap-to-pay', title: 'The second after you pay', line: 'Four endings for one payment. Which is lovely, and which is just slow?' },
+  { d: 'lowlight', title: 'Pick the poster', line: 'Four moving posters for one festival. Melt the chrome, swap the inks, circle what you love.' },
 ];
 // SHORT is the one line on a card: what is in the picture and what you can do with it, in words anyone knows.
 export const GROUPS = {
@@ -36,6 +35,10 @@ export const GROUPS = {
   team: ['Working together', 'Several people, several rounds, private pages', 'Teamwork'],
 };
 export const SHORT = {
+  'emberwing': ['play', 'Four giant birds rise over a ruined temple. Which one is your game\'s big moment?'],
+  'sunward': ['play', 'Race above the clouds and feel the boost four ways. You can fly every one.'],
+  'tap-to-pay': ['ui', 'Four ways a payments app can say "paid", with the seconds each one costs.'],
+  'lowlight': ['art', 'Four moving posters for one festival: flat, liquid chrome, printed ink, a beam of light.'],
   'team-review': ['team', 'Three people already reviewed this one. See their notes beside yours, and the votes counted.'],
   'boss-bar-rounds': ['team', 'A third round: check that last round\'s fixes really are fixed, and read how it got here.'],
   'locked-health-bar': ['team', 'A page only people with the passphrase can open.'],
@@ -74,6 +77,10 @@ export const SHORT = {
 };
 // What to try on each page, in full: behind "What to try" on its card.
 export const TRY = {
+  'emberwing': ['Real-time 3D, frame by frame', 'Four summons for one ultimate ability, live in 3D and in step. Drag the timeline to Wings open and circle what you like; slow it down; in Tweak, change the wings, the fire, the light or the camera. Turn the sound on: each bird has its own. Drawn by demos/emberwing with three.js.'],
+  'sunward': ['A game you can play inside the review', 'Press Play it on any option: arrows or A and D steer, Space boosts (buttons on a phone). Fly through the rings to refill the boost, stay off the barriers, and beat your own distance on the next option. In Tweak, change the view, the shake, the flames or the sun while it runs.'],
+  'tap-to-pay': ['An app moment, with its cost', 'The same payment in four animations, with the seconds before people can go on, worked out live from the settings. Shorten the celebration in Tweak and watch the number drop, then argue about delight against speed with a circle and a note.'],
+  'lowlight': ['Moving posters, tuned like a drawing', 'Four posters with the same words. Melt the metal, change the three inks, make the print dots bigger or the haze thicker, and lay one poster over another with Wipe.'],
   'team-review': ['Several reviewers', 'Three colleagues already reviewed this boss bar. Open Feedback: their picks, stars, notes and marks (in their initials) sit beside yours, with the votes counted. The three files and what the merge command made of them are under Files. Print summary makes one sheet of it all; the issues files are what the agent would file in a tracker. Give a note a label and a priority with Label, and filter the notes by who wrote them. Put your name in Feedback: it goes across the pictures as a watermark. To review it together, open it on two computers (or two browsers), open More (the three dots) and Review together, live, and swap the two codes: each sees the other\'s marks, notes and pointer, and Present has the other follow your option, view and values. Two windows of one browser need two names.'],
   'boss-bar-rounds': ['Round 3: retest, closed notes and the decision log', 'Open Feedback: last round\'s notes come back as a checklist, each closed by the agent (done, a question for you, won\'t do). Retest the fixes one by one takes you to each spot: Fixed or Still wrong (Y or N). In History, compare round 1 with this round side by side, and see Sam\'s decision on each round. Under the pick, say whether this round is Approved, Approved with changes, or needs another.'],
   'jump-feel': ['Play it, record your play, onion skin', 'Press Play on an option and use the arrows and Space. Then drop a pin: it keeps your last seconds of input, and Replay your input runs it on all four options at once. Press N for an onion-skin trail of the jump arc. In Feedback, Save clip under that pin saves a video of those seconds with your keys, and Send my setup tells the agent your refresh rate and the pad you played on.'],

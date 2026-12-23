@@ -20,6 +20,12 @@ if (errors.length) { for (const e of errors) console.log('error: ' + e); process
 const kit = readFileSync(join(root, '../kit/review-kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
 let inlined = false;
 html = html.replace(/<script\s+src=["'][^"']*review-kit(?:\.min)?\.js["'][^>]*>\s*<\/script>/i, () => { inlined = true; return `<script>\n${kit}\n</script>`; });
+// the page's own scripts beside it go inside too, so the page stays one file
+html = html.replace(/<script\s+src=["']([^"':?#]+\.js)["']\s*>\s*<\/script>/gi, (all, rel) => {
+  const from = normalize(join(dirname(resolve(src)), rel));
+  if (rel.startsWith('/') || rel.includes('review-kit') || !from.startsWith(dirname(resolve(src))) || !existsSync(from)) return all;
+  return `<script>\n${readFileSync(from, 'utf8').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}\n</script>`;
+});
 html = generatorTag(html);
 if (!inlined) console.log('warn: no <script src=".../review-kit.js"> tag found, nothing inlined');
 

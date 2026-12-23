@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberwing: which summon should our ultimate have?</title>
+<meta name="claude:search" content="A review page for an action game's ultimate ability: a lone warrior drives a blade into a ruined temple floor and a colossal bird rises, opens its wings, beats them once and dives in a blast. Today's version next to three proposals (Emberwing in fire, Frostwing in ice, Voidwing in shadow), live in 3D on one shared clock, with creature, fire, light, camera, feel and sound to adjust.">
+<style>
+/* The picture is one 3D scene (scene.js). These invisible boxes give its parts names, so a mark says what it is on. */
+.summon{position:absolute;inset:0;overflow:hidden;background:#07090f}
+.summon i{position:absolute;display:block}
+.p-sky{inset:0 0 45% 0}.p-ruins-l{left:0;top:0;width:12%;height:86%}.p-ruins-r{right:0;top:12%;width:12%;height:74%}.p-floor{left:0;right:0;bottom:0;height:20%}
+.p-wing-l{left:12%;top:4%;width:33%;height:44%}.p-wing-r{right:12%;top:4%;width:33%;height:44%}.p-body{left:44%;top:26%;width:13%;height:28%}.p-head{left:43%;top:5%;width:15%;height:21%}.p-tail{left:20%;top:54%;width:60%;height:28%}
+.p-hero{left:42.5%;bottom:3%;width:15%;height:22%}
+.tall .p-ruins-l,.tall .p-ruins-r{width:5%}.tall .p-wing-l{left:2%;top:14%;width:43%;height:36%}.tall .p-wing-r{right:2%;top:14%;width:43%;height:36%}.tall .p-body{left:43%;top:36%;width:16%;height:21%}.tall .p-head{left:40%;top:23%;width:20%;height:13%}.tall .p-tail{left:6%;top:56%;width:88%;height:22%}.tall .p-hero{left:39%;bottom:9%;width:21%;height:18%}
+</style>
+</head>
+<body>
+
+<script type="application/json" id="rk-config">
+{
+ "review": "emberwing",
+ "round": 1,
+ "title": "Ultimate summon",
+ "question": "Which summon should our ultimate ability have?",
+ "view": "grid",
+ "loop": 7,
+ "moments": [
+  { "t": 0.35, "label": "Impact" },
+  { "t": 1.8, "label": "Wings open" },
+  { "t": 3.2, "label": "Wing beat" },
+  { "t": 4.8, "label": "Dive" },
+  { "t": 5.4, "label": "Blast" }
+ ],
+ "stage": { "width": 1920, "height": 1080, "backdrop": "#07090f" },
+ "theme": { "accent": "#ff8a3c", "mode": "dark", "stage": "#07090f" },
+ "tokens": {
+  "element": {
+   "type": "select",
+   "label": "Made of",
+   "options": [
+    { "value": "fire", "label": "Fire" },
+    { "value": "ice", "label": "Ice" },
+    { "value": "void", "label": "Shadow" }
+   ],
+   "group": "Creature",
+   "hint": "What the feathers are: burning, cut from ice, or black with burning edges"
+  },
+  "span": { "type": "number", "label": "Size", "min": 0.5, "max": 1.2, "step": 0.02, "unit": "x", "group": "Creature", "hint": "How big the bird is. At 1 its wings fill the picture" },
+  "feathers": { "type": "number", "label": "Feathers", "min": 20, "max": 100, "step": 5, "unit": "%", "group": "Creature", "hint": "How finely the wings and body are layered" },
+  "tail": { "type": "number", "label": "Tail length", "min": 0.3, "max": 1.4, "step": 0.05, "unit": "x", "group": "Creature", "hint": "How far the long plumes stream behind it" },
+  "ragged": { "type": "number", "label": "Raggedness", "min": 0, "max": 1, "step": 0.05, "group": "Creature", "hint": "How much the feathers break up toward the tips" },
+  "core": { "type": "color", "label": "Hottest color", "group": "Fire", "hint": "The heart, the feather shafts and the brightest sparks" },
+  "mid": { "type": "color", "label": "Main color", "group": "Fire", "hint": "Most of the feathers, and the light on the stone" },
+  "edge": { "type": "color", "label": "Coolest color", "group": "Fire", "hint": "Wing tips and the shaded parts" },
+  "embers": { "type": "number", "label": "Sparks", "min": 0, "max": 30000, "step": 500, "group": "Fire", "hint": "How many sparks peel off the feathers" },
+  "drift": {
+   "type": "select",
+   "label": "Sparks go",
+   "options": [
+    { "value": "rise", "label": "Up" },
+    { "value": "fall", "label": "Down, like snow" },
+    { "value": "inward", "label": "Inward" }
+   ],
+   "group": "Fire",
+   "hint": "Which way the sparks travel"
+  },
+  "smoke": { "type": "number", "label": "Smoke", "min": 0, "max": 1, "step": 0.05, "group": "Fire", "hint": "Smoke behind the bird and mist along the floor" },
+  "light": { "type": "number", "label": "Light from the bird", "min": 0, "max": 2, "step": 0.05, "group": "Arena light", "hint": "How strongly it lights the columns, the floor and the warrior" },
+  "sky": { "type": "color", "label": "Sky", "group": "Arena light", "hint": "Color of the storm behind the ruins" },
+  "shafts": { "type": "number", "label": "Light rays", "min": 0, "max": 1, "step": 0.05, "group": "Arena light", "hint": "Rays that fan out behind the bird" },
+  "shine": { "type": "number", "label": "Wet floor", "min": 0, "max": 1.5, "step": 0.05, "group": "Arena light", "hint": "How clearly the floor mirrors the scene" },
+  "push": { "type": "number", "label": "Move closer", "min": 0, "max": 1.5, "step": 0.05, "group": "Camera and feel", "hint": "How far the camera creeps in" },
+  "height": { "type": "number", "label": "Camera height", "min": 0.8, "max": 5, "step": 0.1, "unit": "m", "group": "Camera and feel", "hint": "Lower makes the bird tower over you" },
+  "shake": { "type": "number", "label": "Shake", "min": 0, "max": 1.5, "step": 0.05, "group": "Camera and feel", "hint": "How hard the camera jolts on the strike, the wing beat and the blast" },
+  "slowmo": { "type": "number", "label": "Slow motion", "min": 0.1, "max": 1, "step": 0.05, "group": "Camera and feel", "hint": "Speed of the flames and sparks while the wings are open. 1 is normal speed" },
+  "flash": { "type": "number", "label": "Flash", "min": 0, "max": 1.2, "step": 0.05, "group": "Camera and feel", "hint": "Brightness of the flash at the blast" },
+  "beat": { "type": "number", "label": "Wing beat", "min": 0.3, "max": 1.5, "step": 0.05, "group": "Camera and feel", "hint": "How hard the wings come down, and the wave they send over the floor" },
+  "volume": { "type": "number", "label": "Volume", "min": 0, "max": 1, "step": 0.05, "group": "Sound", "hint": "How loud the summon is" },
+  "depth": { "type": "number", "label": "Deep boom", "min": 0, "max": 1, "step": 0.05, "group": "Sound", "hint": "The low hit you feel in your chest" },
+  "choir": { "type": "number", "label": "Choir", "min": 0, "max": 1, "step": 0.05, "group": "Sound", "hint": "The chord that swells as the bird rises" },
+  "whoosh": { "type": "number", "label": "Wing sound", "min": 0, "max": 1, "step": 0.05, "group": "Sound", "hint": "The rush of air from the wings and the dive" }
+ },
+ "options": [
+  {
+   "id": "today",
+   "label": "Today",
+   "template": "summon",
+   "summary": "What we have now: a smaller golden bird and a calm camera. Cheap to run and easy to read, but it could be any spell.",
+   "tokens": { "element": "fire", "span": 0.66, "feathers": 45, "tail": 0.6, "ragged": 0.35, "core": "#ffe2a0", "mid": "#ff9a2e", "edge": "#b8470f", "embers": 5000, "drift": "rise", "smoke": 0.3, "light": 0.7, "sky": "#1d3350", "shafts": 0.2, "shine": 0.55, "push": 0.15, "height": 2.4, "shake": 0.15, "slowmo": 1, "flash": 0.4, "beat": 0.6, "volume": 0.7, "depth": 0.4, "choir": 0.35, "whoosh": 0.5 }
+  },
+  {
+   "id": "ember",
+   "label": "Emberwing",
+   "template": "summon",
+   "summary": "A giant phoenix that fills the sky with fire. The biggest crowd-pleaser, and the most sparks to pay for.",
+   "tokens": { "element": "fire", "span": 1, "feathers": 100, "tail": 1, "ragged": 0.6, "core": "#fff0c4", "mid": "#ff8a1c", "edge": "#d41f08", "embers": 22000, "drift": "rise", "smoke": 0.7, "light": 1.1, "sky": "#17304f", "shafts": 0.6, "shine": 0.9, "push": 0.8, "height": 1.9, "shake": 0.6, "slowmo": 0.35, "flash": 0.8, "beat": 1, "volume": 0.8, "depth": 0.8, "choir": 0.7, "whoosh": 0.8 }
+  },
+  {
+   "id": "frost",
+   "label": "Frostwing",
+   "template": "summon",
+   "summary": "The same moment turned cold: glassy feathers, snow and northern lights. Eerie and slow, so the hit feels less violent.",
+   "tokens": { "element": "ice", "span": 0.98, "feathers": 80, "tail": 1.1, "ragged": 0.25, "core": "#f4fdff", "mid": "#7fd4ff", "edge": "#2a63c9", "embers": 15000, "drift": "fall", "smoke": 0.85, "light": 0.8, "sky": "#123a4c", "shafts": 0.35, "shine": 1, "push": 0.5, "height": 2.1, "shake": 0.2, "slowmo": 0.2, "flash": 0.5, "beat": 0.7, "volume": 0.7, "depth": 0.45, "choir": 1, "whoosh": 0.35 }
+  },
+  {
+   "id": "void",
+   "label": "Voidwing",
+   "template": "summon",
+   "summary": "A black bird full of stars that drinks the light. The boldest look, but players see less of the arena while it is out.",
+   "tokens": { "element": "void", "span": 1.04, "feathers": 100, "tail": 0.9, "ragged": 0.8, "core": "#ffd9fb", "mid": "#e23bd8", "edge": "#5a1fd6", "embers": 14000, "drift": "inward", "smoke": 0.6, "light": 0.45, "sky": "#221a3c", "shafts": 0.5, "shine": 0.75, "push": 0.9, "height": 1.7, "shake": 0.9, "slowmo": 0.5, "flash": 1, "beat": 1.2, "volume": 0.8, "depth": 1, "choir": 0.6, "whoosh": 0.7 }
+  }
+ ]
+}
+</script>
+
+<template data-template="summon">
+  <div class="summon" data-part="scene" data-mount="summon">
+    <i class="p-sky" data-part="sky"></i><i class="p-floor" data-part="floor"></i><i class="p-ruins-l" data-part="left column"></i><i class="p-ruins-r" data-part="right column"></i>
+    <i class="p-tail" data-part="tail"></i><i class="p-wing-l" data-part="left wing"></i><i class="p-wing-r" data-part="right wing"></i><i class="p-body" data-part="body"></i><i class="p-head" data-part="head"></i><i class="p-hero" data-part="warrior"></i>
+  </div>
+</template>
+
+<script>
+/* scene.js (built from demos/emberwing) calls ReviewKit.mount('summon', ...). It reads these settings:
+   'element' 'span' 'feathers' 'tail' 'ragged' 'core' 'mid' 'edge' 'embers' 'drift' 'smoke' 'light' 'sky' 'shafts' 'shine' 'push' 'height' 'shake' 'slowmo' 'flash' 'beat' 'volume' 'depth' 'choir' 'whoosh' */
+// On a phone the picture is taller, so the bird is as big as the screen allows
+if (innerWidth < 700) { const s = document.getElementById('rk-config'), c = JSON.parse(s.textContent); c.stage = { ...c.stage, width: 1080, height: 1350 }; s.textContent = JSON.stringify(c); document.documentElement.classList.add('tall'); }
+</script>
+<script src="../../kit/review-kit.js"></script>
+<script src="scene.js"></script>
+</body>
+</html>

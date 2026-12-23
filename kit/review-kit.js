@@ -3293,7 +3293,7 @@ function buildShell() {
       <div class="rk-transport rk-media" hidden>
         <button class="rk-icon rk-playb" data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
         <div class="rk-seg rk-frames"><button data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button><button data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button></div>
-        <div class="rk-scrub"><div class="rk-rt" aria-hidden="true"></div><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
+        <div class="rk-scrub"><div class="rk-rt" aria-hidden="true"></div><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" class="rk-seek" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
         <output class="rk-time">0.00 s</output>
         <button class="rk-icon rk-speed" data-act="speed" title="Playback speed: slow motion, then backwards" aria-label="Playback speed">1×</button>
         <button class="rk-icon" data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
@@ -4405,7 +4405,7 @@ function bindTransport() {
 function tick(force) {
   if (els.media.hidden || (!force && !S.playing)) return;
   const L = loopLen(), t = loopTime();
-  if (L) { els.scrub.max = String(r2(L)); if (!scrubbing || force) els.scrub.value = String(t); }
+  if (L) { els.scrub.max = String(r2(L)); if (!scrubbing || force) els.scrub.value = String(t); els.scrub.style.setProperty('--p', Math.min(1, +els.scrub.value / L || 0).toFixed(4)); }
   els.scrub.disabled = !L;
   const m = momentOf(t);
   const [a, b] = (els.time._p ||= (() => { els.time.innerHTML = '<b></b><i></i>'; return [...els.time.children]; })());
@@ -5640,7 +5640,7 @@ function coach() {
   const touch = coarse();
   if (cfg.set) {
     const n = cfg.set.items.length, w = setWords(), one = cfg.set.ask === 'pages' ? 'page' : 'picture';
-    els.coach.innerHTML = `<header><b>${n} ${one}${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+    els.coach.innerHTML = `<header><b>${n} ${one}${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       <li>${ico('grid')}<span><b>Look.</b> ${touch ? 'Tap one to look at it, swipe for the next.' : 'Click one to look at it. <kbd>←</kbd> <kbd>→</kbd> go on, <kbd>G</kbd> shows them all.'}</span></li>
       ${w.length ? `<li>${ico('tick')}<span><b>Say it on each.</b> ${w.map((x) => `${x[1]}${touch ? '' : ` <kbd>${x[2].toUpperCase()}</kbd>`}`).join(', ')}${cfg.set.limit ? `, up to ${cfg.set.limit} to keep` : ''}.</span></li>` : ''}
       <li>${ico('send')}<span><b>Point at things, then send.</b> Note pins a comment on a ${one}, Draw circles it.</span></li>
@@ -5649,7 +5649,7 @@ function coach() {
     return;
   }
   const n = Math.min(9, S.opts.length), base = esc(baseline().label);
-  els.coach.innerHTML = `<header><b>First time here?</b><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+  els.coach.innerHTML = `<header><b>First time here?</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       ${S.opts.length < 2 ? '' : `<li>${ico('grid')}<span><b>Compare.</b> ${touch ? `Swipe the picture or tap the names above it. Press and hold to see ${base}.` : `Press <kbd>1</kbd> to <kbd>${n}</kbd>, or click a picture. Hold <kbd>Space</kbd> to see ${base}.`}</span></li>`}
       <li>${ico('pin')}<span><b>Point at things.</b> Note pins a comment on the picture, Draw circles it.</span></li>
       <li>${ico('send')}<span><b>${S.opts.length < 2 ? 'Say what you think, send.' : 'Pick one, say why, send.'}</b> ${caps.db ? 'It goes back to whoever made this page.' : byPerson() ? `Nothing is uploaded: you get a small file to give to ${esc(toWhom())}.` : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
@@ -10013,8 +10013,9 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 /* ×3 and the dropper show on the row in hand */
 @media (hover:hover) and (pointer:fine){.rk-tok :is(.rk-spread,.rk-dropper){opacity:0;transition:opacity .12s}.rk-tok:hover :is(.rk-spread,.rk-dropper),.rk-tok:focus-within :is(.rk-spread,.rk-dropper),.rk-tok .rk-dropper.rk-on{opacity:1}.rk-nudge{display:none!important}}
 /* sliders: the filled part up to the thumb, and a small tick where the value started */
-.rk input.rk-range{-webkit-appearance:none;appearance:none;flex:1 1 40px;min-width:40px;width:100%;height:28px;margin:0;padding:0;border:0;border-radius:6px;cursor:pointer;background:linear-gradient(var(--rk-mute),var(--rk-mute)) calc(var(--b,0)*100% + 7px - 14px*var(--b,0)) 50%/2px 10px no-repeat,linear-gradient(var(--rk-acc),var(--rk-acc)) 0 50%/calc(8px + (100% - 16px)*var(--p,0)) 4px no-repeat,linear-gradient(var(--rk-track),var(--rk-track)) 0 50%/100% 4px no-repeat}
-.rk-range::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border:0;border-radius:50%;background:var(--rk-acc);box-shadow:0 0 0 2px var(--rk-panel)}.rk-range::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--rk-acc);box-shadow:0 0 0 2px var(--rk-panel)}.rk-range::-moz-range-track{background:none}
+.rk input:is(.rk-range,.rk-seek){-webkit-appearance:none;appearance:none;flex:1 1 40px;min-width:40px;width:100%;height:28px;margin:0;padding:0;border:0;border-radius:6px;cursor:pointer;background:linear-gradient(var(--rk-mute),var(--rk-mute)) calc(var(--b,0)*100% + 7px - 14px*var(--b,0)) 50%/2px 10px no-repeat,linear-gradient(var(--rk-acc),var(--rk-acc)) 0 50%/calc(8px + (100% - 16px)*var(--p,0)) 4px no-repeat,linear-gradient(var(--rk-track),var(--rk-track)) 0 50%/100% 4px no-repeat}
+.rk input.rk-seek{background:linear-gradient(var(--rk-acc),var(--rk-acc)) 0 50%/calc(8px + (100% - 16px)*var(--p,0)) 6px no-repeat,linear-gradient(var(--rk-track),var(--rk-track)) 0 50%/100% 6px no-repeat}
+:is(.rk-range,.rk-seek)::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border:0;border-radius:50%;background:var(--rk-acc);box-shadow:0 0 0 2px var(--rk-panel)}:is(.rk-range,.rk-seek)::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--rk-acc);box-shadow:0 0 0 2px var(--rk-panel)}:is(.rk-range,.rk-seek)::-moz-range-track{background:none}
 .rk-range:hover::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--rk-panel),0 0 0 6px var(--rk-tint)}
 /* a number and its unit in one box */
 .rk-nbox{flex:none;display:inline-flex;align-items:center;min-width:0;height:30px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-soft);overflow:hidden}.rk-nbox:focus-within{outline:2px solid var(--rk-acc);outline-offset:1px}
@@ -10102,7 +10103,7 @@ ${SUMMARY_CSS}
 .rk-transport{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--rk-panel);border-top:1px solid var(--rk-line)}
 .rk-transport[hidden]{display:none}
 .rk-scrub{position:relative;flex:1 1 160px;display:grid;align-items:center;min-height:38px}
-.rk-scrub input{width:100%;margin:0;padding:0!important;border:0!important;background:none!important;accent-color:var(--rk-acc);height:28px;touch-action:none}
+.rk-scrub input{width:100%;margin:0;padding:0!important;border:0!important;height:28px;touch-action:none}
 .rk-moments{position:absolute;inset:0;pointer-events:none}
 .rk-rt{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none}.rk-rt i{position:absolute;top:9px;bottom:9px;min-width:3px;border-radius:2px}.rk-rt i.rk-rt-cut{background:repeating-linear-gradient(135deg,#e0352b 0 3px,#e0352b44 3px 7px)}.rk-rt i.rk-rt-speed{background:#c27c0088}.rk-rt i.rk-rt-hold{background:#2d9cff;margin-left:-1px;top:4px;bottom:4px}
 .rk-alsot{display:inline-flex;align-items:center}.rk-copy{opacity:.75}

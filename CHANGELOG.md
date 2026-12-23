@@ -229,6 +229,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
 ### Fixed (a quieter page)
+- The time slider of the play bar has the same quiet track as the other sliders, in dark too.
 - The number of people in a live review sits in the Live button; it was in the corner of the window.
 - With all options shown, every option that changed can be held for the round before; only the last one had the button.
 - A second row of option tabs that is still too short keeps the names and shows "changed" as a dot, and three panel tabs

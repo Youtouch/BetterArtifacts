@@ -23,6 +23,8 @@
   says which `guides` the person had on.
 - Live review: `review.json` `live` can turn live review off or name the STUN or TURN servers it uses. Feedback is
   unchanged: each reviewer still sends their own.
+- A page a person made: `review.json` `from` names who the feedback goes back to, and `maker` keeps what a page maker
+  needs for the next round. Feedback is unchanged.
 - One note in several places: `also` on a mark names other options it applies to at the same spot, and other moments.
 - Timing tried on the page: `retime` on an option, stretches the person cut, held or played at another speed while
   watching, with the loop's length before and after. Replies answer it as `b#timing`.
@@ -34,6 +36,10 @@
   in `reactions`, who it is for in `assigned`, and marks a resolved one `resolved: { by, at }`.
 - `review.json` `reviewers`: the people on the team, offered when a note is assigned. A merged document lists the
   ones who sent nothing in `notYet`.
+- Many pictures in one review: `review.json` `set` lists pictures to choose from (`keep`, `maybe`, `no`, with a
+  `limit`), changes to accept or reject one by one, or the pages of a document in several versions. It takes the place
+  of `panels`, and `options` can be left out. Feedback answers in `set.items`, a verdict and a note per picture, and
+  marks on one carry its id in `screen` and the spot in its own pixels in `px`.
 - The kit writes `betterartifacts.feedback/1.3`; `node tools/review.mjs merge` does too.
 
 ## 1.2 (2026-12-19)

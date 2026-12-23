@@ -10,7 +10,7 @@ options to a developer in text, build a review page instead.
 - To build one: read `skills/game-review-page/SKILL.md`.
 - To read what the developer sent back: read `skills/game-review-feedback/SKILL.md`.
 - Never edit `kit/review-kit.js` to make one page work; put page-specific code in the page.
-- Run `node tools/check.mjs <page>` before building, and `npm test` after changing the kit. A kit change bumps `VERSION`; then run `node tools/version.mjs` so the packages follow it (npm, Unity, the Godot add-on, the Unreal plugin). Change the Unreal bridge in `engines/unreal/review_kit_bridge.py` only; `version.mjs` copies it into the plugin.
+- Run `node tools/check.mjs <page>` before building, and `npm test` after changing the kit (`npm test -- live review` runs only the tests with those words in their name). A kit change bumps `VERSION`; then run `node tools/version.mjs` so the packages follow it (npm, Unity, the Godot add-on, the Unreal plugin). Change the Unreal bridge in `engines/unreal/review_kit_bridge.py` only; `version.mjs` copies it into the plugin.
 - Where a new control goes in the kit, so the page stays quiet as it gains features:
   - Something that changes how you look at the pictures: a row in the **View** menu (`flyRow` in `buildShell`).
   - Something that takes feedback in or out, or is about the whole page: a row in the **More** menu.

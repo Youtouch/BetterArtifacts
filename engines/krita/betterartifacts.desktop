@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=Krita/PythonPlugin
+X-KDE-Library=betterartifacts
+X-Python-2-Compatible=false
+X-Krita-Manual=Manual.html
+Name=BetterArtifacts review
+Comment=Make a review page from your picture and its versions, and bring the notes back as layers.

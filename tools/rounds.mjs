@@ -27,6 +27,11 @@ export function expandSweep(spec) {
   return { ...rest, options: opts };
 }
 
+/* Some places show a web page without running it: the file preview of an iPhone or iPad, a mail or chat app, a cloud
+   drive. There the page would be an empty white sheet, so it says what to do instead. Where it runs, it is gone at once. */
+export const NOT_RUNNING = `<div id="rk-asleep" style="max-width:34em;margin:12vh auto;padding:0 24px;font:17px/1.5 system-ui,sans-serif"><h1 style="font-size:22px">This page needs a web browser</h1><p>You are looking at a preview, which can't run it. On a computer, save the file and open it with Chrome, Edge, Firefox or Safari.</p><p>On an iPhone or iPad, a saved file always opens like this. Ask whoever sent it for a link instead, or open it on a computer.</p></div>
+<script>document.getElementById('rk-asleep').remove()</script>`;
+
 /** The page itself: the config, the pictures built into it, and the kit (its script tag comes from the caller). */
 export function specPage(spec, { kitTag, pictures = null, generator = 'BetterArtifacts' }) {
   spec = expandSweep(spec);
@@ -43,6 +48,7 @@ export function specPage(spec, { kitTag, pictures = null, generator = 'BetterArt
 <meta name="claude:search" content="${escHtml(search || cfg.question || cfg.title || '')}">
 ${css ? `<style>\n${css}\n</style>\n` : ''}</head>
 <body>
+${NOT_RUNNING}
 <script type="application/json" id="rk-config">
 ${json}
 </script>
@@ -262,6 +268,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     const key = out.from && options[id] ? `${id}-${out.by.toLowerCase().replace(/[^\w-]+/g, '-')}` : id;
     if (Object.keys(out).length > 1) options[key] = out;
   }
+  const set = mergeSet(rs);
   const overall = rs.filter((r) => r.doc.overall).map((r) => `${r.name}: ${r.doc.overall}`).join('\n');
   const lastRound = {};
   for (const r of rs) for (const [k, v] of Object.entries(r.doc.lastRound || {})) {
@@ -280,13 +287,35 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   const doc = {
     format: 'betterartifacts.feedback/1.3', kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
     status: 'merged', updatedAt: docs.map((d) => d.sentAt || d.updatedAt || '').sort().pop() || new Date().toISOString(),
-    reviewers: names, ...notYet(expect, names), pick, votes, overall, options,
+    reviewers: names, ...notYet(expect, names), pick, votes, ...(set ? { set } : {}), overall, options,
     ...approvalsOf(rs),
     ...(rs.some((r) => r.doc.setup && typeof r.doc.setup === 'object') ? { setups: Object.fromEntries(rs.filter((r) => r.doc.setup && typeof r.doc.setup === 'object').map((r) => [r.name, r.doc.setup])) } : {}),
     ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(team.length ? { team } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),
   };
   doc.digest = mergedDigest(doc, tie && ranked.filter(([, v]) => v.picks.length === top[1].picks.length && (v.avg || 0) === (top[1].avg || 0)).map(([id]) => id));
   return doc;
+}
+// What each reviewer said about the pictures of a set: every picture with who said what, and the verdict they agree on.
+const SET_VERDICTS = { choose: ['keep', 'maybe', 'no'], changes: ['accept', 'reject'] };
+function mergeSet(rs) {
+  const docs = rs.filter((r) => Array.isArray(r.doc.set?.items)), items = new Map();
+  if (!docs.length) return null;
+  for (const r of docs) for (const x of r.doc.set.items) {
+    if (!x || x.id == null) continue;
+    const it = items.get(x.id) || items.set(x.id, { id: x.id, file: x.file || String(x.id), by: {} }).get(x.id);
+    if (x.verdict) (it.by[x.verdict] ||= []).push(r.name);
+    if (x.note) it.note = [it.note, `${r.name}: ${x.note}`].filter(Boolean).join('\n');
+  }
+  const list = [...items.values()].map(({ by, ...x }) => { const said = Object.keys(by); return { ...x, ...(said.length === 1 && by[said[0]].length === docs.length ? { verdict: said[0] } : {}), ...(said.length ? { by } : {}) }; });
+  const s = docs[0].doc.set;
+  return { ask: s.ask, total: s.total, ...(s.limit ? { limit: s.limit } : {}), items: list };
+}
+function mergedSetLines(s) {
+  const L = [], names = (l) => l.map((x) => x.file).join(', '), agreed = (v) => s.items.filter((x) => x.verdict === v), split = s.items.filter((x) => x.by && !x.verdict);
+  for (const v of SET_VERDICTS[s.ask] || []) if (agreed(v).length && v !== 'no') L.push(`EVERYONE SAYS ${v.toUpperCase()} ${agreed(v).length} of ${s.total}: ${names(agreed(v))}`);
+  for (const x of split) L.push(`NOT AGREED ${x.file}: ${Object.entries(x.by).map(([v, who]) => `${v} (${who.join(', ')})`).join(', ')}`);
+  for (const x of s.items) for (const n of String(x.note || '').split('\n').filter(Boolean)) L.push(`  note on ${x.file} ${n.replace(/^([^:]+): /, '$1: "')}"`);
+  return L;
 }
 // The team from review.json "reviewers" (or --expect) who sent nothing in these files.
 function notYet(expect, names) {
@@ -301,7 +330,8 @@ function mergedDigest(d, tie) {
   if (d.notYet?.length) L.push(`NOT YET ${d.notYet.join(', ')}: no feedback from them in these files. Ask the developer whether to wait before you build.`);
   const vs = Object.entries(d.votes).sort(([, a], [, b]) => b.picks.length - a.picks.length || (b.avg || 0) - (a.avg || 0));
   if (vs.length) L.push(`VOTES ${vs.map(([id, v]) => `${id} ${q(v.label)} ${v.picks.length}${v.picks.length ? ` (${v.picks.join(', ')})` : ''}${v.avg ? ` ★${v.avg}` : ''}`).join(' | ')}`);
-  L.push(d.pick ? `PICK ${d.pick} ${q(d.votes[d.pick].label)} (most votes)` : tie?.length ? `PICK none: a tie between ${tie.join(' and ')}. Ask the developer.` : 'PICK none');
+  if (d.set) L.push(...mergedSetLines(d.set));
+  if (d.pick || vs.length || !d.set) L.push(d.pick ? `PICK ${d.pick} ${q(d.votes[d.pick].label)} (most votes)` : tie?.length ? `PICK none: a tie between ${tie.join(' and ')}. Ask the developer.` : 'PICK none');
   if (d.approval) L.push(`${APPROVAL_LINE[d.approval]}${Object.keys(d.approvals || {}).length > 1 ? ` (the strictest: ${Object.entries(d.approvals).map(([n, a]) => `${n} ${a}`).join(', ')})` : ''}`);
   for (const [n, x] of Object.entries(d.setups || {})) L.push(`SETUP ${n}: ${[`${x.browser || '?'}${x.os ? ` on ${x.os}` : ''}`, x.refreshHz ? `${x.refreshHz} Hz` : '', x.fps && x.refreshHz && x.fps < x.refreshHz * 0.9 ? `ran at ${x.fps} fps` : '', Array.isArray(x.input) && x.input.length ? `input: ${x.input.join(', ')}` : ''].filter(Boolean).join('; ')}`);
   for (const s of d.sameSpot || []) L.push(`SAME SPOT [${s.part}] on ${s.option}: marked by ${s.by.join(', ')}`);
@@ -380,6 +410,18 @@ export function splitSession(s) {
 // A feedback file as the db or the local server returns it, or wrapped by a tool.
 export const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x.data : x?.value?.review ? x.value : x?.doc?.review ? x.doc : x);
 
+// The next round of many pictures: the ones settled (a clear no, or an accepted change) are not asked about again.
+function nextSet(next, fb) {
+  if (!next.set || !fb.set) return { todo: [], changes: [] };
+  const set = (next.set = Array.isArray(next.set) ? { items: next.set } : next.set), done = fb.set.ask === 'changes' ? 'accept' : 'no', said = new Map(fb.set.items.map((x) => [x.file, x]));
+  const todo = fb.set.items.filter((x) => x.verdict !== done && (x.verdict === 'reject' || x.note)).map((x) => `${x.file}${x.verdict ? ` (${{ reject: 'rejected', accept: 'accepted', keep: 'kept', maybe: 'maybe', no: 'no' }[x.verdict] || x.verdict})` : ''}${x.note ? `: "${x.note}"` : ''}`);
+  if (!Array.isArray(set.items)) { todo.unshift(`the set reads its pictures from a folder: take out the ones settled (${[...said.values()].filter((x) => x.verdict === done).map((x) => x.file).join(', ') || 'none'})`); return { todo, changes: [] }; }
+  const n = set.items.length, name = (x) => (typeof x === 'string' ? x : x.file || x.image || x.after || x.before || '').split('/').pop();
+  set.items = set.items.filter((x) => (said.get(x.file) || said.get(name(x)))?.verdict !== done);
+  const gone = n - set.items.length;
+  if (!set.items.length) todo.unshift('every picture is settled: there is no next round to make');
+  return { todo, changes: gone ? [`${gone} picture${gone === 1 ? '' : 's'} you ${done === 'no' ? 'said no to' : 'accepted'} ${gone === 1 ? 'is' : 'are'} not here again.`] : [] };
+}
 // Starts round N+1 from round N's feedback: keeps round N as review.r<N>.json, folds the developer's own tweaks
 // into the options they made them on, turns "my version" into an option, and (applied=true, once the pick was
 // written into the game) makes the pick the new Today. Returns the new spec, a reply skeleton and what's left to do.
@@ -391,6 +433,7 @@ export function nextRound(spec, fb, applied = false) {
   next.round = round;
   delete next.changes;
   next.options = (next.options || []).map(({ was, new: isNew, changes, ...o }) => o);
+  const setTodo = nextSet(next, fb);
   const todo = [], changes = [];
   const byId = () => Object.fromEntries(next.options.map((o) => [o.id, o]));
   const fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
@@ -434,6 +477,8 @@ export function nextRound(spec, fb, applied = false) {
     todo.unshift(`option ${picked.id} now equals Today: give it a new idea, or remove it`);
   }
   next.changes = changes;
+  todo.push(...setTodo.todo); changes.push(...setTodo.changes);
+  if (!next.options.length) delete next.options; // a set says its own
   const reply = { format: 'betterartifacts.reply/1.0', review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) reply.replies[`${id}#${m.n}`] = '';

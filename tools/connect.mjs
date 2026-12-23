@@ -2,6 +2,8 @@
 // Notes to and from the apps people already work in (connect/):
 //   node tools/connect.mjs                                          what there is
 //   node tools/connect.mjs export <feedback.json...> --to premiere [--option b] [--fps 24] [--out file]
+//        [--picture page.html]                                     what to draw on, for the ones that draw
+//        (add the review.json to the files for --to css and design-tokens: it knows each value's unit)
 //   node tools/connect.mjs import <app> <files...> [--out folder]
 //   node tools/connect.mjs template [out.html]                      an empty review page for add-ons to fill in (connect/apps/)
 //   node tools/connect.mjs page [out.html]                          the same as one web page, for people without Node
@@ -9,10 +11,12 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync, statSync, mkdirSync } from 'node:fs';
 import { join, dirname, relative, resolve, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { allNotes, timedNotes, timedOption, optionLabel, feedbackOf } from '../connect/notes.mjs';
+import { exportNotes } from '../connect/run.mjs';
 import { generatorTag } from './version.mjs';
 import { specToHtml } from './review.mjs';
+import { decodePng, isPng } from '../connect/png.mjs';
 
+export { exportNotes };
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), dir = join(root, 'connect');
 const ORDER = ['Video', 'Sound', 'Art', 'Design', 'Trackers', 'Code'];
 const names = (way) => (existsSync(join(dir, way)) ? readdirSync(join(dir, way)).filter((f) => f.endsWith('.mjs')).sort() : []);
@@ -21,32 +25,11 @@ export async function connections(way) {
   const all = await Promise.all(names(way).map(async (f) => (await import(pathToFileURL(join(dir, way, f)).href)).default));
   return all.sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || a.name.localeCompare(b.name));
 }
-const slug = (s) => String(s || 'review').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
 
-/** What a connection writes for these feedback documents: { file, text | bytes, say }. */
-export function exportNotes(app, docs, { option, options = {} } = {}) {
-  docs = docs.map(feedbackOf);
-  const d = docs[0], given = Object.fromEntries(Object.entries(app.options || {}).map(([k, o]) => [k, options[k] ?? o.value]));
-  const say = [];
-  let notes, label = '';
-  if (app.takes === 'timed') {
-    const { ids, option: guess } = timedOption(docs);
-    if (option && !docs.some((x) => x.options?.[option])) throw new Error(`no option "${option}" here; there is ${[...new Set(docs.flatMap((x) => Object.keys(x.options)))].join(', ')}`);
-    if (!ids.length) throw new Error('no note here has a time. Notes get one on pages with a play bar');
-    option ||= guess;
-    if (!option) throw new Error(`notes on options ${ids.join(', ')}: each is its own cut, so choose one`);
-    notes = timedNotes(docs, option);
-    if (!notes.length) throw new Error(`no note on option ${option} has a time; ${ids.join(', ')} ${ids.length > 1 ? 'have' : 'has'}`);
-    label = optionLabel(docs, option);
-    const rest = ids.filter((x) => x !== option);
-    if (rest.length) say.push(`Options ${rest.join(', ')} have notes with a time too: each is a file of its own.`);
-  } else {
-    notes = allNotes(docs, { all: !!options.all });
-    if (!notes.length) throw new Error('nothing here asks for a change');
-  }
-  const title = `${d.title || d.review}${label ? ` ${label}` : ''}`;
-  const r = app.write({ docs, notes, option, label, title, options: given });
-  return { file: r.file || `${slug(d.review)}-r${d.round}${option && app.takes === 'timed' ? `-${slug(option)}` : ''}.${app.id}.${app.ext}`, text: r.text, bytes: r.bytes, count: notes.length, say: [...(r.say || []), ...say] };
+/** A picture's bytes as pixels, for connections that draw on one (`extra` in connect/README.md). */
+export async function pixels(bytes, name = 'the picture') {
+  if (isPng(bytes)) return decodePng(bytes);
+  throw new Error(`${name}: the command line reads .png. Save it as one, or use the connections page, which reads every picture a browser shows`);
 }
 
 /* The page: every module in connect/ in one HTML file. The bundler knows only the forms connect/README.md asks for. */
@@ -73,8 +56,10 @@ export function bundle(files) {
 }
 export function connectPage() {
   const all = ['to', 'from'].flatMap((w) => names(w).map((f) => join(dir, w, f)));
-  const js = bundle([join(dir, 'notes.mjs'), ...all]).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-  return generatorTag(readFileSync(join(dir, 'page.html'), 'utf8').replace('/*CONNECT*/', () => `${js}\nconst ORDER = ${JSON.stringify(ORDER)};`));
+  const js = bundle([join(dir, 'run.mjs'), ...all]).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+  // the empty review page travels inside as text, so "Into a review" gives a finished page
+  const empty = JSON.stringify(pageTemplate()).replace(/</g, '\\u003c');
+  return generatorTag(readFileSync(join(dir, 'page.html'), 'utf8').replace('/*CONNECT*/', () => `${js}\nconst ORDER = ${JSON.stringify(ORDER)};`).replace('/*RK-TEMPLATE*/', () => empty));
 }
 
 /** The kit with two empty slots, for apps that make a review page themselves by filling them in (connect/apps/review_page.py). */
@@ -103,25 +88,32 @@ async function main(argv) {
     const out = flag('out'), option = flag('option'), options = {};
     if (cmd === 'export') { const i = args.indexOf('--all'); if (i >= 0) { args.splice(i, 1); options.all = true; } }
     for (const k of Object.keys(app.options || {})) { const v = flag(k); if (v !== undefined) options[k] = v; }
+    const extras = [];
+    for (let v; app.extra && (v = flag(app.extra.id)) !== undefined;) extras.push(v);
     const odd = args.find((a) => a.startsWith('--'));
-    if (odd) fail(`${odd}: ${app.name} takes ${Object.entries(app.options || {}).map(([k, o]) => `--${k} (${o.label}, ${o.value})`).join(', ') || 'no options'}`);
+    if (odd) fail(`${odd}: ${app.name} takes ${[...Object.entries(app.options || {}).map(([k, o]) => `--${k} (${o.label}, ${o.value})`), ...(app.extra ? [`--${app.extra.id} <file> (${app.extra.label})`] : [])].join(', ') || 'no options'}`);
     if (!args.length) fail(usage);
     try {
       if (cmd === 'export') {
         const docs = args.flatMap((f) => (statSync(f).isDirectory() ? readdirSync(f).filter((n) => /\.feedback\.json$/i.test(n)).sort().map((n) => join(f, n)) : [f]))
           .map((f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${f}: ${e.message}`); } });
-        const r = exportNotes(app, docs, { option, options }), dest = out || r.file;
+        const ready = app.prepare && await app.prepare({ docs: docs.map(feedbackOf), files: extras.map((f) => ({ name: basename(f), bytes: new Uint8Array(readFileSync(f)) })), picture: pixels });
+        const r = exportNotes(app, docs, { option, options, ready }), dest = out || r.file;
         if (dest === '-') return process.stdout.write(r.text ?? Buffer.from(r.bytes));
         mkdirSync(dirname(resolve(dest)), { recursive: true });
         writeFileSync(dest, r.text ?? r.bytes);
-        console.log(`${r.count} note${r.count === 1 ? '' : 's'} for ${app.name} in ${relative(process.cwd(), resolve(dest))}`);
+        console.log(`${r.count} ${app.takes === 'values' ? 'value' : 'note'}${r.count === 1 ? '' : 's'} for ${app.name} in ${relative(process.cwd(), resolve(dest))}`);
         for (const s of r.say) console.log(`note: ${s}`);
         app.how.forEach((s, i) => console.log(`${i + 1}. ${s}`));
       } else {
         const files = args.map((f) => { const b = readFileSync(f); return { name: basename(f), bytes: new Uint8Array(b), text: b.toString('utf8') }; });
         const r = await app.read({ files, options: Object.fromEntries(Object.entries(app.options || {}).map(([k, o]) => [k, options[k] ?? o.value])) });
         const dest = out || '.';
-        for (const f of r.files) { const p = join(dest, f.name); mkdirSync(dirname(resolve(p)), { recursive: true }); writeFileSync(p, f.text ?? f.bytes); console.log(`wrote ${relative(process.cwd(), resolve(p))}`); }
+        for (const f of r.files) {
+          const p = join(dest, f.name);
+          if (f.fresh && existsSync(p) && !args.some((a) => resolve(a) === resolve(p))) fail(`error: ${relative(process.cwd(), resolve(p))} is already there. Give it with the other files, so its answers are kept, or name another folder with --out`);
+          mkdirSync(dirname(resolve(p)), { recursive: true }); writeFileSync(p, f.text ?? f.bytes); console.log(`wrote ${relative(process.cwd(), resolve(p))}`);
+        }
         for (const s of r.say || []) console.log(`note: ${s}`);
         (app.how || []).forEach((s, i) => console.log(`${i + 1}. ${s}`));
       }
@@ -136,6 +128,6 @@ async function main(argv) {
     for (const x of list) { if (x.group !== g) console.log(`  ${g = x.group}`); console.log(`    ${x.id.padEnd(14)}${x.name}: ${x.what}`); }
     console.log('');
   }
-  console.log('Without Node: https://youtouch.github.io/BetterArtifacts/connect.html does the same in a browser. Guides: docs/connect/');
+  console.log('Without Node: https://youtouch.github.io/BetterArtifacts/connect/ does the same in a browser. Guides: docs/connect/');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));

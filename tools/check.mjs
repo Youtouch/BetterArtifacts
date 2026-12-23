@@ -13,7 +13,7 @@ const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK
 const isGlb = (s) => typeof s === 'string' && s.startsWith('data:model/gltf-binary;base64,');
 // the names of the animations in a packed glTF model
 const glbClips = (s) => { try { const b = Buffer.from(s.slice(s.indexOf(',') + 1), 'base64'); return (JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')).animations || []).map((a, i) => a.name || `clip ${i + 1}`); } catch { return []; } };
-const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table', 'sequence', 'map', 'controls'];
+const BLOCKS = [...Object.keys(BLOCK_TOKENS), 'curve', 'table', 'sequence', 'map', 'controls', 'page'];
 
 export function check(html) {
   const errors = [], warns = [];
@@ -65,6 +65,7 @@ export function check(html) {
   const bySrc = {};
   for (const [k, d] of Object.entries(tokens)) if (d.src) (bySrc[d.src] ||= []).push(k);
   for (const [src, ks] of Object.entries(bySrc)) if (ks.length > 1) warns.push(`tokens ${ks.map((k) => `"${k}"`).join(' and ')} ${ks.length > 2 ? 'all' : 'both'} write to ~${src}: the game keeps only one value, so give each its own ~path`);
+  for (const m of html.matchAll(/data-page=["']([^"']*)["']/g)) if (!m[1].trim()) errors.push('a page panel needs "page": the .html file, usually a token like "{mock}"');
   const usedVars = new Set([...html.matchAll(/var\(--([\w-]+)/g)].map((x) => x[1]));
   // tokens read by built-in blocks (data-use="spark" reads spark-*) and by expressions in data-text, data-show and data-style
   const blockUses = [...html.matchAll(/data-use=["']([^"']+)["']/g)].map((x) => x[1]);
@@ -72,7 +73,7 @@ export function check(html) {
   // a controls block reads one token per action (data-acts="jump dash")
   for (const m of html.matchAll(/data-acts=["']([^"']+)["']/g)) for (const k of m[1].split(/[\s,]+/)) if (tokens[k]) usedVars.add(k);
   // the attribute ends at its own quote, so data-show="steps == 'two-step'" keeps its quoted text
-  const exprs = [...html.matchAll(/data-(text|show|style|src|map|script|lang|scene|image|from|to)=(["'])(.*?)\2/g)].filter((x) => !['src', 'map', 'script', 'lang', 'scene', 'image', 'from', 'to'].includes(x[1]) || x[3].includes('{')).map((x) => x[3]);
+  const exprs = [...html.matchAll(/data-(text|show|style|src|map|script|lang|scene|image|from|to|page)=(["'])(.*?)\2/g)].filter((x) => !['src', 'map', 'script', 'lang', 'scene', 'image', 'from', 'to', 'page'].includes(x[1]) || x[3].includes('{')).map((x) => x[3]);
   const tableExprs = Object.values(cfg.data || {}).flatMap((d) => [...(d.columns || []).map((c) => c.expr).filter(Boolean),
     ...(d.rows || []).flatMap((r) => Object.values(r).filter((v) => typeof v === 'string' && v.startsWith('='))),
     ...(d.beats || []).flatMap((b) => [typeof b.dur === 'string' ? b.dur : '', ...['label', 'say', 'bg', 'image'].flatMap((f) => [...String(b[f] ?? '').matchAll(/\{([^{}]+)\}/g)].map((x) => x[1]))]).filter(Boolean),
@@ -265,7 +266,8 @@ export function check(html) {
       for (const a of acts) if (!tokens[a]) errors.push(`controls: no token "${a}"; add "${a}": "A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none =A"${near(a, Object.keys(tokens))}`);
       else { const bad = (tokens[a].options || []).map((o) => (o && typeof o === 'object' ? o.value : o)).filter((o) => !/^(A|B|X|Y|LB|RB|LT|RT|LS|RS|Up|Down|Left|Right|Start|Select|none)$/.test(o)); if (bad.length) warns.push(`controls: token "${a}" has ${bad.join(', ')}; buttons are A B X Y LB RB LT RT LS RS Up Down Left Right Start Select or none`); }
     }
-else if (!use) errors.push(`data-block="${name}" needs data-use naming its tokens, like data-use="spark" with "spark": "${name === 'curve' ? 'motion' : name}" in tokens`);
+else if (name === 'page') { /* its page is a panel's data-page, looked at above */ }
+    else if (!use) errors.push(`data-block="${name}" needs data-use naming its tokens, like data-use="spark" with "spark": "${name === 'curve' ? 'motion' : name}" in tokens`);
     else if (!uses[use]) errors.push(`data-use="${use}": add "${use}": "${name === 'curve' ? 'motion' : name}" to tokens`);
     else if (name === 'curve' ? uses[use] !== 'motion' : uses[use] !== name) errors.push(`data-use="${use}" is a ${uses[use]} set, not ${name === 'curve' ? 'motion' : name}`);
     if (['particles', 'motion', 'curve', 'music', 'model', 'sprite', 'shake', 'transition', 'camera', 'popup', 'meter'].includes(name) && !cfg.loop) warns.push(`data-block="${name}" plays on the shared clock: give "loop" (seconds) in config`);

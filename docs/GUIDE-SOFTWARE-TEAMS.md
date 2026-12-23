@@ -6,10 +6,18 @@ change, and where on the screen.
 
 **See one:** [a checkout, four ways, on a computer and a phone](https://youtouch.github.io/BetterArtifacts/examples/web-checkout/).
 
-## Three ways to use it
+## Four ways to use it
 
 **Choose between screenshots.** Drop them on the [page maker](https://youtouch.github.io/BetterArtifacts/make/), ask your question, send the file. Reviewers draw on
 the screens and pick one. No account for them or for you, which helps with clients and with people outside your tools.
+
+**Choose between working mockups.** Your agent or a design tool made three HTML files and you want one answer. Drop them on the
+page maker: they run side by side at computer size, phone size or both, and scroll together. A note on a button comes back
+with the button's text and its selector, so whoever changes the code knows where it is. Or in one command:
+
+```bash
+node tools/pages.mjs pricing-now.html pricing-a.html pricing-b.html --now --at both --out reviews/pricing
+```
 
 **Compare live versions before writing the final code.** Ask your coding agent:
 

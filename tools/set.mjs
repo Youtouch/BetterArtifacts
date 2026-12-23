@@ -17,6 +17,7 @@ import { dirname, join, resolve, relative, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ran } from './say.mjs';
+import { diffFiles } from './diff.mjs';
 
 const SHOWN = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
 const NOT_SHOWN = /\.(tiff?|heic|heif|psd|psb|ai|eps|cr2|cr3|nef|arw|dng|raf|orf|rw2|bmp|tga|exr|hdr|pdf)$/i;
@@ -190,6 +191,20 @@ export function withSet(spec, src) {
     return it;
   });
   return { ...spec, set };
+}
+/** What changed on each pair of .png files, for a page that keeps pictures beside it: opened from disk it can't read them itself. */
+export function withChanged(spec, base, beside) {
+  const items = spec?.set?.items, two = (x) => [x?.before || x?.images?.today, x?.after || x?.images?.a];
+  if (!Array.isArray(items) || !items.some((x) => two(x).some((f) => beside.includes(f)))) return spec;
+  const stop = Date.now() + 120000; let n = 0;
+  const list = items.map((x) => { // all of them, not only the ones beside it: "the same change on 7 more" compares them with each other
+    const [a, b] = two(x);
+    if (x.changed || !inside(a) || !inside(b) || !/\.png$/i.test(a) || !/\.png$/i.test(b) || Date.now() > stop) return x;
+    const changed = diffFiles(join(base, a), join(base, b));
+    return changed ? (n++, { ...x, changed }) : x;
+  });
+  if (n) console.log(`looked for what changed on ${plural(n, 'picture')}`);
+  return { ...spec, set: { ...spec.set, items: list } };
 }
 /** The picture files a set names, as they are in the review.json. */
 export function setFiles(spec) {

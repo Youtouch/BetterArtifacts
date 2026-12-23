@@ -90,6 +90,7 @@ Each panel is an object with one kind key and optional layout keys:
 |---|---|
 | `image`, `video` | a picture or clip, usually `"{shot}"` (a token) |
 | `particles`, `motion`, `curve`, `sfx`, `music`, `model` | a live block driven by its tokens |
+| `page` | a web page or a prototype as it is (one `.html` file, usually `"{mock}"`, a token `"page =mocks/a.html"`), in a sealed frame `width` pixels wide (since 1.3) |
 | `table`, `sequence`, `map` | a balance table, a run of timed beats, a tile map, from `data` |
 | `text` | text with `{expressions}` |
 | `swatches` | color tokens |
@@ -131,6 +132,7 @@ An item is a picture's path or `data:` URL, or an object:
 | `id` | What verdicts, notes and marks refer to (a mark's `screen`). Made from `file` when left out. |
 | `label`, `group`, `note` | The name shown; a heading to show it under; a line about it. |
 | `size`, `sizes` | `[width, height]` in pixels, or per option id. Pages use it before the picture is loaded and to give marks in its own pixels. |
+| `changed` | What differs between two versions, when a tool worked it out: `{ places: [{ before, after }], share, moved, same }`. `before` and `after` are `[left, top, width, height]` in the picture's own pixels, one alone where the other has nothing there; `share` is 0 to 1; `moved: { from, by }` is what only moved, down (or up, below zero) by so many pixels; `same` is any text, equal on the pictures whose change is the same. Without it, a page **MAY** work it out itself. |
 | `replaces` | The file an accepted picture is to be copied over, as a path from the `review.json`, for tools. In a review made by `betterartifacts shots` (it has a `shots` block) it is a path from the project's folder, since that review is made on one computer and answered on another. |
 
 Without `options`, a set of before and after has two: `today` (Before) and `a` (After). A set of single pictures has

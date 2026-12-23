@@ -11,7 +11,8 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statS
 import { generator } from './version.mjs';
 import { packGltf } from './gltf.mjs';
 import { packCube } from './lut.mjs';
-import { withSet, setFiles } from './set.mjs';
+import { withChanged, withSet, setFiles } from './set.mjs';
+import { isPage, packPage, pageData } from './web-page.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, fileId, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
@@ -38,6 +39,13 @@ export function picturesIn(files, base, { each = 3e6, all = 12e6 } = {}) {
   const out = {}, beside = [];
   let sum = 0;
   for (const f of files) {
+    if (isPage(f)) { // a web page always goes inside, with what it needs from the files beside it
+      const { html, missing, remote } = packPage(f, (p) => { const at = join(base, p); return existsSync(at) && statSync(at).isFile() ? { bytes: readFileSync(at) } : null; });
+      if (missing.length) console.log(`warn: ${f} names files that aren't there: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''}`);
+      if (remote.length) console.log(`note: ${f} loads from ${remote.slice(0, 4).join(', ')}${remote.length > 4 ? '…' : ''}, so it needs the internet to look right`);
+      out[f] = pageData(html);
+      continue;
+    }
     const type = PICS[f.split('.').pop().toLowerCase()], size = type ? statSync(join(base, f)).size : 0;
     if (!type || size > each || sum + size > all) { beside.push(f); continue; }
     sum += size;
@@ -69,7 +77,17 @@ export function filesOf(spec, base) {
     } else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
   };
   walk(spec);
+  for (const f of pagesOf(spec)) { if (f.startsWith('/') || f.includes('..')) throw new Error(`${f}: keep the page beside the review.json`); if (!existsSync(join(base, f))) throw new Error(`no page ${f}`); out.add(f); }
   for (const f of setFiles(spec)) if (existsSync(join(base, f)) && statSync(join(base, f)).isFile()) out.add(f); // any name a camera or a person gave it
+  return [...out];
+}
+
+// The .html files a review shows as they are: what its page tokens name, on Today and on each option, and panels that name one.
+function pagesOf(spec) {
+  const keys = Object.entries(spec.tokens || {}).filter(([, v]) => (typeof v === 'string' ? /^page\b/.test(v.trim()) : v?.type === 'page')).map(([k]) => k), out = new Set();
+  const add = (v) => { if (typeof v === 'string' && isPage(v.trim())) out.add(v.trim()); };
+  for (const k of keys) { const v = spec.tokens[k]; add(typeof v === 'string' ? tokenParts(v).def : v.default); for (const o of spec.options || []) { add(o.tokens?.[k]); add(o.was?.[k]); } }
+  for (const p of spec.panels || []) add(p?.page);
   return [...out];
 }
 
@@ -652,7 +670,7 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   for (const w of warns) console.log('warn: ' + w);
   if (errors.length) { for (const e of errors) console.log('error: ' + e); process.exit(1); }
   mkdirSync(outDir, { recursive: true });
-  const base = dirname(resolve(src)), files = filesOf(spec, base), { pictures, beside } = picturesIn(files, base), html = specToHtml(spec, 'inline', pictures);
+  const base = dirname(resolve(src)), files = filesOf(spec, base), { pictures, beside } = picturesIn(files, base), html = specToHtml(withChanged(spec, base, beside), 'inline', pictures);
   for (const f of files) { mkdirSync(dirname(join(outDir, f)), { recursive: true }); copyFileSync(join(base, f), join(outDir, f)); }
   writeFileSync(join(outDir, 'index.html'), html);
   console.log(`built ${relative(process.cwd(), join(outDir, 'index.html'))} (${Math.round(html.length / 1024)} KB, config ${Math.round(JSON.stringify(spec).length / 102.4) / 10} KB)${beside.length ? ' + ' + beside.join(', ') + ' (send the folder, not only index.html)' : ''} | review ${info.review} r${info.round} | parts ${info.parts.join(',')}`);

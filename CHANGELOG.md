@@ -231,6 +231,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
 ### Fixed (a quieter page)
+- The time slider of the play bar has the same quiet track as the other sliders, in dark too.
 - In the browser inside LinkedIn, Facebook, Instagram and other apps, where a download does nothing, Send copies the feedback and says how to
   get the file. Copying also works on a page served over plain http, where browsers have no clipboard.
 - The number of people in a live review sits in the Live button; it was in the corner of the window.

@@ -1,9 +1,9 @@
 // The page maker's own page: drop files, name them, ask the question, get one HTML file to send; and drop that page with
 // the feedback it got to make the next round. Everything happens in the browser; nothing is uploaded.
 import { STARTS } from './starts.js';
-import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gather, kindsIn, kindOf, letterName, niceNames, notesOf, numbered, numbersIn, pageHtml, pageName, readPage, reviewId, slug, specOf, startRound, typedAnswer, votesOf } from './page.js';
+import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gather, kindsIn, kindOf, letterName, niceNames, notesOf, numbered, numbersIn, onPaper, pageHtml, pageName, readPage, reviewId, slug, specOf, startRound, typedAnswer, votesOf } from './page.js';
 import { VERDICTS, notedPages, addDoc, addPics, countOf, pairs, picsOf, saidLine, saidOn, sayName, sideOf, withoutRoot } from './set.js';
-import { dataUrl, draft, dropped, isPage, madeKey, pathOf, readItem, readPages, readSprites, shelf, size, sumOf, onePerPhoto, opened } from './files.js';
+import { dataUrl, draft, dropped, isPage, isText, madeKey, pathOf, readItem, readPages, readSprites, shelf, size, sumOf, onePerPhoto, opened } from './files.js';
 import { RASTER } from './raster.js';
 import { ART } from './page.js';
 import { headAt } from '../tools/web-page.mjs';
@@ -50,8 +50,8 @@ function keep(item, name) {
   const ext = item.ext || (/\.([a-z0-9]+)$/i.exec(name) || [])[1]?.toLowerCase() || 'png';
   const file = fileName(item.kind, ext);
   files[file] = { type: item.blob.type, blob: item.blob, ...(item.text ? { text: item.text } : {}), ...(item.url ? { url: item.url } : {}), ...(item.full ? { full: item.full } : {}), size: item.blob.size };
-  const { kind, w, h: hh, dur, clear, audio, thumb, note, triangles, odd } = item;
-  return { kind, file, ...(w ? { w, h: hh } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(odd ? { odd } : {}), thumb, ...(note ? { note } : {}), ...(triangles ? { triangles } : {}), from: name };
+  const { kind, w, h: hh, dur, clear, audio, thumb, note, triangles, odd, paper } = item;
+  return { kind, file, ...(paper ? { paper } : {}), ...(w ? { w, h: hh } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(odd ? { odd } : {}), thumb, ...(note ? { note } : {}), ...(triangles ? { triangles } : {}), from: name };
 }
 /** Reads dropped files into items: numbered pictures become one animation. */
 async function take(list) {
@@ -97,10 +97,12 @@ async function addFiles(list, { option = null, slot = null, side = '' } = {}) {
   list = onePerPhoto([...list]);
   const htmls = [...list].filter((f) => isPage(f.name)), pages = []; // a review page made before, or a page to look at
   for (const f of htmls) { const t = await f.text(); if (/id="rk-config"/.test(t) || lockedIn(t)) pages.push(f); }
-  const webs = htmls.filter((f) => !pages.includes(f)), said = webs.length ? [] : [...list].filter((f) => /\.(json|txt)$/i.test(f.name)); // a phone's share sheet sends the feedback as .txt
+  const webs = htmls.filter((f) => !pages.includes(f)), said = webs.length ? [] : [...list].filter((f) => /\.json$/i.test(f.name));
+  if (!webs.length) for (const f of list) if (/\.txt$/i.test(f.name)) { const t = await f.text(); if (/^\s*[[{]/.test(t) || readSaid(t).length) said.push(f); } // a phone's share sheet sends the feedback as .txt
   let pics = [...list].filter((f) => !htmls.includes(f) && !said.includes(f));
   if (pages.length || said.length) { await answers(pages, said); if (!st || !(pics.length + webs.length)) return; } // a review page or feedback goes its own way
   if (pics.some(isPdf) || (st?.set?.ask === 'pages' && pics.length)) { pics = await documents(pics, !!option || webs.length > 0, side); if (!pics.length && !webs.length) return; }
+  if (st?.set && !has() && pics.some(isText)) begin(null); // a text is read and marked as a page of its own
   const had = !!st;
   if (st?.set && pics.length + webs.length) return addToSet([...pics, ...webs], side);
   // a whole folder of pictures is gone through one by one: nobody compares forty side by side
@@ -327,10 +329,11 @@ async function hydrate(fs) { // data: URLs from a page, as blobs with a thumbnai
 }
 async function thumbs() {
   if (st.set) for (const p of [...st.set.pics, ...st.set.old, ...(st.set.docs || []).flatMap((d) => d.pages)]) if (!p.thumb && files[p.file]) p.thumb = URL.createObjectURL(files[p.file].blob);
-  for (const o of st.options) for (const x of o.items) if (!x.thumb && !['words', 'model', 'page'].includes(x.kind)) {
+  for (const o of st.options) for (const x of o.items) if (!x.thumb && !['words', 'page'].includes(x.kind)) {
     const f = files[x.kind === 'frames' ? x.list[0] : x.file];
     if (!f) continue;
     if (x.kind === 'picture' || x.kind === 'frames') x.thumb = URL.createObjectURL(f.blob);
+    else if (x.kind === 'model') { try { x.thumb = (await readItem(new File([f.url ? await blobOf(f.url) : f.blob], f.url ? 'a.glb' : 'a.obj'))).thumb; } catch {} }
     else try { x.thumb = (await readItem(new File([f.blob], x.kind === 'clip' ? 'a.mp4' : 'a.mp3', { type: f.type }))).thumb; } catch {}
   }
 }
@@ -492,7 +495,7 @@ function startView() {
   });
   return [h('section.hero',
     h('h1', 'Show the options. Get a clear answer.'),
-    h('p.lead', 'Drop your pictures, clips, sounds, 3D models or web pages. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
+    h('p.lead', 'Drop your pictures, clips, sounds, 3D models, documents or web pages. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
     saved,
     coarse() ? dropZone('big', 'Choose your files', 'Two or more versions of the same thing') : dropZone('big', 'Drop your files here', 'or press to choose them. You can also paste a picture.'),
     badFiles(), phoneNote(),
@@ -599,7 +602,7 @@ function workView() {
       h('ol.opts', st.options.map(optionCard)),
       h('div.add', dropZone(st.options.length ? 'more' : 'mid', st.options.length ? (start?.words ? 'Add a file' : 'Add more') : start?.drop || 'Drop your files here', st.options.length ? '' : 'or press to choose them. You can also paste a picture.', { accept: st.options.length ? '' : start?.accept, icon: st.options.length ? 'plus' : 'drop', folder: start?.id === 'page' }),
         canRecord() && (!start || ['clip', 'change', 'one'].includes(start.id) || clipsIn().length) ? btn('rec', 'Record the screen', recordTake, 'quiet') : null,
-        btn('text', 'Type some words', () => { st.options.push({ label: letterName(st.options.length), summary: '', items: [{ kind: 'words', text: '' }], ...(st.round > 1 ? { isNew: true } : {}) }); changed(true); $$('.opt textarea.words').pop()?.focus(); }, 'quiet')),
+        btn('text', 'Type words', () => { st.options.push({ label: letterName(st.options.length), summary: '', items: [{ kind: 'words', text: '' }], ...(st.round > 1 ? { isNew: true } : {}) }); changed(true); $$('.opt textarea.words').pop()?.focus(); }, 'quiet')),
       !st.options.length && start?.sample ? h('p.hint', 'Nothing at hand? ', h('button.link', { type: 'button', onclick: () => sample(start) }, 'Try it with a sample')) : null),
     st.options.length ? settings() : null);
   return frame(left);
@@ -618,8 +621,8 @@ function foot() {
 }
 function thumb(x, notes = []) {
   const k = x?.kind;
-  const el = h(`div.th.${k || 'none'}`, k === 'words' ? h('p', x.text || '…') : x?.thumb ? h('img', { src: x.thumb, alt: '', draggable: 'false' }) : k === 'page' ? mini(x) : h('span', { html: ico(k === 'model' ? 'cube' : 'drop') }));
-  if (k === 'clip' || k === 'sound') el.append(h('i.tag', `${x.dur ? x.dur.toFixed(1) : '?'} s`)); else if (k === 'frames') el.append(h('i.tag', `${x.list.length} pictures`)); else if (k === 'model') el.append(h('i.tag', '3D')); else if (k === 'page') el.append(h('i.tag', 'Live'));
+  const el = h(`div.th.${k || 'none'}`, k === 'words' ? h('p', x.text || '…') : x?.thumb ? h('img', { src: x.thumb, alt: '', draggable: 'false' }) : k === 'page' ? mini(x, x.paper) : h('span', { html: ico(k === 'model' ? 'cube' : 'drop') }));
+  if (k === 'clip' || k === 'sound') el.append(h('i.tag', `${x.dur ? x.dur.toFixed(1) : '?'} s`)); else if (k === 'frames') el.append(h('i.tag', `${x.list.length} pictures`)); else if (k === 'model') el.append(h('i.tag', '3D')); else if (k === 'page') el.append(h('i.tag', x.paper ? 'Text' : 'Live'));
   if (notes.length && x?.w) { // where last round's notes are, on the picture itself
     const pins = h('div.pins'); pins.style.aspectRatio = `${x.w}/${x.h}`; pins.classList.toggle('tall', x.h > x.w * 0.6);
     for (const n of notes) if (n.at) { const p = h('i', String(n.n)); p.style.left = `${n.at[0] * 100}%`; p.style.top = `${n.at[1] * 100}%`; p.dataset.m = n.meaning; pins.append(p); }
@@ -627,8 +630,8 @@ function thumb(x, notes = []) {
   }
   return el;
 }
-function mini(x) { // the page itself, small: it can't be pressed and can't reach anything
-  const f = h('iframe', { sandbox: 'allow-scripts', tabindex: '-1', 'aria-hidden': 'true', title: '', loading: 'lazy' });
+function mini(x, sheet) { // the page itself, small: it can't be pressed and can't reach anything
+  const f = h(sheet ? 'iframe.sheet' : 'iframe', { sandbox: 'allow-scripts', tabindex: '-1', 'aria-hidden': 'true', title: '', loading: 'lazy' });
   files[x.file]?.blob?.text().then((t) => { const at = headAt(t); f.srcdoc = `${t.slice(0, at)}<script>(${INSIDE})()</script>${t.slice(at)}`; }); // with what the review page puts in, so a game finds its levels
   return f;
 }
@@ -805,7 +808,7 @@ function settings() {
   const deep = Math.max(0, ...st.options.map((o) => o.items.length)); // options of several files: what each file shows
   const parts = deep > 1 ? h('div.field', h('span.lab', 'What each file shows (optional)'), h('div.parts', Array.from({ length: deep }, (_, i) => { const x = h('input', { type: 'text', value: st.slots[i] || '', maxlength: '30', placeholder: ['Computer', 'Phone', 'Tablet'][i] || `File ${i + 1}`, 'aria-label': `What file ${i + 1} of each option shows`, oninput: () => { while (st.slots.length < i) st.slots.push(''); st.slots[i] = x.value.trim(); changed(); } }); return x; })), h('small', 'Each name goes over that file on the page.')) : null;
   return h('div.step', h('h2', 'About the page'), h('div.two', field('Title', title), field('Your name', from, 'They send their notes back to you.')), parts,
-    kinds.includes('page') ? choice('Show the pages at', 'at', [['computer', 'Computer size'], ['phone', 'Phone size'], ['both', 'Both']]) : null,
+    kinds.includes('page') && !onPaper(st) ? choice('Show the pages at', 'at', [['computer', 'Computer size'], ['phone', 'Phone size'], ['both', 'Both']]) : null,
     h('details.opt-more', { open: tryLS(() => sessionStorage.getItem('bm:more')) === '1', ontoggle: (e) => tryLS(() => sessionStorage.setItem('bm:more', e.target.open ? '1' : '')) }, h('summary', 'More choices'),
       field('Who will review it (optional)', who, 'The page then shows who has not answered yet.'),
       h('div.field.lockf', h('label', { for: (lock.id = 'lock') }, 'Lock it with a passphrase (optional)'), h('div.row', lock, btn('', 'Make one up', () => { lock.value = pass = words(); foot(); })), h('small', 'The page is encrypted and opens only with it. Send it another way than the page, and keep it: nobody can bring it back.')),

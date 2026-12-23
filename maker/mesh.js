@@ -259,3 +259,23 @@ async function readFbx(b, { picture = async () => null } = {}) {
 
 /** A model file as { glb, notes }. picture(name, bytes) gives a PNG, JPEG or WebP picture for a name, from the bytes in the file when it has them. */
 export async function readMesh(bytes, ext, opts) { return ext === 'stl' ? readStl(bytes) : ext === 'ply' ? readPly(bytes) : readFbx(bytes, opts); }
+
+/** What a small .glb looks like, for its card: { tris: [[a, b, c, material, [u, v]]], materials, images } with every corner where it stands. */
+export function faces(glb, most = 200000) {
+  const d = dv(glb), jl = d.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jl))), bin = glb.subarray(28 + jl), T = { 5120: [Int8Array, 127], 5121: [Uint8Array, 255], 5122: [Int16Array, 32767], 5123: [Uint16Array, 65535], 5125: [Uint32Array, 1], 5126: [Float32Array, 1] }, N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+  const list = (i) => { if (i == null) return null; const a = j.accessors[i], o = j.bufferViews[a.bufferView].byteOffset || 0, [A, top] = T[a.componentType], n = a.count * N[a.type], x = new A(bin.slice(o, o + n * A.BYTES_PER_ELEMENT).buffer); return a.normalized ? Float32Array.from(x, (v) => v / top) : x; };
+  const spin = ([x, y, z, w]) => [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 0, 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 0, 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y), 0, 0, 0, 0, 1];
+  const W = [], walk = (i, m, deep = 0) => { const n = j.nodes[i]; if (!n || deep > 200) return; W[i] = mul(m, n.matrix || mul(move(n.translation || [0, 0, 0]), mul(spin(n.rotation || [0, 0, 0, 1]), size3(n.scale || [1, 1, 1])))); for (const c of n.children || []) walk(c, W[i], deep + 1); };
+  for (const r of j.scenes?.[j.scene || 0]?.nodes || j.nodes.map((_, i) => i).filter((i) => !j.nodes.some((n) => n.children?.includes(i)))) walk(r, ONE);
+  const tris = [];
+  for (const [i, n] of j.nodes.entries()) {
+    if (n.mesh == null || !W[i]) continue; const s = n.skin != null && j.skins[n.skin], back = s && list(s.inverseBindMatrices), B = s && s.joints.map((k, x) => mul(W[k] || ONE, back ? Array.from(back.subarray(x * 16, x * 16 + 16)) : ONE));
+    for (const p of j.meshes[n.mesh].primitives) {
+      const v = list(p.attributes.POSITION), jn = s && list(p.attributes.JOINTS_0), wt = s && list(p.attributes.WEIGHTS_0), uv = list(p.attributes.TEXCOORD_0), idx = list(p.indices) || Uint32Array.from({ length: v.length / 3 }, (_, x) => x); if (tris.length + idx.length / 3 > most) return null;
+      const spot = new Array(v.length / 3), at1 = (k) => (spot[k] ||= (() => { if (!jn || !wt) return at(W[i], v[k * 3], v[k * 3 + 1], v[k * 3 + 2]); const o = [0, 0, 0]; for (let c = 0; c < 4; c++) if (wt[k * 4 + c]) at(B[jn[k * 4 + c]] || ONE, v[k * 3], v[k * 3 + 1], v[k * 3 + 2]).forEach((x, z) => { o[z] += x * wt[k * 4 + c]; }); return o; })());
+      for (let t = 0; t + 2 < idx.length; t += 3) { const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]]; tris.push([at1(a), at1(b), at1(c), p.material ?? -1, uv ? [(uv[a * 2] + uv[b * 2] + uv[c * 2]) / 3, (uv[a * 2 + 1] + uv[b * 2 + 1] + uv[c * 2 + 1]) / 3] : null]); }
+    }
+  }
+  const pic = (m) => { const t = j.textures?.[m.pbrMetallicRoughness?.baseColorTexture?.index], im = t && j.images?.[t.source]; if (!im) return null; const v = j.bufferViews[im.bufferView]; return { type: im.mimeType, bytes: bin.slice(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength) }; };
+  return { tris, materials: (j.materials || []).map((m) => ({ color: m.pbrMetallicRoughness?.baseColorFactor || [1, 1, 1, 1], picture: pic(m) })) };
+}

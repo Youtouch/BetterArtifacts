@@ -56,6 +56,7 @@ main>section+section{padding-top:52px}
 .also{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;padding-bottom:48px!important;color:var(--mute);font-size:14px}.also p{flex:1 1 420px;max-width:70ch}
 
 .th iframe{position:absolute;top:0;left:0;width:1280px;height:860px;border:0;background:#fff;transform:scale(.1);transform-origin:0 0;pointer-events:none}
+.th iframe.sheet{width:820px;height:640px;transform:scale(.152)}
 
 /* putting it together */
 .work{flex:1;display:grid;grid-template-columns:minmax(400px,480px) minmax(0,1fr);align-items:start}
@@ -92,7 +93,7 @@ input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px;bord
 .menu .btn{justify-content:flex-start;border:0;border-radius:8px;font-weight:500;min-height:38px}.menu .btn .i{width:18px;height:18px;color:var(--mute)}.menu .danger,.menu .danger .i{color:var(--bad)}
 .note{font-size:13px;color:var(--mute);padding:2px 8px}.fps{display:flex;align-items:center;gap:8px;padding:2px 8px;font-size:14px;color:var(--mute)}.fps input{width:76px;min-height:34px;padding:4px 8px}
 .words:is(textarea){margin-top:4px;font-size:15px}
-.add{display:flex;gap:10px;margin-top:10px;align-items:center}.add .drop{flex:1}.add:has(.mid){flex-direction:column;align-items:stretch}.add:has(.mid) .btn{align-self:center}
+.add{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:center}.add .drop{flex:1 0 auto}.add .btn,.add .drop.more{white-space:nowrap}.add:has(.mid){flex-direction:column;align-items:stretch}.add:has(.mid) .btn{align-self:center}
 .bad{display:flex;gap:10px;align-items:flex-start;margin-bottom:12px;padding:12px;border:1px solid color-mix(in srgb,var(--bad) 40%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--bad) 7%,var(--card));font-size:14px}.bad ul{flex:1;min-width:0;display:grid;gap:6px;overflow-wrap:anywhere}.bad .i{color:var(--bad);display:block}
 .seg{display:flex;flex-wrap:wrap;gap:2px;width:fit-content;max-width:100%;padding:3px;border-radius:11px;background:var(--soft)}.seg button{border:0;background:none;border-radius:8px;padding:6px 12px;font-size:14px;color:var(--mute);font-weight:550}.seg button:hover{color:var(--ink)}.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0003}
 .check{display:flex;gap:10px;align-items:flex-start;margin-top:18px;cursor:pointer}.check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--acc)}.check b{display:block;font-weight:600;font-size:14px}

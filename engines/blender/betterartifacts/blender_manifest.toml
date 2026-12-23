@@ -1,0 +1,15 @@
+schema_version = "1.0.0"
+id = "betterartifacts"
+version = "0.0.0" # set when the zip is made
+name = "BetterArtifacts Review"
+tagline = "Make a review page from the scene and bring the notes back"
+maintainer = "The BetterArtifacts authors"
+type = "add-on"
+website = "https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/blender.md"
+tags = ["3D View", "Animation", "Import-Export", "Pipeline"]
+blender_version_min = "4.2.0"
+license = ["SPDX:Apache-2.0"]
+copyright = ["2026 the BetterArtifacts authors"]
+
+[permissions]
+files = "Save the pictures and the review page, open feedback files"

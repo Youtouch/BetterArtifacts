@@ -6,8 +6,9 @@
 //   node tools/format.mjs summary <file.json>                  what a reader gets out of it, as one JSON line (conformance/)
 import { readFileSync, writeFileSync, readdirSync, statSync, renameSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { validate } from './schema.mjs';
+import { ran } from './say.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const KINDS = ['review', 'feedback', 'reply', 'session'];
@@ -171,7 +172,7 @@ const jsonFiles = (p, found = false) => (statSync(p).isDirectory()
   ? readdirSync(p).sort().flatMap((n) => (n === 'node_modules' || n.startsWith('.') ? [] : jsonFiles(join(p, n), true)))
   : !found || p.endsWith('.json') ? [{ file: p, found }] : []);
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (ran(import.meta.url)) {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === 'summary') {
     let doc;

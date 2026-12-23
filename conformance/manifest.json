@@ -464,7 +464,7 @@
     "home": "reject",
     "cart": null
    },
-   "why": "1.3: a verdict per picture of a set, a note without a verdict, and a mark on one picture in its own pixels"
+   "why": "1.3: a verdict per picture of a set, a note without a verdict, and a mark on one picture in its own pixels, and where a rejected one differs"
   },
   {
    "file": "invalid/review-one-option.json",
@@ -616,6 +616,13 @@
    "version": "1.3",
    "valid": false,
    "why": "1.3: a verdict says which picture it is about, by id"
+  },
+  {
+   "file": "invalid/feedback-changed-three-numbers.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: a place that changed is four numbers: left, top, width, height"
   }
  ]
 }

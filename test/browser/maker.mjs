@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { join, basename } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { makerHtml } from '../../tools/maker.mjs';
+import { bundle, makerHtml } from '../../tools/maker.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -146,6 +146,31 @@ await step('web pages', async (row) => {
   await p.close(); await close();
 });
 
+// a big clip: cut to a part, at a smaller size, in the browser
+await step('a clip made smaller', async (row) => {
+  const { page, errors, close } = await open(maker), kit = bundle('maker/video.js').replace(/\}\)\(\);\s*$/, 'return m0;\n})()');
+  const made = await page.evaluate(async (js) => { // 3 s of noise at 1280 by 720, which no codec makes small
+    const V = (0, eval)(js); if (!V.canShrink()) return '';
+    const how = { codec: 'avc1.42002a', width: 1280, height: 720, bitrate: 3e7, framerate: 30, avc: { format: 'avc' } };
+    if (!(await VideoEncoder.isConfigSupported(how).catch(() => ({}))).supported) return '';
+    const list = []; let avcC, bad; const e = new VideoEncoder({ error: (x) => { bad = x; }, output: (x, m) => { if (m?.decoderConfig?.description) avcC = new Uint8Array(m.decoderConfig.description.slice(0)); const data = new Uint8Array(x.byteLength); x.copyTo(data); list.push({ data, t: x.timestamp / 1e6, dur: 1 / 30, key: x.type === 'key' }); } });
+    e.configure(how); const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d');
+    for (let i = 0; i < 90; i++) { for (let k = 0; k < 900; k++) { g.fillStyle = `hsl(${(k * 47 + i * 13) % 360} 80% 50%)`; g.fillRect((k * 131 + i * 37) % 1280, (k * 71 + i * 53) % 720, 60, 40); } const f = new VideoFrame(c, { timestamp: (i * 1e6) / 30 }); e.encode(f, { keyFrame: i % 30 === 0 }); f.close(); while (e.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 5)); }
+    await e.flush(); if (bad) return ''; const b = V.writeMp4({ video: { width: 1280, height: 720, avcC, list } }); let t = ''; for (let i = 0; i < b.length; i += 32768) t += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(t);
+  }, kit);
+  if (!made) { row.skipped = 'this browser cannot write H.264'; console.log(`      skipped: ${row.skipped}`); await close(); return; }
+  await drop(page, 'window', [['jump.mp4', Buffer.from(made, 'base64')]]);
+  await until(page, () => document.querySelector('.opt')); await quiet(page);
+  await click(page, '.opt .menu .btn', 'Shorten or shrink'); await until(page, () => document.querySelector('.cutter video')?.readyState >= 2); await wait(300);
+  await page.evaluate(() => { const [a, b] = document.querySelectorAll('.cutbar input'); for (const [el, v] of [[a, 0.5], [b, 1.5]]) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } document.querySelectorAll('.cutter .seg button')[1].click(); });
+  await wait(300); await shot(page, '20-cut'); await click(page, '.cutter .main');
+  await until(page, () => !document.querySelector('.cutter') || document.querySelector('.toast.on'), undefined, 60000); await wait(300);
+  const now = await page.evaluate(() => ({ tag: document.querySelector('.opt .tag')?.textContent, note: document.querySelector('.opt .note')?.textContent, toast: document.querySelector('.toast.on')?.textContent }));
+  if (now.toast || !/^(1\.0|0\.9|1\.1) s$/.test(now.tag) || !/is now/.test(now.note)) row.errors.push(JSON.stringify(now));
+  await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1500); await shot(page, '20-cut-done');
+  row.errors.push(...errors); await close();
+});
+
 // 3. the whole way round: my own files, the page, two people's feedback, round 2 and its page
 await step('there and back', async (row) => {
   const { page, errors, close } = await open(maker), icons = ['today', 'bold', 'big'].map((n) => `examples/item-icons/icons/${n}.png`);
@@ -163,6 +188,14 @@ await step('there and back', async (row) => {
   let [file, html] = await saved(page);
   if (file !== 'potion-icon.html') row.errors.push(`file name ${file}`);
   const first = join(dir, file); writeFileSync(first, html);
+  { // where nothing runs, like an iPhone's file preview: the question and the options as plain pictures
+    const ctx = webkit ? await browser.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false }) : await browser.createBrowserContext(), p = await ctx.newPage();
+    if (!webkit) { await p.setViewport({ width: 390, height: 844 }); await p.setJavaScriptEnabled(false); }
+    await p.goto(pathToFileURL(first).href, { waitUntil: 'load' }); await wait(300); await shot(p, '8-asleep');
+    const seen = (webkit ? await p.content() : await (await p.$('#rk-asleep')).evaluate((e) => e.outerHTML)).split('<img src="data:image/jpeg').length - 1;
+    if (seen !== 3) row.errors.push(`a preview that can't run the page shows ${seen} of 3 options`);
+    await ctx.close();
+  }
   const said = [];
   for (const [who, pick, note] of [['Sam', '3', 'Reads well, but the cork gets lost'], ['Lee', '3', 'This one']]) {
     const p = await open(first);
@@ -199,9 +232,12 @@ await step('there and back', async (row) => {
   await drop(page, '.back .drop', [[file, html], ...said]);
   await until(page, () => document.body.dataset.at === 'round'); await quiet(page); await wait(1500);
   await shot(page, '10-answers');
+  await click(page, '.said .btn', 'Type in an answer'); await wait(200); await page.keyboard.type('Ana'); await click(page, '.typed .picks button', '2.'); await page.focus('.typed textarea'); await page.keyboard.type('The second one, on the phone'); await shot(page, '10-type-in');
+  await click(page, '.typed .main'); await until(page, () => /3 people/.test(document.querySelector('.said .eyebrow')?.textContent || '')); await quiet(page);
+  if (!/on the phone/.test(await page.evaluate(() => document.querySelector('main').textContent))) row.errors.push('a typed answer does not show');
   row.errors.push(...(await cut(page)).map((x) => 'answers: ' + x));
   const lead = await page.evaluate(() => document.querySelector('.said h1').textContent);
-  if (!/Bold has the most votes: 2 of 2/.test(lead)) row.errors.push(`lead: ${lead}`);
+  if (!/Bold has the most votes: 2 of 3/.test(lead)) row.errors.push(`lead: ${lead}`);
   const notes = await page.evaluate(() => [...document.querySelectorAll('.opt .notes p')].map((x) => x.textContent));
   if (!notes.some((x) => /cork gets lost/.test(x)) || !notes.some((x) => /thin here/.test(x))) row.errors.push(`notes: ${notes.join(' | ')}`);
   await click(page, '.opt .ans button', 'Done');

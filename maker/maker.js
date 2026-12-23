@@ -1,9 +1,10 @@
 // The page maker's own page: drop files, name them, ask the question, get one HTML file to send; and drop that page with
 // the feedback it got to make the next round. Everything happens in the browser; nothing is uploaded.
 import { STARTS } from './starts.js';
-import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gather, kindsIn, kindOf, letterName, niceNames, notesOf, numbered, pageHtml, pageName, readPage, reviewId, slug, specOf, startRound, votesOf } from './page.js';
+import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gather, kindsIn, kindOf, letterName, niceNames, notesOf, numbered, numbersIn, pageHtml, pageName, readPage, reviewId, slug, specOf, startRound, typedAnswer, votesOf } from './page.js';
 import { VERDICTS, addPics, countOf, pairs, picsOf, saidLine, saidOn, sayName, sideOf, withoutRoot } from './set.js';
 import { dataUrl, draft, dropped, isPage, madeKey, pathOf, readItem, readPages, shelf, size, sumOf } from './files.js';
+import { bitsFor, canShrink, fit, shrinkClip } from './video.js';
 import { colleague, specPage } from '../tools/rounds.mjs';
 import { lockInBrowser, lockedIn, openLocked } from '../tools/lock-page.mjs';
 
@@ -235,6 +236,29 @@ function unlock(shut, name) {
     document.body.append(d); d.showModal(); input.focus();
   });
 }
+/** An answer that came as a message ("the second one, but bigger"), typed in here so it counts with the others. */
+function typeIn() {
+  const spec = page?.spec || st.last.spec, set = spec.set, opts = set ? [] : spec.options || [];
+  let pick = '';
+  const who = h('input', { type: 'text', maxlength: '40', placeholder: 'Sam', autocomplete: 'off' }), said = h('textarea', { rows: 3, maxlength: '2000', placeholder: 'The second one, but bigger.' });
+  const keep = h('input', { type: 'text', placeholder: '1, 4, 7-9', autocomplete: 'off' });
+  const choose = (e, id) => { pick = id; $$('button', list).forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); };
+  const list = h('div.picks', { role: 'group', 'aria-label': 'What they picked' }, [...opts.map((o, i) => [o.id, `${i + 1}. ${o.label}`]), ['', 'None, or not said']].map(([id, t]) => h('button', { type: 'button', 'aria-pressed': String(id === pick), onclick: (e) => choose(e, id) }, t)));
+  const add = async (e) => {
+    e.preventDefault();
+    const nums = set ? numbersIn(keep.value, set.items.length) : [];
+    if (!pick && !said.value.trim() && !nums.length) return toast('Type what they said, or choose what they picked.', true);
+    const there = new Set((page?.docs || st.last.fbs).map((x) => String(x.reviewer || '').toLowerCase())); let name = who.value.trim() || 'Someone';
+    if (!who.value.trim()) for (let k = 2; there.has(name.toLowerCase()); k++) name = `Someone ${k}`;
+    const doc = typedAnswer(spec, { who: name, pick: pick || null, text: said.value, keep: nums });
+    d.close(); await answers([], [new File([JSON.stringify(doc)], 'typed.json')]);
+  };
+  const what = set ? field('Numbers of the pictures they keep', keep) : opts.length > 1 ? h('div.field', h('span.lab', 'What did they pick?'), list) : null;
+  const d = h('dialog.done.typed', { onclose: () => d.remove() }, h('form', { onsubmit: add }, h('button.x', { type: 'button', 'aria-label': 'Close', html: ico('x'), onclick: () => d.close() }),
+    h('h2', 'Type in an answer'), h('p', 'For someone who told you in a message, on the phone or across the desk.'), field('Who was it?', who), what, field('What did they say?', said), h('div.row', h('button.btn.main', { type: 'submit' }, h('span', 'Add it')))));
+  document.body.append(d); d.showModal(); who.focus();
+}
+const typeBtn = (spec, words = 'Type in an answer') => (spec.set?.ask === 'changes' ? null : btn('text', words, typeIn, 'quiet'));
 async function blobOf(u) { return (await fetch(u)).blob(); }
 async function hydrate(fs) { // data: URLs from a page, as blobs with a thumbnail
   for (const [n, f] of Object.entries(fs)) if (f.url && !f.blob) { try { f.blob = await blobOf(f.url); } catch { const m = /^data:([^;,]+)[^,]*;base64,(.*)$/s.exec(f.url); f.blob = m ? new Blob([Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))], { type: m[1] }) : new Blob([]); } f.size = f.blob.size; } else if (f.text) { f.blob ||= new Blob([f.text]); f.size = f.blob.size; }
@@ -282,7 +306,18 @@ async function filesFor(preview) {
   }
   return out;
 }
-const build = async (preview = false) => pageHtml(preview ? { ...st, id: 'preview' } : st, await filesFor(preview), { kit: KIT, generator: GENERATOR });
+// Small plain pictures of the options, for places that show the page without running it: an iPhone's file preview, a mail app
+async function smallPictures() {
+  const out = {}, side = st.set ? 320 : 900, all = st.set ? picsOf(st.set).slice(0, 120) : st.options.map((o) => o.items.find((x) => x.thumb && x.kind !== 'words')).filter(Boolean);
+  for (const x of all) try {
+    const im = new Image(); im.src = x.thumb || files[x.file].view || (files[x.file].view = URL.createObjectURL(files[x.file].blob)); await im.decode();
+    const k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, im.naturalWidth * k); c.height = Math.max(1, im.naturalHeight * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    out[x.file] = c.toDataURL('image/jpeg', 0.8);
+  } catch {} // a preview without this one
+  return out;
+}
+const build = async (preview = false) => pageHtml(preview ? { ...st, id: 'preview' } : st, await filesFor(preview), { kit: KIT, generator: GENERATOR, ...(preview ? {} : { shown: await smallPictures() }) });
 function ready() {
   if (st.set) return countOf(st.set) ? '' : st.set.ask === 'changes' ? (has() ? 'Nothing differs between the two yet. Add the other side.' : 'Add the pictures from before and after first.') : 'Add some pictures first.';
   if (!st.options.length) return 'Add something to review first.';
@@ -315,7 +350,7 @@ const message = () => {
     return `${st.round > 1 ? `Round ${st.round} is ready: only what is still open.` : c ? `Could you check ${n === 1 ? 'this change' : `these ${n} changes`}?` : `Could you go through these ${n} pictures?`} ${st.question || defaultQuestion(st)}\n\nOpen the attached file in a browser on a computer. ${c ? 'Accept or reject each one' : 'Say keep, maybe or no on each one'}${st.set.limit ? `, up to ${st.set.limit} to keep` : ''}. You can write and draw on them too. Then press Send feedback. That saves a small file: please send it back to me.${pass ? ' The page asks for a passphrase, which I\'ll send you separately.' : ''}`;
   }
   const q = st.question || defaultQuestion(st), n = st.options.length;
-  return `${st.round > 1 ? `Round ${st.round} is ready: your notes are in.` : `Could you look at ${n > 1 ? `these ${n} versions` : 'this'}?`} ${q}\n\nOpen the attached file in a browser on a computer. Draw or write on it, ${n > 1 ? 'pick one, ' : ''}and press Send feedback. That saves a small file: please send it back to me.${pass ? ' The page asks for a passphrase, which I\'ll send you separately.' : ''}${st.blind ? ' The names stay hidden until you pick.' : ''}`;
+  return `${st.round > 1 ? `Round ${st.round} is ready: your notes are in.` : `Could you look at ${n > 1 ? `these ${n} versions` : 'this'}?`} ${q}\n\nOpen the attached file in a browser on a computer. Draw or write on it, ${n > 1 ? 'pick one, ' : ''}and press Send feedback. That saves a small file: please send it back to me.${!pass && n > 1 ? ' Only have a phone? Open it anyway and tell me the number you would pick.' : ''}${pass ? ' The page asks for a passphrase, which I\'ll send you separately.' : ''}${st.blind ? ' The names stay hidden until you pick.' : ''}`;
 };
 
 /* ---------- the preview: the real page, in a frame ---------- */
@@ -400,7 +435,7 @@ function when(t) { const m = Math.round((Date.now() - t) / 60000); return m < 60
 function waitingView() {
   return [h('section.hero', h('h1', page.spec.title || 'Your review page'), h('p.lead', `This is round ${page.spec.round || 1}, with ${page.spec.set ? `${page.spec.set.items.length} pictures` : (page.spec.options || []).length < 2 ? 'one thing to look at' : `${page.spec.options.length} options`}. Now drop the feedback you got back.`),
     dropZone('big', 'Drop the feedback files here', 'They end in .feedback.json. Several people? Drop them all.', { accept: '.json,.txt', icon: 'inbox' }),
-    h('div.row', page.foreign ? null : btn('edit', 'Change the page instead', editPage), btn('', 'Start over', reset, 'quiet')))];
+    h('div.row', page.foreign ? null : btn('edit', 'Change the page instead', editPage), typeBtn(page.spec, 'Someone told you? Type it in'), btn('', 'Start over', reset, 'quiet')))];
 }
 function field(label, input, hint) { const id = input.id || (input.id = `f${Math.random().toString(36).slice(2, 7)}`); return h('div.field', h('label', { for: id }, label), input, hint ? h('small', hint) : null); }
 const grow = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
@@ -451,7 +486,7 @@ function setAnswers() {
     h('div.blocks', block('Not agreed', said.filter((x) => x.split), true), ...VERDICTS[ask].map(([v, words], i) => block(words, said.filter((x) => x.verdict === v), i === 0 || v === 'reject', true)), block('Not decided', said.filter((x) => !x.verdict && !x.split), false, true)),
     noted.length ? [h('h2', `Notes on ${plural(noted.length, 'picture')}`), h('ul.notes.on-pics', noted.map((x) => h('li', h('div.on', thumbs[x.id] ? h('img', { src: thumbs[x.id], alt: '' }) : null, h('b', sayName(x.name))), x.notes.map((n) => h('p', who.length > 1 && n.who ? h('b', `${n.who}: `) : null, n.text)), x.marks.length ? h('ul.notes', x.marks.map(noteRow)) : null)))] : null,
     over.length ? h('ul.notes', over.map(noteRow)) : null,
-    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' })),
+    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(L.spec)),
     countOf(st.set) ? [h('h2', 'Make the next round'), h('p.hint', ask === 'changes' ? 'Only what was not accepted by everyone is asked about again.' : 'What everyone said no to stays behind. Take out more, or ask for fewer.')] : h('p.hint', ask === 'changes' ? 'Everything is accepted. There is nothing left to ask.' : 'Nothing is left to choose from.'));
 }
 function workView() {
@@ -479,7 +514,7 @@ function frame(left) {
 function foot() {
   const el = $('.size'); if (!el || !st) return;
   const no = ready(), w = no ? 0 : weight();
-  el.replaceChildren(...(no ? [] : [h('span.w', 'One file, about '), size(w), h('span.w', '.'), ...(w > 20e6 ? [h('span', ' Too big for most email: share it from a drive or a chat.')] : [])]));
+  el.replaceChildren(...(no ? [] : [h('span.w', 'One file, about '), size(w), h('span.w', '.'), ...(w > 20e6 ? [h('span', ' Too big for most email: share it from a drive or a chat.'), bigClips().length && canShrink() ? h('button.link', { type: 'button', onclick: shrinkAll }, bigClips().length > 1 ? 'Make the clips smaller' : 'Make the clip smaller') : ''] : [])]));
   $('.foot').classList.toggle('off', !!no && !has());
 }
 function thumb(x, notes = []) {
@@ -498,6 +533,49 @@ function mini(x) { // the page itself, small: it can't be pressed and can't reac
   files[x.file]?.blob?.text().then((t) => { f.srcdoc = t; });
   return f;
 }
+/* Clips that are too big to send: cut to the part that matters, at a size that is enough. The file they dropped stays as it is. */
+const clipsIn = () => (st?.options || []).flatMap((o) => o.items).filter((x) => x.kind === 'clip');
+const bigClips = () => clipsIn().filter((x) => files[x.file]?.size > 4e6 && !files[x.file].full);
+async function putClip(x, opts) { // the new clip in the old one's place, which can come back
+  const f = files[x.file], was = f.full || { blob: f.blob, w: x.w, h: x.h, dur: x.dur, thumb: x.thumb, audio: x.audio }, r = await shrinkClip(was.blob, opts);
+  if (!r) return false;
+  if (r.blob.size >= was.blob.size) return null; // it was small already
+  const it = await readItem(new File([r.blob], 'clip.mp4', { type: 'video/mp4' }));
+  Object.assign(f, { blob: it.blob, type: it.blob.type, size: it.blob.size, url: '', view: '', full: was });
+  Object.assign(x, { w: it.w, h: it.h, dur: it.dur, thumb: it.thumb, audio: it.audio, note: `${size(was.blob.size)} is now ${size(it.blob.size)}${r.silent ? ', without its sound, which is of a kind that can\'t be kept' : ''}.` });
+  return true;
+}
+async function shrinkAll() {
+  const list = bigClips(), say = (i, k) => busy(`Making ${list.length > 1 ? `clip ${i + 1} of ${list.length}` : 'the clip'} smaller, ${Math.round(k * 100)}%`);
+  let small = 0;
+  for (const [i, x] of list.entries()) { say(i, 0); try { if (await putClip(x, { side: 1280, onStep: (k) => say(i, k) }) === null) small++; } catch (e) { errors.push({ name: `Clip ${i + 1}`, why: e.message }); } }
+  busy(''); if (small) toast(`${small > 1 ? `${small} clips were` : 'One clip was'} about as small as it gets already. Cut it shorter instead.`, true);
+  changed(true);
+}
+function cutClip(x) {
+  const f = files[x.file], src = f.full?.blob || f.blob, W = f.full?.w || x.w, H = f.full?.h || x.h, long = f.full?.dur || x.dur, url = URL.createObjectURL(src), part = { from: 0, to: long, side: Math.min(1280, Math.max(W, H)) };
+  let run = 0;
+  const v = h('video', { src: url, muted: true, playsInline: true, controls: false }), about = h('p.hint', { role: 'status' }), t1 = (n) => `${n.toFixed(1)} s`;
+  const bar = (key, label) => { const out = h('output'), r = h('input', { type: 'range', min: '0', max: String(long), step: '0.05', value: String(part[key]), 'aria-label': label, oninput: () => {
+    part[key] = +r.value; if (key === 'from' && part.from > part.to - 0.2) part.from = Math.max(0, part.to - 0.2); if (key === 'to' && part.to < part.from + 0.2) part.to = Math.min(long, part.from + 0.2);
+    r.value = part[key]; v.pause(); v.currentTime = part[key]; tell();
+  } }); return h('label.cutbar', h('span', label), r, out); };
+  const a = bar('from', 'Start'), b = bar('to', 'End');
+  const sides = [...new Set([Math.max(W, H), 1920, 1280, 854].filter((s) => s <= Math.max(W, H)))].slice(0, 4), seg = h('div.seg', { role: 'group', 'aria-label': 'Size' }, sides.map((s) => { const [w, hh] = fit(W, H, s); return h('button', { type: 'button', 'aria-pressed': String(part.side === s), onclick: (e) => { part.side = s; $$('button', seg).forEach((y) => y.setAttribute('aria-pressed', String(y === e.currentTarget))); tell(); } }, `${w} × ${hh}`); }));
+  const tell = () => { $('output', a).textContent = t1(part.from); $('output', b).textContent = t1(part.to); const [w, hh] = fit(W, H, part.side), n = ((bitsFor(w, hh) + 130e3) * (part.to - part.from)) / 8; about.textContent = `${t1(part.to - part.from)}, up to about ${size(Math.min(n, src.size))}. The whole clip is ${size(src.size)}.`; };
+  v.addEventListener('timeupdate', () => { if (!v.paused && v.currentTime >= part.to) { v.currentTime = part.from; } });
+  const play = btn('film', 'Play this part', () => { if (v.paused) { if (v.currentTime < part.from || v.currentTime >= part.to - 0.05) v.currentTime = part.from; v.play().catch(() => {}); } else v.pause(); });
+  const go = h('button.btn.main', { type: 'submit' }, h('span', 'Use this part'));
+  const d = h('dialog.done.cutter', { onclose: () => { run++; d.remove(); URL.revokeObjectURL(url); } }, h('form', { onsubmit: async (e) => {
+    e.preventDefault(); const me = ++run; go.disabled = true; v.pause();
+    try {
+      const ok = await putClip(x, { ...part, onStep: (k) => { about.textContent = `Working, ${Math.round(k * 100)}%`; }, stopped: () => run !== me });
+      if (ok === null) toast('That would not be any smaller, so the clip stays as it is.', true);
+      if (ok !== false) { d.close(); changed(true); }
+    } catch (err) { toast(err.message, true); go.disabled = false; tell(); }
+  } }, h('button.x', { type: 'button', 'aria-label': 'Close', html: ico('x'), onclick: () => d.close() }), h('h2', 'Shorten or shrink the clip'), v, a, b, sides.length > 1 ? h('div.field', h('span.lab', 'Size'), seg) : null, about, h('div.row', go, play)));
+  document.body.append(d); d.showModal(); tell();
+}
 function optionCard(o, i) {
   const notes = st.last ? st.last.notes?.[o.id] || (st.last.notes = notesOf(st.last.fb))[o.id] || [] : [], many = st.options.length;
   const swap = h('input', { type: 'file', hidden: true, onchange: () => { const f = [...swap.files]; swap.value = ''; addFiles(f, { option: o, slot: swap.slotNo || 0 }); } });
@@ -509,6 +587,7 @@ function optionCard(o, i) {
   const menu = h('details.menu', h('summary', { 'aria-label': `More for ${o.label}`, title: 'More', html: ico('dots') }), h('div',
     btn('up', 'Move up', () => move(-1), 'up'), btn('down', 'Move down', () => move(1), 'down'),
     o.items[0]?.kind !== 'words' ? btn('swap', 'Replace the file', () => replace(0)) : null,
+    o.items[0]?.kind === 'clip' && canShrink() ? btn('cut', 'Shorten or shrink the clip', () => cutClip(o.items[0])) : null,
     btn('plus', 'Add a second file to it', () => replace(o.items.length)),
     st.round === 1 && !st.again && many > 1 ? btn(o.now ? 'check' : 'flag', o.now ? 'Not what we have now' : 'This is what we have now', () => { const on = !o.now; st.options.forEach((x) => delete x.now); if (on) { o.now = true; st.options = [o, ...st.options.filter((x) => x !== o)]; } changed(true); }) : null,
     btn('bin', st.last ? `Leave it out of round ${st.round}` : 'Remove it', () => { st.options.splice(i, 1); changed(true); }, 'danger')));
@@ -518,7 +597,8 @@ function optionCard(o, i) {
   h('div.ths', o.items.map((x, n) => { const b = h('button.thb', { type: 'button', title: x.kind === 'words' ? null : 'Replace the file', disabled: x.kind === 'words', onclick: () => replace(n) }, thumb(x, n ? [] : notes)); return h('div.thw', b, n ? h('button.x', { type: 'button', title: 'Take this file out', 'aria-label': 'Take this file out', html: ico('x'), onclick: () => { o.items.splice(n, 1); changed(true); } }) : null); })),
   h('div.ob', h('div.on', name, o.now ? h('span.chip', 'What we have now') : null, o.isNew ? h('span.chip.new', 'New') : o.touched ? h('span.chip.new', 'New file') : null, menu), sum,
     o.items.map((x) => (x.kind === 'words' ? (() => { const t = h('textarea.words', { rows: 2, maxlength: '600', placeholder: 'Type the words here', 'aria-label': `Words of ${o.label}`, oninput: () => { x.text = t.value; $('.th.words p', card).textContent = t.value || '…'; changed(); } }); t.value = x.text; return t; })() : null)),
-    o.items.filter((x) => x.note).map((x) => h('p.note', x.note, files[x.file]?.full ? h('button.link', { type: 'button', onclick: () => { const f = files[x.file]; Object.assign(f, { blob: f.full.blob, type: f.full.blob.type, size: f.full.blob.size, url: '', view: '' }); Object.assign(x, { w: f.full.w, h: f.full.h, note: '' }); delete f.full; changed(true); } }, 'Use the original') : null)),
+    o.items.filter((x) => x.kind === 'clip' && !x.note && canShrink() && files[x.file]?.size > 8e6).map((x) => h('p.note', `This clip is ${size(files[x.file].size)}. `, h('button.link', { type: 'button', onclick: () => cutClip(x) }, 'Shorten or shrink it'))),
+    o.items.filter((x) => x.note).map((x) => h('p.note', x.note, files[x.file]?.full ? h('button.link', { type: 'button', onclick: () => { const f = files[x.file]; Object.assign(f, { blob: f.full.blob, type: f.full.blob.type, size: f.full.blob.size, url: '', view: '' }); Object.assign(x, { w: f.full.w, h: f.full.h, note: '', ...(f.full.dur ? { dur: f.full.dur, thumb: f.full.thumb, audio: f.full.audio } : {}) }); delete f.full; changed(true); } }, 'Use the original') : null)),
     o.items[0]?.kind === 'frames' && st.round === 1 ? h('p.note', `${o.items[0].list.length} numbered pictures, played as one animation. `, h('button.link', { type: 'button', onclick: () => { if (many === 1 && o.items[0].list.length >= 9 && o.items.length === 1) return asPile(o.items[0]); st.options.splice(i, 1, ...o.items[0].list.map((f, n) => ({ label: `${o.label} ${n + 1}`.slice(0, 40), summary: '', items: [{ kind: 'picture', file: f, w: o.items[0].w, h: o.items[0].h, clear: o.items[0].clear, thumb: URL.createObjectURL(files[f].blob) }] }))); changed(true); } }, 'Show them separately')) : null,
     o.items.some((x) => x.kind === 'frames') ? h('label.fps', 'Pictures a second ', (() => { const n = h('input', { type: 'number', min: '1', max: '60', value: String(o.items.find((x) => x.kind === 'frames').fps), oninput: () => { o.items.filter((x) => x.kind === 'frames').forEach((x) => { x.fps = Math.min(60, Math.max(1, +n.value || 24)); }); changed(); } }); return n; })()) : null,
     st.last && !o.isNew && o.items[0]?.kind !== 'words' ? h('div.newv', btn(o.touched ? 'check' : 'swap', o.touched ? 'New version in. Change it' : 'Put in the new version', () => replace(0))) : null,
@@ -545,7 +625,7 @@ function answersView() {
     h('p.eyebrow', `Round ${L.spec.round || 1}, ${n === 1 ? (fb.reviewer || 'one person') : `${n} people`}`), h('h1', leadOf(fb, votes, n)),
     votesList(votes),
     over.length ? h('ul.notes', over.map(noteRow)) : null,
-    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' })),
+    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(L.spec)),
     h('h2', 'Make the next round'), h('p.hint', 'Put in the new versions, say what you did about each note, and send it again. Notes you answer come back as a checklist.'),
     field('A word to go with it (optional)', m));
 }
@@ -572,7 +652,7 @@ function readView() {
     h('div.row.acts', btn('eye', 'See it all on the page', () => seeAnswers(page, fbs), 'main'),
       text ? btn('copy', 'Copy it as text', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(text); $('span', b).textContent = 'Copied'; } catch { toast('This browser blocked copying. Save the file instead.', true); } }) : null,
       n > 1 ? btn('save', 'Save it as one file', () => saveAs(new Blob([JSON.stringify(fb, null, 1)], { type: 'application/json' }), `${slug(String(page.spec.review))}-r${page.spec.round || 1}.merged.json`)) : null,
-      dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' })),
+      dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(page.spec)),
     h('p.hint', `An agent or a script made this page, so its next round comes from there. Give it ${n > 1 ? 'the one file' : 'the feedback file'}, or paste the text.`)))];
 }
 function choice(label, key, list) {
@@ -610,7 +690,7 @@ function done(blob, name) {
     h('ol', h('li', h('b', 'Send the file'), ' by email, chat or a shared drive.'), h('li', h('b', 'They open it in a browser,'), ' mark what they notice and press Send feedback. That saves a small file for you.'), h('li', h('b', 'Drop that file here'), ' when you get it. This browser remembers the page, and you see every answer and can make the next round.')),
     pass ? h('div.msg.passm', h('span.lab', 'The passphrase'), h('code', pass), h('div.row', btn('copy', 'Copy the passphrase', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(pass); $('span', b).textContent = 'Copied'; } catch { toast('This browser blocked copying. Select it and copy it by hand.', true); } })), h('small', 'Send it another way than the page, by phone for example. Without it nobody can open the page, not even you.')) : null,
     h('div.msg', h('span.lab', 'A message to go with it'), msg, h('div.row', btn('copy', 'Copy the message', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(msg.value); } catch { msg.select(); document.execCommand('copy'); } $('span', b).textContent = 'Copied'; }), share ? btn('share', 'Share the file', () => navigator.share({ files: [file], text: msg.value }).catch(() => {})) : null, btn('save', 'Download again', () => saveAs(blob, name), 'quiet'))),
-    h('p.hint', 'On an iPhone a page sent as a file opens without its buttons. For phones, ', h('a', { href: 'https://github.com/Youtouch/BetterArtifacts/blob/main/docs/SHARE.md', target: '_blank', rel: 'noopener' }, 'put it on a link'), ' instead.')));
+    h('p.hint', 'On an iPhone a page sent as a file can be looked at, but not drawn on. For phones, ', h('a', { href: 'https://github.com/Youtouch/BetterArtifacts/blob/main/docs/SHARE.md', target: '_blank', rel: 'noopener' }, 'put it on a link'), ' instead.')));
   document.body.append(d); d.showModal();
 }
 async function reset() {

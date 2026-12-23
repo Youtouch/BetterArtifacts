@@ -2516,7 +2516,8 @@ function applyNeeds() {
   hide('[data-view="wipe"], [data-view="overlay"]', need.audioOnly);
   hide('[data-act="onion"]', !need.onion);
   if (cfg.set) {
-    hide('.rk-tabs, [data-view="side"], [data-view="wipe"], [data-view="overlay"]', S.opts.length < 2);
+    hide('.rk-tabs, .rk-views', S.opts.length < 2); // one version of each: the bar over the pictures goes between one and all
+    els.root.classList.toggle('rk-lone', S.opts.length < 2);
     hide('[data-panel="tweak"]', !tokDefs().length);
   }
 }
@@ -3569,7 +3570,7 @@ function setSection() {
     if (main.length && s.ask === 'choose') h += `<ul class="rk-setlist">${main.map((x) => `<li><button class="rk-link" data-item="${esc(x.id)}" title="Look at it">${esc(x.label)}</button></li>`).join('')}</ul><button class="rk-btn" data-act="set-copy" title="Copy the file names of the ones you keep, one on each line, to find them in Lightroom, a folder or a chat">${ico('copy')}Copy the ${main.length} file name${main.length > 1 ? 's' : ''}</button>`;
     const no = names('reject');
     if (no.length) h += `<ul class="rk-setlist">${no.map((x) => `<li><button class="rk-link" data-item="${esc(x.id)}" title="Look at it">${esc(x.label)}</button> rejected</li>`).join('')}</ul>`;
-    if (s.ask === 'changes' && open) h += `<button class="rk-btn" data-act="set-rest" title="Accept every change you have not decided on">${ico('tick')}Accept the other ${open}</button>`;
+    if (s.ask === 'changes' && open) h += `<button class="rk-btn" data-act="set-rest" title="Accept every change you have not decided on">${ico('tick')}${open === s.items.length ? `Accept all ${open}` : open === 1 ? 'Accept the other one' : `Accept the other ${open}`}</button>`;
     h += `</div>`;
   }
   const said = othersSaid(it.id);
@@ -5492,16 +5493,16 @@ function feedbackPanel(o) {
   html += `</ul><p class="rk-hint">Stars say how close each one is. The pick is the one to build on.${blinded() ? ' Names are hidden until you pick.' : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}${S.opts.length > 2 ? `<button class="rk-btn rk-duelbtn" data-act="duel" title="Two at a time, keep the better one until one is left (U)">${ico('duel')}Not sure? Pick by elimination</button>` : ''}</div>`;
   if (cfg.set) html = setSection() + (cfg.set.ask === 'pages' && S.opts.length > 1 ? html : '');
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
-  html += approvalSection();
+  if (cfg.set?.ask !== 'choose') html += approvalSection(); // keep, maybe and no are the decision there
   html += answeredSection();
   html += othersSection(o);
   html += newsSection();
   html += lastRoundSection();
   if (!blinded() && agentMsg.notes[o.id]) html += `<div class="rk-sec"><p class="rk-reply rk-onote">${ico('reply')}<span><b>Your agent on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p></div>`;
-  if (!cfg.set || S.opts.length > 1) html += `<div class="rk-sec"><h4>Notes on ${esc(o.label)}</h4><div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
+  if (!cfg.set || (cfg.set.ask === 'pages' && S.opts.length > 1)) html += `<div class="rk-sec"><h4>Notes on ${esc(o.label)}</h4><div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
   html += timingRow(o);
   const ms = S.marks.filter((m) => m.opt === o.id);
-  html += `<div class="rk-sec"><h4>Marks on ${esc(o.label)}</h4>${markFilters(o)}`;
+  html += `<div class="rk-sec"><h4>${cfg.set && S.opts.length < 2 ? 'Marks' : `Marks on ${esc(o.label)}`}</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
     ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
@@ -8924,14 +8925,15 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-setbar .rk-setv[aria-pressed=true]{background:color-mix(in srgb,var(--c) 22%,var(--rk-panel));border-color:var(--c);color:inherit;font-weight:600}
 .rk-stages.rk-sheet{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));grid-auto-rows:max-content;align-content:start;gap:12px}
 .rk-sheet h3{grid-column:1/-1;margin:6px 0 -4px;font-size:14px}.rk-setempty{grid-column:1/-1;color:var(--rk-mute);margin:8px 2px}
+.rk-lone .rk-fhead{display:none}.rk-lone .rk-frame{grid-template-rows:minmax(0,1fr)}
 .rk-cell{display:grid;border:1px solid var(--rk-line);border-radius:10px;background:var(--rk-panel);overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 200px auto 190px}
 .rk-cell[data-on]{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
 .rk-cpic{position:relative;border:0;padding:0;background:var(--rk-stage);aspect-ratio:4/3;cursor:pointer;display:block;width:100%;overflow:hidden}.rk-cpic:focus-visible{outline:3px solid var(--rk-acc);outline-offset:-3px}
 .rk-cpic img{width:100%;height:100%;object-fit:contain;display:block}.rk-cpic img[data-long]{object-fit:cover;object-position:top}
 .rk-cv{position:absolute;left:8px;top:8px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:16px;line-height:1;background:var(--c);color:#111;box-shadow:0 0 0 2px #fff}
 .rk-cn{position:absolute;right:8px;top:8px;min-width:22px;padding:2px 6px;border-radius:11px;background:#111c;color:#fff;font-size:12px}
-.rk-cbar{display:flex;align-items:center;gap:4px;padding:6px 8px;font-size:12px;min-height:40px}.rk-cbar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-cbar small{color:var(--rk-mute)}
-.rk-cbar button{width:28px;height:28px;border-radius:8px;border:1px solid var(--rk-line);background:none;cursor:pointer;font-weight:700;padding:0;flex:none}.rk-cbar button:hover{border-color:var(--c)}.rk-cbar button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,var(--rk-panel));border-color:var(--c)}
+.rk-cbar{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;padding:7px 8px 8px;font-size:12px;min-height:36px}.rk-cbar span{flex:1 1 50%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-cbar small{color:var(--rk-mute)}
+.rk-cbar button{flex:1 1 28%;height:30px;border-radius:8px;border:1px solid var(--rk-line);background:none;cursor:pointer;font-weight:700;padding:0}.rk-cbar button:hover{border-color:var(--c)}.rk-cbar button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,var(--rk-panel));border-color:var(--c)}
 .rk-csaid{font-style:normal;font-weight:700;font-size:11px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--c);flex:none}
 .rk-setpic{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:top left;display:block}.rk-setnone{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:28px;color:#888;background:repeating-linear-gradient(45deg,#8881 0 12px,#0000 12px 24px)}
 .rk-setsum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px}.rk-setsum i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}.rk-setlist{margin:0 0 8px;padding-left:18px;max-height:180px;overflow:auto;font-size:13px}
@@ -9283,7 +9285,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-coach{left:8px;right:8px;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 8px);max-width:none}
   .rk:is([data-sheet=fit],[data-sheet=half],[data-sheet=full]) .rk-coach{bottom:calc(var(--rk-bar) + 8px)} /* over the open panel, not the picture */
   .rk-wtag{font-size:11px}
-  .rk-stages.rk-sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rk-cbar{flex-wrap:wrap}.rk-cbar span{flex:1 1 100%}.rk-cbar button{flex:1 1 0;height:36px}
+  .rk-stages.rk-sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rk-cbar button{height:38px}
   .rk-setbar .rk-setname small{display:none}.rk-setbar .rk-setv{order:-1}
 }
 @media (prefers-reduced-motion:reduce){.rk-toast{transition:none}}

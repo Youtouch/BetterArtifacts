@@ -2,7 +2,7 @@
 
 **Show people the options. Get a clear answer.**
 
-[![Two looks of a game level. The line slides between day and night, two notes land on the picture, and Night is picked](docs/pictures/hero.webp)](https://youtouch.github.io/BetterArtifacts/)
+[![One creature, two looks. The line slides between fire and frost, two notes land on the picture, and Frost is picked](docs/pictures/hero.webp)](https://youtouch.github.io/BetterArtifacts/)
 
 A review page is one HTML file that shows your options next to each other: pictures, screens, clips, sounds, 3D models, working web
 pages, or something you can play. People compare them, draw on them, pick one, and send exact notes back. No account, no server,

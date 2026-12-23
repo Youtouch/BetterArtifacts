@@ -12,7 +12,6 @@ open-source game, used under its own licenses, which allow it here:
 | `post-look` | One of the `cutscene-timing` stills (the wide shot of the sky islands) | the same kit | as above |
 | `coin-spin` | The kit's coin (`models/coin.glb` with its picture), rendered to 24 pictures by `make-frames.py` | the same kit | as above |
 | `color-grade` | One of the `cutscene-timing` stills (the wide shot); its three color tables are made by `make-luts.mjs` | the same kit | as above |
-| the front page (`tools/front/`) | The wide shot again, as day, and the same shot made into a night (darker and bluer, a glow on the warm parts, stars added) | the same kit | as above |
 | `hit-shake` | One of the `cutscene-timing` stills (the hero on the path) | the same kit | as above |
 | `damage-numbers`, `health-bar` | One `cutscene-timing` still each (the hero; the path) | the same kit | as above |
 | `prompt-text`, `scene-transition` | Two of the `cutscene-timing` stills (the wide shot and the path) | the same kit | as above |

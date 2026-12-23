@@ -51,8 +51,8 @@ ${CSS}</style></head><body>
 <p class="lead">Put your versions side by side in one file. People compare them, draw on them, pick one and send back notes you can act on.</p>
 <div class="cta"><div class="row" style="margin-top:22px"><a class="btn main" href="make/">Make a review page</a><a class="btn" href="#show">See what it can do</a></div>
 <p class="facts">Free and open source. No account, no upload, nothing to install.</p></div></div>
-<div class="try" data-full="examples/${first}/index.html"><p class="ask">Day or night?<small>This is live. Try it.</small></p>
-<div class="pic"><img src="day.webp" alt="A game level of floating platforms, by day" width="960" height="540"><img class="b" src="night.webp" alt="The same level at night, its coins and platform edges glowing" width="960" height="540"><input type="range" min="0" max="100" value="50" aria-label="Compare day and night. Press Enter to leave a note"><span class="tag l">Day</span><span class="tag r">Night</span><div class="bar1"><span>${ico('drag')}</span></div></div>
+<div class="try" data-full="examples/${first}/index.html"><p class="ask">Fire or frost?<small>This is live. Try it.</small></p>
+<div class="pic"><img src="fire.webp" alt="A great bird of fire rises over a dark hall, wings wide open" width="960" height="540"><img class="b" src="frost.webp" alt="The same bird at the same moment, made of ice and northern light" width="960" height="540"><input type="range" min="0" max="100" value="50" aria-label="Compare fire and frost. Press Enter to leave a note"><span class="tag l">Fire</span><span class="tag r">Frost</span><div class="bar1"><span>${ico('drag')}</span></div></div>
 <div class="say1" aria-live="polite"><p class="hint">Drag the line to compare.</p></div></div>
 <p class="facts under">Free and open source. No account, no upload, nothing to install.</p></section>
 ${shows.length ? `<section class="in show" id="show"><h2>Not screenshots. The real thing.</h2><p class="sub">Play it, hear it, turn it around, change it. Then draw on it and send your answer.</p><div class="shows" data-n="${shows.length}">${shows.map(big).join('')}</div></section>` : ''}

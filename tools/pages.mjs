@@ -2,7 +2,7 @@
 // Compare working web pages: two or more mockups or prototypes (.html files, or folders with an index.html), side by side.
 // Usage: node tools/pages.mjs now.html idea-a.html idea-b.html --out review [--at computer|phone|both] [--title t] [--question q] [--now]
 // Each page is packed into one file with the styles, scripts and pictures beside it, and runs in a sealed frame.
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -10,12 +10,13 @@ import { packPage, pagePanels } from './web-page.mjs';
 
 const slug = (s) => String(s).toLowerCase().replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '');
 const cap = (s) => s.replace(/^[a-z]/, (c) => c.toUpperCase());
+const filesIn = (dir, at = '', out = []) => { for (const e of readdirSync(join(dir, at), { withFileTypes: true })) { if (e.name[0] === '.' || e.name === 'node_modules' || out.length > 5000) continue; const x = at ? `${at}/${e.name}` : e.name; if (e.isDirectory()) filesIn(dir, x, out); else if (e.isFile()) out.push(x); } return out; };
 export function readPageFile(p) { // a file, or a folder with an index.html
   const file = statSync(p).isDirectory() ? join(p, 'index.html') : p;
   if (!existsSync(file)) throw new Error(`${p}: no index.html in that folder`);
   if (!/\.html?$/i.test(file)) throw new Error(`${p}: not an .html file`);
   const dir = dirname(resolve(file)), name = basename(file);
-  const got = packPage(name, (x) => { const at = join(dir, x); return existsSync(at) && statSync(at).isFile() ? { bytes: readFileSync(at) } : null; });
+  const got = packPage(name, (x) => { const at = join(dir, x); return existsSync(at) && statSync(at).isFile() ? { bytes: readFileSync(at) } : null; }, statSync(p).isDirectory() ? filesIn(dir) : []);
   const said = /<title[^>]*>([^<]*)/i.exec(got.html)?.[1].replace(/\s+/g, ' ').trim() || '';
   return { ...got, title: said, name: /^index\.html?$/i.test(name) ? basename(dir) : name.replace(/\.html?$/i, '') };
 }
@@ -42,6 +43,7 @@ function main(args) {
       let f = slug(p.name) || 'page'; for (let n = 2; used.has(f); n++) f = `${slug(p.name) || 'page'}-${n}`;
       used.add(f); p.file = `pages/${f}.html`; pages.push(p);
       if (p.missing.length) console.log(`warn: ${a} names files that aren't there: ${p.missing.slice(0, 5).join(', ')}`);
+      if (p.left.length) console.log(`warn: ${a} is over 90 MB, so ${p.left.length} files were left out`);
       if (p.remote.length) console.log(`note: ${a} loads parts from ${p.remote.join(', ')}, so people need to be online to see it right`);
       mkdirSync(join(out, 'pages'), { recursive: true }); writeFileSync(join(out, p.file), p.html);
     }

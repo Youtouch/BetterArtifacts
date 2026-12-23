@@ -98,5 +98,7 @@ node tools/pages.mjs now.html idea-a.html idea-b/ --now --at both --out reviews/
 ```
 
 Each page (a file, or a folder with an `index.html`) is packed with the styles, scripts and pictures beside it and runs in a
-sealed frame. It has no storage shared with other pages and links that leave are off. A page that needs a server of its own, or
+sealed frame. A folder goes in whole, up to 90 MB, so what its
+scripts load by themselves is there too: modules, data, pictures, sounds, workers. It has no storage shared with other pages, and
+links that leave are off. A page that needs a server of its own, or
 a build step, has to be built first; frameworks that write one static folder work once their paths are relative.

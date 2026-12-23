@@ -2,6 +2,7 @@
 
 ## 1.3 (unreleased)
 
+- Web pages as options: a `page` panel and token in a review, and `web: { y, panel, selector, text }` on marks made on one.
 - The reviewer's decision: `approval` is `approved`, `approved-with-changes` or `changes-required`, the three
   answers review tools such as Ziflow, Workfront Proof and Filestage give. It tells the agent whether to build the
   pick and stop, or make another round. A merged document carries each reviewer's in `approvals` and the strictest
@@ -23,6 +24,8 @@
   says which `guides` the person had on.
 - Live review: `review.json` `live` can turn live review off or name the STUN or TURN servers it uses. Feedback is
   unchanged: each reviewer still sends their own.
+- A page a person made: `review.json` `from` names who the feedback goes back to, and `maker` keeps what a page maker
+  needs for the next round. Feedback is unchanged.
 - One note in several places: `also` on a mark names other options it applies to at the same spot, and other moments.
 - Timing tried on the page: `retime` on an option, stretches the person cut, held or played at another speed while
   watching, with the loop's length before and after. Replies answer it as `b#timing`.

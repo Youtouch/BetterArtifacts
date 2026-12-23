@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sprig</title>
+<style>
+*{box-sizing:border-box;margin:0}body{font:17px/1.5 system-ui,sans-serif;color:#1d2b22;background:#fbfaf5;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;max-width:1100px;margin:auto;padding:22px 24px}header b{font-size:22px;color:#2c6a45}header a{color:inherit}
+label{display:block;font-size:15px;font-weight:600;margin-top:16px}input{width:100%;margin-top:6px;padding:12px 14px;border:1px solid #b9c4b8;border-radius:10px;font:inherit;background:#fff;color:inherit}
+button{border:0;border-radius:10px;padding:14px 22px;font:inherit;font-weight:600;color:#fff;background:#2c6a45;cursor:pointer}button:hover{background:#23573a}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #e2a93b;outline-offset:2px}
+.card{background:#fff;border:1px solid #e3e5da;border-radius:18px;padding:28px}h1{line-height:1.15;letter-spacing:-.02em}[role=status]{min-height:24px;margin-top:12px;color:#2c6a45;font-weight:600}
+body{background:#1f4731;color:#fff}header b{color:#fff}main{max-width:620px;margin:7vh auto 0;padding:0 24px}h1{font-size:clamp(32px,5vw,46px);margin:18px 0 24px}.bar{height:6px;border-radius:3px;background:#ffffff2e}.bar i{display:block;height:100%;width:33%;border-radius:3px;background:#f3c969;transition:width .3s}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pick button{padding:22px 18px;text-align:left;background:#ffffff17;border:1px solid #ffffff3d}.pick button:hover{background:#ffffff2b}input{color:#1d2b22}.next{margin-top:16px;background:#f3c969;color:#1d2b22}.next:hover{background:#ffdc85}.back{margin-top:16px;background:none;text-decoration:underline;padding-left:0;margin-right:12px}[role=status]{color:#f3c969}
+@media (max-width:480px){.pick{grid-template-columns:1fr}}
+</style></head><body><header><b>Sprig</b><a href="#in">Sign in</a></header><main></main>
+<script>
+const main = document.querySelector('main'), steps = [['How many plants do you have?', ['Just one', 'Two to five', 'A small jungle', 'None yet']], ['Where do they live?', ['Sunny window', 'Shady room', 'Balcony', 'All over']], ['Where should we send your list?']];
+let at = 0;
+function show() {
+  const [q, picks] = steps[at];
+  main.innerHTML = `<div class="bar"><i style="width:${(at + 1) * 33.4}%"></i></div><h1>${q}</h1>${picks ? `<div class="pick">${picks.map((p) => `<button>${p}</button>`).join('')}</div>` : '<form><input type="email" aria-label="Email" placeholder="you@example.com" autocomplete="off" required><button class="next">Send my first list</button></form><p role="status"></p>'}${at ? '<button class="back">Go back</button>' : ''}`;
+  main.querySelectorAll('.pick button').forEach((b) => { b.onclick = () => { at++; show(); }; });
+  if (at) main.querySelector('.back').onclick = () => { at--; show(); };
+  const f = main.querySelector('form'); if (f) f.onsubmit = (e) => { e.preventDefault(); main.querySelector('[role=status]').textContent = 'Done. (This is a sample, nothing was sent.)'; };
+}
+show();
+</script></body></html>

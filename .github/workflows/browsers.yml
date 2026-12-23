@@ -83,6 +83,38 @@ jobs:
           name: browser-live-${{ matrix.browser }}
           path: shots/live-${{ matrix.browser }}
           retention-days: 14
+  maker:
+    # The page maker as a newcomer uses it: drop files, get a page, send feedback, make round 2 (test/browser/maker.mjs).
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: Install WebKit
+        if: matrix.browser == 'webkit'
+        run: npx playwright-core install --with-deps webkit
+      - name: Find the installed browser
+        if: matrix.browser != 'webkit'
+        run: |
+          if [ '${{ matrix.browser }}' = chrome ]; then EXE="$(command -v google-chrome || command -v chromium)"; else EXE="$(command -v firefox)"; fi
+          echo "BROWSER_EXE=$EXE" >> "$GITHUB_ENV"
+      - name: Drop, make, send, next round
+        run: node test/browser/maker.mjs --browser ${{ matrix.browser }} --out shots/maker-${{ matrix.browser }}
+      - name: Report
+        if: always()
+        run: cat shots/maker-${{ matrix.browser }}/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-maker-${{ matrix.browser }}
+          path: shots/maker-${{ matrix.browser }}
+          retention-days: 14
   keep:
     # The pictures of the newest run, on the browser-shots branch (one commit, replaced each run), so they can be
     # looked at on GitHub, or fetched with git, without downloading the artifact. Not for pull requests from forks.
@@ -113,3 +145,39 @@ jobs:
           git add -A
           git commit -q -m "Browser pictures from $REF ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" browser-shots
+  keep-maker:
+    # The same for the page maker's pictures, on the maker-shots branch.
+    needs: maker
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: maker-shots
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: browser-maker-*
+          path: shots
+      - name: Put them on the maker-shots branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          # a folder for each branch, the newest six kept, always one commit so the repository stays small
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git clone -q --depth 1 -b maker-shots "$url" kept || mkdir kept
+          to="kept/$(printf %s "$REF" | tr -c 'A-Za-z0-9._-' '-')"
+          rm -rf "${to:?}" && mv shots "$to" && date -u +%FT%TZ > "$to/when.txt"
+          printf '# Page maker pictures\n\nFrom %s at %s (run %s).\n\n' "$REF" "${GITHUB_SHA::7}" "$GITHUB_RUN_ID" > "$to/README.md"
+          for r in "$to"/*/report.md; do [ -f "$r" ] || continue; cat "$r" >> "$to/README.md"; echo >> "$to/README.md"; done
+          cd kept && rm -rf .git browser-maker-*
+          for d in */; do echo "$(cat "$d/when.txt" 2>/dev/null || echo 0) $d"; done | sort -r | tail -n +7 | cut -d' ' -f2- | while read -r d; do rm -rf "./${d:?}"; done
+          { printf '# Page maker pictures\n\n'; for d in */; do echo "- [$d]($d) $(cat "$d/when.txt")"; done; } > README.md
+          git init -q -b maker-shots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Page maker pictures from $REF ${GITHUB_SHA::7}"
+          git push -q -f "$url" maker-shots

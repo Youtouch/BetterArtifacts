@@ -40,6 +40,7 @@ def image_review(review, title, pictures, question="", summaries=None, size=None
         "format": "betterartifacts.review/1.0", "review": slug(review), "round": round, "title": title,
         "question": question or ("Which one, and why?" if len(options) > 1 else "What should change?"),
         "view": "grid" if len(options) > 1 else "single",
+        "panels": [{"image": next(iter(files)), "part": "picture"}],  # for readers of the format; the page shows each option's media
         "options": options,
     }
     if size:

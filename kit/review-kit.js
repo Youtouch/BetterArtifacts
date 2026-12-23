@@ -4464,7 +4464,7 @@ function adjustMove(st, d, p, shift) {
     return drawMarks(st);
   }
   if (!d.items.length) return;
-  if (!d.moved) { d.moved = true; pushUndo(); for (const { m } of d.items) { delete m.model; delete m.spot; } }
+  if (!d.moved) { d.moved = true; pushUndo(); for (const { m } of d.items) { delete m.model; delete m.spot; delete m.web; } }
   let f, by = 1;
   if (d.how === 'move') { if (shift) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0); f = (x, y) => [x + dx, y + dy]; }
   else if (d.how === 'p1' || d.how === 'p2') {
@@ -4504,7 +4504,7 @@ function settleMarks(st, list) { // what is under a mark after it moved: the par
   for (const m of list) {
     const x = m.x ?? m.x1 ?? m.pts?.[0]?.[0], y = m.y ?? m.y1 ?? m.pts?.[0]?.[1], hit = partAt(parts, m.w ? x + m.w / 2 : x, m.h ? y + m.h / 2 : y);
     if (hit) m.part = hit.name; else delete m.part;
-    markOnModel(st, m); markOnSound(st, m);
+    markOnModel(st, m); markOnSound(st, m); markOnWeb(st, m);
   }
 }
 function nudgeMarks(dx, dy) {
@@ -4512,7 +4512,7 @@ function nudgeMarks(dx, dy) {
   if (!st || !list.length) return;
   if (tokEditing !== 'nudge') { pushUndo(); tokEditing = 'nudge'; }
   const items = adjustItems(list, st);
-  for (const it of items) { delete it.m.model; delete it.m.spot; adjustTo(it, (x, y) => [x + dx, y + dy]); }
+  for (const it of items) { delete it.m.model; delete it.m.spot; delete it.m.web; adjustTo(it, (x, y) => [x + dx, y + dy]); }
   settleMarks(st, list); redrawAll(); changed();
 }
 // Ctrl C and Ctrl V with the select tool: the marks as new notes of their own, at the same spot on the option in focus.
@@ -4529,7 +4529,7 @@ function pasteMarks(aside) {
     const n = { ...clone(m), id: 'm' + Date.now().toString(36) + i + Math.random().toString(36).slice(2, 5), opt: o.id };
     for (const q of ['also', 'play', 'clipFile', 'voice']) delete n[q]; // what belongs to the first one
     if (off) for (const it of adjustItems([n], st)) adjustTo(it, (x, y) => [x + off, y + off]);
-    delete n.model; delete n.spot;
+    delete n.model; delete n.spot; delete n.web;
     if (n.screen) n.screen = S.screen; // on the screen or picture they are looking at
     return n;
   });

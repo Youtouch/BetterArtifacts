@@ -3520,7 +3520,7 @@ function cellHtml(it) {
   const n = S.marks.filter((m) => m.screen === it.id).length + (setNote(it.id) ? 1 : 0), z = itemSize(it), said = blinded() ? [] : othersSaid(it.id);
   const only = S.opts.length > 1 && S.opts.filter((o) => itemSrc(it, o)).length === 1 ? S.opts.find((o) => itemSrc(it, o)) : null;
   return `<button class="rk-cpic" data-item="${esc(it.id)}" title="Look at ${esc(it.label)}${it.note ? `: ${esc(it.note)}` : ''}"><img loading="lazy" decoding="async" alt="" src="${esc(fileOf(src || ''))}"${z && z[1] / z[0] > 1.6 ? ' data-long' : ''}>${v ? `<i class="rk-cv" style="--c:${v[3]}">${v[4]}</i>` : ''}${n ? `<b class="rk-cn" title="Your notes on it">${n}</b>` : ''}</button>
-    <div class="rk-cbar"><span title="${esc(it.file)}">${esc(it.label)}</span>${only ? `<small>only in ${esc(only.label)}</small>` : ''}${said.map(([who, w]) => `<i class="rk-csaid" style="--c:${w[3]}" title="${esc(who)}: ${esc(w[1])}">${esc(initial(who))}</i>`).join('')}${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}</button>`).join('')}</div>`;
+    <div class="rk-cname"><span title="${esc(it.file)}">${esc(it.label)}</span>${only ? `<small>only in ${esc(only.label)}</small>` : ''}${said.map(([who, w]) => `<i class="rk-csaid" style="--c:${w[3]}" title="${esc(who)}: ${esc(w[1])}">${esc(initial(who))}</i>`).join('')}</div>${setWords().length ? `<div class="rk-cbar">${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}</button>`).join('')}</div>` : ''}`;
 }
 function refreshCell(id) {
   const c = $(`.rk-cell[data-cell="${cssEsc(id)}"]`, els.stages);
@@ -3567,7 +3567,7 @@ function setSection() {
     const open = setCount(''), main = names(w[0][0]), over = s.limit && main.length > s.limit;
     h += `<div class="rk-sec rk-setsec"><h4>${s.ask === 'choose' ? 'Which ones do you keep?' : 'Which changes are right?'}</h4><p class="rk-setsum">${w.map((x) => `<span style="--c:${x[3]}"><i></i>${names(x[0]).length} ${x[5]}</span>`).join('')}<span>${open} not decided</span></p>`;
     if (s.limit) h += `<p class="rk-hint"${over ? ' data-over' : ''}>${over ? `${s.limit} are asked for: ${main.length - s.limit} too many.` : main.length === s.limit ? `That is the ${s.limit} asked for.` : `Up to ${s.limit} are asked for.`}</p>`;
-    if (main.length && s.ask === 'choose') h += `<ul class="rk-setlist">${main.map((x) => `<li><button class="rk-link" data-item="${esc(x.id)}" title="Look at it">${esc(x.label)}</button></li>`).join('')}</ul><button class="rk-btn" data-act="set-copy" title="Copy the file names of the ones you keep, one on each line, to find them in Lightroom, a folder or a chat">${ico('copy')}Copy the ${main.length} file name${main.length > 1 ? 's' : ''}</button>`;
+    if (main.length && s.ask === 'choose') h += `<ul class="rk-setlist">${main.map((x) => `<li><button class="rk-link" data-item="${esc(x.id)}" title="Look at it">${esc(x.label)}</button></li>`).join('')}</ul><button class="rk-btn" data-act="set-copy" title="Copy the file names of the ones you keep, one on each line, to find them in Lightroom, a folder or a chat">${ico('copy')}${main.length > 1 ? `Copy the ${main.length} file names` : 'Copy the file name'}</button>`;
     const no = names('reject');
     if (no.length) h += `<ul class="rk-setlist">${no.map((x) => `<li><button class="rk-link" data-item="${esc(x.id)}" title="Look at it">${esc(x.label)}</button> rejected</li>`).join('')}</ul>`;
     if (s.ask === 'changes' && open) h += `<button class="rk-btn" data-act="set-rest" title="Accept every change you have not decided on">${ico('tick')}${open === s.items.length ? `Accept all ${open}` : open === 1 ? 'Accept the other one' : `Accept the other ${open}`}</button>`;
@@ -8923,7 +8923,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-setbar .rk-setname{color:inherit;margin:0 auto 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:90px}.rk-setname small,.rk-setn{color:var(--rk-mute);font-size:12px}
 .rk-setn{white-space:nowrap;font-weight:600;margin-left:auto;padding-left:6px;flex:none}.rk-setv+.rk-setn{margin-left:0}.rk-setn[data-over],.rk-setsec [data-over]{color:#e0352b}
 .rk-setbar .rk-setv[aria-pressed=true]{background:color-mix(in srgb,var(--c) 22%,var(--rk-panel));border-color:var(--c);color:inherit;font-weight:600}
-.rk-stages.rk-sheet{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));grid-auto-rows:max-content;align-content:start;gap:12px}
+.rk-stages.rk-sheet{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));grid-auto-rows:max-content;align-content:start;gap:12px;padding-top:4px}
 .rk-sheet h3{grid-column:1/-1;margin:6px 0 -4px;font-size:14px}.rk-setempty{grid-column:1/-1;color:var(--rk-mute);margin:8px 2px}
 .rk-lone .rk-fhead{display:none}.rk-lone .rk-frame{grid-template-rows:minmax(0,1fr)}
 .rk-cell{display:grid;border:1px solid var(--rk-line);border-radius:10px;background:var(--rk-panel);overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 200px auto 190px}
@@ -8932,14 +8932,15 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-cpic img{width:100%;height:100%;object-fit:contain;display:block}.rk-cpic img[data-long]{object-fit:cover;object-position:top}
 .rk-cv{position:absolute;left:8px;top:8px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:16px;line-height:1;background:var(--c);color:#111;box-shadow:0 0 0 2px #fff}
 .rk-cn{position:absolute;right:8px;top:8px;min-width:22px;padding:2px 6px;border-radius:11px;background:#111c;color:#fff;font-size:12px}
-.rk-cbar{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;padding:7px 8px 8px;font-size:12px;min-height:36px}.rk-cbar span{flex:1 1 50%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-cbar small{color:var(--rk-mute)}
-.rk-cbar button{flex:1 1 28%;height:30px;border-radius:8px;border:1px solid var(--rk-line);background:none;cursor:pointer;font-weight:700;padding:0}.rk-cbar button:hover{border-color:var(--c)}.rk-cbar button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,var(--rk-panel));border-color:var(--c)}
+.rk-cname{display:flex;align-items:center;gap:6px;padding:7px 9px 5px;font-size:12px;min-height:30px}.rk-cname span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-cname small{color:var(--rk-mute);flex:none}
+.rk-cbar{display:flex;gap:5px;padding:0 8px 8px}
+.rk-cbar button{flex:1;height:30px;border-radius:8px;border:1px solid var(--rk-line);background:none;cursor:pointer;font-weight:700;padding:0}.rk-cbar button:hover{border-color:var(--c)}.rk-cbar button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,var(--rk-panel));border-color:var(--c)}
 .rk-csaid{font-style:normal;font-weight:700;font-size:11px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--c);flex:none}
 .rk-setpic{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:top left;display:block}.rk-setnone{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:28px;color:#888;background:repeating-linear-gradient(45deg,#8881 0 12px,#0000 12px 24px)}
 .rk-setsum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px}.rk-setsum i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}.rk-setlist{margin:0 0 8px;padding-left:18px;max-height:180px;overflow:auto;font-size:13px}
 .rk-screens span{color:var(--rk-mute);margin-right:4px}
 .rk-screens button{border:1px solid var(--rk-line);background:none;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;white-space:nowrap}
-.rk-screens button[aria-pressed=true]{background:var(--rk-acc);border-color:var(--rk-acc);color:var(--rk-acc-ink)}
+.rk-screens button[aria-pressed=true]{background:var(--rk-tint);border-color:var(--rk-acc);color:var(--rk-acc-t);font-weight:600}
 .rk-screen [data-go]{cursor:pointer}
 .rk-unit{color:var(--rk-mute);font-size:11px;min-width:14px;flex:none}
 .rk-block-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

@@ -13,10 +13,22 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - `apply` and `next` take several people's files or their folder too. `apply --skip shake` leaves out a value their words rule out,
   `--root` names the project, and it lists the notes no value covers.
 - A feedback file can come from anybody, so values the review never had are left out and named, by `read`, `apply`, `next` and the MCP server.
+- `betterartifacts show <files>`: 2 to 9 clips, pictures, drawing files, sounds or 3D models next to each other in one command, clips
+  in step, with `--now` for the one in use, `--as "file=Name: line"`, `--moment "0.4 Dash starts"` and `--from` for who asks.
+- `show` and `set choose` read Photoshop, Krita, Aseprite, TIFF, OpenEXR and camera files as they are, and `show` takes `.fbx`, `.stl` and `.ply`
+  models with the pictures beside them, with the page maker's own readers. A camera file with its `.jpg` beside it is not shown twice.
+- `betterartifacts look <page>`: a picture of the page and the texts that are cut off or on top of each other, taken by a browser the
+  computer already has. `--option` and `--phone` for the other views.
+- Every command has a `--help` that names all its options, and `betterartifacts help <command>`. `set` takes `--from` and `--note "file=text"`.
+- `--one-file` puts the pictures in the page, so it can be sent by itself, and the build says whether it can.
+- [docs/HTML-PANEL.md](docs/HTML-PANEL.md): a dialog, HUD or any screen from your own HTML as a panel, in one tested example. The page
+  skill is a third of its length and starts from the job; AGENTS.md is the way in.
 - Seven jobs that agents are measured on, with their projects: `test/agents/`.
 
 ### Fixed (for the agents)
 - `apply` run from the wrong folder says so and ends with an error; it used to end well with nothing written.
+- A build with a picture that isn't there, or that lies outside the review's folder, says which and where a near one is. It used to
+  build a page with a gap in it.
 
 ### Added (your apps)
 - Reviews fit into the apps you already use: [the list](docs/connect/README.md), each with a guide that says what was tried in the
@@ -82,6 +94,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   what the scripts load by themselves, so two builds of a small web game can be played side by side. It says what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
 
 ### Added (make a page without an agent)
+- Written work: Word files with their headings, lists, tables and pictures, Markdown, plain text and CSV tables, one draft beside
+  another, with notes on the words. AIFF sounds. A 3D model's card shows the model.
 - 3D files as they are: FBX, as bytes or as text, with its materials, pictures, bones and animations; STL and PLY. A picture dropped
   with a model goes on it, Targa, TIFF and Photoshop files too.
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
@@ -217,6 +231,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
 ### Fixed (a quieter page)
+- The time slider of the play bar has the same quiet track as the other sliders, in dark too.
+- In the browser inside LinkedIn, Facebook, Instagram and other apps, where a download does nothing, Send copies the feedback and says how to
+  get the file. Copying also works on a page served over plain http, where browsers have no clipboard.
 - The number of people in a live review sits in the Live button; it was in the corner of the window.
 - With all options shown, every option that changed can be held for the round before; only the last one had the button.
 - A second row of option tabs that is still too short keeps the names and shows "changed" as a dot, and three panel tabs

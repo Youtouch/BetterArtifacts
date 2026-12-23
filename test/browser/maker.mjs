@@ -139,7 +139,7 @@ await step('a PDF, version against version', async (row) => {
   await type(page, '.two .field:nth-child(1) input', 'Leaflet');
   await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, file); writeFileSync(at, html);
   const p = await open(at); await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(1000); await shot(p.page, '25-pdf-page');
-  for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) .rk-primary')?.click()); await wait(120); }
+  for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) :is([data-act="coach-ok"],[data-act="news-ok"])')?.click()); await wait(120); }
   await p.page.evaluate(() => { document.querySelector('[data-panel="feedback"]')?.click(); const el = document.querySelector('[data-reviewer]'); if (el) { el.value = 'Sam'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } document.activeElement?.blur(); });
   await p.page.evaluate(() => [...document.querySelectorAll('[data-item]')][1]?.click()); await wait(900);
   await p.page.keyboard.press('p'); await wait(200);
@@ -167,7 +167,7 @@ await step('web pages', async (row) => {
   await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1200); await shot(page, '18-web'); row.errors.push(...(await cut(page)).map((x) => 'web: ' + x));
   await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, file); writeFileSync(at, html);
   const p = await open(at); await until(p.page, () => { const w = [...document.querySelectorAll('.rk-screen [data-block="page"]')].map((e) => e._w); return w.length === 2 && w.every((x) => x.ready); }); await wait(700);
-  for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) .rk-primary')?.click()); await wait(150); }
+  for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) :is([data-act="coach-ok"],[data-act="news-ok"])')?.click()); await wait(150); }
   await shot(p.page, '18-web-page');
   const spot = (n, y) => p.page.evaluate(([i, d]) => { const e = document.querySelectorAll('.rk-screen [data-block="page"]')[i], r = e.getBoundingClientRect(), f = e._w.f * r.width / e.offsetWidth; return { x: r.x + 100 * f, y: r.y + d * f }; }, [n, y]);
   let b = await spot(0, 150); await p.page.mouse.click(b.x, b.y); // the page itself answers
@@ -228,6 +228,14 @@ await step('a clip made smaller', async (row) => {
   row.errors.push(...errors); await close();
 });
 
+await step('Word and Markdown', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', ['test/files/text/scene.docx', ['draft two.md', '# The Lighthouse Keeper\n\nThe door **bursts** open.\n\n- A lamp\n- A key\n']]);
+  await until(page, () => document.querySelectorAll('.opt').length === 2 || document.querySelector('.bad')); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || ''); if (bad) row.errors.push(bad);
+  await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1500); await shot(page, '29-texts');
+  row.errors.push(...errors); await close();
+});
 await step('FBX models', async (row) => {
   const { page, errors, close } = await open(maker);
   await drop(page, 'window', ['test/files/models/parts.fbx', 'test/files/models/arm.fbx']);
@@ -329,7 +337,7 @@ await step('there and back', async (row) => {
   for (const [who, pick, note] of [['Sam', '3', 'Reads well, but the cork gets lost'], ['Lee', '3', 'This one']]) {
     const p = await open(first);
     await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(700);
-    for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) .rk-primary')?.click()); await wait(150); }
+    for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) :is([data-act="coach-ok"],[data-act="news-ok"])')?.click()); await wait(150); }
     if (who === 'Sam') await shot(p.page, '8-page');
     await p.page.keyboard.press(pick); await wait(200);
     await p.page.evaluate(([w, t]) => {
@@ -414,7 +422,7 @@ await step('many pictures', async (row) => {
   for (const [who, keys] of [['Sam', 'yyny'], ['Lee', 'yjnn']]) {
     const p = await open(at); await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(900);
     if (who === 'Sam') await shot(p.page, '14-many-page');
-    for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) .rk-primary')?.click()); await wait(120); }
+    for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) :is([data-act="coach-ok"],[data-act="news-ok"])')?.click()); await wait(120); }
     await p.page.evaluate((w) => { document.querySelector('[data-panel="feedback"]')?.click(); const el = document.querySelector('[data-reviewer]'); if (el) { el.value = w; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); } document.querySelector('.rk-sheet [data-item], [data-item]')?.click(); }, who);
     await wait(400);
     for (const k of keys) { await p.page.keyboard.press(k); await wait(180); }

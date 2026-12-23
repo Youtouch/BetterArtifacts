@@ -18,9 +18,10 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ran } from './say.mjs';
 import { diffFiles } from './diff.mjs';
+import { MESH, plain, RAW, READ } from './plain.mjs';
 
 const SHOWN = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
-const NOT_SHOWN = /\.(tiff?|heic|heif|psd|psb|ai|eps|cr2|cr3|nef|arw|dng|raf|orf|rw2|bmp|tga|exr|hdr|pdf)$/i;
+const NOT_SHOWN = new RegExp(`\\.(${[...new Set([...READ.filter((e) => !MESH.includes(e)), 'heic', 'heif', 'psb', 'ai', 'eps', 'bmp', 'pdf', 'xcf'])].join('|')})$`, 'i');
 const slash = (p) => p.split('\\').join('/');
 const byName = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 
@@ -81,19 +82,20 @@ export function listPictures(dir) {
   walk('');
   return { files: out, skipped };
 }
-const group = (p) => (p.includes('/') ? { group: dirname(p).split('/').map((x) => x.replace(/[-_]+/g, ' ')).join(' / ') } : {});
+const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const group = (p) => (p.includes('/') ? { group: dirname(p).split('/').map((x) => upper(x.replace(/[-_]+/g, ' ').trim())).join(' / ') } : {});
 const sayName = (p) => basename(p, extname(p));
 
 // Two folders paired by name: what changed, what is only in one, and how many are the same.
 export function pairFolders(before, after, { all = false } = {}) {
   const a = listPictures(before), b = listPictures(after), names = [...new Set([...a.files, ...b.files])].sort(byName), items = [];
-  let same = 0;
+  const alike = [];
   for (const p of names) {
     const inA = a.files.includes(p), inB = b.files.includes(p);
-    if (inA && inB && !all && readFileSync(join(before, p)).equals(readFileSync(join(after, p)))) { same++; continue; }
+    if (inA && inB && !all && readFileSync(join(before, p)).equals(readFileSync(join(after, p)))) { alike.push(p); continue; }
     items.push({ file: p, label: sayName(p), ...group(p), ...(inA ? { before: p } : {}), ...(inB ? { after: p } : {}), ...(inA && inB ? {} : { note: inA ? 'Gone: only in the folder before' : 'New: only in the folder after' }) });
   }
-  return { items, same, skipped: [...a.skipped, ...b.skipped] };
+  return { items, same: alike.length, alike, skipped: [...a.skipped, ...b.skipped] };
 }
 
 // A Playwright run's results folder: <test>/<name>-expected.png and -actual.png for each screenshot that differs, once
@@ -230,10 +232,24 @@ function nextCompare(out, fbFile, l, args) {
   return { ...next, changes: [...(kept.length ? [`${plural(kept.length, 'change')} you accepted ${kept.length === 1 ? 'is' : 'are'} not here again.`] : []), ...(again ? [`${plural(again, 'picture')} you rejected ${again === 1 ? 'is' : 'are'} back to look at.`] : [])] };
 }
 
-function usage() {
-  console.error('usage: node tools/set.mjs choose <folder | pictures...> --out <folder> [--limit 15] [--title t] [--question q]\n       node tools/set.mjs compare <before folder> <after folder> --out <folder> [--title t] [--question q] [--all] [--next feedback.json]\n       node tools/set.mjs compare <test-results of Playwright> --out <folder>\n       node tools/set.mjs accept <review.json> <feedback.json> [--dry] [--outside]\n       node tools/set.mjs accept <review.json> <feedback.json> --to <folder>   copies the pictures they kept');
-  process.exit(2);
+const USAGE = `usage: node tools/set.mjs choose <folder | pictures...> --out <folder> [options]            keep, maybe or no on each picture
+                                                                                            (.psd .kra .aseprite .tif .exr and camera files too)
+       node tools/set.mjs compare <before folder> <after folder> --out <folder> [options]   accept or reject each one that changed
+       node tools/set.mjs compare <test-results of Playwright> --out <folder>
+       node tools/set.mjs accept <review.json> <feedback.json> [--dry] [--outside]          accepted pictures replace the ones before
+       node tools/set.mjs accept <review.json> <feedback.json> --to <folder>                copies the pictures they kept
+  --limit 6                  choose: how many they should keep
+  --title "…" --question "…"   what it is called, and what they answer
+  --from <name>              who the answer goes back to, when that is a person and not you: the page then says so
+  --note "<file>=<text>"     a line shown with one picture: what to look at there (repeat)
+  --all                      compare: also the ones that are the same
+  --next <feedback.json>     compare: round 2, with only what is still open
+  It copies the pictures, writes <folder>/review.json and <folder>/index.html, and names what it left out.`;
+function usage(m = '') {
+  console[m === '--help' ? 'log' : 'error'](`${m && m !== '--help' ? `error: ${m}\n` : ''}${USAGE}`);
+  process.exit(m === '--help' ? 0 : 2);
 }
+const some = (list, n = 12) => `${list.slice(0, n).join(', ')}${list.length > n ? ` and ${list.length - n} more` : ''}`;
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 function accept(args) {
   const flag = (f) => { const i = args.indexOf(f); if (i >= 0) args.splice(i, 1); return i >= 0; }, ti = args.indexOf('--to'), into = ti >= 0 ? args.splice(ti, 2)[1] : null, dry = flag('--dry'), outside = flag('--outside');
@@ -266,10 +282,14 @@ function accept(args) {
   console.log(`${plural(done, 'change')} accepted${r.left.length ? `, ${r.left.length} left` : ''}${r.plan.length > done ? `, ${r.plan.length - done} not done` : ''}`);
   process.exit(r.plan.length > done ? 1 : 0);
 }
-function main(argv) {
+async function main(argv) {
+  if (argv.includes('--help')) usage('--help');
   if (argv[0] === 'accept') return accept(argv.slice(1));
   const args = argv.slice(1), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : null; }, flag = (f) => { const i = args.indexOf(f); if (i >= 0) args.splice(i, 1); return i >= 0; };
-  const out = take('--out'), limit = +take('--limit') || 0, title = take('--title'), question = take('--question'), all = flag('--all'), after = take('--next');
+  const out = take('--out'), limit = +take('--limit') || 0, title = take('--title'), question = take('--question'), all = flag('--all'), after = take('--next'), from = take('--from'), notes = [];
+  for (let n = take('--note'); n !== null; n = take('--note')) { const m = /^([^=]+)=(.+)$/s.exec(n || '') || usage(`--note "${n}": write "<file>=<text>"`); notes.push([m[1].trim(), m[2].trim()]); }
+  const odd = args.find((a) => a.startsWith('--'));
+  if (odd) usage(`no option ${odd}`);
   if (!out || !['choose', 'compare'].includes(argv[0]) || !args.length || (argv[0] === 'compare' && args.length > 2) || (after && argv[0] !== 'compare')) usage();
   const missing = args.find((a) => !existsSync(a));
   if (missing) { console.error(`error: no file or folder ${missing}`); process.exit(1); }
@@ -277,9 +297,21 @@ function main(argv) {
   const say = (n) => `${n} picture${n === 1 ? '' : 's'}`;
   let spec;
   if (argv[0] === 'choose') {
-    const list = args.flatMap((a) => (statSync(a).isDirectory() ? listPictures(a).files.map((p) => [join(a, p), args.length > 1 ? `${basename(resolve(a))}/${p}` : p]) : [[a, basename(a)]]));
+    const lists = new Map(args.filter((a) => statSync(a).isDirectory()).map((a) => [a, listPictures(a)])), stem = (p) => p.replace(/\.[^./\\]+$/, '').toLowerCase();
+    const all = args.flatMap((a) => { const l = lists.get(a), has = new Set(l?.files.map(stem)); return l ? [...l.files, ...l.skipped].sort(byName).map((p) => ({ from: join(a, p), name: args.length > 1 ? `${basename(resolve(a))}/${p}` : p, twin: !l.files.includes(p) && has.has(stem(p)) })) : [{ from: a, name: basename(a) }]; });
+    const list = [], left = [], twins = [];
+    for (const x of all) { // photos come as .cr2 and .jpg of one name, drawings as .psd and .png: the one a browser shows is enough
+      const e = extname(x.name).slice(1).toLowerCase();
+      if (x.twin) { twins.push(x.name); continue; }
+      if (!SHOWN.test(x.name)) { if (!READ.includes(e) || MESH.includes(e)) { left.push(x.name); continue; } try { x.made = await plain(x.from); } catch { left.push(x.name); continue; } }
+      list.push([x.from, x.name, x.made]);
+    }
+    if (left.length) console.log(`left out, a browser can't show ${left.length > 1 ? 'them' : 'it'}: ${some(left)}`);
+    if (twins.length) console.log(`left out, the same name is there as a picture a browser shows: ${some(twins)}`);
+    const made = list.filter((x) => x[2]);
+    if (made.length) console.log(`shown as pictures made from ${made.length > 1 ? 'them' : 'it'}: ${some(made.map((x) => x[1]))}${made.some((x) => RAW.includes(extname(x[1]).slice(1).toLowerCase())) ? ' (camera files: the picture the camera put in them)' : ''}`);
     if (!list.length) { console.error('error: no pictures there that a browser can show (.jpg, .png, .webp, .gif, .svg, .avif)'); process.exit(1); }
-    const used = new Set(), items = list.map(([from, name]) => { let p = name; for (let n = 2; used.has(p); n++) p = name.replace(/(\.\w+)$/, `-${n}$1`); used.add(p); put(from, `pictures/${p}`); return { image: `pictures/${p}`, file: p, label: sayName(p), ...group(p) }; });
+    const used = new Set(), items = list.map(([from, name, is]) => { let p = name; for (let n = 2; used.has(p); n++) p = name.replace(/(\.\w+)$/, `-${n}$1`); used.add(p); const to = `pictures/${p}${is ? `.${is.ext}` : ''}`; if (is) { mkdirSync(dirname(join(out, to)), { recursive: true }); writeFileSync(join(out, to), is.bytes); } else put(from, to); return { image: to, file: p, label: sayName(p), ...group(p) }; });
     spec = { format: 'betterartifacts.review/1.3', review: id, round: 1, title: title || 'Choose the pictures', question: question || (limit ? `Which ${limit} do you want to keep?` : 'Which ones do you want to keep?'),
       search: `${say(items.length)} to choose from: keep, maybe or no on each${limit ? `, up to ${limit}` : ''}.`, set: { ask: 'choose', ...(limit ? { limit } : {}), items } };
   } else {
@@ -287,6 +319,8 @@ function main(argv) {
     const l = args.length === 2 ? pairFolders(args[0], args[1], { all }) : pairResults(args[0], process.cwd(), [out]);
     if (args.length === 1 && !l.items.length) { console.log(`No screenshots that differ in ${args[0]} (looked for -expected.png and -actual.png, as Playwright writes them). To compare two folders, name both. No page made.`); process.exit(0); }
     if (!l.items.length) { console.log(`Nothing changed: all ${say(l.same)} are the same in both folders. No page made.`); process.exit(0); }
+    if (l.skipped.length) console.log(`left out, a browser can't show ${l.skipped.length > 1 ? 'them' : 'it'}: ${some(l.skipped)}`);
+    if (l.alike?.length) console.log(`the same in both folders, so not on the page: ${some(l.alike)}`);
     const round = after ? nextCompare(out, after, l, args) : null, dir = round ? `r${round.round}/` : ''; // the last round keeps its own pictures
     // "replaces": the file an accepted picture is copied over (accept), from the review.json's folder
     const home = (x) => (args.length === 2 ? join(resolve(args[0]), x.file) : x.ref ? resolve(x.ref) : null);
@@ -295,10 +329,13 @@ function main(argv) {
     spec = { format: 'betterartifacts.review/1.3', review: round?.review || id, round: round?.round || 1, title: title || round?.title || 'What changed', question: question || round?.question || 'Which of these changes are right?', ...(round ? { changes: round.changes } : {}),
       search: `${say(items.length)} that changed, before and after, to accept or reject one by one.`, set: { ask: 'changes', ...(l.same ? { same: l.same } : {}), items } };
   }
+  if (from) spec.from = from;
+  for (const [name, note] of notes) { const hit = spec.set.items.filter((x) => x.file === name || x.label === name || basename(x.file) === name); if (hit.length !== 1) { console.error(`error: --note ${name}: ${hit.length ? 'more than one picture is called that: give its folder too' : `not on the page (there is ${some(spec.set.items.map((x) => x.file))})`}`); process.exit(1); } hit[0].note = note; }
+  console.log(`on the page: ${some(spec.set.items.map((x) => x.file), 24)}`);
   mkdirSync(out, { recursive: true });
   const file = join(out, 'review.json');
   writeFileSync(file, JSON.stringify(spec, null, 1));
   const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'review.mjs'), file, out], { stdio: 'inherit' });
   process.exit(r.status ?? 1);
 }
-if (ran(import.meta.url)) main(process.argv.slice(2));
+if (ran(import.meta.url)) main(process.argv.slice(2)).catch((e) => { console.error(`error: ${e.message}`); process.exitCode = 1; });

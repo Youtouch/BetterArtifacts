@@ -26,7 +26,7 @@ value gets a slider for free:
 | Sprite animation, frame rate, held frames | `sprite` block and an `image` token for the sheet | `slime-hop` |
 | Level layout, routes, enemy placement | `map` block with a `layout` choice token | `level-layout` |
 | Music mood, tempo, key, layers | `music` block | `music-loop` |
-| Not a game: a web form, settings page or dashboard | `html` panels using `var(--token)`, `data-show`, `data-text`; a `table` for what it costs the user | `web-checkout` |
+| Not a game: a web form, settings page or dashboard | `html` panels ([docs/HTML-PANEL.md](../../../docs/HTML-PANEL.md)); a `table` for what it costs the user | `web-checkout` |
 
 Write a mount only for what blocks can't show: a specific effect shape, real gameplay, a camera move.
 

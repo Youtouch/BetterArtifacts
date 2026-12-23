@@ -9,7 +9,8 @@ import { check } from './check.mjs';
 import { generatorTag } from './version.mjs';
 
 const [src, out] = process.argv.slice(2);
-if (!src || !out) { console.error('usage: node tools/build.mjs page.html out/dir'); process.exit(2); }
+if (!src || !out) { console[src === '--help' ? 'log' : 'error']('usage: node tools/build.mjs <page.html> <out folder>\n  For a page written by hand (kit/starter.html): checks it, puts the kit inside and copies the files it uses.'); process.exit(src === '--help' ? 0 : 2); }
+if (/\.json$/i.test(src)) { console.error(`error: ${src} is a review.json: node tools/review.mjs ${src} ${out}`); process.exit(2); }
 const root = dirname(fileURLToPath(import.meta.url));
 let html = readFileSync(src, 'utf8');
 const { errors, warns, info } = check(html);

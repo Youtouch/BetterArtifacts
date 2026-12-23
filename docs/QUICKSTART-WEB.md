@@ -4,7 +4,8 @@ You work in a project whose look or behavior lives in config files: a web app's 
 feature flags. The developer wants to **see** options before you change anything. You build one review page with
 **Today + 3 proposals**; they compare, tweak, draw and send feedback; you write their pick back into the files.
 
-Read this file and `../BetterArtifacts/docs/REVIEW-JSON.md` (the page format, one page). Nothing else is needed.
+Read this file and `../BetterArtifacts/docs/REVIEW-JSON.md` (the page format, one page), and `docs/HTML-PANEL.md` there when you draw the thing with your
+own markup. Nothing else is needed. Clips, pictures, screens before and after, or whole pages need less: see the table in [AGENTS.md](../AGENTS.md).
 
 ## 0. Setup (once)
 
@@ -29,11 +30,9 @@ the ones that don't matter (keep 8 to 30). A value your code works out can't be 
 
 ## 2. Draw it, then write the proposals
 
-The starter shows colors and values. To show the thing itself, replace its panels with an `html` panel: the
-real markup, simplified, styled by `css` at the top of review.json. Every token is a CSS variable on the panel
-(`var(--color-accent)`); put `px` in front of a number token that means pixels (`"px 0..12 =4 ..."`) so
-`var(--radius-input)` works. A size in rem is a plain number on the page: `calc(var(--radius) * 1rem)`. `data-show="motion-reduced"`, `data-style="font-family: {font-family}"` and
-`data-text="{font-body} px"` bind the rest. Copy the shape from `examples/web-checkout/review.json` (a checkout form at desktop and phone size).
+The starter shows colors and values. To show the thing itself, replace its panels with an `html` panel: the real markup, simplified, with every
+value on it as `var(--name)`. [HTML-PANEL.md](HTML-PANEL.md) is a whole example with everything an `html` panel takes; `examples/web-checkout/review.json` is a longer one
+(a checkout form at desktop and phone size).
 
 Fill `title`, `question`, `search`, each `summary`, and the values a, b and c change: three proposals that differ
 in idea. Build, and fix every error and warning:
@@ -63,15 +62,15 @@ Use the pipeline the developer or the project names, and **local** if none is na
 
 ## 4. Apply the pick (after the developer says yes)
 
-`apply` reads a file. For a pasted digest, save it as `{"digest": "<the text>"}` and pass that.
-
 ```bash
+node ../BetterArtifacts/tools/review.mjs read ReviewKit/db/feedback/checkout-r1-local.json          # what was decided, and what comes next
 node ../BetterArtifacts/tools/review.mjs apply ReviewKit/db/feedback/checkout-r1-local.json --dry   # see it
 node ../BetterArtifacts/tools/review.mjs apply ReviewKit/db/feedback/checkout-r1-local.json         # write it
 ```
 
-It changes only values that exist, keeps their types and units and the rest of the file, and lists what it skipped with why
-(a missing field, a value that follows another) for you to do by hand, with layout moves, marks and notes. Tell the developer what changed.
+Both take the file the page saves, a folder with several people's, or the pasted text saved to a file. `--skip accent` leaves out a value their notes rule out. `apply`
+changes only values the review has and fields that exist, keeps their types and the file's own spacing, comments and line ends, and lists what it skipped
+(missing fields, values that are worked out) and the notes left for you to do by hand. Tell the developer what changed.
 
 ## 5. Next round
 

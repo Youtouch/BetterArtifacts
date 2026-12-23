@@ -3293,7 +3293,7 @@ function buildShell() {
       <div class="rk-transport rk-media" hidden>
         <button class="rk-icon rk-playb" data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
         <div class="rk-seg rk-frames"><button data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button><button data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button></div>
-        <div class="rk-scrub"><div class="rk-rt" aria-hidden="true"></div><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
+        <div class="rk-scrub"><div class="rk-rt" aria-hidden="true"></div><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" class="rk-seek" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
         <output class="rk-time">0.00 s</output>
         <button class="rk-icon rk-speed" data-act="speed" title="Playback speed: slow motion, then backwards" aria-label="Playback speed">1×</button>
         <button class="rk-icon" data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
@@ -4405,7 +4405,7 @@ function bindTransport() {
 function tick(force) {
   if (els.media.hidden || (!force && !S.playing)) return;
   const L = loopLen(), t = loopTime();
-  if (L) { els.scrub.max = String(r2(L)); if (!scrubbing || force) els.scrub.value = String(t); }
+  if (L) { els.scrub.max = String(r2(L)); if (!scrubbing || force) els.scrub.value = String(t); els.scrub.style.setProperty('--p', Math.min(1, +els.scrub.value / L || 0).toFixed(4)); }
   els.scrub.disabled = !L;
   const m = momentOf(t);
   const [a, b] = (els.time._p ||= (() => { els.time.innerHTML = '<b></b><i></i>'; return [...els.time.children]; })());
@@ -5640,7 +5640,7 @@ function coach() {
   const touch = coarse();
   if (cfg.set) {
     const n = cfg.set.items.length, w = setWords(), one = cfg.set.ask === 'pages' ? 'page' : 'picture';
-    els.coach.innerHTML = `<header><b>${n} ${one}${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+    els.coach.innerHTML = `<header><b>${n} ${one}${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       <li>${ico('grid')}<span><b>Look.</b> ${touch ? 'Tap one to look at it, swipe for the next.' : 'Click one to look at it. <kbd>←</kbd> <kbd>→</kbd> go on, <kbd>G</kbd> shows them all.'}</span></li>
       ${w.length ? `<li>${ico('tick')}<span><b>Say it on each.</b> ${w.map((x) => `${x[1]}${touch ? '' : ` <kbd>${x[2].toUpperCase()}</kbd>`}`).join(', ')}${cfg.set.limit ? `, up to ${cfg.set.limit} to keep` : ''}.</span></li>` : ''}
       <li>${ico('send')}<span><b>Point at things, then send.</b> Note pins a comment on a ${one}, Draw circles it.</span></li>
@@ -5649,7 +5649,7 @@ function coach() {
     return;
   }
   const n = Math.min(9, S.opts.length), base = esc(baseline().label);
-  els.coach.innerHTML = `<header><b>First time here?</b><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+  els.coach.innerHTML = `<header><b>First time here?</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       ${S.opts.length < 2 ? '' : `<li>${ico('grid')}<span><b>Compare.</b> ${touch ? `Swipe the picture or tap the names above it. Press and hold to see ${base}.` : `Press <kbd>1</kbd> to <kbd>${n}</kbd>, or click a picture. Hold <kbd>Space</kbd> to see ${base}.`}</span></li>`}
       <li>${ico('pin')}<span><b>Point at things.</b> Note pins a comment on the picture, Draw circles it.</span></li>
       <li>${ico('send')}<span><b>${S.opts.length < 2 ? 'Say what you think, send.' : 'Pick one, say why, send.'}</b> ${caps.db ? 'It goes back to whoever made this page.' : byPerson() ? `Nothing is uploaded: you get a small file to give to ${esc(toWhom())}.` : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
@@ -6843,7 +6843,7 @@ function onClick(e) {
   if (act === 'sent-close') { els.sent.hidden = true; els.send.focus(); return; }
   if (act === 'copy') return copyDigest();
   if (act === 'copy-link') return copyLink();
-  if (act === 'save-file') { const n = saveFile(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); } // in an artifact frame the save says how it went
+  if (act === 'save-file') { const n = saveFile(); return window.claude?.use || inApp() ? undefined : toast(`Saved as ${n}`); } // in an artifact frame the save says how it went
   if (act === 'open-file') return els.jsonfile.click();
   if (act === 'pictures') { savePictures(); return; }
   if (act === 'print') return printSummary();
@@ -7176,15 +7176,16 @@ function sentFiles(name, doc) {
 }
 function sentCard(name, copied, text, doc) {
   sentText = text;
-  const share = doc && (byPerson() || narrow()) ? sentFiles(name, doc) : null, who = esc(toWhom()), has = doc ? recap(doc) : [];
+  const file = !!name;
+  const share = file && doc && (byPerson() || narrow()) ? sentFiles(name, doc) : null, who = esc(toWhom()), has = doc ? recap(doc) : [];
   if (doc && !doc.pick && !cfg.set && S.opts.length > 1) has.unshift('No pick');
   const plain = byPerson() ? '' : `<p>For a person, <button class="rk-link" data-sentplain title="The same feedback in full sentences, with no codes or file paths">copy it in plain words</button> instead.</p>`;
-  const asText = `<section>${ico('copy')}<div><b>${byPerson() ? 'Or as text' : copied ? 'Copied as text' : 'As text'}</b><p>${copied ? byPerson() ? 'It is copied: paste it in a message. The file is better, since it also holds what you drew.' : 'Paste it in the chat with your agent.' : 'This browser blocked copying. Press Copy, or select the text below.'}</p>${plain}</div><button class="rk-btn${copied || byPerson() ? '' : ' rk-primary'}" data-act="copy" title="Copy the feedback as text to paste anywhere">${copied ? 'Copy again' : 'Copy'}</button></section>`;
-  const asFile = `<section>${ico('save')}<div><b>${byPerson() ? 'The file' : 'Saved as a file'}</b><p><code>${esc(name)}</code> is in your downloads. ${byPerson() ? 'Everything you picked, wrote and drew is in it.' : 'It also holds what you drew, so a colleague can open it on this page.'}</p></div>${share ? `<button class="rk-btn${byPerson() ? ' rk-primary' : ''}" data-sentshare title="Send the file with an app on this device">Send it</button>` : `<button class="rk-btn" data-act="save-file" title="Download your feedback as a file">Save again</button>`}</section>`;
-  els.sent.innerHTML = `<div class="rk-helpcard rk-sentcard"><header><b>${ico('tick')}${byPerson() ? `Now send the file to ${who}` : copied ? 'Copied. Now paste it in your chat' : 'Your feedback is ready to hand over'}</b><button class="rk-x" data-act="sent-close" aria-label="Close" title="Close">×</button></header>
+  const asText = `<section>${ico('copy')}<div><b>${byPerson() && file ? 'Or as text' : copied ? 'Copied as text' : 'As text'}</b><p>${copied ? byPerson() ? `It is copied: paste it in a message.${file ? ' The file is better, since it also holds what you drew.' : ''}` : 'Paste it in the chat with your agent.' : 'This browser blocked copying. Press Copy, or select the text below.'}</p>${plain}</div><button class="rk-btn${copied || byPerson() ? '' : ' rk-primary'}" data-act="copy" title="Copy the feedback as text to paste anywhere">${copied ? 'Copy again' : 'Copy'}</button></section>`;
+  const asFile = !file ? `<section>${ico('save')}<div><b>To send a file too</b><p>${esc(upper(inApp()))}'s own browser can't save one. Open this page in ${ownBrowser()} when you want to send your drawings as well.</p></div></section>` : `<section>${ico('save')}<div><b>${byPerson() ? 'The file' : 'Saved as a file'}</b><p><code>${esc(name)}</code> is in your downloads. ${byPerson() ? 'Everything you picked, wrote and drew is in it.' : 'It also holds what you drew, so a colleague can open it on this page.'}</p></div>${share ? `<button class="rk-btn${byPerson() ? ' rk-primary' : ''}" data-sentshare title="Send the file with an app on this device">Send it</button>` : `<button class="rk-btn" data-act="save-file" title="Download your feedback as a file">Save again</button>`}</section>`;
+  els.sent.innerHTML = `<div class="rk-helpcard rk-sentcard"><header><b>${ico('tick')}${byPerson() ? file ? `Now send the file to ${who}` : copied ? `Copied. Now send it to ${who}` : `Now send this to ${who}` : copied ? 'Copied. Now paste it in your chat' : 'Your feedback is ready to hand over'}</b><button class="rk-x" data-act="sent-close" aria-label="Close" title="Close">×</button></header>
     ${has.length ? `<p class="rk-recap">${has.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
     <p class="rk-hint">${byPerson() ? 'Nothing was uploaded, so they don\'t have it yet.' : 'This page has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.'}</p>
-    <div class="rk-handover">${byPerson() ? asFile + asText : asText + asFile}</div>
+    <div class="rk-handover">${byPerson() && file ? asFile + asText : asText + asFile}</div>
     ${reviewerName() ? '' : `<label class="rk-row rk-who"><span>Your name</span><input data-sentname maxlength="40" placeholder="So they know whose it is" title="Add it and the text is copied and the file saved again, with your name"></label>`}
     <details${copied ? '' : ' open'}><summary title="See the text that was sent">See the text</summary><pre class="rk-digest">${esc(text)}</pre></details>
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="sent-close" title="Back to the page">Done</button><button class="rk-btn" data-act="print" title="Print one summary, or save it as a PDF: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print or save a PDF</button></div></div>`;
@@ -7213,7 +7214,7 @@ async function send() {
     // No database here (a file, a static host, a pod): the feedback leaves as text to paste and as a file.
     const doc = feedback('sent');
     doc.sentAt = new Date().toISOString();
-    const name = saveFile(doc);
+    const name = inApp() ? '' : saveFile(doc); // no file to be had there: the text is the feedback
     const text = byPerson() ? plainText(doc) : doc.digest, copied = await copyText(text);
     return sentCard(name, copied, text, doc);
   }
@@ -7281,7 +7282,7 @@ function openLink() {
   if (map(L.c)) S.cur = map(L.c);
   if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(L.w) && !(narrow() && L.w === 'grid')) S.view = L.w;
   if (L.p && map(L.p)) S.pick = map(L.p);
-  try { history.replaceState(null, '', location.href.split('#')[0]); } catch {}
+  try { history.replaceState(null, '', location.href.split('#')[0] + (/[#&]rk-audit\b/.test(location.hash) ? '#rk-audit' : '')); } catch {}
   return n ? `Opened from a link: ${n} version${n > 1 ? 's' : ''} or change${n > 1 ? 's' : ''} came with it.` : 'Opened from a link.';
 }
 
@@ -7292,8 +7293,22 @@ async function copyDigest() {
   toast('Copy was blocked. The text is selected below: press Ctrl+C or Cmd+C.', 6000);
 }
 async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* the old way below: a page over plain http, or in an app's own browser, has no clipboard */ }
+  const t = document.createElement('textarea'), was = document.activeElement;
+  t.value = text; t.readOnly = true; t.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px';
+  document.body.append(t); t.focus({ preventScroll: true }); t.select(); t.setSelectionRange(0, text.length);
+  const ok = !!tryLS(() => document.execCommand('copy'));
+  t.remove(); was?.focus?.({ preventScroll: true });
+  return ok;
 }
+// A link tapped in LinkedIn, Facebook and the like opens in the app's own browser, where a download does nothing or puts
+// the file in place of the page. The name of that app, or '' in a browser that can save.
+function inApp() {
+  const u = navigator.userAgent || '', m = /(LinkedIn)App|(FBA[NV]|FB_IAB|FB4A)|(Instagram)|(Twitter)|(TikTok|musical_ly|Bytedance)|(Snapchat)|(Pinterest)\/|(MicroMessenger)|\b(Line)\/\d/.exec(u);
+  if (!m) return /; wv\)/.test(u) ? 'this app' : '';
+  return m[2] ? 'Facebook' : m[4] ? 'X' : m[5] ? 'TikTok' : m[8] ? 'WeChat' : m.slice(1).find(Boolean);
+}
+const ownBrowser = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Safari' : 'Chrome');
 function showDigestSelected(text) {
   S.panel = 'feedback'; S.digestOpen = true; if (S.fold) setFold(false); renderPanel();
   const pre = $('.rk-digest', els.pbody);
@@ -7338,6 +7353,7 @@ function download(name, text, type = 'application/json') {
     });
     return;
   }
+  if (inApp()) { toast(`${upper(inApp())}'s own browser can't save files. Open this page in ${ownBrowser()} for that, from the menu at the top.`, 6000); return; }
   const blob = URL.createObjectURL && window.Blob;
   if (!blob && typeof text !== 'string') { toast('This browser can\'t save that file here.'); return; }
   const url = blob ? URL.createObjectURL(text instanceof Blob ? text : new Blob([text], { type })) : `data:${type};charset=utf-8,${encodeURIComponent(text)}`;
@@ -10013,8 +10029,9 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 /* ×3 and the dropper show on the row in hand */
 @media (hover:hover) and (pointer:fine){.rk-tok :is(.rk-spread,.rk-dropper){opacity:0;transition:opacity .12s}.rk-tok:hover :is(.rk-spread,.rk-dropper),.rk-tok:focus-within :is(.rk-spread,.rk-dropper),.rk-tok .rk-dropper.rk-on{opacity:1}.rk-nudge{display:none!important}}
 /* sliders: the filled part up to the thumb, and a small tick where the value started */
-.rk input.rk-range{-webkit-appearance:none;appearance:none;flex:1 1 40px;min-width:40px;width:100%;height:28px;margin:0;padding:0;border:0;border-radius:6px;cursor:pointer;background:linear-gradient(var(--rk-mute),var(--rk-mute)) calc(var(--b,0)*100% + 7px - 14px*var(--b,0)) 50%/2px 10px no-repeat,linear-gradient(var(--rk-acc),var(--rk-acc)) 0 50%/calc(8px + (100% - 16px)*var(--p,0)) 4px no-repeat,linear-gradient(var(--rk-track),var(--rk-track)) 0 50%/100% 4px no-repeat}
-.rk-range::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border:0;border-radius:50%;background:var(--rk-acc);box-shadow:0 0 0 2px var(--rk-panel)}.rk-range::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--rk-acc);box-shadow:0 0 0 2px var(--rk-panel)}.rk-range::-moz-range-track{background:none}
+.rk input:is(.rk-range,.rk-seek){-webkit-appearance:none;appearance:none;flex:1 1 40px;min-width:40px;width:100%;height:28px;margin:0;padding:0;border:0;border-radius:6px;cursor:pointer;background:linear-gradient(var(--rk-mute),var(--rk-mute)) calc(var(--b,0)*100% + 7px - 14px*var(--b,0)) 50%/2px 10px no-repeat,linear-gradient(var(--rk-acc),var(--rk-acc)) 0 50%/calc(8px + (100% - 16px)*var(--p,0)) 4px no-repeat,linear-gradient(var(--rk-track),var(--rk-track)) 0 50%/100% 4px no-repeat}
+.rk input.rk-seek{background:linear-gradient(var(--rk-acc),var(--rk-acc)) 0 50%/calc(8px + (100% - 16px)*var(--p,0)) 6px no-repeat,linear-gradient(var(--rk-track),var(--rk-track)) 0 50%/100% 6px no-repeat}
+:is(.rk-range,.rk-seek)::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border:0;border-radius:50%;background:var(--rk-acc);box-shadow:0 0 0 2px var(--rk-panel)}:is(.rk-range,.rk-seek)::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--rk-acc);box-shadow:0 0 0 2px var(--rk-panel)}:is(.rk-range,.rk-seek)::-moz-range-track{background:none}
 .rk-range:hover::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--rk-panel),0 0 0 6px var(--rk-tint)}
 /* a number and its unit in one box */
 .rk-nbox{flex:none;display:inline-flex;align-items:center;min-width:0;height:30px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-soft);overflow:hidden}.rk-nbox:focus-within{outline:2px solid var(--rk-acc);outline-offset:1px}
@@ -10102,7 +10119,7 @@ ${SUMMARY_CSS}
 .rk-transport{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--rk-panel);border-top:1px solid var(--rk-line)}
 .rk-transport[hidden]{display:none}
 .rk-scrub{position:relative;flex:1 1 160px;display:grid;align-items:center;min-height:38px}
-.rk-scrub input{width:100%;margin:0;padding:0!important;border:0!important;background:none!important;accent-color:var(--rk-acc);height:28px;touch-action:none}
+.rk-scrub input{width:100%;margin:0;padding:0!important;border:0!important;height:28px;touch-action:none}
 .rk-moments{position:absolute;inset:0;pointer-events:none}
 .rk-rt{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none}.rk-rt i{position:absolute;top:9px;bottom:9px;min-width:3px;border-radius:2px}.rk-rt i.rk-rt-cut{background:repeating-linear-gradient(135deg,#e0352b 0 3px,#e0352b44 3px 7px)}.rk-rt i.rk-rt-speed{background:#c27c0088}.rk-rt i.rk-rt-hold{background:#2d9cff;margin-left:-1px;top:4px;bottom:4px}
 .rk-alsot{display:inline-flex;align-items:center}.rk-copy{opacity:.75}

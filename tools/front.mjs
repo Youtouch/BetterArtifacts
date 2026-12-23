@@ -68,7 +68,7 @@ footer{margin-top:64px;padding:26px 0 40px;border-top:1px solid var(--line);colo
 @media (max-width:540px){.in{padding:0 16px}.doors{grid-template-columns:1fr}.grid{gap:10px}.open{padding:0 10px 6px}.open img,.nopic{width:calc(100% + 20px);margin:0 -10px 10px}.open h3{font-size:15px}.open p{font-size:13.5px}.card details{padding:0 10px 10px}h2{font-size:24px}.hero .btn{flex:1}.ex{padding-top:48px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style></head><body>
-<header class="top"><div class="in"><a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#5b5bf0"/><path d="M8 9h7v14H8zM17 9h7v14h-7z" fill="none" stroke="#fff" stroke-width="2.4"/></svg>BetterArtifacts</a><nav><a href="make/">Make a page</a><a href="#examples">Examples</a>${links.map(([href, words]) => `<a href="${esc(href)}">${esc(words)}</a>`).join('')}<a href="${REPO}#readme">GitHub</a></nav></div></header>
+<header class="top"><div class="in"><a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#5b5bf0"/><path d="M8 9h7v14H8zM17 9h7v14h-7z" fill="none" stroke="#fff" stroke-width="2.4"/></svg>BetterArtifacts</a><nav><a href="make/">Make a page</a><a href="connect/">Your apps</a><a href="#examples">Examples</a>${links.map(([href, words]) => `<a href="${esc(href)}">${esc(words)}</a>`).join('')}<a href="${REPO}#readme">GitHub</a></nav></div></header>
 <main>
 <section class="in hero"><div><h1>Show the options. Get a clear answer.</h1>
 <p class="lead">A review page puts your versions side by side in one file. People compare them, draw on them, pick one and send back notes you can act on.</p>

@@ -1,5 +1,5 @@
 // Smoke tests for the review kit in jsdom (no layout, so geometry is not checked here).
-import { test, after } from 'node:test';
+import { test as run, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -7,17 +7,24 @@ import { createRequire } from 'node:module';
 import { check } from '../tools/check.mjs';
 
 const require = createRequire(import.meta.url);
-let JSDOM;
-try { ({ JSDOM } = require('jsdom')); } catch { JSDOM = null; }
+let JSDOM, VirtualConsole;
+try { ({ JSDOM, VirtualConsole } = require('jsdom')); } catch { JSDOM = null; }
 const kit = readFileSync(new URL('../kit/review-kit.js', import.meta.url), 'utf8');
 const example = readFileSync(new URL('../examples/unity-hud/index.html', import.meta.url), 'utf8');
+
+// test/run.mjs splits this file over a few processes (KIT_PART=0/4, 1/4…); run on its own, it does every test
+const [part, parts] = (process.env.KIT_PART || '0/1').split('/').map(Number);
+let nth = 0;
+const test = (...a) => (nth++ % parts === part ? run(...a) : undefined);
 
 const opened = [];
 after(() => { for (const w of opened) w.close(); });
 async function load(html = example, beforeParse = () => {}, url = 'https://example.test/') {
   const errs = [];
+  const virtualConsole = new VirtualConsole(); // what the page prints, without jsdom's note for every canvas it can't draw
+  virtualConsole.on('jsdomError', (e) => { if (e.type !== 'not implemented' && !/^Not implemented/.test(e.message)) console.error(e.stack || e.message); });
   const dom = new JSDOM(html.replace(/<script src="[^"]*review-kit\.js"><\/script>/, () => '<script>' + kit.replace(/<\/script/g, '<\\/script') + '</script>'), {
-    runScripts: 'dangerously', pretendToBeVisual: true, url,
+    runScripts: 'dangerously', pretendToBeVisual: true, url, virtualConsole,
     beforeParse(w) {
       w.ResizeObserver = class { observe() {} disconnect() {} };
       w.Element.prototype.setPointerCapture = () => {};

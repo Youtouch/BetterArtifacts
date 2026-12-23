@@ -2962,7 +2962,7 @@ ja やり直す操作はありません
 zh 没有可重做的操作
 
 Could you check this change?
-fr Pourriez-vous vérifier cette modification ?
+fr Pouvez-vous vérifier cette modification ?
 es ¿Podrías revisar este cambio?
 de Könnten Sie diese Änderung prüfen?
 pt Você pode conferir esta mudança?
@@ -2970,7 +2970,7 @@ ja この変更を確認していただけますか？
 zh 能请您检查一下这处修改吗？
 
 Could you go through this page?
-fr Pourriez-vous relire cette page ?
+fr Pouvez-vous relire cette page ?
 es ¿Podrías repasar esta página?
 de Könnten Sie diese Seite durchsehen?
 pt Você pode ver esta página?

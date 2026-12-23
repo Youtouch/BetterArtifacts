@@ -84,8 +84,6 @@ export async function widthReview(t, kind, url, size) {
         await t.tap(page, '[data-view="grid"]', row); await t.wait(500); await t.shot(page, name('grid'));
         const files = await S(async () => { const { files, failed } = await window.ReviewKit.pictures(); return { n: files.length, failed, name: files[0]?.name }; });
         want(files.n === 1 && !files.failed, `pictures with notes: ${JSON.stringify(files)}`);
-        await S(() => { const x = document.createElement('div'); x.className = 'rk-print'; x.id = 'proof'; x.style.cssText = 'position:fixed;inset:0;overflow:auto;z-index:99;background:#fff'; x.innerHTML = window.ReviewKit.summary(); document.body.append(x); });
-        await t.shot(page, name('print')); await S(() => document.getElementById('proof').remove());
         await page.reload({ waitUntil: 'load' }); await t.ready(page); await t.wait(500);
         want((await laid()).width === 768, 'the width is gone after a reload');
       }

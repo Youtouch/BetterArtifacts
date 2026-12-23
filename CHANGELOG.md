@@ -59,6 +59,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   Pastel's responsive view and BugHerd keep the screen size with each comment; Chromatic runs its checks per width.
   `widths` and a mark's `width`, Review Format 1.3.
 
+### Fixed (the summary of a live page)
+- Printed and saved summaries drew live markup in the summary's own headings and spacing, and a saved one lost the panels'
+  layout. The pictures in them now look as they do on the page.
+
 ### Added (measuring)
 - Measure and colors, in View (or `-`): drag from edge to edge for a length, and the ends catch on the edges in the picture;
   press a flat area for the room around it. On live markup, click an element for its size, padding and text size, and a

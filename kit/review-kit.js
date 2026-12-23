@@ -3399,7 +3399,7 @@ function bindEdge(vp) {
 }
 function sizeOf(st) { // a stage takes the width and height in force
   st.style.width = W + 'px'; st.style.height = H + 'px';
-  if (cfg.widths) { st.style.setProperty('--rk-vw', W / 100 + 'px'); st.style.setProperty('--rk-vh', widthHigh(W) / 100 + 'px'); }
+  if (cfg.widths) { st.classList.add('rk-atw'); st.style.setProperty('--rk-vw', W / 100 + 'px'); st.style.setProperty('--rk-vh', widthHigh(W) / 100 + 'px'); }
   for (const g of $$(':scope > .rk-marks, :scope > .rk-guides', st)) g.setAttribute('viewBox', `0 0 ${W} ${H}`);
 }
 function renderAllWidths() { // one option at every width, all at one scale; press one to go there
@@ -9150,7 +9150,8 @@ const SUMMARY_CSS = `.rk-print{font:13px/1.45 system-ui,-apple-system,"Segoe UI"
 .rk-print ol{margin:6px 0;padding-left:22px}.rk-print li i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .rk-print code{font:12px ui-monospace,Menlo,Consolas,monospace;color:#444}.rk-print p{margin:4px 0}
 .rk-print pre{white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;background:#f4f4f4;padding:10px;border-radius:4px}
-.rk-print h3{font-size:14px;margin:18px 0 4px}`;
+.rk-print h3{font-size:14px;margin:18px 0 4px}`
+  .replace(/(\.rk-print (?:h[123]|p|section|ol|li i|code|pre|\.(?:q|meta|pick|overall|stars|tag)))\{/g, '$1:not(.pic *){'); // the sheet's own words, not the option's markup inside a picture
 // A set's summary: the list of what was kept or accepted, then each picture that has marks, with them on it.
 function setSummary(x) {
   return (SET_WORDS[x.ask] || []).map((w) => { const l = x.items.filter((i) => i.verdict === w[0]); return l.length ? `<h3>${esc(w[1])} (${l.length})</h3><p>${l.map((i) => esc(i.file)).join(', ')}</p>` : ''; }).join('')
@@ -9232,9 +9233,9 @@ function printSummary() {
   try { window.print(); } catch { toast('This page can\'t print here. Use Summary page and print that.', 6000); }
 }
 function saveSummary() {
-  const page = $$('style').filter((s) => s.id !== 'rk-css').map((s) => s.textContent).join('\n');
+  const page = $$('style').map((s) => s.textContent).join('\n'); // with the kit's, which draw the panels
   const name = `${cfg.review}-r${cfg.round}${reviewerName() ? '-' + slug(reviewerName()) : ''}-summary.html`;
-  download(name, `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(cfg.title)}: review summary</title>\n<style>${page.replace(/<\/style/gi, '<\\/style')}\n${SUMMARY_CSS}\nbody{margin:0;background:#fff}</style></head>\n<body><div class="rk-print">${summaryHTML()}</div></body></html>\n`, 'text/html');
+  download(name, `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(cfg.title)}: review summary</title>\n<style>${page.replace(/<\/style/gi, '<\\/style')}\n${SUMMARY_CSS}\n:root{color-scheme:light}html,body{height:auto;overflow:visible}body{margin:0;background:#fff}.rk-print{display:block}</style></head>\n<body><div class="rk-print">${summaryHTML()}</div></body></html>\n`, 'text/html');
   return name;
 }
 
@@ -9697,14 +9698,14 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-widths>*{flex:none}.rk-widths button small{opacity:.7;font-size:11px}.rk-widths em{font-style:normal;font-size:11px;font-weight:600;background:var(--rk-tint);color:var(--rk-acc-t);border-radius:99px;padding:1px 6px;margin-left:5px}
 .rk-widths label{display:flex;align-items:center;gap:5px;margin-left:auto;flex:none}.rk-widths input{width:72px;padding:4px 6px;text-align:right}.rk-widths label span{margin:0}
 .rk-atwidths .rk-stages{padding-top:10px}
-.rk-atwidths .rk-screen{container:rk-page/inline-size}
-.rk-atwidths .rk-panels{padding:0;gap:0;grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:auto}.rk-atwidths .rk-p{border-radius:0;background:none;grid-area:auto!important}
-.rk-atwidths .rk-p-html>.rk-p-body{padding:0}.rk-atwidths .rk-p:only-child>h3{display:none}.rk-atwidths .rk-p:not(.rk-p-html,.rk-p-text,.rk-p-table,.rk-p-swatches){min-height:260px}
+.rk-atw .rk-screen{container:rk-page/inline-size}
+.rk-atw .rk-panels{padding:0;gap:0;grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:auto}.rk-atw .rk-p{border-radius:0;background:none;grid-area:auto!important}
+.rk-atw .rk-p-html>.rk-p-body{padding:0}.rk-atw .rk-p:only-child>h3{display:none}.rk-atw .rk-p:not(.rk-p-html,.rk-p-text,.rk-p-table,.rk-p-swatches){min-height:260px}
 .rk-tall,.rk-tall .rk-screen,.rk-tall .rk-panels{position:relative;inset:auto}.rk-tall .rk-screen,.rk-tall .rk-panels{height:auto}
 .rk-edge{position:absolute;z-index:16;top:0;bottom:0;width:14px;cursor:ew-resize;touch-action:none;display:grid;place-items:center}.rk-edge i{width:5px;height:54px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px #0006,0 2px 8px #0006}
 .rk-edge:hover i,.rk-edging .rk-edge i{background:var(--rk-acc)}.rk-edge span{position:absolute;top:8px;right:18px;padding:3px 8px;border-radius:7px;background:#14171c;color:#fff;font:600 12px system-ui,sans-serif;white-space:nowrap;display:none}.rk-edging .rk-edge span,.rk-edge:focus-visible span{display:block}
 .rk-edging .rk-marks{opacity:0}
-.rk-v-widths{align-content:start;align-items:start;grid-auto-rows:max-content}.rk-v-widths .rk-frame{cursor:pointer;grid-template-rows:auto auto}.rk-v-widths .rk-vp{min-height:0}.rk-v-widths .rk-fhead span{display:inline!important}
+.rk-v-widths{align-content:start;align-items:start;grid-auto-rows:max-content}.rk-v-widths .rk-frame{cursor:pointer;grid-template-rows:auto auto}.rk-v-widths .rk-vp{min-height:0}.rk-v-widths :is(.rk-mlabel,.rk-mreply,.rk-mref,.rk-mlead){display:none}.rk-v-widths .rk-fhead span{display:inline!important}
 .rk-screens button{border:1px solid var(--rk-line);background:none;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;white-space:nowrap}
 .rk-screens button[aria-pressed=true]{background:var(--rk-tint);border-color:var(--rk-acc);color:var(--rk-acc-t);font-weight:600}
 .rk-screen [data-go]{cursor:pointer}

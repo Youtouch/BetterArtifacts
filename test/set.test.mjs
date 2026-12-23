@@ -283,6 +283,9 @@ test('choose: two to four beside each other before deciding between them', { ski
   assert.deepEqual(cells(), ['5', '3', '1', '6'], 'in the order they were chosen');
   key('y');
   assert.deepEqual([S.setv['5'], S.screen], ['keep', '5'], 'a verdict stays here');
+  key('Enter');
+  assert.equal(S.bz.k, 3, 'Enter looks closer'); key('Enter');
+  assert.equal(S.bz.k, 1);
   key('ArrowRight'); key('n');
   assert.equal(S.setv['3'], 'no');
   d.querySelector('[data-cmpout="3"]').click();

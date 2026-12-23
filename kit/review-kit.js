@@ -3834,6 +3834,7 @@ function setKeys(e, k) { // true when the key was for the set
     if (far) focusCell(far[0].dataset.cell);
     return true;
   }
+  if (sheet && S.beside && (e.key === 'Enter' || e.key === '0')) { S.bz = { k: S.bz.k > 1.01 || e.key === '0' ? 1 : 3, x: 0, y: 0 }; besideZoom(); return true; }
   if (sheet && e.key === 'Enter' && !cell) { goItem(id); return true; }
   return false;
 }

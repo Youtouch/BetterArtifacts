@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ME } from '../tools/say.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tool = (f) => join(root, f);
@@ -44,9 +45,37 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   serve | site | mcp                             local server, examples gallery, optional MCP server
   where                                          the folder this copy is in
 
+<command> --help says what each one takes.
+
 https://github.com/Youtouch/BetterArtifacts`;
 
+/* The commands whose tool would take --help for a file or a folder, or start and wait. The others answer it themselves. */
+const FORMATS = `${ME} validate <file.json | folder>...     are these Review Format files right? Says what isn't; exit code 1 when something is wrong
+       ${ME} migrate <file.json>... [--dry]          adds the format version to older files, in place
+       ${ME} summary <file.json>                     what a reader gets out of one file, as one line of JSON`;
+const OWN = {
+  lock: `${ME} lock <page.html> [out.html] [--passphrase-file file]
+Encrypts a page; it opens in the browser with the passphrase. Without a file the passphrase comes from BA_PASSPHRASE, or is asked for.`,
+  session: `${ME} session <page.html | review.json> <page.html | review.json>... [--out session.html] [--title t]
+Several pages in one file, gone through one after another, with one Send. "split" takes the file it saves apart again.`,
+  serve: `${ME} serve <folder of built pages, or one page's folder> [--db ReviewKit/db] [--port 4417]
+Serves the pages on this computer only, at http://localhost:4417/, until it is stopped. Send saves <db>/feedback/<review>-r<round>-local.json, and
+the page shows answers from <db>/agent/<review>.json. A page also works without it, opened as a file.`,
+  site: `${ME} site [out folder]
+Builds this kit's own examples and add-ons into one folder with a gallery (site/ in this copy when left out).`,
+  mcp: `${ME} mcp [--root <folder>]... [--write]
+The MCP server a coding agent starts by itself; it talks over standard input and output. "setup" writes it into an agent's settings.
+  --root    where feedback files are looked for (the folder it starts in); more than one is fine, the first is the project
+  --write   it may also build pages and write replies, inside the first folder only`,
+  hook: `${ME} hook
+Started by Claude Code, not by people: "setup claude --hook" adds it. It waits for a Send and tells the session.`,
+  conformance: `${ME} conformance [-- <reader command>]
+Runs the Review Format's test files against a reader (ours when none is given): the command gets one file and prints one line of JSON.`,
+  validate: FORMATS, migrate: FORMATS, summary: FORMATS,
+};
+
 let argv;
+if (OWN[cmd] && args.slice(0, args.includes('--') ? args.indexOf('--') : undefined).some((a) => a === '--help' || a === '-h')) { console.log(`usage: ${OWN[cmd]}`); process.exit(0); }
 if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { console.log(HELP); process.exit(cmd ? 0 : 2); }
 else if (cmd === '--version' || cmd === '-v') { console.log(JSON.parse(readFileSync(tool('package.json'), 'utf8')).version); process.exit(0); }
 else if (cmd === 'build') argv = [tool(/\.html?$/i.test(args[0] || '') ? 'tools/build.mjs' : 'tools/review.mjs'), ...args];

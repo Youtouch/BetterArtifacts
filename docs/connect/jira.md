@@ -6,7 +6,7 @@ npx github:Youtouch/BetterArtifacts export feedback.json --to jira --people "Mia
 
 or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
-1. In Jira, run any search so the list of work items opens, then the **•••** menu (More options) > **Import issues from CSV**. An admin can also use
+1. In Jira, choose **Filters > Search work items** in the sidebar, then **More actions** (•••) > **Import work items from CSV**. An admin can also use
    **Settings > System > External System Import**.
 2. Pick the file and the space.
 3. Map each column to the field with the same name (every `Labels` column to Labels), then import.
@@ -25,4 +25,4 @@ Resolution, Status and Status Category are read, so "Done" with the resolution "
 language: `--done "Erledigt" --wontdo "Verworfen"`. More in [Issue trackers](trackers.md).
 
 **Checked:** the columns against [Atlassian's import page](https://support.atlassian.com/jira-software-cloud/docs/create-issues-using-the-csv-importer/), and
-the file with Python's CSV reader. **Not checked:** in Jira itself; the export was written by hand from its documentation.
+the file with Python's CSV reader and a stricter one of our own (66 notes from two people, with quotes, line breaks, Japanese and emoji). **Not checked:** in Jira itself; the export was written by hand from its documentation.

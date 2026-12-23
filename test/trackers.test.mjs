@@ -287,7 +287,7 @@ test('file-issues: shows, asks, files each note once, and survives missing label
   const stop = run('', ...args, '--yes'); assert.equal(stop.status, 1); assert.match(stop.stderr, /too quickly[\s\S]*3 of 8 issues created\. Run it again/);
   writeFileSync(join(bin, 'state.json'), JSON.stringify({ ...state(), fail: 0 })); assert.match(run('', ...args, '--yes').stdout, /Created 5 issues/); assert.equal(state().issues.length, 8);
   // what goes wrong, in words
-  assert.match(run('', feedback, '--repo', 'studio/other').stderr, /no such place[\s\S]*Check --repo/); assert.match(run('', feedback).stderr, /^usage/); assert.match(run('', feedback, '--repo', 'nope').stderr, /owner\/name/);
+  assert.match(run('', feedback, '--repo', 'studio/other').stderr, /no such place[\s\S]*Check --repo/); assert.match(run('', feedback).stderr, /^error: say which repository.*\nusage/); assert.match(run('', feedback, '--repo', 'nope').stderr, /owner\/name/);
   set({ about: { private: true, has_issues: false } }); assert.match(run('', ...args).stderr, /issues turned off/);
   const bare = { ...process.env, PATH: dirname(process.execPath) };
   if (!existsSync(join(dirname(process.execPath), 'gh'))) assert.match(spawnSync(process.execPath, [cli, 'file-issues', ...args], { encoding: 'utf8', env: bare }).stderr, /cli\.github\.com/);

@@ -341,7 +341,7 @@ function panelsHtml(c) {
     const st = [p.span && `grid-column:span ${p.span}`, p.rows && `grid-row:span ${p.rows}`, p.bg && `background:${p.bg}`, p.color && `color:${p.color}`, p.size && `font-size:${p.size}px`].filter(Boolean).join(';');
     let body = '';
     if (kind === 'image') body = `<img class="rk-p-img" data-src="${pAttr(p.image)}" alt="" style="object-fit:${p.fit === 'cover' ? 'cover' : 'contain'}">`;
-    else if (kind === 'video') body = `<video class="rk-p-img" data-src="${pAttr(p.video)}"${p.rate ? ` data-rk-rate="${pAttr(p.rate)}"` : ''} muted playsinline loop autoplay></video>`;
+    else if (kind === 'video') body = `<video class="rk-p-img" data-src="${pAttr(p.video)}"${p.rate ? ` data-rk-rate="${pAttr(p.rate)}"` : ''} ${p.sound ? ' data-rk-sound' : ''} muted playsinline loop autoplay></video>`;
     else if (kind === 'particles') body = pList(p.particles).map((u) => `<div class="rk-p-fill" data-block="particles" data-use="${pAttr(u)}" data-origin="${pAttr(p.origin || '0.5,0.5')}"></div>`).join('');
     else if (kind === 'motion') body = `<div class="rk-p-list" data-block="motion" data-use="${pAttr(p.motion)}">${pList(p.items || ['One', 'Two', 'Three']).map((t) => `<div class="rk-p-item" data-motion>${pAttr(t)}</div>`).join('')}</div>`;
     else if (kind === 'curve') body = `<div class="rk-p-fill" data-block="curve" data-use="${pAttr(p.curve)}"></div>`;
@@ -2498,9 +2498,12 @@ function pageNeeds() {
   const kinds = [...html.matchAll(/\brk-p rk-p-(\w+)/g)].map((m) => m[1]);
   const media = S.opts.map((o) => o.media?.type).filter(Boolean);
   const scripts = $$('script').map((x) => x.textContent).filter((t) => !t.includes('function buildShell(')).join('\n');
-  const soundRe = /data-block="(?:sfx|music|sound)"|data-sfx|<audio|<video|rk-p-(?:sfx|music|video)\b|ReviewKit\.audio\(|\bRK\.audio\(|AudioContext|new Audio\(/;
+  const soundRe = /data-block="(?:sfx|music|sound)"|data-sfx|<audio|rk-p-(?:sfx|music)\b|ReviewKit\.audio\(|\bRK\.audio\(|AudioContext|new Audio\(/;
   need.move = tpls.flatMap((t) => $$('[data-part]', t.content)).some((el) => !el.matches('.rk-panels, .rk-p') && !el.closest('.rk-p:not(.rk-p-html)'));
-  need.sound = media.some((m) => m === 'video' || m === 'audio') || soundRe.test(html) || soundRe.test(scripts) || Object.values(cfg.tokens).some((d) => d.type === 'sfx');
+  const clips = /<video[^>]* data-rk-sound/.test(html), other = media.includes('audio') || soundRe.test(html) || soundRe.test(scripts) || Object.values(cfg.tokens).some((d) => d.type === 'sfx');
+  need.sound = clips || other;
+  // clips start silent, as people expect of a page that plays by itself; the page says there is something to hear
+  if (clips && !other && !need.told) { need.told = S.muted = true; setTimeout(() => toast(`These clips have sound. Press ${coarse() ? 'the speaker' : 'M'} to hear the one in front.`, 6000), 900); }
   need.audioOnly = kinds.length > 0 && kinds.every((k) => k === 'music' || k === 'sfx' || k === 'sound') && !media.some((m) => m !== 'audio');
   need.backdrop = !panelPage && !need.audioOnly;
   need.panels = panelPage;
@@ -2523,9 +2526,13 @@ function applyNeeds() {
   if (cfg.set) {
     hide('.rk-tabs, .rk-views', S.opts.length < 2); // one version of each: the bar over the pictures goes between one and all
     els.root.classList.toggle('rk-lone', S.opts.length < 2);
-    hide('[data-panel="tweak"]', !tokDefs().length);
   }
+  hide('[data-panel="tweak"]', !tweakable());
+  if (S.opts.length < 2 && !cfg.set) hide('[data-view]', true);
+  els.root.classList.toggle('rk-alone', S.opts.length < 2 && !cfg.set);
 }
+// Something to change on this page: a value, or a part to move. Pictures alone have neither, so there is no Tweak.
+const tweakable = () => need.move || tokDefs().some(([, d]) => d.type !== 'image');
 
 function boot() {
   try { cfg = loadConfig(); } catch (e) { return fatal(e.message); }
@@ -3179,6 +3186,7 @@ function renderTop() {
   renderSect(); renderTiming();
   const mute = $('[data-act="mute"]', els.media);
   if (mute) { mute.innerHTML = ico(S.muted ? 'mute' : 'sound'); mute.setAttribute('aria-pressed', !S.muted); }
+  clipSound();
 }
 
 // Things pinned to the bottom of the window (coach card, toast) sit above the play bar, not on it.
@@ -3777,10 +3785,16 @@ function captureMedia() {
   const m = $('video,audio', els.stages);
   return m ? { t: m.currentTime, playing: !m.paused } : null;
 }
+/* A clip panel with "sound": true plays its own sound, only on the option in front, so two takes never talk over each
+   other. Browsers let a page make sound after the first click or key, so until then the clips play silent. */
+let handled = false;
+const clipHeard = (m) => handled && !S.muted && S.speed > 0 && m.hasAttribute('data-rk-sound') && m.closest('.rk-screen')?.dataset.option === S.cur && !m.closest('.rk-under');
+const clipSound = () => { for (const m of $$('video[data-rk-sound]', els.stages)) { const quiet = !clipHeard(m); if (m.muted !== quiet) { m.muted = quiet; if (S.playing && m.paused) m.play().catch(() => { m.muted = true; m.play().catch(() => {}); }); } } };
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (!handled) { handled = true; if (els.stages) clipSound(); } }, true);
 function restoreMedia(state) {
   for (const m of $$('video,audio', els.stages)) {
     m.loop = S.loop;
-    m.muted = m.tagName === 'VIDEO' || S.muted;
+    m.muted = m.tagName === 'VIDEO' ? !clipHeard(m) : S.muted;
     const go = () => {
       if (state) try { m.currentTime = Math.min(state.t, (m.duration || state.t + 1) - 0.01); } catch {}
       if (state ? state.playing : S.playing) m.play().catch(() => {});
@@ -4899,7 +4913,7 @@ function popOpen(m, x, y) {
   inp.value = m.label || '';
   const vb = $('[data-voicepop]', f);
   if (vb) { vb.hidden = !canVoice(); vb.classList.toggle('rk-live', voiceRec?.target === m.id); }
-  inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for the agent, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : (MARK_COLORS.find((x) => x.c === m.color)?.ask || 'What do you mean?') + ' Enter to save';
+  inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for ${toWhom()}, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : (MARK_COLORS.find((x) => x.c === m.color)?.ask || 'What do you mean?') + ' Enter to save';
   f.hidden = false;
   const r = f.getBoundingClientRect();
   f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
@@ -5104,7 +5118,7 @@ function toggleHelp(force) {
         <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and all options are above them.' : 'Side by side, wipe, overlay and all options are above the pictures. Overlay shows one through the other, or only what differs.'}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
         <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, <b>Mix and match</b> takes each group from any proposal, <b>Every value side by side</b> (T) lays out all the values in one table, <b>Three variations</b> (I) makes three versions near the one you look at, and you can make your own version.</li>
         <li><b>Point at things.</b> <i>Note</i> pins a comment; <i>Draw</i> has a pen, shapes and text. Say what a mark means: a problem, a change, something to keep, or an idea. Type a word or two when asked. <i>Adjust your marks</i> moves, resizes and turns what you drew${touch ? '' : ' (Z)'}, and the eraser rubs out part of a pen line.</li>
-        <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
+        <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. ${byPerson() ? `That saves a file to give back to ${esc(toWhom())}.` : 'Your agent\'s answers appear under your marks.'}</li>
       </ol>
       <div class="rk-keys">
         <section><h4>${touch ? 'Touch' : 'Mouse and trackpad'}</h4><ul>
@@ -5156,9 +5170,9 @@ function coach() {
   }
   const n = Math.min(9, S.opts.length), base = esc(baseline().label);
   els.coach.innerHTML = `<header><b>First time here?</b><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
-      <li>${ico('grid')}<span><b>Compare.</b> ${touch ? `Swipe the picture or tap the names above it. Press and hold to see ${base}.` : `Press <kbd>1</kbd> to <kbd>${n}</kbd>, or click a picture. Hold <kbd>Space</kbd> to see ${base}.`}</span></li>
+      ${S.opts.length < 2 ? '' : `<li>${ico('grid')}<span><b>Compare.</b> ${touch ? `Swipe the picture or tap the names above it. Press and hold to see ${base}.` : `Press <kbd>1</kbd> to <kbd>${n}</kbd>, or click a picture. Hold <kbd>Space</kbd> to see ${base}.`}</span></li>`}
       <li>${ico('pin')}<span><b>Point at things.</b> Note pins a comment on the picture, Draw circles it.</span></li>
-      <li>${ico('send')}<span><b>Pick one, say why, send.</b> ${caps.db ? 'It goes back to whoever made this page.' : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
+      <li>${ico('send')}<span><b>${S.opts.length < 2 ? 'Say what you think, send.' : 'Pick one, say why, send.'}</b> ${caps.db ? 'It goes back to whoever made this page.' : byPerson() ? `Nothing is uploaded: you get a small file to give to ${esc(toWhom())}.` : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
     </ol><button class="rk-link" data-act="help" title="Every tool, gesture and shortcut">All tools and shortcuts</button>`;
   els.coach.hidden = false;
 }
@@ -5533,9 +5547,9 @@ const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 2
 function feedbackPanel(o) {
   const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" title="${n} of 5: how close it is" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
   const news = newsSection() + lastRoundSection();
-  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? esc(cfg.question) : 'Which one?'}</h4><ul class="rk-rate">`;
+  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? esc(cfg.question) : S.opts.length > 1 ? 'Which one?' : 'How close is it?'}</h4><ul class="rk-rate">`;
   for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
-  html += `</ul><p class="rk-hint">Pick the one to build on. Stars say how close each one is.${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
+  html += `</ul><p class="rk-hint">${S.opts.length > 1 ? 'Pick the one to build on. Stars say how close each one is.' : 'Five stars: it is there. Notes and marks say what to change.'}${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
   if (cfg.set) html = setSection() + (cfg.set.ask === 'pages' && S.opts.length > 1 ? html : '');
   html = news + html;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
@@ -5553,7 +5567,7 @@ function feedbackPanel(o) {
   if (cfg.set?.ask !== 'choose') html += approvalSection(); // keep, maybe and no are the decision there
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So they know whose it is'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks">${ico('send')}Send feedback</button><button class="rk-btn" data-fly="more" aria-haspopup="true" aria-expanded="false" title="Save it as a file, copy it, print a summary, open a colleague's file">Other ways${ico('down')}</button></div>
-    <p class="rk-hint">${inSession() ? 'This page is part of a review session: Send all, beside the list of pages, sends every page at once. ' : ''}${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in a chat and saves the same feedback as a file.'}</p>
+    <p class="rk-hint">${inSession() ? 'This page is part of a review session: Send all, beside the list of pages, sends every page at once. ' : ''}${caps.db ? `Send saves it where ${esc(toWhom())} can read it.` : byPerson() ? `Send saves a small file. Give that file to ${esc(toWhom())}.` : 'Send copies a short text to paste in a chat and saves the same feedback as a file.'}</p>
     <details><summary title="See the text that will be sent">See the text that is sent</summary><pre class="rk-digest"></pre></details></div>`;
   queueMicrotask(seenSoon);
   queueMicrotask(() => {
@@ -5570,7 +5584,7 @@ function newsSection() {
   if (blinded()) return '';
   const items = els.coach?.dataset.news && !els.coach.hidden ? [] : Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
   if (!items.length && !agentMsg.message) return '';
-  let h = `<div class="rk-sec rk-since"><h4>${agentMsg.message ? 'From your agent' : 'What changed'}${+cfg.round > 1 ? ` for round ${esc(cfg.round)}` : ''}</h4>`;
+  let h = `<div class="rk-sec rk-since"><h4>${agentMsg.message ? `From ${esc(toWhom())}` : 'What changed'}${+cfg.round > 1 ? ` for round ${esc(cfg.round)}` : ''}</h4>`;
   if (agentMsg.message) h += `<p class="rk-reply">${ico('reply')}<span>${esc(agentMsg.message)}</span></p>`;
   if (items.length) h += `<ul class="rk-changes">${items.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
   return h + `</div>`;
@@ -5590,7 +5604,7 @@ function approvalSection() {
   const a = S.approval;
   return `<div class="rk-sec rk-approval"><h4>Your decision</h4><div class="rk-appr" role="radiogroup" aria-label="Your decision">${Object.entries(APPROVAL).map(([k, [word, hint]]) =>
     `<label class="rk-apr-${k}" title="${esc(hint)}"><input type="radio" name="rk-approval" data-approval="${k}" ${a === k ? 'checked' : ''}><span>${esc(word)}</span></label>`).join('')}</div>
-    <p class="rk-hint">${a ? esc(APPROVAL[a][1]) : 'Tell your agent whether this is done or needs another round.'}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p></div>`;
+    <p class="rk-hint">${a ? esc(APPROVAL[a][1]) : `Tell ${esc(toWhom())} whether this is done or needs another round.`}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p></div>`;
 }
 const STATUS = {
   done: ['Done', '#34c759', '✓'], question: ['Asks you', '#ffb020', '?'], wontdo: ["Won't do", '#8e8e93', '×'],
@@ -5605,7 +5619,7 @@ function lastRoundSection() {
   const closed = items.length - n('open'), agreed = items.filter((x) => S.verdicts[x.key]?.ok === true).length;
   const fixes = retestItems(), seen = fixes.filter((x) => S.verdicts[x.key]?.seen).length;
   let h = `<div class="rk-sec rk-last"><h4>Your notes from round ${esc(r)}</h4>
-    <p class="rk-hint">Your agent closed ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}. ${agreed ? `You agreed with ${agreed}.` : 'Say whether each one is settled.'}</p>
+    <p class="rk-hint">${byPerson() ? esc(upper(toWhom())) + ' answered' : 'Your agent closed'} ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}. ${agreed ? `You agreed with ${agreed}.` : 'Say whether each one is settled.'}</p>
     ${fixes.length ? `<button class="rk-btn${seen < fixes.length ? ' rk-primary' : ''} rk-retestbtn" data-act="retest" title="Go to each fix where you made the note, in this round's build, and say whether it is fixed (Y) or still wrong (N)">${ico('look')}${seen >= fixes.length ? 'Retest again' : `Retest ${fixes.length === 1 ? 'the fix' : `the ${fixes.length} fixes`}${seen ? `: ${seen} done` : ' one by one'}`}</button>` : ''}
     <label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>Show them on the picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label><ol class="rk-lastlist">`;
   for (const x of items) {
@@ -6444,7 +6458,7 @@ function showBanner(m) {
   if (!m.message) return;
   els.banner.hidden = false;
   els.banner.textContent = '';
-  const b = document.createElement('b'); b.textContent = 'From your agent: ';
+  const b = document.createElement('b'); b.textContent = `From ${toWhom()}: `;
   const sp = document.createElement('span'); sp.textContent = String(m.message);
   const x = document.createElement('button'); x.textContent = '×'; x.className = 'rk-x'; x.setAttribute('aria-label', 'Hide'); x.title = 'Hide';
   x.onclick = () => { els.banner.hidden = true; };
@@ -6536,17 +6550,25 @@ async function saveDb(status) {
 /* What happened after Send, and what to do with it. It stays until closed: a message that fades after a few seconds
    left people with a file in their downloads and no idea who it was for. */
 let sentText = '';
-function sentCard(name, copied, text) {
+// The saved file for the device's share sheet, where it takes files; some take only text files, so .txt is the second try.
+function sentFiles(name, doc) {
+  const json = JSON.stringify({ ...forAgent(doc), state: doc.state }, null, 1);
+  return [[name, 'application/json'], [name.replace(/\.json$/, '.txt'), 'text/plain']].map(([n, type]) => tryLS(() => [new File([json], n, { type })])).filter(Boolean).find((f) => tryLS(() => navigator.canShare?.({ files: f })));
+}
+function sentCard(name, copied, text, doc) {
   sentText = text;
-  els.sent.innerHTML = `<div class="rk-helpcard rk-sentcard"><header><b>${ico('tick')}Your feedback is ready to hand over</b><button class="rk-x" data-act="sent-close" aria-label="Close" title="Close">×</button></header>
-    <p class="rk-hint">This page has no server, so nothing was uploaded. Give it to whoever asked you, either way:</p>
-    <div class="rk-handover"><section>${ico('copy')}<div><b>${copied ? 'Copied as text' : 'As text'}</b><p>${copied ? 'Paste it in your chat, a ticket or an email.' : 'This browser blocked copying. Press Copy, or select the text below.'}</p></div><button class="rk-btn${copied ? '' : ' rk-primary'}" data-act="copy" title="Copy the feedback as text to paste anywhere">${copied ? 'Copy again' : 'Copy'}</button></section>
-    <section>${ico('save')}<div><b>Saved as a file</b><p><code>${esc(name)}</code> is in your downloads. It also holds your marks, so a colleague can open it on this page.</p></div><button class="rk-btn" data-act="save-file" title="Download your feedback as a file">Save again</button></section></div>
+  const share = doc && byPerson() ? sentFiles(name, doc) : null, who = esc(toWhom());
+  const asText = `<section>${ico('copy')}<div><b>${byPerson() ? 'Or as text' : copied ? 'Copied as text' : 'As text'}</b><p>${copied ? byPerson() ? 'It is copied: paste it in a message. The file is better, since it also holds what you drew.' : 'Paste it in your chat, a ticket or an email.' : 'This browser blocked copying. Press Copy, or select the text below.'}</p></div><button class="rk-btn${copied || byPerson() ? '' : ' rk-primary'}" data-act="copy" title="Copy the feedback as text to paste anywhere">${copied ? 'Copy again' : 'Copy'}</button></section>`;
+  const asFile = `<section>${ico('save')}<div><b>${byPerson() ? 'The file' : 'Saved as a file'}</b><p><code>${esc(name)}</code> is in your downloads. ${byPerson() ? 'Everything you picked, wrote and drew is in it.' : 'It also holds your marks, so a colleague can open it on this page.'}</p></div>${share ? `<button class="rk-btn rk-primary" data-sentshare title="Send the file with an app on this device">Send it</button>` : `<button class="rk-btn" data-act="save-file" title="Download your feedback as a file">Save again</button>`}</section>`;
+  els.sent.innerHTML = `<div class="rk-helpcard rk-sentcard"><header><b>${ico('tick')}${byPerson() ? `Now send the file to ${who}` : 'Your feedback is ready to hand over'}</b><button class="rk-x" data-act="sent-close" aria-label="Close" title="Close">×</button></header>
+    <p class="rk-hint">${byPerson() ? 'Nothing was uploaded, so they don\'t have it yet.' : 'This page has no server, so nothing was uploaded. Give it to whoever asked you, either way:'}</p>
+    <div class="rk-handover">${byPerson() ? asFile + asText : asText + asFile}</div>
     ${reviewerName() ? '' : `<label class="rk-row rk-who"><span>Your name</span><input data-sentname maxlength="40" placeholder="So they know whose it is" title="Add it and the text is copied and the file saved again, with your name"></label>`}
     <details><summary title="See the text that was sent">See the text</summary><pre class="rk-digest">${esc(text)}</pre></details>
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="sent-close" title="Back to the page">Done</button><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print a summary</button></div></div>`;
   els.sent.hidden = false;
   $('[data-sentname]', els.sent)?.addEventListener('change', (e) => { if (!e.target.value.trim()) return; setReviewer(e.target.value); changed(); renderPanel(); if (watermarkOn()) refreshWatermark(); send(); });
+  $('[data-sentshare]', els.sent)?.addEventListener('click', () => navigator.share({ files: share, title: cfg.title }).catch(() => {}));
   if (copied) $('.rk-btns .rk-primary', els.sent)?.focus();
 }
 const saidAnything = () => Object.keys(S.setv || {}).length > 0 || S.marks.some((m) => !m.private) || Object.values(S.notes).some(Boolean) || !!S.overall || !!S.voice || S.images?.length > 0 || Object.keys(S.ratings).length > 0 || !!S.pick || !!S.approval || Object.keys(S.verdicts || {}).length > 0 || Object.keys(S.retime || {}).length > 0 || Object.keys(S.team || {}).length > 0 || S.opts.some((o) => o.mine || isEdited(o));
@@ -6563,7 +6585,7 @@ async function send() {
     doc.sentAt = new Date().toISOString();
     const name = saveFile(doc);
     const copied = await copyText(doc.digest);
-    return sentCard(name, copied, doc.digest);
+    return sentCard(name, copied, doc.digest, doc);
   }
   els.send.disabled = true;
   toast('Sending…');
@@ -6572,8 +6594,8 @@ async function send() {
   lastSent = null;
   const ok = await saveDbSent(sentAt);
   els.send.disabled = false;
-  if (ok) { lastSent = sentAt; toast(`Sent. Tell your agent "feedback is in" (review ${cfg.review}, round ${cfg.round}).`, 6000); }
-  else { toast('Could not save it for the agent. Use Copy feedback and paste it in your chat instead.', 7000); }
+  if (ok) { lastSent = sentAt; toast(byPerson() ? `Sent. ${upper(toWhom())} can read it now.` : `Sent. Tell your agent "feedback is in" (review ${cfg.review}, round ${cfg.round}).`, 6000); }
+  else { toast('Could not save it. Use Copy feedback and paste it in your chat instead.', 7000); }
 }
 async function saveDbSent(sentAt) {
   try {
@@ -6651,6 +6673,11 @@ function showDigestSelected(text) {
 }
 
 /* ---------- feedback as a file: works with no server at all ---------- */
+/* Who gets the feedback: "from" names the person who made the page ("Mia"), and "maker" says a person made it with the
+   page maker. With neither, an agent did. The page's words follow. */
+const byPerson = () => !!(cfg.from || cfg.maker);
+const toWhom = () => (cfg.from ? String(cfg.from).trim().slice(0, 40) : cfg.maker ? 'the person who sent you this' : 'your agent');
+const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // The reviewer's name, shared by every review page in this browser, so several reviewers' files can be told apart.
 let reviewer = null;
 /* The name: kept for this browser, and for this window too, so a reload keeps it. A window given a name of its own (a
@@ -6726,7 +6753,7 @@ function openDoc(doc, name = 'file') {
   if (doc.replies || doc.message || doc.notes) {
     tryLS(() => localStorage.setItem(KEY + ':agent', JSON.stringify(doc)));
     showAgent(doc); showBanner(doc);
-    return `Your agent's reply is on the page`;
+    return byPerson() ? 'The reply is on the page' : `Your agent's reply is on the page`;
   }
   return `${name}: not a feedback or reply file`;
 }
@@ -7868,7 +7895,7 @@ function setupLine(x) {
 }
 function setupRow() {
   const on = S.sendSetup !== false;
-  return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so your agent knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
+  return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so ${esc(toWhom())} knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
 }
 
 /* ---------- voice notes ----------
@@ -8020,7 +8047,7 @@ function voiceKeep(r) {
     pushUndo();
     if (r.target === '*') S.voice = v; else S.marks.find((m) => m.id === r.target).voice = v;
     changed(); refreshVoiceUi();
-    toast(`Voice note kept (${voiceSecs(v)}). A typed line helps your agent too: it can't listen`, 4000);
+    toast(`Voice note kept (${voiceSecs(v)}). ${byPerson() ? 'A typed line helps too: it can be searched and copied' : 'A typed line helps your agent too: it can\'t listen'}`, 4000);
   };
   fr.readAsDataURL(blob);
 }
@@ -8535,7 +8562,7 @@ function summaryHTML() {
     if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
     h += `</section>`;
   }
-  h += `<h3>What the agent gets</h3><pre>${esc(doc.digest)}</pre>`;
+  h += `<h3>${byPerson() ? 'The same as text' : 'What the agent gets'}</h3><pre>${esc(doc.digest)}</pre>`;
   return h;
 }
 function fillPrint() {
@@ -9294,6 +9321,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
 .rk-audit{position:fixed;z-index:90;left:12px;top:64px;max-width:min(520px,90vw);max-height:60vh;overflow:auto;background:#1b1f27;color:#f2f4f7;border:2px solid #e5534b;border-radius:10px;padding:10px 12px;font-size:12px;box-shadow:0 12px 40px #0007}
 .rk-audit ol{margin:6px 0 0;padding-left:18px}.rk-audit .rk-x{float:right}
 .rk-coach{flex:0 1 auto;overflow:auto;margin:0 12px 6px;padding:12px 14px;border-radius:12px;background:var(--rk-tint);font-size:13.5px}
+.rk-alone .rk-rate label{pointer-events:none}.rk-alone .rk-rate input[type=radio]{display:none}
 .rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 8px}
 .rk-coach header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px}.rk-coach header .rk-btn{min-height:32px;padding:4px 14px}
 .rk-first{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}.rk-first li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:9px;line-height:1.4}.rk-first .rk-i{margin-top:1px;color:var(--rk-acc-t)}

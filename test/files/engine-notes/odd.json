@@ -1,0 +1,146 @@
+{
+ "data": {
+  "format": "betterartifacts.feedback/1.3",
+  "review": "odd one",
+  "round": 3,
+  "status": "merged",
+  "reviewers": [
+   "Ana",
+   "Kim"
+  ],
+  "title": "  Odd,\n\"quoted\" ",
+  "pick": "b",
+  "overall": "Ana: first, \"yes\"\nKim: second\n\njust words",
+  "stage": [
+   1920,
+   1080
+  ],
+  "lastRound": {
+   "b#2": {
+    "ok": false,
+    "text": "still clips"
+   },
+   "a#1": {
+    "ok": true
+   },
+   "c#1": {
+    "ok": false
+   }
+  },
+  "options": {
+   "a": null,
+   "b": {
+    "rating": 4,
+    "note": "Ana: a: b\nKim: ok",
+    "retimes": [
+     {
+      "by": "Kim",
+      "edits": [
+       {
+        "do": "hold",
+        "at": 0.4,
+        "seconds": 0.1
+       },
+       {
+        "do": "cut",
+        "from": 0.6,
+        "to": 0.72
+       },
+       {
+        "do": "speed",
+        "from": 1,
+        "to": 2,
+        "rate": 1.5
+       },
+       "x"
+      ]
+     }
+    ],
+    "where": {
+     "door": "Assets/Scenes/Camp.unity#Props/Door",
+     "n": 3
+    },
+    "marks": [
+     {
+      "kind": "span",
+      "n": 1,
+      "on": [],
+      "span": [
+       0.4,
+       1.15
+      ],
+      "meaning": "change",
+      "label": "too   slow\nhere",
+      "by": "Ana",
+      "thread": [
+       {
+        "by": "Kim",
+        "text": "agree"
+       },
+       {
+        "by": "Kim"
+       }
+      ],
+      "resolved": {
+       "by": "Ana",
+       "at": "x"
+      }
+     },
+     {
+      "kind": "wobble",
+      "n": 2,
+      "on": [
+       "picture",
+       "door"
+      ],
+      "meaning": "purple",
+      "by": "Kim",
+      "voice": {
+       "audio": "data:,",
+       "seconds": 3
+      },
+      "t": 1.5,
+      "tags": [
+       "a b",
+       3
+      ]
+     },
+     "nonsense",
+     {
+      "kind": "pin",
+      "on": null,
+      "at": [
+       "x",
+       2
+      ],
+      "meaning": "idea",
+      "label": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+      "priority": "urgent"
+     },
+     {
+      "kind": "arrow",
+      "n": 7,
+      "on": [],
+      "at": [
+       0.1,
+       0.1
+      ],
+      "to": {
+       "region": "center",
+       "at": [
+        0.5,
+        0.5
+       ]
+      },
+      "meaning": "like",
+      "label": "<b>&amp;</b> \\ 'x'"
+     }
+    ]
+   },
+   "c": {
+    "marks": "no",
+    "where": []
+   }
+  }
+ }
+}

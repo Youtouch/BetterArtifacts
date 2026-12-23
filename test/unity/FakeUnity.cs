@@ -1,5 +1,5 @@
-// A small stand-in for the parts of Unity's API that engines/unity/Editor/ReviewKitBridge.cs uses, so the bridge
-// compiles with the plain .NET SDK and its logic runs in a test (test/unity/BridgeTests.cs), with no Unity install.
+// A small stand-in for the parts of Unity's API that engines/unity/Editor uses (the window's drawing is in
+// FakeUnityGui.cs), so the bridge compiles with the plain .NET SDK and its logic runs in a test (test/unity/BridgeTests.cs), with no Unity install.
 //
 // Every type and member here has the name, namespace and signature it has in Unity 2021.3 to 6 (UnityEngine,
 // UnityEditor), so code that compiles against this is very likely to compile in Unity. The behaviour is a model:
@@ -22,6 +22,11 @@ namespace UnityEngine
         public virtual string name { get => ownName; set => ownName = value; }
         public static implicit operator bool(Object o) => !ReferenceEquals(o, null) && !o.destroyed;
         internal bool destroyed;
+        public HideFlags hideFlags { get; set; }
+        public static bool operator ==(Object a, Object b) => ReferenceEquals(a, b) || (!(bool)a && !(bool)b); // a destroyed object equals null
+        public static bool operator !=(Object a, Object b) => !(a == b);
+        public override bool Equals(object other) => ReferenceEquals(this, other);
+        public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
         public static void DestroyImmediate(Object obj) { if (!ReferenceEquals(obj, null)) obj.destroyed = true; }
         public override string ToString() => $"{name} ({GetType().FullName})";
     }
@@ -37,6 +42,11 @@ namespace UnityEngine
         public Transform transform { get; }
         public SceneManagement.Scene scene => transform.root.sceneOf;
         public GameObject(string name) { this.name = name; transform = new Transform(); Attach(transform); }
+        public GameObject(string name, params Type[] components) { this.name = name; transform = components.Contains(typeof(RectTransform)) ? new RectTransform() : new Transform(); Attach(transform); }
+        public bool activeSelf { get; private set; } = true;
+        public void SetActive(bool value) => activeSelf = value;
+        public bool activeInHierarchy => activeSelf && (transform.parent == null || transform.parent.gameObject.activeInHierarchy);
+        public T GetComponentInParent<T>() where T : class => GetComponent<T>() ?? (transform.parent == null ? null : transform.parent.gameObject.GetComponentInParent<T>());
         void Attach(Component c) { c.gameObject = this; components.Add(c); }
         public T AddComponent<T>() where T : Component, new() { var c = new T(); Attach(c); return c; }
         // test: a component slot whose script is missing (Unity returns null for it)
@@ -61,6 +71,20 @@ namespace UnityEngine
 
     public class Behaviour : Component { public bool enabled { get; set; } = true; }
     public class MonoBehaviour : Behaviour { }
+
+    [Flags] public enum HideFlags { None = 0, HideAndDontSave = 61 }
+
+    public class RectTransform : Transform
+    {
+        public Vector3 min, max; // test: its corners in the world
+        // bottom left, top left, top right, bottom right
+        public void GetWorldCorners(Vector3[] fourCornersArray)
+        {
+            fourCornersArray[0] = min; fourCornersArray[1] = new Vector3(min.x, max.y, min.z); fourCornersArray[2] = max; fourCornersArray[3] = new Vector3(max.x, min.y, min.z);
+        }
+    }
+    public struct Bounds { public Vector3 min { get; set; } public Vector3 max { get; set; } }
+    public class Renderer : Component { public bool enabled { get; set; } = true; public Bounds bounds { get; set; } }
 
     public class Transform : Component, IEnumerable
     {
@@ -142,6 +166,7 @@ namespace UnityEngine
         public static int Abs(int value) => Math.Abs(value);
         public static float Round(float f) => (float)Math.Round(f);
         public static float Clamp(float value, float min, float max) => value < min ? min : value > max ? max : value;
+        public static float Clamp01(float value) => Clamp(value, 0, 1);
         public static int Clamp(int value, int min, int max) => value < min ? min : value > max ? max : value;
     }
 
@@ -157,6 +182,9 @@ namespace UnityEngine
     {
         public static string unityVersion => "6000.0.0f1 (stand-in)";
         public static string dataPath { get; set; } = "/tmp/project/Assets"; // test: set by the test (Unity's is read-only)
+        public static string productName => "Test game";
+        public static string opened; // test
+        public static void OpenURL(string url) => opened = url;
         public static bool isBatchMode { get; set; }                          // test: set by the test (Unity's is read-only)
     }
 
@@ -179,6 +207,10 @@ namespace UnityEngine
         public static Camera main { get; set; } // test: set by the test
         public RenderTexture targetTexture { get; set; }
         public float nearClipPlane { get; set; } = 0.3f;
+        public int pixelWidth { get; set; } = 640;
+        public int pixelHeight { get; set; } = 360;
+        // test: a camera at the origin that looks along z and sees x and y from -1 to 1
+        public Vector3 WorldToViewportPoint(Vector3 position) => new Vector3((position.x + 1) / 2, (position.y + 1) / 2, position.z);
         public int renders; // test: how many times it rendered
         public Func<string> onRender; // test: what the picture shows, read from the scene when it renders
         public string lastPicture;
@@ -191,11 +223,12 @@ namespace UnityEngine
         public Camera worldCamera { get; set; }
         public float planeDistance { get; set; } = 100f;
         public bool isRootCanvas => transform.parent == null || transform.parent.gameObject.GetComponent<Canvas>() == null;
+        public Canvas rootCanvas => isRootCanvas ? this : transform.parent.gameObject.GetComponentInParent<Canvas>().rootCanvas;
         public static int forced; // test
         public static void ForceUpdateCanvases() => forced++;
     }
 
-    public class Texture : Object { }
+    public class Texture : Object { public int width { get; protected internal set; } public int height { get; protected internal set; } }
     public class RenderTexture : Texture
     {
         public static RenderTexture active { get; set; }
@@ -205,12 +238,21 @@ namespace UnityEngine
     public class Texture2D : Texture
     {
         public string picture = "";
-        public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain) { }
+        public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain) { this.width = width; this.height = height; }
+        public void SetPixel(int x, int y, Color color) { }
         public void ReadPixels(Rect source, int destX, int destY) => picture = RenderTexture.active?.picture ?? "";
         public void Apply() { }
     }
     public static class ImageConversion
     {
+        // test: reads the size out of a real PNG, and takes the ones EncodeToPNG below makes as 640 x 360
+        public static bool LoadImage(this Texture2D tex, byte[] data)
+        {
+            if (data.Length < 8 || data[0] != 0x89) return false;
+            var real = data.Length > 24 && data[12] == 'I' && data[13] == 'H';
+            tex.width = real ? data[18] * 256 + data[19] : 640; tex.height = real ? data[22] * 256 + data[23] : 360;
+            return true;
+        }
         // test: a PNG signature and then what the camera saw, so a test can tell the pictures apart
         public static byte[] EncodeToPNG(this Texture2D tex) => new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.Concat(System.Text.Encoding.UTF8.GetBytes(tex.picture)).ToArray();
     }
@@ -278,11 +320,17 @@ namespace UnityEditor
         public static bool isCompiling => false;
         public static bool isUpdating => false;
         public static bool isPlayingOrWillChangePlaymode => false;
+        public static bool isPlaying { get; set; }
         public static int? exitCode; // test
         public static void Exit(int returnValue) => exitCode = returnValue;
     }
 
-    public static class EditorGUIUtility { public static string systemCopyBuffer { get; set; } = ""; }
+    public static class EditorGUIUtility
+    {
+        public static string systemCopyBuffer { get; set; } = "";
+        public static Object pinged; // test
+        public static void PingObject(Object obj) => pinged = obj;
+    }
 
     public static class EditorPrefs
     {
@@ -299,8 +347,11 @@ namespace UnityEditor
         public static Func<string, string, bool> answer = (title, message) => true; // test: what the developer presses
         public static readonly List<string> Asked = new List<string>();
         public static readonly HashSet<Object> Dirty = new HashSet<Object>();
-        public static string OpenFilePanel(string title, string directory, string extension) => "";
-        public static void RevealInFinder(string path) { }
+        public static string file = ""; // test: what they choose
+        public static string OpenFilePanel(string title, string directory, string extension) => file;
+        public static string revealed; // test
+        public static void RevealInFinder(string path) => revealed = path;
+        public static void FocusProjectWindow() { }
         public static bool DisplayDialog(string title, string message, string ok, string cancel) { Asked.Add(message); return answer(title, message); }
         public static bool IsPersistent(Object target) => AssetDatabase.Assets.ContainsValue(target);
         public static void SetDirty(Object target) => Dirty.Add(target);
@@ -321,6 +372,8 @@ namespace UnityEditor
             return "";
         }
         public static void SaveAssets() => saves++;
+        public static string openedAt; // test
+        public static bool OpenAsset(Object target, int lineNumber) { openedAt = $"{GetAssetPath(target)}:{lineNumber}"; return true; }
         public static void Refresh() { }
     }
 
@@ -417,8 +470,10 @@ namespace UnityEditor
             return i < 0 ? null : new SerializedProperty(this, i);
         }
         public int applied, appliedWithoutUndo; // test
-        public bool ApplyModifiedProperties() { applied++; return true; }
-        public bool ApplyModifiedPropertiesWithoutUndo() { appliedWithoutUndo++; return true; }
+        internal readonly Dictionary<string, (SerializedProperty property, object value)> pending = new Dictionary<string, (SerializedProperty, object)>(); // set, but not in the object yet
+        void Flush() { foreach (var p in pending.Values) p.property.Write(p.value); pending.Clear(); }
+        public bool ApplyModifiedProperties() { applied++; Flush(); return true; }
+        public bool ApplyModifiedPropertiesWithoutUndo() { appliedWithoutUndo++; Flush(); return true; }
         public void Dispose() { }
     }
 
@@ -456,11 +511,13 @@ namespace UnityEditor
 
         object Get()
         {
+            if (so.pending.TryGetValue(N.path, out var set)) return set.value;
             object o = so.target;
             foreach (var f in N.chain) o = f.GetValue(o);
             return o;
         }
-        void Set(object value)
+        void Set(object value) => so.pending[N.path] = (Copy(), value);
+        internal void Write(object value)
         {
             // walk down, then set back up: nested structs are copies
             var objs = new List<object> { so.target };
@@ -494,6 +551,8 @@ namespace UnityEditor.SceneManagement
     {
         public static readonly Dictionary<string, Func<Scene>> Saved = new Dictionary<string, Func<Scene>>(); // test: scenes on disk
         public static bool MarkSceneDirty(Scene scene) { if (scene.data != null) scene.data.dirty = true; return scene.data != null; }
+        public static bool saveAnswer = true; // test: false when they press Cancel
+        public static bool SaveCurrentModifiedScenesIfUserWantsTo() => saveAnswer;
         public static Scene OpenScene(string scenePath, OpenSceneMode mode)
         {
             if (mode == OpenSceneMode.Single) SceneManager.Open.Clear();

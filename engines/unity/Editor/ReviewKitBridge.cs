@@ -1,7 +1,8 @@
-// BetterArtifacts review kit: Unity side. One file, no dependencies. Put it in any Editor folder (Assets/Editor/).
+// BetterArtifacts review kit: Unity side. This file works on its own, with no dependencies. Put it in any Editor folder (Assets/Editor/).
 //
 // It moves values between a Unity project and a review page, three ways, all doing the same thing:
 //   Menu      Tools > Review Kit > Copy Tokens From Selection / Apply Feedback From Clipboard / Apply Feedback From File
+//             (Review Notes, for people without an agent, is in ReviewNotesWindow.cs and ReviewNotes.cs beside this file)
 //   Inbox     with the editor open, an agent writes a command to <project>/ReviewKit/inbox/<name>.json and reads the
 //             answer from <project>/ReviewKit/outbox/<name>.json about a second later (the folder must exist).
 //   Batch     with the editor closed:  Unity -batchmode -projectPath . -executeMethod ReviewKitBridge.RunFromCommandLine
@@ -353,63 +354,12 @@ public static class ReviewKitBridge
     /// and writes the picked values into the assets as one undo step. Returns { ok, summary, applied, skipped } or { ok:false, error }.
     public static Dictionary<string, object> ApplyFeedback(string text, bool ask)
     {
-        if (string.IsNullOrWhiteSpace(text)) return Fail("the feedback is empty. Copy it from the review page (Copy feedback) or the database first.");
-        string option = null, review = null;
-        var values = new Dictionary<string, string>();
-        var noSrc = new List<string>();
-        var twice = new List<string>(); // two picked values for one field: the later one is written, and the result says so
-        void Put(string src, string value) { if (values.TryGetValue(src, out var had) && had != value) twice.Add($"{Short(src)} ({had} then {value})"); values[src] = value; }
-        var t = text.Trim();
-        if (t.StartsWith("{"))
-        {
-            Dictionary<string, object> doc;
-            try { doc = Json.Parse(t) as Dictionary<string, object>; }
-            catch (Exception e) { return Fail("the feedback is not valid JSON: " + e.Message); }
-            if (doc == null) return Fail("the feedback JSON must be an object.");
-            review = Str(doc, "review");
-            var block = doc.TryGetValue("apply", out var a) && a is Dictionary<string, object> ab ? ab : doc.ContainsKey("set") ? doc : null;
-            if (block == null)
-            {
-                // a feedback document with no pick: maybe its digest still has one
-                var dg = Str(doc, "digest");
-                if (dg != null && dg.Contains("\nAPPLY ")) return ApplyFeedback(dg, ask);
-                return Fail(doc.ContainsKey("pick") && doc["pick"] == null
-                    ? "the developer hasn't picked an option yet, so there is nothing to apply."
-                    : "the picked option has no values that differ from Today, so there is nothing to apply.");
-            }
-            option = Str(block, "option");
-            if (block.TryGetValue("set", out var s) && s is List<object> set)
-                foreach (var item in set.OfType<Dictionary<string, object>>())
-                {
-                    var src = Str(item, "src"); var value = item.TryGetValue("value", out var v) ? ValueText(v) : null;
-                    if (value == null) continue;
-                    if (string.IsNullOrEmpty(src)) noSrc.Add($"{Str(item, "token")}={value}"); else Put(src, value);
-                }
-        }
-        else
-        {
-            var line = t.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("APPLY "));
-            if (line == null) return Fail("no APPLY line in this text. The developer has to pick an option on the page, or paste the feedback JSON.");
-            var m = Regex.Match(line, @"^APPLY (\S+): (.*)$");
-            if (!m.Success) return Fail("could not read the APPLY line: " + line);
-            option = m.Groups[1].Value;
-            var r = Regex.Match(t, @"^REVIEW (\S+)", RegexOptions.Multiline);
-            if (r.Success) review = r.Groups[1].Value;
-            string asset = null; // "A#x=1; #y=2": an entry that starts with # is in the asset before it
-            foreach (var raw in m.Groups[2].Value.Split(new[] { "; " }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                var pair = raw.StartsWith("#") && asset != null ? asset + raw : raw;
-                var eq = pair.IndexOf('=');
-                if (eq <= 0) continue;
-                var key = pair.Substring(0, eq); var value = pair.Substring(eq + 1);
-                var hash = key.IndexOf('#'); // a value may hold # too (colors), so look only before the =
-                if (hash > 0) { asset = key.Substring(0, hash); Put(key, value); } else noSrc.Add(pair);
-            }
-        }
-        if (values.Count == 0)
-            return Fail(noSrc.Count > 0
-                ? $"none of the picked values says where it lives (no ~path on the tokens): {string.Join(", ", noSrc)}. Set them by hand, or add ~paths next round."
-                : "the pick has no values to apply.");
+        var pick = new Pick();
+        var error = ReadPick(text, pick);
+        if (error != null) return Fail(error);
+        string option = pick.option, review = pick.review;
+        Dictionary<string, string> values = pick.values;
+        List<string> noSrc = pick.noSrc, twice = pick.twice;
         if (ask && !Application.isBatchMode)
         {
             var list = string.Join("\n", values.Take(12).Select(kv => $"{Short(kv.Key)} = {kv.Value}")) + (values.Count > 12 ? $"\n…and {values.Count - 12} more" : "");
@@ -435,6 +385,95 @@ public static class ReviewKitBridge
         if (twice.Count > 0) result["twice"] = twice.Cast<object>().ToList();
         if (old.Count == 0) { result["ok"] = false; result["error"] = "nothing was applied. " + string.Join(" ", skipped); }
         return result;
+    }
+
+    /// What a feedback text says to write: the picked option's values by place, the ones with no place, and the ones given twice.
+    public class Pick
+    {
+        public string option, review;
+        public readonly Dictionary<string, string> values = new Dictionary<string, string>();
+        public readonly List<string> noSrc = new List<string>();
+        public readonly List<string> twice = new List<string>(); // two picked values for one field: the later one is written, and the result says so
+    }
+
+    /// Fills pick from any form of feedback. Returns null, or why there is nothing to write.
+    public static string ReadPick(string text, Pick pick)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "the feedback is empty. Copy it from the review page (Copy feedback) or the database first.";
+        var values = pick.values;
+        var noSrc = pick.noSrc;
+        void Put(string src, string value) { if (values.TryGetValue(src, out var had) && had != value) pick.twice.Add($"{Short(src)} ({had} then {value})"); values[src] = value; }
+        var t = text.Trim();
+        if (t.StartsWith("{"))
+        {
+            Dictionary<string, object> doc;
+            try { doc = Json.Parse(t) as Dictionary<string, object>; }
+            catch (Exception e) { return "the feedback is not valid JSON: " + e.Message; }
+            if (doc == null) return "the feedback JSON must be an object.";
+            pick.review = Str(doc, "review");
+            var block = doc.TryGetValue("apply", out var a) && a is Dictionary<string, object> ab ? ab : doc.ContainsKey("set") ? doc : null;
+            if (block == null)
+            {
+                // a feedback document with no pick: maybe its digest still has one
+                var dg = Str(doc, "digest");
+                if (dg != null && dg.Contains("\nAPPLY ")) return ReadPick(dg, pick);
+                return doc.ContainsKey("pick") && doc["pick"] == null
+                    ? "the developer hasn't picked an option yet, so there is nothing to apply."
+                    : "the picked option has no values that differ from Today, so there is nothing to apply.";
+            }
+            pick.option = Str(block, "option");
+            if (block.TryGetValue("set", out var s) && s is List<object> set)
+                foreach (var item in set.OfType<Dictionary<string, object>>())
+                {
+                    var src = Str(item, "src"); var value = item.TryGetValue("value", out var v) ? ValueText(v) : null;
+                    if (value == null) continue;
+                    if (string.IsNullOrEmpty(src)) noSrc.Add($"{Str(item, "token")}={value}"); else Put(src, value);
+                }
+        }
+        else
+        {
+            var line = t.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("APPLY "));
+            if (line == null) return "no APPLY line in this text. The developer has to pick an option on the page, or paste the feedback JSON.";
+            var m = Regex.Match(line, @"^APPLY (\S+): (.*)$");
+            if (!m.Success) return "could not read the APPLY line: " + line;
+            pick.option = m.Groups[1].Value;
+            var r = Regex.Match(t, @"^REVIEW (\S+)", RegexOptions.Multiline);
+            if (r.Success) pick.review = r.Groups[1].Value;
+            string asset = null; // "A#x=1; #y=2": an entry that starts with # is in the asset before it
+            foreach (var raw in m.Groups[2].Value.Split(new[] { "; " }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var pair = raw.StartsWith("#") && asset != null ? asset + raw : raw;
+                var eq = pair.IndexOf('=');
+                if (eq <= 0) continue;
+                var key = pair.Substring(0, eq); var value = pair.Substring(eq + 1);
+                var hash = key.IndexOf('#'); // a value may hold # too (colors), so look only before the =
+                if (hash > 0) { asset = key.Substring(0, hash); Put(key, value); } else noSrc.Add(pair);
+            }
+        }
+        if (values.Count == 0)
+            return noSrc.Count > 0
+                ? $"none of the picked values says where it lives (no ~path on the tokens): {string.Join(", ", noSrc)}. Set them by hand, or add ~paths next round."
+                : "the pick has no values to apply.";
+        return null;
+    }
+
+    /// What applying these values would do, without doing it: for each, what it is now and becomes, or why it can't be written.
+    public static List<(string src, string was, string now, string why)> Preview(IDictionary<string, string> values)
+    {
+        var list = new List<(string, string, string, string)>();
+        foreach (var kv in values)
+        {
+            var hash = kv.Key.IndexOf('#');
+            if (hash < 0) { list.Add((kv.Key, null, null, "it has no #field")); continue; }
+            var (obj, path, why) = Resolve(Dec(kv.Key.Substring(0, hash)), kv.Key.Substring(hash + 1));
+            if (obj == null) { list.Add((kv.Key, null, null, why)); continue; }
+            var so = new SerializedObject(obj); // a copy of the values: nothing is written unless it is applied
+            var p = so.FindProperty(path) ?? FindLoose(so, path);
+            if (p == null) { list.Add((kv.Key, null, null, $"{obj.name} has no field \"{path}\".")); continue; }
+            var was = Read(p);
+            list.Add(Write(p, kv.Value) ? (kv.Key, was, Read(p), null) : (kv.Key, null, null, $"\"{kv.Value}\" doesn't fit a {p.propertyType}."));
+        }
+        return list;
     }
 
     /// Sets "Assets/X.asset#path.to.field" (or "Scene/Root/Child#Component.field") to each value.
@@ -557,7 +596,7 @@ public static class ReviewKitBridge
     // Inbox (editor open) and batch mode (editor closed)
     // =====================================================================================================
 
-    static string ProjectRoot => Directory.GetParent(Application.dataPath).FullName;
+    internal static string ProjectRoot => Directory.GetParent(Application.dataPath).FullName;
     static string InboxDir => Path.Combine(ProjectRoot, "ReviewKit", "inbox");
     static string OutboxDir => Path.Combine(ProjectRoot, "ReviewKit", "outbox");
     static double nextPoll;
@@ -612,7 +651,7 @@ public static class ReviewKitBridge
         EditorApplication.Exit(good ? 0 : 1);
     }
 
-    static string OpenScene(string path)
+    internal static string OpenScene(string path)
     {
         for (var i = 0; i < SceneManager.sceneCount; i++) if (SceneManager.GetSceneAt(i).path == path) return null;
         if (!File.Exists(Path.Combine(ProjectRoot, path))) return $"no scene at {path}.";
@@ -646,7 +685,7 @@ public static class ReviewKitBridge
             ?? (UnityEngine.Object)go;
     }
 
-    static IEnumerable<GameObject> AllSceneObjects()
+    internal static IEnumerable<GameObject> AllSceneObjects()
     {
         for (var i = 0; i < SceneManager.sceneCount; i++)
         {
@@ -658,7 +697,7 @@ public static class ReviewKitBridge
     }
 
     // "Scene/Canvas/Inventory" → the object at that path in any open scene, inactive ones included.
-    static GameObject FindSceneObject(string where)
+    internal static GameObject FindSceneObject(string where)
     {
         var parts = where.Split('/').ToList();
         if (parts.Count > 0 && parts[0] == "Scene") parts.RemoveAt(0);
@@ -685,7 +724,7 @@ public static class ReviewKitBridge
         if (obj is GameObject g) return "Scene" + PathOf(g.transform);
         return obj.name;
     }
-    static string PathOf(Transform t) => t.parent ? PathOf(t.parent) + "/" + t.name : "/" + t.name;
+    internal static string PathOf(Transform t) => t.parent ? PathOf(t.parent) + "/" + t.name : "/" + t.name;
 
     static RangeAttribute RangeOf(UnityEngine.Object obj, string propertyPath)
     {
@@ -705,12 +744,12 @@ public static class ReviewKitBridge
     static string Hex(Color c) => "#" + (c.a >= 0.999f ? ColorUtility.ToHtmlStringRGB(c) : ColorUtility.ToHtmlStringRGBA(c)).ToLowerInvariant();
     static string F(float v) => Math.Round(v, 4).ToString(Inv);
     static float Step(float span) => span <= 2 ? 0.01f : span <= 20 ? 0.1f : 1f;
-    static string Norm(string s) => (s ?? "").Replace("m_", "").Replace("_", "").Replace("-", "").ToLowerInvariant();
+    internal static string Norm(string s) => (s ?? "").Replace("m_", "").Replace("_", "").Replace("-", "").ToLowerInvariant();
     static string Kebab(string path) => Regex.Replace(path.Replace("m_", "").Replace('.', '-'), "([a-z0-9])([A-Z])", "$1-$2").ToLowerInvariant();
     static string Nice(string s) => ObjectNames.NicifyVariableName(s);
     static string Word(string s) => (s ?? "").Replace(' ', '_');
     static string Enc(string path) => path.Replace("%", "%25").Replace(" ", "%20"); // a token's ~path ends at the first space
-    static string Dec(string path) => path.Replace("%20", " ").Replace("%25", "%");
+    internal static string Dec(string path) => path.Replace("%20", " ").Replace("%25", "%");
     static string Short(string src) { var h = src.IndexOf('#'); return h < 0 ? src : Path.GetFileNameWithoutExtension(Dec(src.Substring(0, h))) + "#" + src.Substring(h + 1); }
 
     // =====================================================================================================

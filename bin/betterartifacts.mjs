@@ -25,6 +25,7 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   pr <feedback.json | review folder>             a review as a pull request comment, with its pictures (never posts)
   choose <folder> --out <folder> [--limit 15]    many pictures to choose from: keep, maybe or no on each
   compare <before> <after> --out <folder>        two folders of pictures, or a Playwright test-results folder: accept or reject what changed
+  document <v1.pdf> [<v2.pdf>] --out <folder>    a document page by page, or its versions side by side
   pages <a.html> <b.html>... --out <folder>      working web pages or prototypes side by side, with notes on them
   accept <review.json> <feedback.json> [--dry]   accepted pictures replace the old files
   session <pages...> [--out f] [--title t]       several pages in one file, one send for all
@@ -39,6 +40,7 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   export <feedback.json> --to <app>              notes for Premiere, Resolve, a tracker… (connect lists them)
   import <app> <files...>                        what another app wrote, into a review
   figma comments | review | send                 Figma comments for an agent, frames as a review, notes back
+  audio desk | build | notes | wwise             mixes, stems, dialogue takes, picture sync and Wwise
   apply <feedback.json> [--dry] [--skip name]    write the pick into JSON, CSS, theme, token and Godot files
   capture | wait | doctor | ask                  engine bridges (see docs/ENGINES.md)
   validate <file | folder>                       check Review Format files against the schemas
@@ -84,7 +86,7 @@ else if (cmd === '--version' || cmd === '-v') { console.log(JSON.parse(readFileS
 else if (cmd === 'build') argv = [tool(/\.html?$/i.test(args[0] || '') ? 'tools/build.mjs' : 'tools/review.mjs'), ...args];
 else if (cmd === 'check') argv = [tool('tools/check.mjs'), ...args];
 else if (cmd === 'lock') argv = [tool('tools/lock.mjs'), ...args];
-else if (['choose', 'compare', 'accept'].includes(cmd)) argv = [tool('tools/set.mjs'), cmd, ...args];
+else if (['choose', 'compare', 'document', 'accept'].includes(cmd)) argv = [tool('tools/set.mjs'), cmd, ...args];
 else if (cmd === 'show' || cmd === 'look') argv = [tool(`tools/${cmd}.mjs`), ...args];
 else if (cmd === 'pages') argv = [tool('tools/pages.mjs'), ...args];
 else if (cmd === 'session') argv = [tool('tools/session.mjs'), ...args];
@@ -92,6 +94,7 @@ else if (cmd === 'shots' || cmd === 'pr') argv = [tool(`tools/${cmd}.mjs`), ...a
 else if (cmd === 'connect') argv = [tool('tools/connect.mjs'), ...args];
 else if (cmd === 'export' || cmd === 'import') argv = [tool('tools/connect.mjs'), cmd, ...args];
 else if (cmd === 'figma') argv = [tool('tools/figma.mjs'), ...args];
+else if (cmd === 'audio') argv = [tool('tools/audio.mjs'), ...args];
 else if (cmd === 'file-issues') argv = [tool('tools/issues-github.mjs'), ...args];
 else if (REVIEW.includes(cmd)) argv = [tool('tools/review.mjs'), cmd, ...args];
 else if (FORMAT.includes(cmd)) argv = [tool('tools/format.mjs'), cmd, ...args];

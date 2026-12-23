@@ -35,6 +35,7 @@ export const GROUPS = {
   team: ['Working together', 'Several people, several rounds, private pages', 'Teamwork'],
 };
 export const SHORT = {
+  'vault-09': ['sound', 'Hear a guard through a vault door. Move the bolt strike, mix five tracks and test your ears.'],
   'emberwing': ['play', 'Four giant birds rise over a ruined temple. Which one is your game\'s big moment?'],
   'sunward': ['play', 'Race above the clouds and feel the boost four ways. You can fly every one.'],
   'tap-to-pay': ['ui', 'Four ways a payments app can say "paid", with the seconds each one costs.'],
@@ -77,6 +78,7 @@ export const SHORT = {
 };
 // What to try on each page, in full: behind "What to try" on its card.
 export const TRY = {
+  'vault-09': ['Spatial mixer in Audio Desk', 'Put on headphones. Click Loop clash and switch between 2 and 3. Drag the orange handle to move the bolt past the footstep. Try Blind test, then Save session to share an editable copy.'],
   'emberwing': ['Real-time 3D, frame by frame', 'Four summons for one ultimate ability, live in 3D and in step. Drag the timeline to Wings open and circle what you like; slow it down; in Tweak, change the wings, the fire, the light or the camera. Turn the sound on: each bird has its own. Drawn by demos/emberwing with three.js.'],
   'sunward': ['A game you can play inside the review', 'Press Play it on any option: arrows or A and D steer, Space boosts (buttons on a phone). Fly through the rings to refill the boost, stay off the barriers, and beat your own distance on the next option. In Tweak, change the view, the shake, the flames or the sun while it runs.'],
   'tap-to-pay': ['An app moment, with its cost', 'The same payment in four animations, with the seconds before people can go on, worked out live from the settings. Shorten the celebration in Tweak and watch the number drop, then argue about delight against speed with a circle and a note.'],

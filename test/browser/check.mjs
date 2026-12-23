@@ -12,7 +12,9 @@
 //
 //   node test/browser/check.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/chrome [--only a,b]
 //   node test/browser/check.mjs --browser webkit --out shots/webkit
-// --only takes examples and set-choose, set-changes, set-outlines: pages of many pictures made for the check (pages.mjs).
+// --only takes examples and set-choose, set-changes, set-outlines, set-pages (pages of many pictures), checklist, print and print-flyer: made for the check (pages.mjs), and
+// measure-pictures, measure-layout, measure-beside: measuring lengths and colors (measure.mjs);
+// widths-shop, widths-checkout, widths-live: live pages at phone, tablet and desktop width (widths.mjs); words: typing over the text on the page (words.mjs).
 //
 // Chrome and Firefox go through puppeteer-core (a dev dependency; it downloads no browser) and the installed browser.
 // WebKit, the engine of Safari on iPhone and Mac, goes through playwright-core and the WebKit build that
@@ -24,7 +26,10 @@ import { join, extname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { testPages } from './pages.mjs';
+import { checklistPage, flyerPage, printPage, testPages } from './pages.mjs';
+import { measurePages, measureReview } from './measure.mjs';
+import { widthPages, widthReview } from './widths.mjs';
+import { wordsPage, wordsReview } from './words.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -91,6 +96,30 @@ async function open(url, size) {
 // A review page is ready when the kit has drawn its top bar. A locked page (tools/lock.mjs) shows only its passphrase
 // box, and a session (tools/session.mjs) its list of pages with each review in a frame: those are ready when they show.
 const ready = (page) => page.waitForFunction(() => document.querySelector('.rk .rk-top, #ba-lock, #ba-pages'), { timeout: 15000 });
+// Vault opens the editor. Its five decoded tracks and transport are the ready signal.
+async function readyExample(page, d, row) {
+  if (d !== 'vault-09') return ready(page);
+  if (isWebkit && await page.evaluate(() => !window.AudioContext || !window.OfflineAudioContext)) {
+    const fallback = await page.evaluate(() => document.querySelectorAll('#source-tracks audio[controls]').length === 5 &&
+      !!document.querySelector('#source-tracks a[download][href^="blob:"]') && document.documentElement.scrollWidth <= innerWidth + 1);
+    if (!fallback) row.errors.push('missing or overflowing source playback and session download without Web Audio');
+    return;
+  }
+  await page.waitForFunction(() => document.querySelector('#play:enabled') &&
+    document.querySelectorAll('#tracks canvas').length === 5 &&
+    document.querySelector('#wave4').width > 300);
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
+    row.errors.push('the mixer overflows the viewport');
+  await tap(page, '#loop', row);
+  await page.keyboard.press('3');
+  await page.waitForFunction(() => document.querySelector('#presets button:nth-child(3)[aria-pressed=true]') &&
+    document.querySelector('#duck').value === '14' && document.querySelector('#clock').textContent !== '00:00.00');
+  const before = await page.evaluate(() => document.querySelector('#clock').textContent);
+  await wait(300);
+  if (before === await page.evaluate(() => document.querySelector('#clock').textContent))
+    row.errors.push('the mixer clock did not advance during playback');
+  await tap(page, '#play', row);
+}
 const audit = (page) => page.evaluate(() => (window.ReviewKit?.audit ? window.ReviewKit.audit().map(({ el, ...r }) => r) : null));
 // A click the way a person makes it, at the middle of the control. When something else sits on top of that point,
 // the person would hit that instead: the check says what covers it (a finding), then clicks the control directly.
@@ -117,7 +146,7 @@ async function checkPage(d, size) {
   const row = { page: d, size: size.name, errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(url, size);
   try {
-    await ready(page);
+    await readyExample(page, d, row);
     await wait(1500); // first frames, clips and models
     row.audit = (await audit(page)) || [];
     await shot(page, `${d}-${size.name}`);
@@ -295,13 +324,38 @@ async function timingReview() {
     for (let i = 0; i < 4; i++) await tap(page, '[data-act="speed"]', row);
     await wait(400);
     const back = await page.evaluate(() => new Promise((done) => {
-      const out = [], t0 = performance.now(), go = () => { const v = document.querySelector('.rk-stage:not(.rk-under) .rk-screen video'); out.push([window.ReviewKit.time(), v ? v.currentTime : 0, v ? `${v.currentTime.toFixed(2)} of ${v.duration}${v.seeking ? ' seeking' : ''}${v.paused ? ' paused' : ''} ready ${v.readyState}` : 'no clip']); if (performance.now() - t0 < 900) requestAnimationFrame(go); else done(out); };
+      const clock = [], frames = [], start = performance.now();
+      let t0;
+      const go = () => {
+        const v = document.querySelector('.rk-stage:not(.rk-under) .rk-screen video');
+        const t = window.ReviewKit.time(), now = performance.now();
+        // A pending forward seek can finish after the speed change. Start at the first
+        // aligned frame, with a deadline so a stalled clip still fails the check.
+        if (!t0 && v && Math.abs(t - v.currentTime) > 0.05 && now - start < 1000) return requestAnimationFrame(go);
+        t0 ??= now;
+        clock.push(t);
+        if (v) frames.push(v.currentTime);
+        if (performance.now() - t0 < 900) return requestAnimationFrame(go);
+        done({ clock, frames, noCodec: !!v && Number.isNaN(v.duration) });
+      };
       go();
     }));
-    const falls = (i) => back.slice(1).filter((x, n) => x[i] < back[n][i]).length, rises = (i) => back.slice(1).filter((x, n) => x[i] > back[n][i]).length;
-    if (!(falls(0) > 5 && rises(0) <= 1)) row.errors.push(`backwards: the clock fell ${falls(0)} times and rose ${rises(0)}`);
-    if (browserName === 'firefox' && /of NaN/.test(back.at(-1)[2])) row.skipped = 'backwards and timing: this Firefox has no codec for the clips, so only the clock was checked, not the clip';
-    else if (!(falls(1) > 3 && rises(1) <= 1)) row.errors.push(`backwards: the clip fell ${falls(1)} times and rose ${rises(1)} (first ${back[0][2]}; last ${back.at(-1)[2]}; ${back.length} moments)`);
+    const backwards = (name, times, min, jitter) => {
+      let prev = times[0], falls = 0, wraps = 0;
+      for (const t of times.slice(1)) {
+        // WebKit reports the requested time, then rounds it to the decoded frame. Match
+        // syncMedia's 20 ms tolerance. Keep the anchor so slow forward drift still counts.
+        if (Math.abs(t - prev) <= jitter) continue;
+        if (t < prev) falls++;
+        else if (prev < 0.5 && t > 1.5) wraps++; // the two-second clip looped
+        else row.errors.push(`backwards: ${name} advanced from ${prev} to ${t}`);
+        prev = t;
+      }
+      if (falls < min || wraps > 1) row.errors.push(`backwards: ${name} fell ${falls} times and looped ${wraps} times in ${times.length} samples`);
+    };
+    backwards('clock', back.clock, 6, 0);
+    if (browserName === 'firefox' && back.noCodec) row.skipped = 'backwards and timing: this Firefox has no codec for the clips, so only the clock was checked, not the clip';
+    else backwards('clip', back.frames, 4, 0.02);
     const dg = await page.evaluate(() => window.ReviewKit.digest());
     if (!/timing they tried and want: cut 0\.60-1\.10 s/.test(dg)) row.errors.push('timing: not in the digest');
     row.digest = dg;
@@ -468,6 +522,42 @@ async function outlinesReview(url, size) {
   await ctx.close();
   return row;
 }
+// A document in two versions, by hand: the sheet of pages, only the changed ones, a page side by side, a note on it, facing pages.
+async function pagesReview(url, size) {
+  const row = { page: 'set-pages', size: size.name, flow: 'pages of a document', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  const { ctx, page, errors } = await open(url, size), S = (f) => page.evaluate(f), want = (ok, what) => { if (!ok) row.errors.push(`set-pages: ${what}`); };
+  try {
+    await ready(page); await wait(2600);
+    await shot(page, `set-pages-${size.name}-first`);
+    for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
+    const cells = await S(() => [...document.querySelectorAll('.rk-cell .rk-cname')].map((c) => c.textContent.trim()));
+    want(cells.length === 5 && /no change/.test(cells[0]) && !/no change/.test(cells[2]) && /only in Brochure v2/.test(cells[4]), `the sheet says ${JSON.stringify(cells)}`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    await tap(page, '[data-setf="diff"]', row); await wait(300);
+    want((await S(() => document.querySelectorAll('.rk-cell').length)) === 2, 'Changed does not show the two pages that differ');
+    await tap(page, '.rk-cell[data-cell="p3"] .rk-cpic', row); await wait(700);
+    await shot(page, `set-pages-${size.name}-page`);
+    want(/^Page 3\s+of 5/.test(await S(() => document.querySelector('.rk-setname').textContent.trim())), 'the bar does not say Page 3 of 5');
+    want((await S(() => document.querySelectorAll('.rk-diffs .rk-dl').length)) === (size.mobile ? 1 : 2), 'the change on page 3 is not outlined');
+    await tap(page, '[data-tool="pin"]', row); await wait(150);
+    const box = await (await page.$('.rk-frame:last-child .rk-vp')).boundingBox();
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.4);
+    await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
+    await page.type('.rk-pop:not([hidden]) input', 'too small to read');
+    await page.keyboard.press('Enter'); await wait(200);
+    row.digest = await S(() => window.ReviewKit.digest());
+    want(/"too small to read" \[on page 3\]/.test(row.digest), 'the note does not say its page');
+    await S(() => document.querySelector('[data-act="set-all"]').click()); await wait(200);
+    await S(() => document.querySelector('[data-act="spreads"]').click()); await wait(600);
+    await shot(page, `set-pages-${size.name}-facing`);
+    const f = await S(() => [...document.querySelectorAll('.rk-facing')].slice(0, 2).map((x) => [...x.querySelectorAll('.rk-cpic')].map((c) => { const r = c.getBoundingClientRect(); return [r.left, r.right, r.width, r.height].map(Math.round); })));
+    want(f[0]?.length === 1 && f[1]?.length === 2 && Math.abs(f[1][0][1] - f[1][1][0]) < 3 && f[1][0][3] > f[1][0][2], `facing pages: ${JSON.stringify(f)}`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+  } catch (e) { row.errors.push('stopped: ' + String(e?.message || e).split('\n')[0]); try { await shot(page, `set-pages-${size.name}-stopped`); } catch {} }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
 // Pages of many pictures (tools/set.mjs), gone through by hand: the sheet, a verdict by key and by button, a long page
 // that scrolls, a mark that belongs to its picture, and what comes back.
 async function setReview(kind, url, size) {
@@ -510,6 +600,30 @@ async function setReview(kind, url, size) {
       want(b.top.every((t, i) => t < a.top[i] - 300), `the wheel did not scroll both sides (${JSON.stringify(b)})`);
       await shot(page, `set-${kind}-${size.name}-long`);
     }
+    if (kind === 'choose') { // three beside each other; closer on one is closer on all
+      await S(() => document.querySelector('[data-act="set-all"]').click()); await wait(250);
+      await tap(page, '[data-act="beside"]', row); await wait(150);
+      for (const n of [4, 5, 7]) { await tap(page, `.rk-cell:nth-of-type(${n}) .rk-cpic`, row); await wait(80); }
+      await shot(page, `set-${kind}-${size.name}-picking`);
+      await tap(page, '[data-act="beside-go"]', row); await wait(400);
+      const see = () => S(() => [...document.querySelectorAll('.rk-beside .rk-cell')].map((c) => { const i = c.querySelector('img').getBoundingClientRect(), v = document.querySelector('.rk-stages').getBoundingClientRect(), r = c.getBoundingClientRect(); return { w: Math.round(i.width), h: Math.round(i.height), in: r.bottom <= v.bottom + 1 && r.right <= v.right + 1 }; }));
+      const a = await see();
+      want(a.length === 3 && a.every((c) => c.in && c.w > 120 && c.h > 70), `three beside each other: ${JSON.stringify(a)}`);
+      row.auditAfterTips.push(...((await audit(page)) || []));
+      await shot(page, `set-${kind}-${size.name}-beside`);
+      const box = await (await page.$('.rk-beside .rk-cell:nth-child(2) .rk-cpic')).boundingBox();
+      await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.4); await wait(200);
+      const b = await see();
+      want(b.every((c, i) => c.w > a[i].w * 2.5), `a click did not look closer at all of them: ${JSON.stringify(b)}`);
+      await shot(page, `set-${kind}-${size.name}-closer`);
+      await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5); await wait(100);
+      const id = await S(() => document.querySelector('.rk-beside .rk-cell').dataset.cell);
+      await tap(page, '.rk-beside .rk-cell:first-child [data-setv="maybe"]', row); await wait(150);
+      const v = await S(() => ({ v: window.ReviewKit.state.setv, n: document.querySelectorAll('.rk-beside .rk-cell').length }));
+      want(v.v[id] === 'maybe' && v.n === 3, `Maybe while comparing: ${JSON.stringify(v)}`);
+      await tap(page, '[data-act="set-all"]', row); await wait(200);
+      await tap(page, '.rk-cell:nth-of-type(1) .rk-cpic', row); await wait(400);
+    }
     if (!size.mobile) { // a pin on this picture is about this picture, in its own pixels
       await page.keyboard.press('p');
       const box = await (await page.$('.rk-frame:last-child .rk-vp')).boundingBox();
@@ -530,6 +644,128 @@ async function setReview(kind, url, size) {
       await shot(page, `set-${kind}-${size.name}-feedback`);
     }
   } catch (e) { row.errors.push('set stopped: ' + String(e?.message || e).split('\n')[0]); try { await shot(page, `set-${kind}-${size.name}-stopped`); } catch {} }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
+// A checklist, answered by hand: by key at a desk, by touch on a phone, with a note on what is wrong; Show me; and Send asks once.
+async function checklistReview(url, size) {
+  const row = { page: 'checklist', size: size.name, flow: 'checklist', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  const { ctx, page, errors } = await open(url, size);
+  const want = (ok, what) => { if (!ok) row.errors.push(`checklist: ${what}`); };
+  const S = (f) => page.evaluate(f), shell = () => S(() => Math.round(document.querySelector('.rk-top').getBoundingClientRect().top));
+  try {
+    await ready(page);
+    await wait(600);
+    for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
+    if (size.mobile) {
+      if (await S(() => document.querySelector('.rk').dataset.sheet) === 'peek') { await tap(page, '[data-panel="feedback"]', row); await wait(300); } // the panel already fills what the picture leaves
+      await tap(page, '[data-ck="logo-2026-one"][data-v="fail"]', row); await wait(150);
+      await tap(page, '[data-ck="colors-from-summer-palette"][data-v="pass"]', row); await wait(150);
+    } else {
+      await page.keyboard.down('Shift'); await page.keyboard.press('KeyC'); await page.keyboard.up('Shift');
+      await page.keyboard.press('n'); await wait(100);
+      await page.keyboard.type('Still the one from 2025');
+      await page.keyboard.press('Enter'); await page.keyboard.press('y'); await wait(150);
+    }
+    want(await S(() => JSON.stringify(Object.values(window.ReviewKit.state.checks).map((x) => x.v))) === '["fail","pass"]', `answers: ${await S(() => JSON.stringify(window.ReviewKit.state.checks))}`);
+    await shot(page, `checklist-${size.name}-answered`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    await tap(page, '.rk-top [data-act="send"]', row); await wait(400);
+    want(await visible(page, '.rk-ckask'), 'Send did not ask about the open required checks');
+    want(await S(() => { const a = document.querySelector('.rk-ckask').getBoundingClientRect(), b = document.querySelector('.rk-pbody').getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1; }), 'the question is out of sight');
+    want(await shell() === 0, `the page moved by ${await shell()} px`);
+    await shot(page, `checklist-${size.name}-asks`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    await tap(page, '[data-act="check-go"]', row); await wait(200);
+    want(await S(() => document.activeElement?.dataset.ck) === 'dates-weekdays-match-calendar', 'Answer them did not go to the first open one');
+    await tap(page, '[data-ckshow="dates-weekdays-match-calendar"]', row); await wait(300);
+    want(await S(() => { const r = document.querySelector('.rk-ckring')?.getBoundingClientRect(), p = document.querySelector('.rk-stages [data-part="date"]').getBoundingClientRect(); return !!r && r.left <= p.left && r.right >= p.right && r.top <= p.top && r.bottom >= p.bottom; }), 'Show me did not frame the date');
+    await shot(page, `checklist-${size.name}-show`);
+    row.digest = await S(() => window.ReviewKit.digest());
+    want(/CHECKLIST 6 checks: 1 failed, 1 passed, 4 not answered/.test(row.digest), 'the checklist is not in the digest');
+    await S(() => { document.documentElement.dataset.theme = 'dark'; document.querySelector('.rk-ckb button').focus({ preventScroll: true }); });
+    if (size.mobile) await S(() => document.querySelector('.rk-grip').click());
+    await wait(300);
+    await shot(page, `checklist-${size.name}-dark`);
+  } catch (e) { row.errors.push('checklist stopped: ' + String(e?.message || e).split('\n')[0]); try { await shot(page, `checklist-${size.name}-stopped`); } catch {} }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
+// A leaflet for print: what is wrong on the sheet, the marks, a note in mm, and its real size once the screen is set.
+async function printReview(url, size) {
+  const row = { page: 'print', size: size.name, flow: 'print', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  const { ctx, page, errors } = await open(url, size);
+  const want = (ok, what) => { if (!ok) row.errors.push(`print: ${what}`); };
+  const S = (f, a) => page.evaluate(f, a);
+  try {
+    await ready(page);
+    await wait(700);
+    for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
+    want(await S(() => [...document.querySelectorAll('.rk-cpr')].map((x) => x.textContent).join()) === '76 dpi,no bleed', 'the sheet does not say what a printer would send back');
+    await shot(page, `print-${size.name}-sheet`);
+    await tap(page, '.rk-cpic[data-item="outside"]', row); await wait(500);
+    const lines = await S(() => { const pic = document.querySelector('.rk-setpic').getBoundingClientRect(), k = pic.width / 303, mid = (r) => ((r.left + r.right) / 2 - pic.left) / k, t = document.querySelector('.rk-prl.rk-prc').getBoundingClientRect(); return { f: [...document.querySelectorAll('.rk-prl.rk-prf')].map((x) => mid(x.getBoundingClientRect())), t: [mid(t), t.width / k] }; }); // Firefox counts the thickness of a line
+    want(Math.abs(lines.t[0] - 151.5) < 0.6 && Math.abs(lines.t[1] - 297) < 2 && Math.abs(lines.f[0] - 102) < 0.6 && Math.abs(lines.f[1] - 201) < 0.6, `the lines are off: ${JSON.stringify(lines)}`);
+    if (!size.mobile) {
+      await tap(page, '.rk-prsec [data-act="guides"]', row); await wait(150);
+      for (const g of ['bleed', 'margin', 'cut']) { await tap(page, `[data-guide="${g}"]`, row); await wait(80); }
+      await shot(page, `print-${size.name}-menu`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('p');
+      const r = await S(() => { const b = document.querySelector('.rk-setpic').getBoundingClientRect(); return { x: b.left, y: b.top, k: b.width / 303 }; });
+      await page.mouse.click(r.x + 23 * r.k, r.y + 103 * r.k); // 20 mm, 100 mm on the cut page
+      await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
+      await page.type('.rk-pop:not([hidden]) input', 'move this in');
+      await page.keyboard.press('Enter'); await wait(150); await page.keyboard.press('h');
+      row.digest = await S(() => window.ReviewKit.digest());
+      const m = /at ([\d.]+) mm, ([\d.]+) mm.*"move this in"/.exec(row.digest);
+      want(m && Math.abs(m[1] - 20) < 0.7 && Math.abs(m[2] - 100) < 0.7, `the pin is at ${m ? m.slice(1) : 'no place in mm'}`);
+      want(/LOW RESOLUTION inside\.png/.test(row.digest), 'the low picture is not in the digest');
+    }
+    await shot(page, `print-${size.name}-marks`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    await S(() => [...document.querySelectorAll('[data-setgo="1"]')].pop().click()); await wait(200);
+    await S(() => [...document.querySelectorAll('[data-setgo="1"]')].pop().click()); await wait(400);
+    want(await S(() => /No bleed in the picture/.test(document.querySelector('.rk-prsec').textContent)), 'the card does not say that it has no bleed');
+    await S(() => document.querySelector('.rk-prsec [data-act="real"]').click()); await wait(300);
+    want(await visible(page, '.rk-cal .rk-calcard'), 'Real size did not ask how large the screen is');
+    await S(() => { const i = document.querySelector('.rk-cal input'); i.value = 600; i.dispatchEvent(new Event('input', { bubbles: true })); }); // 14 ^ 0.6 = 4.87 px to a mm
+    await wait(100);
+    await shot(page, `print-${size.name}-screen`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    await tap(page, '[data-act="real-ok"]', row); await wait(400);
+    const w = await S(() => document.querySelector('.rk-setpic').getBoundingClientRect().width);
+    want(Math.abs(w - 85 * 14 ** 0.6) < 3, `the card is ${Math.round(w)} px wide, not ${Math.round(85 * 14 ** 0.6)}`);
+    await shot(page, `print-${size.name}-real`);
+    await page.keyboard.press('0'); await wait(200);
+    want(await S(() => !window.ReviewKit.state.real), '0 did not go back from Real size');
+  } catch (e) { row.errors.push('print stopped: ' + String(e?.message || e).split('\n')[0]); try { await shot(page, `print-${size.name}-stopped`); } catch {} }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
+// One flyer in two versions: each picture is the page, standing up in every layout, with its marks and its resolution.
+async function flyerReview(url, size) {
+  const row = { page: 'print-flyer', size: size.name, flow: 'print', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  const { ctx, page, errors } = await open(url, size);
+  const want = (ok, what) => { if (!ok) row.errors.push(`print-flyer: ${what}`); };
+  try {
+    await ready(page);
+    await wait(900);
+    for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
+    const look = () => page.evaluate(() => { const v = document.querySelector('.rk-vp').getBoundingClientRect(), i = document.querySelector('.rk-prpage img').getBoundingClientRect(), t = document.querySelector('.rk-prl.rk-prc').getBoundingClientRect(); return { in: i.left >= v.left - 1 && i.right <= v.right + 1 && i.bottom <= v.bottom + 1, shape: i.width / i.height, h: Math.round(i.height), trim: ((t.left - i.left) / i.width) * 216 }; });
+    const a = await look();
+    want(a.in && Math.abs(a.shape - 216 / 303) < 0.01 && a.h > 150 && Math.abs(a.trim - 3) < 0.8, `the flyer is cut or out of shape: ${JSON.stringify(a)}`);
+    want(await page.evaluate(() => /[a-z]+\.png: 1080 × 1515 px is 127 dpi/.test(document.querySelector('.rk-prsec').textContent)), 'its resolution is not said');
+    await shot(page, `print-flyer-${size.name}`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    if (!size.mobile) { await page.keyboard.press('s'); await wait(300); await shot(page, `print-flyer-${size.name}-side`); }
+  } catch (e) { row.errors.push('print-flyer stopped: ' + String(e?.message || e).split('\n')[0]); }
   row.errors.push(...errors);
   await ctx.close();
   return row;
@@ -578,7 +814,7 @@ async function withPolicy(d) {
   const row = { page: d, size: 'desktop, with the policy', errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(`http://127.0.0.1:${server.address().port}/examples/${d}/?csp`, SIZES[0]);
   try {
-    await ready(page);
+    await readyExample(page, d, row);
     await wait(1200);
     for (const k of ['2', '3', '1']) { await page.keyboard.press(k); await wait(120); }
     await wait(300);
@@ -606,9 +842,35 @@ if (!only.length || only.some((x) => x.startsWith('set-'))) {
   const made = testPages(mkdtempSync(join(tmpdir(), 'ba-pages-')));
   for (const [kind, file] of Object.entries(made)) for (const size of SIZES) {
     if (only.length && !only.includes(`set-${kind}`)) continue;
-    const row = await (kind === 'outlines' ? outlinesReview(pathToFileURL(file).href, size) : setReview(kind, pathToFileURL(file).href, size));
+    const row = await (kind === 'pages' ? pagesReview(pathToFileURL(file).href, size) : kind === 'outlines' ? outlinesReview(pathToFileURL(file).href, size) : setReview(kind, pathToFileURL(file).href, size));
     report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} set-${kind} ${size.name}`);
     for (const e of [...row.errors, ...row.covered, ...row.audit, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
+  }
+}
+for (const [name, make, go] of [['checklist', checklistPage, checklistReview], ['print', printPage, printReview], ['print-flyer', flyerPage, flyerReview]]) if (!only.length || only.includes(name)) {
+  const url = pathToFileURL(make(mkdtempSync(join(tmpdir(), 'ba-pages-')))).href;
+  for (const size of SIZES) {
+    const row = await go(url, size);
+    report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} ${name} ${size.name}`);
+    for (const e of [...row.errors, ...row.covered, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
+  }
+}
+for (const [group, build, review] of [['measure', measurePages, measureReview], ['widths', widthPages, widthReview]]) {
+  if (only.length && !only.some((x) => x.startsWith(group + '-'))) continue;
+  const made = build(mkdtempSync(join(tmpdir(), `ba-${group}-`))), tools = { open, ready, wait, tap, shot, audit, browserName, isWebkit };
+  for (const [kind, url] of Object.entries(made)) for (const size of SIZES) {
+    if (only.length && !only.includes(`${group}-${kind}`)) continue;
+    const row = await review(tools, kind, url, size);
+    report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} ${group}-${kind} ${size.name}${row.closed ? ' (pixels closed)' : ''}`);
+    for (const e of [...row.errors, ...row.covered, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
+  }
+}
+if (!only.length || only.includes('words')) {
+  const file = wordsPage(mkdtempSync(join(tmpdir(), 'ba-words-')));
+  for (const size of SIZES) {
+    const row = await wordsReview(file, size, { open, ready, tap, shot, audit, wait, isWebkit, firefox: browserName === 'firefox' });
+    report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} words ${size.name}`);
+    for (const e of [...row.errors, ...row.covered, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
   }
 }
 const drawn = await notePictures();

@@ -9,7 +9,7 @@ import { ran } from './say.mjs';
 // The kit's own short-token and expression code, so the check and the page read a config the same way.
 const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
 const region = kitSrc.slice(kitSrc.indexOf('/*<normalize>*/'), kitSrc.indexOf('/*</normalize>*/'));
-const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS };')();
+const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS, checklistOf, printOf, printFit, printSize } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS, checklistOf, printOf, printFit, printSize };')();
 const isGlb = (s) => typeof s === 'string' && s.startsWith('data:model/gltf-binary;base64,');
 // the names of the animations in a packed glTF model
 const glbClips = (s) => { try { const b = Buffer.from(s.slice(s.indexOf(',') + 1), 'base64'); return (JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')).animations || []).map((a, i) => a.name || `clip ${i + 1}`); } catch { return []; } };
@@ -43,6 +43,15 @@ export function check(html) {
   for (const [id, parts] of Object.entries(templates)) {
     const dup = parts.filter((p, i) => parts.indexOf(p) !== i);
     if (dup.length) errors.push(`${id === 'panels' ? 'the panels use' : `template "${id}" repeats`} data-part ${[...new Set(dup)].join(', ')}${id === 'panels' ? ' more than once' : ''}: each name is one place to point at${id === 'panels' ? ' (a panel\'s own "part" counts too, so give it another name than what is in it)' : ''}`);
+  }
+  if (cfg.widths != null) {
+    const list = Array.isArray(cfg.widths) ? cfg.widths.map((x) => (x && typeof x === 'object' ? x.width : x)) : null;
+    if (!list || !list.length) errors.push('widths: give a list, like [390, 768, 1280]');
+    else for (const w of list) if (!(Number.isInteger(w) && w >= 200 && w <= 4000)) errors.push(`widths: ${JSON.stringify(w)} is not a width in pixels from 200 to 4000`);
+    if (cfg.set != null) warns.push('widths: a set of pictures has no widths; give each picture its own item');
+    else if (Array.isArray(cfg.panels) && !cfg.panels.some((p) => 'html' in (p || {}) || 'page' in (p || {}))) warns.push('widths: nothing here is laid out again, since no panel is html or page; pictures taken at several widths go in a set');
+    const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((x) => x[1]).join('\n');
+    if (/@media[^{]*\b(?:height|orientation|aspect-ratio)\b/i.test(css)) warns.push('widths: @media on height or orientation still looks at the browser window, not at the page');
   }
   if (cfg.where != null) {
     const all = new Set(Object.values(templates).flat());
@@ -93,6 +102,7 @@ export function check(html) {
   // a token with ~src is bound to the game: it can be a value to write back even when the page does not draw it
   for (const k of Object.keys(tokens)) if (!usedVars.has(k) && tokens[k].type !== 'bool' && !tokens[k].src && !inScript(k)) warns.push(`token "${k}" is never used as var(--${k}) or read by a mount`);
 
+  if (cfg.lang != null && cfg.lang !== 'all' && ![].concat(cfg.lang).every((l) => /^[a-z]{2}(-[A-Z]{2})?$/.test(l))) errors.push('lang must be a language like "fr", a list like ["fr", "ja"], or "all": docs/LANGUAGES.md');
   if (cfg.blind != null && typeof cfg.blind !== 'boolean') errors.push('blind must be true or false');
   if (cfg.blind && (cfg.options || []).length < 3) warns.push('blind: with fewer than 3 options the names are easy to guess');
   if (cfg.theme != null) {
@@ -118,6 +128,38 @@ export function check(html) {
   checkMoments(cfg.moments, '');
   for (const o of cfg.options || []) checkMoments(o?.moments, `option "${o?.id}": `);
 
+  if (cfg.checklist != null) {
+    const raw = Array.isArray(cfg.checklist) ? cfg.checklist : cfg.checklist?.items, list = checklistOf(cfg), known = ['id', 'text', 'help', 'group', 'for', 'required', 'option', 'screen', 'part', 't', 'was'];
+    if (!Array.isArray(raw) || !raw.length) errors.push('checklist: give a list of checks, like ["The logo is the new one"]');
+    else if (list.length < raw.length) errors.push('checklist: every check needs a "text"');
+    for (const x of Array.isArray(raw) ? raw : []) for (const k of Object.keys(typeof x === 'object' && x ? x : {})) if (!known.includes(k)) warns.push(`checklist: "${k}" is not used${near(k, known)}`);
+    const optIds = cfg.set && !cfg.options ? setOf(cfg).options.map((o) => String(o.id)) : (cfg.options || []).map((o) => String(o?.id)), pics = cfg.set ? setOf(cfg).set.items : [], parts = [...new Set([...Object.values(templates).flat(), ...html.matchAll(/data-part=["']([^"'$]+)["']/g)].map((x) => (Array.isArray(x) ? x[1] : x)))];
+    for (const c of list) {
+      if (c.option && !optIds.includes(c.option)) errors.push(`checklist "${c.id}": no option "${c.option}"${near(c.option, optIds)}`);
+      if (c.screen && cfg.set && !pics.some((x) => x.id === c.screen || x.file === c.screen)) errors.push(`checklist "${c.id}": no picture "${c.screen}" in the set${near(c.screen, pics.map((x) => x.file))}`);
+      if (c.part && !cfg.set && parts.length && !parts.includes(c.part)) warns.push(`checklist "${c.id}": no part "${c.part}" on the page${near(c.part, parts)}`);
+    }
+    if (list.length > 40) warns.push(`a checklist of ${list.length} is long: people stop reading. Give each reviewer theirs with "for", or keep the ones that matter`);
+  }
+  const printed = [['print', cfg.print], ...(cfg.set ? setOf(cfg).set.items.filter((x) => x.print).map((x) => [`print of "${x.id}"`, x.print]) : [])].filter(([, p]) => p != null);
+  for (const [name, p] of printed) {
+    const known = ['width', 'height', 'unit', 'bleed', 'safe', 'fold', 'dpi'], own = name === 'print' ? printOf(cfg) : printOf(cfg, { print: p });
+    if (typeof p !== 'object' || Array.isArray(p)) { errors.push(`${name}: give the size once cut, like { "width": 210, "height": 297, "unit": "mm", "bleed": 3 }`); continue; }
+    for (const k of Object.keys(p)) if (!known.includes(k)) warns.push(`${name}: "${k}" is not used${near(k, known)}`);
+    if (p.unit != null && !['mm', 'in'].includes(p.unit)) errors.push(`${name}.unit should be mm or in`);
+    if (!own) errors.push(`${name}: "width" and "height" are the size once cut, in mm (or "unit": "in")`);
+    else if (own.safe * 2 >= Math.min(own.width, own.height)) errors.push(`${name}.safe: ${own.safe} ${own.unit} leaves nothing of a ${printSize(own)} page`);
+    else if (Array.isArray(p.fold) && p.fold.length !== own.fold.length) errors.push(`${name}.fold: each fold is how far it is from the left edge of the cut page, less than ${own.width} (or { "y": from the top })`);
+  }
+  if (cfg.set && printed.length) for (const it of setOf(cfg).set.items) for (const [src, px] of [[it.image, it.size], ...Object.entries(it.sizes).map(([k, z]) => [it.images[k], z])]) {
+    const p = printOf(cfg, it), f = p && src && !/\.svg$/i.test(src) && Array.isArray(px) ? printFit(p, px) : null;
+    if (f && !f.fits) warns.push(`"${it.file}": ${px.join(' × ')} px is not the shape of a ${printSize(p)} page${p.bleed ? ` with ${p.bleed} ${p.unit} bleed` : ''}, so no print marks are drawn on it`);
+    else if (f && f.dpi < p.dpi * 0.97) warns.push(`"${it.file}": ${px.join(' × ')} px is ${f.dpi} dpi at ${printSize(p)}; ${p.dpi} is asked for. The page says so too: a larger export keeps that from being the note you get`);
+  }
+  if (cfg.print && cfg.stage?.width && !cfg.set && printOf(cfg)) {
+    const p = printOf(cfg), f = printFit(p, [cfg.stage.width, cfg.stage.height]);
+    if (!f.fits) errors.push(`stage: ${cfg.stage.width} × ${cfg.stage.height} is not the shape of a ${printSize(p)} page${p.bleed ? ` with ${p.bleed} ${p.unit} bleed` : ''}: leave "stage" out and it is made from "print"`);
+  }
   if (cfg.set != null) {
     const said = Array.isArray(cfg.set) ? { items: cfg.set } : cfg.set || {}, { set, options } = setOf(cfg);
     if (!set.items.length) errors.push('set: give "items": a list of pictures, or a "folder" of them');

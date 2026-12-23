@@ -271,10 +271,16 @@ def summary(raw):
         items = items if isinstance(items, list) else items.get("items") or []
         out["set"] = [x if isinstance(x, str) else next((x[k] for k in ("file", "id", "label", "after", "before", "image") if x.get(k)), None) for x in items]
         out["tokens"] = sorted(doc.get("tokens") or {})
+        p = doc.get("print")
+        out["print"] = [p.get("width"), p.get("height"), p.get("unit") or "mm", p.get("bleed") or 0] if p else None
+        checks = doc.get("checklist") or []
+        checks = checks if isinstance(checks, list) else checks.get("items") or []
+        out["checklist"] = [x if isinstance(x, str) else x.get("text") for x in checks]
     elif r["kind"] == "feedback":
         out["pick"] = doc.get("pick")
         out["approval"] = doc.get("approval") if doc.get("approval") in APPROVALS else None
-        refs, spans, voice, images, priority, tags = [], {}, [], {}, {}, {}
+        out["print"] = {"%s#%s" % (oid, m["n"]): m["print"]["at"] for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance((m.get("print") or {}).get("at"), list)}
+        refs, spans, voice, images, priority, tags, measured, widths = [], {}, [], {}, {}, {}, {}, {}
         for oid, f in doc["options"].items():
             for m in f.get("marks") or []:
                 refs.append("%s#%s" % (oid, m["n"]))
@@ -284,6 +290,10 @@ def summary(raw):
                     voice.append("%s#%s" % (oid, m["n"]))
                 if isinstance(m.get("images"), list) and m["images"]:
                     images["%s#%s" % (oid, m["n"])] = len(m["images"])
+                if isinstance((m.get("measure") or {}).get("text"), str):
+                    measured["%s#%s" % (oid, m["n"])] = m["measure"]["text"]
+                if isinstance(m.get("width"), int):
+                    widths["%s#%s" % (oid, m["n"])] = m["width"]
                 if m.get("priority") in ("high", "medium", "low"):
                     priority["%s#%s" % (oid, m["n"])] = m["priority"]
                 if isinstance(m.get("tags"), list) and m["tags"]:
@@ -305,6 +315,8 @@ def summary(raw):
         out["priority"] = priority
         out["setup"] = isinstance(doc.get("setup"), dict)
         out["tags"] = tags
+        out["measured"] = measured
+        out["widths"] = widths
         team = {}
         for e in doc.get("team") or []:
             if not isinstance(e, dict) or not isinstance(e.get("on"), str):
@@ -334,8 +346,13 @@ def summary(raw):
         out["team"] = team
         out["also"] = {"%s#%s" % (oid, m["n"]): {**({"options": sorted(m["also"]["options"])} if m["also"].get("options") else {}), **({"times": m["also"]["times"]} if m["also"].get("times") else {})}
                        for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("also"), dict)}
+        out["element"] = {"%s#%s" % (oid, m["n"]): m["element"].get("selector")
+                          for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("element"), dict)}
+        out["words"] = {"%s#%s" % (oid, m["n"]): [m["words"].get("from"), m["words"].get("to")]
+                        for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("words"), dict)}
         out["retime"] = {oid: [e["do"] for e in f["retime"]["edits"]] for oid, f in doc["options"].items() if isinstance(f.get("retime"), dict) and f["retime"].get("edits")}
         out["set"] = {x["id"]: x.get("verdict") for x in (doc.get("set") or {}).get("items") or []}
+        out["checklist"] = {x["id"]: x.get("verdict") for x in (doc.get("checklist") or {}).get("items") or []}
         out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")
         out["apply"] = {"option": a["option"], "set": {x["token"]: x["value"] for x in a["set"]}} if a else None

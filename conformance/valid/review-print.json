@@ -1,0 +1,35 @@
+{
+ "format": "betterartifacts.review/1.3",
+ "review": "leaflet",
+ "title": "Leaflet",
+ "print": {
+  "width": 297,
+  "height": 210,
+  "bleed": 3,
+  "safe": 5,
+  "fold": [
+   99,
+   198
+  ]
+ },
+ "set": {
+  "ask": "pages",
+  "items": [
+   "outside.png",
+   {
+    "image": "card.png",
+    "print": {
+     "width": 3.5,
+     "height": 2,
+     "unit": "in",
+     "bleed": 0.125,
+     "fold": [
+      {
+       "y": 1
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

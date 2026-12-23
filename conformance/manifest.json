@@ -18,6 +18,17 @@
    "why": "a small review.json with a line token and an object token"
   },
   {
+   "file": "valid/review-widths.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": true,
+   "options": [
+    "today",
+    "a"
+   ],
+   "why": "1.3: a page of live markup at three widths"
+  },
+  {
    "file": "valid/review-no-format.json",
    "kind": "review",
    "version": "1.0",
@@ -275,6 +286,51 @@
    "why": "1.3: a voice note on a mark and one on the whole round, the sound inside the document; a screen recording named as a file beside it"
   },
   {
+   "file": "valid/feedback-element.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": null,
+   "refs": [
+    "b#1",
+    "b#2"
+   ],
+   "element": {
+    "b#1": "button.pay"
+   },
+   "why": "1.3: a mark on live markup says which element it is on"
+  },
+  {
+   "file": "valid/feedback-words.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "b",
+   "refs": [
+    "b#1",
+    "b#2",
+    "b#3"
+   ],
+   "words": {
+    "b#1": [
+     "Have an account? Sign in, or continue as a guest",
+     "Sign in, or continue as a guest"
+    ],
+    "b#2": [
+     "Email",
+     ""
+    ]
+   },
+   "also": {
+    "b#1": {
+     "options": [
+      "a"
+     ]
+    }
+   },
+   "why": "1.3: other words typed for text on the page, one place and everywhere it says it, and words taken out"
+  },
+  {
    "file": "valid/feedback-images.json",
    "kind": "feedback",
    "version": "1.3",
@@ -310,6 +366,38 @@
     ]
    },
    "why": "1.3: notes with the team's labels and a priority each"
+  },
+  {
+   "file": "valid/feedback-measure.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "a",
+   "refs": [
+    "a#1",
+    "a#2"
+   ],
+   "measured": {
+    "a#1": "measured 23 px between div.f \"Email\" and div.btn \"Pay\"",
+    "a#2": "contrast 2.9:1 (#8a8f98 on #ffffff), too low for 14 px text: needs 4.5:1"
+   },
+   "why": "1.3: a distance with the value on another option, and a contrast, kept as notes"
+  },
+  {
+   "file": "valid/feedback-widths.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "a",
+   "refs": [
+    "a#1",
+    "a#2"
+   ],
+   "widths": {
+    "a#1": 390,
+    "a#2": 1280
+   },
+   "why": "1.3: notes made at two widths of one page"
   },
   {
    "file": "valid/feedback-team.json",
@@ -448,6 +536,13 @@
    "why": "view is one of single, side, wipe, overlay, grid"
   },
   {
+   "file": "invalid/review-widths-too-narrow.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: a width is 200 to 4000 pixels"
+  },
+  {
    "file": "invalid/review-bad-token-name.json",
    "kind": "review",
    "valid": false,
@@ -526,6 +621,13 @@
    "why": "a hold says how many seconds"
   },
   {
+   "file": "invalid/feedback-measure-no-text.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": false,
+   "why": "a measurement says what it is in words (measure.text)"
+  },
+  {
    "file": "invalid/feedback-priority-urgent.json",
    "kind": "feedback",
    "version": "1.3",
@@ -538,6 +640,20 @@
    "version": "1.3",
    "valid": false,
    "why": "1.3: a team entry names its note as a reference (b#2 or Sam:b#2), not in words"
+  },
+  {
+   "file": "invalid/feedback-element-no-selector.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: an element needs its selector, the part an agent looks it up by"
+  },
+  {
+   "file": "invalid/feedback-words-no-to.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": false,
+   "why": "other words with no new words (an empty string takes them out)"
   },
   {
    "file": "invalid/session-no-pages.json",
@@ -559,6 +675,90 @@
    "version": "1.3",
    "valid": false,
    "why": "1.3: a verdict says which picture it is about, by id"
+  },
+  {
+   "file": "valid/review-checklist.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": true,
+   "options": [
+    "today",
+    "a"
+   ],
+   "checklist": [
+    "The logo is the 2026 one",
+    "Dates match the calendar"
+   ],
+   "why": "1.3: a checklist to go through before the decision: a check can be only its text"
+  },
+  {
+   "file": "valid/feedback-checklist.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "a",
+   "checklist": {
+    "logo": "fail",
+    "spelling": "pass",
+    "dates": null
+   },
+   "why": "1.3: a check that failed with a note, one that passed, and one nobody answered"
+  },
+  {
+   "file": "invalid/review-checklist-no-text.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: a check says what to check"
+  },
+  {
+   "file": "invalid/feedback-checklist-verdict.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: a check passes, fails or does not apply"
+  },
+  {
+   "file": "valid/review-print.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": true,
+   "options": [],
+   "print": [
+    297,
+    210,
+    "mm",
+    3
+   ],
+   "set": [
+    "outside.png",
+    "card.png"
+   ],
+   "why": "1.3: a printed piece with bleed, safe margin and folds, and one picture with a size of its own"
+  },
+  {
+   "file": "valid/feedback-print.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": null,
+   "refs": [
+    "set#1"
+   ],
+   "print": {
+    "set#1": [
+     12,
+     40.5
+    ]
+   },
+   "why": "1.3: a mark's place in mm from the corner of the cut page, and a picture with too few pixels for its printed size"
+  },
+  {
+   "file": "invalid/review-print-no-size.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: a printed piece has a size"
   },
   {
    "file": "invalid/feedback-changed-three-numbers.json",

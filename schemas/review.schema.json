@@ -109,6 +109,15 @@
         }
       }
     },
+    "lang": {
+      "type": [
+        "string",
+        "array"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
     "blind": {
       "type": "boolean"
     },
@@ -184,6 +193,40 @@
         ]
       }
     },
+    "widths": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Since 1.3: the widths a page of live markup is looked at, in pixels: 390, or { name, width, height }. The person switches between them or drags the edge, the markup is laid out at each, and a note keeps the width it was made at. height is how much of the page such a screen shows at once.",
+      "items": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 4000
+          },
+          {
+            "type": "object",
+            "required": [
+              "width"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 200,
+                "maximum": 4000
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 200
+              }
+            }
+          }
+        ]
+      }
+    },
     "watermark": {
       "description": "Since 1.3: draw the reviewer's name and the date (and the text given) across the pictures, the printed summary and saved clips. A deterrent: the page can be edited.",
       "anyOf": [
@@ -241,6 +284,26 @@
               "type": "number"
             }
           ]
+        },
+        "trim": {
+          "type": "boolean",
+          "description": "On a printed page: the line it is cut at. On unless false."
+        },
+        "bleed": {
+          "type": "boolean",
+          "description": "On a printed page: the edge of the bleed."
+        },
+        "margin": {
+          "type": "boolean",
+          "description": "On a printed page: the safe margin."
+        },
+        "folds": {
+          "type": "boolean",
+          "description": "On a printed page: the folds. On unless false."
+        },
+        "cut": {
+          "type": "boolean",
+          "description": "On a printed page: dim what is cut off."
         }
       },
       "description": "Since 1.3: guides on from the start, over every picture."
@@ -458,6 +521,66 @@
                       "maxItems": 2
                     }
                   },
+                  "print": {
+                    "type": "object",
+                    "description": "This picture's own printed size, over the review's.",
+                    "properties": {
+                      "width": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "height": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "unit": {
+                        "enum": [
+                          "mm",
+                          "in"
+                        ],
+                        "description": "mm when left out."
+                      },
+                      "bleed": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "How much the picture runs out past the cut, on each side."
+                      },
+                      "safe": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "How far in from the cut nothing important should sit."
+                      },
+                      "fold": {
+                        "type": "array",
+                        "description": "Folds: how far each is from the left edge of the cut page, or { y } from its top.",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "y"
+                              ],
+                              "properties": {
+                                "y": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "dpi": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "description": "The resolution asked for: 300 when left out, 150 from A2 up."
+                      }
+                    }
+                  },
                   "changed": {
                     "type": "object",
                     "description": "Since 1.3: what differs between two versions of a picture, in its own pixels.",
@@ -597,6 +720,66 @@
                           "maxItems": 2
                         }
                       },
+                      "print": {
+                        "type": "object",
+                        "description": "This picture's own printed size, over the review's.",
+                        "properties": {
+                          "width": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "height": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "unit": {
+                            "enum": [
+                              "mm",
+                              "in"
+                            ],
+                            "description": "mm when left out."
+                          },
+                          "bleed": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "How much the picture runs out past the cut, on each side."
+                          },
+                          "safe": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "How far in from the cut nothing important should sit."
+                          },
+                          "fold": {
+                            "type": "array",
+                            "description": "Folds: how far each is from the left edge of the cut page, or { y } from its top.",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "y"
+                                  ],
+                                  "properties": {
+                                    "y": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "dpi": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "The resolution asked for: 300 when left out, 150 from A2 up."
+                          }
+                        }
+                      },
                       "changed": {
                         "type": "object",
                         "description": "Since 1.3: what differs between two versions of a picture, in its own pixels.",
@@ -708,6 +891,291 @@
           ]
         }
       ]
+    },
+    "checklist": {
+      "description": "Since 1.3: checks to go through before the decision, each answered yes, no or doesn't apply. A list, or an object when all of them are required.",
+      "anyOf": [
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "What feedback and replies call it (check#<id>). Made from the text when left out."
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "What to check, as a statement that is true when all is well: \"The logo is the 2026 one\"."
+                  },
+                  "help": {
+                    "type": "string",
+                    "description": "A line on how to check it."
+                  },
+                  "group": {
+                    "type": "string",
+                    "description": "A heading to show it under."
+                  },
+                  "for": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ],
+                    "description": "Whose check it is: a reviewer's name, or a role. Everyone's when left out."
+                  },
+                  "required": {
+                    "type": "boolean",
+                    "description": "Ask once about it when it is still open on Send."
+                  },
+                  "option": {
+                    "type": "string",
+                    "description": "Where it is: an option's id."
+                  },
+                  "screen": {
+                    "type": "string",
+                    "description": "Where it is: a picture of the set (id or file), or a screen."
+                  },
+                  "part": {
+                    "type": "string",
+                    "description": "Where it is: a named part."
+                  },
+                  "t": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Where it is: a moment, in seconds of the loop."
+                  },
+                  "was": {
+                    "type": "object",
+                    "description": "Round 2+: it failed last round, what they said, and the answer to it.",
+                    "properties": {
+                      "round": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "note": {
+                        "type": "string"
+                      },
+                      "reply": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "enum": [
+                              "done",
+                              "question",
+                              "wontdo",
+                              "answered"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "items"
+          ],
+          "properties": {
+            "required": {
+              "type": "boolean",
+              "description": "Every check is required unless it says false."
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "text"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "What feedback and replies call it (check#<id>). Made from the text when left out."
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "What to check, as a statement that is true when all is well: \"The logo is the 2026 one\"."
+                      },
+                      "help": {
+                        "type": "string",
+                        "description": "A line on how to check it."
+                      },
+                      "group": {
+                        "type": "string",
+                        "description": "A heading to show it under."
+                      },
+                      "for": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ],
+                        "description": "Whose check it is: a reviewer's name, or a role. Everyone's when left out."
+                      },
+                      "required": {
+                        "type": "boolean",
+                        "description": "Ask once about it when it is still open on Send."
+                      },
+                      "option": {
+                        "type": "string",
+                        "description": "Where it is: an option's id."
+                      },
+                      "screen": {
+                        "type": "string",
+                        "description": "Where it is: a picture of the set (id or file), or a screen."
+                      },
+                      "part": {
+                        "type": "string",
+                        "description": "Where it is: a named part."
+                      },
+                      "t": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Where it is: a moment, in seconds of the loop."
+                      },
+                      "was": {
+                        "type": "object",
+                        "description": "Round 2+: it failed last round, what they said, and the answer to it.",
+                        "properties": {
+                          "round": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "reply": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "enum": [
+                                  "done",
+                                  "question",
+                                  "wontdo",
+                                  "answered"
+                                ]
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "print": {
+      "type": "object",
+      "description": "Since 1.3: the piece is printed: its size once cut, with bleed, safe margin and folds.",
+      "required": [
+        "width",
+        "height"
+      ],
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "enum": [
+            "mm",
+            "in"
+          ],
+          "description": "mm when left out."
+        },
+        "bleed": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How much the picture runs out past the cut, on each side."
+        },
+        "safe": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far in from the cut nothing important should sit."
+        },
+        "fold": {
+          "type": "array",
+          "description": "Folds: how far each is from the left edge of the cut page, or { y } from its top.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "object",
+                "required": [
+                  "y"
+                ],
+                "properties": {
+                  "y": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "dpi": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The resolution asked for: 300 when left out, 150 from A2 up."
+        }
+      }
     }
   },
   "$defs": {

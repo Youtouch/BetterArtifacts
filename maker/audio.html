@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audio review · BetterArtifacts</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11151b;color:#f4f5fa;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+main,header{width:min(1170px,94%);margin:auto}header,.row,.bar{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid #39414b}header strong{font-size:19px;letter-spacing:-.5px}header span,.number{color:#91efca;font:13px monospace;letter-spacing:1px}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.1;letter-spacing:-.045em;margin:42px 0 10px}h2{font-size:20px;margin:0 0 12px}
+p,small{color:#b7c1cf;margin:0 0 18px}small{display:block;font-size:13px;margin:6px 0}main{padding-bottom:50px}
+.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:22px;margin:28px 0}
+section,aside,details{background:#191f28;border:1px solid #353f4b;border-radius:15px;padding:24px;min-width:0}
+label,summary{display:block;font-weight:600;font-size:15px}input,select,textarea,button,.button{font:inherit;max-width:100%;border:1px solid #52606e;border-radius:8px;color:inherit;background:#10151c;padding:10px 12px;min-width:0}
+input:not([type=checkbox]),select,textarea{display:block;margin:6px 0 14px;width:100%;font-weight:400}textarea{resize:vertical}
+input[type=checkbox]{accent-color:#83f3ce;width:18px;height:18px;vertical-align:middle;margin:0 6px 0 0}
+button,.button,summary{cursor:pointer}button,.button{font-weight:650;display:inline-block;text-decoration:none;background:#283342}
+button:hover,.button:hover{border-color:#a0ffe5}button:disabled{opacity:.5;cursor:default}.primary{background:#94f1ce;color:#102a24;border-color:transparent}
+.drop{display:grid;justify-items:center;text-align:center;gap:6px;margin:12px 0 18px;padding:28px 14px;border:1px dashed #648679;background:#172f2b;border-radius:12px}
+.drop.over{outline:3px solid #94f1ce}.drop b{font-size:22px}.drop small{margin:0 0 8px}.row>*{flex:1;min-width:0}.bar{justify-content:flex-start}
+.track{display:grid;grid-template-columns:1fr 36px;align-items:center;gap:6px;border-top:1px solid #374353;padding:12px 0}
+.track b{overflow-wrap:anywhere}.track button{padding:4px}.track small,canvas{grid-column:1/-1;overflow-wrap:anywhere}canvas{width:100%;height:52px;background:#10151c;border-radius:6px}
+details{margin:12px 0}summary{font-size:17px}details p{margin:12px 0}aside details{padding:12px}
+#status{color:#b4fce1;overflow-wrap:anywhere;margin:12px 0 0}#status.bad{color:#ffb5ac}*:focus-visible{outline:3px solid #faca80;outline-offset:3px}
+[hidden]{display:none!important}@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}section,aside,details{padding:16px}.row{gap:8px}h1{margin-top:24px}}
+#studio{width:100vw;max-width:none;height:100dvh;max-height:none;inset:0;padding:0;border:none;background:#0c1013}
+#studio[open]{display:flex;flex-direction:column}#studio iframe{border:none;flex:1;width:100%}#studio button{align-self:flex-start;margin:6px;padding:5px 12px;font-size:13px}
+#mix-tools{margin:16px 0}#mix-tools p{margin:8px 0}#mix-tools select{margin:4px 0}#mix-status{color:#ffba92}
+</style>
+<header><strong>BetterArtifacts</strong><span>● &nbsp; LOCAL AUDIO REVIEW</span></header>
+<main><h1>Build a listening session</h1><p>Compare takes, check a mix against picture, or listen to individual stems. Your files stay in this browser.</p>
+<div class="grid"><section>
+<div class="bar"><h2>Recordings</h2><small id="count"></small></div>
+<div id="drop" class="drop"><b>Drop your takes here</b><small>WAV, MP3, M4A, FLAC or OGG · Up to 128 MiB total</small>
+<button id="choose">Browse files</button><input id="files" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg" multiple hidden></div>
+<details id="mix-tools"><summary>Open spatial mixer · 1–12 tracks</summary>
+<p>Play the recordings together. Choose a moving source and a track to retime, then try four mixes or a blind test.</p>
+<div class="row"><label>Moving source<select id="moving"></select></label><label>Timed effect<select id="effect"></select></label></div>
+<small>Use short clips. The mixer uses your recordings and the review brief. Build a regular review for picture or grouped takes.</small>
+<button type="button" class="primary" id="mix">Open mixer</button><p role="status" id="mix-status"></p></details>
+<label><input id="stems" type="checkbox">Group tracks into stem mixes</label>
+<small id="rule">Add 2–9 files. The first is your reference take.</small>
+<div id="tracks"></div>
+<label>Optional reference picture<input type="file" id="picture" accept=".mp4,.webm"></label>
+<small>Use a short MP4 or WebM. Its own audio is muted during review. Align the start of each recording to picture.</small>
+</section>
+<aside><h2>Review brief</h2>
+<label>Session name<input id="title" placeholder="e.g. Station chase, reel 2" maxlength="90"></label>
+<label>Listening for<select id="kind"><option value="game">Game audio</option><option value="music">Music mix</option><option value="film">Film and TV</option><option value="dialogue">Dialogue and ADR</option></select></label>
+<label>Question<textarea id="question" rows="2"></textarea></label>
+<label><input type="checkbox" id="blind">Hide take names until the vote</label>
+<details><summary>Timecode, tempo and markers</summary>
+<div class="row"><label>Frame rate<select id="fps"><option>24</option><option>23.976</option><option>25</option><option>29.97</option><option>30</option><option>48</option><option>50</option><option>59.94</option><option>60</option></select></label>
+<label>Start<input id="start" value="00:00:00:00"></label></div>
+<div class="row"><label>BPM<input type="number" min="1" max="1000" id="bpm"></label><label>Beats per bar<input type="number" id="beats" value="4" min="1" max="64"></label></div>
+<label>Markers, seconds then label<textarea rows="3" id="moments" placeholder="0.65 Door closes&#10;1.40 First footstep"></textarea></label>
+</details>
+<div class="bar"><button class="primary" id="build">Build review</button><a id="save" class="button" hidden>Save HTML</a><a id="map" class="button" hidden>Save cue map</a><a id="project" class="button" hidden>Save project for Wwise or CLI</a></div>
+<p role="status" id="status"></p></aside></div>
+<details><summary>Turn returned notes into a cue sheet</summary>
+<p>Load the private cue map and the feedback files from your reviewers. The CSV includes timecodes, bar and beat, picks and open notes.</p>
+<label>Cue map<input id="lookup" type="file" accept=".json"></label>
+<label>Feedback or session files<input id="feedback" type="file" accept=".json" multiple></label>
+<label><input id="retakes" type="checkbox">Only include notes tagged #retake, #adr or #pickup</label>
+<br>
+<button id="csv">Save cue sheet</button><p id="result" role="status"></p>
+</details></main>
+<dialog id="studio" aria-label="Audio mixer"><button id="return-desk">← Back to recordings</button><iframe title="Audio Desk mixer"></iframe></dialog>
+<!-- scripts -->
+</html>

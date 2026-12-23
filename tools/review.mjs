@@ -15,13 +15,14 @@ import { withChanged, withSet, setFiles } from './set.mjs';
 import { isPage, packPage, pageData } from './web-page.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, fileId, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
+import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, fileId, lastRoundOf, mergeFeedback, nextRound, replyStatus, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
 import { check } from './check.mjs';
 import { check as checkFormat, parseFormat } from './format.mjs';
 import { feedbackIssues, markersEdl, issuesText } from '../connect/notes.mjs';
 import { idFrom, readText } from './text.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
 import { CODE, isTokens, codeTokens, codeBlocks, setCode, decField } from './code-values.mjs';
+import { langsOf, readWords } from './words.mjs';
 import { inside, jsonReplace } from './config-edit.mjs';
 import { word, ran } from './say.mjs';
 import { askedIn, rel } from './asked.mjs';
@@ -57,11 +58,16 @@ export function picturesIn(files, base, { each = 3e6, all = 12e6, clips = false 
   }
   return { pictures: out, beside };
 }
+/** The translated lines a page needs: { fr: { 'Send feedback': … } } */
+export function wordsFor(lang) {
+  const { lines } = readWords(readFileSync(join(root, '../kit/words.txt'), 'utf8'));
+  return Object.fromEntries(langsOf(lang, Object.keys(lines)).filter((l) => lines[l]).map((l) => [l, lines[l]]));
+}
 export function specToHtml(spec, kit = 'inline', pictures = null) {
   const kitTag = kit === 'inline'
     ? `<script>\n${readFileSync(join(root, '../kit/review-kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script')}\n</script>`
     : `<script src="${escHtml(kit)}"></script>`;
-  return specPage(spec, { kitTag, pictures, generator: generator() });
+  return specPage(spec, { kitTag, pictures, generator: generator(), words: spec.lang ? wordsFor(spec.lang) : {} });
 }
 
 // Relative file paths named anywhere in the config: token values, panel images and videos, option media.
@@ -368,6 +374,12 @@ export function withRounds(spec, src) {
     try { reply = readJson(roundFile(src, 'reply', round - 1)); } catch {}
     try { out.lastRound = lastRoundOf(readJson(fbFile), reply, round - 1); } catch (e) { console.log(`warn: ${fbFile}: ${e.message}`); }
     if (!out.lastRound?.items.length) delete out.lastRound;
+  }
+  const cl = Array.isArray(out.checklist) ? out.checklist : out.checklist?.items; // what you answered on each check that failed
+  if (Array.isArray(cl) && cl.some((x) => x?.was && x.id)) {
+    const answer = (x) => { try { return replyStatus(readJson(roundFile(src, 'reply', x.was.round || round - 1)).replies?.[`check#${x.id}`]); } catch { return null; } };
+    const items = cl.map((x) => { const r = x?.was && x.id && !x.was.reply ? answer(x) : null; return r?.reply ? { ...x, was: { ...x.was, reply: { status: r.status, text: r.reply } } } : x; });
+    out.checklist = Array.isArray(out.checklist) ? items : { ...out.checklist, items };
   }
   if (!out.history) { const h = historyOf(src, round); if (h.length) out.history = h; }
   return out;

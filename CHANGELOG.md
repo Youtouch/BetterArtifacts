@@ -12,6 +12,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   comes first now, and there the options show as still pictures. `#3d` at the end of the address asks for the scene all the same.
 - A phone saving power, held at 30 pictures a second, no longer gets the coarsest picture.
 
+### Fixed (pictures of the notes)
+- While the page draws a picture of each note, presses and keys wait: one that landed in between could leave the page on an option that
+  was gone, with an empty panel.
+
 ### Fixed (page maker)
 - Files dropped on the front page reach the page maker in Safari's private windows too. Where a browser keeps nothing at all, the page
   maker says to choose them once more; they used to be gone without a word.

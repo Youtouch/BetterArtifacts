@@ -1,7 +1,7 @@
 {
   "name": "betterartifacts",
   "displayName": "BetterArtifacts",
-  "version": "0.27.5",
+  "version": "0.28.0",
   "description": "Review pages: Today beside your proposals, live and side by side. People tweak, draw, pick and press Send; the agent reads the exact feedback.",
   "author": { "name": "BetterArtifacts authors", "url": "https://github.com/Youtouch/BetterArtifacts" },
   "homepage": "https://youtouch.github.io/BetterArtifacts/",

@@ -37,7 +37,7 @@ export function notesByPerson(docs, id, { overall = true } = {}) {
   }
   return [...people].map(([name, marks]) => ({ name: words(name) || 'Notes', marks })).filter((p) => p.marks.length);
 }
-const layerName = (m) => {
+export const layerName = (m) => {
   const when = Array.isArray(m.span) ? ` at ${m.span[0]}-${m.span[1]} s` : Number.isFinite(m.t) ? ` at ${m.t} s` : '';
   const kinds = { pen: 'stroke', cross: 'cross out', words: 'note' };
   return `${m.n ? `${m.n} ` : ''}${m.what || m.meaning || 'note'}${when}${m.screen ? ` on ${m.screen}` : ''}: ${words(m.said) || (m.voice ? 'spoken note, listen to it on the page' : `${kinds[m.kind] || m.kind}${m.on?.length ? ` on ${m.on.join(', ')}` : ''}`)}${(m.replies || []).map((r) => ` / ${words(r.by)}: ${words(r.text)}`).join('')}`;

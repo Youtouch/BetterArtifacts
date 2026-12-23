@@ -10,8 +10,9 @@ import { exportNotes, connections, pixels, pageTemplate } from '../tools/connect
 import { encodePng, decodePng } from '../connect/png.mjs';
 import { writePsd, readPsd } from '../connect/psd.mjs';
 import { strokeFont, wrap } from '../connect/draw.mjs';
-import { notesByPerson } from '../connect/layers.mjs';
+import { notesByPerson, layerName } from '../connect/layers.mjs';
 import { reviewPictures } from '../connect/review-page.mjs';
+import { buildArtAddons, stageKrita } from '../tools/art-addons.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const has = (cmd, ...a) => spawnSync(cmd, a.length ? a : ['--version']).status === 0;
@@ -118,4 +119,30 @@ test('the review page brings each option\'s picture and the exact spots', async 
   assert.match(drawn.say.join(' '), /add a screenshot/);
   await assert.rejects(reviewPictures({ docs: [doc({ review: 'other' })], picture: pixels, files: [await page({ ...base, options: [] }, {})] }), /another review/);
   await assert.rejects(reviewPictures({ docs: [doc()], picture: pixels, files: [{ name: 'a.jpg', bytes: Uint8Array.of(255, 216) }] }), /reads \.png/);
+});
+
+test('Krita: the plugin\'s zip, and its notes the same as the .psd\'s', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'krita-')), plugin = stageKrita(join(dir, 'krita'));
+  for (const f of ['betterartifacts.desktop', 'betterartifacts/__init__.py', 'betterartifacts/docker.py', 'betterartifacts/review_page.py', 'betterartifacts/template.html', 'betterartifacts/Manual.html', 'betterartifacts/LICENSE.txt']) assert.ok(readFileSync(join(plugin, f)).length > 100, f);
+  if (has('zip', '-v') && has('unzip', '-v')) {
+    const [file] = buildArtAddons({ out: join(dir, 'dist') }), list = execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' }).split('\n');
+    assert.ok(list.includes('betterartifacts/') && list.includes('betterartifacts.desktop'), 'Krita\'s importer looks for the folder\'s own entry');
+  }
+  const py = ['python3', 'python'].find((p) => has(p));
+  if (!py) return t.skip('no Python');
+  const lee = doc({ reviewer: 'Lee', state: undefined, overall: 'Nearly' });
+  lee.options.b = { label: 'B', marks: [{ n: 1, kind: 'span', span: [1, 2], meaning: 'idea', label: '', also: { options: ['a'] } }, { n: 2, kind: 'pin', at: ['x', null] }] };
+  writeFileSync(join(dir, 'sam.json'), JSON.stringify(doc())); writeFileSync(join(dir, 'lee.json'), JSON.stringify(lee));
+  const code = `import sys, json; sys.path.insert(0, sys.argv[1])
+import importlib.util
+s = importlib.util.spec_from_file_location("notes", sys.argv[1] + "/betterartifacts/notes.py"); n = importlib.util.module_from_spec(s); s.loader.exec_module(n)
+docs = [n.load(p) for p in sys.argv[2:]]
+print(json.dumps([[[name, [[n.layer_name(m), m["kind"]] for m in marks]] for name, marks in n.people(docs, "a")], n.options_with_notes(docs)[0]]))
+try: n.load(sys.argv[1] + "/betterartifacts/template.html")
+except ValueError as e: print(e)`;
+  const [json, said] = execFileSync(py, ['-B', '-c', code, plugin, join(dir, 'sam.json'), join(dir, 'lee.json')], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf8' } }).trim().split('\n');
+  const [people, options] = JSON.parse(json), js = notesByPerson([doc(), lee], 'a');
+  assert.deepEqual(options, ['a', 'b']);
+  assert.deepEqual(people, js.map(({ name, marks }) => [name, marks.map((m) => [layerName(m), m.kind])]));
+  assert.match(said, /not a feedback file/);
 });

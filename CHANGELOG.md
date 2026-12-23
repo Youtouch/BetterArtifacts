@@ -7,6 +7,23 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Fixed (any language, any length)
+- Arabic and Hebrew names and notes read in their own order in the panel, on the picture, in note pictures and in the
+  printed summary; they were scrambled around numbers, brackets and Latin words.
+- Emoji and letters with marks are no longer cut in half in names and labels, which could stop Save pictures from saving any.
+- Two reviewers with names in Japanese, Chinese or another alphabet get a feedback file and a draft each; before, both
+  were one file name and one draft. Merge keeps each person's own version apart, with its votes and marks.
+- A note of several lines keeps its author on every line of a merge, and no name, value or note can start a line of its
+  own in the text the agent gets. Notes over 600 letters are no longer cut there without a word.
+- Long names break onto a new line instead of running over the stars; the number of a mark in a corner and long
+  words written on a picture stay on it; note pictures break lines in Japanese, Chinese and Thai.
+- Pixel-size stages (16×16) show their picture; a picture or clip that doesn't load says which file.
+- Enter that takes a Japanese, Chinese or Korean word no longer sends the reply or closes the label. Shortcuts work on
+  Russian, Greek, Hebrew and Arabic keyboards, and 1 to 9 without Shift on French ones.
+- An emptied number box no longer sets the value to its lowest, and 12,5 is 12.5 in a browser set to English.
+- `review.mjs` finds pictures with spaces, brackets or other alphabets in their names and `captures\a.png` from Windows,
+  says which pictures are missing, and reads JSON with a byte order mark or in UTF-16; `apply` keeps a file's line ends.
+
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
   accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;

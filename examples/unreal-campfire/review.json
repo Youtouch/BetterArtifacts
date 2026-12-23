@@ -1,40 +1,139 @@
 {
   "format": "betterartifacts.review/1.1",
   "review": "unreal-campfire",
-  "theme": {"accent": "#ff8a3d", "mode": "dark", "stage": "#05070a"},
+  "theme": {
+    "accent": "#ff8a3d",
+    "mode": "dark",
+    "stage": "#05070a"
+  },
   "title": "Campfire effect",
-  "question": "Which campfire should the Niagara system use at the camp? Drag any value; your pick is written back to the data asset.",
+  "question": "Which campfire should the Niagara system use at the camp? Your pick is written back to the data asset.",
   "search": "A live particle review of a campfire effect for an Unreal Engine project: flame, sparks and smoke previews with sliders bound to the effect's data asset, so the developer's pick can be applied in the editor.",
   "view": "grid",
   "loop": 6,
-  "stage": { "width": 1280, "height": 720 },
-  "columns": 3,
+  "stage": {
+    "width": 1280,
+    "height": 720
+  },
   "tokens": {
     "flame": "particles @Flame ~/Game/FX/Campfire/DA_Campfire.Flame",
     "sparks": "particles @Sparks ~/Game/FX/Campfire/DA_Campfire.Sparks",
     "smoke": "particles @Smoke ~/Game/FX/Campfire/DA_Campfire.Smoke",
-    "night": "color =#0d1020 @Scene :Sky ?Color of the night sky behind the fire"
+    "night": "color =#0d1020 @Scene :Sky ?Color of the night sky behind the fire",
+    "scene": "image =camp.webp @Scene :Camp ?The camp by moonlight, with a see-through sky",
+    "front": "image =camp-front.webp @Scene :Front_stones ?The near stones once more, so the fire stands behind them",
+    "firelit": "image =camp-lit.webp @Scene :Fire_light ?What the fire lights up, laid over the camp"
   },
   "panels": [
-    { "particles": ["smoke", "flame", "sparks"], "origin": "0.5,0.85", "title": "At the camp, night", "span": 2, "rows": 2, "bg": "radial-gradient(circle at 50% 85%, #3a1d0c, var(--night) 60%)", "part": "fire" },
-    { "particles": ["flame", "sparks"], "origin": "0.5,0.9", "title": "Close up, no smoke", "bg": "#000" },
-    { "text": "{flame-rate + sparks-rate + smoke-rate} particles a second, up to {round(flame-rate * flame-life + sparks-rate * sparks-life + smoke-rate * smoke-life)} on screen", "title": "Cost", "size": 13 }
+    {
+      "part": "camp",
+      "html": "<div class=\"sky\"><svg viewBox=\"0 0 1280 720\" fill=\"#dfe8ff\" aria-hidden=\"true\"><circle cx=\"483\" cy=\"80\" r=\"1.7\" opacity=\"1\"/><circle cx=\"317\" cy=\"16\" r=\"1\" opacity=\"1\"/><circle cx=\"1125\" cy=\"339\" r=\"1\" opacity=\"0.5\"/><circle cx=\"1065\" cy=\"169\" r=\"1.3\" opacity=\"0.5\"/><circle cx=\"217\" cy=\"66\" r=\"1\" opacity=\"0.7\"/><circle cx=\"556\" cy=\"44\" r=\"1.3\" opacity=\"0.7\"/><circle cx=\"762\" cy=\"15\" r=\"2.3\" opacity=\"0.7\"/><circle cx=\"794\" cy=\"156\" r=\"1\" opacity=\"0.5\"/><circle cx=\"969\" cy=\"72\" r=\"2.3\" opacity=\"0.7\"/><circle cx=\"14\" cy=\"335\" r=\"2.3\" opacity=\"0.7\"/><circle cx=\"1041\" cy=\"45\" r=\"1.7\" opacity=\"0.7\"/><circle cx=\"882\" cy=\"135\" r=\"1\" opacity=\"0.7\"/><circle cx=\"531\" cy=\"290\" r=\"1\" opacity=\"0.35\"/><circle cx=\"94\" cy=\"139\" r=\"1.3\" opacity=\"1\"/><circle cx=\"702\" cy=\"30\" r=\"1\" opacity=\"0.35\"/><circle cx=\"845\" cy=\"337\" r=\"1.7\" opacity=\"0.7\"/><circle cx=\"376\" cy=\"99\" r=\"2.3\" opacity=\"0.7\"/><circle cx=\"1143\" cy=\"46\" r=\"1.3\" opacity=\"0.35\"/><circle cx=\"126\" cy=\"242\" r=\"1.3\" opacity=\"0.5\"/><circle cx=\"250\" cy=\"90\" r=\"1\" opacity=\"0.7\"/><circle cx=\"940\" cy=\"3\" r=\"1.3\" opacity=\"0.35\"/><circle cx=\"585\" cy=\"254\" r=\"1.3\" opacity=\"0.35\"/><circle cx=\"661\" cy=\"75\" r=\"1\" opacity=\"1\"/><circle cx=\"1270\" cy=\"230\" r=\"1\" opacity=\"0.7\"/><circle cx=\"1265\" cy=\"44\" r=\"1.7\" opacity=\"0.7\"/><circle cx=\"279\" cy=\"62\" r=\"2.3\" opacity=\"0.5\"/><circle cx=\"678\" cy=\"184\" r=\"1.3\" opacity=\"0.35\"/><circle cx=\"931\" cy=\"37\" r=\"1.3\" opacity=\"0.7\"/><circle cx=\"1170\" cy=\"18\" r=\"1\" opacity=\"1\"/><circle cx=\"425\" cy=\"22\" r=\"1\" opacity=\"0.35\"/><circle cx=\"345\" cy=\"193\" r=\"1\" opacity=\"0.35\"/><circle cx=\"1118\" cy=\"150\" r=\"1\" opacity=\"0.7\"/><circle cx=\"72\" cy=\"24\" r=\"2.3\" opacity=\"0.7\"/><circle cx=\"838\" cy=\"217\" r=\"1\" opacity=\"1\"/><circle cx=\"413\" cy=\"60\" r=\"1.7\" opacity=\"1\"/><circle cx=\"75\" cy=\"52\" r=\"1.7\" opacity=\"0.5\"/><circle cx=\"876\" cy=\"298\" r=\"1.7\" opacity=\"0.5\"/><circle cx=\"64\" cy=\"5\" r=\"1.3\" opacity=\"0.5\"/><circle cx=\"1076\" cy=\"49\" r=\"1\" opacity=\"1\"/><circle cx=\"535\" cy=\"29\" r=\"1\" opacity=\"0.7\"/><circle cx=\"1157\" cy=\"23\" r=\"2.3\" opacity=\"1\"/><circle cx=\"82\" cy=\"152\" r=\"1\" opacity=\"1\"/><circle cx=\"431\" cy=\"345\" r=\"2.3\" opacity=\"0.5\"/><circle cx=\"689\" cy=\"78\" r=\"1.7\" opacity=\"0.7\"/><circle cx=\"860\" cy=\"165\" r=\"1.3\" opacity=\"0.7\"/><circle cx=\"803\" cy=\"358\" r=\"1\" opacity=\"0.7\"/><circle cx=\"391\" cy=\"6\" r=\"2.3\" opacity=\"0.5\"/><circle cx=\"551\" cy=\"224\" r=\"1\" opacity=\"0.5\"/><circle cx=\"951\" cy=\"182\" r=\"1.7\" opacity=\"1\"/><circle cx=\"447\" cy=\"283\" r=\"1\" opacity=\"0.5\"/><circle cx=\"26\" cy=\"199\" r=\"1.3\" opacity=\"0.35\"/><circle cx=\"810\" cy=\"288\" r=\"1.7\" opacity=\"0.5\"/><circle cx=\"1127\" cy=\"8\" r=\"1\" opacity=\"0.5\"/><circle cx=\"1245\" cy=\"90\" r=\"2.3\" opacity=\"1\"/><circle cx=\"1078\" cy=\"130\" r=\"1\" opacity=\"0.35\"/><circle cx=\"1217\" cy=\"22\" r=\"2.3\" opacity=\"0.7\"/><circle cx=\"1245\" cy=\"272\" r=\"1\" opacity=\"0.7\"/><circle cx=\"163\" cy=\"269\" r=\"2.3\" opacity=\"0.35\"/><circle cx=\"608\" cy=\"301\" r=\"1\" opacity=\"0.35\"/><circle cx=\"1112\" cy=\"136\" r=\"1\" opacity=\"0.7\"/><circle cx=\"795\" cy=\"57\" r=\"1.7\" opacity=\"1\"/><circle cx=\"194\" cy=\"13\" r=\"2.3\" opacity=\"0.7\"/><circle cx=\"1049\" cy=\"379\" r=\"1.7\" opacity=\"1\"/><circle cx=\"137\" cy=\"207\" r=\"1\" opacity=\"0.7\"/><circle cx=\"980\" cy=\"123\" r=\"2.3\" opacity=\"0.5\"/><circle cx=\"761\" cy=\"319\" r=\"1\" opacity=\"0.5\"/><circle cx=\"668\" cy=\"152\" r=\"1.3\" opacity=\"0.7\"/><circle cx=\"1109\" cy=\"367\" r=\"1\" opacity=\"0.5\"/><circle cx=\"11\" cy=\"216\" r=\"1\" opacity=\"0.35\"/><circle cx=\"996\" cy=\"277\" r=\"2.3\" opacity=\"1\"/><circle cx=\"1077\" cy=\"13\" r=\"1\" opacity=\"1\"/><circle cx=\"600\" cy=\"99\" r=\"1\" opacity=\"0.35\"/><circle cx=\"108\" cy=\"199\" r=\"1.3\" opacity=\"1\"/><circle cx=\"1163\" cy=\"81\" r=\"2.3\" opacity=\"1\"/><circle cx=\"1255\" cy=\"203\" r=\"1.7\" opacity=\"0.5\"/><circle cx=\"515\" cy=\"271\" r=\"1.3\" opacity=\"0.7\"/><circle cx=\"272\" cy=\"128\" r=\"2.3\" opacity=\"0.5\"/><circle cx=\"1274\" cy=\"40\" r=\"1.3\" opacity=\"0.5\"/><circle cx=\"1179\" cy=\"281\" r=\"2.3\" opacity=\"0.35\"/><circle cx=\"157\" cy=\"116\" r=\"1\" opacity=\"0.7\"/><circle cx=\"761\" cy=\"88\" r=\"1.3\" opacity=\"0.35\"/><circle cx=\"1236\" cy=\"2\" r=\"1\" opacity=\"0.7\"/><circle cx=\"201\" cy=\"34\" r=\"2.3\" opacity=\"1\"/><circle cx=\"1175\" cy=\"376\" r=\"1\" opacity=\"0.35\"/><circle cx=\"352\" cy=\"217\" r=\"1\" opacity=\"0.7\"/><circle cx=\"831\" cy=\"322\" r=\"1\" opacity=\"1\"/><circle cx=\"452\" cy=\"82\" r=\"1\" opacity=\"0.7\"/><circle cx=\"1100\" cy=\"207\" r=\"1.7\" opacity=\"1\"/><circle cx=\"1036\" cy=\"115\" r=\"1.3\" opacity=\"0.7\"/><circle cx=\"897\" cy=\"119\" r=\"1\" opacity=\"0.7\"/><circle cx=\"376\" cy=\"330\" r=\"1.7\" opacity=\"0.7\"/><circle cx=\"827\" cy=\"356\" r=\"2.3\" opacity=\"0.35\"/><circle cx=\"319\" cy=\"158\" r=\"1.7\" opacity=\"0.7\"/><circle cx=\"1236\" cy=\"282\" r=\"1\" opacity=\"0.7\"/><circle cx=\"990\" cy=\"53\" r=\"1.7\" opacity=\"0.35\"/><circle cx=\"304\" cy=\"342\" r=\"1\" opacity=\"0.7\"/><circle cx=\"271\" cy=\"354\" r=\"1\" opacity=\"1\"/><circle cx=\"1191\" cy=\"230\" r=\"2.3\" opacity=\"0.7\"/><circle cx=\"37\" cy=\"164\" r=\"1\" opacity=\"0.35\"/><circle cx=\"420\" cy=\"4\" r=\"1.3\" opacity=\"0.35\"/><circle cx=\"249\" cy=\"69\" r=\"1.3\" opacity=\"0.5\"/><circle cx=\"305\" cy=\"219\" r=\"1\" opacity=\"0.35\"/><circle cx=\"1146\" cy=\"102\" r=\"1\" opacity=\"0.5\"/><circle cx=\"1029\" cy=\"119\" r=\"1\" opacity=\"0.7\"/><circle cx=\"991\" cy=\"157\" r=\"1.7\" opacity=\"0.5\"/><circle cx=\"334\" cy=\"319\" r=\"1.3\" opacity=\"1\"/><circle cx=\"1100\" cy=\"231\" r=\"1.7\" opacity=\"0.7\"/><circle cx=\"348\" cy=\"110\" r=\"1.7\" opacity=\"0.35\"/><circle cx=\"570\" cy=\"320\" r=\"1\" opacity=\"0.7\"/><circle cx=\"312\" cy=\"15\" r=\"1\" opacity=\"0.35\"/><circle cx=\"475\" cy=\"56\" r=\"1\" opacity=\"1\"/><circle cx=\"1090\" cy=\"42\" r=\"1.7\" opacity=\"1\"/><circle cx=\"688\" cy=\"306\" r=\"2.3\" opacity=\"0.5\"/><circle cx=\"219\" cy=\"144\" r=\"1.3\" opacity=\"0.7\"/><circle cx=\"846\" cy=\"195\" r=\"1\" opacity=\"0.5\"/><circle cx=\"523\" cy=\"186\" r=\"2.3\" opacity=\"0.7\"/><circle cx=\"977\" cy=\"206\" r=\"1.3\" opacity=\"0.35\"/><circle cx=\"483\" cy=\"328\" r=\"1\" opacity=\"0.35\"/><circle cx=\"1238\" cy=\"87\" r=\"1.7\" opacity=\"0.7\"/><circle cx=\"166\" cy=\"40\" r=\"1\" opacity=\"1\"/></svg></div><svg width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\"><filter id=\"camp-licks\" x=\"0\" y=\"0\" width=\"1\" height=\"1\" color-interpolation-filters=\"sRGB\"><feTurbulence type=\"fractalNoise\" baseFrequency=\"0.017 0.009\" numOctaves=\"2\" seed=\"9\"/><feDisplacementMap in=\"SourceGraphic\" scale=\"110\" xChannelSelector=\"R\" yChannelSelector=\"G\"/></filter></svg><div class=\"camp\"><img data-src=\"{scene}\" alt=\"\"><img class=\"lit\" data-src=\"{firelit}\" alt=\"\" data-style=\"opacity:{clamp(flame-rate * flame-size / 11000, 0.45, 1)}\"></div><div class=\"glow\" data-style=\"opacity:{clamp(flame-rate * flame-size / 9000, 0.35, 1)}\"></div>"
+    },
+    {
+      "particles": [
+        "smoke",
+        "flame",
+        "sparks"
+      ],
+      "origin": "0.5,0.755",
+      "part": "fire"
+    },
+    {
+      "part": "cost",
+      "html": "<div class=\"camp\"><img data-src=\"{front}\" alt=\"\"></div><div class=\"cost\"><b data-text=\"{flame-rate + sparks-rate + smoke-rate} particles a second\"></b><span data-text=\"{', ' + round(flame-rate * flame-life + sparks-rate * sparks-life + smoke-rate * smoke-life)} on screen\"></span></div>"
+    }
   ],
   "options": [
-    { "id": "today", "label": "Today", "summary": "The placeholder fire: one flame layer, no sparks, no smoke.",
-      "tokens": { "flame-rate": 70, "flame-life": 0.7, "flame-speed": 120, "flame-spread": 25, "flame-gravity": -80, "flame-jitter": 26,
-        "flame-size": 40, "flame-size-end": 6, "flame-color": "#ff9a3c", "flame-color-end": "#a3200b",
-        "sparks-rate": 0, "smoke-rate": 0, "smoke-glow": false } },
-    { "id": "a", "label": "Crackling", "summary": "Same flame with bright sparks that pop up and fall back down.",
-      "tokens": { "sparks-rate": 18, "sparks-life": 1.4, "sparks-speed": 320, "sparks-spread": 60, "sparks-gravity": 380, "sparks-drag": 0.6,
-        "sparks-size": 3, "sparks-size-end": 1, "sparks-color": "#fff2b0", "sparks-color-end": "#ff6a1a", "sparks-shape": "streak", "sparks-jitter": 30 } },
-    { "id": "b", "label": "Smouldering", "summary": "A low, dark fire under a tall smoke column: cosy, cheap on particles.",
-      "tokens": { "flame-rate": 45, "flame-speed": 70, "flame-size": 34, "flame-color": "#ff7a2a", "flame-color-end": "#5a1405",
-        "smoke-rate": 6, "smoke-life": 5, "smoke-speed": 70, "smoke-spread": 20, "smoke-gravity": -20, "smoke-drag": 0.3, "smoke-size": 40, "smoke-size-end": 160,
-        "smoke-color": "#4a4650", "smoke-color-end": "#121116", "smoke-fade": 1 } },
-    { "id": "c", "label": "Bonfire", "summary": "A big festival bonfire: tall flame, lots of sparks, light smoke. Three times today's particles.",
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The placeholder fire: one flame layer, no sparks, no smoke.",
+      "tokens": {
+        "flame-rate": 70,
+        "flame-life": 0.75,
+        "flame-speed": 290,
+        "flame-spread": 24,
+        "flame-gravity": -200,
+        "flame-jitter": 60,
+        "flame-size": 100,
+        "flame-size-end": 8,
+        "flame-color": "#a53d0a",
+        "flame-color-end": "#a3200b",
+        "sparks-rate": 0,
+        "smoke-rate": 0,
+        "smoke-glow": false
+      }
+    },
+    {
+      "id": "a",
+      "label": "Crackling",
+      "summary": "Same flame with bright sparks that pop up and fall back down.",
+      "tokens": {
+        "sparks-rate": 18,
+        "sparks-life": 1.8,
+        "sparks-speed": 620,
+        "sparks-spread": 70,
+        "sparks-gravity": 520,
+        "sparks-drag": 0.6,
+        "sparks-size": 8,
+        "sparks-size-end": 3,
+        "sparks-color": "#fff2b0",
+        "sparks-color-end": "#ff6a1a",
+        "sparks-shape": "streak",
+        "sparks-jitter": 50
+      }
+    },
+    {
+      "id": "b",
+      "label": "Smouldering",
+      "summary": "A low, dark fire under a tall smoke column: cosy, cheap on particles.",
+      "tokens": {
+        "flame-rate": 45,
+        "flame-speed": 130,
+        "flame-size": 88,
+        "flame-color": "#b03c0a",
+        "flame-color-end": "#5a1405",
+        "smoke-rate": 8,
+        "smoke-life": 5,
+        "smoke-speed": 130,
+        "smoke-spread": 20,
+        "smoke-gravity": -20,
+        "smoke-drag": 0.3,
+        "smoke-size": 90,
+        "smoke-size-end": 200,
+        "smoke-color": "#575259",
+        "smoke-color-end": "#1a1b22",
+        "smoke-fade": 1,
+        "flame-life": 0.6,
+        "smoke-jitter": 30
+      }
+    },
+    {
+      "id": "c",
+      "label": "Bonfire",
+      "summary": "A big festival bonfire: tall flame, lots of sparks, light smoke. Three times today's particles.",
       "extends": "a",
-      "tokens": { "flame-rate": 180, "flame-speed": 220, "flame-size": 60, "flame-jitter": 60, "flame-color": "#ffd27a",
-        "sparks-rate": 45, "smoke-rate": 4, "smoke-life": 4, "smoke-speed": 90, "smoke-size": 50, "smoke-size-end": 140, "smoke-color": "#5a5560", "smoke-color-end": "#15141a" } }
-  ]
+      "tokens": {
+        "flame-rate": 180,
+        "flame-speed": 470,
+        "flame-size": 132,
+        "flame-jitter": 80,
+        "flame-color": "#6a2205",
+        "sparks-rate": 45,
+        "smoke-rate": 4,
+        "smoke-life": 4,
+        "smoke-speed": 190,
+        "smoke-size": 90,
+        "smoke-size-end": 200,
+        "smoke-color": "#5a5560",
+        "smoke-color-end": "#15141a",
+        "flame-life": 0.95,
+        "flame-gravity": -330,
+        "flame-size-end": 12,
+        "flame-color-end": "#b82805",
+        "sparks-speed": 760
+      }
+    }
+  ],
+  "css": ".rk-panels{display:block;padding:0;background:#05070a}.rk-p{position:absolute;inset:0;border-radius:0;background:none}.rk-p-body{padding:0}.rk-p-html{pointer-events:none}.sky{position:absolute;inset:0;background:radial-gradient(ellipse 70% 60% at 50% 72%,color-mix(in srgb,var(--night) 55%,#6a86c8),#0000),var(--night)}.sky svg{position:absolute;inset:0}.camp{position:absolute;inset:0;isolation:isolate}.camp img{position:absolute;inset:0;width:100%;height:100%}.camp .lit{mix-blend-mode:screen}.glow{position:absolute;inset:0;mix-blend-mode:screen;background:radial-gradient(circle 420px at 50% 64%,#ff7a2a66,#ff5a1022 45%,#0000)}[data-part=fire]{mix-blend-mode:normal;overflow:visible}[data-part=fire] .rk-p-body>div{mix-blend-mode:screen}[data-part=fire] .rk-p-body>div:first-child{mix-blend-mode:normal;opacity:.7}[data-part=fire] canvas{position:absolute;inset:0}[data-part=fire] [data-use=flame]{clip-path:inset(0 0 18.5% 0)}[data-part=fire] [data-use=flame] canvas{filter:url(#camp-licks) blur(3px)}[data-part=fire] [data-use=smoke] canvas{filter:url(#camp-licks) blur(18px)}.cost{position:absolute;left:32px;bottom:26px;padding:10px 18px;border-radius:12px;background:#07080cd9;color:#f6eee4;font:600 24px system-ui,sans-serif}.cost span{color:#d3cdc6;font-weight:400}"
 }

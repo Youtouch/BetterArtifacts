@@ -19,6 +19,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ### Fixed (page maker)
 - Files dropped on the front page reach the page maker in Safari's private windows too. Where a browser keeps nothing at all, the page
   maker says to choose them once more; they used to be gone without a word.
+### Changed (examples)
+- Fourteen older examples have new art, large in their cards: the boss bar (alone and with a team), health bar, damage numbers, combat HUD, color
+  grades, level look, scene change, prompt text, screen shake, main menu, checkout, torch and campfire. Their questions, values and addresses are the same.
+
 ### Changed (the first second)
 - A page shows its title and a turning ring as soon as it starts to arrive. On a slow phone or line it was a white sheet for five seconds
   until the kit had run. Where nothing runs, like a mail preview, the plain text and pictures show as before.

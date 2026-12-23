@@ -3352,10 +3352,12 @@ test('voice notes: the microphone only when they press record; the sound goes in
   await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(asked, ['mic']);
   assert.match(d.querySelector(`[data-voice="${id}"]`).textContent, /Stop 0:0\d/);
-  w.ReviewKit.state.marks[0]; // recording
+  const closing = () => { const e = new w.Event('beforeunload', { cancelable: true }); w.dispatchEvent(e); return e.defaultPrevented; };
+  assert.equal(closing(), true, 'closing while it records asks first');
   await new Promise((r) => setTimeout(r, 500));
   d.querySelector(`[data-voice="${id}"]`).click();
   await until(() => w.ReviewKit.state.marks[0].voice);
+  assert.equal(closing(), false, 'kept: nothing to ask');
   assert.ok(stopped >= 1, 'the microphone is let go when they stop');
   const m = w.ReviewKit.state.marks[0];
   assert.match(m.voice?.audio || '', /^data:audio\/webm;base64,/, 'the sound is kept as a data URL');
@@ -4061,6 +4063,124 @@ test('a window with a name of its own keeps it, and its own draft, across a relo
   assert.equal(keys.filter((k) => /^rk:[^@]*:r\d+$/.test(k)).some((k) => p.w.localStorage.getItem(k).includes('from the second window')), false, 'not over the first window’s');
   assert.equal(p.w.localStorage.getItem('rk:reviewer'), 'Alex', 'the browser’s name is left as it was');
   assert.deepEqual(p.errs, []);
+});
+
+// Two pages as two tabs: what one writes to storage, the other has and hears of, as in a browser.
+const tabOf = async (from, html = example) => {
+  const p = await load(html, (w) => { for (const k of Object.keys(from.w.localStorage)) w.localStorage.setItem(k, from.w.localStorage.getItem(k)); });
+  const link = (a, b) => { const st = Object.getPrototypeOf(a.localStorage), set = st.setItem; st.setItem = function (k, v) { set.call(this, k, v); if (this !== a.localStorage || b.localStorage.getItem(k) === String(v)) return; b.localStorage.setItem(k, v); setTimeout(() => b.dispatchEvent(new b.StorageEvent('storage', { key: k, newValue: v })), 1); }; };
+  link(from.w, p.w); link(p.w, from.w);
+  return p;
+};
+const say = (p, text, k = '*') => { p.d.querySelector('[data-panel="feedback"]').click(); const t = p.d.querySelector(`textarea[data-note="${k}"]`); t.value = text; t.dispatchEvent(new p.w.Event('input', { bubbles: true })); };
+const pin1 = (p, id, more = {}) => p.w.ReviewKit.state.marks.push({ id, kind: 'pin', x: 9, y: 9, opt: 'a', color: '#ff3b30', label: id, ...more });
+const ms = (n) => new Promise((r) => setTimeout(r, n));
+const ids = (p) => p.w.ReviewKit.state.marks.map((m) => m.id).sort().join();
+const bigPic = (c) => ({ name: 'ref.webp', type: 'image/webp', width: 9, height: 9, data: 'data:image/webp;base64,' + c.repeat(5000) });
+
+test('two tabs of one page: each takes in what the other wrote, deletes too, and keeps its own view', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const a = await load(); say(a, 'before'); const b = await tabOf(a);
+  assert.equal(b.w.ReviewKit.state.overall, 'before');
+  key(b.w, '3'); pin1(a, 'm1'); say(a, 'from A'); await ms(20);
+  assert.equal(ids(b), 'm1');
+  assert.equal(b.w.ReviewKit.state.cur, 'b', 'the option it looks at stays');
+  pin1(b, 'm2'); b.w.ReviewKit.state.ratings.b = 4; say(b, 'on b', 'b'); await ms(20);
+  const S = a.w.ReviewKit.state;
+  assert.deepEqual([S.marks.map((m) => m.id).join(), S.overall, S.notes.b, S.ratings.b], ['m1,m2', 'from A', 'on b', 4]);
+  S.marks = S.marks.filter((m) => m.id !== 'm1'); say(a, 'm1 is gone'); await ms(20);
+  assert.equal(ids(b), 'm2', 'a deleted note is deleted there too');
+  // both write before either hears of the other
+  pin1(a, 'a3'); pin1(b, 'b3'); say(a, 'm1 is gone.'); say(b, 'on b.', 'b'); await ms(700);
+  for (const p of [a, b]) assert.equal(ids(p), 'a3,b3,m2');
+  assert.deepEqual([...a.errs, ...b.errs], []);
+});
+
+test('a browser with no room: the page says so once and again when it is over, keeps the words and marks, and asks before closing', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  let room = 0; // characters a draft may take
+  const p = await load(example, (w) => { const st = Object.getPrototypeOf(w.localStorage), set = st.setItem; st.setItem = function (k, v) { if (String(v).length > room) throw new w.DOMException('full', 'QuotaExceededError'); set.call(this, k, v); }; });
+  const toast = () => p.d.querySelector('.rk-toast').textContent, closing = () => { const e = new p.w.Event('beforeunload', { cancelable: true }); p.w.dispatchEvent(e); return e.defaultPrevented; };
+  key(p.w, '2'); await ms(20);
+  assert.equal(toast(), '', 'nothing written, nothing to say'); assert.equal(closing(), false);
+  say(p, 'words'); await ms(20);
+  assert.match(toast(), /can't keep your feedback/); assert.match(p.d.querySelector('.rk-unkept').textContent, /Not kept/); assert.equal(closing(), true);
+  room = 9000; pin1(p, 'm1', { images: [bigPic('A'), bigPic('B')] }); say(p, 'words and pictures'); await ms(20);
+  assert.match(p.d.querySelector('.rk-unkept').textContent, /no room left for your pictures/);
+  const kept = JSON.parse(p.w.localStorage.getItem('rk:combat-hud:r1'));
+  assert.equal(kept.overall, 'words and pictures'); assert.match(kept.marks[0].images[0].data, /^rk-media:/, 'the draft without the pictures');
+  p.w.ReviewKit.saveFile(); assert.equal(closing(), false, 'it is in a file');
+  room = 1e6; p.w.ReviewKit.state.marks = []; say(p, 'words'); await ms(20);
+  assert.match(toast(), /keeps your feedback again/); assert.equal(p.d.querySelector('.rk-unkept'), null);
+  assert.deepEqual(p.errs, []);
+});
+
+test('a page rebuilt without an option keeps what was said about it, and values the page changed are not called yours', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const page = (options, tokens) => `<!DOCTYPE html><title>t</title><script type="application/json" id="rk-config">${JSON.stringify({ review: 'reb', title: 'T', question: 'Q', stage: { width: 640, height: 360 }, tokens, options: options.map((o) => ({ label: o.id, summary: 's', template: 'x', ...o })) })}</script><template data-template="x"><div data-part="bar" style="height:var(--h)"></div></template><script src="../kit/review-kit.js"></script>`;
+  const px = (d) => ({ type: 'px', min: 0, max: 200, default: d });
+  const one = page([{ id: 'today' }, { id: 'a', tokens: { h: 80 } }, { id: 'b' }], { h: px(50), c: { type: 'color', default: '#ff0000' }, w: px(5) });
+  const two = page([{ id: 'today' }, { id: 'a', tokens: { h: 120 } }], { h: px(50), c: px(4), w: px(5) });
+  const again = async (html, from) => load(html, (w) => { if (from) for (const k of Object.keys(from.w.localStorage)) w.localStorage.setItem(k, from.w.localStorage.getItem(k)); });
+  const p1 = await again(one), S1 = p1.w.ReviewKit.state;
+  pin1(p1, 'ma'); pin1(p1, 'mb', { opt: 'b' }); S1.pick = 'b'; S1.opts[1].tokens.c = '#00ff00'; S1.opts[1].tokens.w = 9; S1.opts[2].tokens.h = 111; say(p1, 'x');
+  const p2 = await again(two, p1), S2 = p2.w.ReviewKit.state, f2 = p2.w.ReviewKit.feedback();
+  assert.deepEqual({ ...S2.opts[1].tokens }, { h: 120, c: 4, w: 9 }, 'the page\'s new height, no color where a number goes, and your width');
+  assert.deepEqual(Object.keys(f2.options.a.tokens), ['w']); assert.equal(f2.pick, null);
+  assert.match(p2.d.querySelector('.rk-toast').textContent, /One of your notes is on an option this page no longer has/);
+  say(p2, 'xy');
+  const p3 = await again(one, p2), S3 = p3.w.ReviewKit.state;
+  assert.deepEqual([S3.marks.map((m) => m.id).join(), S3.pick, S3.opts[2].tokens.h, S3.overall, S3.away], ['ma,mb', 'b', 111, 'xy', undefined]);
+  assert.deepEqual([...p1.errs, ...p2.errs, ...p3.errs], []);
+});
+
+test('opening your own file can be undone whole, and words in the note box are kept when the page closes', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(), S = w.ReviewKit.state;
+  const file = JSON.parse(JSON.stringify(w.ReviewKit.feedback())); file.state.overall = 'from the file';
+  Object.assign(S, { overall: 'mine', pick: 'a', approval: 'approved' }); S.ratings.a = 3; S.marks.push({ id: 'z', kind: 'pin', x: 9, y: 9, opt: 'a', color: '#ff3b30', label: 'z' });
+  assert.match(w.ReviewKit.open(file), /back on the page\. Undo brings back/);
+  assert.equal(S.overall, 'from the file');
+  const both = () => [S.overall, S.pick, S.ratings.a, S.approval, S.marks.length];
+  key(w, 'z', { ctrlKey: true }); assert.deepEqual(both(), ['mine', 'a', 3, 'approved', 1]);
+  key(w, 'z', { ctrlKey: true, shiftKey: true }); assert.equal(S.overall, 'from the file');
+  key(w, 'z', { ctrlKey: true });
+  d.querySelector('[data-view="single"]').click(); key(w, '2'); key(w, 'p');
+  const svg = d.querySelector('.rk-marks'); ptr(w, svg, 'pointerdown', 40, 40); ptr(w, svg, 'pointerup', 40, 40);
+  d.querySelector('.rk-pop input').value = 'never pressed Enter';
+  w.dispatchEvent(new w.Event('pagehide'));
+  assert.ok(JSON.parse(w.localStorage.getItem('rk:combat-hud:r1')).marks.some((m) => m.label === 'never pressed Enter'));
+  assert.deepEqual(errs, []);
+});
+
+test('names in any script get files and drafts of their own', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const keyOf = async (name) => { const p = await load(example, (w) => { w.localStorage.setItem('rk:reviewer', 'Alex'); w.sessionStorage.setItem('rk:reviewer', name); }); say(p, name); return [Object.keys(p.w.localStorage).find((k) => k.includes('@')), p.w.ReviewKit.saveFile()]; };
+  const got = []; for (const n of ['さくら', 'Борис', '🦊', '🐸', 'José']) got.push(...await keyOf(n));
+  assert.equal(new Set(got).size, 10, got.join(' ')); assert.ok(got.includes('combat-hud-r1-さくら.feedback.json')); assert.ok(got.includes('combat-hud-r1-josé.feedback.json'));
+});
+
+test('a db: a change made during a save is saved, Send is not undone by a slow draft, and two browsers do not write over each other', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const docs = {}; let wait = 0;
+  const db = { doc: (p) => ({ get: async () => ({ exists: p in docs, data: () => Object.freeze(JSON.parse(docs[p])) }), set: async (d) => { const t = JSON.stringify(d); if (wait) await ms(wait); docs[p] = t; }, onSnapshot() {} }) };
+  const use = (w) => { w.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u1' } : null) }; };
+  const F = () => JSON.parse(docs['feedback/combat-hud-r1-u1'] || '{}'), St = () => JSON.parse(docs['state/combat-hud-r1-u1'] || '{}');
+  const a = await load(example, use);
+  wait = 300; say(a, 'one'); await ms(4100); say(a, 'two'); // the draft of "one" is on its way
+  a.d.querySelector('[data-act="send"]').click(); await until(() => F().status === 'sent', 5000); await until(() => St().overall === 'two', 3000); await ms(400);
+  assert.deepEqual([F().status, F().overall], ['sent', 'two']);
+  wait = 0; pin1(a, 'mine', { private: true }); pin1(a, 'shared'); say(a, 'three'); await until(() => St().overall === 'three', 6000);
+  assert.deepEqual(St().marks.map((m) => m.id), ['shared'], 'a private note stays here');
+  const back = await load(example, (w) => { use(w); for (const k of Object.keys(a.w.localStorage)) w.localStorage.setItem(k, a.w.localStorage.getItem(k)); });
+  assert.equal(ids(back), 'mine,shared', 'and is there after a reload');
+  back.w.close();
+  const b = await load(example, use); // another browser
+  assert.equal(ids(b), 'shared');
+  pin1(b, 'other'); say(b, 'B on a', 'a'); await until(() => St().notes?.a === 'B on a', 6000);
+  pin1(a, 'mine2'); say(a, 'four'); await until(() => St().overall === 'four', 6000);
+  assert.deepEqual(St().marks.map((m) => m.id).sort(), ['mine2', 'other', 'shared']); assert.equal(St().notes.a, 'B on a');
+  assert.equal(ids(a), 'mine,mine2,other,shared');
+  assert.deepEqual([...a.errs, ...b.errs], []);
+});
+
+test('serve.mjs takes feedback with many pictures', async () => {
+  const db = mkdtempSync(pjoin(tmpdir(), 'rk-big-')), server = await startServer({ root: db, db, port: 0, log: () => {} });
+  try { const r = await fetch(`http://localhost:${server.address().port}/__review/doc?path=feedback/big-r1-local`, { method: 'PUT', body: JSON.stringify({ review: 'big', x: 'A'.repeat(12e6) }) }); assert.equal(r.status, 200); } finally { server.close(); }
 });
 
 test('live review: hidden without WebRTC and when the page turns it off; a page can name its own servers', { skip: !JSDOM && 'jsdom not installed' }, async () => {

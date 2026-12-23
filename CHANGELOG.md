@@ -7,6 +7,21 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Fixed (feedback is never lost)
+- When a browser has no room left (pictures and voice notes fill it), the draft stopped being saved without a word and a
+  reload lost it. The pictures and sound now go to the browser's larger store. Where nothing can be kept (a blocked or
+  sandboxed page), the page says so, points at Save my feedback as a file, and asks before it closes.
+- Two tabs of one page wrote over each other's notes. Each now takes in what the other changed, as it changes.
+- With the local server or a Claude artifact: changes made while a save was under way never got saved, a slow draft could
+  turn "sent" back into a draft, work done while the page was still loading replaced what was saved elsewhere, two
+  browsers wrote over each other, private notes were gone after a reload, and feedback over 5 MB was refused.
+- Opening your own feedback file over newer work can be undone whole: stars, notes, pick and decision too.
+- A page rebuilt in the same round: notes on an option it no longer has are kept, and come back with the option, and values
+  the page changed are no longer reported as changes of yours.
+- Closing the page keeps the words still in the note box, and asks first while a voice or screen recording runs.
+- Reviewers whose names are not in Latin letters (さくら, Борис, an emoji) shared one file name and one draft. Each has their own now.
+- Live review: a page with a lot of drawing stopped reaching the others, because a browser drops a message over 256 KB.
+
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
   accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;

@@ -1,16 +1,16 @@
 # Checks the Godot add-on in real Godot editors (the oldest version it supports and the newest stable one), headless:
-# lint, the editor-free half (tests/bridge_test.gd), then the add-on in a running editor through its inbox
-# (tests/inbox_check.mjs). Godot is downloaded from the official godotengine/godot releases on GitHub.
+# lint, the editor-free halves (tests/bridge_test.gd, tests/notes_test.gd), then the add-on in a running editor through
+# its inbox (tests/inbox_check.mjs) and its Review dock (tests/panel_check.mjs). Godot is downloaded from the official godotengine/godot releases on GitHub.
 # The Unity bridge is compiled as C# 9 against a stand-in for Unity's API and its logic run (test/unity), since
 # Unity itself can't run here without a license. The Unreal plugin can't be built here; npm test checks its files.
 # Only reads the repository, so it is safe on pull requests from forks. Not a required check.
 name: Engines
 on:
   pull_request:
-    paths: ['engines/**', 'test/unity/**', 'tools/godot.mjs', 'tools/doctor.mjs', 'tools/engines.mjs', '.github/workflows/engines.yml']
+    paths: ['engines/**', 'test/unity/**', 'test/files/engine-notes/**', 'tools/godot.mjs', 'tools/doctor.mjs', 'tools/engines.mjs', '.github/workflows/engines.yml']
   push:
     branches: [main]
-    paths: ['engines/**', 'test/unity/**', 'tools/godot.mjs', 'tools/doctor.mjs', 'tools/engines.mjs', '.github/workflows/engines.yml']
+    paths: ['engines/**', 'test/unity/**', 'test/files/engine-notes/**', 'tools/godot.mjs', 'tools/doctor.mjs', 'tools/engines.mjs', '.github/workflows/engines.yml']
   workflow_dispatch:
 # A newer push to the same pull request cancels the run still going, so only the latest one can fail and email.
 concurrency:
@@ -39,7 +39,7 @@ jobs:
       - name: Parse and lint the GDScript
         working-directory: engines/godot
         run: |
-          gdparse addons/betterartifacts/*.gd addons/betterartifacts/demo/*.gd tests/*.gd
+          gdparse addons/betterartifacts/*.gd addons/betterartifacts/demo/*.gd tests/*.gd tests/panel_test/*.gd
           gdlint addons/betterartifacts tests
   godot:
     runs-on: ubuntu-latest
@@ -68,5 +68,9 @@ jobs:
         run: |
           timeout 120 "$GODOT" --headless --path engines/godot -s res://tests/bridge_test.gd 2>&1 | tee bridge.log
           grep -q '^bridge ok' bridge.log
+          timeout 120 "$GODOT" --headless --path engines/godot -s res://tests/notes_test.gd 2>&1 | tee notes.log
+          grep -q '^notes ok' notes.log
       - name: The add-on in a running editor, through its inbox
         run: timeout 600 node engines/godot/tests/inbox_check.mjs
+      - name: The Review dock in a running editor
+        run: timeout 600 node engines/godot/tests/panel_check.mjs

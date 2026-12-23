@@ -13,6 +13,7 @@ import { join, dirname, relative, basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { kitVersion } from './version.mjs';
+import { pageTemplate } from './connect.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const GODOT_ADDON = join(root, 'engines/godot/addons/betterartifacts');
@@ -48,6 +49,7 @@ export function stageGodot(out) {
   writeFileSync(join(addon, 'LICENSE.md'), licenseText());
   writeFileSync(join(addon, 'NOTICE.txt'), readFileSync(join(root, 'NOTICE'), 'utf8'));
   writeFileSync(join(addon, 'README.md'), readFileSync(join(root, 'engines/godot/README.md'), 'utf8'));
+  writeFileSync(join(addon, 'template.html'), pageTemplate()); // the empty review page the Review dock fills in
   writeFileSync(join(dir, 'LICENSE.md'), licenseText());
   writeFileSync(join(dir, 'README.md'), readFileSync(join(root, 'engines/godot/README.md'), 'utf8'));
   // The Asset Library downloads the commit as a zip: only addons/ goes in it.

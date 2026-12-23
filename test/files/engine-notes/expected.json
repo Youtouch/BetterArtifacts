@@ -1,0 +1,596 @@
+{
+ "two": {
+  "notes": [
+   {
+    "ref": "a#1",
+    "option": "a",
+    "label": "Calm until it matters",
+    "who": "Sam",
+    "text": "I never saw it blink",
+    "title": "I never saw it blink",
+    "meaning": "dislike",
+    "on": [
+     "bar"
+    ],
+    "place": "addons/betterartifacts/demo/hud.tscn#Health/Bar:color",
+    "at": [
+     0.100000001490116,
+     0.0599999986588955
+    ],
+    "time": "0.62 s",
+    "replies": [
+     [
+      "Lee",
+      "Same here, on a phone"
+     ]
+    ],
+    "resolved": false,
+    "tags": [
+     "bug"
+    ],
+    "priority": "high"
+   },
+   {
+    "ref": "a#note",
+    "option": "a",
+    "label": "Calm until it matters",
+    "who": "Sam",
+    "text": "Nice green, but it hides the danger",
+    "title": "Nice green, but it hides the danger",
+    "meaning": "note",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "b#1",
+    "option": "b",
+    "label": "Loud and early",
+    "who": "Sam",
+    "text": "bigger numbers, “24 HP” is tiny 🙂",
+    "title": "bigger numbers, “24 HP” is tiny 🙂",
+    "meaning": "change",
+    "on": [
+     "words",
+     "bar"
+    ],
+    "place": "addons/betterartifacts/demo/hud.tscn#Health/Label",
+    "at": [
+     0.100000001490116,
+     0.0599999986588955
+    ],
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": "low"
+   },
+   {
+    "ref": "b#2",
+    "option": "b",
+    "label": "Loud and early",
+    "who": "Sam",
+    "text": "",
+    "title": "Keep on frame",
+    "meaning": "like",
+    "on": [
+     "frame"
+    ],
+    "place": "addons/betterartifacts/demo/hud.tscn#StyleBoxFlat_frame",
+    "at": [
+     0.140000000596046,
+     0.0700000002980232
+    ],
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "b#3",
+    "option": "b",
+    "label": "Loud and early",
+    "who": "Sam",
+    "text": "枠をもう少し細く",
+    "title": "枠をもう少し細く",
+    "meaning": "idea",
+    "on": [
+     "old"
+    ],
+    "place": "addons/betterartifacts/demo/hud.tscn#Mana/Bar",
+    "at": [
+     0.5,
+     0.5
+    ],
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "b#4",
+    "option": "b",
+    "label": "Loud and early",
+    "who": "Sam",
+    "text": "empty here",
+    "title": "empty here",
+    "meaning": "dislike",
+    "on": [],
+    "place": "",
+    "at": [
+     0.699999988079071,
+     0.600000023841858
+    ],
+    "time": "",
+    "replies": [],
+    "resolved": true,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "overall",
+    "option": "",
+    "label": "",
+    "who": "Sam",
+    "text": "Loud wins, \"calm\" is easy to miss, even at 1080p",
+    "title": "Loud wins, \"calm\" is easy to miss, even at 1080p",
+    "meaning": "note",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   }
+  ],
+  "picks": [
+   {
+    "doc": 0,
+    "who": "Sam",
+    "option": "b",
+    "label": "Loud and early",
+    "values": true
+   },
+   {
+    "doc": 1,
+    "who": "Lee",
+    "option": "a",
+    "label": "Calm until it matters",
+    "values": false
+   }
+  ],
+  "replies": [
+   {
+    "name": "godot-hud-r1-sam.reply.json",
+    "doc": {
+     "format": "betterartifacts.reply/1.0",
+     "review": "godot-hud",
+     "round": 1,
+     "replies": {
+      "a#1": {
+       "status": "done",
+       "text": "Done."
+      },
+      "b#3": {
+       "status": "question",
+       "text": "Why?"
+      },
+      "b#4": {
+       "status": "done",
+       "text": "Done."
+      }
+     }
+    }
+   }
+  ]
+ },
+ "odd": {
+  "notes": [
+   {
+    "ref": "b#1",
+    "option": "b",
+    "label": "b",
+    "who": "Ana",
+    "text": "too slow here",
+    "title": "too slow here",
+    "meaning": "change",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "0.40 to 1.15 s",
+    "replies": [
+     [
+      "Kim",
+      "agree"
+     ]
+    ],
+    "resolved": true,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "b#2",
+    "option": "b",
+    "label": "b",
+    "who": "Kim",
+    "text": "Spoken note: listen to it on the page",
+    "title": "Spoken note: listen to it on the page",
+    "meaning": "note",
+    "on": [
+     "door"
+    ],
+    "place": "Assets/Scenes/Camp.unity#Props/Door",
+    "at": null,
+    "time": "1.50 s",
+    "replies": [],
+    "resolved": false,
+    "tags": [
+     "a b",
+     "3"
+    ],
+    "priority": ""
+   },
+   {
+    "ref": "b#3",
+    "option": "b",
+    "label": "b",
+    "who": "",
+    "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+    "title": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+    "meaning": "idea",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "b#7",
+    "option": "b",
+    "label": "b",
+    "who": "",
+    "text": "<b>&amp;</b> \\ 'x'",
+    "title": "<b>&amp;</b> \\ 'x'",
+    "meaning": "like",
+    "on": [],
+    "place": "",
+    "at": [
+     0.5,
+     0.5
+    ],
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "b#timing",
+    "option": "b",
+    "label": "b",
+    "who": "Kim",
+    "text": "Timing: hold 0.10 s at 0.40 s",
+    "title": "Timing: hold 0.10 s at 0.40 s",
+    "meaning": "change",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "b#timing",
+    "option": "b",
+    "label": "b",
+    "who": "Kim",
+    "text": "Timing: cut 0.60-0.72 s",
+    "title": "Timing: cut 0.60-0.72 s",
+    "meaning": "change",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "b#timing",
+    "option": "b",
+    "label": "b",
+    "who": "Kim",
+    "text": "Timing: 1.00-2.00 s at 1.5×",
+    "title": "Timing: 1.00-2.00 s at 1.5×",
+    "meaning": "change",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "b#note",
+    "option": "b",
+    "label": "b",
+    "who": "Ana",
+    "text": "a: b",
+    "title": "a: b",
+    "meaning": "note",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "b#note",
+    "option": "b",
+    "label": "b",
+    "who": "Kim",
+    "text": "ok",
+    "title": "ok",
+    "meaning": "note",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "overall",
+    "option": "",
+    "label": "",
+    "who": "Ana",
+    "text": "first, \"yes\"",
+    "title": "first, \"yes\"",
+    "meaning": "note",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "overall",
+    "option": "",
+    "label": "",
+    "who": "Kim",
+    "text": "second",
+    "title": "second",
+    "meaning": "note",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "overall",
+    "option": "",
+    "label": "",
+    "who": "",
+    "text": "just words",
+    "title": "just words",
+    "meaning": "note",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "last:b#2",
+    "option": "",
+    "label": "",
+    "who": "",
+    "text": "Not settled yet from last round, b#2: still clips",
+    "title": "Not settled yet from last round, b#2: still clips",
+    "meaning": "change",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   },
+   {
+    "ref": "last:c#1",
+    "option": "",
+    "label": "",
+    "who": "",
+    "text": "Not settled yet from last round, c#1: still open",
+    "title": "Not settled yet from last round, c#1: still open",
+    "meaning": "change",
+    "on": [],
+    "place": "",
+    "at": null,
+    "time": "",
+    "replies": [],
+    "resolved": false,
+    "tags": [],
+    "priority": ""
+   }
+  ],
+  "picks": [
+   {
+    "doc": 0,
+    "who": "",
+    "option": "b",
+    "label": "b",
+    "values": false
+   }
+  ],
+  "replies": [
+   {
+    "name": "odd-one-r3.reply.json",
+    "doc": {
+     "format": "betterartifacts.reply/1.0",
+     "review": "odd one",
+     "round": 3,
+     "replies": {
+      "b#3": {
+       "status": "question",
+       "text": "Why?"
+      }
+     }
+    }
+   }
+  ]
+ },
+ "page": {
+  "spec": {
+   "format": "betterartifacts.review/1.0",
+   "review": "bar-test-601c60",
+   "round": 2,
+   "title": "Bar <test> & 体力",
+   "question": "Which one, and why?",
+   "view": "grid",
+   "panels": [
+    {
+     "image": "today.png",
+     "part": "picture"
+    }
+   ],
+   "options": [
+    {
+     "id": "today",
+     "label": "Today",
+     "summary": "",
+     "media": {
+      "type": "image",
+      "src": "today.png"
+     }
+    },
+    {
+     "id": "a",
+     "label": "B",
+     "summary": "",
+     "media": {
+      "type": "image",
+      "src": "a.jpg"
+     }
+    }
+   ],
+   "stage": {
+    "width": 1280,
+    "height": 720
+   }
+  },
+  "files": {
+   "today.png": "a.png",
+   "a.jpg": "b.JPG"
+  }
+ },
+ "answers": {
+  "": [
+   {
+
+   },
+   {
+    "status": "done",
+    "text": "Done."
+   }
+  ],
+  " ok ": [
+   {
+    "status": "answered",
+    "text": "ok"
+   },
+   {
+    "status": "done",
+    "text": "ok"
+   }
+  ],
+  "How big?": [
+   {
+    "status": "question",
+    "text": "How big?"
+   },
+   {
+    "status": "done",
+    "text": "How big?"
+   }
+  ],
+  "Won't do: it hides the map": [
+   {
+    "status": "wontdo",
+    "text": "it hides the map"
+   },
+   {
+    "status": "done",
+    "text": "Won't do: it hides the map"
+   }
+  ],
+  "won’t do": [
+   {
+    "status": "wontdo",
+    "text": "Won't do."
+   },
+   {
+    "status": "done",
+    "text": "won’t do"
+   }
+  ],
+  "Wont do that": [
+   {
+    "status": "wontdo",
+    "text": "that"
+   },
+   {
+    "status": "done",
+    "text": "Wont do that"
+   }
+  ]
+ },
+ "ids": {
+  "Boss bar": "boss-bar",
+  "体力": "review-fd5f39",
+  "Épée no 5": "p-e-no-5-a3b830",
+  "!!": "review",
+  "  A__b--c ": "a__b--c"
+ },
+ "whys": {
+  "": "x.json is not a feedback file from a review page.",
+  "nope": "x.json is not a feedback file from a review page.",
+  "[1]": "x.json is not a feedback file from a review page.",
+  "{\"options\": {}}": "x.json is not a feedback file from a review page.",
+  "{\"review\": \"a\", \"panels\": []}": "x.json is the review itself, not the feedback a reviewer sent back.",
+  "{\"pages\": []}": "x.json holds a whole session of several pages. On each page, use Save file and open those files."
+ }
+}

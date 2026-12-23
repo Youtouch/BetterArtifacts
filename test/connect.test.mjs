@@ -19,6 +19,16 @@ const card = [read('test/code/card-r1.feedback.json'), read('test/code/review.js
 const DOCS = { timed: [sam], notes: team, values: card };
 const plain = (r) => r.text ?? Buffer.from(r.bytes).toString('base64');
 
+test('a note someone resolved, in their own file or a colleague\'s, is not written out as open, and replies come once', () => {
+  const doc = (reviewer, team, marks) => ({ review: 'x', round: 1, reviewer, status: 'sent', options: { c: { label: 'C', marks: marks.map((label, i) => ({ n: i + 1, id: `${reviewer}${i}`, kind: 'pin', meaning: 'change', on: [], region: 'center', at: [0.5, 0.5], label, t: i })) } }, team });
+  const sam = doc('Sam', [{ on: 'c#1', id: 'Sam0', resolved: { done: true, at: '1' } }], ['one', 'two', 'three']);
+  const lee = doc('Lee', [{ on: 'Sam:c#2', id: 'Sam1', resolved: { done: true, at: '2' } }, { on: 'Sam:c#3', id: 'Sam2', replies: [{ text: 'agreed', at: '3' }] }], ['four']);
+  assert.deepEqual(allNotes([sam, lee], { all: false }).map((x) => x.ref), ['Sam:c#3', 'Lee:c#1']);
+  assert.deepEqual(timedNotes([sam, lee]).map((x) => x.ref), ['Lee:c#1', 'Sam:c#3']);
+  assert.equal(allNotes([sam, lee], { all: false })[0].body.split('agreed').length, 2);
+  assert.equal(sam.options.c.marks[0].resolved, undefined, 'the file itself stays as it was');
+});
+
 test('every connection says what it is, how to use the file, and has a guide', async () => {
   for (const way of ['to', 'from']) for (const c of await connections(way)) {
     for (const k of ['id', 'name', 'group', 'what']) assert.ok(typeof c[k] === 'string' && c[k], `${way}/${c.id}: ${k}`);

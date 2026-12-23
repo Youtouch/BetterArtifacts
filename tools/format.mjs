@@ -9,6 +9,7 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from './schema.mjs';
 import { ran } from './say.mjs';
+import { readText } from './text.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const KINDS = ['review', 'feedback', 'reply', 'session'];
@@ -174,7 +175,7 @@ if (ran(import.meta.url)) {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === 'summary') {
     let doc;
-    try { doc = JSON.parse(readFileSync(args[0], 'utf8')); } catch { doc = null; }
+    try { doc = JSON.parse(readText(args[0])); } catch { doc = null; }
     console.log(JSON.stringify(summary(doc)));
     process.exit(0);
   }
@@ -186,7 +187,7 @@ if (ran(import.meta.url)) {
   for (const { file, found } of files) {
     const rel = relative(process.cwd(), file) || file;
     let text, doc;
-    try { text = readFileSync(file, 'utf8'); doc = JSON.parse(text); } catch (e) { console.log(`${rel}: not JSON: ${e.message}`); bad++; continue; }
+    try { text = readText(file); doc = JSON.parse(text); } catch (e) { console.log(`${rel}: not JSON: ${e.message}`); bad++; continue; }
     if (cmd === 'validate') {
       if (!kindOf(doc) && found) continue; // other JSON in a folder (package.json, data): not ours
       const r = check(doc);

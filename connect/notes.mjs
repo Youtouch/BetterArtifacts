@@ -1,7 +1,7 @@
 // The notes in a feedback document, as a plain list that every connection writes out in its own app's format.
 // Nothing here (or anywhere in connect/) reads a file or needs Node, so the same code runs on the command line and in
 // the one-file page that tools/connect.mjs builds.
-import { onModel, editWords, retimeWords, mergeFeedback, tokenParts, expandSweep, retimesOf, picturesSaid, withTeam, oneLine } from '../tools/rounds.mjs';
+import { onModel, editWords, retimeWords, mergeFeedback, tokenParts, expandSweep, retimesOf, picturesSaid, withTeam, oneLine, cutAt } from '../tools/rounds.mjs';
 const SPOKEN = 'Spoken note: listen to it on the review page';
 /* Issues for a tracker, from a feedback file or a merged one: one per mark that asks for something (dislike,
  * change, idea; likes only with all), one per option note line, one per last-round note marked "not yet".
@@ -10,7 +10,7 @@ const SPOKEN = 'Spoken note: listen to it on the review page';
 export function feedbackIssues(doc, { all = false } = {}) {
   if (!doc?.options || typeof doc.options !== 'object') throw new Error('not a feedback file: no "options"');
   [doc] = withTeam([doc]); // what they settled, assigned or answered on their own notes
-  const one = (s, n = 80) => { s = String(s).replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+  const one = (s, n = 80) => { s = String(s).replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); return s.length > n ? cutAt(s, n - 1).trimEnd() + '…' : s; };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note', box: 'box', text: 'text written' }, files = new Map((doc.set?.items || []).map((x) => [x.id, x.file || x.id]));
   const from = `From the review "${doc.title || doc.review}" (${doc.review}, round ${doc.round})`;
@@ -109,14 +109,17 @@ export function markersEdl(list, { fps = 30, rate = fps, start = '01:00:00:00', 
 export function jiraCsv(list) {
   const n = Math.max(1, ...list.map((x) => x.labels.length)), who = list.some((x) => x.account), PRI = { high: 'High', medium: 'Medium', low: 'Low' };
   const head = ['Summary', 'Issue Type', 'Priority', 'Description', ...(who ? ['Assignee'] : []), ...Array(n).fill('Labels')];
-  return `${head.join(',')}\r\n` + (list.length ? csvText(list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium',
-    x.assignee && !x.account ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...(who ? [x.account] : []), ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))])) : '');
+  const q = (s) => csvCell(s, /^[=@\t\r]|^[+-][^]*(\w\(|\|)/); // Jira takes a "-5 px" as it is
+  return [head.join(','), ...list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium',
+    x.assignee && !x.account ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...(who ? [x.account] : []), ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))].map(q).join(','))].join('\r\n') + '\r\n';
 }
+// A spreadsheet runs a cell that starts with = + - or @ as a formula; with a ' in front it is a text
+const csvCell = (s, risky = /^[=+\-@\t\r]/) => { s = String(s ?? ''); return `"${(risky.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
 export function issuesText(list, format = 'md', doc = {}) {
   if (format === 'jira') return jiraCsv(list);
   if (format === 'json' || format === 'github') return JSON.stringify(list.map(({ title, body, labels }) => ({ title, body, labels })), null, 1) + '\n';
   if (format === 'csv') {
-    const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+    const q = (s) => csvCell(s);
     return ['Title,Description,Labels,Reference,Option,Part,Where,Reviewer,Assignee', ...list.map((x) => [x.title, x.body, x.labels.join(' '), x.ref, x.option, x.part, x.where, x.by, x.assignee || ''].map(q).join(','))].join('\r\n') + '\r\n';
   }
   const L = [`# Issues from ${doc.title || doc.review || 'the review'}${doc.round ? `, round ${doc.round}` : ''}`, ''];
@@ -168,7 +171,7 @@ export function roundOf(docs) {
 }
 /** Several people's files as one list: with more than one, a reference says whose it is ("Sam:b#1"), as on the page. */
 export function allNotes(docs, { all = true } = {}) {
-  return docs.flatMap((d) => feedbackIssues(d, { all }).map((x) => ({ ...x, doc: d, ref: docs.length > 1 && d.reviewer ? `${d.reviewer}:${x.ref}` : x.ref })));
+  return withTeam(docs).flatMap((d) => feedbackIssues(d, { all }).map((x) => ({ ...x, doc: d, ref: docs.length > 1 && d.reviewer ? `${d.reviewer}:${x.ref}` : x.ref })));
 }
 /**
  * The notes with a time, oldest first, for one option (each option is its own cut): { t, end?, by, ref, meaning, said, title,

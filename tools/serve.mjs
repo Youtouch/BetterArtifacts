@@ -58,7 +58,10 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
   root = resolve(root);
   db = resolve(db);
   const docFile = (p) => join(db, ...p.split('/')) + '.json';
-  const server = createServer((req, res) => {
+  // one request that goes wrong (an address like /%, a full disk) is answered with an error: the server goes on
+  const server = createServer((req, res) => { try { answer(req, res); } catch (e) { failed(res, e); } });
+  const failed = (res, e) => { if (!res.headersSent) res.writeHead(e instanceof URIError || e instanceof TypeError ? 400 : 500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: e.message })); };
+  const answer = (req, res) => {
     const u = new URL(req.url, 'http://localhost');
     const send = (code, body, type = 'application/json') => {
       res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' });
@@ -77,13 +80,16 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
       if (req.method === 'PUT') {
         let body = '';
         req.setEncoding('utf8');
-        req.on('data', (c) => { body += c; if (body.length > 5e6) req.destroy(); });
+        req.on('data', (c) => { body += c; if (body.length > 2e8) req.destroy(); }); // pictures and voice notes are in it
         req.on('end', () => {
           let doc;
           try { doc = JSON.parse(body); } catch { return send(400, { error: 'not JSON' }); }
-          mkdirSync(dirname(file), { recursive: true });
-          writeFileSync(file + '.tmp', JSON.stringify(doc, null, 1));
-          renameSync(file + '.tmp', file); // readers never see half a file
+          if (!doc || typeof doc !== 'object') return send(400, { error: 'not a document' });
+          try {
+            mkdirSync(dirname(file), { recursive: true });
+            writeFileSync(file + '.tmp', JSON.stringify(doc, null, 1));
+            renameSync(file + '.tmp', file); // readers never see half a file
+          } catch (e) { return failed(res, e); }
           if (doc.status === 'sent') log(`feedback sent: ${file}${doc.digest ? '\n' + doc.digest : ''}`);
           send(200, { ok: true });
         });
@@ -100,17 +106,17 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
       else {
         const pages = readdirSync(file).filter((d) => existsSync(join(file, d, 'index.html')));
         const clean = (t) => String(t).replace(/[<&]/g, '');
-        return send(200, `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Review pages</title><body style="font:16px system-ui;padding:24px;max-width:640px"><h1>Review pages</h1><ul style="padding:0;list-style:none">${pages.map((d) => {
+        return send(200, `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Review pages</title><body style="font:16px system-ui;padding:24px;max-width:640px"><main><h1>Review pages</h1><ul style="padding:0;list-style:none">${pages.map((d) => {
           const st = reviewStatus(db, d), thumb = pageThumb(join(file, d)), href = encodeURIComponent(d) + '/';
           const pic = thumb ? `<a href="${href}" tabindex="-1"><img src="${href}captures/${encodeURIComponent(thumb)}" alt="" width="96" height="54" style="object-fit:cover;border-radius:4px;background:#eef;flex:none"></a>` : '';
           const before = st.earlier.length ? `<br><small style="color:#889">${st.earlier.map((r) => clean(r.text)).join(' · ')}</small>` : '';
           return `<li style="margin:0 0 14px;display:flex;gap:12px;align-items:flex-start">${pic}<span><a href="${href}" style="font-weight:600">${clean(st.title || d)}</a><br><small style="color:#667">${clean(st.text)}</small>${before}</span></li>`;
-        }).join('')}</ul>`, TYPES['.html']);
+        }).join('')}</ul></main>`, TYPES['.html']);
       }
     }
     if (!existsSync(file)) return send(404, { error: 'not found' });
     send(200, readFileSync(file), TYPES[extname(file).toLowerCase()] || 'application/octet-stream');
-  });
+  };
   return new Promise((ok, fail) => {
     server.once('error', fail);
     server.listen(port, '127.0.0.1', () => ok(server));

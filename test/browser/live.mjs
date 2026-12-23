@@ -178,6 +178,11 @@ try {
   const leaked = await a.evaluate(() => JSON.stringify(window.ReviewKit.others().find((r) => r.name === 'Lou') || {}).includes('only for me') || document.querySelector('.rk-others')?.textContent.includes('only for me'));
   rows.push({ name: 'private note stays on Lou’s page', ok: !leaked });
   console.log(`${!leaked ? 'ok  ' : 'FAIL'} private note stays on Lou’s page`);
+  // a page full of drawing is more than one message can carry
+  await b.evaluate(() => { const S = window.ReviewKit.state; for (let i = 0; i < 60; i++) S.marks.push({ id: 'big' + i, kind: 'pen', opt: 'b', color: '#ff3b30', label: 'stroke ' + i, pts: Array.from({ length: 400 }, (_, k) => [k + 0.25, (k * 7) % 700 + 0.5]) }); const t = document.querySelector('textarea[data-note="*"]'); t.value = 'Lou: with many drawings'; t.dispatchEvent(new Event('input', { bubbles: true })); });
+  await check('sixty drawings cross', a, () => window.ReviewKit.others().find((r) => r.name === 'Lou')?.labels?.includes('stroke 59'));
+  await b.evaluate(() => { const S = window.ReviewKit.state; S.marks = S.marks.filter((m) => !m.id.startsWith('big')); const t = document.querySelector('textarea[data-note="*"]'); t.value = 'Lou: fewer'; t.dispatchEvent(new Event('input', { bubbles: true })); });
+  await check('and go again', a, () => !window.ReviewKit.others().find((r) => r.name === 'Lou')?.labels?.includes('stroke 59'));
   // who has answered: Lou is counted with a decision
   await check('who has answered counts Lou', a, () => window.ReviewKit.answered().some((t) => /Lou/.test(t) && /Changes required/.test(t)));
   // the presenter's tweaks reach the one following

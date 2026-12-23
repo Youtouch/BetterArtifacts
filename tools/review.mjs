@@ -621,8 +621,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   try { doc = mergeFeedback(files.map((f) => { try { return readJson(f); } catch (e) { throw new Error(`${f}: ${e.message}`); } }), { expect }); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
   const dest = out || join(dirname(resolve(files[0])), `${doc.review}-r${doc.round}.merged.json`);
   writeFileSync(dest, JSON.stringify(doc, null, 1));
-  console.log(`merged ${files.length} file${files.length > 1 ? 's' : ''} (${doc.reviewers.join(', ')}) into ${relative(process.cwd(), dest)}\n${doc.digest}`);
   if (doc.reviewers.length < files.length) console.log(`note: ${files.length} files, ${doc.reviewers.length} reviewers: of files with the same name only the newest counts. Two people called the same? Have one add a last name and send again.`);
+  console.log(`merged ${files.length} file${files.length > 1 ? 's' : ''} (${doc.reviewers.join(', ')}) into ${relative(process.cwd(), dest)}\n${doc.digest}`);
   console.log(`Then: node tools/review.mjs next <review.json> ${relative(process.cwd(), dest)}  (the reply file gets one line per mark, numbered as above)`);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'issues') {
   // node tools/review.mjs issues <feedback or merged .json> [--format md|csv|jira|github|edl] [--all] [--out file]

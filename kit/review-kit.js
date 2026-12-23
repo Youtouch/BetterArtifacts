@@ -54,7 +54,7 @@ const autoLen = {};
 let autoMoments = [];
 const loopLen = () => (cfg && +cfg.loop) || mediaDuration() || (Object.keys(autoLen).length ? r2(Math.max(...Object.values(autoLen)) + 0.5) : 0);
 // An option can list its own moments (its dash ends sooner); they show while it is the option in focus.
-const moments = () => (S.opts && opt(S.cur)?.moments) || (Array.isArray(cfg.moments) ? cfg.moments : autoMoments);
+const moments = (id = S.cur) => (S.opts && opt(id)?.moments) || (Array.isArray(cfg.moments) ? cfg.moments : autoMoments);
 function loopTime() {
   const L = loopLen(), r = rtNow();
   if (!L) return clockNow();
@@ -2827,6 +2827,7 @@ function showNames() {
   S.revealed = true;
   renderAll(); changed();
   toast(names.join(' · '), 8000);
+}
 function realNames() {
   if (!S.opts.some((o) => o.real)) return;
   for (const o of S.opts) if (o.real) { Object.assign(o, o.real); delete o.real; }
@@ -2842,7 +2843,6 @@ function restoreOwn(s) {
   S.marks = [...S.marks.filter((m) => !ids.has(m.id)), ...priv.filter((m) => opt(m.opt))];
   for (const [k, e] of said) S.team[k] = e;
 }
-}
 function restore(s) {
   if (!s || s.v !== 1) return;
   for (const so of s.opts || []) {
@@ -2852,8 +2852,8 @@ function restore(s) {
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
   for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'retime', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
-  S.verdicts ||= {};
   if (!blinded()) realNames(); // picked elsewhere: the names show here too
+  S.verdicts ||= {};
   if (cfg.set) {
     S.setv = cleanSetv(s.setv);
     if (S.screens.includes(s.screen)) S.screen = s.screen;
@@ -2891,12 +2891,22 @@ function optsGone() {
   if (S.pick && !opt(S.pick)) S.pick = null;
   if (!opt(S.cur)) S.cur = S.opts[0].id;
   if (!opt(S.cmp)) S.cmp = S.opts[0].id;
+  if (S.sel && !opt(S.sel.opt)) S.sel = null;
+  if (S.duel && [S.duel.champ, ...S.duel.queue].some((id) => !opt(id))) duelEnd(false);
+  if (S.accept && !opt(S.accept.id)) acceptEnd();
 }
 function undo(redo) {
+  popClose(); // words being typed on a mark go with it, and come back with it
   const from = redo ? redoStack : undoStack, to = redo ? undoStack : redoStack;
   if (!from.length) return toast(redo ? 'Nothing to redo' : 'Nothing to undo');
   to.push(JSON.stringify(editable()));
+  const setv = S.setv, marks = S.marks;
   applyEditable(from.pop());
+  if (cfg.set && S.view !== 'grid') { // show the picture it changed
+    const lone = (a, b) => a.filter((m) => !b.some((x) => x.id === m.id)).map((m) => m.screen);
+    const ids = [...new Set([...S.screens.filter((id) => setv[id] !== S.setv[id]), ...lone(marks, S.marks), ...lone(S.marks, marks)])];
+    if (ids.length === 1 && S.screens.includes(ids[0])) S.screen = ids[0];
+  }
   renderAll(); changed();
 }
 
@@ -2908,13 +2918,7 @@ function undo(redo) {
 const toolButton = ([t, tip]) => `<button data-tool="${t}" title="${tip}" aria-label="${tip}">${ico(t)}</button>`;
 const railTool = (t, name) => { const tip = TOOLS.find((x) => x[0] === t)[1]; return `<button data-tool="${t}" title="${tip}" aria-label="${tip}">${ico(t)}<span>${name}</span></button>`; };
 const flyRow = (attrs, icon, name, key, tip, end = '') => `<button ${attrs} title="${esc(tip)}">${ico(icon)}<span>${esc(name)}</span>${end}${key ? `<kbd>${key}</kbd>` : ''}</button>`;
-  const setv = S.setv, marks = S.marks;
 const flyOf = (name) => $(`.rk-fly[data-name="${name}"]`, els.root);
-  if (cfg.set && S.view !== 'grid') { // show the picture it changed
-    const lone = (a, b) => a.filter((m) => !b.some((x) => x.id === m.id)).map((m) => m.screen);
-    const ids = [...new Set([...S.screens.filter((id) => setv[id] !== S.setv[id]), ...lone(marks, S.marks), ...lone(S.marks, marks)])];
-    if (ids.length === 1 && S.screens.includes(ids[0])) S.screen = ids[0];
-  }
 function flyClose(focus) {
   for (const f of $$('.rk-fly', els.root)) if (!f.hidden) { f.hidden = true; if (focus) f._by?.focus(); }
   for (const b of $$('[data-fly]', els.root)) b.setAttribute('aria-expanded', 'false');
@@ -3795,14 +3799,14 @@ function destroyMounts() {
 const SPEEDS = [1, 0.5, 0.25, 0.1, -1, -0.5]; // below zero: backwards
 const pace = () => Math.abs(S.speed || 1);
 function setPlaying(on) {
+  const at = !on && S.playing && S.sect && !S.timing && loopLen() ? loopTime() : null; // looping a stretch, the clock runs on past its end
   S.playing = on;
   on ? clockPlay() : clockPause();
+  if (at != null) { const r = rtNow(); clockSet(r ? r.play(at) : at); } // stop on the frame that was showing
   for (const m of $$('video,audio', els.stages)) on && S.speed > 0 ? m.play().catch(() => {}) : m.pause();
   for (const l of live) try { on ? l.inst.play?.() : l.inst.pause?.(); } catch {}
-  const at = !on && S.playing && S.sect && !S.timing && loopLen() ? loopTime() : null; // looping a stretch, the clock runs on past its end
   if (!on) syncMedia(loopTime());
 }
-  if (at != null) { const r = rtNow(); clockSet(r ? r.play(at) : at); } // stop on the frame that was showing
 function seek(t) {
   const L = loopLen();
   t = Math.max(0, L ? Math.min(t, L - 0.0005) : t);
@@ -4039,13 +4043,13 @@ function partAt(parts, x, y) {
   return best;
 }
 
+const guestSay = (o) => `This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`;
 function bindStage(st, o) {
   const svg = $('.rk-marks', st);
   let drag = null;
   st._cancel = () => { if (drag) { if (drag.kind === 'move' && drag.moved) { drag.L.dx = drag.dx; drag.L.dy = drag.dy; styleLayout(drag.el, drag.L); } if (drag.how) adjustCancel(drag); if (drag.cut) changed(); drag = null; st._rub = null; drawMarks(st); } };
   svg.addEventListener('dblclick', (e) => {
     if (S.tool !== 'select' || o.guest) return;
-const guestSay = (o) => `This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`;
     const m = markHit(o.id, toStage(st, e), st);
     if (m) popOpen(m, e.clientX, e.clientY);
   });
@@ -4312,6 +4316,7 @@ function pasteMarks(aside) {
     for (const q of ['also', 'play', 'clipFile', 'voice']) delete n[q]; // what belongs to the first one
     if (off) for (const it of adjustItems([n], st)) adjustTo(it, (x, y) => [x + off, y + off]);
     delete n.model; delete n.spot;
+    if (n.screen) n.screen = S.screen; // on the screen or picture they are looking at
     return n;
   });
   S.marks.push(...made); settleMarks(st, made);
@@ -4327,7 +4332,6 @@ function dropSelected() {
 }
 // Shift while drawing: an arrow snaps to 45 degrees, a box, circle or cross is as tall as it is wide.
 function keepStraight(d, p) {
-    if (n.screen) n.screen = S.screen; // on the screen or picture they are looking at
   const dx = p.x - d.p0.x, dy = p.y - d.p0.y;
   if (d.kind === 'arrow') { const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), l = dx * Math.cos(a) + dy * Math.sin(a); return { x: d.p0.x + l * Math.cos(a), y: d.p0.y + l * Math.sin(a) }; }
   if (d.kind === 'pen') return p;
@@ -4619,13 +4623,13 @@ function addMark(o, st, m, e) {
 function addSpanNote() {
   const L = loopLen(), o = opt(S.cur);
   if (!L || !o || o.ghost) return;
+  if (o.guest) return toast(guestSay(o), 5000);
   pushUndo();
   if (!S.sect) S.sect = sectAround(loopTime());
   const sc = S.sect;
   const m = { kind: 'span', id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: sc.a, span: [sc.a, sc.b] };
   if (S.screens.length > 1) m.screen = S.screen;
   S.marks.push(m);
-  if (o.guest) return toast(guestSay(o), 5000);
   if (!S.showMarks) { S.showMarks = true; renderTools(); }
   renderTop(); redrawAll(); renderPanel(); changed();
   const r = ($(`.rk-frame[data-opt="${cssEsc(o.id)}"] .rk-vp`, els.stages) || els.stages).getBoundingClientRect();
@@ -5300,9 +5304,8 @@ function duelChoose(side) {
 function duelEnd(done) {
   const D = S.duel; if (!D) return;
   S.duel = null; els.duel.hidden = true; els.duel.innerHTML = ''; els.root.classList.remove('rk-dueling');
-  Object.assign(S, { view: D.was.view, cmp: D.was.cmp });
+  Object.assign(S, { view: D.was.view, cmp: opt(D.was.cmp) ? D.was.cmp : S.opts[0].id });
   if (done) {
-    pushUndo();
     S.pick = D.champ; S.cur = D.champ;
     S.duelLog = { win: D.champ, beat: [...new Set(D.beat)], ties: D.ties };
     if (blinded()) { S.blindPick = S.pick; showNames(); }
@@ -5831,7 +5834,6 @@ function retestShow() {
 function retestSay(ok) {
   const R = S.retest; if (!R) return;
   const key = R.keys[R.i], v = (S.verdicts[key] ||= {});
-  pushUndo();
   v.ok = ok; v.seen = true;
   if (ok) delete v.text;
   R.done++;
@@ -6220,7 +6222,7 @@ function onClick(e) {
   if (act === 'save-summary') { const n = saveSummary(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); }
   if (act === 'dup') return duplicate(o);
   if (act === 'reset-opt') { pushUndo(); o.tokens = { ...o.base }; o.layout = {}; renderAll(); changed(); return; }
-  if (act === 'del-opt') { pushUndo(); S.opts = S.opts.filter((x) => x !== o); S.marks = S.marks.filter((m) => m.opt !== o.id); if (S.pick === o.id) S.pick = null; S.cur = S.opts[0].id; renderAll(); changed(); }
+  if (act === 'del-opt') { pushUndo(); S.opts = S.opts.filter((x) => x !== o); S.marks = S.marks.filter((m) => m.opt !== o.id); optsGone(); renderAll(); changed(); }
 }
 
 function selectOpt(id) {
@@ -6304,13 +6306,6 @@ function spread(src, k) {
 /* ---------- keyboard ---------- */
 function bindKeys() {
   const typing = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-  // record your play: keys and on-screen controls of the playable option that has the keyboard
-  addEventListener('keydown', (e) => { if (S.keysTaken && !e.repeat && !typing(e.target) && e.key !== 'Escape') recDown(keyName(e)); }, true);
-  addEventListener('keyup', (e) => recUp(keyName(e)), true);
-  els.stages.addEventListener('pointerdown', (e) => {
-    const c = e.target.closest?.('[data-control]');
-    if (c && S.keysTaken && c.dataset.control !== 'play' && c.closest('.rk-screen')?.dataset.option === S.keysTaken) recDown('control:' + c.dataset.control);
-  }, true);
   // The key as an English keyboard has it: other alphabets by where the key is, the number row of a French one without Shift.
   const PUNCT = { Comma: ',<', Period: '.>', Slash: '/?', BracketLeft: '[{', BracketRight: ']}', Backslash: '\\|', Equal: '=+' };
   const keyOf = (e) => {
@@ -6327,6 +6322,13 @@ function bindKeys() {
     if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(keyOf(e))) return !box && t.tagName !== 'SELECT';
     return !box || !/^([a-z0-9?]|Escape)$/i.test(keyOf(e));
   };
+  // record your play: keys and on-screen controls of the playable option that has the keyboard
+  addEventListener('keydown', (e) => { if (S.keysTaken && !e.repeat && !typing(e.target) && e.key !== 'Escape') recDown(keyName(e)); }, true);
+  addEventListener('keyup', (e) => recUp(keyName(e)), true);
+  els.stages.addEventListener('pointerdown', (e) => {
+    const c = e.target.closest?.('[data-control]');
+    if (c && S.keysTaken && c.dataset.control !== 'play' && c.closest('.rk-screen')?.dataset.option === S.keysTaken) recDown('control:' + c.dataset.control);
+  }, true);
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { for (const k of Object.keys(rec?.down || {})) if (k.startsWith('control:')) recUp(k); }, true);
   addEventListener('keydown', (e) => {
     if (fieldKey(e)) return;
@@ -6372,8 +6374,8 @@ function bindKeys() {
       if (k === 'n') return retestSay(false);
       if (e.key === 'ArrowRight') { e.preventDefault(); return retestNext(); }
     }
-    if (S.duel && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === '=')) { e.preventDefault(); return duelChoose(e.key === 'ArrowLeft' ? 'l' : e.key === 'ArrowRight' ? 'r' : 'tie'); }
-    if (e.key === '/') { e.preventDefault(); return focusFind(); }
+    if (S.duel && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || key === '=')) { e.preventDefault(); return duelChoose(e.key === 'ArrowLeft' ? 'l' : e.key === 'ArrowRight' ? 'r' : 'tie'); }
+    if (key === '/') { e.preventDefault(); return focusFind(); }
     if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
     if (k === 'f' && !narrow()) return setFold(!S.fold);
     if (k === 'r') return mediaAct('restart');
@@ -6381,14 +6383,14 @@ function bindKeys() {
     if (k === 'l' && !need.audioOnly) { S.view = S.view === 'overlay' ? 'single' : 'overlay'; renderTop(); renderStages(); return; }
     if (k === 'n' && need.onion) return setOnion(!S.onion);
     if (k === 'k') return mediaAct('play');
-    if (e.key === '<' || e.key === '>' || (e.shiftKey && (e.key === ',' || e.key === '.'))) return jumpMoment(e.key === '>' || e.key === '.' ? 1 : -1);
-    if (e.key === ',' || e.key === '.') return mediaAct(e.key === '.' ? 'step+' : 'step-');
-    if ((e.key === '[' || e.key === ']') && loopLen()) return setSectEnd(e.key === '[' ? 'a' : 'b', loopTime());
-    if (e.key === '\\' && S.sect) return toggleSect();
+    if (key === '<' || key === '>' || (e.shiftKey && ((key === ',' && (e.code || 'Comma') === 'Comma') || (key === '.' && (e.code || 'Period') === 'Period')))) return jumpMoment(key === '>' || key === '.' ? 1 : -1);
+    if (key === ',' || key === '.') return mediaAct(key === '.' ? 'step+' : 'step-'); // a French . needs Shift, on another key
+    if ((key === '[' || key === ']') && loopLen()) return setSectEnd(key === '[' ? 'a' : 'b', loopTime());
+    if (key === '\\' && S.sect) return toggleSect();
     if (k === 'j' && loopLen()) return addSpanNote();
     if (k === 'y' && loopLen() && !need.audioOnly) return S.timing ? timingEnd() : timingStart();
-    if (e.key === '?') return toggleHelp();
-    if (e.key === '0') return resetZoom();
+    if (key === '?') return toggleHelp();
+    if (key === '0') return resetZoom();
     if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); if (cfg.set && S.view !== 'grid' && !S.sel) return setAll(); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
@@ -6744,10 +6746,6 @@ function addReviewer(doc, name, baked = false) {
   };
   const cnt = {}; // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
   for (const m of r.marks) { m.ref = `${m.opt}#${(cnt[m.opt] = (cnt[m.opt] || 0) + 1)}`; m.uid = m.docId ? `${m.opt}/${m.docId}` : m.ref; } // ids in hand-written files can repeat across options
-  const i = others.findIndex((x) => x.name.toLowerCase() === r.name.toLowerCase());
-  if (i >= 0) others[i] = r; else others.push(r);
-  if (!baked) saveOthers();
-  if (!baked && S.pendingNote && sameName(S.pendingNote.who, r.name)) { const p = S.pendingNote; queueMicrotask(() => toast(goLinked(p.who, p.ref), 5000)); }
   // a version of their own ("mine-1") is not yours of the same id: here it goes by the id it has when they present it
   const own = Object.fromEntries([...Object.entries(fo).filter(([, f]) => f?.from), ...(Array.isArray(st.opts) ? st.opts.filter((o) => o?.mine).map((o) => [o.id, o]) : [])].map(([id, f]) => [guestId(r.name, id), String(f.label || id)]));
   const at = (id) => (own[guestId(r.name, id)] ? guestId(r.name, id) : id), keyed = (x) => Object.fromEntries(Object.entries(x).map(([id, v]) => [at(id), v]));
@@ -6755,16 +6753,20 @@ function addReviewer(doc, name, baked = false) {
     Object.assign(r, { own, pick: r.pick && at(r.pick), ratings: keyed(r.ratings), notes: keyed(r.notes), retime: keyed(r.retime) });
     for (const m of r.marks) { m.opt = at(m.opt); if (m.also?.options) m.also.options = m.also.options.map(at); }
   }
+  const i = others.findIndex((x) => x.name.toLowerCase() === r.name.toLowerCase());
+  if (i >= 0) others[i] = r; else others.push(r);
+  if (!baked) saveOthers();
+  if (!baked && S.pendingNote && sameName(S.pendingNote.who, r.name)) { const p = S.pendingNote; queueMicrotask(() => toast(goLinked(p.who, p.ref), 5000)); }
   return `${r.name}'s feedback is beside yours (${others.length + 1} reviewers)${baked || reviewerName() ? '' : `. If it's your own, put ${r.name} as your name and open it again`}`;
 }
 const saveOthers = () => tryLS(() => localStorage.setItem(draftKey() + ':others', JSON.stringify(others)));
 // Who picked what, you included: [{ id, label, by: [names], stars: average or null }], most picks first.
+const pickedLabel = (r) => opt(r.pick)?.label || (r.own?.[r.pick] ? `${r.own[r.pick]}, their own version` : r.pick);
 function votes() {
   const all = [{ name: reviewerName() || 'You', pick: S.pick, ratings: S.ratings }, ...others];
   const theirs = others.filter((r) => r.own?.[r.pick] && !opt(r.pick)).map((r) => ({ id: r.pick, label: `${r.name}: ${r.own[r.pick]}` }));
   return [...S.opts, ...theirs].map((o) => {
     const st = all.map((r) => +r.ratings?.[o.id] || 0).filter(Boolean);
-const pickedLabel = (r) => opt(r.pick)?.label || (r.own?.[r.pick] ? `${r.own[r.pick]}, their own version` : r.pick);
     return { id: o.id, label: o.label, by: all.filter((r) => r.pick === o.id).map((r) => r.name), stars: st.length ? Math.round((st.reduce((a, b) => a + b, 0) / st.length) * 10) / 10 : null };
   }).filter((v) => v.by.length || v.stars).sort((a, b) => b.by.length - a.by.length || (b.stars || 0) - (a.stars || 0));
 }
@@ -6793,7 +6795,6 @@ function answeredSection() {
 function othersSection(o) {
   if (!others.length) return '';
   if (blinded()) return `<div class="rk-sec rk-others"><p class="rk-hint">${others.length} other reviewer${others.length > 1 ? 's' : ''} opened. You see theirs once you pick.</p></div>`;
-  const lab = (id) => opt(id)?.label || id;
   let h = `<div class="rk-sec rk-others"><h4>Other reviewers (${others.length})</h4>`;
   h += newLine();
   const mine = forMeCount();
@@ -6973,10 +6974,10 @@ function noteFromLink() {
 }
 function goLinked(who, ref) {
   const m = findNote(who, ref), w = isMe(who) ? '' : who;
+  if (m && !opt(m.opt)) return `${w}'s note ${ref} is on a version of their own, which isn't on this page.`;
   if (m) { S.pendingNote = null; goNote(w, m); return `${w ? `${w}'s` : 'Your'} note ${ref}${m.label ? `: “${oneLine(m.label).slice(0, 60)}”` : ''}`; }
   S.pendingNote = { who, ref };
   return w ? `This link is to ${w}'s note ${ref}. Open ${w}'s feedback file (Open file) and the page goes there.` : `This link is to your note ${ref}, which isn't on this page. Open your feedback file to see it.`;
-  if (m && !opt(m.opt)) return `${w}'s note ${ref} is on a version of their own, which isn't on this page.`;
 }
 let seenSet = null;
 const seen = () => (seenSet ||= new Set((tryLS(() => JSON.parse(localStorage.getItem(KEY + ':seen'))) || []).filter((x) => typeof x === 'string')));
@@ -7556,11 +7557,11 @@ function liveFb(name, doc) {
    lent to your page as a tab named for them. It is never in your feedback, your saved page or your link, you can't draw
    on it or pick it, and it goes when they move on, stop presenting or you stop following. */
 const guestId = (name, id) => `live-${slug(name)}-${String(id).slice(0, 40)}`;
+// An option id as someone else's page has it, on this page: a shared option, a version of theirs, or yours that they have as a guest.
+const theirOpt = (name, id) => S.opts.find((o) => o.mine && guestId(liveMe(), o.id) === id)?.id || (opt(id) && !opt(id).mine && !opt(id).guest ? id : guestId(name, id));
 function liveGuests() {
   const name = LV.follow && LV.presenter && LV.presenter !== liveMe() && liveOn() ? LV.presenter : null;
   const st = name ? LV.docs[name]?.state : null;
-// An option id as someone else's page has it, on this page: a shared option, a version of theirs, or yours that they have as a guest.
-const theirOpt = (name, id) => S.opts.find((o) => o.mine && guestId(liveMe(), o.id) === id)?.id || (opt(id) && !opt(id).mine && !opt(id).guest ? id : guestId(name, id));
   const so = st && Array.isArray(st.opts) ? st.opts.find((x) => x && x.mine && x.id === (LV.wantCur || st.cur)) : null;
   const want = so ? guestId(name, so.id) : null;
   let changed = false;
@@ -7675,10 +7676,10 @@ function liveFollow(m) {
     if (opt(id) && id !== S.cur) selectOpt(id);
   }
   if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(m.view) && m.view !== S.view) { S.view = m.view; renderTop(); renderStages(); }
+  if (!cfg.set && S.screens.includes(m.screen) && m.screen !== S.screen) goScreen(m.screen);
   if (cfg.set && S.screens.includes(m.screen) && (m.screen !== S.screen || m.view === 'grid')) { S.screen = m.screen; renderScreens(); renderStages(); renderPanel(); }
   if (hasClock() && Number.isFinite(m.time)) {
     if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
-  if (!cfg.set && S.screens.includes(m.screen) && m.screen !== S.screen) goScreen(m.screen);
     if (Math.abs(loopTime() - m.time) > (m.playing ? 0.3 : 0.02)) seek(m.time);
   }
   if (Array.isArray(m.m3) && m.m3.length === 3 && m.m3.every(Number.isFinite)) modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0]?.turnTo({ yaw: m.m3[0], pitch: clamp(m.m3[1], -90, 90), zoom: clamp(m.m3[2], 0.05, 10) });

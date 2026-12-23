@@ -2147,6 +2147,35 @@ test('private notes: kept on the page, never sent, not in the file, the summary 
   assert.deepEqual(errs, []);
 });
 
+test('private notes: a session read back from a database keeps them, and an old file cannot make them public', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w: w0 } = await load();
+  const doc0 = JSON.parse(JSON.stringify(w0.ReviewKit.feedback())), o = w0.ReviewKit.state.cur, store = `rk:${doc0.review}:r${doc0.round}`;
+  const mark = (id, label, more = {}) => ({ id, opt: o, kind: 'pin', x: 100, y: 100, color: '#e0352b', label, t: null, ...more });
+  const mine = { ...doc0.state, marks: [mark('p1', 'only for me', { private: true }), mark('p2', 'for all')], team: { '|p1': { replies: [{ text: 'secret aside', at: '2026-12-13T00:00:00Z' }] } }, at: 1000 };
+  const saved = { ...doc0.state, marks: [mark('p2', 'for all'), mark('p3', 'newer')], at: 2000 };
+  const sets = {};
+  const db = { doc: (p) => ({ get: async () => (p.startsWith('feedback/') ? { exists: true, data: () => ({ ...doc0, state: undefined, status: 'draft' }) } : p.startsWith('state/') ? { exists: true, data: () => saved } : { exists: false }), set: async (d) => { sets[p] = JSON.stringify(d); }, onSnapshot() {} }) };
+  const { w, d, errs } = await load(example, (x) => { x.localStorage.setItem(store, JSON.stringify(mine)); x.claude = { use: async (n) => { if (n === 'db') return db; throw new Error('no'); } }; });
+  const S = w.ReviewKit.state;
+  await until(() => S.marks.some((m) => m.id === 'p3'));
+  assert.deepEqual([...S.marks].map((m) => m.id).sort(), ['p1', 'p2', 'p3'], 'the newer session, and the private note that was never in it');
+  assert.equal(w.ReviewKit.thread('', 'p1').replies[0].text, 'secret aside');
+  // private after it was sent: opening the file it went out in leaves it private
+  const sent = JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
+  S.marks.find((m) => m.id === 'p2').private = true;
+  w.ReviewKit.open(sent);
+  assert.equal(S.marks.filter((m) => m.id === 'p2').length, 1);
+  assert.equal(S.marks.find((m) => m.id === 'p2').private, true);
+  // deleted: what was said under it goes nowhere either
+  d.querySelector('[data-panel="feedback"]').click();
+  for (const id of ['p1', 'p2']) d.querySelector(`[data-mdel="${id}"]`).click();
+  assert.ok(!/secret aside|only for me|for all/.test(JSON.stringify(w.ReviewKit.feedback())));
+  await w.document.querySelector('[data-act="send"]').click();
+  await until(() => Object.keys(sets).length >= 2);
+  assert.ok(!/secret aside|only for me/.test(JSON.stringify(sets)), 'nor into the database');
+  assert.deepEqual(errs, []);
+});
+
 test('record your play: a mark made after playing carries the last seconds of input, and Replay plays them on every option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load(jump, (win) => fakeMedia(win, []));
   d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();
@@ -2223,35 +2252,6 @@ test('overlay view and onion skin: one option seen through another, and a trail 
   assert.ok(d.querySelector('.rk-over .rk-onion'), 'a trail canvas sits on the top picture');
   assert.equal(d.querySelector('.rk-under .rk-onion'), null);
   key(w, 'n');
-test('private notes: a session read back from a database keeps them, and an old file cannot make them public', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const { w: w0 } = await load();
-  const doc0 = JSON.parse(JSON.stringify(w0.ReviewKit.feedback())), o = w0.ReviewKit.state.cur, store = `rk:${doc0.review}:r${doc0.round}`;
-  const mark = (id, label, more = {}) => ({ id, opt: o, kind: 'pin', x: 100, y: 100, color: '#e0352b', label, t: null, ...more });
-  const mine = { ...doc0.state, marks: [mark('p1', 'only for me', { private: true }), mark('p2', 'for all')], team: { '|p1': { replies: [{ text: 'secret aside', at: '2026-12-13T00:00:00Z' }] } }, at: 1000 };
-  const saved = { ...doc0.state, marks: [mark('p2', 'for all'), mark('p3', 'newer')], at: 2000 };
-  const sets = {};
-  const db = { doc: (p) => ({ get: async () => (p.startsWith('feedback/') ? { exists: true, data: () => ({ ...doc0, state: undefined, status: 'draft' }) } : p.startsWith('state/') ? { exists: true, data: () => saved } : { exists: false }), set: async (d) => { sets[p] = JSON.stringify(d); }, onSnapshot() {} }) };
-  const { w, d, errs } = await load(example, (x) => { x.localStorage.setItem(store, JSON.stringify(mine)); x.claude = { use: async (n) => { if (n === 'db') return db; throw new Error('no'); } }; });
-  const S = w.ReviewKit.state;
-  await until(() => S.marks.some((m) => m.id === 'p3'));
-  assert.deepEqual([...S.marks].map((m) => m.id).sort(), ['p1', 'p2', 'p3'], 'the newer session, and the private note that was never in it');
-  assert.equal(w.ReviewKit.thread('', 'p1').replies[0].text, 'secret aside');
-  // private after it was sent: opening the file it went out in leaves it private
-  const sent = JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
-  S.marks.find((m) => m.id === 'p2').private = true;
-  w.ReviewKit.open(sent);
-  assert.equal(S.marks.filter((m) => m.id === 'p2').length, 1);
-  assert.equal(S.marks.find((m) => m.id === 'p2').private, true);
-  // deleted: what was said under it goes nowhere either
-  d.querySelector('[data-panel="feedback"]').click();
-  for (const id of ['p1', 'p2']) d.querySelector(`[data-mdel="${id}"]`).click();
-  assert.ok(!/secret aside|only for me|for all/.test(JSON.stringify(w.ReviewKit.feedback())));
-  await w.document.querySelector('[data-act="send"]').click();
-  await until(() => Object.keys(sets).length >= 2);
-  assert.ok(!/secret aside|only for me/.test(JSON.stringify(sets)), 'nor into the database');
-  assert.deepEqual(errs, []);
-});
-
   assert.equal(w.ReviewKit.state.onion, false);
   assert.ok(d.querySelector('.rk-onion').hidden);
   assert.deepEqual(errs, []);
@@ -3302,22 +3302,6 @@ test('accept or reject each change: a proposal\'s changes one at a time; the acc
   assert.deepEqual(errs, []);
 });
 
-test('save clip: a mark made after playing keeps the last seconds on screen, in memory only, and saves them as a video file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const saved = [], recs = [];
-  const { w, d, errs } = await load(jump, (win) => {
-    fakeMedia(win, []);
-    const ctx2d = win.HTMLCanvasElement.prototype.getContext;
-    win.HTMLCanvasElement.prototype.getContext = function () { const g = ctx2d.call(this); return new Proxy(g, { get: (t, k) => (k === 'measureText' ? () => ({ width: 20 }) : t[k]) }); };
-    win.HTMLCanvasElement.prototype.toBlob = function (cb, type) { setTimeout(() => cb(new win.Blob(['frame'], { type })), 0); };
-    win.HTMLCanvasElement.prototype.captureStream = function () { return { getTracks: () => [] }; };
-    win.createImageBitmap = async () => ({ width: 640, height: 360, close() {} });
-    win.MediaRecorder = class {
-      static isTypeSupported(t) { return t === 'video/webm;codecs=vp9'; }
-      constructor(stream, o) { this.o = o; recs.push(this); }
-      start() { this.on = true; }
-      stop() { this.ondataavailable?.({ data: new win.Blob(['video']) }); setTimeout(() => this.onstop?.(), 0); }
-    };
-    win.URL.createObjectURL = (b) => { saved.push(b); return 'blob:clip'; };
 test('next round after going through the changes: what was rejected does not come back, and the pick written in is Today', async () => {
   const { nextRound, resolvedValues, mergeFeedback, feedbackIssues, lastRoundOf } = await import('../tools/review.mjs');
   const src = { review: 'x', round: 1, tokens: { fill: 'number 0..9 =1', trail: 'number 0..9 =1' }, options: [{ id: 'today', label: 'Today' }, { id: 'c', label: 'C', tokens: { fill: 5, trail: 7 } }] };
@@ -3335,6 +3319,22 @@ test('next round after going through the changes: what was rejected does not com
   }
 });
 
+test('save clip: a mark made after playing keeps the last seconds on screen, in memory only, and saves them as a video file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const saved = [], recs = [];
+  const { w, d, errs } = await load(jump, (win) => {
+    fakeMedia(win, []);
+    const ctx2d = win.HTMLCanvasElement.prototype.getContext;
+    win.HTMLCanvasElement.prototype.getContext = function () { const g = ctx2d.call(this); return new Proxy(g, { get: (t, k) => (k === 'measureText' ? () => ({ width: 20 }) : t[k]) }); };
+    win.HTMLCanvasElement.prototype.toBlob = function (cb, type) { setTimeout(() => cb(new win.Blob(['frame'], { type })), 0); };
+    win.HTMLCanvasElement.prototype.captureStream = function () { return { getTracks: () => [] }; };
+    win.createImageBitmap = async () => ({ width: 640, height: 360, close() {} });
+    win.MediaRecorder = class {
+      static isTypeSupported(t) { return t === 'video/webm;codecs=vp9'; }
+      constructor(stream, o) { this.o = o; recs.push(this); }
+      start() { this.on = true; }
+      stop() { this.ondataavailable?.({ data: new win.Blob(['video']) }); setTimeout(() => this.onstop?.(), 0); }
+    };
+    win.URL.createObjectURL = (b) => { saved.push(b); return 'blob:clip'; };
     win.URL.revokeObjectURL = () => {};
     win.HTMLAnchorElement.prototype.click = function () { saved.push(this.download); };
   });
@@ -3756,6 +3756,78 @@ test('adjust your marks: move, resize, turn, recolor, nudge and delete; the note
   assert.deepEqual(errs, []);
 });
 
+test('undo with everything else: a version you picked, words still being typed, elimination and changes one by one', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const S = w.ReviewKit.state, act = (a) => d.querySelector(`[data-act="${a}"]`).click(), undo = () => key(w, 'z', { ctrlKey: true }), redo = () => key(w, 'y', { ctrlKey: true });
+  act('dup'); const id = S.cur; S.pick = id;
+  act('del-opt');
+  assert.equal(S.pick, null);
+  undo(); assert.equal(S.pick, id, 'the pick comes back with the version');
+  undo(); assert.equal(S.pick, null, 'no pick of a version that is not there'); assert.ok(!/PICK/.test(w.ReviewKit.digest()));
+  redo(); assert.equal(S.pick, id);
+  // elimination, with a version undone in the middle
+  key(w, 'u'); assert.ok(S.duel);
+  undo(); assert.equal(S.duel, null, 'the comparison stops: one of its options is gone');
+  // changes one by one, undone
+  key(w, '3'); act('accept'); assert.ok(S.accept);
+  undo(); assert.equal(S.accept, null); assert.equal(d.querySelector('.rk-walk').hidden, true);
+  // a reference picture on the whole round, taken off by mistake
+  S.images = [{ name: 'glow.png', width: 1, height: 1, data: 'data:image/png;base64,AA==' }];
+  d.querySelector('[data-panel="feedback"]').click(); d.querySelector('[data-imgdel="*"]').click();
+  assert.equal(S.images.length, 0); undo(); assert.equal(S.images[0].name, 'glow.png');
+  // a note's words still in the box
+  key(w, 'p');
+  const svg = d.querySelector('.rk-marks'), input = d.querySelector('.rk-pop input');
+  ptr(w, svg, 'pointerdown', 50, 50); ptr(w, svg, 'pointerup', 50, 50);
+  input.value = 'half written';
+  d.querySelector('[data-act="undo"]').click();
+  assert.equal(S.marks.length, 0); assert.equal(d.querySelector('.rk-pop').hidden, true);
+  redo(); assert.equal(S.marks[0].label, 'half written');
+  assert.deepEqual(errs, []);
+});
+
+test('marks on another screen: the eraser leaves what is not shown, and paste goes to the screen in front', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(readFileSync(new URL('../examples/menu-flow/index.html', import.meta.url), 'utf8'));
+  const S = w.ReviewKit.state, [one, two] = S.screens, cur = S.cur;
+  const box = (id, screen, more = {}) => ({ id, opt: cur, kind: 'box', x: 100, y: 100, w: 80, h: 60, color: '#e0352b', label: id, t: null, screen, ...more });
+  S.marks.push(box('a', one), box('b', two, { tags: ['bug'] }));
+  d.querySelector(`[data-screenpick="${two}"]`).click();
+  const st = d.querySelector(`.rk-frame[data-opt="${cur}"] .rk-stage:not(.rk-under)`), k = +st.dataset.scale || 1, svg = st.querySelector('.rk-marks');
+  const click = () => { ptr(w, svg, 'pointerdown', 100 * k, 130 * k); ptr(w, svg, 'pointerup', 100 * k, 130 * k); };
+  d.querySelector('[data-tool="erase"]').click();
+  click(); assert.deepEqual([...S.marks].map((m) => m.id), ['a'], 'the one in front goes');
+  click(); assert.deepEqual([...S.marks].map((m) => m.id), ['a'], 'the one on the other screen stays');
+  S.mf = { tag: 'bug' }; d.querySelector(`[data-screenpick="${one}"]`).click();
+  click(); assert.equal(S.marks.length, 1, 'nor one the filter hides'); S.mf = null;
+  d.querySelector('[data-tool="select"]').click(); S.msel = ['a'];
+  key(w, 'c', { ctrlKey: true });
+  d.querySelector(`[data-screenpick="${two}"]`).click();
+  key(w, 'v', { ctrlKey: true });
+  assert.deepEqual([S.marks[1].screen, S.marks[1].x], [two, 100], 'pasted on the screen in front, at the same spot');
+  assert.deepEqual(errs, []);
+});
+
+test('shortcuts on other keyboards, and with a slider or a pick in focus', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(specToHtml(spec('cutscene-timing'), 'review-kit.js'), (w) => fakeMedia(w, []));
+  const S = w.ReviewKit.state;
+  key(w, 'ы', { code: 'KeyS' }); assert.equal(S.view, 'side', 'Russian: the key where S is');
+  key(w, '"', { code: 'Digit3' }); assert.equal(S.cur, S.opts[2].id, 'French: the number row without Shift');
+  key(w, '[', { code: 'Digit8', ctrlKey: true, altKey: true }); assert.ok(S.sect, 'German: [ with AltGr'); S.sect = null;
+  key(w, '[', { code: 'BracketLeft', metaKey: true }); assert.equal(S.sect, null, 'Cmd [ is the browser going back');
+  const t0 = w.ReviewKit.time(); key(w, '.', { code: 'Comma', shiftKey: true });
+  assert.ok(Math.abs(w.ReviewKit.time() - t0 - 1 / 30) < 0.02, 'French: . needs Shift and is still one frame');
+  const on = (el, k, o = {}) => el.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+  const range = d.querySelector('.rk-pbody input[type="range"][data-k]'), kk = range.dataset.k, o = S.opts[2], was = o.tokens[kk];
+  range.value = range.max === String(was) ? range.min : range.max; range.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.notEqual(S.opts[2].tokens[kk], was);
+  on(range, 'z', { ctrlKey: true }); assert.equal(S.opts[2].tokens[kk], was, 'Ctrl Z with the slider still in focus');
+  d.querySelector('[data-panel="feedback"]').click();
+  const pick = d.querySelector('[data-pick]');
+  on(pick, 's'); assert.equal(S.view, 'single', 'S after a pick');
+  on(d.querySelector('.rk-pbody textarea'), 's'); assert.equal(S.view, 'single', 'words stay words');
+  assert.deepEqual(errs, []);
+});
+
 test('the eraser rubs out part of a pen line, and it stays one note', () => {
   const src = kit.slice(kit.indexOf('const penRuns ='), kit.indexOf('const selected =')) + kit.slice(kit.indexOf('function rubPen('), kit.indexOf('function rubMove('));
   const { rubPen, penPath } = vm.runInNewContext(`${src}; ({ rubPen, penPath })`);
@@ -3831,6 +3903,17 @@ test('timing in the next round\'s checklist, a merge and issues', async () => {
   assert.equal(t.status, 'done');
 });
 
+test('per-option moments: a note names the moments of the option it is on, whichever option is in focus', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, errs } = await load(specToHtml(spec('dash-clips'), 'review-kit.js'), (w) => fakeMedia(w, [])), S = w.ReviewKit.state;
+  S.marks.push({ id: 'x', opt: 'c', kind: 'span', color: '#ffb020', label: 'settles late', t: 0.63, span: [0.63, 0.72] });
+  for (const cur of ['today', 'c']) {
+    S.cur = cur;
+    assert.equal(w.ReviewKit.feedback().options.c.marks[0].moment, 'Furthest', `with ${cur} in focus`);
+    assert.match(w.ReviewKit.digest(), /@0\.63-0\.72s \(Furthest to Settles\)/);
+  }
+  assert.deepEqual(errs, []);
+});
+
 test('one note in several places: on other options and at other moments, still one note; copy and paste makes new ones', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { check: formatCheck } = await import('../tools/format.mjs');
   const { w, d, errs } = await load();
@@ -3865,89 +3948,6 @@ test('one note in several places: on other options and at other moments, still o
 });
 
 test('mirrored: the picture turns around, a mark lands where it belongs, and is drawn on the other side meanwhile', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-test('undo with everything else: a version you picked, words still being typed, elimination and changes one by one', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const { w, d, errs } = await load();
-  const S = w.ReviewKit.state, act = (a) => d.querySelector(`[data-act="${a}"]`).click(), undo = () => key(w, 'z', { ctrlKey: true }), redo = () => key(w, 'y', { ctrlKey: true });
-  act('dup'); const id = S.cur; S.pick = id;
-  act('del-opt');
-  assert.equal(S.pick, null);
-  undo(); assert.equal(S.pick, id, 'the pick comes back with the version');
-  undo(); assert.equal(S.pick, null, 'no pick of a version that is not there'); assert.ok(!/PICK/.test(w.ReviewKit.digest()));
-  redo(); assert.equal(S.pick, id);
-  // elimination, with a version undone in the middle
-  key(w, 'u'); assert.ok(S.duel);
-  undo(); assert.equal(S.duel, null, 'the comparison stops: one of its options is gone');
-  // changes one by one, undone
-  key(w, '3'); act('accept'); assert.ok(S.accept);
-  undo(); assert.equal(S.accept, null); assert.equal(d.querySelector('.rk-walk').hidden, true);
-  // a reference picture on the whole round, taken off by mistake
-  S.images = [{ name: 'glow.png', width: 1, height: 1, data: 'data:image/png;base64,AA==' }];
-  d.querySelector('[data-panel="feedback"]').click(); d.querySelector('[data-imgdel="*"]').click();
-  assert.equal(S.images.length, 0); undo(); assert.equal(S.images[0].name, 'glow.png');
-  // a note's words still in the box
-  key(w, 'p');
-  const svg = d.querySelector('.rk-marks'), input = d.querySelector('.rk-pop input');
-  ptr(w, svg, 'pointerdown', 50, 50); ptr(w, svg, 'pointerup', 50, 50);
-  input.value = 'half written';
-  d.querySelector('[data-act="undo"]').click();
-  assert.equal(S.marks.length, 0); assert.equal(d.querySelector('.rk-pop').hidden, true);
-  redo(); assert.equal(S.marks[0].label, 'half written');
-  assert.deepEqual(errs, []);
-});
-
-test('marks on another screen: the eraser leaves what is not shown, and paste goes to the screen in front', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const { w, d, errs } = await load(readFileSync(new URL('../examples/menu-flow/index.html', import.meta.url), 'utf8'));
-  const S = w.ReviewKit.state, [one, two] = S.screens, cur = S.cur;
-  const box = (id, screen, more = {}) => ({ id, opt: cur, kind: 'box', x: 100, y: 100, w: 80, h: 60, color: '#e0352b', label: id, t: null, screen, ...more });
-  S.marks.push(box('a', one), box('b', two, { tags: ['bug'] }));
-  d.querySelector(`[data-screenpick="${two}"]`).click();
-  const st = d.querySelector(`.rk-frame[data-opt="${cur}"] .rk-stage:not(.rk-under)`), k = +st.dataset.scale || 1, svg = st.querySelector('.rk-marks');
-  const click = () => { ptr(w, svg, 'pointerdown', 100 * k, 130 * k); ptr(w, svg, 'pointerup', 100 * k, 130 * k); };
-test('per-option moments: a note names the moments of the option it is on, whichever option is in focus', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const { w, errs } = await load(specToHtml(spec('dash-clips'), 'review-kit.js'), (w) => fakeMedia(w, [])), S = w.ReviewKit.state;
-  S.marks.push({ id: 'x', opt: 'c', kind: 'span', color: '#ffb020', label: 'settles late', t: 0.63, span: [0.63, 0.72] });
-  for (const cur of ['today', 'c']) {
-    S.cur = cur;
-    assert.equal(w.ReviewKit.feedback().options.c.marks[0].moment, 'Furthest', `with ${cur} in focus`);
-    assert.match(w.ReviewKit.digest(), /@0\.63-0\.72s \(Furthest to Settles\)/);
-  }
-  assert.deepEqual(errs, []);
-});
-
-  d.querySelector('[data-tool="erase"]').click();
-  click(); assert.deepEqual([...S.marks].map((m) => m.id), ['a'], 'the one in front goes');
-  click(); assert.deepEqual([...S.marks].map((m) => m.id), ['a'], 'the one on the other screen stays');
-  S.mf = { tag: 'bug' }; d.querySelector(`[data-screenpick="${one}"]`).click();
-  click(); assert.equal(S.marks.length, 1, 'nor one the filter hides'); S.mf = null;
-  d.querySelector('[data-tool="select"]').click(); S.msel = ['a'];
-  key(w, 'c', { ctrlKey: true });
-  d.querySelector(`[data-screenpick="${two}"]`).click();
-  key(w, 'v', { ctrlKey: true });
-  assert.deepEqual([S.marks[1].screen, S.marks[1].x], [two, 100], 'pasted on the screen in front, at the same spot');
-  assert.deepEqual(errs, []);
-});
-
-test('shortcuts on other keyboards, and with a slider or a pick in focus', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const { w, d, errs } = await load(specToHtml(spec('cutscene-timing'), 'review-kit.js'), (w) => fakeMedia(w, []));
-  const S = w.ReviewKit.state;
-  key(w, 'ы', { code: 'KeyS' }); assert.equal(S.view, 'side', 'Russian: the key where S is');
-  key(w, '"', { code: 'Digit3' }); assert.equal(S.cur, S.opts[2].id, 'French: the number row without Shift');
-  key(w, '[', { code: 'Digit8', ctrlKey: true, altKey: true }); assert.ok(S.sect, 'German: [ with AltGr'); S.sect = null;
-  key(w, '[', { code: 'BracketLeft', metaKey: true }); assert.equal(S.sect, null, 'Cmd [ is the browser going back');
-  const t0 = w.ReviewKit.time(); key(w, '.', { code: 'Comma', shiftKey: true });
-  assert.ok(Math.abs(w.ReviewKit.time() - t0 - 1 / 30) < 0.02, 'French: . needs Shift and is still one frame');
-  const on = (el, k, o = {}) => el.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
-  const range = d.querySelector('.rk-pbody input[type="range"][data-k]'), kk = range.dataset.k, o = S.opts[2], was = o.tokens[kk];
-  range.value = range.max === String(was) ? range.min : range.max; range.dispatchEvent(new w.Event('input', { bubbles: true }));
-  assert.notEqual(S.opts[2].tokens[kk], was);
-  on(range, 'z', { ctrlKey: true }); assert.equal(S.opts[2].tokens[kk], was, 'Ctrl Z with the slider still in focus');
-  d.querySelector('[data-panel="feedback"]').click();
-  const pick = d.querySelector('[data-pick]');
-  on(pick, 's'); assert.equal(S.view, 'single', 'S after a pick');
-  on(d.querySelector('.rk-pbody textarea'), 's'); assert.equal(S.view, 'single', 'words stay words');
-  assert.deepEqual(errs, []);
-});
-
   const { w, d, errs } = await load();
   key(w, '3');
   d.querySelector('[data-act="check"]').click();
@@ -4271,6 +4271,30 @@ test('live review: a presenter’s own version is lent to followers while they f
   assert.deepEqual(b.errs, []);
 });
 
+test('live review: a follower’s own version of the same id stays theirs, and the presenter’s is shown beside it', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { a, b, live } = await liveJoined();
+  live(a).querySelector('[data-livein]').value = live(b).querySelector('[data-livecode]').value;
+  live(a).querySelector('[data-live="accept"]').click();
+  await until(() => a.w.ReviewKit.live().on && b.w.ReviewKit.live().on);
+  const make = (x, n, k) => { key(x.w, n); x.d.querySelector('[data-panel="tweak"]').click(); x.d.querySelector('[data-act="dup"]').click(); x.w.ReviewKit.state.opts.at(-1).tokens['hud-scale'] = k; };
+  make(b, '3', 0.8); make(a, '2', 1.3);
+  const A = a.w.ReviewKit.state, B = b.w.ReviewKit.state;
+  assert.equal(A.cur, B.cur, 'the same id on both pages');
+  A.marks.push({ id: 'an1', opt: A.cur, kind: 'pin', x: 60, y: 60, color: '#e0352b', label: 'on my own', t: null });
+  live(a).querySelector('[data-live="present"]').click();
+  const guest = () => B.opts.find((o) => o.guest === 'Ana');
+  await until(() => guest() && B.cur === guest().id, 4000);
+  assert.equal(B.cur, guest()?.id, 'Ben is taken to her version, not to his own');
+  assert.equal(guest().tokens['hud-scale'], 1.3);
+  key(b.w, 'm'); key(b.w, 'm'); // drawn again: no layout here
+  assert.ok(b.d.querySelector(`.rk-frame[data-opt="${guest().id}"] .rk-othermark`), 'with her note on it');
+  b.w.ReviewKit.state.view = 'single'; key(b.w, String(B.opts.findIndex((o) => o.id === 'mine-1') + 1));
+  assert.equal(b.d.querySelector('.rk-frame[data-opt="mine-1"] .rk-screen').style.getPropertyValue('--hud-scale'), '0.8', 'his picture has his values');
+  const n = B.marks.length; key(b.w, String(B.opts.indexOf(guest()) + 1)); key(b.w, 'j');
+  assert.equal(B.marks.length, n, 'no note of his on hers');
+  assert.deepEqual([...a.errs, ...b.errs], []);
+});
+
 test('a window with a name of its own keeps it, and its own draft, across a reload', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const pre = (w) => { w.localStorage.setItem('rk:reviewer', 'Alex'); w.sessionStorage.setItem('rk:reviewer', 'Alex 2'); };
   const p = await load(example, pre);
@@ -4309,27 +4333,3 @@ test('live review: hidden without WebRTC and when the page turns it off; a page 
   await until(() => PC2.made.length);
   assert.deepEqual(JSON.parse(JSON.stringify(PC2.made[0].iceServers)), []);
 });
-test('live review: a follower’s own version of the same id stays theirs, and the presenter’s is shown beside it', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const { a, b, live } = await liveJoined();
-  live(a).querySelector('[data-livein]').value = live(b).querySelector('[data-livecode]').value;
-  live(a).querySelector('[data-live="accept"]').click();
-  await until(() => a.w.ReviewKit.live().on && b.w.ReviewKit.live().on);
-  const make = (x, n, k) => { key(x.w, n); x.d.querySelector('[data-panel="tweak"]').click(); x.d.querySelector('[data-act="dup"]').click(); x.w.ReviewKit.state.opts.at(-1).tokens['hud-scale'] = k; };
-  make(b, '3', 0.8); make(a, '2', 1.3);
-  const A = a.w.ReviewKit.state, B = b.w.ReviewKit.state;
-  assert.equal(A.cur, B.cur, 'the same id on both pages');
-  A.marks.push({ id: 'an1', opt: A.cur, kind: 'pin', x: 60, y: 60, color: '#e0352b', label: 'on my own', t: null });
-  live(a).querySelector('[data-live="present"]').click();
-  const guest = () => B.opts.find((o) => o.guest === 'Ana');
-  await until(() => guest() && B.cur === guest().id, 4000);
-  assert.equal(B.cur, guest()?.id, 'Ben is taken to her version, not to his own');
-  assert.equal(guest().tokens['hud-scale'], 1.3);
-  key(b.w, 'm'); key(b.w, 'm'); // drawn again: no layout here
-  assert.ok(b.d.querySelector(`.rk-frame[data-opt="${guest().id}"] .rk-othermark`), 'with her note on it');
-  b.w.ReviewKit.state.view = 'single'; key(b.w, String(B.opts.findIndex((o) => o.id === 'mine-1') + 1));
-  assert.equal(b.d.querySelector('.rk-frame[data-opt="mine-1"] .rk-screen').style.getPropertyValue('--hud-scale'), '0.8', 'his picture has his values');
-  const n = B.marks.length; key(b.w, String(B.opts.indexOf(guest()) + 1)); key(b.w, 'j');
-  assert.equal(B.marks.length, n, 'no note of his on hers');
-  assert.deepEqual([...a.errs, ...b.errs], []);
-});
-

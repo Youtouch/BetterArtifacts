@@ -195,12 +195,10 @@ export function colleague(d) {
       ...(Array.isArray(e.reactions) && e.reactions.length ? { reactions: e.reactions.filter((y) => typeof y === 'string') } : {}),
       ...(typeof e.assigned?.to === 'string' ? { assigned: { to: e.assigned.to, at: String(e.assigned.at || '') } } : {}) }))
     .filter((e) => e.replies || e.resolved || e.pinned || e.reactions?.length || e.assigned);
-  return { reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}),
+  return { reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}), ...(Array.isArray(d.set?.items) ? { set: { ask: d.set.ask, items: d.set.items.map(({ id, file, verdict, note }) => ({ id, ...(file ? { file } : {}), ...(verdict ? { verdict } : {}), ...(note ? { note } : {}) })) } } : {}),
     ...(['approved', 'approved-with-changes', 'changes-required'].includes(d.approval) ? { approval: d.approval } : {}), ...(d.status ? { status: d.status } : {}), ...(d.sentAt ? { sentAt: d.sentAt } : {}) };
 }
 
-/**
- * Several reviewers' feedback files for one round, as one feedback file: votes (who picked what, average stars), every
 // Two reviewers' own versions both start as "mine-1" and are different things: the second one and on get their maker's name.
 function apart(rs) {
   const taken = new Set();
@@ -220,6 +218,8 @@ function renamed(doc, ids) {
     options: Object.fromEntries(Object.entries(doc.options).map(([id, f]) => [at(id), f?.marks ? { ...f, marks: marks(f.marks) } : f])) };
 }
 
+/**
+ * Several reviewers' feedback files for one round, as one feedback file: votes (who picked what, average stars), every
  * note and mark with who made it (marks numbered again, so the reply file has one key per mark), values two reviewers
  * set differently listed as conflicts, and parts that more than one reviewer marked. `next` takes the result as it is.
  */
@@ -279,9 +279,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     if (marks.length) out.marks = marks;
     if (Object.keys(tokens).length) out.tokens = tokens;
     if (votes[id]?.avg) out.rating = Math.round(votes[id].avg);
-    // two reviewers' own versions of the same option stay apart
-    const key = out.from && options[id] ? `${id}-${out.by.toLowerCase().replace(/[^\w-]+/g, '-')}` : id;
-    if (Object.keys(out).length > 1) options[key] = out;
+    if (Object.keys(out).length > 1) options[id] = out;
   }
   const set = mergeSet(rs);
   const overall = rs.filter((r) => r.doc.overall).map((r) => `${r.name}: ${r.doc.overall}`).join('\n');
@@ -293,9 +291,9 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   for (const x of Object.values(lastRound)) {
     const vs = Object.values(x.by);
     if (vs.some((v) => v.ok === false)) x.ok = false; else if (vs.every((v) => v.ok === true)) x.ok = true;
-    if (vs.some((v) => v.retested)) x.retested = true;
     const t = Object.entries(x.by).filter(([, v]) => v.text).map(([n, v]) => `${n}: ${v.text}`).join('; ');
     if (t) x.text = t;
+    if (vs.some((v) => v.retested)) x.retested = true;
   }
   const team = teamOnMarks(rs, byNote);
   const apply = pick ? rs.find((r) => r.doc.pick === pick && r.doc.apply?.option === pick)?.doc.apply : null;
@@ -375,6 +373,8 @@ function mergedDigest(d, tie) {
   return L.join('\n');
 }
 // What reviewers said on notes (Review Format 1.3 `team`), put on the merged marks they are about: each reply goes in
+// the mark's `thread` with who wrote it, oldest first; the newest resolve or reopen from anyone decides `resolved`. What is about a note that none of these files has stays in
+// `team`, with `by`.
 // One reviewer's own file says these in `team` alone: put on their marks too, so a note they resolved reads as resolved.
 export function withTeam(fb) {
   if (!fb?.options || fb.status === 'merged' || !Array.isArray(fb.team) || !fb.team.length) return fb;
@@ -383,8 +383,6 @@ export function withTeam(fb) {
   teamOnMarks([{ name, doc: fb }], byNote);
   return { ...fb, options };
 }
-// the mark's `thread` with who wrote it, oldest first; the newest resolve or reopen from anyone decides `resolved`. What is about a note that none of these files has stays in
-// `team`, with `by`.
 const REACTION_WORDS = { '👍': 'agree', '👎': 'disagree', '❤️': 'love it', '👀': 'looking into it', '❓': 'unclear' };
 function teamOnMarks(rs, byNote) {
   const left = [], last = new Map(), asgs = new Map(), pins = new Map(); // the newest resolve or reopen, assignment and pin or unpin, per mark
@@ -469,12 +467,12 @@ export function nextRound(spec, fb, applied = false) {
     const tweaks = Object.entries(f.tokens || {});
     if (f.from) {
       // the developer's own version: keep it as an option of its own
-        // gone through one by one, it is Today with what they accepted: built on the proposal, what they rejected would come back
-        const from = f.accepted ? next.options[0]?.id : f.from;
       const nid = byId()[id] ? id : id.replace(/[^\w-]/g, '') || 'mine';
       if (!byId()[nid]) {
+        // gone through one by one, it is Today with what they accepted: built on the proposal, what they rejected would come back
+        const from = f.accepted ? next.options[0]?.id : f.from;
         next.options.push({ id: nid, label: f.label || 'Your version', summary: `Your version of ${byId()[f.from]?.label || f.from}, from round ${round - 1}.`,
-          extends: f.from, tokens: Object.fromEntries(tweaks.map(([k, [, b]]) => [k, b])) });
+          ...(byId()[from] ? { extends: from } : {}), tokens: Object.fromEntries(tweaks.map(([k, [, b]]) => [k, b])) });
         changes.push(`Your version of ${byId()[f.from]?.label || f.from} is an option now.`);
       }
     } else if (tweaks.length && byId()[id]) {
@@ -501,9 +499,9 @@ export function nextRound(spec, fb, applied = false) {
     }
     if (Object.keys(extra).length) first.tokens = { ...(first.tokens || {}), ...extra };
     const picked = byId()[fb.pick];
-    if (picked !== first) delete picked.extends; // equal to Today, not to what it was built on
     first.summary = `${picked.label}, applied after round ${round - 1}.`;
     picked.tokens = Object.fromEntries(Object.entries(picked.tokens || {}).filter(([k]) => k === 'shot'));
+    if (picked !== first) delete picked.extends; // equal to Today, not to what it was built on
     changes.unshift(`Today is now ${picked.label} (written into the game).`);
     todo.unshift(`option ${picked.id} now equals Today: give it a new idea, or remove it`);
   }

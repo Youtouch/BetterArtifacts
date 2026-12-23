@@ -14,7 +14,7 @@ import { packCube } from './lut.mjs';
 import { withSet, setFiles } from './set.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
+import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory, wordsWhat } from './rounds.mjs';
 import { check } from './check.mjs';
 import { parseFormat } from './format.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
@@ -324,7 +324,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
   if (!doc || typeof doc.options !== 'object') throw new Error('not a feedback file: no "options"');
   const one = (s, n = 80) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note' };
+  const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note', words: 'words' };
   const from = `From the review "${doc.title || doc.review}" (${doc.review}, round ${doc.round})`;
   const out = [];
   for (const [id, f] of Object.entries(doc.options)) {
@@ -334,11 +334,12 @@ export function feedbackIssues(doc, { all = false } = {}) {
       if (m.resolved && !all) continue; // someone on the team settled it
       const on = m.kind === 'span' ? 'a stretch of the timeline' : m.model ? onModel(m.model) : m.on?.length ? m.on.join(', ') : m.region || 'the picture';
       const place = (m.on || []).map((p) => where[p]).find(Boolean) || '';
-      const what = m.label ? cap(m.label) : `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}`;
+      const what = m.words ? (m.words.to ? `Say “${m.words.to}” instead of “${m.words.from}”` : `Take out “${m.words.from}”`) : m.label ? cap(m.label) : `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}`;
       const by = m.by || doc.reviewer || '';
       const body = [
         `${from}, ${opt}.`,
         `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}${m.at ? ` at (${m.at.join(', ')}) of the screen` : ''}${m.to ? `, pointing to ${m.to.part || m.to.region}` : ''}.`,
+        m.words ? `Change the words: ${wordsWhat(m.words)}` : '',
         m.label ? `"${m.label}"${by ? ` (${by})` : ''}` : by ? `From ${by}.` : '',
         place ? `In the game: ${place}` : '',
         Array.isArray(m.span) ? `From ${m.span[0]} s to ${m.span[1]} s${m.moment ? ` (from ${m.moment})` : ''}: the whole stretch, not one moment.` : m.t != null ? `At ${m.t} s${m.moment ? ` (${m.moment})` : ''}.` : '',

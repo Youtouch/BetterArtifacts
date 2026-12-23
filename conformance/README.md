@@ -33,6 +33,7 @@ The runner calls your reader once per case as `<command> <file>`. It prints one 
 | `setup` | feedback | since 1.3: `true` when the document says what the person reviewed on, else `false` |
 | `team` | feedback | since 1.3: `{ on: { replies, resolved, reactions, assigned } }` per note the document talks about: the number of replies, `resolved` (`true`, or `false` when opened again) when it says, `{ emoji: count }`, and the name it is assigned to (a merged document: per mark, from `thread`, `resolved` and `reactions`), `{}` when none |
 | `also` | feedback | since 1.3: `{ ref: { options, times } }` for marks that are also in other places (options sorted, only the lists it has), `{}` when none |
+| `words` | feedback | since 1.3: `{ ref: [from, to] }` for marks that suggest other words, `{}` when none |
 | `retime` | feedback | since 1.3: `{ option: [do, ...] }`, the edits in order (`cut`, `hold`, `speed`) for every option with a timing the person tried, `{}` when none. Such an option also has the reference `b#timing` in `refs` |
 | `set` | review, feedback | since 1.3: for a review, the pictures of its set in order, each by `file`, else `id`, `label`, or its path (`[]` when none); for feedback, `{ id: verdict }` for the pictures the person said something about, `null` with only a note, `{}` when none |
 | `accepted` | feedback | since 1.2: `{ option: [token, ...] }`, sorted, for every option with an `accepted` list, `{}` when none |

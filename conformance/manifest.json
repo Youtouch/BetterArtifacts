@@ -275,6 +275,36 @@
    "why": "1.3: a voice note on a mark and one on the whole round, the sound inside the document; a screen recording named as a file beside it"
   },
   {
+   "file": "valid/feedback-words.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "b",
+   "refs": [
+    "b#1",
+    "b#2",
+    "b#3"
+   ],
+   "words": {
+    "b#1": [
+     "Have an account? Sign in, or continue as a guest",
+     "Sign in, or continue as a guest"
+    ],
+    "b#2": [
+     "Email",
+     ""
+    ]
+   },
+   "also": {
+    "b#1": {
+     "options": [
+      "a"
+     ]
+    }
+   },
+   "why": "1.3: other words typed for text on the page, one place and everywhere it says it, and words taken out"
+  },
+  {
    "file": "valid/feedback-images.json",
    "kind": "feedback",
    "version": "1.3",
@@ -526,6 +556,13 @@
    "version": "1.3",
    "valid": false,
    "why": "1.3: a team entry names its note as a reference (b#2 or Sam:b#2), not in words"
+  },
+  {
+   "file": "invalid/feedback-words-no-to.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": false,
+   "why": "other words with no new words (an empty string takes them out)"
   },
   {
    "file": "invalid/session-no-pages.json",

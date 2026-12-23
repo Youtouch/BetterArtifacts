@@ -24,6 +24,8 @@
 - Live review: `review.json` `live` can turn live review off or name the STUN or TURN servers it uses. Feedback is
   unchanged: each reviewer still sends their own.
 - One note in several places: `also` on a mark names other options it applies to at the same spot, and other moments.
+- Other words, typed on the page: a mark of kind `words` with `words: { from, to, everywhere, within }`, the text as it reads and as
+  it should read. A merged document lists two people's different words for the same text in `conflicts`.
 - Timing tried on the page: `retime` on an option, stretches the person cut, held or played at another speed while
   watching, with the loop's length before and after. Replies answer it as `b#timing`.
 - A fourth document, the session document (`betterartifacts.session/1.3`): one person's feedback documents for

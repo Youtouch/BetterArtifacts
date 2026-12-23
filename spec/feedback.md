@@ -39,7 +39,8 @@ and the rest is the same content as structured fields.
 A merged document (several reviewers, `status: "merged"`) adds `reviewers` (names), `votes`
 (`{ option: { picks: [names], stars: { name: n }, avg } }`), `approvals` (since 1.3, `{ name: approval }`; its
 `approval` is the strictest of them, so one `changes-required` means another round), `setups` (since 1.3,
-`{ name: setup }`), `conflicts` (values two people set differently) and
+`{ name: setup }`), `conflicts` (values two people set differently, and since 1.3 other `words` two people
+want for the same text) and
 `sameSpot` (parts marked by more than one person). In it, notes are `Name: text` and every mark has `by`.
 Its `set` items (since 1.3) carry `by: { verdict: [names] }`, and `verdict` only when everyone who gave one agrees.
 Since 1.3 it also carries `notYet`: the people on the team (`review.json` `reviewers`) who sent nothing in the
@@ -71,7 +72,8 @@ A mark is something the person drew on an option. Each has:
 
 - `n` (**MUST**): its number on that option, from 1, in the order drawn.
 - `kind` (**MUST**): `pin`, `pen`, `loop`, `circle`, `cross`, `arrow`, since 1.2 `span`, or since 1.3 `box` (a
-  rectangle, read like a circle) and `text` (words written on the picture at `at`; the words are its `label`). Readers **MUST** accept other kinds and show them as a mark.
+  rectangle, read like a circle), `text` (words written on the picture at `at`; the words are its `label`) and `words`
+  (other words for text on the page, below). Readers **MUST** accept other kinds and show them as a mark.
 - `meaning`: `dislike`, `change`, `like` or `idea`.
 - `on`: the named parts it is on; or `region` (a cell of a 3×3 grid, `top-left` … `bottom-right`) and `at` (`[x, y]` as fractions of the stage).
 - `label`: what they typed. `to`: where an arrow points (`{ part }` or `{ region, at }`).
@@ -83,6 +85,11 @@ A mark is something the person drew on an option. Each has:
 - `also` (since 1.3): other places the same note is about, `{ options: ["b", "c"], times: [1.2, 1.8] }`: options where it
   applies at the same spot, and other moments in seconds of the loop. It is one note with one number; act on it in every
   place it names, and answer it once.
+- `words` (since 1.3): what the person typed over text on the page, `{ from, to }`: the words as they read now and as they
+  should read. An empty `to` means take them out. `everywhere: true` means every place on that option that says `from`,
+  not only the one at `at`. `within` is the whole line when `from` is only a piece of it. It carries `kind: "words"`; `label` is the
+  reason, when they gave one. Agents **SHOULD** write `to` exactly as given. Words that come from a text token are not
+  marks: they come back as that token's new value.
 - `tags` (since 1.3): the note's labels, from the page's `labels` or typed by the person. `priority` (since 1.3):
   `high`, `medium` or `low`. Agents **SHOULD** work on `high` notes first.
 - `voice` (since 1.3): `{ audio, seconds }`, a spoken note on the mark, the sound inside the document as a `data:`

@@ -126,6 +126,8 @@ plugin as zips.
 - **Overlay and onion skin:** overlay puts one option over another, see-through with a slider, or shows only
   the differences (black where both match). Onion skin leaves a fading trail of the last frames on anything
   drawn in a canvas or a clip, to judge arcs, spacing and timing.
+- **Change the words:** on pages made of real text (web screens, menus, dialogs), press any words and type what they
+  should say. The page shows them in place, so you see whether they fit, and the agent gets the old and the new.
 - **Say it once:** a note can also be on other options and at other moments, and stays one note. Or copy marks from one
   option to another (Ctrl C, Ctrl V with the select tool).
 - **Try the timing:** cut a stretch, hold a moment, or play a stretch faster or slower while you watch (Y). The agent

@@ -2354,7 +2354,7 @@ const ICONS = {
   cross: 'M6 6l12 12M18 6 6 18',
   box: 'M4 6h16v12H4z',
   guides: 'M3 5h18v14H3zM9 5v14M15 5v14M3 10h18M3 14h18',
-  text: 'M5 7V4h14v3M12 4v16M9 20h6',
+  text: 'M5 7V4h14v3M12 4v16M9 20h6', words: 'M2 18 7 5l5 13M3.7 14h6.6M15 5h6M15 19h6M18 5v14',
   erase: 'M15 4l5 5-10 10H6l-3-3zM9 10l5 5',
   undo: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
   redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
@@ -2427,6 +2427,7 @@ const TOOLS = [
   ['cross', 'Cross something out (X)', 'x'],
   ['box', 'Draw a box (Q)', 'q'],
   ['text', 'Write text on the picture', ''],
+  ['words', 'Change words: press any text on the page and type what it should say', ''],
   ['erase', 'Erase: click a mark to take it off, or rub out part of a pen line (E)', 'e'],
 ];
 
@@ -2469,7 +2470,7 @@ let dirty = false, dbTimer = 0, dbBusy = false, dbAgain = false, lastSent = null
 
 const opt = (id) => S.opts.find((o) => o.id === id);
 const DRAWS = ['pen', 'circle', 'arrow', 'cross', 'box', 'text'];
-const MARKING = ['pin', ...DRAWS, 'select', 'erase']; // the tools that put notes on the picture or change them: they show the marking bar
+const MARKING = ['pin', ...DRAWS, 'words', 'select', 'erase']; // the tools that put notes on the picture or change them: they show the marking bar
 const narrow = () => !!window.matchMedia?.('(max-width: 760px)').matches;
 const coarse = () => !!window.matchMedia?.('(pointer: coarse)').matches;
 const baseline = () => opt(S.baseId) || S.opts[0];
@@ -2484,8 +2485,9 @@ const tokDefs = () => Object.entries(cfg.tokens);
 // need.move: parts smaller than a whole panel to move about; need.sound: anything that can make a sound;
 // need.audioOnly: every panel is music or sound, so picture tools (backdrop, checks, wipe, overlay) have nothing to act on;
 // need.backdrop: the options are drawn over the stage, not on opaque panels; need.onion: a clock and a moving canvas or clip.
+// need.words: text that is real text in the page, so its words can be changed there.
 // "controls": { "move": true, "sound": false, "backdrop": true, "onion": true } in the config forces any of them.
-const need = { move: true, sound: true, audioOnly: false, backdrop: true, onion: true };
+const need = { move: true, sound: true, audioOnly: false, backdrop: true, onion: true, words: false };
 const forced = (k) => (cfg.controls && typeof cfg.controls === 'object' && typeof cfg.controls[k] === 'boolean' ? cfg.controls[k] : null);
 function pageNeeds() {
   const tpls = [...new Set(S.opts.map((o) => o.template))].map(findTemplate).filter(Boolean);
@@ -2500,6 +2502,7 @@ function pageNeeds() {
   need.audioOnly = kinds.length > 0 && kinds.every((k) => k === 'music' || k === 'sfx' || k === 'sound') && !media.some((m) => m !== 'audio');
   need.backdrop = !panelPage && !need.audioOnly;
   need.panels = panelPage;
+  need.words = !cfg.set && tpls.some((t) => wordUnits(t.content).some((u) => /[\p{L}\p{N}]/u.test(u.el ? u.tpl.replace(/\{[^{}]*\}/g, (x) => (/['"]/.test(x) || tokDefs().some(([k, d]) => d.type === 'text' && namesIn(x).includes(k)) ? 'a' : '')) : u.raw)));
   if (cfg.set) { need.backdrop = need.move = need.sound = false; if (!tokDefs().length) S.panel = 'feedback'; }
   for (const k of ['move', 'sound', 'backdrop']) if (forced(k) !== null) need[k] = forced(k);
   if (!need.move && S.tool === 'move') S.tool = 'look';
@@ -2516,6 +2519,8 @@ function applyNeeds() {
   hide('[data-act="timing"]', need.audioOnly);
   hide('[data-view="wipe"], [data-view="overlay"]', need.audioOnly);
   hide('[data-act="onion"]', !need.onion);
+  hide('[data-tool="words"], .rk-wordsg', !need.words);
+  els.marking.classList.toggle('rk-haswords', need.words);
   if (cfg.set) {
     hide('.rk-tabs, .rk-views', S.opts.length < 2); // one version of each: the bar over the pictures goes between one and all
     els.root.classList.toggle('rk-lone', S.opts.length < 2);
@@ -2845,7 +2850,7 @@ function restore(s) {
   if (!S.retime || typeof S.retime !== 'object') S.retime = {};
   for (const [id, e] of Object.entries(S.retime)) S.retime[id] = cleanEdits(e);
   if (!S.team || typeof S.team !== 'object' || Array.isArray(S.team)) S.team = {};
-  S.marks = (S.marks || []).filter((m) => opt(m.opt));
+  S.marks = (S.marks || []).filter((m) => opt(m.opt) && (m.kind !== 'words' || ((m.words = cleanWords(m.words)) && m.words.from !== m.words.to)));
   if (opt(s.cur)) S.cur = s.cur;
   if (opt(s.cmp)) S.cmp = s.cmp;
 }
@@ -2961,6 +2966,7 @@ function buildShell() {
         <div class="rk-marking" role="toolbar" aria-label="Marking" hidden>
           <div class="rk-shapes" role="group" aria-label="Shape">${TOOLS.filter(([t]) => DRAWS.includes(t)).map(toolButton).join('')}</div>
           <div class="rk-means" role="group" aria-label="What the mark means">${MARK_COLORS.map((m) => `<button class="rk-sw" data-color="${m.c}" title="${m.label}" aria-label="${m.label}" style="--c:${m.c}"><i></i><span>${m.name}</span></button>`).join('')}</div>
+          <div class="rk-wordsg" role="group" aria-label="Words"><button data-tool="words" title="${TOOLS.find((t) => t[0] === 'words')[1]}" aria-label="Change words">${ico('words')}<span>Change words</span></button></div><p class="rk-wtip">Press any words to change them</p>
           <div class="rk-edits" role="group" aria-label="Your marks">${TOOLS.filter(([t]) => ['select', 'erase'].includes(t)).map(toolButton).join('')}</div>
         </div>
         <label class="rk-cmp" title="Compare with"><span>with</span><select aria-label="Compare with"></select></label>
@@ -3032,7 +3038,8 @@ function buildShell() {
   </div>
   <div class="rk-banner" hidden></div>
   <div class="rk-toast" role="status" aria-live="polite"></div>
-  <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button></form>
+  <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button><button type="button" class="rk-chip rk-popwords" data-popwords hidden></button></form>
+  <form class="rk-pop rk-reword" aria-label="Change words" hidden></form>
   <div class="rk-measure" aria-hidden="true"></div>
   <div class="rk-help" role="dialog" aria-label="How to review" hidden></div>
   <div class="rk-help rk-vals" role="dialog" aria-label="Every value side by side" hidden></div>
@@ -3048,7 +3055,7 @@ function buildShell() {
   Object.assign(els, {
     root, title: $('.rk-title b', root), q: $('.rk-title span', root), ask: $('.rk-ask-q', root), marking: $('.rk-marking', root), tabs: $('.rk-tabs', root), cmp: $('.rk-cmp select', root),
     cmpWrap: $('.rk-cmp', root), media: $('.rk-media', root), stages: $('.rk-stages', root), duel: $('.rk-duel:not(.rk-walk)', root), walk: $('.rk-walk', root), tools: $('.rk-tools', root),
-    pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
+    pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root), reword: $('.rk-reword', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
     scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals)', root), vals: $('.rk-vals', root),
     coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
@@ -3125,6 +3132,7 @@ function buildShell() {
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
+  bindWords();
   window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
   document.fonts?.ready?.then(() => { tabsRoom(); fitAll(); });
   bindTransport();
@@ -3196,7 +3204,7 @@ function renderTools() {
   els.root.dataset.tool = S.tool;
   els.root.classList.toggle('rk-ismarking', on);
   els.marking.hidden = !on;
-  els.marking.dataset.kind = S.tool === 'pin' ? 'pin' : 'draw';
+  els.marking.dataset.kind = S.tool === 'pin' || S.tool === 'words' ? S.tool : 'draw';
   $$('[data-tool]', els.root).forEach((b) => b.setAttribute('aria-pressed', b.dataset.tool === S.tool));
   $$('[data-color]', els.marking).forEach((b) => b.setAttribute('aria-pressed', b.dataset.color === S.color));
   press('[data-act="draw"]', on && S.tool !== 'pin');
@@ -3330,6 +3338,8 @@ function buildStage(o, measuring) {
   if (t) sc.append(t.content.cloneNode(true));
   else if (cfg.set) sc.append(setPicture(o));
   else if (!o.media) sc.innerHTML = `<p class="rk-missing">No template "${esc(o.template)}" for option ${esc(o.id)}</p>`;
+  sc._txt = need.words ? wordUnits(sc) : null;
+  sc._asBuilt = !measuring && (S.ownHold === o.id || S.wasHold === o.id);
   applyTokens(sc, o);
   applyLayout(sc, o);
   st.append(bd, sc);
@@ -3655,6 +3665,7 @@ function applyTokens(sc, o) {
     if (i > 0) el.style.setProperty(decl.slice(0, i).trim(), filesInCss(fillText(decl.slice(i + 1).trim(), env)));
   }
   showScreen(sc);
+  applyWords(sc, o);
   // media bindings: data-rk-rate / data-rk-volume name a number token
   for (const el of $$('video,audio', sc)) {
     const rate = el.dataset.rkRate || o.media?.rate, vol = el.dataset.rkVolume || o.media?.volume;
@@ -3902,6 +3913,7 @@ function tick(force) {
   els.time.title = els.time.textContent;
   syncMedia(t);
   spanTick();
+  wordsFollow();
 }
 // The page clock leads; clips follow it. A clip that drifts more than a frame or two from the clock (it started
 // late, it stalled while loading, the tab slept) is put back on it, and a paused clip shows the clock's frame,
@@ -3992,6 +4004,7 @@ function flipMark(m) {
   if (m.pts) f.pts = m.pts.map((p) => [W - p[0], p[1]]);
   if (m.x1 != null) { f.x1 = W - m.x1; f.x2 = W - m.x2; }
   if (m.x != null) f.x = W - m.x - (m.w || 0);
+  if (m.rs) f.rs = m.rs.map(([x, y, w, h]) => [W - x - w, y, w, h]);
   return f;
 }
 const shown = (m) => (mirrored() ? flipMark(m) : m);
@@ -4044,8 +4057,8 @@ function bindStage(st, o) {
     } else if (S.tool === 'erase') {
       const m = nearestMark(o.id, p, 24 / (+st.dataset.scale || 1), st);
       if (!m || m.kind === 'pen') drag = { kind: 'rub', p0: p, p1: p, m, moved: false }; // a pen line: a click takes it off, dragging rubs out part of it
-      else { pushUndo(); S.marks = S.marks.filter((x) => x !== m); drawMarks(st); renderPanel(); changed(); return; }
-    } else if (S.tool === 'pin' || S.tool === 'text') {
+      else { pushUndo(); S.marks = S.marks.filter((x) => x !== m); if (m.words) { showWords(); redrawAll(); } drawMarks(st); renderPanel(); changed(); return; }
+    } else if (S.tool === 'pin' || S.tool === 'text' || S.tool === 'words') {
       drag = { kind: S.tool, p0: p, p1: p };
     } else {
       drag = { kind: S.tool, p0: p, pts: [[Math.round(p.x), Math.round(p.y)]], p1: p };
@@ -4057,6 +4070,7 @@ function bindStage(st, o) {
     if (G.pinch) return;
     if (!drag) {
       if (S.tool === 'move' && e.pointerType === 'mouse') hoverPart(st, toStage(st, e));
+      if (S.tool === 'words' && e.pointerType === 'mouse') hoverWords(st, toStage(st, e));
       return;
     }
     const p = toStage(st, e);
@@ -4069,7 +4083,7 @@ function bindStage(st, o) {
       drag.L.dx = Math.round(drag.dx + dx); drag.L.dy = Math.round(drag.dy + dy);
       styleLayout(drag.el, drag.L);
       drawMarks(st);
-    } else if (drag.kind !== 'pin' && drag.kind !== 'text') {
+    } else if (!['pin', 'text', 'words'].includes(drag.kind)) {
       drag.p1 = e.shiftKey ? keepStraight(drag, p) : p;
       if (drag.kind === 'pen' && e.shiftKey) { // Shift: a straight line from where the pen was
         drag.from ??= drag.pts.length;
@@ -4092,6 +4106,7 @@ function bindStage(st, o) {
       else if (d.m) { pushUndo(); S.marks = S.marks.filter((x) => x !== d.m); changed(); renderPanel(); }
       return drawMarks(st);
     }
+    if (d.kind === 'words') return pressWords(st, o, d.p0);
     if (d.kind === 'pin') return addMark(o, st, { kind: 'pin', x: d.p0.x, y: d.p0.y }, e);
     if (d.kind === 'text') return addMark(o, st, { kind: 'text', x: d.p0.x, y: d.p0.y }, e);
     if (d.kind === 'move') {
@@ -4121,7 +4136,8 @@ function bindStage(st, o) {
    mark stays the same note: its words, replies and labels go with it. */
 const penRuns = (m) => { const c = [0, ...(m.cuts || []), m.pts.length]; return c.slice(1).map((b, i) => m.pts.slice(c[i], b)).filter((r) => r.length); };
 const penPath = (m) => penRuns(m).map((r) => 'M' + r.map((p) => p.join(' ')).join('L')).join('');
-const selected = (optId) => (S.msel || []).map((id) => S.marks.find((m) => m.id === id)).filter((m) => m && m.opt === optId && m.kind !== 'span' && (!m.screen || m.screen === S.screen) && markShown(m));
+const selected = (optId) => (S.msel || []).map((id) => S.marks.find((m) => m.id === id)).filter((m) => m && m.opt === optId && !fixedMark(m) && (!m.screen || m.screen === S.screen) && markShown(m));
+const fixedMark = (m) => m.kind === 'span' || m.kind === 'words'; // on a stretch of time, or on the words themselves: nothing to move or turn
 const followed = (m, st) => (m.model && $(`.rk-m3 [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3')?._d) || [0, 0]; // how far a mark on a model has moved with it
 function markBox(m, k) { // [left, top, right, bottom] of what is drawn, in stage pixels
   if (m.kind === 'pin') { const r = 13 * k, up = m.y > r * 2.8; return [m.x - r * 0.7, up ? m.y - r * 2.6 : m.y, m.x + r * 0.7, up ? m.y : m.y + r * 2.6]; }
@@ -4132,10 +4148,10 @@ function markBox(m, k) { // [left, top, right, bottom] of what is drawn, in stag
 const boxOf = (list, st, k) => list.map((m) => { const b = markBox(m, k), [dx, dy] = followed(m, st); return [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy]; }).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
 function markHit(optId, p, st) { // the mark under the pointer: its line, or else the smallest one around it
   const k = 1 / (+st.dataset.scale || 1), near = nearestMark(optId, p, (coarse() ? 22 : 12) * k, st);
-  if (near) return near;
+  if (near && !fixedMark(near)) return near;
   let best = null, size = Infinity;
   for (const m of S.marks) {
-    if (m.opt !== optId || m.kind === 'span' || (m.screen && m.screen !== S.screen) || !markShown(m)) continue;
+    if (m.opt !== optId || fixedMark(m) || (m.screen && m.screen !== S.screen) || !markShown(m)) continue;
     const b = boxOf([m], st, k), a = (b[2] - b[0]) * (b[3] - b[1]);
     if (p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] && a < size) { best = m; size = a; }
   }
@@ -4209,7 +4225,7 @@ function adjustMove(st, d, p, shift) {
   if (d.how === 'lasso') {
     d.moved = true;
     const q = st._lasso = [Math.min(p.x, d.p0.x), Math.min(p.y, d.p0.y), Math.max(p.x, d.p0.x), Math.max(p.y, d.p0.y)], optId = $('.rk-screen', st).dataset.option;
-    const inside = S.marks.filter((m) => { if (m.opt !== optId || m.kind === 'span' || (m.screen && m.screen !== S.screen) || !markShown(m)) return false; const b = boxOf([m], st, k); return b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]; });
+    const inside = S.marks.filter((m) => { if (m.opt !== optId || fixedMark(m) || (m.screen && m.screen !== S.screen) || !markShown(m)) return false; const b = boxOf([m], st, k); return b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]; });
     S.msel = [...new Set([...d.keep, ...inside.map((m) => m.id)])];
     return drawMarks(st);
   }
@@ -4420,7 +4436,13 @@ function bindVp(vp) {
       S.z.x -= e.deltaX; S.z.y -= e.deltaY; clampPan(vp); fitAll();
     }
   }, { passive: false });
-  vp.addEventListener('dblclick', (e) => { if (S.tool === 'look' && S.z.k > 1.001) { e.preventDefault(); resetZoom(); } });
+  vp.addEventListener('dblclick', (e) => {
+    if (S.tool !== 'look') return;
+    if (S.z.k > 1.001) { e.preventDefault(); return resetZoom(); }
+    const st = need.words && S.view !== 'grid' && !e.target.closest?.('[data-go],[data-sfx],[data-control],a,button,input,select,textarea,.rk-wipe') && e.target.closest?.('.rk-stage');
+    const u = st && wordsAt(st, toStage(st, e)); // double click on text: the way to change it everywhere else
+    if (u) { getSelection()?.removeAllRanges(); pressWords(st, opt($('.rk-screen', st).dataset.option), toStage(st, e)); }
+  });
 }
 // Keep the stage point that was under m0 at zoom k0 under m at zoom k.
 function zoomAround(vp, k, m0, m, P) {
@@ -4618,7 +4640,7 @@ function nearestMark(optId, p0, tol, st) {
   for (const m of S.marks) {
     if (m.opt !== optId || m.kind === 'span') continue;
     const g = m.model && st && $(`.rk-m3 [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3'), [dx, dy] = g?._d || [0, 0], p = { x: p0.x - dx, y: p0.y - dy };
-    const d = g?.classList.contains('rk-away') ? Math.hypot(p.x - (mirrored() ? W - g.dataset.x : g.dataset.x), p.y - g.dataset.y) : markDist(m, p);
+    const d = g?.classList.contains('rk-away') ? Math.hypot(p.x - (mirrored() ? W - g.dataset.x : g.dataset.x), p.y - g.dataset.y) : markDist((st && onWords(m, st)) || m, p);
     if (d < bd) { bd = d; best = m; }
   }
   return best;
@@ -4635,6 +4657,7 @@ function markDist(m, p) {
   const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
   if (m.kind === 'text') return Math.hypot(p.x - m.x, p.y - m.y) < 60 ? 0 : Math.hypot(p.x - m.x, p.y - m.y);
   if (m.kind === 'box') return Math.min(segDist(p, [m.x, m.y], [m.x + m.w, m.y]), segDist(p, [m.x + m.w, m.y], [m.x + m.w, m.y + m.h]), segDist(p, [m.x + m.w, m.y + m.h], [m.x, m.y + m.h]), segDist(p, [m.x, m.y + m.h], [m.x, m.y]));
+  if (m.kind === 'words') return Math.max(m.x - p.x, p.x - m.x - m.w, m.y - p.y, p.y - m.y - m.h, 0);
   if (m.kind === 'circle') { const k = Math.hypot((p.x - cx) / (m.w / 2 || 1), (p.y - cy) / (m.h / 2 || 1)); return Math.abs(k - 1) * Math.min(m.w, m.h) / 2; }
   return Math.min(segDist(p, [m.x, m.y], [m.x + m.w, m.y + m.h]), segDist(p, [m.x + m.w, m.y], [m.x, m.y + m.h]));
 }
@@ -4655,7 +4678,7 @@ function simplify(pts, tol) { // Ramer-Douglas-Peucker
    of yours with private set stays on this page in this browser. It is left out of what you send, your file, the
    printed summary and the live review, and the others are numbered without it. */
 const sentMarks = (optId) => S.marks.filter((x) => x.opt === optId && !x.private);
-const markNo = (m) => (m.private ? 'P' : sentMarks(m.opt).indexOf(m) + 1);
+const markNo = (m) => (m.private ? 'P' : sentMarks(m.opt).findIndex((x) => x.id === m.id) + 1);
 function drawMarks(st, temp) {
   const svg = $('.rk-marks', st);
   if (!svg) return;
@@ -4670,13 +4693,14 @@ function drawMarks(st, temp) {
       if (sel || hov) out += `<text class="rk-plabel" x="${p.x}" y="${p.y - 6 * k}" font-size="${12 * k}">${esc(p.label || p.name)}</text>`;
     }
   }
+  if (S.tool === 'words') out += wordsHint(st, optId, k);
   if (S.showMarks) {
     let row = 0;
-    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(shown(m), k, markNo(m)); out += onModel(m, k, markNo(m), (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); }
+    for (const m0 of S.marks) { const m = onWords(m0, st); if (m && m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(shown(m), k, markNo(m)); out += onModel(m, k, markNo(m), (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); } }
   }
-  if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m)) out += copySvg(m, k, markNo(m), '');
+  if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m)) out += copySvg(onWords(m, st), k, markNo(m), '');
   out += lastSvg(optId, k);
-  out += othersSvg(optId, k);
+  out += othersSvg(optId, k, st);
   if (temp) out += markSvg({ ...shown(tempMark(temp)), color: S.color }, k, 0);
   out += selectionSvg(optId, st, k);
   if (st._rub) out += `<circle class="rk-selbox" cx="${mirrored() ? W - st._rub[0] : st._rub[0]}" cy="${st._rub[1]}" r="${st._rub[2]}" stroke-width="${1.5 * k}"/>`;
@@ -4733,15 +4757,15 @@ function unstackLabels(svg, k) {
 /* One note in several places (SyncSketch users' "Same comments on several frames" and "Copy notes from one video to
    another"): a note can also be on other options, at the same spot, and at other moments. It stays one note: its words,
    labels and replies change everywhere at once. m.also is { options: [id], times: [seconds] }. */
-const alsoOn = (m, optId) => m.opt !== optId && !!m.also?.options?.includes(optId);
+const alsoOn = (m, optId) => m.opt !== optId && (!!m.also?.options?.includes(optId) || wordsOnto(m, optId));
 const copyName = (id, n) => (String(id).length <= 2 ? `${id}${n}` : `↗${n}`);
-const copySvg = (m, k, n, cls) => (m.kind === 'span' ? '' : `<g class="rk-copy ${cls}"><title>${esc(`The same note as ${n} on ${opt(m.opt)?.label || m.opt}`)}</title>${markSvg({ ...shown({ ...m, model: undefined }), images: undefined, id: '' }, k, copyName(m.opt, n))}</g>`);
+const copySvg = (m, k, n, cls) => (!m || m.kind === 'span' ? '' : `<g class="rk-copy ${cls}"><title>${esc(`The same note as ${n} on ${opt(m.opt)?.label || m.opt}`)}</title>${markSvg({ ...shown({ ...m, model: undefined }), images: undefined, id: '' }, k, copyName(m.opt, n))}</g>`);
 const cleanAlso = (x) => {
   const options = [...new Set((Array.isArray(x?.options) ? x.options : []).filter((v) => typeof v === 'string'))].slice(0, 20), times = [...new Set((Array.isArray(x?.times) ? x.times : []).filter((v) => Number.isFinite(v) && v >= 0).map(r2))].sort((a, b) => a - b).slice(0, 40);
   return options.length || times.length ? { ...(options.length ? { options } : {}), ...(times.length ? { times } : {}) } : undefined;
 };
 function alsoSent(m) { // what goes in the feedback: only options that are still on the page
-  return cleanAlso({ options: (m.also?.options || []).filter((id) => id !== m.opt && opt(id) && !opt(id).guest), times: m.also?.times });
+  return cleanAlso({ options: [...(m.also?.options || []), ...(m.words ? S.opts.filter((o) => wordsOnto(m, o.id)).map((o) => o.id) : [])].filter((id) => id !== m.opt && opt(id) && !opt(id).guest), times: m.also?.times });
 }
 const alsoWords = (x, lab) => [x?.options?.length ? `also on ${x.options.map(lab).join(', ')}` : '', x?.times?.length ? `also at ${x.times.map((t) => `${t}s`).join(', ')}` : ''].filter(Boolean).join('; ');
 function alsoButton(m) {
@@ -4751,7 +4775,7 @@ function alsoButton(m) {
 }
 function alsoEditor(m) {
   const L = loopLen(), x = m.also || {}, now = r2(loopTime());
-  return `<div class="rk-tagedit">${S.opts.length > 1 ? `<span class="rk-tagrow"><small>Also on</small>${S.opts.filter((o) => o.id !== m.opt && !o.guest).map((o) => `<button class="rk-chip" data-alsoopt="${esc(o.id)}" data-mark="${esc(m.id)}" aria-pressed="${!!x.options?.includes(o.id)}">${esc(o.label)}</button>`).join('')}</span>` : ''}
+  return `<div class="rk-tagedit">${S.opts.length > 1 ? `<span class="rk-tagrow"><small>Also on</small>${S.opts.filter((o) => o.id !== m.opt && !o.guest && (!m.words || saysIt(o, m.words.from))).map((o) => `<button class="rk-chip" data-alsoopt="${esc(o.id)}" data-mark="${esc(m.id)}" aria-pressed="${!!x.options?.includes(o.id)}">${esc(o.label)}</button>`).join('')}</span>` : ''}
     ${L && !m.model ? `<span class="rk-tagrow"><small>Also at</small>${(x.times || []).map((t) => `<span class="rk-alsot"><button class="rk-link" data-seek="${t}" title="Go to this moment">${t}s</button><button class="rk-x" data-alsodrop="${t}" data-mark="${esc(m.id)}" aria-label="Take ${t} s off" title="Take ${t} s off">×</button></span>`).join('')}<button class="rk-chip" data-alsonow="${esc(m.id)}" title="${S.playing ? 'Pause or scrub to the moment first' : `Add the moment shown now, ${now} s`}">+ The moment shown</button></span>` : ''}</div>`;
 }
 function setAlso(id, f) {
@@ -4760,6 +4784,7 @@ function setAlso(id, f) {
   const x = { options: [...(m.also?.options || [])], times: [...(m.also?.times || [])] };
   f(x, m);
   m.also = cleanAlso(x); if (!m.also) delete m.also;
+  if (m.words) showWords();
   changed(); renderPanel(); redrawAll();
 }
 function tempMark(d) {
@@ -4826,6 +4851,10 @@ function markSvg(m, k, n) {
     const tx0 = clamp(m.x, 4 * k, Math.max(4 * k, W - wide - 4 * k)), ty0 = clamp(m.y, size, H - 6 * k);
     shape = `<text x="${tx0}" y="${ty0}" font-size="${size}" font-weight="700" fill="${c}" stroke="#fff" stroke-width="${5 * k}" paint-order="stroke" class="rk-mtext">${esc(words.length > 80 ? words.slice(0, 78) + '…' : words)}</text>`;
     lx = tx0 - 14 * k; ly = ty0 - size * 0.35;
+  } else if (m.kind === 'words') { // other words suggested for text on the page: a soft underline under them
+    const rs = m.rs || [[m.x, m.y, m.w, m.h]];
+    shape = rs.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${2 * k}" fill="${c}" fill-opacity=".13"/><path d="M${x} ${y + h}h${w}" fill="none" stroke="${c}" stroke-width="${2 * k}" stroke-dasharray="${5 * k} ${3 * k}"/>`).join('');
+    lx = Math.min(W - 12 * k, rs[0][0] + rs[0][2] + 8 * k); ly = rs[0][1] - 2 * k;
   }
   let tag = '';
   if (n && m.kind !== 'pin') tag = `<circle cx="${lx}" cy="${ly}" r="${11 * k}" fill="${c}"/><text x="${lx}" y="${ly}" font-size="${12 * k}" class="rk-num">${n}</text>`;
@@ -4870,6 +4899,8 @@ function popOpen(m, x, y) {
   const vb = $('[data-voicepop]', f);
   if (vb) { vb.hidden = !canVoice(); vb.classList.toggle('rk-live', voiceRec?.target === m.id); }
   inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for the agent, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : (MARK_COLORS.find((x) => x.c === m.color)?.ask || 'What do you mean?') + ' Enter to save';
+  const u = m.kind === 'pin' && !m.label && pinWords(m), wb = $('[data-popwords]', f); // a note on words often wants other words
+  if (wb) { wb.hidden = !u; wb.innerHTML = u ? `${ico('words')}<span>Change the words “${esc(short(u.base, 28))}”</span>` : ''; }
   f.hidden = false;
   const r = f.getBoundingClientRect();
   f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
@@ -4888,9 +4919,313 @@ function popClose(discard) {
   if (popMark && !discard && v && v !== popMark.label) { popMark.label = v; changed(); redrawAll(); renderPanel(); }
   const m = popMark;
   els.pop.hidden = true; popMark = null;
+  if (wordsEd) wordsClose();
   if (m?.kind === 'text' && !m.label && !m.voice && !m.images?.length) { S.marks = S.marks.filter((x) => x !== m); redrawAll(); renderPanel(); changed(); } // nothing written: no mark
 }
 const redrawAll = () => { $$('.rk-stage', els.stages).forEach((st) => drawMarks(st)); renderSpans(); };
+
+/* ---------- other words, typed on the page ----------
+   Where a page's words are real text (html panels, templates, text panels), the person presses them and types what they
+   should say; the page shows the new words as they type, so length and fit can be judged, and the agent gets the old and
+   the new. BugHerd's Suggest text edits and Ziflow's text edits do this; wording is what Marker.io's users vote for most.
+   A suggestion is a mark of kind "words", so it is numbered, answered, resolved, merged and undone like the others. It
+   keeps what it is about as { i: which piece of text of the option, from, to }, and is put in again after each redraw.
+   Words that come from a text token change that token instead, so there is one truth, and it is in Tweak. */
+const WORDS_COLOR = MARK_COLORS[1].c;
+const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+const namesIn = (expr) => String(expr).split(/[^\w-]+/);
+// not the reviewed thing's words: code, the panels' own titles, swatch names, what a block draws for itself
+const NOT_WORDS = 'style,script,title,template,textarea,select,noscript,.rk-p > h3,.rk-ico,.rk-p-sw,.rk-lbl-row > small,.rk-lbl-row > b,.rk-missing,[data-block]:not([data-block="motion"])';
+function wordUnits(root) { // every piece of text, in order: { node, raw } or, where data-text writes it, { el, tpl }
+  const out = [], walk = document.createTreeWalker(root, 5, { acceptNode: (n) => (n.nodeType === 3 ? (n.data.trim() ? 1 : 3) : n.matches(NOT_WORDS) ? 2 : n.hasAttribute('data-text') ? (out.push({ el: n, tpl: n.dataset.text, i: out.length }), 2) : 3) });
+  while (walk.nextNode()) out.push({ node: walk.currentNode, raw: walk.currentNode.data, i: out.length });
+  return out;
+}
+const wordHost = (u) => u.el || u.node.parentElement;
+const wordBase = (u, tokens) => tidy(u.el ? fillText(u.tpl, tokens) : u.raw);
+const cleanWords = (w) => (w && typeof w === 'object' && typeof w.from === 'string' && typeof w.to === 'string' && w.from ? { from: tidy(w.from).slice(0, 2000), to: tidy(w.to).slice(0, 2000), ...(Number.isInteger(w.i) ? { i: w.i } : {}), ...(w.everywhere ? { everywhere: true } : {}), ...(typeof w.within === 'string' && w.within ? { within: w.within.slice(0, 200) } : {}) } : undefined);
+const wordMarks = (list) => (Array.isArray(list) ? list : []).filter((m) => m && m.kind === 'words' && cleanWords(m.words)).map((m) => ({ id: m.id, opt: m.opt, kind: 'words', words: cleanWords(m.words), also: cleanAlso(m.also) }));
+function unitsOf(w, us) { // the text a suggestion is about: that very piece, or the first that says the same
+  const same = us.filter((u) => u.base === w.from);
+  if (w.everywhere) return same;
+  const u = us[w.i]?.base === w.from ? us[w.i] : same.find((x) => !wordHost(x)?.closest('.rk-off')) || same[0];
+  return u ? [u] : [];
+}
+// The suggestions that show on an option: its own first, then notes that are also on it, then those on the option your version was made from.
+function wordsFor(o) {
+  const pt = o.guest ? { words: o.gwords || [] } : presenterTokens(o.id), id = o.guest ? o.gid : o.id;
+  const all = pt ? pt.words : S.marks.filter((m) => m.words);
+  const own = all.filter((m) => m.opt === id), more = all.filter((m) => m.opt !== id && (m.also?.options?.includes(id) || (!pt && wordsOnto(m, id))));
+  return [...(pt && wordsEd?.m && wordsEd.opt === o.id ? [wordsEd.m] : []), ...own, ...more];
+}
+function wordsOnto(m, id) { // your version starts with the words suggested on what it was made from, until it has its own
+  if (!m.words || !opt(id)?.mine || S.marks.some((x) => x.opt === id && x.words?.from === m.words.from)) return false;
+  for (let o = opt(id), n = 0; o?.mine && n < 20; n++) { const src = opt(o.made) ? o.made : o.from; if (src === m.opt || m.also?.options?.includes(src)) return true; o = opt(src); }
+  return false;
+}
+function applyWords(sc, o) {
+  const us = sc._txt;
+  sc._o = o;
+  if (!us) return;
+  for (const u of us) { u.base = wordBase(u, o.tokens); u.m = null; }
+  if (!sc._asBuilt) for (const m of wordsFor(o)) for (const u of unitsOf(m.words, us)) u.m ||= m;
+  for (const u of us) {
+    const m = u.m && u.m.id !== S.asWas ? u.m : null;
+    if (u.el) { if (m) u.el.textContent = m.words.to; else if (u.on) u.el.textContent = fillText(u.tpl, o.tokens); }
+    else if (m || u.on) u.node.data = m ? u.raw.replace(/^(\s*)[^]*?(\s*)$/, (all, a, b) => a + m.words.to + b) : u.raw;
+    u.on = !!m;
+  }
+}
+const showWords = () => { for (const sc of $$('.rk-screen', els.stages)) if (sc._o) applyWords(sc, sc._o); };
+// What a press on a piece of text can do: change its words, change the text token behind it, or neither (and why).
+function wordKind(u, o) {
+  if (!/[\p{L}\p{N}]/u.test(u.base)) return null;
+  if (!wordHost(u)?.isConnected || (!u.el && !u.node.isConnected) || tidy(u.el ? u.el.textContent : u.node.data) !== (u.on ? u.m.words.to : u.base)) return { by: 'page' };
+  const exprs = u.el ? (u.tpl.match(/\{[^{}]*\}/g) || []) : [];
+  if (!exprs.length) return { words: true };
+  const ks = tokDefs().filter(([k]) => exprs.some((x) => namesIn(x).includes(k))), own = ks.find(([k, d]) => d.type === 'text' && tidy(o.tokens[k]) === u.base);
+  if (own) return { token: own[0] };
+  if (exprs.some((x) => [...x.matchAll(/'([^']*)'|"([^"]*)"/g)].some((q) => tidy(q[1] ?? q[2]) === u.base))) return { words: true }; // written out in the expression
+  return { by: 'values', names: ks.map(([k, d]) => d.label || k) };
+}
+const canWord = (u, o) => { const k = wordKind(u, o); return !!(k && (k.words || k.token)); };
+function wordRects(u, st) { // where it is, a box per line, in stage pixels on the picture as it is (not mirrored)
+  const base = $('.rk-screen', st).getBoundingClientRect(), s = +st.dataset.scale || 1, r = document.createRange(), out = [];
+  r.selectNodeContents(u.el || u.node);
+  for (const q of r.getClientRects?.() || []) {
+    if (q.width < 0.5 || q.height < 0.5) continue;
+    const x = (mirrored() ? base.right - q.right : q.left - base.left) / s, y = (q.top - base.top) / s, w = q.width / s, h = q.height / s, l = out[out.length - 1];
+    if (l && Math.abs(l[1] - y) < h / 2) { const e = Math.max(l[0] + l[2], x + w); l[0] = Math.min(l[0], x); l[2] = e - l[0]; } else out.push([x, y, w, h]);
+  }
+  return out;
+}
+const unionOf = (rs) => { const x = Math.min(...rs.map((r) => r[0])), y = Math.min(...rs.map((r) => r[1])); return { x, y, w: Math.max(...rs.map((r) => r[0] + r[2])) - x, h: Math.max(...rs.map((r) => r[1] + r[3])) - y }; };
+function wordsAt(st, p) { // the text under a point; else the only text of the button or box under it, so a thumb needn't be exact
+  const us = $('.rk-screen', st)?._txt || [], tol = (coarse() ? 8 : 2) / (+st.dataset.scale || 1), inside = ([x, y, w, h], t) => p.x >= x - t && p.x <= x + w + t && p.y >= y - t && p.y <= y + h + t;
+  let best = null, size = Infinity;
+  for (const u of us) for (const r of wordRects(u, st)) if (inside(r, tol) && r[2] * r[3] < size) { best = u; size = r[2] * r[3]; }
+  if (best) return best;
+  const base = $('.rk-screen', st).getBoundingClientRect(), s = +st.dataset.scale || 1;
+  for (const u of us) {
+    const h = wordHost(u), b = h?.getBoundingClientRect(), r = b && [(mirrored() ? base.right - b.right : b.left - base.left) / s, (b.top - base.top) / s, b.width / s, b.height / s];
+    if (r && inside(r, 0) && r[2] * r[3] < size && us.filter((x) => h.contains(wordHost(x))).length === 1) { best = u; size = r[2] * r[3]; }
+  }
+  return best;
+}
+// A suggestion where its text is now. Text the option hides at the moment has no spot: nothing is drawn.
+function onWords(m, st) {
+  const us = m?.words && $('.rk-screen', st)?._txt;
+  if (!us) return m;
+  let list = us.filter((u) => u.m?.id === m.id);
+  if (!list.length) list = unitsOf(m.words, us);
+  if (!list.length) return m;
+  const rs = list.flatMap((u) => wordRects(u, st));
+  return rs.length ? { ...m, rs, ...unionOf(rs) } : list.every((u) => wordHost(u)?.closest('.rk-off')) ? null : m;
+}
+const theirWords = (m, st) => { const x = onWords(m, st); return m.words && x ? { ...x, label: `→ ${m.words.to ? `“${short(m.words.to, 40)}”` : 'take it out'}${m.label ? `: ${m.label}` : ''}` } : x; };
+const wordsLine = (w) => `"${oneLine(w.from)}" → ${w.to ? `"${oneLine(w.to)}"` : '(take it out)'}${w.everywhere ? ' everywhere it says this' : ''}${w.within ? ` (in "${oneLine(w.within)}")` : ''}`;
+const wordsHtml = (m) => `<span class="rk-wfrom">${esc(m.words.from)}</span> → <span class="rk-wto">${m.words.to ? esc(m.words.to) : 'take it out'}</span>`;
+const noteText = (m) => [m.words ? `“${m.words.from}” → ${m.words.to ? `“${m.words.to}”` : 'take it out'}` : '', m.label].filter(Boolean).join(': ');
+function saysIt(o, from) { // how many pieces of text on an option say these words, whether or not it is on screen
+  const t = findTemplate(o.template);
+  const off = (el) => { for (; el; el = el.parentElement) if (el.dataset?.show && !evalExpr(el.dataset.show, o.tokens)) return true; return false; };
+  return t ? wordUnits(t.content).filter((u) => wordBase(u, o.tokens) === from && !off(wordHost(u))).length : 0;
+}
+function wordsHint(st, optId, k) { // with the tool in hand: what can be changed, and what is under the pointer
+  const sc = $('.rk-screen', st), o = sc?._o, flip = (r) => (mirrored() ? [W - r[0] - r[2], ...r.slice(1)] : r);
+  if (!o || o.ghost || o.guest) return '';
+  return (sc._txt || []).map((u) => {
+    if (!canWord(u, o)) return '';
+    const rs = wordRects(u, st).map(flip);
+    if (st._word === u.i) return rs.map(([x, y, w, h]) => `<rect class="rk-whov" x="${x - 4 * k}" y="${y - 2 * k}" width="${w + 8 * k}" height="${h + 4 * k}" rx="${3 * k}" stroke-width="${1.5 * k}"/>`).join('');
+    return u.m || k > 1.8 ? '' : rs.map(([x, y, w, h]) => `<path class="rk-wcan" d="M${x} ${y + h}h${w}" stroke-width="${1.5 * k}" stroke-dasharray="0 ${4 * k}"/>`).join('');
+  }).join('');
+}
+function hoverWords(st, p) {
+  const u = wordsAt(st, p), i = u && canWord(u, $('.rk-screen', st)._o) ? u.i : null;
+  if (st._word !== i) { st._word = i; drawMarks(st); }
+}
+function wordKeys(e) { // the tool from the keyboard: arrows go from text to text, Enter changes it
+  const st = $(`.rk-frame[data-opt="${cssEsc(S.cur)}"] .rk-stage:not(.rk-under)`, els.stages), sc = st && $('.rk-screen', st);
+  if (!sc?._txt || !(e.key === 'Enter' || e.key.startsWith('Arrow'))) return false;
+  const list = sc._txt.filter((u) => canWord(u, sc._o) && wordRects(u, st).length), at = list.findIndex((u) => u.i === st._word);
+  if (!list.length || (e.key === 'Enter' && at < 0)) return false;
+  e.preventDefault();
+  if (e.key === 'Enter') openWords(st, opt(S.cur), list[at]);
+  else { st._word = list[(at + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (at < 0 ? 0 : -1) : 1) + list.length) % list.length].i; drawMarks(st); }
+  return true;
+}
+function wordsFollow() { // text that moves with the clock (a menu sliding in) takes its underline along
+  if (S.tool !== 'words' && !S.marks.some((m) => m.words) && !others.some((r) => r.marks.some((m) => m.words))) return;
+  for (const st of $$('.rk-stage', els.stages)) {
+    const key = ($('.rk-screen', st)?._txt || []).slice(0, 80).map((u) => { const b = wordHost(u)?.getBoundingClientRect(); return b ? `${Math.round(b.left)},${Math.round(b.top)},${Math.round(b.width)}` : ''; }).join();
+    if (st._wordKey !== key) { if (st._wordKey) drawMarks(st); st._wordKey = key; }
+  }
+}
+function pressWords(st, o, p) {
+  if (!o || o.ghost) return toast('This is an earlier round, shown to compare. Suggest words on this round\'s options');
+  if (o.guest) return toast(`This is ${o.guest}’s version, shown while you follow. Change words on an option of your own.`, 5000);
+  const u = wordsAt(st, p), k = u && wordKind(u, o);
+  if (!k) return toast('Press on words that are real text in the page. For words inside a picture, use Text to write over them.', 4500);
+  if (k.by === 'values') return toast(`These words are worked out from ${k.names.join(' and ') || 'the values'}. Change ${k.names.length === 1 ? 'it' : 'them'} in Tweak.`, 4500);
+  if (k.by) return toast('The page writes these words as it runs, so they can’t be changed here. Pin a note on them instead.', 4500);
+  openWords(st, o, u);
+}
+let wordsEd = null; // what is being typed: { opt, i, from, tok or m, first, look }
+function openWords(st, o, u) {
+  popClose(); wordsClose();
+  if (o.id !== S.cur) { S.cur = o.id; renderTop(); renderPanel(); $$('.rk-frame', els.stages).forEach((f) => f.classList.toggle('rk-on', f.dataset.opt === o.id)); }
+  if (S.asWas) { S.asWas = null; showWords(); }
+  const k = wordKind(u, o), m = !k.token && u.m && !(u.m.opt !== o.id && !u.m.also?.options?.includes(o.id)) ? S.marks.find((x) => x.id === u.m.id) : null;
+  const n = k.token ? 1 : saysIt(o, u.base), more = k.token ? [] : S.opts.filter((x) => x.id !== (m?.opt || o.id) && !x.guest && saysIt(x, u.base)).map((x) => x.id);
+  const E = wordsEd = { opt: o.id, i: u.i, from: u.base, tok: k.token || '', m, first: m ? clone(m) : null, val: k.token ? o.tokens[k.token] : '', pushed: false, more, everywhere: !!m?.words.everywhere || (!m && !!wordHost(u).closest('.rk-lbl')), all: !!more.length && more.every((id) => m?.also?.options?.includes(id)) };
+  tokEditing = null;
+  const f = els.reword, now = u.m ? u.m.words.to : u.base;
+  if (m) { S.asWas = m.id; showWords(); }
+  E.look = wordsLook();
+  if (m) { S.asWas = null; showWords(); }
+  f.innerHTML = `<p class="rk-rwhead">${k.token ? `<span><b>${esc(cfg.tokens[k.token].label || k.token)}</b> is a value: it changes in Tweak too</span>` : u.m ? `<span>Was “${esc(short(u.base, 60))}”</span>` : '<span>What should it say?</span>'}<button type="button" class="rk-x" data-w="cancel" title="Leave it as it was (Esc)" aria-label="Leave it as it was">×</button></p>
+    <textarea rows="1" maxlength="1000" aria-label="New words" title="New words" spellcheck="true"></textarea><p class="rk-rwfit" role="status"></p>
+    ${n > 1 ? `<label><input type="checkbox" data-w="everywhere" ${E.everywhere ? 'checked' : ''}><span>Everywhere it says this (${n} places)</span></label>` : ''}${more.length ? `<label><input type="checkbox" data-w="all" ${E.all ? 'checked' : ''}><span>On ${more.length === 1 ? esc(opt(more[0]).label) : (more.length === S.opts.filter((x) => !x.guest).length - 1 ? `the ${more.length} other options` : `${more.length} other options that say it`)} too</span></label>` : ''}
+    <div class="rk-btns"><button type="button" class="rk-chip" data-w="was" aria-pressed="false" title="See it as it was, and back">Show the original</button><button type="button" class="rk-btn" data-w="remove" title="Take your words off again">Put back</button><button class="rk-btn" title="Keep these words (Enter)">Done</button></div>`;
+  const ta = $('textarea', f);
+  ta.value = now;
+  f.hidden = false;
+  st._word = null;
+  wordsState(); redrawAll();
+  const rs = wordRects(u, st), b = st.getBoundingClientRect(), s = +st.dataset.scale || 1, q = rs.length ? unionOf(rs) : { x: 0, y: 0, w: 0, h: 0 }, r = f.getBoundingClientRect();
+  const left = b.left + (mirrored() ? W - q.x - q.w : q.x) * s, top = b.top + q.y * s, bottom = top + q.h * s;
+  f.style.left = clamp(left - 12, 8, Math.max(8, innerWidth - r.width - 8)) + 'px';
+  f.style.top = (bottom + 14 + r.height < innerHeight - 8 ? bottom + 14 : Math.max(8, top - r.height - 14)) + 'px';
+  ta.focus({ preventScroll: true }); ta.select();
+  wordsRoom();
+}
+const edStage = () => $(`.rk-frame[data-opt="${cssEsc(wordsEd.opt)}"] .rk-stage:not(.rk-under)`, els.stages);
+const edUnit = () => $('.rk-screen', edStage() || els.stages)?._txt?.[wordsEd.i];
+function wordsLook() { // how many lines it takes, and whether it runs out of its box or is cut off
+  const st = edStage(), u = st && edUnit(); if (!u) return null;
+  const rs = wordRects(u, st); let el = wordHost(u), box = el, out = false;
+  while (box && getComputedStyle(box).display.startsWith('inline') && !box.matches('.rk-screen')) box = box.parentElement;
+  const b = box.getBoundingClientRect(), sb = $('.rk-screen', st).getBoundingClientRect(), s = +st.dataset.scale || 1, q = rs.length && unionOf(rs), l = (mirrored() ? sb.right - b.right : b.left - sb.left) / s;
+  if (q && (q.x < l - 1 || q.x + q.w > l + b.width / s + 1)) out = true;
+  for (; el && !el.matches('.rk-screen'); el = el.parentElement) { const cs = getComputedStyle(el); if (cs.overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1) out = true; if (cs.overflowY === 'hidden' && el.scrollHeight > el.clientHeight + 1 && el === box) out = true; }
+  return { lines: rs.length, out };
+}
+function wordsState() { // the line under the box: does it fit, and what the buttons can do
+  const E = wordsEd, f = els.reword, v = tidy($('textarea', f).value), now = wordsLook(), was = E.look || {}, fit = $('.rk-rwfit', f), from = E.tok ? tidy(E.val) : E.from;
+  const bad = v !== from && now && ((now.out && !was.out && 'Too long: it runs out of its place here') || (now.lines > was.lines && `Takes ${now.lines} lines, it was ${was.lines}`));
+  fit.textContent = v === from ? 'Type the new words. The page shows them as you go.' : !v ? 'Empty: the words are taken out' : bad || `Fits. ${v.length} letters, it was ${from.length}`;
+  fit.classList.toggle('rk-bad', !!bad);
+  $('[data-w="was"]', f).hidden = $('[data-w="remove"]', f).hidden = v === from;
+  const ta = $('textarea', f); ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px';
+}
+function wordsTyped() {
+  const E = wordsEd, o = opt(E?.opt); if (!o) return;
+  const v = tidy($('textarea', els.reword).value);
+  if (S.asWas) { S.asWas = null; $('[data-w="was"]', els.reword).setAttribute('aria-pressed', false); }
+  if (E.tok) { if (!E.pushed && same(v, o.tokens[E.tok])) return; E.pushed = true; setToken(o, E.tok, v); return wordsState(); }
+  if (!E.pushed) {
+    if (!E.m && v === E.from) return wordsState();
+    pushUndo(); E.pushed = true;
+  }
+  if (!E.m) {
+    const st = edStage(), u = edUnit(), rs = wordRects(u, st), q = rs.length ? unionOf(rs) : { x: 0, y: 0, w: 0, h: 0 }, hit = partAt(partsIn($('.rk-screen', st)), q.x + q.w / 2, q.y + q.h / 2);
+    let box = wordHost(u); while (box && getComputedStyle(box).display.startsWith('inline') && box.parentElement && !box.matches('.rk-screen')) box = box.parentElement;
+    const line = $('.rk-screen', st)._txt.filter((x) => box.contains(wordHost(x))).map((x) => x.base).join(' ');
+    E.m = { kind: 'words', id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: WORDS_COLOR, label: '', x: Math.round(q.x), y: Math.round(q.y), w: Math.round(q.w), h: Math.round(q.h), words: { i: E.i, from: E.from, to: v, ...(line !== E.from && line.length <= 160 ? { within: line } : {}) } };
+    if (hit) E.m.part = hit.name;
+    if (S.screens.length > 1) E.m.screen = S.screen;
+    S.marks.push(E.m);
+    if (!S.showMarks) { S.showMarks = true; renderTools(); }
+  }
+  const m = E.m, also = new Set(m.also?.options || []);
+  m.words.to = v;
+  if (E.everywhere) m.words.everywhere = true; else delete m.words.everywhere;
+  if (E.ticked) for (const id of E.more) E.all ? also.add(id) : also.delete(id);
+  m.also = cleanAlso({ options: [...also].filter((id) => id !== m.opt), times: m.also?.times }); if (!m.also) delete m.also;
+  showWords(); redrawAll(); changed(); wordsState();
+}
+function wordsClose(cancel) {
+  const E = wordsEd; if (!E) return;
+  const m = E.m, o = opt(E.opt);
+  if (cancel && E.pushed) {
+    if (E.tok && o) o.tokens[E.tok] = E.val;
+    else if (E.first) { for (const q of Object.keys(m)) delete m[q]; Object.assign(m, E.first); }
+    else S.marks = S.marks.filter((x) => x !== m);
+    undoStack.pop();
+  }
+  if (m && !cancel && E.pushed) {
+    if (m.words.to === m.words.from) { S.marks = S.marks.filter((x) => x !== m); if (!E.first) undoStack.pop(); } // back to the original: no suggestion
+    else { const st = edStage(), q = st && onWords(m, st); if (q?.rs && m.opt === E.opt) for (const k of ['x', 'y', 'w', 'h']) m[k] = Math.round(q[k]); }
+  }
+  wordsEd = null; tokEditing = null; S.asWas = null;
+  els.reword.hidden = true; els.stages.style.translate = '';
+  if (!E.pushed) return redrawAll();
+  if (E.tok && o) updateTokensLive(o); else showWords();
+  redrawAll(); renderPanel(); changed();
+}
+function wordsRoom() { // on a phone the box sits above the keyboard: the picture moves up when the words would be behind it
+  els.stages.style.translate = '';
+  if (!wordsEd || !narrow()) return;
+  const st = edStage(), u = st && edUnit(), rs = u ? wordRects(u, st) : [];
+  if (!rs.length) return;
+  const b = st.getBoundingClientRect(), s = +st.dataset.scale || 1, q = unionOf(rs), over = b.top + (q.y + q.h) * s + 12 - els.reword.getBoundingClientRect().top;
+  if (over > 0) els.stages.style.translate = `0 ${-Math.round(over)}px`;
+}
+function bindWords() {
+  const f = els.reword;
+  f.addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA') wordsTyped(); });
+  f.addEventListener('change', (e) => { const w = e.target.dataset?.w; if (!w || !wordsEd) return; wordsEd[w] = e.target.checked; if (w === 'all') wordsEd.ticked = true; wordsTyped(); });
+  f.addEventListener('submit', (e) => { e.preventDefault(); wordsClose(); });
+  f.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); wordsClose(true); }
+    if (e.key === 'Enter' && e.target.tagName === 'TEXTAREA') { e.preventDefault(); if (!e.isComposing) wordsClose(); }
+  });
+  f.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-w]'), w = b?.tagName === 'BUTTON' && b.dataset.w, E = wordsEd; if (!w || !E) return;
+    if (w === 'cancel') return wordsClose(true);
+    if (w === 'remove') { $('textarea', f).value = E.tok ? E.val : E.from; wordsTyped(); return $('textarea', f).focus(); }
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', on);
+    if (E.tok) { const o = opt(E.opt), v = o.tokens[E.tok]; if (on) o.tokens[E.tok] = E.val; for (const sc of $$('.rk-screen', els.stages)) if (sc._o === o) applyTokens(sc, o); o.tokens[E.tok] = v; }
+    else { S.asWas = on ? E.m?.id : null; showWords(); }
+    redrawAll();
+  });
+  document.addEventListener('pointerdown', (e) => { if (wordsEd && !f.contains(e.target)) wordsClose(); }, true);
+  window.visualViewport?.addEventListener('resize', wordsRoom);
+}
+function editWordsOf(m) { // from the list: go there and open it
+  if (narrow() && els.root.dataset.sheet !== 'peek') setSheet('peek');
+  if (m.screen && m.screen !== S.screen && S.screens.includes(m.screen)) goScreen(m.screen);
+  if (m.opt !== S.cur) selectOpt(m.opt);
+  if (S.asWas) { S.asWas = null; showWords(); }
+  requestAnimationFrame(() => {
+    fitAll();
+    const st = $(`.rk-frame[data-opt="${cssEsc(m.opt)}"] .rk-stage:not(.rk-under)`, els.stages), us = st ? $('.rk-screen', st)._txt || [] : [], u = us.find((x) => x.m?.id === m.id && wordRects(x, st).length);
+    if (u) openWords(st, opt(m.opt), u); else toast('Those words aren’t on the picture now: a value hides them, or they changed.', 4500);
+  });
+}
+function tryWords(key) { // a colleague's words, put on your page: yours to change now
+  const t = keyNote(key), o = t && opt(t.m.opt);
+  if (!t?.m.words || !o) return;
+  pushUndo();
+  const { docId, uid, ref, private: p, ...m } = clone(t.m), mine = S.marks.find((x) => x.opt === o.id && x.words?.from === m.words.from);
+  if (mine) mine.words = { ...m.words };
+  else S.marks.push({ kind: 'words', id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: WORDS_COLOR, label: '', x: m.x, y: m.y, w: m.w || 0, h: m.h || 0, words: { ...m.words }, ...(m.also ? { also: m.also } : {}), ...(m.screen ? { screen: m.screen } : {}) });
+  if (o.id !== S.cur) selectOpt(o.id);
+  showWords(); redrawAll(); renderPanel(); changed();
+  toast(`${t.who || 'Their'}${t.who ? '’s' : ''} words are on ${o.label}. They are yours to change now; Undo takes them off`, 4000);
+}
+const pinStage = (m) => $(`.rk-frame[data-opt="${cssEsc(m.opt)}"] .rk-stage:not(.rk-under)`, els.stages);
+function pinWords(m) { const st = need.words && pinStage(m), u = st && wordsAt(st, m); return u && canWord(u, $('.rk-screen', st)._o) ? u : null; }
+function pinToWords() { // from a note's box: the pin gives way to the words themselves
+  const m = popMark, st = pinStage(m), u = pinWords(m);
+  if (!u) return;
+  popClose(true);
+  if (!m.voice && !m.images?.length) { S.marks = S.marks.filter((x) => x !== m); undoStack.pop(); redrawAll(); renderPanel(); changed(); }
+  openWords(st, opt(m.opt), u);
+}
 
 /* ---------- panel ---------- */
 /* Take a color from the picture: the browser's own eyedropper where there is one (it reads real pixels anywhere
@@ -5073,7 +5408,7 @@ function toggleHelp(force) {
       <ol class="rk-steps">
         <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and all options are above them.' : 'Side by side, wipe, overlay and all options are above the pictures. Overlay shows one through the other, or only what differs.'}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
         <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, <b>Mix and match</b> takes each group from any proposal, <b>Every value side by side</b> (T) lays out all the values in one table, <b>Three variations</b> (I) makes three versions near the one you look at, and you can make your own version.</li>
-        <li><b>Point at things.</b> <i>Note</i> pins a comment; <i>Draw</i> has a pen, shapes and text. Say what a mark means: a problem, a change, something to keep, or an idea. Type a word or two when asked. <i>Adjust your marks</i> moves, resizes and turns what you drew${touch ? '' : ' (Z)'}, and the eraser rubs out part of a pen line.</li>
+        <li><b>Point at things.</b> <i>Note</i> pins a comment; <i>Draw</i> has a pen, shapes and text. Say what a mark means: a problem, a change, something to keep, or an idea. Type a word or two when asked. ${need.words ? `<i>Change words</i>${touch ? '' : ', or a double click on any text,'} types what the text should say right on the page. ` : ''}<i>Adjust your marks</i> moves, resizes and turns what you drew${touch ? '' : ' (Z)'}, and the eraser rubs out part of a pen line.</li>
         <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
       </ol>
       <div class="rk-keys">
@@ -5217,7 +5552,7 @@ function vary(src = opt(S.cur)) {
     for (const k of pick) { const to = varyStep(k, src.tokens[k], r); if (!same(to, src.tokens[k])) { tokens[k] = to; moved.push(k); } }
     if (!moved.length) continue;
     S.seq = (S.seq || 0) + 1;
-    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${src.label} ~${'ABC'[i]}`.slice(0, 40), mine: true, guest: undefined, from: src.from || src.id, real: undefined, tokens,
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${src.label} ~${'ABC'[i]}`.slice(0, 40), made: src.id, mine: true, guest: undefined, from: src.from || src.id, real: undefined, tokens,
       summary: `Near ${src.label}: ${moved.map((k) => `${cfg.tokens[k].label} ${tokVal(k, src.tokens[k])} → ${tokVal(k, tokens[k])}`).join(', ')}` };
     if (!src.mine) o.base = { ...src.base };
     S.opts.push(o); made.push(o);
@@ -5313,7 +5648,7 @@ function tweakPanel(o) {
   html += `<div class="rk-btns rk-vers">
     ${has || need.move ? `<button class="rk-btn" data-act="dup" title="Copy ${esc(o.label)} so you can change it and send it as your own. ${esc(o.label)} stays as it is">${ico('plus')}Make my version</button>` : ''}
     ${ways ? `<button class="rk-btn" data-fly="ways" aria-haspopup="true" aria-expanded="false" title="Go through the changes one by one, see every value in a table, or get three variations">Ways to explore${ico('down')}</button>` : ''}
-    ${isEdited(o) ? `<button class="rk-btn rk-holdown" data-holdown title="Hold to see ${esc(o.label)} as it was before your changes (Shift + Space)">${ico('hold')}Hold: before my changes</button><button class="rk-btn" data-act="reset-opt" title="Undo your changes to this option">${ico('undo')}Reset ${esc(o.label)}</button>` : ''}
+    ${isEdited(o) || wordsFor(o).length ? `<button class="rk-btn rk-holdown" data-holdown title="Hold to see ${esc(o.label)} as it was before your changes (Shift + Space)">${ico('hold')}Hold: before my changes</button><button class="rk-btn" data-act="reset-opt" title="Undo your changes to this option">${ico('undo')}Reset ${esc(o.label)}</button>` : ''}
     ${o.mine ? `<button class="rk-btn rk-danger" data-act="del-opt" title="Delete your version">Delete</button>` : ''}</div></div>`;
   if (Object.values(groups).flat().length >= 8) html += `<div class="rk-find"><input type="search" data-find value="${esc(S.find || '')}" placeholder="Find a value" aria-label="Find a value" title="Type part of a name to show only those values (/). Enter goes to the first one" autocomplete="off" spellcheck="false"><small></small></div>`;
   html += changesSection(o);
@@ -5507,8 +5842,8 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
-    : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.</p>`;
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="${m.words ? 'Say why, if it helps' : 'Add a note'}" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.words ? `<p class="rk-words">${wordsHtml(m)}<button class="rk-chip" data-wedit="${esc(m.id)}" title="Type other words">Edit</button><button class="rk-chip" data-wold="${esc(m.id)}" aria-pressed="${S.asWas === m.id}" title="See the picture with the words as they were">Show the original</button></p>` : ''}${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
+    : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.${need.words ? ` <button class="rk-link" data-tool="words">Change words</button> types new ones right on the page.` : ''}</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += othersSection(o);
   html += answeredSection();
@@ -6099,6 +6434,9 @@ function onClick(e) {
   if (d.act === 'forme') { (S.mf ||= {}).me = true; renderPanel(); redrawAll(); return; }
   if (d.act === 'unread') { (S.mf ||= {}).unread = true; renderPanel(); redrawAll(); return; }
   if (d.act === 'allread') { const n = markSeen(newNotes()); if (S.mf) S.mf.unread = false; renderPanel(); redrawAll(); toast(n ? 'All read' : 'Nothing new', 1500); return; }
+  if (d.wedit) { const m = S.marks.find((x) => x.id === d.wedit); if (m) editWordsOf(m); return; }
+  if (d.wold) { S.asWas = S.asWas === d.wold ? null : d.wold; showWords(); redrawAll(); renderPanel(); return; }
+  if (d.wtry) return tryWords(d.wtry);
   if (d.alsoopen) { S.alsoOpen = S.alsoOpen === d.alsoopen ? null : d.alsoopen; renderPanel(); return; }
   if (d.alsoopt) return setAlso(d.mark, (x) => { x.options = x.options.includes(d.alsoopt) ? x.options.filter((i) => i !== d.alsoopt) : [...x.options, d.alsoopt]; });
   if (d.alsonow) { if (S.playing) { setPlaying(false); renderTop(); } const t = r2(loopTime()); return setAlso(d.alsonow, (x, m) => { if (Math.abs((m.t ?? -9) - t) < 0.02 || x.times.some((y) => Math.abs(y - t) < 0.02)) toast('The note is at this moment already. Scrub to another one'); else x.times.push(t); }); }
@@ -6115,6 +6453,7 @@ function onClick(e) {
   if (d.act === 'screen-rec') return screenToggle();
   if (b.dataset.voicepop != null && popMark) return voiceToggle(popMark.id);
   if (b.dataset.imgpop != null && popMark) return pickImages(popMark.id);
+  if (b.dataset.popwords != null && popMark) return pinToWords();
   if (d.act === 'approval-clear') { S.approval = null; renderPanel(); changed(); return; }
   if (d.act === 'timing') return S.timing ? timingEnd() : timingStart();
   if (d.rt) return timingAct(d.rt, d.v);
@@ -6137,7 +6476,7 @@ function onClick(e) {
   if (d.oremove) { const i = others.findIndex((r) => r.name === d.oremove); if (i >= 0) others.splice(i, 1); saveOthers(); redrawAll(); renderPanel(); return; }
   if (d.replay) { const m = S.marks.find((x) => x.id === d.replay); if (m?.play) replayPlay(m.play); return; }
   if (d.clip) { const m = S.marks.find((x) => x.id === d.clip); if (m) saveClip(m); return; }
-  if (d.mdel) { pushUndo(); S.marks = S.marks.filter((m) => m.id !== d.mdel); redrawAll(); renderPanel(); changed(); return; }
+  if (d.mdel) { pushUndo(); S.marks = S.marks.filter((m) => m.id !== d.mdel); showWords(); redrawAll(); renderPanel(); changed(); return; }
   if (d.mic) return dictate(b, d.mic);
   if (b.classList.contains('rk-mic') && b.closest('.rk-pop')) return dictate(b, 'pop');
   if (d.pickcolor) return startPick(d.pickcolor);
@@ -6206,10 +6545,11 @@ function setTool(t) {
   if (DRAWS.includes(t)) S.drawn = t; // Draw comes back to the shape used last
   if (narrow() && MARKING.includes(t) && els.root.dataset.sheet !== 'peek') setSheet('peek'); // room to draw; the marking bar takes the panel's place
   if (t !== 'move') S.sel = null;
+  wordsClose();
   if (t !== 'select') S.msel = [];
   else {
     if (!S.showMarks) S.showMarks = true;
-    if (!S.marks.some((m) => m.opt === S.cur && m.kind !== 'span')) toast(`Nothing of yours is drawn on ${opt(S.cur).label} yet. Once there is, this moves, resizes and turns it.`, 4500);
+    if (!S.marks.some((m) => m.opt === S.cur && !fixedMark(m))) toast(`Nothing of yours is drawn on ${opt(S.cur).label} yet. Once there is, this moves, resizes and turns it.`, 4500);
   }
   renderTools(); redrawAll(); renderPanel();
 }
@@ -6233,7 +6573,7 @@ function layoutAct(o, part, act) {
 function duplicate(src) {
   pushUndo();
   S.seq = (S.seq || 0) + 1;
-  const o = { ...clone(src), id: `mine-${S.seq}`, label: `My version ${S.seq}`, mine: true, guest: undefined, from: src.from || src.id, summary: '', real: undefined };
+  const o = { ...clone(src), id: `mine-${S.seq}`, label: `My version ${S.seq}`, made: src.id, mine: true, guest: undefined, from: src.from || src.id, summary: '', real: undefined };
   if (!src.mine) o.base = { ...src.base };
   S.opts.push(o);
   S.cur = o.id;
@@ -6255,7 +6595,7 @@ function spread(src, k) {
   const unit = unitText(d.unit) || (d.type === 'px' ? 'px' : '');
   const made = vals.map((val) => {
     S.seq = (S.seq || 0) + 1;
-    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${d.label} ${val}${unit}`.slice(0, 40), mine: true, guest: undefined, from: src.from || src.id, summary: `${src.label} with ${d.label} at ${val}${unit}`, real: undefined };
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${d.label} ${val}${unit}`.slice(0, 40), made: src.id, mine: true, guest: undefined, from: src.from || src.id, summary: `${src.label} with ${d.label} at ${val}${unit}`, real: undefined };
     if (!src.mine) o.base = { ...src.base };
     o.tokens = { ...o.tokens, [k]: val };
     S.opts.push(o);
@@ -6291,7 +6631,7 @@ function bindKeys() {
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[1-9]$/.test(e.key) && S.opts[+e.key - 1]) return selectOpt(S.opts[+e.key - 1].id);
-    if (e.key === ' ' && e.shiftKey && isEdited(opt(S.cur))) { e.preventDefault(); if (!e.repeat && !S.ownHold) ownHold(S.cur); return; }
+    if (e.key === ' ' && e.shiftKey && (isEdited(opt(S.cur)) || wordsFor(opt(S.cur)).length)) { e.preventDefault(); if (!e.repeat && !S.ownHold) ownHold(S.cur); return; }
     if (e.key === ' ' && !blinded() && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
       e.preventDefault();
       if (!S.flash) { S.flash = true; renderStages(); }
@@ -6304,6 +6644,7 @@ function bindKeys() {
       if (e.key.startsWith('Arrow')) { e.preventDefault(); const n = e.shiftKey ? 10 : 1; return nudgeMarks(e.key === 'ArrowLeft' ? -n : e.key === 'ArrowRight' ? n : 0, e.key === 'ArrowUp' ? -n : e.key === 'ArrowDown' ? n : 0); }
     }
     if (cfg.set && setKeys(e, k)) return;
+    if (S.tool === 'words' && wordKeys(e)) return;
     const tool = TOOLS.find((t) => t[2] && t[2] === k);
     if (tool) return tool[0] === 'move' && !need.move ? undefined : setTool(tool[0]);
     if (k === 'g') { S.view = S.view === 'grid' ? 'single' : 'grid'; renderTop(); renderStages(); return; }
@@ -6681,9 +7022,9 @@ function addReviewer(doc, name, baked = false) {
   if (!marks.length) // a file with no session: its marks become pins where they were made
     for (const [id, f] of Object.entries(fo)) for (const m of f?.marks || []) {
       const sp = Array.isArray(m.span) && m.span.length === 2 && m.span.every(Number.isFinite) ? { span: [...m.span], t: m.span[0] } : {};
-      const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}), ...(m.model ? { model: m.model } : {}), ...(m.also ? { also: m.also } : {}) };
+      const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}), ...(m.model ? { model: m.model } : {}), ...(m.also ? { also: m.also } : {}) }, w = cleanWords(m.words);
       if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
-      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * onItem(m.screen, () => W), y: m.at[1] * onItem(m.screen, () => H), color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
+      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, ...(w ? { kind: 'words', words: w, w: 0, h: 0 } : { kind: 'pin' }), x: m.at[0] * onItem(m.screen, () => W), y: m.at[1] * onItem(m.screen, () => H), color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
     }
   const r = {
     name: String(doc.reviewer).trim().slice(0, 40), pick: doc.pick || null, overall: String(doc.overall || ''),
@@ -6692,7 +7033,7 @@ function addReviewer(doc, name, baked = false) {
     team: teamFrom(doc.team),
     ...(cfg.set && Array.isArray(doc.set?.items) ? { setv: cleanSetv(Object.fromEntries(doc.set.items.map((x) => [x?.id, x?.verdict]))) } : {}),
     retime: Object.fromEntries(Object.entries(fo).map(([id, f]) => [id, cleanEdits(f?.retime?.edits)]).filter(([, e]) => e.length)),
-    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot, also }) => ({ also: cleanAlso(also), id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
+    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot, also, words }) => ({ also: cleanAlso(also), words: cleanWords(words), id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
   const cnt = {}; // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
   for (const m of r.marks) { m.ref = `${m.opt}#${(cnt[m.opt] = (cnt[m.opt] || 0) + 1)}`; m.uid = m.docId ? `${m.opt}/${m.docId}` : m.ref; } // ids in hand-written files can repeat across options
@@ -6749,20 +7090,20 @@ function othersSection(o) {
     h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
     if (r.retime?.[o.id]?.length) h += `<p class="rk-onote">Timing: ${esc(r.retime[o.id].map((e) => editWords(e)).join('; '))} <button class="rk-link" data-rttry="${esc(r.name)}" data-v="${esc(o.id)}" title="Play ${esc(o.label)} with ${esc(r.name)}'s timing">Try it</button></p>`;
-    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : ''}${m.words ? ` ${wordsHtml(m)} <button class="rk-link" data-wtry="${esc(noteKey(r.name, m))}" title="Put ${esc(r.name)}'s words on ${esc(o.label)}">Try it</button>` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
     h += `</li>`;
   }
   return h + `</ul></div>`;
 }
 const initial = (n) => (String(n).trim()[0] || '?').toUpperCase();
-function othersSvg(optId, k) {
+function othersSvg(optId, k, st) {
   if (!others.length || !S.showOthers || !S.showMarks || blinded()) return '';
   let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && (!m.screen || m.screen === S.screen)).length; // their notes on a stretch go under yours
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === optId);
-    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += onModel(m, k, initial(r.name) + (i + 1), `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(shown(m), k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, shown(m), k)}`); });
-    for (const m of r.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += copySvg(m, k, initial(r.name) + m.ref.split('#')[1], 'rk-othermark');
+    ms.forEach((m, i) => { if (!(m = theirWords(m, st))) return; if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += onModel(m, k, initial(r.name) + (i + 1), `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(shown(m), k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, shown(m), k)}`); });
+    for (const m of r.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += copySvg(theirWords(m, st), k, initial(r.name) + m.ref.split('#')[1], 'rk-othermark');
   }
   return out;
 }
@@ -7052,7 +7393,7 @@ function teamDoc() {
 function teamLabel(on) { // the note's own words, to give a digest line its context
   const [, who, ref] = REF_RE.exec(on) || [];
   const m = findNote(who || '', ref);
-  return m?.label ? oneLine(m.label).slice(0, 80) : '';
+  return m ? oneLine(noteText(m)).slice(0, 80) : '';
 }
 function threadHtml(who, m) {
   if (blinded()) return '';
@@ -7507,9 +7848,9 @@ function liveGuests() {
   for (const o of S.opts.filter((x) => x.guest && x.id !== want)) { S.opts.splice(S.opts.indexOf(o), 1); changed = true; if (S.cur === o.id) S.cur = (opt(o.from) || S.opts[0]).id; if (S.cmp === o.id) S.cmp = S.opts.find((x) => x.id !== S.cur)?.id; }
   if (so) {
     const tokens = { ...fullTokens(), ...(so.tokens || {}) };
-    const g = { ...so, id: want, label: `${name}: ${String(so.label || 'their version')}`.slice(0, 60), mine: false, guest: name, real: undefined, tokens, base: { ...fullTokens(), ...(so.base || so.tokens || {}) }, layout: so.layout && typeof so.layout === 'object' ? so.layout : {} };
+    const g = { ...so, id: want, label: `${name}: ${String(so.label || 'their version')}`.slice(0, 60), mine: false, guest: name, gid: so.id, gwords: wordMarks(st.marks), real: undefined, tokens, base: { ...fullTokens(), ...(so.base || so.tokens || {}) }, layout: so.layout && typeof so.layout === 'object' ? so.layout : {} };
     const i = S.opts.findIndex((x) => x.id === want);
-    if (i < 0) { S.opts.push(g); changed = true; } else if (JSON.stringify(S.opts[i].tokens) !== JSON.stringify(g.tokens) || JSON.stringify(S.opts[i].layout) !== JSON.stringify(g.layout) || S.opts[i].label !== g.label) { S.opts[i] = g; changed = true; }
+    if (i < 0) { S.opts.push(g); changed = true; } else if (JSON.stringify(S.opts[i].tokens) !== JSON.stringify(g.tokens) || JSON.stringify(S.opts[i].layout) !== JSON.stringify(g.layout) || S.opts[i].label !== g.label || JSON.stringify(S.opts[i].gwords) !== JSON.stringify(g.gwords)) { S.opts[i] = g; changed = true; }
     if (LV.wantCur === so.id) { LV.wantCur = ''; if (S.cur !== want) { S.cur = want; changed = true; } }
   }
   if (changed) { LV.ptKey = ''; renderTop(); renderStages(); renderPanel(); }
@@ -7521,7 +7862,7 @@ function presenterTokens(id) {
   if (!so || !so.tokens || typeof so.tokens !== 'object') return null;
   const t = {};
   for (const [k] of tokDefs()) if (k in so.tokens) t[k] = so.tokens[k];
-  return { tokens: t, layout: so.layout && typeof so.layout === 'object' ? so.layout : {} };
+  return { tokens: t, layout: so.layout && typeof so.layout === 'object' ? so.layout : {}, words: wordMarks(st.marks) };
 }
 function liveShowPresenter() { // a new look from the presenter redraws the pictures; returns whether it did
   const pt = S.opts.map((o) => [o.id, presenterTokens(o.id)]), key = JSON.stringify(pt);
@@ -7530,7 +7871,7 @@ function liveShowPresenter() { // a new look from the presenter redraws the pict
   renderStages();
   return true;
 }
-const presenterShown = (id) => { const p = presenterTokens(id), o = opt(id); return !!p && !!o && (tokDefs().some(([k]) => k in p.tokens && !same(p.tokens[k], o.tokens[k])) || JSON.stringify(p.layout) !== JSON.stringify(o.layout || {})); };
+const presenterShown = (id) => { const p = presenterTokens(id), o = opt(id); return !!p && !!o && (tokDefs().some(([k]) => k in p.tokens && !same(p.tokens[k], o.tokens[k])) || JSON.stringify(p.layout) !== JSON.stringify(o.layout || {}) || p.words.some((m) => m.opt === id || m.also?.options?.includes(id))); };
 // Their notes land in the panel as they type, but never while you are typing in it.
 function livePanel() {
   const a = document.activeElement;
@@ -8125,7 +8466,7 @@ function bindAsk() {
       const t = (res && res.tokens) || {};
       pushUndo();
       S.seq = (S.seq || 0) + 1;
-      const o = { ...clone(src), id: `mine-${S.seq}`, label: String(res.label || 'Claude variant').slice(0, 40), mine: true, guest: undefined, real: undefined, from: src.from || src.id, summary: String(res.why || want).slice(0, 200), byClaude: want };
+      const o = { ...clone(src), id: `mine-${S.seq}`, label: String(res.label || 'Claude variant').slice(0, 40), made: src.id, mine: true, guest: undefined, real: undefined, from: src.from || src.id, summary: String(res.why || want).slice(0, 200), byClaude: want };
       if (!src.mine) o.base = { ...src.base };
       for (const [k, v] of Object.entries(t)) { const fit = fitToken(k, v); if (fit !== undefined) o.tokens[k] = fit; }
       S.opts.push(o); S.cur = o.id; inp.value = '';
@@ -8164,6 +8505,7 @@ function markMeaning(m, parts) {
   if (PRIORITY[m.priority]) out.priority = m.priority;
   const also = alsoSent(m);
   if (also) out.also = also;
+  if (m.words) out.words = { from: m.words.from, to: m.words.to, ...(m.words.everywhere ? { everywhere: true } : {}), ...(m.words.within ? { within: m.words.within } : {}) };
   return out;
 }
 function markWhere(m, parts) {
@@ -8191,7 +8533,8 @@ function markWhere(m, parts) {
     if (closed && !on.length) on = names([partAt(parts, bx + bw / 2, by + bh / 2)]);
     at = [bx + bw / 2, by + bh / 2];
     if (closed) m = { ...m, loop: true };
-  } else {
+  } else if (m.kind === 'words') { at = [m.x + m.w / 2, m.y + m.h / 2]; on = names([parts.find((p) => p.name === m.part) || partAt(parts, ...at)]); }
+  else {
     const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
     on = names(parts.filter((p) => inBox(p, m.x, m.y, m.w, m.h, m.kind === 'circle')));
     if (!on.length) on = names([partAt(parts, cx, cy)]);
@@ -8327,7 +8670,7 @@ function digest(doc) {
     for (const x of said) L.push(`  ${x.key} answer: "${oneLine(v[x.key].text)}"`);
   }
   for (const [id, f] of Object.entries(doc.options)) {
-    const same1 = Object.entries(doc.options).flatMap(([a, x]) => (a === id ? [] : (x.marks || []).filter((m) => m.also?.options?.includes(id)).map((m) => `${a}#${m.n}${m.label ? ` "${oneLine(m.label)}"` : ''}`)));
+    const same1 = Object.entries(doc.options).flatMap(([a, x]) => (a === id ? [] : (x.marks || []).filter((m) => m.also?.options?.includes(id)).map((m) => `${a}#${m.n}${m.words ? ` ${wordsLine(m.words)}` : ''}${m.label ? ` "${oneLine(m.label)}"` : ''}`)));
     if (!f.from && !same1.length && Object.keys(f).every((k) => k === 'label' || k === 'rating')) continue;
     L.push(`[${id}] "${f.label}"${f.from ? ` (my version, from ${f.from})` : ''}${f.askedClaude ? ` (Claude variant for "${oneLine(f.askedClaude)}")` : ''}`);
     const mix = reviewedOf(opt(id)) ? null : mixOf(opt(id));
@@ -8343,10 +8686,10 @@ function digest(doc) {
     if (f.backToLastRound) L.push(`  put back to round ${prevRound()}: ${f.backToLastRound.join(', ')}`);
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
     for (const m of f.marks || []) {
-      const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on' }[m.kind] || m.kind;
+      const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on', words: 'words' }[m.kind] || m.kind;
       const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.words ? ` ${wordsLine(m.words)}` : ''}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
       if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
@@ -8471,7 +8814,7 @@ function summaryHTML() {
     if (f.tokens) h += `<p><b>Changed:</b> ${Object.entries(f.tokens).map(([k, [a, b]]) => `${esc(tl[k] || k)} ${esc(fmtVal(a))} → ${esc(fmtVal(b))}`).join('; ')}</p>`;
     if (f.layout) h += `<p><b>Layout:</b> ${Object.entries(f.layout).map(([p, e]) => `${esc(p)} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}`).join('; ')}</p>`;
     const ms = sentMarks(o.id);
-    if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.words ? `: ${wordsHtml(m)}` : ''}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
     h += `</section>`;
   }
   h += `<h3>What the agent gets</h3><pre>${esc(doc.digest)}</pre>`;
@@ -8580,7 +8923,7 @@ async function noteShot(gr) {
   const over = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${W} ${H}"><style>${MARK_CSS}</style>${marks}</svg>`));
   const probe = pic.c.getContext('2d'), o = opt(gr.opt), pad = 18, big = '700 19px system-ui,sans-serif', small = '16px system-ui,sans-serif';
   const wrap = (text, font, room) => { probe.font = font; const lines = ['']; for (const word of String(text).split(/\s+/)) { const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word; if (probe.measureText(next).width <= room || !lines.at(-1)) lines[lines.length - 1] = next; else lines.push(word); } return lines; };
-  const said = gr.notes.map(({ who, m, n }) => ({ color: m.color, n: String(n), lines: wrap(`${who ? `${who}: ` : ''}${m.label || (m.voice ? 'voice note' : colorWord(m.color))}${PRIORITY[m.priority] ? ` (${PRIORITY[m.priority][0].toLowerCase()} priority)` : ''}`, small, w - pad * 2 - 40) }));
+  const said = gr.notes.map(({ who, m, n }) => ({ color: m.color, n: String(n), lines: wrap(`${who ? `${who}: ` : ''}${noteText(m) || (m.voice ? 'voice note' : colorWord(m.color))}${PRIORITY[m.priority] ? ` (${PRIORITY[m.priority][0].toLowerCase()} priority)` : ''}`, small, w - pad * 2 - 40) }));
   const at = [realLabel(o), gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t) ? ` (${momentOf(gr.t)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
   const out = document.createElement('canvas');
   out.width = w; out.height = h + pad * 2 + 26 + said.reduce((a, x) => a + x.lines.length * 22 + 6, 0) + 22;
@@ -8727,7 +9070,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-ismarking .rk-ask-q{display:none}
 .rk-marking{flex:1 1 0;display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none}
 .rk-marking>div{display:flex;gap:2px;flex:none}.rk-marking>div+div{padding-left:7px;border-left:1px solid var(--rk-line)}
-.rk-marking[data-kind=pin] .rk-shapes{display:none}.rk-marking[data-kind=pin] .rk-means{padding-left:0;border:0}
+.rk-marking[data-kind=pin] :is(.rk-shapes,.rk-wordsg),.rk-marking[data-kind=words] .rk-means,.rk-wtip{display:none}.rk-marking[data-kind=pin] .rk-means{padding-left:0;border:0}
 .rk-marking button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:34px;padding:0 7px;border:0;border-radius:8px;background:none;cursor:pointer;font-size:13px}
 .rk-marking button:hover{background:var(--rk-hover)}
 .rk-marking button[aria-pressed=true]{background:var(--rk-tint);color:var(--rk-acc-t)}
@@ -9040,7 +9383,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-marks{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:10}
 .rk[data-tool=look] .rk-marks{pointer-events:none}
 .rk[data-tool=pen] .rk-marks,.rk[data-tool=circle] .rk-marks,.rk[data-tool=arrow] .rk-marks,.rk[data-tool=cross] .rk-marks{cursor:crosshair}
-.rk[data-tool=pin] .rk-marks{cursor:copy}.rk[data-tool=erase] .rk-marks{cursor:not-allowed}.rk[data-tool=move] .rk-marks{cursor:move}.rk[data-tool=select] .rk-marks{cursor:default}.rk[data-tool=select] .rk-mark{cursor:move}
+.rk[data-tool=pin] .rk-marks{cursor:copy}.rk[data-tool=erase] .rk-marks{cursor:not-allowed}.rk[data-tool=move] .rk-marks{cursor:move}.rk[data-tool=select] .rk-marks{cursor:default}.rk[data-tool=select] .rk-mark{cursor:move}.rk[data-tool=words] .rk-marks{cursor:text}
 .rk-selbox{fill:none;stroke:#2d9cff;pointer-events:none}.rk-selh{fill:#fff;stroke:#2d9cff;cursor:pointer}
 .rk-marks polyline,.rk-marks path,.rk-marks ellipse{stroke-linecap:round;stroke-linejoin:round}
 .rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}
@@ -9134,6 +9477,12 @@ ${SUMMARY_CSS}
 .rk-ask{display:flex;gap:6px}.rk-ask input{flex:1}
 .rk-pop{position:fixed;z-index:50;display:flex;gap:6px;padding:8px;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:10px;box-shadow:0 8px 30px #0005;width:min(380px,90vw)}
 .rk-pop[hidden]{display:none}
+.rk-popwords{flex:1 0 100%;justify-content:flex-start;overflow:hidden}.rk-pop:has(.rk-popwords:not([hidden])){flex-wrap:wrap}.rk-popwords svg{width:15px;height:15px;margin-right:6px;vertical-align:-3px;flex:none}
+.rk-reword{display:grid;gap:8px;padding:10px 12px 12px;width:min(360px,92vw)}.rk-reword p{margin:0}.rk-reword textarea{width:100%;resize:none;overflow:hidden;font-size:16px;line-height:1.35;max-height:40vh}
+.rk-rwhead{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--rk-mute)}.rk-rwhead b{color:var(--rk-ink)}.rk-rwhead .rk-x{margin-left:auto}.rk-rwfit{font-size:12px;color:var(--rk-mute);min-height:1.4em}.rk-rwfit.rk-bad{color:light-dark(#a35a00,#ffb84d);font-weight:600}
+.rk-reword label input{flex:none}.rk-reword label{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}.rk-reword .rk-btns{justify-content:flex-end}.rk-reword .rk-btns .rk-chip{margin-right:auto}
+.rk-words{grid-column:2/-1;margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rk-wfrom{color:var(--rk-mute);text-decoration:line-through;overflow-wrap:anywhere}.rk-wto{font-weight:600;overflow-wrap:anywhere}
+.rk-wcan{fill:none;stroke:light-dark(#8a5a00,#8a5a00);stroke-opacity:.55}.rk-whov{fill:#ffb02033;stroke:#c27c00}
 .rk-pop input{flex:1;font-size:16px!important}
 .rk-pop .rk-mic{position:static}
 .rk-toast{position:fixed;left:50%;bottom:calc(18px + var(--rk-tp,0px));transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:60;font-size:14px}
@@ -9235,7 +9584,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-body{grid-template-columns:auto minmax(0,1fr) 360px}
   .rk-coach{right:376px}
 }
-@media (max-width:1340px) and (min-width:761px){.rk-marking .rk-sw:not([aria-pressed=true]) span{display:none}}
+@media (max-width:1340px) and (min-width:761px){.rk-marking :is(.rk-sw,.rk-wordsg button):not([aria-pressed=true]) span{display:none}}
 @media (max-width:1100px) and (min-width:761px){
   .rk-body{grid-template-columns:auto minmax(0,1fr) 280px}
   .rk-coach{right:296px}
@@ -9259,6 +9608,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-marking{position:fixed;z-index:34;left:0;right:0;bottom:var(--rk-bar);min-height:54px;display:grid;grid-template-columns:6fr 2fr;align-items:center;gap:4px 8px;padding:6px 8px;background:var(--rk-panel);border-top:1px solid var(--rk-line);box-shadow:0 -6px 20px #0002}
   .rk-marking button{min-width:40px;height:42px;flex:1 1 0;padding:0 4px}.rk-marking>div.rk-means{order:-1;grid-column:1/-1;padding:0;border:0}.rk-marking>div.rk-edits{padding-left:6px}.rk-marking .rk-sw i{width:15px;height:15px}
   .rk-marking[data-kind=pin]>div.rk-edits{grid-column:1/-1;display:none}
+  .rk-marking.rk-haswords{grid-template-columns:6fr 1fr 2fr;gap:4px}.rk-marking.rk-haswords button{min-width:34px}.rk-marking.rk-haswords .rk-wordsg span{display:none}.rk-marking[data-kind=words] .rk-wtip{display:flex;align-items:center;justify-content:center;order:-1;grid-column:1/-1;height:42px;margin:0;font-size:14px;color:var(--rk-mute)}
   .rk-ismarking .rk-main{padding-bottom:calc(100px + var(--rk-bar))}.rk-ismarking[data-tool=pin] .rk-main{padding-bottom:calc(54px + var(--rk-bar))}
   .rk-fly kbd{display:none}
   .rk-long{display:none}.rk-short{display:inline}

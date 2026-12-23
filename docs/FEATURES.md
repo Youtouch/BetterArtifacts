@@ -6,8 +6,10 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   line), or grid. Hold Space or the Hold button to flash Today. Shift + Space flashes the option as it was before your changes. Pinch or Ctrl+wheel to zoom into details. Not sure which? Pick by elimination (U): two at a time, keep the better one, until one is left.
 - **Go through many pictures:** a shoot, an icon pack or a folder of renders on one sheet, with keep, maybe or no on
   each, up to the number you ask for; or the screens a change touched, before and after, to accept or reject one by
-  one. Each has its own note and marks, given in its own pixels, and the file names come back
-  ([how](PICTURES.md)).
+  one, with a line around each place that changed (Shift and → goes to the next) and one press for the same change on many. Each has its own
+  note and marks, given in its own pixels, and the file names come back ([how](PICTURES.md)).
+- **Read a document:** a `.pdf` or a folder of pages, page by page or one version beside another, with only the changed pages if you like, and
+  facing pages as in print ([how](PICTURES.md#read-a-document-page-by-page)).
 - **Tweak:** a control for every token, grouped; a find box (/) that keeps only the values whose name, group or hint match what you type; a dropper to take any color from the picture; mix and match: a small board with a row for each group and a column for each proposal, where one tap takes that group from that proposal into your own version; every value side by side (T): a table with a row for each value and a column for each option, where a tap takes one value; three variations (I): three versions near the one you look at, each moving a few values a small step, made on the page; "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant" when the page is published as a Claude artifact.
 - **Accept or reject each change:** a proposal that changes five values doesn't have to be taken or left whole.
   Tweak's "Accept or reject each change" goes through them one at a time (Y or N), each shown on the picture while

@@ -53,5 +53,10 @@ export function testPages(dir) {
     put(`theme/${when}/news.png`, png(960, 2600 + add, (x, y) => { const v = y < 48 ? y : y - add; return y >= 48 && y < 48 + add ? (y > 58 && y < 48 + add && x > 32 && x < 928 ? [255, 224, 102] : [255, 255, 255]) : v < 48 ? [29, 35, 48] : (v + ((x >> 6) & 7) * 3) % 90 < 9 && x > 40 && x < 500 + ((v * 7) % 300) ? [70, 80, 100] : [255, 255, 255]; }));
   }
   run('compare', join(src, 'theme/before'), join(src, 'theme/after'), '--out', join(dir, 'set-outlines'), '--title', 'A new header color');
-  return { outlines: join(dir, 'set-outlines', 'index.html'), choose: join(dir, 'set-choose', 'index.html'), changes: join(dir, 'set-changes', 'index.html') };
+  // a document of five pages, and its second version: one page changed, one added
+  for (const v of [1, 2]) for (let n = 1; n <= 3 + v; n++) put(`doc/Brochure v${v}/${n}.png`, png(620, 877, (x, y) => (n === 1 ? (y > 300 && y < 380 && x > 60 && x < 420 ? [255, 255, 255] : [28, 61, 90])
+    : y > 70 && y < 100 && x > 60 && x < 200 + n * 30 ? [30, 34, 44] : y > 140 && y < 600 && y % 24 < 9 && x > 60 && x < 420 + ((y * 7 + n * 40) % 130) && (x * 3 + y) % 11 > 2 ? [90, 98, 112]
+      : n === 3 && y > 680 && y < 780 && x > 350 && x < 560 ? (v === 2 ? [224, 49, 49] : [232, 182, 76]) : [255, 255, 255])));
+  run('pages', join(src, 'doc/Brochure v1'), join(src, 'doc/Brochure v2'), '--out', join(dir, 'set-pages'));
+  return { pages: join(dir, 'set-pages', 'index.html'), outlines: join(dir, 'set-outlines', 'index.html'), choose: join(dir, 'set-choose', 'index.html'), changes: join(dir, 'set-changes', 'index.html') };
 }

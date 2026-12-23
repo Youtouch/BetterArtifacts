@@ -12,7 +12,7 @@
 //
 //   node test/browser/check.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/chrome [--only a,b]
 //   node test/browser/check.mjs --browser webkit --out shots/webkit
-// --only takes examples and set-choose, set-changes, set-outlines: pages of many pictures made for the check (pages.mjs).
+// --only takes examples and set-choose, set-changes, set-outlines, set-pages: pages of many pictures made for the check (pages.mjs).
 //
 // Chrome and Firefox go through puppeteer-core (a dev dependency; it downloads no browser) and the installed browser.
 // WebKit, the engine of Safari on iPhone and Mac, goes through playwright-core and the WebKit build that
@@ -436,6 +436,42 @@ async function outlinesReview(url, size) {
   await ctx.close();
   return row;
 }
+// A document in two versions, by hand: the sheet of pages, only the changed ones, a page side by side, a note on it, facing pages.
+async function pagesReview(url, size) {
+  const row = { page: 'set-pages', size: size.name, flow: 'pages of a document', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  const { ctx, page, errors } = await open(url, size), S = (f) => page.evaluate(f), want = (ok, what) => { if (!ok) row.errors.push(`set-pages: ${what}`); };
+  try {
+    await ready(page); await wait(2600);
+    await shot(page, `set-pages-${size.name}-first`);
+    for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
+    const cells = await S(() => [...document.querySelectorAll('.rk-cell .rk-cname')].map((c) => c.textContent.trim()));
+    want(cells.length === 5 && /no change/.test(cells[0]) && !/no change/.test(cells[2]) && /only in Brochure v2/.test(cells[4]), `the sheet says ${JSON.stringify(cells)}`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    await tap(page, '[data-setf="diff"]', row); await wait(300);
+    want((await S(() => document.querySelectorAll('.rk-cell').length)) === 2, 'Changed does not show the two pages that differ');
+    await tap(page, '.rk-cell[data-cell="p3"] .rk-cpic', row); await wait(700);
+    await shot(page, `set-pages-${size.name}-page`);
+    want(/^Page 3\s+of 5/.test(await S(() => document.querySelector('.rk-setname').textContent.trim())), 'the bar does not say Page 3 of 5');
+    want((await S(() => document.querySelectorAll('.rk-diffs .rk-dl').length)) === (size.mobile ? 1 : 2), 'the change on page 3 is not outlined');
+    await tap(page, '[data-tool="pin"]', row); await wait(150);
+    const box = await (await page.$('.rk-frame:last-child .rk-vp')).boundingBox();
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.4);
+    await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
+    await page.type('.rk-pop:not([hidden]) input', 'too small to read');
+    await page.keyboard.press('Enter'); await wait(200);
+    row.digest = await S(() => window.ReviewKit.digest());
+    want(/"too small to read" \[on page 3\]/.test(row.digest), 'the note does not say its page');
+    await S(() => document.querySelector('[data-act="set-all"]').click()); await wait(200);
+    await S(() => document.querySelector('[data-act="spreads"]').click()); await wait(600);
+    await shot(page, `set-pages-${size.name}-facing`);
+    const f = await S(() => [...document.querySelectorAll('.rk-facing')].slice(0, 2).map((x) => [...x.querySelectorAll('.rk-cpic')].map((c) => { const r = c.getBoundingClientRect(); return [r.left, r.right, r.width, r.height].map(Math.round); })));
+    want(f[0]?.length === 1 && f[1]?.length === 2 && Math.abs(f[1][0][1] - f[1][1][0]) < 3 && f[1][0][3] > f[1][0][2], `facing pages: ${JSON.stringify(f)}`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+  } catch (e) { row.errors.push('stopped: ' + String(e?.message || e).split('\n')[0]); try { await shot(page, `set-pages-${size.name}-stopped`); } catch {} }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
 // Pages of many pictures (tools/set.mjs), gone through by hand: the sheet, a verdict by key and by button, a long page
 // that scrolls, a mark that belongs to its picture, and what comes back.
 async function setReview(kind, url, size) {
@@ -572,7 +608,7 @@ if (!only.length || only.some((x) => x.startsWith('set-'))) {
   const made = testPages(mkdtempSync(join(tmpdir(), 'ba-pages-')));
   for (const [kind, file] of Object.entries(made)) for (const size of SIZES) {
     if (only.length && !only.includes(`set-${kind}`)) continue;
-    const row = await (kind === 'outlines' ? outlinesReview(pathToFileURL(file).href, size) : setReview(kind, pathToFileURL(file).href, size));
+    const row = await (kind === 'pages' ? pagesReview(pathToFileURL(file).href, size) : kind === 'outlines' ? outlinesReview(pathToFileURL(file).href, size) : setReview(kind, pathToFileURL(file).href, size));
     report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} set-${kind} ${size.name}`);
     for (const e of [...row.errors, ...row.covered, ...row.audit, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
   }

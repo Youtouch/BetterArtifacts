@@ -39,6 +39,9 @@ page maker says which kind.
 **A whole shoot or icon pack?** One sheet where your client keeps, doubts or drops each picture, up to the number you
 agreed: [many pictures in one review](PICTURES.md). It takes one command for now.
 
+**A brochure, a deck or a comic?** Another command makes a page of a `.pdf`, or of two versions of it side by side:
+[read a document page by page](PICTURES.md#read-a-document-page-by-page).
+
 ## Good to know
 
 - **Your files stay with you.** The page maker works inside your browser and uploads nothing. The page you send is an

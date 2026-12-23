@@ -7,6 +7,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (read a document page by page)
+- `betterartifacts pages <v1.pdf> [<v2.pdf>] --out <folder>` makes a page of a document, from a `.pdf` or a folder of page pictures: every
+  page on a sheet, then one at a time to mark, and notes come back as "on page 3". Several versions sit side by side, page by page, with
+  what changed outlined and a filter for the changed pages. PageProof, Ziflow, Filestage and Approval Studio compare
+  the versions of a document this way.
+- Facing pages, in the View menu, lays the pages out two by two as they face each other in print.
+
 ### Added (see what changed on a picture)
 - On a page of changed pictures, a dashed line goes around each place that is not the same before and after, the bar says how many, and
   Shift and → goes to the next one, close enough to see. Argos and Percy do this; here the page

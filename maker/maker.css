@@ -50,6 +50,9 @@ main>section+section{padding-top:52px}
 .start .try{align-self:flex-start;border:0;background:none;color:var(--acc-t);font-size:14px;font-weight:550;padding:6px 16px 14px;border-radius:10px}.start .try:hover{text-decoration:underline}
 .back{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}.back p{margin-top:8px;color:var(--mute);max-width:52ch}
 .back .dropb{min-height:120px}
+.made{grid-column:1/-1}.made h3{font-size:16px}.made ul{list-style:none;margin:10px 0 8px;padding:0;display:grid;gap:8px}.made li{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--card)}.made li:hover{border-color:var(--acc)}
+.mk{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;align-items:center;border:0;background:none;padding:12px 14px;text-align:left;border-radius:12px}.mk b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mk>span:last-child{color:var(--mute);font-size:14px}.mk .i{color:var(--acc-t);display:block}
+.made li .x{flex:none;margin-right:8px}
 .also{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;padding-bottom:48px!important;color:var(--mute);font-size:14px}.also p{flex:1 1 420px;max-width:70ch}
 
 /* putting it together */
@@ -62,7 +65,7 @@ input[type=text],input[type=number],textarea{width:100%;border:1px solid var(--l
 input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--mute) 80%,transparent)}
 input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px;border-color:transparent}
 .q{font-size:19px!important;font-weight:600;line-height:1.35;resize:none!important;overflow:hidden;letter-spacing:-.01em}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
 .opts{display:flex;flex-direction:column;gap:10px}
 .opt{position:relative;display:flex;gap:12px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.opt.over{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .ths{display:flex;flex-direction:column;gap:6px;flex:none}.thw{position:relative}
@@ -139,6 +142,7 @@ input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px;bord
 .pv{display:none}.pv-open .pv{display:flex;position:fixed;inset:0;z-index:30;height:auto;border:0}.pv-open .pv-close{display:inline-flex}.pv-open{overflow:hidden}.pv-open .pv-frame{margin:0;border-width:1px 0 0;border-radius:0}
 .pv-btn{display:inline-flex}.starts{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:640px){
+.mk{grid-template-columns:auto minmax(0,1fr)}.mk .i{grid-row:span 2}.mk>span:last-child{grid-column:2}
 .size .w{display:none}.foot-in{gap:8px}
 .hero{padding-top:30px!important}.lead{font-size:16px}.drop.big .dropb{min-height:180px}main>section{padding:0 16px}main>section+section{padding-top:40px}
 .starts{grid-template-columns:1fr;gap:8px}.start{flex-direction:row;align-items:center}.start .go{display:grid;grid-template-columns:auto 1fr;gap:0 12px;padding:12px 4px 12px 12px}.start .go .si{grid-row:span 2;align-self:center}.start .go b{margin:0}.start .try{align-self:center;padding:10px 14px 10px 6px;max-width:84px;text-align:right}

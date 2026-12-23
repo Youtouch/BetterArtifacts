@@ -9,11 +9,14 @@ Email, chat, a shared drive, a USB stick. They save it and open it, and it runs 
 - **Opened inside a mail app or a cloud drive, it may look empty or show code.** Those only preview the file. Download it
   first, then open it. The page says so itself when a preview can't run it.
 - **Some mail systems block HTML files.** Put it in a zip, or share it from a drive.
+- **Too big to send?** Clips are what makes a page heavy. In the page maker, *Shorten or shrink the clip* keeps the part that
+  matters at a size that is enough, and *Make the clips smaller* does all of them in one press.
 
 ## They are on a phone or a tablet: send a link
 
-iPhones and iPads open a saved HTML file as a preview that can't run it, so buttons and drawing don't work. Android
-phones differ. A link works everywhere.
+iPhones and iPads open a saved HTML file as a preview that can't run it. A page from the page maker still shows its question
+and a plain picture of each option there, so people can answer "2, because…", but not draw or press anything. Android phones
+differ. A link works everywhere.
 
 A link means the page is on the internet or on your own network, so ask first whether it may be. Any place that serves
 plain web pages will do:
@@ -40,8 +43,11 @@ the page. [What that protects, and what it doesn't](TRUST.md).
 ## What comes back
 
 They press **Send feedback**. That saves a small file whose name ends in `.feedback.json`, and copies the same as text. They send you
-the file. Drop it on the [page maker](https://youtouch.github.io/BetterArtifacts/make/) together with the page, and you see their pick and their notes, and can make the
-next round.
+the file. Drop it on the [page maker](https://youtouch.github.io/BetterArtifacts/make/), and you see their pick and their notes, and can make the
+next round. A page you made in the same browser is found by itself; on another computer, or for a page an agent made, drop the
+page's `.html` file with it.
+
+Someone answered in a message instead, or on the phone? Press **Type in an answer** and it counts with the others.
 
 The page itself never sends anything, wherever it is. That is also why nobody's answers appear on the link: they are
 in the files.

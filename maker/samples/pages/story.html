@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sprig</title>
+<style>
+*{box-sizing:border-box;margin:0}body{font:17px/1.5 system-ui,sans-serif;color:#1d2b22;background:#fbfaf5;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;max-width:1100px;margin:auto;padding:22px 24px}header b{font-size:22px;color:#2c6a45}header a{color:inherit}
+label{display:block;font-size:15px;font-weight:600;margin-top:16px}input{width:100%;margin-top:6px;padding:12px 14px;border:1px solid #b9c4b8;border-radius:10px;font:inherit;background:#fff;color:inherit}
+button{border:0;border-radius:10px;padding:14px 22px;font:inherit;font-weight:600;color:#fff;background:#2c6a45;cursor:pointer}button:hover{background:#23573a}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #e2a93b;outline-offset:2px}
+.card{background:#fff;border:1px solid #e3e5da;border-radius:18px;padding:28px}h1{line-height:1.15;letter-spacing:-.02em}[role=status]{min-height:24px;margin-top:12px;color:#2c6a45;font-weight:600}
+.top{max-width:1100px;margin:auto;padding:40px 24px 64px;display:grid;grid-template-columns:1.1fr 1fr;gap:56px;align-items:center}h1{font-size:clamp(36px,5vw,58px)}.top p{margin:18px 0 26px;font-size:20px;max-width:30em}
+.pots{display:grid;gap:12px}.pot{display:flex;align-items:center;gap:16px;padding:16px 18px}.pot svg{width:46px;height:46px;flex:none}.pot span{flex:1}.pot small{display:block;color:#5c6b60}.pot button{padding:9px 14px;font-size:15px}.pot.ok button{background:#e4efe4;color:#2c6a45}
+.why{background:#eaf1e6;padding:64px 24px}.why ul{list-style:none;padding:0;max-width:1100px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}.why b{display:block;font-size:21px;margin-bottom:6px}
+.join{max-width:460px;margin:0 auto;padding:72px 20px 96px;text-align:center}.join h2{font-size:32px}.join form{margin-top:22px;display:flex;gap:10px}.join input{margin:0}
+@media (max-width:760px){.top{grid-template-columns:1fr;padding-top:16px;gap:32px}.why ul{grid-template-columns:1fr}.join form{flex-direction:column}}
+</style></head><body><header><b>Sprig</b><a href="#in">Sign in</a></header>
+<section class="top"><div><h1>Your plants, watered on time</h1><p>Tell Sprig what grows on your window sill. It says when each one is thirsty.</p><button id="go">Start with one plant</button></div>
+<div class="pots" aria-label="Today"></div></section>
+<section class="why"><ul><li><b>One list a day</b>Only the plants that need you today.</li><li><b>Knows the season</b>Less water in winter, more by a sunny window.</li><li><b>Share the watering</b>Going away? Hand the list to a friend.</li></ul></section>
+<section class="join" id="join"><h2>Where should we send your list?</h2><form><input type="email" aria-label="Email" placeholder="you@example.com" autocomplete="off" required><button>Sign up</button></form><p role="status"></p></section>
+<script>
+const pots = document.querySelector('.pots'), leaf = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 30C10 30 8 18 8 10c10 0 17 6 16 20 0-10 6-15 16-15 0 9-5 15-16 15z" fill="#4c9a69"/><path d="M14 31h20l-3 13H17z" fill="#c9764a"/></svg>';
+for (const [n, d] of [['Fern', 'Thirsty since yesterday'], ['Basil', 'Half a glass'], ['Peace lily', 'A full glass']]) {
+  const p = document.createElement('div'); p.className = 'card pot'; p.innerHTML = `${leaf}<span><b>${n}</b><small>${d}</small></span><button>Water</button>`;
+  p.querySelector('button').onclick = (e) => { p.classList.toggle('ok'); e.target.textContent = p.classList.contains('ok') ? 'Watered' : 'Water'; }; pots.append(p);
+}
+document.querySelector('#go').onclick = () => document.querySelector('#join').scrollIntoView({ behavior: 'smooth' });
+document.querySelector('form').onsubmit = (e) => { e.preventDefault(); document.querySelector('[role=status]').textContent = 'Done. (This is a sample, nothing was sent.)'; };
+</script></body></html>

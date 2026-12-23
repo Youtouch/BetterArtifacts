@@ -45,6 +45,13 @@ test('the page sends a kept measurement, shows a colleague’s, and leaves nothi
   assert.ok(d.querySelector('[data-act="meas-keep"]').disabled, 'nothing to keep yet');
   d.querySelector('[data-measmode="color"]').click();
   assert.match(d.querySelector('.rk-mread').textContent, /contrast/);
+  // the measured option is out of sight: an arrow key moves nothing and breaks nothing
+  S.view = 'single'; S.cur = 'a';
+  S.meas = { kind: 'line', opt: 'not-shown', a: { x: 10, y: 10 }, b: { x: 40, y: 10 } };
+  key('ArrowLeft');
+  assert.equal(S.meas.b.x, 40);
+  assert.deepEqual(errs, []);
+  S.meas = null;
   key('Escape');
   assert.equal(S.tool, 'look');
   assert.equal(S.marks.length, 0);

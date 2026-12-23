@@ -11,8 +11,8 @@ p{margin:0 0 10px}.lead{color:var(--mute);max-width:60ch;margin-bottom:22px}
 .ways{display:flex;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line)}
 .ways button{border:0;background:none;color:var(--mute);font:inherit;padding:10px 12px;margin-bottom:-1px;border-bottom:2px solid transparent;cursor:pointer}
 .ways [aria-selected=true]{color:var(--ink);border-color:var(--acc);font-weight:600}
-.drop{display:block;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);padding:26px 20px;text-align:center;cursor:pointer}
-.drop:hover,.drop.over{border-color:var(--acc)}.drop:focus-within{outline:2px solid var(--acc);outline-offset:2px}.drop input{position:absolute;opacity:0;pointer-events:none}
+.drop{display:block;position:relative;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);padding:26px 20px;text-align:center;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--acc)}.drop:focus-within{outline:2px solid var(--acc);outline-offset:2px}.drop input{position:absolute;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
 .drop b{color:var(--acc);white-space:nowrap}.drop small{display:block;color:var(--mute);margin-top:4px}
 .drop.small{padding:14px 16px;background:var(--bg);margin:14px 0;font-size:15px}
 .files{list-style:none;margin:12px 0 0;padding:0}.files li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}.files span{color:var(--mute);flex:1;min-width:0;overflow-wrap:anywhere}.files button{border:0;background:none;color:var(--mute);font:inherit;cursor:pointer;padding:0 6px}.files button:hover{color:var(--ink)}

@@ -7,6 +7,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Fixed
+- Notes for your apps: the page fits an iPhone's screen.
+- Measuring: an arrow key no longer raises an error when the measured option is out of sight.
+- Audio Desk and its mixer show the BetterArtifacts icon in the browser's tab.
+
 ### Audio reviews
 - Audio Desk now mixes up to twelve tracks. Shape the stereo path, door occlusion, reflections, EQ, timing and ducking. Compare four snapshots, run a blind direction test, and save an editable session, WAV master, stems or review. [Try Vault 09](examples/vault-09/README.md).
 - The offline audio desk compares takes, stems and mixes against picture. A cue sheet collects timed feedback from individual reviews and sessions. The optional Wwise adapter links notes to authoring objects and profiler times.

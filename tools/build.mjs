@@ -3,7 +3,7 @@
 // Usage: node tools/build.mjs path/to/index.html out/dir
 // Then open out/dir/index.html, or publish the folder: docs/PIPELINES.md.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
-import { dirname, join, resolve, relative, normalize } from 'node:path';
+import { dirname, join, resolve, relative, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from './check.mjs';
 import { generatorTag } from './version.mjs';
@@ -29,7 +29,7 @@ for (const m of html.matchAll(/\b(?:src|href)=["']([^"'#:?]+)["']/g)) {
   const rel = m[1];
   if (rel.startsWith('/') || rel.includes('review-kit')) continue;
   const from = normalize(join(base, rel));
-  if (!from.startsWith(base) || !existsSync(from)) continue;
+  if (!from.startsWith(base + sep) || !existsSync(from)) continue;
   const to = join(out, rel);
   mkdirSync(dirname(to), { recursive: true });
   copyFileSync(from, to);

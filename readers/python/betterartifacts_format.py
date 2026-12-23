@@ -358,7 +358,7 @@ def main(argv):
     if argv[0] == "summary":
         try:
             doc = load(argv[1])
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             doc = None
         print(json.dumps(summary(doc), ensure_ascii=False))
         return 0
@@ -366,7 +366,7 @@ def main(argv):
     for path in argv[1:]:
         try:
             r = check(load(path))
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, RecursionError) as e:
             print("%s: not JSON: %s" % (path, e))
             bad += 1
             continue

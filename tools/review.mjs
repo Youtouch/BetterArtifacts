@@ -14,10 +14,10 @@ import { packCube } from './lut.mjs';
 import { withChanged, withSet, setFiles } from './set.mjs';
 import { isPage, packPage, pageData } from './web-page.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, fileId, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
 import { check } from './check.mjs';
-import { parseFormat } from './format.mjs';
+import { check as checkFormat, parseFormat } from './format.mjs';
 import { feedbackIssues, markersEdl, issuesText } from '../connect/notes.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
 import { CODE, isTokens, codeTokens, codeBlocks, setCode, decField } from './code-values.mjs';
@@ -216,7 +216,7 @@ export function historyOf(src, upTo) {
     try { after = k + 1 < upTo ? readJson(histFile(src, k + 1)) : readJson(src); } catch {}
     let next = {}; // round k+1's feedback: what the developer said about how round k's notes were closed
     try { if (k + 1 < upTo) next = feedbackDoc(readJson(roundFile(src, 'feedback', k + 1))); } catch {}
-    out.push(roundEntry(k, { spec, fb, reply, after, next }));
+    try { out.push(roundEntry(k, { spec, fb, reply, after, next })); } catch (e) { console.log(`warn: ${f}: left out of the decision log: ${e.message}`); }
   }
   return out;
 }
@@ -319,7 +319,7 @@ export function withOthers(spec, src) {
     let d = x;
     if (typeof x === 'string') try { d = feedbackDoc(readJson(join(base, x))); } catch (e) { console.log(`warn: ${x}: ${e.message}`); continue; }
     if (!d?.options || !d.reviewer) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: not a feedback file with a reviewer name`); continue; }
-    others.push(colleague(d));
+    try { others.push(colleague(d)); } catch (e) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: ${badFile(d, e)}`); }
   }
   return { ...spec, others };
 }
@@ -339,6 +339,8 @@ export function withRounds(spec, src) {
   return out;
 }
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
+/** What is wrong with a feedback file that couldn't be read, in the format's own words where it says. */
+const badFile = (doc, e) => { try { return `not a valid feedback file: ${checkFormat(doc, 'feedback').errors[0] || e.message}`; } catch { return e.message; } };
 
 // Waits until the developer presses Send on a page served by tools/serve.mjs, then prints the digest: an agent
 // runs it in the background and is told when it ends, instead of polling the folder itself.
@@ -407,14 +409,15 @@ export function applyList(fb) {
 }
 
 // A feedback file can be anybody's: it never writes where a value may be a command (package.json's scripts, an editor's tasks, an agent's servers).
-const RUNS = /(^|\/)(\.(git|github|vscode|idea|zed|husky|devcontainer|claude|cursor|codex|gemini|devin|opencode)|node_modules)\/|(^|\/)(\.mcp|package|composer|deno|opencode)\.json$/i;
+const RUNS = /(^|\/)\.[^.\/][^\/]*(\/|$)|(^|\/)node_modules\/|(^|\/)(package(-lock)?|composer|deno|opencode)\.json$/i;
 /**
  * Writes the pick into files in the project (for web and other projects with no engine bridge): JSON (`path/file.json#a.b.0.c`),
  * Godot (godot.mjs), and CSS, SCSS, Less, theme scripts and design tokens (code-values.mjs), in place. Only fields that exist are changed, each to the type it has now.
  * Anything else (other file types, missing fields) is skipped with why, for the agent to do by hand.
  */
 export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
-  const list = applyList(fb);
+  let list = null;
+  try { list = applyList(fb); } catch {}
   if (!list) return { ok: false, error: 'no pick with values in this feedback' };
   const applied = [], skipped = list.loose.map((t) => ({ token: t, why: 'no ~path: do it by hand' }));
   const files = new Map();
@@ -459,8 +462,8 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
     if (f.error) { skipped.push({ src, why: f.error }); continue; }
     const keys = field.split('.'), last = keys.pop();
     let obj = f.doc;
-    for (const k of keys) obj = obj != null && typeof obj === 'object' ? obj[k] : undefined;
-    if (obj == null || typeof obj !== 'object' || !(last in obj)) { skipped.push({ src, why: 'no such field' }); continue; }
+    for (const k of keys) obj = obj != null && typeof obj === 'object' && Object.hasOwn(obj, k) ? obj[k] : undefined;
+    if (obj == null || typeof obj !== 'object' || !Object.hasOwn(obj, last) || (Array.isArray(obj) && last === 'length')) { skipped.push({ src, why: 'no such field' }); continue; }
     const was = obj[last];
     let now;
     if (typeof was === 'number') { now = Number(value); if (!Number.isFinite(now)) { skipped.push({ src, why: `"${value}" is not a number` }); continue; } }
@@ -539,7 +542,9 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   try { spec = readJson(src); fb = readJson(fbFile); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
   const keep = histFile(src, spec.round || 1);
   if (existsSync(keep)) { console.error(`error: ${keep} exists: round ${spec.round || 1} was already moved on`); process.exit(1); }
-  const { spec: next, reply, todo } = nextRound(spec, fb, applied);
+  let made;
+  try { made = nextRound(spec, fb, applied); } catch (e) { console.error(`error: ${fbFile}: ${badFile(feedbackDoc(fb), e)}`); process.exit(1); }
+  const { spec: next, reply, todo } = made;
   copyFileSync(src, keep);
   writeFileSync(src, compactJson(next));
   // keep the feedback beside the round, for the next page's checklist and decision log
@@ -570,7 +575,11 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   if (!args.length) { console.error('usage: node tools/review.mjs merge <folder | *.feedback.json ...> [--out merged.json] [--review review.json | --expect Sam,Lee]'); process.exit(2); }
   const files = args.flatMap((a) => (existsSync(a) && statSync(a).isDirectory() ? readdirSync(a).filter((f) => /\.feedback\.json$/i.test(f)).sort().map((f) => join(a, f)) : [a]));
   let doc;
-  try { doc = mergeFeedback(files.map((f) => { try { return readJson(f); } catch (e) { throw new Error(`${f}: ${e.message}`); } }), { expect }); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+  const docs = files.map((f) => { try { return readJson(f); } catch (e) { console.error(`error: ${f}: ${e.message}`); return process.exit(1); } });
+  try { doc = mergeFeedback(docs, { expect }); } catch (e) {
+    const bad = docs.findIndex((d) => { try { mergeFeedback([d]); return false; } catch { return true; } }); // which file it is
+    console.error('error: ' + (bad >= 0 && docs.length > 1 ? `${files[bad]}: ${badFile(docs[bad], e)}. Leave it out to merge the others` : e.message)); process.exit(1);
+  }
   const dest = out || join(dirname(resolve(files[0])), `${fileId(doc.review)}-r${+doc.round || 1}.merged.json`);
   writeFileSync(dest, JSON.stringify(doc, null, 1));
   console.log(`merged ${files.length} file${files.length > 1 ? 's' : ''} (${doc.reviewers.join(', ')}) into ${relative(process.cwd(), dest)}\n${doc.digest}`);

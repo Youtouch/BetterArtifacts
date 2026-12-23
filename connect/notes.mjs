@@ -109,14 +109,17 @@ export function markersEdl(list, { fps = 30, rate = fps, start = '01:00:00:00', 
 export function jiraCsv(list) {
   const n = Math.max(1, ...list.map((x) => x.labels.length)), who = list.some((x) => x.account), PRI = { high: 'High', medium: 'Medium', low: 'Low' };
   const head = ['Summary', 'Issue Type', 'Priority', 'Description', ...(who ? ['Assignee'] : []), ...Array(n).fill('Labels')];
-  return `${head.join(',')}\r\n` + (list.length ? csvText(list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium',
-    x.assignee && !x.account ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...(who ? [x.account] : []), ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))])) : '');
+  const q = (s) => csvCell(s, /^[=@\t\r]|^[+-][^]*(\w\(|\|)/); // Jira takes a "-5 px" as it is
+  return [head.join(','), ...list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium',
+    x.assignee && !x.account ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...(who ? [x.account] : []), ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))].map(q).join(','))].join('\r\n') + '\r\n';
 }
+// A spreadsheet runs a cell that starts with = + - or @ as a formula; with a ' in front it is a text
+const csvCell = (s, risky = /^[=+\-@\t\r]/) => { s = String(s ?? ''); return `"${(risky.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
 export function issuesText(list, format = 'md', doc = {}) {
   if (format === 'jira') return jiraCsv(list);
   if (format === 'json' || format === 'github') return JSON.stringify(list.map(({ title, body, labels }) => ({ title, body, labels })), null, 1) + '\n';
   if (format === 'csv') {
-    const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+    const q = (s) => csvCell(s);
     return ['Title,Description,Labels,Reference,Option,Part,Where,Reviewer,Assignee', ...list.map((x) => [x.title, x.body, x.labels.join(' '), x.ref, x.option, x.part, x.where, x.by, x.assignee || ''].map(q).join(','))].join('\r\n') + '\r\n';
   }
   const L = [`# Issues from ${doc.title || doc.review || 'the review'}${doc.round ? `, round ${doc.round}` : ''}`, ''];

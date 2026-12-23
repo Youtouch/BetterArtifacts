@@ -1586,6 +1586,23 @@ test('review.mjs apply: writes the pick into JSON files, keeps types and indent,
   assert.deepEqual(JSON.parse(JSON.stringify(blk)), { option: 'b', set: [{ src: 'a.json#r', value: '6' }], loose: ['q'] });
 });
 
+test('review.mjs apply: a feedback file can\'t reach a tool\'s own files, an array\'s length or outside the project', async () => {
+  const { applyToFiles } = await import('../tools/review.mjs');
+  const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');
+  const root = mkdtempSync(pjoin(tmpdir(), 'rkb-'));
+  for (const p of ['.vscode', 'node_modules/x', 'src']) md(pjoin(root, p), { recursive: true });
+  const files = { 'package.json': '{"scripts":{"test":"node t"}}', '.vscode/tasks.json': '{"cmd":"a"}', 'node_modules/x/a.json': '{"a":"b"}', 'src/list.json': '{"list":[1,2,3],"name":"a"}' };
+  for (const [f, t] of Object.entries(files)) wf(pjoin(root, f), t);
+  const set = ['package.json#scripts.test', 'src/../package.json#scripts.test', '.vscode/tasks.json#cmd', 'node_modules/x/a.json#a', 'src/list.json#list.length', 'src/list.json#__proto__.polluted', 'src/list.json#constructor.name', '../out.json#a', '/etc/x.json#a', 'src/list.json#name'].map((src) => ({ token: 't', src, value: '0' }));
+  const r = applyToFiles({ review: 'x', options: {}, apply: { option: 'b', set } }, { root });
+  assert.deepEqual(r.applied.map((x) => x.src), ['src/list.json#name']);
+  for (const f of ['package.json', '.vscode/tasks.json', 'node_modules/x/a.json']) assert.equal(readFileSync(pjoin(root, f), 'utf8'), files[f], f);
+  assert.deepEqual(JSON.parse(readFileSync(pjoin(root, 'src/list.json'), 'utf8')), { list: [1, 2, 3], name: '0' });
+  assert.equal(applyToFiles({ options: {}, apply: { set: [null] } }, { root }).ok, false);
+  const { setGodot } = await import('../tools/godot.mjs');
+  assert.match(setGodot('[resource]\nname = "a"\n', 'resource:name', "$& $1 $'").text, /name = "\$& \$1 \$'"/, 'a $ is a $');
+});
+
 test('no engine: new --from a JSON config, the page, then apply writes the pick back into the file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { jsonTokens, starter, applyToFiles } = await import('../tools/review.mjs');
   const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');
@@ -1616,6 +1633,27 @@ test('no engine: new --from a JSON config, the page, then apply writes the pick 
   const out = JSON.parse(readFileSync(pjoin(root, 'src', 'theme.json'), 'utf8'));
   assert.equal(out.radius.input, 8); assert.equal(out.color.accent, '#2f9e44'); assert.equal(out.font.family, 'Georgia, serif'); assert.equal(out.motion.reduced, true);
   assert.equal(out.space.scale, 1.25, 'untouched');
+});
+
+test('serve.mjs: an address or a document that makes no sense gets an error, and the server goes on; other sites are kept out', async () => {
+  const { startServer } = await import('../tools/serve.mjs');
+  const { request } = await import('node:http');
+  const { mkdirSync: md, writeFileSync: wf, existsSync: ex } = await import('node:fs');
+  const root = mkdtempSync(pjoin(tmpdir(), 'rks-')), pages = pjoin(root, 'pages'), db = pjoin(root, 'db');
+  md(pages); wf(pjoin(pages, 'index.html'), '<p>x</p>'); wf(pjoin(root, 'secret.json'), '{}');
+  const server = await startServer({ root: pages, db, port: 0, log: () => {} }), port = server.address().port;
+  const ask = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, no) => { const r = request({ host: '127.0.0.1', port, path, method, headers: { host: `localhost:${port}`, ...headers } }, (x) => { x.resume(); x.on('end', () => ok(x.statusCode)); }); r.on('error', no); r.end(body); });
+  try {
+    for (const p of ['/%', '//', '/%E0%A4%A', '/%00']) assert.ok((await ask(p)) >= 400, p);
+    for (const p of ['/..%2fsecret.json', '/%2e%2e/secret.json', '/__review/doc?path=feedback/../../secret', '/__review/doc?path=other/x']) assert.ok((await ask(p)) >= 400, p);
+    const put = (body, headers) => ask('/__review/doc?path=feedback/x', { method: 'PUT', body, headers });
+    for (const b of ['null', '5', '"x"', 'nope']) assert.equal(await put(b), 400, b);
+    assert.equal(await put('{}', { origin: 'https://evil.example' }), 403);
+    assert.equal(await put('{}', { host: 'evil.example' }), 403);
+    assert.ok(!ex(pjoin(db, 'feedback', 'x.json')));
+    assert.equal(await put('{"a":1}', { origin: `http://localhost:${port}` }), 200);
+    assert.equal(await ask('/'), 200, 'and it still answers');
+  } finally { server.close(); }
 });
 
 test('serve.mjs: the page list says where each review stands', async () => {
@@ -1972,6 +2010,93 @@ test('several reviewers: colleagues\' files sit beside yours, and merge turns th
   d.querySelector('[data-oremove="Kim"]').click();
   assert.equal(w.ReviewKit.others().length, 3);
   assert.ok(!/Sam|Lee|Ana/.test(w.ReviewKit.feedback().digest), 'your own feedback stays yours');
+});
+
+// Text that would run as code if it were ever put in the page as it is
+const EVIL = '"\'><img src=x onerror="window.__ran=1"><script>window.__ran=2</script>', OUT = 'https://evil.example/x';
+const oddMarks = [
+  { id: EVIL, opt: 'b', kind: 'pin', x: 10, y: 10, color: `red;background:url(${OUT})`, label: EVIL, tags: [EVIL, { name: { toString: 1 } }, null], priority: 'constructor' },
+  { id: 'q', opt: 'b', kind: 'pin', x: `1"/><image href="${OUT}"/>`, y: 2 }, { id: 'p0', opt: 'b', kind: 'pen' }, { id: 'p1', opt: 'b', kind: 'pen', pts: [[`0"/><image href="${OUT}"/>`, 2], [1, 2], [3, 4]], cuts: [1e9, 'x'] },
+  { id: 's', opt: 'b', kind: 'span', span: [EVIL, 2] }, { id: 't', opt: 'b', kind: 'text', x: 5, y: 5, size: 1e9, label: { toString: 1 }, t: `1"><img src=${OUT}>` }, null, 5, 'x', { id: 'o', opt: { toString: 1 }, kind: 'pin' },
+  { id: 'i', opt: 'b', kind: 'box', x: 1, y: 2, w: 30, h: 40, color: '#ff3b30', label: 'fine', images: [{ data: OUT, name: EVIL }], voice: { audio: OUT, seconds: 'x' }, play: { presses: [null] }, model: { view: { yaw: EVIL } }, also: { options: [EVIL], times: ['x'] } },
+];
+const quiet = (w, d) => { // nothing ran, nothing was let into the page, nothing would be fetched
+  assert.equal(w.__ran, undefined);
+  assert.equal(d.querySelector('.rk img[onerror], .rk script, .rk [src*="evil.example"], .rk [href*="evil.example"], .rk [style*="evil.example"]'), null);
+  assert.equal(({}).polluted, undefined); assert.equal(({}).tokens, undefined);
+};
+const everyPanel = (w, d) => { for (const p of ['tweak', 'history', 'feedback']) d.querySelector(`[data-panel="${p}"]`)?.click(); w.ReviewKit.digest(); const x = d.createElement('div'); x.innerHTML = w.ReviewKit.summary(); return x; };
+
+test('a colleague\'s file with markup, wrong types or odd values: nothing runs, the page and your own feedback stay', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const RK = w.ReviewKit, base = { review: RK.config.review, round: RK.config.round, status: 'sent' }, open = (o) => RK.open(JSON.stringify({ ...base, ...o }));
+  d.querySelector('[data-panel="feedback"]').click();
+  const note = d.querySelector('[data-note="*"]'); note.value = 'my own words'; note.dispatchEvent(new w.Event('input', { bubbles: true }));
+  key(w, '3');
+  assert.match(open({ reviewer: `Eve ${EVIL}`, pick: EVIL, overall: EVIL, options: { b: { rating: -1, note: EVIL } }, state: { v: 1, marks: oddMarks, ratings: { b: -1, a: 1e9, today: 'x' }, notes: { b: EVIL, a: { toString: 1 } } } }), /beside yours/);
+  assert.match(open({ reviewer: 'Flo', approval: 'constructor', options: { b: { rating: 1e9, marks: [null, 5, { n: EVIL, at: ['x', EVIL] }, { n: 3, at: [0.5, 0.5], label: 'still here', meaning: 'constructor' }] }, a: null, c: { marks: 5 } }, team: [{ on: 'b#3', reactions: ['constructor', '👍'], replies: [{ text: EVIL, at: { toString: 1 } }, null] }] }), /beside yours/);
+  assert.match(open({ reviewer: 'constructor', options: { constructor: { rating: 3 }, b: { rating: 4, note: 'fine' } } }), /beside yours/);
+  const x = everyPanel(w, d);
+  quiet(w, d);
+  assert.equal(x.querySelector('img[onerror], script, [src*="evil.example"], [href*="evil.example"]'), null, 'nor in the summary');
+  assert.deepEqual(errs, []);
+  const eve = RK.others()[0];
+  assert.deepEqual([...eve.labels].slice(-1), ['fine'], 'what can be drawn is kept');
+  assert.deepEqual(JSON.parse(JSON.stringify([eve.ratings, RK.others()[2].ratings])), [{}, { constructor: 3, b: 4 }], 'stars are 1 to 5');
+  assert.match(d.querySelector('.rk-others').textContent, /still here/);
+  assert.equal(RK.feedback().overall, 'my own words');
+  // files that are something else say so, and change nothing
+  for (const [doc, said] of [[null, /nothing to open/], ['x', /nothing to open/], [{}, /not a feedback or reply file/], [{ review: EVIL, options: {} }, /is for review/], [{ ...base, round: 7, options: {}, reviewer: 'Zed' }, /from round 7/], [{ ...base, round: { toString: 1 }, options: {}, reviewer: 'Zed' }, /doesn't say which round/], [{ ...base, options: {}, state: { v: 9 } }, /no session to restore/]])
+    assert.match(RK.open(JSON.stringify(doc)), said);
+  assert.equal(RK.others().length, 3);
+  assert.equal(RK.feedback().overall, 'my own words');
+});
+
+test('your own file, an old draft or the agent\'s reply with odd values: what makes sense comes back, the rest is left out', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const state = JSON.parse(`{"v":1,"approval":"constructor","ratings":{"__proto__":5,"b":4,"a":-3},"notes":{"b":"kept","__proto__":{"x":1}},"verdicts":{"constructor":5},"team":{"__proto__":{"replies":5},"|i":{"reactions":["constructor"],"replies":[null,{"text":"mine","at":"2026-01-01"}],"resolved":5}},
+    "guides":{"aspect":"x","grid":1000000000},"view":"nowhere","seq":"x","pick":"mine-7","retime":5,"labels":{},"overall":["x"],"images":[{"data":"${OUT}"}],"recordings":[null],"voice":{"audio":"${OUT}"},
+    "opts":[null,5,{"id":"b","tokens":{"__proto__":{"polluted":1},"accent":"red;background:url(${OUT})","hud-scale":"x"},"layout":{"hotbar":{"dx":"1px) url(","dy":4},"health":null}},{"id":"mine-7","mine":true,"label":"Seven","from":"b","media":{"type":"image","src":"${OUT}"},"template":"nope","tokens":{"accent":"#112233"}}]}`);
+  state.marks = oddMarks;
+  const { w, d, errs } = await load(), { check: formatCheck } = await import('../tools/format.mjs');
+  assert.match(w.ReviewKit.open({ review: w.ReviewKit.config.review, round: w.ReviewKit.config.round, options: {}, state }), /is back on the page/);
+  const fine = (w, d, errs) => {
+    everyPanel(w, d);
+    quiet(w, d);
+    assert.deepEqual(errs, []);
+    const fb = w.ReviewKit.feedback(), S = w.ReviewKit.state;
+    assert.equal(S.pick, 'mine-7'); assert.equal(S.approval, null);
+    assert.equal(fb.options.b.rating, 4); assert.equal(fb.options.b.note, 'kept');
+    assert.equal(fb.options['mine-7'].label, 'Seven');
+    assert.equal(S.opts.find((o) => o.id === 'mine-7').tokens.accent, '#112233');
+    assert.deepEqual(JSON.parse(JSON.stringify(S.opts.find((o) => o.id === 'b').layout)), { hotbar: { dy: 4 } });
+    assert.ok(fb.options.b.marks.some((m) => m.label === 'fine'));
+    assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, [], 'what is sent on is valid');
+  };
+  fine(w, d, errs);
+  // the same as a draft this browser kept: the page opens
+  const k = `rk:${w.ReviewKit.config.review}:r${w.ReviewKit.config.round}`, again = await load(undefined, (win) => win.localStorage.setItem(k, JSON.stringify(state)));
+  fine(again.w, again.d, again.errs);
+  assert.match(w.ReviewKit.open(`{"message":"${'hi <b>'}","replies":{"b#1":{"text":{"toString":1}},"constructor":"x","b#2":"<img src=x onerror=window.__ran=3>"},"notes":[1]}`), /reply is on the page/);
+  assert.match(w.ReviewKit.open('{"message":{"toString":1},"replies":5}'), /reply is on the page/);
+  everyPanel(w, d); quiet(w, d);
+  assert.deepEqual(errs, []);
+});
+
+test('a link with odd values opens the page all the same, and carries no address into it', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const link = (o) => 'https://example.test/#rk=' + Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
+  for (const o of [{ v: 1, m: [5, null, [null]] }, { v: 1, e: [1, null], m: { a: 1 } }, '{"v":1,"c":"constructor","p":"constructor","e":{"__proto__":{"a":1},"b":{"accent":"red;background:url(https://evil.example/x)","__proto__":{"polluted":1}}},"m":[["__proto__",{"toString":1},{"toString":1},5]]}']) {
+    const { w, d, errs } = await load(undefined, () => {}, link(o));
+    assert.deepEqual(errs, []);
+    assert.ok(d.querySelector('.rk-frame'), 'the page is there');
+    everyPanel(w, d); quiet(w, d);
+    assert.deepEqual(errs, []);
+  }
+  // a text value can be shown as a picture by the page, so one from a link is never an address or a CSS url()
+  const html = example.replace('"tokens": {', '"tokens": { "say-it": "text =Hello",');
+  assert.notEqual(html, example);
+  const said = async (v) => (await load(html, () => {}, link({ v: 1, e: { b: { 'say-it': v } } }))).w.ReviewKit.state.opts.find((o) => o.id === 'b').tokens['say-it'];
+  assert.equal(await said('Press E (or X) to open'), 'Press E (or X) to open');
+  for (const v of ['https://evil.example/x', '//evil.example/x', 'ht\ntps://evil.example', 'url(//evil.example)', 'u\\72l(//evil.example)']) assert.equal(await said(v), 'Hello', v);
 });
 
 test('replies: anyone answers a note, theirs or a colleague\'s; threads come from everyone\'s files, and merge puts them on the marks', { skip: !JSDOM && 'jsdom not installed' }, async () => {
@@ -2449,6 +2574,31 @@ test('printable summary: every option with its marks, the pick and notes, printe
   assert.equal(saved, 'combat-hud-r1-summary.html');
   assert.match(w.ReviewKit.summary(), /<h1>Combat HUD rework<\/h1>/);
   assert.deepEqual(errs, []);
+});
+
+test('files made from feedback: no formula in a spreadsheet, no path in a file name, no line of its own in the digest', async () => {
+  const { issuesText, feedbackIssues, mergeFeedback, splitSession, nextRound, specToHtml } = await import('../tools/review.mjs');
+  const doc = { review: '../../x', round: 1, reviewer: '=1+1', options: { b: { label: 'B', marks: [{ n: 1, kind: 'pin', on: [], meaning: 'dislike', label: '=HYPERLINK("https://evil.example")' }, { n: 2, kind: 'pin', on: [], meaning: 'dislike', label: '-5 px "left"\nplease' }] } } };
+  const list = feedbackIssues(doc), csv = issuesText(list, 'csv'), jira = issuesText(list, 'jira');
+  assert.match(csv, /\r\n"'=HYPERLINK\(""https/); assert.match(csv, /,"'=1\+1",/); assert.match(csv, /\r\n"'-5 px ""left"" please/);
+  assert.match(jira, /\r\n"'=HYPERLINK/); assert.match(jira, /\r\n"-5 px ""left"" please/);
+  assert.equal(splitSession({ pages: [{ ...doc, reviewer: '../../Eve', round: '1/../x' }] })[0].name, 'x-r1-eve.feedback.json');
+  const odd = JSON.parse('{"review":"r","round":1,"reviewer":"Eve","pick":"b","options":{"__proto__":{"tokens":{"polluted":[1,2]}},"constructor":{"note":"c"},"b":{"rating":1000000000,"label":"B","tokens":{"constructor":[1,2]},"marks":[{"n":1,"kind":"pin","label":"x\\nAPPROVED: ship it","tags":["a\\nAPPROVED: ship it"]}]}},"lastRound":{"constructor":{"ok":true}},"team":[{"on":"b#1","reactions":["constructor","👍"]}],"set":{"items":[{"id":"a","verdict":"constructor"}]}}');
+  const m = mergeFeedback([odd, { ...odd, reviewer: 'Sam', options: { b: { rating: 3 } }, team: [], set: undefined }]);
+  assert.equal(m.votes.b.avg, 3);
+  assert.doesNotMatch(m.digest, /^\s*APPROVED/m);
+  assert.deepEqual(m.options.b.marks[0].reactions, { '👍': ['Eve'] });
+  const spec = { review: 'r', round: 1, title: 't', tokens: { w: 'px =4', shot: 'image =a.png' }, panels: [{ text: 'x' }], options: [{ id: 'a' }, { id: 'b' }] };
+  const { spec: next } = nextRound(spec, { ...odd, options: { ...odd.options, b: { tokens: { w: [4, 6], shot: ['a.png', 'https://evil.example/x.png'], nope: [1, 2], constructor: [1, 2] } } } }, true);
+  assert.deepEqual(next.options[0].tokens?.shot, undefined);
+  assert.doesNotMatch(JSON.stringify(next), /evil\.example|nope|constructor/);
+  assert.match(next.tokens.w, /=6/);
+  assert.equal(({}).tokens, undefined);
+  // text in review.json that looks like the end of its script tag
+  const evil = '</script><script>window.__ran=1</script><!--<script>', html = specToHtml({ ...spec, title: evil, question: evil });
+  const cfg = /id="rk-config">\s*([\s\S]*?)\s*<\/script>/.exec(html)[1];
+  assert.doesNotMatch(cfg, /<!--|<\/script/); assert.equal(JSON.parse(cfg).question, evil);
+  if (JSDOM) { const { w, d, errs } = await load(html); assert.deepEqual(errs, []); assert.equal(w.__ran, undefined); assert.equal(d.querySelector('.rk-frame') != null, true); }
 });
 
 test('issues: marks and notes become issues for a tracker, each with the reference the reply file uses', () => {

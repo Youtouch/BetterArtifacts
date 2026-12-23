@@ -4113,6 +4113,8 @@ test('a page made by a person: it says their name, asks for something to send, a
   const p = await load(specToHtml({ ...s, from: undefined, maker: { v: 1 } }, 'review-kit.js'));
   p.d.querySelector('[data-panel="feedback"]').click();
   assert.match(p.d.querySelector('.rk-out').textContent, /Give that file to the person who sent you this/);
+  assert.equal(p.d.querySelector('.rk-setup'), null, 'nor asked about their screen');
+  assert.equal(p.w.ReviewKit.feedback().setup, undefined);
 });
 
 test('clips with sound: the one in front is heard once someone turns the sound on, and silent clips get no Sound button', { skip: !JSDOM && 'jsdom not installed' }, async () => {
@@ -4148,4 +4150,50 @@ test('one picture with nothing to change: no Tweak, no comparing, and the first 
   assert.equal(two.d.querySelector('[data-panel="tweak"]').hidden, true);
   assert.match(two.d.querySelector('.rk-coach').textContent, /small file to give to Mia/);
   two.w.close();
+});
+
+test('a note of your own keeps to its words, and the rest waits behind More until it is needed', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = { review: 'note-row', title: 'Note', question: 'Which?', view: 'single', panels: [{ html: '<div style="height:100px"></div>' }], options: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two' }] };
+  const { w, d, errs } = await load(specToHtml(s, 'review-kit.js'));
+  const S = w.ReviewKit.state, show = () => d.querySelector('[data-panel="feedback"]').click(), seen = (q) => { const el = d.querySelector(`.rk-marklist ${q}`); return !!el && !el.closest('[hidden]'); };
+  S.cur = 'a';
+  S.marks.push({ id: 'k1', opt: 'a', kind: 'pin', x: 40, y: 40, color: '#ff3b30', label: 'The purple frame is hard to tell from the blue one' });
+  show();
+  const box = d.querySelector('.rk-marklist [data-mlabel]');
+  assert.equal(box.tagName, 'TEXTAREA', 'a whole sentence can be read');
+  assert.equal(box.value, 'The purple frame is hard to tell from the blue one');
+  box.value = 'Hard to\ntell apart';
+  box.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(S.marks[0].label, 'Hard to tell apart', 'a note stays one line of text');
+  for (const q of ['[data-tagopen]', '[data-private]', '[data-replyopen]', '[data-resolve]']) assert.equal(seen(q), false, `${q} waits behind More`);
+  d.querySelector('[data-notemore]').click();
+  for (const q of ['[data-tagopen]', '[data-private]', '[data-replyopen]', '[data-resolve]']) assert.equal(seen(q), true, `${q} is there after More`);
+  assert.equal(d.querySelector('[data-notemore]').getAttribute('aria-expanded'), 'true');
+  d.querySelector('[data-notemore]').click();
+  // what the note uses stays in sight
+  S.marks[0].priority = 'high'; show();
+  assert.equal(seen('[data-tagopen]'), true); assert.equal(seen('[data-private]'), false);
+  assert.deepEqual(errs, []);
+  w.close();
+  // with a colleague's feedback open, answering and settling are in sight
+  const sam = { round: 1, reviewer: 'Sam', review: 'note-row', options: { a: { label: 'One', marks: [{ n: 1, kind: 'pin', at: [0.2, 0.2], meaning: 'change', label: 'too big' }] } } };
+  const two = await load(specToHtml({ ...s, others: [sam] }, 'review-kit.js'));
+  two.w.ReviewKit.state.cur = 'a';
+  two.w.ReviewKit.state.marks.push({ id: 'k1', opt: 'a', kind: 'pin', x: 40, y: 40, color: '#ff3b30', label: 'mine' });
+  two.d.querySelector('[data-panel="feedback"]').click();
+  assert.equal(two.d.querySelector('.rk-marklist .rk-thread').hidden, false);
+  two.w.close();
+});
+test('two wide pictures go one above the other when that makes them clearly bigger', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = { review: 'two-up', title: 'Two', question: 'Which?', view: 'side', stage: { width: 1600, height: 900 }, panels: [{ html: '<div></div>' }], options: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two' }] };
+  for (const [cw, ch, above] of [[850, 830, true], [1500, 700, false]]) {
+    const { w, d } = await load(specToHtml(s, 'review-kit.js'), (win) => {
+      Object.defineProperty(win.HTMLElement.prototype, 'clientWidth', { get: () => cw });
+      Object.defineProperty(win.HTMLElement.prototype, 'clientHeight', { get: () => ch });
+    });
+    await new Promise((r) => setTimeout(r, 60));
+    w.dispatchEvent(new w.Event('resize'));
+    assert.equal(d.querySelector('.rk-stages').classList.contains('rk-above'), above, `${cw} by ${ch}`);
+    w.close();
+  }
 });

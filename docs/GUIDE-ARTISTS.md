@@ -45,7 +45,8 @@ number you agreed. The file names come back, ready to paste into Lightroom or yo
 ## Good to know
 
 - **Your files stay with you.** The page maker works inside your browser and uploads nothing. The page you send is an
-  ordinary file: whoever has it can see it, and can pass it on.
+  ordinary file: whoever has it can see it, and can pass it on. *More choices > Lock it with a passphrase* keeps it to the
+  people you give the passphrase to.
 - **Not swayed by names.** *More choices > Hide the names until they pick* keeps everyone honest.
 - **Try one first:** [an icon at every size](https://youtouch.github.io/BetterArtifacts/examples/item-icons/), [color looks](https://youtouch.github.io/BetterArtifacts/examples/color-grade/),
   [four recordings of one sound](https://youtouch.github.io/BetterArtifacts/examples/pickup-sound/).

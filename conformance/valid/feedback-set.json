@@ -1,0 +1,54 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "release-42",
+ "round": 1,
+ "status": "sent",
+ "pick": null,
+ "set": {
+  "ask": "changes",
+  "total": 3,
+  "items": [
+   {
+    "id": "login",
+    "file": "login.png",
+    "verdict": "accept"
+   },
+   {
+    "id": "home",
+    "file": "home.png",
+    "verdict": "reject",
+    "note": "The gap under the header is back"
+   },
+   {
+    "id": "cart",
+    "file": "cart.png",
+    "note": "Not sure, ask Priya"
+   }
+  ]
+ },
+ "options": {
+  "a": {
+   "label": "After",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "pin",
+     "meaning": "dislike",
+     "label": "this gap",
+     "on": [],
+     "region": "top",
+     "at": [
+      0.5,
+      0.12
+     ],
+     "px": [
+      640,
+      86
+     ],
+     "screen": "home"
+    }
+   ]
+  }
+ },
+ "digest": "REVIEW release-42 r1\nSET 3 changed pictures: 1 accepted, 1 rejected, 1 not decided"
+}

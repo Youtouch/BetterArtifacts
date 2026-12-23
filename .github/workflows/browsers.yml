@@ -10,6 +10,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      only:
+        description: Only these pages, by name, with commas (unity-hud,set-choose). Empty for all
+        required: false
+        default: ''
 # A newer push to the same pull request cancels the run still going, so only the latest one can fail and email.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -39,7 +44,9 @@ jobs:
           echo "BROWSER_EXE=$EXE" >> "$GITHUB_ENV"
           "$EXE" --version
       - name: Every example, desktop and phone
-        run: node test/browser/check.mjs --browser ${{ matrix.browser }} --out shots/${{ matrix.browser }}
+        env:
+          ONLY: ${{ inputs.only }}
+        run: node test/browser/check.mjs --browser ${{ matrix.browser }} --out shots/${{ matrix.browser }} --only "$ONLY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,6 +54,7 @@ jobs:
           path: shots/${{ matrix.browser }}
           retention-days: 14
   live:
+    if: ${{ !inputs.only }}
     # Live review between two windows that share nothing, over real WebRTC: each review feature done on one side and
     # looked for on the other (test/browser/live.mjs).
     runs-on: ubuntu-latest
@@ -74,6 +82,38 @@ jobs:
         with:
           name: browser-live-${{ matrix.browser }}
           path: shots/live-${{ matrix.browser }}
+          retention-days: 14
+  maker:
+    # The page maker as a newcomer uses it: drop files, get a page, send feedback, make round 2 (test/browser/maker.mjs).
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: Install WebKit
+        if: matrix.browser == 'webkit'
+        run: npx playwright-core install --with-deps webkit
+      - name: Find the installed browser
+        if: matrix.browser != 'webkit'
+        run: |
+          if [ '${{ matrix.browser }}' = chrome ]; then EXE="$(command -v google-chrome || command -v chromium)"; else EXE="$(command -v firefox)"; fi
+          echo "BROWSER_EXE=$EXE" >> "$GITHUB_ENV"
+      - name: Drop, make, send, next round
+        run: node test/browser/maker.mjs --browser ${{ matrix.browser }} --out shots/maker-${{ matrix.browser }}
+      - name: Report
+        if: always()
+        run: cat shots/maker-${{ matrix.browser }}/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-maker-${{ matrix.browser }}
+          path: shots/maker-${{ matrix.browser }}
           retention-days: 14
   keep:
     # The pictures of the newest run, on the browser-shots branch (one commit, replaced each run), so they can be
@@ -105,3 +145,32 @@ jobs:
           git add -A
           git commit -q -m "Browser pictures from $REF ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" browser-shots
+  keep-maker:
+    # The same for the page maker's pictures, on the maker-shots branch.
+    needs: maker
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: maker-shots
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: browser-maker-*
+          path: shots
+      - name: Put them on the maker-shots branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          cd shots
+          printf '# Page maker pictures\n\nFrom %s at %s (run %s).\n\n' "$REF" "${GITHUB_SHA::7}" "$GITHUB_RUN_ID" > README.md
+          for r in */report.md; do [ -f "$r" ] || continue; cat "$r" >> README.md; echo >> README.md; done
+          git init -q -b maker-shots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Page maker pictures from $REF ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" maker-shots

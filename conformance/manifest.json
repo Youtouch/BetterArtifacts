@@ -371,6 +371,47 @@
    "why": "1.3: a review session: one person's feedback on two of three pages, one feedback document each"
   },
   {
+   "file": "valid/review-set.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": true,
+   "options": [],
+   "tokens": [],
+   "set": [
+    "thumbs/castle 01.png",
+    "castle-02.psd"
+   ],
+   "why": "1.3: many pictures in one review: a set needs no panels or options, and an item can be only a path"
+  },
+  {
+   "file": "valid/review-set-changes.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": true,
+   "options": [],
+   "set": [
+    "login.png",
+    "wishlist.png"
+   ],
+   "why": "1.3: a set of changed pictures, each before and after; one is new"
+  },
+  {
+   "file": "valid/feedback-set.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": null,
+   "refs": [
+    "a#1"
+   ],
+   "set": {
+    "login": "accept",
+    "home": "reject",
+    "cart": null
+   },
+   "why": "1.3: a verdict per picture of a set, a note without a verdict, and a mark on one picture in its own pixels"
+  },
+  {
    "file": "invalid/review-one-option.json",
    "kind": "review",
    "valid": false,
@@ -492,6 +533,20 @@
    "version": "1.3",
    "valid": false,
    "why": "1.3: a session document has at least one page"
+  },
+  {
+   "file": "invalid/review-set-no-items.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: a set has at least one picture"
+  },
+  {
+   "file": "invalid/feedback-set-no-id.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: a verdict says which picture it is about, by id"
   }
  ]
 }

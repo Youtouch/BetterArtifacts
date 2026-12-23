@@ -1,0 +1,68 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "kit": "betterartifacts/review-kit@0.27.5",
+ "review": "card",
+ "round": 1,
+ "title": "Product card",
+ "question": "Which card?",
+ "status": "sent",
+ "updatedAt": "2026-12-23T03:15:58.833Z",
+ "stage": [
+  1280,
+  720
+ ],
+ "pick": "a",
+ "overall": "",
+ "options": {
+  "a": {
+   "label": "Round",
+   "tokens": {
+    "gap": [
+     12,
+     18
+    ]
+   }
+  }
+ },
+ "apply": {
+  "option": "a",
+  "set": [
+   {
+    "token": "brand",
+    "value": "#ff8800",
+    "src": "src/styles.css#:root/--brand"
+   },
+   {
+    "token": "radius",
+    "value": "1.25",
+    "src": "src/styles.css#:root/--radius"
+   },
+   {
+    "token": "gap",
+    "value": "18",
+    "src": "src/styles.css#:root/--gap"
+   },
+   {
+    "token": "font",
+    "value": "Georgia, serif",
+    "src": "src/styles.css#:root/--font"
+   },
+   {
+    "token": "brand-2",
+    "value": "#ffb454",
+    "src": "src/styles.css#[data-theme%3Ddark]/--brand"
+   },
+   {
+    "token": "show-badge",
+    "value": "true",
+    "src": "src/layout.config.ts#layout.showBadge"
+   },
+   {
+    "token": "cta",
+    "value": "Get it, it's yours",
+    "src": "src/layout.config.ts#layout.cta"
+   }
+  ]
+ },
+ "digest": "REVIEW card r1: Product card\nQ: Which card?\nPICK a \"Round\"\n[a] \"Round\"\n  values: gap 12→18\nAPPLY a: src/styles.css#:root/--brand=#ff8800; #:root/--radius=1.25; #:root/--gap=18; #:root/--font=Georgia, serif; #[data-theme%3Ddark]/--brand=#ffb454; src/layout.config.ts#layout.showBadge=true; #layout.cta=Get it, it's yours"
+}

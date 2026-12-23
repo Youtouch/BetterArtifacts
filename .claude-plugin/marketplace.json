@@ -1,0 +1,13 @@
+{
+  "name": "betterartifacts",
+  "description": "Review pages for games, apps, art, sound and video, and the feedback people send back.",
+  "owner": { "name": "BetterArtifacts authors", "url": "https://github.com/Youtouch/BetterArtifacts" },
+  "plugins": [
+    {
+      "name": "betterartifacts",
+      "source": "./",
+      "description": "Build a review page, let people tweak, draw and pick, and read exactly what they decided.",
+      "category": "design"
+    }
+  ]
+}

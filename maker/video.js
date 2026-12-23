@@ -87,7 +87,7 @@ export async function readMp4(blob) {
 
 /* ---------- writing ---------- */
 const join = (list) => { const out = new Uint8Array(list.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of list) { out.set(x, p); p += x.length; } return out; };
-const u4 = (...n) => { const b = new Uint8Array(n.length * 4), v = view(b); n.forEach((x, i) => v.setUint32(i * 4, x >>> 0)); return b; };
+const all4 = (n) => { const b = new Uint8Array(n.length * 4), v = view(b); n.forEach((x, i) => v.setUint32(i * 4, x >>> 0)); return b; }, u4 = (...n) => all4(n); // long lists go in whole
 const u2 = (...n) => { const b = new Uint8Array(n.length * 2), v = view(b); n.forEach((x, i) => v.setUint16(i * 2, x)); return b; };
 const chars = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
 const box = (type, ...parts) => { const body = join(parts); return join([u4(body.length + 8), chars(type), body]); };
@@ -105,8 +105,8 @@ export function writeMp4({ video, sound }) {
     return box('trak', box('tkhd', u4(3, 0, 0, k.id, 0, long[i], 0, 0), u2(0, 0, pic ? 0 : 0x100, 0), MATRIX, u4(pic ? video.width * 65536 : 0, pic ? video.height * 65536 : 0)),
       box('mdia', box('mdhd', u4(0, 0, 0, k.scale, total), u2(0x55c4, 0)), box('hdlr', u4(0, 0), chars(pic ? 'vide' : 'soun'), u4(0, 0, 0), chars(pic ? 'Video\0' : 'Sound\0')),
         box('minf', pic ? box('vmhd', u4(1, 0, 0)) : box('smhd', u4(0, 0)), box('dinf', box('dref', u4(0, 1), box('url ', u4(1)))),
-          box('stbl', box('stsd', u4(0, 1), entry), box('stts', u4(0, stts.length, ...stts.flat())), ...(pic ? [box('stss', u4(0, keys.length, ...keys))] : []),
-            box('stsc', u4(0, 1, 1, k.list.length, 1)), box('stsz', u4(0, 0, k.list.length, ...k.list.map((x) => x.data.length))), box('stco', u4(0, 1, at))))));
+          box('stbl', box('stsd', u4(0, 1), entry), box('stts', u4(0, stts.length), all4(stts.flat())), ...(pic ? [box('stss', u4(0, keys.length), all4(keys))] : []),
+            box('stsc', u4(0, 1, 1, k.list.length, 1)), box('stsz', u4(0, 0, k.list.length), all4(k.list.map((x) => x.data.length))), box('stco', u4(0, 1, at))))));
   };
   const head = box('ftyp', chars('isom'), u4(512), chars('isomiso2avc1mp41')), sizes = tracks.map((k) => k.list.reduce((n, x) => n + x.data.length, 0));
   const moov = (from) => { let at = from; return box('moov', box('mvhd', u4(0, 0, 0, 1000, Math.max(...long), 0x10000), u2(0x100, 0), u4(0, 0), MATRIX, u4(0, 0, 0, 0, 0, 0, tracks.length + 1)), ...tracks.map((k, i) => { const x = trak(k, i, at); at += sizes[i]; return x; })); };

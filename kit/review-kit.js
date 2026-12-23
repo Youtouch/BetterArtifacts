@@ -658,7 +658,7 @@ function mapInfo(rows, legend = {}, near = 2) {
 }
 /*</normalize>*/
 /*<diff>*/
-/* What changed between two pictures, the way Percy, Argos and Sauce Labs outline it. tools/diff.mjs runs this same code.
+/* What changed between two pictures, the way Argos and Percy outline it. tools/diff.mjs runs this same code.
    rows(0 before | 1 after, y, n) gives n fresh rows of RGBA, w wide, transparent where that picture has none. A generator: it
    stops between strips, so a page stays quick. exact: false for .jpg and the like, whose noise is no change. */
 function* diffPictures({ w, ha, hb, rows, exact = true }) {

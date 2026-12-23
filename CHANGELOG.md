@@ -9,7 +9,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ### Added (see what changed on a picture)
 - On a page of changed pictures, a dashed line goes around each place that is not the same before and after, the bar says how many, and
-  Shift and → goes to the next one, close enough to see. Argos, Percy and Sauce Labs Visual all do this; here the page
+  Shift and → goes to the next one, close enough to see. Argos and Percy do this; here the page
   works it out itself, with no service. Edges of letters that come out a little different are not counted.
 - What was only pushed down by something new above it is not outlined, and the panel says how far it moved.
 - The same change on several pictures, like one header color on twenty screens, is accepted or rejected in one press, after

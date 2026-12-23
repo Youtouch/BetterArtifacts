@@ -41,7 +41,7 @@ function kitOf(ac, tk) {
 const HZ = (n) => 440 * 2 ** ((n - 69) / 12);
 /** [seconds into the loop, what sounds] for these tokens. */
 function score(tk) {
-  const s = story(tk, 0), C = s.end - s.A, at = (k) => s.A + C * k, L = [[.06, (k) => k.thud(120, .10)]];
+  const s = story(tk, 0), C = s.end - s.A, at = (k) => s.A + C * k, L = [[.04, (k) => { k.thud(120, .12); k.puff(320, 2400, Math.max(.2, s.A - .06), { g: .16, attack: .85, x: -.2, to: .1 }); [0, .33, .62].forEach((u, i) => k.note(HZ(64 + [0, 7, 12][i]), { at: s.A * u, g: .05 + i * .02, glass: .7, x: i * .2 - .2, len: .4 })); }]];
   const add = (t, f) => L.push([t, f]);
   if (s.payoff === 'check') { add(s.A, (k) => { k.note(HZ(76), { g: .30, glass: .1 }); k.note(HZ(83), { at: .11, g: .34, glass: .15 }); }); }
   if (s.payoff === 'card') {
@@ -80,8 +80,8 @@ stage('pocketfern', (x) => (world = make(x)), (el, ctx, api) => {
       const step = t - prev; if (step < 0 || step > .3) prev = step < 0 && t < .3 ? -1 : t;
       if (ctx.sound()) for (const [at, f] of list) if (at > prev && at <= t) { play(f, tk); if (at === list[1]?.[0] && ctx.coarse) try { navigator.vibrate?.(Math.round(Number(tk.shake) * 45)); } catch { /* not allowed */ } }
       prev = t;
-      const total = s.ready - s.A, run = t >= s.A && t < s.ready, shown = total.toFixed(1); if (num.textContent !== shown) num.textContent = shown;
-      $('--run', String(Math.min(1, Math.max(0, t < s.A || t > 5.4 ? 0 : (t - s.A) / total)).toFixed(3))); $('--all', String(Math.min(1, total / 4).toFixed(3))); cap.classList.toggle('on', run); cap.classList.toggle('set', t >= s.ready && t < 5.4);
+      const { total } = s, run = t >= s.A && t < s.ready, over = t - s.ready, shown = (t < s.A ? 0 : run ? Math.min(total, Math.floor((t - s.A) * 10) / 10) : total).toFixed(1); if (num.textContent !== shown) num.textContent = shown; // counts the wait as it happens, and stops on it
+      $('--run', String(Math.min(1, Math.max(0, t < s.A ? 0 : (t - s.A) / total)).toFixed(3))); $('--pop', (over < 0 || over > .5 ? 0 : Math.sin(Math.min(1, over / .34) * Math.PI) * (1 - over / .5)).toFixed(3)); $('--all', String(Math.min(1, total / 4).toFixed(3))); cap.classList.toggle('on', run); cap.classList.toggle('set', t >= s.ready); cap.classList.toggle('early', t < s.A); cap.classList.add('live');
       const c = tk.backdrop, l = [1, 3, 5].reduce((a, i, n) => a + parseInt(c.slice(i, i + 2), 16) / 255 * [.3, .59, .11][n], 0); cap.classList.toggle('light', l < .55);
     },
     update(next) { const old = from; if (old && SOUND.some((k) => next[k] !== old[k]) && ctx.sound()) { clearTimeout(wait); wait = setTimeout(() => { const s = story(next, 0); for (const [at, f] of score(next)) if (Math.abs(at - s.A) < .001) play(f, next); }, 220); } },

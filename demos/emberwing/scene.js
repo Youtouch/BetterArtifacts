@@ -30,8 +30,8 @@ void main(){ vec3 n=normalize(vN),V=normalize(uEye-vP); vec3 an=abs(n); vec2 q=a
 
 const WAR_VS = /* glsl */`in vec3 kuv; out vec3 vK,vP,vN;
 vec3 cloth(float a,float b){ float g=uGust,f=uT*5.2; float wv=sin(b*6.-f+a*1.5)*.10+sin(b*11.-f*1.7+a*4.)*.035; float fold=cos(a*9.+b*2.)*.045*b;
-  return vec3(.1+a*(.27+.30*b)-b*b*(.55+.95*g)+wv*b*.5, 1.53-b*(1.42-.35*g)+b*b*(.22+.5*g)+wv*b*(.5+g*.6), .07+.13*(1.-a*a)+b*(.42+.2*g)+fold+wv*b*.6); }
-void main(){ vK=kuv; vec3 p=position,n=normal; if(abs(kuv.x-3.)<.1){ float a=position.x,b=position.y*(1.-N(vec2(kuv.y*1.3,.2)).g*.16-textureLod(uN,vec2(kuv.y*4.7,.6),0.).a*.12); p=cloth(a,b); n=normalize(cross(cloth(a+.03,b)-p,cloth(a,b+.03)-p)); }
+  return vec3(.1+a*(.27+.42*b)-b*b*(.42+.95*g)+wv*b*.6, 1.57-b*(1.56-.35*g)+b*b*(.08+.5*g)+wv*b*(.5+g*.6)-.10*b*(1.-a*a), .07+.13*(1.-a*a)+b*(.42+.2*g)+fold+wv*b*.6); }
+void main(){ vK=kuv; vec3 p=position,n=normal; if(abs(kuv.x-3.)<.1){ float a=position.x,b=position.y*(1.-N(vec2(kuv.y*1.3,.2)).g*.18-textureLod(uN,vec2(kuv.y*4.7,.6),0.).a*.17-.16*exp(-pow((a-.18)*7.,2.))); p=cloth(a,b); n=normalize(cross(cloth(a+.03,b)-p,cloth(a,b+.03)-p)); }
   vP=p; vN=n; p.y*=uFlip; gl_Position=uVP*vec4(p,1.); }`;
 const WAR_FS = /* glsl */`in vec3 vK,vP,vN; ${OUT}${LIT}
 void main(){ vec3 n=normalize(vN),V=normalize(uEye-vP); if(dot(n,V)<0.) n=-n; vec3 l=normalize(uBird-vP); float d2=dot(uBird-vP,uBird-vP); vec3 E=uLight*700./(500.+d2);
@@ -74,36 +74,37 @@ const CRACK_FS = /* glsl */`in vec3 vA,vP; uniform vec3 uCrack; ${OUT} void main
 const FEATHER_VS = /* glsl */`in vec4 A,B; in float rank; uniform float uAura; out vec2 vS; flat out vec4 vI; out vec4 vH; out vec3 vP;
 void main(){ float u=position.x,s=position.y; vec4 b=B; vec3 p,d,n; float hold=mix(1.75,1.,uFrac);
   if(uAura>.5){ b.x*=1.22; b.y*=2.1; } feather(A,b,u,uT,p,d,n);
-  float wing=step(A.x,.5); vec3 sd=normalize(cross(d,n)); float W=b.y*uScale*(A.x>4.5?1.:hold)*(wing>.5?mix(.55,1.,pose(uT,1).w):1.)/(A.x>6.5?uScale*hold:1.);
+  float wing=step(A.x,.5); vec3 sd=normalize(cross(d,n)); float W=b.y*uScale*(uStyle>.5&&uStyle<1.5?(A.x<.5?(A.w<.5?.66:.86):A.x>2.5&&A.x<4.5?1.25:1.):uStyle>1.5&&A.x>2.5&&A.x<3.5?1.2:1.)*(A.x>4.5?1.:hold)*(wing>.5?mix(.55,1.,pose(uT,1).w):1.)/(A.x>6.5?uScale*hold:1.);
   p+=sd*s*W+n*(-.10*s*s*W); if(uAura>.5){ p.y+=u*u*(1.6+2.6*b.w)*uScale; p.z-=.5; p.x+=sin(uFlow*3.+b.w*9.+u*4.)*.35*u; }
   vec4 P3=pose(uT-u*.03,3); vec4 P0=pose(uT,0); vS=vec2(u,s); vI=vec4(A.x,b.w,b.x,A.w);
   float reach=A.x<.5?A.z*.27+u*.25:A.x>2.5&&A.x<3.5?.35+u*.6:0.;
   float heat=A.x<.5?mix(1.,.42,smoothstep(0.,3.,A.z))*(1.-.42*u)+A.w*.05:A.x<1.5?.62+.25*A.z-.25*abs(A.w):A.x<2.5?.72+.2*A.z-.2*abs(A.w):A.x<3.5?.85-.55*u:.9-.4*u;
   vH=vec4(heat,P3.y*(1.35+.5)-reach,P3.z,A.x<.5&&A.w<3.5?mix(.22,1.,smoothstep(.05,.62,u)):mix(.4,1.,smoothstep(0.,.45,u)));
-  if(A.x>6.5){ vH=vec4(.95-.55*u,1.85*smoothstep(5.44,5.6,uT)*smoothstep(6.99,6.3+.3*b.w,uT),.9,mix(.5,1.,u)); } vP=p; p.y*=uFlip; gl_Position=uVP*vec4(p,1.); if(rank>uFrac) gl_Position=vec4(2.,2.,2.,0.); }`;
+  if(A.x>6.5){ vH=vec4(.95-.55*u,1.85*smoothstep(5.5,5.62,uT)*smoothstep(6.39,6.0+.2*b.w,uT),.9,mix(.5,1.,u)); } vP=p; p.y*=uFlip; gl_Position=uVP*vec4(p,1.); if(rank>uFrac) gl_Position=vec4(2.,2.,2.,0.); }`;
 const FEATHER_FS = /* glsl */`in vec2 vS; flat in vec4 vI; in vec4 vH; in vec3 vP; uniform float uAura; ${OUT}
 float stars(vec2 q,float d){ vec2 i=floor(q*d),f=fract(q*d)-.5; float h=h2(i); return step(.86,h)*exp(-dot(f-(vec2(h2(i+7.),h2(i+3.))-.5)*.6,f-(vec2(h2(i+7.),h2(i+3.))-.5)*.6)*70.)*(h-.8)*7.; }
 void main(){ float u=vS.x,s=vS.y,as=abs(s),k=vI.x,L=vI.z,sd=vI.y; bool ice=uStyle>.5&&uStyle<1.5, dark=uStyle>1.5;
   float pr; float eye=0.; if(k<.5) pr=vI.w<.5?mix(.34,1.,smoothstep(0.,.32,u))*pow(max(0.,1.-pow(u,2.6)),.62):mix(.6,1.,smoothstep(0.,.3,u))*sqrt(max(0.,1.-pow(u,4.)));
-  else if(k<2.5) pr=sqrt(max(0.,1.-pow(u,3.))); else if(k<3.5){ float b=(u-.87)/.085; eye=exp(-b*b); pr=(.30+.16*smoothstep(0.,.7,u)+.05*sin(u*L*2.6))*(1.-smoothstep(.93,1.,u))+eye*.66; if(L<8.) pr=mix(.3,.8,u)*pow(max(0.,1.-pow(u,3.)),.6); }
-  else if(k>6.5) pr=mix(.12,1.,smoothstep(.08,.35,u))*pow(max(0.,1.-pow(u,3.)),.6); else if(k<4.5) pr=mix(.62,.34,u)*(1.-smoothstep(.9,1.,u))+.95*exp(-pow((u-.84)/.10,2.)); else if(k<5.5) pr=1.; else pr=sqrt(max(0.,1.-pow(u*2.-1.,2.)));
-  if(ice&&k<4.5){ float z=abs(fract(u*(3.+L*.5)+as*.55+sd)-.5)*2.; pr=min(pr,(1.-u)*3.2+eye)*(.80+.2*z); }
+  else if(k<2.5) pr=sqrt(max(0.,1.-pow(u,3.))); else if(k<3.5){ float b=(u-.87)/.085; eye=uStyle<.5?exp(-b*b):0.; pr=(.30+.16*smoothstep(0.,.7,u)+.05*sin(u*L*2.6))*(1.-smoothstep(.93,1.,u))+eye*.66; if(ice) pr=(.34+.34*smoothstep(0.,.45,u))*(.72+.28*sin(u*9.-uFlow*1.1+sd*20.))*pow(1.-u,.55); if(dark) pr=(.62-.2*u)*pow(1.-u,.6)*(.8+.35*sin(u*17.-uFlow*2.+sd*9.)); if(L<8.) pr=mix(.3,.8,u)*pow(max(0.,1.-pow(u,3.)),.6); }
+  else if(k>6.5) pr=mix(.12,1.,smoothstep(.08,.35,u))*pow(max(0.,1.-pow(u,3.)),.6); else if(k<4.5) pr=ice?min(.5+1.6*u,(1.-u)*1.5):dark?.85*pow(1.-u,.8):mix(.62,.34,u)*(1.-smoothstep(.9,1.,u))+.95*exp(-pow((u-.84)/.10,2.)); else if(k<5.5) pr=1.; else pr=sqrt(max(0.,1.-pow(u*2.-1.,2.)));
+  if(ice&&k<2.5) pr=k<.5&&vI.w<.5?min(mix(.42,1.,smoothstep(0.,.62,u)),(1.-u)*2.7):min(mix(.55,1.,smoothstep(0.,.4,u)),(1.-u)*2.1); // cut like glass
+  if(dark&&k<2.5) pr*=1.-.75*u*smoothstep(.52,.74,N(vec2(sd*5.7+s*.06,u*L*.085+sd)).r); // torn
   vec4 n=N(vec2(s*.17+sd*7.3,u*L*.10-uFlow*(.32+.2*sd)+sd*3.1)); float m=N(vec2(s*.5+sd*3.,u*L*.34-uFlow*.9)).r;
   if(uAura>.5){ if(k>4.5) discard; float a=smoothstep(.50,.95,n.r*.75+m*.4+(1.-as)*.22-u*.34)*(1.-as)*smoothstep(0.,.25,u)*(1.-u); a*=sat(vH.y*2.); vec3 c=ramp(.26+a*.85)*a*vH.z*(dark?.8:ice?.2:1.25); o=vec4(c,0.); return; }
   float er=uBurn*(ice?.25:1.)*(k>2.5?(.06+.30*u*u):(.10+.95*u*u)*(k<.5?mix(1.35,.8,sat(vH.x*1.6)):1.)); float e=pr-as-er*(1.-n.r)*1.25-er*.4*(1.-m); float w=fwidth(e)+.02;
   float a=smoothstep(0.,w,e); float f=vH.y-n.r*.55; a*=smoothstep(0.,.08,f); if(a<.004) discard;
   float rim=exp(-max(e,0.)*(ice?10.:6.5)),shaft=k>4.5&&k<6.5?0.:exp(-as*(18.+L*1.6))*(1.-u*.55),barb=.5+.5*sin((as*3.1-u*L*1.25)*(k<.5&&vI.w<1.5?13.:9.)),birth=exp(-max(f,0.)*11.)*step(vH.y,1.75);
-  vec3 c; float base=vH.w,ER=0.,EC=0.,EI=0.; if(k>2.5&&k<3.5&&L>8.){ vec2 z=vec2((u-.875)*L*.60*uTail,s*.62); float q=length(z)*(1.+.18*(n.r-.5)); EI=smoothstep(.60,.42,q); ER=exp(-pow((q-.43)/.05,2.)); q=length(vec2(z.x*.75-.05,z.y)); EC=smoothstep(.22,.04,q); }
+  vec3 c; float base=vH.w,ER=0.,EC=0.,EI=0.; if(k>2.5&&k<3.5&&L>8.&&uStyle<.5){ vec2 z=vec2((u-.875)*L*.60*uTail,s*.62); float q=length(z)*(1.+.18*(n.r-.5)); EI=smoothstep(.60,.42,q); ER=exp(-pow((q-.43)/.05,2.)); q=length(vec2(z.x*.75-.05,z.y)); EC=smoothstep(.22,.04,q); }
   if(dark){ vec2 q=gl_FragCoord.xy/uRes.y*vec2(1.,uFlip); vec3 neb=mix(uEdge,uMid,n.g)*pow(N(q*.9+vec2(.2,uT*.006)).r,3.)*.13; c=neb+(stars(q,110.)*.7+stars(q+3.3,64.))*vec3(.85,.8,1.)*.7; c*=base; rim=exp(-max(e,0.)/max(pr,.25)*7.5); float x=rim*(.35+1.25*n.r)*(.50+.55*vH.x+.35*u); c+=ramp(x*1.1)*smoothstep(.16,.6,x)*2.1+uEdge*(shaft*.10*(1.-u)); if(k>4.5&&k<6.5) c=neb*.5; c+=ramp(.80)*ER*.8+ramp(1.)*EC*.8; }
-  else if(ice){ float fa=fract(u*L*.55+as*.9*(s>0.?1.:-1.)+sd), fc=h1(floor(u*L*.55+as*.9*(s>0.?1.:-1.)+sd)+floor(sd*90.)); float side=s>0.?1.:.45; float g=side*(.35+.65*fc)*mix(.7,1.2,fa); float tw=pow(sat(sin(uFlow*1.6+fc*40.+u*5.)),60.);
-    g*=.55+.9*N(vP.xy*.07+vec2(0.,-uFlow*.04)).g; c=mix(uEdge*.13,uMid*.60,g*g*(.25+1.1*vH.x))*mix(.35,1.,base)+uCore*(rim*.62*(.35+.9*fc)+shaft*.55+smoothstep(.95,1.,fa)*.16+tw*fc*.9)*(.25+.8*vH.x)*mix(.45,1.,base); if(k>4.5&&k<6.5) c=uMid*.16+uEdge*.10; c=mix(c,uEdge*.10,EI*.8)+uCore*(ER*.75+EC*1.1); }
+  else if(ice){ float fx=u*L*.24+as*.7*(s>0.?1.:-1.)+sd, fa=fract(fx), fc=mix(.45,h1(floor(fx)+floor(sd*90.)),.45); float side=s>0.?1.:.34; float g=side*(.55+.45*fc)*mix(.8,1.1,fa); float tw=pow(sat(sin(uFlow*1.6+fc*40.+u*5.)),60.);
+    g*=.55+.9*N(vP.xy*.07+vec2(0.,-uFlow*.04)).g; rim=exp(-max(e,0.)*(k<.5&&vI.w<.5?7.:9.)); c=mix(uEdge*.10,uMid*.52,g*g*(.25+1.1*vH.x))*mix(.35,1.,base)+uCore*(rim*(k<.5?1.15:.55)*(.55+.5*fc)+shaft*(k<.5?.5:.25)+tw*fc*.5)*(.25+.8*vH.x)*mix(.45,1.,base); if(k>4.5&&k<6.5) c=uMid*.16+uEdge*.10; c=mix(c,uEdge*.10,EI*.8)+uCore*(ER*.75+EC*1.1); }
   else { float x=(.06+.56*vH.x+(n.r-.5)*.42+(m-.5)*.14+(sd-.5)*.10)*base+.05*(barb-.5)*(1.-rim)+(N(vP.xy*.045+vec2(-abs(vP.x)*.012,-uFlow*.11)).g-.5)*.62*step(k,2.5)+shaft*.40*(.3+.8*vH.x)+rim*(.22+.36*vH.x)*mix(.5,1.,base); x=mix(x,.16+.12*n.r,EI)+ER*.42+EC*.62; x+=.13*exp(-dot(vP-uBird,vP-uBird)*.03)*base; if(k>4.5&&k<6.5) x=.62+.25*n.r; c=ramp(x); }
-  c+=ramp(.66)*birth*(ice?.5:1.1); c*=vH.z; a*=ice?.93:1.;
+  c+=ramp(.66)*birth*(ice?.5:1.1); c*=vH.z; a*=ice?.97:1.; if(uGhost>0.){ c=uSky*.012+uMid*rim*.10*(1.-u); }
   a*=k<.5&&vI.w<.5&&!dark?1.-.25*smoothstep(.6,1.,u):1.; o=vec4(c*a,a); }`;
 
 const HEAD_VS = /* glsl */`in float j; out vec2 vT; out vec2 vH; flat out float vJ;
 void main(){ vec4 P0=pose(uT,0),P2=pose(uT,2),P3=pose(uT,3); vec2 px=(position.xy*.5+.5)*512.; px.y=512.-px.y; vT=vec2((px.x+j*512.)/1024.,1.-px.y/512.); vJ=j; vH=vec2(P3.y,P3.z);
-  float S=3.9/512.; vec2 q=vec2(px.x-278.,330.-px.y); float a=j>.5?.55*P2.w:-.16*P2.w; q=mat2(cos(a),sin(a),-sin(a),cos(a))*q; q+=vec2(278.-385.,430.-330.); q*=S; float nod=-.10+P2.z*.35; q=mat2(cos(nod),sin(nod),-sin(nod),cos(nod))*q;
+  float S=(uStyle<.5?3.9:uStyle<1.5?3.5:4.1)*mix(1.,.86,gDive)/512.; vec2 q=vec2(px.x-278.,330.-px.y); float a=j>.5?.55*P2.w:-.16*P2.w; q=mat2(cos(a),sin(a),-sin(a),cos(a))*q; q+=vec2(278.-385.,430.-330.); q*=S; if(uStyle>1.5) q*=vec2(1.16,.84); float nod=nodding(P2); q=mat2(cos(nod),sin(nod),-sin(nod),cos(nod))*q;
   vec3 p=place(neck(1.,P2.z)+vec3(q,.12-.05*j),P0,P2); p.y*=uFlip; gl_Position=uVP*vec4(p,1.); }`;
 const HEAD_FS = /* glsl */`in vec2 vT,vH; flat in float vJ; uniform sampler2D uHead; ${OUT}
 void main(){ if((vJ<.5&&vT.x>.4985)||(vJ>.5&&vT.x<.5015)) discard; vec4 h=texture(uHead,vT); float soft=textureLod(uHead,vT,4.5).r, n=N(vT*vec2(2.4,1.2)+vec2(-uFlow*.25,uFlow*.12)).r;
@@ -112,13 +113,13 @@ void main(){ if((vJ<.5&&vT.x>.4985)||(vJ>.5&&vT.x<.5015)) discard; vec4 h=textur
   if(uStyle>1.5){ c=uEdge*.03+ramp((h.g*.55+rim*.7)*(.6+.4*n))*(h.g*.7+rim)*1.1; c+=uEdge*eyeG*1.2+vec3(1.,.85,1.)*h.a*7.; }
   else if(uStyle>.5){ c=mix(uEdge*.28,uMid*.75,shade*.6+n*.3)+uCore*(h.g*.55+rim*.7)+uMid*h.b*.35; c=mix(c,uEdge*.05,smoothstep(.02,.25,eyeG)*.8); c+=(uCore+vec3(0.,.4,.6))*h.a*5.; }
   else { float x=.40+.18*shade+h.g*.34+rim*.34+(n-.5)*.25+h.b*.16; c=ramp(x); c=mix(c,uEdge*.05,smoothstep(.03,.28,eyeG)*.85); c+=vec3(1.,.93,.75)*h.a*8.; }
-  c*=mix(1.,vH.y,.6); o=vec4(c*a,a); }`;
+  c*=mix(1.,vH.y,.6); if(uGhost>0.) c=uSky*.015+uMid*rim*.12+(uCore*.4+uMid)*(h.a*9.+eyeG*.9)*uGhost; o=vec4(c*a,a); }`;
 
 const SMOKE_VS = /* glsl */`in vec4 S; uniform float uPillar; out vec2 vQ; out vec4 vD; out vec3 vP;
 void main(){ float k=S.x,sd=S.y,r1=S.z,r2=S.w; vec3 c; vec2 sz; float al=0.,ht=0.; vec4 P0=pose(uT,0),P3=pose(uT,3);
   if(k<.5){ c=vec3((r1*2.-1.)*30.+sin(uT*.1+sd*9.)*1.5,.5+r2*.9,-38.+sd*33.); sz=vec2(9.+5.*r2,1.8+2.4*r1); al=.62; }
-  else if(k<1.5){ float a=sd*6.28; c=P0.xyz+vec3(cos(a)*(3.+9.*r1)*uSpan,sin(a)*4.+r2*3.-1.,-3.5)*uScale; c.y=max(c.y,2.); sz=vec2(6.5+3.*r2)*uScale; al=.34*sat(P3.y); ht=.10; }
-  else if(k<2.5){ float t=uT-TB; float e=1.-exp(-max(t,0.)*(3.2+r2)); float a=r1*6.283; vec3 d=vec3(r1*2.-1.,.15+1.1*fract(sd*17.)*(1.25-abs(r1*2.-1.)),sin(a)*.4); c=uBlastP+d*e*(1.5+9.*r2)+vec3(0.,t*(.8+1.4*r1),0.); sz=vec2(1.5+e*(3.2+2.4*sd)); al=step(0.,t)*exp(-t*(1.0+.6*r1))*.95; ht=1.05*exp(-t*(2.6+2.2*r2)); }
+  else if(k<1.5){ float a=sd*6.28; c=P0.xyz+vec3(cos(a)*(3.+9.*r1)*uSpan,sin(a)*4.+r2*3.-1.,-3.5)*uScale; c.y=max(c.y,2.); sz=vec2(6.5+3.*r2)*uScale; al=.34*sat(P3.y)*(uStyle>.5&&uStyle<1.5?.45:1.); ht=.10; }
+  else if(k<2.5){ float t=uT-TB; float e=1.-exp(-max(t,0.)*(3.2+r2)); float a=r1*6.283; vec3 d=vec3(r1*2.-1.,.15+1.1*fract(sd*17.)*(1.25-abs(r1*2.-1.)),sin(a)*.4); c=uBlastP+d*e*(1.5+9.*r2)+vec3(0.,t*(.8+1.4*r1),0.); sz=vec2(1.3+e*(2.4+1.9*sd)); al=smoothstep(.03,.12,t)*exp(-t*(2.0+1.2*r1))*.95; ht=1.15*exp(-t*(3.4+2.4*r2)); }
   else { float t=uT-.32-sd*.35; float a=r1*6.28+t*2.6; float rr=(2.4+2.6*r2)*(1.-.35*t); c=vec3(cos(a)*rr,t*(6.+3.*r2),-22.+sin(a)*rr); sz=vec2(2.6+2.*t); al=step(0.,t)*smoothstep(0.,.15,t)*smoothstep(1.7,.6,t)*.8*uPillar; ht=.62*exp(-t*1.4); }
   al*=k>1.5&&k<2.5?mix(.55,1.,uSmoke):uSmoke; vec3 f=normalize(vec3(uEye.x-c.x,0.,uEye.z-c.z)),rt=normalize(cross(vec3(0,1,0),f)); float rot=k<.5?0.:sd*6.28+uFlow*(r2-.5)*.4; vec2 q=position.xy; vec2 w=vec2(q.x*cos(rot)-q.y*sin(rot),q.x*sin(rot)+q.y*cos(rot))*sz;
   vec3 p=c+rt*w.x+vec3(0,1,0)*w.y; vQ=q; vD=vec4(al,ht,sd,k); vP=p; p.y*=uFlip; gl_Position=uVP*vec4(p,1.); if(al<.004) gl_Position=vec4(2.,2.,2.,0.); }`;
@@ -130,8 +131,17 @@ void main(){ float r=length(vQ); if(r>1.) discard; vec2 q=vQ*(vD.w<.5?vec2(.34,.
   if(vD.y>.01){ float x=vD.y*(.55+n*1.05)-(1.-d)*.25; c+=ramp(x)*smoothstep(.08,.5,x)*1.15; }
   o=vec4(c*a,a); }`;
 
-const PILLAR_VS = /* glsl */`in float j; out vec2 vQ; flat out float vJ; void main(){ vQ=position.xy; vJ=j; vec3 c=j>.5?vec3(HIT.x,.9,HIT.z):vec3(0,0,-22); vec3 f=normalize(vec3(uEye.x-c.x,0.,uEye.z-c.z)),r=normalize(cross(vec3(0,1,0),f)); vec3 p=c+r*position.x*(j>.5?3.:4.2)+vec3(0,(position.y*.5+.5)*(j>.5?16.:34.),0); p.y*=uFlip; gl_Position=uVP*vec4(p,1.); }`;
-const PILLAR_FS = /* glsl */`in vec2 vQ; flat in float vJ; uniform float uPillar,uBolt; ${OUT} void main(){ if(vJ>.5){ if(uBolt<.004) discard; float y=vQ.y*.5+.5; float g=0.; for(int i=0;i<3;i++){ float k=float(i),b=step(.5,k); float x=(N(vec2(y*.42+k*.31,.13+k*.2)).a-.5)*1.2*smoothstep(0.,.12,y)+(N(vec2(y*1.9+k*.4,.7)).a-.5)*.35*smoothstep(0.,.05,y)+b*(k-1.5)*1.3*smoothstep(.12+.2*k,1.,y); float d=abs(vQ.x-x), lo=(N(vec2(y*.42+k*.31,.13+k*.2)).a-.5)*1.2*smoothstep(0.,.12,y)+b*(k-1.5)*1.3*smoothstep(.12+.2*k,1.,y)-.02, dl=vQ.x-lo; g+=(.0055/(d+.004)*smoothstep(.16,0.,d)+exp(-dl*dl*26.)*.085)*(b>.5?.35*smoothstep(.1+.2*k,.16+.2*k,y):1.); } g*=smoothstep(1.,.6,abs(vQ.x)); o=vec4((uMid*.5+uCore)*g*uBolt*(1.-.3*y),0.); return; } float x=abs(vQ.x),y=vQ.y*.5+.5; float n=N(vec2(vQ.x*.35,y*.35-uFlow*1.3)).r,m=N(vec2(vQ.x*1.1,y*.6-uFlow*2.1)).g; float w=.16+.5*exp(-y*7.)+.10*n; float k=exp(-x*x/(w*w))*(.25+1.2*n*m*2.)*exp(-y*1.7); o=vec4(ramp(.3+k*1.1)*k*uPillar*smoothstep(1.,.7,x),0.); }`;
+const PILLAR_VS = /* glsl */`in float j; uniform float uBoom; uniform vec3 uDisc; out vec3 vP; out vec2 vQ; flat out float vJ; void main(){ vQ=position.xy; vJ=j; if(j>1.5){ bool boom=j<2.5; if(boom?uBoom<0.:uDisc.x<.01){ gl_Position=vec4(2.,2.,2.,0.); return; } vec3 c=boom?uBlastP:vec3(0.,11.6,-25.5); float R=boom?34.:uDisc.x*2.4; vec3 f=normalize(uEye-c),r=normalize(cross(vec3(0,1,0),f)),q=cross(f,r); vP=c+(r*position.x+q*position.y)*R; vec3 p=vP; p.y*=uFlip; gl_Position=uVP*vec4(p,1.); return; } vec3 c=j>.5?vec3(HIT.x,.9,HIT.z):vec3(0,0,-22); vec3 f=normalize(vec3(uEye.x-c.x,0.,uEye.z-c.z)),r=normalize(cross(vec3(0,1,0),f)); vec3 p=c+r*position.x*(j>.5?3.:4.2)+vec3(0,(position.y*.5+.5)*(j>.5?16.:34.),0); p.y*=uFlip; gl_Position=uVP*vec4(p,1.); }`;
+const PILLAR_FS = /* glsl */`in vec2 vQ; in vec3 vP; flat in float vJ; uniform float uPillar,uBolt,uBoom,uFlash; uniform vec3 uDisc; ${OUT} vec4 N0(vec2 p){ return textureLod(uN,p,1.); } // no seam where the angle wraps
+void main(){
+  if(vJ>2.5){ // the black disc the void bird unfolds from, later an eclipse behind it
+    float d=length(vQ)*2.4, an=atan(vQ.y,vQ.x), n=N0(vec2(an*.95493/2.+uT*.10-d*.25,d*.35-uT*.12)).r, m=N0(vec2(an*1.27324+uT*.22-d*.6,.4)).b; float q=d-1.-(n-.5)*.10; float hole=smoothstep(.03,-.03,q);
+    float ring=exp(-max(q,0.)*22.)*(1.-hole)*(.5+1.3*m)+exp(-max(q,0.)*4.2)*(1.-hole)*.30*(.3+1.4*n*m*2.)+hole*exp(q*16.)*.12; ring*=smoothstep(2.35,1.5,d); o=vec4((uCore*1.5*ring*ring+uMid*1.5*ring)*uDisc.y,hole*uDisc.z); return; }
+  if(vJ>1.5){ // the blast: a hard white star, one thin ring of pressure, then rays on dark
+    float t=uBoom; vec2 q=vQ*34.; float d=length(q), an=atan(q.y,q.x); float r0=2.6+7.*(1.-exp(-t*26.)); float star=exp(-pow(d/r0,2.)*1.6)*exp(-t*21.); float sp=pow(N0(vec2(an*2.546/2.,.31)).b,2.);
+    float R=2.+27.*(1.-exp(-t*5.2)), wd=.16+t*1.5; float ring=exp(-abs(d-R)/wd)*exp(-t*5.)*smoothstep(0.,.03,t)*(.55+.9*N0(vec2(an*1.273,t*.6)).r); float lens=exp(-pow((d-R*.8)/(R*.30),2.))*exp(-t*9.)*.05;
+    float ra=N0(vec2(an*2.546,.10+t*.05)).b*N0(vec2(an*5.093,.63-t*.06)).r; float ray=smoothstep(.16,.62,ra)*exp(-d/(5.+16.*(1.-exp(-t*6.))))*(1.-exp(-t*24.))*exp(-t*2.5)*smoothstep(.6,3.4,d);
+    float spike=smoothstep(.35,.9,sp)*exp(-d*.075)*exp(-t*17.); vec3 c=vec3(1.,.97,.94)*star*(2.2+2.6*uFlash)+(uCore*.5+uMid*1.2)*(spike*1.9+ring*1.8)+(uMid*1.2+uCore*.12)*ray*.62+uMid*lens; c+=uCore*exp(-d*.5)*.55*exp(-t*2.2); o=vec4(c*smoothstep(34.,24.,d),0.); return; } if(vJ>.5){ if(uBolt<.004) discard; float y=vQ.y*.5+.5; float g=0.; for(int i=0;i<3;i++){ float k=float(i),b=step(.5,k); float x=(N(vec2(y*.42+k*.31,.13+k*.2)).a-.5)*1.2*smoothstep(0.,.12,y)+(N(vec2(y*1.9+k*.4,.7)).a-.5)*.35*smoothstep(0.,.05,y)+b*(k-1.5)*1.3*smoothstep(.12+.2*k,1.,y); float d=abs(vQ.x-x), lo=(N(vec2(y*.42+k*.31,.13+k*.2)).a-.5)*1.2*smoothstep(0.,.12,y)+b*(k-1.5)*1.3*smoothstep(.12+.2*k,1.,y)-.02, dl=vQ.x-lo; g+=(.0055/(d+.004)*smoothstep(.16,0.,d)+exp(-dl*dl*26.)*.085)*(b>.5?.35*smoothstep(.1+.2*k,.16+.2*k,y):1.); } g*=smoothstep(1.,.6,abs(vQ.x)); o=vec4((uMid*.5+uCore)*g*uBolt*(1.-.3*y),0.); return; } float x=abs(vQ.x),y=vQ.y*.5+.5; float n=N(vec2(vQ.x*.35,y*.35-uFlow*1.3)).r,m=N(vec2(vQ.x*1.1,y*.6-uFlow*2.1)).g; float w=.16+.5*exp(-y*7.)+.10*n; float k=exp(-x*x/(w*w))*(.25+1.2*n*m*2.)*exp(-y*1.7); o=vec4(ramp(.3+k*1.1)*k*uPillar*smoothstep(1.,.7,x),0.); }`;
 
 const EMBER_VS = /* glsl */`in vec4 A,B,R; uniform float uDrift; out vec2 vQ; out vec4 vC;
 vec3 swirl(vec3 p,float s){ return vec3(sin(p.y*.55+uFlow*.9+s*6.)+.5*sin(p.z*.9+s*17.),.45*sin(p.x*.5+uFlow*.7+s*11.),cos(p.y*.47-uFlow*.8+s*9.)); }
@@ -159,7 +169,7 @@ const EMBER_FS = /* glsl */`in vec2 vQ; in vec4 vC; ${OUT} void main(){ float d=
 
 export function make({ renderer, pipe }) {
   const col = () => ({ value: new THREE.Vector3() }), num = (v = 0) => ({ value: v });
-  const U = { uT: num(), uFlow: num(), uFlip: num(1), uStyle: num(), uBurn: num(), uSmoke: num(), uShafts: num(), uGust: num(), uStorm: num(), uScale: num(1), uSpan: num(1), uTail: num(1), uFrac: num(1), uPixel: num(.001), uAura: num(), uDrift: num(), uPillar: num(), uBolt: num(), uShine: num(1), uRune: num(), uCrack: col(),
+  const U = { uT: num(), uFlow: num(), uFlip: num(1), uStyle: num(), uBurn: num(), uSmoke: num(), uShafts: num(), uGust: num(), uStorm: num(), uScale: num(1), uSpan: num(1), uTail: num(1), uFrac: num(1), uPixel: num(.001), uAura: num(), uDrift: num(), uPillar: num(), uBolt: num(), uGhost: num(), uBoom: num(-1), uFlash: num(), uDisc: { value: new THREE.Vector3() }, uShine: num(1), uRune: num(), uCrack: col(),
     uCore: col(), uMid: col(), uEdge: col(), uSky: col(), uBird: col(), uLight: col(), uBlade: col(), uBlastC: col(), uEye: col(), uBlastP: { value: new THREE.Vector3(...BLASTP) }, uVP: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2() }, uN: { value: noiseTexture() }, uPose: { value: null }, uHead: { value: headTexture() }, uRefl: { value: null }, uWave: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uIP: { value: new THREE.Matrix4() } };
   const mat = (vs, fs, o = {}) => { const { own, ...rest } = o; return new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...own }, vertexShader: COMMON + BIRD + 'in vec3 position; in vec3 normal;\n' + vs, fragmentShader: COMMON + fs, side: THREE.DoubleSide, ...rest }); };
   const soft = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
@@ -176,7 +186,7 @@ export function make({ renderer, pipe }) {
   const crack = put(cracks(), mat(CRACK_VS, CRACK_FS, { ...soft, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 }));
   const S = []; const puff = (k, n) => { for (let i = 0; i < n; i++) S.push(k, (i + r() * .6) / n, r(), r()); }; puff(0, 22); puff(1, 14); puff(3, 12); puff(2, 34);
   put(many({ S: [S, 4] }, S.length / 4), mat(SMOKE_VS, SMOKE_FS, soft));
-  const pillar = put(many({ j: [[0, 1], 1] }, 2), mat(PILLAR_VS, PILLAR_FS, soft));
+  const pillar = put(many({ j: [[0, 1, 3, 2], 1] }, 4), mat(PILLAR_VS, PILLAR_FS, soft));
   const plumes = plumage(), fm = (a) => mat(FEATHER_VS, FEATHER_FS, { ...soft, own: { uAura: num(a) } });
   const aura = put(featherMesh(plumes.feathers.filter((f) => f[0] < .5 && f[3] < 1.5), 8, fm(1)));
   const tail = put(featherMesh(plumes.tail, 34, fm(0))), wings = put(featherMesh(plumes.feathers, 9, tail.material));
@@ -196,7 +206,7 @@ export function make({ renderer, pipe }) {
   function frame({ tokens, t, w, h }) {
     const T = (k) => Number(tokens[k]), tall = w / h < 1, lite = w < 700 || tall, style = { fire: 0, ice: 1, void: 2 }[tokens.element] ?? 0;
     t = clamp(t, 0, LOOP - .0001);
-    const span = T('span') * (tall ? .84 : 1), o = { beat: T('beat'), slowmo: T('slowmo'), lift: tall ? 13 : 0 }, P = bird(t, o);
+    const span = T('span') * (tall ? .84 : 1), o = { beat: T('beat'), slowmo: T('slowmo'), lift: tall ? 13 : 0, kind: ['fire', 'ice', 'void'][style] }, P = bird(t, o);
     U.uPose.value = pose(o); U.uT.value = t; U.uFlow.value = P.flow; U.uStyle.value = style; U.uBurn.value = T('ragged'); U.uSmoke.value = T('smoke'); U.uShafts.value = T('shafts');
     U.uScale.value = 1.08 * Math.pow(span, .62); U.uSpan.value = 1.12 * Math.pow(span, .38); U.uTail.value = T('tail') * (tall ? .95 : 1); U.uFrac.value = clamp(T('feathers') / 100, .05, 1); U.uDrift.value = { rise: 0, fall: 1, inward: 2 }[tokens.drift] ?? 0; U.uShine.value = T('shine');
     setC(U.uCore, tokens.core); setC(U.uMid, tokens.mid); setC(U.uEdge, tokens.edge); setC(U.uSky, tokens.sky);
@@ -204,13 +214,14 @@ export function make({ renderer, pipe }) {
     const open = pulse(t, 1.8, 2.4), hit = Math.exp(-(t + .04) * 2.6), burst = pulse(t, .35, 3.4), boom = pulse(t, BLAST, 2.6);
     U.uBird.value.set(P.x, Math.max(1.5, P.y + 1), P.z + 1.5);
     const mix = (a, b, k, out, g) => { setC(out, a); const x = out.value.x, y = out.value.y, z = out.value.z; C.set(b); out.value.set(lerp(x, C.r, k) * g, lerp(y, C.g, k) * g, lerp(z, C.b, k) * g); };
-    const after = t > BLAST ? smooth(6.95, 5.7, t) * .5 : 0; if (t > BLAST) U.uBird.value.set(0, 5, -12);
+    const after = t > BLAST ? smooth(LOOP + .5, 5.6, t) * .42 : 0; const ghost = t < .35 ? 1 : 0; U.uGhost.value = ghost;
+    U.uBoom.value = t >= BLAST - .005 ? Math.max(0, t - BLAST) : -1; U.uFlash.value = T('flash'); if (style === 2) { const k = smooth(.36, .95, t) * smooth(5.0, 4.6, t); U.uDisc.value.set((.6 + 6.6 * k) * (1 + .1 * open) * (k > 0 ? 1 : 0), k * (.75 + .5 * open), k * lerp(1, .5, smooth(1.3, 2, t))); } else U.uDisc.value.set(0, 0, 0); if (t > BLAST) U.uBird.value.set(0, 5, -12);
     mix(tokens.mid, tokens.core, .3, U.uLight, T('light') * (P.glow * .95 + burst * .5 + after + .02) * (style === 1 ? .8 : 1));
     mix(tokens.mid, tokens.core, .5, U.uBlade, 5.5 * hit + .55 + .35 * wobble(t * 3, 2) * .3 + 1.5 * burst); mix(tokens.mid, tokens.core, .55, U.uBlastC, boom * 3.2 * (.4 + .6 * T('flash')));
-    U.uStorm.value = Math.max(0, 1.15 * Math.exp(-t * 5.5) * (.75 + .25 * Math.sin(t * 90)) + .5 * smooth(6.1, 6.16, t) * Math.exp(-Math.max(0, t - 6.16) * 7));
-    U.uGust.value = .30 + .12 * wobble(t * 1.6, 1) + .55 * pulse(t, .36, 2.2) + .4 * open + 1.05 * pulse(t, 3.42, 1.7) * smooth(3.38, 3.6, t) + 1.2 * boom;
-    U.uPillar.value = smooth(.28, .42, t) * smooth(1.75, 1.0, t) * 1.5; U.uBolt.value = 2.2 * Math.exp(-t * 9) * (t < .3 ? .75 + .25 * Math.cos(t * 110) : 0); U.uRune.value = smooth(.3, 1.2, t) * (.55 + .5 * open + .6 * pulse(t, 3.45, 2)) * smooth(6.9, 5.6, t);
-    U.uCrack.value.set(30 * (1 - Math.exp(-(t + .14) * 3.6)), (.16 + .75 * Math.exp(-t * 1.3) + .6 * pulse(t, 3.45, 2) + 1.1 * boom) * smooth(7, 6, t) + .02, smooth(1.4, .5, t));
+    U.uStorm.value = Math.max(0, 1.15 * Math.exp(-t * 5.5) * (.75 + .25 * Math.sin(t * 90)) + .6 * smooth(5.98, 6.03, t) * Math.exp(-Math.max(0, t - 6.03) * 6));
+    U.uGust.value = .30 + .12 * wobble(t * 1.6, 1) + .55 * pulse(t, .36, 2.2) + .4 * open + 1.05 * pulse(t, 3.42, 1.7) * smooth(3.38, 3.6, t) + .55 * boom;
+    U.uPillar.value = smooth(.28, .42, t) * smooth(1.75, 1.0, t) * [1.5, 1.9, .25][style]; U.uBolt.value = 2.2 * Math.exp(-t * 9) * (t < .3 ? .75 + .25 * Math.cos(t * 110) : 0); U.uRune.value = smooth(.3, 1.2, t) * (.55 + .5 * open + .6 * pulse(t, 3.45, 2)) * smooth(LOOP + .3, 5.6, t);
+    U.uCrack.value.set(30 * (1 - Math.exp(-(t + .14) * 3.6)), (.16 + .75 * Math.exp(-t * 1.3) + .6 * pulse(t, 3.45, 2) + 1.1 * boom) * smooth(LOOP + .5, 5.9, t) + .02, smooth(1.4, .5, t));
     const wave = (i, x, z, at, sp, k, g) => { const a = t - at; U.uWave.value[i].set(x, z, sp * (1 - Math.exp(-a * k)) / k, a > 0 ? g * Math.exp(-a * 1.7) * smooth(0, .05, a) : 0); };
     wave(0, 1.05, -.35, -.22, 22, 1.5, 1.5); wave(1, 0, -22, .35, 34, 1.1, 1.0); wave(2, 0, -20, 3.44, 38, .9, 1.25 * T('beat')); wave(3, 0, -9, BLAST, 44, 1.2, 1.6);
     // camera: low behind the warrior, creeping in, looking up as the bird rises
@@ -218,20 +229,20 @@ export function make({ renderer, pipe }) {
     const up = smooth(.35, 1.75, t), high = T('height'), fov = tall ? 60 : 46, back = tall ? 14.2 : 13.4;
     cam.fov = fov * (1 - .05 * pu * smooth(1.2, 2.2, t)); cam.aspect = w / h; cam.near = .3; cam.far = 400;
     cam.position.set(Math.sin(t * .33) * .5 * (.3 + T('push')) + wobble(t, 3) * .04, high + wobble(t, 5) * .03, back - pu * 3.6);
-    V3.set(.12, clamp(P.y - 12.3, -4, 3) * .3 * up + lerp(tall ? 7.4 : 5.4, tall ? 10.8 : 9.05, up) + high * .3 - (t > BLAST ? smooth(BLAST, 6.6, t) * 2.6 : 0), -22);
+    V3.set(.12, clamp(P.y - 12.3, -4, 3) * .3 * up + lerp(tall ? 7.4 : 5.4, tall ? 10.8 : 9.05, up) + high * .3 - (t > BLAST ? smooth(BLAST, 6.3, t) * 2.2 : 0), -22);
     { const k = smooth(4.3, 4.85, t) * smooth(5.4, 5.1, t); V3.y += k * (tall ? .4 : .9); cam.position.z += k * 2.2; cam.position.y -= k * .35; } cam.position.x += sh * .16 * Math.sin(t * 71); cam.position.y += sh * .12 * Math.sin(t * 83 + 1); V3.x += sh * .55 * Math.sin(t * 64 + 2); V3.y += sh * .5 * Math.cos(t * 77);
     cam.up.set(Math.sin(sh * .02 * Math.sin(t * 59)), 1, 0); cam.lookAt(V3); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
     U.uEye.value.copy(cam.position); U.uVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); U.uIP.value.copy(U.uVP.value).invert(); U.uPixel.value = 2 * Math.tan(cam.fov * Math.PI / 360) / h;
     const c = V3.copy(U.uBird.value).project(cam), cx = c.x * .5 + .5, cy = c.y * .5 + .5;
     // what shows and how much
-    const count = Math.round(clamp(T('embers'), 0, MAX) * (lite ? .55 : 1)), alive = P.form > .001;
-    pillar.visible = U.uPillar.value > .01 || U.uBolt.value > .004; aura.visible = alive && U.uBurn.value > .02; tail.visible = wings.visible = head.visible = alive; loose.visible = t > BLAST;
+    const count = Math.round(clamp(T('embers'), 0, MAX) * (lite ? .55 : 1)), alive = P.form > .001 && t < BLAST;
+    pillar.visible = U.uPillar.value > .01 || U.uBolt.value > .004 || U.uBoom.value >= 0 || U.uDisc.value.x > 0; aura.visible = alive && U.uBurn.value > .02; tail.visible = wings.visible = head.visible = alive; loose.visible = t > BLAST;
     // first the mirror world for the wet floor, then the picture
     const mw = Math.max(32, w >> 1), mh = Math.max(32, h >> 1), M = mirror(mw, mh);
     U.uFlip.value = -1; U.uRefl.value = null; floor.visible = crack.visible = false; embers.geometry.instanceCount = Math.min(3000, count >> 3); const au = aura.visible; aura.visible = false; U.uRes.value.set(mw, mh); renderer.setRenderTarget(M); renderer.render(scene, cam);
     aura.visible = au; U.uFlip.value = 1; U.uRefl.value = M.texture; floor.visible = crack.visible = true; embers.geometry.instanceCount = count; U.uRes.value.set(w, h);
-    const fl = T('flash') * (.02 * Math.exp(-t * 14) + .07 * pulse(t, .35, 12) + .07 * pulse(t, 1.78, 9) + 1.0 * pulse(t, BLAST - .015, 20)), fc = C.set(tokens.core);
-    pipe.render({ scene, camera: cam, w, h, time: t, look: { bloom: .035 + .02 * open + .05 * boom, exposure: .92, center: [cx, cy], radial: U.uShafts.value * .02 + .9 * boom + .15 * burst, fringe: .002 + .008 * sh, flash: fl, flashColor: [fc.r * .3 + U.uMid.value.x * .6, fc.g * .3 + U.uMid.value.y * .6, fc.b * .3 + U.uMid.value.z * .6], vignette: .75, grain: .02, saturation: 1.06, contrast: 1.05, lift: style === 2 ? [.006, 0, .012] : [0, .003, .009] } });
+    const fl = T('flash') * (.02 * Math.exp(-t * 14) + .07 * pulse(t, .35, 12) + .07 * pulse(t, 1.78, 9) + .16 * pulse(t, BLAST - .005, 34)), fc = C.set(tokens.core);
+    pipe.render({ scene, camera: cam, w, h, time: t, look: { bloom: .035 + .02 * open - .017 * boom, exposure: .92, center: [cx, cy], radial: U.uShafts.value * .02 + .22 * pulse(t, BLAST, 7) + .15 * burst, fringe: .002 + .008 * sh, flash: fl, flashColor: [fc.r * .3 + U.uMid.value.x * .6, fc.g * .3 + U.uMid.value.y * .6, fc.b * .3 + U.uMid.value.z * .6], vignette: .75, grain: .02, saturation: 1.06, contrast: 1.05, lift: style === 2 ? [.006, 0, .012] : [0, .003, .009] } });
   }
   return { frame, hero };
 }

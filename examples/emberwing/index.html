@@ -24,7 +24,7 @@
  "title": "Ultimate summon",
  "question": "Which summon should our ultimate ability have?",
  "view": "grid",
- "loop": 7,
+ "loop": 6.4,
  "moments": [
   { "t": 0.35, "label": "Impact" },
   { "t": 1.8, "label": "Wings open" },
@@ -44,7 +44,7 @@
     { "value": "void", "label": "Shadow" }
    ],
    "group": "Creature",
-   "hint": "What the feathers are: burning, cut from ice, or black with burning edges"
+   "hint": "Fire, ice or shadow. Each has its own shape of bird and its own way in"
   },
   "span": { "type": "number", "label": "Size", "min": 0.5, "max": 1.2, "step": 0.02, "unit": "x", "group": "Creature", "hint": "How big the bird is. At 1 its wings fill the picture" },
   "feathers": { "type": "number", "label": "Feathers", "min": 20, "max": 100, "step": 5, "unit": "%", "group": "Creature", "hint": "How finely the wings and body are layered" },
@@ -100,14 +100,14 @@
    "id": "frost",
    "label": "Frostwing",
    "template": "summon",
-   "summary": "The same moment turned cold: glassy feathers, snow and northern lights. Eerie and slow, so the hit feels less violent.",
+   "summary": "It rises out of the snow with blades of ice for feathers and a crown of shards. Eerie and slow, so the hit feels less violent.",
    "tokens": { "element": "ice", "span": 0.98, "feathers": 80, "tail": 1.1, "ragged": 0.25, "core": "#f4fdff", "mid": "#7fd4ff", "edge": "#2a63c9", "embers": 15000, "drift": "fall", "smoke": 0.85, "light": 0.8, "sky": "#123a4c", "shafts": 0.35, "shine": 1, "push": 0.5, "height": 2.1, "shake": 0.2, "slowmo": 0.2, "flash": 0.5, "beat": 0.7, "volume": 0.7, "depth": 0.45, "choir": 1, "whoosh": 0.35 }
   },
   {
    "id": "void",
    "label": "Voidwing",
    "template": "summon",
-   "summary": "A black bird full of stars that drinks the light. The boldest look, but players see less of the arena while it is out.",
+   "summary": "A torn black bird unfolds from a hole in the sky and drinks the light. The boldest look, but players see less of the arena.",
    "tokens": { "element": "void", "span": 1.04, "feathers": 100, "tail": 0.9, "ragged": 0.8, "core": "#ffd9fb", "mid": "#e23bd8", "edge": "#5a1fd6", "embers": 14000, "drift": "inward", "smoke": 0.6, "light": 0.45, "sky": "#221a3c", "shafts": 0.5, "shine": 0.75, "push": 0.9, "height": 1.7, "shake": 0.9, "slowmo": 0.5, "flash": 1, "beat": 1.2, "volume": 0.8, "depth": 1, "choir": 0.6, "whoosh": 0.7 }
   }
  ]

@@ -1,5 +1,5 @@
 // The four summons. The page's settings (examples/emberwing/index.html) are generated from this file by page.mjs, so they never drift.
-export const LOOP = 7;
+export const LOOP = 6.4;
 export const OPTIONS = {
   today: { element: 'fire', span: 0.66, feathers: 45, tail: 0.6, ragged: 0.35, core: '#ffe2a0', mid: '#ff9a2e', edge: '#b8470f',
     embers: 5000, drift: 'rise', smoke: 0.3, light: 0.7, sky: '#1d3350', shafts: 0.2, shine: 0.55,

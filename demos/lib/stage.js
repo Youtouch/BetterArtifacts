@@ -33,6 +33,15 @@ function loop(now) {
     if (g.fast > 420) { g.quality = Math.min(1, g.quality * 1.12); g.fast = 0; }
   }
 }
+let swiped = false, first = null; // on a phone one option fills the screen: say once that there are more
+function swipeHint(el, ctx) {
+  if (first === null) first = ctx.option; if (ctx.option !== first) swiped = true;
+  if (swiped || !small() || innerWidth > 700) return;
+  const n = [...document.querySelectorAll('.rk-tabs [role="tab"]')], h = document.createElement('div'), px = ctx.stage.width / Math.max(300, innerWidth);
+  h.textContent = `${n.length > 1 ? `${n.length} versions: s` : 'S'}wipe to compare \u2192`; h.setAttribute('aria-hidden', 'true');
+  h.style.cssText = `position:absolute;left:50%;top:${12 * px}px;translate:-50% 0;padding:${7 * px}px ${14 * px}px;border-radius:${20 * px}px;background:#000a;color:#fff;font:600 ${14 * px}px system-ui,sans-serif;white-space:nowrap;pointer-events:none;z-index:3;transition:opacity .6s`;
+  el.append(h); setTimeout(() => { h.style.opacity = 0; setTimeout(() => h.remove(), 700); }, 7000);
+}
 /**
  * ReviewKit.mount(name, …) for a scene. `make({ THREE, renderer, pipe })` is called once for the page and gives
  * { frame({ tokens, t, w, h, state, ctx, dt }) } which draws one picture on the renderer's canvas at w x h.
@@ -63,6 +72,7 @@ export function stage(name, make, extra, { maxWidth = 1600, minRatio = 1, stills
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       c2.drawImage(g.canvas, 0, 0); return true;
     } };
+    swipeHint(el, ctx);
     g.views.add(view); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
     return { ...more, update(tk) { t = tk; dirty = true; more.update?.(tk); }, destroy() { g.views.delete(view); more.destroy?.(); if (!g.views.size) { cancelAnimationFrame(raf); raf = 0; } } };
   });

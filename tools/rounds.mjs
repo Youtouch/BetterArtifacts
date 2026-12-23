@@ -181,7 +181,7 @@ export function roundEntry(k, { spec = {}, fb, reply = {}, after = {}, next = {}
 /** What a page shows of a colleague's feedback file: their pick, stars, notes, marks and what they said on notes. */
 export function colleague(d) {
   const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
-    label: f.label, ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
+    label: f.label, ...(f.from ? { from: f.from } : {}), ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
     ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, also }) => ({ n, ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
   }]));
   // what they said about notes (replies, resolved), without anything else from their file
@@ -199,6 +199,25 @@ export function colleague(d) {
 
 /**
  * Several reviewers' feedback files for one round, as one feedback file: votes (who picked what, average stars), every
+// Two reviewers' own versions both start as "mine-1" and are different things: the second one and on get their maker's name.
+function apart(rs) {
+  const taken = new Set();
+  return rs.map(({ name, doc }) => {
+    const ids = {};
+    for (const [id, f] of Object.entries(doc.options || {})) {
+      if (!f?.from) continue;
+      if (taken.has(id)) { const to = `${id}-${name.toLowerCase().replace(/[^\w-]+/g, '-')}`; let n = to; for (let i = 2; taken.has(n); i++) n = `${to}-${i}`; ids[id] = n; }
+      taken.add(ids[id] || id);
+    }
+    return { name, doc: Object.keys(ids).length ? renamed(doc, ids) : doc, ids };
+  });
+}
+function renamed(doc, ids) {
+  const at = (id) => ids[id] || id, marks = (l) => l.map((m) => (m.also?.options ? { ...m, also: { ...m.also, options: m.also.options.map(at) } } : m));
+  return { ...doc, pick: doc.pick && at(doc.pick), ...(doc.apply ? { apply: { ...doc.apply, option: at(doc.apply.option) } } : {}),
+    options: Object.fromEntries(Object.entries(doc.options).map(([id, f]) => [at(id), f?.marks ? { ...f, marks: marks(f.marks) } : f])) };
+}
+
  * note and mark with who made it (marks numbered again, so the reply file has one key per mark), values two reviewers
  * set differently listed as conflicts, and parts that more than one reviewer marked. `next` takes the result as it is.
  */
@@ -215,7 +234,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     const name = oneLine(d.reviewer) || `Reviewer ${i + 1}`, k = name.toLowerCase(), prev = by.get(k);
     if (!prev || String(d.sentAt || d.updatedAt || '') >= String(prev.doc.sentAt || prev.doc.updatedAt || '')) by.set(k, { name, doc: d });
   });
-  const rs = [...by.values()], names = rs.map((r) => r.name);
+  const rs = apart([...by.values()]), names = rs.map((r) => r.name);
   const ids = [...new Set(rs.flatMap((r) => Object.keys(r.doc.options || {})).concat(rs.map((r) => r.doc.pick).filter(Boolean)))].sort((a, b) => (a === 'today' ? -1 : b === 'today' ? 1 : a.localeCompare(b)));
   const labelOf = (id) => rs.map((r) => r.doc.options?.[id]?.label).find(Boolean) || id;
   const avg = (a) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 10) / 10 : null);

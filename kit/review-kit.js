@@ -2847,7 +2847,8 @@ function restore(s) {
   if (!s || s.v !== 1) return;
   for (const so of s.opts || []) {
     const o = opt(so.id);
-    if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
+    if (o && so.mine) Object.assign(o, so, { tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base }, layout: so.layout || {} }); // all of it: here the same id may be another version
+    else if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
   for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'retime', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
@@ -2877,7 +2878,7 @@ function pushUndo() {
   if (undoStack.length > 80) undoStack.shift();
   redoStack.length = 0;
 }
-const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime, setv: S.setv });
+const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime, setv: S.setv, pick: S.pick, images: S.images, voice: S.voice });
 function applyEditable(json) { // a presenter's version lent to you stays as it is
   const e = JSON.parse(json), back = e.pick && !opt(e.pick) ? e.pick : null; // your pick comes back with the version it was on
   S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {}; S.setv = e.setv || {}; S.images = e.images; S.voice = e.voice;
@@ -4042,6 +4043,7 @@ function bindStage(st, o) {
   st._cancel = () => { if (drag) { if (drag.kind === 'move' && drag.moved) { drag.L.dx = drag.dx; drag.L.dy = drag.dy; styleLayout(drag.el, drag.L); } if (drag.how) adjustCancel(drag); if (drag.cut) changed(); drag = null; st._rub = null; drawMarks(st); } };
   svg.addEventListener('dblclick', (e) => {
     if (S.tool !== 'select' || o.guest) return;
+const guestSay = (o) => `This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`;
     const m = markHit(o.id, toStage(st, e), st);
     if (m) popOpen(m, e.clientX, e.clientY);
   });
@@ -4049,7 +4051,7 @@ function bindStage(st, o) {
     if (e.button !== 0 || S.tool === 'look' || G.pinch || G.pts.size > 1) return;
     if (e.pointerType === 'pen' && !G.pen) { G.pen = true; if (coarse()) toast('Your pen draws. Fingers and the palm of your hand only move the picture', 3500); }
     if (G.pen && e.pointerType === 'touch') return; // a hand resting on the screen while the pen draws
-    if (o.guest) { toast(`This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`, 5000); return; }
+    if (o.guest) { toast(guestSay(o), 5000); return; }
     e.preventDefault();
     popClose();
     if (o.id !== S.cur) { S.cur = o.id; renderTop(); renderPanel(); $$('.rk-frame', els.stages).forEach((f) => f.classList.toggle('rk-on', f.dataset.opt === o.id)); }
@@ -4621,6 +4623,7 @@ function addSpanNote() {
   const m = { kind: 'span', id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: sc.a, span: [sc.a, sc.b] };
   if (S.screens.length > 1) m.screen = S.screen;
   S.marks.push(m);
+  if (o.guest) return toast(guestSay(o), 5000);
   if (!S.showMarks) { S.showMarks = true; renderTools(); }
   renderTop(); redrawAll(); renderPanel(); changed();
   const r = ($(`.rk-frame[data-opt="${cssEsc(o.id)}"] .rk-vp`, els.stages) || els.stages).getBoundingClientRect();
@@ -5259,9 +5262,9 @@ function vary(src = opt(S.cur)) {
 
 /* Pick by elimination: two options side by side, keep the better one, the next comes in, until one is left. It becomes the pick. */
 function duelStart() {
-  if (S.opts.length < 3) return toast('Two options: just pick one');
+  if (S.opts.filter((o) => !o.guest).length < 3) return toast('Two options: just pick one');
   timingEnd();
-  const order = S.opts.map((o) => o.id);
+  const order = S.opts.filter((o) => !o.guest).map((o) => o.id);
   const first = S.pick && order.includes(S.pick) ? S.pick : order[0];
   S.duel = { was: { view: S.view, cur: S.cur, cmp: S.cmp }, champ: first, queue: order.filter((x) => x !== first), beat: [], ties: 0, tied: {}, n: order.length };
   duelShow();
@@ -5713,7 +5716,7 @@ function timingRow(o) { // in Feedback: the timing you tried on this option
 }
 function timingTry(name, id) { // a colleague's timing, on your page
   const r = others.find((x) => x.name === name), e = r?.retime?.[id];
-  if (!e?.length || !opt(id)) return;
+  if (!e?.length || !opt(id) || opt(id).guest) return;
   pushUndo(); S.retime[id] = e.map((x) => ({ ...x }));
   if (id !== S.cur) selectOpt(id);
   if (!S.timing) timingStart();
@@ -6743,14 +6746,23 @@ function addReviewer(doc, name, baked = false) {
   if (i >= 0) others[i] = r; else others.push(r);
   if (!baked) saveOthers();
   if (!baked && S.pendingNote && sameName(S.pendingNote.who, r.name)) { const p = S.pendingNote; queueMicrotask(() => toast(goLinked(p.who, p.ref), 5000)); }
+  // a version of their own ("mine-1") is not yours of the same id: here it goes by the id it has when they present it
+  const own = Object.fromEntries([...Object.entries(fo).filter(([, f]) => f?.from), ...(Array.isArray(st.opts) ? st.opts.filter((o) => o?.mine).map((o) => [o.id, o]) : [])].map(([id, f]) => [guestId(r.name, id), String(f.label || id)]));
+  const at = (id) => (own[guestId(r.name, id)] ? guestId(r.name, id) : id), keyed = (x) => Object.fromEntries(Object.entries(x).map(([id, v]) => [at(id), v]));
+  if (Object.keys(own).length) {
+    Object.assign(r, { own, pick: r.pick && at(r.pick), ratings: keyed(r.ratings), notes: keyed(r.notes), retime: keyed(r.retime) });
+    for (const m of r.marks) { m.opt = at(m.opt); if (m.also?.options) m.also.options = m.also.options.map(at); }
+  }
   return `${r.name}'s feedback is beside yours (${others.length + 1} reviewers)${baked || reviewerName() ? '' : `. If it's your own, put ${r.name} as your name and open it again`}`;
 }
 const saveOthers = () => tryLS(() => localStorage.setItem(draftKey() + ':others', JSON.stringify(others)));
 // Who picked what, you included: [{ id, label, by: [names], stars: average or null }], most picks first.
 function votes() {
   const all = [{ name: reviewerName() || 'You', pick: S.pick, ratings: S.ratings }, ...others];
-  return S.opts.map((o) => {
+  const theirs = others.filter((r) => r.own?.[r.pick] && !opt(r.pick)).map((r) => ({ id: r.pick, label: `${r.name}: ${r.own[r.pick]}` }));
+  return [...S.opts, ...theirs].map((o) => {
     const st = all.map((r) => +r.ratings?.[o.id] || 0).filter(Boolean);
+const pickedLabel = (r) => opt(r.pick)?.label || (r.own?.[r.pick] ? `${r.own[r.pick]}, their own version` : r.pick);
     return { id: o.id, label: o.label, by: all.filter((r) => r.pick === o.id).map((r) => r.name), stars: st.length ? Math.round((st.reduce((a, b) => a + b, 0) / st.length) * 10) / 10 : null };
   }).filter((v) => v.by.length || v.stars).sort((a, b) => b.by.length - a.by.length || (b.stars || 0) - (a.stars || 0));
 }
@@ -6764,7 +6776,7 @@ function answeredSection() {
     seenNames.add(name.toLowerCase());
     const a = r && APPROVAL[r.approval], sent = you ? !!lastSent : !!r;
     const pill = !sent ? `<span class="rk-apill rk-wait">${you ? 'Not sent yet' : 'Not yet'}</span>` : a && !hide ? `<span class="rk-apill rk-apr-${esc(r.approval)}">${esc(a[0])}</span>` : `<span class="rk-apill">${r?.status === 'draft' ? 'Draft' : 'Answered'}</span>`;
-    const pick = !hide && r?.pick ? `picked ${esc(opt(r.pick)?.label || r.pick)}` : '';
+    const pick = !hide && r?.pick ? `picked ${esc(pickedLabel(r))}` : '';
     rows.push({ sent, h: `<li><i>${esc(initial(name))}</i><b>${esc(you ? `${name} (you)` : name)}</b>${pill}<small>${[pick, r?.live ? 'live now' : ''].filter(Boolean).join(' · ')}</small></li>` });
   };
   const me = reviewerName();
@@ -6789,7 +6801,7 @@ function othersSection(o) {
   h += `<label class="rk-row rk-showlast" title="Show the other reviewers' marks on the picture"><span>Show their marks</span><input type="checkbox" data-showothers ${S.showOthers ? 'checked' : ''}></label><ul class="rk-olist">`;
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
-    h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
+    h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(pickedLabel(r))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
     if (r.retime?.[o.id]?.length) h += `<p class="rk-onote">Timing: ${esc(r.retime[o.id].map((e) => editWords(e)).join('; '))} <button class="rk-link" data-rttry="${esc(r.name)}" data-v="${esc(o.id)}" title="Play ${esc(o.label)} with ${esc(r.name)}'s timing">Try it</button></p>`;
     if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
@@ -6962,6 +6974,7 @@ function goLinked(who, ref) {
   if (m) { S.pendingNote = null; goNote(w, m); return `${w ? `${w}'s` : 'Your'} note ${ref}${m.label ? `: “${oneLine(m.label).slice(0, 60)}”` : ''}`; }
   S.pendingNote = { who, ref };
   return w ? `This link is to ${w}'s note ${ref}. Open ${w}'s feedback file (Open file) and the page goes there.` : `This link is to your note ${ref}, which isn't on this page. Open your feedback file to see it.`;
+  if (m && !opt(m.opt)) return `${w}'s note ${ref} is on a version of their own, which isn't on this page.`;
 }
 let seenSet = null;
 const seen = () => (seenSet ||= new Set((tryLS(() => JSON.parse(localStorage.getItem(KEY + ':seen'))) || []).filter((x) => typeof x === 'string')));
@@ -6976,7 +6989,7 @@ const unseen = (who, m) => noteItems(who, m).filter((x) => !seen().has(x));
 const noteNew = (who, m) => !blinded() && unseen(who, m).length > 0;
 function newNotes() { // [{ who, m }] with something new, everywhere on the page
   const out = S.marks.filter((m) => noteNew('', m)).map((m) => ({ who: '', m }));
-  for (const r of others) if (!isMe(r.name)) for (const m of r.marks) if (noteNew(r.name, m)) out.push({ who: r.name, m });
+  for (const r of others) if (!isMe(r.name)) for (const m of r.marks) if (opt(m.opt) && noteNew(r.name, m)) out.push({ who: r.name, m });
   return out;
 }
 function markSeen(list) {
@@ -7544,6 +7557,8 @@ const guestId = (name, id) => `live-${slug(name)}-${String(id).slice(0, 40)}`;
 function liveGuests() {
   const name = LV.follow && LV.presenter && LV.presenter !== liveMe() && liveOn() ? LV.presenter : null;
   const st = name ? LV.docs[name]?.state : null;
+// An option id as someone else's page has it, on this page: a shared option, a version of theirs, or yours that they have as a guest.
+const theirOpt = (name, id) => S.opts.find((o) => o.mine && guestId(liveMe(), o.id) === id)?.id || (opt(id) && !opt(id).mine && !opt(id).guest ? id : guestId(name, id));
   const so = st && Array.isArray(st.opts) ? st.opts.find((x) => x && x.mine && x.id === (LV.wantCur || st.cur)) : null;
   const want = so ? guestId(name, so.id) : null;
   let changed = false;
@@ -7559,7 +7574,7 @@ function liveGuests() {
   return changed;
 }
 function presenterTokens(id) {
-  if (!liveOn() || !LV.follow || !LV.presenter || LV.presenter === liveMe()) return null;
+  if (!liveOn() || !LV.follow || !LV.presenter || LV.presenter === liveMe() || opt(id)?.mine) return null; // a version of yours is not theirs of the same id
   const st = LV.docs[LV.presenter]?.state, so = Array.isArray(st?.opts) ? st.opts.find((x) => x && x.id === id) : null;
   if (!so || !so.tokens || typeof so.tokens !== 'object') return null;
   const t = {};
@@ -7634,7 +7649,7 @@ const liveModel = () => { // the angle the presenter turned a model to, while it
   const M = (!S.playing || modelHeld()) && modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0], v = M && M.view();
   return v ? { m3: [r2(deg(v.yaw)), r2(v.pitch), r2(v.zoom)] } : {};
 };
-const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set ? { screen: S.screen } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
+const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set || S.screens.length > 1 ? { screen: S.screen } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
 function liveTick() {
   if (!liveOn() || LV.presenter !== liveMe()) return;
   const v = liveViewNow(), k = JSON.stringify({ ...v, time: v.playing ? null : v.time }), now = Date.now();
@@ -7653,7 +7668,7 @@ function liveFollow(m) {
   if (typeof m.cur === 'string') LV.presCur = m.cur;
   LV.presOff = !!m.asBuilt;
   if (typeof m.cur === 'string') {
-    const id = opt(m.cur) && !opt(m.cur).guest ? m.cur : guestId(LV.presenter, m.cur);
+    const id = theirOpt(LV.presenter, m.cur);
     LV.wantCur = opt(id) ? '' : m.cur; // their version comes with their next feedback
     if (opt(id) && id !== S.cur) selectOpt(id);
   }
@@ -7661,6 +7676,7 @@ function liveFollow(m) {
   if (cfg.set && S.screens.includes(m.screen) && (m.screen !== S.screen || m.view === 'grid')) { S.screen = m.screen; renderScreens(); renderStages(); renderPanel(); }
   if (hasClock() && Number.isFinite(m.time)) {
     if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
+  if (!cfg.set && S.screens.includes(m.screen) && m.screen !== S.screen) goScreen(m.screen);
     if (Math.abs(loopTime() - m.time) > (m.playing ? 0.3 : 0.02)) seek(m.time);
   }
   if (Array.isArray(m.m3) && m.m3.length === 3 && m.m3.every(Number.isFinite)) modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0]?.turnTo({ yaw: m.m3[0], pitch: clamp(m.m3[1], -90, 90), zoom: clamp(m.m3[2], 0.05, 10) });
@@ -7682,11 +7698,12 @@ function livePtrSend(e) {
   if (!st) { if (LV.ptrOn) { LV.ptrOn = false; liveCast({ t: 'ptr', x: null }); } return; }
   const p = toStage(st, e), k = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
   LV.ptrOn = true;
-  liveCast({ t: 'ptr', opt: f.dataset.opt, x: k(p.x / W), y: k(p.y / H) });
+  liveCast({ t: 'ptr', opt: f.dataset.opt, ...(S.screens.length > 1 ? { screen: S.screen } : {}), x: k(p.x / W), y: k(p.y / H) });
 }
 function livePtr(name, m) {
   let el = LV.ptrs[name];
-  const f = m.x != null && $$('.rk-frame', els.stages).find((x) => x.dataset.opt === m.opt), st = f && $('.rk-stage:not(.rk-under)', f);
+  const at = m.x != null && (typeof m.screen !== 'string' || m.screen === S.screen) ? theirOpt(name, m.opt) : null; // they may be on another screen or picture
+  const f = at && $$('.rk-frame', els.stages).find((x) => x.dataset.opt === at), st = f && $('.rk-stage:not(.rk-under)', f);
   if (!st || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) { el?.remove(); delete LV.ptrs[name]; return; }
   if (!el || el.parentElement !== st) {
     el?.remove();

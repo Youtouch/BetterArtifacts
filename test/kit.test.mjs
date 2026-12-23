@@ -1751,6 +1751,63 @@ test('several reviewers: colleagues\' files sit beside yours, and merge turns th
   assert.ok(!/Sam|Lee|Ana/.test(w.ReviewKit.feedback().digest), 'your own feedback stays yours');
 });
 
+test('own versions of two reviewers with one id stay apart: on the page, in a merge and in what they said on them', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { mergeFeedback, nextRound } = await import('../tools/review.mjs');
+  const file = async (name, scale, note) => {
+    const { w, d } = await load(example, (x) => x.localStorage.setItem('rk:reviewer', name)), S = w.ReviewKit.state;
+    key(w, '2'); d.querySelector('[data-act="dup"]').click();
+    S.opts.at(-1).tokens['hud-scale'] = scale; S.pick = 'mine-1'; S.ratings['mine-1'] = 5;
+    S.marks.push({ id: `m-${name}`, opt: 'mine-1', kind: 'pin', x: 50, y: 50, color: '#e0352b', label: note, t: null });
+    return JSON.parse(JSON.stringify(w.ReviewKit.feedback('sent')));
+  };
+  const sam = { ...await file('Sam', 1.1, 'sam says'), team: [{ on: 'Lee:mine-1#1', id: 'm-Lee', replies: [{ text: 'too small', at: '2026-12-13T10:00:00Z' }] }] }, lee = await file('Lee', 0.8, 'lee says');
+  const m = mergeFeedback([sam, lee]);
+  assert.deepEqual(Object.values(m.votes).map((v) => v.picks), [['Sam'], ['Lee']], 'two versions, a vote each');
+  assert.equal(m.pick, null);
+  assert.deepEqual([m.options['mine-1'].by, m.options['mine-1-lee'].by], ['Sam', 'Lee']);
+  assert.deepEqual([m.options['mine-1'].tokens['hud-scale'][1], m.options['mine-1-lee'].tokens['hud-scale'][1]], [1.1, 0.8]);
+  assert.equal(m.options['mine-1-lee'].marks[0].thread[0].text, 'too small');
+  assert.ok(!m.options['mine-1'].marks[0].thread);
+  const s2 = nextRound({ review: m.review, round: 1, options: [{ id: 'today', label: 'Today' }, { id: 'a', label: 'A' }] }, m).spec;
+  assert.deepEqual(s2.options.slice(2).map((o) => [o.id, o.tokens['hud-scale']]), [['mine-1', 1.1], ['mine-1-lee', 0.8]]);
+  // on the page: Sam's version is not mine
+  const { w, d, errs } = await load(), S = w.ReviewKit.state;
+  key(w, '3'); d.querySelector('[data-act="dup"]').click(); S.pick = 'mine-1';
+  w.ReviewKit.open(sam);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.ReviewKit.votes())).map((v) => [v.label, v.by, v.stars]), [['Sam: My version 1', ['Sam'], 5], ['My version 1', ['You'], null]]);
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-ohead').textContent, /picked My version 1, their own version/);
+  assert.equal(d.querySelectorAll('.rk-othermark').length, 0, 'his note is not drawn on mine');
+  assert.equal(w.ReviewKit.thread('Sam', 'mine-1#1').replies.length, 0);
+  assert.deepEqual(errs, []);
+});
+
+test('a reviewer sends again with a note taken off: replies stay with the note they were about', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { mergeFeedback } = await import('../tools/review.mjs');
+  const { w, d, errs } = await load(example, (x) => x.localStorage.setItem('rk:reviewer', 'Kim')), S = w.ReviewKit.state;
+  const sam = (labels, at) => ({ format: 'betterartifacts.feedback/1.3', review: 'combat-hud', round: 1, title: 'x', reviewer: 'Sam', status: 'sent', sentAt: at, pick: 'b', overall: '', options: { b: { label: 'B', marks: labels.map((l, i) => ({ n: i + 1, id: 'id-' + l, kind: 'pin', on: [], region: 'center', at: [0.5, 0.5], meaning: 'change', label: l, t: null })) } } });
+  const one = sam(['first', 'second', 'third'], '2026-12-13T10:00:00Z'), two = sam(['second', 'third'], '2026-12-13T11:00:00Z');
+  one.review = two.review = w.ReviewKit.config.review;
+  w.ReviewKit.open(one); S.cur = 'b'; d.querySelector('[data-panel="feedback"]').click();
+  const reply = (label) => {
+    [...d.querySelectorAll('.rk-omarks li')].find((li) => li.textContent.includes(label)).querySelector('[data-replyopen]').click();
+    const inp = d.querySelector('[data-replyin]'); inp.value = 're ' + label; inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  };
+  reply('first'); reply('third');
+  w.ReviewKit.open(two);
+  assert.equal(w.ReviewKit.thread('Sam', 'b#2').replies[0].text, 're third');
+  assert.equal(w.ReviewKit.thread('Sam', 'b#1').replies.length, 0);
+  const fb = JSON.parse(JSON.stringify(w.ReviewKit.feedback('sent')));
+  assert.match(fb.digest, /ON Sam:b#2 "third": replied "re third"/, 'by its number in the file they have now');
+  const m = mergeFeedback([two, fb]);
+  assert.deepEqual(m.options.b.marks.map((x) => [x.label, (x.thread || []).map((y) => y.text)]), [['second', []], ['third', ['re third']]]);
+  assert.deepEqual(m.team.map((x) => x.replies[0].text), ['re first'], 'about a note that is gone: kept apart');
+  // edited after it was sent, the edited one is the newer
+  const old = { ...two, reviewer: 'Lee', updatedAt: two.sentAt }, edited = { ...sam(['only'], two.sentAt), review: one.review, reviewer: 'Lee', status: 'sent-then-edited', updatedAt: '2026-12-13T12:00:00Z' };
+  assert.equal(mergeFeedback([edited, old]).options.b.marks.length, 1);
+  assert.deepEqual(errs, []);
+});
+
 test('replies: anyone answers a note, theirs or a colleague\'s; threads come from everyone\'s files, and merge puts them on the marks', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
   const format = await import('../tools/format.mjs');
@@ -4208,3 +4265,27 @@ test('live review: hidden without WebRTC and when the page turns it off; a page 
   await until(() => PC2.made.length);
   assert.deepEqual(JSON.parse(JSON.stringify(PC2.made[0].iceServers)), []);
 });
+test('live review: a follower’s own version of the same id stays theirs, and the presenter’s is shown beside it', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { a, b, live } = await liveJoined();
+  live(a).querySelector('[data-livein]').value = live(b).querySelector('[data-livecode]').value;
+  live(a).querySelector('[data-live="accept"]').click();
+  await until(() => a.w.ReviewKit.live().on && b.w.ReviewKit.live().on);
+  const make = (x, n, k) => { key(x.w, n); x.d.querySelector('[data-panel="tweak"]').click(); x.d.querySelector('[data-act="dup"]').click(); x.w.ReviewKit.state.opts.at(-1).tokens['hud-scale'] = k; };
+  make(b, '3', 0.8); make(a, '2', 1.3);
+  const A = a.w.ReviewKit.state, B = b.w.ReviewKit.state;
+  assert.equal(A.cur, B.cur, 'the same id on both pages');
+  A.marks.push({ id: 'an1', opt: A.cur, kind: 'pin', x: 60, y: 60, color: '#e0352b', label: 'on my own', t: null });
+  live(a).querySelector('[data-live="present"]').click();
+  const guest = () => B.opts.find((o) => o.guest === 'Ana');
+  await until(() => guest() && B.cur === guest().id, 4000);
+  assert.equal(B.cur, guest()?.id, 'Ben is taken to her version, not to his own');
+  assert.equal(guest().tokens['hud-scale'], 1.3);
+  key(b.w, 'm'); key(b.w, 'm'); // drawn again: no layout here
+  assert.ok(b.d.querySelector(`.rk-frame[data-opt="${guest().id}"] .rk-othermark`), 'with her note on it');
+  b.w.ReviewKit.state.view = 'single'; key(b.w, String(B.opts.findIndex((o) => o.id === 'mine-1') + 1));
+  assert.equal(b.d.querySelector('.rk-frame[data-opt="mine-1"] .rk-screen').style.getPropertyValue('--hud-scale'), '0.8', 'his picture has his values');
+  const n = B.marks.length; key(b.w, String(B.opts.indexOf(guest()) + 1)); key(b.w, 'j');
+  assert.equal(B.marks.length, n, 'no note of his on hers');
+  assert.deepEqual([...a.errs, ...b.errs], []);
+});
+

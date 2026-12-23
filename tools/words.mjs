@@ -32,7 +32,7 @@ export function makeSay(lines) {
     let out = one(s);
     if (out === null && /[.!?:?] ./.test(s)) { // several sentences in one: each by itself
       const parts = s.split(/(?<=[.!?:]) (?=\S)/), done = parts.map((p) => one(p) ?? (p.endsWith(':') && one(p.slice(0, -1)) ? `${one(p.slice(0, -1))}:` : null));
-      if (done.some((d) => d !== null)) out = done.map((d, i) => d ?? parts[i]).join(' ');
+      if (done.some((d) => d !== null)) out = done.map((d, i) => d ?? parts[i]).reduce((a, b) => a + (/[。？！]$/.test(a) ? '' : ' ') + b);
     }
     if (kept.size > 4000) kept.clear();
     kept.set(s, out ?? s);
@@ -58,9 +58,9 @@ function boot(makeSay) {
   const block = (e) => { // a sentence with bold words or keys inside: the order of the parts can differ
     const kids = [...e.childNodes], inside = kids.filter((k) => k.nodeType === 1);
     if (!inside.length || !inside.every((k) => INLINE.test(k.tagName)) || !kids.some((k) => k.nodeType === 3 && /[A-Za-z]{2}/.test(k.data))) return;
-    let n = 0; const s = kids.map((k) => (k.nodeType === 1 ? `‹${++n}›` : k.nodeType === 3 ? k.data : '')).join('').replace(/\s+/g, ' ').trim();
+    let n = 0; const s = kids.map((k) => (k.nodeType === 1 ? `‹${++n}›${/[.!?:]$/.test(k.textContent.trim()) ? '\n' : ''}` : k.nodeType === 3 ? k.data : '')).join('').replace(/ *\n */g, '\n').replace(/[^\S\n]+/g, ' ').trim();
     let changed = false;
-    const out = s.split(/(?<=[.!?:]|[.!?:]›) (?=\S)/).map((p) => { const ids = [...p.matchAll(/‹(\d+)›/g)].map((m) => m[1]); if (!ids.length) return line(p); let i = 0; const key = p.replace(/‹\d+›/g, () => `‹${++i}›`), t = say(key); if (t !== key) changed = true; return t.replace(/‹(\d+)›/g, (_, j) => `‹${ids[j - 1]}›`); }).join(' ');
+    const out = s.split(/\n|(?<=[.!?:]) (?=\S)/).filter(Boolean).map((p) => { const ids = [...p.matchAll(/‹(\d+)›/g)].map((m) => m[1]); if (!ids.length) return line(p); let i = 0; const key = p.replace(/‹\d+›/g, () => `‹${++i}›`), t = say(key); if (t !== key) changed = true; return t.replace(/‹(\d+)›/g, (_, j) => `‹${ids[j - 1]}›`); }).reduce((a, b) => a + (/[。？！]$/.test(a) ? '' : ' ') + b);
     if (!changed) return;
     e.replaceChildren(...out.split(/‹(\d+)›/).map((p, i) => (i % 2 ? inside[p - 1] : document.createTextNode(p))));
   };

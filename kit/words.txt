@@ -2360,3 +2360,523 @@ de Sagen Sie bei jedem behalten, vielleicht oder nein, höchstens {0} behalten.
 pt Diga manter, talvez ou não em cada uma, até {0} para manter.
 ja 1枚ずつ「残す・保留・不要」を選んでください。残すのは最大{0}枚です。
 zh 对每一张选择保留、待定或不要，最多保留 {0} 张。
+
+Keep ‹1›, Maybe ‹2›, No ‹3›, up to {0#} to keep.
+fr Garder ‹1›, Peut-être ‹2›, Non ‹3›, {0} au maximum à garder.
+es Conservar ‹1›, Quizá ‹2›, No ‹3›; conserva {0} como máximo.
+de Behalten ‹1›, Vielleicht ‹2›, Nein ‹3›, höchstens {0} behalten.
+pt Manter ‹1›, Talvez ‹2›, Não ‹3›, até {0} para manter.
+ja 残す ‹1›、保留 ‹2›、不要 ‹3›。残すのは最大{0}枚です。
+zh 保留 ‹1›、待定 ‹2›、不要 ‹3›，最多保留 {0} 张。
+
+Keep ‹1›, Maybe ‹2›, No ‹3›.
+fr Garder ‹1›, Peut-être ‹2›, Non ‹3›.
+es Conservar ‹1›, Quizá ‹2›, No ‹3›.
+de Behalten ‹1›, Vielleicht ‹2›, Nein ‹3›.
+pt Manter ‹1›, Talvez ‹2›, Não ‹3›.
+ja 残す ‹1›、保留 ‹2›、不要 ‹3›。
+zh 保留 ‹1›、待定 ‹2›、不要 ‹3›。
+
+Accept ‹1›, Reject ‹2›.
+fr Accepter ‹1›, Refuser ‹2›.
+es Aceptar ‹1›, Rechazar ‹2›.
+de Annehmen ‹1›, Ablehnen ‹2›.
+pt Aceitar ‹1›, Rejeitar ‹2›.
+ja 承認する ‹1›、却下する ‹2›。
+zh 接受 ‹1›、拒绝 ‹2›。
+
+Keep, Maybe, No, up to {0#} to keep.
+fr Garder, Peut-être, Non, {0} au maximum à garder.
+es Conservar, Quizá, No; conserva {0} como máximo.
+de Behalten, Vielleicht, Nein, höchstens {0} behalten.
+pt Manter, Talvez, Não, até {0} para manter.
+ja 残す、保留、不要。残すのは最大{0}枚です。
+zh 保留、待定、不要，最多保留 {0} 张。
+
+Keep, Maybe, No.
+fr Garder, Peut-être, Non.
+es Conservar, Quizá, No.
+de Behalten, Vielleicht, Nein.
+pt Manter, Talvez, Não.
+ja 残す、保留、不要。
+zh 保留、待定、不要。
+
+Accept, Reject.
+fr Accepter, Refuser.
+es Aceptar, Rechazar.
+de Annehmen, Ablehnen.
+pt Aceitar, Rejeitar.
+ja 承認する、却下する。
+zh 接受、拒绝。
+
+{0#} kept
+fr {0} gardées
+es {0} conservadas
+de {0} behalten
+pt {0} mantidas
+ja 残す {0}
+zh 保留 {0}
+
+{0#} maybe
+fr {0} peut-être
+es {0} quizá
+de {0} vielleicht
+pt {0} talvez
+ja 保留 {0}
+zh 待定 {0}
+
+{0#} no
+fr {0} non
+es {0} no
+de {0} nein
+pt {0} não
+ja 不要 {0}
+zh 不要 {0}
+
+{0#} accepted
+fr {0} acceptés
+es {0} aceptados
+de {0} angenommen
+pt {0} aceitas
+ja 承認 {0}
+zh 已接受 {0}
+
+{0#} rejected
+fr {0} refusés
+es {0} rechazados
+de {0} abgelehnt
+pt {0} rejeitadas
+ja 却下 {0}
+zh 已拒绝 {0}
+
+{0#} not decided
+fr {0} à décider
+es {0} sin decidir
+de {0} offen
+pt {0} a decidir
+ja 未定 {0}
+zh 未决定 {0}
+
+My version {0#}
+fr Ma version {0}
+es Mi versión {0}
+de Meine Version {0}
+pt Minha versão {0}
+ja 自分の版 {0}
+zh 我的版本 {0}
+
+{0} is deleted
+fr {0} est supprimée
+es {0} se eliminó
+de {0} ist gelöscht
+pt {0} foi excluída
+ja {0}を削除しました
+zh 已删除 {0}
+
+{0} starts from {1}.
+fr {0} part de {1}.
+es {0} parte de {1}.
+de {0} beginnt mit {1}.
+pt {0} parte de {1}.
+ja {0}は{1}を元にしています。
+zh {0} 以 {1} 为起点。
+
+Tweak away.
+fr Ajustez à votre goût.
+es Ajústala a tu gusto.
+de Passen Sie sie nach Belieben an.
+pt Ajuste à vontade.
+ja 自由に調整してください。
+zh 随意调整吧。
+
+Ways to explore
+fr Explorer autrement
+es Formas de explorar
+de Mehr ausprobieren
+pt Formas de explorar
+ja いろいろ試す
+zh 更多尝试方式
+
+Make my version
+fr Faire ma version
+es Hacer mi versión
+de Meine Version erstellen
+pt Fazer minha versão
+ja 自分の版を作る
+zh 制作我的版本
+
+Three variations near this
+fr Trois variantes proches
+es Tres variaciones parecidas
+de Drei ähnliche Varianten
+pt Três variações parecidas
+ja 近いバリエーションを3つ
+zh 三个相近的变体
+
+Keep only this one
+fr Ne garder que celle-ci
+es Conservar solo esta
+de Nur diese behalten
+pt Manter só esta
+ja これだけ残す
+zh 只保留这个
+
+Every value side by side
+fr Toutes les valeurs côte à côte
+es Todos los valores lado a lado
+de Alle Werte nebeneinander
+pt Todos os valores lado a lado
+ja すべての値を並べて見る
+zh 并排查看所有数值
+
+Find a value
+fr Chercher une valeur
+es Buscar un valor
+de Einen Wert suchen
+pt Buscar um valor
+ja 値を探す
+zh 查找数值
+
+Reset
+fr Réinitialiser
+es Restablecer
+de Zurücksetzen
+pt Redefinir
+ja リセット
+zh 重置
+
+Hold to see before
+fr Maintenir pour voir avant
+es Mantén para ver el antes
+de Halten für vorher
+pt Segure para ver antes
+ja 押して変更前を見る
+zh 按住查看修改前
+
+Accept all {0#}
+fr Accepter les {0}
+es Aceptar los {0}
+de Alle {0} annehmen
+pt Aceitar todas as {0}
+ja {0}件すべて承認
+zh 全部接受（{0}）
+
+Accept the other {0#}
+fr Accepter les {0} autres
+es Aceptar los otros {0}
+de Die anderen {0} annehmen
+pt Aceitar as outras {0}
+ja 残りの{0}件を承認
+zh 接受其余 {0} 个
+
+Accept the other one
+fr Accepter l'autre
+es Aceptar el otro
+de Die andere annehmen
+pt Aceitar a outra
+ja 残りの1件を承認
+zh 接受另一个
+
+Copy the {0#} file names
+fr Copier les {0} noms de fichiers
+es Copiar los {0} nombres de archivo
+de Die {0} Dateinamen kopieren
+pt Copiar os {0} nomes de arquivo
+ja ファイル名{0}件をコピー
+zh 复制 {0} 个文件名
+
+Copy the file name
+fr Copier le nom du fichier
+es Copiar el nombre del archivo
+de Dateinamen kopieren
+pt Copiar o nome do arquivo
+ja ファイル名をコピー
+zh 复制文件名
+
+{0#} file names copied
+fr {0} noms de fichiers copiés
+es {0} nombres de archivo copiados
+de {0} Dateinamen kopiert
+pt {0} nomes de arquivo copiados
+ja ファイル名{0}件をコピーしました
+zh 已复制 {0} 个文件名
+
+{0#} accepted. Undo takes it back
+fr {0} acceptés. Annuler revient en arrière
+es {0} aceptados. Deshacer lo revierte
+de {0} angenommen. Rückgängig nimmt es zurück
+pt {0} aceitas. Desfazer volta atrás
+ja {0}件承認しました。「元に戻す」で取り消せます
+zh 已接受 {0} 个，可撤销
+
+That was the last one this filter shows.
+fr C'était la dernière de ce filtre.
+es Era la última de este filtro.
+de Das war das letzte in diesem Filter.
+pt Era a última deste filtro.
+ja この絞り込みではこれが最後です。
+zh 这是此筛选中的最后一张。
+
+That was the last one.
+fr C'était la dernière.
+es Era la última.
+de Das war das letzte.
+pt Era a última.
+ja これが最後です。
+zh 这是最后一张。
+
+G shows them all
+fr G les montre toutes
+es G las muestra todas
+de G zeigt alle
+pt G mostra todas
+ja Gですべて表示
+zh 按 G 显示全部
+
+This is the first one
+fr C'est la première
+es Es la primera
+de Das ist das erste
+pt É a primeira
+ja これが最初です
+zh 这是第一张
+
+The pictures
+fr Les images
+es Las imágenes
+de Die Bilder
+pt As imagens
+ja 画像
+zh 图片
+
+Notes and marks
+fr Notes et marques
+es Notas y marcas
+de Notizen und Markierungen
+pt Notas e marcas
+ja メモと印
+zh 批注和标记
+
+(clip: it plays on a computer)
+fr (clip : il se lit sur un ordinateur)
+es (clip: se reproduce en un ordenador)
+de (Clip: läuft am Computer)
+pt (clipe: toca em um computador)
+ja （動画：パソコンで再生できます）
+zh （视频：可在电脑上播放）
+
+(sound: it plays on a computer)
+fr (son : il s'écoute sur un ordinateur)
+es (sonido: se escucha en un ordenador)
+de (Ton: läuft am Computer)
+pt (som: toca em um computador)
+ja （音声：パソコンで再生できます）
+zh （声音：可在电脑上播放）
+
+(3D model: it plays on a computer)
+fr (modèle 3D : il se voit sur un ordinateur)
+es (modelo 3D: se ve en un ordenador)
+de (3D-Modell: läuft am Computer)
+pt (modelo 3D: abre em um computador)
+ja （3Dモデル：パソコンで表示できます）
+zh （3D 模型：可在电脑上查看）
+
+(web page: it plays on a computer)
+fr (page web : elle s'ouvre sur un ordinateur)
+es (página web: se abre en un ordenador)
+de (Webseite: läuft am Computer)
+pt (página web: abre em um computador)
+ja （ウェブページ：パソコンで表示できます）
+zh （网页：可在电脑上打开）
+
+Hold for {0}
+fr Maintenir pour {0}
+es Mantén para {0}
+de Halten für {0}
+pt Segure para {0}
+ja 押して{0}を見る
+zh 按住查看 {0}
+
+Press 1 to {0#} or click the tabs.
+fr Appuyez sur 1 à {0} ou cliquez sur les onglets.
+es Pulsa 1 a {0} o haz clic en las pestañas.
+de Drücken Sie 1 bis {0} oder klicken Sie auf die Reiter.
+pt Aperte 1 a {0} ou clique nas abas.
+ja 1から{0}のキー、またはタブをクリック。
+zh 按 1 到 {0}，或点击标签。
+
+Hold Space or ‹1› to see it in place.
+fr Maintenez Espace ou ‹1› pour la voir à la place.
+es Mantén Espacio o ‹1› para verla en su lugar.
+de Halten Sie die Leertaste oder ‹1›, um sie an ihrem Platz zu sehen.
+pt Segure Espaço ou ‹1› para ver no lugar.
+ja スペースキーまたは‹1›を押すと、その場で見られます。
+zh 按住空格或 ‹1›，可在原位查看。
+
+Tap the tabs or swipe the picture.
+fr Touchez les onglets ou balayez l'image.
+es Toca las pestañas o desliza la imagen.
+de Tippen Sie auf die Reiter oder wischen Sie über das Bild.
+pt Toque nas abas ou deslize a imagem.
+ja タブをタップするか、画像をスワイプ。
+zh 点标签或滑动图片。
+
+Press and hold ‹1› to see it in place.
+fr Gardez ‹1› appuyé pour la voir à la place.
+es Mantén pulsado ‹1› para verla en su lugar.
+de Halten Sie ‹1› gedrückt, um sie an ihrem Platz zu sehen.
+pt Toque e segure ‹1› para ver no lugar.
+ja ‹1›を長押しすると、その場で見られます。
+zh 长按 ‹1›，可在原位查看。
+
+Side by side, wipe, overlay and all options are above the pictures.
+fr Côte à côte, volet, superposition et toutes les options sont au-dessus des images.
+es Lado a lado, cortina, superponer y todas las opciones están sobre las imágenes.
+de Nebeneinander, Wischen, Überlagern und alle Optionen finden Sie über den Bildern.
+pt Lado a lado, cortina, sobrepor e todas as opções ficam acima das imagens.
+ja 並べる・ワイプ・重ねる・すべての候補は、画像の上にあります。
+zh 并排、滑动对比、叠加和所有方案都在图片上方。
+
+Side by side, wipe, overlay and all options are in ‹1›.
+fr Côte à côte, volet, superposition et toutes les options sont dans ‹1›.
+es Lado a lado, cortina, superponer y todas las opciones están en ‹1›.
+de Nebeneinander, Wischen, Überlagern und alle Optionen finden Sie unter ‹1›.
+pt Lado a lado, cortina, sobrepor e todas as opções ficam em ‹1›.
+ja 並べる・ワイプ・重ねる・すべての候補は、‹1›にあります。
+zh 并排、滑动对比、叠加和所有方案都在 ‹1› 中。
+
+Overlay shows one through the other, or only what differs.
+fr Superposer montre l'une à travers l'autre, ou seulement les différences.
+es Superponer muestra una a través de otra, o solo lo que cambia.
+de Überlagern zeigt eine durch die andere oder nur die Unterschiede.
+pt Sobrepor mostra uma através da outra, ou só o que muda.
+ja 「重ねる」では透かして見たり、違いだけを見たりできます。
+zh “叠加”可透视对比，或只显示不同之处。
+
+Try changes.
+fr Essayez des changements.
+es Prueba cambios.
+de Änderungen ausprobieren.
+pt Teste mudanças.
+ja 変えて試す
+zh 尝试修改。
+
+Open ‹1› and change any value; the picture follows.
+fr Ouvrez ‹1› et changez une valeur : l'image suit.
+es Abre ‹1› y cambia cualquier valor: la imagen lo sigue.
+de Öffnen Sie ‹1› und ändern Sie einen Wert: Das Bild folgt.
+pt Abra ‹1› e mude qualquer valor: a imagem acompanha.
+ja ‹1›を開いて値を変えると、画像もすぐに変わります。
+zh 打开 ‹1› 修改任意数值，画面会随之变化。
+
+‹1› tries several at once, and ‹2› keeps what you made as an option of its own.
+fr ‹1› en essaie plusieurs à la fois, et ‹2› garde votre résultat comme une option à part.
+es ‹1› prueba varios a la vez, y ‹2› guarda lo que hiciste como una opción propia.
+de ‹1› probiert mehrere auf einmal, und ‹2› behält Ihr Ergebnis als eigene Option.
+pt ‹1› testa vários de uma vez, e ‹2› guarda o que você fez como uma opção própria.
+ja ‹1›で一度にいくつも試せます。‹2›で、作ったものを1つの候補として残せます。
+zh ‹1› 可一次尝试多个，‹2› 会把您的修改保存为单独的方案。
+
+‹1› pins a comment; ‹2› has a pen, shapes and text.
+fr ‹1› épingle un commentaire ; ‹2› propose un crayon, des formes et du texte.
+es ‹1› fija un comentario; ‹2› tiene lápiz, formas y texto.
+de ‹1› heftet einen Kommentar an; ‹2› hat Stift, Formen und Text.
+pt ‹1› prende um comentário; ‹2› tem caneta, formas e texto.
+ja ‹1›でコメントを付け、‹2›でペン・図形・文字が使えます。
+zh ‹1› 可钉评论；‹2› 提供画笔、形状和文字。
+
+Say whether it is a problem, a change, something to keep or an idea, and type a few words.
+fr Dites si c'est un problème, un changement, quelque chose à garder ou une idée, et écrivez quelques mots.
+es Di si es un problema, un cambio, algo que conservar o una idea, y escribe unas palabras.
+de Sagen Sie, ob es ein Problem, eine Änderung, etwas zum Behalten oder eine Idee ist, und schreiben Sie ein paar Worte.
+pt Diga se é um problema, uma mudança, algo para manter ou uma ideia, e escreva algumas palavras.
+ja 問題・変更・残す・アイデアのどれかを選び、一言書いてください。
+zh 说明是问题、修改、保留还是想法，并写几个字。
+
+Send.
+fr Envoyez.
+es Envía.
+de Senden.
+pt Envie.
+ja 送る
+zh 发送。
+
+Rate, pick a favorite and add a note in ‹1›, then press Send.
+fr Notez, choisissez et laissez une remarque dans ‹1›, puis appuyez sur Envoyer.
+es Puntúa, elige tu favorita y deja una nota en ‹1›, y pulsa Enviar.
+de Bewerten, wählen und notieren Sie unter ‹1›, dann drücken Sie Senden.
+pt Avalie, escolha a favorita e deixe uma nota em ‹1›, depois aperte Enviar.
+ja ‹1›で星を付け、1つ選び、メモを書いてから「送る」を押してください。
+zh 在 ‹1› 中评分、选择并写下批注，然后点“发送”。
+
+That saves a file to give back to the person who sent you this.
+fr Cela enregistre un fichier à rendre à la personne qui vous a envoyé cette page.
+es Eso guarda un archivo para devolvérselo a quien te envió esto.
+de Das speichert eine Datei für die Person, die Ihnen das geschickt hat.
+pt Isso salva um arquivo para devolver a quem enviou isto.
+ja ファイルが保存されるので、送ってくれた人に返してください。
+zh 这会保存一个文件，请交还给发给您的人。
+
+That saves a file to give back to {0}.
+fr Cela enregistre un fichier à rendre à {0}.
+es Eso guarda un archivo para devolvérselo a {0}.
+de Das speichert eine Datei, die Sie {0} zurückgeben.
+pt Isso salva um arquivo para devolver a {0}.
+ja ファイルが保存されるので、{0}さんに返してください。
+zh 这会保存一个文件，请交还给 {0}。
+
+Mouse and trackpad
+fr Souris et pavé tactile
+es Ratón y panel táctil
+de Maus und Trackpad
+pt Mouse e trackpad
+ja マウスとトラックパッド
+zh 鼠标和触控板
+
+Touch
+fr Tactile
+es Táctil
+de Berührung
+pt Toque
+ja タッチ操作
+zh 触控
+
+Pinch to zoom, drag with two fingers to move around, double tap to reset
+fr Pincez pour zoomer, glissez à deux doigts pour vous déplacer, touchez deux fois pour réinitialiser
+es Pellizca para ampliar, arrastra con dos dedos para moverte, toca dos veces para restablecer
+de Zum Zoomen spreizen, mit zwei Fingern verschieben, doppelt tippen zum Zurücksetzen
+pt Pince para ampliar, arraste com dois dedos para mover, toque duas vezes para voltar
+ja ピンチで拡大、2本指で移動、ダブルタップで元に戻す
+zh 双指缩放，双指拖动移动，双击还原
+
+Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset
+fr Ctrl + molette ou pincement pour zoomer, molette pour se déplacer, double clic pour réinitialiser
+es Ctrl + rueda o pellizco para ampliar, rueda para moverte, doble clic para restablecer
+de Strg + Mausrad oder Spreizen zum Zoomen, Mausrad zum Verschieben, Doppelklick zum Zurücksetzen
+pt Ctrl + roda ou pinça para ampliar, roda para mover, clique duplo para voltar
+ja Ctrl＋ホイールまたはピンチで拡大、ホイールで移動、ダブルクリックで元に戻す
+zh Ctrl + 滚轮或双指缩放，滚轮移动，双击还原
+
+Swipe left or right to change option
+fr Balayez à gauche ou à droite pour changer d'option
+es Desliza a izquierda o derecha para cambiar de opción
+de Nach links oder rechts wischen, um die Option zu wechseln
+pt Deslize para os lados para trocar de opção
+ja 左右にスワイプして候補を切り替え
+zh 左右滑动切换方案
+
+Drag the line in wipe view
+fr Faites glisser la ligne en mode volet
+es Arrastra la línea en la vista de cortina
+de In der Wischansicht die Linie ziehen
+pt Arraste a linha na vista de cortina
+ja ワイプ表示では線をドラッグ
+zh 滑动对比时拖动分界线
+
+Letters and numbers work as shortcuts
+fr Les lettres et les chiffres servent de raccourcis
+es Las letras y los números son atajos
+de Buchstaben und Zahlen sind Tastenkürzel
+pt Letras e números funcionam como atalhos
+ja 文字キーと数字キーをショートカットに使う
+zh 字母和数字键作为快捷键

@@ -45,13 +45,13 @@ a set's name for `music` `table` `sequence` `dialogue` (+ `script`) `sprite` (+ 
 `controls` `["jump"]` · `swatches` `["accent"]` · `text` `"{expr}"` · `html`. `table` `sequence` `map` `dialogue` read `"data"`.
 `{expr}`: tokens, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed contrast`.
 
-**Many pictures:** in place of `panels` and `options`, `"set": { "folder": "shots", "limit": 15 }` (keep, maybe, no)
+**Many pictures:** no `panels` or `options` but `"set": { "folder": "shots", "limit": 15 }` (keep, maybe, no)
 or `{ "before": "old", "after": "new" }`: [PICTURES.md](PICTURES.md).
 
 **Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` folds the developer's tweaks
 in, writes a reply skeleton and lists what is left.
 Change the options; the build marks what changed. List yours in `changes`.
-Close each note in `reply.r1.json`: `done:`, `won't do:` or a question.
+Close each note in `reply.r1.json`: `done:`, `won't do:`, a question.
 
 ## Feedback, as you get it back
 

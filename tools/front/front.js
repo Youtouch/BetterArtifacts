@@ -9,6 +9,7 @@
   if (box) {
     var set = function (v) { x = Math.max(0, Math.min(100, v)); pic.style.setProperty('--x', x + '%'); line.value = Math.round(x); };
     var stop = function () { cancelAnimationFrame(timer); timer = 0; };
+    var slide = function (to) { if (still) return set(to); var a = x, t0 = 0, go = function (t) { t0 = t0 || t; var k = Math.min(1, (t - t0) / 450); set(a + (to - a) * (1 - Math.pow(1 - k, 3))); if (k < 1) timer = requestAnimationFrame(go); }; timer = requestAnimationFrame(go); };
     var place = function (e) { // where in the picture itself: a phone shows a part of it
       var r = pic.getBoundingClientRect(), k = Math.max(r.width / 16, r.height / 9), w = 16 * k, h = 9 * k, a = parseFloat(getComputedStyle($('img', pic)).objectPosition) / 100;
       return { px: (e.clientX - r.left) / r.width, py: (e.clientY - r.top) / r.height, u: (e.clientX - r.left + (w - r.width) * a) / w, v: (e.clientY - r.top + (h - r.height) / 2) / h };
@@ -17,7 +18,7 @@
     var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     var put = function () { foot.replaceChildren.apply(foot, arguments); };
     var picks = function () {
-      var d = el('div', 'picks'); ['Day', 'Night'].forEach(function (n) { var b = el('button', 'btn', 'Pick ' + n); b.type = 'button'; b.onclick = function () { picked = n; stop(); set(n === 'Day' ? 100 : 0); done(); }; d.append(b); }); return d;
+      var d = el('div', 'picks'); ['Day', 'Night'].forEach(function (n) { var b = el('button', 'btn', 'Pick ' + n); b.type = 'button'; b.onclick = function () { picked = n; stop(); slide(n === 'Day' ? 100 : 0); done(); }; d.append(b); }); return d;
     };
     var hint = function (html) { var p = el('p', 'hint'); p.innerHTML = html; return p; };
     var home = function () { open = -1; put(hint(notes.length ? '<b>Noted.</b> Tap something else, or pick one.' : '<b>Drag the line</b> to compare. <b>Tap anything</b> to leave a note. Then pick one.'), picks()); };

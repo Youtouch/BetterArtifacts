@@ -44,7 +44,7 @@ export function check(html) {
     if (dup.length) errors.push(`template "${id}" repeats data-part ${[...new Set(dup)].join(', ')}`);
   }
   if (cfg.widths != null) {
-    const list = Array.isArray(cfg.widths) ? cfg.widths.map((x) => (typeof x === 'number' ? x : x?.width)) : null;
+    const list = Array.isArray(cfg.widths) ? cfg.widths.map((x) => (x && typeof x === 'object' ? x.width : x)) : null;
     if (!list || !list.length) errors.push('widths: give a list, like [390, 768, 1280]');
     else for (const w of list) if (!(Number.isInteger(w) && w >= 200 && w <= 4000)) errors.push(`widths: ${JSON.stringify(w)} is not a width in pixels from 200 to 4000`);
     if (cfg.set != null) warns.push('widths: a set of pictures has no widths; give each picture its own item');

@@ -1,7 +1,7 @@
 // The four answers to one question. The page's config repeats these (node demos/tap-to-pay/page.mjs writes them there).
-export const LOOP = 6;
+export const LOOP = 5;
 const today = {
-  payoff: 'check', approve: 1.2, celebrate: 0.6, settle: 0.3,
+  payoff: 'check', approve: 0.7, celebrate: 0.6, settle: 0.3,
   travel: 1, overshoot: 0.15, tilt: 19, shake: 0.35,
   backdrop: '#f0dfc6', accent: '#12805f', 'card-a': '#ff5a36', 'card-b': '#ffc48a', 'card-c': '#5b2a86', metal: '#c9c2b8', round: 20, ferns: 0.45, rings: 0.25,
   volume: 0.5, pitch: 1, ring: 0.35, paper: 0.5,

@@ -6,13 +6,13 @@ here = os.path.dirname(os.path.abspath(__file__)); fonts = sys.argv[1]
 S = 2; W, H = 1200 * S, 627 * S
 font = lambda name, size: ImageFont.truetype(os.path.join(fonts, name + '.otf'), size * S)
 def cover(name):
-    im = Image.open(os.path.join(here, name)).convert('RGB'); k = W * 1.06 / im.width
+    im = Image.open(os.path.join(here, name)).convert('RGB'); k = W / im.width
     im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS); x, y = im.width - W, 0
     return im.crop((x, y, x + W, y + H))
-day, night = cover('day.webp'), cover('night.webp'); X = 600 * S
-im = day.copy(); im.paste(night.crop((X, 0, W, H)), (X, 0))
+fire, frost = cover('fire.webp'), cover('frost.webp'); X = 600 * S
+im = fire.copy(); im.paste(frost.crop((X, 0, W, H)), (X, 0))
 # a dark foot for the words
-foot = Image.new('L', (1, H)); foot.putdata([int(235 * max(0, min(1, (y / H - .37) / .38)) ** 1.05) for y in range(H)])
+foot = Image.new('L', (1, H)); foot.putdata([int(235 * max(0, min(1, (y / H - .43) / .3)) ** 1.05) for y in range(H)])
 im.paste(Image.new('RGB', (W, H), (12, 11, 30)), (0, 0), foot.resize((W, H)))
 d = ImageDraw.Draw(im)
 def shadow(shape, blur, a=150, dy=6):
@@ -24,15 +24,15 @@ def pill(x, y, text, f, fill, ink, padx=16, pady=9, r=None):
 # the line between the two, with its handle
 shadow(lambda q, o: q.rectangle((X - 3 * S, 0, X + 3 * S, H), fill=255), 8, 170, 0)
 d.rectangle((X - 2 * S, 0, X + 2 * S, 392 * S), fill='white')
-cy = 196 * S; shadow(lambda q, o: q.ellipse((X - 34 * S, cy - 34 * S + o, X + 34 * S, cy + 34 * S + o), fill=255), 10)
+cy = 312 * S; shadow(lambda q, o: q.ellipse((X - 34 * S, cy - 34 * S + o, X + 34 * S, cy + 34 * S + o), fill=255), 10)
 d.ellipse((X - 34 * S, cy - 34 * S, X + 34 * S, cy + 34 * S), fill='white')
 for s in (-1, 1): d.line([(X + s * 10 * S, cy - 11 * S), (X + s * 21 * S, cy), (X + s * 10 * S, cy + 11 * S)], fill=(27, 29, 38), width=5 * S, joint='curve')
-pill(28 * S, 24 * S, 'Day', font('Inter-SemiBold', 25), (11, 13, 20), 'white'); b = d.textbbox((0, 0), 'Night', font=font('Inter-SemiBold', 25)); pill(W - 28 * S - (b[2] - b[0]) - 32 * S, 24 * S, 'Night', font('Inter-SemiBold', 25), (11, 13, 20), 'white')
+pill(28 * S, 24 * S, 'Fire', font('Inter-SemiBold', 25), (11, 13, 20), 'white'); b = d.textbbox((0, 0), 'Frost', font=font('Inter-SemiBold', 25)); pill(W - 28 * S - (b[2] - b[0]) - 32 * S, 24 * S, 'Frost', font('Inter-SemiBold', 25), (11, 13, 20), 'white')
 def note(x, y, n, text, color):
     x *= S; y *= S; r = 21 * S; shadow(lambda q, o: q.ellipse((x - r, y - r + o, x + r, y + r + o), fill=255), 8)
     d.ellipse((x - r - 3 * S, y - r - 3 * S, x + r + 3 * S, y + r + 3 * S), fill='white'); d.ellipse((x - r, y - r, x + r, y + r), fill=color); d.text((x, y), str(n), font=font('Inter-Bold', 24), fill='white', anchor='mm')
     pill(x + r + 12 * S, y - 24 * S, text, font('Inter-SemiBold', 25), 'white', (18, 20, 26), 15, 11, 14)
-note(150, 176, 1, 'Too bright here', (234, 76, 76)); note(806, 268, 2, 'Love the glow', (32, 160, 96))
+note(196, 196, 1, 'More sparks', (234, 76, 76)); note(812, 214, 2, 'Love this one', (32, 160, 96))
 d.text((56 * S, 396 * S), 'Show the options.', font=font('InterDisplay-Bold', 76), fill='white'); d.text((56 * S, 476 * S), 'Get a clear answer.', font=font('InterDisplay-Bold', 76), fill='white')
 bx, by, k = 906 * S, 520 * S, 1.25 * S
 d.rounded_rectangle((bx, by, bx + 32 * k, by + 32 * k), 8 * k, fill=(91, 91, 240))

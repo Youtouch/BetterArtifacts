@@ -6,7 +6,7 @@ const n = (label, group, min, max, step, hint, unit) => ({ type: 'number', label
 const c = (label, group, hint) => ({ type: 'color', label, group, hint });
 const pick = (label, group, o, hint) => ({ type: 'select', label, options: Object.entries(o).map(([value, label]) => ({ value, label })), group, hint });
 const tokens = {
-  element: pick('Made of', 'Creature', { fire: 'Fire', ice: 'Ice', void: 'Shadow' }, 'What the feathers are: burning, cut from ice, or black with burning edges'),
+  element: pick('Made of', 'Creature', { fire: 'Fire', ice: 'Ice', void: 'Shadow' }, 'Fire, ice or shadow. Each has its own shape of bird and its own way in'),
   span: n('Size', 'Creature', .5, 1.2, .02, 'How big the bird is. At 1 its wings fill the picture', 'x'),
   feathers: n('Feathers', 'Creature', 20, 100, 5, 'How finely the wings and body are layered', '%'),
   tail: n('Tail length', 'Creature', .3, 1.4, .05, 'How far the long plumes stream behind it', 'x'),
@@ -35,8 +35,8 @@ const tokens = {
 const TEXT = {
   today: ['Today', 'What we have now: a smaller golden bird and a calm camera. Cheap to run and easy to read, but it could be any spell.'],
   ember: ['Emberwing', 'A giant phoenix that fills the sky with fire. The biggest crowd-pleaser, and the most sparks to pay for.'],
-  frost: ['Frostwing', 'The same moment turned cold: glassy feathers, snow and northern lights. Eerie and slow, so the hit feels less violent.'],
-  void: ['Voidwing', 'A black bird full of stars that drinks the light. The boldest look, but players see less of the arena while it is out.'],
+  frost: ['Frostwing', 'It rises out of the snow with blades of ice for feathers and a crown of shards. Eerie and slow, so the hit feels less violent.'],
+  void: ['Voidwing', 'A torn black bird unfolds from a hole in the sky and drinks the light. The boldest look, but players see less of the arena.'],
 };
 const config = { review: 'emberwing', round: 1, title: 'Ultimate summon', question: 'Which summon should our ultimate ability have?', view: 'grid', loop: LOOP,
   moments: [{ t: .35, label: 'Impact' }, { t: 1.8, label: 'Wings open' }, { t: 3.2, label: 'Wing beat' }, { t: 4.8, label: 'Dive' }, { t: 5.4, label: 'Blast' }],

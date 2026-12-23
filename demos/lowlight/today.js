@@ -7,11 +7,11 @@ export function paint(g, k) {
   g.save(); g.translate(540, 690); g.rotate((k.tilt * Math.PI) / 180); g.scale(k.size, k.size); g.translate(-540, -690);
   word(g, 'LOW', 60, 196, 960, 500, k.weight); word(g, 'LIGHT', 60, 726, 960, 404, k.weight); g.restore();
   g.globalCompositeOperation = 'lighter'; g.fillStyle = '#0f0';
-  g.font = `650 ${35 * s}px "LL Text"`; const a = 38 * s, y0 = 82;
-  line(g, I.line1, X[0], y0); line(g, I.line2, X[0], y0 + a);
-  line(g, I.nights, X[1], y0); line(g, I.place, X[1], y0 + a);
-  line(g, I.dates, X[2], y0);
-  I.days.forEach((d, i) => d.forEach((q, j) => line(g, q, X[i], 1212 + (j + (j ? .35 : 0)) * a)));
+  g.font = `650 ${42 * s}px "LL Text"`; const a = 45 * s, y0 = 84, b = .8;
+  line(g, I.line1, X[0], y0, 0, 0, b); line(g, I.line2, X[0], y0 + a, 0, 0, b);
+  line(g, I.nights, X[1], y0, 0, 0, b); line(g, I.place, X[1], y0 + a, 0, 0, b);
+  line(g, I.dates, X[2], y0, 0, 0, b);
+  I.days.forEach((d, i) => d.forEach((q, j) => line(g, q, X[i], 1214 + (j + (j ? .25 : 0)) * a, 0, 0, b)));
   g.fillRect(60, 1160, 960, 4);
 }
 export const make = () => new Pass(/* glsl */`precision highp sampler2D; uniform sampler2D ink; uniform vec2 res; uniform vec3 back, c1, c2, c3, disc; uniform float melt, glow;

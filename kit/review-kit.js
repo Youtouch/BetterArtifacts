@@ -6196,7 +6196,7 @@ function drawMarks(st, temp) {
       if (m && onShow(m) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, no, row++) : markSvg(shown(m), k, no); out += onModel(m, k, no, (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); }
     }
   }
-  if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && onShow(m) && markShown(m)) out += copySvg(onWords(m, st), k, markNo(m), '');
+  if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && onShow(m) && markShown(m)) { const at = onWords(m, st); if (at) out += copySvg(at, k, markNo(m), ''); }
   out += lastSvg(optId, k);
   out += checkRing(optId, st, k);
   out += othersSvg(optId, k, st);

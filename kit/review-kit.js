@@ -5235,7 +5235,7 @@ function measSvg(st, k) {
   if (d) out += `<path d="${d}" fill="none" stroke="#fff" stroke-width="${4 * k}" stroke-opacity=".85"/><path d="${d}" fill="none" stroke="${MEAS_C}" stroke-width="${2 * k}"/>`;
   if (r.pills) for (const l of r.lines) out += pill((l[0] + l[2]) / 2 + (l[0] === l[2] ? 22 * k : 0), (l[1] + l[3]) / 2 - (l[1] === l[3] ? 16 * k : 0), l[4]);
   for (const [x, y, c] of r.dots || []) out += `<circle cx="${x}" cy="${y}" r="${8 * k}" fill="${c}" stroke="#fff" stroke-width="${3.5 * k}"/><circle cx="${x}" cy="${y}" r="${10 * k}" fill="none" stroke="#14171c" stroke-width="${1.2 * k}"/>`;
-  if (m === S.meas && m.kind === 'line' && home === measHome(m)) for (const e of [m.a, m.b]) out += `<circle class="rk-selh" cx="${e.x}" cy="${e.y}" r="${(coarse() ? 11 : 6) * k}" fill-opacity=".35" stroke-width="${1.5 * k}"/>`;
+  if (m === S.meas && m.kind === 'line' && home === measHome(m)) for (const e of [m.a, m.b]) out += `<circle class="rk-selh" cx="${e.x}" cy="${e.y}" r="${clamp(Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y) * 0.45, 4 * k, (coarse() ? 11 : 6) * k)}" fill-opacity=".35" stroke-width="${1.5 * k}"/>`;
   if (!r.pills && r.short !== '?') {
     const b = r.boxes[0], l = r.lines[0], dot = r.dots?.at(-1);
     const [x, y] = dot && !l ? [dot[0], dot[1] - 26 * k] : l && m.kind !== 'gap' ? [(l[0] + l[2]) / 2 + (l[0] === l[2] ? (inkW(r.short, 13) / 2 + 18) * k : 0), (l[1] + l[3]) / 2 - (l[0] === l[2] ? 0 : 20 * k)] : l ? [m.p.x, m.p.y - 24 * k] : [b.x + b.w / 2, b.y > 30 * k ? b.y - 16 * k : b.y + b.h + 16 * k];
@@ -5255,15 +5255,12 @@ function measRead() { // what the bar says
   keep.disabled = !ok;
   $('[data-act="meas-dropper"]', els.marking).hidden = !(r?.why === 'closed' && S.meas?.kind === 'pts' && window.EyeDropper && !coarse());
   if (!r) { box.innerHTML = `<span class="rk-mhint">${color ? (coarse() ? 'Tap a color. A second tap gives the contrast between the two' : 'Click a color. A second click gives the contrast between the two') : coarse() ? 'Drag from edge to edge, or tap something for its size' : 'Drag from edge to edge, or click something for its size'}</span>`; return; }
-  if (r.why) { box.innerHTML = `<span class="rk-mhint">${esc(MEAS_WHY[r.why] || MEAS_WHY.closed)}</span>`; return; }
+  if (r.why) { box.innerHTML = `<span class="rk-mhint"${r.why === 'closed' ? ' title="It happens when pictures sit beside a page opened from disk. A page with its pictures inside, or one on a web host, can read them"' : ''}>${esc(MEAS_WHY[r.why] || MEAS_WHY.closed)}</span>`; return; }
   // every picture shows its own number; under a wipe or an overlay only one can, so the other's is said here
   const swatch = (r.dots?.map((d) => d[2]) || r.chips || []).map((c) => `<i style="background:${esc(c)}"></i>`).join(''), pair = measStages().filter((x) => x.st !== home && x.st.parentElement === home.parentElement)[0], p = pair && measOn(pair.st, m);
-  box.innerHTML = `${swatch}${pair ? `<span>${esc(opt(m.opt)?.label || m.opt)} <b>${esc(r.short)}</b></span><span>${esc(opt(pair.id)?.label || pair.id)} <b>${p?.doc ? esc(p.short) : 'not found'}</b></span>` : `<b>${esc(r.short)}</b>`}${r.more ? `<small${r.low ? ' class="rk-low"' : ''}>${esc(r.more)}</small>` : ''}`;
+  box.innerHTML = `${swatch}${pair ? `<span>${esc(opt(m.opt)?.label || m.opt)} <b>${esc(r.short)}</b></span><span>${esc(opt(pair.id)?.label || pair.id)} <b>${p?.doc ? esc(p.short) : 'not found'}</b></span>` : `<b>${esc(r.short)}</b>`}${r.more && !(pair && !color) ? `<small${r.low ? ' class="rk-low"' : ''}>${esc(r.more)}</small>` : ''}`;
 }
 const MEAS_WHY = { closed: 'The browser won’t let this page read that picture’s colors. Lengths still work.', drawn: 'A gradient or background picture is behind that, so its color can’t be read.' };
-function measWhy(why) { // said once, and then only in the bar
-  if (why === 'closed' && !S.measClosed) { S.measClosed = true; toast(`${MEAS_WHY.closed} It happens when pictures sit beside a page opened from disk${window.EyeDropper && !coarse() ? '; the browser’s own dropper can still take them' : ''}.`, 7000); }
-}
 /* ---- by hand ---- */
 let measDrag = null, measRaf = 0;
 const measSoon = () => { if (!measRaf) measRaf = requestAnimationFrame(() => { measRaf = 0; drawMeas(); }); };
@@ -5326,8 +5323,6 @@ function measUp(st0, p) {
     S.meas = again ? null : m;
     if (!m && S.measMode !== 'color') toast('Drag from one edge to the other to measure here', 2500);
   }
-  const r = S.meas && measOn(d.st, S.meas);
-  if (r?.why) measWhy(r.why);
   S.mhov = null;
   drawMeas();
 }

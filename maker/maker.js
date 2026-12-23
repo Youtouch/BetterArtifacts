@@ -451,7 +451,8 @@ function optionCard(o, i) {
   const swap = h('input', { type: 'file', hidden: true, onchange: () => { const f = [...swap.files]; swap.value = ''; addFiles(f, { option: o, slot: swap.slotNo || 0 }); } });
   const replace = (n) => { swap.slotNo = n; swap.click(); };
   const name = h('input.name', { type: 'text', value: o.label, maxlength: '40', 'aria-label': `Name of option ${i + 1}`, oninput: () => { o.label = name.value; changed(); } });
-  const sum = h('input.sum', { type: 'text', value: o.summary, maxlength: '200', placeholder: st.last ? 'What is different now? (optional)' : 'The idea in a few words (optional)', 'aria-label': `About ${o.label}`, oninput: () => { o.summary = sum.value; changed(); } });
+  const sum = h('textarea.sum', { rows: 1, maxlength: '200', placeholder: st.last ? 'What is different now? (optional)' : 'The idea in a few words (optional)', 'aria-label': `About ${o.label}`, oninput: () => { o.summary = sum.value.replace(/\n/g, ' '); grow(sum); changed(); } });
+  sum.value = o.summary; requestAnimationFrame(() => grow(sum));
   const move = (d) => { const j = i + d; [st.options[i], st.options[j]] = [st.options[j], st.options[i]]; changed(true); $$('.opt')[j]?.querySelector(d < 0 ? '.up' : '.down')?.focus(); };
   const menu = h('details.menu', h('summary', { 'aria-label': `More for ${o.label}`, title: 'More', html: ico('dots') }), h('div',
     btn('up', 'Move up', () => move(-1), 'up'), btn('down', 'Move down', () => move(1), 'down'),

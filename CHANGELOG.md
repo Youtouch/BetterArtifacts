@@ -22,6 +22,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.
 
+### Changed (notes and pictures side by side)
+- A note in Feedback shows its whole text. Voice, Image and More sit under it; label, private, other places, reply, assign,
+  pin, resolve and reactions wait behind More until the note uses them or a colleague's feedback is open.
+- Side by side puts two wide pictures one above the other when that makes them at least a quarter bigger.
+
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
   accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;

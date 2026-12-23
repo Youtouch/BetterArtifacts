@@ -15,10 +15,11 @@ on:
         description: Only these pages, by name, with commas (unity-hud,set-choose). Empty for all
         required: false
         default: ''
-# A newer push to the same pull request cancels the run still going, so only the latest one can fail and email.
+# A pull request runs in Chrome; main, and a run started by hand, in all of them. GitHub runs 20 jobs at a time for the
+# whole repository, and eight per push kept the required test waiting. Only the newest push to a branch counts, on main too.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -27,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chrome, firefox, webkit]
+        browser: ${{ fromJSON(github.event_name == 'pull_request' && '["chrome"]' || '["chrome","firefox","webkit"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chrome, firefox]
+        browser: ${{ fromJSON(github.event_name == 'pull_request' && '["chrome"]' || '["chrome","firefox"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -89,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chrome, firefox, webkit]
+        browser: ${{ fromJSON(github.event_name == 'pull_request' && '["chrome"]' || '["chrome","firefox","webkit"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

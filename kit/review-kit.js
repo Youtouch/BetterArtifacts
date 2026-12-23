@@ -319,7 +319,11 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 let filesIn = null;
 const fileOf = (u) => {
   if (!filesIn) { filesIn = {}; try { filesIn = JSON.parse(document.getElementById('rk-files')?.textContent || '{}') || {}; } catch {} }
-  return Object.prototype.hasOwnProperty.call(filesIn, u) ? filesIn[u] : u;
+  if (!Object.prototype.hasOwnProperty.call(filesIn, u)) return u;
+  // a clip inside the page plays from memory: Safari does not play one straight from a data: address
+  const f = filesIn[u];
+  if (typeof f === 'string' && /^data:(video|audio)\//.test(f)) try { const b = atob(f.slice(f.indexOf(',') + 1)), n = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) n[i] = b.charCodeAt(i); filesIn[u] = URL.createObjectURL(new Blob([n], { type: /^data:([^;,]+)/.exec(f)[1] })); } catch {}
+  return filesIn[u];
 };
 const filesInCss = (css) => String(css).replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (all, q, u) => { const f = fileOf(u.trim()); return f === u.trim() ? all : `url("${f}")`; });
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -2985,22 +2989,13 @@ function buildShell() {
       <div class="rk-duel" role="group" aria-label="Pick by elimination" hidden></div>
       <div class="rk-duel rk-walk" role="group" aria-label="One at a time" hidden></div>
       <div class="rk-transport rk-media" hidden>
-        <div class="rk-seg">
-          <button data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
-          <button data-act="restart" title="Restart everything together (R)" aria-label="Restart">${ico('restart')}</button>
-        </div>
-        <button class="rk-icon" data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button>
+        <button class="rk-icon rk-playb" data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
+        <div class="rk-seg rk-frames"><button data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button><button data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button></div>
         <div class="rk-scrub"><div class="rk-rt" aria-hidden="true"></div><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
-        <button class="rk-icon" data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button>
         <output class="rk-time">0.00 s</output>
-        <div class="rk-seg">
-          <button data-act="speed" class="rk-speed" title="Playback speed: slow motion, then backwards" aria-label="Playback speed">1×</button>
-          <button data-act="loop" title="Loop" aria-label="Loop">${ico('loop')}</button>
-          <button data-act="sect" title="Loop one section: the stretch between the key moments around now. [ and ] set its ends here, and you can drag them" aria-label="Loop a section">${ico('sect')}</button>
-          <button data-act="timing" title="Try the timing: cut a stretch, hold a moment, or play a stretch faster or slower, and send that as your note (Y)" aria-label="Try the timing">${ico('timing')}</button>
-          <button data-act="spannote" title="A note on a stretch of time, like &quot;the whole dash feels floaty&quot;: it covers the looped section, or the stretch between the key moments around now (J). Marks you draw while a section loops cover it too" aria-label="Note on a stretch of time">${ico('spannote')}</button>
-          <button data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
-        </div>
+        <button class="rk-icon rk-speed" data-act="speed" title="Playback speed: slow motion, then backwards" aria-label="Playback speed">1×</button>
+        <button class="rk-icon" data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
+        <button class="rk-btn rk-timeb" data-fly="time" aria-haspopup="true" aria-expanded="false" title="Speed, loop, one stretch, notes on a stretch, and trying another timing" aria-label="Timing">${ico('timing')}<span>Timing</span></button>
       </div>
     </main>
     <aside class="rk-panel">
@@ -3021,6 +3016,17 @@ function buildShell() {
     ${flyRow('data-act="check"', 'check', 'Readability checks…', 'C', 'Check readability: values, blur, color blindness (C)')}
     ${flyRow('data-act="onion"', 'onion', 'Onion skin', 'N', 'Onion skin: a fading trail of the last frames, for anything that moves (N)')}
     ${flyRow('data-act="backdrop"', 'image', 'Your own backdrop…', '', 'Put your own screenshot behind the options')}
+  </div>
+  <div class="rk-fly" data-name="time" role="group" aria-label="Timing" hidden>
+    <p>Speed</p><div class="rk-speeds">${SPEEDS.map((v) => `<button data-speed="${v}" title="${v === 1 ? 'Normal speed' : v < 0 ? `Backwards at ${-v}×, without sound` : `Slow motion at ${v}×`}">${v < 0 ? '◀ ' : ''}${Math.abs(v)}×</button>`).join('')}</div>
+    <div class="rk-speeds rk-frames2"><button data-act="step-" title="Back one frame">${ico('stepb')}Back a frame</button><button data-act="step+" title="Forward one frame">Next frame${ico('stepf')}</button></div>
+    <hr>
+    ${flyRow('data-act="restart"', 'restart', 'Start again', 'R', 'Restart everything together (R)')}
+    ${flyRow('data-act="loop"', 'loop', 'Loop', '', 'Play over and over')}
+    ${flyRow('data-act="sect"', 'sect', 'Loop one stretch', '[ ]', 'Loop one section: the stretch between the key moments around now. [ and ] set its ends here, and you can drag them')}
+    <hr>
+    ${flyRow('data-act="spannote"', 'spannote', 'Note on this stretch…', 'J', 'A note on a stretch of time, like "the whole dash feels floaty": it covers the looped section, or the stretch between the key moments around now (J). Marks you draw while a section loops cover it too')}
+    ${flyRow('data-act="timing"', 'timing', 'Try another timing…', 'Y', 'Cut a stretch, hold a moment, or play a stretch faster or slower, and send that as your note (Y)')}
   </div>
   <div class="rk-fly" data-name="ways" role="group" aria-label="Ways to explore" hidden></div>
   <div class="rk-fly" data-name="more" role="group" aria-label="More" hidden>
@@ -3170,11 +3176,13 @@ function renderTop() {
   transportRoom();
   const sp = $('[data-act="speed"]', els.media);
   if (sp) { sp.textContent = S.speed < 0 ? `◀ ${pace()}×` : S.speed + '×'; sp.setAttribute('aria-pressed', S.speed !== 1); }
+  $$('[data-speed]', els.root).forEach((b) => b.setAttribute('aria-pressed', +b.dataset.speed === S.speed));
   renderMoments();
   const play = $('[data-act="play"]', els.media);
   if (play) play.innerHTML = ico(S.playing ? 'pause' : 'play');
-  $('[data-act="loop"]', els.media)?.setAttribute('aria-pressed', S.loop);
-  $('[data-act="sect"]', els.media)?.setAttribute('aria-pressed', !!S.sect);
+  $('[data-act="loop"]', els.root)?.setAttribute('aria-pressed', S.loop);
+  $('[data-act="sect"]', els.root)?.setAttribute('aria-pressed', !!S.sect);
+  $('.rk-timeb', els.media)?.classList.toggle('rk-on', !!S.sect || !!S.timing || !S.loop); // one stretch loops, or a timing is being tried
   renderSect(); renderTiming();
   const mute = $('[data-act="mute"]', els.media);
   if (mute) { mute.innerHTML = ico(S.muted ? 'mute' : 'sound'); mute.setAttribute('aria-pressed', !S.muted); }
@@ -3819,7 +3827,7 @@ function seekPlay(p, t = p) { // p: the time you watch; t: the game's time there
   for (const l of live) try { l.inst.seek?.(t); } catch {}
   tick(true);
 }
-function mediaAct(act) {
+function mediaAct(act, to) {
   const ms = $$('video,audio', els.stages);
   if (act === 'play') {
     setPlaying(!S.playing);
@@ -3835,7 +3843,7 @@ function mediaAct(act) {
     else seek(loopTime() + by);
   } else if (act === 'speed') {
     const at = playPos();
-    S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length];
+    S.speed = SPEEDS.includes(to) ? to : SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length];
     clockRate(S.speed); clockSet(at);
     for (const m of ms) m.playbackRate = clamp((+m.dataset.rkBase || 1) * pace(), 0.0625, 16);
     for (const l of live) try { l.inst.rate?.(pace()); } catch {}
@@ -3933,7 +3941,8 @@ function tick(force) {
   if (L) { els.scrub.max = String(r2(L)); if (!scrubbing || force) els.scrub.value = String(t); }
   els.scrub.disabled = !L;
   const m = momentOf(t);
-  els.time.textContent = `${t.toFixed(2)} s${m ? ` · ${m}` : ''}`;
+  const [a, b] = (els.time._p ||= (() => { els.time.innerHTML = '<b></b><i></i>'; return [...els.time.children]; })());
+  a.textContent = `${t.toFixed(2)} s`; b.textContent = m ? ` · ${m}` : ''; // a narrow bar shows the time alone
   els.time.title = els.time.textContent;
   syncMedia(t);
   spanTick();
@@ -5717,7 +5726,7 @@ function timingAct(act, v) {
 }
 function renderTiming() { // the edits as bands on the bar
   const box = $('.rk-rt', els.media), L = loopLen(), e = L && !S.rtOff ? retimeOf(S.cur) || [] : [];
-  $('[data-act="timing"]', els.media)?.setAttribute('aria-pressed', !!S.timing || e.length > 0);
+  $('[data-act="timing"]', els.root)?.setAttribute('aria-pressed', !!S.timing || e.length > 0);
   if (S.timing) { if (opt(S.cur)?.guest) return timingEnd(); timingShow(); }
   if (box) box.innerHTML = e.map((x) => { const a = clamp(editStart(x), 0, L), b = x.do === 'hold' ? a : clamp(x.to, 0, L); return `<i class="rk-rt-${x.do}" style="left:${(a / L) * 100}%;width:${((b - a) / L) * 100}%"></i>`; }).join('');
 }
@@ -6102,7 +6111,8 @@ function onClick(e) {
   if (b.dataset.fly) return flyToggle(b.dataset.fly, b, e.detail === 0);
   if ('theme' in b.dataset) return setTheme(b.dataset.theme);
   // rows that switch something stay open, so the picture can be seen changing; the others are done once pressed
-  if (b.closest('.rk-fly') && !['marks', 'onion'].includes(b.dataset.act) && !b.dataset.view) flyClose();
+  if (b.closest('.rk-fly') && !['marks', 'onion', 'loop', 'sect', 'restart', 'step-', 'step+'].includes(b.dataset.act) && !b.dataset.view && !b.dataset.speed) flyClose();
+  if (b.dataset.speed) return mediaAct('speed', +b.dataset.speed);
   const d = b.dataset, o = opt(S.cur);
   if ('check' in d && b.closest('.rk-menu')) { els.menu.hidden = true; return setCheck(d.check); }
   if (cfg.set && setClick(d)) return;
@@ -9224,13 +9234,11 @@ ${SUMMARY_CSS}
 /* the play area answers to its own width, not the window's: the side panel and the tool bar take room too */
 .rk-main{container-type:inline-size}
 .rk-transport>*{flex:none}.rk-transport>.rk-scrub{flex:1 1 160px;min-width:80px}
+@container (max-width:620px){.rk-timeb span,.rk-time i{display:none}.rk-timeb{padding:8px 10px}.rk-transport>.rk-time{width:auto!important;min-width:4.2em}}
 @container (max-width:1040px){.rk-ismarking .rk-views button span{display:none}}
 @container (max-width:800px){.rk-views button span{display:none}}
 @container (max-width:700px){
   .rk-ismarking .rk-bar{flex-wrap:wrap}.rk-ismarking .rk-marking{flex:1 1 100%;order:-1}
-  .rk-transport{flex-wrap:wrap;row-gap:2px}
-  .rk-transport>.rk-scrub{order:-1;flex:1 1 100%}
-  .rk-transport>.rk-time{flex:1 1 0;min-width:4.5em;overflow:hidden;text-overflow:ellipsis}
   /* one option per row: each keeps its full picture and the column scrolls, instead of four slivers squeezed into the window */
   .rk-v-grid{grid-auto-rows:max-content}
 }
@@ -9250,8 +9258,13 @@ ${SUMMARY_CSS}
 .rk-sect{position:absolute;top:7px;bottom:7px;background:color-mix(in srgb,var(--rk-acc) 22%,transparent);border-radius:4px;pointer-events:none}.rk-sect[hidden]{display:none}.rk-sect b{position:absolute;top:-5px;bottom:-5px;width:12px;margin-left:-6px;pointer-events:auto;cursor:ew-resize;touch-action:none;z-index:2}.rk-sect b::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:4px;border-radius:2px;background:var(--rk-acc)}.rk-sect b[data-sect="a"]{left:0}.rk-sect b[data-sect="b"]{left:100%}
 .rk-moments i{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;background:#f5b400;border-radius:1px}
 .rk-moments span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:600 10px/1 system-ui,sans-serif;font-style:normal;color:#b98500;white-space:nowrap;padding-bottom:1px}
-.rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;flex:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.rk-speed{font-variant-numeric:tabular-nums;min-width:44px;justify-content:center}
+.rk-time :is(b,i){font:inherit}.rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;flex:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rk-speed{font-variant-numeric:tabular-nums;width:auto;min-width:44px;padding:0 8px;font-size:13px}.rk-icon[aria-pressed=true].rk-speed,.rk-timeb.rk-on{background:var(--rk-tint);color:var(--rk-acc-t);border-color:transparent}
+.rk-playb{background:var(--rk-ink);color:var(--rk-panel);border-color:transparent}.rk-playb:hover{opacity:.85}.rk-playb .rk-i{fill:currentColor}
+.rk-frames button{padding:7px 8px}.rk-timeb .rk-i:first-child{width:16px;height:16px}
+.rk-fly>p{margin:4px 10px 6px;font-size:12px;color:var(--rk-mute)}
+.rk-speeds{display:flex;gap:3px;padding:0 6px 4px}.rk-speeds button{flex:1 1 auto;border:0;border-radius:8px;background:none;padding:7px 8px;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}.rk-speeds button:hover{background:var(--rk-hover)}.rk-speeds button[aria-pressed=true]{background:var(--rk-tint);color:var(--rk-acc-t);font-weight:600}
+.rk-frames2{display:none}.rk-frames2 button{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--rk-soft)}
 .rk-vp{touch-action:none}
 .rk[data-tool=look] .rk-v-grid .rk-vp{touch-action:pan-y}
 .rk-v-wipe,.rk-v-overlay{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
@@ -9359,9 +9372,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
   .rk-v-grid{grid-template-columns:minmax(0,1fr)}
   .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span{display:none}
-  .rk-transport{flex-wrap:wrap;gap:6px;padding:6px 8px}
-  .rk-scrub{order:-1;flex:1 1 100%}
-  .rk-time{margin-left:auto}
+  .rk-transport{gap:6px;padding:12px 8px 4px;border-top:0}.rk-transport .rk-frames{display:none}.rk-frames2{display:flex;margin-top:2px}.rk-frames2 button{min-height:42px}
+  .rk-speeds button{min-height:40px;padding:7px 4px}
   .rk input,.rk select,.rk textarea{font-size:16px!important}
   .rk-row{grid-template-columns:84px minmax(0,1fr) 22px}
   .rk-ctl input[type=range]{min-height:36px}

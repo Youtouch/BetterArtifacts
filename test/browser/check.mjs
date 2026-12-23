@@ -12,7 +12,7 @@
 //
 //   node test/browser/check.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/chrome [--only a,b]
 //   node test/browser/check.mjs --browser webkit --out shots/webkit
-// --only takes examples and set-choose, set-changes: pages of many pictures made for the check (pages.mjs).
+// --only takes examples and set-choose, set-changes, words: pages of many pictures made for the check (pages.mjs).
 //
 // Chrome and Firefox go through puppeteer-core (a dev dependency; it downloads no browser) and the installed browser.
 // WebKit, the engine of Safari on iPhone and Mac, goes through playwright-core and the WebKit build that
@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { testPages } from './pages.mjs';
+import { wordsPage, wordsReview } from './words.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -534,6 +535,14 @@ if (!only.length || only.some((x) => x.startsWith('set-'))) {
     const row = await setReview(kind, pathToFileURL(file).href, size);
     report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} set-${kind} ${size.name}`);
     for (const e of [...row.errors, ...row.covered, ...row.audit, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
+  }
+}
+if (!only.length || only.includes('words')) {
+  const file = wordsPage(mkdtempSync(join(tmpdir(), 'ba-words-')));
+  for (const size of SIZES) {
+    const row = await wordsReview(file, size, { open, ready, tap, shot, audit, wait, isWebkit, firefox: browserName === 'firefox' });
+    report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} words ${size.name}`);
+    for (const e of [...row.errors, ...row.covered, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
   }
 }
 const drawn = await notePictures();

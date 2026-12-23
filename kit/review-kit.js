@@ -2506,7 +2506,10 @@ function pageNeeds() {
   need.audioOnly = kinds.length > 0 && kinds.every((k) => k === 'music' || k === 'sfx' || k === 'sound') && !media.some((m) => m !== 'audio');
   need.backdrop = !panelPage && !need.audioOnly;
   need.panels = panelPage;
-  need.words = !cfg.set && tpls.some((t) => wordUnits(t.content).some((u) => /[\p{L}\p{N}]/u.test(u.el ? u.tpl.replace(/\{[^{}]*\}/g, (x) => (/['"]/.test(x) || tokDefs().some(([k, d]) => d.type === 'text' && namesIn(x).includes(k)) ? 'a' : '')) : u.raw)));
+  need.words = !cfg.set && tpls.some((t) => wordUnits(t.content).some((u) => { // words of its own: written out, or from a text token
+    const ex = u.el && u.tpl.match(/\{[^{}]*\}/g);
+    return ex ? ex.some((x) => /'[^']*\p{L}[^']*'|"[^"]*\p{L}[^"]*"/u.test(x) || tokDefs().some(([k, d]) => d.type === 'text' && namesIn(x).includes(k))) : /[\p{L}\p{N}]/u.test(u.el ? u.tpl : u.raw);
+  }));
   if (cfg.set) { need.backdrop = need.move = need.sound = false; if (!tokDefs().length) S.panel = 'feedback'; }
   for (const k of ['move', 'sound', 'backdrop']) if (forced(k) !== null) need[k] = forced(k);
   if (!need.move && S.tool === 'move') S.tool = 'look';

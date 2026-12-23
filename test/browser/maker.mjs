@@ -217,8 +217,8 @@ await step('a clip made smaller', async (row) => {
   }, kit);
   if (!made) { row.skipped = 'this browser cannot write H.264'; console.log(`      skipped: ${row.skipped}`); await close(); return; }
   await drop(page, 'window', [['jump.mp4', Buffer.from(made, 'base64')]]);
-  await until(page, () => document.querySelector('.opt')); await quiet(page);
-  await click(page, '.opt .menu .btn', 'Shorten or shrink'); await until(page, () => document.querySelector('.cutter video')?.readyState >= 2); await wait(300);
+  await until(page, () => document.querySelector('.opt'), undefined, 40000); await quiet(page); // slow machines need a while for 30 megabits a second
+  await click(page, '.opt .menu .btn', 'Shorten or shrink'); await until(page, () => document.querySelector('.cutter video')?.readyState >= 2, undefined, 40000); await wait(300);
   await page.evaluate(() => { const [a, b] = document.querySelectorAll('.cutbar input'); for (const [el, v] of [[a, 0.5], [b, 1.5]]) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } document.querySelectorAll('.cutter .seg button')[1].click(); });
   await wait(300); await shot(page, '20-cut'); await click(page, '.cutter .main');
   await until(page, () => !document.querySelector('.cutter') || document.querySelector('.toast.on'), undefined, 60000); await wait(300);
@@ -228,6 +228,14 @@ await step('a clip made smaller', async (row) => {
   row.errors.push(...errors); await close();
 });
 
+await step('iPhone photos', async (row) => { // the reader comes from the internet, as for a PDF
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', ['test/files/raster/phone.heic', 'test/files/raster/phone-turned.heic']);
+  await until(page, () => document.querySelectorAll('.opt').length === 2 || document.querySelector('.bad'), null, 40000); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || ''); if (bad) row.errors.push(bad);
+  const wide = await page.evaluate(() => [...document.querySelectorAll('.opt .th img')].map((x) => `${x.naturalWidth}x${x.naturalHeight}`).sort().join()); if (wide !== '600x900,900x600') row.errors.push(`they read as ${wide}`);
+  await shot(page, '30-heic'); row.errors.push(...errors); await close();
+});
 await step('Word and Markdown', async (row) => {
   const { page, errors, close } = await open(maker);
   await drop(page, 'window', ['test/files/text/scene.docx', ['draft two.md', '# The Lighthouse Keeper\n\nThe door **bursts** open.\n\n- A lamp\n- A key\n']]);

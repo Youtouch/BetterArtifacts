@@ -1,6 +1,7 @@
 // The page maker's readers for pictures a browser doesn't open: TIFF, EXR, HDR, camera raw files and zips.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { heicPixels } from '../maker/heic.js';
 import { readFileSync } from 'node:fs';
 import { jpegInfo, pickChannels, rawPicture, readRaster } from '../maker/raster.js';
 import { unzip } from '../maker/zip.js';
@@ -56,4 +57,11 @@ test('a zip opens in place, without what the system hid in it', async () => {
 });
 test('the maker knows them all as pictures', () => {
   for (const n of ['a.NEF', 'b.cr3', 'c.tif', 'd.exr', 'e.hdr']) { assert.equal(kindOf(n), 'picture', n); assert.equal(howToExport(n), '', n); }
+});
+
+test('an iPhone photo: its pixels, its colors, and words when it is none', async () => {
+  const freed = [], im = (first) => ({ is_primary: () => first, get_width: () => 2, get_height: () => 1, display: (d, ok) => { d.data.fill(first ? 200 : 9); ok(d); }, free: () => freed.push(first) });
+  const fake = async () => ({ HeifDecoder: class { decode(b) { return b[0] ? [im(false), im(true)] : []; } } });
+  const r = await heicPixels(new TextEncoder().encode('....Display P3....'), fake); assert.deepEqual([r.w, r.h, r.data[0], r.p3, freed.length], [2, 1, 200, true, 2]);
+  assert.equal((await heicPixels(new Uint8Array([1, 2]), fake)).p3, false); await assert.rejects(heicPixels(new Uint8Array(4), fake), /can't be opened/);
 });

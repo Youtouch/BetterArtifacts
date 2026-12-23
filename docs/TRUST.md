@@ -16,8 +16,9 @@ decide where to use it. To report a problem, see [SECURITY.md](../SECURITY.md).
 ## The page maker
 
 The page maker works inside the browser and sends your files nowhere. It loads nothing from the internet, with one exception:
-the first time you drop a PDF, it fetches Mozilla's PDF reader (pdf.js) from jsDelivr, one exact version whose fingerprint is
-checked before it runs. The PDF itself stays in the browser. jsDelivr sees that someone fetched the reader, as any site would.
+the first time you drop a PDF, or an iPhone photo (HEIC) in a browser that can't open one, it fetches a reader for it (Mozilla's
+pdf.js, or libheif) from jsDelivr, one exact version whose fingerprint is checked before it runs. The file itself stays in the
+browser. jsDelivr sees that someone fetched the reader, as any site would.
 
 ## The page
 

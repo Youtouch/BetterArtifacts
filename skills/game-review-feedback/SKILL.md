@@ -46,7 +46,12 @@ short question that names the mark ("Mark 3, closer to health: beside it, or abo
 - `timing they tried and want: hold …; cut …`: exact seconds. Answer it as `b#timing`.
 - `the same note also on …`, `here too: a#1`: one note, several places. Fix every one.
 - `play:` the keys pressed just before the mark: repeat them before you change anything. `SETUP … ran at 41 fps`: a feel note may be the frame rate; say so first.
+- `on <div.btn "Place order"> 753×42, 14px #fff on #3b5bdb`: the element they pointed at. `WHERE` paths come first; without one, search the code for its class, test id, component or words.
+- `change words [part] "old" → "new"`: exact words they typed over the text. Find the old ones in the source and write the new ones as given; `(take it out)` removes them.
+- `[measured 23 px …; today 16 px]`, `[contrast 2.9:1 (#… on #…), …]`: numbers they read on the page. The label says what they want; check the new number before you answer.
 - `voice:` or `image:` is in the file (`voice.audio`, `images[].data`). Look at the picture; if you can't listen, ask what they said.
+- `CHECKLIST`: a `FAILED check#logo` is a fix, like a `change`; answer it as `check#logo`. `NOT ANSWERED` is not a yes: say which ones.
+- `PRINT`: places are in mm (or inches) from the corner of the cut page. `LOW RESOLUTION` or `NO BLEED`: that picture needs a new export before it goes to a printer.
 - `(priority high)` first; `low` can wait. `resolved`: settled, nothing to do.
 - Several people: trust `VOTES` and `SAME SPOT`; ask about a tie or a `DISAGREE`, and don't pick a side. `NOT YET Mia`: ask whether to wait.
 

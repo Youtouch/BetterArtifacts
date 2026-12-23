@@ -25,6 +25,7 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   pr <feedback.json | review folder>             a review as a pull request comment, with its pictures (never posts)
   choose <folder> --out <folder> [--limit 15]    many pictures to choose from: keep, maybe or no on each
   compare <before> <after> --out <folder>        two folders of pictures, or a Playwright test-results folder: accept or reject what changed
+  document <v1.pdf> [<v2.pdf>] --out <folder>    a document page by page, or its versions side by side
   pages <a.html> <b.html>... --out <folder>      working web pages or prototypes side by side, with notes on them
   accept <review.json> <feedback.json> [--dry]   accepted pictures replace the old files
   session <pages...> [--out f] [--title t]       several pages in one file, one send for all
@@ -84,7 +85,7 @@ else if (cmd === '--version' || cmd === '-v') { console.log(JSON.parse(readFileS
 else if (cmd === 'build') argv = [tool(/\.html?$/i.test(args[0] || '') ? 'tools/build.mjs' : 'tools/review.mjs'), ...args];
 else if (cmd === 'check') argv = [tool('tools/check.mjs'), ...args];
 else if (cmd === 'lock') argv = [tool('tools/lock.mjs'), ...args];
-else if (['choose', 'compare', 'accept'].includes(cmd)) argv = [tool('tools/set.mjs'), cmd, ...args];
+else if (['choose', 'compare', 'document', 'accept'].includes(cmd)) argv = [tool('tools/set.mjs'), cmd, ...args];
 else if (cmd === 'show' || cmd === 'look') argv = [tool(`tools/${cmd}.mjs`), ...args];
 else if (cmd === 'pages') argv = [tool('tools/pages.mjs'), ...args];
 else if (cmd === 'session') argv = [tool('tools/session.mjs'), ...args];

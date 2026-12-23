@@ -26,6 +26,9 @@ the only logic in it is the expressions described below, a closed little languag
 | `columns` | integer | | Panel grid columns. |
 | `loop` | number > 0, or `"auto"` | | Seconds in one loop of the shared clock; turns on the timeline. |
 | `moments` | `[{ t, label }]` | | Key beats on the timeline; marks name the nearest one. |
+| `print` | `{ width, height, unit, bleed, safe, fold, dpi }` | | Since 1.3: the piece is printed. See Print. |
+| `checklist` | array, or `{ required, items }` | | Since 1.3: checks to go through before the decision. See Checklist. |
+| `widths` | array of integers or `{ name, width, height }` | | Since 1.3: on a page of live markup, the widths in pixels it is looked at. Pages **MUST** lay the markup out at the width shown, so that rules on the page's width take effect, and **SHOULD** let the person try others. A mark says its `width`. `height` is how much of the page such a screen shows at once (`100vh`). Not with `set`. |
 | `watermark` | boolean, string or `{ text, opacity }` | | Since 1.3: draw the reviewer's name and the date (and `text`) across the pictures, the printed summary and saved clips. A deterrent, not protection. |
 | `guides` | `{ aspect, safe, thirds, grid, center }` | | Since 1.3: guides on from the start: an aspect mask (`16:9`, `2.39:1`, `9:16`…), safe areas (`true`, or the action-safe percent `93`, `90`, `95`), thirds, a grid of `4` to `16` columns, a center cross. |
 | `live` | `false` or `{ ice }` | | Since 1.3: live review together, browser to browser. `false` hides it. `ice` lists the STUN or TURN servers (WebRTC `RTCIceServer` objects) the browsers use to find each other, in place of the default public STUN server; a TURN server there also relays for networks that block direct connections. Nothing about it is written in feedback. |
@@ -115,7 +118,7 @@ screens a change touched, the pages of a brochure. Each gets its own verdict, no
 | Field | | Meaning |
 |---|---|---|
 | `items` | **MUST**, at least one | The pictures, in order. |
-| `ask` | | `choose`: keep, maybe or no on each (the default when each item has one picture). `changes`: accept or reject each (the default when items have a before or an after). `pages`: no verdict per picture; the person picks a whole option. |
+| `ask` | | `choose`: keep, maybe or no on each (the default when each item has one picture). `changes`: accept or reject each (the default when items have a before or an after). `pages`: the pages of a document, in order, in one version or several; no verdict per page, and with several the person picks a version. |
 | `limit` | | With `choose`: how many the person may keep. Pages say when it is passed; they **SHOULD NOT** stop the person. |
 | `same` | | With `changes`: how many pictures were compared and left out because nothing changed. |
 
@@ -131,12 +134,41 @@ An item is a picture's path or `data:` URL, or an object:
 | `file` | The name that comes back in feedback. Without it, the picture's own file name. |
 | `id` | What verdicts, notes and marks refer to (a mark's `screen`). Made from `file` when left out. |
 | `label`, `group`, `note` | The name shown; a heading to show it under; a line about it. |
+| `print` | This picture's own printed size, over the review's. |
 | `size`, `sizes` | `[width, height]` in pixels, or per option id. Pages use it before the picture is loaded and to give marks in its own pixels. |
 | `changed` | What differs between two versions, when a tool worked it out: `{ places: [{ before, after }], share, moved, same }`. `before` and `after` are `[left, top, width, height]` in the picture's own pixels, one alone where the other has nothing there; `share` is 0 to 1; `moved: { from, by }` is what only moved, down (or up, below zero) by so many pixels; `same` is any text, equal on the pictures whose change is the same. Without it, a page **MAY** work it out itself. |
 | `replaces` | The file an accepted picture is to be copied over, as a path from the `review.json`, for tools. In a review made by `betterartifacts shots` (it has a `shots` block) it is a path from the project's folder, since that review is made on one computer and answered on another. |
 
 Without `options`, a set of before and after has two: `today` (Before) and `a` (After). A set of single pictures has
 one, `set`.
+
+## Print (since 1.3)
+
+`print` says how large the piece is once cut. `width` and `height` **MUST** be there; `unit` is `mm` (the default) or `in`,
+for every number. `bleed` is how much the picture runs out past the cut on each side; `safe` how far in nothing important
+should sit; `fold` a list of folds, each a distance from the left edge of the cut page, or `{ "y": distance }` from its top.
+`dpi` is the resolution asked for: 300 when left out, 150 when the longer side is 23 in (584 mm) or more.
+
+A picture holds the bleed too. One whose shape is that of the cut page and not of the page with its bleed is read as having none.
+On a page that isn't a set, the stage is the printed page with its bleed, and pages make it from `print` when `stage` is left out.
+`guides` can start with `trim`, `bleed`, `margin`, `folds` or `cut` (dim what is cut off) on; `trim` and `folds` are on unless `false`.
+
+## Checklist (since 1.3)
+
+Statements the person says yes, no or "doesn't apply" to before they decide: one list for the whole review, on any kind
+of page. An item is its text, or an object:
+
+| Field | | Meaning |
+|---|---|---|
+| `text` | **MUST** | What to check, worded so that yes means it is fine. |
+| `help`, `group` | | A line on how to check it; a heading to show it under. |
+| `required` | | Pages ask about it when it is still open on Send. They **MUST NOT** keep the person from sending. `{ "required": true, "items": [...] }` makes it so for every item that doesn't say `false`. |
+| `for` | | Whose it is: a name, a role, or a list of them. Everyone's when left out. |
+| `option`, `screen`, `part`, `t` | | Where it is: an option, a picture of the set (`id` or `file`) or a screen, a named part, a moment in seconds. |
+| `id` | | What feedback and replies call it, `check#<id>`. Made from the text when left out. |
+| `was` | | Round 2+: it failed before: `{ round, note, reply: { status, text } }`. |
+
+In the next round, checks that passed or didn't apply are left out, and the ones that failed come back with `was`.
 
 ## Checking a review.json
 

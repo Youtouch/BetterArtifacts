@@ -25,18 +25,18 @@ All: `skills/game-review-page/references/format.md`.
 ```
 
 **Top:** `review` (id, same every round), `round`, `title`, `question` (what the developer
-answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds, or `"auto"`; turns on the timeline),
-`columns`, `stage` (pixels), `theme` (
-`{"accent": "#e8b64c", "mode": "dark"}`), `blind` (hide names till the pick). `labels` (`["bug"]`: note labels). `sweep` (`"height 10 14 18"`: an option per value).
+answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds or `"auto"`: a timeline),
+`columns`, `stage` (pixels), `theme`
+(`{"accent": "#e8b64c"}`), `blind` (no names till the pick). `labels` (`["bug"]`). `checklist` (`["Logo is new"]`). `sweep` (`"height 10 14 18"`: an option per value). `widths` (`[390, 1280]`: live pages at each).
 
 **Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?tooltip`
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.
-- `start=Left|center` names a choice. Give every token a `?tooltip`.
+- `start=Left|center` names a choice. Every token gets a `?tooltip`.
 - `~path` comes back with the pick: Unity `Assets/X.asset#field.sub`, Unreal `/Game/Dir/Asset.Field.Sub`.
 - A block name is a whole set (`fire-rate`…): `particles` `motion` `sfx` `music` `dialogue` `sprite` `shake` `label` `transition` `camera` `popup` `meter`.
 
-**Options:** Today first, then `a` `b` `c`. Each inherits Today's values (or `"extends": "a"`); write only what
-differs. `summary` is one line: the idea and why.
+**Options:** Today first, then `a` `b` `c`. Each starts from Today (or `"extends": "a"`):
+write what differs. `summary`: the idea and why, in a line.
 
 **Panels** (all take `title` `part` `span` `rows` `bg` `show`):
 `image`/`video` `"{shot}"` (+ `rate`) · `page` `"{mock}"` (live `.html`, + `width`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
@@ -50,7 +50,7 @@ or `{ "before": "old", "after": "new" }`: [PICTURES.md](PICTURES.md).
 
 **Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` folds the developer's tweaks
 in, writes a reply skeleton and lists what is left.
-Change the options; list what you changed in `changes`.
+Change the options; say what in `changes`.
 Close each note in `reply.r1.json`: `done:`, `won't do:`, a question.
 
 ## Feedback you get back

@@ -480,7 +480,7 @@ const badFiles = () => (errors.length ? h('div.bad', { role: 'alert' }, h('span'
 // Three samples to look at, right under the drop area: most people come with nothing at hand.
 function trials() {
   const s = (id) => STARTS.find((x) => x.id === id), pic = (f, side) => h('img', { src: SAMPLES[f], alt: '', draggable: 'false', class: side || '' }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const tile = (x, words, inside) => h('button.trial', { type: 'button', onclick: () => sample(x) }, h(`span.tp.${x.id}`, inside), h('b', words));
+  const tile = (x, words, inside) => h('button.trial', { type: 'button', onclick: () => sample(x) }, h(`span.tp.t-${x.id}`, inside), h('b', words));
   const art = s('art'), clip = s('clip'), doc = s('doc'), v = h('video', { src: SAMPLES[clip.sample.files[1][0]], muted: '', loop: '', playsinline: '', preload: 'auto', tabindex: '-1' }); v.muted = true;
   if (!calm) v.play()?.catch(() => {});
   return h('div.trials', h('p', 'Nothing at hand? See it work with a sample:'), h('div', tile(art, 'Pictures', art.sample.files.slice(0, 2).map(([f], i) => pic(f, i ? 'r' : 'l'))), tile(clip, 'Clips', v), tile(doc, 'A document', [doc.sample.files[0], doc.sample.files[3]].map(([f]) => pic(f)))));

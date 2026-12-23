@@ -93,7 +93,7 @@ const CLIENT = String.raw`(function () {
     }); });
   }
   function feedbackOf(n) { return answerOf(n).then(function (a) { return a && a.doc; }); }
-  function saidSomething(doc) { return !!(doc && (doc.pick || doc.overall || doc.approval || Object.keys(doc.options || {}).length)); }
+  function saidSomething(doc) { return !!(doc && (doc.pick || doc.overall || doc.approval || (doc.checklist && doc.checklist.items.some(function (x) { return x.verdict || x.note; })) || Object.keys(doc.options || {}).length)); }
   addEventListener('message', function (e) {
     var d = e.data; if (!d || typeof d.type !== 'string') return;
     var from = 0; for (var k in frames) if (frames[k].contentWindow === e.source) from = +k;

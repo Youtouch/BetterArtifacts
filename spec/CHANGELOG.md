@@ -7,6 +7,10 @@
   answers review tools such as Ziflow, Workfront Proof and Filestage give. It tells the agent whether to build the
   pick and stop, or make another round. A merged document carries each reviewer's in `approvals` and the strictest
   one in `approval`.
+- A checklist: `checklist` in `review.json` lists what to check before the decision, and in feedback the answer to each, `pass`,
+  `fail` or `na`, with a note. Replies and issues call a failed one `check#<id>`.
+- Printed pieces: `print` in `review.json` gives the size once cut, bleed, safe margin and folds; in feedback, the pictures with too few
+  pixels or no bleed, and on a mark `print: { at, size, unit }`, its place on the paper.
 - Marks on a 3D model: `model: { mesh, part, material, clip, point, tri, view }` on a mark, the spot on the surface and the
   angle it was seen from.
 - Voice notes: `voice: { audio, seconds }` on a mark or on the whole document, the sound inside the document as a
@@ -27,6 +31,10 @@
 - A page a person made: `review.json` `from` names who the feedback goes back to, and `maker` keeps what a page maker
   needs for the next round. Feedback is unchanged.
 - One note in several places: `also` on a mark names other options it applies to at the same spot, and other moments.
+- What a mark points at: `element: { selector, text, role, size, fontSize, color, background, padding, gap, component, source }` on a mark
+  made on live markup.
+- Other words, typed on the page: a mark of kind `words` with `words: { from, to, everywhere, within }`, the text as it reads and as
+  it should read. A merged document lists two people's different words for the same text in `conflicts`.
 - Timing tried on the page: `retime` on an option, stretches the person cut, held or played at another speed while
   watching, with the loop's length before and after. Replies answer it as `b#timing`.
 - A fourth document, the session document (`betterartifacts.session/1.3`): one person's feedback documents for
@@ -37,6 +45,11 @@
   in `reactions`, who it is for in `assigned`, and marks a resolved one `resolved: { by, at }`.
 - `review.json` `reviewers`: the people on the team, offered when a note is assigned. A merged document lists the
   ones who sent nothing in `notYet`.
+- Measurements: `measure` on a mark says what the person measured on the picture and kept as that note: a length, a size, a
+  distance between two elements, a color or a contrast, in words (`text`) and as numbers, with the same measure on the other options.
+  A new mark kind, `measure`, is the measured line.
+- Responsive pages: `review.json` `widths` lists the widths a page of live markup is looked at, and a mark carries the `width` it was made at,
+  with its spot in the page's pixels in `px`.
 - Many pictures in one review: `review.json` `set` lists pictures to choose from (`keep`, `maybe`, `no`, with a
   `limit`), changes to accept or reject one by one, or the pages of a document in several versions. It takes the place
   of `panels`, and `options` can be left out. Feedback answers in `set.items`, a verdict and a note per picture, and

@@ -484,13 +484,13 @@ await step('a page in another language', async (row) => {
   await page.evaluate(() => { const l = document.querySelector('#lang'); l.value = 'fr'; l.dispatchEvent(new Event('input', { bubbles: true })); l.dispatchEvent(new Event('change', { bubbles: true })); });
   await wait(1500); await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, 'fr-' + file); writeFileSync(at, html);
   const msg = await page.evaluate(() => document.querySelector('textarea[readonly]')?.value || '');
-  if (!/Pourriez-vous/.test(msg) || /\b(please|browser|file)\b/.test(msg)) row.errors.push('the message to send: ' + msg);
+  if (!/Pouvez-vous/.test(msg) || /\b(please|browser|file)\b/.test(msg)) row.errors.push('the message to send: ' + msg);
   for (const size of ['desktop', 'phone']) {
     const p = await open(at, size); await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(900); await shot(p.page, `16-french-${size}`);
     const [lang, seen, text] = await p.page.evaluate(() => [document.documentElement.lang, document.querySelector('.rk').innerText, window.ReviewKit.digest?.() || '']);
     if (lang !== 'fr' || !/Envoyer/.test(seen) || !/Première visite/.test(seen)) row.errors.push(`${size}: not in French: ${seen.slice(0, 200)}`);
     const left = seen.match(/\b(Send|Feedback|Which|Look|Draw|Undo|Pick)\b/g); if (left) row.errors.push(`${size}: still in English: ${left}`);
-    if (text && !/^# |Feedback/m.test(text)) row.errors.push('what comes back is not in English: ' + text.slice(0, 100));
+    if (!/^REVIEW /.test(text)) row.errors.push('what comes back is not in English: ' + text.slice(0, 100));
     row.errors.push(...p.errors); await p.close();
   }
   row.errors.push(...errors); await close();

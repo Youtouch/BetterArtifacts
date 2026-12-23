@@ -2624,7 +2624,7 @@ function audit() {
   const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]') && (el.closest('summary') || !el.closest('details:not([open])'));
   const name = (el) => {
     const t = ((el.matches('input, select, textarea') ? el.value : el.textContent) ?? '').trim().replace(/\s+/g, ' ').slice(0, 50);
-    const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-bar') ? 'view bar' : el.closest('.rk-fly') ? 'menu' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
+    const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-vbar') ? 'view bar' : el.closest('.rk-fly') ? 'menu' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
     return { where, text: t };
   };
   const add = (kind, el, extra = '') => {
@@ -2633,7 +2633,7 @@ function audit() {
     seen.add(key);
     found.push({ kind, ...name(el), ...(extra ? { detail: extra } : {}), el });
   };
-  const chrome = $$('.rk-top, .rk-bar, .rk-fly, .rk-tools, .rk-media, .rk-panel, .rk-fhead, .rk-coach', els.root).filter(shown);
+  const chrome = $$('.rk-top, .rk-vbar, .rk-fly, .rk-tools, .rk-media, .rk-panel, .rk-fhead, .rk-coach', els.root).filter(shown);
   const textEls = [];
   for (const box of chrome) for (const el of $$('*', box)) {
     if (!shown(el) || el.closest('svg')) continue;
@@ -2936,7 +2936,7 @@ function menuFromView(html) {
 }
 // on a phone the layout of the options is in the View menu; elsewhere it sits above the pictures
 function placeViews() {
-  const views = $('.rk-views', els.root), cmp = els.cmpWrap, home = $('.rk-bar', els.root), fly = $('.rk-flyviews', els.root);
+  const views = $('.rk-views', els.root), cmp = els.cmpWrap, home = $('.rk-vbar', els.root), fly = $('.rk-flyviews', els.root);
   const to = narrow() ? fly : home;
   if (views.parentElement === to) return;
   if (to === fly) fly.append(views, cmp); else { home.insertBefore(cmp, $('.rk-viewb', home)); home.insertBefore(views, $('.rk-viewb', home)); }
@@ -2975,7 +2975,7 @@ function buildShell() {
       <button class="rk-railview" data-fly="view" aria-haspopup="true" aria-expanded="false" title="How the options are laid out, and aids like guides" aria-label="View">${ico('sliders')}<span>View</span></button>
     </div>
     <main class="rk-main">
-      <div class="rk-bar">
+      <div class="rk-vbar">
         <p class="rk-ask-q"></p>
         <div class="rk-marking" role="toolbar" aria-label="Marking" hidden>
           <div class="rk-shapes" role="group" aria-label="Shape">${TOOLS.filter(([t]) => DRAWS.includes(t)).map(toolButton).join('')}</div>
@@ -3106,7 +3106,7 @@ function buildShell() {
   els.title.textContent = cfg.title;
   els.q.textContent = cfg.question || '';
   els.q.title = cfg.question || '';
-  els.ask.textContent = els.ask.title = cfg.question || '';
+  els.ask.innerHTML = askHtml(); els.ask.title = cfg.question || '';
   placeViews(); themeApply();
   els.title.title = cfg.title || '';
   root.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; }, true);
@@ -3150,8 +3150,8 @@ function buildShell() {
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
   bindWords();
-  window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
-  document.fonts?.ready?.then(() => { tabsRoom(); fitAll(); });
+  window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); askRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
+  document.fonts?.ready?.then(() => { tabsRoom(); askRoom(); fitAll(); });
   bindTransport();
   bindSheet();
   bindHold();
@@ -3201,19 +3201,32 @@ function renderTop() {
 }
 
 // Things pinned to the bottom of the window (coach card, toast) sit above the play bar, not on it.
+// The question first, in bold, and what to do about it after: "Which dash should the player get? Scrub to the press…"
+function askHtml() {
+  const q = (cfg.question || '').trim(), at = q.search(/[?.!](?=\s)/);
+  return at < 0 ? `<b>${esc(q)}</b>` : `<b>${esc(q.slice(0, at + 1))}</b> ${esc(q.slice(at + 1).trim())}`;
+}
+// A question too long for the space beside the views gets the line above them, so it is read whole.
+function askRoom() {
+  const c = els.root.classList;
+  c.remove('rk-longask');
+  if (els.ask.clientHeight && els.ask.scrollHeight > els.ask.clientHeight + 2) c.add('rk-longask');
+}
 // option tabs that don't fit beside the title move to a row of their own, so no name is cut to a stub
 function tabsRoom() {
   const top = els.tabs.parentElement;
   if (!top) return;
-  top.classList.remove('rk-tabrow');
+  top.classList.remove('rk-tabrow', 'rk-tabdots');
   if (innerWidth <= 760 || !top.clientWidth) return;
-  top.classList.add('rk-tabmeasure');
-  const need = els.tabs.scrollWidth;
-  top.classList.remove('rk-tabmeasure');
+  const width = () => { top.classList.add('rk-tabmeasure'); const x = els.tabs.scrollWidth; top.classList.remove('rk-tabmeasure'); return x; };
+  const need = width();
   const cs = getComputedStyle(top), gap = parseFloat(cs.columnGap) || 10;
   let room = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 170 - gap;
   for (const c of top.children) if (c !== els.tabs && !c.classList.contains('rk-title') && c.getClientRects().length) room -= c.getBoundingClientRect().width + gap;
-  top.classList.toggle('rk-tabrow', need > room);
+  if (need <= room) return;
+  // "changed" and "new" shrink to a dot before the tabs take a row of their own
+  top.classList.add('rk-tabdots');
+  if (width() > room) { top.classList.remove('rk-tabdots'); top.classList.add('rk-tabrow'); }
 }
 function transportRoom() {
   els.root.style.setProperty('--rk-tp', els.media.hidden ? '0px' : Math.round(els.media.getBoundingClientRect().height || 44) + 'px');
@@ -3334,7 +3347,7 @@ function renderStages() {
   if (!need.stageSet) stageFromPage();
   const onionOk = forced('onion') ?? (hasClock() && $$('.rk-screen', els.stages).some((sc) => onionSources(sc).length > 0));
   if (onionOk !== need.onion) { need.onion = onionOk; if (!onionOk && S.onion) setOnion(false); applyNeeds(); }
-  requestAnimationFrame(() => fitAll());
+  requestAnimationFrame(() => { askRoom(); fitAll(); });
 }
 
 // A page drawn edge to edge in one solid color gets that color around it too, so letterboxing doesn't frame it in grey.
@@ -4677,10 +4690,10 @@ function renderSpans() {
   const ms = L && S.showMarks ? S.marks.filter((m) => m.opt === S.cur && Array.isArray(m.span) && (!m.screen || m.screen === S.screen)) : [];
   box.innerHTML = ms.map((m, i) => `<i style="left:${(clamp(m.span[0], 0, L) / L) * 100}%;width:${(Math.max(0, clamp(m.span[1], 0, L) - clamp(m.span[0], 0, L)) / L) * 100}%;--c:${esc(m.color)};--row:${i % 3}"></i>`).join('');
 }
-let spanSig = '';
-function spanTick() { // the clock moved: redraw only when a stretch note turns on or off
-  const sig = [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
-  if (sig !== spanSig) { spanSig = sig; redrawAll(); }
+const spansOn = () => [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
+function spanTick() { // the clock moved: redraw only when a stretch note turned on or off since its picture was drawn
+  const now = spansOn();
+  if ($$('.rk-marks', els.stages).some((svg) => (svg._spans || '') !== now)) redrawAll();
 }
 function nearestMark(optId, p0, tol, st) {
   let best = null, bd = tol;
@@ -4729,6 +4742,7 @@ const markNo = (m) => (m.private ? 'P' : sentMarks(m.opt).findIndex((x) => x.id 
 function drawMarks(st, temp) {
   const svg = $('.rk-marks', st);
   if (!svg) return;
+  svg._spans = spansOn();
   const optId = $('.rk-screen', st).dataset.option;
   const s = +st.dataset.scale || 1, k = 1 / s;
   let out = '';
@@ -5373,7 +5387,7 @@ function foldApply() {
     b.title = on ? 'Show the panel again (F)' : 'Hide the panel so the pictures get the whole width (F)';
     b.setAttribute('aria-label', on ? 'Show the panel' : 'Hide the panel');
   }
-  requestAnimationFrame(() => { fitAll(); transportRoom(); });
+  requestAnimationFrame(() => { askRoom(); fitAll(); transportRoom(); });
 }
 /* On phones the panel is a bottom sheet: a peek strip with the tabs, half height to tweak while watching
    the stage above it, or full height to write. Drag the grip or tap it. */
@@ -5885,7 +5899,7 @@ const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 2
 function feedbackPanel(o) {
   const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" title="${n} of 5: how close it is" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
   const news = newsSection() + lastRoundSection();
-  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? esc(cfg.question) : S.opts.length > 1 ? 'Which one?' : 'How close is it?'}</h4><ul class="rk-rate">`;
+  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? askHtml() : S.opts.length > 1 ? 'Which one?' : 'How close is it?'}</h4><ul class="rk-rate">`;
   for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
   html += `</ul><p class="rk-hint">${S.opts.length > 1 ? 'Pick the one to build on. Stars say how close each one is.' : 'Five stars: it is there. Notes and marks say what to change.'}${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
   if (cfg.set) html = setSection() + (cfg.set.ask === 'pages' && S.opts.length > 1 ? html : '');
@@ -8216,7 +8230,7 @@ function browserOf() {
 }
 function setupInfo() {
   const { browser, os } = browserOf(), sc = window.screen || {}, mq = (q) => !!window.matchMedia?.(q).matches;
-  for (const g of (navigator.getGamepads?.() || [])) if (g?.id) setupSeen.pads.add(padName(g.id));
+  for (const g of tryLS(() => navigator.getGamepads?.()) || []) if (g?.id) setupSeen.pads.add(padName(g.id));
   const fps = setupSeen.fps.length ? [...setupSeen.fps].sort((a, b) => a - b)[Math.floor(setupSeen.fps.length / 2)] : 0;
   const out = { browser, ...(os ? { os } : {}), screen: [sc.width || 0, sc.height || 0], pixelRatio: Math.round((window.devicePixelRatio || 1) * 100) / 100, window: [innerWidth, innerHeight] };
   if (setupSeen.hz) out.refreshHz = setupSeen.hz;
@@ -8238,6 +8252,7 @@ function setupLine(x) {
   return parts.join('; ');
 }
 function setupRow() {
+  if (cfg.maker) return ''; // someone picking a drawing is not asked about their screen
   const on = S.sendSetup !== false;
   return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so ${esc(toWhom())} knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
 }
@@ -8703,7 +8718,7 @@ function feedback(status) {
   };
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
-  if (S.sendSetup !== false) doc.setup = setupInfo();
+  if (S.sendSetup !== false && !cfg.maker) doc.setup = setupInfo();
   if (guidesOn()) doc.guides = guidesDoc();
   if (S.voice?.audio) doc.voice = { ...S.voice };
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));
@@ -9156,8 +9171,10 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-title{display:grid;flex:1 1 200px;line-height:1.25}
 .rk-livepill{gap:7px;font-weight:600;min-height:36px}.rk-livepill i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:rk-pulse 1.6s ease-in-out infinite}.rk-livepill .rk-lcount{font-weight:600;color:var(--rk-mute)}@keyframes rk-pulse{50%{opacity:.35}}
 /* the bar above the pictures: the question, or while marking the shapes and meanings; then how the pictures are laid out */
-.rk-bar{display:flex;align-items:center;gap:8px;min-height:46px;padding:5px 10px;background:var(--rk-bg);flex:none}
+.rk-vbar{display:flex;align-items:center;gap:8px;min-height:46px;padding:5px 10px;background:var(--rk-bg);flex:none}
 .rk-ask-q{flex:1 1 0;margin:0 4px;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rk-ask-q b{font-weight:650}
+.rk-longask:not(.rk-ismarking) .rk-vbar{flex-wrap:wrap;row-gap:6px;padding-top:9px}.rk-longask .rk-ask-q{flex:1 1 100%;-webkit-line-clamp:3}
 .rk-ismarking .rk-ask-q{display:none}
 .rk-marking{flex:1 1 0;display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none}
 .rk-marking>div{display:flex;gap:2px;flex:none}.rk-marking>div+div{padding-left:7px;border-left:1px solid var(--rk-line)}
@@ -9195,6 +9212,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-top.rk-tabrow{flex-wrap:wrap}.rk-tabrow .rk-tabs{order:5;flex:1 1 100%}
 .rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
 .rk-tabs [aria-selected=true] .rk-badge{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit}
+.rk-tabdots .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
 .rk-tabs small{font-size:10px;letter-spacing:-1px;color:light-dark(#b97f00,#f5b400)}
 .rk-pickdot{width:8px;height:8px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px var(--rk-panel)}
@@ -9504,7 +9522,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 @media (hover:hover) and (pointer:fine){.rk-tok .rk-spread,.rk-tok .rk-dropper{opacity:0;transition:opacity .12s}.rk-tok:hover :is(.rk-spread,.rk-dropper),.rk-tok:focus-within :is(.rk-spread,.rk-dropper),.rk-tok .rk-dropper.rk-on{opacity:1}}
 .rk-sec:last-child{border:0}
 .rk-sec h3{margin:4px 0;font-size:16px}.rk-sec h3 small{font-weight:400;color:var(--rk-mute);font-size:12px}
-.rk-sec h4{margin:0 0 8px;font-size:13px;color:var(--rk-ink);font-weight:650}.rk-sec h4.rk-qhead{font-size:15px;line-height:1.35}
+.rk-sec h4{margin:0 0 8px;font-size:13px;color:var(--rk-ink);font-weight:650}.rk-sec h4.rk-qhead{font-size:15px;line-height:1.35}.rk-qhead:has(b){font-weight:400;font-size:14px}.rk-qhead b{font-weight:650;font-size:15px}
 .rk-sec p{margin:4px 0}
 .rk-hint{color:var(--rk-mute);font-size:12px}
 .rk-row{display:grid;grid-template-columns:104px minmax(0,1fr) 18px;align-items:center;gap:6px;margin:4px 0}
@@ -9590,7 +9608,7 @@ ${SUMMARY_CSS}
 @container (max-width:1040px){.rk-ismarking .rk-views button span{display:none}}
 @container (max-width:800px){.rk-views button span{display:none}}
 @container (max-width:700px){
-  .rk-ismarking .rk-bar{flex-wrap:wrap}.rk-ismarking .rk-marking{flex:1 1 100%;order:-1}
+  .rk-ismarking .rk-vbar{flex-wrap:wrap}.rk-ismarking .rk-marking{flex:1 1 100%;order:-1}
   /* one option per row: each keeps its full picture and the column scrolls, instead of four slivers squeezed into the window */
   .rk-v-grid{grid-auto-rows:max-content}
 }
@@ -9691,7 +9709,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   claude-header.rk-top,.rk-top{gap:4px 6px;padding:5px 8px}
   .rk-title{flex:1 1 0}
   .rk-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rk-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+  .rk-title span{display:none} /* the question heads the Feedback tab */
+  .rk-top .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
   .rk-tabs{flex:1 1 100%;order:5;padding-bottom:2px}
   .rk-tabs button{padding:6px 11px;min-height:38px;flex:none}
   .rk-tabs kbd,.rk-kbd{display:none}
@@ -9700,7 +9719,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-fly{left:8px!important;right:8px;width:auto;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important}.rk-fly[data-name=more]{top:54px!important;bottom:auto!important}.rk-fly>button{min-height:44px}
   .rk-menu{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important;max-width:none}
   /* above the pictures there is no bar; the marking bar takes the place of the panel's tabs, right above the tools */
-  .rk-bar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
+  .rk-vbar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
   .rk-marking{position:fixed;z-index:34;left:0;right:0;bottom:var(--rk-bar);min-height:54px;display:grid;grid-template-columns:6fr 2fr;align-items:center;gap:4px 8px;padding:6px 8px;background:var(--rk-panel);border-top:1px solid var(--rk-line);box-shadow:0 -6px 20px #0002}
   .rk-marking button{min-width:40px;height:42px;flex:1 1 0;padding:0 4px}.rk-marking>div.rk-means{order:-1;grid-column:1/-1;padding:0;border:0}.rk-marking>div.rk-edits{padding-left:6px}.rk-marking .rk-sw i{width:15px;height:15px}
   .rk-marking[data-kind=pin]>div.rk-edits{grid-column:1/-1;display:none}

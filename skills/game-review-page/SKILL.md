@@ -36,7 +36,7 @@ installed somewhere else, your project or role instructions name it; `tools/`, `
 2. **Get Today right.** Rebuild the current state faithfully from the code, scene, screenshots or description.
    Today is always the first option, id `today`. The developer judges every proposal against it.
    If the question is about many finished pictures at once (which of these, or are these screens right after the
-   change), skip steps 2 to 6: `node tools/set.mjs choose <folder>`, `compare <before> <after>` or, for a document, `pages <v1.pdf> [<v2.pdf>]` builds the page
+   change), skip steps 2 to 6: `node tools/set.mjs choose <folder>`, `compare <before> <after>` or, for a document, `document <v1.pdf> [<v2.pdf>]` builds the page
    ([docs/PICTURES.md](../../docs/PICTURES.md)).
 3. **Make 3 proposals that differ in idea, not in shade.** Each gets a 2-3 word `label` and a `summary` that says
    the idea and why in one or two sentences. Three is the default; go to 2 or 5 only when the question calls for it.
@@ -89,6 +89,9 @@ options, and change what their feedback asked for. Keep the same `review` id. Sa
   screenshot or video behind the options.
 - Things that move must loop and restart together: set `"loop"` (seconds) and draw every frame from `ctx.time()`.
   Name the beats that matter in `"moments"` so the developer can jump to them and their marks say "Contact +0.07s".
+- Whole web pages or prototypes to choose from (you wrote three `.html` mockups): `node <kit>/tools/pages.mjs a.html b.html c.html
+  --out <folder>` makes the review; `--now` when the first is what exists today, `--at phone` or `both` for sizes. Notes come
+  back with the element's selector.
 - Sound plays only for the option in focus (`ctx.sound()`); replay it when a sound token changes.
 - Images, audio, video: local files next to the page, or `data:` URLs. No remote URLs, no `alert()`.
 - Scripts only inline or from cdnjs.cloudflare.com, cdn.jsdelivr.net/npm, unpkg.com.

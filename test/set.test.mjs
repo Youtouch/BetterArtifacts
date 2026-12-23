@@ -342,12 +342,12 @@ test('changes: before and after, accept and reject, a mark in the picture\'s own
   assert.match(m.digest, /NOT AGREED home\.png: reject \(Ana\), accept \(Sam\)/);
 });
 
-test('pages: a folder or a .pdf becomes the pages of a document, with the tool that is on the computer', { skip: process.platform === 'win32' && 'the stand-in is a script' }, () => {
+test('document: a folder or a .pdf becomes the pages of a document, with the tool that is on the computer', { skip: process.platform === 'win32' && 'the stand-in is a script' }, () => {
   const dir = folder({ 'Brochure v1.pdf': '2', 'Brochure v2.pdf': '3', 'bad.pdf': 'x', 'deck/2.png': flat(40, 30), 'deck/10.png': flat(40, 30), 'deck/1.png': flat(40, 30), 'one.png': flat(30, 40), 'none/x.txt': 'x' }), bin = join(dir, 'bin'), nothing = join(dir, 'nothing');
   mkdirSync(bin); mkdirSync(nothing);
   // stands in for Poppler's: as many pages as the "document" says
   writeFileSync(join(bin, 'pdftoppm'), `#!${process.execPath}\nconst fs = require('fs'), a = process.argv.slice(2);\nif (a[0] === '-v') process.exit(0);\nconst n = +fs.readFileSync(a[3], 'utf8');\nif (!n) { console.error('Syntax Error: not a PDF'); process.exit(1); }\nfor (let i = 1; i <= n; i++) fs.copyFileSync(${JSON.stringify(join(dir, 'one.png'))}, a[4] + '-' + String(i).padStart(2, '0') + '.png');\nfs.writeFileSync(${JSON.stringify(join(dir, 'args'))}, a.slice(0, 3).join(' '));\n`, { mode: 0o755 });
-  const run = (path, ...a) => spawnSync(process.execPath, [join(root, 'tools/set.mjs'), 'pages', ...a], { encoding: 'utf8', cwd: dir, env: { ...process.env, PATH: path } });
+  const run = (path, ...a) => spawnSync(process.execPath, [join(root, 'tools/set.mjs'), 'document', ...a], { encoding: 'utf8', cwd: dir, env: { ...process.env, PATH: path } });
   const r = run(bin, 'Brochure v1.pdf', 'Brochure v2.pdf', '--out', 'two', '--dpi', '200');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(readFileSync(join(dir, 'args'), 'utf8'), '-r 200 -png');
@@ -371,7 +371,7 @@ test('pages: a folder or a .pdf becomes the pages of a document, with the tool t
 
 test('a document of one version: pages to read and mark, facing pages, nothing to compare', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const dir = folder(Object.fromEntries([1, 2, 3, 4].map((n) => [`deck/${n}.png`, flat(300, 400, [n, n, n])])));
-  assert.equal(tool('pages', join(dir, 'deck'), '--out', join(dir, 'out')).status, 0);
+  assert.equal(tool('document', join(dir, 'deck'), '--out', join(dir, 'out')).status, 0);
   const { w, d, S, errs } = await open(join(dir, 'out/index.html'));
   assert.deepEqual(errs, []);
   assert.equal(S.view, 'grid');

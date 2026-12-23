@@ -159,3 +159,21 @@ test('options of several files: what each one shows is written over it, and come
   assert.deepEqual(page.spec.panels.map((p) => [p.title, p.part]), [['Computer', 'computer'], ['Phone', 'phone']]);
   assert.deepEqual(P.fromPage(page).st.slots, ['Computer', 'Phone']);
 });
+
+test('where the page can\'t run, it still shows the question and the options, by number', () => {
+  const files = { 'pictures/a.png': u('image/png'), 'pictures/b.png': u('image/png') }, st = { round: 1, title: 'Potion <3', options: [{ label: 'Bold', summary: 'Thick', items: [pic('pictures/a.png')] }, { label: 'Buy', items: [{ kind: 'words', text: 'Buy now' }] }] };
+  const page = (more = {}) => P.pageHtml({ ...st, ...more }, files, { kit: 'KIT', generator: 'test', shown: { 'pictures/a.png': 'data:image/jpeg;base64,AA==' } }), html = page();
+  assert.deepEqual(errorsOf(html), []);
+  assert.match(html, /<div id="rk-asleep"[\s\S]*Potion &lt;3[\s\S]*reply with the number you would pick[\s\S]*1\. Bold<\/b><br>Thick<img src="data:image\/jpeg[\s\S]*2\. Buy<\/b>[\s\S]*Buy now[\s\S]*rk-asleep'\)\.remove/);
+  assert.ok(!/>1\. Bold/.test(page({ blind: true })), 'names stay hidden when they should');
+  assert.match(P.pageHtml(st, files, { kit: 'KIT', generator: 'test' }), /This page needs a web browser/);
+});
+
+test('an answer someone gave in a message counts like a file', () => {
+  assert.deepEqual(P.numbersIn('1, 4 and 7-9, 40', 12), [1, 4, 7, 8, 9]);
+  const files = { 'pictures/a.png': u('image/png'), 'pictures/b.png': u('image/png') }, st = { round: 1, options: ['a', 'b'].map((k) => ({ label: k, items: [pic(`pictures/${k}.png`)] })) }, page = P.readPage(make(st, files)), [a, b] = page.spec.options.map((o) => o.id);
+  const sam = P.typedAnswer(page.spec, { who: 'Sam', pick: b, text: 'Bigger please' }), any = P.typedAnswer(page.spec, { text: 'Neither, sorry' });
+  const r = P.startRound(page, [sam, any]);
+  assert.deepEqual(P.votesOf(r.st.last.fb, page.spec.options).map((v) => [v.id, v.picks]).sort(), [[a, []], [b, ['Sam']]].sort());
+  assert.match(JSON.stringify(P.notesOf(r.st.last.fb)), /Bigger please.*Neither, sorry|Neither, sorry.*Bigger please/);
+});

@@ -94,8 +94,8 @@ Playwright has to write that one itself. BackstopJS and anything else that keeps
 ## Read a document page by page
 
 ```bash
-node tools/set.mjs pages brochure.pdf --out reviews/brochure
-node tools/set.mjs pages "Brochure v1.pdf" "Brochure v2.pdf" --out reviews/brochure
+node tools/set.mjs document brochure.pdf --out reviews/brochure
+node tools/set.mjs document "Brochure v1.pdf" "Brochure v2.pdf" --out reviews/brochure
 ```
 
 A brochure, a deck, a comic: every page on one sheet, then one at a time, to mark and write on. Each document is a `.pdf`, or a folder

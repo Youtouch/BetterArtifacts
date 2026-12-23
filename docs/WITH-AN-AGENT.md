@@ -51,7 +51,7 @@ node tools/review.mjs next review.json feedback.json             # round 2: twea
 node tools/review.mjs apply feedback.json [--dry]               # no engine: write the pick into .json files
 node tools/set.mjs choose shots --out reviews/shoot --limit 15   # many pictures: keep, maybe or no on each
 node tools/set.mjs compare before after --out reviews/ui         # two folders: accept or reject what changed
-node tools/set.mjs pages v1.pdf v2.pdf --out reviews/brochure    # a document page by page, one version beside another
+node tools/set.mjs document v1.pdf v2.pdf --out reviews/brochure # a document page by page, one version beside another
 node tools/set.mjs accept reviews/ui/review.json feedback.json   # the accepted ones replace the old files
 node tools/check.mjs reviews/my-review/index.html              # validates, with "did you mean"
 node tools/build.mjs reviews/my-review/index.html dist/my-review  # inlines the kit, copies media

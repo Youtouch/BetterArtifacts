@@ -13,9 +13,9 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve, basename } from 'node:path';
 import { pbkdf2Sync, createCipheriv, createHmac, randomBytes } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { RUNTIME, lockedPage } from './lock-page.mjs';
+import { ran } from './say.mjs';
 
 export { RUNTIME };
 export const ITERATIONS = 310000;
@@ -44,7 +44,7 @@ async function askPassphrase() {
   return a;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (ran(import.meta.url)) {
   const args = process.argv.slice(2), fi = args.indexOf('--passphrase-file');
   const file = fi >= 0 ? args.splice(fi, 2)[1] : null;
   const [src, outArg] = args;

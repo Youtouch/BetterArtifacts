@@ -4,7 +4,7 @@
 // Each page has the kit inside it, so the folder works opened from disk, on any static host, on GitHub Pages
 // or inside a pod. Nothing in it calls a server. Feedback and reply files that go with an example are copied
 // beside its page, so a visitor can try Open file with them.
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, copyFileSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, copyFileSync, statSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -13,6 +13,8 @@ import { lockHtml } from './lock.mjs';
 import { sessionHtml, pageHtml } from './session.mjs';
 import { makerHtml } from './maker.mjs';
 import { connectPage } from './connect.mjs';
+import { buildBlender } from './blender-addon.mjs';
+import { buildArtAddons } from './art-addons.mjs';
 import { frontPage } from './front.mjs';
 import { TRY } from './gallery.mjs';
 
@@ -82,6 +84,11 @@ writeFileSync(join(out, 'make', 'index.html'), await makerHtml());
 // Notes to and from other apps, with nothing to install (connect/)
 mkdirSync(join(out, 'connect'), { recursive: true });
 writeFileSync(join(out, 'connect', 'index.html'), connectPage());
+// The add-ons for art apps, under names that stay the same from version to version, for the guides to link to
+try {
+  for (const file of [buildBlender({ out: join(out, 'add-ons') }), ...buildArtAddons({ out: join(out, 'add-ons') })]) renameSync(file, file.replace(/-\d+\.\d+\.\d+(?=\.)/, ''));
+} catch (e) { if (e.code !== 'ENOENT') throw e; console.log('note: no zip program here, so the add-ons are left out'); }
+rmSync(join(out, 'add-ons', 'blender'), { recursive: true, force: true });
 writeFileSync(join(out, '.nojekyll'), '');
 // The Review Format schemas, at the address their $id names (https://youtouch.github.io/BetterArtifacts/schemas/1.0/...)
 mkdirSync(join(out, 'schemas', '1.0'), { recursive: true });

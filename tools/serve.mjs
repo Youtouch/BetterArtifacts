@@ -14,7 +14,7 @@
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, renameSync, readdirSync } from 'node:fs';
 import { join, resolve, extname, sep, dirname } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { ran } from './say.mjs';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -117,7 +117,7 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (ran(import.meta.url)) {
   const args = process.argv.slice(2);
   const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; };
   const db = opt('--db', 'ReviewKit/db'), port = +opt('--port', 4417);

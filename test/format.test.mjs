@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../tools/schema.mjs';
 import { check as formatCheck, kindOf, migrate, migrateText, parseFormat, schemas } from '../tools/format.mjs';
-import { mergeFeedback, nextRound, starter } from '../tools/review.mjs';
+import { mergeFeedback, nextRound, starter, specToHtml } from '../tools/review.mjs';
 import { check } from '../tools/check.mjs';
 
 const require = createRequire(import.meta.url);
@@ -116,7 +116,7 @@ const opened = [];
 after(() => { for (const w of opened) w.close(); });
 test('the kit writes "format" in its feedback, and refuses a file in another major', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const kit = readFileSync(join(root, 'kit/review-kit.js'), 'utf8');
-  const html = execFileSync(process.execPath, ['-e', `import('${join(root, 'tools/review.mjs').replace(/\\/g, '/')}').then((m) => process.stdout.write(m.specToHtml(JSON.parse(process.argv[1]), 'review-kit.js')))`, JSON.stringify(read('examples/boss-bar-rounds/review.json'))], { encoding: 'utf8' });
+  const html = specToHtml(read('examples/boss-bar-rounds/review.json'), 'review-kit.js');
   const errs = [];
   const dom = new JSDOM(html.replace(/<script src="[^"]*review-kit\.js"><\/script>/, () => '<script>' + kit.replace(/<\/script/g, '<\\/script') + '</script>'), {
     runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.test/',

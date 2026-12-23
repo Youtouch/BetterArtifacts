@@ -241,7 +241,7 @@ test('the Photoshop script: ES3, and the page it writes, with a stand-in for Pho
   if (/Cannot find module/.test(es3.stderr)) assert.doesNotMatch(src, /=>|\blet\b|\bconst\b|`/); else assert.match(es3.stdout, /ok/, es3.stderr);
   const run = (choose) => {
     const log = [], disk = {}, px = (v) => ({ as: () => v });
-    class File { constructor(p) { this.fsName = p; this.name = p.split('/').pop(); this.parent = p.split('/').slice(0, -1).join('/'); } get exists() { return this.fsName.endsWith('Review page.html'); } open() { return true; } close() {} remove() { log.push('removed'); }
+    class File { constructor(p) { p = p.replaceAll('\\', '/'); this.fsName = p; this.name = p.split('/').pop(); this.parent = p.split('/').slice(0, -1).join('/'); } get exists() { return this.fsName.endsWith('Review page.html'); } open() { return true; } close() {} remove() { log.push('removed'); }
       read() { return this.fsName.endsWith('.html') ? readFileSync(this.fsName, 'utf8') : disk[this.fsName]; } write(s) { disk.out = s; } execute() { log.push(`opened ${this.name}`); } }
     File.saveDialog = () => new File('/art/Hero');
     const doc = (name, clear) => { const d = { name, mode: 1, layerComps: [], layerSets: [], activeHistoryState: 'h0', duplicate(as, flat) { const seen = d.layerSets.map((s) => (s.visible ? s.name : '')).join('') + (d.comp || ''); return { mode: 2, bitsPerChannel: 16, width: px(6000), height: px(3000), activeLayer: { isBackgroundLayer: !clear }, changeMode() {}, convertProfile() {}, resizeImage(w, h) { log.push(`resized ${w.v}x${h.v}`); }, saveAs(f) { disk[f.fsName] = `\u00ff${name}:${seen}`; }, close() { log.push('closed'); } }; } }; return d; };

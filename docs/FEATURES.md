@@ -10,6 +10,8 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   note and marks, given in its own pixels, and the file names come back ([how](PICTURES.md)).
 - **Read a document:** a `.pdf` or a folder of pages, page by page or one version beside another, with only the changed pages if you like, and
   facing pages as in print ([how](PICTURES.md#read-a-document-page-by-page)).
+- **In the reviewer's language:** the buttons, hints and questions in French, Spanish, German, Portuguese, Japanese or Chinese
+  ([how](LANGUAGES.md)).
 - **Compare working web pages:** mockups or prototypes as they are, at computer or phone size, scrolled together. Press things,
   then pin a note: it stays on its spot and names the element ([how](QUICKSTART-WEB.md#whole-pages-instead-of-one-part)).
 - **Go through a checklist:** what has to be right before you decide, each Yes, No or Doesn't apply, with a note, and a button that

@@ -30,8 +30,8 @@
  "title": "Boss health bar",
  "question": "Which addition makes hits on the boss feel better?",
  "stage": [
-  1280,
-  720
+  1024,
+  576
  ],
  "options": {
   "a": {
@@ -48,7 +48,7 @@
      "region": "top-center",
      "at": [
       0.5,
-      0.08
+      0.12
      ],
      "meaning": "like",
      "label": "the trail sells the hit"
@@ -63,7 +63,7 @@
      "region": "top-center",
      "at": [
       0.6,
-      0.08
+      0.12
      ],
      "meaning": "change",
      "label": "trail drains a bit slowly"
@@ -84,7 +84,7 @@
      "region": "top-center",
      "at": [
       0.5,
-      0.12
+      0.21
      ],
      "meaning": "idea",
      "label": "only on bosses with phases?"

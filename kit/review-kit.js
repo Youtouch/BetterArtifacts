@@ -14,7 +14,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.27.5';
+const VERSION = '0.30.0';
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -1315,6 +1315,8 @@ const meshOf = (src) => {
    BS.1770 with its two gates), peak and the outline drawn as a waveform. */
 const sounds = new Map();
 let soundMatch = false; // play every option as loud as the quietest one
+// Monitor buttons follow the same stem across takes. They never change the submitted mix.
+const monitor = { mute: new Set(), solo: new Set() };
 function soundOf(name) {
   if (sounds.has(name)) return sounds.get(name);
   const src = cfg.data?.sounds?.[name], s = { name, buf: null, error: '' };
@@ -2434,6 +2436,29 @@ const BLOCKS = {
     const use = el.dataset.use, name = el.dataset.label || hum(use || 'sound'), tok = (k) => t[`${use}-${k}`];
     el.innerHTML = `<div class="rk-sound"><div class="rk-sound-head"><b>${esc(name)}</b><button type="button" class="rk-sound-match" data-control="match" title="Play every option as loud as the quietest one, since a louder sound tends to seem better">Match loudness</button></div><canvas data-control="wave" aria-label="Waveform: press to go there, drag to loop a stretch"></canvas><div class="rk-sound-info"></div></div>`;
     const box = el.firstChild, cv = $('canvas', el), out = $('.rk-sound-info', el), mb = $('.rk-sound-match', el);
+    const mixer = cfg.data?.mixer, buttons = [], lenKey = `${ctx.option}:${use}`;
+    if (mixer) {
+      const label = mixer[use] || name;
+      $('b', box).textContent = label;
+      for (const [action, active] of Object.entries(monitor)) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = action === 'mute' ? 'Mute' : 'Solo';
+        button.className = 'rk-sound-match';
+        button.dataset.control = action;
+        button.style.marginLeft = buttons.length ? '0' : 'auto';
+        button.setAttribute('aria-label', `${button.textContent} ${label}`);
+        button.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (active.has(use)) active.delete(use); else active.add(use);
+          poke();
+        });
+        buttons.push([button, active]);
+        mb.before(button);
+      }
+      // Per-stem normalization would change the balance between tracks.
+      mb.hidden = true;
+    }
     const mine = () => soundOf(String(tok('sound') ?? '')), speed = () => clamp(+tok('rate') || 1, 0.1, 8), secs = () => { const s = mine(); return s.buf ? s.len / speed() : 0; };
     const matchBy = (tk = t) => { if (!soundMatch) return 0; const all = S.opts.map((o) => soundLoud(o.tokens, use)).filter((x) => x != null && x > -70), me = soundLoud(tk, use); return all.length && me != null ? Math.min(0, Math.min(...all) - me) : 0; };
     // quiet sounds are drawn taller, every option by the same amount, so a louder one still looks louder
@@ -2441,8 +2466,8 @@ const BLOCKS = {
     const stop = () => { if (!src) return; try { const ac = RK.audio(); amp.gain.setTargetAtTime(0, ac.currentTime, 0.004); src.stop(ac.currentTime + 0.03); } catch {} src = null; };
     const build = () => {
       const s = mine();
-      if (s.buf) autoLen[ctx.option] = Math.max(0.5, secs() - 0.1); // the longest one and a breath before it starts again
-      else delete autoLen[ctx.option];
+      if (s.buf) autoLen[lenKey] = Math.max(0.5, secs() - 0.1); // the longest one and a breath before it starts again
+      else delete autoLen[lenKey];
       sig = '';
       if (!s.buf) { out.textContent = s.error || 'Reading the sound…'; return; }
       const base = ctx.option === ctx.baseline().id ? null : ctx.baseline().tokens, bs = base && soundOf(String(base[`${use}-sound`] ?? '')), bl = bs?.buf ? bs.len / clamp(+base[`${use}-rate`] || 1, 0.1, 8) : 0;
@@ -2483,7 +2508,12 @@ const BLOCKS = {
       if (mb.getAttribute('aria-pressed') !== String(soundMatch)) mb.setAttribute('aria-pressed', soundMatch);
       const s = mine(), now = ctx.time(), L = loopLen(), ac = s.buf && RK.audio();
       draw(now, L);
-      const want = ac && ac.state === 'running' && ctx.sound() && now < secs() - 0.005, sp = S.speed || 1, need2 = speed() * sp;
+      for (const [button, active] of buttons) {
+        const pressed = String(active.has(use));
+        if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+      }
+      const heard = !mixer || (!monitor.mute.has(use) && (!monitor.solo.size || monitor.solo.has(use)));
+      const want = heard && ac && ac.state === 'running' && ctx.sound() && now < secs() - 0.005, sp = S.speed || 1, need2 = speed() * sp;
       if (!want) return stop();
       const pos = now * speed(), is = src ? at0 + (ac.currentTime - from) * rate : -1;
       if (!src || src.buffer !== s.buf || rate !== need2 || Math.abs(is - pos) > 0.06 * Math.max(1, sp)) {
@@ -2514,7 +2544,7 @@ const BLOCKS = {
     box._s = { len: loopLen, box: (st) => { const r = cv.getBoundingClientRect(), b = st.getBoundingClientRect(), k = +st.dataset.scale || 1; return { x: (r.left - b.left) / k, y: (r.top - b.top) / k, w: r.width / k, h: r.height / k }; } };
     build();
     nextFrame(frame, el, true);
-    return { update(n) { t = n; build(); }, heard: build, destroy() { stopFrame(frame); stop(); delete autoLen[ctx.option]; } };
+    return { update(n) { t = n; build(); }, heard: build, destroy() { stopFrame(frame); stop(); delete autoLen[lenKey]; } };
   },
   // Page: a web page or a prototype (one .html file) as it is, in a sealed frame of its own width, made to fit the panel.
   page(el, tokens, ctx) {
@@ -5316,9 +5346,16 @@ function syncMedia(t) {
       if (!m.paused) m.pause();
       m._held = true;
       const w = clamp(t, 0, d - 0.001);
-      if (!m.seeking && m.readyState >= 1 && Math.abs(m.currentTime - w) > 0.02) try { m.currentTime = w; } catch {}
+      // WebKit can leave a paused clip seeking even with a decoded frame. Give each seek
+      // time to finish before replacing a stuck request with the current clock position.
+      const now = performance.now();
+      if (!m.seeking) m._seekSince = 0;
+      else if (!m._seekSince) m._seekSince = now;
+      if (m.seeking && (m.readyState < 2 || now - m._seekSince < 150)) continue;
+      if (m.readyState >= 1 && Math.abs(m.currentTime - w) > 0.02) try { m.currentTime = w; m._seekSince = now; } catch {}
       continue;
     }
+    m._seekSince = 0;
     if (r || m._rt || m._held) { // the timing on trial: a clip goes as fast as the clock does here, and stands still in a hold
       m._rt = !!r;
       const pr = clamp((+m.dataset.rkBase || 1) * pace() * (rate || 1), 0.0625, 16);
@@ -9149,6 +9186,7 @@ function bindKeys() {
   // a menu closes when the keyboard moves on
   for (const f of $$('.rk-fly,.rk-menu', els.root)) f.addEventListener('focusout', (e) => { const to = e.relatedTarget; if (to && !f.contains(to) && !to.closest('[data-fly]')) f === els.menu ? menuClose() : flyClose(); });
   addEventListener('keydown', (e) => {
+    if (shotsBusy) { e.preventDefault(); return; }
     const t = e.target?.matches ? e.target : document.body, over = $$(DIALOGS, els.root).pop();
     if (over) { // a dialog: nothing behind it answers
       if (e.key === 'Tab') return within(over, e);
@@ -12080,11 +12118,14 @@ function zipOf(files) {
 let shotsBusy = false;
 async function notePictures(groups = shotGroups()) { // [{ name, blob }], leaving the page as it was
   shotsBusy = true;
+  const held = document.activeElement; // the page shows one note after another now: a press in between would land on the wrong option
+  els.root.inert = true;
   const was = { cur: S.cur, view: S.view, screen: S.screen, width: S.width, playing: S.playing, time: hasClock() ? loopTime() : null, sect: S.sect, z: S.z, view3: { ...MODEL_VIEW }, tool: S.tool }, files = [];
   let lost = 0, failed = 0;
   try {
     setPlaying(false); S.view = 'single'; S.sect = null; S.z = { k: 1, x: 0, y: 0 }; S.tool = 'look';
     for (const [i, gr] of groups.entries()) {
+      if (!opt(gr.opt)) { lost++; continue; } // gone meanwhile, in another window of the same review
       S.cur = gr.opt; if (gr.screen) S.screen = gr.screen; if (gr.width && cfg.widths) { S.width = gr.width; sizeStage(); }
       renderAll();
       if (gr.t != null) seek(gr.t);
@@ -12101,13 +12142,15 @@ async function notePictures(groups = shotGroups()) { // [{ name, blob }], leavin
       } catch (e) { console.warn('review kit: picture failed', e); failed++; }
     }
   } finally {
-    Object.assign(S, { cur: was.cur, view: was.view, screen: was.screen, ...(cfg.widths ? { width: was.width } : {}), sect: was.sect, z: was.z, tool: was.tool });
+    els.root.inert = false;
+    Object.assign(S, { cur: opt(was.cur) ? was.cur : S.opts[0].id, view: was.view, screen: was.screen, ...(cfg.widths ? { width: was.width } : {}), sect: was.sect, z: was.z, tool: was.tool });
     Object.assign(MODEL_VIEW, was.view3); MODEL_SPIN.until = 0;
     renderAll();
     if (was.time != null) seek(was.time);
     if (was.playing) setPlaying(true);
     renderTop();
     shotsBusy = false;
+    if (held?.isConnected && document.activeElement === document.body) held.focus?.({ preventScroll: true });
   }
   return { files, lost, failed };
 }

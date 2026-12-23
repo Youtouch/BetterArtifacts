@@ -2,7 +2,9 @@
 
 The versioned definition is [spec/feedback.md](../spec/feedback.md) and [spec/reply.md](../spec/reply.md); this page shows it in use.
 
-What a review page sends back. Two forms carry the same content:
+A review page produces a short digest and a structured document. The feedback file carries that document between
+computers. During a [live review](SHARE.md#review-together-live), connected reviewers also see each other's picks,
+notes and replies as they work. Save the file to hand the result to someone outside the session.
 
 - **The digest**: a few lines of plain text, made for an agent's context. The developer can copy it from the
   page (Copy button) and paste it into any agent, any provider. This is the cheap path: a full round of

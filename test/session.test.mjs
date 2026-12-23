@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { sessionHtml, pageHtml } from '../tools/session.mjs';
 import { splitSession } from '../tools/review.mjs';
@@ -10,7 +11,7 @@ import { check as formatCheck } from '../tools/format.mjs';
 const require = createRequire(import.meta.url);
 let JSDOM;
 try { ({ JSDOM } = require('jsdom')); } catch { JSDOM = null; }
-const ex = (d) => new URL(`../examples/${d}/review.json`, import.meta.url).pathname;
+const ex = (d) => fileURLToPath(new URL(`../examples/${d}/review.json`, import.meta.url));
 const kit = readFileSync(new URL('../kit/review-kit.js', import.meta.url), 'utf8');
 
 test('a session holds every page, the kit once, and the pictures the pages name', () => {

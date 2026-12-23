@@ -35,6 +35,7 @@ export const GROUPS = {
   team: ['Working together', 'Several people, several rounds, private pages', 'Teamwork'],
 };
 export const SHORT = {
+  'vault-09': ['sound', 'Hear a guard through a vault door. Move the bolt strike, mix five tracks and test your ears.'],
   'emberwing': ['play', 'Four giant birds rise over a ruined temple. Which one is your game\'s big moment?'],
   'sunward': ['play', 'Race above the clouds and feel the boost four ways. You can fly every one.'],
   'tap-to-pay': ['ui', 'Four ways a payments app can say "paid", with the seconds each one costs.'],
@@ -77,6 +78,7 @@ export const SHORT = {
 };
 // What to try on each page, in full: behind "What to try" on its card.
 export const TRY = {
+  'vault-09': ['Spatial mixer in Audio Desk', 'Put on headphones. Click Loop clash and switch between 2 and 3. Drag the orange handle to move the bolt past the footstep. Try Blind test, then Save session to share an editable copy.'],
   'emberwing': ['Real-time 3D, frame by frame', 'Four summons for one ultimate ability, live in 3D and in step. Drag the timeline to Wings open and circle what you like; slow it down; in Tweak, change the wings, the fire, the light or the camera. Turn the sound on: each bird has its own. Drawn by demos/emberwing with three.js.'],
   'sunward': ['A game you can play inside the review', 'Press Play it on any option: arrows or A and D steer, Space boosts (buttons on a phone). Fly through the rings to refill the boost, stay off the barriers, and beat your own distance on the next option. In Tweak, change the view, the shake, the flames or the sun while it runs.'],
   'tap-to-pay': ['An app moment, with its cost', 'The same payment in four animations, with the seconds before people can go on, worked out live from the settings. Shorten the celebration in Tweak and watch the number drop, then argue about delight against speed with a circle and a note.'],
@@ -86,7 +88,7 @@ export const TRY = {
   'jump-feel': ['Play it, record your play, onion skin', 'Press Play on an option and use the arrows and Space. Then drop a pin: it keeps your last seconds of input, and Replay your input runs it on all four options at once. Press N for an onion-skin trail of the jump arc. In Feedback, Save clip under that pin saves a video of those seconds with your keys, and Send my setup tells the agent your refresh rate and the pad you played on.'],
   'unity-hud': ['Overlay, differences, where parts live', 'Press L for the overlay view, drag the slider, then press Differences: everything that moved or changed color lights up, the rest goes black. Pin a note on a part: the page shows which prefab it lives in. Box (Q) and Text write on the picture itself. The TV safe areas are on: View > Guides also has aspect masks, thirds and a grid. Press the wave button in the note\'s box to say it out loud instead of typing.'],
   'coin-spin': ['A rendered image sequence', 'Numbered pictures straight from the renderer, played on one clock: two speeds, a held frame, and half the pictures. Pause, step with , and . or press a frame in the strip, and pin the one that reads worst.'],
-  'color-grade': ['Color grades', 'The look-up tables an engine takes, on a real level: drag the wipe across the picture, or press 1 to 4. Strength in Tweak goes from none to the whole look, and the line under the picture says what it did to brightness and color.'],
+  'color-grade': ['Color grades', 'The look-up tables an engine takes, on a phoenix cutscene: drag the wipe across the picture, or press 1 to 4. Strength in Tweak goes from none to the whole look, and the line under the picture says what it did to brightness and color.'],
   'pickup-sound': ['Recorded sounds', 'Four coin pickups as waveforms. Press 1 to 4 while it plays: the next one goes on from the same moment. Press Match loudness, or the loudest will seem best. Drop a pin on the waveform: it is a note on that moment, and dragging along it loops a stretch.'],
   'dash-clips': ['Recorded clips', 'Four takes of a dash in a real open-source platformer, in sync, with the press marked on the timeline. Step frames, slow to 1/10, and press N for an onion-skin trail.'],
   'post-look': ['A post-processing look', 'Four looks for one level: drag the wipe across the picture to compare golden hour, mist and storm with today, then change brightness, contrast, saturation, glow and fog. Each value is tied to the level\'s Godot Environment.'],

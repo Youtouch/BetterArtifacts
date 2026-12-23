@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { generatorTag } from './version.mjs';
 import { lockHtml } from './lock.mjs';
 import { sessionHtml, pageHtml } from './session.mjs';
+import { connectPage } from './connect.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2] || join(root, 'site');
@@ -143,11 +144,13 @@ details p{font-size:13px;color:var(--mute)}.files{margin:4px 0 0;padding-left:18
 <ul class="grid">
 ${cards.map(card).join('\n')}
 </ul>
-<p class="lead" style="margin-top:28px">Made with <a href="https://github.com/Youtouch/BetterArtifacts">BetterArtifacts</a>. Every page is one self-contained HTML file: it works opened from disk, on a static host or in a Claude Artifact.</p>
+<p class="lead" style="margin-top:28px">Reviewed something? <a href="connect.html">Take your notes to another app</a>: markers in a video editor, tickets in a tracker, and more.</p>
+<p class="lead">Made with <a href="https://github.com/Youtouch/BetterArtifacts">BetterArtifacts</a>. Every page is one self-contained HTML file: it works opened from disk, on a static host or in a Claude Artifact.</p>
 </main></body></html>
 `;
 writeFileSync(join(out, 'index.html'), generatorTag(index));
 writeFileSync(join(out, '.nojekyll'), '');
+writeFileSync(join(out, 'connect.html'), connectPage()); // notes to and from other apps, with nothing to install
 // The Review Format schemas, at the address their $id names (https://youtouch.github.io/BetterArtifacts/schemas/1.0/...)
 mkdirSync(join(out, 'schemas', '1.0'), { recursive: true });
 for (const f of readdirSync(join(root, 'schemas')).filter((f) => f.endsWith('.schema.json'))) copyFileSync(join(root, 'schemas', f), join(out, 'schemas', '1.0', f));

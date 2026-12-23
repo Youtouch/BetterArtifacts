@@ -7,6 +7,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (connections)
+- Take your notes to the app you work in: `betterartifacts export feedback.json --to <app>`, or the same on one web page
+  with nothing to install, [connect.html](https://youtouch.github.io/BetterArtifacts/connect.html), which runs in the
+  browser and uploads nothing. `betterartifacts connect` lists the apps; each has a guide in `docs/connect/`. Several
+  people's files go in together, and a note also placed at other moments gets a marker at each.
+- DaVinci Resolve markers at 23.976, 29.97 and 59.94 frames a second.
+
 ### Changed (a quieter page)
 - The 22 unnamed icons on the left are now a few tools with their names: Look, Note, Draw, Move, Undo, Redo. The shapes
   and what a mark means (Problem, Change, Keep, Idea) show above the pictures while you mark, by name.

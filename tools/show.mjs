@@ -5,16 +5,17 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSyn
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { artPicture } from '../maker/art.js';
-import { ART, byName, extOf, howToExport, kindOf, niceNames, slug, specOf } from '../maker/page.js';
+import { byName, extOf, howToExport, kindOf, niceNames, slug, specOf } from '../maker/page.js';
 import { readClip } from '../maker/video.js';
 import { imageSize } from './set.mjs';
+import { MESH, plain, READ } from './plain.mjs';
 import { isPng, readPng } from './png.mjs';
 import { compactJson } from './review.mjs';
 import { ran } from './say.mjs';
 
 export const USAGE = `usage: node tools/show.mjs <file | folder>... --out <folder> [options]
-  2 to 9 clips (.mp4 .webm .mov), pictures (also .psd .kra .aseprite .tga), sounds or 3D models (.glb .obj): one page, side by side; clips play in step.
+  2 to 9 clips (.mp4 .webm .mov), pictures (also .psd .kra .aseprite .tga .tif .exr, camera files), sounds or 3D models
+  (.glb .obj .fbx .stl .ply): one page, side by side; clips play in step.
   --now <file>                 the one that is in use today: first, and what the others are compared with
   --as "<file>=<Name>: <what is different>"   its name and one line under it (repeat). Without it, names come from the file names
   --moment "<seconds> <name>"  a moment to jump to on the play bar, in every clip (repeat): --moment "0.4 Dash starts"
@@ -26,8 +27,8 @@ export const USAGE = `usage: node tools/show.mjs <file | folder>... --out <folde
   It writes <folder>/review.json and <folder>/index.html. For more, change review.json and build it again with review.mjs.`;
 
 const bad = (m) => { throw new Error(m); };
-// What every browser shows as it is. The page maker reads more (camera files, TIFF, .mkv), with the browser's own help.
-const PLAIN = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'm4v', 'mov', 'webm', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'flac', 'glb', 'obj', ...ART]);
+// What every browser shows as it is, and what plain.mjs turns into that.
+const PLAIN = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'm4v', 'mov', 'webm', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'flac', 'glb', 'obj', ...READ]);
 const TRY = { mkv: 'Make an .mp4 of it (ffmpeg -i in.mkv -c copy out.mp4)', gltf: 'Export .glb, which is one file' };
 /** Reads what a file is and how big: { kind, w, h, dur, audio, clear }. */
 export async function itemOf(file, b = readFileSync(file)) {
@@ -84,8 +85,10 @@ async function main(args) {
   }
   moments.sort((a, b) => a.t - b.t);
   const order = now ? [now, ...files.filter((f) => f !== now)] : files, used = new Set();
-  const list = order.map((path) => { const e = extOf(path), stem = slug(basename(path).replace(/\.\w+$/, '')) || 'file'; let n = stem; for (let i = 2; used.has(n); i++) n = `${stem}-${i}`; used.add(n); return { path, file: `media/${n}.${ART.includes(e) ? 'png' : e}` }; });
-  for (const x of list) if (ART.includes(extOf(x.path))) { const a = await artPicture(new Uint8Array(readFileSync(x.path)), extOf(x.path)); x.bytes = Buffer.from(await a.blob.arrayBuffer()); if (a.note) console.log(`note: ${basename(x.path)}: ${a.note}`); }
+  const list = order.map((path) => { const e = extOf(path), stem = slug(basename(path).replace(/\.\w+$/, '')) || 'file'; let n = stem; for (let i = 2; used.has(n); i++) n = `${stem}-${i}`; used.add(n); return { path, stem: `media/${n}`, file: `media/${n}.${e}` }; });
+  for (const x of list) if (READ.includes(extOf(x.path))) {
+    try { const p = await plain(x.path); x.bytes = p.bytes; x.file = `${x.stem}.${p.ext}`; if (p.note) console.log(`note: ${basename(x.path)}: ${p.note}`); } catch (e) { bad(`${x.path} can't be read: ${e.message.replace(/\.$/, '')}.${/\b(export|save)\b/i.test(e.message) ? '' : MESH.includes(extOf(x.path)) ? ' Export it as .glb.' : ' Export it as .jpg or .png.'}`); }
+  }
   const { spec, options } = await showSpec(list, { id: slug(basename(resolve(out))) || 'review', now, as, moments, own, title, question, from, blind, behind });
   mkdirSync(join(out, 'media'), { recursive: true });
   for (const x of list) if (x.bytes) writeFileSync(join(out, x.file), x.bytes); else copyFileSync(x.path, join(out, x.file));

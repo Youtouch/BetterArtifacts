@@ -28,6 +28,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A feedback file can come from anybody, so values the review never had are left out and named, by `read`, `apply`, `next` and the MCP server.
 - `betterartifacts show <files>`: 2 to 9 clips, pictures, drawing files, sounds or 3D models next to each other in one command, clips
   in step, with `--now` for the one in use, `--as "file=Name: line"`, `--moment "0.4 Dash starts"` and `--from` for who asks.
+- `show` and `set choose` read Photoshop, Krita, Aseprite, TIFF, OpenEXR and camera files as they are, and `show` takes `.fbx`, `.stl` and `.ply`
+  models with the pictures beside them, with the page maker's own readers. A camera file with its `.jpg` beside it is not shown twice.
 - `betterartifacts look <page>`: a picture of the page and the texts that are cut off or on top of each other, taken by a browser the
   computer already has. `--option` and `--phone` for the other views.
 - Every command has a `--help` that names all its options, and `betterartifacts help <command>`. `set` takes `--from` and `--note "file=text"`.
@@ -145,6 +147,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   says which pictures are missing, and reads JSON with a byte order mark or in UTF-16; `apply` keeps a file's line ends.
 
 ### Added (make a page without an agent)
+- Written work: Word files with their headings, lists, tables and pictures, Markdown, plain text and CSV tables, one draft beside
+  another, with notes on the words. AIFF sounds. A 3D model's card shows the model.
 - 3D files as they are: FBX, as bytes or as text, with its materials, pictures, bones and animations; STL and PLY. A picture dropped
   with a model goes on it, Targa, TIFF and Photoshop files too.
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
@@ -319,6 +323,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Live review: followers go to the presenter's screen in a flow, and a pointer shows only on the screen it is on.
 
 ### Fixed (a quieter page)
+- In the browser inside LinkedIn, Facebook, Instagram and other apps, where a download does nothing, Send copies the feedback and says how to
+  get the file. Copying also works on a page served over plain http, where browsers have no clipboard.
 - The number of people in a live review sits in the Live button; it was in the corner of the window.
 - With all options shown, every option that changed can be held for the round before; only the last one had the button.
 - A second row of option tabs that is still too short keeps the names and shows "changed" as a dot, and three panel tabs

@@ -155,7 +155,7 @@ export function check(html) {
       if ((t === 'number' || t === 'px') && typeof v === 'number' && ((d.min != null && v < d.min) || (d.max != null && v > d.max))) warns.push(`option "${o.id}": ${k}=${v} is outside ${d.min}..${d.max}`);
       if (t === 'select' && !(d.options || []).some((x) => (typeof x === 'object' ? x.value : x) === v)) errors.push(`option "${o.id}": ${k} "${v}" is not one of its options`);
     }
-    if (o === opts[0]) for (const [k, d] of Object.entries(tokens)) if (!(k in (o.tokens || {})) && d.default === undefined) warns.push(`option "${o.id}": no value for ${k} and no default`);
+    if (o === opts[0]) for (const [k, d] of Object.entries(tokens)) if (!(k in (o.tokens || {})) && d.default === undefined && !(d.type === 'text' && /-clip$/.test(k))) warns.push(`option "${o.id}": no value for ${k} and no default`);
     if (o.was != null) {
       if (typeof o.was !== 'object' || Array.isArray(o.was)) errors.push(`option "${o.id}": was must be { token: last round's value }`);
       else for (const [k, v] of Object.entries(o.was)) {

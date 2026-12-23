@@ -19,9 +19,10 @@ import { spawnSync } from 'node:child_process';
 import { ran } from './say.mjs';
 import { diffFiles } from './diff.mjs';
 import { idFrom, readText } from './text.mjs';
+import { MESH, plain, RAW, READ } from './plain.mjs';
 
 const SHOWN = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
-const NOT_SHOWN = /\.(tiff?|heic|heif|psd|psb|ai|eps|cr2|cr3|nef|arw|dng|raf|orf|rw2|bmp|tga|exr|hdr|pdf)$/i;
+const NOT_SHOWN = new RegExp(`\\.(${[...new Set([...READ.filter((e) => !MESH.includes(e)), 'heic', 'heif', 'psb', 'ai', 'eps', 'bmp', 'pdf', 'xcf'])].join('|')})$`, 'i');
 const slash = (p) => p.split('\\').join('/');
 const byName = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 
@@ -233,6 +234,7 @@ function nextCompare(out, fbFile, l, args) {
 }
 
 const USAGE = `usage: node tools/set.mjs choose <folder | pictures...> --out <folder> [options]            keep, maybe or no on each picture
+                                                                                            (.psd .kra .aseprite .tif .exr and camera files too)
        node tools/set.mjs compare <before folder> <after folder> --out <folder> [options]   accept or reject each one that changed
        node tools/set.mjs compare <test-results of Playwright> --out <folder>
        node tools/set.mjs accept <review.json> <feedback.json> [--dry] [--outside]          accepted pictures replace the ones before
@@ -281,7 +283,7 @@ function accept(args) {
   console.log(`${plural(done, 'change')} accepted${r.left.length ? `, ${r.left.length} left` : ''}${r.plan.length > done ? `, ${r.plan.length - done} not done` : ''}`);
   process.exit(r.plan.length > done ? 1 : 0);
 }
-function main(argv) {
+async function main(argv) {
   if (argv.includes('--help')) usage('--help');
   if (argv[0] === 'accept') return accept(argv.slice(1));
   const args = argv.slice(1), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : null; }, flag = (f) => { const i = args.indexOf(f); if (i >= 0) args.splice(i, 1); return i >= 0; };
@@ -296,11 +298,21 @@ function main(argv) {
   const say = (n) => `${n} picture${n === 1 ? '' : 's'}`;
   let spec;
   if (argv[0] === 'choose') {
-    const lists = new Map(args.filter((a) => statSync(a).isDirectory()).map((a) => [a, listPictures(a)])), left = [...lists.values()].flatMap((l) => l.skipped);
+    const lists = new Map(args.filter((a) => statSync(a).isDirectory()).map((a) => [a, listPictures(a)])), stem = (p) => p.replace(/\.[^./\\]+$/, '').toLowerCase();
+    const all = args.flatMap((a) => { const l = lists.get(a), has = new Set(l?.files.map(stem)); return l ? [...l.files, ...l.skipped].sort(byName).map((p) => ({ from: join(a, p), name: args.length > 1 ? `${basename(resolve(a))}/${p}` : p, twin: !l.files.includes(p) && has.has(stem(p)) })) : [{ from: a, name: basename(a) }]; });
+    const list = [], left = [], twins = [];
+    for (const x of all) { // photos come as .cr2 and .jpg of one name, drawings as .psd and .png: the one a browser shows is enough
+      const e = extname(x.name).slice(1).toLowerCase();
+      if (x.twin) { twins.push(x.name); continue; }
+      if (!SHOWN.test(x.name)) { if (!READ.includes(e) || MESH.includes(e)) { left.push(x.name); continue; } try { x.made = await plain(x.from); } catch { left.push(x.name); continue; } }
+      list.push([x.from, x.name, x.made]);
+    }
     if (left.length) console.log(`left out, a browser can't show ${left.length > 1 ? 'them' : 'it'}: ${some(left)}`);
-    const list = args.flatMap((a) => (lists.has(a) ? lists.get(a).files.map((p) => [join(a, p), args.length > 1 ? `${basename(resolve(a))}/${p}` : p]) : [[a, basename(a)]]));
+    if (twins.length) console.log(`left out, the same name is there as a picture a browser shows: ${some(twins)}`);
+    const made = list.filter((x) => x[2]);
+    if (made.length) console.log(`shown as pictures made from ${made.length > 1 ? 'them' : 'it'}: ${some(made.map((x) => x[1]))}${made.some((x) => RAW.includes(extname(x[1]).slice(1).toLowerCase())) ? ' (camera files: the picture the camera put in them)' : ''}`);
     if (!list.length) { console.error('error: no pictures there that a browser can show (.jpg, .png, .webp, .gif, .svg, .avif)'); process.exit(1); }
-    const used = new Set(), items = list.map(([from, name]) => { let p = name; for (let n = 2; used.has(p); n++) p = name.replace(/(\.\w+)$/, `-${n}$1`); used.add(p); put(from, `pictures/${p}`); return { image: `pictures/${p}`, file: p, label: sayName(p), ...group(p) }; });
+    const used = new Set(), items = list.map(([from, name, is]) => { let p = name; for (let n = 2; used.has(p); n++) p = name.replace(/(\.\w+)$/, `-${n}$1`); used.add(p); const to = `pictures/${p}${is ? `.${is.ext}` : ''}`; if (is) { mkdirSync(dirname(join(out, to)), { recursive: true }); writeFileSync(join(out, to), is.bytes); } else put(from, to); return { image: to, file: p, label: sayName(p), ...group(p) }; });
     spec = { format: 'betterartifacts.review/1.3', review: id, round: 1, title: title || 'Choose the pictures', question: question || (limit ? `Which ${limit} do you want to keep?` : 'Which ones do you want to keep?'),
       search: `${say(items.length)} to choose from: keep, maybe or no on each${limit ? `, up to ${limit}` : ''}.`, set: { ask: 'choose', ...(limit ? { limit } : {}), items } };
   } else {
@@ -327,4 +339,4 @@ function main(argv) {
   const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'review.mjs'), file, out], { stdio: 'inherit' });
   process.exit(r.status ?? 1);
 }
-if (ran(import.meta.url)) main(process.argv.slice(2));
+if (ran(import.meta.url)) main(process.argv.slice(2)).catch((e) => { console.error(`error: ${e.message}`); process.exitCode = 1; });

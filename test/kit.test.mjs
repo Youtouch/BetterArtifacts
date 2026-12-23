@@ -1913,6 +1913,24 @@ test('ask: sends one command through the inbox and returns the answer, or takes 
   assert.ok(existsSync(join(root, 'ReviewKit/outbox/export.json')));
 });
 
+test('inside LinkedIn\'s own browser: Send copies the text and says how to get a file; copying works with no clipboard', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const saved = [], copied = [];
+  const { w, d, errs } = await load(example, (w) => {
+    Object.defineProperty(w.navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [LinkedInApp]/9.30' });
+    w.HTMLAnchorElement.prototype.click = function () { if (this.download) saved.push(this.download); };
+    w.document.execCommand = (c) => { if (c === 'copy') copied.push(w.document.activeElement.value); return true; };
+  });
+  assert.deepEqual(errs, []);
+  w.ReviewKit.state.pick = 'b';
+  d.querySelector('.rk-send').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(saved, [], 'no download: it would do nothing, or take the page away');
+  assert.match(copied[0], /^REVIEW combat-hud r1/);
+  assert.match(d.querySelector('.rk-sent').textContent, /Copied.*LinkedIn's own browser can't save one\. Open this page in Safari/s);
+  d.querySelector('[data-act="save-file"]').click();
+  assert.match(d.querySelector('.rk-toast').textContent, /LinkedIn's own browser can't save files/);
+});
+
 test('feedback as a file: Send with no server copies and saves a file; Open restores it and shows the agent\'s reply', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const saved = [];
   const { w, d, errs } = await load(example, (w) => {

@@ -25,7 +25,7 @@ export const ART = ['psd', 'aseprite', 'ase', 'kra', 'ora', 'tga'];
 const EXT = {
   picture: [...ART, 'png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg', 'avif', 'bmp', 'heic', 'heif', 'ico', ...RASTER],
   clip: ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv'],
-  sound: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac'],
+  sound: ['mp3', 'wav', 'aif', 'aiff', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac'],
   model: ['glb', 'gltf', 'obj', 'fbx', 'stl', 'ply'],
   page: ['html', 'htm'],
 };
@@ -46,8 +46,8 @@ const EXPORT = {
   dds: 'Export it as PNG',
   blend: 'Export it from Blender as GLB or FBX', dae: 'Export it as GLB', usd: 'Export it as GLB', usdz: 'Export it as GLB', max: 'Export it from 3ds Max as FBX or GLB', ma: 'Export it from Maya as FBX or GLB', mb: 'Export it from Maya as FBX or GLB', ztl: 'Export it from ZBrush as GLB or OBJ',
   avi: 'Export it as MP4 (H.264)', wmv: 'Export it as MP4 (H.264)', prproj: 'Export the sequence from Premiere as MP4', aep: 'Render the composition as MP4', drp: 'Export the timeline from Resolve as MP4',
-  aif: 'Export it as WAV or MP3', aiff: 'Export it as WAV or MP3', mid: 'Render it as WAV or MP3', midi: 'Render it as WAV or MP3', flp: 'Render it from FL Studio as WAV or MP3', als: 'Export it from Live as WAV or MP3', logicx: 'Bounce it from Logic as WAV or MP3',
-  doc: 'Copy its text and use "Type some words"', docx: 'Copy its text and use "Type some words"', txt: 'Copy its text and use "Type some words"', md: 'Copy its text and use "Type some words"',
+  mid: 'Render it as WAV or MP3', midi: 'Render it as WAV or MP3', flp: 'Render it from FL Studio as WAV or MP3', als: 'Export it from Live as WAV or MP3', logicx: 'Bounce it from Logic as WAV or MP3',
+  doc: 'Save it as .docx or as a PDF', odt: 'Save it as .docx or as a PDF', rtf: 'Save it as .docx or as a PDF', pages: 'Export it from Pages as Word or PDF', xlsx: 'Save the sheet as CSV, or the file as a PDF', xls: 'Save the sheet as CSV, or the file as a PDF', numbers: 'Export it from Numbers as CSV or PDF',
   pptx: 'Export its slides as pictures', key: 'Export its slides as pictures', rar: 'Unpack it first, then drop the files inside', '7z': 'Unpack it first, then drop the files inside',
 };
 export const howToExport = (name) => EXPORT[extOf(name)] || '';
@@ -96,6 +96,9 @@ export function numbered(files) {
 }
 
 /* ---------- the page's config ---------- */
+/** Written work: everything on the page is a text, on a sheet of its own width. */
+export const onPaper = (st) => st.options.length > 0 && st.options.every((o) => o.items.length && o.items.every((x) => x.paper));
+const PAPER = 820;
 export const kindsIn = (st) => [...new Set(st.options.flatMap((o) => o.items.map((x) => x.kind)))];
 const DEFAULT_Q = {
   picture: 'Which one works best, and why?', clip: 'Which take works best, and why?', frames: 'Which one moves best?', sound: 'Which one sounds right?', model: 'Which model should we go with?', words: 'Which words work best?', page: 'Which page works best, and what would you change?',
@@ -104,15 +107,16 @@ export function defaultQuestion(st) {
   if (st.set) return setQuestion(st.set);
   if (st.options.length === 1) return 'What would you change?';
   const k = kindsIn(st);
-  return k.length === 1 ? DEFAULT_Q[k[0]] : 'Which one works best, and why?';
+  return onPaper(st) ? 'Which one reads best, and what would you change?' : k.length === 1 ? DEFAULT_Q[k[0]] : 'Which one works best, and why?';
 }
-export const defaultTitle = (st) => { if (st.set) return setTitle(st.set); const k = kindsIn(st), n = st.options.length; return n ? `${n} ${k.length === 1 ? (n === 1 ? KINDS[k[0]].one : KINDS[k[0]].many) : 'options'}`.replace(/^1 /, 'One ') : ''; };
+export const defaultTitle = (st) => { if (st.set) return setTitle(st.set); if (onPaper(st)) return st.options.length === 1 ? 'One text' : `${st.options.length} texts`; const k = kindsIn(st), n = st.options.length; return n ? `${n} ${k.length === 1 ? (n === 1 ? KINDS[k[0]].one : KINDS[k[0]].many) : 'options'}`.replace(/^1 /, 'One ') : ''; };
 const r2 = (x) => Math.round(x * 100) / 100;
 /** The size of the picture area, in pixels: the shape most items have, as big as the biggest. */
 export function stageOf(st) {
   const n = Math.max(1, ...st.options.map((o) => o.items.length)), all = st.options.flatMap((o) => o.items), seen = all.filter((x) => x.w && x.h);
   const cols = n === 1 ? 1 : n <= 4 && seen.length && seen.every((x) => x.h > x.w * 1.2) ? n : Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
   let w = 1280, h = 720, small = false;
+  if (onPaper(st)) return { width: PAPER * cols + 16 * (cols - 1), height: 1060 * rows + 16 * (rows - 1), cols, small, gap: n > 1 ? 16 : 0 };
   const web = all.length && all.every((x) => x.kind === 'page') && n === 1 && pagePanels('page', st.at);
   if (web) return { ...web.stage, cols: web.columns, small, gap: st.at === 'both' ? 16 : 0 };
   if (seen.length) {
@@ -198,11 +202,11 @@ export function specOf(st) {
         if (mixed) values.forEach((v) => { v[t] ??= first.file; });
         panels.push({ [kind === 'clip' ? 'video' : 'image']: `{${t}}`, ...(kind === 'clip' && st.options.some((o) => o.items[i]?.audio) ? { sound: true } : {}), ...p });
       } else if (kind === 'page') {
-        const first = st.options.map((o) => o.items[i]).find((x) => x?.kind === kind), two = st.at === 'both' && slots === 1;
+        const first = st.options.map((o) => o.items[i]).find((x) => x?.kind === kind), sheet = onPaper(st), two = st.at === 'both' && slots === 1 && !sheet;
         tokens[t] = `page =${first.file}`;
         if (mixed) values.forEach((v) => { v[t] ??= first.file; });
         if (two) pagePanels(t, 'both').panels.forEach((q, j) => panels.push({ ...q, part: j ? 'phone' : 'computer', ...(p.show ? { show: p.show } : {}) }));
-        else panels.push({ page: `{${t}}`, width: st.at === 'phone' ? WIDTHS.phone : WIDTHS.computer, ...p, part: called ? part : slots > 1 ? part : 'web-page' });
+        else panels.push({ page: `{${t}}`, width: sheet ? PAPER : st.at === 'phone' ? WIDTHS.phone : WIDTHS.computer, ...p, part: called ? part : slots > 1 ? part : 'web-page' });
       } else if (kind === 'words') {
         tokens[t] = { type: 'text', label: slots > 1 ? `Words ${i + 1}` : 'Words', group: 'Words', hint: 'Change them here to suggest your own', default: st.options.map((o) => o.items[i]).find((x) => x?.kind === kind)?.text || '' };
         panels.push({ html: `<div class="bm-words" data-text="{${t}}"></div>`, ...p });
@@ -229,7 +233,7 @@ export function specOf(st) {
   return {
     format: 'betterartifacts.review/1.3', review: reviewId(st), round: st.round || 1, title: st.title || defaultTitle(st), question: st.question || defaultQuestion(st),
     search: `${st.title || defaultTitle(st)}: ${st.options.map((o) => o.label).join(', ')}. ${st.question || defaultQuestion(st)}`,
-    maker: { v: 1, ...(st.at && st.at !== 'computer' && kinds.includes('page') ? { at: st.at } : {}), ...((st.slots || []).some(Boolean) ? { slots: st.slots.map((x) => x || '') } : {}), ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title }) => ({ kind, ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
+    maker: { v: 1, ...(st.at && st.at !== 'computer' && kinds.includes('page') ? { at: st.at } : {}), ...((st.slots || []).some(Boolean) ? { slots: st.slots.map((x) => x || '') } : {}), ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title, paper }) => ({ kind, ...(paper ? { paper } : {}), ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
     ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}),
     view: n === 1 ? 'single' : st.view && st.view !== 'auto' ? st.view : n === 2 ? 'side' : kinds.includes('page') ? 'single' : 'grid', ...(loop ? { loop } : {}), ...(st.blind && n > 1 ? { blind: true } : {}),
     theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[behindOf(st)] || '#14171d' },

@@ -10,7 +10,7 @@ export const DOORS = [
 export const APPS = [
   ['Drawing', 'Photoshop, Krita, Procreate, Clip Studio, Aseprite'],
   ['3D and engines', 'Blender, Unity, Unreal, Godot'],
-  ['Video', 'Premiere Pro, DaVinci Resolve, Final Cut Pro, After Effects, Avid'],
+  ['Video', 'Premiere Pro, DaVinci Resolve, Final Cut Pro, After Effects, Avid, Kdenlive'],
   ['Sound', 'Pro Tools, Logic, Reaper, Cubase, Audition'],
   ['Trackers', 'GitHub, Jira, Linear, GitLab, Trello, Asana, Notion'],
   ['Coding agents', 'Claude Code, Codex, Gemini CLI, Cursor, Copilot'],

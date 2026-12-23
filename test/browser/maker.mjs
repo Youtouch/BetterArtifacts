@@ -9,6 +9,7 @@ import { join, basename } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { bundle, makerHtml } from '../../tools/maker.mjs';
+import { deskHtml, vaultHtml } from '../../tools/audio.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -71,6 +72,36 @@ async function step(title, fn) {
   report.push(row);
   console.log(`${row.errors.length ? 'FAIL' : 'ok'}  ${title}${row.errors.map((e) => `\n      ${e}`).join('')}`);
 }
+
+// Exercise the shipped offline bundle, including its module exports and decoded waveforms.
+for (const vault of [true, false]) await step(vault ? 'Vault 09' : 'Audio Desk with two tracks', async (row) => {
+  const file = join(dir, vault ? 'vault.html' : 'desk.html');
+  writeFileSync(file, vault ? vaultHtml() : deskHtml());
+  const {page, errors, close} = await open(file);
+  try {
+    if (!vault) {
+      await drop(page, '#drop', ['examples/pickup-sound/sounds/bright.wav', 'examples/pickup-sound/sounds/soft.wav']);
+      await click(page, '#mix-tools summary');
+      await click(page, '#mix');
+    }
+    await until(page, (demo) => {
+      const d = demo ? document : document.querySelector('#studio iframe')?.contentDocument;
+      return d?.querySelector('#play:enabled') && d.querySelector('#wave0')?.width > 300;
+    }, vault);
+    const result = await page.evaluate((demo) => {
+      const d = demo ? document : document.querySelector('#studio iframe').contentDocument;
+      d.querySelector('#presets button:last-child').click();
+      d.querySelector('#solo0').click();
+      d.querySelector('#flip').click();
+      return [d.querySelectorAll('.track').length, d.querySelector('#solo0').getAttribute('aria-pressed'),
+        d.querySelector('#flip').getAttribute('aria-pressed'), +d.querySelector('#offset').value];
+    }, vault);
+    if (result[0] !== (vault ? 5 : 2) || result[1] !== 'true' || result[2] !== 'true' || result[3] < 0)
+      row.errors.push('mixer controls did not respond');
+    await shot(page, vault ? 'vault-09' : 'audio-desk');
+    row.errors.push(...errors);
+  } finally { await close(); }
+});
 
 // 1. every view, every size
 for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', false], ['phone', false], ['phone', true]]) await step(`looks: ${size}${dark ? ' dark' : ''}`, async (row) => {

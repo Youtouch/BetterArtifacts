@@ -1,5 +1,7 @@
 # Credits for material by others in the examples
 
+The five effects in [Vault 09](vault-09/README.md) were generated for this example with the Sound plugin. The files contain the room, dial, footsteps, bolt and hinge separately. The mixer processes those recordings locally.
+
 Most examples are drawn by their own pages or by scripts in this repository. The ones below use material from a real
 open-source game, used under its own licenses, which allow it here:
 

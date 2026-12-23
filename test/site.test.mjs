@@ -39,6 +39,11 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
   execFileSync(process.execPath, [join(root, 'tools/site.mjs'), basename(out)], { cwd: dirname(out), stdio: 'pipe' }); // a relative name, as the gallery's workflow gives it
   const examples = readdirSync(join(root, 'examples')).filter((d) => existsSync(join(root, 'examples', d, 'index.html')) || existsSync(join(root, 'examples', d, 'review.json')));
   const gallery = readFileSync(join(out, 'index.html'), 'utf8');
+  assert.ok(gallery.includes('href="audio/index.html"'));
+  assert.ok(gallery.includes('href="examples/vault-09/index.html"'));
+  assert.ok(existsSync(join(out,'examples/vault-09/preview.webp')));
+  assert.match(readFileSync(join(out,'examples/vault-09/index.html'),'utf8'),/<title>Vault 09<\/title>/);
+  assert.match(readFileSync(join(out,'audio/index.html'),'utf8'),/Open spatial mixer/);
   for (const d of examples) assert.ok(gallery.includes(`href="examples/${d}/index.html"`), `gallery links ${d}`);
   assert.ok(existsSync(join(out, '.nojekyll')));
   assert.ok(existsSync(join(out, 'examples/team-review/feedback/boss-bar-team-r1-sam.feedback.json')), 'files that go with an example are copied');

@@ -21,6 +21,9 @@ button:hover,.button:hover{border-color:#a0ffe5}button:disabled{opacity:.5;curso
 details{margin:12px 0}summary{font-size:17px}details p{margin:12px 0}aside details{padding:12px}
 #status{color:#b4fce1;overflow-wrap:anywhere;margin:12px 0 0}#status.bad{color:#ffb5ac}*:focus-visible{outline:3px solid #faca80;outline-offset:3px}
 [hidden]{display:none!important}@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}section,aside,details{padding:16px}.row{gap:8px}h1{margin-top:24px}}
+#studio{width:100vw;max-width:none;height:100dvh;max-height:none;inset:0;padding:0;border:none;background:#0c1013}
+#studio[open]{display:flex;flex-direction:column}#studio iframe{border:none;flex:1;width:100%}#studio button{align-self:flex-start;margin:6px;padding:5px 12px;font-size:13px}
+#mix-tools{margin:16px 0}#mix-tools p{margin:8px 0}#mix-tools select{margin:4px 0}#mix-status{color:#ffba92}
 </style>
 <header><strong>BetterArtifacts</strong><span>● &nbsp; LOCAL AUDIO REVIEW</span></header>
 <main><h1>Build a listening session</h1><p>Compare takes, check a mix against picture, or listen to individual stems. Your files stay in this browser.</p>
@@ -28,6 +31,11 @@ details{margin:12px 0}summary{font-size:17px}details p{margin:12px 0}aside detai
 <div class="bar"><h2>Recordings</h2><small id="count"></small></div>
 <div id="drop" class="drop"><b>Drop your takes here</b><small>WAV, MP3, M4A, FLAC or OGG · Up to 128 MiB total</small>
 <button id="choose">Browse files</button><input id="files" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg" multiple hidden></div>
+<details id="mix-tools"><summary>Open spatial mixer · 1–12 tracks</summary>
+<p>Play the recordings together. Choose a moving source and a track to retime, then try four mixes or a blind test.</p>
+<div class="row"><label>Moving source<select id="moving"></select></label><label>Timed effect<select id="effect"></select></label></div>
+<small>Use short clips. The mixer uses your recordings and the review brief. Build a regular review for picture or grouped takes.</small>
+<button type="button" class="primary" id="mix">Open mixer</button><p role="status" id="mix-status"></p></details>
 <label><input id="stems" type="checkbox">Group tracks into stem mixes</label>
 <small id="rule">Add 2–9 files. The first is your reference take.</small>
 <div id="tracks"></div>
@@ -55,5 +63,6 @@ details{margin:12px 0}summary{font-size:17px}details p{margin:12px 0}aside detai
 <br>
 <button id="csv">Save cue sheet</button><p id="result" role="status"></p>
 </details></main>
+<dialog id="studio" aria-label="Audio mixer"><button id="return-desk">← Back to recordings</button><iframe title="Audio Desk mixer"></iframe></dialog>
 <!-- scripts -->
 </html>

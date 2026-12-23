@@ -1,5 +1,32 @@
 # Audio review and Wwise
 
+[Open Audio Desk](https://youtouch.github.io/BetterArtifacts/audio/) · [Try Vault 09](https://youtouch.github.io/BetterArtifacts/examples/vault-09/) · [Vault 09 walkthrough](../../examples/vault-09/README.md)
+
+## Mix a scene
+
+1. Open Audio Desk. For an offline copy run `node tools/audio.mjs desk audio.html` and open the file. Drop in one to twelve recordings. They play together from the same start. Give the session a title and choose a listening profile. Short WAV files work well.
+2. Expand **Open spatial mixer**. Choose the **Moving source** you want the listener to follow and a different **Timed effect** that competes with it. For a single recording both roles use that file. Click **Open mixer**. The track names come from the filenames.
+3. Click **Loop clash**. The green line marks the cue, initially the moving source's loudest sample. Click a waveform and press **Set cue at playhead** to choose another moment. The orange handle starts at the timed effect's peak. Drag it or use the arrow keys to move that track in 10 ms steps. Moving a track before zero trims its opening.
+4. Switch between **1** through **4** during playback. Each snapshot keeps its own edits and cue. **Reset mix** restores only the selected snapshot. **S** solos a track, **M** mutes it. **Mono** checks the fold-down. These monitoring switches stay out of exports.
+5. Press **J** to pause and pin a note. Click a saved timestamp to seek back. Use **Blind test** with headphones to hear a randomized left or right pass. Choose the direction you heard. The score groups attempts by snapshot, including edits. This tests localization separately from hiding take names for a vote.
+
+| Control | What to listen for |
+| --- | --- |
+| Door occlusion, source distance | The moving source loses treble behind the door. Distance also reduces its level. |
+| Stereo spread, Reverse path | Narrow the pass toward center, widen it or reverse its direction. Hide route to remove the position display. |
+| Early reflections | Blend in short filtered echoes of the tracks. |
+| Effect timing | Move the competing sound against the cue. |
+| Priority duck, recovery | Lower competing tracks around the cue, then choose how long they take to return. This envelope follows the cue time. |
+| Other tracks · 2 kHz | Cut or boost the competing audio around 2 kHz. Duck and EQ need a second track. |
+
+### Keep the mix or send it for review
+
+- **Save session** downloads a self-contained, editable HTML file with the recordings, track labels, four snapshots, notes, scores and playhead. Save before changing the recordings or brief. Anyone with the file can recover the media and see the notes. Use this with trusted collaborators.
+- **Build review** renders two sets of stereo stems for a standard BetterArtifacts review. It compares the original reference with your current settings. When the untouched reference is selected, it uses snapshot 3 for the comparison. Pinned notes become named timeline markers. Use **Save cue map** for the returned feedback workflow below. Keep that file with the designer. Send only the review HTML.
+- **Save WAV** prints the full stereo master. **Stems ZIP** includes the master, aligned tracks and settings. Each render uses its own dynamics processing, so summed stems can differ from the master. Audio prints are 48 kHz, 16-bit PCM. **Save settings & notes** keeps exact values, timed edits and trial results as JSON.
+
+The mixer accepts clips up to three minutes each within the desk's 128 MiB input limit. Printed comparisons have a 128 MiB media budget. The ZIP limit is 256 MiB. If a comparison is too large, save the two master WAVs and compare those as takes. Use the standard builder for reference picture, grouped takes or Wwise project binding. The mixer runs in the browser and never changes a Wwise project.
+
 ## Start with two recordings
 
 Run `node tools/audio.mjs desk audio.html` once. Open the resulting file on a computer. Drop in two to nine takes, give the review a name and choose **Game audio**, **Music mix**, **Film and TV**, or **Dialogue and ADR**. Each profile starts with a different question and checklist.

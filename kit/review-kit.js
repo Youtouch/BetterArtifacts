@@ -14,7 +14,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.29.0';
+const VERSION = '0.30.0';
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {

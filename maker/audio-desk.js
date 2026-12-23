@@ -54,10 +54,18 @@ for (const type of ['dragover', 'dragleave', 'drop'])
     if (type === 'drop') add(e.dataTransfer.files);
   });
 
-const audio = new OfflineAudioContext(1, 1, 48000);
+const audio = window.OfflineAudioContext && new OfflineAudioContext(1, 1, 48000);
+if (!audio || !window.AudioContext) {
+  el('mix').disabled = true;
+  el('mix-status').textContent = 'Mixing needs Web Audio. Open Audio Desk in a browser with Web Audio enabled. You can still build a standard listening review here.';
+}
 let decoding = Promise.resolve();
 async function inspect(f, canvas, info) {
   if (!canvas.isConnected) return;
+  if (!audio) {
+    info.textContent = 'Waveform unavailable in this browser.';
+    return;
+  }
   try {
     const b = await audio.decodeAudioData(await f.arrayBuffer());
     const g = canvas.getContext('2d'),
@@ -273,7 +281,7 @@ el('mix').onclick = async () => {
       if (!duration) throw Error('Cannot decode ' + name + '. Try PCM WAV.');
       if (duration > 180) throw Error('Use clips up to three minutes in the spatial mixer.');
       const audio = (await data(name, mediaType(name))).split(',')[1];
-      tracks.push({ name: labels[i], start: 0, duration, peakAt, audio });
+      tracks.push({ name: labels[i], start: 0, duration, peakAt, audio, mime: mediaType(name) });
     }
     if (current !== revision) throw Error('Recordings or brief changed. Reopen the mixer.');
     const project = {

@@ -4,6 +4,8 @@
 
 ## Mix a scene
 
+Use a browser with Web Audio enabled. If an embedded browser lacks Web Audio, Vault 09 offers the individual recordings and an editable HTML download. Open that file in a desktop browser to mix.
+
 1. Open Audio Desk. For an offline copy run `node tools/audio.mjs desk audio.html` and open the file. Drop in one to twelve recordings. They play together from the same start. Give the session a title and choose a listening profile. Short WAV files work well.
 2. Expand **Open spatial mixer**. Choose the **Moving source** you want the listener to follow and a different **Timed effect** that competes with it. For a single recording both roles use that file. Click **Open mixer**. The track names come from the filenames.
 3. Click **Loop clash**. The green line marks the cue, initially the moving source's loudest sample. Click a waveform and press **Set cue at playhead** to choose another moment. The orange handle starts at the timed effect's peak. Drag it or use the arrow keys to move that track in 10 ms steps. Moving a track before zero trims its opening.

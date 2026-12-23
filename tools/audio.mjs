@@ -27,7 +27,12 @@ See docs/connect/audio.md for mix, film, game and dialogue recipes.`;
 const safeScript = s => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 const kit = () => safeScript(read(join(root, 'kit/review-kit.js')));
 function shell() {
-  return generatorTag(read(join(root, 'maker/mixer.html')).replace('/*BUNDLE*/', () => safeScript(bundle('maker/mixer.js'))));
+  const script = `if (window.AudioContext && window.OfflineAudioContext) {
+    ${bundle('maker/mixer.js')}
+  } else {
+    ${bundle('maker/mix-fallback.js')}
+  }`;
+  return generatorTag(read(join(root, 'maker/mixer.html')).replace('/*BUNDLE*/', () => safeScript(script)));
 }
 
 export function vaultHtml() {

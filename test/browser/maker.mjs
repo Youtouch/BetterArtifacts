@@ -79,6 +79,14 @@ for (const vault of [true, false]) await step(vault ? 'Vault 09' : 'Audio Desk w
   writeFileSync(file, vault ? vaultHtml() : deskHtml());
   const {page, errors, close} = await open(file);
   try {
+    if (webkit && await page.evaluate(() => !window.AudioContext || !window.OfflineAudioContext)) {
+      const supported = await page.evaluate((demo) => demo
+        ? document.querySelectorAll('#source-tracks audio[controls]').length === 5 && !!document.querySelector('#source-tracks a[download]')
+        : document.querySelector('#mix:disabled') && document.querySelector('#mix-status').textContent.includes('Web Audio') && !document.querySelector('#build').disabled, vault);
+      if (!supported) row.errors.push('missing Web Audio guidance or fallback');
+      row.errors.push(...errors);
+      return;
+    }
     if (!vault) {
       await drop(page, '#drop', ['examples/pickup-sound/sounds/bright.wav', 'examples/pickup-sound/sounds/soft.wav']);
       await click(page, '#mix-tools summary');

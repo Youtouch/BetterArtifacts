@@ -99,6 +99,12 @@ const ready = (page) => page.waitForFunction(() => document.querySelector('.rk .
 // Vault opens the editor. Its five decoded tracks and transport are the ready signal.
 async function readyExample(page, d, row) {
   if (d !== 'vault-09') return ready(page);
+  if (isWebkit && await page.evaluate(() => !window.AudioContext || !window.OfflineAudioContext)) {
+    const fallback = await page.evaluate(() => document.querySelectorAll('#source-tracks audio[controls]').length === 5 &&
+      !!document.querySelector('#source-tracks a[download][href^="blob:"]') && document.documentElement.scrollWidth <= innerWidth + 1);
+    if (!fallback) row.errors.push('missing or overflowing source playback and session download without Web Audio');
+    return;
+  }
   await page.waitForFunction(() => document.querySelector('#play:enabled') &&
     document.querySelectorAll('#tracks canvas').length === 5 &&
     document.querySelector('#wave4').width > 300);

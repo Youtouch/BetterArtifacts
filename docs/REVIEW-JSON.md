@@ -27,7 +27,7 @@ All: `skills/game-review-page/references/format.md`.
 **Top:** `review` (id, same every round), `round`, `title`, `question` (what the developer
 answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds or `"auto"`: a timeline),
 `columns`, `stage` (pixels), `theme`
-(`{"accent": "#e8b64c"}`), `blind` (no names till the pick). `labels` (`["bug"]`). `checklist` (`["Logo is new"]`). `sweep` (`"height 10 14"`: an option per value). `widths` (`[390, 1280]`: live pages at each). `lang` (`"fr"`).
+(`{"accent": "#e8b64c"}`), `blind` (no names till the pick). `labels` (`["bug"]`), `checklist` (`["Logo is new"]`). `sweep` (`"height 10 14"`: option per value). `widths` (`[390, 1280]`: live pages at each). `lang` (`"fr"`).
 
 **Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?tooltip`
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.

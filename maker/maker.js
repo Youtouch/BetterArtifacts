@@ -11,6 +11,7 @@ import { isPdf, pdfPages } from './pdf.js';
 import { fitSaid, readSaid } from './said.js';
 import { bitsFor, canShrink, fit, shrinkClip } from './video.js';
 import { colleague, specPage } from '../tools/rounds.mjs';
+import { PAPERS, canPrint, checksFrom, checksText, printFor } from './extra.js';
 import { makeSay } from '../tools/words.mjs';
 import { lockInBrowser, lockedIn, openLocked } from '../tools/lock-page.mjs';
 
@@ -38,7 +39,7 @@ const tryLS = (f) => { try { return f(); } catch { return null; } };
 /* ---------- what is being made ---------- */
 let st = null, files = {}, start = null, page = null; // page: the review page opened, waiting for its feedback files
 let seq = 0;
-const fresh = () => ({ round: 1, title: '', question: '', from: tryLS(() => localStorage.getItem('bm:from')) || '', reviewers: [], view: 'auto', blind: false, behind: 'auto', at: 'computer', options: [], slots: [] });
+const fresh = () => ({ round: 1, title: '', question: '', from: tryLS(() => localStorage.getItem('bm:from')) || '', reviewers: [], view: 'auto', blind: false, behind: 'auto', at: 'computer', options: [], slots: [], checks: [], paper: '' });
 let pass = ''; // the passphrase, when the page is to be locked: kept in this tab only, never in the draft
 const has = () => !!st && (st.options.length > 0 || (!!st.set && st.set.pics.length + st.set.old.length + (st.set.docs || []).length > 0));
 // A sample nobody changed is not their work: it is not kept, and leaving it asks nothing.
@@ -812,6 +813,10 @@ function settings() {
   const from = h('input', { type: 'text', value: st.from, maxlength: '40', placeholder: 'Mia', autocomplete: 'given-name', oninput: () => { st.from = from.value.trim(); tryLS(() => localStorage.setItem('bm:from', st.from)); changed(); } });
   const who = h('input', { type: 'text', value: st.reviewers.join(', '), maxlength: '300', placeholder: 'Sam, Lee, Ana', oninput: () => { st.reviewers = who.value.split(/[,;]/).map((x) => x.trim()).filter(Boolean).slice(0, 30); changed(); } });
   const lang = h('select', { onchange: () => { st.lang = lang.value; changed(); } }, h('option', { value: '' }, 'English'), Object.entries(WORDS.names).map(([k, v]) => h('option', { value: k }, v))); lang.value = st.lang || '';
+  const checks = h('textarea', { rows: 3, maxlength: '4000', placeholder: 'The logo is the new one\nThe date is right', oninput: () => { st.checks = checksFrom(checks.value, st.checks); must.hidden = !st.checks.length; grow(checks); changed(); } }); checks.value = checksText(st); requestAnimationFrame(() => grow(checks));
+  const ask = h('input', { type: 'checkbox', checked: !!st.mustCheck, onchange: () => { st.mustCheck = ask.checked; changed(); } }), must = h('label.check', { hidden: !st.checks?.length }, ask, h('span', h('b', 'Ask again when one is left open'), h('small', 'They can still send without it.')));
+  const fits = h('small', { role: 'status' }), sayFit = () => { const p = printFor(st); fits.textContent = !p ? 'Draws the cut, the bleed and the safe margin, and shows it at its real size.' : !p.fits ? 'Your pictures have another shape than this, so nothing would be drawn. Pick another size, or export them again.' : p.bleed ? 'The pictures have the shape of this size with its bleed.' : `The pictures have no bleed. Most printers ask for ${p.print.bleed} ${p.print.unit} on each side.`; fits.classList.toggle('warn', !!p && !p.fits); };
+  const paper = h('select', { onchange: () => { st.paper = paper.value; sayFit(); changed(); } }, h('option', { value: '' }, 'It stays on screens'), PAPERS.map(([k, name]) => h('option', { value: k }, name))); paper.value = st.paper || ''; sayFit();
   const blind = h('input', { type: 'checkbox', checked: st.blind, onchange: () => { st.blind = blind.checked; changed(); } });
   // made of syllables, so it can be read out on the phone: about 50 bits
   const words = () => { const c = 'bdfgklmnprstvzjh', v = 'aeiou', r = crypto.getRandomValues(new Uint32Array(16)); let i = 0; return [0, 1, 2, 3].map(() => [0, 1].map(() => c[r[i++] % 16] + v[r[i++] % 5]).join('')).join('-'); };
@@ -821,8 +826,10 @@ function settings() {
   const parts = deep > 1 ? h('div.field', h('span.lab', 'What each file shows (optional)'), h('div.parts', Array.from({ length: deep }, (_, i) => { const x = h('input', { type: 'text', value: st.slots[i] || '', maxlength: '30', placeholder: ['Computer', 'Phone', 'Tablet'][i] || `File ${i + 1}`, 'aria-label': `What file ${i + 1} of each option shows`, oninput: () => { while (st.slots.length < i) st.slots.push(''); st.slots[i] = x.value.trim(); changed(); } }); return x; })), h('small', 'Each name goes over that file on the page.')) : null;
   return h('div.step', h('h2', 'About the page'), h('div.two', field('Title', title), field('Your name', from, 'They send their notes back to you.')), parts,
     h('div.field.lang', h('label', { for: (lang.id = 'lang') }, 'Language of the buttons and hints'), lang),
-    kinds.includes('page') && !onPaper(st) ? choice('Show the pages at', 'at', [['computer', 'Computer size'], ['phone', 'Phone size'], ['both', 'Both']]) : null,
+    kinds.includes('page') && !onPaper(st) ? choice('Show the pages at', 'at', [['computer', 'Computer size'], ['phone', 'Phone size'], ['both', 'Both'], ...(deep === 1 ? [['every', 'Every width']] : [])]) : null,
     h('details.opt-more', { open: tryLS(() => sessionStorage.getItem('bm:more')) === '1', ontoggle: (e) => tryLS(() => sessionStorage.setItem('bm:more', e.target.open ? '1' : '')) }, h('summary', 'More choices'),
+      field('Things to check (optional)', checks, 'One to a line. They answer yes, no or doesn\'t apply to each.'), must,
+      canPrint(st) ? h('div.field', h('label', { for: (paper.id = 'paper') }, 'Will it be printed?'), paper, fits) : null,
       field('Who will review it (optional)', who, 'The page then shows who has not answered yet.'),
       h('div.field.lockf', h('label', { for: (lock.id = 'lock') }, 'Lock it with a passphrase (optional)'), h('div.row', lock, btn('', 'Make one up', () => { lock.value = pass = words(); foot(); })), h('small', 'The page is encrypted and opens only with it. Send it another way than the page, and keep it: nobody can bring it back.')),
       n > 1 && !set ? choice('How it opens', 'view', [['auto', 'Best fit'], ['side', 'Side by side'], ['wipe', 'Wipe'], ['grid', 'All'], ['single', 'One at a time']]) : null,

@@ -4,6 +4,7 @@ import { RASTER } from './raster.js';
 import { cutAt, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, oneLine, roundEntry, specPage } from '../tools/rounds.mjs';
 import { docOptions, fromSet, picsOf, setOf, setQuestion, setTitle } from './set.js';
 import { WIDTHS, pagePanels } from '../tools/web-page.mjs';
+import { atWidths, checksSpec, failedChecks, printSpec, widthsSpec } from './extra.js';
 
 /* A review being made:
  *   { id, round, title, question, from, reviewers, view, blind, behind, options, last }, or `set` for many pictures (set.js)
@@ -167,7 +168,7 @@ function setSpec(st) {
   return {
     format: 'betterartifacts.review/1.3', review: reviewId(st), round: st.round || 1, title, question,
     search: set.ask === 'pages' ? `${title}: ${set.items.length} page${set.items.length === 1 ? '' : 's'}${st.set.docs.length > 1 ? ` in ${st.set.docs.length} versions` : ''}.` : `${title}: ${set.items.length} pictures, ${set.ask === 'changes' ? 'before and after, to accept or reject' : 'to keep or not'}.`,
-    maker: { v: 1, ...(back ? { behind: back } : {}) }, ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}), ...(st.lang ? { lang: st.lang } : {}),
+    maker: { v: 1, ...(st.paper ? { paper: st.paper } : {}), ...(back ? { behind: back } : {}) }, ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}), ...(st.lang ? { lang: st.lang } : {}), ...checksSpec(st), ...printSpec(st), ...widthsSpec(st),
     ...(back ? { theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[back] } } : {}), set, ...(set.ask === 'pages' ? { options: docOptions(st.set), ...(st.blind && st.set.docs.length > 1 ? { blind: true } : {}) } : {}),
     ...(st.changes?.length ? { changes: st.changes } : {}),
   };
@@ -233,8 +234,8 @@ export function specOf(st) {
   return {
     format: 'betterartifacts.review/1.3', review: reviewId(st), round: st.round || 1, title: st.title || defaultTitle(st), question: st.question || defaultQuestion(st),
     search: `${st.title || defaultTitle(st)}: ${st.options.map((o) => o.label).join(', ')}. ${st.question || defaultQuestion(st)}`,
-    maker: { v: 1, ...(st.at && st.at !== 'computer' && kinds.includes('page') ? { at: st.at } : {}), ...((st.slots || []).some(Boolean) ? { slots: st.slots.map((x) => x || '') } : {}), ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title, paper }) => ({ kind, ...(paper ? { paper } : {}), ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
-    ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}), ...(st.lang ? { lang: st.lang } : {}),
+    maker: { v: 1, ...(st.paper ? { paper: st.paper } : {}), ...(st.at && st.at !== 'computer' && kinds.includes('page') ? { at: st.at } : {}), ...((st.slots || []).some(Boolean) ? { slots: st.slots.map((x) => x || '') } : {}), ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title, paper }) => ({ kind, ...(paper ? { paper } : {}), ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
+    ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}), ...(st.lang ? { lang: st.lang } : {}), ...checksSpec(st), ...printSpec(st), ...widthsSpec(st),
     view: n === 1 ? 'single' : st.view && st.view !== 'auto' ? st.view : n === 2 ? 'side' : kinds.includes('page') ? 'single' : 'grid', ...(loop ? { loop } : {}), ...(st.blind && n > 1 ? { blind: true } : {}),
     theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[behindOf(st)] || '#14171d' },
     columns: S.cols, stage: { width: S.width, height: S.height }, css, tokens, panels, ...(Object.keys(data).length ? { data } : {}), options,
@@ -309,7 +310,7 @@ export function fromPage({ spec, files: pics }) {
       return { ...x, file: v[t] };
     }),
   }));
-  const st = { lang: spec.lang || '', id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', at: spec.maker.at || 'computer', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set, spec.options) } : {}) };
+  const st = { lang: spec.lang || '', paper: spec.maker.paper || '', checks: Array.isArray(spec.checklist) ? spec.checklist : spec.checklist?.items || [], mustCheck: !!spec.checklist?.required, id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', at: spec.maker.at || 'computer', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set, spec.options) } : {}) };
   return { st, files };
 }
 /** "1, 4 and 7-9" as [1, 4, 7, 8, 9], up to `max`. */
@@ -351,6 +352,7 @@ export function startRound({ spec, files: pics }, docs) {
     const from = st.options.find((x) => x.id === String(o.extends)); // someone's own version, as an option of its own
     if (from) st.options.push({ id: String(o.id), label: o.label, summary: o.summary || '', isNew: true, items: from.items.map((x, i) => (x.kind === 'words' ? { ...x, text: o.tokens?.[tokenOf('words', i)] ?? x.text } : { ...x })) });
   }
+  st.checks = Array.isArray(next.checklist) ? next.checklist : next.checklist?.items || [];
   st.round = (spec.round || 1) + 1;
   st.last = { fb, fbs, spec, replies: Object.fromEntries(Object.keys(reply.replies).map((k) => [k, ''])), message: '', decision: '' };
   return { st, files };
@@ -363,7 +365,9 @@ export function notesOf(fb) {
     for (const m of f.marks || []) if (!(m.screen && fb.set)) list.push({ key: `${id}#${m.n}`, kind: 'mark', n: m.n, meaning: m.meaning || '', text: m.label || '', who: m.by || fb.reviewer || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), shape: m.kind });
     if (f.note) { const parts = fb.status === 'merged' ? String(f.note).split(/\n(?=[^:\n]{1,40}: )/) : [f.note]; list.push({ key: `${id}#note`, kind: 'note', parts: parts.map(names) }); }
   }
-  if (fb.overall) out[''] = [{ key: 'overall', kind: 'overall', parts: (fb.status === 'merged' ? String(fb.overall).split(/\n(?=[^:\n]{1,40}: )/) : [fb.overall]).map(names) }];
+  const failed = failedChecks(fb);
+  if (failed.length) out[''] = failed;
+  if (fb.overall) out[''] = [...failed, { key: 'overall', kind: 'overall', parts: (fb.status === 'merged' ? String(fb.overall).split(/\n(?=[^:\n]{1,40}: )/) : [fb.overall]).map(names) }];
   return out;
 }
 /** Who picked what and the stars: [{ id, label, picks: [names], stars: average or 0 }], the most wanted first. */

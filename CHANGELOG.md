@@ -7,6 +7,15 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (see what changed on a picture)
+- On a page of changed pictures, a dashed line goes around each place that is not the same before and after, the bar says how many, and
+  Shift and → goes to the next one, close enough to see. Argos, Percy and Sauce Labs Visual all do this; here the page
+  works it out itself, with no service. Edges of letters that come out a little different are not counted.
+- What was only pushed down by something new above it is not outlined, and the panel says how far it moved.
+- The same change on several pictures, like one header color on twenty screens, is accepted or rejected in one press, after
+  a verdict on the first (Percy's "snapshot grouping with matching diffs"). One undo takes it back.
+- Feedback says where a rejected picture differs, in its own pixels.
+
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
   accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;

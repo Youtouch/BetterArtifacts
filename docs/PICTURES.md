@@ -44,6 +44,16 @@ wrong. Nothing to compare means no page: the command says so and ends well, so i
 
 A long page opens at its top, as wide as fits, and both sides scroll together.
 
+A dashed line goes around each place that changed, and the bar says how many. Press that, or **Shift** and **→**, to go to the next one; **B**
+turns the outlines off. Something put in near the top pushes the rest of a page down: what only moved is not outlined, and the
+panel says by how much it moved. A rejected picture's places go back with the feedback, in pixels, so the agent knows where to look.
+
+When the same change is on other pictures (a new header color on twenty screens), a verdict on one offers the others:
+"The change on home is also on 19 more: Accept them too". Only a change of the same size counts, where the same color became the same other one
+or every pixel is alike. **Shift** with Y or N takes them all at once.
+
+A `.jpg` or `.webp` is outlined too, but is never put with others, since saving it changes its pixels a little everywhere.
+
 ### Put the accepted ones in place
 
 ```bash

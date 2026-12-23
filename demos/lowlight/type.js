@@ -14,11 +14,12 @@ export const ready = (async () => {
   version++;
 })();
 
-/** One line of text with even letter spacing (canvas letterSpacing is not in every browser). Gives its width. */
-export function line(g, s, x, y, track = 0, align = 0) {
+/** One line of text with even letter spacing (canvas letterSpacing is not in every browser), its strokes grown by `fat` px. Gives its width. */
+export function line(g, s, x, y, track = 0, align = 0, fat = 0) {
   const ws = [...s].map((c) => g.measureText(c).width + track), full = g.measureText(s).width + track * (s.length - 1);
-  if (!track) { g.fillText(s, x - full * align, y); return full; }
-  let at = x - full * align; [...s].forEach((c, i) => { g.fillText(c, at, y); at += ws[i]; }); return full;
+  const put = (c, at) => { g.fillText(c, at, y); if (fat) { g.strokeStyle = g.fillStyle; g.lineWidth = fat; g.lineJoin = 'round'; g.strokeText(c, at, y); } };
+  if (!track) { put(s, x - full * align); return full; }
+  let at = x - full * align; [...s].forEach((c, i) => { put(c, at); at += ws[i]; }); return full;
 }
 /** A word stretched to fill a box: x, y are its top left, w and h its size, `fat` grows the strokes (px). */
 export function word(g, s, x, y, w, h, fat = 0) {
@@ -31,7 +32,7 @@ export function word(g, s, x, y, w, h, fat = 0) {
 
 export const INFO = {
   line1: 'A festival of', line2: 'light and sound', nights: '3 nights', place: 'Port Alder', dates: '12–14 March',
-  days: [['Fri 12', 'Nine Volt Choir', 'Paper Comet'], ['Sat 13', 'Halogen Club', 'Sable Arcade'], ['Sun 14', 'Tin Meridian', 'Slow Voltage']],
+  days: [['Fri 12', 'Volt Choir', 'Paper Comet'], ['Sat 13', 'Halogen Club', 'Sable Arcade'], ['Sun 14', 'Tin Meridian', 'Slow Voltage']],
 };
 export const X = [60, 390, 720], R = 1020; // three columns, one margin
 

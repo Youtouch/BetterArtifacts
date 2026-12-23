@@ -36,13 +36,13 @@ const tokens = {
 };
 const say = {
   today: ['Today', 'You simply go 40% faster and the camera stays put. Clean and easy to read, but you see the number change more than you feel it.'],
-  a: ['Slingshot', 'The craft leaps ahead, the camera hangs back for a beat, then snaps after it as the view opens wide. A real kick, but for half a second you steer something small and far away.'],
+  a: ['Slingshot', 'The craft leaps ahead, the camera hangs back for a beat, then snaps after it as the view opens wide. A real kick, but just when you go fastest, the thing you steer shrinks.'],
   b: ['Afterburner', 'All engine: long fire, shimmering air, sparks and a growl that never stops. Raw power, but it shakes and glows right where you are trying to look.'],
   c: ['Slipstream', 'The noise falls away, the colors turn cold and the world stretches into threads of light. Calm and very fast, but the track edges get harder to judge.'],
 };
 const base = OPTIONS.today, config = {
   review: 'sunward', round: 1, title: 'Sunward: the boost', question: 'How should the boost feel?', view: 'grid', loop: LOOP,
-  moments: [{ t: HIT, label: 'Boost' }, { t: +(HIT + base.hold).toFixed(2), label: 'Release' }, { t: 6.6, label: 'Gate' }],
+  moments: [{ t: HIT, label: 'Boost' }, { t: +(HIT + base.hold).toFixed(2), label: 'Release' }, { t: +(LOOP - .4).toFixed(2), label: 'Gate' }],
   theme: { accent: '#ff7a2f', mode: 'dark', stage: '#0a1013' }, stage: { width: 1280, height: 720, backdrop: '#0a1013' }, controls: { sound: true, move: true }, tokens,
   options: Object.entries(OPTIONS).map(([id, tk]) => ({ id, label: say[id][0], summary: say[id][1], template: 'race', tokens: id === 'today' ? tk : Object.fromEntries(Object.entries(tk).filter(([k, v]) => v !== base[k])) })),
 };

@@ -5,7 +5,7 @@ export const DT = 1 / 120, RUN = 40, RINGS = 310;
 const hash = (i) => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 /** Boost ring number i: where along the track, and how far to the side. */
 const ring = (i) => ({ i, s: i * RINGS + 96, x: (hash(i) * 2 - 1) * 6 });
-export const fresh = () => ({ time: 0, s: ARCH * 11 + 60, from: ARCH * 11 + 60, speed: 0, x: 0, vx: 0, slip: 0, bank: 0, lean: 0, boost: 0, on: false, spent: false, age: -1, off: -1, meter: .8, scrape: 0, slow: 0, go: 0, arches: [], rings: [], hits: {}, fin: -1, flash: .5, gate: 0, over: false, dist: 0, got: 0, events: [] });
+export const fresh = () => ({ time: 0, s: ARCH * 11 + 60, from: ARCH * 11 + 60, speed: 0, x: 0, vx: 0, slip: 0, bank: 0, lean: 0, boost: 0, on: false, spent: false, age: -1, off: -1, meter: .8, scrape: 0, slow: 0, go: 0, arches: [], rings: [], hits: {}, fin: -1, flash: .28, over: false, dist: 0, got: 0, events: [] });
 export function step(g, tk, keys) {
   const n = (k) => Number(tk[k]), v0 = n('cruise') / 3.6; g.time += DT; g.over = g.time >= RUN;
   const steer = g.over ? clamp(-g.x * .4 - g.vx * .12, -1, 1) : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);

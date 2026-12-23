@@ -19,7 +19,7 @@ vec3 env(vec3 d, float r){
   return c; }
 float fres(float c, float f0){ return f0+(1.-f0)*pow(1.-clamp(c,0.,1.),5.); }
 // soft shadow from the flat things: follow the light from P to each one, and blur by how far away it is
-float shade(vec3 P, int self){ float s=1.; for(int i=0;i<3;i++){ if(i==self||uOccS[i].w<=0.) continue; vec3 o=(uOcc[i]*vec4(P,1.)).xyz, d=mat3(uOcc[i])*uL; float t=-o.z/(abs(d.z)<1e-4?1e-4:d.z); if(t<=.002) continue; float w=.010+t*.15; s*=1.-uOccS[i].w*smoothstep(w,-w,rbox(o.xy+d.xy*t, uOccS[i].xy, uOccS[i].z)); } return s; }
+float shade(vec3 P, int self){ float s=1.; for(int i=0;i<3;i++){ if(i==self||uOccS[i].w<=0.) continue; vec3 o=(uOcc[i]*vec4(P,1.)).xyz, d=mat3(uOcc[i])*uL; float t=-o.z/(abs(d.z)<1e-4?1e-4:d.z); if(t<=.002) continue; float w=.010+t*.15; s*=1.-uOccS[i].w*smoothstep(.06,.34,abs(d.z))*smoothstep(w,-w,rbox(o.xy+d.xy*t, uOccS[i].xy, uOccS[i].z)); } return s; }
 vec3 glowAt(vec3 P, vec3 N){ vec3 d=uCenter-P; float r2=dot(d,d); return uGlowCol*uBloom*(.35+.65*max(0.,dot(N,normalize(d))))/(1.+r2*5.); }
 vec3 lit(vec3 alb, vec3 N, vec3 P, float s){ float k=max(0.,dot(N,uL)); return alb*(vec3(1.,.975,.94)*k*s*.86+mix(mix(uWall,vec3(1.),.4)*.3,vec3(.44,.45,.47),N.y*.5+.5)*(.55+.45*s)); }
 `;
@@ -52,12 +52,15 @@ void main(){
   col+=glowAt(vP,vec3(0.,0.,1.))*mix(uWall,vec3(1.),.3)*.9;
   col*=1.+(n2(p*210.)-.5)*.035+(n2(p*47.)-.5)*.02; o=vec4(col,1.); }`;
 
-export const METAL = FS + /* glsl */`uniform vec3 uMetal; uniform float uBand;
+// read at the middle of what each pixel covers, so the thin rim cannot sparkle
+const steady = (s) => s.replace(/(out|in) vec3 vL, ?vP, ?vN;/, 'centroid $1 vec3 vL, vP, vN;');
+export const METALVS = steady(VS);
+export const METAL = steady(FS) + /* glsl */`uniform vec3 uMetal; uniform float uBand, uPx;
 void main(){ vec3 N=normalize(vN), V=normalize(cameraPosition-vP); float s=shade(vP,0);
   vec3 n=N; vec3 R=reflect(-V,n);
-  float rg=min(.8,length(fwidth(n))*.9); vec3 e=env(R,.16+rg)*.62+env(R,.45+rg)*.38; vec3 f=uMetal+(1.-uMetal)*pow(1.-max(0.,dot(N,V)),5.);
+  float far=smoothstep(.0012,.0055,uPx), rg=min(.8,length(fwidth(n))*.5)+far*.38; vec3 e=env(R,.20+rg)*.55+env(R,.50+rg)*.45; vec3 f=uMetal+(1.-uMetal)*pow(1.-max(0.,dot(N,V)),5.);
   vec3 col=e*f*mix(.55,1.,s)*.95; col+=uMetal*.05;
-  float line=uBand*(smoothstep(.0035,.0015,abs(abs(vL.y)-.80))*step(.44,abs(vL.x))+smoothstep(.0035,.0015,abs(abs(vL.x)-.27))*step(.98,abs(vL.y))); col*=1.-line*.55;
+  float line=uBand*(smoothstep(.0035,.0015,abs(abs(vL.y)-.80))*step(.44,abs(vL.x))+smoothstep(.0035,.0015,abs(abs(vL.x)-.27))*step(.98,abs(vL.y))); col*=1.-line*.55*(1.-far);
   if(uBand>.5&&vL.z<-.05){ col=uMetal*lit(vec3(.8),N,vP,s)+env(R,.3)*.12; }
   col=min(col,vec3(1.25)); col+=glowAt(vP,N)*.6; o=vec4(col,1.); }`;
 
@@ -66,7 +69,7 @@ vec3 grad(vec2 u){ float w=uT*PI/3.; vec2 p=u*vec2(1.6,1.); p+=.23*sin(p.yx*vec2
   float a=smoothstep(.15,1.35,p.x*.62+p.y*.75), b=smoothstep(.55,-.05,length(p-vec2(1.28,.12))), c=smoothstep(.75,.0,length(p-vec2(.25,1.02)));
   vec3 g=mix(uC1,uC3,a); g=mix(g,uC2,b*.95); g=mix(g,mix(uC1,uC2,.25),c*.55); g=mix(g,uC2,.5*smoothstep(.06,.0,abs(p.x*.7-p.y+.12))*smoothstep(0.,.7,p.x)); return g; }`;
 
-export const GLASS = FS + GRAD + /* glsl */`uniform sampler2D uPay,uDoneT,uSheetT,uTop; uniform mat4 uInv; uniform float uDone,uFill,uSheet,uSpin,uCheck,uRound,uOut,uPulse,uSheen,uSheenK; uniform vec3 uCanvas;
+export const GLASS = FS + GRAD + /* glsl */`uniform sampler2D uPay,uDoneT,uSheetT,uTop; uniform mat4 uInv; uniform float uDone,uFill,uSheet,uSpin,uCheck,uRound,uOut,uPulse,uSheen,uSheenK,uLean,uLeanT; uniform vec3 uCanvas;
 const vec2 S=vec2(390.,836.);
 float arc(vec2 p, float R, float w, float a0, float a1){ float a=atan(p.x,-p.y); a=mod(a-a0,2.*PI); float len=a1-a0; float d=abs(length(p)-R)-w; if(a>len){ vec2 e0=vec2(sin(a0),-cos(a0))*R, e1=vec2(sin(a1),-cos(a1))*R; d=min(length(p-e0),length(p-e1))-w; } return d; }
 float seg(vec2 p, vec2 a, vec2 b){ vec2 q=p-a, d=b-a; return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.)); }
@@ -76,13 +79,15 @@ vec3 ui(vec2 q, float px){
   if(q.y>336.){ vec2 uv=vec2(q.x/390.,(q.y-336.)/500.); col=uDone<.5?mix(lin(texture(uPay,uv).rgb),bg,uCheck<0.?0.:uDone*2.):uCheck<0.?lin(texture(uDoneT,uv).rgb):mix(bg,lin(texture(uDoneT,uv).rgb),uDone*2.-1.); }
   vec2 c=q-vec2(195.,500.);
   if(uCheck<0.){ // the ring that fills while the phone is held at the reader, and closes when it is approved
-    float R=112.+4.*uPulse, w=4.5+1.6*uPulse; float d=abs(length(c)-R)-w; col=mix(col,mix(bg,uAccent,.15),smoothstep(aa,-aa,d));
-    float fill=mix(uFill,1.,uDone); if(fill>.002){ d=arc(c,R,w,0.,fill*2.*PI-.0001); if(fill>.999) d=abs(length(c)-R)-w; col=mix(col,uAccent,smoothstep(aa,-aa,d)); }
+    float R=112.+5.*uPulse-3.*uLean, w=5.+3.5*uLean+2.*uPulse; float d=abs(length(c)-R)-w, rr=length(c);
+    for(int i=0;i<3;i++){ float k=fract(uLeanT*1.6-float(i)/3.), Rk=R+k*150.; col=mix(col,mix(uAccent,uAccent/max(.05,max(uAccent.r,max(uAccent.g,uAccent.b))),.55),smoothstep(5.+k*9.,0.,abs(rr-Rk))*(1.-k)*(1.-k)*.85*uLean*(1.-uDone)*step(R,rr)); }
+    col=mix(col,mix(bg,uAccent,.16),smoothstep(aa,-aa,d));
+    float fill=mix(uFill,1.,uDone); if(fill>.002){ d=arc(c,R,w,0.,fill*2.*PI-.0001); if(fill>.999) d=abs(length(c)-R)-w; col=mix(col,uAccent,smoothstep(aa,-aa,d)); vec2 hd=vec2(sin(fill*2.*PI),-cos(fill*2.*PI))*R; float hot=length(c-hd), on=(1.-uDone)*smoothstep(0.,.06,uFill); col=mix(col,mix(uAccent,vec3(1.,.95,.55),.8)*1.7,on*smoothstep(w*1.5+aa,w*.4,hot)); col+=vec3(1.,.86,.42)*.75*on*exp(-hot*hot/1500.)*(.4+.6*smoothstep(aa,-aa,d)); }
     float r=21.*uPulse*step(.001,uDone)+19.*uDone; if(r>.5){ vec2 b=c-vec2(0.,112.); d=length(b)-r; col=mix(col,bg,smoothstep(aa,-aa,d-5.)); col=mix(col,uAccent,smoothstep(aa,-aa,d)); d=tick(b,uDone,19.)-2.1; col=mix(col,vec3(1.),smoothstep(aa,-aa,d)); }
-    float glow=exp(-pow(abs(length(c)-R)/(20.+26.*uPulse),2.)); col=mix(col,mix(bg,uAccent,.42),glow*(.18*uFill+.55*uPulse)*step(10.,abs(length(c)-R)-w+10.));
+    vec3 vivid=uAccent/max(.05,max(uAccent.r,max(uAccent.g,uAccent.b))); col=mix(col,col*mix(vec3(1.),vivid,.62),uLean*(1.-uDone)*smoothstep(R*.30,R,rr)*smoothstep(aa,-aa,rr-R)); float glow=exp(-pow(abs(length(c)-R)/(20.+10.*uLean+26.*uPulse),2.)); col=mix(col,mix(bg,uAccent,.42),glow*(.55*uLean*(1.-uDone)+.55*uPulse)*step(10.,abs(length(c)-R)-w+10.));
   } else {
-    float R=112., d=abs(length(c)-R)-4.5; float keep=1.-uDone; col=mix(col,mix(bg,uAccent,.14),smoothstep(aa,-aa,d)*keep); d=arc(c,R,4.5,uSpin,uSpin+1.5); col=mix(col,uAccent,smoothstep(aa,-aa,d)*keep);
-    vec2 b=q-vec2(195.,440.); float r=54.*uCheck; if(uDone>0.){ d=length(b)-r*1.32; col=mix(col,mix(bg,uAccent,.13),smoothstep(aa,-aa,d)*uDone); d=length(b)-r; col=mix(col,uAccent,smoothstep(aa,-aa,d)); d=tick(b,uTau/.34,54.)-4.6; col=mix(col,vec3(1.),smoothstep(aa,-aa,d)*uDone); }
+    float R=112., d=abs(length(c)-R)-4.5; float keep=1.-uDone; col=mix(col,mix(bg,uAccent,.14),smoothstep(aa,-aa,d)*keep); d=arc(c,R,4.5,uSpin,uSpin+1.5+2.2*uLean); col=mix(col,uAccent,smoothstep(aa,-aa,d)*keep);
+    vec2 b=q-vec2(195.,447.); float r=80.*uCheck; if(uDone>0.){ d=length(b)-r*(1.22+.5*uPulse); col=mix(col,mix(bg,uAccent,.13),smoothstep(aa,-aa,d)*uDone); d=length(b)-r; col=mix(col,uAccent,smoothstep(aa,-aa,d)); d=tick(b,uTau/.22,82.)-7.4; col=mix(col,vec3(1.),smoothstep(aa,-aa,d)*uDone); }
   }
   // empty place in the wallet while the card is away
   float slot=rbox(q-vec2(195.,215.),vec2(171.,107.),uRound); if(slot<14.){ vec3 w=mix(bg,uAccent,.10); col=mix(col,w,smoothstep(aa,-aa,slot)*uOut); float sh=smoothstep(26.,0.,-slot-(q.y-108.)*.02)*uOut; col*=1.-.13*sh*smoothstep(aa,-aa,slot); }
@@ -102,12 +107,13 @@ void main(){ vec3 ph=(uInv*vec4(vP,1.)).xyz; float cl=(ph.y-uClip)/max(1e-5,fwid
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP); vec2 uv=vec2(vL.x/uShape.x+.5,.5-vL.y/uShape.y); bool back=vL.z<0.; if(back) uv.x=1.-uv.x;
   float face=smoothstep(.55,.95,abs(normalize(vL.z>0.?vec3(0.,0.,1.):vec3(0.,0.,-1.)).z)); vec3 m=back?texture(uBack,uv).rgb:texture(uFront,uv).rgb;
   vec2 e=vec2(1./1024.,1./641.)*1.5; float hx=back?texture(uBack,uv+vec2(e.x,0.)).g-texture(uBack,uv-vec2(e.x,0.)).g:texture(uFront,uv+vec2(e.x,0.)).g-texture(uFront,uv-vec2(e.x,0.)).g, hy=back?texture(uBack,uv+vec2(0.,e.y)).g-texture(uBack,uv-vec2(0.,e.y)).g:texture(uFront,uv+vec2(0.,e.y)).g-texture(uFront,uv-vec2(0.,e.y)).g;
+  float fine=smoothstep(2.4,.9,max(length(dFdx(uv*vec2(1024.,641.))),length(dFdy(uv*vec2(1024.,641.))))); hx*=.35+.65*fine; hy*=.35+.65*fine; float hid=smoothstep(.12,.55,abs(dot(N,V))); hx*=hid; hy*=hid;
   vec3 c=grad(back?vec2(1.-uv.x,uv.y):uv); c=mix(c,c*c*.55+c*.5,back?.55:0.); c*=1.-m.g*.10; vec3 ink=vec3(1.,.985,.95); float st=m.b*uStamp; vec3 flat_=mix(c,ink,clamp(m.r*.96+(back?0.:st),0.,1.));
   vec3 n=normalize(N+vec3(hx,-hy,0.)*.22), R=reflect(-V,n); float s=shade(vP,1);
-  vec3 l=lit(flat_,N,vP,s)*1.02; float F=fres(dot(N,V),.05); l+=env(R,.05)*F*1.0+env(R,.22)*mix(vec3(.05),c*.42+.05,m.g)*.55;
-  float film=dot(R,normalize(vec3(.3,.8,.5))); l+=m.g*(.5+.5*cos(6.28*(film*2.2+vec3(0.,.33,.67))))*.10*F*14.;
+  vec3 l=max(lit(flat_,N,vP,s)*1.02,flat_*.74); float F=fres(dot(N,V),.05); l+=env(R,.05)*F*1.0+env(R,.22)*mix(vec3(.05),c*.42+.05,m.g)*.55;
+  float film=dot(R,normalize(vec3(.3,.8,.5))); l+=m.g*(.5+.5*cos(6.28*(film*2.2+vec3(0.,.33,.67))))*.10*F*14.*hid;
   float lift=smoothstep(0.,.16,uLift); vec3 onglass=flat_+env(reflect(-V,N),.02)*fres(dot(N,V),.035)*.9; o=vec4(mix(onglass*mix(.6,1.,s),l,lift)+glowAt(vP,N)*.12,1.);
-  if(uLift<.12) o.rgb=mix(vec3(1.04)*mix(.6,1.,s),o.rgb,clamp(cl+.5,0.,1.)); if(uLift>.02&&abs(vL.z)<uShape.z*.72) o.rgb=mix(uC2,vec3(1.),.4)*(.25+env(reflect(-V,N),.25)*.55); }`;
+  if(uLift<.12) o.rgb=mix(vec3(1.04)*mix(.6,1.,s),o.rgb,clamp(cl+.5,0.,1.)); if(uLift>.02&&abs(vL.z)<uShape.z*.72) o.rgb=mix(uC2,vec3(1.),.4)*(.30+min(env(reflect(-V,N),.6)*.42,vec3(.62))); }`;
 
 export const PAPERVS = HEAD + /* glsl */`in vec3 position, normal; in vec2 uv; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; out vec3 vL, vP, vN; out vec2 vU;
 void main(){ vL=position; vU=uv; vec4 p=modelMatrix*vec4(position,1.); vP=p.xyz; vN=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*p; }`;
@@ -119,11 +125,11 @@ void main(){ float z=abs(fract(vU.x*24.)-.5)*2.; float px=fwidth(vU.y); if(vU.y<
   col*=1.-.16*uCreaseK*exp(-pow((vU.y-uCreaseV)/.012,2.)); col*=1.-(n2(vU*vec2(420.,700.))-.5)*.035; float R=pow(max(0.,dot(reflect(-uL,N),V)),18.); col+=R*.10; col+=glowAt(vP,N)*.2; o=vec4(col,1.); }`;
 
 // ferns and petals: every leaf is one copy of a small folded blade, placed by a closed formula so any moment can be drawn
-export const LEAFVS = HEAD + /* glsl */`in vec3 position; in vec4 aA, aB; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform float uGrow,uT,uTau,uSpread,uGather,uPetals,uTravel; uniform vec3 uBase,uHome,uL; out vec3 vP,vN; out vec4 vC; out vec2 vX;
+export const LEAFVS = HEAD + /* glsl */`in vec3 position; in vec4 aA, aB; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform float uGrow,uT,uTau,uSpread,uGather,uPetals,uTravel; uniform vec3 uBase,uHome,uL; uniform float uKeep; out vec3 vP,vN; out vec4 vC; out vec2 vX;
 vec3 rot(vec3 v, vec3 k, float a){ return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.-cos(a)); }
 void main(){ float u=position.x, v=position.y, w; vec3 p, n; vC=vec4(aB.w,v,abs(u),aA.w); vX=vec2(u,aA.y);
   if(aA.w<1.5){ // a leaflet (0) or a piece of stem (1) on frond aA.x, at aA.y along it, on side aA.z
-    float a=aA.x, s=aA.y, side=aA.z, L=aB.x*uTravel, g=clamp((uGrow*1.45-aB.y*.45),0.,1.); g=g*g*(3.-2.*g);
+    float a=aA.x, s=aA.y, side=aA.z, L=aB.x*uTravel*(1.-smoothstep(.45,.92,uGather))*(1.-uKeep*.62*exp(-pow((atan(sin(a-3.95),cos(a-3.95)))/.62,2.))), g=clamp((uGrow*1.45-aB.y*.45),0.,1.); g=g*g*(3.-2.*g);
     float curl=(1.-g)*9.5, sw=sin(uT*PI_/3.*2.+a*3.)*.05;
     vec3 Z=vec3(0.,0.,1.), O=vec3(cos(a),sin(a),0.), pos=uBase+O*.25-Z*.0, T=Z; float len=L*(.22+.78*g)*smoothstep(0.,.12,g), ds=s*len/12.;
     for(int i=0;i<12;i++){ float x=(float(i)+.5)/12.*s; float th=1.22+aB.z*.5+x*1.35+sw*x+curl*x*x; float aa=a+x*(.55+.35*sin(a*5.3))*1.1; O=vec3(cos(aa),sin(aa),0.); T=Z*cos(th)+O*sin(th); pos+=T*ds; }
@@ -134,14 +140,14 @@ void main(){ float u=position.x, v=position.y, w; vec3 p, n; vC=vec4(aB.w,v,abs(
     else { p=pos+S*u*L*.0085*(1.25-s)*smoothstep(0.,.05,g)+T*(v-.5)*len*.09; n=normalize(N+S*u*.8); }
   } else if(aA.w>2.5){ // a petal of the flower: closed over the amount, then laid open round it
     float a=aA.x+uTau*.05, lay=aA.y, g=clamp(uGrow*1.7-(1.-lay)*.35-aB.y*.22,0.,1.); g=1.-pow(1.-g,2.2); g+=sin(g*PI_)*.10*uSpread; vec3 Z=vec3(0.,0.,1.), O=vec3(cos(a),sin(a),0.), S=vec3(-O.y,O.x,0.);
-    float L=aB.x*uTravel*smoothstep(0.,.35,g), th0=mix(-.75,mix(.50,1.12,lay),g)+sin(uT*PI_/3.*2.+a*2.)*.025, bend=mix(-.9,mix(.75,.55,lay),g); vec3 q=uBase+O*mix(.11,.222+.03*lay,g)-Z*.012*lay, T=Z; float ds=v*L/8.;
+    float L=aB.x*uTravel*smoothstep(0.,.35,g)*(1.-smoothstep(.30,.86,uGather)), th0=mix(-.75,mix(.50,1.12,lay),g)+sin(uT*PI_/3.*2.+a*2.)*.025, bend=mix(-.9,mix(.75,.55,lay),g); vec3 q=uBase+O*mix(.11,.222+.03*lay,g)-Z*.012*lay, T=Z; float ds=v*L/8.;
     for(int i=0;i<8;i++){ float th=th0+bend*(float(i)+.5)/8.*v*(1.+.6*v); T=Z*cos(th)+O*sin(th); q+=T*ds; }
     float prof=pow(sin(PI_*pow(clamp(v*.985+.012,0.,1.),1.38)),.74)+.09*(1.-v); float wd=L*(.33+.05*aB.z)*prof; vec3 N=normalize(cross(S,T)); N=N; N*=sign(dot(N,vec3(0.,0.,1.))*sin(th0)+dot(N,-O)*cos(th0)+1e-4);
     float cup=u*u*(.42-.30*v)+(.07*sin(u*5.+a*9.)+.085*sin(v*13.+a*17.+u*2.)*abs(u))*v; p=q+S*u*wd+N*cup*wd; n=normalize(N-S*u*(.85-.3*v)-T*.12*sin(u*6.+a*4.)*v);
   } else { // a petal: thrown out, slowed by the air, tumbling, then called home to the balance
     float t=max(0.,uTau-aB.y*.22), e=1.-exp(-t*2.3); vec3 dir=normalize(vec3(cos(aA.x),sin(aA.x),.42+aA.y*.9)); vec3 c=uBase+dir*(.24+aB.x*1.25*e*uTravel*(.35+aA.z*.75)); c.y-=.085*t*t; c+=vec3(sin(t*2.1+aA.x*5.),cos(t*1.7+aA.y*9.),sin(t*1.3+aA.z*7.))*.05*min(1.,t);
     float hm=clamp(uGather*1.5-aA.z*.5,0.,1.); hm=hm*hm*(3.-2.*hm); c=mix(c,uHome+vec3((aA.y-.5)*.5,(aA.z-.5)*.05,.02),hm); c.xy+=vec2(-(c.y-uHome.y),c.x-uHome.x)*sin(hm*PI_)*.7;
-    float size=(.03+.045*aB.z*aB.z)*smoothstep(0.,.12,t)*(1.-smoothstep(.75,1.,hm))*uPetals; vec3 k=normalize(vec3(aA.y-.5,aA.z-.5,.3)); float sp=t*(1.6+aB.z*3.)+aA.x*3.;
+    float size=(.03+.045*aB.z*aB.z)*smoothstep(0.,.12,t)*(1.-smoothstep(.75,1.,hm))*uPetals; vec4 at=projectionMatrix*viewMatrix*modelMatrix*vec4(c,1.); at.xy/=at.w; size*=1.-uKeep*smoothstep(-.14,-.21,at.x)*smoothstep(-.10,-.19,at.y); vec3 k=normalize(vec3(aA.y-.5,aA.z-.5,.3)); float sp=t*(1.6+aB.z*3.)+aA.x*3.;
     vec3 D=rot(vec3(0.,1.,0.),k,sp), W=rot(vec3(1.,0.,0.),k,sp), N=cross(W,D); float prof=pow(sin(PI_*pow(clamp(v*.93+.05,0.,1.),.8)),.6);
     p=c+D*(v-.5)*size*1.35+W*u*prof*size*.52+N*(u*u*.22+(v-.5)*(v-.5)*.5)*size; n=normalize(N-W*u*.6-D*(v-.5)*.8); }
   p.z=mix(p.z,max(p.z,.064+.004*aB.w),smoothstep(.57,.50,abs(p.x)));

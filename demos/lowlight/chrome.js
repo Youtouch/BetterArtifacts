@@ -5,9 +5,9 @@ import { Pass } from '../lib/index.js';
 import { INFO as I, X, line } from './type.js';
 
 export function paint(g, k) {
-  const s = k.small; g.fillStyle = '#0f0'; g.font = `620 ${29 * s}px "LL Wide"`; const a = 37 * s;
-  line(g, I.line1, 60, 84); line(g, I.line2, 60, 84 + a); line(g, I.dates, 1020, 84, 0, 1); line(g, `${I.nights}, ${I.place}`, 1020, 84 + a, 0, 1);
-  I.days.forEach((d, i) => d.forEach((q, j) => line(g, q, X[i], 1206 + (j + (j ? .35 : 0)) * a)));
+  const s = k.small; g.fillStyle = '#0f0'; g.font = `620 ${36 * s}px "LL Wide"`; const a = 45 * s, b = 1.2;
+  line(g, I.line1, 60, 78, 0, 0, b); line(g, I.line2, 60, 78 + a, 0, 0, b); line(g, I.dates, 1020, 78, 0, 1, b); line(g, `${I.nights}, ${I.place}`, 1020, 78 + a, 0, 1, b);
+  I.days.forEach((d, i) => d.forEach((q, j) => line(g, q, X[i], 1212 + (j + (j ? .25 : 0)) * a, 0, 0, b)));
 }
 // Letters as strokes that swell and taper: [x, y, radius] along a smooth path, in poster units.
 const S = {
@@ -68,10 +68,12 @@ vec2 fetch(vec2 p){ vec2 q=p/2.5-.5, f=fract(q); ivec2 i=ivec2(floor(q));
   vec4 dx=vec4(-(1.-f.x)*(1.-f.x),3.*f.x*f.x-4.*f.x,-3.*f.x*f.x+2.*f.x+1.,f.x*f.x)*.5, dy=vec4(-(1.-f.y)*(1.-f.y),3.*f.y*f.y-4.*f.y,-3.*f.y*f.y+2.*f.y+1.,f.y*f.y)*.5;
   vec2 s=vec2(0.),sx=s,sy=s; for(int y=0;y<4;y++){ vec2 r=vec2(0.),rx=r; for(int x=0;x<4;x++){ vec2 c=texelFetch(field,clamp(i+ivec2(x-1,y-1),ivec2(0),ivec2(431,539)),0).rg; r+=c*wx[x]; rx+=c*dx[x]; } s+=r*wy[y]; sx+=rx*wy[y]; sy+=r*dy[y]; }
   ga=vec2(sx.r,sy.r)/2.5; gb=vec2(sx.g,sy.g)/2.5; return s; }
+// how far (px) the metal at p has run: the upper row hangs and stretches, the lower one is pushed down into the pool
+float run(vec2 p){ float w=.5+.27*sin(p.x*.0172+.9+.35*sin(ph*TAU))+.25*sin(p.x*.0391+2.2);
+  return melt*(36.+178.*w)*(.22+.78*smoothstep(130.,700.,p.y))*(1.-smoothstep(690.,1150.,p.y)); }
 vec2 bend(vec2 p){ // the metal sags and sways; every wave comes back to its start in one loop
-  float m=max(melt,0.); vec2 q=p;
-  q.y-=m*(34.+30.*sin(p.x*.0117+1.3)+22.*sin(p.x*.0271+ph*TAU))*smoothstep(150.,1000.,p.y+250.);
-  q.x+=m*16.*sin(p.y*.017+ph*TAU*2.)+move*2.6*sin(p.y*.013+ph*TAU*2.+1.);
+  float m=max(melt,0.); vec2 q=p; q.y-=run(p);
+  q.x+=m*(15.*sin(p.y*.015+ph*TAU*2.)+7.*sin(p.y*.037-ph*TAU+p.x*.01))+move*2.6*sin(p.y*.013+ph*TAU*2.+1.);
   q.y+=move*2.6*sin(p.x*.012-ph*TAU*2.);
   return q; }
 vec2 rot(vec2 p,float a){ float c=cos(a),s=sin(a); return vec2(c*p.x+s*p.y,-s*p.x+c*p.y); }
@@ -79,12 +81,21 @@ float smax(float a,float b,float k,inout vec2 g1,vec2 g2){ float h=clamp(.5+.5*(
 float metal(vec2 p,out vec2 g){
   vec2 c=vec2(540.,640.), p0=rot(p-c,tilt)/size+c; vec2 q=bend(p0), ex=bend(p0+vec2(1.,0.))-q, ey=bend(p0+vec2(0.,1.))-q;
   vec2 f=fetch(q); float m=clamp(melt,-.2,1.); float u=mix(f.x+weight*34.,f.y+weight*34.,m); vec2 gr=mix(ga,gb,m); g=vec2(dot(gr,ex),dot(gr,ey));
+  vec2 past=max(abs(q-vec2(540.,675.))-vec2(530.,665.),0.); u-=60.*length(past); gr-=60.*sign(q-540.)*step(.01,past); g=vec2(dot(gr,ex),dot(gr,ey)); // nothing beyond the drawn letters
   g=rot(g,-tilt)/size;
-  // drops that swell under a letter, stretch and let go
+  if(melt>.01){ // the melt: ropes run off the upper letters over the lower ones, and it all gathers in a pool
+    float M=clamp(melt,0.,1.);
+    for(int i=0;i<9;i++){ vec4 D=i==0?vec4(112.,606.,250.,25.):i==1?vec4(214.,622.,120.,17.):i==2?vec4(430.,592.,330.,21.):i==3?vec4(506.,632.,190.,30.):i==4?vec4(584.,590.,90.,17.):i==5?vec4(770.,606.,205.,26.):i==6?vec4(850.,480.,240.,15.):i==7?vec4(934.,608.,64.,28.):vec4(1000.,470.,120.,14.);
+      float k=smoothstep(.04*float((i*5)%9),1.,M), len=k*D.z+10., y0=D.y+run(vec2(D.x,D.y+60.))*.8-26., y1=y0+26.+len, x=p0.x-D.x-(5.*sin(p0.y*.021+D.x+ph*TAU*2.)*k), s=clamp((p0.y-y0)/(y1-y0),0.,1.);
+      float r=D.w*k*(mix(1.05,.44,smoothstep(0.,.55,s))+.62*smoothstep(.72,1.,s)); vec2 b=vec2(x,p0.y-clamp(p0.y,y0,y1)); b.y*=.8;
+      vec2 gn=-2.*b; float un=r*r-dot(b,b); u=smax(u,un,260.*k+1.,g,gn); }
+    float yc=1112.+7.*sin(p0.x*.013+ph*TAU)+5.*sin(p0.x*.029-ph*TAU*2.), e=smoothstep(30.,190.,p0.x)*(1.-smoothstep(900.,1052.,p0.x)), H=(36.+7.*sin(p0.x*.019+1.))*smoothstep(.1,1.,M)*e; float dy=p0.y-yc;
+    vec2 gn=vec2(2.*dy*(.09*cos(p0.x*.013+ph*TAU)+.145*cos(p0.x*.029-ph*TAU*2.)),-2.*dy); u=smax(u,H*H-dy*dy-700.*(1.-smoothstep(0.,.5,H/36.)),520.*M*e+1.,g,gn); }
+  // drops that swell under a letter, stretch and let go, and are gone before the small print
   for(int i=0;i<7;i++){ if(float(i)>=drips) break; vec4 D=i==0?vec4(946.,1110.,.0,24.):i==1?vec4(110.,1086.,.37,22.):i==2?vec4(482.,1098.,.62,26.):i==3?vec4(806.,1090.,.21,16.):i==4?vec4(276.,1090.,.8,17.):i==5?vec4(188.,650.,.5,17.):vec4(656.,1090.,.93,17.);
-    float k=fract(ph+D.z+.02), grow=smoothstep(0.,.5,k), fall=max(0.,k-.52)/.2; float len=grow*(36.+D.w*1.3)*(.4+.6*move), y1=D.y+len+fall*fall*520., r=D.w*(.45+.55*grow)*(D.y>1000.?1.-smoothstep(1128.,1172.,y1+D.w*.4):1.);
+    float k=fract(ph+D.z+.02), grow=smoothstep(0.,.5,k), fall=max(0.,k-.52)/.2; float len=grow*(36.+D.w*1.3)*(.4+.6*move), y1=D.y+len+fall*fall*520.+(D.y<1000.?run(vec2(D.x,D.y+60.)):0.), gone=smoothstep(1122.,1166.,y1+D.w*.4), r=D.w*(.45+.55*grow)*(1.-gone);
     float hang=1.-smoothstep(.5,.58,k); float yb=D.y-36., x=p0.x-D.x-3.*sin(p0.y*.03+ph*TAU);
-    vec2 a=vec2(x,p0.y-y1); float lim=k>.76?0.:1.; r*=lim; float st=1.+fall*.8; vec2 aa=a*vec2(1.,1./st); float ud=(r*r-dot(aa,aa)*.9)*1.1; vec2 gd=-2.*a*vec2(1.,1./(st*st))*.99;
+    vec2 a=vec2(x,p0.y-y1); float lim=k>.76?0.:1.; r*=lim; float st=1.+fall*.8; vec2 aa=a*vec2(1.,1./st); float ud=(r*r-dot(aa,aa)*.9)*1.1-900.*gone; vec2 gd=-2.*a*vec2(1.,1./(st*st))*.99;
     float yy=clamp(p0.y,yb,D.y+len), rr=mix(D.w*.8,D.w*.32,clamp((yy-yb)/(len+37.),0.,1.))*mix(.0,1.,hang); vec2 b=vec2(x,p0.y-yy); float un=(rr*rr-dot(b,b))-(1.-hang)*900.; vec2 gn=-2.*b;
     float un2=smax(ud,un,140.,gd,gn); if(k<.76) u=smax(u,un2,200.,g,gd); }
   return u; }
@@ -107,12 +118,12 @@ void main(){
   vec2 q=(p-vec2(540.,675.))/675.; vec2 nr=texture(near,v).rg, up=texture(near,v+vec2(-.05,.05)).rg;
   vec3 col=back+haze*(c3*.05*exp(-2.2*dot(q-vec2(-.55,.75),q-vec2(-.55,.75)))+c2*.035*exp(-3.*dot(q-vec2(.75,.25),q-vec2(.75,.25)))+c1*.012*exp(-3.*dot(q-vec2(-.55,-.7),q-vec2(-.55,-.7))));
   col+=haze*mix(c2,c3,smoothstep(300.,1000.,p.y))*.11*nr.g*(1.-.7*nr.r); col*=1.-.75*smoothstep(.05,.5,texture(near,v+vec2(-.012,.022)).g);
-  vec3 tx=texture(text,v).rgb; col=mix(col,vec3(.60,.61,.62),tx.g);
-  float gl=length(g), al=clamp(.5+u/max(gl,1.)/px,0.,1.);
+  vec3 tx=texture(text,v).rgb; col=mix(col,vec3(.76,.77,.78),tx.g);
+  float gl=length(g), al=clamp(.5+u/max(gl,1.)/px/1.7,0.,1.);
   { u=max(u,0.); // worked out everywhere, so the reflection's edges stay smooth
     float h=sqrt(2.*u); vec3 n=normalize(vec3(-g,h+4.));
     // ripples: the snap sends one ring through the metal, and the surface never quite sits still
-    float d=length(p-vec2(540.,640.)), w=sin(d*.03-snap*26.)*exp(-pow((d-snap*1100.)/170.,2.))*.34*step(.001,snap); vec2 dir=(p-vec2(540.,640.))/max(d,1.);
+    float d=length(p-vec2(540.,640.)), w=sin(d*.03-snap*26.)*exp(-pow((d-snap*1100.)/170.,2.))*.5*step(.001,snap); vec2 dir=(p-vec2(540.,640.))/max(d,1.);
     n.xy+=dir*w*move+move*.035*vec2(sin(p.y*.023+p.x*.011+ph*TAU*2.),cos(p.x*.021-p.y*.013-ph*TAU*2.)); n=normalize(n);
     vec3 E=normalize(vec3(-(p-vec2(540.,640.))*vec2(.00042,.00034),1.)); vec3 R=reflect(-E,n); // perspective makes each letter see a different part of the room
     vec2 m=n.xy+E.xy*.0; m=R.xy/sqrt(2.*(1.+max(R.z,-.98))); 
@@ -123,7 +134,7 @@ void main(){
     float th=1.15*n.z+.5*sin(p.x*.004+p.y*.006+ph*TAU)+.9*(1.-n.z); vec3 irid=.5+.5*cos(TAU*(th*1.6+vec3(0.,.33,.67)));
     c*=mix(vec3(1.),irid*1.7,film*(.35+.65*(1.-n.z))); c+=irid*film*.05*(.3+pow(1.-n.z,2.)*2.);
     c=mix(c,studio(m,.3),1.-gloss);
-    col=mix(col,c,al); }
+    al/=1.+(1.-al)*min(max(c.r,max(c.g,c.b)),3.); col=mix(col,c,al); } // bright metal keeps a soft edge after the film curve
   o=vec4(max(col,0.),1.); }`;
 export function make() {
   const p = new Pass(FRAG, Object.fromEntries('field near text res back c1 c2 c3 melt snap ph lamp film haze weight size tilt drips move gloss'.split(' ').map((k) => [k, 0])));

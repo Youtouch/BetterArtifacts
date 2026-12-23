@@ -22,17 +22,18 @@ const LOOPS = {
     [0, (k, at) => k.pad(at, [40, 52, 59], { len: 8, gain: .035, dark: 160, bright: 480, type: 'triangle' })],
   ],
   metal: [
-    [0, (k, at) => { k.puff(at, 300, { a: .75, len: .95, gain: .09, q: 1.6, to: 3800, wet: .5 }); k.pad(at, [38, 45, 50], { len: 8.2, gain: .04, dark: 140, bright: 700, peak: .15 }); }],
-    [.86, (k, at) => { k.tone(at, 130, { to: 38, glide: .22, len: 1.8, gain: .4, wet: .2 }); [[1, 3.4], [1.506, 2.8], [2.34, 2.2], [3.41, 1.5], [4.87, .9], [6.93, .5]].forEach(([r, l], i) => k.tone(at, 293.7 * r, { a: .003, len: l, gain: .055 / (1 + i * .55), pan: (i % 3 - 1) * .5, wet: .9 })); k.puff(at, 5200, { len: .22, gain: .05, wet: .6 }); }],
+    [7.2, (k, at) => k.puff(at, 300, { a: .85, len: 1.05, gain: .09, q: 1.6, to: 3800, wet: .5 })],
+    [0, (k, at) => { k.pad(at, [38, 45, 50], { len: 8.2, gain: .04, dark: 140, bright: 700, peak: .15 }); }],
+    [.22, (k, at) => { k.tone(at, 130, { to: 38, glide: .22, len: 1.8, gain: .4, wet: .2 }); [[1, 3.4], [1.506, 2.8], [2.34, 2.2], [3.41, 1.5], [4.87, .9], [6.93, .5]].forEach(([r, l], i) => k.tone(at, 293.7 * r, { a: .003, len: l, gain: .055 / (1 + i * .55), pan: (i % 3 - 1) * .5, wet: .9 })); k.puff(at, 5200, { len: .22, gain: .05, wet: .6 }); }],
     ...[[1.6, 86, -.6], [2.72, 81, .1], [3.9, 90, .5], [4.16, 78, -.3], [5.5, 83, .6], [6.2, 88, -.2]].map(([t, m, p]) => [t, (k, at) => { k.tone(at, hz(m) * .72, { to: hz(m), glide: .05, len: .5, gain: .075, pan: p, wet: 1 }); k.tone(at + .09, hz(m + 7), { len: .28, gain: .022, pan: p, wet: 1 }); }]),
-    ...[2.86, 4.86].map((t) => [t, (k, at) => k.tone(at, 73, { to: 37, glide: .3, len: 1.5, gain: .24, wet: .25 })]),
-    [5.6, (k, at) => { k.tone(at, 220, { a: .9, to: 98, glide: 2.2, len: 2.4, gain: .05, type: 'triangle', wet: .9 }); k.puff(at, 1400, { a: 1.2, len: 2.3, gain: .03, to: 260, q: 2, wet: .8 }); }],
+    ...[2.22, 4.22].map((t) => [t, (k, at) => k.tone(at, 73, { to: 37, glide: .3, len: 1.5, gain: .24, wet: .25 })]),
+    [5.1, (k, at) => { k.tone(at, 220, { a: .9, to: 82, glide: 2.6, len: 2.9, gain: .06, type: 'triangle', wet: .9 }); k.puff(at, 1400, { a: 1.4, len: 2.8, gain: .035, to: 260, q: 2, wet: .8 }); }],
   ],
   press: [
     ...Array.from({ length: 16 }, (_, i) => [i * .5, (k, at) => { k.tone(at, i % 4 === 0 ? 120 : 98, { to: 52, glide: .06, len: .22, gain: i % 2 ? .13 : .26, wet: .06 }); k.puff(at + .012, i % 2 ? 2100 : 1500, { len: .045, gain: .11, q: 2.5, pan: -.25 }); k.puff(at + .25, i % 2 ? 3100 : 2600, { len: .035, gain: .08, q: 3, pan: .3 }); if (i % 4 === 3) k.puff(at + .09, 3400, { a: .05, len: .2, gain: .035, q: .6, to: 1300, pan: .1 }); }]),
     ...[[0, 62], [.75, 66], [1.25, 69], [2, 74], [2.75, 69], [3.5, 66], [4.5, 59], [5.25, 66], [5.75, 71], [6.5, 74], [7, 69], [7.5, 64]].map(([t, m], i) => [t, (k, at) => { k.tone(at, hz(m), { len: .42, gain: .1, wet: .25, pan: i % 2 ? .25 : -.25 }); k.tone(at, hz(m) * 3.93, { len: .07, gain: .035, wet: .2 }); }]),
     ...[[0, 38], [2, 35], [4, 31], [6, 33]].map(([t, m]) => [t, (k, at) => k.pad(at, [m, m + 12], { len: 1.9, gain: .07, dark: 200, bright: 420, wet: .1, type: 'triangle' })]),
-    [3.88, (k, at) => { k.tone(at, 520, { to: 190, glide: .07, len: .12, gain: .12, wet: .2 }); k.tone(at + .42, 230, { to: 720, glide: .07, len: .12, gain: .1, wet: .3 }); }],
+    [3.76, (k, at) => { k.tone(at, 520, { to: 190, glide: .07, len: .12, gain: .12, wet: .2 }); k.tone(at + .5, 230, { to: 720, glide: .07, len: .12, gain: .1, wet: .3 }); }],
   ],
   pad: [
     [0, (k, at) => { k.pad(at, [38, 50, 57, 62, 65], { len: 4.6, gain: .06, dark: 150, bright: 2300, peak: .24 }); k.tone(at, 36.7, { a: .8, len: 4.6, gain: .2, wet: .1 }); k.puff(at, 260, { a: 1, len: 2.6, gain: .045, to: 2400, q: .7, wet: .8 }); }],

@@ -33,18 +33,30 @@ function loop(now) {
     if (g.fast > 420) { g.quality = Math.min(1, g.quality * 1.12); g.fast = 0; }
   }
 }
+let swiped = false, first = null; // on a phone one option fills the screen: say once that there are more
+function swipeHint(el, ctx, top) {
+  if (first === null) first = ctx.option; if (ctx.option !== first) swiped = true;
+  if (swiped || !small() || innerWidth > 700) return;
+  const n = [...document.querySelectorAll('.rk-tabs [role="tab"]')], h = document.createElement('div'), px = ctx.stage.width / Math.max(300, innerWidth);
+  h.textContent = `${n.length > 1 ? `${n.length} versions: s` : 'S'}wipe to compare \u2192`; h.setAttribute('aria-hidden', 'true');
+  h.style.cssText = `position:absolute;left:50%;top:${top || `${12 * px}px`};translate:-50% 0;padding:${7 * px}px ${14 * px}px;border-radius:${20 * px}px;background:#000c;color:#fff;font:600 ${14 * px}px system-ui,sans-serif;white-space:nowrap;pointer-events:none;z-index:3;transition:opacity .6s`;
+  el.append(h); setTimeout(() => { h.style.opacity = 0; setTimeout(() => h.remove(), 700); }, 5500);
+}
 /**
  * ReviewKit.mount(name, …) for a scene. `make({ THREE, renderer, pipe })` is called once for the page and gives
  * { frame({ tokens, t, w, h, state, ctx, dt }) } which draws one picture on the renderer's canvas at w x h.
  * `extra(el, ctx, api)` may add what one option needs beyond the picture (sound, a playable mode, captions):
  * { update, frame(t, dt), state, destroy, busy() }. `stills` ({ option id: picture }) show until the first frame, and where 3D can't run.
  */
-export function stage(name, make, extra, { maxWidth = 1600, minRatio = 1, stills = {} } = {}) {
+export function stage(name, make, extra, { maxWidth = 1600, minRatio = 1, stills = {}, hintTop = '' } = {}) {
   window.ReviewKit.mount(name, (el, tokens, ctx) => {
     const g = shared();
     const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;background:#0a0c12 center/cover no-repeat'; el.prepend(cv);
     const pic = stills[ctx.option]; if (pic) cv.style.backgroundImage = `url(${pic})`;
-    if (g.failed && pic) return {}; // the still says it all but the movement
+    if (g.failed && pic) { // the still says it all but the movement
+      el.insertAdjacentHTML('beforeend', `<p style="position:absolute;left:50%;bottom:1.2em;translate:-50% 0;margin:0;padding:.35em .8em;border-radius:2em;background:#000c;color:#fff;font:500 ${ctx.stage.width / 54}px system-ui;white-space:nowrap;z-index:2">A still picture: this browser has 3D turned off</p>`);
+      return {};
+    }
     if (g.failed) { el.insertAdjacentHTML('beforeend', '<p style="position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#cfd6e4;font:500 28px system-ui">This picture needs WebGL, which this browser has turned off.</p>'); return {}; }
     if (!g.world) g.world = make({ THREE, renderer: g.renderer, pipe: g.pipe });
     const c2 = cv.getContext('2d'); // see-through, so the still shows until the first frame
@@ -63,6 +75,7 @@ export function stage(name, make, extra, { maxWidth = 1600, minRatio = 1, stills
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       c2.drawImage(g.canvas, 0, 0); return true;
     } };
+    swipeHint(el, ctx, hintTop);
     g.views.add(view); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
     return { ...more, update(tk) { t = tk; dirty = true; more.update?.(tk); }, destroy() { g.views.delete(view); more.destroy?.(); if (!g.views.size) { cancelAnimationFrame(raf); raf = 0; } } };
   });

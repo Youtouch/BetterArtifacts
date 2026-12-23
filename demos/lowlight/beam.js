@@ -6,9 +6,9 @@ import { INFO as I, X, line, SAG } from './type.js';
 
 export const FLOOR = 940, TOP = 170, TALL = FLOOR - TOP; // where the letters stand and end, in poster px
 export function paint(g, k) {
-  const s = k.small; g.fillStyle = '#0f0'; g.font = `500 ${31 * s}px "LL Mono"`; const a = 39 * s;
-  line(g, I.line1, 60, 76, -.6); line(g, I.line2, 60, 76 + a, -.6); line(g, I.dates, 1020, 76, -.6, 1); line(g, `${I.nights}, ${I.place}`, 1020, 76 + a, -.6, 1);
-  I.days.forEach((d, i) => d.forEach((q, j) => line(g, q, X[i], 1206 + (j + (j ? .35 : 0)) * a, -.6)));
+  const s = k.small; g.fillStyle = '#0f0'; g.font = `500 ${38.5 * s}px "LL Mono"`; const a = 46 * s, b = 1.7;
+  line(g, I.line1, 60, 80, -1, 0, b); line(g, I.line2, 60, 80 + a, -1, 0, b); line(g, I.dates, 1020, 80, -1, 1, b); line(g, `${I.nights}, ${I.place}`, 1020, 80 + a, -1, 1, b);
+  I.days.forEach((d, i) => d.forEach((q, j) => line(g, q, X[i], 1208 + (j + (j ? .25 : 0)) * a, -1, 0, b)));
 }
 /** The eight letters as slits: tall bars with square corners, `s` wide. */
 export function slits(g, k) {
@@ -41,7 +41,7 @@ float least=.0015;
 float shaft(vec3 P){ // light reaching P through the letters
   float k=-lamp.z/(P.z-lamp.z); vec2 q=lamp.xy+(P.xy-lamp.xy)*k; float d=length(P-lamp);
   float b=soft*P.z/(P.z-lamp.z)*1.; float s=cut(q,max(b,least));
-  float a=(q.x-lamp.x)*70.; s*=.62+.75*nn(vec2(a*1.7,q.y*3.+7.)); // the lens is dirty: thousands of fine streaks
+  float a=(q.x-lamp.x)*70.; float z=nn(vec2(a*1.1,q.y*2.4+7.)); s*=.34+1.75*z*z; // the lens is dirty: thousands of fine streaks
   return s*.55/(d*d+.12); }`;
 const HAZE = /* glsl */`${COMMON} uniform float haze; uniform vec2 res;
 void main(){ vec2 p=vec2(v.x*1080.,(1.-v.y)*1350.); vec3 W=vec3((p.x-540.)/1000.,(${FLOOR}.-p.y)/1000.,0.), dir=W-CAM; float far=W.y<0.?CAM.y/(CAM.y-W.y):1.;
@@ -50,11 +50,12 @@ void main(){ vec2 p=vec2(v.x*1080.,(1.-v.y)*1350.); vec3 W=vec3((p.x-540.)/1000.
     float fog=.55+.9*nn(P.xy*4.5+vec2(P.z*3.+sin(ph*6.2831853)*.35,cos(ph*6.2831853)*.35)); s+=shaft(P)*fog*w*exp(-P.z*1.5); }
   o=vec4(s*1.9,0.,0.,1.); }`;
 const FRAG = /* glsl */`${COMMON} uniform sampler2D air, text; uniform vec2 res, apx; uniform vec3 back, c1, c2, c3; uniform float haze, shift;
+float turn=0.; // once a loop the deep end of the light swings to the far side of the color wheel
 vec3 heat(float x,float side){ // dim light is deep, strong light is hot
-  vec3 a=mix(c1,c2,clamp(side,0.,1.)); return a*x*1.05+mix(a,c3,.8)*x*x*x*.085; }
-float behind(vec2 q){ float d=length((q-lamp.xy)*vec2(1.,.55)); return .55+1.5*exp(-d*d*14.)+2.5*exp(-d*d*200.)+.3*nn(q*vec2(3.,2.))*exp(-d*2.); }
+  vec3 a=mix(c1,c2,clamp(side,0.,1.)); a=mix(a,vec3(c2.b*.6+c2.r*.2,c2.g*.6,c2.r*1.15),turn); return a*x*1.05+mix(a,c3,.8)*x*x*x*.085; }
+float behind(vec2 q){ float d=length((q-lamp.xy)*vec2(1.,.55)); return .58+.34*exp(-d*d*2.6)+1.3*exp(-d*d*14.)+2.5*exp(-d*d*200.)+.3*nn(q*vec2(3.,2.))*exp(-d*2.); }
 void main(){ vec2 p=vec2(v.x*1080.,(1.-v.y)*1350.); vec3 W=vec3((p.x-540.)/1000.,(${FLOOR}.-p.y)/1000.,0.); float px=1./res.x*1.08; vec3 col=back;
-  float side=.5+.5*sin(ph*6.2831853+W.x*1.6-.6);
+  float side=.5+.5*sin(ph*6.2831853+W.x*1.6-.6); turn=.92*exp(-pow((W.x-.1*W.y-mix(-2.4,2.4,clamp((ph-.44)/.44,0.,1.)))/.62,2.));
   if(W.y>=0.){ float s=cut(W.xy,px*.8); // the wall and its openings, with lit edges in the thickness of the wall
     vec2 in_=normalize(W.xy-lamp.xy+1e-4)*.011*min(1.,length(W.xy-lamp.xy)*2.5); float t=cut(W.xy-in_,px*.8);
     float g=.75+.5*nn(W.xy*vec2(26.,9.))*nn(W.xy*90.); col+=heat(.035*exp(-length(W.xy-lamp.xy)*2.6),side)*g;
@@ -64,8 +65,9 @@ void main(){ vec2 p=vec2(v.x*1080.,(1.-v.y)*1350.); vec3 W=vec3((p.x-540.)/1000.
     vec2 m=vec2(W.x+(rough-.5)*.018*(1.+P.z*3.),-W.y*1.0+(rough-.5)*.05); float r=cut(m,.004+P.z*.035); float fre=.10+.35*pow(1.-CAM.y/length(P-CAM),2.); col+=heat(behind(m)*r,side)*fre*(.35+smoothstep(.35,.75,rough));
     col*=smoothstep(1.7,.0,P.z)*.9+.1; }
   float a=0.; for(int i=0;i<9;i++){ vec2 d=vec2(float(i%3)-1.,float(i/3)-1.); a+=texture(air,v+d*apx*1.3).r*(i==4?.25:(i%2==1?.125:.0625)); }
-  a*=a*(1.7-.5*a*.5); a=min(a,3.); col+=heat(a*haze*.62,side);
-  float tx=texture(text,v).g; col=mix(col*(1.-.35*texture(text,v+vec2(0.,0.)).g),vec3(.70,.66,.62)+heat(a*.12,side),tx);
+  a*=a*(1.7-.5*a*.5); a=min(a,3.); col+=heat(a*haze*.9,side);
+  col*=1.-.62*smoothstep(1110.,1190.,p.y); // the floor goes quiet where the line-up stands
+  col=mix(col,vec3(.86,.83,.79),texture(text,v).g);
   o=vec4(col,1.); }`;
 const DUST_V = /* glsl */`precision highp float; ${COMMON}
 in vec3 position; in vec4 seed; uniform float zoom, count; out float b;

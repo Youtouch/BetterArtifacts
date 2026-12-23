@@ -11,5 +11,5 @@ const stills = { today: still_today, a: still_a, b: still_b, c: still_c };
 stage('lowlight', make, (el, ctx, api) => {
   ready.then(api.redraw); const s = loop(ctx, api);
   return { frame: s.frame, destroy: s.destroy };
-}, { maxWidth: 1080, minRatio: 1.5, stills });
+}, { maxWidth: 1080, minRatio: 1.5, hintTop: '46%', stills });
 window.ReviewKit.audio?.();

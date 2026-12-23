@@ -3,7 +3,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { LOOP, MOMENTS, TOKENS, OPTIONS, TEXTS } from './options.js';
 const one = (o) => JSON.stringify(o).replace(/":/g, '": ').replace(/,"/g, ', "');
 const config = `{
-  "review": "festival-posters", "round": 1, "title": "LOWLIGHT festival poster",
+  "review": "festival-posters", "round": 1, "title": "Festival poster",
   "question": "Which poster should go up across the city?",
   "loop": ${LOOP}, "moments": ${one(MOMENTS)}, "view": "grid",
   "stage": { "width": 1080, "height": 1350, "backdrop": "#08080a" },

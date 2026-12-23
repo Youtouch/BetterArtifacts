@@ -66,23 +66,26 @@ export function lower(kind, accent, round) {
     const hint = { pay: 'Hold near the reader', wait: 'Talking to the bank', done: 'You can put your phone away' }[kind];
     if (kind === 'pay') { const w = 172; icon(c, 'wave', cx - w / 2 - 4, 412, .8, accent, 2.6); text(c, hint, cx - w / 2 + 14, 418, 17, { w: 600 }); } else text(c, hint, cx, 418, 17, { w: 600, color: MUTE, align: 'center' });
   } else {
-    text(c, 'Payment complete', cx, 224, 30, { w: 700, align: 'center', track: -.02 });
-    text(c, `${AMOUNT} to ${SHOP}`, cx, 256, 18, { color: MUTE, align: 'center' });
-    box(c, 24, 300, 342, 60, round); c.fillStyle = accent; c.fill(); text(c, 'Done', cx, 337, 19, { w: 600, color: '#fff', align: 'center' });
+    text(c, 'Payment complete', cx, 246, 31, { w: 700, align: 'center', track: -.02 });
+    text(c, `${AMOUNT} to ${SHOP}`, cx, 277, 18, { color: MUTE, align: 'center' });
+    box(c, 24, 308, 342, 60, round); c.fillStyle = accent; c.fill(); text(c, 'Done', cx, 345, 19, { w: 600, color: '#fff', align: 'center' });
   }
   return cv;
 }
+function bud(c, x, y, r) { c.save(); c.translate(x, y); for (const [n, k, col] of [[7, 1, '#ffd9cc'], [6, .62, '#fff1ea']]) for (let i = 0; i < n; i++) { c.save(); c.rotate((i + (k < 1 ? .5 : 0)) / n * Math.PI * 2); c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(r * .55 * k, -r * .35 * k, r * .42 * k, -r * k, 0, -r * k); c.bezierCurveTo(-r * .42 * k, -r * k, -r * .55 * k, -r * .35 * k, 0, 0); c.fill(); c.strokeStyle = '#e59a86'; c.lineWidth = .7; c.stroke(); c.restore(); } c.fillStyle = '#f0a83c'; c.beginPath(); c.arc(0, 0, r * .17, 0, 7); c.fill(); c.restore(); }
 /** The wallet sheet that comes back up when it is over: balance, actions, history. */
-export function sheet(accent, round) {
+export function sheet(accent, round, kind) {
   const [cv, c] = layer(512); c.fillStyle = '#ffffff'; c.fillRect(0, 0, UW, 512);
   box(c, UW / 2 - 20, 10, 40, 5, 3); c.fillStyle = '#d9d8d1'; c.fill();
   text(c, 'Balance', 26, 50, 16, { w: 600, color: MUTE }); text(c, '$1,284.10', 24, 97, 46, { w: 700, track: -.035 });
   box(c, 268, 68, 98, 34, 17); c.fillStyle = mix('#ffffff', accent, .14); c.fill(); text(c, `\u2212${AMOUNT}`, 317, 91, 17, { w: 700, color: accent, align: 'center' });
   [['send', 'Send'], ['ask', 'Request'], ['split', 'Split']].forEach(([i, l], n) => { const w = 107, x = 24 + n * (w + 10.5); box(c, x, 122, w, 50, Math.min(25, round)); c.fillStyle = n ? '#f0ede4' : INK; c.fill(); icon(c, i, x + 20, 147, .8, n ? INK : '#fff', 2.4); text(c, l, x + 35, 152.6, 15.5, { w: 600, color: n ? INK : '#fff' }); });
-  box(c, 16, 192, 358, 70, Math.min(24, round)); c.fillStyle = mix('#ffffff', accent, .1); c.fill();
-  [['cup', SHOP, 'Just now', `\u2212${AMOUNT}`, accent], ['person', 'Theo Lindqvist', 'Paid you back', '+$42.00', '#e0703f'], ['rail', 'Northline Rail', 'This morning', '\u2212$3.20', '#5b6fd6'], ['person', 'Ines Aldana', 'Yesterday', '\u2212$27.00', '#b3539a']].forEach(([i, a, b, m, col], n) => {
-    const y = 227 + n * 70; c.beginPath(); c.arc(50, y, 23, 0, 7); c.fillStyle = n ? mix('#ffffff', col, .14) : col; c.fill(); icon(c, i, 49.5, y + 1, .95, n ? col : '#fff', 2.1);
-    text(c, a, 86, y - 2, 18, { w: 600 }); text(c, b, 86, y + 18, 14.5, { color: MUTE }); text(c, m, 362, y + 6, 18, { w: 700, align: 'right', color: m[0] === '+' ? accent : INK }); });
+  box(c, 16, 192, 358, 70, Math.min(24, round)); c.fillStyle = kind === 'check' ? accent : mix('#ffffff', accent, .1); c.fill();
+  if (kind === 'receipt') { c.fillStyle = '#fffdf4'; c.strokeStyle = '#d8d2bf'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(16, 188); c.lineTo(374, 188); for (let x = 374, i = 0; x > 16.1; x -= 358 / 40, i++) c.lineTo(x, i % 2 ? 268 : 262); c.lineTo(16, 262); c.closePath(); c.fill(); c.stroke(); }
+  const first = { check: 'Paid', card: 'Just now', receipt: 'Receipt kept, 3 items' }[kind] || 'Just now';
+  [['cup', SHOP, first, `\u2212${AMOUNT}`, accent], ['person', 'Theo Lindqvist', 'Paid you back', '+$42.00', '#e0703f'], ['rail', 'Northline Rail', 'This morning', '\u2212$3.20', '#5b6fd6'], ['person', 'Ines Aldana', 'Yesterday', '\u2212$27.00', '#b3539a']].forEach(([i, a, b, m, col], n) => {
+    const y = 227 + n * 70; c.beginPath(); c.arc(50, y, 23, 0, 7); const solid = !n && kind === 'check'; c.fillStyle = solid ? '#fff' : n ? mix('#ffffff', col, .14) : col; c.fill(); if (solid) { c.strokeStyle = accent; c.lineWidth = 5; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(40, y + 1); c.lineTo(47, y + 8); c.lineTo(60, y - 7); c.stroke(); } else if (!n && kind === 'bloom') bud(c, 50, y, 19); else icon(c, i, 49.5, y + 1, .95, n ? col : '#fff', 2.1);
+    text(c, a, 86, y - 2, 18, { w: 600, color: solid ? '#fff' : INK }); text(c, b, 86, y + 18, 14.5, { color: solid ? '#fff' : MUTE }); text(c, m, 362, y + 6, 18, { w: 700, align: 'right', color: solid ? '#fff' : m[0] === '+' ? accent : INK }); });
   return cv;
 }
 export function top(accent) {
@@ -98,7 +101,7 @@ export function top(accent) {
 export function cardPrint(back) {
   const cv = canvas(1024, 641), c = cv.getContext('2d'), k = 1024 / 342; c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 641); c.scale(k, k); c.globalCompositeOperation = 'lighter';
   c.fillStyle = c.strokeStyle = '#0f0';
-  const fern = (x, y, r, L, b) => { c.save(); c.translate(x, y); c.rotate(r); c.lineCap = 'round'; frond(c, L, b, .34); c.restore(); };
+  const fern = (x, y, r, L, b) => { c.save(); c.translate(x, y); c.rotate(r); c.lineCap = 'round'; c.globalAlpha = .8; frond(c, L, b, .36, false, 13, 2.1); c.restore(); }, calm = (x, y, rx, ry) => { c.save(); c.globalCompositeOperation = 'destination-out'; c.translate(x, y); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, .55, 0, 0, 1); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); c.save(); c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#000'; c.fillRect(0, 0, 342, 215); c.restore(); };
   if (!back) {
     fern(214, 236, .3, 250, -.7); fern(300, 230, .55, 190, -.9);
     const R = '#f00'; logo(c, 32, 36, 24, R); text(c, 'Pocketfern', 50, 43, 22, { w: 700, color: R, track: -.02 });
@@ -108,20 +111,20 @@ export function cardPrint(back) {
     icon(c, 'wave', 86, 100, .72, R, 2.6);
     c.save(); c.translate(252, 62); c.rotate(-.13); const B = '#00f'; c.strokeStyle = B; c.lineWidth = 2.4; box(c, -62, -27, 124, 54, 11); c.stroke(); text(c, AMOUNT, 0, 5, 27, { w: 700, color: B, align: 'center', track: -.02 }); text(c, 'PAID 8:24', 0, 20, 10.5, { w: 700, color: B, align: 'center', track: .12 }); c.restore();
   } else {
-    fern(40, 240, .25, 260, .5); fern(330, 236, -.35, 240, -.6); fern(180, 250, .02, 250, .15);
+    fern(40, 240, .25, 260, .5); fern(330, 236, -.35, 240, -.6); calm(171, 112, 150, 92);
     const R = '#f00'; text(c, 'Approved', 171, 66, 19, { w: 600, color: R, align: 'center' }); text(c, AMOUNT, 171, 134, 76, { w: 700, color: R, align: 'center', track: -.04 }); text(c, SHOP, 171, 168, 19, { w: 600, color: R, align: 'center' });
   }
   return cv;
 }
+/** Three lines and a total, in type that reads from across the room. */
+export const RECEIPT = [800, 880];
 export function receipt() {
-  const cv = canvas(640, 1000), c = cv.getContext('2d'); c.fillStyle = '#fdfcf8'; c.fillRect(0, 0, 640, 1000); c.translate(0, 62); const I = '#23302a';
-  logo(c, 320, 74, 58, I); text(c, SHOP, 320, 176, 50, { w: 700, color: I, align: 'center', track: -.02 }); text(c, 'Pier 4, Table 6', 320, 214, 27, { color: '#5c675f', align: 'center' });
-  const dash = (y) => { c.fillStyle = '#b9bdb3'; for (let x = 48; x < 590; x += 18) c.fillRect(x, y, 10, 3); };
-  dash(252); [['Flat white', '4.80'], ['Oat cortado', '4.60'], ['Cardamom bun', '5.10'], ['Tip', '4.00']].forEach(([a, b], i) => { text(c, a, 48, 312 + i * 54, 33, { color: I }); text(c, b, 592, 312 + i * 54, 33, { w: 600, color: I, align: 'right' }); });
-  dash(510); text(c, 'Total', 48, 596, 44, { w: 700, color: I }); text(c, AMOUNT, 592, 600, 66, { w: 700, color: I, align: 'right', track: -.03 });
-  text(c, 'Card ending 4471', 48, 662, 27, { color: '#5c675f' }); text(c, '8:24', 592, 662, 27, { color: '#5c675f', align: 'right' }); dash(700);
-  let x = 92, s = 7; c.fillStyle = I; while (x < 540) { s = (s * 37 + 11) % 101; const w = 3 + s % 4 * 3; c.fillRect(x, 732, w, 92); x += w + 4 + s % 3 * 3; }
-  text(c, 'See you again, Mara', 320, 880, 29, { w: 600, color: I, align: 'center' });
+  const [W, H] = RECEIPT, cv = canvas(W, H), c = cv.getContext('2d'), I = '#1c2923', L = 58, R = W - L; c.fillStyle = '#fdfcf8'; c.fillRect(0, 0, W, H);
+  logo(c, L + 26, 92, 74, '#12805f'); text(c, SHOP, L + 76, 142, 74, { w: 700, color: I, track: -.03 });
+  const dash = (y) => { c.fillStyle = '#b3b8ad'; for (let x = L; x < R - 8; x += 24) c.fillRect(x, y, 14, 5); };
+  dash(214); [['2 flat whites', '9.40'], ['Cardamom bun', '5.10'], ['Tip', '4.00']].forEach(([a, b], i) => { text(c, a, L, 304 + i * 84, 56, { color: I }); text(c, b, R, 304 + i * 84, 56, { w: 600, color: I, align: 'right' }); });
+  dash(530); text(c, 'Total', L, 672, 70, { w: 700, color: I }); text(c, AMOUNT, R, 682, 128, { w: 700, color: I, align: 'right', track: -.04 });
+  let x = L, s = 7; c.fillStyle = I; while (x < R - 8) { s = (s * 37 + 11) % 101; const w = 5 + s % 4 * 4; c.fillRect(x, 748, Math.min(w, R - x), 78); x += w + 6 + s % 3 * 4; }
   return cv;
 }
 /** Fern shadows for the wall: soft copies come from the smaller sizes of this picture. */

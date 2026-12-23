@@ -11,7 +11,7 @@ options to a developer in text, build a review page instead.
 - To read what the developer sent back: read `skills/game-review-feedback/SKILL.md`.
 - Never edit `kit/review-kit.js` to make one page work; put page-specific code in the page.
 - Run `node tools/check.mjs <page>` before building, and `npm test` after changing the kit (`npm test -- live review` runs only the tests with those words in their name). A kit change bumps `VERSION`; then run `node tools/version.mjs` so the packages follow it (npm, Unity, the Godot add-on, the Unreal plugin). Change the Unreal bridge in `engines/unreal/review_kit_bridge.py` only; `version.mjs` copies it into the plugin.
-- The panels for people inside the engines (Godot `panel.gd` + `notes.gd`, Unity `ReviewNotes*.cs`, Unreal `review_kit_panel/`) read the same files the same way: `test/files/engine-notes/expected.json` is what each must give. A change in one goes in all three.
+- The panels for people inside the engines (Godot `panel.gd` + `notes.gd`, Unity `ReviewNotes*.cs`, Unreal `review_kit_panel/`) and the After Effects script read the same files the same way as `connect/apps/review_notes.py`: `test/files/engine-notes/expected.json` is what each must give. A change goes in the Python reader first; then `python3 test/py/engine_notes.py` writes that file again, and the others follow.
 - Where a new control goes in the kit, so the page stays quiet as it gains features:
   - Something that changes how you look at the pictures: a row in the **View** menu (`flyRow` in `buildShell`).
   - Something that takes feedback in or out, or is about the whole page: a row in the **More** menu.

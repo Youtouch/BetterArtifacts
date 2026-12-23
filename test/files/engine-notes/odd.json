@@ -10,7 +10,7 @@
   ],
   "title": "  Odd,\n\"quoted\" ",
   "pick": "b",
-  "overall": "Ana: first, \"yes\"\nKim: second\n\njust words",
+  "overall": "to all\nAna: first, \"yes\"\nKim: second\n\njust words",
   "stage": [
    1920,
    1080
@@ -141,6 +141,17 @@
     "marks": "no",
     "where": []
    }
-  }
+  },
+  "team": [
+   {
+    "on": "b#1",
+    "by": "Ana",
+    "replies": [
+     {
+      "text": "on a note Ana took off"
+     }
+    ]
+   }
+  ]
  }
 }

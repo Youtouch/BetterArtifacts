@@ -21,7 +21,7 @@ import unreal
 
 import review_kit_bridge as rk
 
-from .review_notes import WORDS, answer_of, notes_of, one_line, read_files, reply_docs
+from .review_notes import WORDS, answer_of, notes_of, one_line, read_files, reply_docs, time_words
 from .review_page import image_review, option_ids, slug, write_page
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -252,7 +252,7 @@ class Panel:
 
     def fill_note(self, menu, i):
         n = self.notes[i]
-        title = n["title"] + (" on " + ", ".join(n["on"]) if not n["text"] and n.get("on") else "")
+        title = n["title"]
         line = "%s%s%s%s" % ("✓ " if self.done(n) else "", n["who"] + ": " if n["who"] else "", title, " (%s priority)" % n["priority"] if n["priority"] else "")
         whole = "\n".join([title, self.facts(n)] + ["%s: %s" % (who or "Reply", text) for who, text in n["replies"]])
         kept = self.state["answers"].get(n["key"], {}).get("text", "")
@@ -264,12 +264,13 @@ class Panel:
         self.entry(sub, "Note", "Not done yet" if self.done(n) else "Mark as done", "", lambda: self.answer(n, not self.done(n), kept))
         self.entry(sub, "Note", "Change your answer..." if kept else "Answer...", kept or "Write something back to the reviewer", lambda: self.write_answer(n, title, kept))
 
-    @staticmethod
-    def facts(n):
+    def facts(self, n):
         out = [WORDS[n["meaning"]]] + (["%s priority" % n["priority"]] if n["priority"] else []) + n["tags"]
         if n["times"]:
-            a, b = n["times"][0]
-            out.append("at %.2f%s s" % (a, " to %.2f" % b if b is not None else ""))
+            out.append("at " + time_words(n["times"]))
+        if n["also"]:
+            options = self.docs[n["doc"]]["options"]
+            out.append("also on " + ", ".join(one_line((options.get(o) or {}).get("label")) or o for o in n["also"]))
         return ", ".join(out) + (". From %s." % n["who"] if n["who"] else ".")
 
     def fill_send(self, menu):
@@ -341,8 +342,12 @@ class Panel:
     def open(self, paths):
         read = read_files(paths)
         if self.docs and (self.docs[0]["review"], self.docs[0].get("round", 1)) == (read[0]["review"], read[0].get("round", 1)):
-            paths = [p for p in self.state["files"] if p not in paths and os.path.isfile(p)] + list(paths)  # another reviewer of the same round
-            read = read_files(paths)
+            both = [p for p in self.state["files"] if p not in paths and os.path.isfile(p)] + list(paths)  # another reviewer of the same round
+            try:
+                read = read_files(both)
+                paths = both
+            except ValueError:  # a merged file and one it doesn't have: what you opened now takes the place of the rest
+                pass
         self.take(read)
         self.state["files"] = list(paths)
         # the next page you make is the round after the one these notes are about
@@ -357,8 +362,7 @@ class Panel:
         for n in self.notes:
             d = docs[n["doc"]]
             f = d["options"].get(n["option"]) or {}
-            n["key"] = "%s r%s %s %s" % (d["review"], d.get("round", 1), one_line(d.get("reviewer")), "%s/%s" % (n["option"], n["id"]) if n["id"] else n["ref"])
-            n["place"] = place_of(f, n)
+            n["key"] = "%s r%s %s %s" % (d["review"], d.get("round", 1), n["who"] if n["id"] else one_line(d.get("reviewer")), "%s/%s" % (n["option"], n["id"]) if n["id"] else n["ref"])
             if not n["place"] and n["option"]:  # a picture this menu took: it kept its level
                 shot = (page.get("options") or {}).get(str(f.get("from") or n["option"])) or {}
                 n["place"] = shot.get("scene", "")
@@ -501,18 +505,6 @@ class Panel:
         except Exception as e:  # never stop the editor's tick
             self.waiting = None
             unreal.log_warning("Review Kit: %s" % e)
-
-
-def place_of(f, n):
-    """The thing in the project a mark is about, from the option's "where". An arrow is about what it points to."""
-    where = f.get("where") if isinstance(f.get("where"), dict) else {}
-    marks = f.get("marks") if isinstance(f.get("marks"), list) else []
-    marks = [m for m in marks if isinstance(m, dict)]
-    m = next((m for i, m in enumerate(marks) if "%s#%s" % (n["option"], m.get("n", i + 1)) == n["ref"]), {})
-    parts = m.get("on") if isinstance(m.get("on"), list) else []
-    if m.get("kind") == "arrow" and isinstance(m.get("to"), dict) and m["to"].get("part"):
-        parts = [m["to"]["part"]] + parts
-    return next((where[p] for p in parts if isinstance(p, str) and isinstance(where.get(p), str)), "")
 
 
 def as_url(path):

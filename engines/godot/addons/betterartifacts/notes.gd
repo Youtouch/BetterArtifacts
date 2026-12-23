@@ -12,6 +12,7 @@ const RGB := {
 	"note": Color("#8e8e93")
 }
 const WORDS := {"dislike": "Problem", "change": "Change", "like": "Keep", "idea": "Idea", "note": "Note"}
+const SPOKEN := "Spoken note: listen to it on the page"
 ## Parts that stand for the whole picture: no name worth showing.
 const WHOLE := ["picture", "model", "page"]
 ## The picture fills the whole stage, so a note's place on the page is its place in the picture.
@@ -26,10 +27,7 @@ const TYPES := {
 static func one_line(v: Variant) -> String:
 	if v == null:
 		return ""
-	var out := PackedStringArray()
-	for part in _plain(v).replace("\t", " ").replace("\r", " ").replace("\n", " ").split(" ", false):
-		out.append(part)
-	return " ".join(out)
+	return RegEx.create_from_string("\\s+").sub(_plain(v), " ", true).strip_edges()
 
 
 static func is_number(v: Variant) -> bool:
@@ -38,6 +36,10 @@ static func is_number(v: Variant) -> bool:
 
 static func _rows(v: Variant) -> Array:
 	return (v as Array).filter(func(x: Variant) -> bool: return x is Dictionary) if v is Array else []
+
+
+static func _array(v: Variant) -> Array:
+	return v if v is Array else []
 
 
 static func _dict(v: Variant) -> Dictionary:
@@ -111,14 +113,23 @@ static func feedback_of(text: String, file_name: String) -> Dictionary:
 		return {
 			"why":
 			(
-				"%s holds a whole session of several pages. On each page, use Save file and open those files."
+				"%s holds a whole session of several pages. On each page, use Save file and open those."
 				% file_name
 			)
 		}
-	if doc is Dictionary and doc.has("panels"):
+	if doc is Dictionary and (doc.has("panels") or (doc.has("set") and not doc.has("options"))):
 		return {"why": "%s is the review itself, not the feedback a reviewer sent back." % file_name}
 	if not (doc is Dictionary) or not (doc.get("options") is Dictionary) or one_line(doc.get("review")) == "":
-		return {"why": "%s is not a feedback file from a review page." % file_name}
+		return {
+			"why":
+			(
+				(
+					"%s is not a feedback file from a review page."
+					+ " Send on the page saves one: its name ends in .feedback.json."
+				)
+				% file_name
+			)
+		}
 	return {"doc": doc}
 
 
@@ -126,7 +137,7 @@ static func round_of(doc: Dictionary) -> int:
 	return int(doc.get("round")) if is_number(doc.get("round")) else 1
 
 
-## [{doc}, ...] of one round, the newest file of each person -> {docs} or {why}.
+## The documents of these files as they count (as_one_round) -> {docs} or {why}.
 static func read_files(paths: Array) -> Dictionary:
 	var docs := []
 	for path: String in paths:
@@ -136,63 +147,170 @@ static func read_files(paths: Array) -> Dictionary:
 		if r.has("why"):
 			return r
 		docs.append(r.doc)
-	return newest(docs)
+	return as_one_round(docs)
 
 
-static func newest(docs: Array) -> Dictionary:
+## The documents as they count -> {docs} or {why}: a merged one stands for everyone in it, a person's newest one for
+## their older ones, what people said under a note is on the note, and each picture of a set is an option of its own.
+static func as_one_round(docs: Array) -> Dictionary:
+	for d: Dictionary in docs:
+		if one_line(d.review) != one_line(docs[0].review) or round_of(d) != round_of(docs[0]):
+			return {"why": "These files are about different reviews or rounds. Open the ones of one round together."}
+	var merged := docs.filter(_is_merged)
+	if merged.size() > 1:
+		return {"why": "These are two merged files of one round. Open only the newest one."}
+	if merged.size() == 1:
+		var has: Array = _names(merged[0]).map(func(p: String) -> String: return one_line(p).to_lower())
+		for d: Dictionary in docs:
+			var name := one_line(d.get("reviewer"))
+			if not _is_merged(d) and not (name.to_lower() in has):
+				return {
+					"why":
+					(
+						"The merged file doesn't have %s notes. Open everyone's own files, without the merged one."
+						% (name + "'s" if name != "" else "everyone's")
+					)
+				}
+		docs = merged
 	var by_who := {}
 	for i in docs.size():
 		var d: Dictionary = docs[i]
-		if one_line(d.review) != one_line(docs[0].review) or round_of(d) != round_of(docs[0]):
-			return {"why": "These files are about different reviews or rounds. Open the ones of one round together."}
 		var who := one_line(d.get("reviewer")).to_lower()
 		if who == "":
 			who = "#%d" % i
 		if not by_who.has(who) or _when(d) >= _when(by_who[who]):
 			by_who[who] = d
-	return {"docs": by_who.values()}
+	docs = by_who.values()
+	_talk(docs)
+	return {"docs": docs.map(_pictures_apart)}
+
+
+static func _is_merged(d: Dictionary) -> bool:
+	return str(d.get("status")) == "merged"
+
+
+## The people in a merged file; of two names that fit a line, the longer one comes first.
+static func _names(d: Dictionary) -> Array:
+	var names := (_array(d.get("reviewers"))).map(func(p: Variant) -> String: return _plain(p))
+	names.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
+	return names
 
 
 static func _when(d: Dictionary) -> String:
-	return str(d.get("sentAt", d.get("updatedAt", "")))
+	return str(d.sentAt if d.get("sentAt") else d.get("updatedAt", ""))
 
 
-## What people said under each other's notes, from everyone's "team", by "author|option/mark id" and "author|b#2".
-static func _talk(docs: Array) -> Dictionary:
-	var said := {}
+static func _number_of(m: Dictionary, i: int) -> String:
+	return _plain(m.n) if m.get("n") != null else str(i + 1)
+
+
+## Puts what people said under each other's notes, from everyone's "team", on the notes: replies, and if it's settled.
+static func _talk(docs: Array) -> void:
+	# a merge did it already, and what it couldn't place is about no note in it
+	docs = docs.filter(func(d: Dictionary) -> bool: return not _is_merged(d))
+	var marks := {}
+	for d: Dictionary in docs:
+		var me := one_line(d.get("reviewer")).to_lower()
+		for oid: String in d.options:
+			var its := _rows(_dict(d.options[oid]).get("marks"))
+			for i in its.size():
+				marks["%s|%s#%s" % [me, oid, _number_of(its[i], i)]] = its[i]
+				if its[i].get("id"):  # together with its option: hand-written files use the same ones on every option
+					marks["%s|id:%s/%s" % [me, oid, _plain(its[i].id)]] = its[i]
+	var settled := []  # [when, mark, done]
+	var about := RegEx.create_from_string("^(?:(.+):)?([^:#\\s]+#\\S+)$")  # a name can have a colon in it
 	for d: Dictionary in docs:
 		var me := one_line(d.get("reviewer"))
 		for t: Dictionary in _rows(d.get("team")):
-			var on := str(t.get("on", ""))
-			var who := me
-			var ref := on
-			var colon := on.find(":")
-			if colon >= 0 and on.substr(colon + 1).contains("#"):
-				who = on.left(colon)
-				ref = on.substr(colon + 1)
-			var entry := t.duplicate()
-			entry["by"] = one_line(t.get("by")) if one_line(t.get("by")) != "" else me
-			var keys := [who.to_lower() + "|" + ref]
-			if t.get("id"):
-				keys.append("%s|id:%s/%s" % [who.to_lower(), ref.get_slice("#", 0), t.id])
-			for key: String in keys:
-				if not said.has(key):
-					said[key] = []
-				said[key].append(entry)
-	return said
+			var on := about.search(str(t.get("on", "")))
+			if on == null:
+				continue
+			var who := (one_line(on.get_string(1)) if one_line(on.get_string(1)) != "" else me).to_lower()
+			var ref := on.get_string(2)
+			var by_id := "%s|id:%s/%s" % [who, ref.get_slice("#", 0), _plain(t.get("id", ""))]
+			var m: Variant = marks.get(by_id, marks.get("%s|%s" % [who, ref]))
+			if m == null:
+				continue
+			var by := one_line(t.get("by")) if one_line(t.get("by")) != "" else me
+			var thread := _rows(m.get("thread"))
+			for r: Dictionary in _rows(t.get("replies")):
+				var at := thread.size()  # sort_custom would mix up the ones of the same moment
+				while at > 0 and str(thread[at - 1].get("at", "")) > str(r.get("at", "")):
+					at -= 1
+				thread.insert(at, {"by": by, "text": r.get("text"), "at": r.get("at", "")})
+			m["thread"] = thread
+			if t.get("resolved") is Dictionary:
+				var last := settled.filter(func(s: Array) -> bool: return is_same(s[1], m))
+				var when := str(t.resolved.get("at", ""))
+				if last.is_empty():
+					settled.append([when, m, t.resolved.get("done") == true])
+				elif when >= last[0][0]:
+					last[0][0] = when
+					last[0][2] = t.resolved.get("done") == true
+	for s: Array in settled:
+		if s[2]:
+			s[1]["resolved"] = true
+
+
+## A review of many pictures as one where each picture is an option. What is not about one picture stays on its version.
+static func _pictures_apart(d: Dictionary) -> Dictionary:
+	var pictures := _dict(d.get("set"))
+	if not (pictures.get("items") is Array):
+		return d
+	var items := _rows(pictures.items).filter(func(x: Dictionary) -> bool: return x.get("id") != null)
+	var ask := str(pictures.get("ask", ""))
+	var files := {}
+	for x: Dictionary in items:
+		files[_plain(x.id)] = _plain(x.file if x.get("file") else x.id)
+	var options := {}
+	var apart := {}
+	var at := func(item: String, version: String) -> Dictionary:
+		var key := item if version == "set" else item + "-" + version
+		if not apart.has(key):
+			var f := _dict(options.get(version))
+			var named := one_line(f.get("label")) if one_line(f.get("label")) != "" else version
+			if ask == "changes":
+				named = {"today": "before", "a": "after"}.get(version, version)
+			var file: String = files.get(item, item)
+			apart[key] = {
+				"label": file if version == "set" else "%s (%s)" % [file, named], "marks": [], "where": f.get("where")
+			}
+		return apart[key]
+	for version: String in d.options:
+		if not (d.options[version] is Dictionary):
+			continue
+		var marks := _rows(d.options[version].get("marks"))
+		options[version] = d.options[version].duplicate()
+		options[version]["marks"] = []
+		for i in marks.size():
+			var m: Dictionary = marks[i].duplicate()
+			m["ref"] = "%s#%s" % [version, _number_of(m, i)]
+			var o: Dictionary = at.call(_plain(m.screen), version) if m.get("screen") else options[version]
+			o.marks.append(m)
+	var main := _plain(d.pick) if d.get("pick") else "today"
+	for x: Dictionary in items:
+		if x.get("note"):
+			var o: Dictionary = at.call(_plain(x.id), {"choose": "set", "changes": "a"}.get(ask, main))
+			var no: bool = str(x.get("verdict")) == "reject" and not d.get("reviewers")
+			o["note"] = ("Rejected: " if no else "") + str(x.note)
+			o["note_ref"] = "picture#" + _plain(x.id)
+	options.merge(apart, true)
+	var one := d.duplicate()
+	one["options"] = options
+	one.erase("set")
+	return one
 
 
 ## Every note of these documents, in the order of the files:
 ## {doc, ref, option, label, who, text, title, meaning, kind, on, place, at, time, replies: [[who, words]], resolved,
-##  tags, priority}. ref is what a reply answers (b#2, b#note, b#timing, overall). place is the thing in the project the
-## note is about, when the page knew; at is the spot on the picture as fractions, or null.
+##  also, tags, priority}. ref is what a reply answers (b#2, b#note, b#timing, overall, picture#cart). place is the
+## thing in the project the note is about, when the page knew; at is the spot on the picture as fractions, or null.
 static func notes_of(docs: Array) -> Array:
 	var out := []
-	var said := _talk(docs)
 	for di in docs.size():
 		var d: Dictionary = docs[di]
 		var me := one_line(d.get("reviewer"))
-		var many: bool = d.get("reviewers") is Array
+		var people: Variant = _names(d) if d.get("reviewers") is Array else null
 		for oid: String in d.options:
 			if not (d.options[oid] is Dictionary):
 				continue
@@ -202,7 +320,7 @@ static func notes_of(docs: Array) -> Array:
 				label = oid
 			var marks := _rows(f.get("marks"))
 			for i in marks.size():
-				out.append(_mark(marks[i], i, f, _note(di, oid, label, me), said))
+				out.append(_mark(marks[i], i, f, _note(di, oid, label, me)))
 			var tried := _rows(f.get("retimes"))
 			if tried.is_empty() and f.get("retime") is Dictionary:
 				tried = [f.retime]
@@ -212,8 +330,9 @@ static func notes_of(docs: Array) -> Array:
 					n.merge({"ref": oid + "#timing", "text": "Timing: " + _edit_words(e), "kind": "timing"}, true)
 					n.meaning = "change"
 					out.append(n)
-			_said(out, _note(di, oid, label, me), oid + "#note", f.get("note"), many)
-		_said(out, _note(di, "", "", me), "overall", d.get("overall"), many)
+			_said(out, _note(di, oid, label, me), f.get("note_ref", oid + "#note"), f.get("note"), people)
+		var spoken := SPOKEN if d.get("voice") is Dictionary else ""
+		_said(out, _note(di, "", "", me), "overall", d.overall if d.get("overall") else spoken, people)
 		for ref: String in _dict(d.get("lastRound")):
 			var v := _dict(d.lastRound[ref])
 			if v.get("ok") == false:
@@ -248,20 +367,20 @@ static func _note(di: int, option: String, label: String, who: String) -> Dictio
 		"time": "",
 		"replies": [],
 		"resolved": false,
+		"also": [],
 		"tags": [],
 		"priority": ""
 	}
 
 
-static func _mark(m: Dictionary, i: int, f: Dictionary, n: Dictionary, said: Dictionary) -> Dictionary:
-	var me: String = n.who
-	n.ref = "%s#%s" % [n.option, _plain(m.get("n", i + 1))]
-	n.id = str(m.get("id", ""))
+static func _mark(m: Dictionary, i: int, f: Dictionary, n: Dictionary) -> Dictionary:
+	n.ref = m.get("ref", "%s#%s" % [n.option, _number_of(m, i)])
+	n.id = _plain(m.id) if m.get("id") else ""
 	if one_line(m.get("by")) != "":
 		n.who = one_line(m.by)
 	n.text = one_line(m.get("label"))
 	if n.text == "" and m.get("voice") is Dictionary:
-		n.text = "Spoken note: listen to it on the page"
+		n.text = SPOKEN
 	n.meaning = str(m.get("meaning")) if WORDS.has(str(m.get("meaning"))) else "note"
 	n.kind = str(m.get("kind", "mark"))
 	var parts: Array = m.get("on") if m.get("on") is Array else []
@@ -275,24 +394,21 @@ static func _mark(m: Dictionary, i: int, f: Dictionary, n: Dictionary, said: Dic
 		if not (p in WHOLE) and not (one_line(p) in n.on):
 			n.on.append(one_line(p))
 	n.at = _point(to.get("at")) if n.kind == "arrow" and _point(to.get("at")) != null else _point(m.get("at"))
+	var times := PackedStringArray()
 	if m.get("span") is Array and m.span.size() == 2 and is_number(m.span[0]) and is_number(m.span[1]):
-		n.time = "%.2f to %.2f s" % [m.span[0], m.span[1]]
+		times.append("%.2f to %.2f s" % [m.span[0], m.span[1]])
 	elif is_number(m.get("t")):
-		n.time = "%.2f s" % m.t
+		times.append("%.2f s" % m.t)
+	var also := _dict(m.get("also"))  # other moments and options the same note is about
+	for t: Variant in _array(also.get("times")):
+		if is_number(t):
+			times.append("%.2f s" % t)
+	n.time = ", ".join(times)
+	n.also = _array(also.get("options")).map(func(o: Variant) -> String: return _plain(o))
 	for r: Dictionary in _rows(m.get("thread")):
 		n.replies.append([one_line(r.get("by")), one_line(r.get("text"))])
-	var talk: Array = said.get("%s|id:%s/%s" % [me.to_lower(), n.option, n.id], [])
-	if talk.is_empty() or n.id == "":
-		talk = said.get("%s|%s" % [me.to_lower(), n.ref], [])
-	var settled := {}
-	for t: Dictionary in talk:
-		for r: Dictionary in _rows(t.get("replies")):
-			n.replies.append([t.by, one_line(r.get("text"))])
-		var s := _dict(t.get("resolved"))
-		if not s.is_empty() and str(s.get("at", "")) >= str(settled.get("at", "")):
-			settled = s
 	n.replies = n.replies.filter(func(r: Array) -> bool: return r[1] != "")
-	n.resolved = (m.get("resolved") is Dictionary or m.get("resolved") == true) or settled.get("done") == true
+	n.resolved = m.get("resolved") is Dictionary or m.get("resolved") == true
 	if m.get("tags") is Array:
 		n.tags = (m.tags as Array).map(func(t: Variant) -> String: return one_line(t))
 	n.priority = str(m.get("priority")) if m.get("priority") in ["high", "medium", "low"] else ""
@@ -308,24 +424,31 @@ static func _edit_words(e: Dictionary) -> String:
 	return "%s-%s s at %s×" % [s.call(e.get("from")), s.call(e.get("to")), _plain(e.get("rate", "?"))]
 
 
-static func _said(out: Array, base: Dictionary, ref: String, text: Variant, many: bool) -> void:
+static func _said(out: Array, base: Dictionary, ref: String, text: Variant, people: Variant) -> void:
 	if one_line(text) == "":
 		return
 	base.ref = ref
-	if not many:
+	if people == null:
 		base.text = one_line(text)
 		out.append(base)
 		return
-	for line: String in str(text).split("\n"):  # a merged file writes "Name: words"
-		if one_line(line) == "":
-			continue
-		var n := base.duplicate(true)
-		var colon := line.find(": ")
-		if colon >= 1 and colon <= 40:
-			n.who = line.left(colon)
-			line = line.substr(colon + 2)
-		n.text = one_line(line)
-		out.append(n)
+	# a merged file writes "Name: words"; the lines after it are the same person's, and before any name nobody's
+	for line: String in str(text).split("\n"):
+		for p: String in people:
+			if line.begins_with(p + ": "):
+				base.who = one_line(p)
+				line = line.substr(p.length() + 2)
+				break
+		if one_line(line) != "":
+			var n := base.duplicate(true)
+			n.text = one_line(line)
+			out.append(n)
+
+
+## What an option is called.
+static func label_of(d: Dictionary, option: String) -> String:
+	var label := one_line(_dict(d.options.get(option)).get("label"))
+	return label if label != "" else option
 
 
 ## "Sam picked Corners" for each file that has a pick, with what applying it would need:
@@ -336,13 +459,12 @@ static func picks_of(docs: Array) -> Array:
 		var d: Dictionary = docs[i]
 		if d.get("pick") == null or str(d.pick) == "":
 			continue
-		var label := one_line(_dict(d.options.get(str(d.pick))).get("label"))
 		out.append(
 			{
 				"doc": i,
 				"who": one_line(d.get("reviewer")),
 				"option": str(d.pick),
-				"label": label if label != "" else str(d.pick),
+				"label": label_of(d, str(d.pick)),
 				"values": not _rows(_dict(d.get("apply")).get("set")).is_empty()
 			}
 		)
@@ -379,7 +501,8 @@ static func thing_at(page: Dictionary, option: String, at: Variant) -> String:
 static func key_of(docs: Array, n: Dictionary) -> String:
 	var d: Dictionary = docs[n.doc]
 	var mark: String = "%s/%s" % [n.option, n.id] if n.id != "" else n.ref
-	return "%s r%d %s %s" % [d.review, round_of(d), one_line(d.get("reviewer")), mark]
+	var who: String = n.who if n.id != "" else one_line(d.get("reviewer"))
+	return "%s r%d %s %s" % [d.review, round_of(d), who, mark]
 
 
 ## What a tick and a line of text say as an answer; {} for neither.
@@ -389,11 +512,10 @@ static func answer_of(done: bool, text: String) -> Dictionary:
 		return {"status": "done", "text": text if text != "" else "Done."}
 	if text == "":
 		return {}
-	var low := text.to_lower().replace("’", "'")
-	for start: String in ["won't do", "wont do"]:
-		if low.begins_with(start):
-			var rest := text.substr(start.length()).lstrip(":., ")
-			return {"status": "wontdo", "text": rest if rest != "" else "Won't do."}
+	var no := RegEx.create_from_string("(?i)^won['’]?t do\\b[:., ]*").search(text)
+	if no != null:
+		var rest := text.substr(no.get_end())
+		return {"status": "wontdo", "text": rest if rest != "" else "Won't do."}
 	return {"status": "question" if text.ends_with("?") else "answered", "text": text}
 
 

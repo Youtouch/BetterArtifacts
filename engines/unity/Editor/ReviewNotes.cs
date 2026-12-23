@@ -27,21 +27,22 @@ public static class ReviewNotes
     public class Note
     {
         public int doc;                    // which feedback file
-        public string @ref = "", id = "";  // what a reply answers: b#2, b#note, b#timing, overall
+        public string @ref = "", id = "";  // what a reply answers: b#2, b#note, b#timing, overall, picture#cart
         public string option = "", label = "", who = "", text = "", title = "", meaning = "note", kind = "note", time = "", priority = "";
         public string place = "";          // the thing in the project it is about, when the page knew
-        public List<string> on = new List<string>(), tags = new List<string>();
+        public List<string> on = new List<string>(), also = new List<string>(), tags = new List<string>(); // also: other options it is about
         public double[] at;                // the spot on the picture, as fractions, or null
         public List<(string who, string text)> replies = new List<(string, string)>();
         public bool resolved;
         public string key = "";            // names it the same way after the editor was closed
-        public Note Copy() { var n = (Note)MemberwiseClone(); n.on = new List<string>(on); n.tags = new List<string>(tags); n.replies = new List<(string, string)>(replies); return n; }
+        public Note Copy() { var n = (Note)MemberwiseClone(); n.on = new List<string>(on); n.also = new List<string>(also); n.tags = new List<string>(tags); n.replies = new List<(string, string)>(replies); return n; }
     }
 
     public class PickLine { public int doc; public string who, option, label; public bool values; }
 
     static readonly Dictionary<string, string> Words = new Dictionary<string, string>
         { ["dislike"] = "Problem", ["change"] = "Change", ["like"] = "Keep", ["idea"] = "Idea", ["note"] = "Note" };
+    const string Spoken = "Spoken note: listen to it on the page";
     /// Problem, Change, Keep, Idea or Note.
     public static string WordOf(string meaning) => Words.TryGetValue(meaning ?? "", out var w) ? w : "Note";
     /// The color the review page draws it in.
@@ -57,7 +58,7 @@ public static class ReviewNotes
     static List<object> List(object v) => v as List<object> ?? new List<object>();
     static IEnumerable<Map> Rows(object v) => List(v).OfType<Map>();
     internal static string Str(object v) => v == null ? "" : v is bool b ? (b ? "true" : "false") : v is double d ? d.ToString("R", Inv) : v.ToString();
-    internal static string OneLine(object v) => string.Join(" ", Str(v).Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+    internal static string OneLine(object v) => string.Join(" ", Str(v).Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
     static bool Number(object v, out double n) { n = v is double d ? d : 0; return v is double && !double.IsNaN(n) && !double.IsInfinity(n); }
     static double[] Point(object v) => List(v).Count == 2 && Number(List(v)[0], out var x) && Number(List(v)[1], out var y) ? new[] { x, y } : null;
     static string F2(object v) => Number(v, out var n) ? n.ToString("0.00", Inv) : "?";
@@ -88,13 +89,13 @@ public static class ReviewNotes
         try { doc = Json.Parse((text ?? "").TrimStart('\uFEFF')) as Map; } catch (FormatException) { }
         if (doc != null && !doc.ContainsKey("options") && Get(doc, "data") is Map inner) doc = inner; // as a database keeps it
         if (Get(doc, "pages") is List<object> && !doc.ContainsKey("options"))
-            throw new ReviewProblem($"{name} holds a whole session of several pages. On each page, use Save file and open those files.");
-        if (doc != null && doc.ContainsKey("panels")) throw new ReviewProblem($"{name} is the review itself, not the feedback a reviewer sent back.");
-        if (!(Get(doc, "options") is Map) || OneLine(Get(doc, "review")) == "") throw new ReviewProblem($"{name} is not a feedback file from a review page.");
+            throw new ReviewProblem($"{name} holds a whole session of several pages. On each page, use Save file and open those.");
+        if (doc != null && (doc.ContainsKey("panels") || doc.ContainsKey("set") && !doc.ContainsKey("options"))) throw new ReviewProblem($"{name} is the review itself, not the feedback a reviewer sent back.");
+        if (!(Get(doc, "options") is Map) || OneLine(Get(doc, "review")) == "") throw new ReviewProblem($"{name} is not a feedback file from a review page. Send on the page saves one: its name ends in .feedback.json.");
         return doc;
     }
 
-    /// The documents of these files, the newest of each person. All of one round, or a ReviewProblem.
+    /// The documents of these files as they count (AsOneRound). All of one round, or a ReviewProblem.
     public static List<Map> ReadFiles(IEnumerable<string> paths)
     {
         var docs = new List<Map>();
@@ -107,51 +108,126 @@ public static class ReviewNotes
             docs.Add(FeedbackOf(text, Path.GetFileName(path)));
         }
         if (docs.Any(d => RoundKey(d) != RoundKey(docs[0]))) throw new ReviewProblem("These files are about different reviews or rounds. Open the ones of one round together.");
-        var whos = docs.Select((d, i) => OneLine(Get(d, "reviewer")) == "" ? "#" + i : OneLine(Get(d, "reviewer")).ToLowerInvariant()).ToList();
-        return whos.Distinct().Select(w => docs.Where((d, i) => whos[i] == w).Aggregate((a, b) => string.CompareOrdinal(When(b), When(a)) >= 0 ? b : a)).ToList();
+        return AsOneRound(docs);
     }
 
     public static string RoundKey(Map d) => $"{Str(Get(d, "review"))} r{RoundOf(d)}";
-    static string When(Map d) => Str(Get(d, "sentAt") ?? Get(d, "updatedAt"));
+    static string When(Map d) => Str(Get(d, "sentAt")) != "" ? Str(Get(d, "sentAt")) : Str(Get(d, "updatedAt"));
 
-    // What people said under each other's notes, from everyone's "team", by "author|id:option/mark id" and "author|b#2".
-    static Dictionary<string, List<(string by, Map said)>> Talk(List<Map> docs)
+    /// The documents as they count: a merged one stands for everyone in it, a person's newest one for their older ones, what
+    /// people said under a note is on the note, and each picture of a set is an option of its own.
+    public static List<Map> AsOneRound(List<Map> docs)
     {
-        var all = new Dictionary<string, List<(string, Map)>>();
-        foreach (var d in docs)
+        var merged = docs.Where(IsMerged).ToList();
+        if (merged.Count > 1) throw new ReviewProblem("These are two merged files of one round. Open only the newest one.");
+        if (merged.Count == 1)
         {
-            var me = OneLine(Get(d, "reviewer"));
+            var has = List(Get(merged[0], "reviewers")).Select(n => OneLine(n).ToLowerInvariant()).ToList();
+            var left = docs.Find(d => !IsMerged(d) && !has.Contains(Who(d).ToLowerInvariant()));
+            if (left != null) throw new ReviewProblem($"The merged file doesn't have {(Who(left) != "" ? Who(left) + "'s" : "everyone's")} notes. Open everyone's own files, without the merged one.");
+            docs = merged;
+        }
+        var whos = docs.Select((d, i) => Who(d) == "" ? "#" + i : Who(d).ToLowerInvariant()).ToList();
+        docs = whos.Distinct().Select(w => docs.Where((d, i) => whos[i] == w).Aggregate((a, b) => string.CompareOrdinal(When(b), When(a)) >= 0 ? b : a)).ToList();
+        Talk(docs);
+        return docs.Select(PicturesApart).ToList();
+    }
+
+    static bool IsMerged(Map d) => Str(Get(d, "status")) == "merged";
+    static string Who(Map d) => OneLine(Get(d, "reviewer"));
+    static string NumberOf(Map m, int i) => Get(m, "n") != null ? Str(Get(m, "n")) : (i + 1).ToString(Inv);
+
+    // Puts what people said under each other's notes, from everyone's "team", on the notes: replies, and whether it's settled.
+    static void Talk(List<Map> docs)
+    {
+        docs = docs.Where(d => !IsMerged(d)).ToList(); // a merge did it already, and what it couldn't place is about no note in it
+        var marks = new Dictionary<string, Map>();
+        var settled = new Dictionary<Map, Map>();
+        foreach (var d in docs)
+            foreach (var kv in MapOf(Get(d, "options")))
+            {
+                var i = 0;
+                foreach (var m in Rows(Get(MapOf(kv.Value), "marks")))
+                {
+                    marks[$"{Who(d).ToLowerInvariant()}|{kv.Key}#{NumberOf(m, i++)}"] = m;
+                    if (Str(Get(m, "id")) != "") marks[$"{Who(d).ToLowerInvariant()}|id:{kv.Key}/{Str(Get(m, "id"))}"] = m; // together with its option: hand-written files use the same ones on every option
+                }
+            }
+        foreach (var d in docs)
             foreach (var t in Rows(Get(d, "team")))
             {
-                string on = Str(Get(t, "on")), who = me, r = on;
-                var colon = on.IndexOf(':');
-                if (colon >= 0 && on.IndexOf('#', colon) > 0) { who = on.Substring(0, colon); r = on.Substring(colon + 1); }
-                var by = OneLine(Get(t, "by")) != "" ? OneLine(Get(t, "by")) : me;
-                var keys = new List<string> { who.ToLowerInvariant() + "|" + r };
-                if (Str(Get(t, "id")) != "") keys.Add($"{who.ToLowerInvariant()}|id:{r.Split('#')[0]}/{Str(Get(t, "id"))}");
-                foreach (var k in keys) { if (!all.TryGetValue(k, out var l)) all[k] = l = new List<(string, Map)>(); l.Add((by, t)); }
+                var on = Regex.Match(Str(Get(t, "on")), @"^(?:(.+):)?([^:#\s]+#\S+)$"); // a name can have a colon in it
+                if (!on.Success) continue;
+                var who = (OneLine(on.Groups[1].Value) != "" ? OneLine(on.Groups[1].Value) : Who(d)).ToLowerInvariant();
+                var r = on.Groups[2].Value;
+                if (!marks.TryGetValue($"{who}|id:{r.Split('#')[0]}/{Str(Get(t, "id"))}", out var m) && !marks.TryGetValue($"{who}|{r}", out m)) continue;
+                var by = OneLine(Get(t, "by")) != "" ? OneLine(Get(t, "by")) : Who(d);
+                m["thread"] = Rows(Get(m, "thread")).Concat(Rows(Get(t, "replies")).Select(x => new Map(x) { ["by"] = by })).OrderBy(x => Str(Get(x, "at")), StringComparer.Ordinal).Cast<object>().ToList();
+                if (Get(t, "resolved") is Map s && (!settled.TryGetValue(m, out var last) || string.CompareOrdinal(Str(Get(s, "at")), Str(Get(last, "at"))) >= 0)) settled[m] = s;
+            }
+        foreach (var kv in settled) if (Get(kv.Value, "done") is true) kv.Key["resolved"] = kv.Value;
+    }
+
+    // A review of many pictures as one where each picture is an option. What is not about one picture stays on its version.
+    static Map PicturesApart(Map d)
+    {
+        if (!(Get(d, "set") is Map set) || !(Get(set, "items") is List<object>)) return d;
+        var items = Rows(Get(set, "items")).Where(x => Get(x, "id") != null).ToList();
+        var ask = Str(Get(set, "ask"));
+        Map options = new Map(), apart = new Map();
+        Map At(string item, string version)
+        {
+            var key = version == "set" ? item : item + "-" + version;
+            if (Get(apart, key) is Map there) return there;
+            Map f = MapOf(Get(options, version)), x = items.Find(i => Str(Get(i, "id")) == item);
+            string label = OneLine(Get(f, "label")), file = Str(Get(x, "file")) != "" ? Str(Get(x, "file")) : item;
+            var named = ask == "changes" ? (version == "today" ? "before" : version == "a" ? "after" : version) : label != "" ? label : version;
+            var o = new Map { ["label"] = version == "set" ? file : $"{file} ({named})", ["marks"] = new List<object>(), ["where"] = Get(f, "where") };
+            apart[key] = o;
+            return o;
+        }
+        foreach (var kv in MapOf(Get(d, "options")))
+        {
+            if (!(kv.Value is Map f)) continue;
+            var own = new List<object>();
+            options[kv.Key] = new Map(f) { ["marks"] = own };
+            var i = 0;
+            foreach (var m in Rows(Get(f, "marks")))
+            {
+                var n = NumberOf(m, i++);
+                var screen = Str(Get(m, "screen"));
+                (screen == "" ? own : List(At(screen, kv.Key)["marks"])).Add(new Map(m) { ["n"] = n, ["ref"] = $"{kv.Key}#{n}" });
             }
         }
-        return all;
+        foreach (var x in items.Where(x => Str(Get(x, "note")) != ""))
+        {
+            var o = At(Str(Get(x, "id")), ask == "choose" ? "set" : ask == "changes" ? "a" : Str(Get(d, "pick")) != "" ? Str(Get(d, "pick")) : "today");
+            o["note"] = (Str(Get(x, "verdict")) == "reject" && Get(d, "reviewers") == null ? "Rejected: " : "") + Str(Get(x, "note"));
+            o["noteRef"] = "picture#" + Str(Get(x, "id"));
+        }
+        foreach (var kv in apart) options[kv.Key] = kv.Value;
+        var one = new Map(d) { ["options"] = options };
+        one.Remove("set");
+        return one;
     }
 
     /// Every note of these documents, in the order of the files.
     public static List<Note> NotesOf(List<Map> docs)
     {
         var notes = new List<Note>();
-        var talk = Talk(docs);
         for (var di = 0; di < docs.Count; di++)
         {
             var d = docs[di];
             var me = OneLine(Get(d, "reviewer"));
-            var many = Get(d, "reviewers") is List<object>;
+            // a merged file writes "Name: words"; of two names that fit, the longer one
+            var people = Get(d, "reviewers") is List<object> l ? l.Select(Str).OrderByDescending(p => p.Length).ToList() : null;
             foreach (var kv in MapOf(Get(d, "options")))
             {
                 if (!(kv.Value is Map f)) continue;
                 var label = OneLine(Get(f, "label"));
                 Note New() => new Note { doc = di, option = kv.Key, label = label == "" ? kv.Key : label, who = me };
                 var i = 0;
-                foreach (var m in Rows(Get(f, "marks"))) notes.Add(Mark(m, ++i, f, New(), talk));
+                foreach (var m in Rows(Get(f, "marks"))) notes.Add(Mark(m, i++, f, New()));
                 var tried = Rows(Get(f, "retimes")).ToList();
                 if (tried.Count == 0 && Get(f, "retime") is Map one) tried.Add(one);
                 foreach (var r in tried)
@@ -162,9 +238,9 @@ public static class ReviewNotes
                         if (OneLine(Get(r, "by")) != "") n.who = OneLine(Get(r, "by"));
                         notes.Add(n);
                     }
-                Said(notes, New(), kv.Key + "#note", Get(f, "note"), many);
+                Said(notes, New(), Get(f, "noteRef") as string ?? kv.Key + "#note", Get(f, "note"), people);
             }
-            Said(notes, new Note { doc = di, who = me }, "overall", Get(d, "overall"), many);
+            Said(notes, new Note { doc = di, who = me }, "overall", Str(Get(d, "overall")) == "" && Get(d, "voice") is Map ? Spoken : Get(d, "overall"), people);
             foreach (var kv in MapOf(Get(d, "lastRound")))
                 if (kv.Value is Map v && Get(v, "ok") is bool ok && !ok)
                     notes.Add(new Note { doc = di, who = me, @ref = "last:" + kv.Key, meaning = "change", text = $"Not settled yet from last round, {kv.Key}: {(OneLine(Get(v, "text")) != "" ? OneLine(Get(v, "text")) : "still open")}" });
@@ -172,19 +248,18 @@ public static class ReviewNotes
         foreach (var n in notes)
         {
             n.title = n.text != "" ? n.text : WordOf(n.meaning) + (n.on.Count > 0 ? " on " + string.Join(", ", n.on) : "");
-            n.key = $"{RoundKey(docs[n.doc])} {OneLine(Get(docs[n.doc], "reviewer"))} {(n.id != "" ? n.option + "/" + n.id : n.@ref)}";
+            n.key = $"{RoundKey(docs[n.doc])} {(n.id != "" ? n.who : OneLine(Get(docs[n.doc], "reviewer")))} {(n.id != "" ? n.option + "/" + n.id : n.@ref)}";
         }
         return notes;
     }
 
-    static Note Mark(Map m, int i, Map f, Note n, Dictionary<string, List<(string by, Map said)>> talk)
+    static Note Mark(Map m, int i, Map f, Note n)
     {
-        var me = n.who.ToLowerInvariant();
-        n.@ref = $"{n.option}#{(Get(m, "n") != null ? Str(Get(m, "n")) : i.ToString(Inv))}";
+        n.@ref = Get(m, "ref") as string ?? $"{n.option}#{NumberOf(m, i)}";
         n.id = Str(Get(m, "id"));
         if (OneLine(Get(m, "by")) != "") n.who = OneLine(Get(m, "by"));
         n.text = OneLine(Get(m, "label"));
-        if (n.text == "" && Get(m, "voice") is Map) n.text = "Spoken note: listen to it on the page";
+        if (n.text == "" && Get(m, "voice") is Map) n.text = Spoken;
         n.meaning = Words.ContainsKey(Str(Get(m, "meaning"))) ? Str(Get(m, "meaning")) : "note";
         n.kind = Get(m, "kind") != null ? Str(Get(m, "kind")) : "mark";
         var parts = List(Get(m, "on")).Select(Str).ToList();
@@ -197,18 +272,15 @@ public static class ReviewNotes
             if (p != "picture" && p != "model" && p != "page" && !n.on.Contains(OneLine(p))) n.on.Add(OneLine(p)); // those three stand for the whole picture
         }
         n.at = n.kind == "arrow" && Point(Get(to, "at")) != null ? Point(Get(to, "at")) : Point(Get(m, "at"));
-        if (Point(Get(m, "span")) is double[] span) n.time = $"{F2(span[0])} to {F2(span[1])} s";
-        else if (Number(Get(m, "t"), out _)) n.time = F2(Get(m, "t")) + " s";
+        var also = MapOf(Get(m, "also")); // other moments and options the same note is about
+        var times = List(Get(also, "times")).Where(t => Number(t, out _)).Select(t => F2(t) + " s").ToList();
+        if (Point(Get(m, "span")) is double[] span) times.Insert(0, $"{F2(span[0])} to {F2(span[1])} s");
+        else if (Number(Get(m, "t"), out _)) times.Insert(0, F2(Get(m, "t")) + " s");
+        n.time = string.Join(", ", times);
+        n.also = List(Get(also, "options")).Select(Str).ToList();
         foreach (var r in Rows(Get(m, "thread"))) n.replies.Add((OneLine(Get(r, "by")), OneLine(Get(r, "text"))));
-        if (n.id == "" || !talk.TryGetValue($"{me}|id:{n.option}/{n.id}", out var said)) talk.TryGetValue($"{me}|{n.@ref}", out said);
-        Map settled = null;
-        foreach (var (by, t) in said ?? new List<(string, Map)>())
-        {
-            foreach (var r in Rows(Get(t, "replies"))) n.replies.Add((by, OneLine(Get(r, "text"))));
-            if (Get(t, "resolved") is Map s && string.CompareOrdinal(Str(Get(s, "at")), Str(Get(settled, "at"))) >= 0) settled = s;
-        }
         n.replies.RemoveAll(r => r.text == "");
-        n.resolved = Get(m, "resolved") is Map || Get(m, "resolved") is true || Get(settled, "done") is true;
+        n.resolved = Get(m, "resolved") is Map || Get(m, "resolved") is true;
         n.tags = List(Get(m, "tags")).Select(OneLine).ToList();
         var pr = Str(Get(m, "priority"));
         n.priority = pr == "high" || pr == "medium" || pr == "low" ? pr : "";
@@ -225,19 +297,26 @@ public static class ReviewNotes
         }
     }
 
-    static void Said(List<Note> notes, Note n, string r, object text, bool many)
+    static void Said(List<Note> notes, Note n, string r, object text, List<string> people)
     {
         if (OneLine(text) == "") return;
         n.@ref = r;
-        if (!many) { n.text = OneLine(text); notes.Add(n); return; }
-        foreach (var line in Str(text).Split('\n').Where(l => OneLine(l) != "")) // a merged file writes "Name: words"
+        if (people == null) { n.text = OneLine(text); notes.Add(n); return; }
+        foreach (var line in Str(text).Split('\n')) // the lines after a name are the same person's; before any name, nobody's
         {
+            var name = people.Find(p => line.StartsWith(p + ": ", StringComparison.Ordinal));
+            if (name != null) n.who = OneLine(name);
             var c = n.Copy();
-            var colon = line.IndexOf(": ", StringComparison.Ordinal);
-            if (colon >= 1 && colon <= 40) c.who = line.Substring(0, colon);
-            c.text = OneLine(colon >= 1 && colon <= 40 ? line.Substring(colon + 2) : line);
-            notes.Add(c);
+            c.text = OneLine(name != null ? line.Substring(name.Length + 2) : line);
+            if (c.text != "") notes.Add(c);
         }
+    }
+
+    /// What an option is called.
+    public static string LabelOf(Map doc, string option)
+    {
+        var label = OneLine(Get(MapOf(Get(MapOf(Get(doc, "options")), option)), "label"));
+        return label == "" ? option : label;
     }
 
     /// "Sam picked Corners", for each file that has a pick.
@@ -248,8 +327,7 @@ public static class ReviewNotes
         {
             var id = Str(Get(docs[i], "pick"));
             if (id == "") continue;
-            var label = OneLine(Get(MapOf(Get(MapOf(Get(docs[i], "options")), id)), "label"));
-            picks.Add(new PickLine { doc = i, who = OneLine(Get(docs[i], "reviewer")), option = id, label = label == "" ? id : label, values = Rows(Get(MapOf(Get(docs[i], "apply")), "set")).Any() });
+            picks.Add(new PickLine { doc = i, who = OneLine(Get(docs[i], "reviewer")), option = id, label = LabelOf(docs[i], id), values = Rows(Get(MapOf(Get(docs[i], "apply")), "set")).Any() });
         }
         return picks;
     }
@@ -265,7 +343,7 @@ public static class ReviewNotes
         Map A(string status, string words) => new Map { ["status"] = status, ["text"] = words };
         if (done) return A("done", text == "" ? "Done." : text);
         if (text == "") return null;
-        var no = Regex.Match(text, "^won['’]?t do", RegexOptions.IgnoreCase);
+        var no = Regex.Match(text, @"^won['’]?t do\b", RegexOptions.IgnoreCase);
         if (no.Success) { var rest = text.Substring(no.Length).TrimStart(':', '.', ',', ' '); return A("wontdo", rest == "" ? "Won't do." : rest); }
         return A(text.EndsWith("?") ? "question" : "answered", text);
     }

@@ -8,7 +8,7 @@
 (function (host) {
   var EMPTY = 'BetterArtifacts Review.html', SECTION = 'BetterArtifacts Review', TAG = 'betterartifacts review';
   var MOST = 300, PICTURE = 1920, CLIP = 960; // pictures in one clip, and widths in pixels: a page carries its pictures inside
-  var WORDS = { dislike: 'Problem', change: 'Change', like: 'Keep', idea: 'Idea', note: 'Note' };
+  var WORDS = { dislike: 'Problem', change: 'Change', like: 'Keep', idea: 'Idea', note: 'Note' }, SPOKEN = 'Spoken note: listen to it on the page';
   var RGB = { dislike: [1, 0.231, 0.188], change: [1, 0.69, 0.125], like: [0.204, 0.78, 0.349], idea: [0.176, 0.612, 1], note: [0.557, 0.557, 0.576] };
   var LABEL = { dislike: 1, change: 2, like: 9, idea: 8, note: 0 }; // After Effects' own first set: 1 red, 2 yellow, 8 blue, 9 green
   var FILL_CSS = '.rk-panels{padding:0;gap:0}.rk-p{border-radius:0}.rk-p-body{padding:0}.rk-spr{position:absolute;inset:-4px;height:auto;min-height:0}.rk-spr-strip,.rk-spr .rk-seq-info{display:none}.rk-spr canvas{image-rendering:auto}';
@@ -335,11 +335,12 @@
   function numbers(v, n) { if (!isArray(v) || v.length !== n) return false; for (var i = 0; i < n; i++) if (!isNumber(v[i])) return false; return true; }
   function objects(v) { var out = [], i; if (isArray(v)) for (i = 0; i < v.length; i++) if (isObject(v[i])) out.push(v[i]); return out; }
 
+  var NOT_ONE = ' is not a feedback file from a review page. Send on the page saves one: its name ends in .feedback.json.';
   function feedbackOf(d, name) {
     if (isObject(d) && !d.options && isObject(d.data)) d = d.data; // out of a database wrapper
     if (isObject(d) && isArray(d.pages) && !d.options) throw problem(name + ' holds a whole session of several pages. On each page, use Save file and open those.');
-    if (isObject(d) && d.panels) throw problem(name + ' is the review itself, not the feedback a reviewer sent back.');
-    if (!isObject(d) || !isObject(d.options) || !d.review) throw problem(name + ' is not a feedback file from a review page.');
+    if (isObject(d) && (d.panels || (d.set && !d.options))) throw problem(name + ' is the review itself, not the feedback a reviewer sent back.');
+    if (!isObject(d) || !isObject(d.options) || !d.review) throw problem(name + NOT_ONE);
     return d;
   }
   function stamp(d) { return String(d.sentAt || d.updatedAt || ''); }
@@ -359,59 +360,144 @@
     return null;
   }
 
-  function notesOf(docs) {
-    var out = [], said = {}, i, j, k, d, t, on, who, ref, at, list;
-    function sayUnder(key, x) { if (!own(said, key)) said[key] = []; said[key].push(x); }
-    for (i = 0; i < docs.length; i++) { // what people said under each other's notes
-      list = objects(docs[i].team);
-      for (j = 0; j < list.length; j++) {
-        t = list[j]; on = String(t.on || ''); at = on.indexOf(':'); who = oneLine(docs[i].reviewer); ref = on;
-        if (at >= 0 && on.indexOf('#', at) >= 0) { who = on.substring(0, at); ref = on.substring(at + 1); }
-        t = { by: oneLine(t.by) || oneLine(docs[i].reviewer), t: t };
-        if (t.t.id) sayUnder(who.toLowerCase() + '|id:' + ref.split('#')[0] + '/' + t.t.id, t);
-        sayUnder(who.toLowerCase() + '|' + ref, t);
+  // The files as they count: a merged one stands for everyone in it, a person's newest one for their older ones, what people said under a note is
+  // on the note, and each picture of a set is an option of its own.
+  function oneRound(docs) {
+    var merged = [], has = {}, newest = {}, list = [], i, who;
+    for (i = 0; i < docs.length; i++) if (docs[i].status === 'merged') merged.push(docs[i]);
+    if (merged.length > 1) throw problem('These are two merged files of one round. Open only the newest one.');
+    if (merged.length) {
+      who = merged[0].reviewers || [];
+      for (i = 0; i < who.length; i++) has['p' + oneLine(who[i]).toLowerCase()] = 1;
+      for (i = 0; i < docs.length; i++) {
+        who = oneLine(docs[i].reviewer);
+        if (docs[i] !== merged[0] && !own(has, 'p' + who.toLowerCase())) throw problem('The merged file doesn\'t have ' + (who ? who + '\'s' : 'everyone\'s') + ' notes. Open everyone\'s own files, without the merged one.');
+      }
+      docs = merged;
+    }
+    for (i = 0; i < docs.length; i++) {
+      who = 'p' + (oneLine(docs[i].reviewer).toLowerCase() || '#' + i);
+      if (!own(newest, who)) { newest[who] = list.length; list.push(docs[i]); } else if (stamp(docs[i]) >= stamp(list[newest[who]])) list[newest[who]] = docs[i];
+    }
+    talk(list);
+    for (i = 0; i < list.length; i++) list[i] = picturesApart(list[i]);
+    return list;
+  }
+  function numberOn(m, i) { return m.n === undefined || m.n === null ? i + 1 : m.n; }
+  function copy(o) { var out = {}, k; for (k in o) if (own(o, k)) out[k] = o[k]; return out; }
+
+  function talk(all) { // puts everyone's "team" on the notes it is about: replies, and whether they are settled
+    var docs = [], marks = {}, settled = [], i, j, k, id, me, list, m, t, on, who, by, r, at;
+    for (i = 0; i < all.length; i++) if (all[i].status !== 'merged') docs.push(all[i]); // a merge did it already, and what it couldn't place is about no note in it
+    for (i = 0; i < docs.length; i++) {
+      me = oneLine(docs[i].reviewer).toLowerCase();
+      for (id in docs[i].options) if (own(docs[i].options, id) && isObject(docs[i].options[id])) {
+        list = objects(docs[i].options[id].marks);
+        for (j = 0; j < list.length; j++) {
+          marks[me + '|' + id + '#' + numberOn(list[j], j)] = list[j];
+          if (list[j].id) marks[me + '|id:' + id + '/' + list[j].id] = list[j]; // together with its option: hand-written files use the same ones on every option
+        }
       }
     }
+    for (i = 0; i < docs.length; i++) {
+      me = oneLine(docs[i].reviewer); list = objects(docs[i].team);
+      for (j = 0; j < list.length; j++) {
+        t = list[j]; on = /^(?:(.+):)?([^:#\s]+#\S+)$/.exec(String(t.on || '')); // a name can have a colon in it
+        if (!on) continue;
+        who = (oneLine(on[1]) || me).toLowerCase(); by = oneLine(t.by) || me;
+        k = who + '|id:' + on[2].split('#')[0] + '/' + t.id;
+        if (!own(marks, k)) k = who + '|' + on[2];
+        if (!own(marks, k)) continue;
+        m = marks[k]; m.thread = objects(m.thread); r = objects(t.replies);
+        for (k = 0; k < r.length; k++) {
+          at = m.thread.length;
+          while (at > 0 && String(m.thread[at - 1].at || '') > String(r[k].at || '')) at--;
+          m.thread.splice(at, 0, { by: by, text: r[k].text, at: r[k].at });
+        }
+        if (!isObject(t.resolved)) continue;
+        for (k = 0; k < settled.length; k++) if (settled[k][0] === m) break;
+        if (k === settled.length || String(t.resolved.at || '') >= String(settled[k][1].at || '')) settled[k] = [m, t.resolved];
+      }
+    }
+    for (i = 0; i < settled.length; i++) if (settled[i][1].done) settled[i][0].resolved = settled[i][1];
+  }
+
+  function picturesApart(d) { // a review of many pictures as one where each picture is an option; what is not about one picture stays on its version
+    var out, items, options = {}, apart = {}, files = {}, drawn = objects(isObject(d.state) ? d.state.marks : null), session = [], i, j, id, f, marks, m, o, x, w, h, wide;
+    if (!isObject(d.set) || !isArray(d.set.items)) return d;
+    function keyOf(item, version) { return version === 'set' ? item : item + '-' + version; }
+    function at(item, version) {
+      var key = keyOf(item, version), named = (own(options, version) && oneLine(options[version].label)) || version, file = own(files, item) ? files[item] : item;
+      if (d.set.ask === 'changes') named = own({ today: 1, a: 1 }, version) ? { today: 'before', a: 'after' }[version] : version;
+      if (!own(apart, key)) apart[key] = { label: version === 'set' ? file : file + ' (' + named + ')', marks: [] };
+      return apart[key];
+    }
+    items = objects(d.set.items);
+    for (i = 0; i < items.length; i++) files[items[i].id] = String(items[i].file || items[i].id);
+    for (i = 0; i < drawn.length; i++) if (!drawn[i].screen) session.push(drawn[i]);
+    for (id in d.options) {
+      if (!own(d.options, id) || !isObject(d.options[id])) continue;
+      f = options[id] = copy(d.options[id]); marks = objects(f.marks); f.marks = [];
+      for (i = 0; i < marks.length; i++) {
+        m = copy(marks[i]); m.n = numberOn(m, i); m.ref = id + '#' + m.n;
+        if (!m.screen) { f.marks.push(m); continue; }
+        o = at(String(m.screen), id); o.marks.push(m);
+        if (!o.stage && numbers(m.px, 2) && numbers(m.at, 2) && Math.min(m.px[0], m.px[1], m.at[0], m.at[1]) > 0) {
+          w = m.px[0] / m.at[0]; h = m.px[1] / m.at[1]; wide = Math.min(1600, Math.max(800, w));
+          o.stage = [Math.round(wide), Math.max(1, Math.round(h * wide / w))];
+        }
+        for (j = 0; j < drawn.length; j++) if (drawn[j].screen && drawn[j].id && drawn[j].id === m.id && drawn[j].opt === id) { x = copy(drawn[j]); x.opt = keyOf(String(m.screen), id); session.push(x); }
+      }
+    }
+    for (i = 0; i < items.length; i++) {
+      x = items[i];
+      if (!x.note || x.id === undefined || x.id === null) continue;
+      o = at(String(x.id), d.set.ask === 'choose' ? 'set' : (d.set.ask === 'changes' ? 'a' : (d.pick || 'today')));
+      o.note = ((x.verdict === 'reject' && !d.reviewers) ? 'Rejected: ' : '') + x.note; o.noteRef = 'picture#' + x.id;
+    }
+    for (id in apart) if (own(apart, id)) options[id] = apart[id];
+    out = copy(d); delete out.set; out.options = options; out.state = { marks: session };
+    return out;
+  }
+
+  function notesOf(docs) {
+    var out = [], i;
     function one(d, di, me) {
-      var many = isArray(d.reviewers), stage = numbers(d.stage, 2) && d.stage[0] > 0 && d.stage[1] > 0 ? d.stage : [1280, 720], drawn = {}, id, f, marks, m, label, i, j, num, times, also, draw, shape, talk, replies, r, settled, when, tried, edits, e;
+      var people = isArray(d.reviewers) ? d.reviewers : null, stage = numbers(d.stage, 2) && d.stage[0] > 0 && d.stage[1] > 0 ? d.stage : [1280, 720], drawn = {}, id, f, marks, m, label, i, j, num, times, also, draw, shape, there, on, to, list, k, replies, r, tried, edits, e;
       function put(ref, option, label, who, text, meaning, times, shape, more) {
-        var n = { doc: di, ref: ref, option: option, label: label, who: who, text: oneLine(text), meaning: meaning, times: times, shape: shape, resolved: false, also: [], replies: [] }, k;
+        var n = { doc: di, ref: ref, option: option, label: label, who: who, text: oneLine(text), meaning: meaning, times: times, shape: shape, on: [], resolved: false, also: [], replies: [] }, k;
         for (k in more) if (own(more, k)) n[k] = more[k];
-        n.title = n.text || WORDS[meaning]; n.key = di + ' ' + ref;
+        n.title = n.text || WORDS[meaning] + (n.on.length ? ' on ' + n.on.join(', ') : ''); n.key = di + ' ' + ref;
         out.push(n);
       }
       function whole(ref, option, label, text) {
-        var lines = many ? String(text === null || text === undefined ? '' : text).split('\n') : [text], i, m;
-        for (i = 0; i < lines.length; i++) {
-          if (!oneLine(lines[i])) continue;
-          m = many ? /^([^:]{1,40}): (.*)$/.exec(lines[i]) : null; // a merged file writes "Name: words"
-          put(ref, option, label, m ? m[1] : me, m ? m[2] : lines[i], 'note', [], null, {});
+        var lines = people ? String(text || '').split('\n') : [text], who = me, i, j, name;
+        for (i = 0; i < lines.length; i++) { // a merged file writes "Name: words"; the lines after it are the same person's, and before any name nobody's
+          name = '';
+          if (people) for (j = 0; j < people.length; j++) if (String(people[j]).length > name.length && lines[i].indexOf(people[j] + ': ') === 0) name = String(people[j]);
+          if (name) { who = oneLine(name); lines[i] = lines[i].substring(name.length + 2); }
+          if (oneLine(lines[i])) put(ref, option, label, who, lines[i], 'note', [], null, {});
         }
       }
       marks = objects(isObject(d.state) ? d.state.marks : null);
       for (i = 0; i < marks.length; i++) if (!marks[i]['private']) { if (!own(drawn, marks[i].opt)) drawn[marks[i].opt] = []; drawn[marks[i].opt].push(marks[i]); }
       for (id in d.options) {
         if (!own(d.options, id) || !isObject(d.options[id])) continue;
-        f = d.options[id]; label = oneLine(f.label) || id; marks = objects(f.marks);
+        f = d.options[id]; label = oneLine(f.label) || id; marks = objects(f.marks); there = numbers(f.stage, 2) && f.stage[0] > 0 && f.stage[1] > 0 ? f.stage : stage;
         for (i = 0; i < marks.length; i++) {
-          m = marks[i]; num = own(m, 'n') ? m.n : i + 1; times = []; draw = null; list = own(drawn, id) ? drawn[id] : [];
+          m = marks[i]; num = numberOn(m, i); times = []; draw = null; list = own(drawn, id) ? drawn[id] : [];
           for (j = 0; j < list.length; j++) if (m.id && list[j].id === m.id) draw = list[j];
           if (!m.id && i < list.length) draw = list[i];
           if (numbers(m.span, 2)) times.push([m.span[0], m.span[1]]); else if (isNumber(m.t)) times.push([m.t, null]);
           also = isObject(m.also) ? m.also : {};
           if (isArray(also.times)) for (j = 0; j < also.times.length; j++) if (isNumber(also.times[j])) times.push([also.times[j], null]);
-          shape = m.kind !== 'span' && draw ? shapeOf(draw, stage[0], stage[1]) : null;
+          shape = m.kind !== 'span' && draw ? shapeOf(draw, there[0], there[1]) : null;
           if (!shape && m.kind !== 'span' && numbers(m.at, 2)) shape = m.kind === 'arrow' && isObject(m.to) && numbers(m.to.at, 2) ? { kind: 'arrow', points: [m.at, m.to.at] } : { kind: 'pin', points: [m.at] };
-          k = me.toLowerCase() + '|id:' + id + '/' + m.id;
-          talk = m.id && own(said, k) ? said[k] : (own(said, me.toLowerCase() + '|' + id + '#' + num) ? said[me.toLowerCase() + '|' + id + '#' + num] : []);
-          replies = []; settled = null; when = '';
-          r = objects(m.thread); for (j = 0; j < r.length; j++) if (oneLine(r[j].text)) replies.push([oneLine(r[j].by), oneLine(r[j].text)]);
-          for (k = 0; k < talk.length; k++) {
-            r = objects(talk[k].t.replies); for (j = 0; j < r.length; j++) if (oneLine(r[j].text)) replies.push([talk[k].by, oneLine(r[j].text)]);
-            r = talk[k].t.resolved; if (isObject(r) && String(r.at || '') >= when) { settled = r; when = String(r.at || ''); }
-          }
-          put(id + '#' + num, id, label, oneLine(m.by) || me, m.label, own(WORDS, m.meaning) ? m.meaning : 'note', times, shape,
-            { resolved: !!m.resolved || !!(settled && settled.done), also: isArray(also.options) ? also.options : [], replies: replies });
+          on = []; to = m.kind === 'arrow' && isObject(m.to) ? m.to : {}; list = (to.part ? [to.part] : []).concat(isArray(m.on) ? m.on : []); // an arrow is about what it points to
+          for (j = 0; j < list.length; j++) if (!/^(picture|model|page)$/.test(list[j]) && find(on, oneLine(list[j])) < 0) on.push(oneLine(list[j])); // those three stand for the whole picture
+          replies = []; r = objects(m.thread); for (j = 0; j < r.length; j++) if (oneLine(r[j].text)) replies.push([oneLine(r[j].by), oneLine(r[j].text)]);
+          put(m.ref || id + '#' + num, id, label, oneLine(m.by) || me, oneLine(m.label) || (isObject(m.voice) ? SPOKEN : ''), own(WORDS, m.meaning) ? m.meaning : 'note', times, shape,
+            { on: on, resolved: !!m.resolved, also: isArray(also.options) ? also.options : [], replies: replies });
         }
         tried = isArray(f.retimes) ? objects(f.retimes) : (isObject(f.retime) ? [f.retime] : []);
         for (i = 0; i < tried.length; i++) {
@@ -422,9 +508,9 @@
               'change', isNumber(k) ? [[k, e['do'] !== 'hold' && isNumber(e.to) && e.to > k ? e.to : null]] : [], null, {});
           }
         }
-        whole(id + '#note', id, label, f.note);
+        whole(f.noteRef || id + '#note', id, label, f.note);
       }
-      whole('overall', '', '', d.overall);
+      whole('overall', '', '', d.overall || (isObject(d.voice) ? SPOKEN : ''));
       if (isObject(d.lastRound)) for (k in d.lastRound) if (own(d.lastRound, k) && isObject(d.lastRound[k]) && d.lastRound[k].ok === false) {
         put('last:' + k, '', '', me, 'Not settled yet from last round, ' + k + ': ' + (oneLine(d.lastRound[k].text) || 'still open'), 'change', [], null, {});
       }
@@ -491,18 +577,15 @@
 
   function openFeedback() {
     var picked = File.openDialog('Feedback files from reviewers (one or several)', $.os.indexOf('Win') >= 0 ? 'Feedback:*.json' : function (f) { return f instanceof Folder || /\.json$/i.test(f.name); }, true);
-    var docs = [], newest = {}, i, d, who, list = [], names = [], page, found, seen = {}, k;
+    var docs = [], i, d, who, list, names = [], page, found, seen = {}, k;
     if (!picked) return '';
     if (!isArray(picked)) picked = [picked];
     for (i = 0; i < picked.length; i++) {
-      try { d = parseJson(read(picked[i], 'UTF8')); } catch (e) { throw e.known ? e : problem(decodeURI(picked[i].name) + ' is not a feedback file from a review page.'); }
+      try { d = parseJson(read(picked[i], 'UTF8')); } catch (e) { throw e.known ? e : problem(decodeURI(picked[i].name) + NOT_ONE); }
       docs.push(feedbackOf(d, decodeURI(picked[i].name)));
       if (docs[i].review !== docs[0].review || (docs[i].round || 1) !== (docs[0].round || 1)) throw problem('These files are about different reviews or rounds. Open the ones of one round together.');
     }
-    for (i = 0; i < docs.length; i++) { // the same person's file twice: the newer one counts
-      who = 'p' + (oneLine(docs[i].reviewer).toLowerCase() || '#' + i);
-      if (!own(newest, who)) { newest[who] = list.length; list.push(docs[i]); } else if (stamp(docs[i]) >= stamp(list[newest[who]])) list[newest[who]] = docs[i];
-    }
+    list = oneRound(docs);
     found = notesOf(list);
     if (!found.length) throw problem('There are no notes in ' + (list.length === 1 ? 'this file.' : 'these files.'));
     hideNotes(false);
@@ -627,7 +710,7 @@
     text = String(text || '').replace(/^\s+|\s+$/g, '');
     if (done) return { status: 'done', text: text || 'Done.' };
     if (!text) return null;
-    m = /^won'?t do\b[:.,]?\s*/i.exec(text);
+    m = /^won['\u2019]?t do\b[:.,]?\s*/i.exec(text);
     if (m) return { status: 'wontdo', text: text.substring(m[0].length) || 'Won\'t do.' };
     return { status: /\?$/.test(text) ? 'question' : 'answered', text: text };
   }

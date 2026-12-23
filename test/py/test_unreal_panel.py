@@ -6,7 +6,6 @@ sys.dont_write_bytecode = True
 import unreal
 import review_kit_panel as r
 import review_kit_bridge as rk
-from review_kit_panel.review_notes import notes_of, read_files
 assert os.path.dirname(os.path.dirname(os.path.abspath(r.__file__))) == os.path.abspath(sys.argv[1]), "the one that ships"
 
 shared = os.path.join(here, "..", "files", "engine-notes")
@@ -16,12 +15,14 @@ unreal.Paths.ROOT = root
 rk._INBOX.pop("root", None)
 kit = os.path.join(root, "ReviewKit")
 
-# every engine finds the same thing behind the same note
-want = json.load(open(os.path.join(shared, "expected.json"), encoding="utf-8"))
-for name, files in {"two": ["hud-sam.feedback.json", "hud-lee.feedback.json"], "odd": ["odd.json"]}.items():
-    docs = read_files([os.path.join(shared, f) for f in files])
-    got = [[n["ref"], n["who"], n["meaning"], r.place_of(docs[n["doc"]]["options"].get(n["option"]) or {}, n), n["resolved"]] for n in notes_of(docs)]
-    assert got == [[n["ref"], n["who"], n["meaning"], n["place"], n["resolved"]] for n in want[name]["notes"]], got
+# every reader gives the same notes; when this fails after a change in connect/apps/review_notes.py: python3 test/py/engine_notes.py
+from review_kit_panel import review_notes, review_page
+import engine_notes
+want, got = json.load(open(os.path.join(shared, "expected.json"), encoding="utf-8")), engine_notes.make(review_notes, review_page)
+for part in want:
+    for name in want[part]:
+        assert got[part][name] == want[part][name], (part, name, got[part][name])
+assert got == want
 for text, one in want["ids"].items():
     assert r.slug(text) == one, text
 
@@ -126,6 +127,14 @@ unreal.DIALOG["answer"] = "YES"
 said = choose("Apply Sam's pick: Loud and early")
 assert fire.props["flame"].props["rate"] == 0.5 and "2 values written" in said and unreal.SAVED[-1] == P, said
 assert not has("Apply Lee's pick"), "a pick with nothing to write has no entry"
+
+# a merged file joins no file it doesn't have: the one opened last takes its place
+merged = r.Panel()
+merged.keep = merged.look = lambda *a: None
+for f, n in (("door-merged", 12), ("door-lee", 1), ("door-ana", 8), ("door-merged", 12)):
+    merged.open([os.path.join(shared, f + ".feedback.json")])
+    assert len(merged.notes) == n, (f, len(merged.notes))
+assert merged.facts(merged.notes[0]) == "Change, at 0.40 s, 1.25 s, also on Fast. From Ana.", merged.facts(merged.notes[0])
 
 # the state survives the editor closing
 r.stop()

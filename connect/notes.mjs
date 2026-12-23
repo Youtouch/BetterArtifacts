@@ -2,6 +2,7 @@
 // Nothing here (or anywhere in connect/) reads a file or needs Node, so the same code runs on the command line and in
 // the one-file page that tools/connect.mjs builds.
 import { onModel, editWords, retimeWords, mergeFeedback, tokenParts, expandSweep, retimesOf, picturesSaid, withTeam, oneLine } from '../tools/rounds.mjs';
+const SPOKEN = 'Spoken note: listen to it on the review page';
 /* Issues for a tracker, from a feedback file or a merged one: one per mark that asks for something (dislike,
  * change, idea; likes only with all), one per option note line, one per last-round note marked "not yet".
  * The page never talks to a tracker: the agent turns these into issues with its own tools, after the developer
@@ -22,7 +23,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
       const pic = files.get(m.screen), also = [m.also?.options?.length ? `also on option ${m.also.options.map((o) => (doc.options[o]?.label ? `${o} "${doc.options[o].label}"` : o)).join(', ')}` : '', m.also?.times?.length ? `also at ${m.also.times.map((t) => `${t} s`).join(', ')}` : ''].filter(Boolean).join('; ');
       const on = m.kind === 'span' ? 'a stretch of the timeline' : m.model ? onModel(m.model) : m.on?.length ? m.on.join(', ') : pic || m.region || 'the picture';
       const place = (m.on || []).map((p) => where[p]).find(Boolean) || '';
-      const what = m.label ? cap(m.label) : `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}`;
+      const what = m.label ? cap(m.label) : m.voice ? SPOKEN : `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}`;
       const by = m.by || doc.reviewer || '';
       const body = [
         `${from}, ${opt}.`,
@@ -57,7 +58,8 @@ export function feedbackIssues(doc, { all = false } = {}) {
   for (const [k, v] of Object.entries(doc.lastRound || {})) if (v?.ok === false) {
     out.push({ ref: k, title: one(`Not settled yet: ${v.text || k}`), body: `${from}: the developer says your answer to last round's note ${k} didn't settle it${v.text ? `:\n"${v.text}"` : '.'}`, labels: ['review', 'reopened'], option: k.split('#')[0], part: '', where: '', by: doc.reviewer || '', said: v.text || '' });
   }
-  if (all && doc.overall) out.push({ ref: 'overall', title: one(`Overall: ${doc.overall}`), body: `${from}, overall:\n${doc.overall}`, labels: ['review', 'note'], option: '', part: '', where: '', by: doc.reviewer || '', said: doc.overall });
+  const overall = doc.overall || (doc.voice ? SPOKEN : '');
+  if (all && overall) out.push({ ref: 'overall', title: one(`Overall: ${overall}`), body: `${from}, overall:\n${overall}`, labels: ['review', 'note'], option: '', part: '', where: '', by: doc.reviewer || '', said: overall });
   return out;
 }
 /** A frame number as timecode at a whole frame rate: 01:00:01:12. With drop, the numbering 29.97 and 59.94 timelines can use
@@ -180,7 +182,7 @@ export function timedNotes(docs, option) {
     for (const m of f.marks || []) {
       const span = Array.isArray(m.span) ? m.span : null, t = span ? +span[0] : m.t;
       if (m.resolved) continue;
-      const x = { option: id, by: m.by || d.reviewer || '', ref: ref(m.n), meaning: m.meaning || 'note', said: lineOf(m.label), labels: Array.isArray(m.tags) ? m.tags.map(lineOf) : [], priority: m.priority || '', at: m.at || null, also: m.also?.options || [], ...(m.thread?.length ? { replies: m.thread.map((r) => ({ by: r.by || '', said: lineOf(r.text) })) } : {}) };
+      const x = { option: id, by: m.by || d.reviewer || '', ref: ref(m.n), meaning: m.meaning || 'note', said: lineOf(m.label) || (m.voice ? SPOKEN : ''), labels: Array.isArray(m.tags) ? m.tags.map(lineOf) : [], priority: m.priority || '', at: m.at || null, also: m.also?.options || [], ...(m.thread?.length ? { replies: m.thread.map((r) => ({ by: r.by || '', said: lineOf(r.text) })) } : {}) };
       x.title = x.said || `${x.meaning}${m.on?.length ? ` on ${m.on.join(', ')}` : ''}`;
       for (const o of option == null ? [id] : new Set([id, ...x.also])) if (want(o)) { // the same note on another option, at the same time in its loop
         if (Number.isFinite(t)) out.push({ ...x, option: o, t, ...(span && +span[1] > t ? { end: +span[1] } : {}) });

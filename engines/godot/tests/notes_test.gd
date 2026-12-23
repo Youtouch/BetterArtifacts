@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks notes.gd inside a real Godot, headless, against the list every engine has to make of the same files
 ## (test/files/engine-notes/expected.json, which the Unity and Unreal tests read too):
-##   godot --headless --path engines/godot -s res://tests/notes_test.gd [-- write]
+##   godot --headless --path engines/godot -s res://tests/notes_test.gd
 ## Prints "notes ok" and exits 0, or lists what failed and exits 1. Not part of the add-on.
 
 const Notes := preload("res://addons/betterartifacts/notes.gd")
@@ -19,6 +19,7 @@ const FIELDS := [
 	"time",
 	"replies",
 	"resolved",
+	"also",
 	"tags",
 	"priority"
 ]
@@ -28,15 +29,18 @@ var _fails: Array[String] = []
 
 func _init() -> void:
 	var folder := ProjectSettings.globalize_path("res://").path_join("../../test/files/engine-notes")
-	var got := {}
-	for set_name: String in ["two", "odd"]:
-		var files := ["hud-sam.feedback.json", "hud-lee.feedback.json"] if set_name == "two" else ["odd.json"]
+	var got := {"rounds": {}}
+	# both through JSON, so 1 and 1.0 are the same
+	var want: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("expected.json")))
+	for round_name: String in want.rounds:
+		var files: Array = want.rounds[round_name].files
 		var r := Notes.read_files(files.map(func(f: String) -> String: return folder.path_join(f)))
 		if r.has("why"):
-			_fails.append(r.why)
+			got.rounds[round_name] = {"files": files, "why": r.why}
 			continue
 		var notes: Array = Notes.notes_of(r.docs)
-		got[set_name] = {
+		got.rounds[round_name] = {
+			"files": files,
 			"notes": notes.map(_only),
 			"picks": Notes.picks_of(r.docs),
 			"replies": Notes.reply_docs(r.docs, notes.map(func(n: Dictionary) -> Array: return [n, _answer(n)]))
@@ -49,21 +53,14 @@ func _init() -> void:
 		2
 	)
 	got["answers"] = {}
-	for text: String in ["", " ok ", "How big?", "Won't do: it hides the map", "won’t do", "Wont do that"]:
+	for text: String in want.answers:
 		got.answers[text] = [Notes.answer_of(false, text), Notes.answer_of(true, text)]
 	got["ids"] = {}
-	for text: String in ["Boss bar", "体力", "Épée no 5", "!!", "  A__b--c "]:
+	for text: String in want.ids:
 		got.ids[text] = Notes.review_id(text)
 	got["whys"] = {}
-	for text: String in ["", "nope", "[1]", '{"options": {}}', '{"review": "a", "panels": []}', '{"pages": []}']:
+	for text: String in want.whys:
 		got.whys[text] = Notes.feedback_of(text, "x.json").get("why", "")
-	var path := folder.path_join("expected.json")
-	if "write" in OS.get_cmdline_user_args():
-		var f := FileAccess.open(path, FileAccess.WRITE)
-		f.store_string(JSON.stringify(got, " ", false) + "\n")
-		f.close()
-	# both through JSON, so 1 and 1.0 are the same
-	var want: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	_same(JSON.parse_string(JSON.stringify(got)), want, "")
 	_fits()
 	if _fails.is_empty():

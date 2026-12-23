@@ -345,8 +345,11 @@ func open_files(paths: Array) -> void:
 			var before: Array = _state.files.filter(
 				func(f: String) -> bool: return not (f in paths) and FileAccess.file_exists(f)
 			)
-			paths = before + paths
-			r = Notes.read_files(paths)
+			var both := Notes.read_files(before + paths)
+			# not for a merged file and one it doesn't have: what you opened now takes the place of the rest
+			if both.has("docs"):
+				paths = before + paths
+				r = both
 	if r.has("why"):
 		_status.text = r.why
 		return
@@ -484,6 +487,9 @@ func _fill_detail() -> void:
 	facts.append_array(PackedStringArray(n.tags))
 	if n.time != "":
 		facts.append("at " + n.time)
+	if not n.also.is_empty():
+		var labels: Array = n.also.map(func(o: String) -> String: return Notes.label_of(_docs[n.doc], o))
+		facts.append("also on " + ", ".join(PackedStringArray(labels)))
 	var lines := PackedStringArray([n.title, ", ".join(facts) + (". From %s." % n.who if n.who != "" else ".")])
 	for r: Array in n.replies:
 		lines.append("%s: %s" % [r[0] if r[0] != "" else "Reply", r[1]])

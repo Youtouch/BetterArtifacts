@@ -54,23 +54,27 @@ public static class NotesTests
     static void Shared()
     {
         var want = (Map)Json.Parse(File.ReadAllText(Path.Combine(shared, "expected.json")));
-        foreach (var (name, files) in new[] { ("two", new[] { "hud-sam.feedback.json", "hud-lee.feedback.json" }), ("odd", new[] { "odd.json" }) })
+        foreach (var kv in (Map)want["rounds"])
         {
-            var docs = ReviewNotes.ReadFiles(files.Select(f => Path.Combine(shared, f)));
+            var round = (Map)kv.Value;
+            var files = ((List<object>)round["files"]).Select(f => Path.Combine(shared, (string)f));
+            if (round.ContainsKey("why")) { Eq(round["why"], Why(() => ReviewNotes.ReadFiles(files)), kv.Key); continue; }
+            var docs = ReviewNotes.ReadFiles(files);
             var notes = ReviewNotes.NotesOf(docs);
             object S(IEnumerable<string> x) => x.Cast<object>().ToList();
             var got = new Map
             {
+                ["files"] = round["files"],
                 ["notes"] = notes.Select(n => (object)new Map
                 {
                     ["ref"] = n.@ref, ["option"] = n.option, ["label"] = n.label, ["who"] = n.who, ["text"] = n.text, ["title"] = n.title, ["meaning"] = n.meaning,
                     ["on"] = S(n.on), ["place"] = n.place, ["at"] = n.at?.Cast<object>().ToList(), ["time"] = n.time, ["resolved"] = n.resolved,
-                    ["replies"] = n.replies.Select(r => (object)new List<object> { r.who, r.text }).ToList(), ["tags"] = S(n.tags), ["priority"] = n.priority,
+                    ["replies"] = n.replies.Select(r => (object)new List<object> { r.who, r.text }).ToList(), ["also"] = S(n.also), ["tags"] = S(n.tags), ["priority"] = n.priority,
                 }).ToList(),
                 ["picks"] = ReviewNotes.PicksOf(docs).Select(p => (object)new Map { ["doc"] = p.doc, ["who"] = p.who, ["option"] = p.option, ["label"] = p.label, ["values"] = p.values }).ToList(),
                 ["replies"] = ReviewNotes.ReplyDocs(docs, notes.Select(n => (n, ReviewNotes.AnswerOf(n.meaning == "dislike", n.meaning == "idea" ? "Why?" : "")))).Select(r => (object)new Map { ["name"] = r.name, ["doc"] = r.doc }).ToList(),
             };
-            Same(Round(want[name]), Round(got), name);
+            Same(Round(round), Round(got), kv.Key);
         }
         var pictures = new Map();
         var spec = ReviewNotes.ImageReview("Bar <test> & 体力", "", new[] { ("Today", "a.png"), ("B", "b.JPG") }, 1280, 720, 2, pictures);
@@ -79,7 +83,6 @@ public static class NotesTests
         foreach (var kv in (Map)want["ids"]) Eq(kv.Value, ReviewNotes.ReviewId(kv.Key), "the id of " + kv.Key);
         foreach (var kv in (Map)want["whys"]) Eq(kv.Value, Why(() => ReviewNotes.FeedbackOf(kv.Key, "x.json")), "what's wrong with " + kv.Key);
         Eq("today a z a2 b2", string.Join(" ", new[] { 0, 1, 26, 27, 28 }.Select(ReviewNotes.OptionId)), "option ids");
-        Eq("These files are about different reviews or rounds. Open the ones of one round together.", Why(() => ReviewNotes.ReadFiles(new[] { Path.Combine(shared, "odd.json"), Path.Combine(shared, "hud-sam.feedback.json") })), "two rounds at once");
     }
 
     static string Why(Action a) { try { a(); return ""; } catch (ReviewProblem p) { return p.Message; } }
@@ -241,6 +244,12 @@ public static class NotesTests
         EditorApplication.isPlaying = false;
         Reopen(); Press("Send to review"); Sees(": Version 4"); Sees("Title: Bar <test> & 体力");
         Press("Remove"); Eq(false, Gui.said.Any(s => s.EndsWith(": Version 2")), "a version comes off the list");
+
+        // a merged file joins no file it doesn't have: the one opened last takes its place
+        Press("Notes");
+        void Open(string file, string sees) { EditorUtility.file = Path.Combine(shared, file); Press("Open feedback..."); Sees(sees); }
+        Open("door-merged.feedback.json", "from Ana, Kim: lead. 12 notes."); Press("Ana: warmer"); Sees("Change, at 0.40 s, 1.25 s, also on Fast. From Ana.");
+        Open("door-lee.feedback.json", "from Lee. 1 note."); Open("door-ana.feedback.json", "from Lee, Ana. 8 notes."); Open("door-merged.feedback.json", "from Ana, Kim: lead. 12 notes.");
         Call("OnDisable");
     }
 }

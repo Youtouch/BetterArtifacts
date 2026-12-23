@@ -174,9 +174,15 @@ public class ReviewNotesWindow : EditorWindow
     void OpenFiles(IEnumerable<string> paths)
     {
         var more = paths.Select(Path.GetFullPath).ToList();
-        var all = docs.Count > 0 && ReviewNotes.RoundKey(docs[0]) == ReviewNotes.RoundKey(ReviewNotes.ReadFiles(more)[0]) ? files.Where(File.Exists).Union(more).ToList() : more;
-        Take(ReviewNotes.ReadFiles(all));
-        files = all;
+        var read = ReviewNotes.ReadFiles(more);
+        if (docs.Count > 0 && ReviewNotes.RoundKey(docs[0]) == ReviewNotes.RoundKey(read[0]))
+        {
+            var all = files.Where(File.Exists).Union(more).ToList();
+            try { read = ReviewNotes.ReadFiles(all); more = all; }
+            catch (ReviewProblem) { } // a merged file and one it doesn't have: what you opened now takes the place of the rest
+        }
+        Take(read);
+        files = more;
         status = "";
         // the next page you make is the round after the one these notes are about
         if (ReviewNotes.ReviewId(title) == ReviewNotes.Str(ReviewNotes.Get(docs[0], "review")) && round == ReviewNotes.RoundOf(docs[0])) round++;
@@ -291,6 +297,7 @@ public class ReviewNotesWindow : EditorWindow
         if (n.priority != "") facts.Add(n.priority + " priority");
         facts.AddRange(n.tags);
         if (n.time != "") facts.Add("at " + n.time);
+        if (n.also.Count > 0) facts.Add("also on " + string.Join(", ", n.also.Select(o => ReviewNotes.LabelOf(docs[n.doc], o))));
         Say(string.Join(", ", facts) + (n.who != "" ? $". From {n.who}." : "."));
         foreach (var r in n.replies) Say($"{(r.who != "" ? r.who : "Reply")}: {r.text}");
         EditorGUILayout.LabelField(n.place != "" ? ReviewKitBridge.Dec(n.place) : "This note doesn't say what in the project it's about.", EditorStyles.wordWrappedMiniLabel);

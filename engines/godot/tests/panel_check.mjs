@@ -22,6 +22,8 @@ const cfg = readFileSync(join(here, '../project.godot'), 'utf8');
 writeFileSync(join(project, 'project.godot'), cfg);
 mkdirSync(join(project, 'ReviewKit/from-people'), { recursive: true });
 for (const who of ['sam', 'lee']) copyFileSync(join(here, '../../../test/files/engine-notes', `hud-${who}.feedback.json`), join(project, `ReviewKit/from-people/hud-${who}.feedback.json`));
+mkdirSync(join(project, 'doors'));
+for (const who of ['merged', 'lee', 'ana']) copyFileSync(join(here, '../../../test/files/engine-notes', `door-${who}.feedback.json`), join(project, `doors/door-${who}.feedback.json`));
 copyFileSync(join(here, '../icon.png'), join(project, 'ReviewKit/one.png'));
 // a 3D scene: a box in the middle of the camera's view and one off to its left
 writeFileSync(join(project, 'boxes.tscn'), `[gd_scene load_steps=2 format=3]

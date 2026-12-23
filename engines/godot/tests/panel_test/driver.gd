@@ -141,6 +141,17 @@ func _notes() -> void:
 	_eq(_panel._tree.get_root().get_child(0).get_child_count(), 1, "done notes can be hidden")
 	await _shot("3-applied")
 
+	# a merged file joins no file it doesn't have: the one opened last takes its place
+	for t: Array in [["merged", 12], ["lee", 1], ["ana", 8], ["merged", 12]]:
+		_panel.open_files([ProjectSettings.globalize_path("res://doors/door-%s.feedback.json" % t[0])])
+		_eq(_panel._status.text, "", "door-%s opens" % t[0])
+		_eq(_panel._notes.size(), t[1], "with its notes")
+	_panel._hide_done.button_pressed = false
+	_panel.show_note(0)
+	_panel._at = 0
+	_panel._fill_detail()
+	_eq(_panel._words.text.contains("at 0.40 s, 1.25 s, also on Fast. From Ana."), true, _panel._words.text)
+
 
 func _send() -> void:
 	var kit := ProjectSettings.globalize_path("res://ReviewKit")

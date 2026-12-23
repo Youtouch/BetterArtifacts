@@ -186,20 +186,25 @@ test('After Effects: the notes come back as markers and guide layers, and go aga
 
 test('After Effects: it reads notes as the other connections do', { skip: noPy }, () => {
   const inside = project().ae.start(true), files = [join(root, 'engines/blender/tests/ball-hop-sam.feedback.json'), ...readdirSync(join(root, 'conformance/valid')).filter((f) => /^feedback-.*\.json$/.test(f)).map((f) => join(root, 'conformance/valid', f))];
-  const team = readdirSync(join(root, 'examples/team-review/feedback')).map((f) => join(root, 'examples/team-review/feedback', f));
+  const shared = 'test/files/engine-notes', rounds = Object.values(JSON.parse(readFileSync(join(root, shared, 'expected.json'), 'utf8')).rounds), paths = (r) => r.files.map((f) => join(root, shared, f));
+  const team = readdirSync(join(root, 'examples/team-review/feedback')).map((f) => join(root, 'examples/team-review/feedback', f)), sets = [...files.map((f) => [f]), team, ...rounds.filter((r) => !r.why).map(paths)];
   const want = JSON.parse(python('-c', `import sys, json
 sys.path.insert(0, sys.argv[1])
 from review_notes import *
 def slim(n):
     s = n["shape"]
     s = s and {k: v for k, v in dict(s, kind="pin" if s["kind"] == "text" else s["kind"]).items() if k != "exact"}
-    return dict({k: n[k] for k in ("doc", "ref", "option", "label", "who", "text", "title", "meaning", "times", "resolved", "replies", "also")}, shape=s)
-print(json.dumps([[slim(n) for n in notes_of(read_files(f))] for f in json.loads(sys.argv[2])]))`, join(root, 'connect/apps'), JSON.stringify([...files.map((f) => [f]), team])));
+    return dict({k: n[k] for k in ("doc", "ref", "option", "label", "who", "text", "title", "meaning", "times", "on", "resolved", "replies", "also")}, shape=s)
+print(json.dumps([[slim(n) for n in notes_of(read_files(f))] for f in json.loads(sys.argv[2])]))`, join(root, 'connect/apps'), JSON.stringify(sets)));
   const round = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === 'number' ? +x.toFixed(9) : k === 'key' ? undefined : x)));
-  [...files.map((f) => [f]), team].forEach((list, i) => {
-    const docs = list.map((f) => inside.feedbackOf(inside.parseJson(readFileSync(f, 'utf8')), basename(f)));
-    assert.deepEqual(round(inside.notesOf(docs)), round(want[i]), list.map((f) => basename(f)).join());
+  const read = (list) => inside.oneRound(list.map((f) => inside.feedbackOf(inside.parseJson(readFileSync(f, 'utf8')), basename(f))));
+  sets.forEach((list, i) => {
+    assert.deepEqual(round(inside.notesOf(read(list))), round(want[i]), list.map((f) => basename(f)).join());
   });
+  const why = (f) => { try { f(); return ''; } catch (e) { return e.message; } }, { whys, answers } = JSON.parse(readFileSync(join(root, shared, 'expected.json'), 'utf8'));
+  for (const r of rounds.filter((x) => x.why && !/different reviews/.test(x.why))) assert.equal(why(() => read(paths(r))), r.why);
+  for (const [text, w] of Object.entries(whys)) if (/^\{/.test(text)) assert.equal(why(() => inside.feedbackOf(inside.parseJson(text), 'x.json')), w);
+  for (const [text, [open, done]] of Object.entries(answers)) assert.deepEqual(round([inside.answerOf(false, text) || {}, inside.answerOf(true, text)]), [open, done], text);
   const odd = { a: 'é "q" \\ / \n\t\u2028 🎬 <b>', n: [0, -1.5e-7, 1e21, true, false, null], e: [{}, [], ''], 'k "x"': 1 };
   assert.deepEqual(round(inside.parseJson(JSON.stringify(odd))), round(odd));
   for (const s of ['', '{a:1}', "{'a':1}", '[1,]', '{"a":1,}', '01', 'alert(1)', '"\\x"', '"', '[1 2]', '{"a"}', 'NaN', '['.repeat(200)]) assert.throws(() => inside.parseJson(s), /not JSON/, s);

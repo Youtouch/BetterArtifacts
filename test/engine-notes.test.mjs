@@ -13,11 +13,11 @@ import { buildEditorAddons, stageGodot, stageUnity, stageUnrealPython, stageUnre
 import { pageTemplate } from '../tools/connect.mjs';
 import { doctor, formatDoctor } from '../tools/doctor.mjs';
 import { check } from '../tools/format.mjs';
-import { feedbackIssues } from '../connect/notes.mjs';
+import { feedbackIssues, feedbackOf, roundOf } from '../connect/notes.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), read = (f) => readFileSync(join(root, f), 'utf8');
 const tmp = (name) => mkdtempSync(join(tmpdir(), name));
-const files = 'test/files/engine-notes', expected = JSON.parse(read(`${files}/expected.json`));
+const files = 'test/files/engine-notes', expected = JSON.parse(read(`${files}/expected.json`)), rounds = expected.rounds;
 const py = ['python3', 'python'].find((p) => spawnSync(p, ['-c', 'import sys; sys.exit(sys.version_info < (3, 7))']).status === 0);
 const has = (cmd) => spawnSync(cmd, ['--version']).error === undefined;
 
@@ -27,10 +27,21 @@ test('engine notes: the shared files are feedback, and the list agrees with the 
     assert.deepEqual(check(doc).errors, []);
     // the same notes ask for something as in every other export: likes out, a colleague's tick isn't in the file itself
     const asks = feedbackIssues(doc).map((x) => x.ref).filter((r) => /#\d/.test(r));
-    const mine = expected.two.notes.filter((n) => n.who === doc.reviewer && n.meaning !== 'like' && /#\d/.test(n.ref)).map((n) => n.ref);
+    const mine = rounds.two.notes.filter((n) => n.who === doc.reviewer && n.meaning !== 'like' && /#\d/.test(n.ref)).map((n) => n.ref);
     assert.deepEqual(asks, who === 'sam' ? mine : []);
   }
-  for (const set of ['two', 'odd']) for (const r of expected[set].replies) assert.deepEqual(check(r.doc).errors, [], r.name);
+  for (const [name, r] of Object.entries(rounds)) {
+    for (const x of r.replies || []) assert.deepEqual(check(x.doc).errors, [], x.name);
+    if (r.files.includes('odd.json')) continue; // a file no page writes, which these connections refuse
+    const docs = r.files.map((f) => feedbackOf(JSON.parse(read(`${files}/${f}`))));
+    if (r.why) { assert.throws(() => roundOf(docs), Error, name); continue; }
+    // who said what, on every mark and option: the same as the connections that run without Python
+    const lines = (list) => list.filter((x) => /^[^#]+#(\d+|note)$/.test(x[0]) && !/^picture#/.test(x[0])).map((x) => x.join(' | ')).sort();
+    const js = roundOf(docs).flatMap((d) => feedbackIssues(d, { all: true })).map((x) => [x.ref.replace(/:note\d*$/, '#note'), x.by, x.said.trim(), x.labels.includes('resolved')]);
+    const own = r.notes.map((n) => [n.ref, n.who, /^Spoken note/.test(n.text) ? '' : n.text, n.resolved]);
+    if (docs.length === 1 || r.files.some((f) => /merged/.test(f))) assert.deepEqual(lines(js), lines(own), name); // one person's note is one line there for each line they wrote
+    else assert.deepEqual(lines(js).filter((x) => /#\d/.test(x)), lines(own).filter((x) => /#\d/.test(x)), name);
+  }
 });
 
 test('engine notes: the page the engines make passes the kit\'s checker', () => {

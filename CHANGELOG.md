@@ -7,6 +7,21 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Security
+- A colleague's feedback file, a live reviewer or a shared link could run code in your page or make it call a web address,
+  through a mark's position, color or picture. Everything from outside is now checked first; markup is only ever text.
+
+### Fixed (odd files)
+- One odd value in a feedback file (stars of -1, a missing point, a null) no longer empties the Feedback panel or stops the
+  page. What makes sense is kept, your own feedback stays, and the message says what was wrong with the file.
+- A damaged link or an old draft that doesn't fit no longer leaves the page blank each time it is opened.
+- Pictures with notes no longer fail when a long note has an emoji where it is cut.
+- `serve` no longer stops when a browser asks for an address like `/%`.
+- `issues --format csv` puts a `'` before a note that starts with `=`, `+`, `-` or `@`, so a spreadsheet doesn't run it.
+- `apply` never writes to `package.json`, `node_modules` or hidden files, or cuts a list short; `merge` and `split` keep their
+  files in the folder; `merge` and `next` say which file is wrong and what is wrong with it.
+- Text with `<!-- <script>` in `review.json` no longer breaks the built page.
+
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
   accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;

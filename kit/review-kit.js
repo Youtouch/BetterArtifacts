@@ -130,6 +130,13 @@ const r2 = (n) => Math.round(n * 100) / 100;
 const humanize = (k) => k.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 const cssEsc = (v) => (window.CSS && CSS.escape ? CSS.escape(String(v)) : String(v).replace(/["\\\]]/g, '\\$&'));
 const clone = (o) => JSON.parse(JSON.stringify(o));
+const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const listOf = (x) => (Array.isArray(x) ? x : []);
+const oneOf = (table, k) => typeof k === 'string' && k in table; // the tables have no prototype, so "constructor" isn't in them
+// letters an SVG or a web address can't carry: control codes, and half of an emoji where a text was cut
+const plain = (s) => String(s).replace(/[\p{Surrogate}\0-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/gu, '');
+const svgUrl = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(plain(svg));
 const tryLS = (f) => { try { return f(); } catch { return null; } };
 
 /*<normalize>*/
@@ -2444,15 +2451,15 @@ const CHECKS = [
   ['wire', 'Wireframe: every triangle\'s edges'],
   ['uv', 'Checker: is the picture stretched anywhere?'],
 ];
-const checkName = (c) => ({ values: 'values', squint: 'squint', protan: 'red-blind', deutan: 'green-blind', tritan: 'blue-blind', mirror: 'mirrored', silhouette: 'silhouette', clay: 'clay', wire: 'wireframe', uv: 'checker', matched: 'matched loudness' }[c] || '');
+const checkName = (c) => ({ __proto__: null, values: 'values', squint: 'squint', protan: 'red-blind', deutan: 'green-blind', tritan: 'blue-blind', mirror: 'mirrored', silhouette: 'silhouette', clay: 'clay', wire: 'wireframe', uv: 'checker', matched: 'matched loudness' }[c] || '');
 const hasSilhouettes = () => !!document.querySelector('template') && [...document.querySelectorAll('template')].some((t) => t.content.querySelector('[data-silhouette]'));
 
 /* ---------- state ---------- */
 let cfg, W, H, KEY;
 const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
-  marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'feedback',
-  retime: {}, setv: {}, setf: '', showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
+  marks: [], ratings: Object.create(null), pick: null, notes: Object.create(null), overall: '', sel: null, panel: 'feedback',
+  retime: Object.create(null), setv: {}, setf: '', showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
   wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'fit', fold: false, speed: 1, verdicts: {}, team: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
 };
 // On a page with a set, the screen is the picture being looked at, and the stage takes that picture's own size.
@@ -2545,7 +2552,7 @@ function boot() {
   if (cfg.set && !cfg.view) S.view = 'grid'; // a set opens on its sheet: every picture, small
   else if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
   const saved = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
-  if (saved) restore(saved);
+  if (saved) restore(saved, true);
   const linked = openLink();
   if (blinded()) hideNames(saved);
   pageNeeds();
@@ -2564,8 +2571,8 @@ function boot() {
   const ar = tryLS(() => JSON.parse(localStorage.getItem(KEY + ':agent')));
   if (ar) { showAgent(ar); showBanner(ar); }
   const ot = tryLS(() => JSON.parse(localStorage.getItem(draftKey() + ':others')));
-  if (Array.isArray(ot)) others.push(...ot.filter((r) => r && r.name));
-  for (const d of Array.isArray(cfg.others) ? cfg.others : []) if (d && d.reviewer && !others.some((r) => r.name.toLowerCase() === String(d.reviewer).toLowerCase())) addReviewer(d, 'page', true);
+  others.push(...listOf(ot).map(cleanReviewer).filter(Boolean));
+  for (const d of listOf(cfg.others)) if (isObj(d) && !others.some((r) => sameName(r.name, cleanText(d.reviewer).trim().slice(0, 40)))) addReviewer(d, 'page', true);
   if (others.length) renderAll();
   const toNote = noteFromLink();
   connect();
@@ -2829,23 +2836,109 @@ function showNames() {
   renderAll(); changed();
   toast(names.join(' · '), 8000);
 }
-function restore(s) {
-  if (!s || s.v !== 1) return;
-  for (const so of s.opts || []) {
-    const o = opt(so.id);
-    if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
-    else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
+/* ---------- what comes from outside ----------
+   A feedback file, an agent's reply, a link, a colleague's live page and an old draft can hold anything: another program
+   wrote them, or someone who means harm. All of it passes through here once, so the rest of the page can trust it: a text
+   is a text, a number a number, a color a color, and a picture or a sound is inside the file, never an address this page
+   would call. What makes no sense is left out and the rest is kept. */
+const MAX_THEIRS = 1000; // notes of one colleague: a page with more would crawl
+const cleanText = (v, n = 20000) => (typeof v === 'string' || typeof v === 'number' ? plain(v).slice(0, n) : '');
+const cleanNum = (v) => { const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? +v : NaN; return Number.isFinite(n) ? clamp(n, -1e7, 1e7) : undefined; };
+const cleanMap = (o, f) => { const out = Object.create(null); for (const [k, v] of Object.entries(isObj(o) ? o : {}).slice(0, 20000)) { const x = f(v, k); if (x !== undefined) out[k] = x; } return out; };
+const cleanStars = (v) => { const n = Math.round(cleanNum(v)); return n >= 1 && n <= 5 ? n : undefined; };
+const cleanNote = (v) => cleanText(v) || undefined;
+const cleanColor = (c) => (typeof c === 'string' && /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(rgb|hsl)a?\([\d\s.,%/-]{1,60}\))$/i.test(c) ? c : '#8e8e93');
+const cleanSpan = (a) => (Array.isArray(a) && a.length === 2 && a.every((v) => Number.isFinite(v)) ? a.map(cleanNum) : undefined);
+const cleanImages = (l) => listOf(l).filter((x) => isObj(x) && /^data:image\//i.test(x.data)).slice(0, 40)
+  .map((x) => ({ name: cleanText(x.name, 80), type: cleanText(x.type, 40), width: cleanNum(x.width) || 0, height: cleanNum(x.height) || 0, data: String(x.data) }));
+const cleanVoice = (v) => (isObj(v) && /^data:(audio|video)\//i.test(v.audio) ? { audio: String(v.audio), seconds: clamp(cleanNum(v.seconds) || 0, 0, 3600) } : undefined);
+const cleanPlay = (p) => {
+  const presses = listOf(p?.presses).filter((x) => x && typeof x.key === 'string' && cleanNum(x.at) >= 0 && cleanNum(x.held) >= 0).slice(0, 1000).map((x) => ({ key: cleanText(x.key, 80), at: +x.at, held: +x.held }));
+  return presses.length ? { seconds: clamp(cleanNum(p.seconds) || 0, 0, 3600), speed: cleanNum(p.speed) || 1, presses } : undefined;
+};
+// A mark with what its kind needs to be drawn, or null.
+function cleanMark(m) {
+  if (!isObj(m) || typeof m.kind !== 'string' || !m.kind || !['string', 'number'].includes(typeof m.opt)) return null;
+  const kind = cleanText(m.kind, 20), out = { opt: String(m.opt), kind };
+  for (const k of kind === 'arrow' ? ['x1', 'y1', 'x2', 'y2'] : kind === 'pen' || kind === 'span' ? [] : kind === 'pin' || kind === 'text' ? ['x', 'y'] : ['x', 'y', 'w', 'h'])
+    if ((out[k] = cleanNum(m[k])) === undefined) return null;
+  if (out.w < 0) { out.x += out.w; out.w = -out.w; }
+  if (out.h < 0) { out.y += out.h; out.h = -out.h; }
+  if (kind === 'pen') {
+    out.pts = listOf(m.pts).slice(0, 20000).filter((p) => Array.isArray(p) && cleanNum(p[0]) !== undefined && cleanNum(p[1]) !== undefined).map((p) => [cleanNum(p[0]), cleanNum(p[1])]);
+    if (!out.pts.length) return null;
+    if (Array.isArray(m.cuts) && m.cuts.length <= out.pts.length && m.cuts.every((c) => Number.isInteger(c) && c >= 0 && c <= out.pts.length)) out.cuts = [...m.cuts];
   }
-  for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'retime', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
-  S.verdicts ||= {};
+  const span = cleanSpan(m.span), size = cleanNum(m.size), t = cleanNum(m.t), id = cleanText(m.id, 80), tags = listOf(m.tags).map(labelName).filter(Boolean).slice(0, 20);
+  if (kind === 'span' && !span) return null;
+  const more = {
+    id: id || undefined, color: cleanColor(m.color), label: cleanText(m.label, 5000), span, t: m.t === null ? null : t, size: size === undefined ? undefined : clamp(size, 0.5, 6),
+    tags: tags.length ? tags : undefined, priority: oneOf(PRIORITY, m.priority) ? m.priority : undefined, model: cleanModel(m.model), spot: cleanSpan(m.spot), also: cleanAlso(m.also),
+    screen: cleanText(m.screen, 300) || undefined, part: cleanText(m.part, 300) || undefined, check: typeof m.check === 'string' && checkName(m.check) ? m.check : undefined, clipFile: cleanText(m.clipFile, 300) || undefined,
+    play: cleanPlay(m.play), voice: cleanVoice(m.voice), images: Array.isArray(m.images) ? cleanImages(m.images) : undefined, private: m.private === true || undefined,
+  };
+  for (const [k, v] of Object.entries(more)) if (v !== undefined) out[k] = v;
+  return out;
+}
+const cleanLayoutIn = (l) => cleanMap(l, (v) => {
+  if (!isObj(v)) return undefined;
+  const x = { dx: cleanNum(v.dx), dy: cleanNum(v.dy), s: cleanNum(v.s), hide: v.hide ? true : undefined, idx: Number.isInteger(v.idx) && v.idx >= 0 ? v.idx : undefined };
+  return Object.fromEntries(Object.entries(x).filter(([, y]) => y !== undefined));
+});
+// Only this page's values, each one fitting its row. A text from someone else can't be an address or a CSS url(): a page may
+// show that value as a picture, and the browser would call the address. `here`: from this browser's own draft.
+function cleanTokens(t, here) {
+  const out = {};
+  for (const [k, d] of tokDefs()) if (own(t, k)) {
+    const known = S.opts.some((o) => !o.guest && o.base[k] === t[k]), v = known ? t[k] : fitToken(k, t[k]);
+    if (v !== undefined && (known || here || d.type !== 'text' || !callsOut(v))) out[k] = v;
+  }
+  return out;
+}
+const callsOut = (v) => /(url|image|image-set|src)\s*\(|\\[^]*\(|^\s*(https?|ftp|wss?|javascript|data|blob|file):|^\s*[\\/]{2}/i.test(v.replace(/[\t\n\r]/g, ''));
+// A version of their own: its picture (template or clip) is always one of this page's.
+function cleanMine(so, here) {
+  const from = cleanText(so.from, 200), src = S.opts.find((o) => o.id === from && !o.mine && !o.guest) || S.opts[0], tokens = cleanTokens(so.tokens, here);
+  const keys = (l) => listOf(l).filter((k) => own(cfg.tokens, k)), rv = isObj(so.reviewed) && Array.isArray(so.reviewed.keys) ? so.reviewed : null;
+  return {
+    ...src, id: cleanText(so.id, 200), label: cleanText(so.label, 200) || 'My version', summary: cleanText(so.summary, 2000), mine: true, guest: undefined, real: undefined, from: from || src.id,
+    was: isObj(so.was) ? cleanTokens(so.was, here) : null, changes: listOf(so.changes).map((c) => cleanText(c, 1000)), isNew: !!so.isNew,
+    tokens: { ...fullTokens(), ...tokens }, base: { ...fullTokens(), ...cleanTokens(so.base, here) }, layout: cleanLayoutIn(so.layout),
+    ...(so.byClaude ? { byClaude: cleanText(so.byClaude, 500) } : {}), ...(rv ? { reviewed: { from: cleanText(rv.from, 200), keys: keys(rv.keys), acc: keys(rv.acc), rej: keys(rv.rej) } } : {}),
+  };
+}
+// A page's session: from this browser's draft (`here`), the database or a file. Fields that aren't there stay as the page has them.
+function cleanSession(s, here) {
+  const str = (v) => cleanText(v, 200) || null, obj = (f) => (v) => (isObj(v) ? f(v) : {}), seen = new Set();
+  const fields = {
+    marks: (v) => listOf(v).map(cleanMark).filter((m) => m && opt(m.opt)).slice(0, 5000).map((m) => { while (!m.id || seen.has(m.id)) m.id = 'm' + Math.random().toString(36).slice(2, 11); seen.add(m.id); return m; }),
+    ratings: (v) => cleanMap(v, cleanStars), notes: (v) => cleanMap(v, cleanNote), overall: (v) => cleanText(v), pick: str, blindPick: str,
+    approval: (v) => (oneOf(APPROVAL, v) ? v : null), voice: (v) => cleanVoice(v) || null, images: cleanImages,
+    recordings: (v) => listOf(v).filter((x) => isObj(x) && x.file).slice(0, 50).map((x) => ({ file: cleanText(x.file, 300), seconds: cleanNum(x.seconds) || 0 })),
+    labels: (v) => listOf(v).map(labelName).filter(Boolean).slice(0, 100), sendSetup: (v) => v !== false, revealed: (v) => !!v,
+    guides: (v) => (isObj(v) ? cleanGuides(v) : undefined), duelLog: (v) => (isObj(v) ? { win: str(v.win), beat: listOf(v.beat).map(str).filter(Boolean), ties: cleanNum(v.ties) || 0 } : null),
+    retime: obj((v) => cleanMap(v, cleanEdits)), team: obj((v) => cleanMap(v, (e, k) => (k.includes('|') && isObj(e) ? teamBits(e) : undefined))),
+    verdicts: obj((v) => cleanMap(v, (x) => (isObj(x) ? { ...(typeof x.ok === 'boolean' ? { ok: x.ok } : {}), ...(x.text ? { text: cleanText(x.text, 1000) } : {}), ...(x.seen ? { seen: true } : {}) } : undefined))),
+    view: (v) => (['single', 'side', 'wipe', 'overlay', 'grid'].includes(v) ? v : undefined), seq: (v) => (Number.isInteger(v) && v >= 0 && v < 1e9 ? v : undefined),
+  };
+  const out = {};
+  for (const [k, f] of Object.entries(fields)) if (s[k] !== undefined) { const v = f(s[k]); if (v !== undefined) out[k] = v; }
+  return out;
+}
+function restore(s, here = false) {
+  if (!isObj(s) || s.v !== 1) return;
+  for (const so of listOf(s.opts).slice(0, 500)) {
+    if (!isObj(so)) continue;
+    const o = opt(so.id);
+    if (o) { Object.assign(o.tokens, cleanTokens(so.tokens, here)); o.layout = cleanLayoutIn(so.layout); }
+    else if (so.mine && cleanText(so.id)) S.opts.push(cleanMine(so, here));
+  }
+  Object.assign(S, cleanSession(s, here));
+  S.seq = Math.max(S.seq || 0, ...S.opts.map((o) => +/^mine-(\d{1,9})$/.exec(o.id)?.[1] || 0));
   if (cfg.set) {
     S.setv = cleanSetv(s.setv);
     if (S.screens.includes(s.screen)) S.screen = s.screen;
   }
-  if (!S.retime || typeof S.retime !== 'object') S.retime = {};
-  for (const [id, e] of Object.entries(S.retime)) S.retime[id] = cleanEdits(e);
-  if (!S.team || typeof S.team !== 'object' || Array.isArray(S.team)) S.team = {};
-  S.marks = (S.marks || []).filter((m) => opt(m.opt));
   if (opt(s.cur)) S.cur = s.cur;
   if (opt(s.cmp)) S.cmp = s.cmp;
 }
@@ -5544,6 +5637,7 @@ function newsSection() {
 /* The reviewer's decision, in the words review tools use (Ziflow, Workfront Proof, Filestage): is this done, done with
    the notes taken in, or does it need another round? It tells the agent whether to apply and stop, or iterate. */
 const APPROVAL = {
+  __proto__: null,
   approved: ['Approved', 'Build the pick as it is. No new round.', 'APPROVED: build the pick as it is; no new round'],
   'approved-with-changes': ['Approved with changes', 'Build the pick with my notes taken in. No new round.', 'APPROVED WITH CHANGES: build the pick with the notes below taken in; no new round'],
   'changes-required': ['Changes required', 'Make another round for me to review.', 'CHANGES REQUIRED: make another round to review'],
@@ -5555,6 +5649,7 @@ function approvalSection() {
     <p class="rk-hint">${a ? esc(APPROVAL[a][1]) : 'Tell your agent whether this is done or needs another round.'}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p></div>`;
 }
 const STATUS = {
+  __proto__: null,
   done: ['Done', '#34c759', '✓'], question: ['Asks you', '#ffb020', '?'], wontdo: ["Won't do", '#8e8e93', '×'],
   answered: ['Answered', '#2d9cff', '↩'], open: ['No answer yet', '#ff3b30', '○'],
 };
@@ -5601,7 +5696,7 @@ const proposalChanges = (o) => (!o || o.mine || o.id === baseline().id || blinde
 const s2 = (n) => (+n).toFixed(2);
 function cleanEdits(list) { // edits from a file or an older page: only ones that make sense
   const n = (v) => Number.isFinite(v) && v >= 0;
-  return (Array.isArray(list) ? list : []).slice(0, 40).filter((e) => e && (e.do === 'hold' ? n(e.at) && e.seconds > 0 && e.seconds <= 10 : ['cut', 'speed'].includes(e.do) && n(e.from) && e.to > e.from && (e.do === 'cut' || (e.rate >= 0.05 && e.rate <= 20))))
+  return (Array.isArray(list) ? list : []).slice(0, 40).filter((e) => e && (e.do === 'hold' ? n(e.at) && n(e.seconds) && e.seconds > 0 && e.seconds <= 10 : ['cut', 'speed'].includes(e.do) && n(e.from) && Number.isFinite(e.to) && e.to > e.from && (e.do === 'cut' || (n(e.rate) && e.rate >= 0.05 && e.rate <= 20))))
     .map((e) => (e.do === 'hold' ? { do: 'hold', at: r2(e.at), seconds: r2(e.seconds) } : { do: e.do, from: r2(e.from), to: r2(e.to), ...(e.do === 'speed' ? { rate: r2(e.rate) } : {}) }));
 }
 const editWords = (e, near = true) => { const mo = near && momentOf(e.do === 'hold' ? e.at : e.from), at = mo ? ` (${mo})` : ''; return e.do === 'hold' ? `hold ${s2(e.seconds)} s at ${s2(e.at)} s${at}` : e.do === 'cut' ? `cut ${s2(e.from)}-${s2(e.to)} s${at}` : `${s2(e.from)}-${s2(e.to)} s at ${e.rate}×${at}`; };
@@ -5895,8 +5990,8 @@ function historyPanel() {
   for (const x of [...list].reverse()) {
     h += `<div class="rk-sec rk-hist"><h4>Round ${esc(x.round)}${x.date ? ` <small>${esc(String(x.date).slice(0, 10))}</small>` : ''}</h4>`;
     if (x.question) h += `<p class="rk-hint">${esc(x.question)}</p>`;
-    h += `<p><b>Picked:</b> ${x.pick ? esc(x.pickLabel || x.pick) : 'nothing'}${x.stars && Object.keys(x.stars).length ? ` <small>(${Object.entries(x.stars).map(([k, v]) => `${esc(k)} ${'★'.repeat(+v || 0)}`).join(', ')})</small>` : ''}${x.reviewers?.length ? ` <small>by ${esc(x.reviewers.join(', '))}</small>` : ''}</p>`;
-    if (APPROVAL[x.approval]) h += `<p class="rk-hapr rk-apr-${esc(x.approval)}"><b>${esc(APPROVAL[x.approval][0])}</b>${x.reviewers?.length ? ` <small>by ${esc(x.reviewers.join(', '))}</small>` : ''}</p>`;
+    h += `<p><b>Picked:</b> ${x.pick ? esc(x.pickLabel || x.pick) : 'nothing'}${x.stars && Object.keys(x.stars).length ? ` <small>(${Object.entries(x.stars).map(([k, v]) => `${esc(k)} ${'★'.repeat(cleanStars(v) || 0)}`).join(', ')})</small>` : ''}${listOf(x.reviewers).length ? ` <small>by ${esc(x.reviewers.join(', '))}</small>` : ''}</p>`;
+    if (APPROVAL[x.approval]) h += `<p class="rk-hapr rk-apr-${esc(x.approval)}"><b>${esc(APPROVAL[x.approval][0])}</b>${listOf(x.reviewers).length ? ` <small>by ${esc(x.reviewers.join(', '))}</small>` : ''}</p>`;
     if (x.overall) h += `<p>“${esc(x.overall)}”</p>`;
     if (x.decision) h += `<p class="rk-reply">${ico('reply')}<span><b>Decided:</b> ${esc(x.decision)}</span></p>`;
     if (x.message) h += `<p class="rk-reply">${ico('reply')}<span><b>Agent:</b> ${esc(x.message)}</span></p>`;
@@ -6386,7 +6481,7 @@ async function connect() {
       const data = snap.data();
       const saved = st?.exists ? st.data() : data.state; // pages before 0.8 kept the session inside the feedback
       const local = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
-      if (saved && (!local || (saved.at || 0) > (local.at || 0))) { restore(clone(saved)); renderAll(); }
+      if (saved && (!local || (saved.at || 0) > (local.at || 0))) { restore(saved, true); renderAll(); }
       lastSent = data.status === 'sent' ? data.sentAt : null;
     }
   } catch (e) { console.warn('review kit: could not read saved feedback', e); }
@@ -6401,11 +6496,11 @@ async function connect() {
   } catch {}
 }
 function showBanner(m) {
-  if (!m.message) return;
+  if (!cleanText(m?.message)) return;
   els.banner.hidden = false;
   els.banner.textContent = '';
   const b = document.createElement('b'); b.textContent = 'From your agent: ';
-  const sp = document.createElement('span'); sp.textContent = String(m.message);
+  const sp = document.createElement('span'); sp.textContent = cleanText(m.message);
   const x = document.createElement('button'); x.textContent = '×'; x.className = 'rk-x'; x.setAttribute('aria-label', 'Hide'); x.title = 'Hide';
   x.onclick = () => { els.banner.hidden = true; };
   els.banner.append(b, sp, x);
@@ -6450,11 +6545,11 @@ async function localDb() {
   };
 }
 function showAgent(m) {
-  const forThisRound = m.round == null || +m.round === +cfg.round;
-  const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
-  agentMsg.message = String(m.message || '');
-  agentMsg.replies = forThisRound ? obj(m.replies) : {};
-  agentMsg.notes = forThisRound ? obj(m.notes) : {};
+  if (!isObj(m)) return;
+  const said = (x) => cleanMap(m.round == null || cleanNum(m.round) === +cfg.round ? x : {}, (v) => cleanNote(isObj(v) ? v.text : v));
+  agentMsg.message = cleanText(m.message);
+  agentMsg.replies = said(m.replies);
+  agentMsg.notes = said(m.notes);
   redrawAll(); renderPanel();
 }
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -6529,7 +6624,7 @@ async function saveDbSent(sentAt) {
 function canLink() {
   try { return window.top === window && /^(https?|file):$/.test(location.protocol); } catch { return false; }
 }
-const b64u = { enc: (str) => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+const b64u = { enc: (str) => btoa(unescape(encodeURIComponent(plain(str)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
   dec: (b) => decodeURIComponent(escape(atob(b.replace(/-/g, '+').replace(/_/g, '/')))) }; // UTF-8 safe, and works where TextEncoder is missing
 function linkState() {
   const diff = (o, from) => Object.fromEntries(Object.entries(o.tokens).filter(([k, v]) => cfg.tokens[k]?.type !== 'image' && !same(v, from[k])));
@@ -6552,19 +6647,19 @@ function openLink() {
   if (!m) return '';
   let L; try { L = JSON.parse(b64u.dec(m[1])); } catch { return 'That link could not be read.'; }
   if (!L || L.v !== 1) return '';
-  const clean = (t) => Object.fromEntries(Object.entries(t && typeof t === 'object' ? t : {}).map(([k, v]) => [k, fitToken(k, v)]).filter(([, v]) => v !== undefined));
   let n = 0;
-  for (const [id, t] of Object.entries(L.e || {})) { const o = opt(id); if (o && !o.mine) { Object.assign(o.tokens, clean(t)); n++; } }
-  const ids = {};
-  for (const [id, label, from, t] of Array.isArray(L.m) ? L.m : []) {
-    const src = opt(from) && !opt(from).mine ? opt(from) : S.opts[0], tokens = { ...src.base, ...clean(t) };
-    const dup = S.opts.find((o) => o.mine && o.label === String(label) && Object.keys(tokens).every((k) => same(tokens[k], o.tokens[k])));
+  for (const [id, t] of Object.entries(isObj(L.e) ? L.e : {})) { const o = opt(id); if (o && !o.mine) { Object.assign(o.tokens, cleanTokens(t)); n++; } }
+  const ids = Object.create(null);
+  for (const [id, name, from, t] of listOf(L.m).filter((x) => Array.isArray(x) && typeof x[0] === 'string').slice(0, 100)) {
+    const label = cleanText(name, 200);
+    const src = opt(from) && !opt(from).mine ? opt(from) : S.opts[0], tokens = { ...src.base, ...cleanTokens(t) };
+    const dup = S.opts.find((o) => o.mine && o.label === label && Object.keys(tokens).every((k) => same(tokens[k], o.tokens[k])));
     if (dup) { ids[id] = dup.id; continue; }
     S.seq = (S.seq || 0) + 1;
-    const o = { ...clone(src), id: `mine-${S.seq}`, label: String(label || 'Shared version').slice(0, 40), mine: true, guest: undefined, from: src.id, summary: '', real: undefined, base: { ...src.base }, tokens };
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: (label || 'Shared version').slice(0, 40), mine: true, guest: undefined, from: src.id, summary: '', real: undefined, base: { ...src.base }, tokens };
     S.opts.push(o); ids[id] = o.id; n++;
   }
-  const map = (id) => ids[id] || (opt(id) ? id : null);
+  const map = (id) => (typeof id === 'string' && ids[id]) || (opt(id) ? id : null);
   if (map(L.c)) S.cur = map(L.c);
   if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(L.w) && !(narrow() && L.w === 'grid')) S.view = L.w;
   if (L.p && map(L.p)) S.pick = map(L.p);
@@ -6633,28 +6728,30 @@ function download(name, text, type = 'application/json') {
 async function openFiles(files) {
   const said = [];
   for (const f of files) {
+    if (f.size > 1e8) { said.push(`${f.name} is too big to be a feedback file`); continue; }
     let doc;
-    try { doc = JSON.parse(await f.text()); } catch { said.push(`${f.name} is not a JSON file`); continue; }
-    said.push(openDoc(doc, f.name));
+    try { doc = JSON.parse(await f.text()); } catch { said.push(f.size === 0 ? `${f.name} is empty` : `${f.name} is not a JSON file`); continue; }
+    try { said.push(openDoc(doc, f.name)); } catch (e) { console.warn('review kit: could not open', f.name, e); said.push(`${f.name} could not be read. Your own feedback is as it was`); }
   }
   renderAll();
   if (said.length) toast(said.filter(Boolean).join(' · '), 7000);
 }
+const otherRound = (doc, name) => (cleanNum(doc.round) === undefined ? `${name} doesn't say which round it is from` : `${name} is from round ${cleanNum(doc.round)}; this page is round ${cfg.round}`);
 function openDoc(doc, name = 'file') {
   doc = doc && (doc.review || doc.options || doc.replies) ? doc : doc?.data || doc?.value || doc?.doc || doc;
   if (!doc || typeof doc !== 'object') return `${name}: nothing to open`;
-  const fm = /^betterartifacts\.(\w+)\/(\d+)\./.exec(String(doc.format || ''));
-  if (fm && +fm[2] !== +FORMAT.split('.')[0]) return `${name} is in Review Format ${doc.format.split('/')[1]}; this page reads version ${FORMAT.split('.')[0]}: rebuild it with a newer kit`;
-  if (doc.review && String(doc.review) !== cfg.review) return `${name} is for review "${doc.review}", not this one`;
+  const fm = /^betterartifacts\.(\w+)\/((\d+)\.\d+)/.exec(cleanText(doc.format, 60));
+  if (fm && +fm[3] !== +FORMAT.split('.')[0]) return `${name} is in Review Format ${fm[2]}; this page reads version ${FORMAT.split('.')[0]}: rebuild it with a newer kit`;
+  if (doc.review && cleanText(doc.review) !== cfg.review) return `${name} is for review "${cleanText(doc.review, 60) || '?'}", not this one`;
   if (doc.options && typeof doc.options === 'object') {
-    const me = reviewerName(), theirs = String(doc.reviewer || '');
+    const me = reviewerName(), theirs = cleanText(doc.reviewer).trim().slice(0, 40);
     // no name in the file, or yours: it's your own; a named file while you have no name: a colleague's (they can set the name first)
     if (!theirs || (me && theirs.toLowerCase() === me.toLowerCase())) {
-      if (+doc.round !== +cfg.round) return `${name} is from round ${doc.round}; this page is round ${cfg.round}`;
-      if (!doc.state) return `${name} has no session to restore`;
+      if (cleanNum(doc.round) !== +cfg.round) return otherRound(doc, name);
+      if (!isObj(doc.state) || doc.state.v !== 1) return `${name} has no session to restore`;
       pushUndo();
       const priv = S.marks.filter((m) => m.private); // never in a file: they stay as they are
-      restore(clone(doc.state));
+      restore(doc.state);
       S.marks.push(...priv.filter((p) => !S.marks.some((m) => m.id === p.id)));
       if (theirs) { const i = others.findIndex((r) => r.name.toLowerCase() === theirs.toLowerCase()); if (i >= 0) { others.splice(i, 1); saveOthers(); } }
       changed();
@@ -6672,35 +6769,49 @@ function openDoc(doc, name = 'file') {
 // Other reviewers' feedback, opened from their files (shown in the Feedback panel; see "Several reviewers").
 // Each one is kept in this browser (not in your own feedback): read-only, beside yours, until you take it off.
 const others = [];
+// A colleague as this page keeps them: from their file, or kept in this browser since an earlier visit. null without a name.
+function cleanReviewer(r) {
+  if (!isObj(r) || !cleanText(r.name).trim()) return null;
+  const cnt = Object.create(null), marks = [];
+  for (const x of listOf(r.marks).slice(0, MAX_THEIRS)) {
+    if (!isObj(x) || typeof x.opt !== 'string') continue;
+    const n = (cnt[x.opt] = (cnt[x.opt] || 0) + 1), m = cleanMark(x); // one that can't be drawn still counts: the others keep their numbers
+    if (!m) continue;
+    for (const k of ['voice', 'images', 'play', 'clipFile', 'check', 'part', 'private']) delete m[k];
+    // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
+    m.docId = cleanText(x.docId, 80) || undefined; m.ref = `${m.opt}#${n}`; m.uid = m.docId ? `${m.opt}/${m.docId}` : m.ref; // ids in hand-written files can repeat across options
+    marks.push(m);
+  }
+  return {
+    name: cleanText(r.name).trim().slice(0, 40), pick: cleanText(r.pick, 200) || null, overall: cleanText(r.overall), approval: oneOf(APPROVAL, r.approval) ? r.approval : null,
+    status: ['sent', 'sent-then-edited', 'draft'].includes(r.status) ? r.status : null, at: cleanText(r.at, 40), ratings: cleanMap(r.ratings, cleanStars), notes: cleanMap(r.notes, cleanNote),
+    team: teamFrom(r.team), ...(cfg.set && isObj(r.setv) ? { setv: cleanSetv(r.setv) } : {}), retime: cleanMap(r.retime, (e) => { const x = cleanEdits(e); return x.length ? x : undefined; }), marks,
+  };
+}
 const meaningColor = (w) => MARK_COLORS.find((m) => m.word === w)?.c || '#8e8e93';
 function addReviewer(doc, name, baked = false) {
-  if (+doc.round !== +cfg.round) return `${name} is from round ${doc.round}; this page is round ${cfg.round}`;
-  const st = doc.state && typeof doc.state === 'object' ? doc.state : {}, fo = doc.options || {};
+  if (cleanNum(doc.round) !== +cfg.round) return otherRound(doc, name);
+  const st = isObj(doc.state) ? doc.state : {}, fo = isObj(doc.options) ? doc.options : {};
   const per = (k) => Object.fromEntries(Object.entries(fo).filter(([, f]) => f && f[k]).map(([id, f]) => [id, f[k]]));
-  let marks = Array.isArray(st.marks) ? st.marks.filter((m) => m && m.opt && m.kind) : [];
+  let marks = listOf(st.marks).filter((m) => m && m.opt && m.kind).map((m) => ({ ...m, docId: m.docId || (doc.state ? m.id : undefined) }));
   if (!marks.length) // a file with no session: its marks become pins where they were made
-    for (const [id, f] of Object.entries(fo)) for (const m of f?.marks || []) {
-      const sp = Array.isArray(m.span) && m.span.length === 2 && m.span.every(Number.isFinite) ? { span: [...m.span], t: m.span[0] } : {};
-      const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}), ...(m.model ? { model: m.model } : {}), ...(m.also ? { also: m.also } : {}) };
-      if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
-      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * onItem(m.screen, () => W), y: m.at[1] * onItem(m.screen, () => H), color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
+    for (const [id, f] of Object.entries(fo)) for (const m of listOf(f?.marks).filter(isObj)) {
+      const span = cleanSpan(m.span), at = { ...m, id: `${id}#${cleanNum(m.n) ?? '?'}`, docId: m.id, opt: id, color: meaningColor(m.meaning), size: undefined, t: span ? span[0] : undefined, span };
+      if (m.kind === 'span' && span) marks.push(at);
+      else if (Array.isArray(m.at)) marks.push({ ...at, kind: 'pin', x: cleanNum(m.at[0]) * onItem(m.screen, () => W), y: cleanNum(m.at[1]) * onItem(m.screen, () => H) });
     }
-  const r = {
-    name: String(doc.reviewer).trim().slice(0, 40), pick: doc.pick || null, overall: String(doc.overall || ''),
-    approval: APPROVAL[doc.approval] ? doc.approval : null, status: ['sent', 'sent-then-edited', 'draft'].includes(doc.status) ? doc.status : null, at: String(doc.sentAt || doc.updatedAt || '').slice(0, 40),
-    ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
-    team: teamFrom(doc.team),
-    ...(cfg.set && Array.isArray(doc.set?.items) ? { setv: cleanSetv(Object.fromEntries(doc.set.items.map((x) => [x?.id, x?.verdict]))) } : {}),
-    retime: Object.fromEntries(Object.entries(fo).map(([id, f]) => [id, cleanEdits(f?.retime?.edits)]).filter(([, e]) => e.length)),
-    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot, also }) => ({ also: cleanAlso(also), id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
-  };
-  const cnt = {}; // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
-  for (const m of r.marks) { m.ref = `${m.opt}#${(cnt[m.opt] = (cnt[m.opt] || 0) + 1)}`; m.uid = m.docId ? `${m.opt}/${m.docId}` : m.ref; } // ids in hand-written files can repeat across options
+  const r = cleanReviewer({
+    name: doc.reviewer, pick: doc.pick, overall: doc.overall, approval: doc.approval, status: doc.status, at: doc.sentAt || doc.updatedAt,
+    ratings: isObj(st.ratings) ? st.ratings : per('rating'), notes: isObj(st.notes) ? st.notes : per('note'), team: doc.team, marks,
+    ...(cfg.set && Array.isArray(doc.set?.items) ? { setv: Object.fromEntries(doc.set.items.filter((x) => typeof x?.id === 'string').map((x) => [x.id, x.verdict])) } : {}),
+    retime: Object.fromEntries(Object.entries(fo).map(([id, f]) => [id, f?.retime?.edits])),
+  });
+  if (!r) return `${name} doesn't say whose feedback it is`;
   const i = others.findIndex((x) => x.name.toLowerCase() === r.name.toLowerCase());
   if (i >= 0) others[i] = r; else others.push(r);
   if (!baked) saveOthers();
   if (!baked && S.pendingNote && sameName(S.pendingNote.who, r.name)) { const p = S.pendingNote; queueMicrotask(() => toast(goLinked(p.who, p.ref), 5000)); }
-  return `${r.name}'s feedback is beside yours (${others.length + 1} reviewers)${baked || reviewerName() ? '' : `. If it's your own, put ${r.name} as your name and open it again`}`;
+  return `${r.name}'s feedback is beside yours (${others.length + 1} reviewers)${marks.length > MAX_THEIRS ? `, the first ${MAX_THEIRS} of their ${marks.length} notes` : ''}${baked || reviewerName() ? '' : `. If it's your own, put ${r.name} as your name and open it again`}`;
 }
 const saveOthers = () => tryLS(() => localStorage.setItem(draftKey() + ':others', JSON.stringify(others)));
 // Who picked what, you included: [{ id, label, by: [names], stars: average or null }], most picks first.
@@ -6787,24 +6898,21 @@ const noteKey = (who, m) => `${who}|${who ? m.uid : m.id}`;
 const myRef = (m) => `${m.opt}#${sentMarks(m.opt).indexOf(m) + 1}`;
 const REF_RE = /^(?:(.+):)?([^:#\s]+#\d+)$/;
 // The reactions a note takes, with what each tells the agent. Agree and disagree always show; the rest are one tap away.
-const REACTIONS = { '👍': 'agree', '👎': 'disagree', '❤️': 'love it', '👀': 'looking into it', '❓': 'unclear' };
-function teamFrom(list) { // what a colleague's file says about notes, cleaned
-  const out = [], str = (v, n) => String(v ?? '').slice(0, n);
-  for (const e of Array.isArray(list) ? list.slice(0, 500) : []) {
-    if (!e || typeof e !== 'object' || !REF_RE.test(String(e.on || ''))) continue;
-    const x = { on: str(e.on, 120) };
-    if (typeof e.id === 'string') x.id = str(e.id, 60);
-    const rs = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim()).slice(0, 50).map((y) => ({ text: str(y.text, 1000), at: str(y.at, 40) }));
-    if (rs.length) x.replies = rs;
-    if (e.resolved && typeof e.resolved === 'object' && typeof e.resolved.done === 'boolean') x.resolved = { done: e.resolved.done, at: str(e.resolved.at, 40) };
-    if (e.pinned && typeof e.pinned === 'object' && typeof e.pinned.done === 'boolean') x.pinned = { done: e.pinned.done, at: str(e.pinned.at, 40) };
-    if (e.assigned && typeof e.assigned === 'object' && typeof e.assigned.to === 'string') x.assigned = { to: str(e.assigned.to, 40).trim(), at: str(e.assigned.at, 40) };
-    const rx = (Array.isArray(e.reactions) ? e.reactions : []).filter((y) => REACTIONS[y]);
-    if (rx.length) x.reactions = [...new Set(rx)];
-    if (Object.keys(x).length > 1 + ('id' in x)) out.push(x);
-  }
-  return out;
+const REACTIONS = { __proto__: null, '👍': 'agree', '👎': 'disagree', '❤️': 'love it', '👀': 'looking into it', '❓': 'unclear' };
+function teamBits(e) { // one entry about a note, cleaned
+  const str = cleanText, x = {};
+  if (typeof e.on === 'string' && e.on.length <= 200 && REF_RE.test(e.on)) x.on = str(e.on, 200);
+  if (typeof e.id === 'string') x.id = str(e.id, 80);
+  const rs = listOf(e.replies).filter((y) => y && typeof y.text === 'string' && y.text.trim()).slice(0, 50).map((y) => ({ text: str(y.text, 1000), at: str(y.at, 40) }));
+  if (rs.length) x.replies = rs;
+  if (e.resolved && typeof e.resolved.done === 'boolean') x.resolved = { done: e.resolved.done, at: str(e.resolved.at, 40) };
+  if (e.pinned && typeof e.pinned.done === 'boolean') x.pinned = { done: e.pinned.done, at: str(e.pinned.at, 40) };
+  if (e.assigned && typeof e.assigned.to === 'string') x.assigned = { to: str(e.assigned.to, 40).trim(), at: str(e.assigned.at, 40) };
+  const rx = listOf(e.reactions).filter((y) => oneOf(REACTIONS, y));
+  if (rx.length) x.reactions = [...new Set(rx)];
+  return x;
 }
+const teamFrom = (l) => listOf(l).slice(0, 500).filter(isObj).map(teamBits).filter((x) => x.on && Object.keys(x).length > 1 + ('id' in x)); // what a colleague's file says about notes
 function noteTarget(e, writer) { // whose note an entry is about ('' for yours) and its reference
   const [, who, ref] = REF_RE.exec(String(e.on || '')) || [];
   const a = who == null ? writer : who;
@@ -6873,7 +6981,7 @@ function noteLink(k) {
   if (!t) return toast('That note is no longer on the page.');
   const who = t.who || reviewerName();
   if (!who) return toast('Put your name in Feedback first, so the link says whose note it is.', 5000);
-  return location.href.split('#')[0] + '#rk-note=' + encodeURIComponent(`${who}:${t.who ? t.m.ref : myRef(t.m)}`);
+  return location.href.split('#')[0] + '#rk-note=' + encodeURIComponent(plain(`${who}:${t.who ? t.m.ref : myRef(t.m)}`));
 }
 async function copyNoteLink(k) {
   const url = noteLink(k);
@@ -7002,7 +7110,7 @@ function findNote(who, ref) {
   return r ? r.marks.find((m) => m.ref === ref || m.uid === ref) || null : null;
 }
 function keyNote(k) { // { who, m } for a key of S.team, or null when the note isn't on the page
-  const i = k.indexOf('|'), who = k.slice(0, i), id = k.slice(i + 1);
+  const i = k.lastIndexOf('|'), who = k.slice(0, i), id = k.slice(i + 1);
   if (!who) { const m = S.marks.find((x) => x.id === id); return m ? { who, m } : null; }
   const r = others.find((x) => x.name === who), m = r?.marks.find((x) => x.uid === id);
   return m ? { who, m } : null;
@@ -7037,7 +7145,7 @@ function replyDel(k, i) {
 function teamDoc() {
   const out = [];
   for (const [k, e] of Object.entries(S.team || {})) {
-    const i = k.indexOf('|'), who = k.slice(0, i), x = {};
+    const i = k.lastIndexOf('|'), who = k.slice(0, i), x = {};
     if (who) { if (!e.on) continue; x.on = e.on; if (e.id) x.id = e.id; }
     else { const m = S.marks.find((y) => y.id === k.slice(i + 1)); if (!m || m.private) continue; x.on = myRef(m); x.id = m.id; }
     if (e.replies?.length) x.replies = e.replies.map((y) => ({ text: y.text, at: y.at }));
@@ -7231,9 +7339,10 @@ async function saveClip(m) {
    them on from the start. The digest says which were on, so the agent reads the notes in that framing. */
 const ASPECTS = ['16:9', '2.39:1', '1.85:1', '21:9', '4:3', '1:1', '4:5', '9:16'];
 const SAFES = [[0, 'Off'], [93, 'Action 93%, title 90% (TV)'], [90, 'Action 90%, title 80% (older TVs)'], [95, 'Action 95%, title 90% (phones)']];
-const guideState = () => (S.guides ||= (() => { const g = cfg.guides && typeof cfg.guides === 'object' ? cfg.guides : {}; return {
-  aspect: ASPECTS.includes(String(g.aspect)) ? String(g.aspect) : '', safe: g.safe === true ? 93 : SAFES.some(([v]) => v === +g.safe) ? +g.safe : 0,
-  thirds: !!g.thirds, grid: [0, 4, 8, 12, 16].includes(+g.grid) ? +g.grid : 0, center: !!g.center }; })());
+const cleanGuides = (g) => ({
+  aspect: ASPECTS.includes(g.aspect) ? g.aspect : '', safe: g.safe === true ? 93 : SAFES.some(([v]) => v === cleanNum(g.safe)) ? +g.safe : 0,
+  thirds: !!g.thirds, grid: [0, 4, 8, 12, 16].includes(cleanNum(g.grid)) ? +g.grid : 0, center: !!g.center });
+const guideState = () => (S.guides ||= cleanGuides(isObj(cfg.guides) ? cfg.guides : {}));
 const guidesOn = () => { const g = guideState(); return !!(g.aspect || g.safe || g.thirds || g.grid || g.center); };
 const ratioOf = (a) => { const [x, y] = String(a).split(':').map(Number); return x / y; };
 function guideFrame() { // the part of the stage the mask leaves: the whole stage with no mask
@@ -7300,7 +7409,7 @@ function watermarkHtml() {
   const t = watermarkText(), op = Math.min(0.5, Math.max(0.05, +cfg.watermark?.opacity || 0.16));
   const w = Math.max(260, t.length * 9 + 60);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="140"><text x="${w / 2}" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="600" fill="#fff" fill-opacity="${op}" stroke="#000" stroke-opacity="${op * 0.6}" stroke-width=".6" transform="rotate(-24 ${w / 2} 70)">${esc(t)}</text></svg>`;
-  return `<div class="rk-wm" aria-hidden="true" data-wm="${esc(t)}" style="background-image:url(&quot;data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}&quot;)"></div>`;
+  return `<div class="rk-wm" aria-hidden="true" data-wm="${esc(t)}" style="background-image:url(&quot;data:image/svg+xml,${encodeURIComponent(plain(svg)).replace(/'/g, '%27')}&quot;)"></div>`;
 }
 function refreshWatermark() {
   const h = watermarkHtml();
@@ -7343,7 +7452,7 @@ function sessionAnswer() {
    page's own "ice" list can add. Each browser sees the other's IP address, as in any peer-to-peer call. */
 const LIVE_STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
 const LIVE_COLORS = ['#ff7a45', '#36cfc9', '#b37feb', '#ffc53d', '#73d13d', '#ff85c0'];
-const LV = { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, follow: true, step: 'idle', code: '', err: '', busy: '', ptrs: {}, ptrAt: 0, ptrOn: false, last: '', sentAt: 0, fbTimer: 0, tick: 0, panelLater: false, docs: {}, ptKey: '' };
+const LV = { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, follow: true, step: 'idle', code: '', err: '', busy: '', ptrs: Object.create(null), ptrAt: 0, ptrOn: false, last: '', sentAt: 0, fbTimer: 0, tick: 0, panelLater: false, docs: Object.create(null), ptKey: '' };
 const liveOk = () => cfg.live !== false && !cfg.blind && typeof RTCPeerConnection === 'function';
 const liveOwnIce = () => Array.isArray(cfg.live?.ice) && cfg.live.ice.length ? cfg.live.ice : null;
 const liveStun = () => tryLS(() => localStorage.getItem('rk:live:stun')) !== '0';
@@ -7368,7 +7477,7 @@ async function liveEncode(o) {
   return 'BALIVE1' + k + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 async function liveDecode(code) {
-  const m = String(code || '').replace(/\s+/g, '').match(/^BALIVE1([zp])([\w-]+)$/);
+  const m = String(code || '').replace(/\s+/g, '').match(/^BALIVE1([zp])([\w-]{1,200000})$/);
   if (!m) throw new Error('That isn’t a live review code. A code starts with BALIVE1.');
   let bytes = Uint8Array.from(atob(m[2].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   if (m[1] === 'z') {
@@ -7399,7 +7508,7 @@ async function liveInvite() {
 async function liveAccept(code) {
   const o = await liveDecode(code);
   if (o.k !== 'answer') throw new Error(o.k === 'offer' ? 'That’s an invite code. Paste the answer code they sent back.' : 'That isn’t an answer code.');
-  const pc = LV.pending[o.id];
+  const pc = own(LV.pending, o.id) && LV.pending[o.id];
   if (!pc) throw new Error('That answer is for another invite. Make a new invite and send it again.');
   await pc.setRemoteDescription({ type: 'answer', sdp: o.sdp });
   delete LV.pending[o.id];
@@ -7412,16 +7521,17 @@ async function liveAccept(code) {
 async function liveJoin(code) {
   const o = await liveDecode(code);
   if (o.k !== 'offer') throw new Error(o.k === 'answer' ? 'That’s an answer code. Paste the invite they sent you.' : 'That isn’t an invite code.');
-  if (o.review !== cfg.review) throw new Error(`That invite is for another review (${String(o.review).slice(0, 40)}).`);
-  if (+o.round !== +cfg.round) throw new Error(`That invite is for round ${+o.round}; this page is round ${cfg.round}.`);
-  if (sameName(o.name, liveMe())) { LV.clash = true; throw new Error(liveSameName(o.name)); }
+  if (o.review !== cfg.review) throw new Error(`That invite is for another review (${cleanText(o.review, 40)}).`);
+  if (cleanNum(o.round) !== +cfg.round) throw new Error(`That invite is for round ${cleanNum(o.round) ?? '?'}; this page is round ${cfg.round}.`);
+  const theirs = cleanText(o.name).trim().slice(0, 40);
+  if (sameName(theirs, liveMe())) { LV.clash = true; throw new Error(liveSameName(theirs)); }
   const pc = livePc();
   pc.addEventListener('datachannel', (e) => liveWire(pc, e.channel));
   await pc.setRemoteDescription({ type: 'offer', sdp: o.sdp });
   await pc.setLocalDescription(await pc.createAnswer());
   await liveGathered(pc);
   LV.host = false;
-  LV.hostName = String(o.name || '').trim().slice(0, 40);
+  LV.hostName = cleanText(o.name).trim().slice(0, 40);
   LV.pc = pc;
   return liveEncode({ k: 'answer', id: o.id, sdp: pc.localDescription.sdp, name: liveMe() });
 }
@@ -7447,28 +7557,32 @@ function liveGot(peer, data) {
   if (typeof data !== 'string' || data.length > 2e6) return;
   let m;
   try { m = JSON.parse(data); } catch { return; }
-  if (!m || typeof m !== 'object') return;
+  if (!isObj(m)) return;
+  try { liveMessage(peer, m); } catch (e) { console.warn('review kit: left out a live message that made no sense', e); }
+}
+function liveMessage(peer, m) {
   if (m.t === 'hi') {
+    if (LV.host && peer.name) return; // a guest keeps the name they came with, so nobody can speak as someone else
     if (m.review !== cfg.review || +m.round !== +cfg.round) { toast('That live review is for another page.'); try { peer.ch.close(); } catch {} return; }
-    const was = peer.name, nm = String(m.name || '').trim().slice(0, 40) || 'Guest';
-    if (LV.host && !was && (sameName(nm, liveMe()) || LV.peers.some((p) => p !== peer && sameName(p.name, nm)))) {
+    const was = peer.name, nm = cleanText(m.name).trim().slice(0, 40) || 'Guest';
+    if (LV.host && (sameName(nm, liveMe()) || LV.peers.some((p) => p !== peer && sameName(p.name, nm)))) {
       liveSend(peer, { t: 'taken', name: nm });
       setTimeout(() => { try { peer.ch.close(); } catch {} }, 300);
       LV.err = `${nm} tried to join, but someone here has that name. They need another name.`; LV.busy = ''; liveRender();
       return;
     }
     peer.name = nm;
-    if (!LV.host) { LV.hostName = peer.name; LV.presenter = typeof m.presenter === 'string' ? m.presenter.slice(0, 40) : null; }
+    if (!LV.host) { LV.hostName = peer.name; LV.presenter = cleanText(m.presenter, 40) || null; }
     if (LV.host) liveCast({ t: 'peers', names: [liveMe(), ...LV.peers.map((p) => p.name)].filter(Boolean) });
     if (!was) toast(`${peer.name} joined the live review`);
     LV.step = 'on'; LV.code = ''; LV.err = '';
     liveRender();
     return;
   }
-  if (m.t === 'taken' && !LV.host) { LV.taken = true; LV.clash = true; LV.err = liveSameName(String(m.name || liveMe()).slice(0, 40)); LV.step = 'join'; LV.code = ''; liveRender(); return; }
+  if (m.t === 'taken' && !LV.host) { LV.taken = true; LV.clash = true; LV.err = liveSameName(cleanText(m.name, 40) || liveMe()); LV.step = 'join'; LV.code = ''; liveRender(); return; }
   if (!peer.name) return;
   // The host passes each message on to everyone else, saying who it is from; a guest can only speak for itself.
-  const from = LV.host || !m.from ? peer.name : String(m.from).trim().slice(0, 40);
+  const from = LV.host || !m.from ? peer.name : cleanText(m.from).trim().slice(0, 40);
   if (!from) return;
   if (LV.host && ['fb', 'view', 'ptr', 'present'].includes(m.t)) liveCast({ ...m, from }, peer);
   if (m.t === 'fb' && m.doc && typeof m.doc === 'object') liveFb(from, m.doc);
@@ -7478,12 +7592,12 @@ function liveGot(peer, data) {
     if (m.on) LV.presenter = from; else if (LV.presenter === from) LV.presenter = null;
     toast(m.on ? `${from} is presenting${LV.follow ? ': you follow their option, view, playhead and values' : ''}` : `${from} stopped presenting`);
     liveRender(); liveGuests(); liveShowPresenter();
-  } else if (m.t === 'peers' && !LV.host && Array.isArray(m.names)) { LV.names = m.names.map((n) => String(n).slice(0, 40)).slice(0, 30); liveRender(); }
+  } else if (m.t === 'peers' && !LV.host && Array.isArray(m.names)) { LV.names = m.names.map((n) => cleanText(n, 40)).filter(Boolean).slice(0, 30); liveRender(); }
   else if (m.t === 'bye' && !LV.host && from !== LV.hostName) liveLeft(from); // the host leaving ends it all, below
 }
 function liveFb(name, doc) {
   doc = { ...doc, reviewer: name };
-  if (+doc.round !== +cfg.round) return;
+  if (cleanNum(doc.round) !== +cfg.round) return;
   LV.docs[name] = doc;
   addReviewer(doc, name);
   const r = others.find((x) => x.name.toLowerCase() === name.toLowerCase());
@@ -7501,13 +7615,12 @@ const guestId = (name, id) => `live-${slug(name)}-${String(id).slice(0, 40)}`;
 function liveGuests() {
   const name = LV.follow && LV.presenter && LV.presenter !== liveMe() && liveOn() ? LV.presenter : null;
   const st = name ? LV.docs[name]?.state : null;
-  const so = st && Array.isArray(st.opts) ? st.opts.find((x) => x && x.mine && x.id === (LV.wantCur || st.cur)) : null;
+  const so = listOf(st?.opts).find((x) => isObj(x) && x.mine && typeof x.id === 'string' && x.id === (LV.wantCur || st.cur)) || null;
   const want = so ? guestId(name, so.id) : null;
   let changed = false;
   for (const o of S.opts.filter((x) => x.guest && x.id !== want)) { S.opts.splice(S.opts.indexOf(o), 1); changed = true; if (S.cur === o.id) S.cur = (opt(o.from) || S.opts[0]).id; if (S.cmp === o.id) S.cmp = S.opts.find((x) => x.id !== S.cur)?.id; }
   if (so) {
-    const tokens = { ...fullTokens(), ...(so.tokens || {}) };
-    const g = { ...so, id: want, label: `${name}: ${String(so.label || 'their version')}`.slice(0, 60), mine: false, guest: name, real: undefined, tokens, base: { ...fullTokens(), ...(so.base || so.tokens || {}) }, layout: so.layout && typeof so.layout === 'object' ? so.layout : {} };
+    const g = { ...cleanMine({ ...so, base: so.base || so.tokens }), id: want, label: `${name}: ${cleanText(so.label) || 'their version'}`.slice(0, 60), mine: false, guest: name };
     const i = S.opts.findIndex((x) => x.id === want);
     if (i < 0) { S.opts.push(g); changed = true; } else if (JSON.stringify(S.opts[i].tokens) !== JSON.stringify(g.tokens) || JSON.stringify(S.opts[i].layout) !== JSON.stringify(g.layout) || S.opts[i].label !== g.label) { S.opts[i] = g; changed = true; }
     if (LV.wantCur === so.id) { LV.wantCur = ''; if (S.cur !== want) { S.cur = want; changed = true; } }
@@ -7517,11 +7630,9 @@ function liveGuests() {
 }
 function presenterTokens(id) {
   if (!liveOn() || !LV.follow || !LV.presenter || LV.presenter === liveMe()) return null;
-  const st = LV.docs[LV.presenter]?.state, so = Array.isArray(st?.opts) ? st.opts.find((x) => x && x.id === id) : null;
-  if (!so || !so.tokens || typeof so.tokens !== 'object') return null;
-  const t = {};
-  for (const [k] of tokDefs()) if (k in so.tokens) t[k] = so.tokens[k];
-  return { tokens: t, layout: so.layout && typeof so.layout === 'object' ? so.layout : {} };
+  const st = LV.docs[LV.presenter]?.state, so = listOf(st?.opts).find((x) => isObj(x) && x.id === id);
+  if (!so || !isObj(so.tokens)) return null;
+  return { tokens: cleanTokens(so.tokens), layout: cleanLayoutIn(so.layout) };
 }
 function liveShowPresenter() { // a new look from the presenter redraws the pictures; returns whether it did
   const pt = S.opts.map((o) => [o.id, presenterTokens(o.id)]), key = JSON.stringify(pt);
@@ -7559,7 +7670,7 @@ function liveGone(peer) {
     if (LV.taken) { LV.taken = false; return; }
     for (const n of [peer.name, ...LV.names]) { const r = others.find((x) => x.name === n); if (r) r.live = false; LV.ptrs[n]?.remove(); delete LV.ptrs[n]; }
     LV.names = []; LV.presenter = null; LV.step = 'idle';
-    LV.docs = {};
+    LV.docs = Object.create(null);
     toast(`The live review ended: ${peer.name} left. Your feedback is all still here.`, 5000);
     liveRender(); livePanel(); liveGuests(); liveShowPresenter();
   }
@@ -7571,7 +7682,7 @@ function liveLeave() {
   try { LV.pc?.close(); } catch {}
   for (const r of others) r.live = false;
   for (const el of Object.values(LV.ptrs)) el.remove();
-  Object.assign(LV, { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, step: 'idle', code: '', err: '', busy: '', ptrs: {}, pc: null, docs: {} });
+  Object.assign(LV, { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, step: 'idle', code: '', err: '', busy: '', ptrs: Object.create(null), pc: null, docs: Object.create(null) });
   liveRender(); livePanel(); liveGuests(); liveShowPresenter();
 }
 
@@ -7843,8 +7954,8 @@ function markExtras(m) {
    A team's own note labels (bug, polish, for audio...: review.json "labels", plus any the reviewer adds) and a
    priority per note, High, Medium or Low (PlaytestCloud, Frame.io, SyncSketch, Figma, BugHerd). Filters in
    Feedback show only one author's, one label's or one priority's notes, in the list and on the picture. */
-const PRIORITY = { high: ['High', '#e0352b'], medium: ['Medium', '#c27c00'], low: ['Low', '#6b7280'] };
-const labelName = (x) => String(x && typeof x === 'object' ? x.name ?? x.label ?? '' : x ?? '').trim().slice(0, 24);
+const PRIORITY = { __proto__: null, high: ['High', '#e0352b'], medium: ['Medium', '#c27c00'], low: ['Low', '#6b7280'] };
+const labelName = (x) => cleanText(x && typeof x === 'object' ? x.name ?? x.label : x).trim().slice(0, 24);
 function pageLabels() {
   const seen = new Map(), add = (n) => { n = labelName(n); if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); };
   (Array.isArray(cfg.labels) ? cfg.labels : []).forEach(add);
@@ -8100,13 +8211,13 @@ function dictate(btn, target) {
 
 /* A value from outside the page (Claude's answer, a shared link) checked against its token: the fitted value, or undefined to drop it. */
 function fitToken(k, v) {
-  const d = cfg.tokens[k];
-  if (!d || d.type === 'image') return undefined;
+  const d = own(cfg.tokens, k) ? cfg.tokens[k] : null;
+  if (!d || d.type === 'image' || (v !== null && typeof v === 'object')) return undefined;
   if (d.type === 'color') return /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ? v : undefined;
-  if (d.type === 'px' || d.type === 'number') return Number.isFinite(+v) ? clamp(+v, d.min ?? -1e9, d.max ?? 1e9) : undefined;
+  if (d.type === 'px' || d.type === 'number') return cleanNum(v) === undefined ? undefined : clamp(+v, d.min ?? -1e9, d.max ?? 1e9);
   if (d.type === 'select') return (d.options || []).some((x) => same(optVal(x), v)) ? v : undefined;
   if (d.type === 'bool') return !!v;
-  return typeof v === 'string' ? v.slice(0, 500) : undefined;
+  return typeof v === 'string' ? cleanText(v) : undefined;
 }
 
 /* ---------- Claude variants ---------- */
@@ -8371,7 +8482,7 @@ function digest(doc) {
   if (Object.keys(where).length) L.push(`WHERE ${Object.entries(where).map(([p, s]) => `${p}=${s}`).join('; ')}`);
   if (doc.apply?.set.length) L.push(`APPLY ${doc.apply.option}: ${applyLine(doc.apply.set)}`);
   if (L.length <= 2) L.push('(no feedback yet)');
-  return L.join('\n');
+  return L.map((x) => x.replace(/[\r\n]+/g, ' ')).join('\n'); // one line each, so a text can't pass for a line of its own
 }
 // "A#x=1; A#y=2" is written "A#x=1; #y=2": an entry that starts with # (Unity) or . (Unreal) is in the asset before it.
 const srcAsset = (src) => { const h = src.indexOf('#'); if (h > 0) return src.slice(0, h); const m = /^(\/[^.]*)\./.exec(src); return m ? m[1] : null; };
@@ -8549,7 +8660,7 @@ async function stagePixels(st, w, h) {
   box.append(copy);
   const xml = new XMLSerializer().serializeToString(box);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${W} ${H}"><foreignObject x="0" y="0" width="${W}" height="${H}"><style xmlns="http://www.w3.org/1999/xhtml"><![CDATA[${css.replace(/\]\]>/g, '')}]]></style>${xml}</foreignObject></svg>`;
-  const im = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)), c = document.createElement('canvas');
+  const im = await loadImage(svgUrl(svg)), c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');
   g.drawImage(im, 0, 0, w, h);
@@ -8577,7 +8688,7 @@ async function noteShot(gr) {
   // the notes, over the picture; a note on a stretch says so at the top
   let row = 0;
   const marks = gr.notes.map(({ m, n }) => (m.kind === 'span' ? spanSvg(m, k, n, row++) : markSvg(m, k, n))).join('');
-  const over = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${W} ${H}"><style>${MARK_CSS}</style>${marks}</svg>`));
+  const over = await loadImage(svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${W} ${H}"><style>${MARK_CSS}</style>${marks}</svg>`));
   const probe = pic.c.getContext('2d'), o = opt(gr.opt), pad = 18, big = '700 19px system-ui,sans-serif', small = '16px system-ui,sans-serif';
   const wrap = (text, font, room) => { probe.font = font; const lines = ['']; for (const word of String(text).split(/\s+/)) { const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word; if (probe.measureText(next).width <= room || !lines.at(-1)) lines[lines.length - 1] = next; else lines.push(word); } return lines; };
   const said = gr.notes.map(({ who, m, n }) => ({ color: m.color, n: String(n), lines: wrap(`${who ? `${who}: ` : ''}${m.label || (m.voice ? 'voice note' : colorWord(m.color))}${PRIORITY[m.priority] ? ` (${PRIORITY[m.priority][0].toLowerCase()} priority)` : ''}`, small, w - pad * 2 - 40) }));

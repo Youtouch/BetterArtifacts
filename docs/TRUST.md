@@ -59,9 +59,10 @@ decide where to use it. To report a problem, see [SECURITY.md](../SECURITY.md).
   block direct connections; only a TURN relay (named in the page's `ice`) gets through those, and it carries the
   traffic, still encrypted. It is off in blind reviews and hidden with `"live": false`. Notes from the others are
   shown as text, like an opened file, and only the presenter you choose to follow moves your view.
-- **Opening a file** (a colleague's feedback, an agent reply) loads values and notes. Notes and labels are shown as
-  text. An image value can name a web address, which a page opened from disk will load, so open files from people
-  you work with.
+- **Opening a file** (a colleague's feedback, an agent reply) loads values, notes and marks. Everything in it is checked
+  before it is used, the same as what arrives in a live review: text is shown as text, numbers and colors have to be
+  numbers and colors, pictures and sounds have to be inside the file, and a value that is a web address is dropped, so
+  opening a file runs nothing and calls no address. What doesn't make sense is left out and the rest is kept.
 
 ## `serve.mjs`
 
@@ -78,6 +79,8 @@ up to 5 MB each. Files are served only from inside the pages folder.
   **Ask Before Applying**), or the agent uses the command line or calls Unreal's `apply_feedback` from Python. Unity and Unreal make it one Undo step, Godot one per file. Each
   lists what it skipped, and any field the feedback set twice. Values without a `~path` are left
   for the developer.
+- `review.mjs apply` writes only JSON and Godot text files inside the project, only fields that are there, and never a
+  tool's own files (`package.json`, anything in `node_modules` or in a file or folder whose name starts with a dot).
 - The editor inbox (`<project>/ReviewKit/inbox`) runs commands from any program that can write there. That is the
   same reach as anything already running as the developer. Capture can write its pictures to any folder it is
   given.

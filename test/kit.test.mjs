@@ -3591,7 +3591,7 @@ test('adjust your marks: move, resize, turn, recolor, nudge and delete; the note
   const x = at()[0];
   key(w, 'ArrowRight'); w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'ArrowRight' }));
   assert.equal(at()[0], x + 1, 'nudged');
-  d.querySelector('.rk-tools [data-color="#34c759"]').click();
+  d.querySelector('.rk-marking [data-color="#34c759"]').click();
   assert.equal(S.marks[0].color, '#34c759'); assert.equal(S.tool, 'select', 'a color recolors what is selected');
   assert.deepEqual([S.marks.length, S.marks[0].id, S.marks[0].label], [1, id, 'tighten this'], 'still the same note');
   // a pen line, turned a quarter with Shift

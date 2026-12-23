@@ -7,6 +7,20 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Changed (a quieter page)
+- The 22 unnamed icons on the left are now a few tools with their names: Look, Note, Draw, Move, Undo, Redo. The shapes
+  and what a mark means (Problem, Change, Keep, Idea) show above the pictures while you mark, by name.
+- The question sits above the pictures, beside how they are laid out (One, Side by side, Wipe, Overlay, All), by name.
+- Marks, guides, readability checks, onion skin and your own backdrop are in one View menu; a dot on its button says when
+  one of them is changing what you see. Live review, files, links, printing and help are in one More menu.
+- The page can be set to light, dark, or as the system is, in More; the choice holds for every review page.
+- On a phone the title and the button row take one line instead of two, the layouts are in View, and while you draw the
+  shapes sit right above the tools and the panel steps aside.
+- Only Send is in solid color. "Send to agent" is "Send feedback", since a person may be the one reading it.
+
+### Fixed (a quieter page)
+- Stars not given yet were drawn as dark as given ones, so every option looked like five stars.
+
 ### Added (looking at it another way)
 - Mirrored: the checks (C) can turn every picture left to right, to see whether it is balanced. Marks you draw meanwhile
   land where they belong on the picture as it is. (Keyframe Pro's flip; asked for on Kitsu's board and by SyncSketch

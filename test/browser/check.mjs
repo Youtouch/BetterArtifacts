@@ -310,7 +310,10 @@ async function phoneReview() {
     await page.keyboard.type('#00ff88');
     await page.keyboard.press('Enter');
     await wait(150);
+    await touchAt(page, '[data-act="draw"]', row); // the shapes and what a mark means show once Draw is on
+    await wait(250);
     await touchAt(page, '[data-tool="circle"]', row);
+    await shot(page, `${d}-phone-draw`);
     const box = await (await page.$('.rk-frame[data-opt="c"] .rk-marks, .rk-marks')).boundingBox();
     const x = box.x + box.width * 0.3, y = box.y + box.height * 0.3;
     if (!isWebkit) {

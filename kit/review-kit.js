@@ -407,7 +407,7 @@ function setOf(c) {
     let id = String(it.id || file.replace(/\.\w+$/, '')).replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'picture';
     for (let n = 2, base = id; used.has(id); n++) id = `${base}-${n}`;
     used.add(id);
-    return { id, file, label: String(it.label || file.replace(/\.\w+$/, '')), group: it.group ? String(it.group) : '', note: it.note ? String(it.note) : '', image: it.image || '', images, size: it.size, sizes: it.sizes || {}, ...(Array.isArray(it.changed?.places) ? { changed: it.changed } : {}) };
+    return { id, file, label: String(it.label || file.replace(/\.\w+$/, '')), group: it.group ? String(it.group) : '', note: it.note ? String(it.note) : '', image: it.image || '', images, size: it.size, sizes: it.sizes || {}, ...(Array.isArray(it.changed?.places) ? { changed: { ...it.changed, share: +it.changed.share || 0, moved: it.changed.moved ? { from: +it.changed.moved.from, by: +it.changed.moved.by } : null } } : {}) };
   });
   const paired = items.some((x) => x.images.today || x.images.a);
   const options = Array.isArray(c.options) && c.options.length ? c.options
@@ -3835,6 +3835,7 @@ const diffOf = (id) => diffs.get(id) || null;
 async function diffWork() {
   if (diffBusy || !diffVers()) return;
   diffBusy = true;
+  let late = null;
   const open = (it) => it && !diffs.has(it.id), here = () => (S.view !== 'grid' && open(setItem(S.screen)) ? setItem(S.screen) : null);
   const next = () => here() || (cfg.set.ask === 'changes' ? cfg.set.items.find(open) : null); // for changes all of them, to know which are the same
   const rest = () => new Promise((ok) => (here() || !window.requestIdleCallback ? setTimeout(ok) : requestIdleCallback(ok, { timeout: 400 })));
@@ -3846,11 +3847,11 @@ async function diffWork() {
         d = { no: e?.name === 'SecurityError' ? 'read' : 'load' };
         if (d.no === 'read') for (const x of cfg.set.items) if (!x.changed && open(x) && diffSrc(x)?.some((u) => !/^data:/.test(u))) diffs.set(x.id, d); // the others beside the page can't be read either
       }
-      diffs.set(it.id, d);
-      if (it.id === S.screen && S.view !== 'grid') { redrawAll(); renderScreens(); renderPanel(); }
+      diffs.set(it.id, d); late = S.lastSay;
+      if (it.id === S.screen && S.view !== 'grid') { redrawAll(); renderScreens(); if (!els.pbody.contains(document.activeElement)) renderPanel(); } // not under their fingers
       await rest();
     }
-    if (S.lastSay && S.setv[S.lastSay[0]] === S.lastSay[1]) offerSame(...S.lastSay); // decided before all were looked at
+    if (late && S.setv[late[0]] === late[1]) offerSame(...late); // decided before all were looked at
   } finally { diffBusy = false; }
 }
 async function diffItem(it, src, rest) {
@@ -3862,7 +3863,7 @@ async function diffItem(it, src, rest) {
     g.drawImage(im[i], 0, -y, px(own[i][0]), px(own[i][1]));
     return g.getImageData(0, 0, w, n).data;
   };
-  const run = diffPictures({ w, ha: px(own[0][1]), hb: px(own[1][1]), rows, exact: !src.some((u, i) => /^data:image\/(?!png|gif|svg)|\.(jpe?g|webp|avif)$/i.test(u.slice(0, 40) + (/^data:/.test(u) ? '' : u.slice(-6)))) });
+  const run = diffPictures({ w, ha: px(own[0][1]), hb: px(own[1][1]), rows, exact: !src.some((u) => /^data:image\/(?!png|gif|svg)/i.test(u) || /^(?!data:).*\.(jpe?g|webp|avif)$/i.test(u)) });
   let s = run.next();
   while (!s.done) { await rest(); s = run.next(); }
   const d = s.value, big = (b) => b && b.map((n) => Math.round(n / k));
@@ -9493,7 +9494,7 @@ ${SUMMARY_CSS}
 .rk-pop input{flex:1;font-size:16px!important}
 .rk-pop .rk-mic{position:static}
 .rk-toast{position:fixed;left:50%;bottom:calc(18px + var(--rk-tp,0px));transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:60;font-size:14px}
-.rk-toast.rk-show{opacity:1;transform:translate(-50%,0)}.rk-toast:has(button){display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;width:max-content}.rk-toast button{border:0;border-radius:7px;background:#ffffff24;color:#fff;font-weight:600;padding:8px 14px;min-height:36px;cursor:pointer;white-space:nowrap}.rk-toast button:hover{background:#ffffff3a}.rk-toast.rk-show button{pointer-events:auto}
+.rk-toast.rk-show{opacity:1;transform:translate(-50%,0)}.rk-toast:has(button){display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;width:max-content}.rk-toast button{border:0;border-radius:7px;background:#ffffff24;color:#fff;font-weight:600;padding:8px 14px;min-height:36px;cursor:pointer;white-space:nowrap;flex:none}.rk-toast button:hover{background:#ffffff3a}.rk-toast.rk-show button{pointer-events:auto}
 .rk-banner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:40;background:var(--rk-acc);color:#fff;padding:8px 12px;border-radius:10px;display:flex;gap:8px;align-items:center;max-width:min(640px,92vw)}
 .rk-banner[hidden]{display:none}.rk-banner .rk-x{color:#fff}
 .rk-measure{position:fixed;left:-200000px;top:0;visibility:hidden;pointer-events:none}

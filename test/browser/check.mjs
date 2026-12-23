@@ -421,12 +421,14 @@ async function outlinesReview(url, size) {
     await tap(page, '.rk-setv[data-setv="reject"]', row); await wait(500);
     await shot(page, `set-outlines-${size.name}-offer`);
     want(/also on 2 more/.test(await S(() => document.querySelector('.rk-toast').textContent)), 'the same change on the two others is not offered');
+    want(await S(() => { const t = document.querySelector('.rk-toast'), b = t.querySelector('button'); return b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= t.getBoundingClientRect().right; }), 'the button of the offer is cut');
     await tap(page, '.rk-toast.rk-show button', row); await wait(400);
     const said = await S(() => ({ v: window.ReviewKit.state.setv, at: window.ReviewKit.state.screen }));
     want(['account', 'cart', 'orders'].every((k) => said.v[k] === 'reject') && !said.v.news && said.at === 'news', `after "Reject them too": ${JSON.stringify(said)}`);
     row.digest = await S(() => window.ReviewKit.digest());
     want(/what changed on account\.png, cart\.png, orders\.png: 1 place, .* in px: 0,0 960x48/.test(row.digest), 'the digest does not say where they changed');
     await tap(page, '[data-act="undo"]', row); await wait(300);
+    want(!/also on/.test(await S(() => document.querySelector('.rk-toast.rk-show')?.textContent || '')), 'undo brought the offer back');
     want((await S(() => Object.keys(window.ReviewKit.state.setv).length)) === 1, 'one undo did not take the two back');
     await shot(page, `set-outlines-${size.name}-end`);
   } catch (e) { row.errors.push('stopped: ' + String(e?.message || e).split('\n')[0]); try { await shot(page, `set-outlines-${size.name}-stopped`); } catch {} }

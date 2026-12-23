@@ -6,8 +6,10 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   line), or grid. Hold Space or the Hold button to flash Today. Shift + Space flashes the option as it was before your changes. Pinch or Ctrl+wheel to zoom into details. Not sure which? Pick by elimination (U): two at a time, keep the better one, until one is left.
 - **Go through many pictures:** a shoot, an icon pack or a folder of renders on one sheet, with keep, maybe or no on
   each, up to the number you ask for; or the screens a change touched, before and after, to accept or reject one by
-  one. Each has its own note and marks, given in its own pixels, and the file names come back
-  ([how](PICTURES.md)).
+  one, with a line around each place that changed (Shift and → goes to the next) and one press for the same change on many. Each has its own
+  note and marks, given in its own pixels, and the file names come back ([how](PICTURES.md)).
+- **Read a document:** a `.pdf` or a folder of pages, page by page or one version beside another, with only the changed pages if you like, and
+  facing pages as in print ([how](PICTURES.md#read-a-document-page-by-page)).
 - **Compare working web pages:** mockups or prototypes as they are, at computer or phone size, scrolled together. Press things,
   then pin a note: it stays on its spot and names the element ([how](QUICKSTART-WEB.md#whole-pages-instead-of-one-part)).
 - **Go through a checklist:** what has to be right before you decide, each Yes, No or Doesn't apply, with a note, and a button that

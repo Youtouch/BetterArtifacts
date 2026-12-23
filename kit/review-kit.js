@@ -2922,6 +2922,7 @@ function applyNeeds() {
   hide('[data-act="diffs"]', !diffVers());
   hide('[data-tool="words"], .rk-wordsg', !need.words);
   els.marking.classList.toggle('rk-haswords', need.words);
+  hide('[data-act="spreads"]', cfg.set?.ask !== 'pages' || cfg.set.items.length < 3);
   if (cfg.set) {
     hide('.rk-tabs, .rk-views', S.opts.length < 2); // one version of each: the bar over the pictures goes between one and all
     els.root.classList.toggle('rk-lone', S.opts.length < 2);
@@ -2989,7 +2990,7 @@ function boot() {
   setupWatch();
   sessionAnswer();
   liveBind();
-  if (cfg.set?.ask === 'changes') setTimeout(diffWork, 1200); // while they look at the sheet
+  if (cfg.set) setTimeout(diffWork, 1200); // while they look at the sheet
   if (linked || toNote || gone) toast([linked, toNote, gone && `${gone === 1 ? 'One of your notes is' : `${gone} of your notes are`} on an option this page no longer has. Kept here, and back when it is.`].filter(Boolean).join(' '), 7000);
   if (S.playing && hasClock() && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
     setPlaying(false); renderTop(); tick(true);
@@ -3224,7 +3225,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, id: DR.id, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, checks: S.checks, screen: cfg.set ? S.screen : undefined, width: S.width, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick, away: S.away,
+    v: 1, id: DR.id, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, spreads: S.spreads, duelLog: S.duelLog, retime: S.retime, setv: S.setv, checks: S.checks, screen: cfg.set ? S.screen : undefined, width: S.width, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick, away: S.away,
     opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, ...optTokens(o), layout: o.layout })),
     at: Date.now(),
   };
@@ -3342,7 +3343,7 @@ function cleanSession(s, here) {
     ratings: (v) => cleanMap(v, cleanStars), notes: (v) => cleanMap(v, cleanNote), overall: (v) => cleanText(v), pick: str, blindPick: str,
     approval: (v) => (oneOf(APPROVAL, v) ? v : null), voice: (v) => cleanVoice(v) || null, images: cleanImages,
     recordings: (v) => listOf(v).filter((x) => isObj(x) && x.file).slice(0, 50).map((x) => ({ file: cleanText(x.file, 300), seconds: cleanNum(x.seconds) || 0 })),
-    labels: (v) => listOf(v).map(labelName).filter(Boolean).slice(0, 100), sendSetup: (v) => v !== false, revealed: (v) => !!v,
+    labels: (v) => listOf(v).map(labelName).filter(Boolean).slice(0, 100), sendSetup: (v) => v !== false, revealed: (v) => !!v, spreads: (v) => !!v,
     guides: (v) => (isObj(v) ? cleanGuides(v) : undefined), duelLog: (v) => (isObj(v) ? { win: str(v.win), beat: listOf(v.beat).map(str).filter(Boolean), ties: cleanNum(v.ties) || 0 } : null),
     retime: obj((v) => cleanMap(v, cleanEdits)), team: obj((v) => cleanMap(v, (e, k) => (k.includes('|') && isObj(e) ? teamBits(e) : undefined))),
     verdicts: obj((v) => cleanMap(v, (x) => (isObj(x) ? { ...(typeof x.ok === 'boolean' ? { ok: x.ok } : {}), ...(x.text ? { text: cleanText(x.text, 1000) } : {}), ...(x.seen ? { seen: true } : {}) } : undefined))),
@@ -3815,7 +3816,7 @@ function buildShell() {
           <button data-view="side" title="Side by side (S)" aria-label="Side by side">${ico('side')}<span>Side by side</span></button>
           <button data-view="wipe" title="Wipe: one over the other, drag the line (W)" aria-label="Wipe compare">${ico('wipe')}<span>Wipe</span></button>
           <button data-view="overlay" title="Overlay: one on top of the other, see-through, or only the differences (L)" aria-label="Overlay compare">${ico('overlay')}<span>Overlay</span></button>
-          <button data-view="grid" title="${cfg.set ? 'Every picture (G)' : 'All options (G)'}" aria-label="${cfg.set ? 'All: every picture' : 'All options'}">${ico('grid')}<span>All</span></button>
+          <button data-view="grid" title="${cfg.set ? `Every ${setNoun()} (G)` : 'All options (G)'}" aria-label="${cfg.set ? `All: every ${setNoun()}` : 'All options'}">${ico('grid')}<span>All</span></button>
         </div>
         <button class="rk-icon rk-viewb" data-fly="view" aria-expanded="false" title="View aids: marks, guides, readability checks, your own backdrop" aria-label="View aids">${ico('sliders')}</button>
       </div>
@@ -3850,6 +3851,7 @@ function buildShell() {
     <div class="rk-flyviews"></div>
     ${flyRow('data-act="marks"', 'eye', 'Notes and marks', 'M', 'Show or hide marks (M)')}
     ${flyRow('data-tool="measure"', 'measure', 'Measure and colors', '-', 'Measure sizes and distances, read colors and check contrast (-)')}
+    ${flyRow('data-act="spreads"', 'side', 'Facing pages', '', 'Every page, two by two as they face each other in print: the cover alone, then 2 and 3')}
     ${flyRow('data-act="diffs"', 'box', 'Outline what changed', 'B', 'A dashed line around each place that is not the same in both versions (B). Shift and → goes to the next one')}
     ${flyRow('data-act="real"', 'ruler', 'Real size', '', 'Show it as large as it will be on paper, on this screen')}
     ${flyRow('data-act="guides"', 'guides', 'Guides…', '', 'Guides: aspect masks, safe areas, thirds and a grid over every option')}
@@ -4091,6 +4093,7 @@ function renderTools() {
   press('[data-act="guides"]', guidesOn());
   press('[data-act="onion"]', S.onion);
   press('[data-act="diffs"]', S.showDiff);
+  press('[data-act="spreads"]', S.spreads);
   // something that changes the pictures is on: the button to its menu says so, or it would be easy to forget
   els.root.classList.toggle('rk-aided', !S.showMarks || !!S.backdrop || !!S.check || !!S.onion || guidesOn());
 }
@@ -4514,6 +4517,7 @@ const SET_WORDS = {
   pages: [],
 };
 const setWords = () => SET_WORDS[cfg.set.ask];
+const setNoun = () => (cfg.set.ask === 'pages' ? 'page' : 'picture');
 const setItem = (id) => cfg.set.items.find((x) => x.id === id) || cfg.set.items[0];
 const cleanSetv = (v) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([k, x]) => cfg.set?.items.some((i) => i.id === k) && setWords().some((w) => w[0] === x)));
 const setNote = (id) => String(S.notes[`item:${id}`] || '').trim();
@@ -4555,16 +4559,19 @@ function setPicture(o) {
 }
 // Which pictures a filter shows; the one being looked at stays in, so going on from it works.
 const SET_FILTERS = () => [['', 'All', cfg.set.items.length], ...setWords().map((w) => [w[0], w[1], setCount(w[0])]), ...(setWords().length ? [['open', 'Not decided', setCount('')]] : []),
+  ...(cfg.set.items.some((x) => pageDiffers(x.id) === false) ? [['diff', 'Changed', cfg.set.items.filter((x) => pageDiffers(x.id)).length]] : []),
   ['notes', 'With notes', cfg.set.items.filter((x) => setHasNote(x.id)).length]];
 const setHasNote = (id) => !!setNote(id) || S.marks.some((m) => m.screen === id) || others.some((r) => r.marks.some((m) => m.screen === id));
-const inFilter = (id, f = S.setf) => !f || (f === 'open' ? !S.setv[id] : f === 'notes' ? setHasNote(id) : S.setv[id] === f);
+// Of the pages of a document in two versions: whether this one differs; null while that isn't known.
+const pageDiffers = (id) => { const d = cfg.set.ask === 'pages' && diffVers() ? diffs.get(id) : null; return d && (d.places ? d.places.length > 0 : d.no === 'one') ? true : d?.places ? false : null; };
+const inFilter = (id, f = S.setf) => !f || (f === 'diff' ? pageDiffers(id) !== false : f === 'open' ? !S.setv[id] : f === 'notes' ? setHasNote(id) : S.setv[id] === f);
 const setShown = () => cfg.set.items.filter((x) => inFilter(x.id));
 function goItem(id) {
   if (!S.screens.includes(id)) return;
   popClose();
   S.screen = id;
   S.msel = [];
-  if (S.view === 'grid') { const v = S.itemView; S.view = S.opts.length < 2 ? 'single' : v || (cfg.set.ask === 'changes' && !narrow() ? 'side' : 'single'); }
+  if (S.view === 'grid') { const v = S.itemView; S.view = S.opts.length < 2 ? 'single' : v || (cfg.set.ask !== 'choose' && !narrow() ? 'side' : 'single'); }
   renderTop(); renderScreens(); renderStages(); renderPanel(); changed();
   const next = cfg.set.items[S.screens.indexOf(id) + 1]; // ready before they press the arrow
   if (next) for (const o of S.opts) { const u = itemSrc(next, o); if (u) new Image().src = fileOf(u); }
@@ -4610,11 +4617,11 @@ function setRest(v) { // Accept the rest (Sauce Labs' and Percy's Accept all)
 }
 const othersSaid = (id) => others.filter((r) => r.setv?.[id]).map((r) => [r.name, setWords().find((w) => w[0] === r.setv[id])]).filter(([, w]) => w);
 function cellHtml(it) {
-  const v = setWords().find((w) => w[0] === S.setv[it.id]), last = S.opts[S.opts.length - 1], src = itemSrc(it, last) || S.opts.map((o) => itemSrc(it, o)).find(Boolean);
+  const v = setWords().find((w) => w[0] === S.setv[it.id]), last = (cfg.set.ask === 'pages' && opt(S.cur)) || S.opts[S.opts.length - 1], src = itemSrc(it, last) || S.opts.map((o) => itemSrc(it, o)).find(Boolean);
   const n = S.marks.filter((m) => m.screen === it.id).length + (setNote(it.id) ? 1 : 0), z = itemSize(it), said = blinded() ? [] : othersSaid(it.id);
   const only = S.opts.length > 1 && S.opts.filter((o) => itemSrc(it, o)).length === 1 ? S.opts.find((o) => itemSrc(it, o)) : null;
   return `<button class="rk-cpic" data-item="${esc(it.id)}" title="Look at ${esc(it.label)}${it.note ? `: ${esc(it.note)}` : ''}"><img loading="lazy" decoding="async" alt="" src="${esc(fileOf(src || ''))}"${z && z[1] / z[0] > 1.6 ? ' data-long' : ''}>${v ? `<i class="rk-cv" style="--c:${v[3]}">${v[4]}</i>` : ''}${n ? `<b class="rk-cn" title="Your notes on it">${n}</b>` : ''}</button>
-    <div class="rk-cname"><span title="${esc(it.file)}">${esc(it.label)}</span>${only ? `<small>only in ${esc(only.label)}</small>` : ''}${cellPrint(it)}${said.map(([who, w]) => `<i class="rk-csaid" style="--c:${w[3]}" title="${esc(who)}: ${esc(w[1])}">${esc(initial(who))}</i>`).join('')}</div>${setWords().length ? `<div class="rk-cbar">${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}</button>`).join('')}</div>` : ''}`;
+    <div class="rk-cname"><span title="${esc(it.file)}">${esc(it.label)}</span>${only ? `<small>only in ${esc(only.label)}</small>` : pageDiffers(it.id) === false ? '<small>no change</small>' : ''}${cellPrint(it)}${said.map(([who, w]) => `<i class="rk-csaid" style="--c:${w[3]}" title="${esc(who)}: ${esc(w[1])}">${esc(initial(who))}</i>`).join('')}</div>${setWords().length ? `<div class="rk-cbar">${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}</button>`).join('')}</div>` : ''}`;
 }
 function refreshCell(id) {
   const c = $(`.rk-cell[data-cell="${cssEsc(id)}"]`, els.stages);
@@ -4626,10 +4633,20 @@ function refreshCell(id) {
 function renderSheet() {
   els.stages.className = 'rk-stages rk-sheet';
   const list = setShown(), groups = [...new Set(list.map((x) => x.group))], top = els.stages.scrollTop;
-  els.stages.innerHTML = (list.length ? groups.map((g) => `${g ? `<h3>${esc(g)}</h3>` : ''}${list.filter((x) => x.group === g).map((it) => `<div class="rk-cell" data-cell="${esc(it.id)}"${it.id === S.screen ? ' data-on' : ''}>${cellHtml(it)}</div>`).join('')}`).join('')
+  const spreads = S.spreads && cfg.set.ask === 'pages' && !S.setf;
+  els.stages.classList.toggle('rk-facings', !!spreads);
+  const z = cfg.set.ask === 'pages' && itemSize(cfg.set.items[Math.min(1, cfg.set.items.length - 1)]); // pages are all of one shape: so are their places on the sheet
+  if (z) els.stages.style.setProperty('--ar', clamp(z[0] / z[1], 0.6, 2.2));
+  els.stages.innerHTML = (spreads ? spreadsHtml(list) : list.length ? groups.map((g) => `${g ? `<h3>${esc(g)}</h3>` : ''}${list.filter((x) => x.group === g).map((it) => `<div class="rk-cell" data-cell="${esc(it.id)}"${it.id === S.screen ? ' data-on' : ''}>${cellHtml(it)}</div>`).join('')}`).join('')
     : `<p class="rk-setempty">None here. <button class="rk-link" data-setf="">Show them all</button></p>`)
     + (cfg.set.same && !S.setf ? `<p class="rk-setempty">${cfg.set.same} more ${cfg.set.same === 1 ? 'is' : 'are'} the same before and after, so ${cfg.set.same === 1 ? 'it is' : 'they are'} not here.</p>` : '');
   els.stages.scrollTop = top;
+}
+// Two facing pages side by side, as in the bound thing: the cover alone on the right, then 2 and 3, 4 and 5.
+function spreadsHtml(list) {
+  const pairs = [[null, list[0]]];
+  for (let i = 1; i < list.length; i += 2) pairs.push([list[i], list[i + 1]]);
+  return pairs.map((p) => `<div class="rk-facing">${p.map((it) => { return it ? `<div class="rk-cell" data-cell="${esc(it.id)}"${it.id === S.screen ? ' data-on' : ''}>${cellHtml(it)}</div>` : '<i></i>'; }).join('')}</div>`).join('');
 }
 function setTally() { // "12 of 15 kept"
   const w = setWords();
@@ -4645,12 +4662,12 @@ function drawSetBar() {
   el.classList.add('rk-setbar');
   els.main?.classList.add('rk-with-screens');
   if (S.view === 'grid') {
-    el.innerHTML = SET_FILTERS().filter(([k, , c]) => !k || c || k === S.setf).map(([k, word, c]) => `<button data-setf="${k}" aria-pressed="${S.setf === k}" title="Show ${k === 'open' ? 'what you have not decided on' : k === 'notes' ? 'the ones with notes' : k ? `only ${word}` : 'every picture'}">${esc(word)} ${c}</button>`).join('') + setTally();
+    el.innerHTML = SET_FILTERS().filter(([k, , c]) => !k || c || k === S.setf).map(([k, word, c]) => `<button data-setf="${k}" aria-pressed="${S.setf === k}" title="Show ${k === 'open' ? 'what you have not decided on' : k === 'notes' ? 'the ones with notes' : k === 'diff' ? 'the pages that are not the same in both' : k ? `only ${word}` : `every ${setNoun()}`}">${esc(word)} ${c}</button>`).join('') + setTally();
     return;
   }
   const v = S.setv[it.id];
-  el.innerHTML = `<button data-act="set-all" title="Back to every picture (G)">${ico('grid')}All ${n}</button><button data-setgo="-1" title="The one before (←)" aria-label="The one before" ${i ? '' : 'disabled'}>‹</button><button data-setgo="1" title="The next one (→)" aria-label="The next one" ${i < n - 1 ? '' : 'disabled'}>›</button>
-    <span class="rk-setname" title="${esc(it.file)}${itemSize(it) ? `, ${itemSize(it).join(' × ')} px` : ''}"><b>${esc(it.label)}</b> <small>${i + 1} of ${n}${it.group ? ` · ${esc(it.group)}` : ''}${setSizes(it)}</small></span>
+  el.innerHTML = `<button data-act="set-all" title="Back to every ${setNoun()} (G)">${ico('grid')}All ${n}</button><button data-setgo="-1" title="The one before (←)" aria-label="The one before" ${i ? '' : 'disabled'}>‹</button><button data-setgo="1" title="The next one (→)" aria-label="The next one" ${i < n - 1 ? '' : 'disabled'}>›</button>
+    <span class="rk-setname" title="${esc(it.file)}${itemSize(it) ? `, ${itemSize(it).join(' × ')} px` : ''}"><b>${esc(it.label)}</b> <small>${it.label === `Page ${i + 1}` ? '' : cfg.set.ask === 'pages' ? `page ${i + 1} ` : `${i + 1} `}of ${n}${it.group ? ` · ${esc(it.group)}` : ''}${setSizes(it)}</small></span>
     ${diffChip(it)}${setWords().map((w) => `<button class="rk-setv" data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w[0]}" title="${w[1]} (${w[2].toUpperCase()})" style="--c:${w[3]}">${w[4]} ${w[1]}</button>`).join('')}${setTally()}`;
 }
 const setSizes = (it) => { const a = it.sizes[S.opts[0].id], b = it.sizes[S.opts[1]?.id]; return okSize(a) && okSize(b) && String(a) !== String(b) ? ` · ${a.join('×')} → ${b.join('×')} px` : ''; };
@@ -4669,7 +4686,7 @@ function setSection() {
     h += `</div>`;
   }
   const said = othersSaid(it.id);
-  h += `<div class="rk-sec"><h4>Note on ${esc(it.label)}</h4>${it.note ? `<p class="rk-hint">${esc(it.note)}</p>` : ''}${diffHint(it)}${said.length && !blinded() ? `<p class="rk-hint">${said.map(([who, x]) => `${esc(who)}: ${esc(x[1])}`).join(' · ')}</p>` : ''}<div class="rk-ta"><textarea data-note="item:${esc(it.id)}" rows="2" aria-label="Note on ${esc(it.label)}" title="Note on ${esc(it.label)}" placeholder="About this one ${s.ask === 'pages' ? 'page' : 'picture'}">${esc(S.notes[`item:${it.id}`] || '')}</textarea></div></div>`;
+  h += `<div class="rk-sec"><h4>Note on ${esc(it.label)}</h4>${it.note ? `<p class="rk-hint">${esc(it.note)}</p>` : ''}${diffHint(it)}${said.length && !blinded() ? `<p class="rk-hint">${said.map(([who, x]) => `${esc(who)}: ${esc(x[1])}`).join(' · ')}</p>` : ''}<div class="rk-ta"><textarea data-note="item:${esc(it.id)}" rows="2" aria-label="Note on ${esc(it.label)}" title="Note on ${esc(it.label)}" placeholder="About this one ${setNoun()}">${esc(S.notes[`item:${it.id}`] || '')}</textarea></div></div>`;
   return h;
 }
 const setNames = () => cfg.set.items.filter((x) => S.setv[x.id] === setWords()[0]?.[0]).map((x) => x.file);
@@ -4701,6 +4718,7 @@ function setClick(d) { // true when the press was for the set
   if (d.setdiff) { diffGo(+d.setdiff); return true; }
   if (d.setsame) { saySame(d.setsame); return true; }
   if (d.act === 'diffs') { diffToggle(); return true; }
+  if (d.act === 'spreads') { S.spreads = !S.spreads; S.setf = ''; renderTools(); setAll(); return true; }
   if (d.setf != null) { S.setf = d.setf; renderScreens(); renderStages(); return true; }
   if (d.act === 'set-all') { setAll(); return true; }
   if (d.act === 'set-rest') { setRest('accept'); return true; }
@@ -4732,7 +4750,7 @@ function setDigest(x) {
 const diffs = new Map(); // item id: { places, share, moved, same, tiny }, or { no } when it can't be told
 let diffBusy = false;
 const diffVers = () => (cfg.set && cfg.options.length === 2 ? cfg.options.map((o) => String(o.id)) : null); // before and after, or two versions
-const diffSrc = (it) => { const v = diffVers(), u = v && v.map((id) => it.images[id]); return u && u[0] && u[1] && u[0] !== u[1] ? u.map(fileOf) : null; };
+const diffSrc = (it) => { const v = diffVers(), u = v && v.map((id) => it.images[id] && fileOf(it.images[id])); return u && u[0] && u[1] && u[0] !== u[1] ? u : null; };
 const diffOf = (id) => diffs.get(id) || null;
 async function diffWork() {
   if (diffBusy || !diffVers()) return;
@@ -4740,12 +4758,12 @@ async function diffWork() {
   let late = null;
   const panel = () => { if (!els.pbody.contains(document.activeElement)) renderPanel(); }; // not under their fingers
   const open = (it) => it && !diffs.has(it.id), here = () => (S.view !== 'grid' && open(setItem(S.screen)) ? setItem(S.screen) : null);
-  const next = () => here() || (cfg.set.ask === 'changes' ? cfg.set.items.find(open) : null); // for changes all of them, to know which are the same
+  const next = () => here() || cfg.set.items.find(open); // all of them, to know which are the same
   const rest = () => new Promise((ok) => (here() || !window.requestIdleCallback ? setTimeout(ok) : requestIdleCallback(ok, { timeout: 400 })));
   try {
     for (let it = next(); it; it = next()) {
       const src = diffSrc(it);
-      let d = { no: 'one' };
+      let d = diffVers().every((id) => it.images[id]) ? { places: [], share: 0 } : { no: 'one' }; // the same file on both sides, or on one side only
       if (src) try { d = await diffItem(it, src, rest); } catch (e) {
         d = { no: e?.name === 'SecurityError' ? 'read' : 'load' };
         if (d.no === 'read') for (const x of cfg.set.items) if (open(x) && diffSrc(x)?.some((u) => !/^data:/.test(u))) diffs.set(x.id, d); // the others beside the page can't be read either
@@ -4753,6 +4771,7 @@ async function diffWork() {
       diffs.set(it.id, d); late = S.lastSay;
       if (it.id === S.screen && S.view !== 'grid') { redrawAll(); renderScreens(); panel(); }
       else if (S.view !== 'grid' && d.same && d.same === diffOf(S.screen)?.same) panel(); // one more with the same change
+      else if (S.view === 'grid' && cfg.set.ask === 'pages') { refreshCell(it.id); renderScreens(); }
       await rest();
     }
     if (late && S.setv[late[0]] === late[1]) offerSame(...late); // decided before all were looked at
@@ -4788,7 +4807,7 @@ function diffChip(it) {
 function diffHint(it) { // in the panel: the same in full, and the pictures with the same change
   const d = diffOf(it.id), v = S.setv[it.id], like = sameAs(it.id), left = like.filter((x) => !S.setv[x.id]), w = setWords().find((x) => x[0] === v);
   if (!d || d.no) return '';
-  return `<p class="rk-hint">${diffSay(it, d)}${d.places.length ? `, ${pct(d.share)} of the picture` : ''}.${d.moved ? ` ${movedSay(d)}.` : ''}${like.length ? ` The same change is on ${like.length} more.` : ''}</p>`
+  return `<p class="rk-hint">${diffSay(it, d)}${d.places.length ? `, ${pct(d.share)} of the ${setNoun()}` : ''}.${d.moved ? ` ${movedSay(d)}.` : ''}${like.length ? ` The same change is on ${like.length} more.` : ''}</p>`
     + (w && left.length ? `<button class="rk-btn" data-setsame="${esc(it.id)}" title="${esc(left.map((x) => x.label).join(', '))}">${ico(v === 'accept' ? 'tick' : 'cross')}${w[1]} ${left.length === 1 ? 'the other one' : `the other ${left.length}`} with this change</button>` : '');
 }
 function drawDiffs(st, optId, k) {
@@ -7348,7 +7367,7 @@ function toggleHelp(force) {
 function keyGroups() {
   const pic = !need.audioOnly, base = blinded() ? null : ['Space', `hold: see ${esc(baseline().label)}`];
   return [
-    (cfg.set || diffVers()) && ['The pictures', [cfg.set && ['← →', 'the one before or after'], ...(cfg.set ? setWords().map((w) => [w[2].toUpperCase(), esc(w[1])]) : []), cfg.set && ['G', 'every picture'], diffVers() && ['Shift + →', 'the next place that changed'], diffVers() && ['B', 'outlines on or off'], diffVers() && setWords().length && ['Shift', 'with a verdict: also every picture with the same change']]],
+    (cfg.set || diffVers()) && [cfg.set?.ask === 'pages' ? 'The pages' : 'The pictures', [cfg.set && ['← →', 'the one before or after'], ...(cfg.set ? setWords().map((w) => [w[2].toUpperCase(), esc(w[1])]) : []), cfg.set && ['G', `every ${setNoun()}`], diffVers() && ['Shift + →', 'the next place that changed'], diffVers() && ['B', 'outlines on or off'], diffVers() && setWords().length && ['Shift', 'with a verdict: also every picture with the same change']]],
     ['Compare', [[`1 to ${Math.min(9, S.opts.length)}`, 'go to an option'], base, S.opts.some((o) => o.was) && ['B', `hold: see round ${prevRound()}`], ['Shift + Space', 'hold: before your changes'],
       ['S', 'side by side'], pic && ['W', 'wipe'], pic && ['L', 'overlay'], !cfg.set && ['G', 'all options'], S.opts.length > 2 && ['U', 'pick by elimination'], ['0', 'zoom back out'], ['F', 'hide the panel']]],
     ['Mark', [['P', 'note'], ['D', 'pen'], ['O', 'circle'], ['A', 'arrow'], ['X', 'cross'], ['Q', 'box'], ['Z', 'adjust your marks'], ['E', 'eraser'], pic && ['-', 'measure and colors'], ['H', 'back to looking'], ['M', 'show or hide marks'], ['Ctrl + Z', 'undo']]],
@@ -7381,11 +7400,11 @@ function coach() {
   if (tryLS(() => localStorage.getItem('rk:coach:1'))) return news();
   const touch = coarse();
   if (cfg.set) {
-    const n = cfg.set.items.length, w = setWords(), one = cfg.set.ask === 'pages' ? 'page' : 'picture';
-    els.coach.innerHTML = `<header><b>${n} ${one}${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+    const n = cfg.set.items.length, w = setWords();
+    els.coach.innerHTML = `<header><b>${n} ${setNoun()}${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       <li>${ico('grid')}<span><b>Look.</b> ${touch ? 'Tap one to look at it, swipe for the next.' : 'Click one to look at it. <kbd>←</kbd> <kbd>→</kbd> go on, <kbd>G</kbd> shows them all.'}</span></li>
       ${w.length ? `<li>${ico('tick')}<span><b>Say it on each.</b> ${w.map((x) => `${x[1]}${touch ? '' : ` <kbd>${x[2].toUpperCase()}</kbd>`}`).join(', ')}${cfg.set.limit ? `, up to ${cfg.set.limit} to keep` : ''}.</span></li>` : ''}
-      <li>${ico('send')}<span><b>Point at things, then send.</b> Note pins a comment on a ${one}, Draw circles it.</span></li>
+      <li>${ico('send')}<span><b>Point at things, then send.</b> Note pins a comment on a ${setNoun()}, Draw circles it.</span></li>
     </ol><button class="rk-link" data-act="help" title="Every tool, gesture and shortcut">All tools and shortcuts</button>`;
     els.coach.hidden = false;
     return;
@@ -7862,11 +7881,11 @@ function feedbackPanel(o) {
   html += printSection(o);
   html += timingRow(o);
   const ms = S.marks.filter((m) => m.opt === o.id);
-  html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
+  html += `<div class="rk-sec rk-markssec"><h4>On the ${cfg.set ? setNoun() : 'picture'}</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
     ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}" role="img" aria-label="${meaning(m.color)}" title="${meaning(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : m.width && cfg.widths && m.width !== S.width ? `<button class="rk-link" data-width="${m.width}" data-go="${esc(m.id)}" title="Made at ${esc(widthLabel(m.width))}: lay it out that wide">${m.width} px</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : m.measure ? esc(measShort(m.measure)) : m.web ? webLink('', m) : `<span title="${esc(m.kind)}">${meaning(m.color) || esc(m.kind)}</span>`}</span><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete ${m.private ? 'this private note' : `note ${no}`}" title="Take this mark off">×</button>${m.words ? `<p class="rk-words">${wordsHtml(m)}<button class="rk-chip" data-wedit="${esc(m.id)}" title="Type other words">Edit</button><button class="rk-chip" data-wold="${esc(m.id)}" aria-pressed="${S.asWas === m.id}" title="See the picture with the words as they were">Show the original</button></p>` : ''}<textarea data-mlabel="${esc(m.id)}" rows="1" placeholder="${m.words ? 'Say why, if it helps' : 'Add a note'}" aria-label="${esc(m.private ? 'Private note' : `Note ${no}`)}, ${meaning(m.color)} ${esc(m.kind)}" maxlength="300">${esc(m.label)}</textarea>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.measure ? `<p class="rk-where rk-measured">${ico('measure')}<span>${esc(measWords({ ...m.measure, options: Object.fromEntries(Object.entries(m.measure.options || {}).map(([k, v]) => [opt(k)?.label || k, v])) }))}</span></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
-    : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.${need.words ? ` <button class="rk-link" data-tool="words">Change words</button> types new ones right on the page.` : ''}</p>`;
+    : `<p class="rk-hint"><b>Note</b> pins a comment on the ${cfg.set ? setNoun() : 'picture'}. <b>Draw</b> circles, points or writes on it.${need.words ? ` <button class="rk-link" data-tool="words">Change words</button> types new ones right on the page.` : ''}</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" aria-label="Notes on the whole question" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += answeredSection();
   html += othersSection(o);
@@ -8780,7 +8799,7 @@ function selectOpt(id) {
   if (S.cmp === id) S.cmp = S.opts.find((x) => x.id !== id)?.id;
   renderTop();
   if (moments() !== before) { renderMoments(); tick(true); }
-  if (S.view === 'grid') $$('.rk-frame', els.stages).forEach((f) => f.classList.toggle('rk-on', f.dataset.opt === id));
+  if (S.view === 'grid' && cfg.set?.ask !== 'pages') $$('.rk-frame', els.stages).forEach((f) => f.classList.toggle('rk-on', f.dataset.opt === id));
   else renderStages();
   renderPanel();
 }
@@ -12230,10 +12249,11 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-lone .rk-fhead{display:none}.rk-lone .rk-frame{grid-template-rows:minmax(0,1fr)}
 .rk-cell{display:grid;border:1px solid var(--rk-line);border-radius:10px;background:var(--rk-panel);overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 200px auto 190px}
 .rk-cell[data-on]{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
-.rk-cpic{position:relative;border:0;padding:0;background:var(--rk-stage);aspect-ratio:4/3;cursor:pointer;display:block;width:100%;overflow:hidden}.rk-cpic:focus-visible{outline:3px solid var(--rk-acc);outline-offset:-3px}
+.rk-cpic{position:relative;border:0;padding:0;background:var(--rk-stage);aspect-ratio:var(--ar,4/3);cursor:pointer;display:block;width:100%;overflow:hidden}.rk-cpic:focus-visible{outline:3px solid var(--rk-acc);outline-offset:-3px}
 .rk-cpic img{width:100%;height:100%;object-fit:contain;display:block}.rk-cpic img[data-long]{object-fit:cover;object-position:top}
 .rk-cv{position:absolute;left:8px;top:8px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:16px;line-height:1;background:var(--c);color:#111;box-shadow:0 0 0 2px #fff}
 .rk-cn{position:absolute;right:8px;top:8px;min-width:22px;padding:2px 6px;border-radius:11px;background:#111c;color:#fff;font-size:12px}
+.rk-stages.rk-sheet.rk-facings{grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:18px}.rk-facing{display:grid;grid-template-columns:1fr 1fr}.rk-facing .rk-cell{border-radius:0;content-visibility:visible}.rk-facing .rk-cell+.rk-cell{border-left:0}
 .rk-cname{display:flex;align-items:center;gap:6px;padding:7px 9px 5px;font-size:12px;min-height:30px}.rk-cname span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-cname small{color:var(--rk-mute);flex:none}
 .rk-cbar{display:flex;gap:5px;padding:0 8px 8px}
 .rk-cbar button{flex:1;height:30px;border-radius:8px;border:1px solid var(--rk-line);background:none;cursor:pointer;font-weight:700;padding:0}.rk-cbar button:hover{border-color:var(--c)}.rk-cbar button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,var(--rk-panel));border-color:var(--c)}
@@ -12649,7 +12669,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-tools button{flex:1 1 0;min-height:48px}.rk-railview{display:flex!important}.rk-tools [data-act="redo"]{display:none}
   .rk-rtdo{gap:4px}.rk-rtdo .rk-btn{padding:6px 9px}
   .rk-tools hr{display:none}
-  .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;overflow:hidden;box-shadow:0 -8px 30px #0003;transition:height .22s ease}
+  .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;overflow:clip;box-shadow:0 -8px 30px #0003;transition:height .22s ease}
   .rk[data-sheet=drag] .rk-panel{transition:none}
   .rk-grip{display:grid;flex:none;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}
   .rk-grip i{width:44px;height:5px;border-radius:3px;background:var(--rk-line)}

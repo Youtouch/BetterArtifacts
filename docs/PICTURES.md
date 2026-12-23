@@ -87,6 +87,31 @@ you said yes to, where `--update-snapshots` takes all of them. A screenshot with
 Playwright has to write that one itself. BackstopJS and anything else that keeps two folders works with
 `compare <reference> <test>`.
 
+## Read a document page by page
+
+```bash
+node tools/set.mjs document brochure.pdf --out reviews/brochure
+node tools/set.mjs document "Brochure v1.pdf" "Brochure v2.pdf" --out reviews/brochure
+```
+
+A brochure, a deck, a comic: every page on one sheet, then one at a time, to mark and write on. Each document is a `.pdf`, or a folder
+with a picture of each page, in order. Notes come back with the page they are on:
+
+```
+[a] "Brochure v2"
+  1. dislike pin bottom-right, at 903,1430 px "still last year's price" [on page 4]
+```
+
+With several versions, the same page of each is shown side by side, wiped or overlaid, with a line around what is not the same. The sheet
+says which pages have no change, **Changed** shows only the others, and a page that only one version has says so. Pages go
+together by number: after a page put in the middle, the ones behind it are compared with their new neighbor.
+
+**Facing pages**, in the View menu, lays the sheet out as in print: the cover alone, then 2 and 3.
+
+To read a `.pdf`, the command uses a tool that is already on your computer: `pdftoppm` (Poppler), `mutool` (MuPDF), ImageMagick or
+Ghostscript. It never installs one; without any it says what to install, and pages exported as `.png` always work.
+`--dpi 200` makes the pages sharper than the usual 150. Fonts and colors look as that tool draws them: judge ink on a printer's proof.
+
 ## In a review.json of your own
 
 `set` takes the place of `panels` and `options`:

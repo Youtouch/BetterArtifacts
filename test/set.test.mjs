@@ -1,7 +1,7 @@
 // Many pictures in one review: the command that makes one, the page that goes through it, what comes back, the merge.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -305,15 +305,67 @@ test('changes: before and after, accept and reject, a mark in the picture\'s own
   assert.match(m.digest, /NOT AGREED home\.png: reject \(Ana\), accept \(Sam\)/);
 });
 
+test('document: a folder or a .pdf becomes the pages of a document, with the tool that is on the computer', { skip: process.platform === 'win32' && 'the stand-in is a script' }, () => {
+  const dir = folder({ 'Brochure v1.pdf': '2', 'Brochure v2.pdf': '3', 'bad.pdf': 'x', 'deck/2.png': flat(40, 30), 'deck/10.png': flat(40, 30), 'deck/1.png': flat(40, 30), 'one.png': flat(30, 40), 'none/x.txt': 'x' }), bin = join(dir, 'bin'), nothing = join(dir, 'nothing');
+  mkdirSync(bin); mkdirSync(nothing);
+  // stands in for Poppler's: as many pages as the "document" says
+  writeFileSync(join(bin, 'pdftoppm'), `#!${process.execPath}\nconst fs = require('fs'), a = process.argv.slice(2);\nif (a[0] === '-v') process.exit(0);\nconst n = +fs.readFileSync(a[3], 'utf8');\nif (!n) { console.error('Syntax Error: not a PDF'); process.exit(1); }\nfor (let i = 1; i <= n; i++) fs.copyFileSync(${JSON.stringify(join(dir, 'one.png'))}, a[4] + '-' + String(i).padStart(2, '0') + '.png');\nfs.writeFileSync(${JSON.stringify(join(dir, 'args'))}, a.slice(0, 3).join(' '));\n`, { mode: 0o755 });
+  const run = (path, ...a) => spawnSync(process.execPath, [join(root, 'tools/set.mjs'), 'document', ...a], { encoding: 'utf8', cwd: dir, env: { ...process.env, PATH: path } });
+  const r = run(bin, 'Brochure v1.pdf', 'Brochure v2.pdf', '--out', 'two', '--dpi', '200');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(join(dir, 'args'), 'utf8'), '-r 200 -png');
+  const rv = JSON.parse(readFileSync(join(dir, 'two/review.json'), 'utf8'));
+  assert.deepEqual([rv.title, rv.question, rv.set.ask], ['Brochure v2', 'Is Brochure v2 ready?', 'pages']);
+  assert.deepEqual(rv.options, [{ id: 'today', label: 'Brochure v1', summary: '2 pages' }, { id: 'a', label: 'Brochure v2', summary: '3 pages' }]);
+  assert.deepEqual(rv.set.items[2], { id: 'p3', file: 'page 3', label: 'Page 3', images: { a: 'v2/page-3.png' } }, 'a page only the second version has');
+  assert.deepEqual(readdirSync(join(dir, 'two/v2')).sort(), ['page-1.png', 'page-2.png', 'page-3.png']);
+  const none = run(nothing, 'Brochure v1.pdf', '--out', 'no');
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /no tool here turns a \.pdf into pictures\. Install one[^]*Poppler[^]*MuPDF/);
+  assert.equal(existsSync(join(dir, 'no')), false);
+  assert.match(run(bin, 'bad.pdf', '--out', 'no').stderr, /bad\.pdf could not be turned into pictures\. pdftoppm: Syntax Error/);
+  assert.match(run(nothing, 'one.png', '--out', 'no').stderr, /name a \.pdf, or a folder/);
+  assert.match(run(nothing, 'none', '--out', 'no').stderr, /no pictures of pages there/);
+  assert.equal(run(nothing, 'deck', '--out', 'one').status, 0, 'a folder needs no tool');
+  const one = JSON.parse(readFileSync(join(dir, 'one/review.json'), 'utf8'));
+  assert.deepEqual([one.options, one.set.label, one.set.items.length, one.set.items[2].image], [undefined, 'deck', 3, 'v1/page-3.png']);
+  assert.match(at(dir, 'accept', 'one/review.json', fbOf(dir, {}, { review: 'one', set: { ask: 'pages', total: 3, items: [] } })).stderr, /no files to put in place/);
+});
+
+test('a document of one version: pages to read and mark, facing pages, nothing to compare', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const dir = folder(Object.fromEntries([1, 2, 3, 4].map((n) => [`deck/${n}.png`, flat(300, 400, [n, n, n])])));
+  assert.equal(tool('document', join(dir, 'deck'), '--out', join(dir, 'out')).status, 0);
+  const { w, d, S, errs } = await open(join(dir, 'out/index.html'));
+  assert.deepEqual(errs, []);
+  assert.equal(S.view, 'grid');
+  assert.ok(d.querySelector('.rk-views').hidden && d.querySelector('[data-act="diffs"]').hidden, 'nothing to compare');
+  assert.equal(d.querySelectorAll('[data-pick], .rk-cbar').length, 0);
+  d.querySelector('[data-act="spreads"]').click();
+  assert.deepEqual([...d.querySelectorAll('.rk-facing')].map((x) => [...x.querySelectorAll('.rk-cell')].map((c) => c.dataset.cell)), [['p1'], ['p2', 'p3'], ['p4']], 'the cover alone, then two by two');
+  d.querySelector('.rk-cell[data-cell="p3"] .rk-cpic').click();
+  assert.match(d.querySelector('.rk-setname').textContent.replace(/\s+/g, ' '), /Page 3 of 4/);
+  S.marks.push({ id: 'm1', opt: 'set', kind: 'pin', x: 400, y: 100, color: '#ff3b30', label: 'typo', screen: 'p3', t: null });
+  const note = d.querySelector('textarea[data-note="item:p3"]');
+  note.value = 'Too much text'; note.dispatchEvent(new w.Event('input', { bubbles: true }));
+  const dg = w.ReviewKit.digest();
+  assert.match(dg, /"typo" \[on page 3\]/);
+  assert.match(dg, /note on page 3: "Too much text"/);
+});
+
 test('pages of a document in two versions: no verdicts, the usual pick', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const dir = folder({ 'v1/1.png': flat(300, 400), 'v1/2.png': flat(300, 400), 'v2/1.png': flat(300, 400), 'v2/2.png': flat(300, 400) });
+  const dir = folder({ 'v1/1.png': flat(300, 400), 'v1/2.png': flat(300, 400), 'v2/1.png': flat(300, 400), 'v2/2.png': flat(300, 400, [9, 9, 9]) });
   writeFileSync(join(dir, 'review.json'), JSON.stringify({ review: 'brochure', title: 'Brochure', question: 'Which one?', options: [{ id: 'today', label: 'First' }, { id: 'a', label: 'Second' }],
-    set: { items: [1, 2].map((n) => ({ id: `p${n}`, label: `Page ${n}`, images: { today: `v1/${n}.png`, a: `v2/${n}.png` } })) } }));
+    set: { items: [1, 2].map((n) => ({ id: `p${n}`, label: `Page ${n}`, images: { today: `v1/${n}.png`, a: `v2/${n}.png` }, changed: { places: n === 1 ? [] : [{ before: [0, 0, 300, 90], after: [0, 0, 300, 90] }], share: 0.2 } })) } }));
   execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(dir, 'review.json'), join(dir, 'out')], { stdio: 'pipe' });
   const { w, d, S, errs } = await open(join(dir, 'out/index.html'));
   assert.deepEqual(errs, []);
   assert.equal(d.querySelectorAll('.rk-cbar button').length, 0);
   assert.equal(d.querySelectorAll('[data-pick]').length, 2);
+  assert.match(d.querySelector('.rk-cell[data-cell="p1"] .rk-cname').textContent, /no change/);
+  d.querySelector('[data-setf="diff"]').click();
+  assert.deepEqual([...d.querySelectorAll('.rk-cell')].map((c) => c.dataset.cell), ['p2'], 'only the changed page');
+  d.querySelector('.rk-cell[data-cell="p2"] .rk-cpic').click();
+  assert.equal(S.view, 'side', 'one version beside the other');
   d.querySelector('[data-pick="a"]').click();
   assert.match(w.ReviewKit.digest(), /PICK a "Second"/);
   assert.equal(S.screens.length, 2);

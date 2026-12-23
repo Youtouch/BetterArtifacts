@@ -26,7 +26,7 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 | `stage` | `{ width, height, backdrop }` in game pixels, 1920x1080 by default (1280x720 for review.json panels). The page scales it to fit. `backdrop` is a template id drawn behind every option, or a CSS background. |
 | `tokens` | The knobs. See below. |
 | `options` | Today first, then proposals. See below. |
-| `set` | Many pictures in one review, in place of `options` and templates: `{ "folder": "shots", "limit": 15 }` to choose from, `{ "before": "old", "after": "new" }` to accept or reject each change, or `items`. See [docs/PICTURES.md](../../../docs/PICTURES.md). |
+| `set` | Many pictures in one review, in place of `options` and templates: `{ "folder": "shots", "limit": 15 }` to choose from, `{ "before": "old", "after": "new" }` to accept or reject each change, or `items`; `"ask": "pages"` for the pages of a document. See [docs/PICTURES.md](../../../docs/PICTURES.md). |
 
 - `print`: a printed piece: `{ "width": 210, "height": 297, "unit": "mm", "bleed": 3, "safe": 5, "fold": [105] }`, the size once cut. Trim, bleed, margin
   and folds are drawn, marks come back in mm, and pictures with too few pixels for that size are named. Leave `stage` out. See [For print](../../../docs/PICTURES.md#for-print).

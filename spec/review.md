@@ -118,7 +118,7 @@ screens a change touched, the pages of a brochure. Each gets its own verdict, no
 | Field | | Meaning |
 |---|---|---|
 | `items` | **MUST**, at least one | The pictures, in order. |
-| `ask` | | `choose`: keep, maybe or no on each (the default when each item has one picture). `changes`: accept or reject each (the default when items have a before or an after). `pages`: no verdict per picture; the person picks a whole option. |
+| `ask` | | `choose`: keep, maybe or no on each (the default when each item has one picture). `changes`: accept or reject each (the default when items have a before or an after). `pages`: the pages of a document, in order, in one version or several; no verdict per page, and with several the person picks a version. |
 | `limit` | | With `choose`: how many the person may keep. Pages say when it is passed; they **SHOULD NOT** stop the person. |
 | `same` | | With `changes`: how many pictures were compared and left out because nothing changed. |
 

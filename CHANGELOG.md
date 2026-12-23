@@ -229,6 +229,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   files in the folder; `merge` and `next` say which file is wrong and what is wrong with it.
 - Text with `<!-- <script>` in `review.json` no longer breaks the built page.
 
+### Added (read a document page by page)
+- `betterartifacts document <v1.pdf> [<v2.pdf>] --out <folder>` makes a page of a document, from a `.pdf` or a folder of page pictures: every
+  page on a sheet, then one at a time to mark, and notes come back as "on page 3". Several versions sit side by side, page by page, with
+  what changed outlined and a filter for the changed pages. PageProof, Ziflow, Filestage and Approval Studio compare
+  the versions of a document this way.
+- Facing pages, in the View menu, lays the pages out two by two as they face each other in print.
+
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
   accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;

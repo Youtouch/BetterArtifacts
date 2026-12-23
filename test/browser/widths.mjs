@@ -12,9 +12,11 @@ const css = `.shop{font:16px/1.5 Arial,sans-serif;color:#1d2330;background:#fff;
 @media screen and (max-width: 37.5em){.shop nav{display:none}.shop .menu{display:block}.cards{grid-template-columns:1fr;padding:16px}.hero{padding:40px 16px}}`;
 const html = `<div class="shop"><header data-part="bar"><b>Harbor Coffee</b><nav><span>Shop</span><span>Beans</span><span>About</span><span>Cart</span></nav><span class="menu">Menu</span></header><section class="hero" data-part="hero"><h1>Roasted on the pier</h1><p>Small batches, sent the same day.</p><span class="btn" data-part="buy">Shop the beans</span></section><div class="cards">${['Morning', 'Harbor', 'Night', 'Decaf'].map((n) => `<div class="card" data-part="card-${n.toLowerCase()}"><i></i><b>${n}</b><p>Chocolate, orange, a long finish.</p></div>`).join('')}</div></div>`;
 export function widthPages(dir) {
-  const page = (name, spec) => {
+  const live = (c) => `<!doctype html><meta name="viewport" content="width=device-width"><title>Shop</title><style>body{margin:0;font:18px Arial}header{background:${c};color:#fff;padding:20px;height:40vh}nav{float:right}@media(max-width:600px){nav{display:none}header{background:#0b7285}}</style><header><nav>Shop, Beans, Cart</nav><h1>Harbor Coffee</h1></header><p>Small batches.</p><div style="height:1600px"></div>`;
+  const page = (name, spec, files = {}) => {
     const at = join(dir, name); mkdirSync(at, { recursive: true });
     writeFileSync(join(at, 'review.json'), JSON.stringify(spec));
+    for (const [f, text] of Object.entries(files)) writeFileSync(join(at, f), text);
     execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(at, 'review.json'), join(at, 'out')], { stdio: 'pipe' });
     return pathToFileURL(join(at, 'out', 'index.html')).href;
   };
@@ -22,6 +24,7 @@ export function widthPages(dir) {
   return {
     shop: page('widths-shop', { format: 'betterartifacts.review/1.3', review: 'widths-shop', round: 1, title: 'Coffee shop front page', question: 'Which front page works at every size?', view: 'side', widths: [390, 768, 1280], tokens: { cols: '2..4 =4 ?Cards in a row', accent: 'color =#3b5bdb ?Main color' }, css, panels: [{ html }], options: [{ id: 'today', label: 'Today', summary: 'Four in a row.' }, { id: 'a', label: 'Three wide', summary: 'Fewer, larger cards.', tokens: { cols: 3, accent: '#0b7285' } }] }),
     checkout: page('widths-checkout', { ...co, format: 'betterartifacts.review/1.3', review: 'widths-checkout', view: 'single', widths: [{ name: 'Phone', width: 390, height: 700 }, { name: 'Laptop', width: 1100, height: 700 }], panels: [{ ...co.panels[0], span: undefined, rows: undefined, title: 'Checkout' }] }),
+    live: page('widths-live', { format: 'betterartifacts.review/1.3', review: 'widths-live', round: 1, title: 'Front page, live', question: 'Which page works at every size?', view: 'single', widths: [390, 1280], tokens: { page: 'page =one.html' }, panels: [{ page: '{page}', part: 'web-page' }], options: [{ id: 'today', label: 'One', summary: 'As it is.' }, { id: 'a', label: 'Two', summary: 'In pink.', tokens: { page: 'two.html' } }] }, { 'one.html': live('#3b5bdb'), 'two.html': live('#c2255c') }),
   };
 }
 
@@ -31,7 +34,7 @@ export async function widthReview(t, kind, url, size) {
   const want = (ok, what) => { if (!ok) row.errors.push(`widths-${kind} ${size.name}: ${what}`); };
   const S = (f, a) => page.evaluate(f, a), name = (n) => `widths-${kind}-${size.name}-${n}`;
   const laid = () => S(() => { const st = [...document.querySelectorAll('.rk-stage')].at(-1), v = st.parentElement.getBoundingClientRect(), r = st.getBoundingClientRect(), q = (s) => st.querySelector(s), k = window.ReviewKit.state;
-    return { width: k.width, stage: st.offsetWidth, high: st.offsetHeight, page: st.querySelector('.rk-p-body > *').offsetWidth, top: Math.round(r.top - v.top), cols: q('.cards') ? getComputedStyle(q('.cards')).gridTemplateColumns.split(' ').length : 0, nav: q('nav') ? getComputedStyle(q('nav')).display : '', h1: q('h1') ? getComputedStyle(q('h1')).fontSize : '', cut: q('.rk-p-body').scrollHeight - st.offsetHeight }; });
+    return { width: k.width, stage: st.offsetWidth, high: st.offsetHeight, page: st.querySelector('.rk-p-body > *').offsetWidth, frame: q('iframe') ? [q('iframe').offsetWidth, q('iframe').offsetHeight - st.offsetHeight, q('[data-block="page"]')._w.f] : null, top: Math.round(r.top - v.top), cols: q('.cards') ? getComputedStyle(q('.cards')).gridTemplateColumns.split(' ').length : 0, nav: q('nav') ? getComputedStyle(q('nav')).display : '', h1: q('h1') ? getComputedStyle(q('h1')).fontSize : '', cut: q('.rk-p-body').scrollHeight - st.offsetHeight }; });
   const go = async (w) => { await t.tap(page, `.rk-widths [data-width="${w}"]`, row); await t.wait(400); return laid(); };
   try {
     await t.ready(page); await t.wait(800);
@@ -87,6 +90,14 @@ export async function widthReview(t, kind, url, size) {
         await page.reload({ waitUntil: 'load' }); await t.ready(page); await t.wait(500);
         want((await laid()).width === 768, 'the width is gone after a reload');
       }
+    } else if (kind === 'live') { // a whole page in its own frame: the frame is what gets the width
+      want(a.frame?.join() === '390,0,1', `the live page's frame at 390: ${JSON.stringify(a.frame)}`);
+      const b = await go(1280); await t.shot(page, name('desktop'));
+      want(b.frame?.join() === '1280,0,1', `the live page's frame at 1280: ${JSON.stringify(b.frame)}`);
+      await t.tap(page, '[data-act="all-widths"]', row); await t.wait(900); await t.shot(page, name('all'));
+      const all = await S(() => [...document.querySelectorAll('.rk-frame iframe')].map((f) => f.offsetWidth).join());
+      want(all === '390,1280', `all widths of a live page: ${all}`);
+      row.auditAfterTips.push(...((await t.audit(page)) || []));
     } else {
       const b = await go(1100); await t.shot(page, name('laptop'));
       want(b.stage === 1100 && b.page === 1100 && b.cut <= 0, `the checkout at 1100 is wrong (${JSON.stringify(b)})`);

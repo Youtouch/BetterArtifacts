@@ -7,6 +7,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (working web pages)
+- Compare working web pages: mockups, prototypes, single-file web games. Each one runs in a sealed frame, at computer size,
+  phone size or both, and they scroll together. People can press things, then draw and pin notes on them; a note stays on its
+  spot while the page scrolls and says which element it points at (`web` in the feedback file, Review Format 1.3).
+- In the page maker, drop the `.html` files or their folders: styles, scripts and pictures beside them go in too, and it says
+  what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
+
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
   or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to
@@ -16,8 +23,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Lock a page with a passphrase from the page maker (*More choices*), in the browser; no command needed.
 - Feedback on a page an agent made can be dropped on the page maker too, to read everyone's votes and notes in one place and
   save them as one file for the agent.
+- The page maker remembers the pages you made in this browser, with the answers they got: a feedback file finds its page by
+  itself, and *Pages you made* opens each one again. Nothing is sent anywhere, and you can take a page off the list.
+- Feedback shared from a phone as a `.txt` file is read too. `make/#clip` opens a starting point, `make/#clip-sample` its sample.
 - Options made of several files can say what each one shows, such as Computer and Phone.
-- Ten starting points, by what you want to show, each with a sample to try.
+- An iPhone or a mail app shows a saved page without running it. A page from the page maker still shows its question and a plain
+  picture of each option there, by number, so people can answer.
+- *Type in an answer*: someone told you in a message or on the phone, and it counts with the others.
+- Big clips: cut one to the part that matters and to a size that is enough, or make them all smaller in one press. It happens in the
+  browser, the sound stays, and your own file is not touched. MP4 and MOV, where the browser has WebCodecs.
+- Eleven starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.
@@ -53,8 +68,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - `"widths": [390, 768, 1280]` in `review.json`: a live web page, form or menu is laid out at phone, tablet and desktop width.
   Switch above the pictures, drag its edge to any width between, or see all widths beside each other. A page longer than the
   screen scrolls, and side by side, wipe, tweaks and measuring work at every width.
-- The page's own `@media` width rules, `vw` and `vh` answer to that width, with nothing to rewrite and no frames, so it works
-  from a file and inside a Claude artifact.
+- The page's own `@media` width rules, `vw` and `vh` answer to that width, with nothing to rewrite, so it works from
+  a file and inside a Claude artifact. A whole web page given as a `page` panel gets the width itself.
 - A note keeps the width it was made at: `[at 390 px, Phone, 506 px down]`, shows only there, and takes you there from the list.
   Pastel's responsive view and BugHerd keep the screen size with each comment; Chromatic runs its checks per width.
   `widths` and a mark's `width`, Review Format 1.3.

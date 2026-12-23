@@ -14,7 +14,7 @@
 //   node test/browser/check.mjs --browser webkit --out shots/webkit
 // --only takes examples and set-choose, set-changes: pages of many pictures made for the check (pages.mjs), and
 // measure-pictures, measure-layout, measure-beside: measuring lengths and colors (measure.mjs);
-// widths-shop, widths-checkout: live pages at phone, tablet and desktop width (widths.mjs).
+// widths-shop, widths-checkout, widths-live: live pages at phone, tablet and desktop width (widths.mjs).
 //
 // Chrome and Firefox go through puppeteer-core (a dev dependency; it downloads no browser) and the installed browser.
 // WebKit, the engine of Safari on iPhone and Mac, goes through playwright-core and the WebKit build that

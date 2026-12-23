@@ -6,6 +6,8 @@ export const ICONS = {
   back: '<path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5M12 8v4.4l2.8 1.7"/>',
   brush: '<path d="M20 4c-4.6 1.4-8 4.6-10 8.6L13.4 16C17 13.6 19.4 9.4 20 4zM9.2 13.6c-2.6 0-3.7 1.7-3.8 3.5-.1 1.2-.7 1.9-1.9 2.3 4 1.2 8.5.3 8.5-3.2"/>',
   screen: '<rect x="3" y="4.5" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M3 8.5h18"/>',
+  page: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18M6 6.3h.1M8.5 6.3h.1"/><path d="m11 11 6 2.4-2.6 1-1 2.6z"/>',
+  cut: '<circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8.2 8.4 20 16M8.2 15.6 20 8"/>',
   wipe: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18"/><path d="M3.5 14.5 7 10.5l5 5.5" /><path d="M15 9.5h2.5M15 12.5h3"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10.5 9.2 4.3 2.8-4.3 2.8z"/>',
   wave: '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/>',

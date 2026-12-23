@@ -25,13 +25,13 @@ All: `skills/game-review-page/references/format.md`.
 ```
 
 **Top:** `review` (id, same every round), `round`, `title`, `question` (what the developer
-answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds, or `"auto"`; turns on the timeline),
-`columns`, `stage` (game pixels), `theme` (the game's look:
-`{"accent": "#e8b64c", "mode": "dark"}`), `blind` (hide names till the pick). `labels` (`["bug"]`: note labels). `sweep` (`"height 10 14 18"`: an option per value). `widths` (`[390, 1280]`: a page at each).
+answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds or `"auto"`: a timeline),
+`columns`, `stage` (pixels), `theme`
+(`{"accent": "#e8b64c"}`), `blind` (hide names till the pick). `labels` (`["bug"]`: note labels). `sweep` (`"height 10 14 18"`: an option per value). `widths` (`[390, 1280]`: a live page at each).
 
 **Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?tooltip`
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.
-- `start=Left|center` names a choice. Give every token a `?tooltip`.
+- `start=Left|center` names a choice. Every token gets a `?tooltip`.
 - `~path` comes back with the pick: Unity `Assets/X.asset#field.sub`, Unreal `/Game/Dir/Asset.Field.Sub`.
 - A block name is a whole set (`fire-rate`…): `particles` `motion` `sfx` `music` `dialogue` `sprite` `shake` `label` `transition` `camera` `popup` `meter`.
 
@@ -39,7 +39,7 @@ answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (se
 differs. `summary`: the idea and why, in a line.
 
 **Panels** (all take `title` `part` `span` `rows` `bg` `show`):
-`image`/`video` `"{shot}"` (+ `rate`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
+`image`/`video` `"{shot}"` (+ `rate`) · `page` `"{mock}"` (live `.html`, + `width`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
 a set's name for `music` `table` `sequence` `dialogue` (+ `script`) `sprite` (+ `frame`) `camera` `label` (+ `say` `on`), and
 `shake` `popup` `meter` (+ `image`), `transition` (+ `from` `to`) · `map` `"{layout}"` · `icons` `"{icon}"` + `sizes` `on` ·
 `controls` `["jump"]` · `swatches` `["accent"]` · `text` `"{expr}"` · `html`. `table` `sequence` `map` `dialogue` read `"data"`.
@@ -50,7 +50,7 @@ or `{ "before": "old", "after": "new" }`: [PICTURES.md](PICTURES.md).
 
 **Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` folds the developer's tweaks
 in, writes a reply skeleton and lists what is left.
-The build marks what changed; list yours in `changes`.
+Change the options; list what you changed in `changes`.
 Close each note in `reply.r1.json`: `done:`, `won't do:`, a question.
 
 ## Feedback, as you get it back
@@ -60,7 +60,7 @@ Read `digest`; the rest only if needed.
 ```
 REVIEW inventory r1: Inventory screen
 PICK b "Grid and details" | stars a=2 b=4/5
-OVERALL "Go with B."
+OVERALL "Go with B"
 [b] "Grid and details"
   note: "Slots feel small."
   values: slot 56→72

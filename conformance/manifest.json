@@ -403,6 +403,18 @@
    "why": "1.3: a box around a part, and words written on the picture (kind text, the words in label)"
   },
   {
+   "file": "valid/feedback-web-page.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "b",
+   "refs": [
+    "b#1",
+    "b#2"
+   ],
+   "why": "1.3: notes on a web page shown live: how far down it was, and the element under the mark"
+  },
+  {
    "file": "valid/session.json",
    "kind": "session",
    "version": "1.3",

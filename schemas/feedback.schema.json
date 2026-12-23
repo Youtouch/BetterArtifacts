@@ -949,6 +949,32 @@
           "type": "string",
           "description": "Since 1.2: file name of a video of the seconds of play before the mark, saved by the person beside this document."
         },
+        "web": {
+          "type": "object",
+          "description": "Since 1.3: the mark was made on a web page shown live. How far the page was scrolled, and the element under the mark.",
+          "required": [
+            "y"
+          ],
+          "properties": {
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far down the page was scrolled, in the page's own pixels. The mark's at is where it sat in the panel then."
+            },
+            "panel": {
+              "type": "string",
+              "description": "The panel the page is in (its part), when there are several."
+            },
+            "selector": {
+              "type": "string",
+              "description": "A CSS selector for the element under the mark, on the page as it was."
+            },
+            "text": {
+              "type": "string",
+              "description": "What that element says, shortened."
+            }
+          }
+        },
         "model": {
           "type": "object",
           "description": "Since 1.3: the mark was made on a 3D model. The spot under it, and the angle it was seen from.",

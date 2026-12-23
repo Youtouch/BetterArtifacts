@@ -35,7 +35,7 @@ test('widths in review.json are checked, and what can’t be laid out again is s
   assert.deepEqual(check(page()).errors, []);
   assert.match(check(page()).warns.join('\n'), /@media on height or orientation still looks at the browser window/);
   assert.match(check(page({ ...spec, widths: [39, 'wide'] })).errors.join('\n'), /39 is not a width[^]*"wide" is not a width/);
-  assert.match(check(page({ ...spec, css: '', tokens: { shot: 'image =a.png' }, panels: [{ image: '{shot}' }], options: [{ id: 'today', summary: 'x' }, { id: 'a', summary: 'y', tokens: { shot: 'b.png' } }] })).warns.join('\n'), /no panel is html; pictures taken at several widths go in a set/);
+  assert.match(check(page({ ...spec, css: '', tokens: { shot: 'image =a.png' }, panels: [{ image: '{shot}' }], options: [{ id: 'today', summary: 'x' }, { id: 'a', summary: 'y', tokens: { shot: 'b.png' } }] })).warns.join('\n'), /no panel is html or page; pictures taken at several widths go in a set/);
 });
 
 test('a width goes with its note into issues and the next round', () => {

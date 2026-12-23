@@ -91,6 +91,7 @@ Each panel is an object with one kind key and optional layout keys:
 |---|---|
 | `image`, `video` | a picture or clip, usually `"{shot}"` (a token) |
 | `particles`, `motion`, `curve`, `sfx`, `music`, `model` | a live block driven by its tokens |
+| `page` | a web page or a prototype as it is (one `.html` file, usually `"{mock}"`, a token `"page =mocks/a.html"`), in a sealed frame `width` pixels wide (since 1.3) |
 | `table`, `sequence`, `map` | a balance table, a run of timed beats, a tile map, from `data` |
 | `text` | text with `{expressions}` |
 | `swatches` | color tokens |

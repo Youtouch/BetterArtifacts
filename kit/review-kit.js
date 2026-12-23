@@ -999,6 +999,7 @@ function webInside() {
     e.preventDefault();
     if (h[0] === '#') { try { location.hash = h; } catch {} const el = h.length > 1 && document.getElementById(decodeURIComponent(h.slice(1))); if (el) el.scrollIntoView(); else if (h === '#') doc().scrollTo({ top: 0 }); } else say({ is: 'link', href: h });
   });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) say({ is: 'esc' }); });
   addEventListener('submit', (e) => { if (!e.defaultPrevented) e.preventDefault(); });
   addEventListener('error', (e) => { if (e.message) say({ is: 'error', text: e.message }); });
   addEventListener('load', () => { const r = root(); say({ is: 'ready', h: r.scrollHeight }); });
@@ -2286,6 +2287,7 @@ const BLOCKS = {
       if (d.is === 'ready') { ready = true; high = +d.h || 0; const at = webAt.get(part); if (at) { y = at; tell({ to: at }); } moved(); }
       else if (d.is === 'scroll' && Number.isFinite(d.y)) { y = Math.max(0, d.y); high = +d.h || high; if (!d.told) { webAt.set(part, y); for (const w of webEls()) if (w !== me && w.part === part) w.to(y); } moved(); }
       else if (d.is === 'at' && asks.has(d.n)) { asks.get(d.n)({ selector: String(d.selector || '').slice(0, 200), text: String(d.text || '').slice(0, 80) }); asks.delete(d.n); }
+      else if (d.is === 'esc') { fr.blur(); window.focus(); } // back to the review's own keys
       else if (d.is === 'link') toast(`That link goes to ${String(d.href || '').slice(0, 80)}. Links that leave are off on a review page`, 3000);
       else if (d.is === 'error') el.dataset.webError = String(d.text || '').slice(0, 200);
     };

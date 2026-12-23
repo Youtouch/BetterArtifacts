@@ -42,6 +42,7 @@ function main(args) {
       let f = slug(p.name) || 'page'; for (let n = 2; used.has(f); n++) f = `${slug(p.name) || 'page'}-${n}`;
       used.add(f); p.file = `pages/${f}.html`; pages.push(p);
       if (p.missing.length) console.log(`warn: ${a} names files that aren't there: ${p.missing.slice(0, 5).join(', ')}`);
+      if (p.remote.length) console.log(`note: ${a} loads parts from ${p.remote.join(', ')}, so people need to be online to see it right`);
       mkdirSync(join(out, 'pages'), { recursive: true }); writeFileSync(join(out, p.file), p.html);
     }
   } catch (e) { console.error('error: ' + e.message); process.exit(1); }

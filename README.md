@@ -2,7 +2,7 @@
 
 **Show people the options. Get a clear answer.**
 
-A review page is one HTML file that shows your options next to each other: pictures, screens, clips, sounds, 3D models, or
+A review page is one HTML file that shows your options next to each other: pictures, screens, clips, sounds, 3D models, working web pages, or
 something you can play. People compare them, draw on them, pick one, and send exact notes back. No account, no server,
 nothing to install, free and open source.
 

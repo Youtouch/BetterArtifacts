@@ -35,7 +35,7 @@ async function open(file, size = 'desktop', dark = false) {
   }
   await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 30000 });
   // what the page saves, kept here instead of the browser's downloads folder
-  await page.evaluate(() => { window.__saved = []; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download && /^(blob|data):/.test(this.href)) { const n = this.download; window.__busy = fetch(this.href).then((r) => r.text()).then((t) => window.__saved.push([n, t])); } else click.call(this); }; });
+  await page.evaluate(() => { window.__saved = []; const blobs = new Map(), make = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => { const u = make(b); blobs.set(u, b); return u; }; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download && /^(blob|data):/.test(this.href)) { const n = this.download; (blobs.has(this.href) ? blobs.get(this.href).text() : fetch(this.href).then((r) => r.text())).then((t) => window.__saved.push([n, t])); } else click.call(this); }; });
   return { page, errors, close: () => ctx.close() };
 }
 const shot = (page, n) => page.screenshot({ path: join(out, n + '.jpg'), type: 'jpeg', quality: 82 });
@@ -51,7 +51,7 @@ const until = (page, fn, a, ms = 15000) => (webkit ? page.waitForFunction(fn, a,
 const quiet = (page) => until(page, () => !document.querySelector('.busy.on'));
 const click = (page, sel, words) => page.evaluate(([s, w]) => { const el = [...document.querySelectorAll(s)].find((e) => !w || e.textContent.includes(w)); if (!el) throw new Error(`no ${s} ${w || ''}`); el.scrollIntoView({ block: 'center' }); el.click(); }, [sel, words || '']);
 const type = async (page, sel, t) => { await page.focus(sel); await page.keyboard.type(t); };
-const saved = async (page, n = 1) => { await until(page, (k) => window.__saved.length >= k, n, 30000); return page.evaluate(() => window.__saved[window.__saved.length - 1]); };
+const saved = async (page, n = 1) => { await until(page, (k) => window.__saved.length >= k, n, 20000).catch(async () => { throw new Error(`nothing was saved; the page says: ${await page.evaluate(() => (document.querySelector('.toast.on, .rk-toast')?.textContent || 'nothing'))}`); }); return page.evaluate(() => window.__saved[window.__saved.length - 1]); };
 // Text cut off or running out of its box, and things wider than the window.
 const cut = (page) => page.evaluate(() => {
   const bad = [];

@@ -2719,6 +2719,7 @@ function boot() {
     const bg = S.opts[0].tokens['page-bg'];
     document.documentElement.style.setProperty('--rk-stage', typeof bg === 'string' && /^#[0-9a-f]{6}$/i.test(bg) ? bg : '#14171d');
   }
+  for (const x of cfg.set?.items || []) if (x.changed) diffs.set(x.id, x.changed); // worked out when the page was built
   buildShell();
   applyNeeds();
   renderAll();
@@ -3844,19 +3845,21 @@ async function diffWork() {
   if (diffBusy || !diffVers()) return;
   diffBusy = true;
   let late = null;
+  const panel = () => { if (!els.pbody.contains(document.activeElement)) renderPanel(); }; // not under their fingers
   const open = (it) => it && !diffs.has(it.id), here = () => (S.view !== 'grid' && open(setItem(S.screen)) ? setItem(S.screen) : null);
   const next = () => here() || (cfg.set.ask === 'changes' ? cfg.set.items.find(open) : null); // for changes all of them, to know which are the same
   const rest = () => new Promise((ok) => (here() || !window.requestIdleCallback ? setTimeout(ok) : requestIdleCallback(ok, { timeout: 400 })));
   try {
     for (let it = next(); it; it = next()) {
       const src = diffSrc(it);
-      let d = it.changed || { no: 'one' };
-      if (!it.changed && src) try { d = await diffItem(it, src, rest); } catch (e) {
+      let d = { no: 'one' };
+      if (src) try { d = await diffItem(it, src, rest); } catch (e) {
         d = { no: e?.name === 'SecurityError' ? 'read' : 'load' };
-        if (d.no === 'read') for (const x of cfg.set.items) if (!x.changed && open(x) && diffSrc(x)?.some((u) => !/^data:/.test(u))) diffs.set(x.id, d); // the others beside the page can't be read either
+        if (d.no === 'read') for (const x of cfg.set.items) if (open(x) && diffSrc(x)?.some((u) => !/^data:/.test(u))) diffs.set(x.id, d); // the others beside the page can't be read either
       }
       diffs.set(it.id, d); late = S.lastSay;
-      if (it.id === S.screen && S.view !== 'grid') { redrawAll(); renderScreens(); if (!els.pbody.contains(document.activeElement)) renderPanel(); } // not under their fingers
+      if (it.id === S.screen && S.view !== 'grid') { redrawAll(); renderScreens(); panel(); }
+      else if (S.view !== 'grid' && d.same && d.same === diffOf(S.screen)?.same) panel(); // one more with the same change
       await rest();
     }
     if (late && S.setv[late[0]] === late[1]) offerSame(...late); // decided before all were looked at

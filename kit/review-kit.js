@@ -4198,7 +4198,7 @@ function setWidth(w, more = {}) {
 function allWidths() {
   S.widthsWas = S.view === 'widths' ? S.widthsWas : S.view;
   S.view = S.view === 'widths' ? S.widthsWas || 'single' : 'widths';
-  renderTop(); renderStages(); changed();
+  renderTop(); renderStages(); redrawAll(); changed();
 }
 function sizeStage() { // before anything is drawn: the height of the page at this width
   if (!cfg.widths) return;

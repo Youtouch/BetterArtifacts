@@ -30,6 +30,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   don't agree. `set` in `review.json` and in feedback, Review Format 1.3; see [docs/PICTURES.md](docs/PICTURES.md).
 
 ### Changed (a quieter page)
+- The question is read whole: its first sentence in bold, and a line of its own above the pictures when it is long. On a phone
+  it heads the Feedback tab only.
+- "New" and "changed" on the option tabs shrink to a dot before the tabs take a second row.
 - The 22 unnamed icons on the left are now a few tools with their names: Look, Note, Draw, Move, Undo, Redo. The shapes
   and what a mark means (Problem, Change, Keep, Idea) show above the pictures while you mark, by name.
 - The question sits above the pictures, beside how they are laid out (One, Side by side, Wipe, Overlay, All), by name.

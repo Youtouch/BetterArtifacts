@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { createHash, createHmac, pbkdf2Sync, createCipheriv, webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { lockHtml, RUNTIME } from '../tools/lock.mjs';
+import { lockInBrowser, lockedIn, openLocked } from '../tools/lock-page.mjs';
 
 const runtime = () => vm.runInNewContext(RUNTIME, { atob, TextEncoder, TextDecoder, Uint8Array, Uint32Array, crypto: webcrypto, isSecureContext: true, Math, String, Promise });
 const page = readFileSync(new URL('../examples/unity-hud/index.html', import.meta.url), 'utf8');
@@ -57,4 +58,17 @@ test('lock: the locked page opens in a browser with the passphrase', async () =>
   while (!w.document.getElementById('secret') && Date.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 20));
   assert.equal(w.document.getElementById('secret')?.textContent, 'the page');
   w.close();
+});
+
+test('lock: the page maker locks in the browser with the same steps, with WebCrypto and without', async () => {
+  for (const plain of [false, true]) {
+    const html = await lockInBrowser(page, 'lumo-keta-vido-raso', { iterations: 2000, plain }), payload = lockedIn(html);
+    assert.doesNotMatch(html, /combat-hud|rk-config|Combat HUD/);
+    assert.equal(await runtime().open(payload, 'lumo-keta-vido-raso'), page, 'a page made with the command line opens it the same way');
+    assert.equal(await openLocked(payload, 'lumo-keta-vido-raso'), page);
+    assert.equal(await openLocked(payload, 'lumo-keta-vido-rasa'), null);
+  }
+  assert.equal(await openLocked(lockHtml(page, 'made on the command line', { iterations: 2000 }).payload, 'made on the command line'), page);
+  assert.equal(lockedIn(page), null);
+  await assert.rejects(() => lockInBrowser(page, 'short'), /8 characters/);
 });

@@ -71,9 +71,11 @@ export function fromSet(set) {
 export const VERDICTS = { choose: [['keep', 'Keep'], ['maybe', 'Maybe'], ['no', 'No']], changes: [['accept', 'Accepted'], ['reject', 'Rejected']] };
 /** Each picture with what was said about it: [{ name, file, verdict, by, split, notes, marks }]. verdict: what everyone who said something agrees on. */
 export function saidOn(fb, spec) {
-  const said = new Map((fb.set?.items || []).map((x) => [x.id, x])), marks = new Map();
+  const said = new Map((fb.set?.items || []).flatMap((x) => [[x.id, x], [x.file, x]])), marks = new Map();
   for (const [opt, f] of Object.entries(fb.options || {})) for (const m of f.marks || []) if (m.screen) { if (!marks.has(m.screen)) marks.set(m.screen, []); marks.get(m.screen).push({ key: `${opt}#${m.n}`, n: m.n, meaning: m.meaning || '', text: m.label || '', who: m.by || (fb.status === 'merged' ? '' : fb.reviewer) || '', ...(Array.isArray(m.at) ? { at: m.at } : {}) }); }
-  return spec.set.items.map((it) => {
+  const items = (Array.isArray(spec.set) ? spec.set : spec.set.items).map((x) => { const it = typeof x === 'string' ? { image: x } : x, file = it.file || base(it.image || it.after || it.before || Object.values(it.images || {})[0] || ''); return { ...it, file, id: it.id || said.get(file)?.id || file }; });
+  for (const id of marks.keys()) if (!items.some((x) => x.id === id)) items.push({ id, file: said.get(id)?.file || id }); // a page of someone else's names its pictures its own way
+  return items.map((it) => {
     const x = said.get(it.id) || {}, by = x.by || (x.verdict ? { [x.verdict]: [fb.reviewer || ''] } : {}), kinds = Object.keys(by);
     const notes = String(x.note || '').split(fb.status === 'merged' ? /\n(?=[^:\n]{1,40}: )/ : /$^/).filter(Boolean).map((t) => { const m = fb.status === 'merged' && /^([^:\n]{1,40}): ([\s\S]*)$/.exec(t); return m ? { who: m[1], text: m[2] } : { who: fb.reviewer || '', text: t }; });
     return { id: it.id, name: it.file, file: it.after || it.image || it.before, by, split: kinds.length > 1, verdict: kinds.length === 1 ? kinds[0] : '', notes, marks: marks.get(it.id) || [] };

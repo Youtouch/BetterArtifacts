@@ -18,6 +18,7 @@ import { check } from './check.mjs';
 import { parseFormat } from './format.mjs';
 import { feedbackIssues, markersEdl, issuesText } from '../connect/notes.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
+import { CODE, isTokens, codeTokens, codeBlocks, setCode, decField } from './code-values.mjs';
 
 // the parts that touch no files live in rounds.mjs, so the page maker runs the same code in the browser
 export { feedbackIssues, markersEdl, issuesText };
@@ -349,11 +350,11 @@ export function nextSteps({ file, doc, db = 'ReviewKit/db', cwd = process.cwd() 
   const n = Object.values(doc.options || {}).reduce((t, o) => t + (o.marks || []).length + (o.note ? 1 : 0), 0) + (doc.overall ? 1 : 0);
   const list = doc.pick ? applyList(doc) : null;
   if (list && list.set.length) {
-    const engine = list.set.some((x) => /^(Assets\/|Packages\/|\/Game\/|Scene\/)/.test(x.src)), json = list.set.some((x) => /\.(json|tres|tscn)#/i.test(x.src));
+    const engine = list.set.some((x) => /^(Assets\/|Packages\/|\/Game\/|Scene\/)/.test(x.src)), json = list.set.some((x) => /\.(json|tres|tscn)#/i.test(x.src) || CODE.test(x.src.split('#')[0]));
     out.push(`pick: ${doc.pick}. Ask the developer before applying, then:`);
     if (engine) out.push(`  write ReviewKit/apply.json: {"cmd":"apply","file":"${fbRel}"}`, `  then: node ${tool} ask ReviewKit/apply.json --timeout 300   (the developer confirms in the editor)`);
-    if (json) out.push(`  JSON and Godot files: node ${tool} apply ${fbRel}   (add --dry to see the changes first)`);
-    if (!engine && !json) out.push('  no engine, JSON or Godot paths: make the changes in the APPLY line by hand.');
+    if (json) out.push(`  JSON, CSS, theme and Godot files: node ${tool} apply ${fbRel}   (add --dry to see the changes first)`);
+    if (!engine && !json) out.push('  no engine or project file paths: make the changes in the APPLY line by hand.');
     out.push(`next round: node ${tool} next ${src} ${fbRel} --applied`);
   } else {
     out.push(doc.pick ? `pick: ${doc.pick} (nothing to apply: no engine paths).` : 'no pick yet: answer the notes and marks, nothing to apply.');
@@ -383,8 +384,8 @@ export function applyList(fb) {
 }
 
 /**
- * Writes the pick into JSON files in the project (for web and other projects with no engine bridge):
- * `path/file.json#a.b.0.c`. Only fields that exist are changed, each to the type it has now.
+ * Writes the pick into files in the project (for web and other projects with no engine bridge): JSON (`path/file.json#a.b.0.c`),
+ * Godot (godot.mjs), and CSS, SCSS, Less, theme scripts and design tokens (code-values.mjs), in place. Only fields that exist are changed, each to the type it has now.
  * Anything else (other file types, missing fields) is skipped with why, for the agent to do by hand.
  */
 export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
@@ -397,8 +398,22 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
     const full = resolve(root, rel), inside = relative(resolve(root), full);
     if (inside.startsWith('..') || isAbsolute(inside) || !rel) { skipped.push({ src, why: 'outside the project' }); continue; }
     const godot = /\.(tres|tscn)$/i.test(rel);
-    if (!godot && !/\.json$/i.test(rel)) { skipped.push({ src, why: 'not a JSON or Godot file: change it by hand' }); continue; }
+    let code = CODE.test(rel);
+    if (!godot && !code && !/\.json$/i.test(rel)) { skipped.push({ src, why: 'not a kind of file this can write (JSON, Godot, CSS, SCSS, Less, JS, TS, design tokens): change it by hand' }); continue; }
     if (!field) { skipped.push({ src, why: 'no #field' }); continue; }
+    if (!godot && !code && existsSync(full)) code = files.get(full)?.code || isTokens(readFileSync(full, 'utf8'));
+    if (code) {
+      if (!files.has(full)) {
+        const b = existsSync(full) ? readFileSync(full) : null, text = b?.toString('utf8');
+        files.set(full, !b ? { error: 'no such file' } : Buffer.from(text).equals(b) ? { text, code: true, changed: false } : { error: 'not saved as UTF-8, so it can\'t be changed safely' });
+      }
+      const f = files.get(full), r = f.error ? { why: f.error } : setCode(f.text, decField(src.slice(hash + 1)), value, rel);
+      if (r.why) { skipped.push({ src, why: r.why }); continue; }
+      if (r.same) continue;
+      f.text = r.text; f.changed = true;
+      applied.push({ src, was: r.was, now: r.now });
+      continue;
+    }
     if (godot) {
       if (!files.has(full)) files.set(full, existsSync(full) ? { text: readFileSync(full, 'utf8'), godot: true, changed: false } : { error: 'no such file' });
       const f = files.get(full);
@@ -432,7 +447,7 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
   }
   if (!dry) for (const [full, f] of files) {
     if (!f.changed) continue;
-    if (f.godot) { writeFileSync(full + '.tmp', f.text); renameSync(full + '.tmp', full); continue; }
+    if (f.godot || f.code) { writeFileSync(full + '.tmp', f.text); renameSync(full + '.tmp', full); continue; }
     const indent = /^[ \t]+(?=")/m.exec(f.text)?.[0] || 2;
     writeFileSync(full + '.tmp', JSON.stringify(f.doc, null, indent) + (f.text.endsWith('\n') ? '\n' : ''));
     renameSync(full + '.tmp', full);
@@ -465,7 +480,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   console.log(formatDoctor(r));
   process.exit(r.ready ? 0 : 1);
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'apply') {
-  // node tools/review.mjs apply feedback.json [--dry]   (JSON files only; run it after the developer said yes)
+  // node tools/review.mjs apply feedback.json [--dry]   (project files; run it after the developer said yes)
   const args = process.argv.slice(3), dry = args.includes('--dry');
   const [fbFile] = args.filter((a) => a !== '--dry');
   if (!fbFile) { console.error('usage: node tools/review.mjs apply <feedback.json> [--dry]'); process.exit(2); }
@@ -576,20 +591,30 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
     (wiredSpec ? `; added a "Game view" panel and the shot token to ${src}` : '') +
     (empty.length ? `\nwarn: option ${empty.join(', ')} changes no value that has a ~path, so its picture will look like Today` : ''));
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'new') {
-  // node tools/review.mjs new ReviewKit/inventory [export-answer.json] [--from config.json[#section]]...
+  // node tools/review.mjs new ReviewKit/inventory [export-answer.json] [--from <config.json | theme.css | _vars.scss | theme.ts | design.tokens.json | hud.tscn>[#section]]...
   const args = process.argv.slice(3), configs = [];
   for (let i = args.indexOf('--from'); i >= 0; i = args.indexOf('--from')) configs.push(args.splice(i, 2)[1]);
   const [dir, from] = args;
-  if (!dir || configs.some((c) => !c)) { console.error('usage: node tools/review.mjs new <folder> [export-answer.json] [--from config.json[#section]]'); process.exit(2); }
+  if (!dir || configs.some((c) => !c)) { console.error('usage: node tools/review.mjs new <folder> [export-answer.json] [--from <config.json | theme.css | _vars.scss | theme.ts | design.tokens.json | hud.tscn>[#section]]'); process.exit(2); }
   const file = join(dir, 'review.json');
   if (existsSync(file)) { console.error(`error: ${file} exists; edit it instead`); process.exit(1); }
   let tokens = {};
   if (from) try { tokens = JSON.parse(readFileSync(from, 'utf8')); } catch (e) { console.error('error: ' + from + ': ' + e.message); process.exit(1); }
   tokens = { ...(tokens.tokens || tokens) };
   for (const c of configs) {
-    const [path, section = ''] = c.split('#');
+    const cut = c.indexOf('#'), path = cut < 0 ? c : c.slice(0, cut), section = cut < 0 ? '' : c.slice(cut + 1);
     const rel = relative(process.cwd(), resolve(path)).split('\\').join('/');
-    try { Object.assign(tokens, /\.(tres|tscn)$/i.test(path) ? godotTokens(readFileSync(path, 'utf8'), rel, section) : jsonTokens(JSON.parse(readFileSync(path, 'utf8')), rel, section)); }
+    try {
+      const text = readFileSync(path, 'utf8'), code = CODE.test(path) || (/\.json$/i.test(path) && isTokens(text)), read = code ? codeTokens : godotTokens;
+      const got = code || /\.(tres|tscn)$/i.test(path) ? read(text, rel, section) : jsonTokens(JSON.parse(text), rel, section);
+      if (code) {
+        const n = Object.keys(got).length, all = Object.keys(codeTokens(text, rel, section, Infinity)).length, other = codeBlocks(text, rel).filter((b) => !configs.some((x) => x.replace(/["']/g, '').endsWith(`#${b}`)));
+        if (!n) console.log(`note: no values in ${c} that a page can change${other.length ? `; name a block, like ${path}#${other[0]}` : section ? `: is "${section}" right?` : ''}`);
+        else if (all > n) console.log(`note: ${path} has ${all} values: the first ${n} are here. For others, name a section: ${path}#…`);
+        else if (!section && other.length) console.log(`note: ${path} also sets values in ${other.slice(0, 6).join(', ')}: name one with # to review it`);
+      }
+      for (const [k, v] of Object.entries(got)) { let name = k; for (let i = 2; name in tokens; i++) name = `${k}-${i}`; tokens[name] = v; } // two files may use one name
+    }
     catch (e) { console.error('error: ' + path + ': ' + e.message); process.exit(1); }
   }
   const capDir = join(dir, 'captures');

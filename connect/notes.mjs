@@ -1,7 +1,7 @@
 // The notes in a feedback document, as a plain list that every connection writes out in its own app's format.
 // Nothing here (or anywhere in connect/) reads a file or needs Node, so the same code runs on the command line and in
 // the one-file page that tools/connect.mjs builds.
-import { onModel, editWords, retimeWords } from '../tools/rounds.mjs';
+import { onModel, editWords, retimeWords, mergeFeedback, tokenParts, expandSweep } from '../tools/rounds.mjs';
 /* Issues for a tracker, from a feedback file or a merged one: one per mark that asks for something (dislike,
  * change, idea; likes only with all), one per option note line, one per last-round note marked "not yet".
  * The page never talks to a tracker: the agent turns these into issues with its own tools, after the developer
@@ -143,6 +143,30 @@ export function timedNotes(docs, option) {
 export function timedOption(docs) {
   const ids = [...new Set(timedNotes(docs).map((x) => x.option))], pick = docs.map((d) => d.pick).find((p) => ids.includes(p));
   return { ids, option: ids.length === 1 ? ids[0] : pick && docs.every((d) => !d.pick || d.pick === pick) ? pick : '' };
+}
+/** A review.json given along with the feedback: it knows each value's unit and what it was. { docs, review } */
+export function apartReview(list) {
+  const is = (d) => Array.isArray(d?.options);
+  return { docs: list.filter((d) => !is(d)), review: list.find(is) || null };
+}
+/**
+ * The picked option's values that differ from Today, for connections that take 'values':
+ * { option, label, values: [{ token, value, src, type, unit, was }] }. value is text. type and unit are only sure with the review.json.
+ */
+export function pickedValues(docs, review = null) {
+  const d = docs.length > 1 ? mergeFeedback(docs) : docs[0], option = d.pick, label = d.options?.[option]?.label || review?.options?.find((o) => o.id === option)?.label || option;
+  if (!option) throw new Error(docs.length > 1 ? 'these people picked different options: choose one person\'s file' : 'no option is picked in this feedback, so there are no values to write');
+  if (review && review.review !== d.review) throw new Error(`the review.json is for "${review.review}", and the feedback for "${d.review}"`);
+  const defs = review ? expandSweep(review).tokens || {} : {}, set = d.apply?.option === option ? d.apply.set || [] : [];
+  const values = set.map(({ token, value, src = '' }) => {
+    const t = defs[token], str = typeof t === 'string', words = str ? t.split(/\s[~?:]/)[0].split(/\s+/) : [], v = String(value);
+    const unit = str ? words.find((w) => /^(px|ms|s|deg|%|hz)$/.test(w)) || (/ \?.*\bin (rem|em|ch|lh|v[wh]|vmin|vmax|fr|turn|rad)\b/i.exec(t) || [])[1]?.toLowerCase() || '' : t?.type === 'px' ? 'px' : t?.unit || '';
+    const type = /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ? 'color' : v.trim() && Number.isFinite(+v) && !words.includes('text') ? 'number' : /^(true|false)$/.test(v) ? 'bool' : 'text';
+    const def = str ? tokenParts(t).def : t?.default;
+    return { token, value: v, src, type, unit, was: def === undefined ? '' : type === 'text' ? String(def).replace(/_/g, ' ') : String(def) };
+  });
+  if (!values.length) throw new Error(`the pick, "${label}", has the same values as today, so there is nothing to write`);
+  return { option, label, values };
 }
 export const optionLabel = (docs, id) => docs.map((d) => d.options?.[id]?.label).find(Boolean) || id;
 export const xmlText = (s) => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

@@ -8,7 +8,7 @@ One small module per app, each a plain object. Two places run them: the command 
 ```js
 export default {
   id: 'premiere', name: 'Premiere Pro', group: 'Video',      // Video, Sound, Trackers, Design, Art, Code
-  ext: 'xml', takes: 'timed',                                 // 'timed': one option's notes that have a time; 'notes': all that ask for something
+  ext: 'xml', takes: 'timed',                                 // 'timed': one option's notes that have a time; 'notes': all that ask for something; 'values': what the pick changes
   what: 'Notes as sequence markers.',                         // one line
   how: ['File > Import, pick the .xml.', '...'],              // the steps in the app, one act each
   options: { fps: { label: 'Frame rate', value: 30, help: "the sequence's own" } },
@@ -19,7 +19,8 @@ export default {
 ```
 
 `docs` are feedback documents (one or several people's, or a merged one); `notes` comes from `timedNotes` or `feedbackIssues`
-in `notes.mjs`. Throw an `Error` with a sentence a person can act on.
+in `notes.mjs`. With `takes: 'values'`, `write` gets `values`, the picked option's values that differ from Today (`pickedValues` in
+`notes.mjs`), and `notes` is empty; the review.json, when it was given too, tells each one's unit. Throw an `Error` with a sentence a person can act on.
 
 **Into a review**, `connect/from/<id>.mjs`: the same fields, with `accept: ['.json']` for the files it reads and
 `read({ files, options })`, where a file is `{ name, text, bytes }` (`text` for text files, `bytes` a `Uint8Array`); it returns

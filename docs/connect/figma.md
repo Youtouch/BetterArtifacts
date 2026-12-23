@@ -63,5 +63,5 @@ Save what `GET /v1/files/<key>/comments` returns as a .json file, and if you can
 - A note changed after it was posted is not changed in Figma. Send each person's own file, or the merged one, not both.
 - Colors and spacing are changed in Figma by you: nothing here edits a design.
 
-**Checked:** every request and answer against Figma's published API description (`@figma/rest-api-spec` 0.47.0), with a stand-in for the API on
+**Checked:** the answers we read and the comments we post against Figma's published API description (`@figma/rest-api-spec` 0.47.0), with a stand-in for the API on
 our side; the review page in a real browser. **Not checked:** against Figma itself, since we have no account to test with.

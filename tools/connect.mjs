@@ -2,6 +2,7 @@
 // Notes to and from the apps people already work in (connect/):
 //   node tools/connect.mjs                                          what there is
 //   node tools/connect.mjs export <feedback.json...> --to premiere [--option b] [--fps 24] [--out file]
+//        (add the review.json to the files for --to css and design-tokens: it knows each value's unit)
 //   node tools/connect.mjs import <app> <files...> [--out folder]
 //   node tools/connect.mjs template [out.html]                      an empty review page for add-ons to fill in (connect/apps/)
 //   node tools/connect.mjs page [out.html]                          the same as one web page, for people without Node
@@ -9,7 +10,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync, statSync, mkdirSync } from 'node:fs';
 import { join, dirname, relative, resolve, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { allNotes, timedNotes, timedOption, optionLabel, feedbackOf } from '../connect/notes.mjs';
+import { allNotes, timedNotes, timedOption, optionLabel, feedbackOf, apartReview, pickedValues } from '../connect/notes.mjs';
 import { generatorTag } from './version.mjs';
 import { specToHtml } from './review.mjs';
 
@@ -25,11 +26,15 @@ const slug = (s) => String(s || 'review').replace(/[^\w-]+/g, '-').replace(/^-+|
 
 /** What a connection writes for these feedback documents: { file, text | bytes, say }. */
 export function exportNotes(app, docs, { option, options = {} } = {}) {
-  docs = docs.map(feedbackOf);
+  const { docs: fb, review } = apartReview(docs);
+  if (!fb.length) throw new Error('this is the review itself: add the feedback file someone sent from it');
+  docs = fb.map(feedbackOf);
   const d = docs[0], given = Object.fromEntries(Object.entries(app.options || {}).map(([k, o]) => [k, options[k] ?? o.value]));
   const say = [];
-  let notes, label = '';
-  if (app.takes === 'timed') {
+  let notes = [], values, label = '';
+  if (app.takes === 'values') {
+    ({ option, label, values } = pickedValues(docs, review));
+  } else if (app.takes === 'timed') {
     const { ids, option: guess } = timedOption(docs);
     if (option && !docs.some((x) => x.options?.[option])) throw new Error(`no option "${option}" here; there is ${[...new Set(docs.flatMap((x) => Object.keys(x.options)))].join(', ')}`);
     if (!ids.length) throw new Error('no note here has a time. Notes get one on pages with a play bar');
@@ -45,8 +50,8 @@ export function exportNotes(app, docs, { option, options = {} } = {}) {
     if (!notes.length) throw new Error('nothing here asks for a change');
   }
   const title = `${d.title || d.review}${label ? ` ${label}` : ''}`;
-  const r = app.write({ docs, notes, option, label, title, options: given });
-  return { file: r.file || `${slug(d.review)}-r${d.round}${option && app.takes === 'timed' ? `-${slug(option)}` : ''}.${app.id}.${app.ext}`, text: r.text, bytes: r.bytes, count: notes.length, say: [...(r.say || []), ...say] };
+  const r = app.write({ docs, notes, values, review, option, label, title, options: given });
+  return { file: r.file || `${slug(d.review)}-r${d.round}${option && app.takes === 'timed' ? `-${slug(option)}` : ''}.${app.id}.${app.ext}`, text: r.text, bytes: r.bytes, count: (values || notes).length, say: [...(r.say || []), ...say] };
 }
 
 /* The page: every module in connect/ in one HTML file. The bundler knows only the forms connect/README.md asks for. */
@@ -114,7 +119,7 @@ async function main(argv) {
         if (dest === '-') return process.stdout.write(r.text ?? Buffer.from(r.bytes));
         mkdirSync(dirname(resolve(dest)), { recursive: true });
         writeFileSync(dest, r.text ?? r.bytes);
-        console.log(`${r.count} note${r.count === 1 ? '' : 's'} for ${app.name} in ${relative(process.cwd(), resolve(dest))}`);
+        console.log(`${r.count} ${app.takes === 'values' ? 'value' : 'note'}${r.count === 1 ? '' : 's'} for ${app.name} in ${relative(process.cwd(), resolve(dest))}`);
         for (const s of r.say) console.log(`note: ${s}`);
         app.how.forEach((s, i) => console.log(`${i + 1}. ${s}`));
       } else {

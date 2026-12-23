@@ -42,7 +42,7 @@ jobs:
       # Give headless Firefox an audio device for the Vault 09 transport. Its clock is
       # AudioContext.currentTime, which can stay at zero on runners with no output.
       - name: Start a virtual audio output for Firefox
-        if: matrix.browser == 'firefox'
+        if: matrix.browser == 'firefox' && (!inputs.only || contains(inputs.only, 'vault-09'))
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
@@ -161,7 +161,7 @@ jobs:
   keep-maker:
     # The same for the page maker's pictures, on the maker-shots branch.
     needs: maker
-    if: always() && !inputs.only && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: write

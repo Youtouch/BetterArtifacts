@@ -7,6 +7,21 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (make a page without an agent)
+- The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
+  or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to
+  read everyone's answers and make the next round. It runs in the browser, from a link or a saved file, and uploads nothing.
+- Drop a whole folder and people go through the pictures one by one, keeping up to the number you ask for. Drop a before and
+  an after folder and they accept or reject each picture that changed. The file names come back, to copy or save as a list.
+- Lock a page with a passphrase from the page maker (*More choices*), in the browser; no command needed.
+- Feedback on a page an agent made can be dropped on the page maker too, to read everyone's votes and notes in one place and
+  save them as one file for the agent.
+- Options made of several files can say what each one shows, such as Computer and Phone.
+- Ten starting points, by what you want to show, each with a sample to try.
+- Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
+  that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
+- The gallery's front page has a way in for each kind of person, groups, and a search box.
+
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
   accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;
@@ -30,6 +45,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   don't agree. `set` in `review.json` and in feedback, Review Format 1.3; see [docs/PICTURES.md](docs/PICTURES.md).
 
 ### Changed (a quieter page)
+- The question is read whole: its first sentence in bold, and a line of its own above the pictures when it is long. On a phone
+  it heads the Feedback tab only.
+- "New" and "changed" on the option tabs shrink to a dot before the tabs take a second row.
 - The 22 unnamed icons on the left are now a few tools with their names: Look, Note, Draw, Move, Undo, Redo. The shapes
   and what a mark means (Problem, Change, Keep, Idea) show above the pictures while you mark, by name.
 - The question sits above the pictures, beside how they are laid out (One, Side by side, Wipe, Overlay, All), by name.
@@ -51,7 +69,22 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   if there is none. On an untouched page Send first says there is nothing to send yet.
 - All options picks the number of columns that makes every picture largest (four are two by two, not three and one).
 
+- The play bar is one line at every size: play, frame steps, the timeline, speed and sound, and one Timing menu with
+  every speed by name, start again, loop, loop one stretch, a note on a stretch, and trying another timing.
+
+### Added (pages people make for people)
+- `"from": "Mia"` in a page says who the feedback goes back to. The page then says Mia where it spoke of the agent, and the
+  card after Send reads "Now send the file to Mia", with the device's own share sheet where it takes files.
+- `"sound": true` on a `video` panel: the clip in front is heard, once the reviewer turns the sound on. Pages with
+  silent clips no longer show a Sound button that did nothing.
+- A page opened in a preview that can't run it (Files on an iPhone, a mail app) says so and what to do, instead of
+  staying white.
+- Pages from the page maker don't ask to send the reviewer's browser and screen.
+- A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
+
 ### Fixed (a quieter page)
+- A note on a stretch could stay unfolded after a jump to another moment.
+- Pages in a review session said "SecurityError" in the console where the browser keeps gamepads from framed pages.
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.
 

@@ -34,8 +34,7 @@ def note(x, y, n, text, color):
     pill(x + r + 12 * S, y - 24 * S, text, font('Inter-SemiBold', 25), 'white', (18, 20, 26), 15, 11, 14)
 note(196, 196, 1, 'More sparks', (234, 76, 76)); note(812, 214, 2, 'Love this one', (32, 160, 96))
 d.text((56 * S, 396 * S), 'Show the options.', font=font('InterDisplay-Bold', 76), fill='white'); d.text((56 * S, 476 * S), 'Get a clear answer.', font=font('InterDisplay-Bold', 76), fill='white')
-bx, by, k = 906 * S, 520 * S, 1.25 * S
-d.rounded_rectangle((bx, by, bx + 32 * k, by + 32 * k), 8 * k, fill=(91, 91, 240))
-for q in (8, 17): d.rectangle((bx + q * k, by + 9 * k, bx + (q + 7) * k, by + 23 * k), outline='white', width=round(2.4 * k))
-d.text((bx + 32 * k + 12 * S, by + 16 * k), 'BetterArtifacts', font=font('Inter-Bold', 27), fill='white', anchor='lm')
+mark = Image.open(os.path.join(here, '../../engines/godot/icon.png')).convert('RGBA').resize((60 * S, 60 * S), Image.LANCZOS)
+im.paste(mark, (888 * S, 510 * S), mark)
+d.text((958 * S, 540 * S), 'BetterArtifacts', font=font('Inter-Bold', 27), fill='white', anchor='lm')
 im.resize((1200, 627), Image.LANCZOS).save(os.path.join(here, 'share.jpg'), quality=90, optimize=True, progressive=True)

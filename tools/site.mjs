@@ -17,6 +17,7 @@ import { connectPage, pageTemplate } from './connect.mjs';
 import { buildBlender } from './blender-addon.mjs';
 import { buildArtAddons } from './art-addons.mjs';
 import { buildEngines, buildEditorAddons } from './engines.mjs';
+import { favicon } from './brand.mjs';
 import { cardTags, frontPage, lostPage, siteBar } from './front.mjs';
 import { SHORT, TRY } from './gallery.mjs';
 
@@ -60,7 +61,7 @@ for (const d of dirs) {
   const about = unesc(/name="claude:search"\s+content="([^"]*)"/i.exec(html)?.[1] || '');
   const line = SHORT[d]?.[1] || about.slice(0, 160), share = existsSync(join(src, 'share.jpg')) ? 'share.jpg' : '';
   if (!/property="og:/.test(html)) { // a link to it shows what it is, wherever it is posted
-    html = html.replace(/<\/title>/i, (x) => `${x}\n${cardTags({ title: unesc(title), line, path: `examples/${d}/`, ...(share ? { picture: `examples/${d}/share.jpg` } : {}) })}`);
+    html = html.replace(/<\/title>/i, (x) => `${x}\n${cardTags({ title: unesc(title), line, hasIcon: vault, path: `examples/${d}/`, ...(share ? { picture: `examples/${d}/share.jpg` } : {}) })}`);
     writeFileSync(join(dest, 'index.html'), html);
   }
   cards.push({ d, title: unesc(title), about, files, share, clip: existsSync(join(src, 'show.mp4')) ? 'show.mp4' : '', preview, kb: Math.round(html.length / 1024) });
@@ -72,7 +73,7 @@ const LOCK_DEMO = { from: 'health-bar', d: 'locked-health-bar', pass: 'open the 
 if (cards.some((c) => c.d === LOCK_DEMO.from)) {
   const html = lockHtml(readFileSync(join(out, 'examples', LOCK_DEMO.from, 'index.html'), 'utf8'), LOCK_DEMO.pass).html;
   mkdirSync(join(out, 'examples', LOCK_DEMO.d), { recursive: true });
-  writeFileSync(join(out, 'examples', LOCK_DEMO.d, 'index.html'), html);
+  writeFileSync(join(out, 'examples', LOCK_DEMO.d, 'index.html'), html.replace('</title>', '</title>' + favicon));
   TRY[LOCK_DEMO.d] = ['Locked with a passphrase', `The health bar page, encrypted with tools/lock.mjs. Type the passphrase "${LOCK_DEMO.pass}" to open it: it is decrypted in your browser and nothing is sent. With the file and not the passphrase, nothing of the page can be read.`];
   cards.unshift({ d: LOCK_DEMO.d, title: 'Health bar (locked)', about: '', files: [], preview: '', kb: Math.round(html.length / 1024) });
   console.log(`locked examples/${LOCK_DEMO.d}/index.html`);
@@ -83,7 +84,7 @@ const SESSION_DEMO = { d: 'review-session', pages: ['health-bar', 'damage-number
 if (SESSION_DEMO.pages.every((p) => existsSync(join(root, 'examples', p, 'review.json')))) {
   const html = sessionHtml(SESSION_DEMO.pages.map((p) => ({ html: pageHtml(join(root, 'examples', p, 'review.json')) })), { title: SESSION_DEMO.title });
   mkdirSync(join(out, 'examples', SESSION_DEMO.d), { recursive: true });
-  writeFileSync(join(out, 'examples', SESSION_DEMO.d, 'index.html'), html);
+  writeFileSync(join(out, 'examples', SESSION_DEMO.d, 'index.html'), html.replace('</title>', '</title>' + favicon));
   TRY[SESSION_DEMO.d] = ['Several pages in one sitting', 'Three review pages in one file: go through the health bar, the damage numbers and the screen shake with Next page, pick and note on each, then Send all saves one file with everything (and copies it to paste). Made with tools/session.mjs.'];
   cards.unshift({ d: SESSION_DEMO.d, title: SESSION_DEMO.title, about: '', files: [], preview: '', kb: Math.round(html.length / 1024) });
   console.log(`session examples/${SESSION_DEMO.d}/index.html`);
@@ -93,10 +94,10 @@ writeFileSync(join(out, 'index.html'), generatorTag(frontPage(cards)));
 writeFileSync(join(out, '404.html'), lostPage());
 for (const f of ['fire.webp', 'frost.webp', 'share.jpg', 'icon.png']) copyFileSync(join(root, 'tools', 'front', f), join(out, f));
 mkdirSync(join(out, 'audio'), { recursive: true });
-writeFileSync(join(out, 'audio', 'index.html'), deskHtml());
+writeFileSync(join(out, 'audio', 'index.html'), deskHtml().replace('</title>', () => `</title>\n${cardTags({ title: 'Audio Desk · BetterArtifacts', line: 'Compare mixes, adjust stems and collect timed notes in one offline review.', path: 'audio/', hasIcon: true })}`));
 // The page maker: drop files, get a review page (maker/)
 mkdirSync(join(out, 'make'), { recursive: true });
-writeFileSync(join(out, 'make', 'index.html'), (await makerHtml()).replace('</title>', () => `</title>\n${cardTags({ title: 'Make a review page in your browser', line: 'Drop your pictures, clips, sounds, 3D models or web pages and get one file to send. People draw on it, pick one and send exact notes back. Nothing is uploaded.', path: 'make/' })}`));
+writeFileSync(join(out, 'make', 'index.html'), (await makerHtml()).replace('</title>', () => `</title>\n${cardTags({ title: 'Make a review page in your browser', line: 'Drop your pictures, clips, sounds, 3D models or web pages and get one file to send. People draw on it, pick one and send exact notes back. Nothing is uploaded.', path: 'make/', hasIcon: true })}`));
 // Notes to and from other apps, with nothing to install (connect/)
 mkdirSync(join(out, 'connect'), { recursive: true });
 writeFileSync(join(out, 'connect', 'index.html'), connectPage().replace('</title>', () => `</title>\n${cardTags({ title: 'Take your review notes to the app you work in', line: 'Notes as markers in Premiere, Resolve or Final Cut, layers in Photoshop or Krita, tickets in Jira or GitHub, and more. In your browser, nothing is uploaded.', path: 'connect/' })}`).replace('<body>', () => `<body>${siteBar()}`));

@@ -6868,7 +6868,7 @@ function noteTarget(e, writer) { // whose note an entry is about ('' for yours) 
 function aboutNote(e, writer, who, m) {
   const [a, ref] = noteTarget(e, writer);
   if (!sameName(a, who)) return false;
-  if (!ref || ref.split('#')[0] !== m.opt) return false;
+  if (!ref || ref.split('#')[0] !== (who ? m.ref.split('#')[0] : m.opt)) return false;
   if (e.id && (who ? m.docId : m.id)) return e.id === (who ? m.docId : m.id);
   return ref === (who ? m.ref : myRef(m));
 }
@@ -7094,7 +7094,7 @@ function teamDoc() {
   const out = [];
   for (const [k, e] of Object.entries(S.team || {})) {
     const i = k.indexOf('|'), who = k.slice(0, i), x = {};
-    if (who) { if (!e.on) continue; x.on = e.on; if (e.id) x.id = e.id; }
+    if (who) { if (!e.on) continue; const t = e.id && keyNote(k); x.on = t ? `${who}:${t.m.ref}` : e.on; if (e.id) x.id = e.id; } // by its number in the newest file from them
     else { const m = S.marks.find((y) => y.id === k.slice(i + 1)); if (!m || m.private) continue; x.on = myRef(m); x.id = m.id; }
     if (e.replies?.length) x.replies = e.replies.map((y) => ({ text: y.text, at: y.at }));
     if (e.resolved) x.resolved = { done: e.resolved.done, at: e.resolved.at };

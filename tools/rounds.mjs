@@ -231,8 +231,8 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   }
   const by = new Map(); // one file per reviewer: the newest wins
   docs.forEach((d, i) => {
-    const name = oneLine(d.reviewer) || `Reviewer ${i + 1}`, k = name.toLowerCase(), prev = by.get(k);
-    if (!prev || String(d.sentAt || d.updatedAt || '') >= String(prev.doc.sentAt || prev.doc.updatedAt || '')) by.set(k, { name, doc: d });
+    const name = oneLine(d.reviewer) || `Reviewer ${i + 1}`, k = name.toLowerCase(), prev = by.get(k), at = (x) => [x.sentAt, x.updatedAt].map((y) => String(y || '')).sort().pop(); // edited after sending: that is the newer one
+    if (!prev || at(d) >= at(prev.doc)) by.set(k, { name, doc: d });
   });
   const rs = apart([...by.values()]), names = rs.map((r) => r.name);
   const ids = [...new Set(rs.flatMap((r) => Object.keys(r.doc.options || {})).concat(rs.map((r) => r.doc.pick).filter(Boolean)))].sort((a, b) => (a === 'today' ? -1 : b === 'today' ? 1 : a.localeCompare(b)));
@@ -380,7 +380,11 @@ function teamOnMarks(rs, byNote) {
   for (const r of rs) for (const e of Array.isArray(r.doc.team) ? r.doc.team : []) {
     const m = /^(?:(.+):)?([^:#\s]+#\d+)$/.exec(String(e?.on || ''));
     if (!m) continue;
-    const who = (m[1] ?? r.name).toLowerCase(), mark = (typeof e.id === 'string' && byNote.get(`${who}|id:${m[2].split('#')[0]}#${e.id}`)) || byNote.get(`${who}|ref:${m[2]}`);
+    const maker = rs.find((x) => x.name.toLowerCase() === (m[1] ?? r.name).toLowerCase()), [oid, no] = m[2].split('#');
+    if (maker?.ids?.[oid]) m[2] = `${maker.ids[oid]}#${no}`;
+    const who = (m[1] ?? r.name).toLowerCase(), there = byNote.get(`${who}|ref:${m[2]}`);
+    // by its id; by its number only where one side has no id, since the numbers move when a note is taken off
+    const mark = (typeof e.id === 'string' && byNote.get(`${who}|id:${m[2].split('#')[0]}#${e.id}`)) || (typeof e.id === 'string' && typeof there?.id === 'string' ? null : there);
     const replies = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim());
     const res = e.resolved && typeof e.resolved.done === 'boolean' ? { by: r.name, done: e.resolved.done, at: String(e.resolved.at || '') } : null;
     const pin = e.pinned && typeof e.pinned.done === 'boolean' ? { by: r.name, done: e.pinned.done, at: String(e.pinned.at || '') } : null;

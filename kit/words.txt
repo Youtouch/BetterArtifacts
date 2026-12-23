@@ -3306,3 +3306,51 @@ de Zurück holt sie wieder
 pt Desfazer traz de volta
 ja 「元に戻す」で復元できます
 zh 可通过撤销恢复
+
+Swipe to compare, tap Note to point at something, pick one, then Send.
+fr Balayez pour comparer, touchez Note pour montrer un détail, choisissez, puis Envoyer.
+es Desliza para comparar, toca Nota para señalar algo, elige una y pulsa Enviar.
+de Wischen zum Vergleichen, Notiz antippen, um auf etwas zu zeigen, eine wählen, dann Senden.
+pt Deslize para comparar, toque em Nota para apontar algo, escolha uma e toque em Enviar.
+ja スワイプで比較し、「メモ」で気になる所を示し、1つ選んで「送る」を押してください。
+zh 滑动比较，点“批注”指出细节，选一个，然后发送。
+
+Tap Note to point at something, say what you think, then Send.
+fr Touchez Note pour montrer un détail, dites ce que vous en pensez, puis Envoyer.
+es Toca Nota para señalar algo, di lo que piensas y pulsa Enviar.
+de Notiz antippen, um auf etwas zu zeigen, sagen, was Sie denken, dann Senden.
+pt Toque em Nota para apontar algo, diga o que acha e toque em Enviar.
+ja 「メモ」で気になる所を示し、感想を書いて「送る」を押してください。
+zh 点“批注”指出细节，说说您的看法，然后发送。
+
+All tools
+fr Tous les outils
+es Todas las herramientas
+de Alle Werkzeuge
+pt Todas as ferramentas
+ja すべてのツール
+zh 所有工具
+
+Compare without knowing which is which.
+fr Comparez sans savoir laquelle est laquelle.
+es Compara sin saber cuál es cuál.
+de Vergleichen Sie, ohne zu wissen, welche welche ist.
+pt Compare sem saber qual é qual.
+ja どれがどれか分からないまま比べてください。
+zh 在不知道哪个是哪个的情况下比较。
+
+Pick one and the names show.
+fr Choisissez-en une et les noms s'affichent.
+es Elige una y aparecen los nombres.
+de Wählen Sie eine, dann erscheinen die Namen.
+pt Escolha uma e os nomes aparecem.
+ja 1つ選ぶと名前が表示されます。
+zh 选一个后会显示名称。
+
+Pick one and say why
+fr Choisissez et dites pourquoi
+es Elige una y di por qué
+de Eine wählen und sagen, warum
+pt Escolha uma e diga por quê
+ja 1つ選んで理由を書く
+zh 选一个并说明原因

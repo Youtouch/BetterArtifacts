@@ -47,6 +47,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Reviews named in any script keep an id of their own, and Godot's captures no longer hang in an idle editor.
 
 ### Fixed (merged feedback)
+- A merged file keeps the object in the game that a note points to, and says who left a spoken note.
 - In a merged file, the later lines of someone's note keep their author when they become issues.
 - Command line: files from other people can't write outside the project, run commands or pass for instructions; printed commands work through
   npx.

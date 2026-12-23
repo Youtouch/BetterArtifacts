@@ -288,10 +288,11 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     if (votes[id]?.avg) out.rating = Math.round(votes[id].avg);
     // two reviewers' own versions of the same option stay apart
     const key = out.from && options[id] ? `${id}-${out.by.toLowerCase().replace(/[^\w-]+/g, '-')}` : id;
-    if (Object.keys(out).length > 1) options[key] = out;
+    const where = Object.assign({}, ...rs.map((r) => r.doc.options?.[id]?.where)); // what their notes point to in the game
+    if (Object.keys(out).length > 1) options[key] = Object.keys(where).length ? { ...out, where } : out;
   }
   const set = mergeSet(rs);
-  const overall = rs.filter((r) => r.doc.overall).map((r) => `${r.name}: ${r.doc.overall}`).join('\n');
+  const overall = rs.flatMap((r) => [r.doc.overall, r.doc.voice && `(a spoken note of ${Math.round(r.doc.voice.seconds) || 1} s, in their own file)`].filter(Boolean).map((x) => `${r.name}: ${x}`)).join('\n');
   const lastRound = {};
   for (const r of rs) for (const [k, v] of Object.entries(r.doc.lastRound || {})) {
     const x = (lastRound[k] ||= { by: {} });

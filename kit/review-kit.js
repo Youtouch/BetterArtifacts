@@ -3799,8 +3799,10 @@ function setPlaying(on) {
   on ? clockPlay() : clockPause();
   for (const m of $$('video,audio', els.stages)) on && S.speed > 0 ? m.play().catch(() => {}) : m.pause();
   for (const l of live) try { on ? l.inst.play?.() : l.inst.pause?.(); } catch {}
+  const at = !on && S.playing && S.sect && !S.timing && loopLen() ? loopTime() : null; // looping a stretch, the clock runs on past its end
   if (!on) syncMedia(loopTime());
 }
+  if (at != null) { const r = rtNow(); clockSet(r ? r.play(at) : at); } // stop on the frame that was showing
 function seek(t) {
   const L = loopLen();
   t = Math.max(0, L ? Math.min(t, L - 0.0005) : t);
@@ -3990,8 +3992,8 @@ function fitMoments() {
   }
 }
 // "Contact +0.07s": where a time sits relative to the nearest earlier key moment
-function momentOf(t) {
-  const ms = moments();
+function momentOf(t, id) {
+  const ms = moments(id);
   if (t == null || !ms.length) return '';
   const before = ms.filter((m) => m.t <= t + 0.005).sort((a, b) => b.t - a.t)[0];
   if (!before) return `${(ms[0].t - t).toFixed(2)}s before ${ms[0].label}`;
@@ -5636,7 +5638,7 @@ function cleanEdits(list) { // edits from a file or an older page: only ones tha
   return (Array.isArray(list) ? list : []).slice(0, 40).filter((e) => e && (e.do === 'hold' ? n(e.at) && e.seconds > 0 && e.seconds <= 10 : ['cut', 'speed'].includes(e.do) && n(e.from) && e.to > e.from && (e.do === 'cut' || (e.rate >= 0.05 && e.rate <= 20))))
     .map((e) => (e.do === 'hold' ? { do: 'hold', at: r2(e.at), seconds: r2(e.seconds) } : { do: e.do, from: r2(e.from), to: r2(e.to), ...(e.do === 'speed' ? { rate: r2(e.rate) } : {}) }));
 }
-const editWords = (e, near = true) => { const mo = near && momentOf(e.do === 'hold' ? e.at : e.from), at = mo ? ` (${mo})` : ''; return e.do === 'hold' ? `hold ${s2(e.seconds)} s at ${s2(e.at)} s${at}` : e.do === 'cut' ? `cut ${s2(e.from)}-${s2(e.to)} s${at}` : `${s2(e.from)}-${s2(e.to)} s at ${e.rate}×${at}`; };
+const editWords = (e, near = true, id) => { const mo = near && momentOf(e.do === 'hold' ? e.at : e.from, id), at = mo ? ` (${mo})` : ''; return e.do === 'hold' ? `hold ${s2(e.seconds)} s at ${s2(e.at)} s${at}` : e.do === 'cut' ? `cut ${s2(e.from)}-${s2(e.to)} s${at}` : `${s2(e.from)}-${s2(e.to)} s at ${e.rate}×${at}`; };
 const editStart = (e) => (e.do === 'hold' ? e.at : e.from);
 function retimeDoc(id) { // what goes in the feedback: the edits, in order, and the loop's length before and after
   const e = retimeOf(id), L = loopLen(), m = e && L ? retimeMap(e, L) : null;
@@ -8229,7 +8231,7 @@ function markMeaning(m, parts) {
 function markWhere(m, parts) {
   if (m.kind === 'span') { // no spot on the picture: only the stretch
     const out = { kind: 'span', on: [], meaning: colorWord(m.color), label: m.label || '', t: m.t, span: [...m.span] };
-    const mo = momentOf(m.t);
+    const mo = momentOf(m.t, m.opt);
     if (mo) out.moment = mo;
     if (m.screen) out.screen = m.screen;
     return out;
@@ -8258,7 +8260,7 @@ function markWhere(m, parts) {
     at = [cx, cy];
   }
   const out = { kind: m.loop ? 'loop' : m.kind, on: minimalParts(on, parts), region: region(at[0], at[1]), at: pos(at[0], at[1]), to, meaning: colorWord(m.color), label: m.label || '', t: m.t };
-  const mo = m.t != null ? momentOf(m.t) : '';
+  const mo = m.t != null ? momentOf(m.t, m.opt) : '';
   if (mo) out.moment = mo;
   if (m.check) out.seenAs = checkName(m.check);
   if (m.screen) out.screen = m.screen;
@@ -8397,7 +8399,7 @@ function digest(doc) {
     }
     if (f.note) L.push(`  note: "${oneLine(f.note)}"`);
     if (same1.length) L.push(`  here too: ${same1.join('; ')}`);
-    if (f.retime) L.push(`  timing they tried and want: ${f.retime.edits.map((e) => editWords(e)).join('; ')}; the loop goes from ${s2(f.retime.length[0])} to ${s2(f.retime.length[1])} s`);
+    if (f.retime) L.push(`  timing they tried and want: ${f.retime.edits.map((e) => editWords(e, true, id)).join('; ')}; the loop goes from ${s2(f.retime.length[0])} to ${s2(f.retime.length[1])} s`);
     if (f.tokens) L.push(`  values: ${Object.entries(f.tokens).map(([k, [a, b]]) => `${k} ${fmtVal(a)}→${fmtVal(b)}`).join('; ')}`);
     if (f.backToLastRound) L.push(`  put back to round ${prevRound()}: ${f.backToLastRound.join(', ')}`);
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
@@ -8405,7 +8407,7 @@ function digest(doc) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on' }[m.kind] || m.kind;
       const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0], id) ? ` (${momentOf(m.span[0], id)} to ${momentOf(m.span[1], id)})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
       if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
@@ -8526,7 +8528,7 @@ function summaryHTML() {
     if (o.summary) h += `<p class="meta">${esc(o.summary)}</p>`;
     h += printPicture(o);
     if (f.note) h += `<p>"${esc(f.note)}"</p>`;
-    if (f.retime) h += `<p><b>Timing:</b> ${esc(f.retime.edits.map((e) => editWords(e)).join('; '))} (${s2(f.retime.length[0])} s becomes ${s2(f.retime.length[1])} s)</p>`;
+    if (f.retime) h += `<p><b>Timing:</b> ${esc(f.retime.edits.map((e) => editWords(e, true, o.id)).join('; '))} (${s2(f.retime.length[0])} s becomes ${s2(f.retime.length[1])} s)</p>`;
     if (f.tokens) h += `<p><b>Changed:</b> ${Object.entries(f.tokens).map(([k, [a, b]]) => `${esc(tl[k] || k)} ${esc(fmtVal(a))} → ${esc(fmtVal(b))}`).join('; ')}</p>`;
     if (f.layout) h += `<p><b>Layout:</b> ${Object.entries(f.layout).map(([p, e]) => `${esc(p)} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}`).join('; ')}</p>`;
     const ms = sentMarks(o.id);

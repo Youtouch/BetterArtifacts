@@ -2965,6 +2965,22 @@ test('a section of the timeline loops on its own; key moments are buttons, and S
   assert.deepEqual(errs, []);
 });
 
+test('pausing while a stretch loops stops on the frame that was showing, forwards and backwards', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(specToHtml(spec('cutscene-timing'), 'review-kit.js'), (w) => fakeMedia(w, []));
+  const S = w.ReviewKit.state, act = (a) => d.querySelector(`.rk-media [data-act="${a}"]`).click(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  S.sect = { a: 1, b: 1.2 }; act('restart');
+  for (const back of [false, true]) {
+    if (back) while (S.speed > 0) act('speed');
+    await wait(550); // round it a few times
+    act('play');
+    assert.equal(S.playing, false);
+    const t = w.ReviewKit.time();
+    assert.ok(t >= 0.99 && t <= 1.21, `${back ? 'backwards' : 'forwards'}: ${t}`);
+    act('play');
+  }
+  assert.deepEqual(errs, []);
+});
+
 test('find a value: words typed in Tweak keep only the values that match; / goes to the box', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load();
   const box = () => d.querySelector('[data-find]');
@@ -3887,6 +3903,17 @@ test('marks on another screen: the eraser leaves what is not shown, and paste go
   d.querySelector(`[data-screenpick="${two}"]`).click();
   const st = d.querySelector(`.rk-frame[data-opt="${cur}"] .rk-stage:not(.rk-under)`), k = +st.dataset.scale || 1, svg = st.querySelector('.rk-marks');
   const click = () => { ptr(w, svg, 'pointerdown', 100 * k, 130 * k); ptr(w, svg, 'pointerup', 100 * k, 130 * k); };
+test('per-option moments: a note names the moments of the option it is on, whichever option is in focus', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, errs } = await load(specToHtml(spec('dash-clips'), 'review-kit.js'), (w) => fakeMedia(w, [])), S = w.ReviewKit.state;
+  S.marks.push({ id: 'x', opt: 'c', kind: 'span', color: '#ffb020', label: 'settles late', t: 0.63, span: [0.63, 0.72] });
+  for (const cur of ['today', 'c']) {
+    S.cur = cur;
+    assert.equal(w.ReviewKit.feedback().options.c.marks[0].moment, 'Furthest', `with ${cur} in focus`);
+    assert.match(w.ReviewKit.digest(), /@0\.63-0\.72s \(Furthest to Settles\)/);
+  }
+  assert.deepEqual(errs, []);
+});
+
   d.querySelector('[data-tool="erase"]').click();
   click(); assert.deepEqual([...S.marks].map((m) => m.id), ['a'], 'the one in front goes');
   click(); assert.deepEqual([...S.marks].map((m) => m.id), ['a'], 'the one on the other screen stays');

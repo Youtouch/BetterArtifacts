@@ -9,6 +9,7 @@ export const ICONS = {
   page: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18M6 6.3h.1M8.5 6.3h.1"/><path d="m11 11 6 2.4-2.6 1-1 2.6z"/>',
   cut: '<circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8.2 8.4 20 16M8.2 15.6 20 8"/>',
   rec: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.4" fill="currentColor" stroke="none"/>',
+  doc: '<path d="M7 3.5h7l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M13.5 3.5V8.5h5M8.5 12.5h7M8.5 16h5"/>',
   wipe: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18"/><path d="M3.5 14.5 7 10.5l5 5.5" /><path d="M15 9.5h2.5M15 12.5h3"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10.5 9.2 4.3 2.8-4.3 2.8z"/>',
   wave: '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/>',

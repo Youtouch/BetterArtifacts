@@ -13,6 +13,12 @@ decide where to use it. To report a problem, see [SECURITY.md](../SECURITY.md).
 | Engine bridge (Unity, Unreal, Godot) | the game editor | serialized fields of assets and scene objects; capture writes pictures |
 | Agent | wherever the developer runs it | whatever the developer's agent can already do |
 
+## The page maker
+
+The page maker works inside the browser and sends your files nowhere. It loads nothing from the internet, with one exception:
+the first time you drop a PDF, it fetches Mozilla's PDF reader (pdf.js) from jsDelivr, one exact version whose fingerprint is
+checked before it runs. The PDF itself stays in the browser. jsDelivr sees that someone fetched the reader, as any site would.
+
 ## The page
 
 - **On claude.ai** the page runs in the artifact frame. It loads scripts only from cdnjs, jsdelivr and unpkg, and no

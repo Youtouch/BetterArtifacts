@@ -97,11 +97,11 @@ for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', fa
 });
 
 // 2. the samples: each makes a page that opens and says nothing went wrong
-for (const id of ['screen', 'page', 'change', 'clip', 'sound', 'model', 'words', 'one']) await step(`sample: ${id}`, async (row) => {
+for (const id of ['screen', 'page', 'doc', 'change', 'clip', 'sound', 'model', 'words', 'one']) await step(`sample: ${id}`, async (row) => {
   const { page, errors, close } = await open(maker);
   const { STARTS } = await import('../../maker/starts.js'), i = STARTS.findIndex((x) => x.id === id);
   await page.evaluate((n) => document.querySelectorAll('.start .try')[n].click(), i);
-  await until(page, () => document.querySelector('.opt, .bad')); await quiet(page); await wait(400);
+  await until(page, () => document.querySelector('.opt, .doc, .bad')); await quiet(page); await wait(400);
   const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || '');
   if (bad && !(name === 'firefox' && id === 'clip')) row.errors.push(bad);
   if (bad) { row.skipped = bad; await close(); return; }
@@ -119,6 +119,43 @@ for (const id of ['screen', 'page', 'change', 'clip', 'sound', 'model', 'words',
   row.audit = seen.audit;
   row.errors.push(...errors, ...p.errors);
   await p.close(); await close();
+});
+
+// PDF files, made here: every page a big number on a colour of its own
+const pdf = (word, n) => {
+  const obj = ['<</Type/Catalog/Pages 2 0 R>>', `<</Type/Pages/Count ${n}/Kids[${Array.from({ length: n }, (_, i) => `${4 + i * 2} 0 R`).join(' ')}]>>`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold>>'];
+  for (let i = 0; i < n; i++) { const c = `0.${i + 5} 0.8 0.9 rg 0 0 420 595 re f 0 g BT /F 60 Tf 40 400 Td (${word}) Tj 0 -90 Td (Page ${i + 1}) Tj ET`; obj.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 420 595]/Resources<</Font<</F 3 0 R>>>>/Contents ${5 + i * 2} 0 R>>`, `<</Length ${c.length}>>stream\n${c}\nendstream`); }
+  let out = '%PDF-1.4\n'; const at = obj.map((o, i) => { const x = out.length; out += `${i + 1} 0 obj${o}endobj\n`; return x; }), x = out.length;
+  return `${out}xref\n0 ${obj.length + 1}\n0000000000 65535 f \n${at.map((a) => `${String(a).padStart(10, '0')} 00000 n \n`).join('')}trailer<</Size ${obj.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+};
+await step('a PDF, version against version', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', [['leaflet calm.pdf', pdf('Calm', 3)], ['leaflet loud.pdf', pdf('Loud', 2)]]);
+  await until(page, () => document.querySelectorAll('.doc').length === 2 || document.querySelector('.bad')); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || ''); if (bad) { row.errors.push(bad); return close(); }
+  const got = await page.evaluate(() => [...document.querySelectorAll('.doc')].map((d) => `${d.querySelector('.name').value} ${d.querySelectorAll('.sheet li').length}`).join());
+  if (got !== 'Calm 3,Loud 2') row.errors.push(`it reads: ${got}`);
+  await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1200); await shot(page, '25-pdf'); row.errors.push(...(await cut(page)).map((x) => 'pdf: ' + x));
+  await type(page, '.two .field:nth-child(1) input', 'Leaflet');
+  await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, file); writeFileSync(at, html);
+  const p = await open(at); await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(1000); await shot(p.page, '25-pdf-page');
+  for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) .rk-primary')?.click()); await wait(120); }
+  await p.page.evaluate(() => { document.querySelector('[data-panel="feedback"]')?.click(); const el = document.querySelector('[data-reviewer]'); if (el) { el.value = 'Sam'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } document.activeElement?.blur(); });
+  await p.page.evaluate(() => [...document.querySelectorAll('[data-item]')][1]?.click()); await wait(900);
+  await p.page.keyboard.press('p'); await wait(200);
+  const b = await p.page.evaluate(() => { const r = [...document.querySelectorAll('.rk-screen img')].map((x) => x.getBoundingClientRect()).find((x) => x.width > 80); return r && { x: r.x + r.width * 0.4, y: r.y + r.height * 0.4 }; });
+  if (!b) row.errors.push('page 2 is not on the stage'); else { await p.page.mouse.click(b.x, b.y); await wait(400); await p.page.keyboard.type('Smaller words'); await p.page.keyboard.press('Enter'); await wait(700); await p.page.keyboard.press('Escape'); }
+  await wait(300); await shot(p.page, '25-pdf-note');
+  await p.page.evaluate(() => document.querySelector('[data-act="send"]').click());
+  const said = await saved(p.page); row.errors.push(...p.errors); await p.close();
+  await page.evaluate(() => document.querySelector('dialog')?.close()); await click(page, '.top .again'); await wait(200);
+  await drop(page, 'window', [[file, html], said]);
+  await until(page, () => document.querySelector('.said h1')); await quiet(page); await wait(500); await shot(page, '25-pdf-answers');
+  const text = await page.evaluate(() => document.querySelector('.said').textContent);
+  if (!/Smaller words/.test(text)) row.errors.push(`the note is not in the answers: ${text.slice(0, 200)}`);
+  await drop(page, 'window', [['leaflet calm.pdf', pdf('Calmer', 3)]]); await quiet(page); await wait(400);
+  if ((await page.evaluate(() => document.querySelectorAll('.doc').length)) !== 2) row.errors.push('a corrected file came in as one more version');
+  row.errors.push(...errors); await close();
 });
 
 // web pages: dropped with the styles beside them, live on the page, scrolled together, and a note knows what it points at
@@ -192,6 +229,18 @@ await step('a clip made smaller', async (row) => {
 });
 
 // OBS's own files
+await step('TIFF, EXR and a zip', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', ['test/files/raster/deep.tif', 'test/files/raster/render.exr', 'test/files/raster/print.tif']);
+  await until(page, () => document.querySelectorAll('.opt').length === 3 || document.querySelector('.bad')); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || ''); if (bad) row.errors.push(bad);
+  const wide = await page.evaluate(() => [...document.querySelectorAll('.opt .th img')].map((x) => x.naturalWidth).join()); if (wide !== '48,48,48') row.errors.push(`they read as ${wide}`);
+  if (!/CMYK/.test(await page.evaluate(() => document.querySelector('.form').textContent))) row.errors.push('nothing says print colors are only close');
+  await shot(page, '26-raster'); await click(page, '.top .again'); await wait(200); await page.evaluate(() => document.querySelector('dialog')?.close());
+  await drop(page, 'window', ['test/files/web-build.zip']); await until(page, () => document.querySelector('.opt, .bad')); await quiet(page);
+  if ((await page.evaluate(() => document.querySelector('.opt .tag')?.textContent)) !== 'Live') row.errors.push('the page in the zip did not open');
+  row.errors.push(...errors); await close();
+});
 await step('nothing usable was dropped', async (row) => {
   const { page, errors, close } = await open(maker);
   await drop(page, 'window', [['menu.sketch', 'x']]); await until(page, () => document.querySelector('.bad')); await shot(page, '23-nothing');
@@ -232,14 +281,25 @@ await step('record the screen', async (row) => {
   row.errors.push(...errors); await close();
 });
 
+// drawing apps' own files, dropped as they are
+await step('Photoshop and Aseprite files', async (row) => {
+  const { page, errors, close } = await open(maker), art = 'test/files/art';
+  await drop(page, 'window', [`${art}/hidden-groups.psd`, `${art}/masks3.psd`, `${art}/linked_cels.aseprite`]);
+  await until(page, () => document.querySelectorAll('.opt').length === 3); await quiet(page);
+  await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1200); await shot(page, '19-art');
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || ''); if (bad) row.errors.push(bad);
+  if (!(await page.evaluate(() => [...document.querySelectorAll('.opt .th img')].length === 3 && [...document.querySelectorAll('.opt .th img')].every((x) => x.naturalWidth)))) row.errors.push('a card has no picture');
+  row.errors.push(...errors); await close();
+});
+
 // 3. the whole way round: my own files, the page, two people's feedback, round 2 and its page
 await step('there and back', async (row) => {
   const { page, errors, close } = await open(maker), icons = ['today', 'bold', 'big'].map((n) => `examples/item-icons/icons/${n}.png`);
-  await drop(page, 'window', [...icons, ['sketch.psd', '8BPS']]);
+  await drop(page, 'window', [...icons, ['sketch.psb', '8BPS']]);
   await until(page, () => document.querySelectorAll('.opt').length === 3); await quiet(page);
   const names = await page.evaluate(() => [...document.querySelectorAll('.opt .name')].map((x) => x.value));
   if (names.join() !== 'Big,Bold,Today') row.errors.push(`names: ${names}`);
-  if (!/Save it from Photoshop/.test(await page.evaluate(() => document.querySelector('.bad')?.textContent || ''))) row.errors.push('a .psd gets no advice');
+  if (!/Save it from Photoshop/.test(await page.evaluate(() => document.querySelector('.bad')?.textContent || ''))) row.errors.push('a .psb gets no advice');
   await type(page, '.q', 'Which potion reads best when it is small?');
   await type(page, '.two .field:nth-child(1) input', 'Potion icon');
   await type(page, '.two .field:nth-child(2) input', 'Mia');

@@ -8,7 +8,7 @@ export default {
   id: 'clickup', name: 'ClickUp', group: 'Trackers', ext: 'csv', takes: 'notes',
   what: 'Tasks with name, description, priority, tags and assignee, for the spreadsheet importer.',
   how: ['Settings > Imports / Exports > Import items > Spreadsheet, and choose the List.', 'Leave the delimiter on Comma and pick the file.', 'Match each column to the field with the same name, look over the review step, then Import into ClickUp.'],
-  options: { people: { ...PEOPLE, help: 'their e-mail in ClickUp, like Mia=mia@studio.com' } },
+  options: { people: { ...PEOPLE, help: 'their e-mail in ClickUp, like Mia=mia@example.com' } },
   notes: trackerNotes,
   write({ docs, notes, options }) {
     const at = accounts(options.people);

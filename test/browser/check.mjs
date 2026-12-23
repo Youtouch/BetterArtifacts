@@ -551,6 +551,30 @@ async function setReview(kind, url, size) {
       want(b.top.every((t, i) => t < a.top[i] - 300), `the wheel did not scroll both sides (${JSON.stringify(b)})`);
       await shot(page, `set-${kind}-${size.name}-long`);
     }
+    if (kind === 'choose') { // three beside each other; closer on one is closer on all
+      await S(() => document.querySelector('[data-act="set-all"]').click()); await wait(250);
+      await tap(page, '[data-act="beside"]', row); await wait(150);
+      for (const n of [4, 5, 7]) { await tap(page, `.rk-cell:nth-of-type(${n}) .rk-cpic`, row); await wait(80); }
+      await shot(page, `set-${kind}-${size.name}-picking`);
+      await tap(page, '[data-act="beside-go"]', row); await wait(400);
+      const see = () => S(() => [...document.querySelectorAll('.rk-beside .rk-cell')].map((c) => { const i = c.querySelector('img').getBoundingClientRect(), v = document.querySelector('.rk-stages').getBoundingClientRect(), r = c.getBoundingClientRect(); return { w: Math.round(i.width), h: Math.round(i.height), in: r.bottom <= v.bottom + 1 && r.right <= v.right + 1 }; }));
+      const a = await see();
+      want(a.length === 3 && a.every((c) => c.in && c.w > 120 && c.h > 70), `three beside each other: ${JSON.stringify(a)}`);
+      row.auditAfterTips.push(...((await audit(page)) || []));
+      await shot(page, `set-${kind}-${size.name}-beside`);
+      const box = await (await page.$('.rk-beside .rk-cell:nth-child(2) .rk-cpic')).boundingBox();
+      await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.4); await wait(200);
+      const b = await see();
+      want(b.every((c, i) => c.w > a[i].w * 2.5), `a click did not look closer at all of them: ${JSON.stringify(b)}`);
+      await shot(page, `set-${kind}-${size.name}-closer`);
+      await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5); await wait(100);
+      const id = await S(() => document.querySelector('.rk-beside .rk-cell').dataset.cell);
+      await tap(page, '.rk-beside .rk-cell:first-child [data-setv="maybe"]', row); await wait(150);
+      const v = await S(() => ({ v: window.ReviewKit.state.setv, n: document.querySelectorAll('.rk-beside .rk-cell').length }));
+      want(v.v[id] === 'maybe' && v.n === 3, `Maybe while comparing: ${JSON.stringify(v)}`);
+      await tap(page, '[data-act="set-all"]', row); await wait(200);
+      await tap(page, '.rk-cell:nth-of-type(1) .rk-cpic', row); await wait(400);
+    }
     if (!size.mobile) { // a pin on this picture is about this picture, in its own pixels
       await page.keyboard.press('p');
       const box = await (await page.$('.rk-frame:last-child .rk-vp')).boundingBox();

@@ -32,6 +32,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Words, stars and focus rings can be read in light, dark and with any `theme.accent`; Windows' high contrast shows what is on.
 - When the system asks for less motion, the page's own movement stops and moving options wait for Play.
 - Zoomed in to 300 or 400%, or on a small phone on its side, the page scrolls instead of leaving no room for the picture.
+### Added (a few pictures beside each other)
+- On a sheet to choose from, Compare (S) shows two to four pictures beside each other, as large as they fit, with Keep, Maybe and No under
+  each. Looking closer at one looks closer at the same spot of all. Shift and click starts it from a picture, and a filter that
+  shows two to four, like Maybe, compares those. Lightroom has Survey and Compare for the photographer, and Pixpa gives clients the
+  same in their gallery; one photographer asks Adobe for it because clients take screenshots to compare
+  frames that aren't final.
+
 ### Added (for the agents)
 - `betterartifacts read <feedback | folder>`: what came back, as short as an agent can act on it. The decision first, then their words
   marked as theirs, the values to write with what the project has now, and the next command. Several people's files count as one.

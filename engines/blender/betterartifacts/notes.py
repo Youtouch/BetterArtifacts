@@ -93,6 +93,10 @@ def load(scene, paths):
     s, page = settings(scene), page_for(scene, docs)
     takes = {oid: d for oid, _, d in page["options"]} if page else {}
     source = {oid: f.get("from") for d in docs for oid, f in d["options"].items() if isinstance(f, dict) and f.get("from")}
+    # opening the files again, or with a colleague's this time, keeps what was ticked and answered
+    whose = lambda d: (d["review"], d.get("round", 1), " ".join((d.get("reviewer") or "").lower().split()))
+    was = [whose(d) for d in json.loads(s.docs or "[]")]
+    kept = {(was[n.doc], n.ref, n.name): (n.done, n.answer) for n in s.notes if n.doc < len(was) and (n.done or n.answer)}
     place.clear(scene)
     remove_markers(scene)
     _busy = True
@@ -111,7 +115,7 @@ def load(scene, paths):
             item.timed = bool(spans)
             item.frame = spans[0][0] if spans else take["frame"] if take and "frame" in take else scene.frame_current
             item.end = spans[0][1] if spans else item.frame
-            item.done = n["resolved"]
+            item.done, item.answer = kept.get((whose(docs[n["doc"]]), n["ref"], n["title"]), (n["resolved"], ""))
             item.data = json.dumps({k: n[k] for k in ("shape", "model", "replies", "also", "tags", "priority", "label", "kind")}
                                    | {"spans": spans, "spot": n.get("spot"), "stage": docs[n["doc"]].get("stage"), "take": of})
             if n["option"]:

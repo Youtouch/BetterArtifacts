@@ -177,24 +177,24 @@ export function timedNotes(docs, option) {
     for (const m of f.marks || []) {
       const span = Array.isArray(m.span) ? m.span : null, t = span ? +span[0] : m.t;
       if (m.resolved) continue;
-      const x = { option: id, by: m.by || d.reviewer || '', ref: ref(m.n), meaning: m.meaning || 'note', said: lineOf(m.label), labels: Array.isArray(m.tags) ? m.tags.map(lineOf) : [], priority: m.priority || '', at: m.at || null, ...(m.thread?.length ? { replies: m.thread.map((r) => ({ by: r.by || '', said: lineOf(r.text) })) } : {}) };
+      const x = { option: id, by: m.by || d.reviewer || '', ref: ref(m.n), meaning: m.meaning || 'note', said: lineOf(m.label), labels: Array.isArray(m.tags) ? m.tags.map(lineOf) : [], priority: m.priority || '', at: m.at || null, also: m.also?.options || [], ...(m.thread?.length ? { replies: m.thread.map((r) => ({ by: r.by || '', said: lineOf(r.text) })) } : {}) };
       x.title = x.said || `${x.meaning}${m.on?.length ? ` on ${m.on.join(', ')}` : ''}`;
-      for (const o of new Set([id, ...(m.also?.options || [])])) if (want(o)) { // the same note on another option, at the same time in its loop
+      for (const o of option == null ? [id] : new Set([id, ...x.also])) if (want(o)) { // the same note on another option, at the same time in its loop
         if (Number.isFinite(t)) out.push({ ...x, option: o, t, ...(span && +span[1] > t ? { end: +span[1] } : {}) });
         for (const u of m.also?.times || []) if (Number.isFinite(+u)) out.push({ ...x, option: o, t: +u });
       }
     }
     if (want(id)) for (const r of retimesOf(f)) for (const e of r.edits) {
       const t = e.do === 'hold' ? +e.at : +e.from;
-      if (Number.isFinite(t)) out.push({ option: id, by: r.by || d.reviewer || '', ref: ref('timing'), meaning: 'change', said: editWords(e), title: `Timing: ${editWords(e)}`, labels: ['timing'], priority: '', at: null, t, ...(+e.to > t ? { end: +e.to } : {}) });
+      if (Number.isFinite(t)) out.push({ option: id, by: r.by || d.reviewer || '', ref: ref('timing'), meaning: 'change', said: editWords(e), title: `Timing: ${editWords(e)}`, labels: ['timing'], priority: '', at: null, also: [], t, ...(+e.to > t ? { end: +e.to } : {}) });
     }
   }
   return out.sort((a, b) => a.t - b.t);
 }
 /** The option whose notes to write when nobody said: the only one with timed notes, or the pick. '' when it's a guess. */
 export function timedOption(docs) {
-  const all = timedNotes(docs), ids = [...new Set(all.map((x) => x.option))], own = new Set(all.filter((x) => x.ref.replace(/^.*:/, '').startsWith(`${x.option}#`)).map((x) => x.option)), pick = docs.map((d) => d.pick).find((p) => ids.includes(p));
-  return { ids, option: own.size === 1 ? [...own][0] : pick && docs.every((d) => !d.pick || d.pick === pick) ? pick : '' };
+  const all = timedNotes(docs), own = [...new Set(all.map((x) => x.option))], ids = [...new Set([...own, ...all.flatMap((x) => x.also)])], pick = docs.map((d) => d.pick).find((p) => ids.includes(p));
+  return { ids, option: own.length === 1 ? own[0] : pick && docs.every((d) => !d.pick || d.pick === pick) ? pick : '' };
 }
 /** A review.json given along with the feedback: it knows each value's unit and what it was. { docs, review } */
 export function apartReview(list) {

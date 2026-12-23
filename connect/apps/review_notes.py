@@ -37,10 +37,10 @@ def feedback_of(doc, name="this file"):
         doc = doc["data"]
     if isinstance(doc, dict) and isinstance(doc.get("pages"), list) and "options" not in doc:
         raise ValueError("%s holds a whole session of several pages. On each page, use Save file and open those" % name)
-    if isinstance(doc, dict) and "panels" in doc:
+    if isinstance(doc, dict) and ("panels" in doc or "set" in doc and "options" not in doc):
         raise ValueError("%s is the review itself, not the feedback a reviewer sent back" % name)
     if not isinstance(doc, dict) or not isinstance(doc.get("options"), dict) or not doc.get("review"):
-        raise ValueError("%s is not a feedback file from a review page" % name)
+        raise ValueError("%s is not a feedback file from a review page. Send on the page saves one: its name ends in .feedback.json" % name)
     return doc
 
 
@@ -52,18 +52,77 @@ def read_files(paths):
             with open(path, encoding="utf-8-sig") as f:
                 doc = json.load(f)
         except (ValueError, UnicodeDecodeError):
-            raise ValueError("%s is not a feedback file from a review page" % name)
+            raise ValueError("%s is not a feedback file from a review page. Send on the page saves one: its name ends in .feedback.json" % name)
         except OSError as e:
             raise ValueError("%s can't be read: %s" % (name, e.strerror or e))
         docs.append(feedback_of(doc, name))
     if len({(d["review"], d.get("round", 1)) for d in docs}) > 1:
         raise ValueError("These files are about different reviews or rounds. Open the ones of one round together")
+    return as_one_round(docs)
+
+
+def as_one_round(docs):
+    """The files as they count (roundOf in connect/notes.mjs): a merged one stands for everyone in it, a person's newest file for their
+    older ones, what people said under a note is on the note, and each picture of a set is an option of its own."""
+    merged = next((d for d in docs if d.get("status") == "merged"), None)
+    if merged:
+        has = {one_line(n).lower() for n in merged.get("reviewers") or []}
+        left = next((d for d in docs if d.get("status") != "merged" and one_line(d.get("reviewer")).lower() not in has), None)
+        if left:
+            raise ValueError("The merged file doesn't have %s notes. Open everyone's own files, without the merged one" % (one_line(left.get("reviewer")) + "'s" if left.get("reviewer") else "everyone's"))
+        docs = [merged]
     newest = {}  # the same person's file twice: the newer one counts
     for i, d in enumerate(docs):
         who = one_line(d.get("reviewer")).lower() or "#%d" % i
         if who not in newest or str(d.get("sentAt") or d.get("updatedAt") or "") >= str(newest[who].get("sentAt") or newest[who].get("updatedAt") or ""):
             newest[who] = d
-    return list(newest.values())
+    docs = list(newest.values())
+    said = _talk(docs)
+    for d in docs:
+        me = one_line(d.get("reviewer")).lower()
+        for oid, f in d["options"].items():
+            for m in rows(f.get("marks")) if isinstance(f, dict) else []:
+                talk = said.get((me, "id:%s/%s" % (oid, m.get("id")))) or said.get((me, "%s#%s" % (oid, m.get("n")))) or []
+                replies = [{"by": t["by"], "text": r.get("text"), "at": str(r.get("at") or "")} for t in talk for r in rows(t.get("replies"))]
+                if replies:
+                    m["thread"] = rows(m.get("thread")) + sorted(replies, key=lambda r: r["at"])
+                settled = sorted((t["resolved"] for t in talk if isinstance(t.get("resolved"), dict)), key=lambda x: str(x.get("at") or ""))
+                if settled and settled[-1].get("done"):
+                    m["resolved"] = settled[-1]
+    for d in docs:
+        d["team"] = []
+    return [pictures_apart(d) for d in docs]
+
+
+def pictures_apart(d):
+    """A review of many pictures as one where each picture is an option (picturesApart in connect/layers.mjs), with its own stage."""
+    s = d.get("set")
+    if not isinstance(s, dict) or not isinstance(s.get("items"), list):
+        return d
+    items, changes = [x for x in rows(s["items"]) if x.get("id") is not None], s.get("ask") == "changes"
+    files, options, session = {str(x["id"]): str(x.get("file") or x["id"]) for x in items}, {}, []
+
+    def at(item, version):
+        key = item if version == "set" else "%s-%s" % (item, version)
+        named = {"today": "before", "a": "after"}.get(version, version) if changes else one_line((d["options"].get(version) or {}).get("label")) or version
+        file = files.get(item, item)
+        return options.setdefault(key, {"label": file if version == "set" else "%s (%s)" % (file, named), "marks": [], "file": file}), key
+    for version, f in d["options"].items():
+        for m in rows(f.get("marks")) if isinstance(f, dict) else []:
+            if not m.get("screen"):
+                continue
+            o, key = at(str(m["screen"]), version)
+            if numbers(m.get("px"), 2) and numbers(m.get("at"), 2) and min(m["px"] + m["at"]) > 0:
+                w, h = m["px"][0] / m["at"][0], m["px"][1] / m["at"][1]
+                wide = min(1600, max(800, w))
+                o.setdefault("stage", [round(wide), max(1, round(h * wide / w))])
+            o["marks"].append({**m, "ref": "%s#%s" % (version, m.get("n")), "screen": None})
+            session += [{**x, "opt": key} for x in rows((d.get("state") or {}).get("marks")) if x.get("id") and x.get("id") == m.get("id") and x.get("opt") == version]
+    for x in items:
+        if x.get("note"):
+            o, _ = at(str(x["id"]), "set" if s.get("ask") == "choose" else "a" if changes else d.get("pick") or "today")
+            o["note"], o["note_ref"] = str(x["note"]), "picture#%s" % x["id"]
+    return {**d, "options": options, "state": {"marks": session}}
 
 
 def _shape(m, stage):
@@ -122,8 +181,10 @@ def _talk(docs):
     for d in docs:
         me = one_line(d.get("reviewer"))
         for t in rows(d.get("team")):
-            on = str(t.get("on") or "")
-            who, ref = on.split(":", 1) if ":" in on and "#" in on.split(":", 1)[1] else (me, on)
+            on = re.match(r"^(?:(.+):)?([^:#\s]+#\S+)$", str(t.get("on") or ""))  # a name can have a colon in it
+            if not on:
+                continue
+            who, ref = one_line(on.group(1)) if on.group(1) else me, on.group(2)
             entry = dict(t, by=one_line(t.get("by")) or me)
             # an id counts together with its option: hand-written files use the same ones on every option
             for key in {(who.lower(), "id:%s/%s" % (ref.split("#")[0], t["id"])) if t.get("id") else None, (who.lower(), ref)} - {None}:
@@ -137,7 +198,7 @@ def notes_of(docs):
       also, tags, priority }. ref is what a reply answers (b#2, b#note, b#timing, overall)."""
     out, said = [], _talk(docs)
     for di, d in enumerate(docs):
-        me, many = one_line(d.get("reviewer")), isinstance(d.get("reviewers"), list)
+        me = one_line(d.get("reviewer"))
         stage = d["stage"] if numbers(d.get("stage"), 2) and min(d["stage"]) > 0 else [1280, 720]
         state = d.get("state") if isinstance(d.get("state"), dict) else {}
         drawn = {}
@@ -155,13 +216,13 @@ def notes_of(docs):
         for oid, f in d["options"].items():
             if not isinstance(f, dict):
                 continue
-            label = one_line(f.get("label")) or oid
+            label, there = one_line(f.get("label")) or oid, f["stage"] if numbers(f.get("stage"), 2) and min(f["stage"]) > 0 else stage
             mine = drawn.get(oid, [])
             by_id = {str(m["id"]): m for m in mine if m.get("id")}
             for i, m in enumerate(rows(f.get("marks"))):
                 num = m.get("n", i + 1)
                 draw = by_id.get(str(m.get("id"))) or (mine[i] if not m.get("id") and i < len(mine) else None)
-                who, ref = one_line(m.get("by")) or me, "%s#%s" % (oid, num)
+                who, ref = one_line(m.get("by")) or me, m.get("ref") or "%s#%s" % (oid, num)
                 times = []
                 if numbers(m.get("span"), 2):
                     times.append([m["span"][0], m["span"][1]])
@@ -175,8 +236,8 @@ def notes_of(docs):
                 settled = sorted((t["resolved"] for t in talk if isinstance(t.get("resolved"), dict)), key=lambda x: str(x.get("at") or ""))
                 on = [one_line(p) for p in m.get("on") or [] if p not in ("picture", "model", "page")]
                 add(ref, oid, label, who, m.get("label"), m.get("meaning") if m.get("meaning") in RGB else "note", str(m.get("kind") or "mark"),
-                    id=str(m.get("id") or ""), times=times, shape=_place(m, draw, stage), model=m["model"] if isinstance(m.get("model"), dict) else None,
-                    spot=[draw["spot"][0] / stage[0], draw["spot"][1] / stage[1]] if draw and numbers(draw.get("spot"), 2) else None,
+                    id=str(m.get("id") or ""), times=times, shape=_place(m, draw, there), model=m["model"] if isinstance(m.get("model"), dict) else None,
+                    spot=[draw["spot"][0] / there[0], draw["spot"][1] / there[1]] if draw and numbers(draw.get("spot"), 2) else None,
                     replies=[r for r in replies if r[1]], resolved=bool(m.get("resolved")) or bool(settled and settled[-1].get("done")),
                     also=[str(o) for o in also.get("options") or []], tags=[one_line(t) for t in m.get("tags") or []],
                     priority=str(m.get("priority") or ""), on=on)
@@ -186,23 +247,25 @@ def notes_of(docs):
                     a, b = (e.get("at"), None) if e.get("do") == "hold" else (e.get("from"), e.get("to"))
                     add("%s#timing" % oid, oid, label, one_line(r.get("by")) or me, "Timing: " + edit_words(e), "change", "timing",
                         times=[[a, b if number(b) and b > a else None]] if number(a) else [])
-            _said(add, "%s#note" % oid, oid, label, f.get("note"), me, many)
-        _said(add, "overall", "", "", d.get("overall"), me, many)
+            _said(add, f.get("note_ref") or "%s#note" % oid, oid, label, f.get("note"), me, d.get("reviewers"))
+        _said(add, "overall", "", "", d.get("overall"), me, d.get("reviewers"))
         for ref, v in (d.get("lastRound") or {}).items() if isinstance(d.get("lastRound"), dict) else []:
             if isinstance(v, dict) and v.get("ok") is False:
                 add("last:%s" % ref, "", "", me, "Not settled yet from last round, %s: %s" % (ref, one_line(v.get("text")) or "still open"), "change")
     return out
 
 
-def _said(add, ref, option, label, text, me, many):
+def _said(add, ref, option, label, text, me, people):
     if not one_line(text):
         return
-    if not many:  # their own words, with line breaks kept as spaces
+    if not isinstance(people, list):  # their own words, with line breaks kept as spaces
         return add(ref, option, label, me, text)
-    for line in str(text).split("\n"):  # a merged file writes "Name: words"
-        m = re.match(r"^([^:]{1,40}): (.*)$", line)
+    who = me
+    for line in str(text).split("\n"):  # a merged file writes "Name: words"; the lines after it are the same person's
+        name = next((p for p in sorted(map(str, people), key=len, reverse=True) if line.startswith(p + ": ")), None)
+        who = name or who
         if one_line(line):
-            add(ref, option, label, m.group(1) if m else me, m.group(2) if m else line)
+            add(ref, option, label, who, line[len(name) + 2:] if name else line)
 
 
 def reply_docs(docs, answers, message=""):

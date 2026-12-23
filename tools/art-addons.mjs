@@ -24,7 +24,7 @@ export function stageKrita(dir) {
   rmSync(dir, { recursive: true, force: true });
   copy(join(root, 'engines/krita/betterartifacts'), join(dir, 'betterartifacts'));
   copy(join(root, 'engines/krita/betterartifacts.desktop'), join(dir, 'betterartifacts.desktop'));
-  copy(join(root, 'connect/apps/review_page.py'), join(dir, 'betterartifacts/review_page.py'));
+  for (const f of ['review_page.py', 'review_notes.py']) copy(join(root, 'connect/apps', f), join(dir, 'betterartifacts', f));
   writeFileSync(join(dir, 'betterartifacts/template.html'), pageTemplate());
   writeFileSync(join(dir, 'betterartifacts/LICENSE.txt'), licenseText());
   writeFileSync(join(dir, 'betterartifacts/NOTICE.txt'), readFileSync(join(root, 'NOTICE'), 'utf8'));

@@ -141,9 +141,11 @@ test('Krita: the plugin\'s zip, and its notes the same as the .psd\'s', async (t
   const code = `import sys, json; sys.path.insert(0, sys.argv[1])
 import importlib.util
 s = importlib.util.spec_from_file_location("notes", sys.argv[1] + "/betterartifacts/notes.py"); n = importlib.util.module_from_spec(s); s.loader.exec_module(n)
-docs = [n.load(p) for p in sys.argv[2:]]
+sys.path.insert(0, sys.argv[1] + "/betterartifacts")
+from review_notes import read_files
+docs = read_files(sys.argv[2:])
 print(json.dumps([[[name, [[n.layer_name(m), m["kind"]] for m in marks]] for name, marks in n.people(docs, "a")], n.options_with_notes(docs)[0]]))
-try: n.load(sys.argv[1] + "/betterartifacts/template.html")
+try: read_files([sys.argv[1] + "/betterartifacts/template.html"])
 except ValueError as e: print(e)`;
   const [json, said] = execFileSync(py, ['-B', '-c', code, plugin, join(dir, 'sam.json'), join(dir, 'lee.json')], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf8' } }).trim().split('\n');
   const [people, options] = JSON.parse(json), js = notesByPerson([doc(), lee], 'a');

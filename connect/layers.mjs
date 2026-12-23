@@ -52,9 +52,13 @@ export function notesByPerson(docs, id, { overall = true } = {}) {
     const who = docs.length > 1 && d.reviewer ? [...words(d.reviewer)][0].toUpperCase() : '';
     for (const m of drawnMarks(d, id)) of(m.by).push({ ...m, n: who + m.n });
     const f = d.options?.[id] || {};
-    for (const [text, what] of [[f.note, 'Note'], ...(overall ? [[d.overall, 'Overall']] : [])]) for (const line of d.reviewers ? String(text || '').split('\n') : [String(text || '')]) {
-      const named = d.reviewers && /^([^:]{1,40}): (.*)$/.exec(line), by = named && d.reviewers.includes(named[1]) ? named[1] : d.reviewer || '', said = (by && named?.[1] === by ? named[2] : line).trim();
-      if (said) of(by).push({ kind: 'words', n: '', what, by, said, meaning: '' });
+    for (const [text, what] of [[f.note, 'Note'], ...(overall ? [[d.overall, 'Overall']] : [])]) {
+      let by = d.reviewer || '';
+      for (const line of d.reviewers ? String(text || '').split('\n') : [String(text || '')]) {
+        const name = (d.reviewers || []).find((n) => line.startsWith(`${n}: `)), said = (name ? line.slice(name.length + 2) : line).trim();
+        by = name || by; // the lines after a name are the same person's
+        if (said) of(by).push({ kind: 'words', n: '', what, by, said, meaning: '' });
+      }
     }
   }
   return [...people].map(([name, marks]) => ({ name: words(name) || 'Notes', marks })).filter((p) => p.marks.length);

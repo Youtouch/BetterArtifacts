@@ -14,7 +14,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.30.0';
+const VERSION = '0.30.1';
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -6468,7 +6468,7 @@ function popOpen(m, x, y) {
   const r = f.getBoundingClientRect();
   f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
   f.style.top = clamp(y + 12, 8, innerHeight - r.height - 8) + 'px';
-  setTimeout(() => inp.focus(), 0);
+  setTimeout(() => { if (popMark === m && !f.hidden) inp.focus(); }, 0);
 }
 function popCommit() {
   if (!popMark) return popClose();
@@ -6481,6 +6481,7 @@ function popClose(discard) {
   const v = $('input', els.pop).value.trim();
   if (popMark && !discard && v && v !== popMark.label) { popMark.label = v; changed(); redrawAll(); renderPanel(); }
   const m = popMark, had = els.pop.contains(document.activeElement);
+  if (had) document.activeElement.blur(); // WebKit can keep sending shortcuts to the hidden label input.
   els.pop.hidden = true; popMark = null;
   if (m) leave(els.pop, had);
   if (wordsEd) wordsClose();

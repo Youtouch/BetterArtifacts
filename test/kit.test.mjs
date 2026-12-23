@@ -236,6 +236,22 @@ test('keyboard: a control keeps the focus when the page is drawn again, and arro
   assert.deepEqual(errs, []);
 });
 
+test('keyboard: a label closed with the mouse releases focus for the next shortcut', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(), st = w.ReviewKit.state;
+  key(w, 'o');
+  const svg = d.querySelector('.rk-marks'), pop = d.querySelector('.rk-pop'), input = pop.querySelector('input');
+  ptr(w, svg, 'pointerdown', 100, 100); ptr(w, svg, 'pointermove', 300, 260); ptr(w, svg, 'pointerup', 300, 260);
+  await soon();
+  assert.ok(d.activeElement === input);
+  input.value = 'too busy here';
+  pop.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  assert.ok(pop.hidden);
+  press(w, 'z');
+  assert.equal(st.tool, 'select');
+  assert.equal(st.marks[0].label, 'too busy here');
+  assert.deepEqual(errs, []);
+});
+
 test('keyboard: a mark is placed, named, moved and deleted without a mouse', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load(), st = w.ReviewKit.state, on = (s) => d.activeElement?.matches(s) || assert.fail(`${s} should have the focus, not ${d.activeElement?.outerHTML.slice(0, 120)}`);
   d.querySelector('[data-panel="feedback"]').click();

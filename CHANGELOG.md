@@ -7,6 +7,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Review shortcuts and AI agents
+- Saving a mark's label in WebKit releases keyboard focus so **Z** can select and move the mark.
+- The MCP server loads export adapters on demand. Agents can request a short list of feedback, one session page, one guide section or a single app's settings. [Examples](docs/connect/agents.md#keeping-a-review-short-in-an-agents-context).
+- Feedback reads respect the requested round, recognize Windows text encodings and database wrappers, and skip links below configured roots.
+
 ### Audio reviews
 - Audio Desk now mixes up to twelve tracks. Shape the stereo path, door occlusion, reflections, EQ, timing and ducking. Compare four snapshots, run a blind direction test, and save an editable session, WAV master, stems or review. [Try Vault 09](examples/vault-09/README.md).
 - The offline audio desk compares takes, stems and mixes against picture. A cue sheet collects timed feedback from individual reviews and sessions. The optional Wwise adapter links notes to authoring objects and profiler times.

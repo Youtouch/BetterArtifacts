@@ -1030,7 +1030,8 @@ test('music: the loop plays from its tokens in step with the clock, on the optio
   const log = [];
   const { w, d, errs } = await load(html, (w) => fakeMedia(w, log));
   assert.deepEqual(errs, []);
-  await new Promise((r) => setTimeout(r, 700));
+  // A busy machine draws its frames late, so wait for the notes rather than for a fixed time.
+  for (let i = 0; i < 80 && log.filter((k) => k === 'osc').length <= 3; i++) await new Promise((r) => setTimeout(r, 100));
   assert.ok(log.filter((k) => k === 'osc').length > 3, 'the option in focus plays');
   const head = () => d.querySelector('.rk-frame .rk-music-head small').textContent;
   key(w, '1'); await new Promise((r) => setTimeout(r, 30));

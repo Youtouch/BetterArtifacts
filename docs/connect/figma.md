@@ -17,7 +17,7 @@ The token is only sent to `api.figma.com`. It is never written to a file, printe
 ## Read the comments
 
 ```
-npx betterartifacts figma comments https://www.figma.com/design/…
+npx github:Youtouch/BetterArtifacts figma comments https://www.figma.com/design/…
 ```
 
 ```
@@ -32,8 +32,8 @@ The number is Figma's own. In brackets is the layer under the pin. The same goes
 ## Review frames
 
 ```
-npx betterartifacts figma review <link to today's frame> <link to another> --title "Which checkout"
-npx betterartifacts build which-checkout/review.json which-checkout/out
+npx github:Youtouch/BetterArtifacts figma review <link to today's frame> <link to another> --title "Which checkout"
+npx github:Youtouch/BetterArtifacts build which-checkout/review.json which-checkout/out
 ```
 
 In Figma, right-click a frame and choose **Copy/Paste as > Copy link to selection**. The first frame is Today. A link to a section takes the
@@ -42,7 +42,7 @@ frames in it (six at most). A frame on a branch can stand beside the one in the 
 ## Send the notes back
 
 ```
-npx betterartifacts figma send which-checkout-r1-sam.feedback.json
+npx github:Youtouch/BetterArtifacts figma send which-checkout-r1-sam.feedback.json
 ```
 
 It lists the comments first and asks before it posts them (`--dry` only lists, `--yes` doesn't ask). They are posted in your name, with the
@@ -52,7 +52,7 @@ posted. A reply written on the page under a comment from Figma goes under that c
 ## Without a token
 
 Save what `GET /v1/files/<key>/comments` returns as a .json file, and if you can what `GET /v1/files/<key>/nodes?ids=…` returns. Then
-`npx betterartifacts import figma comments.json nodes.json`, or [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html) under **Into a review**.
+`npx github:Youtouch/BetterArtifacts import figma comments.json nodes.json`, or [the connections page](https://youtouch.github.io/BetterArtifacts/connect/) under **Into a review**.
 
 ## Limits
 

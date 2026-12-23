@@ -33,7 +33,10 @@ node tools/set.mjs compare screens/before screens/after --out reviews/new-theme
 ## Where the notes go
 
 - **Your coding agent** gets a short text: the pick, each value that changed and its file, and every note with its place.
-- **Your tracker** gets issues: Jira, GitHub, CSV or Markdown ([how](FEEDBACK.md)).
+- **Your tracker** gets issues, and closed ones answer the notes next round: [Jira, Linear, GitHub, GitLab and more](connect/trackers.md).
+- **Your code** gets the picked values: [CSS, Sass, Tailwind and theme files](connect/css.md), or [design tokens](connect/design-tokens.md).
+- **Your pull requests** get a page with [every screen they change](connect/pull-requests.md), from the visual tests you run already.
+- **Figma** comments go to your agent, and your notes go back as comments ([how](connect/figma.md)).
 - **Your own tools** read three small JSON documents with [schemas](../schemas/) and an [open specification](../spec/README.md).
 
 ## What security will ask

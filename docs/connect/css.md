@@ -5,14 +5,14 @@ Two ways to get a pick into your styles: written straight into the files it came
 ## In your own files
 
 ```
-npx betterartifacts new reviews/card --from src/styles.css
+npx github:Youtouch/BetterArtifacts new reviews/card --from src/styles.css
 ```
 
 starts a review from the values you have. After the review, once you have agreed on the pick:
 
 ```
-npx betterartifacts apply feedback.json --dry
-npx betterartifacts apply feedback.json
+npx github:Youtouch/BetterArtifacts apply feedback.json --dry
+npx github:Youtouch/BetterArtifacts apply feedback.json
 ```
 
 `--dry` lists what would change. Then only those values change: comments, order, units, `!important` and `!default` stay as they are. An
@@ -35,10 +35,10 @@ Without a part, a stylesheet gives what `:root`, `html`, `@theme` and the top of
 ## As a file of its own
 
 ```
-npx betterartifacts export feedback.json review.json --to css
+npx github:Youtouch/BetterArtifacts export feedback.json review.json --to css
 ```
 
-or drop both files on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html). You get `:root { --gap: 18px; … }` with only what the pick changes. Add
+or drop both files on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/). You get `:root { --gap: 18px; … }` with only what the pick changes. Add
 the review.json: it knows which numbers are px, rem or ms. `--selector .card` puts the values on something other than `:root`.
 
 ## Limits

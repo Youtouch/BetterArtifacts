@@ -5,7 +5,7 @@ install, and brings the notes people send back in as layers.
 
 **Install**
 
-1. Download `betterartifacts-krita-X.Y.Z.zip` from [the releases](https://github.com/Youtouch/BetterArtifacts/releases). Don't unzip it.
+1. [Download the plugin](https://youtouch.github.io/BetterArtifacts/add-ons/betterartifacts-krita.zip). Don't unzip it.
 2. In Krita, **Tools > Scripts > Import Python Plugin from File…**, pick the zip, and say yes to enabling it.
 3. Restart Krita, then **Settings > Dockers > Review**.
 

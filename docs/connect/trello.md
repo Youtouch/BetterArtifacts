@@ -5,10 +5,10 @@ writes a text file with one line per note, and the line holds everything: the wo
 wrote it, who it is for, priority, labels and the review reference.
 
 ```
-npx betterartifacts export feedback.json --to trello
+npx github:Youtouch/BetterArtifacts export feedback.json --to trello
 ```
 
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html).
+or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 1. Open the file, select all and copy.
 2. In Trello, press **Add a card** in the list you want and paste.
@@ -19,9 +19,9 @@ the file from `--to clickup` or `--to notion`.
 
 ## Finished cards, back on the page
 
-1. Start the next round: `npx betterartifacts next review.json feedback.json`. It writes `reply.r1.json`.
+1. Start the next round: `npx github:Youtouch/BetterArtifacts next review.json feedback.json`. It writes `reply.r1.json`.
 2. The board's menu > **Print, export, and share** > **Export as JSON**. Every plan has it.
-3. `npx betterartifacts import trello board.json reply.r1.json`, then build.
+3. `npx github:Youtouch/BetterArtifacts import trello board.json reply.r1.json`, then build.
 
 A card marked complete, or in a list called Done, is `done:` with its last comment; one in a list called Won't do is `won't do:`. Other list names:
 `--done "Shipped, Live"`. An archived card counts only if it was complete or in such a list. The export has the board's last 1,000 actions, so older comments may

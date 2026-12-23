@@ -6,10 +6,10 @@ The pick as a design tokens file, for Style Dictionary, Tokens Studio, Figma plu
 ## The pick as a token file
 
 ```
-npx betterartifacts export feedback.json review.json --to design-tokens
+npx github:Youtouch/BetterArtifacts export feedback.json review.json --to design-tokens
 ```
 
-or drop both files on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html). Add the review.json: it knows which numbers are px, rem or ms.
+or drop both files on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/). Add the review.json: it knows which numbers are px, rem or ms.
 
 1. Put the `.tokens.json` file with your other token files, after them, so its values win.
 2. If your tool expects `"#ff8800"` and `"16px"`, use `--values "as text"`. The usual way is the 2025 format, with objects.
@@ -19,8 +19,8 @@ Each token's description says what the value was before.
 ## Your token files in a review
 
 ```
-npx betterartifacts new reviews/buttons --from tokens/base.tokens.json#color
-npx betterartifacts apply feedback.json
+npx github:Youtouch/BetterArtifacts new reviews/buttons --from tokens/base.tokens.json#color
+npx github:Youtouch/BetterArtifacts apply feedback.json
 ```
 
 `apply` writes the pick back into the same file, whichever way that file writes its values, and changes nothing else in it. This works for `.tokens`,

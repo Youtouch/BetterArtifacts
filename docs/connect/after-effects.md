@@ -5,10 +5,10 @@ idea). A note on a stretch is as long as the stretch. After Effects imports no m
 them.
 
 ```
-npx betterartifacts export feedback.json --to after-effects --option b
+npx github:Youtouch/BetterArtifacts export feedback.json --to after-effects --option b
 ```
 
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html).
+or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 1. Open the composition the review was made from, and click in its timeline.
 2. **File > Scripts > Run Script File**, and pick the `.jsx`.

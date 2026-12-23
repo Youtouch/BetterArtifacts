@@ -3,7 +3,7 @@ import { trackerNotes, mergedSay, accounts, mdBody, PEOPLE } from '../trackers.m
 export default {
   id: 'github', name: 'GitHub', group: 'Trackers', ext: 'json', takes: 'notes',
   what: 'A file of issues: title, body and labels, each with a hidden reference so the answers find their way back.',
-  how: ['To make the issues: npx betterartifacts file-issues <feedback file> --repo owner/name. It shows the list, asks, and never files a note twice.', 'GitHub has no import for issue files, so this file is for a script or an AI agent: each entry is what "create an issue" takes in GitHub\'s API.'],
+  how: ['To make the issues: npx github:Youtouch/BetterArtifacts file-issues <feedback file> --repo owner/name. It shows the list, asks, and never files a note twice.', 'GitHub has no import for issue files, so this file is for a script or an AI agent: each entry is what "create an issue" takes in GitHub\'s API.'],
   options: { people: { ...PEOPLE, help: 'their GitHub name, like Mia=mia-dev' } },
   notes: trackerNotes,
   write({ docs, notes, options }) {

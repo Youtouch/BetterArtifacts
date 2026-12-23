@@ -5,10 +5,10 @@ idea). A note on a stretch is as long as the stretch. The marker's name has who 
 them, and the reference (`b#1`).
 
 ```
-npx betterartifacts export feedback.json --to premiere --option b --fps 23.976
+npx github:Youtouch/BetterArtifacts export feedback.json --to premiere --option b --fps 23.976
 ```
 
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html).
+or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 1. **File > Import**, and pick the `.xml`. It adds a new sequence with your notes as markers, over one long clip called Review notes.
    Window > Markers lists them.

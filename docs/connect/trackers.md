@@ -18,14 +18,14 @@ HacknPlan lists data import as planned on [its roadmap](https://hacknplan.com/ro
 ## Out
 
 ```
-npx betterartifacts export feedback.json --to linear
+npx github:Youtouch/BetterArtifacts export feedback.json --to linear
 ```
 
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html). Both only write a file: nothing is sent anywhere.
+or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/). Both only write a file: nothing is sent anywhere.
 
 - **Several people reviewed?** Give the whole folder. Their notes become one list, with the replies under the note they answer,
   and without what the team settled. The numbers are those of the merged file, so start the next round from that:
-  `npx betterartifacts merge <folder>`, then `next` with the file it writes.
+  `npx github:Youtouch/BetterArtifacts merge <folder>`, then `next` with the file it writes.
 - **Who is who.** Names on a review page are what people typed. `--people "Mia=mia@studio.com, Ana=ana@studio.com"` (or the field on the
   page) puts the names your tracker knows in its assignee column.
 - `--all` adds likes and the overall note.
@@ -34,9 +34,9 @@ or drop the feedback file on [the connections page](https://youtouch.github.io/B
 
 When the issues are closed, their state answers the notes on the next round's page:
 
-1. Start the next round as usual: `npx betterartifacts next review.json feedback.json`. It writes `reply.r1.json`, with an empty answer for each note.
+1. Start the next round as usual: `npx github:Youtouch/BetterArtifacts next review.json feedback.json`. It writes `reply.r1.json`, with an empty answer for each note.
 2. Export the issues from your tracker, with their descriptions: the review reference is in there.
-3. Give both files: `npx betterartifacts import csv export.csv reply.r1.json` (or `github-issues`, `jira`, `linear`, `trello`).
+3. Give both files: `npx github:Youtouch/BetterArtifacts import csv export.csv reply.r1.json` (or `github-issues`, `jira`, `linear`, `trello`).
 4. Build. The page opens with each note and its answer, and the reviewer says Agreed or Not yet.
 
 | In the tracker | On the page |

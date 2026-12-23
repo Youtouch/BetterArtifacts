@@ -1,10 +1,10 @@
 # Jira
 
 ```
-npx betterartifacts export feedback.json --to jira --people "Mia=mia@studio.com"
+npx github:Youtouch/BetterArtifacts export feedback.json --to jira --people "Mia=mia@studio.com"
 ```
 
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html).
+or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 1. In Jira, run any search so the list of work items opens, then the **•••** menu (More options) > **Import issues from CSV**. An admin can also use
    **Settings > System > External System Import**.
@@ -17,9 +17,9 @@ or drop the feedback file on [the connections page](https://youtouch.github.io/B
 
 ## Closed work items, back on the page
 
-1. Start the next round: `npx betterartifacts next review.json feedback.json`. It writes `reply.r1.json`.
+1. Start the next round: `npx github:Youtouch/BetterArtifacts next review.json feedback.json`. It writes `reply.r1.json`.
 2. In Jira, search for the work items and **Export > CSV (all fields)**. That one has the comments.
-3. `npx betterartifacts import jira export.csv reply.r1.json`, then build.
+3. `npx github:Youtouch/BetterArtifacts import jira export.csv reply.r1.json`, then build.
 
 Resolution, Status and Status Category are read, so "Done" with the resolution "Won't Do" is `won't do:`. Names Jira doesn't ship with, or in another
 language: `--done "Erledigt" --wontdo "Verworfen"`. More in [Issue trackers](trackers.md).

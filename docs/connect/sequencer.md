@@ -4,10 +4,10 @@ Every note with a time becomes a marked frame in the Level Sequence you have ope
 change, green like, blue idea). What you get is a small Python script that adds them.
 
 ```
-npx betterartifacts export feedback.json --to sequencer --option b
+npx github:Youtouch/BetterArtifacts export feedback.json --to sequencer --option b
 ```
 
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html).
+or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 1. Once per project: **Edit > Plugins**, turn on **Python Editor Script Plugin**, and restart the editor.
 2. Open the Level Sequence the review was made from.

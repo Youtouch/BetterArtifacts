@@ -6,7 +6,7 @@ no account, no upload, no Node.
 
 ## Install
 
-1. Get `betterartifacts-blender-<version>.zip` from the [releases](https://github.com/Youtouch/BetterArtifacts/releases). Don't unzip it.
+1. [Download the add-on](https://youtouch.github.io/BetterArtifacts/add-ons/betterartifacts-blender.zip). Don't unzip it.
 2. In Blender, **Edit > Preferences > Add-ons**, the arrow at the top right, **Install from Disk**, and pick the zip. In Blender 4.0
    and 4.1 the button is **Install**, and you tick the add-on afterwards.
 3. In the 3D view press **N** and open the **Review** tab.

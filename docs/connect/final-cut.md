@@ -4,10 +4,10 @@ Every note with a time becomes a marker in a new project. A note that asks for s
 like is a plain marker. The marker has who wrote it, the words and the reference (`b#1`).
 
 ```
-npx betterartifacts export feedback.json --to finalcut --option b --fps 25
+npx github:Youtouch/BetterArtifacts export feedback.json --to finalcut --option b --fps 25
 ```
 
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html).
+or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 1. **File > Import > XML**, and pick the `.fcpxml`. It adds an event called Review notes with a project that holds only the notes.
 2. Open the project. **Index > Tags** lists the notes; click one to go to it.

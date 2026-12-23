@@ -5,16 +5,16 @@ them, and people draw notes on the frame they mean. Compare the tags of one spri
 
 **From the browser, with your saved files**
 
-1. Open [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html) and choose **Into a review**.
+1. Open [the connections page](https://youtouch.github.io/BetterArtifacts/connect/) and choose **Into a review**.
 2. Drop your `.aseprite` files. One file: each tag becomes an option. Several files: each file does, the first as Today.
 3. Choose **Aseprite**, and write a tag's name to compare only that animation in every file.
 4. **Make the review page** saves one web page. Send it to anyone.
 
-With Node: `npx betterartifacts import aseprite walk-v1.aseprite walk-v2.aseprite --tag walk --out walk`, then `npx betterartifacts build walk/review.json out`.
+With Node: `npx github:Youtouch/BetterArtifacts import aseprite walk-v1.aseprite walk-v2.aseprite --tag walk --out walk`, then `npx github:Youtouch/BetterArtifacts build walk/review.json out`.
 
 **From inside Aseprite (1.3)**
 
-1. Download `betterartifacts-aseprite-X.Y.Z.aseprite-extension` from [the releases](https://github.com/Youtouch/BetterArtifacts/releases) and double-click it
+1. [Download the extension](https://youtouch.github.io/BetterArtifacts/add-ons/betterartifacts-aseprite.aseprite-extension) and double-click it
    (or **Edit > Preferences > Extensions > Add Extension**).
 2. **File > Export > Review Page…**, choose what to compare, and **Make the page**. It opens in your browser.
 3. Aseprite asks before a script writes a file. Allow it: the script writes the page you named, and a picture in the temporary folder that it removes.

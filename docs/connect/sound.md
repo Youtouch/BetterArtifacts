@@ -15,10 +15,10 @@ stretch. Each has who wrote it, the words and the reference (`b#1`).
 | Audacity | `--to audacity` | Open the sound, then **File > Import > Labels**. |
 
 ```
-npx betterartifacts export feedback.json --to midi --option b --bpm 120
+npx github:Youtouch/BetterArtifacts export feedback.json --to midi --option b --bpm 120
 ```
 
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html).
+or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 - **Set the tempo for a MIDI file.** Programs place MIDI markers by bar and beat. `--bpm` is your session's tempo; with the right one the
   markers land on the right second whether or not you let the program take the tempo from the file. If your session changes tempo, import

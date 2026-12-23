@@ -4,10 +4,10 @@ Every note with a time becomes a marker on a track you choose, in the color of w
 blue idea). The marker's user is whoever wrote the note, and its comment has the words and the reference (`b#1`).
 
 ```
-npx betterartifacts export feedback.json --to avid --option b --fps 23.976 --start 01:00:00:00 --track V1
+npx github:Youtouch/BetterArtifacts export feedback.json --to avid --option b --fps 23.976 --start 01:00:00:00 --track V1
 ```
 
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html).
+or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 1. Open your sequence, so it is in the Record monitor.
 2. **Tools > Markers**.

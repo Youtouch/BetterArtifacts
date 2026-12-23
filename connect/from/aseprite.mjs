@@ -17,7 +17,7 @@ export function asOrder(frames, times) {
 export default {
   id: 'aseprite', name: 'Aseprite', group: 'Art', accept: ['.aseprite', '.ase'],
   what: 'Animations with their own timing, side by side: a file\'s tags, or several files.',
-  how: ['Build the page: npx betterartifacts build review.json out', 'Step through the frames under each one, and draw on them.'],
+  how: ['Build the page: npx github:Youtouch/BetterArtifacts build review.json out', 'Step through the frames under each one, and draw on them.'],
   makes: 'review', then: ['Open the page, step through the frames under each animation, and draw on them.', 'Send it to anyone: it opens in a browser. Send there gives back a feedback file.'],
   options: { tag: { label: 'Animation (tag)', value: '', help: 'the same tag from several files; blank for all frames, or every tag of one file' } },
   async read({ files, options = {} }) {

@@ -5,7 +5,7 @@ strokes, pins, arrows and boxes as they drew them, the words beside them, in the
 green keep, blue idea). The layer is named with the note's number and words, so the list of layers is your list of things to do: hide or delete
 a layer when it's done.
 
-On [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html):
+On [the connections page](https://youtouch.github.io/BetterArtifacts/connect/):
 
 1. Drop the feedback files (add everyone's).
 2. Choose **Photoshop, Krita, Procreate and others (.psd)**.
@@ -15,7 +15,7 @@ On [the connections page](https://youtouch.github.io/BetterArtifacts/connect.htm
 Or with Node:
 
 ```
-npx betterartifacts export sam.feedback.json lee.feedback.json --to psd --picture review.html
+npx github:Youtouch/BetterArtifacts export sam.feedback.json lee.feedback.json --to psd --picture review.html
 ```
 
 - The review page is the best thing to add: it holds the picture of every option and says exactly where each one sits. With only a picture, the

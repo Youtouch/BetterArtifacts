@@ -42,7 +42,7 @@ export function render(layers, W, H, odd = new Set(), to = new Uint8ClampedArray
 export default {
   id: 'psd', name: 'Photoshop file (.psd)', group: 'Art', guide: 'photoshop', accept: ['.psd'],
   what: 'One file\'s groups, or several files, as pictures to compare.',
-  how: ['Build the page: npx betterartifacts build review.json out'],
+  how: ['Build the page: npx github:Youtouch/BetterArtifacts build review.json out'],
   makes: 'review', then: ['Open the page, compare, and draw on the pictures.', 'Send it to anyone: it opens in a browser. Send there gives back a feedback file.'],
   options: { compare: { label: 'Compare', value: 'files', choices: ['files', 'groups'], help: 'files: each file as it was saved; groups: each top group of one file, over the layers outside them' } },
   async read({ files, options = {} }) {

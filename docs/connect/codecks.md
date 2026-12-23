@@ -1,10 +1,10 @@
 # Codecks
 
 ```
-npx betterartifacts export feedback.json --to codecks --people "Mia=mia"
+npx github:Youtouch/BetterArtifacts export feedback.json --to codecks --people "Mia=mia"
 ```
 
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html).
+or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 1. **Organization Settings**, **CSV Importer** at the bottom, and pick the file.
 2. Choose the deck the cards go in.
@@ -14,7 +14,7 @@ or drop the feedback file on [the connections page](https://youtouch.github.io/B
 - Tags that don't exist become project tags; leave out the ones you don't want in the same step.
 
 **Finished cards, back on the page:** select the cards, export them as CSV with their content and status, then
-`npx betterartifacts import csv cards.csv reply.r1.json`. Steps in [Issue trackers](trackers.md#back).
+`npx github:Youtouch/BetterArtifacts import csv cards.csv reply.r1.json`. Steps in [Issue trackers](trackers.md#back).
 
 **Checked:** the headings against [Codecks' import page](https://manual.codecks.io/import/), and the file with Python's CSV reader.
 **Not checked:** in Codecks itself, or a CSV it exported.

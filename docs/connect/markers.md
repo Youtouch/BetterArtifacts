@@ -4,10 +4,10 @@ The markers on your timeline become the review page's key moments: they show by 
 ("Contact +0.07s"). So the people who review speak of the same beats as you do.
 
 ```
-npx betterartifacts import markers "Intro markers.csv" --fps 24
+npx github:Youtouch/BetterArtifacts import markers "Intro markers.csv" --fps 24
 ```
 
-or drop the file under **Into a review** on [the connections page](https://youtouch.github.io/BetterArtifacts/connect.html).
+or drop the file under **Into a review** on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 It tells by itself which program a list is from:
 

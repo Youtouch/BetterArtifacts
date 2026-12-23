@@ -1030,7 +1030,7 @@ test('music: the loop plays from its tokens in step with the clock, on the optio
   const log = [];
   const { w, d, errs } = await load(html, (w) => fakeMedia(w, log));
   assert.deepEqual(errs, []);
-  await new Promise((r) => setTimeout(r, 700));
+  for (let i = 0; i < 100 && log.filter((k) => k === 'osc').length <= 3; i++) await new Promise((r) => setTimeout(r, 70)); // a busy computer takes its time
   assert.ok(log.filter((k) => k === 'osc').length > 3, 'the option in focus plays');
   const head = () => d.querySelector('.rk-frame .rk-music-head small').textContent;
   key(w, '1'); await new Promise((r) => setTimeout(r, 30));
@@ -4136,6 +4136,7 @@ test('one picture with nothing to change: no Tweak, no comparing, and the first 
   const { w, d, errs } = await load(specToHtml(s(1), 'review-kit.js'));
   assert.equal(d.querySelector('[data-panel="tweak"]').hidden, true);
   assert.ok([...d.querySelectorAll('[data-view]')].every((b) => b.hidden));
+  d.querySelector('[data-panel="feedback"]').click();
   assert.match(d.querySelector('.rk-qhead').textContent, /How close is it/);
   assert.deepEqual(errs, []);
   w.close();

@@ -1,4 +1,4 @@
-# BetterArtifacts
+# <img src="docs/pictures/betterartifacts.svg" width="312" alt="BetterArtifacts">
 
 **Show people the options. Get a clear answer.**
 

@@ -6,6 +6,7 @@ import { readFileSync, readdirSync, existsSync, mkdtempSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
+import { brandMark } from '../tools/brand.mjs';
 import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
@@ -39,6 +40,14 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
   execFileSync(process.execPath, [join(root, 'tools/site.mjs'), basename(out)], { cwd: dirname(out), stdio: 'pipe' }); // a relative name, as the gallery's workflow gives it
   const examples = readdirSync(join(root, 'examples')).filter((d) => existsSync(join(root, 'examples', d, 'index.html')) || existsSync(join(root, 'examples', d, 'review.json')));
   const gallery = readFileSync(join(out, 'index.html'), 'utf8');
+  const mark = readFileSync(join(root, 'tools/front/mark.svg'), 'utf8').trim();
+  for (const folder of ['', 'make', 'connect', 'audio', 'examples/vault-09', 'examples/locked-health-bar', 'examples/review-session']) {
+    const page = readFileSync(join(out, folder, 'index.html'), 'utf8');
+    const icons = [...page.matchAll(/<link rel="icon" href="data:image\/svg\+xml,([^"]+)"/g)];
+    assert.equal(icons.length, 1, `${folder} has one inline favicon`);
+    assert.equal(decodeURIComponent(icons[0][1]), mark);
+    if (!folder.startsWith('examples/') || folder === 'examples/vault-09') assert.ok(page.includes(brandMark), `${folder} embeds the logo`);
+  }
   assert.ok(gallery.includes('href="audio/index.html"'));
   assert.ok(gallery.includes('href="examples/vault-09/index.html"'));
   assert.ok(existsSync(join(out,'examples/vault-09/preview.webp')));

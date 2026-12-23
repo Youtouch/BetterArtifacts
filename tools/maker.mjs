@@ -2,6 +2,7 @@
 // Builds the page maker (maker/) into one HTML file: its own script and styles, the kit it puts in every page, and a few
 // sample files. It works opened from disk or on any host, and sends nothing anywhere.
 //   node tools/maker.mjs [out.html]          (out defaults to maker.html)
+import { brandPage } from './brand.mjs';
 import { readWords } from './words.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
@@ -44,7 +45,7 @@ export async function makerHtml() {
   for (const s of STARTS) for (const [f] of s.sample.files || []) samples[f] ||= `data:${MIME[extname(f)]};base64,${readFileSync(join(root, f.startsWith('maker/') ? f : `examples/${f}`)).toString('base64')}`;
   const json = (id, v) => `<script type="application/json" id="${id}">${JSON.stringify(v).replace(/</g, '\\u003c')}</script>`;
   const data = `<script type="text/plain" id="bm-kit">\n${read('kit/review-kit.js').replace(/<\/script/gi, '<\\/script')}\n</script>\n${json('bm-samples', samples)}\n${json('bm-icons', ICONS)}\n${json('bm-words', readWords(read('kit/words.txt')))}`;
-  return generatorTag(read('maker/index.html').replace('/*CSS*/', () => `\n${read('maker/maker.css').trim()}\n`).replace('<!--DATA-->', () => data).replace('/*JS*/', () => `\n${safe(bundle('maker/maker.js'))}\n`));
+  return generatorTag(brandPage(read('maker/index.html')).replace('/*CSS*/', () => `\n${read('maker/maker.css').trim()}\n`).replace('<!--DATA-->', () => data).replace('/*JS*/', () => `\n${safe(bundle('maker/maker.js'))}\n`));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

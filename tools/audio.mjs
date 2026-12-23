@@ -8,6 +8,7 @@ import { specToHtml } from './review.mjs';
 import { feedbackDoc, splitSession } from './rounds.mjs';
 import { mixPage } from '../maker/mix-model.js';
 import { generatorTag } from './version.mjs';
+import { brandPage } from './brand.mjs';
 import { bundle } from './maker.mjs';
 import { sessionHtml } from './session.mjs';
 import { check } from './check.mjs';
@@ -32,7 +33,7 @@ function shell() {
   } else {
     ${bundle('maker/mix-fallback.js')}
   }`;
-  return generatorTag(read(join(root, 'maker/mixer.html')).replace('/*BUNDLE*/', () => safeScript(script)));
+  return generatorTag(brandPage(read(join(root, 'maker/mixer.html'))).replace('/*BUNDLE*/', () => safeScript(script)));
 }
 
 export function vaultHtml() {
@@ -50,7 +51,7 @@ export function vaultHtml() {
 }
 
 export function deskHtml() {
-  return generatorTag(read(join(root, 'maker/audio.html')).replace('<!-- scripts -->', () =>
+  return generatorTag(brandPage(read(join(root, 'maker/audio.html'))).replace('<!-- scripts -->', () =>
     '<script type="text/plain" id="kit">' + kit() + '</script>' +
     '<script type="application/json" id="mixer-shell">' + JSON.stringify(shell()).replace(/</g, '\\u003c') +
     '</script><script>' + safeScript(bundle('maker/audio-desk.js')) + '</script>'));

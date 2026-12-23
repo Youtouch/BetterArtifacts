@@ -4185,7 +4185,7 @@ test('a note of your own keeps to its words, and the rest waits behind More unti
   two.w.close();
 });
 test('two wide pictures go one above the other when that makes them clearly bigger', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const s = { review: 'two-up', title: 'Two', question: 'Which?', view: 'side', width: 1600, height: 900, panels: [{ html: '<div></div>' }], options: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two' }] };
+  const s = { review: 'two-up', title: 'Two', question: 'Which?', view: 'side', stage: { width: 1600, height: 900 }, panels: [{ html: '<div></div>' }], options: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two' }] };
   for (const [cw, ch, above] of [[850, 830, true], [1500, 700, false]]) {
     const { w, d } = await load(specToHtml(s, 'review-kit.js'), (win) => {
       Object.defineProperty(win.HTMLElement.prototype, 'clientWidth', { get: () => cw });

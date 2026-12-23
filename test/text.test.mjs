@@ -152,7 +152,7 @@ test('files as Windows writes them: a mark in front, UTF-16, \\r\\n, and backsla
   const json = spec({ tokens: { shot: 'image =captures\\today.png' }, panels: [{ image: '{shot}' }], options: [{ id: 'today', label: 'Today', summary: 'x' }, { id: 'a', label: 'A', summary: 'x', tokens: { shot: 'captures\\体力バー (2).png' } }, { id: 'b', label: 'B', summary: 'x', tokens: { shot: 'captures/gone.png' } }] });
   writeFileSync(join(dir, 'review.json'), '\uFEFF' + JSON.stringify(json, null, 1).replace(/\n/g, '\r\n'));
   const out = run(dir, 'review.json', 'out');
-  assert.match(out, /warn: no such file beside review\.json: captures\/gone\.png/);
+  assert.match(out, /warn: captures\/gone\.png: no such file beside review\.json/);
   assert.ok(existsSync(join(dir, 'out/captures/体力バー (2).png')));
   const files = JSON.parse(/id="rk-files">\s*([\s\S]*?)\s*<\/script>/.exec(readFileSync(join(dir, 'out/index.html'), 'utf8'))[1]);
   assert.deepEqual(Object.keys(files).sort(), ['captures/today.png', 'captures/体力バー (2).png'].sort());

@@ -42,7 +42,7 @@ export function check(html) {
   }
   for (const [id, parts] of Object.entries(templates)) {
     const dup = parts.filter((p, i) => parts.indexOf(p) !== i);
-    if (dup.length) errors.push(`template "${id}" repeats data-part ${[...new Set(dup)].join(', ')}`);
+    if (dup.length) errors.push(`${id === 'panels' ? 'the panels use' : `template "${id}" repeats`} data-part ${[...new Set(dup)].join(', ')}${id === 'panels' ? ' more than once' : ''}: each name is one place to point at${id === 'panels' ? ' (a panel\'s own "part" counts too, so give it another name than what is in it)' : ''}`);
   }
   if (cfg.where != null) {
     const all = new Set(Object.values(templates).flat());
@@ -316,7 +316,8 @@ function near(k, list) {
 
 if (ran(import.meta.url)) {
   const file = process.argv[2];
-  if (!file) { console.error('usage: node tools/check.mjs page.html'); process.exit(2); }
+  if (!file || file === '--help') { console[file ? 'log' : 'error']('usage: node tools/check.mjs <page.html>\n  For a page written by hand: errors and warnings, with what to change. review.mjs, show.mjs, set.mjs and pages.mjs check by themselves.'); process.exit(file ? 0 : 2); }
+  if (/\.json$/i.test(file)) { console.error(`error: ${file} is a review.json: building it checks it (node tools/review.mjs ${file} <out folder>)`); process.exit(2); }
   const { errors, warns, info } = check(readFileSync(file, 'utf8'));
   for (const e of errors) console.log('error: ' + e);
   for (const w of warns) console.log('warn: ' + w);

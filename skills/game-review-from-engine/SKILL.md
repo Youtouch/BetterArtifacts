@@ -32,11 +32,11 @@ Format, one page: [docs/REVIEW-JSON.md](../../docs/REVIEW-JSON.md). Full guide, 
 5. **Write `review.json`**: `node tools/review.mjs new <folder> <export answer>` writes a starter; fill in `review`, `title`, `question`, `search`, `tokens`, `panels`, `options` (Today first,
    with its `summary`). Copy the closest of `examples/unity-inventory/review.json` and
    `examples/unreal-campfire/review.json`.
-6. **Build and check:** `node tools/review.mjs review.json dist/<review>`. Fix every error and warning.
+6. **Build and check:** `node tools/review.mjs review.json dist/<review>`. Fix every error and warning, then look at it: `node tools/look.mjs dist/<review>`.
 7. **Show it** through the pipeline the developer or the project names, **local** if none is named
    ([docs/PIPELINES.md](../../docs/PIPELINES.md)). Local: give the full path to `dist/<review>/index.html`.
-8. **Read the feedback** (skill `game-review-feedback`): the text they paste, or on claude `db_list` collection
-   `feedback`; read `digest`.
+8. **Read the feedback:** `node tools/review.mjs read <file>` (skill `game-review-feedback`); on claude, `db_list` collection
+   `feedback`, and read `digest`.
 9. **Apply.** The `apply` block holds the pick's values with their paths. Run it through the bridge
    (Unity inbox `{"cmd":"apply","feedback":"…"}` or *Apply Feedback From Clipboard*; Unreal `apply_feedback(json)`): one undo step, assets saved. Then handle what it
    can't: layout moves, marks, notes. Say what you applied and what you didn't. For round 2, edit the same

@@ -17,7 +17,38 @@
     "id": "home",
     "file": "home.png",
     "verdict": "reject",
-    "note": "The gap under the header is back"
+    "note": "The gap under the header is back",
+    "changed": {
+     "places": [
+      {
+       "before": [
+        0,
+        86,
+        1280,
+        40
+       ],
+       "after": [
+        0,
+        86,
+        1280,
+        64
+       ]
+      },
+      {
+       "after": [
+        960,
+        20,
+        96,
+        32
+       ]
+      }
+     ],
+     "share": 0.042,
+     "moved": {
+      "from": 126,
+      "by": 24
+     }
+    }
    },
    {
     "id": "cart",
@@ -50,5 +81,5 @@
    ]
   }
  },
- "digest": "REVIEW release-42 r1\nSET 3 changed pictures: 1 accepted, 1 rejected, 1 not decided"
+ "digest": "REVIEW release-42 r1\nSET 3 changed pictures: 1 accepted, 1 rejected, 1 not decided\n  what changed on home.png: 2 places, 4% of the picture, in px: 0,86 1280x64 (was 0,86 1280x40); new 960,20 96x32; what is below 126 px moved down by 24 px"
 }

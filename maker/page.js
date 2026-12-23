@@ -138,7 +138,7 @@ export function stageOf(st) {
 }
 const BEHIND = { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: 'repeating-conic-gradient(#d9dce1 0 25%,#ffffff 0 50%) 0 0/28px 28px' };
 /** What to put behind the pictures: what was chosen, or white under see-through ones, so a black logo is not lost on a dark page. */
-export const behindOf = (st) => (st.behind && st.behind !== 'auto' ? st.behind : kindsIn(st).every((k) => k === 'words') ? 'white' : st.options.some((o) => o.items.some((x) => x.clear)) ? 'checker' : 'dark');
+export const behindOf = (st) => (st.behind && st.behind !== 'auto' ? st.behind : kindsIn(st).every((k) => k === 'words') || onPaper(st) ? 'white' : st.options.some((o) => o.items.some((x) => x.clear)) ? 'checker' : 'dark');
 const tokenOf = (kind, i) => KINDS[kind].token + (i ? `-${i + 1}` : '');
 /** The tokens an option sets for its items. */
 function valuesOf(items, uses) {

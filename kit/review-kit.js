@@ -3914,7 +3914,7 @@ function diffChip(it) {
 function diffHint(it) { // in the panel: the same in full, and the pictures with the same change
   const d = diffOf(it.id), v = S.setv[it.id], like = sameAs(it.id), left = like.filter((x) => !S.setv[x.id]), w = setWords().find((x) => x[0] === v);
   if (!d || d.no) return '';
-  return `<p class="rk-hint">${diffSay(it, d)}${d.places.length ? `, ${pct(d.share)} of the picture` : ''}.${d.moved ? ` ${movedSay(d)}.` : ''}${like.length ? ` The same change is on ${like.length} more.` : ''}</p>`
+  return `<p class="rk-hint">${diffSay(it, d)}${d.places.length ? `, ${pct(d.share)} of the ${setNoun()}` : ''}.${d.moved ? ` ${movedSay(d)}.` : ''}${like.length ? ` The same change is on ${like.length} more.` : ''}</p>`
     + (w && left.length ? `<button class="rk-btn" data-setsame="${esc(it.id)}" title="${esc(left.map((x) => x.label).join(', '))}">${ico(v === 'accept' ? 'tick' : 'cross')}${w[1]} ${left.length === 1 ? 'the other one' : `the other ${left.length}`} with this change</button>` : '');
 }
 function drawDiffs(st, optId, k) {

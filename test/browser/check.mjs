@@ -12,6 +12,7 @@
 //
 //   node test/browser/check.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/chrome [--only a,b]
 //   node test/browser/check.mjs --browser webkit --out shots/webkit
+// --only takes examples and set-choose, set-changes: pages of many pictures made for the check (pages.mjs).
 //
 // Chrome and Firefox go through puppeteer-core (a dev dependency; it downloads no browser) and the installed browser.
 // WebKit, the engine of Safari on iPhone and Mac, goes through playwright-core and the WebKit build that
@@ -23,6 +24,7 @@ import { join, extname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { testPages } from './pages.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -387,6 +389,73 @@ async function notePictures() {
   return row;
 }
 
+// Pages of many pictures (tools/set.mjs), gone through by hand: the sheet, a verdict by key and by button, a long page
+// that scrolls, a mark that belongs to its picture, and what comes back.
+async function setReview(kind, url, size) {
+  const row = { page: `set-${kind}`, size: size.name, flow: 'set of pictures', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  const { ctx, page, errors } = await open(url, size);
+  const want = (ok, what) => { if (!ok) row.errors.push(`set-${kind}: ${what}`); };
+  const S = (f) => page.evaluate(f);
+  try {
+    await ready(page);
+    await wait(900);
+    await shot(page, `set-${kind}-${size.name}-first`);
+    row.audit = (await audit(page)) || [];
+    for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
+    const cells = await S(() => [...document.querySelectorAll('.rk-cell img')].map((i) => ({ ok: i.naturalWidth > 0, w: i.getBoundingClientRect().width })));
+    want(cells.length === (kind === 'choose' ? 14 : 4), `${cells.length} pictures on the sheet`);
+    want(cells.slice(0, 4).every((c) => c.ok && c.w > 60), 'the first pictures did not load');
+    await tap(page, '.rk-cell:nth-of-type(2) .rk-cbar button', row); // the first verdict, on the sheet
+    await wait(200);
+    await shot(page, `set-${kind}-${size.name}-sheet`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    await tap(page, '.rk-cell .rk-cpic', row);
+    await wait(500);
+    if (!size.mobile) { await page.keyboard.press('y'); await wait(400); await page.keyboard.press('n'); await wait(500); }
+    await shot(page, `set-${kind}-${size.name}-one`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    const st = await S(() => ({ said: Object.keys(window.ReviewKit.state.setv).length, view: window.ReviewKit.state.view, screen: window.ReviewKit.state.screen }));
+    if (!size.mobile) want(st.said === 3 || st.said === 2, `${st.said} verdicts after three presses`);
+    want(st.view !== 'grid', 'a press on a picture did not open it');
+    if (kind === 'changes' && !size.mobile) { // the long page: as wide as fits, from its top, and the wheel goes down it on both sides
+      await S(() => window.ReviewKit.state.screens && document.querySelector('[data-act="set-all"]').click()); await wait(300);
+      await S(() => [...document.querySelectorAll('.rk-cell')].find((c) => /home/.test(c.dataset.cell)).querySelector('.rk-cpic').click()); await wait(600);
+      const at = () => S(() => { const v = document.querySelector('.rk-vp').getBoundingClientRect(), s = [...document.querySelectorAll('.rk-setpic')].map((i) => i.getBoundingClientRect()); return { top: s.map((r) => Math.round(r.top - v.top)), h: Math.round(s[0].height), w: Math.round(s[0].width), vw: Math.round(v.width), vh: Math.round(v.height) }; });
+      const a = await at();
+      want(a.h > a.vh * 1.5 && a.top.every((t) => t >= 0 && t < 80), `the long page is not at its top, as wide as fits (${JSON.stringify(a)})`);
+      const b0 = await (await page.$('.rk-vp')).boundingBox();
+      await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2);
+      if (isWebkit) await page.mouse.wheel(0, 400); else await page.mouse.wheel({ deltaY: 400 });
+      await wait(300);
+      const b = await at();
+      want(b.top.every((t, i) => t < a.top[i] - 300), `the wheel did not scroll both sides (${JSON.stringify(b)})`);
+      await shot(page, `set-${kind}-${size.name}-long`);
+    }
+    if (!size.mobile) { // a pin on this picture is about this picture, in its own pixels
+      await page.keyboard.press('p');
+      const box = await (await page.$('.rk-frame:last-child .rk-vp')).boundingBox();
+      await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5);
+      await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
+      await page.type('.rk-pop:not([hidden]) input', 'this corner');
+      await page.keyboard.press('Enter');
+      await wait(150);
+      await page.keyboard.press('h');
+      await shot(page, `set-${kind}-${size.name}-marked`);
+      row.digest = await S(() => window.ReviewKit.digest());
+      want(/SET \d+ .*(kept|accepted)/.test(row.digest), 'the verdicts are not in the digest');
+      want(/at \d+,\d+ px "this corner" \[on .*\.png\]/.test(row.digest), 'the pin does not name its picture and pixel');
+      const files = await S(async () => { const { files, failed } = await window.ReviewKit.pictures(); return { n: files.length, failed }; });
+      want(files.n === 1 && !files.failed, `pictures with notes: ${JSON.stringify(files)}`);
+    } else {
+      await tap(page, '[data-panel="feedback"]', row); await wait(300);
+      await shot(page, `set-${kind}-${size.name}-feedback`);
+    }
+  } catch (e) { row.errors.push('set stopped: ' + String(e?.message || e).split('\n')[0]); try { await shot(page, `set-${kind}-${size.name}-stopped`); } catch {} }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
 async function gallery(size) {
   const row = { page: 'gallery', size: size.name, errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(pathToFileURL(join(site, 'index.html')).href, size);
@@ -452,6 +521,14 @@ const thumb = await phoneReview();
 if (thumb) { report.pages.push(thumb); console.log(`${thumb.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review by touch`); for (const e of [...thumb.errors, ...thumb.covered]) console.log('     ' + e); }
 const timing = await timingReview();
 if (timing) { report.pages.push(timing); console.log(`${timing.errors.length ? 'FAIL' : 'ok  '} dash-clips timing`); for (const e of [...timing.errors, ...timing.auditAfterTips, ...timing.covered, ...(timing.skipped ? ['not checked: ' + timing.skipped] : [])]) console.log('     ' + e); }
+if (!only.length || only.some((x) => x.startsWith('set-'))) {
+  const made = testPages(mkdtempSync(join(tmpdir(), 'ba-pages-')));
+  for (const [kind, file] of Object.entries(made)) for (const size of SIZES) {
+    const row = await setReview(kind, pathToFileURL(file).href, size);
+    report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} set-${kind} ${size.name}`);
+    for (const e of [...row.errors, ...row.covered, ...row.audit, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
+  }
+}
 const drawn = await notePictures();
 report.pages.push(drawn); console.log(`${drawn.errors.length ? 'FAIL' : 'ok  '} pictures with notes`); for (const e of drawn.errors) console.log('     ' + e);
 await browser.close();

@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statS
 import { generator } from './version.mjs';
 import { packGltf } from './gltf.mjs';
 import { packCube } from './lut.mjs';
+import { withSet, setFiles } from './set.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check } from './check.mjs';
@@ -100,6 +101,7 @@ export function filesOf(spec, base) {
     } else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
   };
   walk(spec);
+  for (const f of setFiles(spec)) if (existsSync(join(base, f)) && statSync(join(base, f)).isFile()) out.add(f); // any name a camera or a person gave it
   return [...out];
 }
 
@@ -418,7 +420,7 @@ function withLuts(spec, src) {
 /* "data": { "models": { "chest": "models/chest.obj", "hero": "models/hero.glb" } }: each .obj, .glb or .gltf file is read
  * into the page at build (tools/gltf.mjs packs the glTF ones), so the page holds its models and needs no server. */
 export function withModels(spec0, src) {
-  const spec = withFrames(withLuts(withSounds(spec0, src), src), src), models = spec?.data?.models;
+  const spec = withFrames(withLuts(withSounds(withSet(spec0, src), src), src), src), models = spec?.data?.models;
   if (!models || typeof models !== 'object') return spec;
   const base = dirname(resolve(src)), out = {};
   for (const [k, v] of Object.entries(models)) {
@@ -638,6 +640,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     const key = out.from && options[id] ? `${id}-${out.by.toLowerCase().replace(/[^\w-]+/g, '-')}` : id;
     if (Object.keys(out).length > 1) options[key] = out;
   }
+  const set = mergeSet(rs);
   const overall = rs.filter((r) => r.doc.overall).map((r) => `${r.name}: ${r.doc.overall}`).join('\n');
   const lastRound = {};
   for (const r of rs) for (const [k, v] of Object.entries(r.doc.lastRound || {})) {
@@ -656,13 +659,35 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   const doc = {
     format: 'betterartifacts.feedback/1.3', kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
     status: 'merged', updatedAt: docs.map((d) => d.sentAt || d.updatedAt || '').sort().pop() || new Date().toISOString(),
-    reviewers: names, ...notYet(expect, names), pick, votes, overall, options,
+    reviewers: names, ...notYet(expect, names), pick, votes, ...(set ? { set } : {}), overall, options,
     ...approvalsOf(rs),
     ...(rs.some((r) => r.doc.setup && typeof r.doc.setup === 'object') ? { setups: Object.fromEntries(rs.filter((r) => r.doc.setup && typeof r.doc.setup === 'object').map((r) => [r.name, r.doc.setup])) } : {}),
     ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(team.length ? { team } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),
   };
   doc.digest = mergedDigest(doc, tie && ranked.filter(([, v]) => v.picks.length === top[1].picks.length && (v.avg || 0) === (top[1].avg || 0)).map(([id]) => id));
   return doc;
+}
+// What each reviewer said about the pictures of a set: every picture with who said what, and the verdict they agree on.
+const SET_VERDICTS = { choose: ['keep', 'maybe', 'no'], changes: ['accept', 'reject'] };
+function mergeSet(rs) {
+  const docs = rs.filter((r) => Array.isArray(r.doc.set?.items)), items = new Map();
+  if (!docs.length) return null;
+  for (const r of docs) for (const x of r.doc.set.items) {
+    if (!x || x.id == null) continue;
+    const it = items.get(x.id) || items.set(x.id, { id: x.id, file: x.file || String(x.id), by: {} }).get(x.id);
+    if (x.verdict) (it.by[x.verdict] ||= []).push(r.name);
+    if (x.note) it.note = [it.note, `${r.name}: ${x.note}`].filter(Boolean).join('\n');
+  }
+  const list = [...items.values()].map(({ by, ...x }) => { const said = Object.keys(by); return { ...x, ...(said.length === 1 && by[said[0]].length === docs.length ? { verdict: said[0] } : {}), ...(said.length ? { by } : {}) }; });
+  const s = docs[0].doc.set;
+  return { ask: s.ask, total: s.total, ...(s.limit ? { limit: s.limit } : {}), items: list };
+}
+function mergedSetLines(s) {
+  const L = [], names = (l) => l.map((x) => x.file).join(', '), agreed = (v) => s.items.filter((x) => x.verdict === v), split = s.items.filter((x) => x.by && !x.verdict);
+  for (const v of SET_VERDICTS[s.ask] || []) if (agreed(v).length && v !== 'no') L.push(`EVERYONE SAYS ${v.toUpperCase()} ${agreed(v).length} of ${s.total}: ${names(agreed(v))}`);
+  for (const x of split) L.push(`NOT AGREED ${x.file}: ${Object.entries(x.by).map(([v, who]) => `${v} (${who.join(', ')})`).join(', ')}`);
+  for (const x of s.items) for (const n of String(x.note || '').split('\n').filter(Boolean)) L.push(`  note on ${x.file} ${n.replace(/^([^:]+): /, '$1: "')}"`);
+  return L;
 }
 // The team from review.json "reviewers" (or --expect) who sent nothing in these files.
 function notYet(expect, names) {
@@ -677,7 +702,8 @@ function mergedDigest(d, tie) {
   if (d.notYet?.length) L.push(`NOT YET ${d.notYet.join(', ')}: no feedback from them in these files. Ask the developer whether to wait before you build.`);
   const vs = Object.entries(d.votes).sort(([, a], [, b]) => b.picks.length - a.picks.length || (b.avg || 0) - (a.avg || 0));
   if (vs.length) L.push(`VOTES ${vs.map(([id, v]) => `${id} ${q(v.label)} ${v.picks.length}${v.picks.length ? ` (${v.picks.join(', ')})` : ''}${v.avg ? ` ★${v.avg}` : ''}`).join(' | ')}`);
-  L.push(d.pick ? `PICK ${d.pick} ${q(d.votes[d.pick].label)} (most votes)` : tie?.length ? `PICK none: a tie between ${tie.join(' and ')}. Ask the developer.` : 'PICK none');
+  if (d.set) L.push(...mergedSetLines(d.set));
+  if (d.pick || vs.length || !d.set) L.push(d.pick ? `PICK ${d.pick} ${q(d.votes[d.pick].label)} (most votes)` : tie?.length ? `PICK none: a tie between ${tie.join(' and ')}. Ask the developer.` : 'PICK none');
   if (d.approval) L.push(`${APPROVAL_LINE[d.approval]}${Object.keys(d.approvals || {}).length > 1 ? ` (the strictest: ${Object.entries(d.approvals).map(([n, a]) => `${n} ${a}`).join(', ')})` : ''}`);
   for (const [n, x] of Object.entries(d.setups || {})) L.push(`SETUP ${n}: ${[`${x.browser || '?'}${x.os ? ` on ${x.os}` : ''}`, x.refreshHz ? `${x.refreshHz} Hz` : '', x.fps && x.refreshHz && x.fps < x.refreshHz * 0.9 ? `ran at ${x.fps} fps` : '', Array.isArray(x.input) && x.input.length ? `input: ${x.input.join(', ')}` : ''].filter(Boolean).join('; ')}`);
   for (const s of d.sameSpot || []) L.push(`SAME SPOT [${s.part}] on ${s.option}: marked by ${s.by.join(', ')}`);

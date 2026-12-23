@@ -23,6 +23,8 @@
   says which `guides` the person had on.
 - Live review: `review.json` `live` can turn live review off or name the STUN or TURN servers it uses. Feedback is
   unchanged: each reviewer still sends their own.
+- A page a person made: `review.json` `from` names who the feedback goes back to, and `maker` keeps what a page maker
+  needs for the next round. Feedback is unchanged.
 - One note in several places: `also` on a mark names other options it applies to at the same spot, and other moments.
 - Other words, typed on the page: a mark of kind `words` with `words: { from, to, everywhere, within }`, the text as it reads and as
   it should read. A merged document lists two people's different words for the same text in `conflicts`.

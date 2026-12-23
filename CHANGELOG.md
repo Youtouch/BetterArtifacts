@@ -18,6 +18,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   and in one column on a tablet.
 - With many options the names in the tabs stay whole and the row scrolls to the one you go to; on a small window they were cut to "Firs…".
 - On a phone the closed panel shows the question. With tall pictures, or two at a time, it was in sight nowhere until the panel was opened.
+- On a computer the bar at the top could slide out of the window when something far down the panel was brought into sight.
 - A note's words on the picture go on in a second line where one is too short for them.
 - In All, the picture you go to by its name or its number comes into sight.
 

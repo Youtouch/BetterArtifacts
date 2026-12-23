@@ -10606,8 +10606,8 @@ function injectCSS() {
 html,body{margin:0;height:100%}
 body{background:var(--rk-bg);color:var(--rk-ink);font:14px/1.45 var(--rk-font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);overflow:hidden}
 template{display:none}
-.rk{display:grid;grid-template-rows:auto 1fr;height:100dvh}
-.rk,.rk-body{overflow:hidden;overflow:clip} /* clip: nothing inside can scroll the whole page out of place */
+.rk{position:relative;display:grid;grid-template-rows:auto 1fr;height:100dvh}
+.rk,.rk-body{overflow:hidden;overflow:clip} /* clip, and both position:relative: nothing inside, hidden text included, can scroll the whole page out of place */
 .rk *{box-sizing:border-box;min-width:0}
 :where(.rk button){font:inherit;color:inherit}
 .rk-i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -10987,7 +10987,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk[data-fold] .rk-pbody{display:none}
 .rk[data-fold] .rk-coach{display:none}
 .rk-count{color:var(--rk-acc-t);font-weight:700}.rk-ptabs button{flex:1 1 auto;min-width:0;padding-left:4px;padding-right:4px;gap:4px}.rk-ptabs:has([data-panel=history]:not([hidden])) button{font-size:13px}
-.rk-pbody{flex:1 1 0;overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
+.rk-pbody{position:relative;flex:1 1 0;overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
 .rk-sec{padding:14px 0;border-bottom:1px solid var(--rk-line)}.rk-sec:first-child{padding-top:6px}
 .rk-vers{margin-top:10px}.rk-btn .rk-i:last-child:not(:first-child){width:15px;height:15px;margin-right:-3px}
 .rk-about .rk-btn,.rk-movesec .rk-btn,.rk-edbar .rk-btn{min-height:32px;padding:5px 10px;font-size:13px}.rk-about .rk-btn .rk-i,.rk-movesec .rk-btn .rk-i,.rk-edbar .rk-btn .rk-i{width:15px;height:15px}

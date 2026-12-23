@@ -165,6 +165,9 @@ async function handReview() {
     await tap(page, '[data-view="single"]', row);
     await page.keyboard.press('4'); // the fourth tab: option c
     await wait(200);
+    // something far down the panel brought into sight: the panel scrolls, the page around it never does
+    const slid = await page.evaluate(() => { const l = document.querySelector('.rk-pbody').querySelectorAll('input, textarea, button'); l[l.length - 1].scrollIntoView({ block: 'center' }); return document.scrollingElement.scrollTop; });
+    if (slid) row.errors.push(`the whole page slid up by ${slid} px, the bar at the top is out of sight`);
     await tap(page, '[data-panel="tweak"]', row); // the page opens on Feedback
     await wait(150);
     // a tweak typed into the color box, like a person pasting a hex

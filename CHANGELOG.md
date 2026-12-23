@@ -7,6 +7,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Audio reviews
+- The offline audio desk compares takes, stems and mixes against picture. A cue sheet collects timed feedback from individual reviews and sessions. The optional Wwise adapter links notes to authoring objects and profiler times.
+
 ### Fixed (clip playback)
 - Reverse playback recovers when a paused video gets stuck seeking in WebKit. The clip cutter requests a preview frame before the first scrub.
 

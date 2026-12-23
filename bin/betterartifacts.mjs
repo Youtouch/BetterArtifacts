@@ -40,6 +40,7 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   export <feedback.json> --to <app>              notes for Premiere, Resolve, a tracker… (connect lists them)
   import <app> <files...>                        what another app wrote, into a review
   figma comments | review | send                 Figma comments for an agent, frames as a review, notes back
+  audio desk | build | notes | wwise             mixes, stems, dialogue takes, picture sync and Wwise
   apply <feedback.json> [--dry] [--skip name]    write the pick into JSON, CSS, theme, token and Godot files
   capture | wait | doctor | ask                  engine bridges (see docs/ENGINES.md)
   validate <file | folder>                       check Review Format files against the schemas
@@ -93,6 +94,7 @@ else if (cmd === 'shots' || cmd === 'pr') argv = [tool(`tools/${cmd}.mjs`), ...a
 else if (cmd === 'connect') argv = [tool('tools/connect.mjs'), ...args];
 else if (cmd === 'export' || cmd === 'import') argv = [tool('tools/connect.mjs'), cmd, ...args];
 else if (cmd === 'figma') argv = [tool('tools/figma.mjs'), ...args];
+else if (cmd === 'audio') argv = [tool('tools/audio.mjs'), ...args];
 else if (cmd === 'file-issues') argv = [tool('tools/issues-github.mjs'), ...args];
 else if (REVIEW.includes(cmd)) argv = [tool('tools/review.mjs'), cmd, ...args];
 else if (FORMAT.includes(cmd)) argv = [tool('tools/format.mjs'), cmd, ...args];

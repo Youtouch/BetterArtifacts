@@ -1,0 +1,92 @@
+# Audio review and Wwise
+
+## Start with two recordings
+
+Run `node tools/audio.mjs desk audio.html` once. Open the resulting file on a computer. Drop in two to nine takes, give the review a name and choose **Game audio**, **Music mix**, **Film and TV**, or **Dialogue and ADR**. Each profile starts with a different question and checklist.
+
+- The overview shows duration, channels, decoded sample peak and leading and trailing time below −60 dBFS. A peak at full scale is a reason to listen for clipping. This is a listening aid. Use a calibrated meter for mastering or delivery.
+- **Build review** prepares three files. Share only the HTML. Keep the cue map for incoming feedback. Save the project JSON beside your media if you want to add Wwise bindings or build a larger session.
+- To review by ear, hide the names until the vote. Use three or more takes when possible. This hides labels during listening. The source material is still in the file.
+- For an independent blind vote, collect the feedback files separately. For a team review, leave blind mode off and [invite a colleague](../SHARE.md#review-together-live).
+- The reviewer can switch takes at the same moment, match loudness, drag on the waveform to loop a region and press **J** to annotate it. **Tweak** changes level or playback rate for comparison. **Send feedback** saves their choices and notes.
+- Drop the cue map and returned feedback into **Turn returned notes into a cue sheet**. The CSV includes reviewer, verdict, pick, failed checks, requested changes, timecodes, regions, tags and replies. The original feedback retains recordings and drawings. [Send timed notes to a DAW](sound.md) or [to the picture editor](resolve.md).
+
+## Mix, film and dialogue
+
+For stems, enable **Group tracks into stem mixes**. Use the same names and aligned starts in every mix, for example `A__Dialogue.wav`, `A__Effects.wav`, `B__Dialogue.wav` and `B__Effects.wav`. Each mix can contain up to 12 stems. Solo and mute follow that stem when switching takes and affect monitoring only. The default gain per track is minus the ceiling of 20 log10(track count) dB to allow summing headroom. Set `trim` from −24 to 0 dB in a project to override it. Loudness matching is disabled for stems to preserve their balance.
+
+For picture, use a short MP4 or WebM aligned with your recordings. The picture plays muted. Its audio track is still embedded, so remove confidential production audio before sharing. Match durations and export all stems from the same origin. For constant tempo, enter BPM and beats per bar. Beat one starts at zero. For picture, set the timeline start and rate. Use a semicolon for drop-frame at 29.97 or 59.94 fps, for example `01:00:00;00`. Markers use seconds relative to the start of the recording. Bar and beat are calculated for the cue sheet. Timecode conversion rounds to the nearest frame.
+
+For a batch, put project objects inside a `cues` array. Each cue needs a unique ID. Keep the same ID and advance `round` when asking about revisions. An example with one dialogue line and one game Event follows. Replace the file names and settings with your own.
+
+```json
+{
+  "title": "Station chase",
+  "cues": [
+    {
+      "id": "line-41", "kind": "dialogue", "title": "Close the gate", "blind": true,
+      "picture": "reel.mp4", "fps": 24, "start": "01:00:00:00",
+      "moments": [{"t": 1.25, "label": "Door shuts"}],
+      "options": [
+        {"label": "Take 1", "line": "41", "language": "en", "file": "vo1.wav"},
+        {"label": "Take 2", "line": "41", "language": "en", "file": "vo2.wav"},
+        {"label": "Take 3", "line": "41", "language": "en", "file": "vo3.wav"}
+      ]
+    },
+    {
+      "id": "alarm", "title": "Low health warning", "kind": "game",
+      "question": "Where does the warning disappear under combat?",
+      "options": [
+        {"label": "Exploration", "file": "calm.wav"},
+        {"label": "Combat", "file": "fight.wav", "wwise": {
+          "states": {"Mode": "Combat"}, "switches": {"Surface": "Wood"}, "rtpcs": {"Health": 12}
+        }}
+      ]
+    }
+  ]
+}
+```
+
+A mix option can replace `file` with `"stems": {"Voice": "voice.wav", "FX": "fx.wav"}`. Add `"kind": "music", "bpm": 120, "beats": 4` at cue level for a constant-tempo review. A custom `checklist` is an array of statements. Use relative paths inside the project directory. The builder accepts up to 128 MiB of source media per session. Browser decoding takes additional memory. Split long features or large sound libraries into reels or groups. PCM WAV and H.264 MP4 are useful interchange formats. Playback support depends on the browser.
+
+```sh
+node tools/audio.mjs build cues.json --out review-r1
+node tools/audio.mjs notes review-r1/audio-map.json returned.session.json --out cues.csv
+node tools/audio.mjs notes review-r1/audio-map.json returned.session.json --retakes --out retakes.csv
+node tools/audio.mjs notes review-r1/audio-map.json returned.session.json --json --out rows.json
+```
+
+Send `review-r1/index.html`. Each cue uses the normal review page. A batch returns one [session file](../../spec/session.md). You can also pass several individual feedback files to `notes`. A cue map can include private project details. Keep it off shared hosts. The builder refuses to overwrite files.
+
+To request a retake, put `#retake`, `#adr` or `#pickup` in the note or use that tag on the mark. The retake filter includes those requests and ignores ordinary ratings.
+
+## Wwise Authoring
+
+Only the designer needs Wwise, Python 3, Audiokinetic's [waapi-client](https://github.com/audiokinetic/waapi-client-python) and a local WAAPI connection on port 8080. Use a virtual environment with `python -m pip install waapi-client`. The wrapper uses `python` on Windows or `python3` elsewhere. Set `PYTHON` to select a particular executable. Enable WAAPI in Wwise and open the correct project.
+
+1. Record each condition in the game. Use a render you already have or export an existing profiler session with audio capture enabled. The capture command writes the entire captured WAV. Trim it in your editor if needed.
+2. Select one Wwise object, such as the warning Event. Bind it to a take by its one-based position in the cue list. Set the capture offset to the profiler time, in milliseconds, corresponding to the start of the exported clip. Omit the offset for a recording without a matching capture.
+3. Bind additional takes by using the previous output as the next input. Build the **bound** project. Keep its new map. Send only the new HTML.
+4. Convert feedback to JSON rows. Choose a one-based row containing a take-specific note. Open the matching capture before using a timed jump or inspection. The object and project are checked by GUID. The capture itself must be matched by the designer.
+
+```sh
+node tools/audio.mjs wwise capture --out fight.wav
+node tools/audio.mjs wwise bind cues.json --cue 2 --take 2 --offset-ms 8250 --out bound.json
+node tools/audio.mjs build bound.json --out team-review
+node tools/audio.mjs notes team-review/audio-map.json returned.session.json --json --out feedback-rows.json
+node tools/audio.mjs wwise jump team-review/audio-map.json feedback-rows.json 3
+node tools/audio.mjs wwise inspect team-review/audio-map.json feedback-rows.json 3
+node tools/audio.mjs wwise note team-review/audio-map.json feedback-rows.json 3
+```
+
+**Jump** selects the object in the Project Explorer and sets the profiler cursor if the row has a time and the take has an offset. **Inspect** queries voices, RTPCs and meter data. Add `--voice 84` with an actual voice pipeline ID for volume and filter contributions. These features depend on the WAAPI version and captured profiler data. **Note** previews an append to the object's notes. Add `--apply` to append once. Existing notes stay intact. Save or discard the change in Wwise.
+
+For a listening pass in Wwise, preview the game sync values you put in the cue file. Here `alarm` is the cue ID, `a` the second take (`today` is first), and 7 an example registered game object ID.
+
+```sh
+node tools/audio.mjs wwise syncs team-review/audio-map.json alarm a --game-object 7
+```
+
+With `--apply`, this sets the listed States globally, and Switches and RTPC values for the specified object in the authoring sound engine. These runtime changes persist until changed again. Use a test session, record your initial values and restore them afterwards. Actions are sequential and can partially succeed. Audition the Event in Wwise. The browser plays supplied recordings and never controls the game.
+
+**Verification** covers local WAV files, HTML export and a simulated WAAPI client. A live Wwise installation, studio plug-ins, game soundbanks, and individual DAWs require integration testing before production use.

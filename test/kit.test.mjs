@@ -184,6 +184,117 @@ test('tweaks, marks, notes and ratings end up in the digest and feedback', { ski
   assert.deepEqual(errs, []);
 });
 
+// Work with the keyboard only: keys go to the control in hand, as in a browser.
+const press = (w, k, o = {}) => {
+  const a = w.document.activeElement || w.document.body, e = new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o });
+  if (a.dispatchEvent(e) && a.tagName === 'BUTTON' && (k === 'Enter' || k === ' ')) a.click();
+  (w.document.activeElement || w.document.body).dispatchEvent(new w.KeyboardEvent('keyup', { key: k, bubbles: true, cancelable: true }));
+};
+const soon = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+
+test('keyboard: a control keeps the focus when the page is drawn again, and arrows work the tabs and the stars', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(), st = w.ReviewKit.state, on = (s) => d.activeElement?.matches(s) || assert.fail(`${s} should have the focus, not ${d.activeElement?.outerHTML.slice(0, 120)}`);
+  d.querySelector('.rk-tabs [aria-selected="true"]').focus();
+  press(w, 'ArrowRight'); on('.rk-tabs [data-opt="b"][aria-selected="true"]');
+  assert.equal(st.cur, 'b');
+  assert.equal(d.querySelectorAll('.rk-tabs [tabindex="0"]').length, 1, 'Tab stops once at the options');
+  press(w, 'Home'); on('.rk-tabs [data-opt="today"]');
+  press(w, ' '); on('.rk-tabs [data-opt="today"]');
+  // the panel's tabs, then a slider: each arrow key changes the value and draws the panel again
+  d.querySelector('[data-panel="tweak"]').focus();
+  press(w, 'ArrowLeft'); on('[data-panel="feedback"][role="tab"][aria-selected="true"]');
+  press(w, 'ArrowRight'); on('[data-panel="tweak"]');
+  const range = d.querySelector('input[type=range][data-k="hud-scale"]');
+  assert.equal(range.getAttribute('aria-label'), d.querySelector('input[type=number][data-k="hud-scale"]').getAttribute('aria-label'), 'both say which value they change');
+  range.focus(); range.value = '1.2';
+  range.dispatchEvent(new w.Event('input', { bubbles: true })); range.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.notEqual(d.activeElement, range, 'drawn again'); on('input[type=range][data-k="hud-scale"]');
+  // stars: one stop for each option, and the arrows change them
+  press(w, 'Tab'); d.querySelector('[data-panel="feedback"]').click();
+  const row = d.querySelector('[data-rate="b"]').closest('[role=radiogroup]');
+  assert.match(row.getAttribute('aria-label'), /^Stars for Arcade$/);
+  assert.equal(row.querySelectorAll('[tabindex="0"]').length, 1);
+  row.querySelector('[tabindex="0"]').focus();
+  press(w, 'ArrowRight'); press(w, 'ArrowRight'); press(w, 'ArrowRight'); on('[data-rate="b"][data-n="3"][aria-checked="true"]');
+  assert.equal(st.ratings.b, 3);
+  press(w, 'ArrowLeft'); assert.equal(st.ratings.b, 2);
+  press(w, 'Enter'); assert.equal(st.ratings.b, 1, 'pressing the same star again takes one off');
+  press(w, 'ArrowLeft'); assert.equal(st.ratings.b, undefined); on('[data-rate="b"][data-n="1"]');
+  // Space on a button presses it; it is the shortcut for Today only where nothing is in hand
+  d.querySelector('[data-view="single"]').focus(); press(w, ' ');
+  assert.equal(st.view, 'single'); assert.equal(st.flash, false);
+  // after the mouse, the focus is left alone and Space holds Today again
+  key(w, '3'); ptr(w, d.querySelector('.rk-tabs [data-opt="b"]'), 'pointerdown', 5, 5);
+  d.querySelector('.rk-tabs [data-opt="b"]').focus(); d.querySelector('.rk-tabs [data-opt="b"]').click();
+  key(w, ' '); assert.equal(st.flash, true); w.dispatchEvent(new w.KeyboardEvent('keyup', { key: ' ' }));
+  assert.deepEqual(errs, []);
+});
+
+test('keyboard: a mark is placed, named, moved and deleted without a mouse', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(), st = w.ReviewKit.state, on = (s) => d.activeElement?.matches(s) || assert.fail(`${s} should have the focus, not ${d.activeElement?.outerHTML.slice(0, 120)}`);
+  d.querySelector('[data-panel="feedback"]').click();
+  d.querySelector('.rk-tools [data-tool="pin"]').focus(); press(w, 'Enter');
+  press(w, 'ArrowRight'); on('.rk-frame[data-opt="a"] .rk-vp');
+  assert.equal(d.activeElement.getAttribute('role'), 'application', 'a screen reader leaves the arrow keys to the page');
+  assert.match(d.activeElement.getAttribute('aria-label'), /^Picture of Focused\. Arrow keys move the crosshair, Enter puts the note there$/);
+  await soon(); assert.ok(d.querySelector('.rk-frame[data-opt="a"] .rk-aim'), 'the crosshair shows');
+  press(w, 'ArrowDown', { shiftKey: true }); press(w, 'Enter'); await soon(); on('.rk-pop input');
+  assert.match(d.activeElement.getAttribute('aria-label'), /wrong here/);
+  d.activeElement.value = 'Too small'; d.querySelector('.rk-pop').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); on('.rk-vp');
+  const m = st.marks[0]; assert.deepEqual([m.kind, m.x, m.y, m.label], ['pin', 1920 / 2 + 8, 1080 / 2 + 48, 'Too small']);
+  assert.match(d.querySelector('.rk-frame[data-opt="a"] .rk-marks').getAttribute('aria-label'), /^Note 1, Problem, pin.*: Too small$/, 'the picture says what is on it');
+  // a box: Enter where it starts, Enter where it ends; Escape takes a started one back
+  press(w, 'q'); press(w, 'Enter'); press(w, 'Escape'); assert.equal(st.marks.length, 1);
+  press(w, 'Enter'); press(w, 'ArrowRight', { shiftKey: true }); press(w, 'ArrowDown', { shiftKey: true }); press(w, 'Enter'); await soon(); on('.rk-pop input'); press(w, 'Escape'); on('.rk-vp');
+  assert.deepEqual([st.marks[1].kind, st.marks[1].w, st.marks[1].h], ['box', 48, 48]);
+  // Adjust: Enter goes from mark to mark, the arrows move it
+  press(w, 'z'); press(w, 'Enter'); press(w, 'ArrowRight'); assert.equal(st.marks[0].x, 1920 / 2 + 9);
+  press(w, 'Enter'); assert.deepEqual([...st.msel], [st.marks[1].id]);
+  // the list: delete goes on to the next note, and from the last one to the picture
+  press(w, 'h'); const del = d.querySelector('[data-mdel]'); assert.equal(del.getAttribute('aria-label'), 'Delete note 1');
+  del.focus(); press(w, 'Enter'); on('[data-mlabel]'); d.querySelector('[data-mdel]').focus(); press(w, 'Enter'); on('.rk-vp'); assert.equal(st.marks.length, 0);
+  assert.deepEqual(errs, []);
+});
+
+test('keyboard: menus, dialogs and question bars take the focus, keep it, and give it back', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(), st = w.ReviewKit.state, on = (s) => d.activeElement?.matches(s) || assert.fail(`${s} should have the focus, not ${d.activeElement?.outerHTML.slice(0, 120)}`);
+  const view = d.querySelector('.rk-viewb'), more = d.querySelector('.rk-moreb');
+  view.focus(); press(w, 'Enter'); on('.rk-fly[data-name="view"] button'); press(w, 'Escape'); on('.rk-viewb');
+  press(w, 'Enter'); d.querySelector('.rk-fly [data-act="check"]').focus(); press(w, 'Enter'); on('.rk-menu [data-check=""]'); press(w, 'ArrowDown'); press(w, 'Enter'); on('[data-fly="view"]');
+  assert.equal(st.check, 'values');
+  more.focus(); press(w, 'Enter'); press(w, 'End'); on('.rk-helpb'); press(w, 'Enter'); on('.rk-helpcard');
+  key(w, 'g'); assert.equal(st.view, 'grid', 'shortcuts wait behind a dialog');
+  press(w, 'Tab', { shiftKey: true }); assert.ok(d.querySelector('.rk-help:not(.rk-vals)').contains(d.activeElement), 'Tab stays inside');
+  press(w, 'Escape'); on('.rk-moreb'); assert.ok(d.querySelector('.rk-help').hidden);
+  d.querySelector('[data-panel="feedback"]').click();
+  d.querySelector('[data-act="duel"]').focus(); press(w, 'Enter'); on('[data-act="duel-l"]');
+  await soon(200); assert.match(d.querySelector('[data-say]').textContent, /Which is better\? 1 of 3/, 'and it is read out');
+  press(w, 'Enter'); on('[data-act="duel-l"]'); press(w, 'Enter'); press(w, 'Enter'); on('.rk-pbody [data-act="duel"]');
+  await soon(200); assert.match(d.querySelector('[data-say]').textContent, /is your pick/);
+  // Hold works from the keyboard while the key is down
+  key(w, '2'); st.view = 'grid'; key(w, 'g'); const hold = d.querySelector('[data-hold]'); hold.focus();
+  hold.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); assert.equal(st.flash, true); on('[data-hold]');
+  d.activeElement.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'Enter', bubbles: true })); assert.equal(st.flash, false); on('[data-hold]');
+  assert.deepEqual(errs, []);
+});
+
+test('screen reader and settings: names, less motion, letters off, an accent that can be read', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const less = (w) => { w.matchMedia = (q) => ({ matches: /reduced-motion/.test(q), addEventListener() {}, addListener() {} }); };
+  const { w, d, errs } = await load(readFileSync(new URL('../examples/jump-feel/index.html', import.meta.url), 'utf8').replace(/<script src="[^"]*review-kit\.js"><\/script>/, '$&'), less);
+  assert.equal(w.ReviewKit.state.playing, false, 'less motion: the page waits for Play');
+  assert.equal(d.querySelector('[data-act="play"]').getAttribute('aria-label'), 'Play');
+  assert.equal(d.querySelector('.rk-time').getAttribute('aria-live'), 'off', 'the running clock is not read out');
+  d.querySelector('[data-panel="feedback"]').click();
+  for (const c of d.querySelectorAll('.rk input:not([hidden]),.rk select,.rk textarea,.rk button')) assert.ok(c.getAttribute('aria-label') || c.labels?.[0]?.textContent.trim() || c.textContent.trim() || c.closest('.rk-screen'), 'no name: ' + c.outerHTML.slice(0, 140));
+  assert.equal(d.querySelectorAll('[role=heading][aria-level="1"]').length, 1);
+  d.querySelector('[data-act="help"]').click(); const box = d.querySelector('[data-letters]'); box.checked = false; box.dispatchEvent(new w.Event('change', { bubbles: true })); d.querySelector('.rk-help [data-act="help"]').click();
+  const was = w.ReviewKit.state.tool; key(w, 'p'); assert.equal(w.ReviewKit.state.tool, was, 'letters do nothing once switched off');
+  assert.deepEqual(errs, []);
+  const dark = await load(example.replace(/("?title"?\s*:)/, '"theme": { "accent": "#f2e14c" }, $1'));
+  const root = dark.d.documentElement.style; assert.equal(root.getPropertyValue('--rk-acc'), '#f2e14c');
+  assert.equal(root.getPropertyValue('--rk-acc-ink'), '#111'); assert.doesNotMatch(root.getPropertyValue('--rk-acc-t'), /^light-dark\(#f2e14c/, 'a light accent is darkened where it is used for words on white');
+});
+
 test('my version and layout edits are reported against the source option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load();
   key(w, '2');

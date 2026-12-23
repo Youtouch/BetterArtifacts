@@ -2573,6 +2573,10 @@ function boot() {
   sessionAnswer();
   liveBind();
   if (linked || toNote) toast([linked, toNote].filter(Boolean).join(' '), 7000);
+  if (S.playing && hasClock() && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+    setPlaying(false); renderTop(); tick(true);
+    toast('Paused, since your system asks for less motion. Press Play below the pictures to watch', 6000);
+  }
   RK.state = S;
   RK.link = () => linkUrl();
   RK.config = cfg; // the parsed tokens and options, read-only by convention
@@ -3038,7 +3042,7 @@ function buildShell() {
   <div class="rk-banner" hidden></div>
   <div class="rk-toast" aria-hidden="true"></div>
   <div class="rk-sr" data-say role="status" aria-live="polite"></div><div class="rk-sr" data-alert role="alert"></div>
-  <form class="rk-pop" aria-label="Say what the mark means" hidden><input maxlength="300" aria-label="What do you mean?" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button></form>
+  <form class="rk-pop" aria-label="Say what the mark means" hidden><input maxlength="300" aria-label="What do you mean?" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" aria-label="Dictate" title="Dictate" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button></form>
   <div class="rk-measure" aria-hidden="true"></div>
   <div class="rk-help" role="dialog" aria-modal="true" aria-label="How to review" hidden></div>
   <div class="rk-help rk-vals" role="dialog" aria-modal="true" aria-label="Every value side by side" hidden></div>
@@ -4157,9 +4161,10 @@ const AIMS = () => S.tool === 'pin' || S.tool === 'erase' || DRAWS.includes(S.to
 const stageOf = (id) => $(`.rk-frame[data-opt="${cssEsc(id)}"] .rk-stage:not(.rk-under)`, els.stages);
 function pictureKey(t, e) {
   const vp = t.matches('.rk-vp') ? t : null, arrow = e.key.startsWith('Arrow'), busy = S.duel || S.accept || S.retest || cfg.set;
-  if (!vp && !(AIMS() && arrow && !busy && (t === document.body || t.closest('.rk-tools,.rk-marking')))) return false;
-  const id = vp ? vp.parentElement.dataset.opt : S.cur, o = opt(id), st = stageOf(id), go = e.key === 'Enter' || e.key === ' ';
+  if (!vp && !(AIMS() && arrow && !busy && (t === document.body || t.closest('.rk-tools,.rk-bar,.rk-top')))) return false;
+  const id = vp ? vp.parentElement.dataset.opt : S.cur, o = opt(id), st = stageOf(id), go = e.key === 'Enter' || (e.key === ' ' && byKey);
   if (!o || !st) return false;
+  if (go && e.repeat) return true;
   const to = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], s = +st.dataset.scale || 1;
   if (AIMS()) {
     if (aim?.opt !== id) aim = { opt: id, x: W / 2, y: H / 2 };
@@ -5574,7 +5579,7 @@ function valsTable() {
   }
   return `<div class="rk-helpcard rk-valscard"><header><b>Every value side by side</b><button class="rk-x" data-act="vals" aria-label="Close" title="Close">×</button></header>
     <p class="rk-hint">Tinted values differ from ${esc(base.label)}. Tap one to use it in ${esc(o.label)}${o.mine ? '' : ', as a version of your own'}.</p>
-    <div class="rk-vscroll"><table class="rk-valt"><thead><tr><td></td>${cols.map((x, i) => `<th class="${x.id === o.id ? 'rk-vcur' : ''}"><button data-opt-vals="${esc(x.id)}" title="Look at ${esc(x.label)}">${i + 1} ${esc(x.label)}</button></th>`).join('')}</tr></thead>
+    <div class="rk-vscroll"><table class="rk-valt"><thead><tr><th aria-label="Value"></th>${cols.map((x, i) => `<th class="${x.id === o.id ? 'rk-vcur' : ''}"><button data-opt-vals="${esc(x.id)}" title="Look at ${esc(x.label)}">${i + 1} ${esc(x.label)}</button></th>`).join('')}</tr></thead>
     <tbody>${rows || `<tr><td colspan="${cols.length + 1}" class="rk-hint">Every option has the same values.</td></tr>`}</tbody></table></div>
     ${hidden || all ? `<button class="rk-btn" data-act="vals-all" title="${all ? 'Only show the values that differ between options' : 'Also show the values every option shares'}">${all ? 'Only what differs' : `Show all (${hidden} more the same everywhere)`}</button>` : ''}</div>`;
 }
@@ -6030,7 +6035,7 @@ function roundsSection() {
   if (A && B) {
     const ga = ghostFor(A), gb = ghostFor(B), rows = tokDefs().filter(([k, d]) => d.type !== 'image' && k in ga && k in gb && !same(ga[k], gb[k]));
     const val = (k, d, v) => (d.type === 'bool' ? (v ? 'on' : 'off') : tokVal(k, v) + (d.unit && d.type !== 'select' ? ` ${unitText(d.unit)}` : ''));
-    h += rows.length ? `<table class="rk-rdiff"><thead><tr><th></th><th>${esc(A.label.replace(/^Round (\d+).*$/, 'Round $1'))}</th><th>${esc(B.label.replace(/^Round (\d+).*$/, 'Round $1'))}</th></tr></thead><tbody>${rows.map(([k, d]) => `<tr><th>${esc(d.label)}</th><td>${esc(val(k, d, ga[k]))}</td><td>${esc(val(k, d, gb[k]))}</td></tr>`).join('')}</tbody></table>`
+    h += rows.length ? `<table class="rk-rdiff"><thead><tr><th aria-label="Value"></th><th>${esc(A.label.replace(/^Round (\d+).*$/, 'Round $1'))}</th><th>${esc(B.label.replace(/^Round (\d+).*$/, 'Round $1'))}</th></tr></thead><tbody>${rows.map(([k, d]) => `<tr><th>${esc(d.label)}</th><td>${esc(val(k, d, ga[k]))}</td><td>${esc(val(k, d, gb[k]))}</td></tr>`).join('')}</tbody></table>`
       : `<p class="rk-hint">${A.id === B.id ? 'Pick two different ones.' : 'They have the same values.'}</p>`;
   }
   return h + `</div>`;
@@ -6442,8 +6447,9 @@ const writes = (t) => !!t?.tagName && (t.isContentEditable || t.tagName === 'TEX
 const usable = (el) => el.isConnected && !el.disabled && !el.closest('[hidden]') && (!els.root.getClientRects().length || (el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'));
 const stops = (box) => $$('a[href],button,input,select,textarea,summary,[tabindex]', box).filter((x) => x.tabIndex >= 0 && usable(x));
 function placeOf(box = els.root, a = document.activeElement) {
-  if (!a || a === box || !box.contains(a) || a.closest('.rk-screen')) return null;
-  const own = [...a.attributes].filter((x) => x.name.startsWith('data-')).map((x) => `[${x.name}="${cssEsc(x.value)}"]`).join('');
+  if (a?.closest?.('.rk-screen')) a = a.closest('.rk-vp'); // something inside an option: its picture
+  if (!a || a === box || !box.contains(a)) return null;
+  const own = [...a.attributes].filter((x) => x.name.startsWith('data-')).map((x) => (/^data-hold/.test(x.name) ? `[${x.name}]` : `[${x.name}="${cssEsc(x.value)}"]`)).join('');
   const sel = a.tagName.toLowerCase() + (/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(a.tagName) ? own : a.classList[0] ? '.' + a.classList[0] : '');
   let caret = null; try { caret = writes(a) ? [a.selectionStart, a.selectionEnd] : null; } catch {}
   return { box, sel, n: $$(sel, box).indexOf(a), at: stops(box).indexOf(a), caret };
@@ -6484,7 +6490,7 @@ function arrowsIn(t, e) {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], end = e.key === 'Home' ? 0 : e.key === 'End' ? -1 : null;
   if (!step && end == null) return false;
   if (t.matches('.rk-star')) {
-    const id = t.dataset.rate, n = end === 0 ? 1 : end === -1 ? 5 : clamp((S.ratings[id] || 0) + (e.key === 'ArrowDown' ? -1 : e.key === 'ArrowUp' ? 1 : step), 0, 5);
+    const id = t.dataset.rate, n = end === 0 ? 1 : end === -1 ? 5 : clamp((S.ratings[id] || 0) + step, 0, 5);
     rate(id, n); if (!n) say('No stars');
     return true;
   }
@@ -6780,8 +6786,9 @@ function sentCard(name, copied, text) {
     ${reviewerName() ? '' : `<label class="rk-row rk-who"><span>Your name</span><input data-sentname maxlength="40" placeholder="So they know whose it is" title="Add it and the text is copied and the file saved again, with your name"></label>`}
     <details><summary title="See the text that was sent">See the text</summary><pre class="rk-digest">${esc(text)}</pre></details>
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="sent-close" title="Back to the page">Done</button><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print a summary</button></div></div>`;
-  if (!els.sent.hidden) $('.rk-helpcard', els.sent)?.setAttribute('tabindex', '-1');
+  const again = !els.sent.hidden;
   dialog(els.sent, true);
+  if (again) $('.rk-btns .rk-primary', els.sent)?.focus();
   $('[data-sentname]', els.sent)?.addEventListener('change', (e) => { if (!e.target.value.trim()) return; setReviewer(e.target.value); changed(); renderPanel(); if (watermarkOn()) refreshWatermark(); send(); });
   if (copied) $('.rk-btns .rk-primary', els.sent)?.focus();
 }
@@ -8998,14 +9005,26 @@ function toast(msg, ms = 3000, loud) {
   toastT = setTimeout(() => els.toast.classList.remove('rk-show'), ms);
 }
 
+const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mixHex = (a, b, p) => { const x = rgbOf(a), y = rgbOf(b); return '#' + x.map((v, i) => Math.round(v * p + y[i] * (1 - p)).toString(16).padStart(2, '0')).join(''); };
+function contrast(a, b) { // WCAG's: 4.5 for words, 3 for the parts of a control
+  const [x, y] = [a, b].map((c) => rgbOf(c).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((l, v, i) => l + v * [0.2126, 0.7152, 0.0722][i], 0)).sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+function readable(acc, panel, ink) { // the accent as words: as much of it as can still be read on its own tint
+  const on = mixHex(acc, mixHex(ink, panel, 0.07), 0.13);
+  let p = 1; while (p > 0 && contrast(mixHex(acc, ink, p), on) < 4.7) p -= 0.04;
+  return mixHex(acc, ink, Math.max(0, p));
+}
+
 // "theme": { "accent": "#e8b64c", "mode": "dark", "stage": "#000", "font": "Inter, sans-serif" }: the page in the game's colors.
 function applyTheme(t) {
   if (!t || typeof t !== 'object') return;
   const r = document.documentElement, hex = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
   if (hex(t.accent)) {
-    const [R, G, B] = [1, 3, 5].map((i) => parseInt(t.accent.slice(i, i + 2), 16) / 255);
     r.style.setProperty('--rk-acc', t.accent);
-    r.style.setProperty('--rk-acc-ink', 0.2126 * R + 0.7152 * G + 0.0722 * B > 0.55 ? '#111' : '#fff');
+    r.style.setProperty('--rk-acc-ink', contrast(t.accent, '#111111') > contrast(t.accent, '#ffffff') ? '#111' : '#fff');
+    r.style.setProperty('--rk-acc-t', `light-dark(${readable(t.accent, '#ffffff', '#14171c')},${readable(t.accent, '#1a1d23', '#e9ecf1')})`);
   }
   if (hex(t.stage)) r.style.setProperty('--rk-stage', t.stage);
   if (typeof t.font === 'string' && /^[\w\s,"'-]{1,120}$/.test(t.font)) r.style.setProperty('--rk-font', t.font);
@@ -9016,7 +9035,7 @@ function injectCSS() {
   const css = document.createElement('style');
   css.id = 'rk-css';
   css.textContent = `
-:root{color-scheme:light dark;--rk-bg:light-dark(#eef0f3,#111317);--rk-panel:light-dark(#fff,#1a1d23);--rk-ink:light-dark(#14171c,#e9ecf1);--rk-mute:light-dark(#5d6573,#9aa3b2);--rk-line:light-dark(#d9dde4,#2b3039);--rk-soft:light-dark(#f2f4f7,#22262e);--rk-acc:#5b5bf0;--rk-acc-ink:#fff;--rk-acc-t:color-mix(in srgb,var(--rk-acc) 72%,var(--rk-ink));--rk-tint:color-mix(in srgb,var(--rk-acc) 13%,transparent);--rk-hover:color-mix(in srgb,var(--rk-ink) 7%,transparent);--rk-pop:0 1px 2px #0002,0 12px 36px #0004;--rk-stage:light-dark(#dfe2e8,#08090b)}
+:root{color-scheme:light dark;--rk-bg:light-dark(#eef0f3,#111317);--rk-panel:light-dark(#fff,#1a1d23);--rk-ink:light-dark(#14171c,#e9ecf1);--rk-mute:light-dark(#5d6573,#9aa3b2);--rk-line:light-dark(#d9dde4,#2b3039);--rk-soft:light-dark(#f2f4f7,#22262e);--rk-acc:#5b5bf0;--rk-acc-ink:#fff;--rk-acc-t:light-dark(#4d4dc6,#9495f0);--rk-tint:color-mix(in srgb,var(--rk-acc) 13%,transparent);--rk-hover:color-mix(in srgb,var(--rk-ink) 7%,transparent);--rk-pop:0 1px 2px #0002,0 12px 36px #0004;--rk-stage:light-dark(#dfe2e8,#08090b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 html,body{margin:0;height:100%}
 body{background:var(--rk-bg);color:var(--rk-ink);font:14px/1.45 var(--rk-font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);overflow:hidden}
@@ -9067,12 +9086,12 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-tabmeasure .rk-tabs button{flex:none}
 .rk-top.rk-tabrow{flex-wrap:wrap}.rk-tabrow .rk-tabs{order:5;flex:1 1 100%}
 .rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
-.rk-tabs [aria-selected=true] .rk-badge{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit}
+.rk-tabs [aria-selected=true] .rk-badge{background:none;box-shadow:inset 0 0 0 1px currentColor;color:inherit}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
 .rk-tabs small{font-size:10px;letter-spacing:-1px;color:light-dark(#b97f00,#f5b400)}
 .rk-pickdot{width:8px;height:8px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px var(--rk-panel)}
-.rk-badge{font-style:normal;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:1px 5px;border-radius:6px;background:color-mix(in srgb,var(--rk-acc) 22%,transparent);color:var(--rk-acc)}
-.rk-was{display:block;font-size:11px;color:var(--rk-acc);font-weight:500}
+.rk-badge{font-style:normal;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:1px 5px;border-radius:6px;background:color-mix(in srgb,var(--rk-acc) 12%,transparent);color:var(--rk-acc-t)}
+.rk-was{display:block;font-size:11px;color:var(--rk-acc-t);font-weight:500}
 .rk-changes{margin:6px 0;padding-left:18px;display:grid;gap:4px}
 .rk-changes li{line-height:1.4}
 .rk-sec.rk-since,.rk-sec.rk-hnow{border-left:3px solid var(--rk-acc);padding-left:12px}
@@ -9083,7 +9102,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
 .rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc);font-weight:600}.rk-priv{opacity:.92}.rk-priv>b svg{width:13px;height:13px;color:var(--rk-mute)}.rk-privnote{grid-column:2/-1;margin:0;font-size:11px;color:var(--rk-mute)}.rk-privbtn[aria-pressed=true]{border-color:var(--rk-ink);font-weight:600}.rk-privbtn svg{width:13px;height:13px;margin-right:4px;vertical-align:-2px}.rk-alist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.rk-alist li{display:flex;gap:6px;align-items:center;font-size:13px;min-width:0}.rk-alist i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}.rk-alist small{color:var(--rk-mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-apill{padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;background:var(--rk-soft)}.rk-apill.rk-apr-approved{color:#1f9d4c;background:color-mix(in srgb,#1f9d4c 14%,transparent)}.rk-apill.rk-apr-approved-with-changes{color:#c27c00;background:color-mix(in srgb,#c27c00 14%,transparent)}.rk-apill.rk-apr-changes-required{color:#e0352b;background:color-mix(in srgb,#e0352b 14%,transparent)}.rk-apill.rk-wait{color:var(--rk-mute);background:transparent;border:1px dashed var(--rk-line)}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc-t);font-weight:600}.rk-priv{opacity:.92}.rk-priv>b svg{width:13px;height:13px;color:var(--rk-mute)}.rk-privnote{grid-column:2/-1;margin:0;font-size:11px;color:var(--rk-mute)}.rk-privbtn[aria-pressed=true]{border-color:var(--rk-ink);font-weight:600}.rk-privbtn svg{width:13px;height:13px;margin-right:4px;vertical-align:-2px}.rk-alist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.rk-alist li{display:flex;gap:6px;align-items:center;font-size:13px;min-width:0}.rk-alist i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}.rk-alist small{color:var(--rk-mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-apill{padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;background:var(--rk-soft)}.rk-apill.rk-apr-approved{color:#1f9d4c;background:color-mix(in srgb,#1f9d4c 14%,transparent)}.rk-apill.rk-apr-approved-with-changes{color:#c27c00;background:color-mix(in srgb,#c27c00 14%,transparent)}.rk-apill.rk-apr-changes-required{color:#e0352b;background:color-mix(in srgb,#e0352b 14%,transparent)}.rk-apill.rk-wait{color:var(--rk-mute);background:transparent;border:1px dashed var(--rk-line)}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
@@ -9309,7 +9328,11 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-primary{background:var(--rk-acc);border-color:var(--rk-acc);color:var(--rk-acc-ink)!important}
 .rk-send{font-weight:600;min-height:36px;padding:7px 14px}.rk-send:not(.rk-ready){background:var(--rk-tint);border-color:transparent;color:var(--rk-acc-t)!important}
 .rk-danger{color:#d93025!important}
-.rk :focus-visible{outline:2px solid var(--rk-acc);outline-offset:2px}
+.rk :focus-visible{outline:2px solid var(--rk-acc-t);outline-offset:2px}
+.rk .rk-vp:focus-visible{outline:none}.rk-frame:has(>.rk-vp:focus-visible){outline:3px solid var(--rk-acc-t);outline-offset:1px}.rk-helpcard:focus{outline:none}
+.rk ::placeholder{color:var(--rk-mute);opacity:1}
+.rk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.rk-letters{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px}
 .rk-body{display:grid;grid-template-columns:auto minmax(0,1fr) 336px;grid-template-rows:minmax(0,1fr);min-height:0}
 .rk-tools{display:flex;flex-direction:column;gap:2px;padding:8px 5px;width:62px;background:var(--rk-panel);border-right:1px solid var(--rk-line);overflow-y:auto}
 .rk-tools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:50px;padding:5px 2px;border:0;border-radius:10px;background:none;cursor:pointer;font-size:11px;line-height:1.1;flex:none}
@@ -9368,7 +9391,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk[data-fold] .rk-fold .rk-i{transform:scaleX(-1)}
 .rk[data-fold] .rk-pbody{display:none}
 .rk[data-fold] .rk-coach{display:none}
-.rk-count{color:var(--rk-acc);font-weight:700}
+.rk-count{color:var(--rk-acc-t);font-weight:700}
 .rk-pbody{flex:1 1 0;overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
 .rk-sec{padding:14px 0;border-bottom:1px solid var(--rk-line)}.rk-sec:first-child{padding-top:6px}
 .rk-mix summary{cursor:pointer;font-weight:600;font-size:13px}.rk-mix summary small{margin-left:6px;font-weight:400;color:var(--rk-mute)}.rk-mix[open] summary{margin-bottom:8px}
@@ -9388,7 +9411,7 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
   .rk-row,label.rk-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
   .rk-row>span{grid-column:1/-1}
 }
-.rk-tok.rk-changed>span{font-weight:650}.rk-tok.rk-changed>span::after{content:" •";color:var(--rk-acc)}
+.rk-tok.rk-changed>span{font-weight:650}.rk-tok.rk-changed>span::after{content:" •";color:var(--rk-acc-t)}
 /* a control row stays on one line: the slider gives up width first; a narrow panel puts each name over its control instead */
 .rk-ctl{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;min-width:0}
 .rk-ctl input[type=range]{flex:1 1 40px;min-width:40px;padding:0;accent-color:var(--rk-acc);min-height:28px}
@@ -9400,7 +9423,7 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 .rk-num-in::-webkit-inner-spin-button,.rk-num-in::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .rk-unit{align-self:center}
 .rk-ctl select{flex:1}
-.rk-reset{border:0;background:none;cursor:pointer;color:var(--rk-acc);font-size:15px;padding:0}
+.rk-reset{border:0;background:none;cursor:pointer;color:var(--rk-acc-t);font-size:15px;padding:0;min-height:24px}
 .rk-mixt{width:100%;border-collapse:separate;border-spacing:3px;font-size:12px;table-layout:fixed}.rk-mixt th{font-weight:600;color:var(--rk-mute);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-mixt th small{display:block;font-weight:400;font-size:10px;overflow:hidden;text-overflow:ellipsis}.rk-mixt tbody th{text-align:left;width:34%}.rk-mixc{width:100%;min-height:30px;display:flex;gap:3px;align-items:center;justify-content:center;border:1px solid var(--rk-line);border-radius:7px;background:none;color:inherit;cursor:pointer;padding:0}.rk-mixc:hover{border-color:var(--rk-acc)}.rk-mixc.rk-on{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent);box-shadow:inset 0 0 0 1px var(--rk-acc)}.rk-mixc i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px #0004}.rk-mixc b{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--rk-mute)}.rk-mixc.rk-on b{background:var(--rk-acc);border-color:var(--rk-acc)}
 .rk-chip{border:1px solid var(--rk-line);background:var(--rk-soft);border-radius:99px;padding:3px 9px;cursor:pointer;font-size:12px!important}
 .rk-chip:hover{border-color:var(--rk-acc)}
@@ -9416,9 +9439,9 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 .rk-rate li.rk-cur{background:var(--rk-soft)}
 .rk-rate label{display:flex;gap:8px;align-items:center;cursor:pointer}
 .rk-rate input{accent-color:#34c759;width:18px;height:18px}
-.rk .rk-star{border:0;background:none;cursor:pointer;font-size:19px;color:light-dark(#c9ced8,#454c59);padding:0 1px;line-height:1}
-.rk .rk-star:hover{color:light-dark(#e0a93a,#c08f1f)}
-.rk .rk-star[aria-pressed=true]{color:light-dark(#e59f00,#f5b400)}
+.rk .rk-star{border:0;background:none;cursor:pointer;font-size:19px;color:light-dark(#858d9b,#737c8b);padding:0;min-width:24px;min-height:24px;line-height:1}
+.rk .rk-star:hover{color:light-dark(#b97f00,#c08f1f)}
+.rk .rk-star.rk-lit{color:light-dark(#b97f00,#f5b400)}
 .rk-ta{position:relative}
 .rk-ta textarea{width:100%;resize:vertical;font-size:14px;padding-right:36px}
 .rk-mic{position:absolute;right:4px;top:4px;border:0;background:none;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:7px;color:var(--rk-mute)}
@@ -9602,7 +9625,10 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-stages.rk-sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rk-cbar button{height:38px}
   .rk-setbar .rk-setname small{display:none}.rk-setbar .rk-setv{order:-1}
 }
-@media (prefers-reduced-motion:reduce){.rk-toast{transition:none}}
+@media (prefers-reduced-motion:reduce){.rk *:not(.rk-screen *),.rk *:not(.rk-screen *)::before,.rk *:not(.rk-screen *)::after{transition:none!important;animation:none!important}}
+/* Windows' high contrast paints over backgrounds: what is on says so in its colors, and the pictures and mark colors stay as they are */
+@media (forced-colors:active){.rk-vp,.rk-cpic,.rk-sw i,.rk-marklist i,.rk-stars,.rk-moments i,.rk-spans i,.rk-tok input[type=color]{forced-color-adjust:none}.rk button,.rk .rk-frame,.rk .rk-pop,.rk .rk-toast,.rk .rk-helpcard{border:1px solid ButtonBorder}.rk .rk-star,.rk .rk-link{border:0}.rk .rk-star{color:CanvasText}
+.rk :is(button,label):is([aria-pressed=true],[aria-selected=true],[aria-checked=true]):not(.rk-star),.rk .rk-frame.rk-on{outline:3px solid Highlight;outline-offset:-3px}.rk .rk-appr label:has(input:checked){outline:3px solid Highlight;outline-offset:-3px}.rk :focus-visible{outline:3px dashed CanvasText!important;outline-offset:1px!important}}
 /* hidden always wins, and comes last, over a kit class that sets display (an empty menu once showed as a pill at the top left) */
 [class^="rk-"][hidden],[class*=" rk-"][hidden]{display:none!important}
 `;

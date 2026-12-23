@@ -9075,7 +9075,7 @@ function applyTheme(t) {
   const r = document.documentElement, hex = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
   if (hex(t.accent)) {
     r.style.setProperty('--rk-acc', t.accent);
-    r.style.setProperty('--rk-acc-ink', contrast(t.accent, '#111111') > contrast(t.accent, '#ffffff') ? '#111' : '#fff');
+    r.style.setProperty('--rk-acc-ink', contrast(t.accent, '#111111') < contrast(t.accent, '#ffffff') ? '#fff' : contrast(t.accent, '#111111') < 4.5 ? '#000' : '#111');
     r.style.setProperty('--rk-acc-t', `light-dark(${readable(t.accent, '#ffffff', '#14171c')},${readable(t.accent, '#1a1d23', '#e9ecf1')})`);
   }
   if (hex(t.stage)) r.style.setProperty('--rk-stage', t.stage);
@@ -9689,7 +9689,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
 @media (max-width:760px) and (max-height:420px){
   body{overflow:auto}.rk,.rk .rk-body{display:block;height:auto}.rk .rk-body{padding-bottom:var(--rk-bar)}
   .rk .rk-main{padding-bottom:0}.rk .rk-main>.rk-stages{flex:none;overflow:visible;grid-template-rows:none;grid-auto-rows:calc(56vw + 40px)}.rk .rk-main>.rk-stages.rk-sheet{grid-auto-rows:auto}
-  .rk .rk-panel{position:static;height:auto;overflow:visible;box-shadow:none}.rk .rk-grip{display:none}.rk .rk-pbody{visibility:visible!important;overflow:visible}
+  .rk .rk-panel{position:static;height:auto;overflow:visible;box-shadow:none}.rk .rk-grip{display:none}.rk .rk-pbody{flex:none;visibility:visible!important;overflow:visible}
   .rk .rk-title b,.rk .rk-title span{white-space:normal}.rk .rk-toast{bottom:calc(var(--rk-bar) + 8px)}
 }
 @media (prefers-reduced-motion:reduce){.rk *:not(.rk-screen *),.rk *:not(.rk-screen *)::before,.rk *:not(.rk-screen *)::after{transition:none!important;animation:none!important}}

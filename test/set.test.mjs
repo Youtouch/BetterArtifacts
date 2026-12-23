@@ -232,7 +232,7 @@ test('choose: a sheet of pictures, a verdict on each, up to a limit, and the fil
   assert.deepEqual(errs, []);
   assert.equal(S.view, 'grid');
   assert.equal(d.querySelectorAll('.rk-cell').length, 4, 'every picture on the sheet');
-  assert.match(d.querySelector('.rk-sheet h3').textContent, /late/, 'a subfolder is a group');
+  assert.match(d.querySelector('.rk-sheet h3').textContent, /Late/, 'a subfolder is a group');
   assert.ok(d.querySelector('.rk-cell img').src.startsWith('data:image/png'), 'a name with a space is in the page');
   assert.ok(d.querySelector('.rk-tabs').hidden && d.querySelector('.rk-views').hidden && d.querySelector('[data-panel="tweak"]').hidden, 'nothing to compare, nothing to tweak: those controls are away');
   key('y');

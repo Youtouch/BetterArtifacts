@@ -29,7 +29,8 @@ The same for a value under `NOT ASKED`.
   Compare the values with their words before you write: "keep the shake as it is" beats the pick's value, so add `--skip shake`.
   Then change by hand what no value covers: marks, notes, moved parts (in Unity, [references/unity.md](references/unity.md)).
 - **`CHANGES REQUIRED`, or they ask for more:** the `next` command it printed starts round 2 in `review.json`. Put in the new ideas, answer each note in
-  `reply.r1.json`, and build (`node <kit>/tools/review.mjs <review.json> <out>`). See below.
+  `reply.r1.json`, and build (`node <kit>/tools/review.mjs <review.json> <out>`). See below. The `review.json` you have shows how it is written;
+  open [docs/REVIEW-JSON.md](../../docs/REVIEW-JSON.md) only for a kind of panel or value it doesn't have yet.
 - **Neither:** nothing goes into the project yet. Say what you understood and ask.
 
 What wins when things pull apart: words over values, a note on a part over stars on the whole, the newest over the older. When it is still unclear and it matters, ask one

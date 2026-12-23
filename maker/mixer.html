@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Audio Desk · BetterArtifacts</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0c1013;
+      color: #edf1ed;
+      font: 14px/1.4 'Segoe UI', Arial, sans-serif;
+      --hot: #ffac65;
+      --line: #30373c;
+      --mint: #7ee5c2;
+      --muted: #a6b0b9;
+      --rail: 207px;
+      color-scheme: dark;
+    }
+    main {
+      max-width: 1390px;
+      margin: auto;
+      padding: 0 3vw 24px;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+    button,
+    select {
+      color: inherit;
+      border: 1px solid #394146;
+      border-radius: 6px;
+      background: #20262a;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover,
+    select:hover {
+      border-color: #919ba1;
+      background: #293238;
+    }
+    button[aria-pressed='true'] {
+      color: var(--mint);
+      background: #15342f;
+      border-color: #457966;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    button.primary {
+      background: var(--hot);
+      color: #191710;
+      border-color: transparent;
+      font-weight: 700;
+    }
+    button.primary:hover {
+      background: #ffbf89;
+    }
+    :focus-visible {
+      outline: 2px solid white;
+      outline-offset: 3px;
+    }
+    .bar,
+    .inline,
+    .actions,
+    nav,
+    .head,
+    .track,
+    .row,
+    .time,
+    .kv,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .bar,
+    .head,
+    .row,
+    .kv,
+    footer {
+      justify-content: space-between;
+    }
+    .bar {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    strong {
+      font-size: 16px;
+      letter-spacing: -0.4px;
+    }
+    .mono,
+    time,
+    .value,
+    output,
+    .eyebrow,
+    .num,
+    .db,
+    kbd {
+      font: 12px/1.4 Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .eyebrow,
+    .num {
+      letter-spacing: 1.5px;
+      font-size: 11px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand span {
+      padding-left: 14px;
+      border-left: 1px solid #3a4146;
+      color: #bdc9ce;
+    }
+    .head {
+      padding: 22px 0 20px;
+      align-items: end;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(32px, 4vw, 52px);
+      letter-spacing: -2px;
+      line-height: 1.05;
+      font-weight: 650;
+    }
+    h1 em {
+      color: var(--hot);
+      font-style: normal;
+    }
+    p {
+      margin: 6px 0 0;
+      color: #bac4cd;
+    }
+    .small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    nav {
+      gap: 4px;
+      padding: 4px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: #14191c;
+    }
+    nav button {
+      border-color: transparent;
+      background: transparent;
+      color: #afb9c2;
+    }
+    nav button[aria-pressed='true'] {
+      color: #f3f6f8;
+      border-color: #4a555d;
+      background: #303941;
+    }
+    kbd {
+      color: var(--hot);
+      margin-right: 6px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 308px;
+      gap: 14px;
+    }
+    .panel {
+      background: #151a1e;
+      border: 1px solid #31383d;
+      border-radius: 12px;
+      overflow: hidden;
+      min-width: 0;
+    }
+    .transport {
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    time {
+      font-size: 21px;
+      letter-spacing: -0.4px;
+      margin: 0 5px;
+    }
+    #play {
+      min-width: 85px;
+    }
+    #play:before {
+      content: '▶';
+      font-size: 11px;
+      margin-right: 8px;
+    }
+    #play.on:before {
+      content: 'Ⅱ';
+    }
+    #msg {
+      color: #bed2cb;
+      min-height: 18px;
+    }
+    .ruler,
+    .track {
+      display: grid;
+      grid-template-columns: var(--rail) 1fr;
+      gap: 0;
+      border-top: 1px solid var(--line);
+    }
+    .ruler {
+      color: #9daab4;
+      line-height: 32px;
+    }
+    .ruler > span {
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+    }
+    #line {
+      height: 35px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+    }
+    #line span {
+      width: 8.333%;
+      padding-left: 4px;
+      font: 11px Consolas, monospace;
+      color: #a6afb7;
+    }
+    .strip {
+      border-left: 3px solid var(--c);
+      padding: 8px 12px 9px;
+      background: #1b2025;
+    }
+    .strip b {
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .strip .inline {
+      gap: 4px;
+    }
+    .strip button {
+      padding: 1px;
+      width: 24px;
+      height: 23px;
+      font: 12px Consolas, monospace;
+    }
+    .strip button[aria-pressed='true'] {
+      background: var(--c);
+      color: #0c1013;
+      border-color: transparent;
+    }
+    .strip .row + .row {
+      margin-top: 4px;
+    }
+    .db {
+      min-width: 48px;
+      text-align: right;
+      color: #bcc5c9;
+    }
+    .lane {
+      position: relative;
+      height: 100%;
+      background: linear-gradient(90deg, #35404770 1px, transparent 1px) 0 0/8.33333% 100%,
+        linear-gradient(0deg, transparent 49%, #33393c88 50%, transparent 51%);
+      overflow: hidden;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+    }
+    .lane canvas {
+      position: absolute;
+      inset: 0;
+      height: 100%;
+    }
+    .dim canvas {
+      opacity: 0.19;
+    }
+    .dim b {
+      opacity: 0.55;
+    }
+    input[type='range'] {
+      margin: 0;
+      width: 100%;
+      accent-color: var(--c, var(--hot));
+      cursor: pointer;
+      height: 17px;
+      min-width: 0;
+    }
+    #timeline {
+      position: relative;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0 0 0 var(--rail);
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .cursor,
+    .strike,
+    .mark {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: #fff;
+    }
+    .cursor {
+      box-shadow: 0 0 6px #fff8;
+    }
+    .cursor:before {
+      content: '';
+      position: absolute;
+      left: -5px;
+      width: 11px;
+      height: 8px;
+      background: white;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+    }
+    .strike {
+      background: #ffac65a0;
+      top: 25px;
+    }
+    .strike span {
+      position: absolute;
+      left: 0;
+      bottom: 100%;
+      transform: translateX(-50%);
+      color: #141414;
+      background: var(--hot);
+      border-radius: 3px;
+      padding: 2px 6px;
+      white-space: nowrap;
+      font: bold 10px/1.5 Consolas, monospace;
+    }
+    #zone {
+      display: none;
+      background: #7ee5c213;
+      border-left: 1px solid #7ee5c268;
+      border-right: 1px solid #7ee5c268;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 37.5%;
+      width: 34.17%;
+    }
+    #handle {
+      pointer-events: auto;
+      touch-action: none;
+      cursor: ew-resize;
+      position: absolute;
+      padding: 0;
+      width: 23px;
+      height: 23px;
+      top: calc(70% + 1px);
+      left: 0;
+      transform: translate(-50%, -50%);
+      background: #ffac65;
+      color: #171513;
+      border: 2px solid #16191c;
+      border-radius: 50%;
+      line-height: 17px;
+      font-size: 16px;
+    }
+    .status {
+      border-top: 1px solid var(--line);
+      padding: 10px 14px;
+      min-height: 46px;
+    }
+    .link {
+      padding: 3px 6px;
+      background: transparent;
+      border-color: transparent;
+      font-size: 12px;
+      color: #bfc9ce;
+    }
+    .radar {
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 13px;
+    }
+    .radar .eyebrow,
+    .mint {
+      color: var(--mint);
+    }
+    .lamp {
+      background: var(--mint);
+      width: 6px;
+      height: 6px;
+      display: inline-block;
+      border-radius: 100%;
+      margin-right: 8px;
+    }
+    .radar svg {
+      width: 100%;
+      display: block;
+      background: #101719;
+      border: 1px solid #2b3939;
+      border-radius: 6px;
+    }
+    #where {
+      font: 12px Consolas, monospace;
+    }
+    .met {
+      display: grid;
+      grid-template-columns: 12px 1fr;
+      gap: 4px;
+      align-items: center;
+      color: #95a6a8;
+      font: 10px Consolas, monospace;
+    }
+    .meter {
+      height: 8px;
+      background: #303b3e;
+      position: relative;
+    }
+    .meter i {
+      display: block;
+      background: linear-gradient(90deg, #5cd6af 0 76%, #f0b75b 85%, #ff6e56);
+      height: 100%;
+      clip-path: inset(0 100% 0 0);
+    }
+    .meter:after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, #12181c 1.5px, transparent 1.5px) 0 0/3.33% 100%;
+    }
+    .meterbox {
+      margin-top: auto;
+    }
+    .macro {
+      margin-top: 14px;
+      padding: 14px 18px 18px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px 26px;
+      margin-top: 12px;
+    }
+    .kv {
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+    output {
+      color: var(--hot);
+    }
+    .macro label {
+      min-width: 0;
+    }
+    .feedback {
+      margin-top: 14px;
+      padding: 13px;
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .feedback input {
+      background: #0f1316;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: white;
+      min-width: 125px;
+      padding: 9px 12px;
+      flex: 1;
+    }
+    #notes {
+      width: 100%;
+    }
+    #notes:empty {
+      display: none;
+    }
+    .note {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 5px;
+      overflow-wrap: anywhere;
+    }
+    .note span {
+      flex: 1;
+    }
+    .note button {
+      padding: 3px 7px;
+    }
+    footer {
+      padding: 12px 2px;
+      flex-wrap: wrap;
+    }
+    #trial,
+    #help {
+      max-width: min(510px, 95vw);
+      border: 1px solid #4b5559;
+      color: #edf1ed;
+      background: #171d20;
+      border-radius: 12px;
+      padding: 22px;
+    }
+    #help::backdrop {
+      background: #070909be;
+    }
+    #trial::backdrop {
+      background: #090d10ed;
+      backdrop-filter: blur(12px);
+    }
+    #trial h2 {
+      letter-spacing: -0.6px;
+    }
+    #trial p {
+      margin: 12px 0;
+    }
+    #trial .inline {
+      flex-wrap: wrap;
+    }
+    #help p {
+      margin: 12px 0;
+    }
+    @media (max-width: 1050px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .radar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+      }
+      .radar svg {
+        grid-column: 1;
+        grid-row: 1/5;
+        max-height: 185px;
+      }
+      .meterbox {
+        margin: 0;
+      }
+      .controls {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    @media (max-width: 680px) {
+      body {
+        --rail: 130px;
+      }
+      .brand span,
+      .wide {
+        display: none;
+      }
+      .bar {
+        padding: 11px 0;
+      }
+      .actions {
+        gap: 4px;
+      }
+      nav {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      button,
+      select {
+        padding: 8px;
+        font-size: 12px;
+      }
+      .strip {
+        padding: 7px;
+      }
+      .strip b {
+        font-size: 12px;
+      }
+      .strip .row {
+        gap: 2px;
+      }
+      .strip .inline {
+        gap: 2px;
+      }
+      .strip button {
+        width: 20px;
+      }
+      .strip .db {
+        font-size: 10px;
+        min-width: 34px;
+      }
+      .ruler > span {
+        padding: 0 7px;
+      }
+      #line span:nth-child(even) {
+        color: transparent;
+      }
+      time {
+        font-size: 16px;
+      }
+      .transport {
+        padding: 9px;
+        gap: 5px;
+      }
+      .radar {
+        display: flex;
+      }
+      .radar > * {
+        width: 100%;
+      }
+      .controls {
+        gap: 12px;
+      }
+      .macro {
+        padding: 12px;
+      }
+      .kv {
+        font-size: 12px;
+        gap: 3px;
+      }
+      output {
+        font-size: 11px;
+      }
+      .status {
+        align-items: center;
+      }
+      .macro .row {
+        flex-wrap: wrap;
+      }
+      .feedback input {
+        flex-basis: 100%;
+      }
+      .grid {
+        display: flex;
+        flex-direction: column;
+      }
+      .grid > .panel {
+        width: 100%;
+      }
+      .bar {
+        flex-wrap: wrap;
+      }
+      .actions {
+        width: 100%;
+        flex-wrap: wrap;
+      }
+      .actions button {
+        font-size: 11px;
+        padding: 7px;
+      }
+      .actions #guide {
+        margin-right: auto;
+      }
+      .foothelp {
+        display: none;
+      }
+    }
+    .routing {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .strip b {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .head > div,
+    .feedback span,
+    h1,
+    p {
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .actions {
+      flex-wrap: wrap;
+    }
+    .bar {
+      flex-wrap: wrap;
+    }
+    .track .row {
+      gap: 4px;
+    }
+    .track .inline {
+      flex-shrink: 0;
+    }
+    #zone {
+      left: 0;
+      width: 0;
+    }
+    .cue {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-left: 1px dashed #76e7bcaa;
+    }
+    @media (max-width: 720px) {
+      .bar {
+        gap: 8px;
+      }
+      .actions {
+        justify-content: flex-start;
+      }
+      #guide {
+        margin: 0;
+      }
+      .strip b {
+        display: block;
+        max-width: 61px;
+      }
+    }
+  </style>
+  </head>
+  <body>
+    <main>
+      <div class="bar">
+        <div class="brand"><strong>BetterArtifacts</strong><span class="eyebrow">AUDIO DESK</span></div>
+        <div class="actions">
+          <button id="guide">How to use</button><button id="mixdown">Save WAV</button
+          ><button id="stems">Stems ZIP</button><button id="review">Build review</button
+          ><button id="share" class="primary">Save session ↓</button>
+        </div>
+      </div>
+      <div class="head">
+        <div>
+          <h1 id="title"></h1>
+          <p id="question"></p>
+        </div>
+        <nav id="presets" aria-label="Mix snapshots"></nav>
+      </div>
+      <div class="routing" id="routing">
+        <span id="route"></span><button id="setCue">Set cue at playhead</button><span id="cueAt"></span>
+      </div>
+      <div class="grid">
+        <section class="panel">
+          <div class="transport">
+            <button id="play" class="primary" disabled>Play</button
+            ><button id="back" aria-label="Return to start">|◀</button> <time id="clock">00:00.00</time
+            ><span class="small wide">/ <span id="duration"></span></span
+            ><button id="loop" aria-pressed="false">↻ Loop clash</button><button id="focus">−1 s to hit</button
+            ><button id="mono" aria-pressed="false">Mono</button>
+          </div>
+          <div id="timeline">
+            <div class="ruler">
+              <span class="eyebrow">STEMS / dB</span>
+              <div id="line" class="lane"></div>
+            </div>
+            <div id="tracks"></div>
+            <div class="overlay">
+              <div id="zone"></div>
+              <div class="strike" id="hit"><span>◆ FX</span></div>
+              <div id="key" class="cue"></div>
+              <div id="cursor" class="cursor"></div>
+              <button
+                id="handle"
+                title="Drag to retime the effect"
+                aria-label="Effect timing, use arrow keys to move"
+              ></button>
+            </div>
+          </div>
+          <div class="status row">
+            <div class="small" id="msg" role="status">Loading local stems…</div>
+            <button class="link" id="clear">Clear solos & mutes</button>
+          </div>
+        </section>
+        <aside class="panel radar">
+          <div class="row">
+            <span class="eyebrow"><i class="lamp"></i>FLOOR PLAN</span
+            ><button class="link" id="blind" aria-pressed="false">Hide route</button>
+          </div>
+          <svg viewBox="0 0 280 216" aria-label="Moving source in front of the listener" role="img">
+            <defs>
+              <pattern id="tiles" width="14" height="14" patternUnits="userSpaceOnUse">
+                <path d="M0 14V0H14" fill="none" stroke="#263535" stroke-width=".7" />
+              </pattern>
+              <radialGradient id="halo">
+                <stop stop-color="#7ee5c2" stop-opacity=".42" />
+                <stop offset="1" stop-color="#7ee5c2" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <rect width="280" height="216" fill="url(#tiles)" />
+            <path
+              fill="#223033"
+              stroke="#526264"
+              d="M0 24H45V6H96V24H211V6H244V24H280V31H0ZM0 95H114V111H76V216H67V111H0ZM280 95H166V111H204V216H213V111H280Z"
+            />
+            <g stroke="#577371" fill="none">
+              <path d="M10 62H270" stroke-dasharray="3 6" />
+              <circle cx="140" cy="155" r="33" stroke-dasharray="2 4" />
+              <circle cx="140" cy="155" r="22" />
+              <path d="M140 155L113 101H167Z" fill="#ffac6512" stroke="#ffac6580" />
+              <path d="M140 45V85" stroke-dasharray="2 3" />
+            </g>
+            <g fill="#93a9aa" font-family="Consolas,monospace" font-size="9" letter-spacing="1">
+              <text x="10" y="46">CORRIDOR</text>
+              <text x="126" y="205">YOU</text>
+              <text x="9" y="128" id="room-label">09 / B2</text>
+            </g>
+            <path id="door" d="M114 103H166" stroke="#ffac65" stroke-width="7" />
+            <circle cx="140" cy="155" r="5" fill="#ffac65" />
+            <g id="guard" transform="translate(16 62)">
+              <circle r="33" fill="url(#halo)" />
+              <circle r="10" fill="none" stroke="#7ee5c2" />
+              <circle r="4" fill="#9effdf" />
+            </g>
+          </svg>
+          <div class="row"><span class="small">Source position</span><span id="where" class="mint">—</span></div>
+          <div class="row"><span class="small">Priority duck</span><output id="duckmeter">0.0 dB</output></div>
+          <button id="ear">Blind test · Left or right?</button>
+          <div class="meterbox">
+            <div class="row" style="margin-bottom: 7px">
+              <span class="eyebrow">OUTPUT</span><span id="peak" class="mono">−∞ dBFS</span>
+            </div>
+            <div class="met">
+              L
+              <div class="meter"><i id="left"></i></div>
+              R
+              <div class="meter"><i id="right"></i></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <section class="panel macro">
+        <div class="row">
+          <strong>Acoustics</strong>
+          <div class="inline">
+            <button id="flip">Reverse path</button><button class="link" id="reset">Reset mix</button>
+          </div>
+        </div>
+        <div class="controls" id="controls"></div>
+      </section>
+      <form class="panel feedback" id="form">
+        <span id="stamp" class="mono">0.00 s</span
+        ><input
+          maxlength="140"
+          id="note"
+          placeholder="Pin a note at the playhead…"
+          aria-label="Timed note"
+          required
+        /><button>+ Pin note</button><button id="map" type="button" hidden>Save cue map</button
+        ><button id="log" type="button">Save settings & notes</button>
+        <div id="notes"></div>
+      </form>
+      <footer class="small">
+        <span>Offline · Headphones recommended · 48 kHz stereo</span
+        ><span class="foothelp">Space &nbsp; Play / pause　 1–4 &nbsp; Compare　 J &nbsp; Pin note</span>
+      </footer>
+    </main>
+    <dialog id="trial" aria-label="Stereo listening test">
+      <div class="row"><span class="eyebrow" id="trialMix"></span><button id="done">Close</button></div>
+      <h2>Which way did the sound move?</h2>
+      <p id="brief">Listen for the moving source. The route changes at random.</p>
+      <div class="inline" style="margin-top: 20px">
+        <button id="toLeft">← Left</button><button id="toRight">Right →</button
+        ><button class="link" id="again">Replay</button>
+      </div>
+      <p class="mono" id="score" aria-live="polite"></p>
+      <button id="nextTrial" class="primary" hidden>Next pass</button>
+    </dialog>
+    <dialog id="help">
+      <div id="lesson">
+        <strong>Try the pass at 6.20 s</strong>
+        <p>
+          Hit <b>Loop clash</b>. Switch between 2 and 3 while it plays. The loudest step and the bolt fall
+          together. Does the guard stay audible?
+        </p>
+        <p>
+          Drag the orange handle to move the lock, or make the hardware duck around that step. Blind test plays a
+          random patrol through your current mix in stereo with all stems. Pick left or right and compare your
+          scores across snapshots. Solo the boots, then bring the full mix back.
+        </p>
+      </div>
+      <p>
+        <b>Build review</b> saves an offline BetterArtifacts page with the original mix, your current mix and your
+        timed notes as markers. Save settings separately for exact values. Solo, mute and mono are for monitoring.
+        WAV and review exports include the full stereo mix.
+      </p>
+      <p>
+        Choose Save session to send the whole editable mixer, with all original recordings, snapshots and notes in
+        one file. The standard Audio Desk review compares the processed stems per mix. Stems ZIP exports your
+        aligned tracks plus the stereo master. Each stem has its own dynamics processing, so the sum can differ
+        from the master.
+      </p>
+      <button class="primary" id="close">Back to mix</button>
+    </dialog>
+    <script type="application/json" id="session">
+      null
+    </script>
+    <script type="text/plain" id="kit">
+      /*KIT*/
+    </script>
+    <script type="application/json" id="project">
+      /*PROJECT*/
+    </script>
+    <script>
+      /*BUNDLE*/
+    </script>
+  </body>
+</html>

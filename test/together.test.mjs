@@ -11,7 +11,7 @@ let JSDOM;
 try { ({ JSDOM } = require('jsdom')); } catch { JSDOM = null; }
 const skip = !JSDOM && 'jsdom not installed', opened = [], plain = (x) => JSON.parse(JSON.stringify(x));
 after(() => { for (const w of opened) w.close(); });
-const spec = { review: 'all', round: 1, title: 'Checkout', question: 'Which?', widths: [390, 1280], checklist: ['Prices are right', { text: 'Reads well', required: true }], tokens: { pad: 'px 4..20 =8 ?Room' },
+const spec = { review: 'all', round: 1, title: 'Checkout', question: 'Which?', widths: [390, 1280], checklist: [{ id: 'prices', text: 'Prices are right' }, { id: 'reads-well', text: 'Reads well', required: true }], tokens: { pad: 'px 4..20 =8 ?Room' },
   panels: [{ html: '<div class="co" data-part="form" style="padding:{pad}"><button>Pay now</button></div>', title: 'The form' }], options: [{ id: 'today', label: 'Today', summary: 'Now' }, { id: 'a', label: 'Two steps', summary: 'Less', tokens: { pad: 12 } }] };
 async function load(seed) {
   const errs = [], dom = new JSDOM(specPage(spec, { kitTag: '<script src="review-kit.js"></script>' }).replace(/<script src="[^"]*review-kit\.js"><\/script>/, () => '<script>' + kit.replace(/<\/script/g, '<\\/script') + '</script>'), {
@@ -29,12 +29,12 @@ const marks = [
 
 test('what each of them adds comes back after a reload', { skip }, async () => {
   const a = await load();
-  a.S.width = 390; a.S.cur = 'a'; a.S.marks.push(...marks); a.S.checks['prices-are-right'] = { v: 'fail', note: 'The total is old' };
+  a.S.width = 390; a.S.cur = 'a'; a.S.marks.push(...marks); a.S.checks['prices'] = { v: 'fail', note: 'The total is old' };
   a.d.querySelector('[data-width="1280"]').click(); a.w.dispatchEvent(new a.w.Event('pagehide'));
   await new Promise((r) => setTimeout(r, 700));
   const [k] = Object.keys(a.w.localStorage).filter((x) => /^rk:all:r1/.test(x));
   const b = await load([k, a.w.localStorage.getItem(k)]);
-  assert.deepEqual(plain(b.S.checks), { 'prices-are-right': { v: 'fail', note: 'The total is old' } });
+  assert.deepEqual(plain(b.S.checks), { 'prices': { v: 'fail', note: 'The total is old' } });
   assert.equal(b.S.width, 1280);
   assert.deepEqual(plain(b.S.marks), marks);
   const [m, w] = plain(b.w.ReviewKit.feedback()).options.a.marks;
@@ -45,7 +45,7 @@ test('what each of them adds comes back after a reload', { skip }, async () => {
 
 test('a file from someone else with odd or hostile values in them: nothing runs, nothing breaks', { skip }, async () => {
   const p = await load(), bad = '"><img src=x onerror=window.hit=1><script>window.hit=1</script>';
-  const doc = { review: 'all', round: 1, reviewer: 'Sam', status: 'sent', options: {}, checklist: { total: 2, items: [{ id: 'prices-are-right', verdict: 'fail', note: bad }, { id: '__proto__', verdict: 'pass' }, null, { id: bad, verdict: bad }] },
+  const doc = { review: 'all', round: 1, reviewer: 'Sam', status: 'sent', options: {}, checklist: { total: 2, items: [{ id: 'prices', verdict: 'fail', note: bad }, { id: '__proto__', verdict: 'pass' }, null, { id: bad, verdict: bad }] },
     state: { v: 1, width: bad, spreads: bad, checks: { 'reads-well': { v: bad, note: bad } }, marks: [
       { ...marks[0], label: bad, width: 1e9, measure: { text: bad, px: bad, color: bad, size: [1, bad], options: { today: bad, [bad]: 'x' } } },
       { ...marks[0], id: 'm3', x1: bad },

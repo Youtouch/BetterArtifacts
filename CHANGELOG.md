@@ -7,6 +7,20 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Audio reviews
+- Audio Desk now mixes up to twelve tracks. Shape the stereo path, door occlusion, reflections, EQ, timing and ducking. Compare four snapshots, run a blind direction test, and save an editable session, WAV master, stems or review. [Try Vault 09](examples/vault-09/README.md).
+- The offline audio desk compares takes, stems and mixes against picture. A cue sheet collects timed feedback from individual reviews and sessions. The optional Wwise adapter links notes to authoring objects and profiler times.
+
+### Fixed (clip playback)
+- Reverse playback recovers when a paused video gets stuck seeking in WebKit. The clip cutter requests a preview frame before the first scrub.
+
+### Added (page maker: checks, paper, widths)
+- Things to check, one to a line, in More choices: the page asks yes, no or doesn't apply for each, and what failed comes back in the next
+  round to answer.
+- *Will it be printed?* draws the cut, the bleed and the safe margin for a business card to a movie poster, in mm or inches, and says when the
+  pictures have another shape or no bleed.
+- Web pages can be shown at every width: computer, tablet and phone, to switch between.
+
 ### Added (languages)
 - The buttons, hints and questions of a review page can be in French, Spanish, German, Portuguese, Japanese or Chinese: *Language of the
   buttons and hints* in the page maker, `"lang": "fr"` in a review.json, or several with the page following each reader's browser. What
@@ -18,9 +32,17 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   comes first now, and there the options show as still pictures. `#3d` at the end of the address asks for the scene all the same.
 - A phone saving power, held at 30 pictures a second, no longer gets the coarsest picture.
 
+### Fixed (pictures of the notes)
+- While the page draws a picture of each note, presses and keys wait: one that landed in between could leave the page on an option that
+  was gone, with an empty panel.
+
 ### Fixed (page maker)
 - Files dropped on the front page reach the page maker in Safari's private windows too. Where a browser keeps nothing at all, the page
   maker says to choose them once more; they used to be gone without a word.
+### Changed (examples)
+- Fourteen older examples have new art, large in their cards: the boss bar (alone and with a team), health bar, damage numbers, combat HUD, color
+  grades, level look, scene change, prompt text, screen shake, main menu, checkout, torch and campfire. Their questions, values and addresses are the same.
+
 ### Changed (the first second)
 - A page shows its title and a turning ring as soon as it starts to arrive. On a slow phone or line it was a white sheet for five seconds
   until the kit had run. Where nothing runs, like a mail preview, the plain text and pictures show as before.

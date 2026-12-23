@@ -4,13 +4,14 @@ import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
 const clamp = (x) => Math.min(1, Math.max(0, x)), mix = (a, b, t) => a + (b - a) * t, luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const peak = (c) => Math.max(...c);
 const looks = {
-  // warm lights, slightly blue shadows, a soft S curve
-  golden: (c) => { const l = luma(c), s = c.map((x) => mix(x, x * x * (3 - 2 * x), 0.35)); return [s[0] * mix(0.96, 1.12, l), s[1] * mix(0.97, 1.02, l), s[2] * mix(1.08, 0.74, l)]; },
-  // day turned to night: dark, blue, most color gone, the brightest parts held back
-  night: (c) => { const l = luma(c); return [0.16, 0.27, 0.5].map((k, i) => mix(c[i], l, 0.6) ** 1.25 * (k + 0.25)); },
+  // everything in the light of a low sun: gold lights over warm amber shadows, a little more contrast
+  golden: (c) => { const l = luma(c), s = c.map((x) => mix(x, x * x * (3 - 2 * x), 0.45)); return s.map((x, i) => mix(x, [1.06, 0.64, 0.2][i] * l ** 0.74 * 1.32, 0.72) + [0.045, 0.02, 0][i] * (1 - l)); },
+  // fire turned to moonlight: nearly all color gone, deep blue shadows and cold silver lights
+  night: (c) => { const l = 0.4 * luma(c) + 0.6 * peak(c), m = c.map((x) => mix(x, l, 0.93)); return m.map((x, i) => x ** 1.05 * mix([0.1, 0.3, 0.78][i], [0.8, 0.97, 1.12][i], l)); },
   // lifted blacks and washed colors, like an old print
-  faded: (c) => { const l = luma(c); return c.map((x, i) => [0.1, 0.09, 0.12][i] + mix(x, l, 0.45) * [0.84, 0.82, 0.74][i]); },
+  faded: (c) => { const l = 0.65 * luma(c) + 0.35 * peak(c); return c.map((x, i) => [0.17, 0.175, 0.2][i] + mix(x, l, 0.6) * [0.8, 0.75, 0.62][i]); },
 };
 const crcT = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const chunk = (type, d) => { const b = Buffer.concat([Buffer.from(type), d]), o = Buffer.alloc(8 + b.length); let c = ~0; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); o.writeUInt32BE(d.length); b.copy(o, 4); o.writeUInt32BE(~c >>> 0, 4 + b.length); return o; };

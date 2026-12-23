@@ -13,8 +13,9 @@ examples/CREDITS.md says which example uses what. The drawing files in test/file
 two MIT projects, asefile and psd-tools: see test/files/art/LICENSES.txt.
 
 The scenes in demos/ (examples emberwing, sunward, tap-to-pay and lowlight) include three.js
-(Copyright 2010-2026 three.js authors, MIT License) and cut-down copies of the fonts Anton, Figtree,
-Archivo, Space Grotesk, JetBrains Mono and Bowlby One (SIL Open Font License 1.1, demos/OFL.txt).
+(Copyright 2010-2026 three.js authors, MIT License, demos/THREE-LICENSE.txt). Some examples carry cut-down copies of the
+fonts Anton, Figtree, Archivo, Space Grotesk, JetBrains Mono, Bowlby One, Cinzel, Kanit, Jost and Cormorant
+(SIL Open Font License 1.1, demos/OFL.txt).
 
 "BetterArtifacts" is the project's name; see TRADEMARKS.md for how to name
 modified versions. Apache License 2.0, section 4(d): if you redistribute this

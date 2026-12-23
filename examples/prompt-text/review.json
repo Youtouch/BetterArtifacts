@@ -3,12 +3,12 @@
   "review": "prompt-text",
   "title": "Button prompt text",
   "question": "How should the button prompts look so they read over the bright sky levels? Each one is shown on the places it appears; mark any line you have to squint at.",
-  "search": "A game text readability review: a button prompt shown over two bright level stills, the pastel sky color and the pause menu, in four looks (plain, outlined, on a dark band, bigger with an outline and shadow), with the contrast ratio on each solid background.",
+  "search": "A game text readability review: a button prompt shown over a treasure chest above the clouds, far and close up, the pastel sky color and the pause menu, in four looks (plain, outlined, on a dark band, bigger with an outline and shadow), with the contrast ratio on each solid background.",
   "view": "grid",
-  "columns": 2,
+  "columns": 1,
   "stage": {
-    "width": 1280,
-    "height": 720
+    "width": 720,
+    "height": 520
   },
   "tokens": {
     "prompt": "label @Prompt_text ~Assets/UI/Prompt.asset#label",
@@ -20,13 +20,10 @@
       "say": "Press E to open the chest",
       "on": [
         "Level=stills/wide.webp",
-        "Close up=stills/path.webp",
+        "Close up=stills/closeup.webp",
         "Sky=#d9d6f2",
         "Pause menu={menu}"
       ],
-      "title": "Where it shows",
-      "span": 2,
-      "rows": 3,
       "part": "prompt"
     }
   ],
@@ -71,5 +68,6 @@
         "prompt-spacing": 1
       }
     }
-  ]
+  ],
+  "css": ".rk-panels{padding:0;background:#0f1116}.rk-p{border-radius:0;background:none}.rk-p-body{padding:0}.rk-panels .rk-lbl{display:grid;grid-template:296px 1fr 1fr/1fr 1fr;gap:6px}.rk-lbl-row{border-radius:0;min-height:0}.rk-lbl-row:nth-child(1){grid-column:1/-1;align-items:flex-start;padding-top:34px}.rk-lbl-row:nth-child(2){grid-row:2/4}.rk-lbl-row>small{font-size:13px;padding:2px 8px;left:8px;top:8px}.rk-lbl-row>b{font-size:14px}.rk-lbl-row:nth-child(n+3){padding:26px 8px 4px}.rk-lbl-row:nth-child(n+3)>span{line-height:1.1}"
 }

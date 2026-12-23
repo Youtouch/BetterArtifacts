@@ -12,6 +12,7 @@ import { generatorTag } from './version.mjs';
 import { lockHtml } from './lock.mjs';
 import { sessionHtml, pageHtml } from './session.mjs';
 import { makerHtml } from './maker.mjs';
+import { deskHtml, vaultHtml } from './audio.mjs';
 import { connectPage, pageTemplate } from './connect.mjs';
 import { buildBlender } from './blender-addon.mjs';
 import { buildArtAddons } from './art-addons.mjs';
@@ -32,10 +33,14 @@ mkdirSync(out, { recursive: true });
 for (const d of dirs) {
   const src = join(root, 'examples', d), dest = join(out, 'examples', d);
   const page = existsSync(join(src, 'index.html')) ? join(src, 'index.html') : existsSync(join(src, 'review.json')) ? join(src, 'review.json') : null;
-  if (!page) continue;
-  const tool = page.endsWith('.html') ? 'build.mjs' : 'review.mjs';
+  const vault = d === 'vault-09';
+  if (!page && !vault) continue;
+  const tool = page?.endsWith('.html') ? 'build.mjs' : 'review.mjs';
   try {
-    execFileSync(process.execPath, [join(root, 'tools', tool), page, dest], { stdio: 'pipe' });
+    if (vault) {
+      mkdirSync(dest, { recursive: true });
+      writeFileSync(join(dest, 'index.html'), vaultHtml());
+    } else execFileSync(process.execPath, [join(root, 'tools', tool), page, dest], { stdio: 'pipe' });
   } catch (e) {
     console.error(`error: ${d}: ${String(e.stdout || '') + String(e.stderr || '')}`.trim());
     process.exitCode = 1;
@@ -87,6 +92,8 @@ if (SESSION_DEMO.pages.every((p) => existsSync(join(root, 'examples', p, 'review
 writeFileSync(join(out, 'index.html'), generatorTag(frontPage(cards)));
 writeFileSync(join(out, '404.html'), lostPage());
 for (const f of ['fire.webp', 'frost.webp', 'share.jpg', 'icon.png']) copyFileSync(join(root, 'tools', 'front', f), join(out, f));
+mkdirSync(join(out, 'audio'), { recursive: true });
+writeFileSync(join(out, 'audio', 'index.html'), deskHtml());
 // The page maker: drop files, get a review page (maker/)
 mkdirSync(join(out, 'make'), { recursive: true });
 writeFileSync(join(out, 'make', 'index.html'), (await makerHtml()).replace('</title>', () => `</title>\n${cardTags({ title: 'Make a review page in your browser', line: 'Drop your pictures, clips, sounds, 3D models or web pages and get one file to send. People draw on it, pick one and send exact notes back. Nothing is uploaded.', path: 'make/' })}`));

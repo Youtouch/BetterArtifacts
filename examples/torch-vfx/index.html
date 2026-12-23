@@ -6,15 +6,20 @@
 <title>Wall torch effect review</title>
 <meta name="claude:search" content="A particle effect review for a dungeon wall torch: flame, embers and smoke layers with live sliders for rate, speed, spread, gravity, drag, size, color and glow. Today's torch against three proposals, built from the review kit's particle blocks with no custom code.">
 <style>
-.room{position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 52%, color-mix(in srgb, var(--light) 28%, var(--wall)) 0, var(--wall) var(--light-size), #08070a 100%)}
-.bricks{position:absolute;inset:0;opacity:.35;background:
-  repeating-linear-gradient(0deg, #0000 0 58px, #000a 58px 62px),
-  repeating-linear-gradient(90deg, #0000 0 118px, #0008 118px 122px)}
-.floor{position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(#0000,#000c)}
-.bracket{position:absolute;left:610px;top:420px;width:60px;height:150px;background:linear-gradient(90deg,#3a2b1d,#6b4a2c 45%,#2a1d12);clip-path:polygon(15% 0,85% 0,62% 100%,38% 100%);border-radius:4px}
-.cup{position:absolute;left:592px;top:404px;width:96px;height:30px;border-radius:0 0 40px 40px;background:#2c2c33;box-shadow:inset 0 -6px 0 #0006}
-.fx{position:absolute;left:340px;top:0;width:600px;height:440px}
-.label{position:absolute;left:24px;bottom:20px;color:#fff9;font:600 14px system-ui,sans-serif}
+.room{position:absolute;inset:0;overflow:hidden;background:#050407;isolation:isolate}
+/* the wall is two pictures: soft fill light, tinted with the wall color, and the torch's own light on every stone, tinted with the light color */
+.fill,.lit{position:absolute;inset:0}.fill{background:var(--wall);filter:brightness(1.45)}.lit{background:color-mix(in srgb,var(--light) 88%,#fff);mix-blend-mode:screen;animation:flicker 2.3s linear infinite;-webkit-mask-image:radial-gradient(circle calc(var(--light-size) * 1.75) at 640px 340px,#000 0,#000b 38%,#0004 70%,#0000 100%);mask-image:radial-gradient(circle calc(var(--light-size) * 1.75) at 640px 340px,#000 0,#000b 38%,#0004 70%,#0000 100%)}
+.fill img,.lit img{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:multiply}
+.halo{position:absolute;inset:0;mix-blend-mode:screen;opacity:.55;background:radial-gradient(circle calc(var(--light-size) * .8) at 640px 330px,var(--light),color-mix(in srgb,var(--light) 35%,#0000) 35%,#0000 100%)}
+.fx{position:absolute;left:240px;top:0;width:800px;height:600px;mix-blend-mode:screen}
+.fx canvas{position:absolute;inset:0}
+.fx.fire canvas{filter:url(#torch-licks) blur(3px)}.fx.haze{mix-blend-mode:normal;opacity:.75}.fx.haze canvas{filter:url(#torch-licks) blur(16px)}
+/* the front of the iron bowl, once more, so the fire stands inside it */
+.front{position:absolute;inset:0;width:100%;height:100%}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,#0000 45%,#000a 100%)}
+.label{position:absolute;left:32px;bottom:26px;margin:0;padding:9px 18px;border-radius:12px;background:#0a080cd9;color:#f4ece2;font:600 25px system-ui,sans-serif}
+@keyframes flicker{0%,100%{opacity:1}13%{opacity:.88}21%{opacity:.97}37%{opacity:.84}52%{opacity:1}68%{opacity:.9}81%{opacity:.98}90%{opacity:.86}}
+@media (prefers-reduced-motion:reduce){.lit{animation:none}}
 </style>
 </head>
 <body>
@@ -23,9 +28,10 @@
 {
   "review": "torch-vfx",
   "title": "Wall torch",
-  "question": "Which torch reads as warm and alive without stealing attention from the player?",
+  "question": "Which torch feels warm and alive without stealing attention from the player?",
   "view": "grid",
   "loop": 4,
+  "theme": { "accent": "#ff9a3c", "mode": "dark", "stage": "#08070a" },
   "stage": { "width": 1280, "height": 720 },
   "tokens": {
     "flame": "particles @Flame",
@@ -38,38 +44,39 @@
   "options": [
     { "id": "today", "label": "Today", "summary": "The torch in the build: a thin orange flame, few embers, no smoke.",
       "tokens": {
-        "flame-rate": 60, "flame-life": 0.5, "flame-speed": 110, "flame-spread": 30, "flame-gravity": -60, "flame-drag": 1, "flame-jitter": 10,
-        "flame-size": 26, "flame-size-end": 4, "flame-color": "#ff8a2a", "flame-color-end": "#b8200a", "flame-shape": "dot",
-        "embers-rate": 6, "embers-life": 1.2, "embers-speed": 90, "embers-spread": 50, "embers-gravity": -40, "embers-size": 3, "embers-size-end": 1,
+        "flame-rate": 60, "flame-life": 0.6, "flame-speed": 210, "flame-spread": 30, "flame-gravity": -160, "flame-drag": 1, "flame-jitter": 10,
+        "flame-size": 78, "flame-size-end": 8, "flame-color": "#d9560f", "flame-color-end": "#a81c06", "flame-shape": "dot",
+        "embers-rate": 6, "embers-life": 1.6, "embers-speed": 190, "embers-spread": 60, "embers-gravity": -60, "embers-size": 5, "embers-size-end": 2, "embers-jitter": 40,
         "embers-color": "#ffd166", "embers-color-end": "#ff4d1a", "embers-shape": "square",
         "smoke-rate": 0, "smoke-color": "#3a3a40", "smoke-color-end": "#3a3a40", "smoke-glow": false
       } },
-    { "id": "a", "label": "Lively", "summary": "Fuller flame with a hot core and more embers that drift and twinkle.",
-      "tokens": { "flame-rate": 140, "flame-life": 0.6, "flame-speed": 150, "flame-size": 34, "flame-color": "#ffd27a", "flame-color-end": "#d1340f",
-        "embers-rate": 22, "embers-speed": 160, "embers-spread": 70, "embers-drag": 1.4, "embers-jitter": 20, "embers-shape": "spark", "embers-size": 5,
-        "light-size": 520 } },
-    { "id": "b", "label": "Smoky and dim", "summary": "Lower, darker flame with a slow smoke column. Moodier, less light on the wall.",
-      "tokens": { "flame-rate": 90, "flame-speed": 90, "flame-color": "#ff7a1a", "flame-color-end": "#7a1505",
-        "smoke-rate": 14, "smoke-life": 3, "smoke-speed": 50, "smoke-spread": 25, "smoke-angle": -90, "smoke-gravity": -30, "smoke-drag": 0.4,
-        "smoke-size": 30, "smoke-size-end": 110, "smoke-fade": 1, "smoke-color": "#55505a", "smoke-color-end": "#1d1b20",
-        "light": "#e0651f", "light-size": 330 } },
+    { "id": "a", "label": "Lively", "summary": "A tall, full flame with a hot core and embers that drift and twinkle. The warmest wall of the four.",
+      "tokens": { "flame-rate": 140, "flame-life": 0.85, "flame-speed": 370, "flame-gravity": -330, "flame-size": 124, "flame-size-end": 10, "flame-color": "#652005", "flame-color-end": "#b52805",
+        "embers-rate": 22, "embers-life": 2.2, "embers-speed": 300, "embers-spread": 80, "embers-drag": 1.1, "embers-shape": "spark", "embers-size": 9,
+        "light-size": 560 } },
+    { "id": "b", "label": "Smoky and dim", "summary": "A low, dark flame under a slow smoke column. Moodier, with far less light on the wall.",
+      "tokens": { "flame-rate": 90, "flame-life": 0.55, "flame-speed": 170, "flame-jitter": 44, "flame-size": 92, "flame-color": "#a5380a", "flame-color-end": "#6a1204",
+        "smoke-rate": 14, "smoke-life": 3.4, "smoke-speed": 150, "smoke-spread": 26, "smoke-angle": -86, "smoke-gravity": -40, "smoke-drag": 0.4, "smoke-jitter": 26,
+        "smoke-size": 70, "smoke-size-end": 200, "smoke-fade": 1, "smoke-color": "#4d4648", "smoke-color-end": "#17151a",
+        "light": "#d8541a", "light-size": 300 } },
     { "id": "c", "label": "Magic blue", "summary": "A cursed torch: blue fire and streaking sparks, for the late-game crypt.",
-      "tokens": { "flame-rate": 120, "flame-color": "#9ee7ff", "flame-color-end": "#3a2bff", "flame-speed": 140,
-        "embers-rate": 30, "embers-shape": "streak", "embers-speed": 260, "embers-spread": 40, "embers-gravity": 80, "embers-color": "#e0f7ff", "embers-color-end": "#5b5bf0",
-        "light": "#4fb2ff", "wall": "#1f2333" } }
+      "tokens": { "flame-rate": 120, "flame-life": 0.8, "flame-speed": 320, "flame-spread": 30, "flame-gravity": -220, "flame-jitter": 44, "flame-size": 112, "flame-size-end": 12, "flame-color": "#0a3a6b", "flame-color-end": "#3a22e0",
+        "embers-rate": 30, "embers-life": 1.5, "embers-shape": "streak", "embers-speed": 520, "embers-spread": 46, "embers-gravity": 380, "embers-size": 8, "embers-color": "#e0f7ff", "embers-color-end": "#5b5bf0",
+        "light": "#4fb2ff", "light-size": 520, "wall": "#1f2333" } }
   ]
 }
 </script>
 
 <template data-template="room">
   <div class="room" data-part="room">
-    <div class="bricks"></div>
-    <div class="floor"></div>
-    <div class="bracket" data-part="bracket"></div>
-    <div class="fx" data-part="smoke" data-block="particles" data-use="smoke" data-origin="0.5,0.9"></div>
-    <div class="fx" data-part="flame" data-block="particles" data-use="flame" data-origin="0.5,0.95"></div>
-    <div class="fx" data-part="embers" data-block="particles" data-use="embers" data-origin="0.5,0.9"></div>
-    <div class="cup"></div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="torch-licks" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.011" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="86" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+    <div data-part="wall"><div class="fill"><img src="wall.webp" alt=""></div><div class="lit"><img src="wall-lit.webp" alt=""></div></div>
+    <div class="halo"></div>
+    <div class="fx haze" data-part="smoke" data-block="particles" data-use="smoke" data-origin="0.5,0.62"></div>
+    <div class="fx fire" data-part="flame" data-block="particles" data-use="flame" data-origin="0.5,0.77"></div>
+    <img class="front" data-part="bracket" src="wall-front.webp" alt="">
+    <div class="fx" data-part="embers" data-block="particles" data-use="embers" data-origin="0.5,0.7"></div>
+    <div class="vig"></div>
     <p class="label" data-text="{flame-rate + embers-rate + smoke-rate} particles a second"></p>
   </div>
 </template>

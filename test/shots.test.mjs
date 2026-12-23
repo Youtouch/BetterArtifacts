@@ -146,14 +146,15 @@ test('Unreal: from the report\'s documented fields, either way they are spelled,
 });
 
 test('git: changed, new and gone pictures of a branch, in odd names too, against where it left the other one', async () => {
-  const d = folder({ 'ui/a.png': flat(9, 9), 'ui/gone.png': flat(5, 5), 'ui/ünï "x".png': flat(7, 7), 'readme.txt': 'x' });
+  const oddName = process.platform === 'win32' ? 'ünï “x”' : 'ünï "x"', oddFile = 'ui/' + oddName + '.png';
+  const d = folder({ 'ui/a.png': flat(9, 9), 'ui/gone.png': flat(5, 5), [oddFile]: flat(7, 7), 'readme.txt': 'x' });
   git(d, 'init', '-q', '-b', 'main'); git(d, 'add', '-A'); git(d, 'commit', '-qm', 'one'); git(d, 'checkout', '-qb', 'new');
-  put(d, 'ui/a.png', flat(9, 9, [1, 1, 1])); put(d, 'ui/ünï "x".png', flat(7, 7, [2, 2, 2])); rmSync(join(d, 'ui/gone.png')); put(d, 'readme.txt', 'y');
+  put(d, 'ui/a.png', flat(9, 9, [1, 1, 1])); put(d, oddFile, flat(7, 7, [2, 2, 2])); rmSync(join(d, 'ui/gone.png')); put(d, 'readme.txt', 'y');
   git(d, 'add', '-A'); git(d, 'commit', '-qm', 'two');
   git(d, 'checkout', '-q', 'main'); put(d, 'ui/later.png', flat(3, 3)); git(d, 'add', '-A'); git(d, 'commit', '-qm', 'after'); git(d, 'checkout', '-q', 'new');
   put(d, 'ui/unsaved.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>');
   const r = readGit(d, 'main'), list = here(d, r);
-  assert.deepEqual(list, [['a', '', 'changed', 'ui/a.png'], ['gone', '', 'gone', 'ui/gone.png'], ['ünï "x"', '', 'changed', 'ui/ünï "x".png'], ['unsaved', '', 'new', 'ui/unsaved.svg']]);
+  assert.deepEqual(list, [['a', '', 'changed', 'ui/a.png'], ['gone', '', 'gone', 'ui/gone.png'], [oddName, '', 'changed', oddFile], ['unsaved', '', 'new', 'ui/unsaved.svg']]);
   assert.ok(r.pairs[0].before.equals(flat(9, 9)));
   assert.equal(readGit(d, 'main', { committed: true }).pairs.length, 3, 'only what is committed');
   assert.equal(readGit(d, 'main', { inside: 'readme.txt' }).pairs.length, 0);
@@ -234,7 +235,7 @@ test('two plain folders, nothing changed, nothing found: said in words', { skip:
 
 test('apply writes pictures only, only inside the project, and only what everyone agrees on', () => {
   const now = flat(9, 9, [1, 2, 3]), d = folder({ 'ui/a.png': flat(9, 9), 'ui/gone.png': flat(9, 9), 'src/app.js': 'x' }), away = folder({ 'secret.png': 'x' });
-  symlinkSync(away, join(d, 'link'));
+  symlinkSync(away, join(d, 'link'), process.platform === 'win32' ? 'junction' : 'dir');
   const item = (file, replaces, more = {}) => ({ file, replaces, before: 'b', after: 'after/x.png', ...more });
   const review = { spec: { review: 'r', set: { items: [item('ok', 'ui/a.png'), item('up', '../evil.png'), item('abs', join(away, 'secret.png')), item('link', 'link/secret.png'), item('code', 'src/app.js'), item('hook', '.git/x.png'), item('gone', 'ui/gone.png', { after: undefined }), item('nowhere', undefined), item('split', 'ui/split.png'), item('open', 'ui/open.png')] } }, picture: (p) => (p === 'after/x.png' ? now : p === 'b' ? flat(9, 9) : null) };
   const all = (v) => ({ review: 'r', options: {}, reviewer: v === 'accept' ? 'Ana' : 'Sam', set: { items: review.spec.set.items.filter((x) => x.file !== 'open').map((x) => ({ id: x.file, file: x.file, verdict: x.file === 'split' ? v : 'accept' })) } });

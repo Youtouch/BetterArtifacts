@@ -96,6 +96,30 @@ async function open(url, size) {
 // A review page is ready when the kit has drawn its top bar. A locked page (tools/lock.mjs) shows only its passphrase
 // box, and a session (tools/session.mjs) its list of pages with each review in a frame: those are ready when they show.
 const ready = (page) => page.waitForFunction(() => document.querySelector('.rk .rk-top, #ba-lock, #ba-pages'), { timeout: 15000 });
+// Vault opens the editor. Its five decoded tracks and transport are the ready signal.
+async function readyExample(page, d, row) {
+  if (d !== 'vault-09') return ready(page);
+  if (isWebkit && await page.evaluate(() => !window.AudioContext || !window.OfflineAudioContext)) {
+    const fallback = await page.evaluate(() => document.querySelectorAll('#source-tracks audio[controls]').length === 5 &&
+      !!document.querySelector('#source-tracks a[download][href^="blob:"]') && document.documentElement.scrollWidth <= innerWidth + 1);
+    if (!fallback) row.errors.push('missing or overflowing source playback and session download without Web Audio');
+    return;
+  }
+  await page.waitForFunction(() => document.querySelector('#play:enabled') &&
+    document.querySelectorAll('#tracks canvas').length === 5 &&
+    document.querySelector('#wave4').width > 300);
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
+    row.errors.push('the mixer overflows the viewport');
+  await tap(page, '#loop', row);
+  await page.keyboard.press('3');
+  await page.waitForFunction(() => document.querySelector('#presets button:nth-child(3)[aria-pressed=true]') &&
+    document.querySelector('#duck').value === '14' && document.querySelector('#clock').textContent !== '00:00.00');
+  const before = await page.evaluate(() => document.querySelector('#clock').textContent);
+  await wait(300);
+  if (before === await page.evaluate(() => document.querySelector('#clock').textContent))
+    row.errors.push('the mixer clock did not advance during playback');
+  await tap(page, '#play', row);
+}
 const audit = (page) => page.evaluate(() => (window.ReviewKit?.audit ? window.ReviewKit.audit().map(({ el, ...r }) => r) : null));
 // A click the way a person makes it, at the middle of the control. When something else sits on top of that point,
 // the person would hit that instead: the check says what covers it (a finding), then clicks the control directly.
@@ -122,7 +146,7 @@ async function checkPage(d, size) {
   const row = { page: d, size: size.name, errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(url, size);
   try {
-    await ready(page);
+    await readyExample(page, d, row);
     await wait(1500); // first frames, clips and models
     row.audit = (await audit(page)) || [];
     await shot(page, `${d}-${size.name}`);
@@ -300,13 +324,38 @@ async function timingReview() {
     for (let i = 0; i < 4; i++) await tap(page, '[data-act="speed"]', row);
     await wait(400);
     const back = await page.evaluate(() => new Promise((done) => {
-      const out = [], t0 = performance.now(), go = () => { const v = document.querySelector('.rk-stage:not(.rk-under) .rk-screen video'); out.push([window.ReviewKit.time(), v ? v.currentTime : 0, v ? `${v.currentTime.toFixed(2)} of ${v.duration}${v.seeking ? ' seeking' : ''}${v.paused ? ' paused' : ''} ready ${v.readyState}` : 'no clip']); if (performance.now() - t0 < 900) requestAnimationFrame(go); else done(out); };
+      const clock = [], frames = [], start = performance.now();
+      let t0;
+      const go = () => {
+        const v = document.querySelector('.rk-stage:not(.rk-under) .rk-screen video');
+        const t = window.ReviewKit.time(), now = performance.now();
+        // A pending forward seek can finish after the speed change. Start at the first
+        // aligned frame, with a deadline so a stalled clip still fails the check.
+        if (!t0 && v && Math.abs(t - v.currentTime) > 0.05 && now - start < 1000) return requestAnimationFrame(go);
+        t0 ??= now;
+        clock.push(t);
+        if (v) frames.push(v.currentTime);
+        if (performance.now() - t0 < 900) return requestAnimationFrame(go);
+        done({ clock, frames, noCodec: !!v && Number.isNaN(v.duration) });
+      };
       go();
     }));
-    const falls = (i) => back.slice(1).filter((x, n) => x[i] < back[n][i]).length, rises = (i) => back.slice(1).filter((x, n) => x[i] > back[n][i]).length;
-    if (!(falls(0) > 5 && rises(0) <= 1)) row.errors.push(`backwards: the clock fell ${falls(0)} times and rose ${rises(0)}`);
-    if (browserName === 'firefox' && /of NaN/.test(back.at(-1)[2])) row.skipped = 'backwards and timing: this Firefox has no codec for the clips, so only the clock was checked, not the clip';
-    else if (!(falls(1) > 3 && rises(1) <= 1)) row.errors.push(`backwards: the clip fell ${falls(1)} times and rose ${rises(1)} (first ${back[0][2]}; last ${back.at(-1)[2]}; ${back.length} moments)`);
+    const backwards = (name, times, min, jitter) => {
+      let prev = times[0], falls = 0, wraps = 0;
+      for (const t of times.slice(1)) {
+        // WebKit reports the requested time, then rounds it to the decoded frame. Match
+        // syncMedia's 20 ms tolerance. Keep the anchor so slow forward drift still counts.
+        if (Math.abs(t - prev) <= jitter) continue;
+        if (t < prev) falls++;
+        else if (prev < 0.5 && t > 1.5) wraps++; // the two-second clip looped
+        else row.errors.push(`backwards: ${name} advanced from ${prev} to ${t}`);
+        prev = t;
+      }
+      if (falls < min || wraps > 1) row.errors.push(`backwards: ${name} fell ${falls} times and looped ${wraps} times in ${times.length} samples`);
+    };
+    backwards('clock', back.clock, 6, 0);
+    if (browserName === 'firefox' && back.noCodec) row.skipped = 'backwards and timing: this Firefox has no codec for the clips, so only the clock was checked, not the clip';
+    else backwards('clip', back.frames, 4, 0.02);
     const dg = await page.evaluate(() => window.ReviewKit.digest());
     if (!/timing they tried and want: cut 0\.60-1\.10 s/.test(dg)) row.errors.push('timing: not in the digest');
     row.digest = dg;
@@ -765,7 +814,7 @@ async function withPolicy(d) {
   const row = { page: d, size: 'desktop, with the policy', errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(`http://127.0.0.1:${server.address().port}/examples/${d}/?csp`, SIZES[0]);
   try {
-    await ready(page);
+    await readyExample(page, d, row);
     await wait(1200);
     for (const k of ['2', '3', '1']) { await page.keyboard.press(k); await wait(120); }
     await wait(300);

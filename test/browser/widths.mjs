@@ -1,6 +1,6 @@
 // A live page at several widths, done by hand: its own @media rules at each, the edge dragged, all widths beside each
 // other, a note that keeps its width, and the checkout example's page given widths. Called by check.mjs.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -20,10 +20,14 @@ export function widthPages(dir) {
     execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(at, 'review.json'), join(at, 'out')], { stdio: 'pipe' });
     return pathToFileURL(join(at, 'out', 'index.html')).href;
   };
-  const co = JSON.parse(readFileSync(join(root, 'examples/web-checkout/review.json'), 'utf8')); // a copy: the example stays as it is
+  const dirCo = join(root, 'examples/web-checkout');
+  const co = JSON.parse(readFileSync(join(dirCo, 'review.json'), 'utf8'));
+  const photos = Object.fromEntries(readdirSync(dirCo).filter(f => f.startsWith('lamp-') && f.endsWith('.webp')).map(f => [f, readFileSync(join(dirCo, f))]));
+  // The example positions desktop and phone side by side. Give the single panel its own responsive layout.
+  co.css += '\n[data-part=desktop]{inset:0;width:auto;height:auto}@media(max-width:600px){.co .side{display:none}.co .form{padding:16px}.co{font-size:15px}}';
   return {
     shop: page('widths-shop', { format: 'betterartifacts.review/1.3', review: 'widths-shop', round: 1, title: 'Coffee shop front page', question: 'Which front page works at every size?', view: 'side', widths: [390, 768, 1280], tokens: { cols: '2..4 =4 ?Cards in a row', accent: 'color =#3b5bdb ?Main color' }, css, panels: [{ html }], options: [{ id: 'today', label: 'Today', summary: 'Four in a row.' }, { id: 'a', label: 'Three wide', summary: 'Fewer, larger cards.', tokens: { cols: 3, accent: '#0b7285' } }] }),
-    checkout: page('widths-checkout', { ...co, format: 'betterartifacts.review/1.3', review: 'widths-checkout', view: 'single', widths: [{ name: 'Phone', width: 390, height: 700 }, { name: 'Laptop', width: 1100, height: 700 }], panels: [{ ...co.panels[0], span: undefined, rows: undefined, title: 'Checkout' }] }),
+    checkout: page('widths-checkout', { ...co, format: 'betterartifacts.review/1.3', review: 'widths-checkout', view: 'single', widths: [{ name: 'Phone', width: 390, height: 700 }, { name: 'Laptop', width: 1100, height: 700 }], panels: [{ ...co.panels[0], span: undefined, rows: undefined, title: 'Checkout' }] }, photos),
     live: page('widths-live', { format: 'betterartifacts.review/1.3', review: 'widths-live', round: 1, title: 'Front page, live', question: 'Which page works at every size?', view: 'single', widths: [390, 1280], tokens: { page: 'page =one.html' }, panels: [{ page: '{page}', part: 'web-page' }], options: [{ id: 'today', label: 'One', summary: 'As it is.' }, { id: 'a', label: 'Two', summary: 'In pink.', tokens: { page: 'two.html' } }] }, { 'one.html': live('#3b5bdb'), 'two.html': live('#c2255c') }),
   };
 }

@@ -30,6 +30,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - An iPhone or a mail app shows a saved page without running it. A page from the page maker still shows its question and a plain
   picture of each option there, by number, so people can answer.
 - *Type in an answer*: someone told you in a message or on the phone, and it counts with the others.
+- Big clips: cut one to the part that matters and to a size that is enough, or make them all smaller in one press. It happens in the
+  browser, the sound stays, and your own file is not touched. MP4 and MOV, where the browser has WebCodecs.
 - Eleven starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.

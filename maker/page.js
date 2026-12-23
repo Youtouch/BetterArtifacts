@@ -1,7 +1,8 @@
 // What the page maker makes: from the options someone put together to a review page, and back again from a page (and the
 // feedback it got) to the options of the next round. No file reading and no buttons here, so Node's tests run it too.
+import { RASTER } from './raster.js';
 import { expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, oneLine, roundEntry, specPage } from '../tools/rounds.mjs';
-import { fromSet, picsOf, setOf, setQuestion, setTitle } from './set.js';
+import { docOptions, fromSet, picsOf, setOf, setQuestion, setTitle } from './set.js';
 import { WIDTHS, pagePanels } from '../tools/web-page.mjs';
 
 /* A review being made:
@@ -19,8 +20,10 @@ export const KINDS = {
   words: { one: 'text', many: 'texts', token: 'words' },
   page: { one: 'web page', many: 'web pages', token: 'page' },
 };
+// Drawing apps' own files, read as they are (art.js).
+export const ART = ['psd', 'aseprite', 'ase', 'kra', 'ora', 'tga'];
 const EXT = {
-  picture: ['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg', 'avif', 'bmp', 'heic', 'heif', 'tif', 'tiff', 'ico'],
+  picture: [...ART, 'png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg', 'avif', 'bmp', 'heic', 'heif', 'ico', ...RASTER],
   clip: ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv'],
   sound: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac'],
   model: ['glb', 'gltf', 'obj'],
@@ -37,15 +40,15 @@ export function kindOf(name, type = '') {
 }
 // Files people have that a browser can't show, and how to get one it can.
 const EXPORT = {
-  psd: 'Save it from Photoshop as PNG or JPEG', psb: 'Save it from Photoshop as PNG or JPEG', kra: 'Export it from Krita as PNG', xcf: 'Export it from GIMP as PNG', procreate: 'Share it from Procreate as PNG',
-  clip: 'Export it from Clip Studio as PNG', ase: 'Export it from Aseprite as PNG or GIF', aseprite: 'Export it from Aseprite as PNG or GIF', ai: 'Export it from Illustrator as SVG or PNG', eps: 'Export it as SVG or PNG',
-  indd: 'Export its pages from InDesign as PNG', pdf: 'Export its pages as PNG or JPEG, then drop those', fig: 'Export the frames from Figma as PNG or SVG', sketch: 'Export the artboards from Sketch as PNG or SVG', xd: 'Export the artboards as PNG',
-  exr: 'Export it as PNG', hdr: 'Export it as PNG', tga: 'Export it as PNG', dds: 'Export it as PNG',
+  psb: 'Save it from Photoshop as PSD or PNG', xcf: 'Export it from GIMP as PNG', procreate: 'Share it from Procreate as PSD or PNG',
+  clip: 'Export it from Clip Studio as PSD or PNG', eps: 'Export it as SVG or PNG',
+  indd: 'Export its pages from InDesign as a PDF', fig: 'Export the frames from Figma as PNG or SVG', sketch: 'Export the artboards from Sketch as PNG or SVG', xd: 'Export the artboards as PNG',
+  dds: 'Export it as PNG',
   fbx: 'Export it as GLB (Blender, Maya, Unity and Godot can)', blend: 'Export it from Blender as GLB', dae: 'Export it as GLB', usd: 'Export it as GLB', usdz: 'Export it as GLB', stl: 'Open it in Blender and export it as GLB', max: 'Export it from 3ds Max as GLB', ma: 'Export it from Maya as GLB', mb: 'Export it from Maya as GLB', ztl: 'Export it from ZBrush as GLB or OBJ',
   avi: 'Export it as MP4 (H.264)', wmv: 'Export it as MP4 (H.264)', prproj: 'Export the sequence from Premiere as MP4', aep: 'Render the composition as MP4', drp: 'Export the timeline from Resolve as MP4',
   aif: 'Export it as WAV or MP3', aiff: 'Export it as WAV or MP3', mid: 'Render it as WAV or MP3', midi: 'Render it as WAV or MP3', flp: 'Render it from FL Studio as WAV or MP3', als: 'Export it from Live as WAV or MP3', logicx: 'Bounce it from Logic as WAV or MP3',
   doc: 'Copy its text and use "Type some words"', docx: 'Copy its text and use "Type some words"', txt: 'Copy its text and use "Type some words"', md: 'Copy its text and use "Type some words"',
-  pptx: 'Export its slides as pictures', key: 'Export its slides as pictures', zip: 'Unpack it first, then drop the files inside', rar: 'Unpack it first, then drop the files inside', '7z': 'Unpack it first, then drop the files inside',
+  pptx: 'Export its slides as pictures', key: 'Export its slides as pictures', rar: 'Unpack it first, then drop the files inside', '7z': 'Unpack it first, then drop the files inside',
 };
 export const howToExport = (name) => EXPORT[extOf(name)] || '';
 
@@ -159,9 +162,9 @@ function setSpec(st) {
   const set = setOf(st.set), title = st.title || setTitle(st.set), question = st.question || setQuestion(st.set), back = st.behind && st.behind !== 'auto' ? st.behind : '';
   return {
     format: 'betterartifacts.review/1.3', review: reviewId(st), round: st.round || 1, title, question,
-    search: `${title}: ${set.items.length} pictures, ${set.ask === 'changes' ? 'before and after, to accept or reject' : 'to keep or not'}.`,
+    search: set.ask === 'pages' ? `${title}: ${set.items.length} page${set.items.length === 1 ? '' : 's'}${st.set.docs.length > 1 ? ` in ${st.set.docs.length} versions` : ''}.` : `${title}: ${set.items.length} pictures, ${set.ask === 'changes' ? 'before and after, to accept or reject' : 'to keep or not'}.`,
     maker: { v: 1, ...(back ? { behind: back } : {}) }, ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}),
-    ...(back ? { theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[back] } } : {}), set,
+    ...(back ? { theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[back] } } : {}), set, ...(set.ask === 'pages' ? { options: docOptions(st.set), ...(st.blind && st.set.docs.length > 1 ? { blind: true } : {}) } : {}),
     ...(st.changes?.length ? { changes: st.changes } : {}),
   };
 }
@@ -262,6 +265,7 @@ export function pageParts(st, files) {
 /** What a preview that can't run the page shows instead: the options as plain pictures (`shown`: file to a small data: URL). */
 export function stillOf(st, shown = {}) {
   const base = { title: st.title || defaultTitle(st), question: st.question || defaultQuestion(st) };
+  if (st.set?.ask === 'pages') return { ...base, many: 'pages', items: st.set.docs.flatMap((d, k) => d.pages.map((p, i) => ({ name: `${st.set.docs.length > 1 ? `${st.blind ? letterName(k) : d.label}, ` : ''}page ${i + 1}`, picture: shown[p.file] }))).filter((x) => x.picture).slice(0, 120) };
   if (st.set) return { ...base, many: st.set.ask, items: picsOf(st.set).filter((p) => shown[p.file]).slice(0, 120).map((p) => ({ name: `${p.name || ''}${st.set.ask === 'changes' ? (st.set.old.includes(p) ? ' (before)' : ' (after)') : ''}`, picture: shown[p.file] })) };
   return { ...base, items: st.options.map((o, i) => {
     const x = o.items.find((y) => shown[y.file]) || {}, w = o.items.find((y) => y.kind === 'words'), k = kindsIn({ options: [o] }).filter((y) => y !== 'picture' && y !== 'words');
@@ -301,7 +305,7 @@ export function fromPage({ spec, files: pics }) {
       return { ...x, file: v[t] };
     }),
   }));
-  const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', at: spec.maker.at || 'computer', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set) } : {}) };
+  const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', at: spec.maker.at || 'computer', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set, spec.options) } : {}) };
   return { st, files };
 }
 /** "1, 4 and 7-9" as [1, 4, 7, 8, 9], up to `max`. */
@@ -312,6 +316,7 @@ export function numbersIn(s, max) {
 }
 /** An answer someone gave in a message, typed in by whoever sent the page, as the feedback file it would have been. */
 export function typedAnswer(spec, { who = '', pick = null, text = '', keep = [] }, now = new Date().toISOString()) {
+  if (spec.set?.ask === 'pages') spec = { ...spec, set: undefined };
   const said = text.trim(), one = (spec.options || []).length < 2, at = spec.set ? null : pick || (one ? spec.options?.[0]?.id : null), pics = spec.set ? spec.set.items : [];
   return {
     review: String(spec.review), round: spec.round || 1, title: spec.title || '', reviewer: who.trim() || 'Someone', sentAt: now, updatedAt: now, pick: one ? null : pick,
@@ -334,7 +339,7 @@ export function startRound({ spec, files: pics }, docs) {
   const { fb, fbs } = gather(spec, docs), { st, files } = fromPage({ spec, files: pics });
   const { spec: next, reply } = nextRound({ ...spec, lastRound: undefined, history: undefined }, fb);
   if (st.set) { // the pictures that are settled stay behind
-    st.set = fromSet(next.set); delete st.set.same0;
+    st.set = fromSet(next.set, next.options || spec.options); delete st.set.same0;
     st.changes = next.changes || [];
   } else for (const o of next.options) {
     const mine = st.options.find((x) => x.id === String(o.id));

@@ -1,21 +1,24 @@
 #!/usr/bin/env node
-// One command for everything in BetterArtifacts, for when it is installed from npm (npx betterartifacts ...).
+// One command for everything in BetterArtifacts. Without a checkout: npx github:Youtouch/BetterArtifacts <command>.
 // Each command runs the tool in tools/ that does the work; see README.md and docs/ for what each one does.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tool = (f) => join(root, f);
 const [cmd, ...args] = process.argv.slice(2);
-const REVIEW = ['new', 'capture', 'next', 'merge', 'split', 'issues', 'apply', 'wait', 'doctor', 'ask'];
+const REVIEW = ['read', 'new', 'capture', 'next', 'merge', 'split', 'issues', 'apply', 'wait', 'doctor', 'ask'];
 const FORMAT = ['validate', 'migrate', 'summary'];
 const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'utf8')).version}: review pages for game work made with an AI agent
 
   build <review.json | page.html> <out-folder>   build one review page (one HTML file)
   check <page.html>                              check a page before building
   lock <page.html> [out.html]                    encrypt a page; it opens with a passphrase
+  shots [folder] [--git main]                    what a visual test runner or a branch changed, to accept or reject
+  shots apply <feedback.json> --review <folder>  the accepted pictures into the runner's reference folder
+  pr <feedback.json | review folder>             a review as a pull request comment, with its pictures (never posts)
   choose <folder> --out <folder> [--limit 15]    many pictures to choose from: keep, maybe or no on each
   compare <before> <after> --out <folder>        two folders of pictures, or a Playwright test-results folder: accept or reject what changed
   pages <a.html> <b.html>... --out <folder>      working web pages or prototypes side by side, with notes on them
@@ -23,19 +26,24 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   session <pages...> [--out f] [--title t]       several pages in one file, one send for all
   split <name.session.json> [folder]             a session file back into one feedback file per page
   new <folder> [export.json] [--from config]     start a review.json
-  next <review.json> <feedback.json>             start the next round and a reply skeleton
+  read <feedback.json | folder>                  what came back: the decision, their words, the values, the next command
+  next <review.json> <feedback.json | folder>    start the next round and a reply skeleton
   merge <folder | files>                         merge several reviewers' feedback
   issues <feedback.json> [--format md|csv|github]  turn feedback into issues
+  file-issues <feedback.json> --repo owner/name  make GitHub issues of the notes with gh (asks first)
   connect                                        the apps notes can go to and come from
   export <feedback.json> --to <app>              notes for Premiere, Resolve, a tracker… (connect lists them)
   import <app> <files...>                        what another app wrote, into a review
-  apply <feedback.json> [--dry]                  write the pick into JSON and Godot files
+  figma comments | review | send                 Figma comments for an agent, frames as a review, notes back
+  apply <feedback.json> [--dry] [--skip name]    write the pick into JSON, CSS, theme, token and Godot files
   capture | wait | doctor | ask                  engine bridges (see docs/ENGINES.md)
   validate <file | folder>                       check Review Format files against the schemas
   migrate <file>                                 add the format version to older files
   summary <file>                                 what a reader gets out of a file (conformance)
   conformance [-- <reader command>]              run the conformance suite against a reader
-  serve | site | mcp                             local server, examples gallery, optional MCP reader
+  setup [agent...] [--dry] [--remove]            make it work in Claude Code, Cursor, Codex, Gemini, Copilot…
+  serve | site | mcp                             local server, examples gallery, optional MCP server
+  where                                          the folder this copy is in
 
 https://github.com/Youtouch/BetterArtifacts`;
 
@@ -48,12 +56,16 @@ else if (cmd === 'lock') argv = [tool('tools/lock.mjs'), ...args];
 else if (['choose', 'compare', 'accept'].includes(cmd)) argv = [tool('tools/set.mjs'), cmd, ...args];
 else if (cmd === 'pages') argv = [tool('tools/pages.mjs'), ...args];
 else if (cmd === 'session') argv = [tool('tools/session.mjs'), ...args];
+else if (cmd === 'shots' || cmd === 'pr') argv = [tool(`tools/${cmd}.mjs`), ...args];
 else if (cmd === 'connect') argv = [tool('tools/connect.mjs'), ...args];
 else if (cmd === 'export' || cmd === 'import') argv = [tool('tools/connect.mjs'), cmd, ...args];
+else if (cmd === 'figma') argv = [tool('tools/figma.mjs'), ...args];
+else if (cmd === 'file-issues') argv = [tool('tools/issues-github.mjs'), ...args];
 else if (REVIEW.includes(cmd)) argv = [tool('tools/review.mjs'), cmd, ...args];
 else if (FORMAT.includes(cmd)) argv = [tool('tools/format.mjs'), cmd, ...args];
 else if (cmd === 'conformance') argv = [tool('conformance/run.mjs'), ...args];
-else if (['serve', 'site', 'mcp'].includes(cmd)) argv = [tool(`tools/${cmd}.mjs`), ...args];
+else if (cmd === 'where') { console.log(resolve(root)); process.exit(0); }
+else if (['serve', 'site', 'mcp', 'setup', 'hook'].includes(cmd)) argv = [tool(`tools/${cmd}.mjs`), ...args];
 else { console.error(`unknown command "${cmd}"\n\n${HELP}`); process.exit(2); }
 const r = spawnSync(process.execPath, argv, { stdio: 'inherit' });
 process.exit(r.status ?? 1);

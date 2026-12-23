@@ -1,0 +1,11 @@
+{
+  "name": "betterartifacts",
+  "plugins": [
+    {
+      "name": "betterartifacts",
+      "source": { "source": "url", "url": "https://github.com/Youtouch/BetterArtifacts.git" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Design"
+    }
+  ]
+}

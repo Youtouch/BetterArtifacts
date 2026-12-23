@@ -64,6 +64,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   gains `wait_for_feedback` and `export_notes`, and with `--write` also `build_review` and `reply_feedback`.
 
 ### Fixed (your apps)
+- Kdenlive: notes as colored timeline guides, tried in the app.
+- The MIDI file's markers arrive in Ardour, tried in the app, and two notes at one moment are both kept. Marker names say who once; a stretch in Resolve
+  ends on the same frame as in the other editors; emoji in a `.psd` keep their colors; a frame rate can be written 23,976.
+- Figma: a note on a whole frame is one comment. Jira's and GitLab's steps follow their menus as they are now.
+- Godot: pictures look like the running game, and a note finds the right node.
 - `.psd` files with 16 bits a channel are read, layers included.
 - Every command names all its options with `--help`, and `export --to <app> --help` that app's own.
 - Notes on a set of pictures, and changes you rejected, reach trackers and `.psd` files, and their answers come back.

@@ -269,3 +269,11 @@ test('markers from an editor become key moments', () => {
   assert.throws(() => read('notes.txt', 'hello'), /not a marker list/);
   assert.throws(() => read('r.csv', '#,Name,Start,End,Length,Color\n'), /no markers in it/);
 });
+
+test('Kdenlive: guides on their frames, in the colors of its own categories', () => {
+  const list = JSON.parse(file('kdenlive', hard, { fps: 25 }).text), kinds = { dislike: 8, change: 4, like: 3, idea: 1 };
+  assert.deepEqual(list.slice(0, 3).map((g) => [g.pos, g.duration, g.type]), [[0, 0, kinds.dislike], [1, 0, kinds.change], [63, 37, kinds.like]]);
+  assert.match(list[0].comment, /^Zoë: Too "long".*遅すぎる 🎬 é \(b#1\)$/);
+  assert.equal(new Set(list.map((g) => g.pos)).size, list.length);
+  assert.ok(list.every((g) => Number.isInteger(g.pos) && [...g.comment].length < 330));
+});

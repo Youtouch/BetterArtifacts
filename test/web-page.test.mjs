@@ -82,7 +82,7 @@ test('page maker: pages dropped loose or as folders come in with what is beside 
   const file = (path, text) => { const f = new File([text], path.split('/').pop()); if (path.includes('/')) Object.defineProperty(f, 'webkitRelativePath', { value: path }); return f; };
   const css = file('look.css', 'b{}'), a = file('a.html', '<link rel="stylesheet" href="look.css"><h1>A</h1>'), b = file('b.html', '<h1>B</h1>'), loose = await readPages([a, b], [css]);
   const html = await Promise.all(loose.out.map((x) => x.item.blob.text()));
-  assert.match(html[0], /href="data:text\/css;base64,[^"]+"><h1>A/);
+  assert.match(html[0], /<style>b\{\}<\/style><h1>A/);
   assert.equal(html[1], '<h1>B</h1>');
   assert.ok(loose.used.has(css) && !loose.out[0].item.note);
   const twins = await readPages([file('index.html', 'one'), file('index.html', 'two')], []);

@@ -15,6 +15,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A feedback file can come from anybody, so values the review never had are left out and named, by `read`, `apply`, `next` and the MCP server.
 - `betterartifacts show <files>`: 2 to 9 clips, pictures, drawing files, sounds or 3D models next to each other in one command, clips
   in step, with `--now` for the one in use, `--as "file=Name: line"`, `--moment "0.4 Dash starts"` and `--from` for who asks.
+- `show` and `set choose` read Photoshop, Krita, Aseprite, TIFF, OpenEXR and camera files as they are, and `show` takes `.fbx`, `.stl` and `.ply`
+  models with the pictures beside them, with the page maker's own readers. A camera file with its `.jpg` beside it is not shown twice.
 - `betterartifacts look <page>`: a picture of the page and the texts that are cut off or on top of each other, taken by a browser the
   computer already has. `--option` and `--phone` for the other views.
 - Every command has a `--help` that names all its options, and `betterartifacts help <command>`. `set` takes `--from` and `--note "file=text"`.

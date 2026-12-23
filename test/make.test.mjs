@@ -41,7 +41,7 @@ test('show: clips in step with moments, sounds; and what it says when it cannot'
   assert.equal(run(d, 'tools/show.mjs', 'a.wav', 'b.wav', '--out', 's').code, 0);
   const says = (re, ...a) => { const x = run(d, 'tools/show.mjs', ...a); assert.notEqual(x.code, 0); assert.match(x.out, re); };
   says(/art\.xcf: a page can't show this\. Export it from GIMP/, 'x.png', 'art.xcf', '--out', 'o');
-  says(/raw\.cr2: a page can't show this\. Export it as \.jpg/, 'x.png', 'raw.cr2', '--out', 'o');
+  says(/raw\.cr2 can't be read: There is no picture inside.*Export it as JPEG\.\n/, 'x.png', 'raw.cr2', '--out', 'o');
   says(/give at least two/, 'x.png', '--out', 'o');
   says(/--now y: not one of the files \(x\.png, a\.wav\)/, 'x.png', 'a.wav', '--now', 'y', '--out', 'o');
   says(/write the seconds, then the name/, 'x.png', 'a.wav', '--moment', 'start', '--out', 'o');

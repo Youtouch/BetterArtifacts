@@ -14,7 +14,7 @@ that file back on the page maker to read it and make the next round.
 
 A clip is the quickest way to judge how something feels: record the same move with each setting and drop the takes.
 They play in step, down to a tenth of the speed, one frame at a time. A long capture can be cut to the second that matters right
-there, in the browser.
+there, in the browser. No capture tool? *Record the screen* makes a take.
 
 Small web games work too: drop two or three single-file `.html` builds, and people play each one on the page.
 

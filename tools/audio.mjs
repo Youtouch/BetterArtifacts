@@ -6,25 +6,54 @@ import { spawnSync } from 'node:child_process';
 import { makeCue, cueReport, cueCsv, retakes } from '../maker/audio.js';
 import { specToHtml } from './review.mjs';
 import { feedbackDoc, splitSession } from './rounds.mjs';
+import { mixPage } from '../maker/mix-model.js';
+import { generatorTag } from './version.mjs';
 import { bundle } from './maker.mjs';
 import { sessionHtml } from './session.mjs';
 import { check } from './check.mjs';
 import { ran } from './say.mjs';
+import { vault } from '../examples/vault-09/mix.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = f => readFileSync(f, 'utf8');
 const json = f => JSON.parse(read(f).replace(/^\uFEFF/, ''));
 const usage = `betterartifacts audio desk [audio.html]                  offline drag-and-drop review builder
+betterartifacts audio vault [vault.html]                playable Vault 09 mixer example
 betterartifacts audio build cues.json --out folder        one cue or a session, plus a private lookup file
 betterartifacts audio notes audio-map.json feedback... [--out notes.csv] [--json] [--retakes]
 betterartifacts audio wwise --help                        optional local Wwise Authoring bridge
 See docs/connect/audio.md for mix, film, game and dialogue recipes.`;
 
+const safeScript = s => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+const kit = () => safeScript(read(join(root, 'kit/review-kit.js')));
+function shell() {
+  const script = `if (window.AudioContext && window.OfflineAudioContext) {
+    ${bundle('maker/mixer.js')}
+  } else {
+    ${bundle('maker/mix-fallback.js')}
+  }`;
+  return generatorTag(read(join(root, 'maker/mixer.html')).replace('/*BUNDLE*/', () => safeScript(script)));
+}
+
+export function vaultHtml() {
+  const folder = join(root, 'examples/vault-09');
+  const project = structuredClone(vault);
+  for (const track of project.tracks) {
+    const wav = readFileSync(join(folder, 'sounds', track.file));
+    // The five example recordings are 48 kHz stereo PCM16 with 44-byte headers.
+    if (wav.readUInt32LE(24) !== 48000 || wav.readUInt16LE(32) !== 4 || wav.toString('ascii', 36, 40) !== 'data')
+      throw Error('Expected a 48 kHz stereo WAV for ' + track.file);
+    track.duration = (wav.length - 44) / 192000;
+    track.audio = wav.toString('base64');
+  }
+  return mixPage(shell().replace('<title>Audio Desk · BetterArtifacts', '<title>Vault 09'), project, kit());
+}
+
 export function deskHtml() {
-  const safeScript = s => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-  return read(join(root, 'maker/audio.html')).replace('<!-- scripts -->', () =>
-    '<script type="text/plain" id="kit">' + safeScript(read(join(root, 'kit/review-kit.js'))) +
-    '</script><script>' + safeScript(bundle('maker/audio-desk.js')) + '</script>');
+  return generatorTag(read(join(root, 'maker/audio.html')).replace('<!-- scripts -->', () =>
+    '<script type="text/plain" id="kit">' + kit() + '</script>' +
+    '<script type="application/json" id="mixer-shell">' + JSON.stringify(shell()).replace(/</g, '\\u003c') +
+    '</script><script>' + safeScript(bundle('maker/audio-desk.js')) + '</script>'));
 }
 export async function buildAudio(file) {
   const dir = dirname(realpathSync(file)), project = json(file), pages = [], cues = project.cues ?? [project];
@@ -62,10 +91,10 @@ async function main([cmd, ...args]) {
   if (!cmd || cmd === '--help' || args.includes('--help')) return console.log(usage);
   const i = args.indexOf('--out'), out = i < 0 ? null : args.splice(i, 2)[1];
   if (i >= 0 && !out) throw Error('--out needs a destination');
-  if (cmd === 'desk') {
+  if (cmd === 'desk' || cmd === 'vault') {
     if (args.length > 1) throw Error(usage);
-    const dest = out || args[0] || 'audio.html';
-    write(dest, deskHtml());
+    const dest = out || args[0] || (cmd === 'vault' ? 'vault.html' : 'audio.html');
+    write(dest, cmd === 'vault' ? vaultHtml() : deskHtml());
     console.log(resolve(dest));
   } else if (cmd === 'build' && args.length === 1 && out) {
     if (existsSync(join(out, 'index.html')) || existsSync(join(out, 'audio-map.json'))) throw Error('Use a new output folder to preserve the previous round.');

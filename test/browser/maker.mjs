@@ -99,7 +99,7 @@ for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', fa
 // 2. the samples: each makes a page that opens and says nothing went wrong
 for (const id of ['screen', 'change', 'clip', 'sound', 'model', 'words', 'one']) await step(`sample: ${id}`, async (row) => {
   const { page, errors, close } = await open(maker);
-  const i = ['art', 'screen', 'change', 'clip', 'sound', 'model', 'words', 'one'].indexOf(id);
+  const { STARTS } = await import('../../maker/starts.js'), i = STARTS.findIndex((x) => x.id === id);
   await page.evaluate((n) => document.querySelectorAll('.start .try')[n].click(), i);
   await until(page, () => document.querySelector('.opt, .bad')); await quiet(page); await wait(400);
   const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || '');
@@ -163,7 +163,14 @@ await step('there and back', async (row) => {
   if (d.pick !== 'b' || d.reviewer !== 'Sam') row.errors.push(`feedback: pick ${d.pick} by ${d.reviewer}`);
   await page.evaluate(() => { document.querySelector('dialog')?.close(); });
   await click(page, '.top .again'); await wait(200);
+  await until(page, () => document.querySelector('.made li'));
   await shot(page, '9-back-to-start');
+  // the page made here is found by itself: one answer alone, sent from a phone as .txt
+  if (!/Potion icon.*No answers yet/.test(await page.evaluate(() => document.querySelector('.made li').textContent))) row.errors.push('the page made here is not listed');
+  await drop(page, '.back .drop', [[said[1][0].replace('.json', '.txt'), said[1][1]]]);
+  await until(page, () => document.body.dataset.at === 'round'); await quiet(page);
+  await click(page, '.top .again'); await until(page, () => document.querySelector('.made li'));
+  if (!/1 answer/.test(await page.evaluate(() => document.querySelector('.made li').textContent))) row.errors.push('the answer is not counted in the list');
   await drop(page, '.back .drop', [[file, html], ...said]);
   await until(page, () => document.body.dataset.at === 'round'); await quiet(page); await wait(1500);
   await shot(page, '10-answers');

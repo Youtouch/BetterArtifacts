@@ -26,6 +26,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Lock a page with a passphrase from the page maker (*More choices*), in the browser; no command needed.
 - Feedback on a page an agent made can be dropped on the page maker too, to read everyone's votes and notes in one place and
   save them as one file for the agent.
+- The page maker remembers the pages you made in this browser, with the answers they got: a feedback file finds its page by
+  itself, and *Pages you made* opens each one again. Nothing is sent anywhere, and you can take a page off the list.
+- Feedback shared from a phone as a `.txt` file is read too. `make/#clip` opens a starting point, `make/#clip-sample` its sample.
 - Options made of several files can say what each one shows, such as Computer and Phone.
 - Ten starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README

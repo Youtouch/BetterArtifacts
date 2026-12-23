@@ -31,8 +31,8 @@ SET 62 pictures: 12 kept, 3 maybe, 40 no, 7 not decided; up to 15 asked for
 `accept review.json feedback.json --to kept/` copies the pictures they kept into a folder. For a second round with the
 ones they said no to left out, run `node tools/review.mjs next` as for any review.
 
-Browsers can't show `.tif`, `.psd` or camera raw files. Export `.jpg` copies, and give each its original's name with
-`file` (below), so the names that come back are the ones on your disk.
+`.psd`, `.kra`, `.aseprite`, `.tif`, `.exr` and camera files are read as they are (a camera file as the picture the camera put in it), and the names that come
+back are the ones on your disk. When a `.jpg` of the same name lies beside one, only that is shown. `compare` takes what browsers show: export the rest first.
 
 ## Compare two folders
 

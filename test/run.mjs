@@ -15,11 +15,9 @@ const files = readdirSync(root + 'test').filter((f) => f.endsWith('.test.mjs')).
 const jobs = files.flatMap((f) => (f === 'kit.test.mjs' ? Array.from({ length: parts }, (_, i) => ({ f, part: `${i}/${parts}` })) : [{ f }]));
 jobs.sort((a, b) => !!b.part - !!a.part || (b.f === 'site.test.mjs') - (a.f === 'site.test.mjs')); // the long ones first
 
-// --test-force-exit ends each process once its tests have reported. The pages stay open until then (KIT_KEEP): one closed while
-// it still had work under way failed the run after every test had passed.
 const t0 = Date.now(), sum = { tests: 0, pass: 0, fail: 0, skipped: 0 }, bad = [];
 const one = (j) => new Promise((done) => {
-  const p = spawn(process.execPath, ['--test', '--test-force-exit', '--test-reporter=spec', ...only, 'test/' + j.f], { cwd: root, env: { ...process.env, KIT_KEEP: '1', ...(j.part ? { KIT_PART: j.part } : {}) } });
+  const p = spawn(process.execPath, ['--test', '--test-reporter=spec', ...only, 'test/' + j.f], { cwd: root, env: { ...process.env, ...(j.part ? { KIT_PART: j.part } : {}) } });
   let out = '';
   p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
   p.on('close', (code) => {

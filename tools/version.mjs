@@ -14,6 +14,9 @@ const json = { read: (t) => JSON.parse(t).version, write: (t, v) => t.replace(/(
 const FILES = {
   'package.json': json,
   'engines/unity/package.json': json,
+  '.claude-plugin/plugin.json': json, // Claude Code offers people an update only when this changes
+  'plugin.json': json,
+  'gemini-extension.json': json,
   'engines/godot/addons/betterartifacts/plugin.cfg': {
     read: (t) => /^version="([^"]*)"/m.exec(t)?.[1], write: (t, v) => t.replace(/^version="[^"]*"/m, `version="${v}"`) },
   // Unreal wants a whole number that grows with each release too: 0.27.4 -> 2704 (major * 10000 + minor * 100 + patch).

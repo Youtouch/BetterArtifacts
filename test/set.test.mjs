@@ -8,9 +8,10 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { png } from './browser/pages.mjs';
-import { imageSize, listPictures, pairFolders } from '../tools/set.mjs';
+import { imageSize, listPictures, pairFolders, withChanged } from '../tools/set.mjs';
 import { mergeFeedback } from '../tools/review.mjs';
 import { check } from '../tools/check.mjs';
+import { diffFiles, readPng } from '../tools/diff.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), require = createRequire(import.meta.url);
 let JSDOM;
@@ -139,6 +140,79 @@ test('two folders: changed, new and gone; the ones that are the same are only co
   assert.equal(none.status, 0);
   assert.match(none.stdout, /Nothing changed: all 3 pictures are the same/);
   assert.equal(existsSync(join(before, 'out')), false, 'no page to look at');
+});
+
+// a page with a colored header, cards with lines of "text", and optionally a banner put in under the header
+const page = (h, { head = [25, 113, 194], title = 90, banner = 0, word = 0 } = {}) => png(400, h, (x, y) => {
+  if (y < 40) return y > 14 && y < 26 && x > 20 && x < 20 + title ? [255, 255, 255] : head;
+  if (y < 40 + banner) return y > 46 && y < 34 + banner && x > 10 && x < 390 ? [255, 243, 191] : [255, 255, 255];
+  const v = y - banner, card = Math.floor((v - 40) / 50), cy = (v - 40) % 50;
+  if (cy > 8 && cy < 20 && x > 20 && x < 60 + card * 17 + (card === 3 ? word : 0) && (x * 7 + cy * card) % 5) return [40, 48, 60];
+  return [255, 255, 255];
+});
+test('what changed: places in the picture\'s own pixels, what only moved is not one, soft edges are not either', () => {
+  const dir = folder({ 'a.png': page(500), 'teal.png': page(500, { head: [11, 114, 133] }), 'b.png': page(560, { banner: 60 }), 'c.png': page(500, { word: 30 }), 'longer.png': page(700, { title: 200 }), 'longer2.png': page(700, { title: 200, head: [11, 114, 133] }), 'not.png': Buffer.from('x') }), d = (a, b) => diffFiles(join(dir, a), join(dir, b));
+  const head = d('a.png', 'teal.png');
+  assert.deepEqual(head.places, [{ before: [0, 0, 400, 40], after: [0, 0, 400, 40] }]);
+  assert.ok(head.share > 0.07 && head.share < 0.08);
+  assert.equal(head.same, d('longer.png', 'longer2.png').same, 'one color became another in the same place: the same change, whatever the title says');
+  const banner = d('a.png', 'b.png');
+  assert.deepEqual(banner.moved.by, 60);
+  assert.equal(banner.places.length, 1, 'the cards only moved');
+  assert.ok(!banner.places[0].before && banner.places[0].after[1] >= 40 && banner.places[0].after[1] + banner.places[0].after[3] <= 112, JSON.stringify(banner.places));
+  const gone = d('b.png', 'a.png');
+  assert.ok(gone.places[0].before && !gone.places[0].after && gone.moved.by === -60);
+  const word = d('a.png', 'c.png').places;
+  assert.equal(word.length, 1);
+  assert.ok(word[0].after[0] >= 100 && word[0].after[2] <= 31 && word[0].after[3] <= 12, JSON.stringify(word));
+  assert.notEqual(d('a.png', 'c.png').same, head.same);
+  assert.deepEqual(d('a.png', 'a.png').places, []);
+  assert.equal(d('a.png', 'not.png'), null);
+  // the edge of a letter drawn a little lighter: tiny, not a place
+  const edge = (v) => png(64, 64, (x) => (x < 30 ? [0, 0, 0] : x === 30 ? [v, v, v] : [255, 255, 255]));
+  writeFileSync(join(dir, 'e1.png'), edge(100)); writeFileSync(join(dir, 'e2.png'), edge(150));
+  assert.deepEqual([d('e1.png', 'e2.png').places, d('e1.png', 'e2.png').tiny], [[], true]);
+  assert.deepEqual([...readPng(edge(100)).data.slice(30 * 4, 31 * 4)], [100, 100, 100, 255]);
+});
+
+test('pictures too large to be in the page come with what changed on them', () => {
+  const dir = folder({ 'old/a.png': page(300), 'new/a.png': page(300, { head: [11, 114, 133] }), 'old/b.jpg': 'x', 'new/b.jpg': 'y' }), spec = { set: { ask: 'changes', items: [{ file: 'a.png', before: 'old/a.png', after: 'new/a.png' }, { file: 'b.jpg', before: 'old/b.jpg', after: 'new/b.jpg' }] } };
+  assert.equal(withChanged(spec, dir, []), spec, 'all in the page: it looks for itself');
+  const it = withChanged(spec, dir, ['new/a.png']).set.items;
+  assert.equal(it[0].changed.places.length, 1);
+  assert.equal(it[1].changed, undefined, 'only .png is read here');
+});
+
+test('changes: outlines, on to the next one, and the same change on others in one press', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const names = ['cart', 'home', 'login', 'wish'], dir = folder(Object.fromEntries(names.flatMap((n) => [[`old/${n}.png`, page(400)], [`new/${n}.png`, page(400, { head: [11, 114, 133] })]])));
+  const box = (y) => ({ before: [0, y, 400, 40], after: [0, y, 400, 40] }), changed = { places: [box(0)], share: 0.1, same: 'x' };
+  writeFileSync(join(dir, 'review.json'), JSON.stringify({ review: 'theme', title: 'Theme', question: 'Right?', set: { ask: 'changes', items: names.map((n) => ({ file: `${n}.png`, before: `old/${n}.png`, after: `new/${n}.png`, changed: n === 'wish' ? { places: [box(0), { after: [10, 200, 30, 30] }], share: 0.2, moved: { from: 200, by: 30 }, same: 'y' } : changed })) } }));
+  execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(dir, 'review.json'), join(dir, 'out')], { stdio: 'pipe' });
+  const { w, d, S, errs, key } = await open(join(dir, 'out/index.html')), soon = () => new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(errs, []);
+  assert.equal(d.querySelector('[data-act="diffs"]').hidden, false);
+  d.querySelector('.rk-cell[data-cell="cart"] .rk-cpic').click();
+  await soon();
+  assert.match(d.querySelector('.rk-setdiff').textContent, /1 place changed/);
+  assert.match(d.querySelector('.rk-pbody').textContent, /The same change is on 2 more/);
+  key('n');
+  assert.equal(S.screen, 'home');
+  assert.match(d.querySelector('.rk-toast').textContent, /The change on cart is also on 2 more/);
+  d.querySelector('.rk-toast button').click();
+  assert.deepEqual({ ...S.setv }, { cart: 'reject', home: 'reject', login: 'reject' });
+  assert.equal(S.screen, 'wish', 'on to the one still open');
+  assert.match(d.querySelector('.rk-setdiff').textContent, /2 places changed/);
+  d.querySelector('[data-setdiff]').click();
+  assert.deepEqual([S.dnow.id, S.dnow.i], ['wish', 0]);
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+  assert.deepEqual({ ...S.setv }, { cart: 'reject' }, 'one undo for all of them');
+  d.querySelector('[data-setv="reject"]').click();
+  const dg = w.ReviewKit.digest();
+  assert.match(dg, /what changed on wish\.png: 2 places, 20% of the picture, in px: 0,0 400x40; new 10,200 30x30; what is below 200 px moved down by 30 px/);
+  assert.match(dg, /what changed on cart\.png: 1 place, 10% of the picture, in px: 0,0 400x40/);
+  assert.equal(w.ReviewKit.feedback().set.items.find((x) => x.id === 'wish').changed.places.length, 2);
+  key('b');
+  assert.equal(S.showDiff, false);
 });
 
 test('check.mjs reads a set: no panels, one option is enough, mistakes are named', () => {

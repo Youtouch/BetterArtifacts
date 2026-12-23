@@ -26,7 +26,10 @@ answer can narrow or overrule it. A note `→ for Mia` is Mia's to take: say so 
 ## The optional MCP server
 
 With the optional MCP server (`tools/mcp.mjs`) connected, `list_feedback` and `read_feedback` find the newest
-feedback for you, wherever it was saved under its roots; the rest of this skill is the same.
+feedback for you, wherever it was saved under its roots; the rest of this skill is the same. Right after you give the
+developer a page, call `wait_for_feedback` with its review and round: it returns the digest when they press Send, so they
+paste nothing. Started with `--write` it also has `build_review` and `reply_feedback` (your answers, checked against the
+notes, written where the page finds them).
 
 ## Notes in a tracker
 

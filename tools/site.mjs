@@ -4,7 +4,7 @@
 // Each page has the kit inside it, so the folder works opened from disk, on any static host, on GitHub Pages
 // or inside a pod. Nothing in it calls a server. Feedback and reply files that go with an example are copied
 // beside its page, so a visitor can try Open file with them.
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, copyFileSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, copyFileSync, statSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -12,8 +12,12 @@ import { generatorTag } from './version.mjs';
 import { lockHtml } from './lock.mjs';
 import { sessionHtml, pageHtml } from './session.mjs';
 import { makerHtml } from './maker.mjs';
-import { frontPage } from './front.mjs';
-import { TRY } from './gallery.mjs';
+import { connectPage, pageTemplate } from './connect.mjs';
+import { buildBlender } from './blender-addon.mjs';
+import { buildArtAddons } from './art-addons.mjs';
+import { buildEngines, buildEditorAddons } from './engines.mjs';
+import { cardTags, frontPage, lostPage } from './front.mjs';
+import { SHORT, TRY } from './gallery.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2] || join(root, 'site');
@@ -45,10 +49,16 @@ for (const d of dirs) {
   // a still picture of the page for its gallery card: a file next to the example, so the gallery needs no server
   const preview = ['preview.webp', 'preview.png', 'preview.jpg'].find((f) => existsSync(join(src, f)));
   if (preview) copyFileSync(join(src, preview), join(dest, preview));
-  const html = readFileSync(join(dest, 'index.html'), 'utf8');
+  for (const f of ['share.jpg', 'show.mp4']) if (existsSync(join(src, f))) copyFileSync(join(src, f), join(dest, f)); // for its big card and for link previews
+  let html = readFileSync(join(dest, 'index.html'), 'utf8');
   const title = /<title>([^<]*)<\/title>/i.exec(html)?.[1] || d;
   const about = unesc(/name="claude:search"\s+content="([^"]*)"/i.exec(html)?.[1] || '');
-  cards.push({ d, title, about, files, preview, kb: Math.round(html.length / 1024) });
+  const line = SHORT[d]?.[1] || about.slice(0, 160), share = existsSync(join(src, 'share.jpg')) ? 'share.jpg' : '';
+  if (!/property="og:/.test(html)) { // a link to it shows what it is, wherever it is posted
+    html = html.replace(/<\/title>/i, (x) => `${x}\n${cardTags({ title: unesc(title), line, path: `examples/${d}/`, ...(share ? { picture: `examples/${d}/share.jpg` } : {}) })}`);
+    writeFileSync(join(dest, 'index.html'), html);
+  }
+  cards.push({ d, title: unesc(title), about, files, share, clip: existsSync(join(src, 'show.mp4')) ? 'show.mp4' : '', preview, kb: Math.round(html.length / 1024) });
   console.log(`built ${relative(process.cwd(), join(dest, 'index.html'))} (${Math.round(html.length / 1024)} KB)${files.length ? ' + ' + files.join(', ') : ''}`);
 }
 
@@ -75,9 +85,22 @@ if (SESSION_DEMO.pages.every((p) => existsSync(join(root, 'examples', p, 'review
 }
 
 writeFileSync(join(out, 'index.html'), generatorTag(frontPage(cards)));
+writeFileSync(join(out, '404.html'), lostPage());
+for (const f of ['day.webp', 'night.webp', 'share.jpg', 'icon.png']) copyFileSync(join(root, 'tools', 'front', f), join(out, f));
 // The page maker: drop files, get a review page (maker/)
 mkdirSync(join(out, 'make'), { recursive: true });
-writeFileSync(join(out, 'make', 'index.html'), await makerHtml());
+writeFileSync(join(out, 'make', 'index.html'), (await makerHtml()).replace('</title>', () => `</title>\n${cardTags({ title: 'Make a review page in your browser', line: 'Drop your pictures, clips, sounds, 3D models or web pages and get one file to send. People draw on it, pick one and send exact notes back. Nothing is uploaded.', path: 'make/' })}`));
+// Notes to and from other apps, with nothing to install (connect/)
+mkdirSync(join(out, 'connect'), { recursive: true });
+writeFileSync(join(out, 'connect', 'index.html'), connectPage());
+// The add-ons for art apps and game engines, under names that stay the same from version to version, for the guides to link to
+try {
+  const to = { out: join(out, 'add-ons') }, godot = buildEngines({ ...to, unreal: [] }).filter((f) => f.endsWith('.zip'));
+  for (const file of [buildBlender(to), ...buildArtAddons(to), ...godot, ...buildEditorAddons(to)]) renameSync(file, file.replace(/-\d+\.\d+\.\d+(?=\.)/, ''));
+} catch (e) { if (e.code !== 'ENOENT') throw e; console.log('note: no zip program here, so the add-ons are left out'); }
+mkdirSync(join(out, 'add-ons'), { recursive: true });
+writeFileSync(join(out, 'add-ons', 'template.html'), pageTemplate()); // for the Unity package installed from git, which can't have it
+for (const dir of ['blender', 'engines']) rmSync(join(out, 'add-ons', dir), { recursive: true, force: true });
 writeFileSync(join(out, '.nojekyll'), '');
 // The Review Format schemas, at the address their $id names (https://youtouch.github.io/BetterArtifacts/schemas/1.0/...)
 mkdirSync(join(out, 'schemas', '1.0'), { recursive: true });

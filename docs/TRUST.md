@@ -13,6 +13,12 @@ decide where to use it. To report a problem, see [SECURITY.md](../SECURITY.md).
 | Engine bridge (Unity, Unreal, Godot) | the game editor | serialized fields of assets and scene objects; capture writes pictures |
 | Agent | wherever the developer runs it | whatever the developer's agent can already do |
 
+## The page maker
+
+The page maker works inside the browser and sends your files nowhere. It loads nothing from the internet, with one exception:
+the first time you drop a PDF, it fetches Mozilla's PDF reader (pdf.js) from jsDelivr, one exact version whose fingerprint is
+checked before it runs. The PDF itself stays in the browser. jsDelivr sees that someone fetched the reader, as any site would.
+
 ## The page
 
 - **On claude.ai** the page runs in the artifact frame. It loads scripts only from cdnjs, jsdelivr and unpkg, and no
@@ -28,6 +34,10 @@ decide where to use it. To report a problem, see [SECURITY.md](../SECURITY.md).
 - **The agent's own code** (a mount, a script in a template) can do anything a script on that page can. Treat a
   review page like any other code an agent writes for you: read it before you host it for other people, and keep
   mounts small.
+- **A web page shown as an option** (a `page` panel) runs in a sandboxed frame with an origin of its own. It can't read
+  the review, its storage or your feedback, open windows or take you elsewhere; it can only tell the review how far it is
+  scrolled and what element a note points at. What it loads from the internet itself (fonts, a script from a CDN) it still
+  loads, and building says so. Styles, scripts and pictures beside the file are packed in.
 - **Ask Claude for a variant** turns the model's answer into token values only. Each value is checked against its
   token: colors must be `#rrggbb`, numbers are kept between min and max, a select must be one of its options, and
   names the page doesn't define are dropped.

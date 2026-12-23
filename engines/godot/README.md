@@ -15,6 +15,17 @@ computer.
 
 Then turn it on: **Project > Project Settings > Plugins**, tick **BetterArtifacts Review Bridge**.
 
+## The Review dock
+
+The **Review** tab beside the Inspector (or **Project > Tools > Review Kit > Review Notes**), no agent needed:
+
+- **Notes:** open the feedback files reviewers sent. Click a note to open its scene and select its node. Tick it, answer it, and
+  **Write replies** saves the files they open to see your answers. **Apply...** beside a pick lists what would change, then writes it.
+- **Send to review:** pictures of your scene as versions, made into one web page to send. Notes drawn on them select their node
+  when they come back.
+
+Steps: [the guide](https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/engines.md).
+
 ## Use it from the menu
 
 **Project > Tools > Review Kit**

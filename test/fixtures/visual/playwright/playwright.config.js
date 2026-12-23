@@ -1,0 +1,1 @@
+module.exports = { testDir: './tests', retries: 1, workers: 1, reporter: [['json', { outputFile: 'results.json' }], ['html', { open: 'never' }], ['blob'], ['line']], projects: [{ name: 'desktop' }, { name: 'phone' }] };

@@ -7,19 +7,25 @@
 //   "css":    optional styles, if a panel's "html" needs them
 // Files it names (captures, clips) are copied next to the page, keeping their relative paths.
 // Then open out/dir/index.html, or publish the folder: docs/PIPELINES.md.
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync, readdirSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync, readdirSync, unlinkSync, realpathSync } from 'node:fs';
 import { generator } from './version.mjs';
 import { packGltf } from './gltf.mjs';
 import { packCube } from './lut.mjs';
-import { withSet, setFiles } from './set.mjs';
+import { withChanged, withSet, setFiles } from './set.mjs';
+import { isPage, packPage, pageData } from './web-page.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
+import { fileURLToPath } from 'node:url';
+import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, fileId, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
 import { check } from './check.mjs';
 import { parseFormat } from './format.mjs';
+import { feedbackIssues, markersEdl, issuesText } from '../connect/notes.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
+import { CODE, isTokens, codeTokens, codeBlocks, setCode, decField } from './code-values.mjs';
+import { inside, jsonReplace } from './config-edit.mjs';
+import { word, ran } from './say.mjs';
 
 // the parts that touch no files live in rounds.mjs, so the page maker runs the same code in the browser
+export { feedbackIssues, markersEdl, issuesText };
 export { APPROVALS, colleague, editWords, expandSweep, lastRoundOf, mergeFeedback, nextRound, replyStatus, resolvedValues, retimeWords, roundEntry, specPage, splitSession, withHistory } from './rounds.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -33,6 +39,13 @@ export function picturesIn(files, base, { each = 3e6, all = 12e6 } = {}) {
   const out = {}, beside = [];
   let sum = 0;
   for (const f of files) {
+    if (isPage(f)) { // a web page always goes inside, with what it needs from the files beside it
+      const { html, missing, remote } = packPage(f, (p) => { const at = join(base, p); return existsSync(at) && statSync(at).isFile() ? { bytes: readFileSync(at) } : null; });
+      if (missing.length) console.log(`warn: ${f} names files that aren't there: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''}`);
+      if (remote.length) console.log(`note: ${f} loads from ${remote.slice(0, 4).join(', ')}${remote.length > 4 ? '…' : ''}, so it needs the internet to look right`);
+      out[f] = pageData(html);
+      continue;
+    }
     const type = PICS[f.split('.').pop().toLowerCase()], size = type ? statSync(join(base, f)).size : 0;
     if (!type || size > each || sum + size > all) { beside.push(f); continue; }
     sum += size;
@@ -64,7 +77,17 @@ export function filesOf(spec, base) {
     } else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
   };
   walk(spec);
+  for (const f of pagesOf(spec)) { if (f.startsWith('/') || f.includes('..')) throw new Error(`${f}: keep the page beside the review.json`); if (!existsSync(join(base, f))) throw new Error(`no page ${f}`); out.add(f); }
   for (const f of setFiles(spec)) if (existsSync(join(base, f)) && statSync(join(base, f)).isFile()) out.add(f); // any name a camera or a person gave it
+  return [...out];
+}
+
+// The .html files a review shows as they are: what its page tokens name, on Today and on each option, and panels that name one.
+function pagesOf(spec) {
+  const keys = Object.entries(spec.tokens || {}).filter(([, v]) => (typeof v === 'string' ? /^page\b/.test(v.trim()) : v?.type === 'page')).map(([k]) => k), out = new Set();
+  const add = (v) => { if (typeof v === 'string' && isPage(v.trim())) out.add(v.trim()); };
+  for (const k of keys) { const v = spec.tokens[k]; add(typeof v === 'string' ? tokenParts(v).def : v.default); for (const o of spec.options || []) { add(o.tokens?.[k]); add(o.was?.[k]); } }
+  for (const p of spec.panels || []) add(p?.page);
   return [...out];
 }
 
@@ -316,95 +339,6 @@ export function withRounds(spec, src) {
   return out;
 }
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
-/* Issues for a tracker, from a feedback file or a merged one: one per mark that asks for something (dislike,
- * change, idea; likes only with all), one per option note line, one per last-round note marked "not yet".
- * The page never talks to a tracker: the agent turns these into issues with its own tools, after the developer
- * says yes. Each keeps its reference (b#2), the one the reply file uses, so the agent can close the loop. */
-export function feedbackIssues(doc, { all = false } = {}) {
-  if (!doc || typeof doc.options !== 'object') throw new Error('not a feedback file: no "options"');
-  const one = (s, n = 80) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
-  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note' };
-  const from = `From the review "${doc.title || doc.review}" (${doc.review}, round ${doc.round})`;
-  const out = [];
-  for (const [id, f] of Object.entries(doc.options)) {
-    const where = f.where || {}, opt = `option ${id} "${f.label || id}"`;
-    for (const m of f.marks || []) {
-      if (m.meaning === 'like' && !all) continue;
-      if (m.resolved && !all) continue; // someone on the team settled it
-      const on = m.kind === 'span' ? 'a stretch of the timeline' : m.model ? onModel(m.model) : m.on?.length ? m.on.join(', ') : m.region || 'the picture';
-      const place = (m.on || []).map((p) => where[p]).find(Boolean) || '';
-      const what = m.label ? cap(m.label) : `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}`;
-      const by = m.by || doc.reviewer || '';
-      const body = [
-        `${from}, ${opt}.`,
-        `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}${m.at ? ` at (${m.at.join(', ')}) of the screen` : ''}${m.to ? `, pointing to ${m.to.part || m.to.region}` : ''}.`,
-        m.label ? `"${m.label}"${by ? ` (${by})` : ''}` : by ? `From ${by}.` : '',
-        place ? `In the game: ${place}` : '',
-        Array.isArray(m.span) ? `From ${m.span[0]} s to ${m.span[1]} s${m.moment ? ` (from ${m.moment})` : ''}: the whole stretch, not one moment.` : m.t != null ? `At ${m.t} s${m.moment ? ` (${m.moment})` : ''}.` : '',
-        m.play?.presses?.length ? `Input before the mark (last ${m.play.seconds} s): ${m.play.presses.map((p) => `${p.key} at ${p.at} s for ${p.held} s`).join(', ')}.` : '',
-        m.clip ? `Video of those seconds: ${m.clip} (sent beside the feedback).` : '',
-        m.screen ? `On the ${m.screen} screen.` : '', m.seenAs ? `Seen in the ${m.seenAs} check.` : '',
-        m.thread?.length ? `Replies: ${m.thread.map((x) => `${x.by}: "${x.text}"`).join(' / ')}` : '',
-        m.assigned?.to ? `For ${m.assigned.to}${m.assigned.by && m.assigned.by !== m.assigned.to ? ` (assigned by ${m.assigned.by})` : ''}.` : '',
-        m.reactions?.['👍']?.length ? `Agreed by ${m.reactions['👍'].join(', ')}.` : '', m.reactions?.['👎']?.length ? `Disagreed: ${m.reactions['👎'].join(', ')}.` : '',
-        `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
-      ].filter(Boolean).join('\n');
-      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, assignee: m.assigned?.to || '', labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(m.pinned ? ['pinned'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by, ...(Array.isArray(m.span) ? { t: m.span[0], end: m.span[1] } : Number.isFinite(m.t) ? { t: m.t } : {}), meaning: m.meaning || 'note', said: m.label || '', priority: m.priority || '' });
-    }
-    for (const x of f.retimes || (f.retime?.edits?.length ? [{ by: doc.reviewer || '', ...f.retime }] : [])) out.push({ ref: `${id}#timing`, title: one(`Timing: ${x.edits.map(editWords).join('; ')} (${f.label || id})`), body: `${from}, the timing ${x.by || 'they'} tried on ${opt} and want${x.by ? 's' : ''}:\n${retimeWords(x)}`, labels: ['review', 'change', 'timing'], option: id, part: '', where: '', by: x.by });
-    if (f.note) String(f.note).split('\n').filter((s) => s.trim()).forEach((line, i) => {
-      const mm = doc.reviewers && /^([^:]{1,40}): (.*)$/.exec(line), by = mm ? mm[1] : doc.reviewer || '', text = mm ? mm[2] : line;
-      out.push({ ref: `${id}:note${i ? i + 1 : ''}`, title: one(`${cap(text)} (${f.label || id})`), body: `${from}, note on ${opt}${by ? ` from ${by}` : ''}:\n"${text}"`, labels: ['review', 'note'], option: id, part: '', where: '', by });
-    });
-  }
-  for (const [k, v] of Object.entries(doc.lastRound || {})) if (v?.ok === false) {
-    out.push({ ref: k, title: one(`Not settled yet: ${v.text || k}`), body: `${from}: the developer says your answer to last round's note ${k} didn't settle it${v.text ? `:\n"${v.text}"` : '.'}`, labels: ['review', 'reopened'], option: k.split('#')[0], part: '', where: '', by: doc.reviewer || '' });
-  }
-  if (all && doc.overall) out.push({ ref: 'overall', title: one(`Overall: ${doc.overall}`), body: `${from}, overall:\n${doc.overall}`, labels: ['review', 'note'], option: '', part: '', where: '', by: doc.reviewer || '' });
-  return out;
-}
-// Seconds as timecode (non-drop) at a whole frame rate: 01:00:01:12
-function timecode(s, fps) {
-  const f = Math.max(0, Math.round(s * fps)), p = (n) => String(n).padStart(2, '0');
-  return [Math.floor(f / fps / 3600), Math.floor(f / fps / 60) % 60, Math.floor(f / fps) % 60, f % fps].map(p).join(':');
-}
-/** The notes with a time as a marker EDL, the file DaVinci Resolve reads with Timelines > Import > Timeline Markers from EDL.
- * One option at a time, since each option is its own cut; `start` is where the timeline begins (Resolve: 01:00:00:00). */
-export function markersEdl(list, { fps = 30, start = '01:00:00:00', title = 'Review notes' } = {}) {
-  const m = /^(\d+):(\d+):(\d+)[:;](\d+)$/.exec(start);
-  if (!m) throw new Error(`--start ${start}: write it as 01:00:00:00`);
-  if (!Number.isInteger(+fps) || fps < 1 || fps > 240) throw new Error(`--fps ${fps}: a whole number of frames a second`);
-  const from = +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / fps, COLOR = { dislike: 'Red', change: 'Yellow', like: 'Green', idea: 'Blue' };
-  const text = (s) => String(s).replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const at = list.filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t), used = new Set();
-  const L = [`TITLE: ${text(title)}`, 'FCM: NON-DROP FRAME', ''];
-  at.forEach((x, i) => {
-    let f = Math.round(x.t * fps);
-    while (used.has(f)) f++; // one marker to a frame
-    used.add(f);
-    const a = timecode(from + f / fps, fps), b = timecode(from + (f + 1) / fps, fps), len = x.end > x.t ? Math.max(1, Math.round((x.end - x.t) * fps)) : 1, n = String(i + 1).padStart(3, '0');
-    L.push(`${n}  001      V     C        ${a} ${b} ${a} ${b}  `, ` |C:ResolveColor${COLOR[x.meaning] || 'Blue'} |M:${text(`${x.by ? `${x.by}: ` : ''}${x.said || x.meaning} (${x.ref})`)} |D:${len}`, '');
-  });
-  return { text: L.join('\r\n') + '\r\n', markers: at.length, timeless: list.length - at.length };
-}
-export function issuesText(list, format = 'md', doc = {}) {
-  if (format === 'jira') { // Jira's importer: Summary is the one field it needs, and each label sits in its own Labels column
-    const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`, n = Math.max(1, ...list.map((x) => x.labels.length));
-    const PRI = { high: 'High', medium: 'Medium', low: 'Low' };
-    return [['Summary', 'Issue Type', 'Priority', 'Description', ...Array(n).fill('Labels')].join(','),
-      ...list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium', x.assignee ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))].map(q).join(','))].join('\r\n') + '\r\n';
-  }
-  if (format === 'json' || format === 'github') return JSON.stringify(list.map(({ title, body, labels }) => ({ title, body, labels })), null, 1) + '\n';
-  if (format === 'csv') {
-    const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-    return ['Title,Description,Labels,Reference,Option,Part,Where,Reviewer,Assignee', ...list.map((x) => [x.title, x.body, x.labels.join(' '), x.ref, x.option, x.part, x.where, x.by, x.assignee || ''].map(q).join(','))].join('\r\n') + '\r\n';
-  }
-  const L = [`# Issues from ${doc.title || doc.review || 'the review'}${doc.round ? `, round ${doc.round}` : ''}`, ''];
-  for (const x of list) L.push(`- [ ] **${x.title}** \`${x.ref}\` ${x.labels.filter((l) => l !== 'review').map((l) => `#${l}`).join(' ')}${x.assignee ? ` → ${x.assignee}` : ''}`, ...x.body.split('\n').map((s) => `  ${s}`), '');
-  if (!list.length) L.push('Nothing to file: no notes or marks that ask for a change.');
-  return L.join('\n');
-}
 
 // Waits until the developer presses Send on a page served by tools/serve.mjs, then prints the digest: an agent
 // runs it in the background and is told when it ends, instead of polling the folder itself.
@@ -430,23 +364,24 @@ export async function waitForFeedback({ db = 'ReviewKit/db', review = '', round,
 
 /** What to do with feedback that just came in: the apply command (only after the developer's yes) and the next round. */
 export function nextSteps({ file, doc, db = 'ReviewKit/db', cwd = process.cwd() }) {
-  const rel = (p) => relative(cwd, p).split('\\').join('/');
-  const fbRel = rel(file), review = doc.review || '';
+  // file names and ids are other people's words: here they are parts of commands, and of sentences that are ours
+  const rel = (p) => relative(cwd, p).split('\\').join('/'), id = (s) => String(s).replace(/[^\w.-]+/g, '-').slice(0, 60);
+  const fbRel = rel(file), review = doc.review ? id(doc.review) : '';
   const guess = review && resolve(db, '..', review, 'review.json');
-  const src = guess && existsSync(guess) ? rel(guess) : `<${review || 'review'}/review.json>`;
-  const tool = rel(fileURLToPath(import.meta.url)), out = [];
+  const src = guess && existsSync(guess) ? word(rel(guess)) : `<${review || 'review'}/review.json>`;
+  const tool = word(rel(fileURLToPath(import.meta.url))), fbWord = word(fbRel), out = [];
   const n = Object.values(doc.options || {}).reduce((t, o) => t + (o.marks || []).length + (o.note ? 1 : 0), 0) + (doc.overall ? 1 : 0);
   const list = doc.pick ? applyList(doc) : null;
   if (list && list.set.length) {
-    const engine = list.set.some((x) => /^(Assets\/|Packages\/|\/Game\/|Scene\/)/.test(x.src)), json = list.set.some((x) => /\.(json|tres|tscn)#/i.test(x.src));
-    out.push(`pick: ${doc.pick}. Ask the developer before applying, then:`);
-    if (engine) out.push(`  write ReviewKit/apply.json: {"cmd":"apply","file":"${fbRel}"}`, `  then: node ${tool} ask ReviewKit/apply.json --timeout 300   (the developer confirms in the editor)`);
-    if (json) out.push(`  JSON and Godot files: node ${tool} apply ${fbRel}   (add --dry to see the changes first)`);
-    if (!engine && !json) out.push('  no engine, JSON or Godot paths: make the changes in the APPLY line by hand.');
-    out.push(`next round: node ${tool} next ${src} ${fbRel} --applied`);
+    const engine = list.set.some((x) => /^(Assets\/|Packages\/|\/Game\/|Scene\/)/.test(x.src)), json = list.set.some((x) => /\.(json|tres|tscn)#/i.test(x.src) || CODE.test(x.src.split('#')[0]));
+    out.push(`pick: ${id(doc.pick)}. Ask the developer before applying, then:`);
+    if (engine) out.push(`  write ReviewKit/apply.json: {"cmd":"apply","file":${JSON.stringify(fbRel)}}`, `  then: node ${tool} ask ReviewKit/apply.json --timeout 300   (the developer confirms in the editor)`);
+    if (json) out.push(`  JSON, CSS, theme and Godot files: node ${tool} apply ${fbWord}   (add --dry to see the changes first)`);
+    if (!engine && !json) out.push('  no engine or project file paths: make the changes in the APPLY line by hand.');
+    out.push(`next round: node ${tool} next ${src} ${fbWord} --applied`);
   } else {
-    out.push(doc.pick ? `pick: ${doc.pick} (nothing to apply: no engine paths).` : 'no pick yet: answer the notes and marks, nothing to apply.');
-    out.push(`next round: node ${tool} next ${src} ${fbRel}`);
+    out.push(doc.pick ? `pick: ${id(doc.pick)} (nothing to apply: no engine paths).` : 'no pick yet: answer the notes and marks, nothing to apply.');
+    out.push(`next round: node ${tool} next ${src} ${fbWord}`);
   }
   if (n) out.push(`${n} note${n > 1 ? 's' : ''} and marks to answer: next prints them and writes a reply skeleton.`);
   return out;
@@ -471,9 +406,11 @@ export function applyList(fb) {
   return { option: m[1], set, loose: [] };
 }
 
+// A feedback file can be anybody's: it never writes where a value may be a command (package.json's scripts, an editor's tasks, an agent's servers).
+const RUNS = /(^|\/)(\.(git|github|vscode|idea|zed|husky|devcontainer|claude|cursor|codex|gemini|devin|opencode)|node_modules)\/|(^|\/)(\.mcp|package|composer|deno|opencode)\.json$/i;
 /**
- * Writes the pick into JSON files in the project (for web and other projects with no engine bridge):
- * `path/file.json#a.b.0.c`. Only fields that exist are changed, each to the type it has now.
+ * Writes the pick into files in the project (for web and other projects with no engine bridge): JSON (`path/file.json#a.b.0.c`),
+ * Godot (godot.mjs), and CSS, SCSS, Less, theme scripts and design tokens (code-values.mjs), in place. Only fields that exist are changed, each to the type it has now.
  * Anything else (other file types, missing fields) is skipped with why, for the agent to do by hand.
  */
 export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
@@ -483,11 +420,26 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
   const files = new Map();
   for (const { src, value } of list.set) {
     const hash = src.indexOf('#'), rel = decPath(hash < 0 ? src : src.slice(0, hash)), field = decPath(hash < 0 ? '' : src.slice(hash + 1));
-    const full = resolve(root, rel), inside = relative(resolve(root), full);
-    if (inside.startsWith('..') || isAbsolute(inside) || !rel) { skipped.push({ src, why: 'outside the project' }); continue; }
+    const full = resolve(root, rel);
+    if (!rel || !inside(root, full)) { skipped.push({ src, why: 'outside the project' }); continue; }
+    if (RUNS.test(relative(resolve(root), full).split('\\').join('/'))) { skipped.push({ src, why: 'a file that can hold commands to run: change it by hand' }); continue; }
     const godot = /\.(tres|tscn)$/i.test(rel);
-    if (!godot && !/\.json$/i.test(rel)) { skipped.push({ src, why: 'not a JSON or Godot file: change it by hand' }); continue; }
+    let code = CODE.test(rel);
+    if (!godot && !code && !/\.json$/i.test(rel)) { skipped.push({ src, why: 'not a kind of file this can write (JSON, Godot, CSS, SCSS, Less, JS, TS, design tokens): change it by hand' }); continue; }
     if (!field) { skipped.push({ src, why: 'no #field' }); continue; }
+    if (!godot && !code && existsSync(full)) code = files.get(full)?.code || isTokens(readFileSync(full, 'utf8'));
+    if (code) {
+      if (!files.has(full)) {
+        const b = existsSync(full) ? readFileSync(full) : null, text = b?.toString('utf8');
+        files.set(full, !b ? { error: 'no such file' } : Buffer.from(text).equals(b) ? { text, code: true, changed: false } : { error: 'not saved as UTF-8, so it can\'t be changed safely' });
+      }
+      const f = files.get(full), r = f.error ? { why: f.error } : setCode(f.text, decField(src.slice(hash + 1)), value, rel);
+      if (r.why) { skipped.push({ src, why: r.why }); continue; }
+      if (r.same) continue;
+      f.text = r.text; f.changed = true;
+      applied.push({ src, was: r.was, now: r.now });
+      continue;
+    }
     if (godot) {
       if (!files.has(full)) files.set(full, existsSync(full) ? { text: readFileSync(full, 'utf8'), godot: true, changed: false } : { error: 'no such file' });
       const f = files.get(full);
@@ -500,7 +452,7 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
       continue;
     }
     if (!files.has(full)) {
-      try { const text = readFileSync(full, 'utf8'); files.set(full, { text, doc: JSON.parse(text), changed: false }); }
+      try { const text = readFileSync(full, 'utf8'); files.set(full, { text, doc: JSON.parse(text.replace(/^\uFEFF/, '')), changed: false }); }
       catch (e) { files.set(full, { error: existsSync(full) ? 'not valid JSON' : 'no such file' }); }
     }
     const f = files.get(full);
@@ -516,20 +468,21 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
     else if (typeof was === 'string') now = value;
     else { skipped.push({ src, why: 'the field is not a number, true/false or text' }); continue; }
     if (now === was) continue;
+    let at = f.doc; // only the value's own characters change: spacing, line ends and long numbers stay
+    try { f.text = jsonReplace(f.text, field.split('.').map((k) => { const n = Array.isArray(at) ? +k : k; at = at[k]; return n; }), now); } catch (e) { skipped.push({ src, why: e.message }); continue; }
     obj[last] = now; f.changed = true;
     applied.push({ src, was, now });
   }
   if (!dry) for (const [full, f] of files) {
     if (!f.changed) continue;
-    if (f.godot) { writeFileSync(full + '.tmp', f.text); renameSync(full + '.tmp', full); continue; }
-    const indent = /^[ \t]+(?=")/m.exec(f.text)?.[0] || 2;
-    writeFileSync(full + '.tmp', JSON.stringify(f.doc, null, indent) + (f.text.endsWith('\n') ? '\n' : ''));
-    renameSync(full + '.tmp', full);
+    const real = realpathSync(full); // a link stays a link
+    writeFileSync(real + '.tmp', f.text);
+    renameSync(real + '.tmp', real);
   }
   return { ok: true, option: list.option, dry, applied, skipped };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'ask') {
+if (ran(import.meta.url) && process.argv[2] === 'ask') {
   // node tools/review.mjs ask <ping | command.json | '{"cmd":...}'> [--timeout s] : send one command to the editor, print the answer
   const { askEditor, detectEngine, noAnswer } = await import('./doctor.mjs');
   const args = process.argv.slice(3), ti = args.indexOf('--timeout'), what = args.find((a, i) => !a.startsWith('--') && i !== ti + 1);
@@ -547,14 +500,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   if (r.answer) { console.log(`${relative(process.cwd(), r.file).split('\\').join('/')}: ${JSON.stringify(r.answer)}`); process.exit(r.answer.ok ? 0 : 1); }
   console.log(`no answer in ${timeout / 1000} s: ${noAnswer(detectEngine(process.cwd()), r.unread)}`);
   process.exit(1);
-} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'doctor') {
+} else if (ran(import.meta.url) && process.argv[2] === 'doctor') {
   // node tools/review.mjs doctor [--fix] [--no-ping] : run from the game project's root
   const { doctor, formatDoctor } = await import('./doctor.mjs');
   const r = await doctor({ ping: process.argv.includes('--no-ping') ? 0 : 6000, fixIt: process.argv.includes('--fix') });
   console.log(formatDoctor(r));
   process.exit(r.ready ? 0 : 1);
-} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'apply') {
-  // node tools/review.mjs apply feedback.json [--dry]   (JSON files only; run it after the developer said yes)
+} else if (ran(import.meta.url) && process.argv[2] === 'apply') {
+  // node tools/review.mjs apply feedback.json [--dry]   (project files; run it after the developer said yes)
   const args = process.argv.slice(3), dry = args.includes('--dry');
   const [fbFile] = args.filter((a) => a !== '--dry');
   if (!fbFile) { console.error('usage: node tools/review.mjs apply <feedback.json> [--dry]'); process.exit(2); }
@@ -565,7 +518,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   for (const a of r.applied) console.log(`${dry ? 'would set' : 'set'} ${a.src}: ${JSON.stringify(a.was)} -> ${JSON.stringify(a.now)}`);
   for (const x of r.skipped) console.log(`skipped ${x.src || x.token}: ${x.why}`);
   console.log(`${r.applied.length} ${dry ? 'to apply' : 'applied'}, ${r.skipped.length} skipped (option ${r.option}).`);
-} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'wait') {
+} else if (ran(import.meta.url) && process.argv[2] === 'wait') {
   // node tools/review.mjs wait ReviewKit/db inventory [--round 1] [--timeout 1800]
   const args = process.argv.slice(3);
   const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; };
@@ -577,7 +530,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
     console.log(`FEEDBACK ${relative(process.cwd(), got.file)}\n${got.doc.digest || JSON.stringify(got.doc)}`);
     for (const l of nextSteps({ file: got.file, doc: got.doc, db })) console.log(l);
   });
-} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'next') {
+} else if (ran(import.meta.url) && process.argv[2] === 'next') {
   // node tools/review.mjs next ReviewKit/inventory/review.json feedback.json [--applied]
   const args = process.argv.slice(3), applied = args.includes('--applied');
   const [src, fbFile] = args.filter((a) => a !== '--applied');
@@ -598,7 +551,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   for (const c of next.changes) console.log('changed: ' + c);
   for (const t of todo) console.log('to do: ' + t);
   console.log(`Then: change the options, answer each note in ${relative(process.cwd(), replyFile)} ("done: …", "won't do: …", or a question; add "decision"), and build: the page shows them as a checklist and keeps a decision log.`);
-} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'split') {
+} else if (ran(import.meta.url) && process.argv[2] === 'split') {
   // node tools/review.mjs split <session.json> [folder]: each page's feedback file, as if sent from that page
   const [src, dir] = process.argv.slice(3);
   if (!src) { console.error('usage: node tools/review.mjs split <name.session.json> [folder]'); process.exit(2); }
@@ -608,7 +561,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   mkdirSync(dest, { recursive: true });
   for (const { name, doc } of list) { writeFileSync(join(dest, name), JSON.stringify(doc, null, 1)); console.log(`wrote ${relative(process.cwd(), join(dest, name))}`); }
   console.log(`Then: read each one as a feedback document (its digest is in it), or put each beside its review.json for node tools/review.mjs next.`);
-} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'merge') {
+} else if (ran(import.meta.url) && process.argv[2] === 'merge') {
   // node tools/review.mjs merge <folder | feedback files...> [--out merged.json] [--review review.json | --expect Sam,Lee]
   const args = process.argv.slice(3), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : null; };
   const out = take('--out'), rv = take('--review'), ex = take('--expect');
@@ -618,11 +571,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   const files = args.flatMap((a) => (existsSync(a) && statSync(a).isDirectory() ? readdirSync(a).filter((f) => /\.feedback\.json$/i.test(f)).sort().map((f) => join(a, f)) : [a]));
   let doc;
   try { doc = mergeFeedback(files.map((f) => { try { return readJson(f); } catch (e) { throw new Error(`${f}: ${e.message}`); } }), { expect }); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
-  const dest = out || join(dirname(resolve(files[0])), `${doc.review}-r${doc.round}.merged.json`);
+  const dest = out || join(dirname(resolve(files[0])), `${fileId(doc.review)}-r${+doc.round || 1}.merged.json`);
   writeFileSync(dest, JSON.stringify(doc, null, 1));
   console.log(`merged ${files.length} file${files.length > 1 ? 's' : ''} (${doc.reviewers.join(', ')}) into ${relative(process.cwd(), dest)}\n${doc.digest}`);
   console.log(`Then: node tools/review.mjs next <review.json> ${relative(process.cwd(), dest)}  (the reply file gets one line per mark, numbered as above)`);
-} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'issues') {
+} else if (ran(import.meta.url) && process.argv[2] === 'issues') {
   // node tools/review.mjs issues <feedback or merged .json> [--format md|csv|jira|github|edl] [--all] [--out file]
   //   edl: [--option b] [--fps 30] [--start 01:00:00:00]
   const args = process.argv.slice(3), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : null; };
@@ -648,7 +601,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   const text = issuesText(list, format, doc);
   if (out) { writeFileSync(out, text); console.log(`${list.length} issue${list.length === 1 ? '' : 's'} in ${relative(process.cwd(), out)} (${format}). Ask the developer before filing them in a tracker.`); }
   else process.stdout.write(text);
-} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'capture') {
+} else if (ran(import.meta.url) && process.argv[2] === 'capture') {
   // node tools/review.mjs capture ReviewKit/inventory/review.json ReviewKit/inbox/capture.json ["Main Camera"]
   const [src, cmdFile, camera] = process.argv.slice(3);
   if (!src || !cmdFile) { console.error('usage: node tools/review.mjs capture <review.json> <inbox/command.json> [camera]'); process.exit(2); }
@@ -664,21 +617,31 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   console.log(`wrote ${cmdFile}: ${Object.keys(cmd.options).length} options -> ${outRel}/<option>.png` +
     (wiredSpec ? `; added a "Game view" panel and the shot token to ${src}` : '') +
     (empty.length ? `\nwarn: option ${empty.join(', ')} changes no value that has a ~path, so its picture will look like Today` : ''));
-} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === 'new') {
-  // node tools/review.mjs new ReviewKit/inventory [export-answer.json] [--from config.json[#section]]...
+} else if (ran(import.meta.url) && process.argv[2] === 'new') {
+  // node tools/review.mjs new ReviewKit/inventory [export-answer.json] [--from <config.json | theme.css | _vars.scss | theme.ts | design.tokens.json | hud.tscn>[#section]]...
   const args = process.argv.slice(3), configs = [];
   for (let i = args.indexOf('--from'); i >= 0; i = args.indexOf('--from')) configs.push(args.splice(i, 2)[1]);
   const [dir, from] = args;
-  if (!dir || configs.some((c) => !c)) { console.error('usage: node tools/review.mjs new <folder> [export-answer.json] [--from config.json[#section]]'); process.exit(2); }
+  if (!dir || configs.some((c) => !c)) { console.error('usage: node tools/review.mjs new <folder> [export-answer.json] [--from <config.json | theme.css | _vars.scss | theme.ts | design.tokens.json | hud.tscn>[#section]]'); process.exit(2); }
   const file = join(dir, 'review.json');
   if (existsSync(file)) { console.error(`error: ${file} exists; edit it instead`); process.exit(1); }
   let tokens = {};
   if (from) try { tokens = JSON.parse(readFileSync(from, 'utf8')); } catch (e) { console.error('error: ' + from + ': ' + e.message); process.exit(1); }
   tokens = { ...(tokens.tokens || tokens) };
   for (const c of configs) {
-    const [path, section = ''] = c.split('#');
+    const cut = c.indexOf('#'), path = cut < 0 ? c : c.slice(0, cut), section = cut < 0 ? '' : c.slice(cut + 1);
     const rel = relative(process.cwd(), resolve(path)).split('\\').join('/');
-    try { Object.assign(tokens, /\.(tres|tscn)$/i.test(path) ? godotTokens(readFileSync(path, 'utf8'), rel, section) : jsonTokens(JSON.parse(readFileSync(path, 'utf8')), rel, section)); }
+    try {
+      const text = readFileSync(path, 'utf8'), code = CODE.test(path) || (/\.json$/i.test(path) && isTokens(text)), read = code ? codeTokens : godotTokens;
+      const got = code || /\.(tres|tscn)$/i.test(path) ? read(text, rel, section) : jsonTokens(JSON.parse(text), rel, section);
+      if (code) {
+        const n = Object.keys(got).length, all = Object.keys(codeTokens(text, rel, section, Infinity)).length, other = codeBlocks(text, rel).filter((b) => !configs.some((x) => x.replace(/["']/g, '').endsWith(`#${b}`)));
+        if (!n) console.log(`note: no values in ${c} that a page can change${other.length ? `; name a block, like ${path}#${other[0]}` : section ? `: is "${section}" right?` : ''}`);
+        else if (all > n) console.log(`note: ${path} has ${all} values: the first ${n} are here. For others, name a section: ${path}#…`);
+        else if (!section && other.length) console.log(`note: ${path} also sets values in ${other.slice(0, 6).join(', ')}: name one with # to review it`);
+      }
+      for (const [k, v] of Object.entries(got)) { let name = k; for (let i = 2; name in tokens; i++) name = `${k}-${i}`; tokens[name] = v; } // two files may use one name
+    }
     catch (e) { console.error('error: ' + path + ': ' + e.message); process.exit(1); }
   }
   const capDir = join(dir, 'captures');
@@ -687,11 +650,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   mkdirSync(dir, { recursive: true });
   writeFileSync(file, compactJson(starter(id, tokens, captures)));
   console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
-} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+} else if (ran(import.meta.url)) {
   const [src, outDir] = process.argv.slice(2);
   if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   doctor [--fix] [--no-ping]   |   ask <ping | command.json | json> [--timeout s]   |   new <folder> [export-answer.json] [--from config.json[#section]]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   merge <folder | feedback files...> [--out file]   |   wait [db] [review] [--round N]   |   apply <feedback.json> [--dry]'); process.exit(2); }
+  if (!existsSync(src)) { console.error(`error: no file ${src}`); process.exit(1); }
   let spec;
   try { spec = expandSweep(JSON.parse(readFileSync(src, 'utf8'))); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
+  if (!spec || typeof spec !== 'object' || (spec.options !== undefined && !Array.isArray(spec.options))) { console.error(`error: ${src} is not a review.json${spec?.options ? ': it looks like the feedback on one' : ''}`); process.exit(1); }
   if (spec.sweepError) { console.log('error: ' + spec.sweepError); process.exit(1); }
   if (spec.format != null) {
     const f = parseFormat(spec.format);
@@ -705,7 +670,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   for (const w of warns) console.log('warn: ' + w);
   if (errors.length) { for (const e of errors) console.log('error: ' + e); process.exit(1); }
   mkdirSync(outDir, { recursive: true });
-  const base = dirname(resolve(src)), files = filesOf(spec, base), { pictures, beside } = picturesIn(files, base), html = specToHtml(spec, 'inline', pictures);
+  const base = dirname(resolve(src)), files = filesOf(spec, base), { pictures, beside } = picturesIn(files, base), html = specToHtml(withChanged(spec, base, beside), 'inline', pictures);
   for (const f of files) { mkdirSync(dirname(join(outDir, f)), { recursive: true }); copyFileSync(join(base, f), join(outDir, f)); }
   writeFileSync(join(outDir, 'index.html'), html);
   console.log(`built ${relative(process.cwd(), join(outDir, 'index.html'))} (${Math.round(html.length / 1024)} KB, config ${Math.round(JSON.stringify(spec).length / 102.4) / 10} KB)${beside.length ? ' + ' + beside.join(', ') + ' (send the folder, not only index.html)' : ''} | review ${info.review} r${info.round} | parts ${info.parts.join(',')}`);

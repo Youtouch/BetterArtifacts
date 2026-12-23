@@ -1,12 +1,15 @@
 // What the page maker makes: from the options someone put together to a review page, and back again from a page (and the
 // feedback it got) to the options of the next round. No file reading and no buttons here, so Node's tests run it too.
+import { RASTER } from './raster.js';
 import { expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, oneLine, roundEntry, specPage } from '../tools/rounds.mjs';
+import { docOptions, fromSet, picsOf, setOf, setQuestion, setTitle } from './set.js';
+import { WIDTHS, pagePanels } from '../tools/web-page.mjs';
 
 /* A review being made:
- *   { id, round, title, question, from, reviewers, view, blind, behind, options, last }
+ *   { id, round, title, question, from, reviewers, view, blind, behind, options, last }, or `set` for many pictures (set.js)
  * An option: { id?, label, summary, items: [item], was: [item], now, isNew }
  * An item is one file (or a set of numbered pictures, or typed words), by its name in `files`:
- *   { kind: 'picture' | 'clip' | 'sound' | 'model' | 'frames' | 'words', file, w, h, dur, list, fps, text }
+ *   { kind: 'picture' | 'clip' | 'sound' | 'model' | 'frames' | 'words' | 'page', file, w, h, dur, list, fps, text }
  * files: { name: { type, url } }: url is what the page gets, a data: URL (or a blob: URL for the preview). */
 export const KINDS = {
   picture: { one: 'picture', many: 'pictures', token: 'shot' },
@@ -15,12 +18,16 @@ export const KINDS = {
   sound: { one: 'sound', many: 'sounds', token: 'sound' },
   model: { one: '3D model', many: '3D models', token: 'model' },
   words: { one: 'text', many: 'texts', token: 'words' },
+  page: { one: 'web page', many: 'web pages', token: 'page' },
 };
+// Drawing apps' own files, read as they are (art.js).
+export const ART = ['psd', 'aseprite', 'ase', 'kra', 'ora', 'tga'];
 const EXT = {
-  picture: ['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg', 'avif', 'bmp', 'heic', 'heif', 'tif', 'tiff', 'ico'],
-  clip: ['mp4', 'webm', 'mov', 'm4v', 'ogv'],
+  picture: [...ART, 'png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg', 'avif', 'bmp', 'heic', 'heif', 'ico', ...RASTER],
+  clip: ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv'],
   sound: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac'],
   model: ['glb', 'gltf', 'obj'],
+  page: ['html', 'htm'],
 };
 export const extOf = (name) => (/\.([a-z0-9]+)$/i.exec(String(name)) || [])[1]?.toLowerCase() || '';
 export function kindOf(name, type = '') {
@@ -33,15 +40,15 @@ export function kindOf(name, type = '') {
 }
 // Files people have that a browser can't show, and how to get one it can.
 const EXPORT = {
-  psd: 'Save it from Photoshop as PNG or JPEG', psb: 'Save it from Photoshop as PNG or JPEG', kra: 'Export it from Krita as PNG', xcf: 'Export it from GIMP as PNG', procreate: 'Share it from Procreate as PNG',
-  clip: 'Export it from Clip Studio as PNG', ase: 'Export it from Aseprite as PNG or GIF', aseprite: 'Export it from Aseprite as PNG or GIF', ai: 'Export it from Illustrator as SVG or PNG', eps: 'Export it as SVG or PNG',
-  indd: 'Export its pages from InDesign as PNG', pdf: 'Export its pages as PNG or JPEG, then drop those', fig: 'Export the frames from Figma as PNG or SVG', sketch: 'Export the artboards from Sketch as PNG or SVG', xd: 'Export the artboards as PNG',
-  exr: 'Export it as PNG', hdr: 'Export it as PNG', tga: 'Export it as PNG', dds: 'Export it as PNG',
+  psb: 'Save it from Photoshop as PSD or PNG', xcf: 'Export it from GIMP as PNG', procreate: 'Share it from Procreate as PSD or PNG',
+  clip: 'Export it from Clip Studio as PSD or PNG', eps: 'Export it as SVG or PNG',
+  indd: 'Export its pages from InDesign as a PDF', fig: 'Export the frames from Figma as PNG or SVG', sketch: 'Export the artboards from Sketch as PNG or SVG', xd: 'Export the artboards as PNG',
+  dds: 'Export it as PNG',
   fbx: 'Export it as GLB (Blender, Maya, Unity and Godot can)', blend: 'Export it from Blender as GLB', dae: 'Export it as GLB', usd: 'Export it as GLB', usdz: 'Export it as GLB', stl: 'Open it in Blender and export it as GLB', max: 'Export it from 3ds Max as GLB', ma: 'Export it from Maya as GLB', mb: 'Export it from Maya as GLB', ztl: 'Export it from ZBrush as GLB or OBJ',
-  avi: 'Export it as MP4 (H.264)', mkv: 'Export it as MP4 (H.264)', wmv: 'Export it as MP4 (H.264)', prproj: 'Export the sequence from Premiere as MP4', aep: 'Render the composition as MP4', drp: 'Export the timeline from Resolve as MP4',
+  avi: 'Export it as MP4 (H.264)', wmv: 'Export it as MP4 (H.264)', prproj: 'Export the sequence from Premiere as MP4', aep: 'Render the composition as MP4', drp: 'Export the timeline from Resolve as MP4',
   aif: 'Export it as WAV or MP3', aiff: 'Export it as WAV or MP3', mid: 'Render it as WAV or MP3', midi: 'Render it as WAV or MP3', flp: 'Render it from FL Studio as WAV or MP3', als: 'Export it from Live as WAV or MP3', logicx: 'Bounce it from Logic as WAV or MP3',
   doc: 'Copy its text and use "Type some words"', docx: 'Copy its text and use "Type some words"', txt: 'Copy its text and use "Type some words"', md: 'Copy its text and use "Type some words"',
-  pptx: 'Export its slides as pictures', key: 'Export its slides as pictures', zip: 'Unpack it first, then drop the files inside', rar: 'Unpack it first, then drop the files inside', '7z': 'Unpack it first, then drop the files inside',
+  pptx: 'Export its slides as pictures', key: 'Export its slides as pictures', rar: 'Unpack it first, then drop the files inside', '7z': 'Unpack it first, then drop the files inside',
 };
 export const howToExport = (name) => EXPORT[extOf(name)] || '';
 
@@ -91,20 +98,23 @@ export function numbered(files) {
 /* ---------- the page's config ---------- */
 export const kindsIn = (st) => [...new Set(st.options.flatMap((o) => o.items.map((x) => x.kind)))];
 const DEFAULT_Q = {
-  picture: 'Which one works best, and why?', clip: 'Which take works best, and why?', frames: 'Which one moves best?', sound: 'Which one sounds right?', model: 'Which model should we go with?', words: 'Which words work best?',
+  picture: 'Which one works best, and why?', clip: 'Which take works best, and why?', frames: 'Which one moves best?', sound: 'Which one sounds right?', model: 'Which model should we go with?', words: 'Which words work best?', page: 'Which page works best, and what would you change?',
 };
 export function defaultQuestion(st) {
+  if (st.set) return setQuestion(st.set);
   if (st.options.length === 1) return 'What would you change?';
   const k = kindsIn(st);
   return k.length === 1 ? DEFAULT_Q[k[0]] : 'Which one works best, and why?';
 }
-export const defaultTitle = (st) => { const k = kindsIn(st), n = st.options.length; return n ? `${n} ${k.length === 1 ? (n === 1 ? KINDS[k[0]].one : KINDS[k[0]].many) : 'options'}`.replace(/^1 /, 'One ') : ''; };
+export const defaultTitle = (st) => { if (st.set) return setTitle(st.set); const k = kindsIn(st), n = st.options.length; return n ? `${n} ${k.length === 1 ? (n === 1 ? KINDS[k[0]].one : KINDS[k[0]].many) : 'options'}`.replace(/^1 /, 'One ') : ''; };
 const r2 = (x) => Math.round(x * 100) / 100;
 /** The size of the picture area, in pixels: the shape most items have, as big as the biggest. */
 export function stageOf(st) {
   const n = Math.max(1, ...st.options.map((o) => o.items.length)), all = st.options.flatMap((o) => o.items), seen = all.filter((x) => x.w && x.h);
   const cols = n === 1 ? 1 : n <= 4 && seen.length && seen.every((x) => x.h > x.w * 1.2) ? n : Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
   let w = 1280, h = 720, small = false;
+  const web = all.length && all.every((x) => x.kind === 'page') && n === 1 && pagePanels('page', st.at);
+  if (web) return { ...web.stage, cols: web.columns, small, gap: st.at === 'both' ? 16 : 0 };
   if (seen.length) {
     const shapes = new Map();
     for (const x of seen) { const k = Math.round((x.w / x.h) * 50); if (!shapes.has(k)) shapes.set(k, []); shapes.get(k).push(x); }
@@ -115,7 +125,8 @@ export function stageOf(st) {
     w = Math.round(w * up * down); h = Math.round(h * up * down);
     if (w / h > 4) h = Math.round(w / 4); // a strip still needs room for notes
     if (h / w > 4) w = Math.round(h / 4);
-  } else if (all.every((x) => x.kind === 'sound')) [w, h] = [1000, 420];
+  } else if (all.some((x) => x.kind === 'page')) h = 800;
+  else if (all.every((x) => x.kind === 'sound')) [w, h] = [1000, 420];
   else if (all.every((x) => x.kind === 'model')) [w, h] = [1280, 900];
   else if (all.every((x) => x.kind === 'words')) [w, h] = [1000, 460];
   const gap = n > 1 ? 16 : 0;
@@ -131,7 +142,7 @@ function valuesOf(items, uses) {
   items.forEach((x, i) => {
     const k = tokenOf(x.kind, i);
     uses?.add(`${x.kind}|${i}`);
-    if (x.kind === 'picture' || x.kind === 'clip') t[k] = x.file;
+    if (['picture', 'clip', 'page'].includes(x.kind)) t[k] = x.file;
     else if (x.kind === 'words') t[k] = x.text || '';
     else if (x.kind === 'sound') t[`${k}-sound`] = keyOf(x.file);
     else if (x.kind === 'model') t[`${k}-mesh`] = keyOf(x.file);
@@ -147,8 +158,19 @@ function giveIds(st) {
   const free = [...'abcdefghijklmnopqrstuvwxyz'].filter((c) => !used.has(c));
   for (const o of st.options) if (!o.id) o.id = free.shift() || `o${used.size + 1}`;
 }
+function setSpec(st) {
+  const set = setOf(st.set), title = st.title || setTitle(st.set), question = st.question || setQuestion(st.set), back = st.behind && st.behind !== 'auto' ? st.behind : '';
+  return {
+    format: 'betterartifacts.review/1.3', review: reviewId(st), round: st.round || 1, title, question,
+    search: set.ask === 'pages' ? `${title}: ${set.items.length} page${set.items.length === 1 ? '' : 's'}${st.set.docs.length > 1 ? ` in ${st.set.docs.length} versions` : ''}.` : `${title}: ${set.items.length} pictures, ${set.ask === 'changes' ? 'before and after, to accept or reject' : 'to keep or not'}.`,
+    maker: { v: 1, ...(back ? { behind: back } : {}) }, ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}),
+    ...(back ? { theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[back] } } : {}), set, ...(set.ask === 'pages' ? { options: docOptions(st.set), ...(st.blind && st.set.docs.length > 1 ? { blind: true } : {}) } : {}),
+    ...(st.changes?.length ? { changes: st.changes } : {}),
+  };
+}
 /** The review.json of a review being made. */
 export function specOf(st) {
+  if (st.set) return setSpec(st);
   giveIds(st);
   const uses = new Set(), S = stageOf(st), slots = Math.max(1, ...st.options.map((o) => o.items.length));
   const options = st.options.map((o) => {
@@ -162,7 +184,7 @@ export function specOf(st) {
     const here = Object.keys(KINDS).filter((k) => has(k, i));
     for (const kind of here) {
       const t = tokenOf(kind, i), values = options.map((o) => o.tokens), mixed = here.length > 1 || options.some((o, j) => (st.options[j].items[i]?.kind || '') !== kind);
-      const part = names[i] ? slug(names[i]) : slots > 1 ? `${KINDS[kind].one}-${i + 1}` : KINDS[kind].one;
+      const called = slug(names[i] || ''), part = called && !names.slice(0, i).some((x) => slug(x) === called) ? called : slots > 1 ? `${KINDS[kind].one}-${i + 1}` : KINDS[kind].one;
       const p = { part, ...(names[i] ? { title: names[i] } : {}) };
       if (mixed) { // each option shows the panel of the kind it has; the others keep an empty name there
         const on = `${t}-on`;
@@ -175,6 +197,12 @@ export function specOf(st) {
         tokens[t] = { type: 'image', default: first.file };
         if (mixed) values.forEach((v) => { v[t] ??= first.file; });
         panels.push({ [kind === 'clip' ? 'video' : 'image']: `{${t}}`, ...(kind === 'clip' && st.options.some((o) => o.items[i]?.audio) ? { sound: true } : {}), ...p });
+      } else if (kind === 'page') {
+        const first = st.options.map((o) => o.items[i]).find((x) => x?.kind === kind), two = st.at === 'both' && slots === 1;
+        tokens[t] = `page =${first.file}`;
+        if (mixed) values.forEach((v) => { v[t] ??= first.file; });
+        if (two) pagePanels(t, 'both').panels.forEach((q, j) => panels.push({ ...q, part: j ? 'phone' : 'computer', ...(p.show ? { show: p.show } : {}) }));
+        else panels.push({ page: `{${t}}`, width: st.at === 'phone' ? WIDTHS.phone : WIDTHS.computer, ...p, part: called ? part : slots > 1 ? part : 'web-page' });
       } else if (kind === 'words') {
         tokens[t] = { type: 'text', label: slots > 1 ? `Words ${i + 1}` : 'Words', group: 'Words', hint: 'Change them here to suggest your own', default: st.options.map((o) => o.items[i]).find((x) => x?.kind === kind)?.text || '' };
         panels.push({ html: `<div class="bm-words" data-text="{${t}}"></div>`, ...p });
@@ -201,9 +229,9 @@ export function specOf(st) {
   return {
     format: 'betterartifacts.review/1.3', review: reviewId(st), round: st.round || 1, title: st.title || defaultTitle(st), question: st.question || defaultQuestion(st),
     search: `${st.title || defaultTitle(st)}: ${st.options.map((o) => o.label).join(', ')}. ${st.question || defaultQuestion(st)}`,
-    maker: { v: 1, ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title }) => ({ kind, ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
+    maker: { v: 1, ...(st.at && st.at !== 'computer' && kinds.includes('page') ? { at: st.at } : {}), ...((st.slots || []).some(Boolean) ? { slots: st.slots.map((x) => x || '') } : {}), ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title }) => ({ kind, ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
     ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}),
-    view: n === 1 ? 'single' : st.view && st.view !== 'auto' ? st.view : n === 2 ? 'side' : 'grid', ...(loop ? { loop } : {}), ...(st.blind && n > 1 ? { blind: true } : {}),
+    view: n === 1 ? 'single' : st.view && st.view !== 'auto' ? st.view : n === 2 ? 'side' : kinds.includes('page') ? 'single' : 'grid', ...(loop ? { loop } : {}), ...(st.blind && n > 1 ? { blind: true } : {}),
     theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[behindOf(st)] || '#14171d' },
     columns: S.cols, stage: { width: S.width, height: S.height }, css, tokens, panels, ...(Object.keys(data).length ? { data } : {}), options,
     ...(st.changes?.length ? { changes: st.changes } : {}),
@@ -222,8 +250,9 @@ export function pageParts(st, files) {
     spec = { ...spec, ...(list.items.length ? { lastRound: list } : {}), history: [...past, entry] };
     if (fbs?.length > 1 || !merged.sentAt) entry.date ||= merged.updatedAt || '';
   }
+  if (st.set) picsOf(st.set).forEach((p) => need.add(p.file));
   for (const o of st.options) for (const x of [...o.items, ...(o.was || [])]) {
-    if (x.kind === 'picture' || x.kind === 'clip') need.add(x.file);
+    if (['picture', 'clip', 'page'].includes(x.kind)) need.add(x.file);
     if (x.kind === 'frames') x.list.forEach((f) => need.add(f));
   }
   // an earlier round's pick, to look at again in History
@@ -233,9 +262,19 @@ export function pageParts(st, files) {
   if (spec.data?.models) spec.data.models = Object.fromEntries(Object.entries(spec.data.models).map(([k, f]) => [k, files[f].text ?? url(f)]));
   return { spec, pictures };
 }
-export function pageHtml(st, files, { kit, generator }) {
+/** What a preview that can't run the page shows instead: the options as plain pictures (`shown`: file to a small data: URL). */
+export function stillOf(st, shown = {}) {
+  const base = { title: st.title || defaultTitle(st), question: st.question || defaultQuestion(st) };
+  if (st.set?.ask === 'pages') return { ...base, many: 'pages', items: st.set.docs.flatMap((d, k) => d.pages.map((p, i) => ({ name: `${st.set.docs.length > 1 ? `${st.blind ? letterName(k) : d.label}, ` : ''}page ${i + 1}`, picture: shown[p.file] }))).filter((x) => x.picture).slice(0, 120) };
+  if (st.set) return { ...base, many: st.set.ask, items: picsOf(st.set).filter((p) => shown[p.file]).slice(0, 120).map((p) => ({ name: `${p.name || ''}${st.set.ask === 'changes' ? (st.set.old.includes(p) ? ' (before)' : ' (after)') : ''}`, picture: shown[p.file] })) };
+  return { ...base, items: st.options.map((o, i) => {
+    const x = o.items.find((y) => shown[y.file]) || {}, w = o.items.find((y) => y.kind === 'words'), k = kindsIn({ options: [o] }).filter((y) => y !== 'picture' && y !== 'words');
+    return { name: st.blind && st.options.length > 1 ? letterName(i) : o.label || letterName(i), text: [st.blind ? '' : o.summary, k.length ? `(${k.map((y) => KINDS[y].one).join(', ')}: it plays on a computer)` : ''].filter(Boolean).join(' '), words: w?.text || '', picture: shown[x.file] || '' };
+  }) };
+}
+export function pageHtml(st, files, { kit, generator, shown }) {
   const { spec, pictures } = pageParts(st, files);
-  return specPage(spec, { kitTag: `<script>\n${kit}\n</script>`, pictures, generator });
+  return specPage(spec, { kitTag: `<script>\n${kit}\n</script>`, pictures, still: shown ? stillOf(st, shown) : null, generator });
 }
 export const pageName = (st) => `${slug(st.title || defaultTitle(st)) || 'review'}${(st.round || 1) > 1 ? `-round-${st.round}` : ''}.html`;
 
@@ -255,7 +294,7 @@ export function fromPage({ spec, files: pics }) {
   for (const [n, u] of Object.entries(pics)) files[n] = { type: typeOf(u), url: u };
   for (const [k, u] of Object.entries(spec.data?.sounds || {})) files[`sounds/${k}`] = { type: typeOf(u), url: u };
   for (const [k, u] of Object.entries(spec.data?.models || {})) files[`models/${k}`] = /^data:/.test(u) ? { type: 'model/gltf-binary', url: u } : { type: 'text/plain', url: '', text: u };
-  const options = (spec.options || []).map((o) => ({
+  const options = (spec.set ? [] : spec.options || []).map((o) => ({
     id: String(o.id), label: o.label || '', summary: o.summary || '', ...(o.id === 'today' ? { now: true } : {}),
     items: (spec.maker.items?.[o.id] || []).map((x, i) => {
       const t = tokenOf(x.kind, i), v = o.tokens || {};
@@ -266,8 +305,24 @@ export function fromPage({ spec, files: pics }) {
       return { ...x, file: v[t] };
     }),
   }));
-  const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', view: spec.maker.view || 'auto', slots: (spec.panels || []).map((p) => p.title).filter(Boolean), options };
+  const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', at: spec.maker.at || 'computer', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set, spec.options) } : {}) };
   return { st, files };
+}
+/** "1, 4 and 7-9" as [1, 4, 7, 8, 9], up to `max`. */
+export function numbersIn(s, max) {
+  const out = new Set();
+  for (const [, a, b] of String(s).matchAll(/(\d+)(?:\s*(?:-|–|to)\s*(\d+))?/g)) for (let i = +a; i <= Math.min(+(b || a), max); i++) if (i > 0) out.add(i);
+  return [...out].sort((x, y) => x - y);
+}
+/** An answer someone gave in a message, typed in by whoever sent the page, as the feedback file it would have been. */
+export function typedAnswer(spec, { who = '', pick = null, text = '', keep = [] }, now = new Date().toISOString()) {
+  if (spec.set?.ask === 'pages') spec = { ...spec, set: undefined };
+  const said = text.trim(), one = (spec.options || []).length < 2, at = spec.set ? null : pick || (one ? spec.options?.[0]?.id : null), pics = spec.set ? spec.set.items : [];
+  return {
+    review: String(spec.review), round: spec.round || 1, title: spec.title || '', reviewer: who.trim() || 'Someone', sentAt: now, updatedAt: now, pick: one ? null : pick,
+    options: Object.fromEntries((spec.options || []).map((o) => [o.id, { label: o.label || '', ...(said && o.id === at ? { note: said } : {}) }])), ...(said && !at ? { overall: said } : {}),
+    ...(spec.set ? { set: { ask: spec.set.ask, total: pics.length, items: keep.filter((n) => pics[n - 1]).map((n) => ({ id: pics[n - 1].id, file: pics[n - 1].file, verdict: 'keep' })) } } : {}),
+  };
 }
 /** Feedback files for one page, as one: { fb, fbs }. Says in plain words when they are for another page. */
 export function gather(spec, docs) {
@@ -283,7 +338,10 @@ export function gather(spec, docs) {
 export function startRound({ spec, files: pics }, docs) {
   const { fb, fbs } = gather(spec, docs), { st, files } = fromPage({ spec, files: pics });
   const { spec: next, reply } = nextRound({ ...spec, lastRound: undefined, history: undefined }, fb);
-  for (const o of next.options) {
+  if (st.set) { // the pictures that are settled stay behind
+    st.set = fromSet(next.set, next.options || spec.options); delete st.set.same0;
+    st.changes = next.changes || [];
+  } else for (const o of next.options) {
     const mine = st.options.find((x) => x.id === String(o.id));
     if (mine) { mine.was = mine.items.map((x) => ({ ...x })); mine.items.forEach((x, i) => { if (x.kind === 'words') x.text = o.tokens?.[tokenOf('words', i)] ?? x.text; }); continue; }
     const from = st.options.find((x) => x.id === String(o.extends)); // someone's own version, as an option of its own
@@ -298,7 +356,7 @@ export function notesOf(fb) {
   const out = {}, names = (s) => { const m = /^([^:\n]{1,40}): ([\s\S]*)$/.exec(s); return fb.status === 'merged' && m ? { who: m[1], text: m[2] } : { who: fb.reviewer || '', text: s }; };
   for (const [id, f] of Object.entries(fb.options || {})) {
     const list = (out[id] = []);
-    for (const m of f.marks || []) list.push({ key: `${id}#${m.n}`, kind: 'mark', n: m.n, meaning: m.meaning || '', text: m.label || '', who: m.by || fb.reviewer || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), shape: m.kind });
+    for (const m of f.marks || []) if (!(m.screen && fb.set)) list.push({ key: `${id}#${m.n}`, kind: 'mark', n: m.n, meaning: m.meaning || '', text: m.label || '', who: m.by || fb.reviewer || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), shape: m.kind });
     if (f.note) { const parts = fb.status === 'merged' ? String(f.note).split(/\n(?=[^:\n]{1,40}: )/) : [f.note]; list.push({ key: `${id}#note`, kind: 'note', parts: parts.map(names) }); }
   }
   if (fb.overall) out[''] = [{ key: 'overall', kind: 'overall', parts: (fb.status === 'merged' ? String(fb.overall).split(/\n(?=[^:\n]{1,40}: )/) : [fb.overall]).map(names) }];

@@ -1,4 +1,5 @@
 // Smoke tests for the review kit in jsdom (no layout, so geometry is not checked here).
+import { readSaid } from '../maker/said.js';
 import { test as run, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +19,8 @@ let nth = 0;
 const test = (...a) => (nth++ % parts === part ? run(...a) : undefined);
 
 const opened = [];
-after(() => { if (!process.env.KIT_KEEP) for (const w of opened) w.close(); });
+let closed = false; // the pages are gone: a message still on its way between two of them has nowhere to arrive
+after(() => { closed = true; for (const w of opened) w.close(); });
 async function load(html = example, beforeParse = () => {}, url = 'https://example.test/') {
   const errs = [];
   const virtualConsole = new VirtualConsole(); // what the page prints, without jsdom's note for every canvas it can't draw
@@ -173,6 +175,9 @@ test('tweaks, marks, notes and ratings end up in the digest and feedback', { ski
   assert.match(dg, /values: accent #ff9d47→#00ff88; hud-scale 1→1\.2/);
   assert.match(dg, /1\. dislike circle .*"too busy here"/);
   assert.match(dg, /2\. dislike arrow .*→ top-right/);
+  const [back] = readSaid(dg); // the page maker reads the copied text back
+  assert.deepEqual([back.review, back.pick, back.options.c.rating, back.options.c.marks.map((m) => m.kind).join(), back.options.c.marks[0].label], ['combat-hud', 'c', 4, 'circle,arrow', 'too busy here']);
+  assert.equal(back.options.c.note, 'Love the corners, the ability bar is too far right');
   const fb = w.ReviewKit.feedback();
   assert.equal(fb.pick, 'c');
   assert.equal(fb.options.c.marks.length, 2);
@@ -1338,7 +1343,7 @@ test('review.mjs apply: writes the pick into JSON files, keeps types and indent,
   const doc = JSON.parse(text);
   assert.equal(doc.color.accent, '#2f9e44'); assert.equal(doc.radius.input, 8); assert.equal(doc.flags[0].on, true);
   assert.ok(text.startsWith('{\n    "color"') && text.endsWith('}\n'), 'same indent and final newline');
-  assert.deepEqual(r.skipped.map((x) => x.why), ['no such field', 'not a JSON or Godot file: change it by hand', 'outside the project']);
+  assert.deepEqual(r.skipped.map((x) => x.why), ['no such field', 'no such file', 'outside the project']);
   assert.equal(applyToFiles({ review: 'x', options: {}, digest: 'REVIEW x r1' }, { root }).ok, false);
   // the block in the feedback document wins over the digest
   const blk = applyList({ review: 'x', options: {}, apply: { option: 'b', set: [{ token: 'r', value: 6, src: 'a.json#r' }, { token: 'q', value: 'x' }] } });
@@ -3815,7 +3820,7 @@ test('guides: aspect masks, safe areas, thirds and a grid over every option; the
 function fakeRtc() {
   const all = new Map();
   let n = 0;
-  const later = (f) => setTimeout(f, 2);
+  const later = (f) => setTimeout(() => { if (!closed) f(); }, 2);
   class Channel extends EventTarget {
     constructor(label) { super(); this.label = label; this.readyState = 'connecting'; this.peer = null; }
     send(s) { const p = this.peer; later(() => { if (p && p.readyState === 'open') { const e = new Event('message'); e.data = s; p.dispatchEvent(e); } }); }
@@ -4113,6 +4118,8 @@ test('a page made by a person: it says their name, asks for something to send, a
   const p = await load(specToHtml({ ...s, from: undefined, maker: { v: 1 } }, 'review-kit.js'));
   p.d.querySelector('[data-panel="feedback"]').click();
   assert.match(p.d.querySelector('.rk-out').textContent, /Give that file to the person who sent you this/);
+  assert.equal(p.d.querySelector('.rk-setup'), null, 'nor asked about their screen');
+  assert.equal(p.w.ReviewKit.feedback().setup, undefined);
 });
 
 test('clips with sound: the one in front is heard once someone turns the sound on, and silent clips get no Sound button', { skip: !JSDOM && 'jsdom not installed' }, async () => {
@@ -4148,4 +4155,50 @@ test('one picture with nothing to change: no Tweak, no comparing, and the first 
   assert.equal(two.d.querySelector('[data-panel="tweak"]').hidden, true);
   assert.match(two.d.querySelector('.rk-coach').textContent, /small file to give to Mia/);
   two.w.close();
+});
+
+test('a note of your own keeps to its words, and the rest waits behind More until it is needed', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = { review: 'note-row', title: 'Note', question: 'Which?', view: 'single', panels: [{ html: '<div style="height:100px"></div>' }], options: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two' }] };
+  const { w, d, errs } = await load(specToHtml(s, 'review-kit.js'));
+  const S = w.ReviewKit.state, show = () => d.querySelector('[data-panel="feedback"]').click(), seen = (q) => { const el = d.querySelector(`.rk-marklist ${q}`); return !!el && !el.closest('[hidden]'); };
+  S.cur = 'a';
+  S.marks.push({ id: 'k1', opt: 'a', kind: 'pin', x: 40, y: 40, color: '#ff3b30', label: 'The purple frame is hard to tell from the blue one' });
+  show();
+  const box = d.querySelector('.rk-marklist [data-mlabel]');
+  assert.equal(box.tagName, 'TEXTAREA', 'a whole sentence can be read');
+  assert.equal(box.value, 'The purple frame is hard to tell from the blue one');
+  box.value = 'Hard to\ntell apart';
+  box.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(S.marks[0].label, 'Hard to tell apart', 'a note stays one line of text');
+  for (const q of ['[data-tagopen]', '[data-private]', '[data-replyopen]', '[data-resolve]']) assert.equal(seen(q), false, `${q} waits behind More`);
+  d.querySelector('[data-notemore]').click();
+  for (const q of ['[data-tagopen]', '[data-private]', '[data-replyopen]', '[data-resolve]']) assert.equal(seen(q), true, `${q} is there after More`);
+  assert.equal(d.querySelector('[data-notemore]').getAttribute('aria-expanded'), 'true');
+  d.querySelector('[data-notemore]').click();
+  // what the note uses stays in sight
+  S.marks[0].priority = 'high'; show();
+  assert.equal(seen('[data-tagopen]'), true); assert.equal(seen('[data-private]'), false);
+  assert.deepEqual(errs, []);
+  w.close();
+  // with a colleague's feedback open, answering and settling are in sight
+  const sam = { round: 1, reviewer: 'Sam', review: 'note-row', options: { a: { label: 'One', marks: [{ n: 1, kind: 'pin', at: [0.2, 0.2], meaning: 'change', label: 'too big' }] } } };
+  const two = await load(specToHtml({ ...s, others: [sam] }, 'review-kit.js'));
+  two.w.ReviewKit.state.cur = 'a';
+  two.w.ReviewKit.state.marks.push({ id: 'k1', opt: 'a', kind: 'pin', x: 40, y: 40, color: '#ff3b30', label: 'mine' });
+  two.d.querySelector('[data-panel="feedback"]').click();
+  assert.equal(two.d.querySelector('.rk-marklist .rk-thread').hidden, false);
+  two.w.close();
+});
+test('two wide pictures go one above the other when that makes them clearly bigger', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = { review: 'two-up', title: 'Two', question: 'Which?', view: 'side', stage: { width: 1600, height: 900 }, panels: [{ html: '<div></div>' }], options: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two' }] };
+  for (const [cw, ch, above] of [[850, 830, true], [1500, 700, false]]) {
+    const { w, d } = await load(specToHtml(s, 'review-kit.js'), (win) => {
+      Object.defineProperty(win.HTMLElement.prototype, 'clientWidth', { get: () => cw });
+      Object.defineProperty(win.HTMLElement.prototype, 'clientHeight', { get: () => ch });
+    });
+    await new Promise((r) => setTimeout(r, 60));
+    w.dispatchEvent(new w.Event('resize'));
+    assert.equal(d.querySelector('.rk-stages').classList.contains('rk-above'), above, `${cw} by ${ch}`);
+    w.close();
+  }
 });

@@ -130,6 +130,12 @@ show it again, and send `reply.r1.json` filled in as the reply.
 `next` needs the feedback as a file (serve.mjs, or the claude database saved to a file). With a pasted digest,
 edit `review.json` by hand: `"round": 2`, `changes`, and per option `was` or `"new": true`.
 
+## Without an agent
+
+**Tools > Review Kit > Review Notes** is a window for the developer: open feedback files, click a note to select its
+object, answer it, apply the pick, and make a page from pictures of the scene. `doctor --fix` installs it beside the
+bridge. Guide to send them: [connect/engines.md](connect/engines.md).
+
 ## If something goes wrong
 
 Run `node ../BetterArtifacts/tools/review.mjs doctor` first: it names most of these.

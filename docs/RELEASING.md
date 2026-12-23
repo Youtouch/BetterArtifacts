@@ -25,6 +25,8 @@ builds and publishes the files on the GitHub release, with checksums and signed 
 | `betterartifacts-schemas-X.Y.Z.zip` | the Review Format spec, schemas, conformance suite and Python reader |
 | `betterartifacts-godot-X.Y.Z.zip` | the Godot add-on: unzip into a Godot project, then turn it on in Project Settings > Plugins |
 | `betterartifacts-unreal-X.Y.Z-UE5.8.zip` | the Unreal plugin for that engine version, `.uplugin` at the root: unzip into `<project>/Plugins/BetterArtifacts` |
+| `betterartifacts-unity-X.Y.Z.tgz` | the Unity package, with the empty review page its window fills in: Package Manager > Install package from tarball |
+| `betterartifacts-unreal-python-X.Y.Z.zip` | the Unreal plugin without its C++ menu, for any Unreal 5 and projects with no compiler: unzip into `<project>/Plugins` |
 | `SHA256SUMS` | checksums of all of the above |
 
 Each file also has a build provenance attestation, signed by GitHub Actions, which proves it was built by this
@@ -70,8 +72,8 @@ These need accounts that only the maintainer can open; the files are ready for e
 ## Engine packages
 
 `node tools/engines.mjs [out] [--unreal 5.6,5.7,5.8] [--no-zip]` builds them from `engines/`:
-`out/engines/godot-addon` (what the `godot-addon` branch holds), the Godot zip and one Unreal zip per engine version
-(default: the `.uplugin`'s `EngineVersion`). The release workflow runs it. `npm test` checks what each store asks
+`out/engines/godot-addon` (what the `godot-addon` branch holds), the Godot zip, one Unreal zip per engine version
+(default: the `.uplugin`'s `EngineVersion`), the Unity `.tgz` and the Python-only Unreal zip. The release workflow runs it. `npm test` checks what each store asks
 for (layout, versions, license and copyright lines, icons), and `.github/workflows/engines.yml` runs the add-on in the
 oldest supported and the newest Godot, headless. Nothing here builds the Unreal plugin's C++ (no engine on the
 runners): Fab builds it on submission, or open a C++ project with the plugin in `Plugins/` to build it yourself.

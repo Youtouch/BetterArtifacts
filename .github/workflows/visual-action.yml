@@ -1,0 +1,59 @@
+# Tries the before/after action (action.yml) on GitHub itself: once with a Playwright run's real files (test/fixtures/visual),
+# once with nothing but the pictures a pull request changes. It writes no comment and only reads the repository, so it is
+# safe on pull requests from forks. The page it makes is on the run, as the artifact "try-playwright.html".
+name: Before/after action
+on:
+  pull_request:
+    paths: [action.yml, tools/**, kit/**, test/fixtures/visual/**, .github/workflows/visual-action.yml]
+  push:
+    branches: [main]
+    paths: [action.yml, tools/**, kit/**, test/fixtures/visual/**, .github/workflows/visual-action.yml]
+  workflow_dispatch:
+# A newer push to the same pull request cancels the run still going, so only the latest one can fail and email.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Failed Playwright tests
+        id: tests
+        uses: ./
+        with:
+          path: test/fixtures/visual/playwright
+          name: try-playwright
+          title: Home page, desktop and phone
+          retention-days: 7
+      - name: Eight screens, a page and its files
+        env:
+          CHANGED: ${{ steps.tests.outputs.changed }}
+          PAGE: ${{ steps.tests.outputs.review-url }}
+          FILES: ${{ steps.tests.outputs.files-url }}
+          FOLDER: ${{ steps.tests.outputs.folder }}
+        run: |
+          echo "$CHANGED changed: $PAGE $FILES"
+          test "$CHANGED" = 8 && test -n "$PAGE" && test -n "$FILES" && test -s "$FOLDER/index.html"
+      - name: Accept all but one, as a reviewer would, and take them over
+        env:
+          FOLDER: ${{ steps.tests.outputs.folder }}
+        run: |
+          node -e '
+            const fs = require("fs"), s = JSON.parse(fs.readFileSync(process.env.FOLDER + "/review.json"));
+            const items = s.set.items.map((x) => ({ id: x.file, file: x.file, verdict: x.label === "hero, phone" ? "reject" : "accept" }));
+            fs.writeFileSync("try.feedback.json", JSON.stringify({ review: s.review, round: 1, options: {}, set: { ask: "changes", items } }));'
+          node bin/betterartifacts.mjs shots apply try.feedback.json --review "$FOLDER"
+          git status --short
+          test "$(git status --short -- test/fixtures/visual | wc -l)" = 5  # the two new ones are in the fixture already, as Playwright left them
+      - name: The pictures this branch changes, if any
+        uses: ./
+        with:
+          runner: git
+          name: try-git
+          retention-days: 7

@@ -6,6 +6,9 @@ changed the theme and needs someone to say whether 40 screens are still right.
 
 It is one page, like the others: open the file, host it anywhere, or publish it. Nothing is uploaded.
 
+**Without the command line:** drop the folder, or a before and an after folder, on the
+[page maker](https://youtouch.github.io/BetterArtifacts/make/). The rest of this page is for the commands.
+
 ## Choose from a folder
 
 ```bash
@@ -43,6 +46,16 @@ Each change is shown before and after, side by side, under the wipe or overlaid 
 wrong. Nothing to compare means no page: the command says so and ends well, so it can run in a script.
 
 A long page opens at its top, as wide as fits, and both sides scroll together.
+
+A dashed line goes around each place that changed, and the bar says how many. Press that, or **Shift** and **→**, to go to the next one; **B**
+turns the outlines off. Something put in near the top pushes the rest of a page down: what only moved is not outlined, and the
+panel says by how much it moved. A rejected picture's places go back with the feedback, in pixels, so the agent knows where to look.
+
+When the same change is on other pictures (a new header color on twenty screens), a verdict on one offers the others:
+"The change on home is also on 19 more: Accept them too". Only a change of the same size counts, where the same color became the same other one
+or every pixel is alike. **Shift** with Y or N takes them all at once.
+
+A `.jpg` or `.webp` is outlined too, but is never put with others, since saving it changes its pixels a little everywhere.
 
 ### Put the accepted ones in place
 
@@ -102,3 +115,9 @@ at about 1600 px wide: 60 of them fit in the page, and nobody waits for the larg
 
 Each saves a feedback file. **Open file** shows a colleague's verdicts on the sheet, with their initial. `node
 tools/review.mjs merge <folder>` lists what everyone keeps, and where they don't agree.
+
+## Answers
+
+`next` writes a line in the reply file for each picture with a note or a rejected change, as `picture#` and its id (`"picture#cart": "done: …"`), beside
+the ones for marks. The next round's page shows each answer, and **Go there** opens that picture. Issue trackers and other apps get the same notes: see
+[your apps](connect/README.md).

@@ -9,7 +9,7 @@ import { generator, generatorTag } from './version.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
-const MIME = { '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.obj': 'text/plain' };
+const MIME = { '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.obj': 'text/plain', '.html': 'text/html' };
 
 /* A small bundler for this project's own modules: each file runs once in a function of its own and hands out what it
  * exports. It knows "import { a, b as c } from './x.js'" and "export const/function/{ … }", which is all they use. */
@@ -25,6 +25,7 @@ export function bundle(entry) {
         if (!from.startsWith('.')) throw new Error(`${file} imports ${from}: the page maker runs in a browser`);
         return `const {${what.replace(/\s+as\s+/g, ': ')}} = ${visit(relative(root, resolve(root, dirname(file), from)).split('\\').join('/'))};`;
       })
+      .replace(/^export default /m, 'const byDefault = ') // a connection's own entry, which the maker doesn't use
       .replace(/^export\s*\{([^}]*)\};?$/gm, (all, what) => { what.split(',').map((x) => x.trim()).filter(Boolean).forEach((x) => names.add(x)); return ''; })
       .replace(/^export\s+((?:async\s+)?function\s+|const\s+|let\s+|class\s+)([\w$]+)/gm, (all, kind, name) => { names.add(name); return kind + name; });
     if (/^\s*(import|export)\b/m.test(src.replace(/`[\s\S]*?`/g, ''))) throw new Error(`${file}: an import or export the bundler does not know`);

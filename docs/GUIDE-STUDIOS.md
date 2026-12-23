@@ -25,8 +25,8 @@ and marks.
 | Question | Answer |
 |---|---|
 | Where does our work go? | Nowhere. The page has no server of ours and sends nothing by itself. It runs from a file, your own web server or a pod. *Review together* connects the reviewers' browsers to each other, and can be left out ([details](TRUST.md)) |
-| Can we send one outside? | `betterartifacts lock page.html` encrypts it behind a passphrase. A name can be drawn across the pictures. Both have limits: [what they protect](TRUST.md) |
-| Does it fit our tracker? | Notes become Jira, CSV, GitHub or Markdown issues, or markers on an editing timeline ([how](FEEDBACK.md)) |
+| Can we send one outside? | Yes: lock it with a passphrase, in the page maker or with `betterartifacts lock page.html`. A name can be drawn across the pictures. Both have limits: [what they protect](TRUST.md) |
+| Does it fit our tracker? | Notes become issues in Jira, Linear, Codecks and others, markers in Premiere, Resolve or Unreal's Sequencer, and layers in Photoshop or Blender ([all of them](connect/README.md)) |
 | Which engines? | [Unity, Unreal and Godot](ENGINES.md): values are read from your assets and the pick is written back in one undo step |
 | What does it cost? | Nothing. Apache 2.0, and you may change it |
 | What if the project stops? | Your pages keep working: each holds everything it needs. The [feedback format](../spec/README.md) is open and documented |

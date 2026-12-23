@@ -2812,7 +2812,7 @@ const caps = { db: null, user: null, dictation: null, sample: null, downloads: n
 // What the agent wrote back on agent/<review>: a message, replies on marks ("a#2") and notes per option.
 const agentMsg = { message: '', replies: {}, notes: {} };
 let picking = null; // token name while the developer is taking a color from the picture
-let dirty = false, dbTimer = 0, dbBusy = false, dbAgain = false, lastSent = null;
+let dbRev = 0, dbClosed = -1, dbTimer = 0, dbBusy = null, dbSeen = null, dbWas = null, dbAt = '', dbTrail = [], lastSent = null; // dbRev: the change the db has; dbSeen: the session last read from or written to it, dbWas the one before, dbTrail the ones read, which this one has in it
 
 const opt = (id) => S.opts.find((o) => o.id === id);
 const DRAWS = ['pen', 'circle', 'arrow', 'cross', 'box', 'text'];
@@ -2900,8 +2900,10 @@ function boot() {
   S.view = ['single', 'side', 'wipe', 'overlay', 'grid'].includes(cfg.view) ? cfg.view : S.opts.length <= 4 && !narrow() ? 'grid' : 'single';
   if (cfg.set && !cfg.view) S.view = 'grid'; // a set opens on its sheet: every picture, small
   else if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
-  const saved = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
-  if (saved) restore(saved, true);
+  DR.key = draftKey(); DR.text = tryLS(() => localStorage.getItem(DR.key)) || '';
+  const saved = parse(DR.text);
+  if (saved) { try { restore(saved, true); } catch (e) { console.warn('review kit: the draft could not be read', e); } DR.base = parse(DR.text); DR.id = DR.saw = DR.base?.id; }
+  const gone = S.away?.marks.length;
   const linked = openLink();
   if (blinded()) hideNames(saved);
   pageNeeds();
@@ -2925,12 +2927,14 @@ function boot() {
   for (const d of listOf(cfg.others)) if (isObj(d) && !others.some((r) => sameName(r.name, cleanText(d.reviewer).trim().slice(0, 40)))) addReviewer(d, 'page', true);
   if (others.length) renderAll();
   const toNote = noteFromLink();
+  bindKeeping();
+  bringDraft();
   connect();
   setupWatch();
   sessionAnswer();
   liveBind();
   if (cfg.set?.ask === 'changes') setTimeout(diffWork, 1200); // while they look at the sheet
-  if (linked || toNote) toast([linked, toNote].filter(Boolean).join(' '), 7000);
+  if (linked || toNote || gone) toast([linked, toNote, gone && `${gone === 1 ? 'One of your notes is' : `${gone} of your notes are`} on an option this page no longer has. Kept here, and back when it is.`].filter(Boolean).join(' '), 7000);
   if (S.playing && hasClock() && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
     setPlaying(false); renderTop(); tick(true);
     toast('Paused, since your system asks for less motion. Press Play below the pictures to watch', 6000);
@@ -3160,15 +3164,19 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, screen: cfg.set ? S.screen : undefined, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
-    opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, tokens: ownTokens(o), layout: o.layout })),
+    v: 1, id: DR.id, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, screen: cfg.set ? S.screen : undefined, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick, away: S.away,
+    opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, ...optTokens(o), layout: o.layout })),
     at: Date.now(),
   };
 }
 // A picture written into the page itself stays out of the draft unless you changed it: the page has it, and a few of them
-// would be more than a browser keeps, so nothing at all would be saved.
+// would be more than a browser keeps.
 const inPage = (o, k, v) => typeof v === 'string' && v.length > 2000 && v === o.base[k];
-const ownTokens = (o) => (tokDefs().some(([k]) => inPage(o, k, o.tokens[k])) ? Object.fromEntries(Object.entries(o.tokens).filter(([k, v]) => !inPage(o, k, v))) : o.tokens);
+// Every value of an option, and which ones the reviewer changed: a page rebuilt with new values keeps its own for the rest.
+function optTokens(o) {
+  const mine = Object.keys(o.tokens).filter((k) => !same(o.tokens[k], o.base[k]));
+  return { tokens: Object.fromEntries(Object.entries(o.tokens).filter(([k, v]) => mine.includes(k) || (cfg.tokens[k]?.type !== 'image' && !inPage(o, k, v)))), own: mine };
+}
 function hideNames(saved) {
   const own = S.opts.filter((o) => !o.mine), mine = S.opts.filter((o) => o.mine);
   let order = tryLS(() => JSON.parse(localStorage.getItem(KEY + ':order')));
@@ -3191,8 +3199,6 @@ function showNames() {
   const names = S.opts.filter((o) => o.real).map((o) => `${o.label} is ${o.real.label}`);
   realNames();
   S.revealed = true;
-  renderAll(); changed();
-  toast(names.join(' · '), 8000);
 }
 /* ---------- what comes from outside ----------
    A feedback file, an agent's reply, a link, a colleague's live page and an old draft can hold anything: another program
@@ -3269,7 +3275,7 @@ function cleanMine(so, here) {
 function cleanSession(s, here) {
   const str = (v) => cleanText(v, 200) || null, obj = (f) => (v) => (isObj(v) ? f(v) : {}), seen = new Set();
   const fields = {
-    marks: (v) => listOf(v).map(cleanMark).filter((m) => m && opt(m.opt)).slice(0, 5000).map((m) => { while (!m.id || seen.has(m.id)) m.id = 'm' + Math.random().toString(36).slice(2, 11); seen.add(m.id); return m; }),
+    marks: (v) => listOf(v).map(cleanMark).filter(Boolean).slice(0, 5000).map((m) => { while (!m.id || seen.has(m.id)) m.id = 'm' + Math.random().toString(36).slice(2, 11); seen.add(m.id); return m; }),
     ratings: (v) => cleanMap(v, cleanStars), notes: (v) => cleanMap(v, cleanNote), overall: (v) => cleanText(v), pick: str, blindPick: str,
     approval: (v) => (oneOf(APPROVAL, v) ? v : null), voice: (v) => cleanVoice(v) || null, images: cleanImages,
     recordings: (v) => listOf(v).filter((x) => isObj(x) && x.file).slice(0, 50).map((x) => ({ file: cleanText(x.file, 300), seconds: cleanNum(x.seconds) || 0 })),
@@ -3298,48 +3304,307 @@ function restoreOwn(s, here = false) {
   S.marks = [...S.marks.filter((m) => !ids.has(m.id)), ...priv.filter((m) => opt(m.opt))];
   for (const [k, e] of said) S.team[k] = e;
 }
+/* A page rebuilt without an option, or a set without a picture: what you said about it stays in the draft (S.away), out of
+   the feedback, and is back when the option is. */
 function restore(s, here = false) {
   if (!isObj(s) || s.v !== 1) return;
-  for (const so of listOf(s.opts).slice(0, 500)) {
+  const was = isObj(s.away) ? s.away : {}, away = { marks: [], opts: [], setv: {} };
+  for (const so of [...listOf(s.opts), ...listOf(was.opts)].slice(0, 500)) {
     if (!isObj(so)) continue;
     const o = opt(so.id);
     if (o && so.mine) Object.assign(o, cleanMine(so, here)); // all of it: here the same id may be another version
     else if (o) {
-      if (isObj(so.tokens)) for (const [k] of tokDefs()) if (!own(so.tokens, k) && inPage(o, k, o.base[k])) o.tokens[k] = o.base[k]; // left out of a draft: the page's own picture
-      Object.assign(o.tokens, cleanTokens(so.tokens, here)); o.layout = cleanLayoutIn(so.layout);
-    }
-    else if (so.mine && cleanText(so.id)) S.opts.push(cleanMine(so, here));
+      const t = cleanTokens(so.tokens, here), its = Array.isArray(so.own) ? so.own : null; // with its own list, the page's values stand for the rest
+      o.tokens = its ? { ...o.base, ...Object.fromEntries(Object.entries(t).filter(([k]) => its.includes(k))) } : { ...o.tokens, ...t };
+      o.layout = cleanLayoutIn(so.layout);
+    } else if (so.mine && cleanText(so.id)) S.opts.push(cleanMine(so, here));
+    else if (cleanText(so.id) && (listOf(so.own).length || (isObj(so.layout) && Object.keys(so.layout).length))) away.opts.push(so);
   }
   Object.assign(S, cleanSession(s, here));
   if (!blinded()) realNames(); // picked elsewhere: the names show here too
   S.seq = Math.max(S.seq || 0, ...S.opts.map((o) => +/^mine-(\d{1,9})$/.exec(o.id)?.[1] || 0));
   if (cfg.set) {
-    S.setv = cleanSetv(s.setv);
+    const all = { ...was.setv, ...s.setv };
+    S.setv = cleanSetv(all);
+    away.setv = Object.fromEntries(Object.entries(all).filter(([k]) => !(k in S.setv)));
     if (S.screens.includes(s.screen)) S.screen = s.screen;
   }
+  const had = cleanSession({ marks: was.marks, pick: was.pick }, here);
+  const ids = new Set(), marks = [...(S.marks || []), ...(had.marks || [])].filter((m) => m && (!m.id || (!ids.has(m.id) && ids.add(m.id))));
+  S.marks = marks.filter((m) => opt(m.opt));
+  away.marks = marks.filter((m) => !opt(m.opt));
+  const pick = S.pick || had.pick || null;
+  S.pick = pick && opt(pick) ? pick : null;
+  if (pick && !S.pick) away.pick = pick;
+  S.away = away.pick || away.marks.length || away.opts.length || Object.keys(away.setv).length ? away : undefined;
   if (opt(s.cur)) S.cur = s.cur;
   if (opt(s.cmp)) S.cmp = s.cmp;
+}
+// The page exactly as a snapshot has it. Marks still here stay the same objects, so one being written or dragged goes on.
+const KEPT = ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'retime', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts'];
+function become(s) {
+  const old = new Map(S.marks.map((m) => [m.id, m])), guests = S.opts.filter((o) => o.guest);
+  if (S.revealed) s = { ...s, revealed: true }; // names once seen stay seen
+  S.opts = S.opts.filter((o) => !o.mine && !o.guest);
+  for (const o of S.opts) { o.tokens = { ...o.base }; o.layout = {}; }
+  for (const k of KEPT) S[k] = s[k];
+  for (const k of ['ratings', 'notes', 'verdicts', 'team', 'retime']) S[k] ||= {};
+  S.marks ||= []; S.pick ??= null; S.overall ||= ''; S.setv = {}; S.seq ||= 0;
+  restore(clone(s), true);
+  S.opts.push(...guests);
+  S.marks = S.marks.map((m) => { const o = old.get(m.id); if (!o) return m; for (const k of Object.keys(o)) delete o[k]; return Object.assign(o, m); });
+  if (!opt(S.cur)) S.cur = S.opts[0].id;
+  if (!opt(S.cmp)) S.cmp = S.opts[0].id;
+}
+
+/* The draft is kept in this browser on every change (localStorage). When there is no room (pictures and voice notes fill it),
+   the words and marks stay there and each picture or sound goes to IndexedDB under its own fingerprint ("rk-media:…" in the
+   draft); where that fails too, the page says so. Another tab, or another device through the db, can write the same draft:
+   what they changed and what you changed since you last had the same are both kept. */
+const DR = { id: undefined, saw: undefined, key: '', text: '', base: null, light: false, full: 0, kept: new Set(), busy: 0, bad: '', told: '', noDb: false, wait: false };
+let rev = 0, savedRev = 0; // changes made, and the last one that is in a file or the db
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const parse = (t) => tryLS(() => JSON.parse(t));
+const refs = new Map(), datas = new Map(); // a picture's or sound's data <-> its short name
+function refOf(d) {
+  let r = refs.get(d);
+  if (!r) {
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < d.length; i++) { const c = d.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    r = `rk-media:${d.length.toString(36)}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
+    refs.set(d, r); datas.set(r, d);
+  }
+  return r;
+}
+const lighter = (o) => JSON.stringify(o, (k, v) => (typeof v === 'string' && v.length > 2000 && v.startsWith('data:') ? refOf(v) : v));
+const REF = /rk-media:[\w-]+/g;
+const isRef = (v) => typeof v === 'string' && v.startsWith('rk-media:');
+function fillRefs(o, lost) { // puts the data back, in place; lost gets the names nobody has
+  for (const [k, v] of Object.entries(o || {})) {
+    if (isRef(v)) { if (datas.has(v)) o[k] = datas.get(v); else lost?.add(v); } else if (v && typeof v === 'object') fillRefs(v, lost);
+  }
+  return o;
+}
+let idbP = null;
+const idb = (mode, f) => (idbP ||= new Promise((ok, no) => {
+  const r = indexedDB.open('betterartifacts', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kept');
+  r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error);
+})).then((db) => new Promise((ok, no) => {
+  const t = db.transaction('kept', mode), q = f(t.objectStore('kept'));
+  t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error);
+})).catch((e) => { idbP = null; throw e; });
+
+function keepDraft() {
+  const key = draftKey(), there = tryLS(() => localStorage.getItem(key));
+  if (there && there !== DR.text) { const t = parse(there); if (t?.v === 1 && takeDraft(t, key)) queueMicrotask(showTaken); }
+  DR.id = newId();
+  const snap = { ...snapshot(), after: DR.saw }, put = (t) => { try { localStorage.setItem(key, t); DR.text = t; return true; } catch { return false; } };
+  DR.key = key;
+  // while the pictures are kept apart, everything together is tried again only once it got clearly smaller
+  let light = DR.light ? lighter(snap) : '', size = light.length;
+  if (light) for (const r of light.match(REF) || []) size += (datas.get(r) || '').length;
+  if (!light || size < DR.full * 0.9) {
+    const text = JSON.stringify(snap);
+    if (put(text)) { if (DR.light) { DR.light = false; DR.kept.clear(); } DR.bad = ''; return; }
+    DR.light = true; DR.full = text.length; // no room, or no storage at all
+    light ||= lighter(snap);
+  }
+  const inLS = put(light), need = [...new Set(light.match(REF) || [])].filter((r) => datas.has(r) && !DR.kept.has(r));
+  if (inLS && !need.length) { if (!DR.busy) DR.bad = ''; return; }
+  DR.busy++;
+  idb('readwrite', (st) => {
+    for (const r of need) st.put(datas.get(r), `${KEY}|${r}`);
+    return inLS ? null : st.put(light, `draft|${key}`);
+  }).then(() => { need.forEach((r) => DR.kept.add(r)); return ''; }, () => (inLS ? 'media' : 'all'))
+    .then((bad) => { DR.busy--; DR.bad = bad; tellKept(); });
+}
+const hasWork = () => saidAnything() || S.marks.length > 0;
+// Said once when the browser can't keep the feedback, and once when it can again. A db that has it is as good.
+const notKept = () => (DR.bad && !(caps.db && !DR.noDb && !S.marks.some((m) => m.private)) ? DR.bad : '');
+function tellKept() {
+  const bad = notKept();
+  if (DR.wait || bad === DR.told || (bad && !hasWork())) return;
+  DR.told = bad;
+  livePanel();
+  toast(bad ? KEPT_NOTE[bad] : 'This browser keeps your feedback again', bad ? 12000 : 4000);
+}
+const KEPT_NOTE = {
+  all: 'This browser can\'t keep your feedback: closing the page loses it. Save my feedback as a file (in More) before you close it.',
+  media: 'This browser has no room left for your pictures and voice notes. Your words and marks are kept. Save my feedback as a file (in More) before you close the page.',
+};
+const keptNote = () => (notKept() ? `<div class="rk-sec rk-unkept"><p class="rk-hint"><b>Not kept.</b> ${KEPT_NOTE[notKept()].replace(/ Save my feedback as a file .*/, '')} <button class="rk-link" data-act="save-file">Save my feedback as a file</button></p></div>` : '');
+
+/* Two versions of one session made into one: base is the last they had in common. What only one of them changed is taken
+   from that one; where both changed the same thing yours stays, and two texts are both kept. */
+const J = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [c]) => (a < c ? -1 : 1))) : v)); // the same whatever order the keys came in
+function merge3(b, m, t, path = '') {
+  if (J(m) === J(t) || J(t) === J(b)) return m;
+  if (J(m) === J(b)) return t;
+  if (m == null) return t;
+  if (t == null) return m;
+  const list = Array.isArray(m) && Array.isArray(t);
+  if (list && [...m, ...t].every((x) => x && typeof x === 'object' && x.id)) {
+    const by = (a) => new Map((Array.isArray(a) ? a : []).map((x) => [x.id, x])), B = by(b), M = by(m), T = by(t);
+    return [...new Set([...T.keys(), ...M.keys()])].map((id) => merge3(B.get(id), M.get(id), T.get(id), path)).filter((x) => x != null);
+  }
+  if (list) {
+    if (!/\/(images|recordings|labels|replies|reactions|tags)$/.test(path)) return m;
+    const has = (a, x) => (Array.isArray(a) ? a : []).some((y) => J(y) === J(x));
+    return [...t.filter((x) => has(m, x) || !has(b, x)), ...m.filter((x) => !has(t, x) && !has(b, x))];
+  }
+  if (typeof m === 'object' && typeof t === 'object' && !Array.isArray(m) && !Array.isArray(t)) {
+    const out = {};
+    for (const k of new Set([...Object.keys(t), ...Object.keys(m)])) { const v = merge3(b?.[k], m[k], t[k], `${path}/${k}`); if (v !== undefined) out[k] = v; }
+    return out;
+  }
+  if (typeof m === 'string' && typeof t === 'string' && /^\/(overall$|notes\/)/.test(path)) return m.includes(t) ? m : t.includes(m) ? t : `${t}\n${m}`;
+  return m;
+}
+// A snapshot to compare: only the values the reviewer changed, pictures by name, no word of when it was made.
+function plainSnap(s) {
+  s = parse(lighter(s || {})) || {};
+  const a = s.away;
+  if (a) { s.marks = [...(s.marks || []), ...(a.marks || [])]; s.opts = [...(s.opts || []), ...(a.opts || [])]; if (a.setv) s.setv = { ...a.setv, ...s.setv }; s.pick ||= a.pick; }
+  for (const k of ['v', 'id', 'after', 'at', 'away', 'trail']) delete s[k];
+  for (const o of Array.isArray(s.opts) ? s.opts : []) {
+    const w = opt(o.id);
+    if (o.mine || !o.tokens) continue;
+    o.tokens = Object.fromEntries(Object.entries(o.tokens).filter(([k, v]) => (o.own ? o.own.includes(k) : w && !same(v, w.base[k]))));
+    delete o.own;
+  }
+  return s;
+}
+// Their version of this session, made into one with what is on this page. Which option you look at stays yours.
+function takeIn(theirs, base) {
+  const m = plainSnap(snapshot()), t = plainSnap(theirs), b = plainSnap(base);
+  // the same name for two versions of your own, made apart: both stay
+  for (const o of t.opts || []) {
+    const mine = o.mine && (m.opts || []).find((x) => x.id === o.id);
+    if (!mine || (b.opts || []).some((x) => x.id === o.id) || J([mine.tokens, mine.label]) === J([o.tokens, o.label])) continue;
+    const from = o.id, to = `mine-${(m.seq = t.seq = Math.max(m.seq || 0, t.seq || 0) + 1)}`;
+    o.id = to;
+    for (const x of t.marks || []) if (x.opt === from) x.opt = to;
+    for (const k of ['notes', 'ratings', 'retime']) if (t[k] && from in t[k]) { t[k][to] = t[k][from]; delete t[k][from]; }
+    if (t.pick === from) t.pick = to;
+  }
+  const out = merge3(b, m, t);
+  for (const k of ['cur', 'cmp', 'view', 'screen']) out[k] = m[k];
+  out.seq = Math.max(m.seq || 0, t.seq || 0);
+  out.v = 1;
+  for (const o of out.opts || []) if (!o.mine) o.own = Object.keys(o.tokens || {});
+  const same3 = J({ ...out, cur: 0 }) === J({ ...m, v: 1, cur: 0, opts: (m.opts || []).map((o) => (o.mine ? o : { ...o, own: Object.keys(o.tokens || {}) })) });
+  if (same3) return false;
+  undoStack.length = redoStack.length = 0; // an undo from before would take theirs away
+  become(fillRefs(out));
+  bringMedia();
+  return true;
+}
+// The draft another tab wrote. When they had all of mine, what is gone from theirs was deleted there; else it is only not there yet.
+function takeDraft(t, key) {
+  const here = DR.key === key, base = !here ? null : t.after && t.after === DR.id ? parse(DR.text) : DR.base;
+  const news = takeIn(t, base);
+  DR.key = key; DR.base = t; DR.saw = t.id;
+  return news;
+}
+// Another tab of this browser changed the draft: take it in, so neither writes over the other.
+function takeTab() {
+  const key = draftKey(), there = tryLS(() => localStorage.getItem(key));
+  if (!there || there === DR.text) return;
+  const t = parse(there);
+  if (t?.v !== 1) return;
+  const news = takeDraft(t, key), said = (x) => { const { marks, notes, ratings, pick, overall, team, setv } = plainSnap(x); return J([marks, notes, ratings, pick, overall, team, setv]); };
+  DR.text = there; DR.id = t.id;
+  if (news) showTaken();
+  if (said(snapshot()) !== said(t)) setTimeout(() => { if (DR.text === there) changed(); }, 100 + Math.random() * 300); // both wrote at once: now one has both
+}
+function showTaken() {
+  const a = document.activeElement;
+  renderTop(); renderScreens(); renderStages(); renderSendState();
+  if (a?.dataset?.note != null || !document.hasFocus()) renderPanel(); else livePanel();
+}
+// Pictures and sounds kept apart come back a moment after the draft; also any draft that didn't fit beside the others.
+async function bringMedia() {
+  const need = new Set();
+  fillRefs({ marks: S.marks, images: S.images, voice: S.voice, away: S.away, opts: S.opts }, need);
+  if (!need.size || DR.bringing) return;
+  DR.bringing = true;
+  let lost = new Set(need);
+  for (let n = 0; n < 4 && lost.size; n++) { // another tab may still be writing them
+    if (n) await new Promise((r) => setTimeout(r, 400 * n));
+    for (const r of lost) { const d = await idb('readonly', (st) => st.get(`${KEY}|${r}`)).catch(() => null); if (typeof d === 'string') { datas.set(r, d); refs.set(d, r); DR.kept.add(r); } }
+    lost = new Set();
+    fillRefs({ marks: S.marks, images: S.images, voice: S.voice, away: S.away, opts: S.opts }, lost);
+  }
+  if (lost.size) {
+    for (const o of [S, ...S.marks]) { if (isRef(o.voice?.audio)) o.voice = null; if (o.images) o.images = o.images.filter((x) => !isRef(x.data)); }
+    toast(`${lost.size === 1 ? 'A picture or voice note' : `${lost.size} pictures or voice notes`} could not be read back from this browser`, 7000);
+  }
+  DR.bringing = false;
+  DR.light = true; DR.full = 5e6; // about what a browser gives
+  showTaken();
+}
+async function bringDraft() {
+  bringMedia();
+  const key = draftKey(), at = `draft|${key}`, start = clone(snapshot());
+  const text = await idb('readonly', (st) => st.get(at)).catch(() => null), t = text && parse(text);
+  if (t?.v === 1 && (!DR.text || (t.at || 0) > (parse(DR.text)?.at || 0))) { if (takeIn(t, start)) { showTaken(); changed(); } }
+  else if (t && !DR.light) idb('readwrite', (st) => st.delete(at)).catch(() => {});
+  // nothing here uses the pictures kept apart any more
+  const used = tryLS(() => Object.keys(localStorage).some((k) => (k === KEY || k.startsWith(KEY + '@')) && localStorage.getItem(k).includes('rk-media:')));
+  if (used === false && !t && !DR.light) idb('readwrite', (st) => st.delete(IDBKeyRange.bound(`${KEY}|`, `${KEY}|\uffff`))).catch(() => {});
+}
+// The words still in the note box, and what the db doesn't have yet.
+function flushDraft(closing) {
+  flushNote();
+  draftNow();
+  if (caps.db && rev !== dbRev) { clearTimeout(dbTimer); saveDb('draft', null, closing); if (closing) dbTimer = setTimeout(() => saveDb('draft'), 4000); } // still here after all: the rest too
+}
+function flushNote() {
+  if (popMark) { const v = $('input', els.pop).value.trim(); if (v && v !== popMark.label) { popMark.label = v; changed(); } }
+}
+function bindKeeping() {
+  addEventListener('storage', (e) => {
+    if (e.key === 'rk:reviewer' && reviewerName() && !sameName(reviewerName(), e.newValue)) { // the name was changed in another window: this one keeps its own, and its own draft
+      tryLS(() => sessionStorage.setItem('rk:reviewer', reviewerName()));
+      if (DR.text && draftKey() !== DR.key) keepDraft();
+    } else if (e.key === draftKey()) takeTab();
+  });
+  addEventListener('pageshow', (e) => { if (e.persisted) takeTab(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') return flushDraft(!DR.bad);
+    takeTab();
+    if (caps.db && rev !== dbRev) { clearTimeout(dbTimer); dbTimer = setTimeout(() => saveDb('draft'), 1000); }
+  });
+  addEventListener('pagehide', () => flushDraft(!DR.bad));
+  addEventListener('focus', takeTab);
+  // asked only while closing would lose something: a recording still running, or feedback this browser could not keep
+  addEventListener('beforeunload', (e) => {
+    flushNote();
+    draftNow();
+    if (voiceRec || screenRec || (rev !== savedRev && (notKept() || DR.busy) && hasWork())) { e.preventDefault(); e.returnValue = ''; }
+  });
 }
 // A draft with voice notes or pictures in it takes a while to write, so a big one is written once a second at most, and
 // at once when the page is hidden or left. A small one is written with every change.
 let draftTimer = 0, draftBig = false;
 function writeDraft() {
   clearTimeout(draftTimer); draftTimer = 0;
-  tryLS(() => { const s = JSON.stringify(snapshot()); draftBig = s.length > 2e5; localStorage.setItem(draftKey(), s); });
+  keepDraft();
+  draftBig = DR.light || DR.text.length > 2e5;
 }
 const draftNow = () => { if (draftTimer) writeDraft(); };
-addEventListener('pagehide', draftNow);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') draftNow(); });
 function changed() {
-  dirty = true;
+  rev++;
   if (draftBig) draftTimer ||= setTimeout(writeDraft, 1000); else writeDraft();
   clearTimeout(dbTimer);
   dbTimer = setTimeout(() => saveDb('draft'), 4000);
+  tellKept();
   renderSendState();
   liveSoon();
 }
-function pushUndo() {
-  undoStack.push(copyOf(editable()));
+function pushUndo(all) { // all: the whole session, for a step that replaces it
+  undoStack.push(copyOf(all ? { all: snapshot() } : editable()));
   if (undoStack.length > 80) undoStack.shift();
   redoStack.length = 0;
 }
@@ -3348,6 +3613,7 @@ const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...
 // so are the points of pen lines, which are never changed in place, only replaced.
 const copyOf = (x, k) => (Array.isArray(x) ? (k === 'pts' ? x : x.map((y) => copyOf(y))) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined).map(([q, v]) => [q, copyOf(v, q)])) : x);
 function applyEditable(e) { // a presenter's version lent to you stays as it is
+  if (e.all) { become(e.all); return optsGone(); }
   const back = e.pick && !opt(e.pick) ? e.pick : null; // your pick comes back with the version it was on
   S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {}; S.setv = e.setv || {}; S.images = e.images; S.voice = e.voice;
   if (!blinded()) realNames(); // from before the names were shown
@@ -3367,9 +3633,9 @@ function undo(redo) {
   popClose(); // words being typed on a mark go with it, and come back with it
   const from = redo ? redoStack : undoStack, to = redo ? undoStack : redoStack;
   if (!from.length) return toast(redo ? 'Nothing to redo' : 'Nothing to undo');
-  to.push(copyOf(editable()));
-  const setv = S.setv, marks = S.marks;
-  applyEditable(from.pop());
+  const e = from.pop(), setv = S.setv, marks = S.marks;
+  to.push(copyOf(e.all ? { all: snapshot() } : editable()));
+  applyEditable(e);
   if (cfg.set && S.view !== 'grid') { // show the picture it changed
     const lone = (a, b) => a.filter((m) => !b.some((x) => x.id === m.id)).map((m) => m.screen);
     const ids = [...new Set([...S.screens.filter((id) => setv[id] !== S.setv[id]), ...lone(marks, S.marks), ...lone(S.marks, marks)])];
@@ -5692,7 +5958,7 @@ function markSvg(m, k, n) {
   const rtxt = rtext ? `<text x="${tx}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}"${anchor}>${esc(rtext)}</text>` : '';
   let pic = '';
   const im = m.images?.[0];
-  if (im?.data && n) { // the first reference picture, small, under the note
+  if (im?.data && n && !isRef(im.data)) { // the first reference picture, small, under the note
     const pw = 84 * k, ph = Math.min(84 * k, pw * (im.height / im.width || 1)), px = left ? tx - pw : tx, py = clamp(ly + (rtext ? 30 : 12) * k, 0, H - ph);
     pic = `<image class="rk-mref" href="${esc(im.data)}" x="${px}" y="${py}" width="${pw}" height="${ph}" preserveAspectRatio="xMidYMid meet"><title>${esc(im.name || 'Reference picture')}</title></image><rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="none" stroke="${c}" stroke-width="${2 * k}"/>`;
   }
@@ -6368,7 +6634,7 @@ function feedbackPanel(o) {
   for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars" role="radiogroup" aria-label="Stars for ${esc(x.label)}">${stars(x.id)}</span></li>`;
   html += `</ul><p class="rk-hint">${S.opts.length > 1 ? 'Pick the one to build on. Stars say how close each one is.' : 'Five stars: it is there. Notes and marks say what to change.'}${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
   if (cfg.set) html = setSection() + (cfg.set.ask === 'pages' && S.opts.length > 1 ? html : '');
-  html = news + html;
+  html = keptNote() + news + html;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
   if (!cfg.set || (cfg.set.ask === 'pages' && S.opts.length > 1)) html += `<div class="rk-sec rk-about"><h3>${esc(o.label)}</h3>${o.summary ? `<p>${esc(o.summary)}</p>` : ''}${!blinded() && agentMsg.notes[o.id] ? `<p class="rk-reply rk-onote">${ico('reply')}<span><b>The answer on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p>` : ''}<div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" aria-label="Notes on ${esc(o.label)}" title="Notes on ${esc(o.label)}" placeholder="What works on ${esc(o.label)}, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
   html += timingRow(o);
@@ -7372,6 +7638,8 @@ function bindKeys() {
 /* ---------- capabilities ---------- */
 async function connect() {
   let db;
+  const start = clone(snapshot()), startText = DR.text; // what was here before anyone could work on it
+  DR.wait = !!window.claude?.use;
   if (window.claude?.use) {
     const use = (n) => window.claude.use(n).catch(() => null);
     use('dictation').then((d) => { caps.dictation = d; if (d) { setupDictation(d); renderPanel(); $('.rk-pop .rk-mic', els.root).hidden = false; } });
@@ -7387,18 +7655,28 @@ async function connect() {
     if (db) caps.uid = 'local';
   }
   caps.db = db;
-  if (!db) return;
+  if (!db) { DR.wait = false; tellKept(); return; }
+  let done;
+  dbBusy = new Promise((r) => { done = r; }); // nothing is written before what is there was read
   try {
     const [snap, st] = await withTimeout(Promise.all([db.doc(docPath()).get(), db.doc(statePath()).get().catch(() => null)]), 10000);
     if (snap?.exists) {
       const data = snap.data();
       const saved = st?.exists ? st.data() : data.state; // pages before 0.8 kept the session inside the feedback
-      draftNow();
-      const local = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
-      if (saved && (!local || (saved.at || 0) > (local.at || 0))) { restoreOwn(saved, true); renderAll(); }
-      lastSent = data.status === 'sent' ? data.sentAt : null;
+      lastSent = data.status !== 'draft' && data.sentAt ? data.sentAt : null;
+      if (saved && saved.v === 1) {
+        const local = parse(startText), had = tryLS(() => localStorage.getItem(draftKey() + ':db')), at = dbId(saved);
+        dbSeen = clone(saved); dbAt = statePath(); dbTrail = [at];
+        if (local && had && had === at) { if (local.id !== saved.id) rev++; } // the db is as this browser left it
+        else if (local && had && (had !== local.id || (saved.trail && !saved.trail.includes(had)))) { if (takeIn(clone(saved), null)) showTaken(); rev++; } // both went on apart: both stay
+        else if (!local || (saved.at || 0) > (local.at || 0)) { if (takeIn(clone(saved), noPrivate(start))) showTaken(); }
+        else rev++;
+      }
     }
   } catch (e) { console.warn('review kit: could not read saved feedback', e); }
+  dbBusy = null; done();
+  DR.wait = false; tellKept();
+  if (rev !== dbRev) dbTimer = setTimeout(() => saveDb('draft'), 1000);
   try {
     db.doc(`agent/${cfg.review}`).onSnapshot((snap) => {
       if (!snap.exists) return;
@@ -7438,8 +7716,9 @@ async function localDb() {
         if (!r.ok) throw new Error('read failed: ' + r.status);
         return snap(await r.json());
       },
-      async set(d) {
-        const r = await fetch(url(p), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
+      async set(d, closing) {
+        const body = JSON.stringify(d), put = (keepalive) => fetch(url(p), { method: 'PUT', headers: { 'content-type': 'application/json' }, body, ...(keepalive ? { keepalive } : {}) });
+        const r = await (closing === true && new Blob([body]).size < 6e4 ? put(true).catch(() => put()) : put()); // a small one goes through even when the page is closing
         if (!r.ok) throw new Error('save failed: ' + r.status);
       },
       onSnapshot(cb) {
@@ -7468,7 +7747,9 @@ function showAgent(m) {
   redrawAll(); renderPanel();
 }
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
-const docPath = () => `feedback/${cfg.review}-r${cfg.round}-${(caps.uid || 'anon').replace(/[^\w-]/g, '').slice(0, 24) || 'anon'}`;
+// A window with a name of its own (someone else in a live review) saves beside the browser's own feedback, not over it.
+const ownWindow = () => { const k = draftKey(), i = k.indexOf('@'); return i < 0 ? '' : '-' + encodeURIComponent(k.slice(i + 1)).replace(/%/g, '_').slice(0, 40); };
+const docPath = () => `feedback/${cfg.review}-r${cfg.round}-${(caps.uid || 'anon').replace(/[^\w-]/g, '').slice(0, 24) || 'anon'}${ownWindow()}`;
 // The page's own session (to pick up where the developer left off) lives apart, so the agent's document stays small.
 const statePath = () => docPath().replace(/^feedback\//, 'state/');
 // What the agent reads, short things first: the digest is near the top.
@@ -7477,30 +7758,62 @@ function forAgent(doc) {
   delete more.state;
   return { kit, review, round, status, ...(sentAt ? { sentAt } : {}), updatedAt, ...(reviewer ? { reviewer } : {}), pick, digest: dg, ...(apply ? { apply } : {}), overall, title, question, stage, ...(blind ? { blind } : {}), ...more, options };
 }
-async function putFeedback(doc) {
-  await withTimeout(caps.db.doc(docPath()).set(forAgent(doc)), 15000);
+async function putFeedback(doc, closing) { // closing: the page may be going away
+  await withTimeout(caps.db.doc(docPath()).set(forAgent(doc), closing), 15000);
+  if (closing) return;
   // the session is a convenience: if it can't be saved, the feedback still went through
-  await withTimeout(caps.db.doc(statePath()).set(doc.state), 15000).catch((e) => console.warn('review kit: session not saved', e));
+  const st = { ...doc.state, trail: dbTrail.slice(-40) };
+  await withTimeout(caps.db.doc(statePath()).set(st), 15000).then(() => {
+    DR.noDb = false; dbWas = dbSeen; dbSeen = clone(st);
+    tryLS(() => localStorage.setItem(draftKey() + ':db', dbId(st)));
+  }, (e) => { DR.noDb = true; console.warn('review kit: session not saved', e); });
+}
+function noPrivate(s) { // what of a session leaves this browser: not the private notes, nor what you said under one, even one you deleted since
+  if (!s) return s;
+  const pub = (l) => listOf(l).filter((m) => m && !m.private), marks = pub(s.marks), away = s.away && { ...s.away, marks: pub(s.away.marks) };
+  const out = new Set([...marks, ...pub(away?.marks)].map((m) => m.id));
+  return { ...s, marks, ...(away ? { away } : {}), team: Object.fromEntries(Object.entries(s.team || {}).filter(([k]) => k[0] !== '|' || out.has(k.slice(1)))) };
+}
+const dbId = (s) => String(s.id || s.at);
+// Another browser or device may have saved since: theirs is taken in before yours is written.
+async function takeDb() {
+  const at = statePath(), st = await withTimeout(caps.db.doc(at).get(), 5000).catch(() => null), t = st?.exists ? st.data() : null;
+  if (dbAt !== at) { dbAt = at; dbSeen = dbWas = null; dbTrail = []; }
+  if (t?.v !== 1) return;
+  const id = dbId(t), was = dbSeen;
+  if (was && id === dbId(was)) return;
+  dbSeen = clone(t); dbTrail.push(id);
+  if (id === tryLS(() => localStorage.getItem(draftKey() + ':db'))) return; // another tab here saved it: what it holds came with the draft
+  const news = takeIn(clone(t), noPrivate(!was || !t.trail || t.trail.includes(dbId(was)) ? was : dbWas)); // they had what I saved, or both saved at once
+  if (news) { showTaken(); rev++; keepDraft(); }
 }
 
-async function saveDb(status) {
+// One save at a time, in order: a slow draft can't land on top of what Send wrote, and a change made meanwhile is saved next.
+async function saveDb(status, sentAt, closing) {
   if (!caps.db) return false;
-  if (status === 'draft' && !dirty) return true;
-  if (dbBusy) { dbAgain = status; return true; }
-  dbBusy = true;
+  while (dbBusy) await dbBusy;
+  if (status === 'draft' && rev === dbRev) return true;
+  // the page may be closing: only what the agent reads goes, and the session follows on the next visit, from this browser's draft
+  if (closing && dbClosed === rev) return true;
+  let done;
+  dbBusy = new Promise((r) => { done = r; });
   try {
-    const doc = feedback(status);
-    if (status === 'draft' && lastSent) { doc.status = 'sent-then-edited'; doc.sentAt = lastSent; }
-    await putFeedback(doc);
-    dirty = false;
+    if (!closing) await takeDb(); else dbClosed = rev;
+    const at = rev, doc = feedback(status);
+    if (sentAt) doc.sentAt = sentAt;
+    else if (lastSent) { doc.status = 'sent-then-edited'; doc.sentAt = lastSent; }
+    await putFeedback(doc, closing);
+    if (closing) return true;
+    dbRev = at;
+    if (!DR.noDb) savedRev = Math.max(savedRev, at);
+    if (sentAt) lastSent = sentAt;
     return true;
   } catch (e) {
     console.warn('review kit: save failed', e);
+    DR.noDb = true;
+    if (status === 'draft') { clearTimeout(dbTimer); dbTimer = setTimeout(() => saveDb('draft'), 15000); } // the server may be back by then
     return false;
-  } finally {
-    dbBusy = false;
-    if (dbAgain) { const s = dbAgain; dbAgain = false; saveDb(s); }
-  }
+  } finally { dbBusy = null; done(); tellKept(); }
 }
 
 /* What happened after Send, and what to do with it. It stays until closed: a message that fades after a few seconds
@@ -7532,6 +7845,7 @@ function sentCard(name, copied, text, doc) {
 const saidAnything = () => Object.keys(S.setv || {}).length > 0 || S.marks.some((m) => !m.private) || Object.values(S.notes).some(Boolean) || !!S.overall || !!S.voice || S.images?.length > 0 || Object.keys(S.ratings).length > 0 || !!S.pick || !!S.approval || Object.keys(S.verdicts || {}).length > 0 || Object.keys(S.retime || {}).length > 0 || Object.keys(S.team || {}).length > 0 || S.opts.some((o) => o.mine || isEdited(o));
 let emptyAsked = 0;
 async function send() {
+  flushNote();
   if (!saidAnything() && !inSession() && Date.now() - emptyAsked > 15000) { // the first press on an untouched page says what is missing
     emptyAsked = Date.now();
     S.panel = 'feedback'; if (S.fold && !narrow()) setFold(false); if (narrow() && els.root.dataset.sheet === 'peek') setSheet('half'); renderPanel();
@@ -7547,22 +7861,10 @@ async function send() {
   }
   els.send.disabled = true;
   toast('Sending…');
-  dirty = true;
-  const sentAt = new Date().toISOString();
-  lastSent = null;
-  const ok = await saveDbSent(sentAt);
+  const ok = await saveDb('sent', new Date().toISOString());
   els.send.disabled = false;
-  if (ok) { lastSent = sentAt; toast(byPerson() ? `Sent. ${upper(toWhom())} can read it now.` : `Sent. Tell your agent "feedback is in" (review ${cfg.review}, round ${cfg.round}).`, 6000); }
+  if (ok) { toast(byPerson() ? `Sent. ${upper(toWhom())} can read it now.` : `Sent. Tell your agent "feedback is in" (review ${cfg.review}, round ${cfg.round}).`, 6000); }
   else { toast('Could not save it. Use Copy feedback and paste it in your chat instead.', 7000, null, true); }
-}
-async function saveDbSent(sentAt) {
-  try {
-    const doc = feedback('sent');
-    doc.sentAt = sentAt;
-    await putFeedback(doc);
-    dirty = false;
-    return true;
-  } catch (e) { console.warn(e); return false; }
 }
 
 /* Share by link: your versions, changes to proposals, the option in focus, the view and the pick, in the address after #rk=.
@@ -7647,13 +7949,16 @@ const setReviewer = (n, windowOnly = false) => {
   if (!windowOnly) tryLS(() => localStorage.setItem('rk:reviewer', reviewer));
 };
 const draftKey = () => { const w = reviewerName(), b = String(tryLS(() => localStorage.getItem('rk:reviewer')) || '').trim(); return w && b && !sameName(w, b) ? `${KEY}@${slug(w)}` : KEY; };
-const slug = (s) => String(s).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
+// For file names and draft keys: letters of any script stay, and a name of signs alone (an emoji) gets a short code, so two people never share one.
+const slug = (s) => [...String(s).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '')].slice(0, 24).join('') || [...String(s)].map((c) => c.codePointAt(0).toString(36)).join('').slice(0, 24);
 const fileName = (doc) => `${cfg.review}-r${cfg.round}${doc.reviewer ? '-' + slug(doc.reviewer) : ''}.feedback.json`;
 // The file holds what the agent reads (digest first) and, last, the page's session, so Open can pick up where it stopped.
 function saveFile(doc) {
+  flushNote();
   doc = doc || feedback(lastSent ? 'sent' : 'draft');
   const name = fileName(doc);
   download(name, JSON.stringify({ ...forAgent(doc), state: doc.state }, null, 1));
+  if (!window.claude?.use) savedRev = rev;
   return name;
 }
 function download(name, text, type = 'application/json') {
@@ -7700,11 +8005,12 @@ function openDoc(doc, name = 'file') {
     if (!theirs || (me && theirs.toLowerCase() === me.toLowerCase())) {
       if (cleanNum(doc.round) !== +cfg.round) return otherRound(doc, name);
       if (!isObj(doc.state) || doc.state.v !== 1) return `${name} has no session to restore`;
-      pushUndo();
+      const had = hasWork();
+      pushUndo(true);
       restoreOwn(doc.state);
       if (theirs) { const i = others.findIndex((r) => r.name.toLowerCase() === theirs.toLowerCase()); if (i >= 0) { others.splice(i, 1); saveOthers(); } }
       changed();
-      return `Your feedback from ${name} is back on the page`;
+      return `Your feedback from ${name} is back on the page${had ? '. Undo brings back what was here' : ''}`;
     }
     return addReviewer(doc, name);
   }
@@ -8531,7 +8837,16 @@ function liveWire(pc, ch) {
   ch.addEventListener('close', () => liveGone(peer));
   pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') liveGone(peer); });
 }
-function liveSend(peer, m) { try { if (peer.ch.readyState === 'open') peer.ch.send(JSON.stringify(m)); } catch {} }
+// A browser drops a message over 256 KB (a page full of drawing), so a long one goes in pieces.
+function liveSend(peer, m) {
+  try {
+    if (peer.ch.readyState !== 'open') return;
+    const s = JSON.stringify(m), n = Math.ceil(s.length / 6e4);
+    if (n < 2) return peer.ch.send(s);
+    const id = newId();
+    for (let i = 0; i < n; i++) peer.ch.send(JSON.stringify({ t: 'part', id, i, n, s: s.slice(i * 6e4, (i + 1) * 6e4) }));
+  } catch {}
+}
 const liveCast = (m, except) => LV.peers.forEach((p) => p !== except && p.name && liveSend(p, m));
 
 function liveGot(peer, data) {
@@ -8542,6 +8857,14 @@ function liveGot(peer, data) {
   try { liveMessage(peer, m); } catch (e) { console.warn('review kit: left out a live message that made no sense', e); }
 }
 function liveMessage(peer, m) {
+  if (m.t === 'part') { // they come in order
+    if (m.i === 0) peer.parts = { id: m.id, s: '', i: 0 };
+    const P = peer.parts;
+    if (!P || P.id !== m.id || P.i !== m.i || P.s.length > 2e6) return;
+    P.s += String(m.s); P.i++;
+    if (P.i === m.n) { peer.parts = null; liveGot(peer, P.s); }
+    return;
+  }
   if (m.t === 'hi') {
     if (LV.host && peer.name) return; // a guest keeps the name they came with, so nobody can speak as someone else
     if (m.review !== cfg.review || +m.round !== +cfg.round) { toast('That live review is for another page.'); try { peer.ch.close(); } catch {} return; }
@@ -8934,7 +9257,7 @@ function voiceButton(target) {
 const voiceClock = () => { const t = voiceRec ? Math.floor((performance.now() - voiceRec.t0) / 1000) : 0; return `0:${String(t).padStart(2, '0')}`; };
 function voicePlayer(target) {
   const v = voiceOf(target);
-  return v?.audio ? `<span class="rk-voice"><audio controls preload="metadata" src="${esc(v.audio)}" aria-label="Your voice note, ${voiceSecs(v)}"></audio><small>${voiceSecs(v)}</small><button class="rk-x" data-voicedel="${esc(target)}" aria-label="Delete the voice note" title="Delete the voice note">×</button></span>` : '';
+  return v?.audio && !isRef(v.audio) ? `<span class="rk-voice"><audio controls preload="metadata" src="${esc(v.audio)}" aria-label="Your voice note, ${voiceSecs(v)}"></audio><small>${voiceSecs(v)}</small><button class="rk-x" data-voicedel="${esc(target)}" aria-label="Delete the voice note" title="Delete the voice note">×</button></span>` : '';
 }
 /* Under a note: its sound and picture. The rest (private, a label, other places, and what a team does with a note)
    waits behind More, and shows by itself as soon as the note uses it. */
@@ -9132,7 +9455,7 @@ function imageButton(t) {
 }
 function imageThumbs(t) {
   const list = t === '*' ? S.images : S.marks.find((m) => m.id === t)?.images;
-  return (list || []).map((x, i) => `<span class="rk-thumb"><button class="rk-imgview" data-imgview title="${esc(x.name || 'Reference picture')}: click to see it bigger"><img src="${esc(x.data)}" alt="${esc(x.name || 'Reference picture')}"></button><button class="rk-x" data-imgdel="${esc(t)}" data-i="${i}" aria-label="Take this picture off" title="Take this picture off">×</button></span>`).join('');
+  return (list || []).map((x, i) => isRef(x.data) ? '' : `<span class="rk-thumb"><button class="rk-imgview" data-imgview title="${esc(x.name || 'Reference picture')}: click to see it bigger"><img src="${esc(x.data)}" alt="${esc(x.name || 'Reference picture')}"></button><button class="rk-x" data-imgdel="${esc(t)}" data-i="${i}" aria-label="Take this picture off" title="Take this picture off">×</button></span>`).join('');
 }
 function pickImages(t) {
   const inp = document.createElement('input');
@@ -9398,10 +9721,7 @@ function feedback(status) {
     if (set.length || Object.keys(po.layout || {}).length) doc.apply = { option: po.id, set };
   }
   doc.digest = digest(doc);
-  doc.state = snapshot();
-  // private notes stay on this page: not in the session a colleague restores, nor what you said under one, even one you deleted since
-  const out = new Set(S.marks.filter((m) => !m.private).map((m) => m.id));
-  doc.state = { ...doc.state, marks: doc.state.marks.filter((m) => !m.private), team: Object.fromEntries(Object.entries(doc.state.team || {}).filter(([k]) => k[0] !== '|' || out.has(k.slice(1)))) };
+  doc.state = noPrivate(snapshot());
   return doc;
 }
 

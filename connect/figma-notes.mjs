@@ -6,7 +6,7 @@ import { feedbackIssues } from './notes.mjs';
 const line = (s) => String(s ?? '').replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); // nor codes a terminal would obey
 const r2 = (n) => Math.round(n * 100) / 100, r3 = (n) => Math.round(n * 1000) / 1000;
 const day = (s) => String(s || '').slice(0, 10);
-const ascii = (s) => line(s).toLowerCase().replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+const ascii = (s) => line(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
 const partName = (s) => line(s).toLowerCase().replace(/[^\p{L}\p{N}_]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
 
 /** "I1-2;3-4" as links write it, "I1:2;3:4" as the API does. */
@@ -229,7 +229,7 @@ function frameComments({ frames, stage: [W, H], spec, answers }) {
     seen.add(`${f.key} ${c.id}`);
     const o = spec.options[i], b = box(frames[i].node), at = [(o.figma.box[0] + x - b.x) / W, (y - b.y) / H], d = of(who(c)), marks = (d.options[o.id] ||= { label: o.label, marks: [] }).marks, n = marks.length + 1;
     const layer = layerAt(frames[i].node, x, y), part = layer && Object.keys(spec.where).find((k) => spec.where[k].startsWith(`${nodeUrl(f.key, layer.id, f.kind)} `));
-    marks.push({ n, id: `fig-${c.id}`, kind: 'pin', on: part ? [part] : [], region: region(...at), at: at.map(r3), label: String(c.message ?? '').trim() });
+    marks.push({ n, id: `fig-${c.id}`, kind: 'pin', on: part ? [part] : [], region: region(...at), at: at.map(r3), label: String(c.message ?? '').trim().replace(/\s*\n\s*/g, ' ') }); // a mark's words stand on one line on the picture
     later(d, c.created_at);
     const on = `${d.reviewer}:${o.id}#${n}`;
     for (const r of replies) {
@@ -262,7 +262,13 @@ export function notesToPost(docs, { spec = null, all = false } = {}) {
   for (const doc of docs) {
     const [W, H] = doc.stage || (spec?.stage ? [spec.stage.width, spec.stage.height] : [0, 0]);
     const tag = (r, by) => `(${doc.review} r${doc.round} ${by ? `${line(by).replace(/[()]/g, '')}:` : ''}${r})`;
+    // a note on an option comes line by line for the trackers; here it is one comment, not a pile of pins on one spot
+    const list = [];
     for (const x of feedbackIssues(doc, { all })) {
+      const p = list.at(-1);
+      if (p && /:note\d+$/.test(x.ref) && /:note\d*$/.test(p.ref) && p.option === x.option && p.by === x.by) p.said += `\n${x.said}`; else list.push({ ...x });
+    }
+    for (const x of list) {
       if (x.ref === 'overall') continue;
       const m = (doc.options[x.option]?.marks || []).find((k) => x.ref === `${x.option}#${k.n}`), f = frameOf(doc, x.option, spec);
       if (typeof m?.id === 'string' && m.id.startsWith('fig-')) continue; // it came from Figma

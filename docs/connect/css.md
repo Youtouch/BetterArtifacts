@@ -8,7 +8,16 @@ Two ways to get a pick into your styles: written straight into the files it came
 npx github:Youtouch/BetterArtifacts new reviews/card --from src/styles.css
 ```
 
-starts a review from the values you have. After the review, once you have agreed on the pick:
+starts a review from the values you have: `reviews/card/review.json`, with every value under a short name (`--card-gap` is `card-gap`).
+
+1. Fill it in, or ask your coding agent to: a title, a question, and for each option what it changes, like
+   `{"id": "a", "label": "Airy", "summary": "More room", "tokens": {"card-gap": 20, "card-pad": 1.5}}`. Numbers are in the unit the file has.
+2. To see more than numbers, add a piece of your page to `panels`: `{"title": "Card", "html": "<div style='gap: var(--card-gap)'>…</div>"}`. Each option shows it with
+   its own values. The ones in rem or em are plain numbers there: `calc(var(--card-pad) * 1rem)`.
+3. Make the page and open it: `npx github:Youtouch/BetterArtifacts build reviews/card/review.json reviews/card/out`, then `reviews/card/out/index.html`.
+4. Compare, try values under **Tweak**, pick one, press **Send feedback**.
+
+Once you have agreed on the pick, in the same folder as before:
 
 ```
 npx github:Youtouch/BetterArtifacts apply feedback.json --dry
@@ -53,4 +62,4 @@ the review.json: it knows which numbers are px, rem or ms. `--selector .card` pu
 **Checked:** 764 published stylesheets (Tailwind, Bootstrap, Radix, Primer, Open Props and others, 109,978 custom properties) are read the same as by
 tinycss2. Bootstrap's variables and Ant Design's, changed this way, compile with Sass and Less to CSS that differs only by those values. 3,571 values in
 published scripts are the ones Node gets by running them. Colors match ColorAide's. The whole loop, from `new` to `apply`, was run with a pick made in a
-browser. **Not checked:** inside a running Tailwind or Vite project.
+browser, also in a Vite 8 project with Tailwind 4, which built with the new values. **Not checked:** the values changing under a running dev server.

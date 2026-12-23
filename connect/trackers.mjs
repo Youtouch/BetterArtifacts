@@ -4,11 +4,18 @@
 import { feedbackIssues, feedbackOf, mergedOf } from './notes.mjs';
 import { mergeFeedback, oneLine } from '../tools/rounds.mjs';
 
-export const PEOPLE = { label: 'Who is who', value: '', help: 'their name there, like Mia=mia@example.com, Ana=ana@example.com' };
+export const PEOPLE = { label: 'Who is who', value: '', help: 'for assigned notes, their name there: Mia=mia@example.com, Ana=ana@example.com' };
 /** "Mia=mia@example.com, Ana=ana" as a lookup; '' for someone it doesn't name. */
 export function accounts(text) {
   const by = new Map(String(text || '').split(/[,;\n]/).map((s) => s.split('=').map((x) => x.trim())).filter(([a, b]) => a && b).map(([a, b]) => [a.toLowerCase(), b]));
   return (name) => by.get(oneLine(name).toLowerCase()) || '';
+}
+/** What "who is who" didn't do: it is about who a note is assigned to, not about who wrote it, and people expect the other. */
+export function peopleSay(notes, text) {
+  if (!String(text || '').trim()) return [];
+  const at = accounts(text), to = [...new Set(notes.map((x) => oneLine(x.assignee)).filter(Boolean))], lost = to.filter((n) => !at(n));
+  if (!to.length) return ['Nobody is assigned: "Who is who" (--people) is for the people a note was assigned to on the page (Assign, under a note), and no note here was. Who wrote each note is in its text.'];
+  return lost.length ? [`No account given for ${lost.join(', ')}, who ${lost.length > 1 ? 'have' : 'has'} notes assigned.`] : [];
 }
 const slugName = (s) => oneLine(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
 /* One document per review and round. Several people's files become one merged document, as `review.mjs merge` makes it:
@@ -43,7 +50,7 @@ export function trackerNotes(docs, { all = false } = {}) {
 }
 export const mergedSay = (docs) => {
   const g = docs.map(feedbackOf), many = new Set(g.map((d) => `${d.review}\n${d.round}`)).size < g.length && g.every((d) => d.status !== 'merged');
-  return many ? ['Several people\'s notes, numbered as one list, the way betterartifacts merge numbers them. Start the next round from that merged file, so the answers find their notes.'] : [];
+  return many ? ['Several people\'s notes, as one list. Start the next round from the same list, so the answers find their notes: betterartifacts merge <folder>, then betterartifacts next with the file it writes.'] : [];
 };
 
 // ---------- the reference ----------
@@ -144,7 +151,7 @@ export function csvIssues(file, options = {}) {
   const [head, ...rows] = csvRows(textOf(file)), norm = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   if (!head || !rows.length) throw new Error(`${file.name}: no rows in it`);
   const names = head.map(norm), col = (...n) => n.map((k) => names.indexOf(k)).find((i) => i >= 0) ?? -1;
-  const id = col('issuekey', 'key', 'iid', 'identifier', 'workitemid', 'taskid', 'cardid', 'id'), own = options.status ? names.indexOf(norm(options.status)) : -1;
+  const id = col('issuekey', 'key', 'iid', 'issueid', 'identifier', 'workitemid', 'taskid', 'cardid', 'id'), own = options.status ? names.indexOf(norm(options.status)) : -1;
   if (options.status && own < 0) throw new Error(`${file.name} has no column "${options.status}"; there is ${head.filter(Boolean).join(', ')}`);
   const status = own >= 0 ? [own] : ['resolution', 'status', 'state', 'statuscategory', 'taskstatus', 'section', 'sectioncolumn', 'list', 'listname', 'column'].map((n) => names.indexOf(n)).filter((i) => i >= 0);
   const gone = col('canceled', 'cancelled'), ended = col('completed', 'completedat', 'done', 'complete', 'closed', 'closedat', 'closedatutc', 'closeddate', 'resolved', 'completiondate', 'dateclosed');
@@ -171,7 +178,7 @@ function saidLine(s) {
  * them (the skeleton `next` writes) is filled in: what is already answered there stays.
  */
 export function repliesFrom(issues, { given = [], review = '' } = {}) {
-  const rounds = new Map(), out = [], note = [];
+  const rounds = new Map(), out = [], note = [], then = [];
   let strange = 0;
   const at = (rv, rd) => { const k = `${rv}\n${rd}`; if (!rounds.has(k)) rounds.set(k, { review: rv, round: rd, refs: new Map() }); return rounds.get(k); };
   for (const x of issues) {
@@ -211,6 +218,8 @@ export function repliesFrom(issues, { given = [], review = '' } = {}) {
     for (const [k, v] of Object.entries(was)) { if (isSaid(v)) { if (k in replies) kept.push(k); replies[k] = v; } }
     const doc = { format: 'betterartifacts.reply/1.0', ...(base || {}), review: g.review, round: g.round, message: base?.message || '', replies: { ...was, ...replies } };
     if (Object.keys(replies).length) out.push({ name: new Set([...rounds.values()].map((x) => x.review)).size > 1 ? `${g.review.replace(/[^\p{L}\p{N}_-]+/gu, '-')}/reply.r${g.round}.json` : `reply.r${g.round}.json`, text: `${JSON.stringify(doc, null, 1)}\n`, ...(base ? {} : { fresh: true }) });
+    const empty = Object.values(doc.replies).filter((v) => !isSaid(v)).length;
+    then.push(`${base ? '' : `Put it beside the review.json of round ${g.round + 1} of "${g.review}". `}Read the answers${empty ? `, write the ${empty} that ${empty > 1 ? 'are' : 'is'} still empty (an empty one shows as "no answer yet")` : ''}, then build the round: betterartifacts build <review.json> <out-folder>`);
     note.push(`${g.review}, round ${g.round}: ${n.done} done, ${n.wontdo} won't do, ${n.question} asking something, ${open.length} still open${open.length ? ` (${open.slice(0, 8).join(', ')}${open.length > 8 ? '…' : ''}) and left out` : ''}.`);
     if (kept.length) note.push(`Kept your own answer on ${kept.join(', ')}.`);
     if (again.length) note.push(`About the round before, so with no place of its own in this reply: ${again.join('; ')}. Say it in "message" if they should know.`);
@@ -219,7 +228,7 @@ export function repliesFrom(issues, { given = [], review = '' } = {}) {
   const odd = [...new Set(issues.map((x) => x.status).filter(Boolean))];
   if (odd.length) note.push(`Read as still open: ${odd.slice(0, 6).map((s) => `"${s}"`).join(', ')}. If one means done, add it to the statuses that mean done (--done "${odd[0]}").`);
   if (!out.length) throw new Error(`${note.join(' ')} Nothing to answer yet`);
-  return { files: out, say: note };
+  return { files: out, say: note, then };
 }
 /** The reply files among the given ones, and the rest. */
 export function splitReplies(files) {

@@ -99,7 +99,7 @@ for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', fa
 // 2. the samples: each makes a page that opens and says nothing went wrong
 for (const id of ['screen', 'change', 'clip', 'sound', 'model', 'words', 'one']) await step(`sample: ${id}`, async (row) => {
   const { page, errors, close } = await open(maker);
-  const i = ['art', 'screen', 'change', 'clip', 'sound', 'model', 'words', 'one'].indexOf(id);
+  const { STARTS } = await import('../../maker/starts.js'), i = STARTS.findIndex((x) => x.id === id);
   await page.evaluate((n) => document.querySelectorAll('.start .try')[n].click(), i);
   await until(page, () => document.querySelector('.opt, .bad')); await quiet(page); await wait(400);
   const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || '');
@@ -163,7 +163,14 @@ await step('there and back', async (row) => {
   if (d.pick !== 'b' || d.reviewer !== 'Sam') row.errors.push(`feedback: pick ${d.pick} by ${d.reviewer}`);
   await page.evaluate(() => { document.querySelector('dialog')?.close(); });
   await click(page, '.top .again'); await wait(200);
+  await until(page, () => document.querySelector('.made li'));
   await shot(page, '9-back-to-start');
+  // the page made here is found by itself: one answer alone, sent from a phone as .txt
+  if (!/Potion icon.*No answers yet/.test(await page.evaluate(() => document.querySelector('.made li').textContent))) row.errors.push('the page made here is not listed');
+  await drop(page, '.back .drop', [[said[1][0].replace('.json', '.txt'), said[1][1]]]);
+  await until(page, () => document.body.dataset.at === 'round'); await quiet(page);
+  await click(page, '.top .again'); await until(page, () => document.querySelector('.made li'));
+  if (!/1 answer/.test(await page.evaluate(() => document.querySelector('.made li').textContent))) row.errors.push('the answer is not counted in the list');
   await drop(page, '.back .drop', [[file, html], ...said]);
   await until(page, () => document.body.dataset.at === 'round'); await quiet(page); await wait(1500);
   await shot(page, '10-answers');
@@ -251,6 +258,37 @@ await step('before and after', async (row) => {
   row.errors.push(...errors); await close();
 });
 
+await step('feedback on a page an agent made', async (row) => {
+  const { page, errors, close } = await open(maker), site = join(dir, 'site-one'); execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(root, 'examples/health-bar/review.json'), site], { stdio: 'ignore' });
+  const html = readFileSync(join(site, 'index.html')), spec = JSON.parse(readFileSync(join(root, 'examples/health-bar/review.json'), 'utf8')), ids = spec.options.map((o) => o.id);
+  const said = (who, pick, label) => [`${who}.feedback.json`, JSON.stringify({ review: spec.review, round: spec.round || 1, reviewer: who, pick, status: 'sent', sentAt: '2026-12-23T10:00:00Z', overall: 'Close', options: Object.fromEntries(ids.map((id) => [id, { label: spec.options.find((o) => o.id === id).label, ...(id === pick ? { rating: 4, marks: [{ n: 1, kind: 'pin', at: [0.4, 0.4], meaning: 'change', label, t: 0.5 }] } : {}) }])) })];
+  await drop(page, 'window', [['health.html', html]]); await until(page, () => /Now drop the feedback/.test(document.querySelector('main').textContent));
+  await drop(page, 'window', [said('Sam', ids[1], 'too fast'), said('Lee', ids[1], 'nice red')]);
+  await until(page, () => document.querySelector('.read h1')); await wait(200); await shot(page, '17-agent-answers');
+  const text = await page.evaluate(() => document.querySelector('.read').textContent);
+  for (const w of ['has the most votes: 2 of 2', 'Sam: too fast', 'Lee: nice red', 'comes from there']) if (!text.includes(w)) row.errors.push(`it does not say "${w}"`);
+  await click(page, '.acts .btn', 'Save it as one file'); const [n, t] = await saved(page); if (!/\.merged\.json$/.test(n) || JSON.parse(t).status !== 'merged') row.errors.push(`saved ${n}`);
+  row.errors.push(...(await cut(page)), ...errors); await close();
+});
+
+await step('a locked page', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await click(page, '.start .try'); await until(page, () => document.querySelectorAll('.opt').length === 3); await quiet(page);
+  await page.evaluate(() => { document.querySelector('.opt-more').open = true; }); await click(page, '.lockf .btn');
+  const pass = await page.evaluate(() => document.querySelector('.lockf input').value);
+  if (!/^([a-z]{4}-){3}[a-z]{4}$/.test(pass)) row.errors.push(`passphrase: ${pass}`);
+  await shot(page, '16-lock'); await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, `locked-${file}`); writeFileSync(at, html);
+  await wait(300); await shot(page, '16-lock-done');
+  if (/rk-config/.test(html)) row.errors.push('the page is not encrypted');
+  const p = await open(at); await p.page.focus('#ba-pass'); await p.page.keyboard.type(pass); await p.page.keyboard.press('Enter');
+  await until(p.page, () => document.querySelector('.rk .rk-top')); row.errors.push(...p.errors); await p.close();
+  await page.evaluate(() => document.querySelector('dialog')?.close()); await click(page, '.top .again'); await wait(200);
+  await drop(page, 'window', [[file, html]]); await until(page, () => document.querySelector('dialog form'));
+  await page.keyboard.type(pass); await shot(page, '16-unlock'); await page.keyboard.press('Enter');
+  await until(page, () => /Now drop the feedback/.test(document.querySelector('main').textContent));
+  row.errors.push(...errors); await close();
+});
+
 // the gallery's front page: every size, and finding an example with the search box and the chips
 const site = join(dir, 'site');
 execFileSync(process.execPath, [join(root, 'tools/site.mjs'), site], { stdio: 'ignore' });
@@ -265,7 +303,7 @@ for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', fa
     const seen = () => page.evaluate(() => [...document.querySelectorAll('.card')].filter((c) => c.getClientRects().length).map((c) => c.querySelector('h3').textContent));
     const found = await seen(); if (!found.length || found.length > 12) row.errors.push(`"sound" finds ${found.length} pages`);
     await page.evaluate(() => { const q = document.querySelector('.find input'); q.value = ''; q.dispatchEvent(new Event('input')); });
-    await click(page, '.chips button', '3D models'); const three = await seen(); if (three.length !== 2) row.errors.push(`3D models shows ${three.length} pages`);
+    await click(page, '.chips button', '3D'); const three = await seen(); if (three.length !== 2) row.errors.push(`3D models shows ${three.length} pages`);
     await shot(page, `${n}-3d`);
   }
   row.errors.push(...errors, ...row.audit.filter((x) => /px wide/.test(x))); await close();

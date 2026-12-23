@@ -4,11 +4,11 @@
 // It shows the list and asks before anything is created. Each issue carries a hidden marker with the note it is about
 // (<!-- betterartifacts:review:round:ref … -->); every issue in the repository, open or closed, is looked at first, so a
 // note is never filed twice. The way back: betterartifacts import github-issues issues.json (connect/from/).
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
-import { pathToFileURL } from 'node:url';
+import { ME, ran } from './say.mjs';
 import { trackerNotes, accounts, mdBody, readRef, sameNote } from '../connect/trackers.mjs';
 
 const MAX = 60000; // GitHub takes 65,536 characters in a body
@@ -59,8 +59,11 @@ export async function fileIssues(argv, { log = console.log, input = process.stdi
   if (odd) throw new Error(`${odd}: not something this takes\n${usage}`);
   if (!args.length || !repo) throw new Error(usage);
   if (!/^([\w.-]+\/)?[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`--repo ${repo}: write it as owner/name`);
+  const lost = args.find((f) => !existsSync(f));
+  if (lost) throw new Error(`no file or folder ${lost}`);
   const docs = args.flatMap((f) => (statSync(f).isDirectory() ? readdirSync(f).filter((n) => /\.feedback\.json$/i.test(n)).sort().map((n) => join(f, n)) : [f]))
     .map((f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${f}: ${e.message}`); } });
+  if (!docs.length) throw new Error(`no feedback file in ${args.join(', ')}`);
   const notes = trackerNotes(docs, { all });
   if (!notes.length) { log('Nothing to file: no note here asks for a change.'); return { created: [], skip: [] }; }
 
@@ -100,9 +103,9 @@ export async function fileIssues(argv, { log = console.log, input = process.stdi
       if (create.length > 20) await new Promise((r) => setTimeout(r, 1000)); // GitHub asks for a second between writes
     }
   } catch (e) { throw new Error(`${e.message}\n${created.length} of ${n} created. Run it again once that is fixed: those are skipped`); }
-  log(`\nCreated ${n}. When they are closed, their answers go to the next round:\n  gh issue list --repo ${repo} --state all --limit 1000 --json number,title,body,state,stateReason,labels,comments,url,closedByPullRequestsReferences > issues.json\n  betterartifacts import github-issues issues.json <reply.r${create[0].note.round}.json>`);
+  log(`\nCreated ${n}. When they are closed, their answers go to the next round:\n  gh issue list --repo ${repo} --state all --limit 1000 --json number,title,body,state,stateReason,labels,comments,url,closedByPullRequestsReferences > issues.json\n  ${ME} import github-issues issues.json <reply.r${create[0].note.round}.json>`);
   return { created, skip };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (ran(import.meta.url)) {
   try { await fileIssues(process.argv.slice(2)); } catch (e) { console.error(/^usage/.test(e.message) ? e.message : `error: ${e.message}`); process.exit(1); }
 }

@@ -7,8 +7,8 @@ import { onModel, editWords, retimeWords, mergeFeedback, tokenParts, expandSweep
  * The page never talks to a tracker: the agent turns these into issues with its own tools, after the developer
  * says yes. Each keeps its reference (b#2), the one the reply file uses, so the agent can close the loop. */
 export function feedbackIssues(doc, { all = false } = {}) {
-  if (!doc || typeof doc.options !== 'object') throw new Error('not a feedback file: no "options"');
-  const one = (s, n = 80) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+  if (!doc?.options || typeof doc.options !== 'object') throw new Error('not a feedback file: no "options"');
+  const one = (s, n = 80) => { s = String(s).replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note' };
   const from = `From the review "${doc.title || doc.review}" (${doc.review}, round ${doc.round})`;
@@ -123,11 +123,14 @@ export function frameRate(fps) {
   if (!ntsc && Math.abs(v - base) > 0.001) throw new Error(`frame rate ${fps}: use a whole number, or 23.976, 29.97, 47.952, 59.94`);
   return { fps: ntsc ? (base * 1000) / 1001 : base, base, ntsc };
 }
+/** Whether something is a feedback document this code can walk through: options by name, each with a list of marks or none. */
+export const isFeedback = (d) => !!d?.options && ['string', 'number'].includes(typeof d.review) && !!String(d.review) && typeof d.options === 'object' && !Array.isArray(d.options)
+  && Object.values(d.options).every((o) => o && typeof o === 'object' && (o.marks == null || (Array.isArray(o.marks) && o.marks.every((m) => m && typeof m === 'object'))));
 /** A feedback document, also from inside a database wrapper ({ data: {…} }), or an error in words. */
 export function feedbackOf(d) {
   if (d && !d.options && d.data?.options) d = d.data;
   if (d?.pages && !d.options) throw new Error('this is a whole session: split it first (betterartifacts split), or save each page\'s feedback');
-  if (!d || typeof d.options !== 'object' || !d.review) throw new Error('not a feedback file from a review page');
+  if (!isFeedback(d)) throw new Error('not a feedback file from a review page');
   return d;
 }
 const lineOf = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();

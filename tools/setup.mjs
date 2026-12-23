@@ -34,8 +34,9 @@ import { join, dirname, relative, resolve, isAbsolute, delimiter } from 'node:pa
 import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { inside, jsonGet, jsonAdd, jsonRemove, jsonReplace, parseJsonc, blockAdd, blockAt, blockRemove, blockReplace, tomlHasServer, pretty } from './config-edit.mjs';
+import { ME, ran } from './say.mjs';
 
 const KIT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = JSON.parse(readFileSync(join(KIT, 'package.json'), 'utf8')).version;
@@ -151,7 +152,7 @@ export function plan({ agents, root = process.cwd(), home = homedir(), env = pro
 
   // what earlier runs did, from beside the skills
   const dirs = [...new Set(Object.values(AGENTS).map((a) => full(a.skills)))], states = {};
-  for (const d of dirs) { const t = read(join(d, STATE)); try { states[d] = t ? JSON.parse(t) : {}; } catch { states[d] = {}; says.push(`${nice(join(d, STATE))} can't be read, so what was added before is not known; it is written again.`); } }
+  for (const d of dirs) { const t = read(join(d, STATE)); try { states[d] = (t && JSON.parse(t)) || {}; } catch { states[d] = {}; says.push(`${nice(join(d, STATE))} can't be read, so what was added before is not known; it is written again.`); } }
   const record = (key) => { for (const d of dirs) if (states[d].files?.[key]) return states[d].files[key]; return null; };
   const keep = (key, d, r) => { for (const x of dirs) if (states[x].files?.[key]) { if (r) states[x].files[key] = r; else delete states[x].files[key]; return; } if (r) (states[d].files ||= {})[key] = r; };
 
@@ -244,9 +245,11 @@ export function plan({ agents, root = process.cwd(), home = homedir(), env = pro
       says.push(`${a.name} keeps its list for every project itself. Run: ${remove ? `claude mcp remove --scope user ${NAME}` : `claude mcp add --scope user ${NAME} -- ${[s.command, ...s.args].map((x) => (/[^\w@%+=:,./~-]/.test(x) ? JSON.stringify(x) : x)).join(' ')}`}`);
     }
     if (id === 'claude' && (hook || remove)) {
-      const f = full('.claude/settings.json'), one = { hooks: [{ type: 'command', ...from.hook(), asyncRewake: true, timeout: 3600 }] };
-      one.hooks[0].args = [...one.hooks[0].args, '--root', '${CLAUDE_PROJECT_DIR}', '--root', DOWNLOADS];
-      const mine = (x) => /tools\/hook\.mjs|BetterArtifacts"?,"hook"/.test(JSON.stringify(x));
+      const f = full('.claude/settings.json'), h = from.hook();
+      // npx is a script on Windows, which a command with "args" can't start (hooks docs, "Exec form and shell form"): one line works in every shell
+      const run = from.npx ? { command: [h.command, ...h.args, '--root', '.', '--root', DOWNLOADS].join(' ') } : { command: h.command, args: [...h.args, '--root', '${CLAUDE_PROJECT_DIR}', '--root', DOWNLOADS] };
+      const one = { hooks: [{ type: 'command', ...run, asyncRewake: true, timeout: 3600 }] };
+      const mine = (x) => /tools\/hook\.mjs|BetterArtifacts("?,"| )hook\b/.test(JSON.stringify(x));
       const find = (now) => { const n = Array.isArray(now.hooks?.Stop) ? now.hooks.Stop.findIndex(mine) : -1; return { path: ['hooks', 'Stop', null], at: n >= 0 ? ['hooks', 'Stop', n] : null }; };
       told(putJson(id, f, 'hook', () => one, { what: 'hook', find }), f, pretty({ hooks: { Stop: [one] } }));
     }
@@ -255,7 +258,8 @@ export function plan({ agents, root = process.cwd(), home = homedir(), env = pro
   // The skills. A shared folder goes only when no other agent set up here is left that reads it.
   const others = (dir) => Object.entries(AGENTS).filter(([id, a]) => !agents.includes(id) && full(a.skills) === dir && ((f) => f && ((r) => r && (!r.for || r.for.includes(id)))(record(nice(f))))(mcpFile(a))).map(([, a]) => a.name);
   for (const dir of [...new Set(agents.map((id) => full(AGENTS[id].skills)))]) {
-    const st = states[dir], had = st.skills || {}, left = [];
+    // the list comes with the project, so a cloned one may name any file: only what setup itself writes counts
+    const st = states[dir], had = Object.fromEntries(Object.entries(st.skills || {}).filter(([f, h]) => /^game-review-[\w-]+\/[\w./-]+$/.test(f) && !f.split('/').includes('..') && typeof h === 'string' && h)), left = [];
     if (remove && others(dir).length) { says.push(`${nice(dir)} stays: ${others(dir).join(', ')} read${others(dir).length > 1 ? '' : 's'} it too.`); continue; }
     if (away(dir)) { says.push(`${nice(dir)} is left alone: ${away(dir).why}.`); continue; }
     const want = {};
@@ -323,8 +327,20 @@ export function describe({ changes }, { remove } = {}) {
     let i = 0, j = 0;
     while (i < a.length && i < b.length && a[i] === b[i]) i++;
     while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
-    for (const l of a.slice(i, a.length - j)) if (l.trim()) out.push(`       - ${l}`);
-    for (const l of b.slice(i, b.length - j)) if (l.trim()) out.push(`       + ${l}`);
+    // What is on a changed line besides the change is not shown: a key or a password may well be there
+    let was = a.slice(i, a.length - j), now = b.slice(i, b.length - j);
+    if (was.length && now.length && was[0].replace(/,$/, '') === now[0].replace(/,$/, '')) { was = was.slice(1); now = now.slice(1); } // only a comma
+    else if (was.length && now.length && was.at(-1).replace(/,$/, '') === now.at(-1).replace(/,$/, '')) { was = was.slice(0, -1); now = now.slice(0, -1); }
+    if (was.length === 1 && now.length === 1) {
+      const [x] = was, [y] = now, most = Math.min(x.length, y.length);
+      let p = 0, q = 0;
+      while (p < most && x[p] === y[p]) p++;
+      while (q < most - p && x[x.length - 1 - q] === y[y.length - 1 - q]) q++;
+      const part = (t) => (t.length > p + q ? [`${p ? '…' : ''}${t.slice(p, t.length - q)}${q ? '…' : ''}`] : []);
+      was = part(x); now = part(y);
+    }
+    for (const l of was) if (l.trim()) out.push(`       - ${l}`);
+    for (const l of now) if (l.trim()) out.push(`       + ${l}`);
   }
   for (const c of changes.filter((x) => x.what === 'skill')) { const [, dir, s] = /^(.*)\/(game-review-[\w-]+)\//.exec(c.name); ((groups[dir] ||= {})[c.after === null ? 'delete' : c.before === null ? 'new   ' : 'change'] ||= new Set()).add(s); }
   for (const [dir, g] of Object.entries(groups)) for (const [how, s] of Object.entries(g)) out.push(`${how} ${dir}/ (skill${s.size > 1 ? 's' : ''} ${[...s].join(', ')})`);
@@ -345,7 +361,7 @@ async function main(argv) {
   let agents = names.includes('all') || (remove && !names.length) ? Object.keys(AGENTS) : [...new Set(names)];
   if (!agents.length) {
     agents = found.project.length && !everywhere ? found.project : found.computer;
-    if (!agents.length) { console.error(`No coding agent found here or on this computer. Name yours:\n${list}\nlike: betterartifacts setup claude`); process.exit(1); }
+    if (!agents.length) { console.error(`No coding agent found here or on this computer. Name yours:\n${list}\nlike: ${ME} setup claude`); process.exit(1); }
     const more = found.computer.filter((id) => !agents.includes(id));
     console.log(`Found ${agents.map((id) => AGENTS[id].name).join(', ')}${found.project.length && !everywhere ? ' in this project' : ' on this computer'}.${more.length ? ` Also on this computer: ${more.join(', ')} (name one to set it up here).` : ''}`);
   }
@@ -369,4 +385,4 @@ async function main(argv) {
   if (!has('--write')) console.log('The server only reads. With --write it can also build pages and answer on them, inside this project.');
   if (!has('--agents-md') && !everywhere) console.log('With --agents-md it also puts a short paragraph about reviews in AGENTS.md.');
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) await main(process.argv.slice(2));
+if (ran(import.meta.url)) await main(process.argv.slice(2));

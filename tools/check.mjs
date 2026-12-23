@@ -2,8 +2,9 @@
 // Checks a review page before publishing. Prints one line per problem, then a short summary.
 // Usage: node tools/check.mjs path/to/index.html
 import { readFileSync } from 'node:fs';
-import { pathToFileURL, fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { ran } from './say.mjs';
 
 // The kit's own short-token and expression code, so the check and the page read a config the same way.
 const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
@@ -310,7 +311,7 @@ function near(k, list) {
   return best && best[1] <= 3 ? ` (did you mean "${best[0]}"?)` : '';
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (ran(import.meta.url)) {
   const file = process.argv[2];
   if (!file) { console.error('usage: node tools/check.mjs page.html'); process.exit(2); }
   const { errors, warns, info } = check(readFileSync(file, 'utf8'));

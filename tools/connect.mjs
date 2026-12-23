@@ -15,6 +15,7 @@ import { exportNotes } from '../connect/run.mjs';
 import { generatorTag } from './version.mjs';
 import { specToHtml } from './review.mjs';
 import { decodePng, isPng } from '../connect/png.mjs';
+import { ran } from './say.mjs';
 
 export { exportNotes };
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), dir = join(root, 'connect');
@@ -94,9 +95,12 @@ async function main(argv) {
     if (odd) fail(`${odd}: ${app.name} takes ${[...Object.entries(app.options || {}).map(([k, o]) => `--${k} (${o.label}, ${o.value})`), ...(app.extra ? [`--${app.extra.id} <file> (${app.extra.label})`] : [])].join(', ') || 'no options'}`);
     if (!args.length) fail(usage);
     try {
+      const lost = [...args, ...extras].find((f) => !existsSync(f));
+      if (lost) throw new Error(`no file or folder ${lost}`);
       if (cmd === 'export') {
         const docs = args.flatMap((f) => (statSync(f).isDirectory() ? readdirSync(f).filter((n) => /\.feedback\.json$/i.test(n)).sort().map((n) => join(f, n)) : [f]))
           .map((f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${f}: ${e.message}`); } });
+        if (!docs.length) throw new Error(`no feedback file in ${args.join(', ')}`);
         const ready = app.prepare && await app.prepare({ docs: docs.map(feedbackOf), files: extras.map((f) => ({ name: basename(f), bytes: new Uint8Array(readFileSync(f)) })), picture: pixels });
         const r = exportNotes(app, docs, { option, options, ready }), dest = out || r.file;
         if (dest === '-') return process.stdout.write(r.text ?? Buffer.from(r.bytes));
@@ -130,4 +134,4 @@ async function main(argv) {
   }
   console.log('Without Node: https://youtouch.github.io/BetterArtifacts/connect/ does the same in a browser. Guides: docs/connect/');
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));
+if (ran(import.meta.url)) await main(process.argv.slice(2));

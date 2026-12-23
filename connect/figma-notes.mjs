@@ -3,7 +3,7 @@
 // Field names are those of Figma's own API description (npm @figma/rest-api-spec 0.47: Comment, FrameOffset, FrameOffsetRegion).
 import { feedbackIssues } from './notes.mjs';
 
-const line = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+const line = (s) => String(s ?? '').replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); // nor codes a terminal would obey
 const r2 = (n) => Math.round(n * 100) / 100, r3 = (n) => Math.round(n * 1000) / 1000;
 const day = (s) => String(s || '').slice(0, 10);
 const ascii = (s) => line(s).toLowerCase().replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');

@@ -147,8 +147,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   says which pictures are missing, and reads JSON with a byte order mark or in UTF-16; `apply` keeps a file's line ends.
 
 ### Added (make a page without an agent)
-- Written work: Word files with their headings, lists, tables and pictures, Markdown, plain text and CSV tables, one draft beside
-  another, with notes on the words. AIFF sounds. A 3D model's card shows the model.
+- iPhone photos (HEIC) in every browser, upright and in their own colors.
+- Written work: Word files with their headings, lists, tables and pictures, Excel sheets, Markdown, plain text and CSV tables, one
+  draft beside another, with notes on the words. AIFF sounds. A 3D model's card shows the model.
 - 3D files as they are: FBX, as bytes or as text, with its materials, pictures, bones and animations; STL and PLY. A picture dropped
   with a model goes on it, Targa, TIFF and Photoshop files too.
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
@@ -323,6 +324,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Live review: followers go to the presenter's screen in a flow, and a pointer shows only on the screen it is on.
 
 ### Fixed (a quieter page)
+- The time slider of the play bar has the same quiet track as the other sliders, in dark too.
 - In the browser inside LinkedIn, Facebook, Instagram and other apps, where a download does nothing, Send copies the feedback and says how to
   get the file. Copying also works on a page served over plain http, where browsers have no clipboard.
 - The number of people in a live review sits in the Live button; it was in the corner of the window.

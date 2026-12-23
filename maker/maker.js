@@ -470,7 +470,7 @@ function render() {
   foot(); fitPreview();
 }
 function dropZone(cls, title, line, { accept = '', option = null, slot = null, side = '', multiple = true, icon = 'drop', folder = false } = {}) {
-  const input = h('input', { type: 'file', multiple, accept: accept.replace('image/*', `image/*,${[...ART, ...RASTER].map((x) => `.${x}`).join()},.pdf,.ai,.zip`) || null, tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...input.files]; input.value = ''; addFiles(f, { option, slot, side }); } });
+  const input = h('input', { type: 'file', multiple, accept: accept.replace('image/*', `image/*,${[...ART, ...RASTER, 'heic', 'heif'].map((x) => `.${x}`).join()},.pdf,.ai,.zip`) || null, tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...input.files]; input.value = ''; addFiles(f, { option, slot, side }); } });
   const dir = folder && 'webkitdirectory' in HTMLInputElement.prototype ? h('input', { type: 'file', webkitdirectory: '', tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...dir.files].filter((x) => !x.name.startsWith('.')); dir.value = ''; addFiles(f, { side }); } }) : null;
   const z = h(`div.drop.${cls}`, { ondragover: (e) => { e.preventDefault(); z.classList.add('over'); }, ondragleave: () => z.classList.remove('over'), ondrop: (e) => { e.preventDefault(); e.stopPropagation(); lift(); z.classList.remove('over'); dropped(e.dataTransfer).then((f) => addFiles(f, { option, slot, side })); } },
     h('button.dropb', { type: 'button', onclick: () => input.click() }, h('span.dropi', { html: ico(icon) }), h('b', title), line ? h('span', line) : null), input, dir, dir && !coarse() ? btn('', 'Choose a folder', () => dir.click(), 'quiet pickdir') : null);

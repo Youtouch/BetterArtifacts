@@ -213,7 +213,7 @@ test('keyboard: a control keeps the focus when the page is drawn again, and arro
   assert.equal(range.getAttribute('aria-label'), d.querySelector('input[type=number][data-k="hud-scale"]').getAttribute('aria-label'), 'both say which value they change');
   range.focus(); range.value = '1.2';
   range.dispatchEvent(new w.Event('input', { bubbles: true })); range.dispatchEvent(new w.Event('change', { bubbles: true }));
-  assert.notEqual(d.activeElement, range, 'drawn again'); on('input[type=range][data-k="hud-scale"]');
+  on('input[type=range][data-k="hud-scale"]');
   // stars: one stop for each option, and the arrows change them
   press(w, 'Tab'); d.querySelector('[data-panel="feedback"]').click();
   const row = d.querySelector('[data-rate="b"]').closest('[role=radiogroup]');

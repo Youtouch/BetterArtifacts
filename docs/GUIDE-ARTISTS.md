@@ -34,7 +34,7 @@ version in place, so nobody has to remember what changed.
 | Animation, film, motion design | MP4 (H.264), WebM, an Aseprite file, or numbered pictures | Clips play in step. People stop on a frame and mark it |
 | Music, sound effects, voice | MP3, WAV, AIFF, M4A | One button makes them all equally loud, so the loudest doesn't win |
 | 3D models | FBX, GLB, glTF, OBJ, STL, PLY | They can be turned, and an animation in the file plays. A note stays on its spot |
-| Scripts, dialogue, copy, design documents, tables | Word (`.docx`), Markdown, TXT, CSV | People read it like a page and mark the words they mean. Drop two drafts to read them side by side |
+| Scripts, dialogue, copy, design documents, tables | Word (`.docx`), Excel (`.xlsx`), Markdown, TXT, CSV | People read it like a page and mark the words they mean. Drop two drafts to read them side by side |
 | Brochures, decks, comics, portfolios | PDF | People go through it page by page. Drop two PDFs to compare versions |
 | Web pages, prototypes, small web games | HTML files, their folders, or a `.zip` | They work on the page; notes stay on their spot |
 | Names, taglines, titles | Just type them | |

@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statS
 import { generator } from './version.mjs';
 import { packGltf } from './gltf.mjs';
 import { packCube } from './lut.mjs';
+import { withSet, setFiles } from './set.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
@@ -63,6 +64,7 @@ export function filesOf(spec, base) {
     } else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
   };
   walk(spec);
+  for (const f of setFiles(spec)) if (existsSync(join(base, f)) && statSync(join(base, f)).isFile()) out.add(f); // any name a camera or a person gave it
   return [...out];
 }
 
@@ -260,7 +262,7 @@ function withLuts(spec, src) {
 /* "data": { "models": { "chest": "models/chest.obj", "hero": "models/hero.glb" } }: each .obj, .glb or .gltf file is read
  * into the page at build (tools/gltf.mjs packs the glTF ones), so the page holds its models and needs no server. */
 export function withModels(spec0, src) {
-  const spec = withFrames(withLuts(withSounds(spec0, src), src), src), models = spec?.data?.models;
+  const spec = withFrames(withLuts(withSounds(withSet(spec0, src), src), src), src), models = spec?.data?.models;
   if (!models || typeof models !== 'object') return spec;
   const base = dirname(resolve(src)), out = {};
   for (const [k, v] of Object.entries(models)) {

@@ -10,6 +10,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      only:
+        description: Only these pages, by name, with commas (unity-hud,set-choose). Empty for all
+        required: false
+        default: ''
 # A newer push to the same pull request cancels the run still going, so only the latest one can fail and email.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -39,7 +44,9 @@ jobs:
           echo "BROWSER_EXE=$EXE" >> "$GITHUB_ENV"
           "$EXE" --version
       - name: Every example, desktop and phone
-        run: node test/browser/check.mjs --browser ${{ matrix.browser }} --out shots/${{ matrix.browser }}
+        env:
+          ONLY: ${{ inputs.only }}
+        run: node test/browser/check.mjs --browser ${{ matrix.browser }} --out shots/${{ matrix.browser }} --only "$ONLY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,6 +54,7 @@ jobs:
           path: shots/${{ matrix.browser }}
           retention-days: 14
   live:
+    if: ${{ !inputs.only }}
     # Live review between two windows that share nothing, over real WebRTC: each review feature done on one side and
     # looked for on the other (test/browser/live.mjs).
     runs-on: ubuntu-latest

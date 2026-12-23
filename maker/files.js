@@ -90,8 +90,10 @@ export async function readItem(file, beside = []) {
 /* ---------- the draft: kept in this browser, so a closed tab loses nothing ---------- */
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('betterartifacts-maker', 1); r.onupgradeneeded = () => r.result.createObjectStore('draft'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const run = async (mode, fn) => { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction('draft', mode), r = fn(t.objectStore('draft')); t.oncomplete = () => ok(r?.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error); }); } finally { d.close(); } };
+// Safari's private windows can't keep a Blob, so the bytes are kept instead.
+const blobs = async (v, from, to) => { if (from(v)) return to(v); if (Array.isArray(v)) return Promise.all(v.map((x) => blobs(x, from, to))); if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(await Promise.all(Object.entries(v).map(async ([k, x]) => [k, await blobs(x, from, to)]))); return v; };
 export const draft = {
-  save: (v) => run('readwrite', (s) => s.put(v, 'now')).catch(() => {}),
-  load: () => run('readonly', (s) => s.get('now')).catch(() => null),
+  save: async (v) => { try { const flat = await blobs(v, (x) => x instanceof Blob, async (b) => ({ bytes: await b.arrayBuffer(), of: b.type })); await run('readwrite', (s) => s.put(flat, 'now')); } catch {} },
+  load: async () => { try { return await blobs(await run('readonly', (s) => s.get('now')), (x) => x?.bytes instanceof ArrayBuffer, (x) => new Blob([x.bytes], { type: x.of })); } catch { return null; } },
   drop: () => run('readwrite', (s) => s.delete('now')).catch(() => {}),
 };

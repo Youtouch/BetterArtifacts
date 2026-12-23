@@ -266,7 +266,10 @@ def summary(raw):
     if r["errors"]:
         return out
     if r["kind"] == "review":
-        out["options"] = [o["id"] for o in doc["options"]]
+        out["options"] = [o["id"] for o in doc.get("options") or []]
+        items = doc.get("set") or []
+        items = items if isinstance(items, list) else items.get("items") or []
+        out["set"] = [x if isinstance(x, str) else next((x[k] for k in ("file", "id", "label", "after", "before", "image") if x.get(k)), None) for x in items]
         out["tokens"] = sorted(doc.get("tokens") or {})
     elif r["kind"] == "feedback":
         out["pick"] = doc.get("pick")
@@ -332,6 +335,7 @@ def summary(raw):
         out["also"] = {"%s#%s" % (oid, m["n"]): {**({"options": sorted(m["also"]["options"])} if m["also"].get("options") else {}), **({"times": m["also"]["times"]} if m["also"].get("times") else {})}
                        for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("also"), dict)}
         out["retime"] = {oid: [e["do"] for e in f["retime"]["edits"]] for oid, f in doc["options"].items() if isinstance(f.get("retime"), dict) and f["retime"].get("edits")}
+        out["set"] = {x["id"]: x.get("verdict") for x in (doc.get("set") or {}).get("items") or []}
         out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")
         out["apply"] = {"option": a["option"], "set": {x["token"]: x["value"] for x in a["set"]}} if a else None

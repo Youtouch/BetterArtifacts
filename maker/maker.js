@@ -107,7 +107,7 @@ async function sample(s) {
   }
   if (s.now) st.options[0].now = true;
   st.sample = true;
-  changed(true);
+  changed(true); scrollTo(0, 0);
 }
 
 /* ---------- a page and its feedback, coming back ---------- */
@@ -175,7 +175,7 @@ async function filesFor(preview) {
   const out = {};
   for (const n of filesNeeded().need) {
     const f = files[n], inPage = /^(sounds|models)\//.test(n);
-    out[n] = { type: f.type, ...(f.text ? { text: f.text } : {}), url: preview && !inPage ? (f.view ||= URL.createObjectURL(f.blob)) : f.url || (f.url = await dataUrl(f.blob)) };
+    out[n] = { type: f.type, ...(f.text ? { text: f.text } : {}), url: preview && !inPage && location.protocol !== 'file:' ? (f.view ||= URL.createObjectURL(f.blob)) : f.url || (f.url = await dataUrl(f.blob)) };
   }
   return out;
 }
@@ -217,7 +217,7 @@ async function showPreview() {
   $('.pv').classList.toggle('none', !!no);
   if (no) { $('iframe', box)?.remove(); return; }
   try {
-    const html = await build(true);
+    const html = (await build(true)).replace('</head>', '<style>.rk-coach{display:none!important}</style></head>'); // the first-visit card would cover the preview at every change
     if (run !== pvRun) return;
     tryLS(() => { for (const k of Object.keys(localStorage)) if (/^rk:.*preview/.test(k) || /^rk[:-]preview/.test(k)) localStorage.removeItem(k); });
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' })), f = h('iframe', { title: 'The review page as people will see it', src: url });
@@ -269,7 +269,7 @@ function startView() {
   h('section.back',
     h('div', h('h2', 'Got feedback back?'), h('p', 'Drop the review page you sent and the feedback files you got. You see who picked what and every note in one place, and you can make the next round from there.')),
     dropZone('small', 'Drop the page and the feedback', '.html and .json files', { accept: '.html,.htm,.json', icon: 'inbox' })),
-  h('section.more', h('p', 'Working with a coding agent or a game engine? ', h('a', { href: 'https://github.com/Youtouch/BetterArtifacts#readme' }, 'BetterArtifacts on GitHub'), ' makes the same pages live, with values to tweak. ', h('a', { href: 'https://youtouch.github.io/BetterArtifacts/' }, 'See what they look like'), '.'),
+  h('section.also', h('p', 'Working with a coding agent or a game engine? ', h('a', { href: 'https://github.com/Youtouch/BetterArtifacts#readme' }, 'BetterArtifacts on GitHub'), ' makes the same pages live, with values to tweak. ', h('a', { href: 'https://youtouch.github.io/BetterArtifacts/' }, 'See what they look like'), '.'),
     btn('save', 'Keep this maker on your computer', () => saveAs(new Blob([SOURCE], { type: 'text/html' }), 'review-maker.html'), 'quiet', 'One file. Open it any time, with no internet.'))];
 }
 const SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML; // as it was opened, before anything was drawn
@@ -302,7 +302,7 @@ function workView() {
 function foot() {
   const el = $('.size'); if (!el || !st) return;
   const no = ready(), w = no ? 0 : weight();
-  el.textContent = no ? '' : `One file, about ${size(w)}.${w > 20e6 ? ' Too big for most email: share it from a drive or a chat.' : ''}`;
+  el.replaceChildren(...(no ? [] : [h('span.w', 'One file, about '), size(w), h('span.w', '.'), ...(w > 20e6 ? [h('span', ' Too big for most email: share it from a drive or a chat.')] : [])]));
   $('.foot').classList.toggle('off', !st.options.length);
 }
 function thumb(x, notes = []) {
@@ -359,7 +359,7 @@ function answersView() {
   const max = Math.max(1, ...votes.map((v) => v.picks.length));
   const m = h('textarea', { rows: 2, maxlength: '600', placeholder: 'Going with the owl. The eyes are rounder now.', oninput: () => { L.message = m.value; changed(); } }); m.value = L.message;
   return h('div.step.said',
-    h('p.over', `Round ${L.spec.round || 1}, ${n === 1 ? (fb.reviewer || 'one person') : `${n} people`}`), h('h1', lead),
+    h('p.eyebrow', `Round ${L.spec.round || 1}, ${n === 1 ? (fb.reviewer || 'one person') : `${n} people`}`), h('h1', lead),
     h('ul.votes', votes.map((v) => h('li', h('span', v.label), h('div.bar', (() => { const b = h('i'); b.style.width = `${(v.picks.length / max) * 100}%`; return b; })()), h('small', [v.picks.join(', '), v.stars ? `${'★'.repeat(Math.round(v.stars))}` : ''].filter(Boolean).join(' · ') || 'no votes')))),
     over.length ? h('ul.notes', over.map(noteRow)) : null,
     h('div.row', btn('eye', 'See it all on the page', seeAnswers), dropZone('tiny', 'Add more feedback', '', { accept: '.json', icon: 'plus' })),
@@ -378,11 +378,11 @@ function choice(label, key, list) {
 }
 function settings() {
   const title = h('input', { type: 'text', value: st.title, maxlength: '80', placeholder: defaultTitle(st), oninput: () => { st.title = title.value; if (st.round === 1 && !st.again) delete st.id; changed(); } });
-  const from = h('input', { type: 'text', value: st.from, maxlength: '40', placeholder: 'So they know who to send it back to', autocomplete: 'name', oninput: () => { st.from = from.value.trim(); tryLS(() => localStorage.setItem('bm:from', st.from)); changed(); } });
+  const from = h('input', { type: 'text', value: st.from, maxlength: '40', placeholder: 'Mia', autocomplete: 'given-name', oninput: () => { st.from = from.value.trim(); tryLS(() => localStorage.setItem('bm:from', st.from)); changed(); } });
   const who = h('input', { type: 'text', value: st.reviewers.join(', '), maxlength: '300', placeholder: 'Sam, Lee, Ana', oninput: () => { st.reviewers = who.value.split(/[,;]/).map((x) => x.trim()).filter(Boolean).slice(0, 30); changed(); } });
   const blind = h('input', { type: 'checkbox', checked: st.blind, onchange: () => { st.blind = blind.checked; changed(); } });
   const kinds = kindsIn(st), n = st.options.length;
-  return h('div.step', h('h2', 'About the page'), h('div.two', field('Title', title), field('Your name', from)),
+  return h('div.step', h('h2', 'About the page'), h('div.two', field('Title', title), field('Your name', from, 'They send their notes back to you.')),
     h('details.opt-more', { open: tryLS(() => sessionStorage.getItem('bm:more')) === '1', ontoggle: (e) => tryLS(() => sessionStorage.setItem('bm:more', e.target.open ? '1' : '')) }, h('summary', 'More choices'),
       field('Who will review it (optional)', who, 'The page then shows who has not answered yet.'),
       n > 1 ? choice('How it opens', 'view', [['auto', 'Best fit'], ['side', 'Side by side'], ['wipe', 'Wipe'], ['grid', 'All'], ['single', 'One at a time']]) : null,

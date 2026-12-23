@@ -83,9 +83,11 @@ for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', fa
   await until(page, () => document.querySelectorAll('.opt').length === 3); await quiet(page);
   if (size === 'desktop') await until(page, () => document.querySelector('.pv-frame iframe.on'));
   await wait(1200);
+  const broken = () => page.evaluate(() => { const d = document.querySelector('.pv-frame iframe.on')?.contentDocument; return d ? [...d.querySelectorAll('.rk-screen img')].filter((x) => !x.naturalWidth).length : 0; });
+  if (await broken()) row.errors.push('the preview does not show its pictures');
   await shot(page, `3-work-${tag}`);
   row.errors.push(...(await cut(page)).map((x) => 'work: ' + x));
-  if (!page.evaluate(() => document.querySelector('.size').textContent)) row.errors.push('no size shown');
+  if (!(await page.evaluate(() => document.querySelector('.size').textContent))) row.errors.push('no size shown');
   if (size !== 'desktop') { await click(page, '.pv-btn'); await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1200); await shot(page, `4-preview-${tag}`); await click(page, '.pv-close'); }
   await click(page, '.foot .main'); await until(page, () => document.querySelector('dialog[open]')); await wait(300);
   await shot(page, `5-done-${tag}`);
@@ -98,7 +100,7 @@ for (const id of ['screen', 'change', 'clip', 'sound', 'model', 'words', 'one'])
   const { page, errors, close } = await open(maker);
   const i = ['art', 'screen', 'change', 'clip', 'sound', 'model', 'words', 'one'].indexOf(id);
   await page.evaluate((n) => document.querySelectorAll('.start .try')[n].click(), i);
-  await until(page, () => document.querySelectorAll('.opt').length > 0); await quiet(page); await wait(400);
+  await until(page, () => document.querySelector('.opt, .bad')); await quiet(page); await wait(400);
   const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || '');
   if (bad && !(name === 'firefox' && id === 'clip')) row.errors.push(bad);
   if (bad) { row.skipped = bad; await close(); return; }
@@ -173,7 +175,7 @@ await step('there and back', async (row) => {
   await drop(page, '.opt:nth-child(2)', ['examples/item-icons/icons/rim.png']);
   await until(page, () => document.querySelector('.opt .chip.new')); await quiet(page);
   await click(page, '.foot .main');
-  [file, html] = await saved(page, 3);
+  [file, html] = await saved(page, 2);
   if (file !== 'potion-icon-round-2.html') row.errors.push(`round 2 file name ${file}`);
   await wait(400); await shot(page, '11-round-2-ready');
   const second = join(dir, file); writeFileSync(second, html);

@@ -68,8 +68,15 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 - The panel opens on Feedback: which one, then the option in front with its note and marks, then the whole question,
   your decision and Send. Saving, copying, printing and opening files are in More (or "Other ways", beside Send).
-- Tweak starts with the option, Make my version and one "Ways to explore" menu (go through each change, every value side
-  by side, three variations). Mix and match folds away, and ×3 and the color dropper show on the row in hand.
+- Tweak starts with the option, Make my version and one "Ways to explore" menu, where each way says what it does: go through
+  each change, every value side by side, mix and match, three variations.
+- Changing a value moves nothing in the list. What you changed is counted in a bar under it, with Hold to see before and Reset.
+- Values line up: names take only the room they need, sliders are longer and mark where the value started, a unit sits in the
+  number's box, on and off is a switch, and a color's opacity has its own named slider instead of two more digits. Hex colors can
+  be pasted without the # or as three digits. The keyboard stays in the control you use. ×3 and the color dropper show on
+  the row in hand.
+- Three variations and ×3 bring the new versions into sight, and "Keep only this one" clears the others in one press.
+- With the Move tool in hand, its controls come first, with every part by name.
 
 - First-time tips and what changed since last round sit at the top of the panel, not over the pictures, in three short
   steps.

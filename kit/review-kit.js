@@ -3005,6 +3005,7 @@ function buildShell() {
       </div><button class="rk-icon rk-fold" data-act="fold" aria-pressed="false" title="Hide the panel so the pictures get the whole width (F)" aria-label="Hide the panel">${ico('fold')}</button></div>
       <div class="rk-coach" hidden></div>
       <div class="rk-pbody"></div>
+      <div class="rk-edbar" role="group" aria-label="Your changes" hidden></div>
     </aside>
   </div>
   <input type="file" accept="image/*,video/*" hidden class="rk-file">
@@ -3065,7 +3066,7 @@ function buildShell() {
     pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
     scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals):not(.rk-sent)', root), sent: $('.rk-sent', root), vals: $('.rk-vals', root),
-    coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
+    coach: $('.rk-coach', root), edbar: $('.rk-edbar', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
     jsonfile: $('.rk-jsonfile', root), live: $('.rk-livebox', root),
   });
   els.jsonfile.addEventListener('change', () => { openFiles([...els.jsonfile.files]); els.jsonfile.value = ''; });
@@ -4601,7 +4602,7 @@ function bindHold() {
     if (S.wasHold && S.wasBy === 'hold') { S.wasHold = null; S.wasBy = null; renderStages(); }
     if (S.ownHold) ownHold(null);
   };
-  els.pbody.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-holdown]'); if (b) { e.preventDefault(); ownHold(S.cur); } });
+  els.edbar.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-holdown]'); if (b) { e.preventDefault(); ownHold(S.cur); } });
   els.stages.addEventListener('pointerdown', (e) => {
     const w = e.target.closest('[data-holdwas]');
     if (w) { e.preventDefault(); S.wasHold = w.dataset.holdwas; S.wasBy = 'hold'; renderStages(); return; }
@@ -4736,7 +4737,7 @@ function drawMarks(st, temp) {
     for (const p of partsIn(sc)) {
       const sel = S.sel?.opt === optId && S.sel.part === p.name, hov = st._hover === p.name;
       out += `<rect class="rk-part${sel ? ' rk-sel' : ''}${hov ? ' rk-hov' : ''}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}"/>`;
-      if (sel || hov) out += `<text class="rk-plabel" x="${p.x}" y="${p.y - 6 * k}" font-size="${12 * k}">${esc(p.label || p.name)}</text>`;
+      if (sel || hov) out += `<text class="rk-plabel" x="${Math.max(p.x, 4 * k)}" y="${p.y < 20 * k ? p.y + 16 * k : p.y - 6 * k}" font-size="${12 * k}">${esc(p.label || p.name)}</text>`;
     }
   }
   if (S.showMarks) {
@@ -5216,8 +5217,7 @@ function renderPanel() {
     if (el && el.tagName !== 'SELECT' && el.type !== 'range' && el.type !== 'color') { el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch {} }
   }
   $$('textarea[data-mlabel]', els.pbody).forEach(growText);
-  const mix = $('.rk-mix', els.pbody);
-  mix?.addEventListener('toggle', () => { S.mixOpen = mix.open; });
+  edBar(o);
   applyFind();
   if (active?.dataset?.find != null && !els.pbody.contains(active)) { const f = $('[data-find]', els.pbody); if (f) { f.focus(); try { f.setSelectionRange(keep?.s ?? 0, keep?.s ?? 0); } catch {} } }
   renderSendState();
@@ -5286,7 +5286,10 @@ function vary(src = opt(S.cur)) {
   const soft = keys.filter((k) => cfg.tokens[k].type !== 'bool' && cfg.tokens[k].type !== 'select');
   const pool = soft.length ? soft : keys, n = Math.min(pool.length, Math.max(2, Math.ceil(pool.length / 3)));
   pushUndo();
-  const made = [];
+  const made = [], fam = `fam-${(S.seq || 0) + 1}`;
+  // Focused A, B, C; three more from any of them go on with D, E, F
+  const stem = ((src.fam && /^(.+) [A-Z]$/.exec(src.label)?.[1]) || src.label).slice(0, 38);
+  const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter((c) => !S.opts.some((o) => o.label === `${stem} ${c}`));
   for (let i = 0; i < 3; i++) {
     const order = pool.slice();
     for (let j = order.length - 1; j > 0; j--) { const q = Math.floor(r() * (j + 1)); [order[j], order[q]] = [order[q], order[j]]; }
@@ -5296,15 +5299,28 @@ function vary(src = opt(S.cur)) {
     for (const k of pick) { const to = varyStep(k, src.tokens[k], r); if (!same(to, src.tokens[k])) { tokens[k] = to; moved.push(k); } }
     if (!moved.length) continue;
     S.seq = (S.seq || 0) + 1;
-    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${src.label} ~${'ABC'[i]}`.slice(0, 40), mine: true, guest: undefined, from: src.from || src.id, real: undefined, tokens,
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${stem} ${letters[i] || S.seq}`, mine: true, fam, guest: undefined, from: src.from || src.id, real: undefined, tokens,
       summary: `Near ${src.label}: ${moved.map((k) => `${cfg.tokens[k].label} ${tokVal(k, src.tokens[k])} → ${tokVal(k, tokens[k])}`).join(', ')}` };
     if (!src.mine) o.base = { ...src.base };
     S.opts.push(o); made.push(o);
   }
   if (!made.length) return toast('Nothing could move');
+  S.cur = made[0].id;
   if (!narrow()) S.view = 'grid';
-  renderAll(); changed();
-  toast(`${made.length} variations near ${src.label}${S.find ? ', only in the values your search shows' : ''}. Keep the one you like, delete the rest, or vary it again.`);
+  renderAll(); changed(); toFrame(S.cur);
+  toast(`${made.length} versions near ${src.label}${S.find ? ', moving only the values your search shows' : ''}. ${coarse() ? 'Swipe' : 'Click'} through them, then “Keep only this one”.`);
+}
+const toFrame = (id) => $(`.rk-frame[data-opt="${cssEsc(id)}"]`, els.stages)?.scrollIntoView?.({ block: 'start' }); // new versions come last: bring them into sight
+const famOf = (o) => (o?.fam ? S.opts.filter((x) => x.fam === o.fam) : []);
+function keepOne(o) { // of the versions made together, this one stays
+  const gone = famOf(o).filter((x) => x !== o); if (!gone.length) return;
+  pushUndo();
+  S.opts = S.opts.filter((x) => !gone.includes(x)); S.marks = S.marks.filter((m) => !gone.some((x) => x.id === m.opt));
+  if (gone.some((x) => x.id === S.pick)) S.pick = null;
+  if (gone.some((x) => x.id === S.cmp)) S.cmp = baseline().id;
+  delete o.fam;
+  renderAll(); changed(); toFrame(o.id);
+  toast(`${o.label} stays, the other ${gone.length === 1 ? 'one is' : `${gone.length} are`} gone. Undo brings them back.`);
 }
 
 /* Pick by elimination: two options side by side, keep the better one, the next comes in, until one is left. It becomes the pick. */
@@ -5375,42 +5391,40 @@ function applyFind() {
   $('small', box).textContent = words.length ? (n ? `${n} of ${all}` : 'No value has that name') : '';
 }
 
-function tweakPanel(o) {
-  const groups = {};
-  for (const [k, d] of tokDefs()) if (d.type !== 'image') (groups[d.group] ||= []).push([k, d]);
-  const has = tokDefs().some(([, d]) => d.type !== 'image');
-  let html = `<div class="rk-sec rk-about"><h3>${esc(o.label)}${o.from ? ` <small>from ${esc(opt(o.from)?.label || o.from)}</small>` : ''}</h3>`;
-  if (o.mine) html += `<label class="rk-row"><span>Name</span><input data-act-input="rename" value="${esc(o.label)}" maxlength="40"></label>`;
-  if (o.summary) html += `<p>${esc(o.summary)}</p>`;
-  if (!has) html += `<p class="rk-hint">Nothing to change on this page. Pick, rate and note in Feedback.</p>`;
-  const chg = proposalChanges(o), ways = [
-    chg.length && flyRow('data-act="accept"', 'tick', 'Go through each change…', '', `Go through ${o.label}'s changes to ${baseline().label} one at a time: accept (Y) or reject (N) each one. The ones you accept make a version of your own, your pick, so only they are built`, `<small>${chg.length}</small>`),
-    S.opts.length > 1 && has && flyRow('data-act="vals" class="rk-valsbtn"', 'table', 'Every value side by side', 'T', 'A table of every value in every option (T)'),
-    varyKeys().length && flyRow('data-act="vary"', 'vary', 'Three variations near this', 'I', `Three versions near this one, each moving a few values a small step (I)${S.find ? '. Only the values your search shows' : ''}`),
+const listOf = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+/* Ways to explore: each entry with what it does under its name, since the names alone say little to someone new here. */
+function waysMenu(o) {
+  const has = tokDefs().some(([, d]) => d.type !== 'image'), base = baseline().label, chg = proposalChanges(o), rows = mixGroups();
+  const way = (attrs, icon, name, what, key, tip, end = '') => flyRow(attrs, icon, name, key, tip, end).replace('</span>', `<em>${esc(what)}</em></span>`);
+  flyOf('ways').innerHTML = [
+    chg.length && way('data-act="accept"', 'tick', 'Go through each change', `Say yes or no to what ${o.label} changes from ${base}, one value at a time`, '', `Accept (Y) or reject (N) each change. The ones you accept make a version of your own, your pick, so only they are built`, `<small>${chg.length}</small>`),
+    S.opts.length > 1 && has && way('data-act="vals" class="rk-valsbtn"', 'table', 'Every value side by side', 'A table of all the options. Press a value to use it here', 'T', 'A table of every value in every option (T)'),
+    mixProps().length > 1 && rows.length > 1 && way('data-act="mix"', 'grid', 'Mix and match', `${upper(rows[0][0].toLowerCase())} from one option, ${rows[1][0].toLowerCase()} from another`, '', 'Take each group of values from the option that does it best'),
+    varyKeys().length && way('data-act="vary"', 'vary', 'Three variations near this', S.find ? 'New versions that move only the values your search shows' : `New versions, each a small step away from ${o.label}`, 'I', `Three versions near this one, each moving a few values a small step (I)`),
   ].filter(Boolean).join('');
-  flyOf('ways').innerHTML = ways;
-  html += `<div class="rk-btns rk-vers">
-    ${has || need.move ? `<button class="rk-btn" data-act="dup" title="Copy ${esc(o.label)} so you can change it and send it as your own. ${esc(o.label)} stays as it is">${ico('plus')}Make my version</button>` : ''}
-    ${ways ? `<button class="rk-btn" data-fly="ways" aria-haspopup="true" aria-expanded="false" title="Go through the changes one by one, see every value in a table, or get three variations">Ways to explore${ico('down')}</button>` : ''}
-    ${isEdited(o) ? `<button class="rk-btn rk-holdown" data-holdown title="Hold to see ${esc(o.label)} as it was before your changes (Shift + Space)">${ico('hold')}Hold: before my changes</button><button class="rk-btn" data-act="reset-opt" title="Undo your changes to this option">${ico('undo')}Reset ${esc(o.label)}</button>` : ''}
-    ${o.mine ? `<button class="rk-btn rk-danger" data-act="del-opt" title="Delete your version">Delete</button>` : ''}</div></div>`;
-  if (Object.values(groups).flat().length >= 8) html += `<div class="rk-find"><input type="search" data-find value="${esc(S.find || '')}" placeholder="Find a value" aria-label="Find a value" title="Type part of a name to show only those values (/). Enter goes to the first one" autocomplete="off" spellcheck="false"><small></small></div>`;
-  html += changesSection(o);
-  html += mixSection(o, groups);
-  for (const [g, list] of Object.entries(groups)) {
-    html += `<div class="rk-sec rk-tsec" data-tgroup="${esc(g)}"><h4>${esc(g)}</h4>`;
-    for (const [k, d] of list) html += tokenRow(o, k, d);
-    html += `</div>`;
-  }
-  const parts = need.move ? templateParts(o) : [];
-  if (parts.length && (S.tool === 'move' || Object.keys(o.layout).length)) { // the Move tool's own controls: only with it in hand, or once something moved
-    html += `<div class="rk-sec"><h4>Move parts</h4>`;
-    const sel = S.sel?.opt === o.id ? S.sel.part : null;
-    if (!sel) html += `<p class="rk-hint">${coarse() ? 'Pick the move tool, then drag any outlined part, or tap it and use the arrows here.' : 'Pick the move tool (V), then drag any outlined part. Shift locks the direction, arrow keys nudge.'}</p>`;
-    else {
-      const L = o.layout[sel] || {};
-      const selSrc = parts.find((p) => p.name === sel)?.src;
-      html += `<p class="rk-selname">${esc(parts.find((p) => p.name === sel)?.label || sel)} <small class="rk-hint">click again to select its group</small></p>${selSrc ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(selSrc)}</code></p>` : ''}
+  return !!flyOf('ways').firstElementChild;
+}
+/* Your changes to the option in front, under the panel's list: it stays in sight and moves nothing above it when it comes. */
+function editCount(o) { return tokDefs().filter(([k]) => !same(o.tokens[k], o.base[k])).length + Object.keys(o.layout || {}).length; }
+function edBar(o = opt(S.cur)) {
+  const n = S.panel === 'tweak' && !S.accept && o ? editCount(o) : 0;
+  els.edbar.hidden = !n;
+  if (!n) { els.edbar.innerHTML = ''; return; }
+  const words = `<b>${n}</b> ${n === 1 ? 'change' : 'changes'}`;
+  if (els.edbar.dataset.opt === o.id && els.edbar.firstElementChild) { els.edbar.firstElementChild.innerHTML = words; return; }
+  els.edbar.dataset.opt = o.id;
+  els.edbar.innerHTML = `<span title="What you changed on ${esc(o.label)} goes with your feedback">${words}</span><button class="rk-btn rk-holdown" data-holdown title="Press and hold to see ${esc(o.label)} as it was before your changes${coarse() ? '' : ' (Shift + Space)'}">${ico('hold')}Hold to see before</button><button class="rk-btn" data-act="reset-opt" title="Undo all your changes to ${esc(o.label)}">${ico('undo')}Reset</button>`;
+}
+function moveSection(o) {
+  const parts = need.move ? templateParts(o) : [], edited = Object.keys(o.layout);
+  if (!parts.length || (S.tool !== 'move' && !edited.length)) return ''; // the Move tool's own controls: only with it in hand, or once something moved
+  const sel = S.sel?.opt === o.id ? S.sel.part : null, named = (n) => parts.find((p) => p.name === n)?.label || n;
+  let h = `<div class="rk-sec rk-movesec"><h4>${sel ? `Move: ${esc(named(sel))}` : 'Move parts'}</h4>`;
+  if (!sel) h += `<p class="rk-hint">${S.tool !== 'move' ? 'Pick the Move tool to change these.' : coarse() ? 'Drag any outlined part on the picture, or choose one here.' : 'Drag any outlined part on the picture, or choose one here. Shift keeps it straight.'}</p>`;
+  else {
+    const L = o.layout[sel] || {}, src = parts.find((p) => p.name === sel)?.src;
+    if (src) h += `<p class="rk-where" title="Where this part lives in the project">${ico('pin')}<code>${esc(src)}</code></p>`;
+    h += `<p class="rk-hint">${coarse() ? 'Drag it, or nudge it here. Tap it again to take its group.' : 'Drag it, or press the arrow keys. Click it again to take its group.'}</p>
       <div class="rk-nudge" role="group" aria-label="Nudge">
         <button class="rk-icon" data-nudge="0,-1" aria-label="Up" title="Move the part up by one step">↑</button>
         <button class="rk-icon" data-nudge="-1,0" aria-label="Left" title="Move the part left by one step">←</button>
@@ -5420,15 +5434,48 @@ function tweakPanel(o) {
         <button class="rk-icon" data-nscale="-1" aria-label="Smaller" title="Make the part smaller">−</button>
         <button class="rk-icon" data-nscale="1" aria-label="Bigger" title="Make the part bigger">+</button>
       </div>
-      <label class="rk-row"><span>Left / right</span><input type="number" data-lay="dx" value="${L.dx || 0}" step="1"></label>
-      <label class="rk-row"><span>Up / down</span><input type="number" data-lay="dy" value="${L.dy || 0}" step="1"></label>
-      <label class="rk-row"><span>Scale</span><input type="range" data-lay="s" min="0.3" max="2.5" step="0.05" value="${L.s || 1}"><output>${r2(L.s || 1)}</output></label>
-      <div class="rk-btns"><button class="rk-btn" data-lay-act="hide">${L.hide ? 'Show' : 'Hide'}</button><button class="rk-btn" data-lay-act="earlier" title="Move before the previous sibling">Earlier</button><button class="rk-btn" data-lay-act="later" title="Move after the next sibling">Later</button><button class="rk-btn" data-lay-act="reset">Reset</button></div>`;
-    }
-    const edited = Object.keys(o.layout);
-    if (edited.length) html += `<ul class="rk-list">${edited.map((p) => `<li><button class="rk-link" data-selpart="${esc(p)}">${esc(parts.find((x) => x.name === p)?.label || p)}</button><span>${esc(layoutWords(o.layout[p]))}</span></li>`).join('')}</ul>`;
+      <label class="rk-row"><span>Left / right</span><span class="rk-nbox"><input type="number" data-lay="dx" value="${L.dx || 0}" step="1"><small>px</small></span></label>
+      <label class="rk-row"><span>Up / down</span><span class="rk-nbox"><input type="number" data-lay="dy" value="${L.dy || 0}" step="1"><small>px</small></span></label>
+      <label class="rk-row"><span>Size</span><input type="range" class="rk-range" data-lay="s" min="0.3" max="2.5" step="0.05" value="${L.s || 1}" style="${fillOf(L.s || 1, 0.3, 2.5, 1)}"><output>${r2(L.s || 1)}×</output></label>
+      <div class="rk-row"><span title="Where it comes among its neighbors">Order</span><div class="rk-btns"><button class="rk-btn" data-lay-act="earlier" title="Put it before the part that is before it now">Earlier</button><button class="rk-btn" data-lay-act="later" title="Put it after the part that is after it now">Later</button></div></div>
+      <div class="rk-btns"><button class="rk-btn" data-lay-act="hide" title="${L.hide ? 'Show this part again' : 'Take this part off the picture'}">${L.hide ? 'Show it' : 'Hide it'}</button>${o.layout[sel] ? `<button class="rk-btn" data-lay-act="reset" title="Put this part back where it was">${ico('undo')}Put it back</button>` : ''}</div>`;
+  }
+  if (S.tool === 'move' && parts.length > 1) {
+    const few = parts.slice(0, 24);
+    h += `<div class="rk-parts" role="group" aria-label="Parts">${few.map((p) => `<button class="rk-chip" data-selpart="${esc(p.name)}" aria-pressed="${p.name === sel}" title="${esc(o.layout[p.name] ? layoutWords(o.layout[p.name]) : `Move ${p.label || p.name}`)}">${esc(p.label || p.name)}${o.layout[p.name] ? ' •' : ''}</button>`).join('')}</div>`;
+  }
+  if (edited.length) h += `<ul class="rk-list">${edited.map((p) => `<li><button class="rk-link" data-selpart="${esc(p)}">${esc(named(p))}</button><span>${esc(layoutWords(o.layout[p]))}</span></li>`).join('')}</ul>`;
+  return h + `</div>`;
+}
+
+function tweakPanel(o) {
+  const groups = {};
+  for (const [k, d] of tokDefs()) if (d.type !== 'image') (groups[d.group] ||= []).push([k, d]);
+  const all = Object.values(groups).flat(), has = all.length > 0, from = o.from ? esc(opt(o.from)?.label || o.from) : '', kin = famOf(o);
+  let html = `${S.tool === 'move' ? moveSection(o) : ''}<div class="rk-sec rk-about">${o.mine
+    ? `<h3 class="rk-nameline"><input data-act-input="rename" value="${esc(o.label)}" maxlength="40" aria-label="Name of your version" title="Click to give your version a name">${ico('pen')}${from ? `<small>from ${from}</small>` : ''}</h3>`
+    : `<h3>${esc(o.label)}${from ? ` <small>from ${from}</small>` : ''}</h3>`}`;
+  const near = o.fam && /^Near /.test(o.summary) && tokDefs().filter(([k]) => !same(o.tokens[k], o.base[k])).map(([, d]) => d.label);
+  if (near?.length) html += `<p>A small step from ${from} in ${esc(listOf(near.length > 6 ? [...near.slice(0, 5), `${near.length - 5} more`] : near))}.</p>`;
+  else if (o.summary) html += `<p>${esc(o.summary)}</p>`;
+  if (!has) html += `<p class="rk-hint">Nothing to change on this page. Pick, rate and note in Feedback.</p>`;
+  if (kin.length > 1) html += `<p class="rk-setline"><span>${kin.indexOf(o) + 1} of ${kin.length}<i> made together</i></span><button class="rk-btn" data-act="keep-one" title="${esc(o.label)} stays, the other ${kin.length - 1} go. Undo brings them back">${ico('tick')}Keep only this one</button></p>`;
+  const ways = waysMenu(o);
+  if (S.accept) html += `<p class="rk-hint">Say yes or no to each change in the bar under the picture. What you accept stays here.</p></div>`;
+  else html += `<div class="rk-btns rk-vers">
+    ${has || need.move ? `<button class="rk-btn" data-act="dup" title="Copy ${esc(o.label)} so you can change it and send it as your own. ${esc(o.label)} stays as it is">${ico('plus')}${o.mine ? 'Copy it' : 'Make my version'}</button>` : ''}
+    ${ways ? `<button class="rk-btn" data-fly="ways" aria-haspopup="true" aria-expanded="false" title="Go through the changes one by one, see every value in a table, mix options, or get three variations">Ways to explore${ico('down')}</button>` : ''}
+    ${o.mine ? `<button class="rk-btn rk-danger" data-act="del-opt" title="Delete ${esc(o.label)}. Undo brings it back">Delete</button>` : ''}</div></div>`;
+  html += changesSection(o) + mixSection(o, groups);
+  if (all.length >= 8) html += `<div class="rk-find"><input type="search" data-find value="${esc(S.find || '')}" placeholder="Find a value" aria-label="Find a value" title="Type part of a name to show only those values (/). Enter goes to the first one" autocomplete="off" spellcheck="false"><small></small></div>`;
+  // the names take the room the longest one needs and no more, the sliders get the rest
+  const long = Math.max(0, ...all.map(([, d]) => Math.min(16, String(d.label).length))), nm = clamp(Math.round(long * 7.2) + 4, 56, 112);
+  for (const [g, list] of Object.entries(groups)) {
+    html += `<div class="rk-sec rk-tsec" data-tgroup="${esc(g)}" style="--rk-nm:${nm}px"><h4>${esc(g)}</h4>`;
+    for (const [k, d] of list) html += tokenRow(o, k, d);
     html += `</div>`;
   }
+  if (S.tool !== 'move') html += moveSection(o);
   if (caps.sample) html += `<div class="rk-sec"><h4>Ask Claude for a variant</h4><form class="rk-ask" data-form="ask"><input placeholder="Warmer, higher contrast, less clutter…" maxlength="300" data-ask><button class="rk-btn">${ico('spark')}Make it</button></form><p class="rk-hint">Starts from ${esc(o.label)} and only changes the values above.</p></div>`;
   return html;
 }
@@ -5443,14 +5490,14 @@ function mixGroups(groups) {
 }
 function mixSection(o, groups) {
   const props = mixProps(), rows = mixGroups(groups);
-  if (props.length < 2 || rows.length < 2) return '';
+  if (!S.mixOpen || props.length < 2 || rows.length < 2) return '';
   const dots = (x, keys) => keys.filter((k) => cfg.tokens[k].type === 'color').slice(0, 3).map((k) => `<i style="background:${esc(String(x.tokens[k]).slice(0, 7))}"></i>`).join('');
-  let h = `<details class="rk-sec rk-mix"${S.mixOpen ? ' open' : ''}><summary title="Take the colors from one proposal and the sizes from another">Mix and match<small>a group from each</small></summary><table class="rk-mixt"><thead><tr><th></th>${props.map((x, i) => `<th title="${esc(x.label)}">${i + 1}<small>${esc(x.label)}</small></th>`).join('')}</tr></thead><tbody>`;
+  let h = `<div class="rk-sec rk-mix"><header><h4>Mix and match</h4><button class="rk-x" data-act="mix" aria-label="Close" title="Close">×</button></header><p class="rk-hint">Press a cell to take that group from that option.${o.mine ? '' : ` It goes into a version of your own, so ${esc(o.label)} stays as it is.`}</p><table class="rk-mixt"><thead><tr><th></th>${props.map((x) => `<th title="${esc(x.label)}"><span>${esc(x.label)}</span></th>`).join('')}</tr></thead><tbody>`;
   for (const [g, keys] of rows) {
     const on = groupMatches(o, keys);
     h += `<tr><th>${esc(g)}</th>${props.map((x) => { const p = on.includes(x.id); return `<td><button class="rk-mixc${p ? ' rk-on' : ''}" data-mix="${esc(x.id)}" data-group="${esc(g)}" aria-pressed="${p}" aria-label="${esc(g)} from ${esc(x.label)}" title="Use ${esc(g.toLowerCase())} from ${esc(x.label)}">${dots(x, keys) || '<b></b>'}</button></td>`; }).join('')}</tr>`;
   }
-  return h + `</tbody></table><p class="rk-hint">${o.mine ? 'Tap a cell to take that group from that proposal.' : `Tap a cell to take that group from that proposal. It goes into a new version, so ${esc(o.label)} stays as it is.`}</p></details>`;
+  return h + `</tbody></table></div>`;
 }
 /** For my versions: which proposal each group came from, when it matches exactly one, and the version mixes at least two. */
 function mixOf(o) {
@@ -5485,21 +5532,21 @@ function valsTable() {
   for (const [k, d] of tokDefs()) if (d.type !== 'image' && k in o.tokens) (groups[d.group] ||= []).push([k, d]);
   const differs = (k) => cols.some((x) => !same(x.tokens[k], cols[0].tokens[k]));
   const all = !!S.valsAll, cell = (x, k, d) => {
-    const v = x.tokens[k], txt = tokVal(k, v), unit = d.unit && d.type !== 'select' ? unitText(d.unit) : '';
+    const v = x.tokens[k], see = d.type === 'color' && /^#[0-9a-f]{8}$/i.test(v), txt = see ? v.slice(0, 7) : tokVal(k, v), unit = d.unit && d.type !== 'select' ? unitText(d.unit) : '';
     const sw = d.type === 'color' ? `<i style="background:${esc(String(v).slice(0, 7))}"></i>` : '';
     const mine = x.id === o.id, eq = same(v, o.tokens[k]);
-    return `<td class="${mine ? 'rk-vcur' : ''}${same(v, base.tokens[k]) ? '' : ' rk-vdiff'}"><button data-take="${esc(x.id)}" data-tk="${esc(k)}"${mine || eq ? ' disabled' : ''} title="${mine ? `${esc(d.label)} in ${esc(x.label)}` : eq ? `Same as ${esc(o.label)}` : `Use ${esc(x.label)}'s ${esc(d.label.toLowerCase())} in ${esc(o.label)}`}">${sw}${esc(d.type === 'bool' ? (v ? 'on' : 'off') : txt)}${unit ? ` <small>${esc(unit)}</small>` : ''}</button></td>`;
+    return `<td class="${mine ? 'rk-vcur' : ''}${same(v, base.tokens[k]) ? '' : ' rk-vdiff'}"><button data-take="${esc(x.id)}" data-tk="${esc(k)}"${mine || eq ? ' disabled' : ''} title="${mine ? `${esc(d.label)} in ${esc(x.label)}` : eq ? `Same as ${esc(o.label)}` : `Use ${esc(x.label)}'s ${esc(d.label.toLowerCase())} in ${esc(o.label)}`}">${sw}${esc(d.type === 'bool' ? (v ? 'on' : 'off') : txt)}${unit ? ` <small>${esc(unit)}</small>` : ''}${see ? ` <small title="Opacity">${pctOf(v)}%</small>` : ''}</button></td>`;
   };
   let rows = '', hidden = 0;
   for (const [g, list] of Object.entries(groups)) {
     const shown = list.filter(([k]) => all || differs(k));
     hidden += list.length - shown.length;
     if (!shown.length) continue;
-    rows += `<tr class="rk-vgrp"><th colspan="${cols.length + 1}">${esc(g)}</th></tr>`;
+    rows += `<tr class="rk-vgrp"><th colspan="${cols.length + 1}"><span>${esc(g)}</span></th></tr>`;
     for (const [k, d] of shown) rows += `<tr><th title="${esc(d.hint || d.label)}">${esc(d.label)}</th>${cols.map((x) => cell(x, k, d)).join('')}</tr>`;
   }
   return `<div class="rk-helpcard rk-valscard"><header><b>Every value side by side</b><button class="rk-x" data-act="vals" aria-label="Close" title="Close">×</button></header>
-    <p class="rk-hint">Tinted values differ from ${esc(base.label)}. Tap one to use it in ${esc(o.label)}${o.mine ? '' : ', as a version of your own'}.</p>
+    <p class="rk-hint">Tinted values differ from ${esc(base.label)}. Press one to use it in ${esc(o.label)}${o.mine ? '' : ', as a version of your own'}.</p>
     <div class="rk-vscroll"><table class="rk-valt"><thead><tr><th></th>${cols.map((x, i) => `<th class="${x.id === o.id ? 'rk-vcur' : ''}"><button data-opt-vals="${esc(x.id)}" title="Look at ${esc(x.label)}">${i + 1} ${esc(x.label)}</button></th>`).join('')}</tr></thead>
     <tbody>${rows || `<tr><td colspan="${cols.length + 1}" class="rk-hint">Every option has the same values.</td></tr>`}</tbody></table></div>
     ${hidden || all ? `<button class="rk-btn" data-act="vals-all" title="${all ? 'Only show the values that differ between options' : 'Also show the values every option shares'}">${all ? 'Only what differs' : `Show all (${hidden} more the same everywhere)`}</button>` : ''}</div>`;
@@ -5508,7 +5555,12 @@ function toggleVals(force) {
   const show = force ?? els.vals.hidden;
   if (show) els.vals.innerHTML = valsTable();
   els.vals.hidden = !show;
-  if (show) $('.rk-x', els.vals)?.focus();
+  if (!show) return;
+  $('.rk-x', els.vals)?.focus();
+  // more options than fit: the one you are on comes into sight, beside the names
+  const box = $('.rk-vscroll', els.vals), at = $('thead .rk-vcur', box), names = $('thead th', box);
+  const l = at ? at.getBoundingClientRect() : null;
+  if (l && l.right > box.getBoundingClientRect().right) box.scrollLeft = l.left - names.getBoundingClientRect().right;
 }
 function takeValue(srcId, k) {
   const src = opt(srcId), o = opt(S.cur); if (!src || !o || same(src.tokens[k], o.tokens[k])) return;
@@ -5540,34 +5592,59 @@ function numChars(d, v) {
 }
 const numRowsOf = (o) => tokDefs().filter(([kk, x]) =>
   x && (x.type === 'number' || x.type === 'px') && kk in o.tokens);
+const limits = (d) => ({ min: d.min ?? 0, max: d.max ?? (d.type === 'px' ? 100 : 2), step: d.step ?? (d.type === 'px' ? 1 : 0.05) });
+// how far a slider is filled, and where it started: a small tick on the track
+const fillOf = (v, min, max, was) => { const at = (x) => +clamp((+x - min) / ((max - min) || 1), 0, 1).toFixed(4) || 0; return `--p:${at(v)};--b:${at(was)}`; };
+const pctOf = (v) => Math.round(alphaOf(v) / 2.55);
 function tokenRow(o, k, d) {
-  const v = o.tokens[k], ch = !same(v, o.base[k]);
+  const v = o.tokens[k], ch = !same(v, o.base[k]), name = esc(d.label);
   const was = o.was && k in o.was && !same(o.was[k], o.base[k]) ? `<small class="rk-was" title="Round ${prevRound()} value">was ${esc(tokVal(k, o.was[k]))}</small>` : '';
-  const reset = ch ? `<button class="rk-reset" data-reset="${esc(k)}" title="Back to ${esc(String(o.base[k]))}">↺</button>` : '<i></i>';
-  let ctl = '';
+  let ctl = '', tool = '', more = '', kind = d.type;
   if (d.type === 'color') {
-    const hex = String(v).slice(0, 7), a = alphaOf(v);
-    ctl = `<input type="color" data-k="${esc(k)}" value="${esc(hex)}"><input class="rk-hex" data-k="${esc(k)}" data-hex value="${esc(v)}" maxlength="9" spellcheck="false">`
-      + (d.alpha ? `<input type="range" data-k="${esc(k)}" data-alpha min="0" max="255" value="${a}" title="Opacity">` : '')
-      + `<button class="rk-dropper${picking === k ? ' rk-on' : ''}" data-pickcolor="${esc(k)}" title="Take this color from the picture" aria-label="Take ${esc(d.label)} from the picture">${ico('dropper')}</button>`;
+    ctl = `<input type="color" data-k="${esc(k)}" value="${esc(String(v).slice(0, 7))}" aria-label="${name}"><input class="rk-hex" data-k="${esc(k)}" data-hex value="${esc(hexShown(d, v))}" maxlength="9"${hexShown(d, v).length > 7 ? ' style="width:calc(9ch + 14px)"' : ''} spellcheck="false" autocomplete="off" aria-label="${name}, as a hex color">`;
+    if (d.alpha) more = `<div class="rk-alpha"><span>Opacity</span><input type="range" class="rk-range" data-k="${esc(k)}" data-alpha min="0" max="255" value="${alphaOf(v)}" style="${fillOf(alphaOf(v), 0, 255, alphaOf(o.base[k]))}" aria-label="${name}, opacity"><output>${pctOf(v)}%</output></div>`;
+    ctl += `<button class="rk-dropper${picking === k ? ' rk-on' : ''}" data-pickcolor="${esc(k)}" title="Take this color from the picture" aria-label="Take ${name} from the picture">${ico('dropper')}</button>`;
   } else if (d.type === 'px' || d.type === 'number') {
-    const min = d.min ?? 0, max = d.max ?? (d.type === 'px' ? 100 : 2), step = d.step ?? (d.type === 'px' ? 1 : 0.05);
-    // the number box is as wide as the longest value it can hold ("12000", "-0.25"), so no digit is cut off
-    // every number row in the panel shares the widest box and keeps a unit slot when any row has a unit, so the sliders line up
-    const kin = numRowsOf(o), chars = Math.max(numChars(d, v), ...kin.map(([kk, x]) => numChars(x, o.tokens[kk])));
-    const wide = chars > 3 ? ` style="width:calc(${chars}ch + 20px)"` : '';
-    const slot = d.unit || kin.some(([, x]) => x.unit) ? `<small class="rk-unit">${esc(unitText(d.unit))}</small>` : '';
-    ctl = `<input type="range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"${wide}>${slot}`
-      + `<button class="rk-spread" data-spread="${esc(k)}" title="Try 3 values of ${esc(d.label)} side by side" aria-label="Try 3 values of ${esc(d.label)} side by side">×3</button>`;
+    kind = 'num';
+    const { min, max, step } = limits(d);
+    // the number box is as wide as the longest value it can hold ("12000", "-0.25"), so no digit is cut off; every
+    // number row in the panel shares the widest box, with room for the longest unit, so the sliders line up
+    const kin = numRowsOf(o), chars = Math.max(3, numChars(d, v), ...kin.map(([kk, x]) => numChars(x, o.tokens[kk])));
+    const unit = unitText(d.unit), units = Math.max(unit.length, ...kin.map(([, x]) => Math.min(5, unitText(x.unit).length)));
+    ctl = `<input type="range" class="rk-range" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}" style="${fillOf(v, min, max, o.base[k])}" aria-label="${name}">`
+      + `<span class="rk-nbox" style="width:calc(${chars}ch + ${units ? 16 + units * 7 : 14}px)"><input type="number" class="rk-num-in" data-k="${esc(k)}" min="${min}" max="${max}" step="${step}" value="${esc(v)}" aria-label="${name}${unit ? `, ${esc(unit)}` : ''}">${units ? `<small class="rk-unit">${esc(unit)}</small>` : ''}</span>`;
+    tool = `<button class="rk-spread" data-spread="${esc(k)}" title="Try 3 values of ${name} side by side" aria-label="Try 3 values of ${name} side by side">×3</button>`;
   } else if (d.type === 'select') {
-    ctl = `<select data-k="${esc(k)}">${(d.options || []).map((x) => `<option value="${esc(optVal(x))}" ${same(optVal(x), v) ? 'selected' : ''}>${esc(optLabel(x))}</option>`).join('')}</select>`;
+    ctl = `<select data-k="${esc(k)}" aria-label="${name}">${(d.options || []).map((x) => `<option value="${esc(optVal(x))}" ${same(optVal(x), v) ? 'selected' : ''}>${esc(optLabel(x))}</option>`).join('')}</select>`;
   } else if (d.type === 'bool') {
-    ctl = `<input type="checkbox" data-k="${esc(k)}" ${v ? 'checked' : ''}>`;
+    ctl = `<input type="checkbox" class="rk-switch" data-k="${esc(k)}" ${v ? 'checked' : ''} aria-label="${name}">`;
   } else {
-    ctl = `<input data-k="${esc(k)}" value="${esc(v)}">`;
+    ctl = `<input data-k="${esc(k)}" value="${esc(v)}" aria-label="${name}">`;
   }
-  return `<div class="rk-row rk-tok${ch ? ' rk-changed' : ''}"${d.hint ? ` title="${esc(d.hint)}"` : ''}><span>${esc(d.label)}${was}</span><div class="rk-ctl">${ctl}</div>${reset}</div>`;
+  const reset = `<button class="rk-reset" data-reset="${esc(k)}" title="Back to ${esc(tokVal(k, o.base[k]))}" aria-label="Put ${name} back to ${esc(tokVal(k, o.base[k]))}"${ch ? '' : ' hidden'}>${ico('undo')}</button>`;
+  return `<div class="rk-row rk-tok rk-t-${esc(kind)}${ch ? ' rk-changed' : ''}" data-tok="${esc(k)}"${d.hint ? ` title="${esc(d.hint)}"` : ''}><span>${name}${was}</span><div class="rk-ctl">${ctl}</div><div class="rk-acts">${tool}${reset}</div>${more}</div>`;
 }
+/* A value changed: its row follows in place. The list is not drawn again, so nothing moves under the pointer and the
+   keyboard stays in the control it was in. `t` is the control in use while it is still being changed. */
+function rowSync(row, o, t) {
+  const k = row.dataset.tok, d = cfg.tokens[k], v = o.tokens[k], ch = !same(v, o.base[k]);
+  for (const s of $$('[data-k]', row)) {
+    const is = s.dataset.alpha != null ? alphaOf(v) : s.type === 'color' ? String(v).slice(0, 7) : 'hex' in s.dataset ? hexShown(d, v) : v;
+    if (s.type === 'checkbox') s.checked = !!v;
+    else if (s !== t && s.value !== String(is)) s.value = is;
+    if (s.type === 'range') s.style.setProperty('--p', fillOf(is, +s.min, +s.max, 0).slice(4).split(';')[0]);
+  }
+  const pct = $('.rk-alpha output', row); if (pct) pct.textContent = `${pctOf(v)}%`;
+  row.classList.toggle('rk-changed', ch);
+  $('.rk-reset', row).hidden = !ch;
+}
+function tweakSync(o) { // a value settled: what else in Tweak follows it
+  if (S.panel !== 'tweak' || $('.rk-tok', els.pbody)?.parentElement == null) return renderPanel();
+  for (const row of $$('.rk-tok', els.pbody)) rowSync(row, o);
+  const mix = $('.rk-mix', els.pbody); if (mix) mix.outerHTML = mixSection(o);
+  waysMenu(o); edBar(o); renderSendState();
+}
+const hexShown = (d, v) => (d.alpha ? String(v).slice(0, 7) : String(v)); // the opacity has its own row
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 255);
 
@@ -5791,12 +5868,13 @@ function acceptShow() {
   t.tokens[k] = src ? src.tokens[k] : t.tokens[k]; // the change shows while you judge it
   S.cur = t.id; if (S.view !== 'single' && S.view !== 'side') S.view = 'single';
   if (S.view === 'side') S.cmp = R.from;
-  const unit = d.unit && d.type !== 'select' ? ` ${unitText(d.unit)}` : '', val = (v) => d.type === 'bool' ? (v ? 'on' : 'off') : tokVal(k, v) + unit;
+  const unit = d.unit && d.type !== 'select' ? ` ${unitText(d.unit)}` : '', clear = (v) => d.type === 'color' && /^#[0-9a-f]{8}$/i.test(v);
+  const val = (v) => (d.type === 'color' ? `<i class="rk-swatch" style="background:${esc(String(v).slice(0, 7))}"></i>` : '') + esc(d.type === 'bool' ? (v ? 'on' : 'off') : clear(v) ? `${v.slice(0, 7)} ${pctOf(v)}%` : tokVal(k, v) + unit);
   const said = R.acc.includes(k) ? 'ok' : R.rej.includes(k) ? 'no' : '';
-  els.walk.innerHTML = `<span class="rk-duelq"><b>Change ${A.i + 1} of ${R.keys.length}:</b> ${esc(d.label)} ${esc(val(base.tokens[k]))} → <b>${esc(val(src?.tokens[k]))}</b> <small>from ${esc(src?.label || R.from)}${d.group ? ` · ${esc(d.group)}` : ''}</small></span>
-    <button class="rk-btn" data-act="accept-ok" aria-pressed="${said === 'ok'}" title="Keep this change (Y)">✓ Accept</button>
+  els.walk.innerHTML = `<span class="rk-duelq rk-cq"><b>Change ${A.i + 1} of ${R.keys.length}:</b> ${d.group ? `<small>${esc(d.group)}</small> ` : ''}${esc(d.label)} <span>${val(base.tokens[k])}</span> → <b>${val(src?.tokens[k])}</b></span>
+    <span class="rk-cbtns"><button class="rk-btn" data-act="accept-back"${A.i ? '' : ' disabled'} title="The change before (←)">Back</button>
     <button class="rk-btn" data-act="accept-no" aria-pressed="${said === 'no'}" title="Leave it as ${esc(base.label)} has it (N)">✗ Reject</button>
-    ${A.i ? `<button class="rk-btn" data-act="accept-back" title="The change before (←)">Back</button>` : ''}
+    <button class="rk-btn" data-act="accept-ok" aria-pressed="${said === 'ok'}" title="Keep this change (Y)">✓ Accept</button></span>
     <button class="rk-x" data-act="accept-stop" title="Stop here (Esc): what you decided so far stays" aria-label="Stop">×</button>`;
   els.walk.hidden = false;
   els.root.classList.add('rk-walking');
@@ -5830,7 +5908,7 @@ function acceptEnd(done) {
     if (!done && k && !R.acc.includes(k) && !R.rej.includes(k)) t.tokens[k] = baseline().tokens[k]; // undecided: stays as the baseline
     S.cur = t.id; S.pick = t.id; S.view = A.was.view === 'grid' ? 'single' : A.was.view;
     const open = R.keys.length - R.acc.length - R.rej.length;
-    toast(`${t.label} is your pick: ${R.acc.length} of ${R.keys.length} changes accepted${open ? `, ${open} not decided (left as ${baseline().label})` : ''}. Only what you accepted goes into the game`, 5000);
+    toast(`${t.label} is your pick: ${R.acc.length} of ${R.keys.length} changes accepted${open ? `, ${open} not decided (left as ${baseline().label})` : ''}. Only what you accepted is built`, 5000);
   }
   renderAll(); changed();
 }
@@ -6030,6 +6108,8 @@ function updateTokensLive(o) {
   for (const l of live) if (l.opt === o.id) try { l.inst.update?.({ ...o.tokens }); } catch (e) { console.error(e); }
   requestAnimationFrame(redrawAll);
 }
+// a color as people type or paste it: with or without the #, with the opacity at the end or not; three digits once they are done
+const hexTyped = (v, done) => { const h = String(v).trim().replace(/^#/, '').toLowerCase(); return /^([0-9a-f]{6}|[0-9a-f]{8})$/.test(h) ? `#${h}` : done && /^[0-9a-f]{3}$/.test(h) ? `#${[...h].map((c) => c + c).join('')}` : null; };
 function onPanelInput(e) {
   const t = e.target, o = opt(S.cur);
   if ('find' in t.dataset) { S.find = t.value; return applyFind(); }
@@ -6037,25 +6117,20 @@ function onPanelInput(e) {
     const k = t.dataset.k, d = cfg.tokens[k];
     let v = t.type === 'checkbox' ? t.checked : t.value;
     if (d.type === 'color') {
-      const cur = String(o.tokens[k]);
+      const cur = String(o.tokens[k]), keep = cur.length === 9 ? cur.slice(7) : '';
       if (t.dataset.alpha != null) v = cur.slice(0, 7) + (+v).toString(16).padStart(2, '0');
-      else if (t.type === 'color') v = v + (cur.length === 9 ? cur.slice(7) : '');
-      else if (!/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) return;
+      else if (t.type === 'color') v = v + keep;
+      else { v = hexTyped(v); if (!v) return; if (v.length === 7) v += keep; }
     }
     setToken(o, k, v);
-    // sync sibling controls without a re-render
-    for (const s of $$(`[data-k="${cssEsc(k)}"]`, els.pbody)) {
-      if (s === t) continue;
-      if (d.type === 'color') s.value = s.dataset.alpha != null ? alphaOf(o.tokens[k]) : s.type === 'color' ? String(o.tokens[k]).slice(0, 7) : o.tokens[k];
-      else if (s.type !== 'checkbox') s.value = o.tokens[k];
-    }
-    t.closest('.rk-tok')?.classList.toggle('rk-changed', !same(o.tokens[k], o.base[k]));
+    rowSync(t.closest('.rk-tok'), o, t);
+    edBar(o);
   } else if (t.dataset.lay) {
     const sel = S.sel; if (!sel) return;
     if (tokEditing !== 'lay:' + t.dataset.lay) { pushUndo(); tokEditing = 'lay:' + t.dataset.lay; }
     const L = (o.layout[sel.part] ||= {});
     L[t.dataset.lay] = +t.value;
-    if (t.nextElementSibling?.tagName === 'OUTPUT') t.nextElementSibling.textContent = r2(+t.value);
+    if (t.nextElementSibling?.tagName === 'OUTPUT') { t.nextElementSibling.textContent = `${r2(+t.value)}×`; t.style.setProperty('--p', fillOf(t.value, +t.min, +t.max, 0).slice(4).split(';')[0]); }
     for (const sc of $$(`.rk-screen[data-option="${cssEsc(o.id)}"]`, els.stages)) { const el = partEl(sc, sel.part); if (el) styleLayout(el, L); }
     redrawAll(); changed();
   } else if (t.dataset.note != null) {
@@ -6086,6 +6161,7 @@ function onPanelKey(e) {
 }
 function onPanelChange(e) {
   const t = e.target;
+  if ('hex' in t.dataset && hexTyped(t.value, true)?.length === 7 && !hexTyped(t.value)) { t.value = hexTyped(t.value, true); onPanelInput({ target: t }); }
   tokEditing = null;
   if (t.dataset.mfilter) { (S.mf ||= {})[t.dataset.mfilter] = t.value; renderPanel(); redrawAll(); return; }
   if (t.dataset.mfres != null) { (S.mf ||= {}).res = t.checked; renderPanel(); redrawAll(); return; }
@@ -6095,7 +6171,8 @@ function onPanelChange(e) {
   if (t.dataset.sendsetup != null) { S.sendSetup = t.checked; changed(); renderPanel(); return; }
   if (t.dataset.approval) { S.approval = APPROVAL[t.dataset.approval] ? t.dataset.approval : null; renderPanel(); changed(); }
   if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
-  if (t.dataset.k || t.dataset.lay) { if (t.dataset.lay) cleanLayout(opt(S.cur)); renderPanel(); }
+  if (t.dataset.k) tweakSync(opt(S.cur));
+  if (t.dataset.lay) { cleanLayout(opt(S.cur)); renderPanel(); }
   if (t.dataset.actInput === 'rename') renderStages();
   if (t.dataset.rcmp) { (S.rcmpSel ||= roundsDefault())[t.dataset.rcmp] = t.value; if (S.rounds) S.rounds = { ...S.rcmpSel }; if (S.rounds) renderStages(); renderPanel(); }
 }
@@ -6155,7 +6232,7 @@ function onClick(e) {
     if (narrow()) { if (els.root.dataset.sheet === 'peek') setSheet('half'); else if (S.panel === d.panel) setSheet('peek'); }
     S.panel = d.panel; renderPanel(); redrawAll(); return;
   }
-  if (d.reset) { pushUndo(); o.tokens[d.reset] = o.base[d.reset]; updateTokensLive(o); renderPanel(); changed(); return; }
+  if (d.reset) { pushUndo(); o.tokens[d.reset] = o.base[d.reset]; updateTokensLive(o); tweakSync(o); changed(); return; }
   if (d.mix) return mixInto(o, d.mix, d.group);
   if (d.take) return takeValue(d.take, d.tk);
   if (d.optVals) { selectOpt(d.optVals); if (!els.vals.hidden) els.vals.innerHTML = valsTable(); return; }
@@ -6268,6 +6345,8 @@ function onClick(e) {
   if (act === 'save-summary') { const n = saveSummary(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); }
   if (act === 'dup') return duplicate(o);
   if (act === 'reset-opt') { pushUndo(); o.tokens = { ...o.base }; o.layout = {}; renderAll(); changed(); return; }
+  if (act === 'keep-one') return keepOne(o);
+  if (act === 'mix') { S.mixOpen = !S.mixOpen; renderPanel(); if (S.mixOpen) $('.rk-mix', els.pbody)?.scrollIntoView?.({ block: 'nearest' }); return; }
   if (act === 'del-opt') { pushUndo(); S.opts = S.opts.filter((x) => x !== o); S.marks = S.marks.filter((m) => m.opt !== o.id); if (S.pick === o.id) S.pick = null; S.cur = S.opts[0].id; renderAll(); changed(); }
 }
 
@@ -6284,10 +6363,12 @@ function selectOpt(id) {
 }
 function setTool(t) {
   if (mirrored() && (t === 'select' || t === 'move')) setCheck(''); // these work on the picture as it is
+  const was = S.tool;
   S.tool = t;
   if (DRAWS.includes(t)) S.drawn = t; // Draw comes back to the shape used last
   if (narrow() && MARKING.includes(t) && els.root.dataset.sheet !== 'peek') setSheet('peek'); // room to draw; the marking bar takes the panel's place
   if (t !== 'move') S.sel = null;
+  else { S.panel = 'tweak'; if (was !== t) els.pbody.scrollTop = 0; } // its controls are there, first in the list
   if (t !== 'select') S.msel = [];
   else {
     if (!S.showMarks) S.showMarks = true;
@@ -6315,7 +6396,7 @@ function layoutAct(o, part, act) {
 function duplicate(src) {
   pushUndo();
   S.seq = (S.seq || 0) + 1;
-  const o = { ...clone(src), id: `mine-${S.seq}`, label: `My version ${S.seq}`, mine: true, guest: undefined, from: src.from || src.id, summary: '', real: undefined };
+  const o = { ...clone(src), id: `mine-${S.seq}`, label: `My version ${S.seq}`, mine: true, fam: undefined, guest: undefined, from: src.from || src.id, summary: '', real: undefined };
   if (!src.mine) o.base = { ...src.base };
   S.opts.push(o);
   S.cur = o.id;
@@ -6335,9 +6416,10 @@ function spread(src, k) {
   if (vals.length < 2) return toast(`${d.label} has no room to spread`);
   pushUndo();
   const unit = unitText(d.unit) || (d.type === 'px' ? 'px' : '');
+  const fam = `fam-${(S.seq || 0) + 1}`;
   const made = vals.map((val) => {
     S.seq = (S.seq || 0) + 1;
-    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${d.label} ${val}${unit}`.slice(0, 40), mine: true, guest: undefined, from: src.from || src.id, summary: `${src.label} with ${d.label} at ${val}${unit}`, real: undefined };
+    const o = { ...clone(src), id: `mine-${S.seq}`, label: `${d.label} ${val}${unit}`.slice(0, 40), mine: true, fam, guest: undefined, from: src.from || src.id, summary: `${src.label} with ${d.label} at ${val}${unit}`, real: undefined };
     if (!src.mine) o.base = { ...src.base };
     o.tokens = { ...o.tokens, [k]: val };
     S.opts.push(o);
@@ -6345,8 +6427,8 @@ function spread(src, k) {
   });
   S.cur = (made.find((o) => o.tokens[k] === v) || made[0]).id;
   if (!narrow()) S.view = 'grid';
-  renderAll(); changed();
-  toast(`${made.length} versions of ${src.label}: ${d.label} ${vals.join(' / ')}${unit}. Pick or star the best, delete the rest.`);
+  renderAll(); changed(); toFrame(made[0].id);
+  toast(`${made.length} versions of ${src.label}: ${d.label} ${vals.join(' / ')}${unit}. ${coarse() ? 'Swipe' : 'Click'} through them, then “Keep only this one”.`);
 }
 
 /* ---------- keyboard ---------- */
@@ -8252,7 +8334,7 @@ function bindAsk() {
       const t = (res && res.tokens) || {};
       pushUndo();
       S.seq = (S.seq || 0) + 1;
-      const o = { ...clone(src), id: `mine-${S.seq}`, label: String(res.label || 'Claude variant').slice(0, 40), mine: true, guest: undefined, real: undefined, from: src.from || src.id, summary: String(res.why || want).slice(0, 200), byClaude: want };
+      const o = { ...clone(src), id: `mine-${S.seq}`, label: String(res.label || 'Claude variant').slice(0, 40), mine: true, fam: undefined, guest: undefined, real: undefined, from: src.from || src.id, summary: String(res.why || want).slice(0, 200), byClaude: want };
       if (!src.mine) o.base = { ...src.base };
       for (const [k, v] of Object.entries(t)) { const fit = fitToken(k, v); if (fit !== undefined) o.tokens[k] = fit; }
       S.opts.push(o); S.cur = o.id; inp.value = '';
@@ -8836,7 +8918,7 @@ function injectCSS() {
   const css = document.createElement('style');
   css.id = 'rk-css';
   css.textContent = `
-:root{color-scheme:light dark;--rk-bg:light-dark(#eef0f3,#111317);--rk-panel:light-dark(#fff,#1a1d23);--rk-ink:light-dark(#14171c,#e9ecf1);--rk-mute:light-dark(#5d6573,#9aa3b2);--rk-line:light-dark(#d9dde4,#2b3039);--rk-soft:light-dark(#f2f4f7,#22262e);--rk-acc:#5b5bf0;--rk-acc-ink:#fff;--rk-acc-t:color-mix(in srgb,var(--rk-acc) 72%,var(--rk-ink));--rk-tint:color-mix(in srgb,var(--rk-acc) 13%,transparent);--rk-hover:color-mix(in srgb,var(--rk-ink) 7%,transparent);--rk-pop:0 1px 2px #0002,0 12px 36px #0004;--rk-stage:light-dark(#dfe2e8,#08090b)}
+:root{color-scheme:light dark;--rk-bg:light-dark(#eef0f3,#111317);--rk-panel:light-dark(#fff,#1a1d23);--rk-ink:light-dark(#14171c,#e9ecf1);--rk-mute:light-dark(#5d6573,#9aa3b2);--rk-line:light-dark(#d9dde4,#2b3039);--rk-soft:light-dark(#f2f4f7,#22262e);--rk-acc:#5b5bf0;--rk-acc-ink:#fff;--rk-acc-t:color-mix(in srgb,var(--rk-acc) 72%,var(--rk-ink));--rk-tint:color-mix(in srgb,var(--rk-acc) 13%,transparent);--rk-hover:color-mix(in srgb,var(--rk-ink) 7%,transparent);--rk-track:color-mix(in srgb,var(--rk-ink) 20%,var(--rk-panel));--rk-pop:0 1px 2px #0002,0 12px 36px #0004;--rk-stage:light-dark(#dfe2e8,#08090b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 html,body{margin:0;height:100%}
 body{background:var(--rk-bg);color:var(--rk-ink);font:14px/1.45 var(--rk-font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);overflow:hidden}
@@ -9074,7 +9156,6 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-screens button{border:1px solid var(--rk-line);background:none;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;white-space:nowrap}
 .rk-screens button[aria-pressed=true]{background:var(--rk-tint);border-color:var(--rk-acc);color:var(--rk-acc-t);font-weight:600}
 .rk-screen [data-go]{cursor:pointer}
-.rk-unit{color:var(--rk-mute);font-size:11px;min-width:14px;flex:none}
 .rk-block-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .rk-curve{width:100%;height:100%;overflow:visible;font:9px system-ui,sans-serif}
 .rk-curve rect{fill:none;stroke:currentColor;opacity:.25}
@@ -9195,10 +9276,13 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-count{color:var(--rk-acc);font-weight:700}
 .rk-pbody{flex:1 1 0;overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
 .rk-sec{padding:14px 0;border-bottom:1px solid var(--rk-line)}.rk-sec:first-child{padding-top:6px}
-.rk-mix summary{cursor:pointer;font-weight:600;font-size:13px}.rk-mix summary small{margin-left:6px;font-weight:400;color:var(--rk-mute)}.rk-mix[open] summary{margin-bottom:8px}
 .rk-vers{margin-top:10px}.rk-btn .rk-i:last-child:not(:first-child){width:15px;height:15px;margin-right:-3px}
-/* ×3 and the color dropper show on the row in hand; a touch screen keeps the dropper */
-@media (hover:hover) and (pointer:fine){.rk-tok .rk-spread,.rk-tok .rk-dropper{opacity:0;transition:opacity .12s}.rk-tok:hover :is(.rk-spread,.rk-dropper),.rk-tok:focus-within :is(.rk-spread,.rk-dropper),.rk-tok .rk-dropper.rk-on{opacity:1}}
+.rk-about .rk-btn,.rk-movesec .rk-btn,.rk-edbar .rk-btn{min-height:32px;padding:5px 10px;font-size:13px}.rk-about .rk-btn .rk-i,.rk-movesec .rk-btn .rk-i,.rk-edbar .rk-btn .rk-i{width:15px;height:15px}
+.rk-nameline{display:flex;align-items:baseline;gap:8px;margin:0 0 4px!important}.rk-nameline .rk-i{flex:none;width:13px;height:13px;align-self:center;margin-left:-6px;color:var(--rk-mute);pointer-events:none}.rk-nameline small{margin-left:auto}.rk-nameline input{field-sizing:content;flex:0 0 auto;min-width:40px;max-width:80%;font-size:16px!important;font-weight:650;margin-left:-7px;padding:3px 6px;background:none;border-color:transparent;text-overflow:ellipsis}.rk-nameline input:hover{border-color:var(--rk-line)}.rk-nameline input:focus{background:var(--rk-soft);border-color:var(--rk-line)}.rk-nameline small{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-sec p.rk-setline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding:6px 6px 6px 12px;border-radius:10px;background:var(--rk-tint);font-size:13px}.rk-setline .rk-btn{flex:none;background:var(--rk-panel)}.rk-setline i{font-style:normal}
+/* your changes to the option in front: under the list, so it never pushes a value away from the pointer */
+.rk-edbar{flex:none;display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--rk-line);background:var(--rk-panel);font-size:13px}.rk-edbar>span{flex:1 1 auto;min-width:0;white-space:nowrap}.rk-edbar>span b{color:var(--rk-acc-t)}.rk-edbar .rk-btn{flex:none;white-space:nowrap}.rk[data-fold] .rk-edbar{display:none}
+.rk-fly[data-name=ways]{max-width:min(330px,calc(100vw - 16px))}.rk-fly[data-name=ways]>button{align-items:flex-start;padding:8px 10px}.rk-fly[data-name=ways] em{display:block;margin-top:1px;font-style:normal;font-size:12px;line-height:1.35;color:var(--rk-mute)}.rk-fly[data-name=ways] :is(kbd,small){margin-top:2px}
 .rk-sec:last-child{border:0}
 .rk-sec h3{margin:4px 0;font-size:16px}.rk-sec h3 small{font-weight:400;color:var(--rk-mute);font-size:12px}
 .rk-sec h4{margin:0 0 8px;font-size:13px;color:var(--rk-ink);font-weight:650}.rk-sec h4.rk-qhead{font-size:15px;line-height:1.35}.rk-qhead:has(b){font-weight:400;font-size:14px}.rk-qhead b{font-weight:650;font-size:15px}
@@ -9212,20 +9296,41 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
   .rk-row,label.rk-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
   .rk-row>span{grid-column:1/-1}
 }
-.rk-tok.rk-changed>span{font-weight:650}.rk-tok.rk-changed>span::after{content:" •";color:var(--rk-acc)}
-/* a control row stays on one line: the slider gives up width first; a narrow panel puts each name over its control instead */
-.rk-ctl{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;min-width:0}
-.rk-ctl input[type=range]{flex:1 1 40px;min-width:40px;padding:0;accent-color:var(--rk-acc);min-height:28px}
-.rk-ctl input[type=range][data-alpha]{flex-basis:32px;min-width:32px}
-.rk-ctl:has([data-alpha]) .rk-hex{width:max(84px, calc(9.5ch + 12px));font-size:11px!important;padding-left:4px!important;padding-right:4px!important}
-.rk-ctl input[type=color]{width:34px;height:30px;padding:2px;flex:none}
-.rk-hex{width:max(82px, calc(9.5ch + 18px));flex:none;font-family:ui-monospace,monospace!important;font-size:12px!important}
-.rk-num-in{width:50px;-moz-appearance:textfield;appearance:textfield}
-.rk-num-in::-webkit-inner-spin-button,.rk-num-in::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-.rk-unit{align-self:center}
-.rk-ctl select{flex:1}
-.rk-reset{border:0;background:none;cursor:pointer;color:var(--rk-acc);font-size:15px;padding:0}
-.rk-mixt{width:100%;border-collapse:separate;border-spacing:3px;font-size:12px;table-layout:fixed}.rk-mixt th{font-weight:600;color:var(--rk-mute);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-mixt th small{display:block;font-weight:400;font-size:10px;overflow:hidden;text-overflow:ellipsis}.rk-mixt tbody th{text-align:left;width:34%}.rk-mixc{width:100%;min-height:30px;display:flex;gap:3px;align-items:center;justify-content:center;border:1px solid var(--rk-line);border-radius:7px;background:none;color:inherit;cursor:pointer;padding:0}.rk-mixc:hover{border-color:var(--rk-acc)}.rk-mixc.rk-on{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent);box-shadow:inset 0 0 0 1px var(--rk-acc)}.rk-mixc i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px #0004}.rk-mixc b{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--rk-mute)}.rk-mixc.rk-on b{background:var(--rk-acc);border-color:var(--rk-acc)}
+/* a value: its name, its control, then what you can do with it (×3 or the dropper, and back to how it was). Names take
+   what the longest needs (--rk-nm) and the slider gets the rest; the last column keeps its room, so nothing shifts */
+.rk-tok{position:relative;grid-template-columns:minmax(56px,var(--rk-nm,104px)) minmax(0,1fr) 54px;gap:0 8px;min-height:32px;margin:2px 0}
+.rk-tok.rk-changed>span{color:var(--rk-acc-t)}.rk-tok.rk-changed::before{content:"";position:absolute;left:-9px;top:14px;width:5px;height:5px;border-radius:50%;background:var(--rk-acc)}
+.rk-ctl{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0}
+.rk-acts{display:flex;justify-content:flex-end;align-items:center}
+.rk-spread,.rk-dropper,.rk-reset{flex:none;width:27px;height:28px;display:grid;place-items:center;border:0;border-radius:7px;background:none;color:var(--rk-mute);font-size:12px;font-weight:600;cursor:pointer;padding:0}
+.rk-spread .rk-i,.rk-dropper .rk-i,.rk-reset .rk-i{width:15px;height:15px}.rk-reset{color:var(--rk-acc-t)}
+:is(.rk-spread,.rk-dropper,.rk-reset):hover{background:var(--rk-hover);color:var(--rk-ink)}
+.rk-dropper.rk-on{background:var(--rk-acc);color:var(--rk-acc-ink)}
+/* ×3 and the dropper show on the row in hand */
+@media (hover:hover) and (pointer:fine){.rk-tok :is(.rk-spread,.rk-dropper){opacity:0;transition:opacity .12s}.rk-tok:hover :is(.rk-spread,.rk-dropper),.rk-tok:focus-within :is(.rk-spread,.rk-dropper),.rk-tok .rk-dropper.rk-on{opacity:1}.rk-nudge{display:none!important}}
+/* sliders: the filled part up to the thumb, and a small tick where the value started */
+.rk input.rk-range{-webkit-appearance:none;appearance:none;flex:1 1 40px;min-width:40px;width:100%;height:28px;margin:0;padding:0;border:0;border-radius:6px;cursor:pointer;background:linear-gradient(var(--rk-mute),var(--rk-mute)) calc(var(--b,0)*100% + 7px - 14px*var(--b,0)) 50%/2px 10px no-repeat,linear-gradient(var(--rk-acc),var(--rk-acc)) 0 50%/calc(8px + (100% - 16px)*var(--p,0)) 4px no-repeat,linear-gradient(var(--rk-track),var(--rk-track)) 0 50%/100% 4px no-repeat}
+.rk-range::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border:0;border-radius:50%;background:var(--rk-acc);box-shadow:0 0 0 2px var(--rk-panel)}.rk-range::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--rk-acc);box-shadow:0 0 0 2px var(--rk-panel)}.rk-range::-moz-range-track{background:none}
+.rk-range:hover::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--rk-panel),0 0 0 6px var(--rk-tint)}
+/* a number and its unit in one box */
+.rk-nbox{flex:none;display:inline-flex;align-items:center;min-width:0;height:30px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-soft);overflow:hidden}.rk-nbox:focus-within{outline:2px solid var(--rk-acc);outline-offset:1px}
+.rk .rk-nbox input{flex:1 1 0;min-width:0;width:100%;height:100%;padding:0 6px;border:0;border-radius:0;background:none;outline:0;-moz-appearance:textfield;appearance:textfield;font-variant-numeric:tabular-nums}.rk-nbox input::-webkit-inner-spin-button,.rk-nbox input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.rk-nbox small{flex:none;padding-right:6px;margin-left:-4px;font-size:12px;color:var(--rk-mute)}
+.rk .rk-ctl input[type=color]{width:34px;height:30px;padding:2px;flex:none;cursor:pointer}.rk-ctl:has(.rk-hex){gap:4px}
+.rk .rk-ctl .rk-hex{width:calc(7ch + 16px);height:30px;padding:0 6px;flex:none;font-family:ui-monospace,monospace;font-size:12.5px}
+.rk-ctl select{flex:1;min-width:0;width:100%;height:30px;padding:0 6px!important;cursor:pointer}.rk-ctl>input:not([type]):not(.rk-hex){flex:1;min-width:0;width:100%;height:30px}
+.rk-alpha{grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:0 8px;align-items:center}.rk-alpha span,.rk-alpha output{font-size:12px;color:var(--rk-mute)}.rk-alpha span{padding-left:10px}.rk-alpha output{font-variant-numeric:tabular-nums}
+.rk .rk-switch{-webkit-appearance:none;appearance:none;flex:none;width:36px;height:20px;margin:0;padding:0;border:0;border-radius:99px;background:radial-gradient(circle,#fff 7px,#fff0 7.7px) 0 0/20px 20px no-repeat var(--rk-track);cursor:pointer;transition:background-position .12s}.rk .rk-switch:checked{background-color:var(--rk-acc);background-position:16px 0}
+/* a narrow panel: names over the controls, the number beside its name and the slider under both */
+@container (max-width:290px){
+  .rk-tok{grid-template-columns:minmax(0,1fr) auto 54px;margin:3px 0}.rk-tok.rk-t-color{grid-template-columns:minmax(0,1fr) auto 27px}.rk-tok>span{grid-column:auto}
+  .rk-setline i{display:none}.rk-vers{gap:4px}.rk-vers .rk-btn{gap:4px;padding:5px 6px}
+  .rk-tok:is(.rk-t-select,.rk-t-text){margin:8px 0}.rk-tok:is(.rk-t-select,.rk-t-text)>span{grid-column:1/-1}.rk-tok:is(.rk-t-select,.rk-t-text) .rk-ctl{grid-column:1/3}
+  .rk-t-num{margin:3px 0 7px}.rk-t-num .rk-ctl{display:contents}.rk-t-num .rk-range{grid-column:1/-1;grid-row:2;height:22px!important}
+}
+.rk-mix header{display:flex;align-items:center;justify-content:space-between}.rk-mix header h4{margin:0}.rk-mix .rk-x{width:28px;height:28px;margin-right:-6px}.rk-mix .rk-hint{margin:0 0 8px}
+.rk-mixt{width:100%;border-collapse:separate;border-spacing:3px;font-size:12px;table-layout:fixed}.rk-mixt th{padding:0 1px;font-weight:500;color:var(--rk-mute);text-align:center;vertical-align:bottom;line-height:1.2}.rk-mixt thead span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}.rk-mixt tbody th{text-align:left;vertical-align:middle;color:var(--rk-ink);overflow-wrap:anywhere}.rk-mixt thead th:first-child{width:27%}.rk-mixc{width:100%;min-height:30px;display:flex;gap:3px;align-items:center;justify-content:center;border:1px solid var(--rk-line);border-radius:7px;background:none;color:inherit;cursor:pointer;padding:0}.rk-mixc:hover{border-color:var(--rk-acc)}.rk-mixc.rk-on{border-color:var(--rk-acc);background:var(--rk-tint);box-shadow:inset 0 0 0 1px var(--rk-acc)}.rk-mixc i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px #0004}.rk-mixc b{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--rk-mute)}.rk-mixc.rk-on b{background:var(--rk-acc);border-color:var(--rk-acc)}
+.rk-parts{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}.rk-parts .rk-chip{min-height:28px}.rk-parts .rk-chip[aria-pressed=true]{background:var(--rk-tint);border-color:var(--rk-acc);color:var(--rk-acc-t);font-weight:600}.rk-movesec .rk-where{align-items:flex-start}.rk-movesec .rk-row{grid-template-columns:84px minmax(0,1fr) auto!important;margin:6px 0}.rk-movesec .rk-row>span:first-child{grid-column:auto}.rk-movesec .rk-row .rk-nbox{width:84px}.rk-movesec>.rk-btns{margin-top:8px}
 .rk-chip{border:1px solid var(--rk-line);background:var(--rk-soft);border-radius:99px;padding:3px 9px;cursor:pointer;font-size:12px!important}
 .rk-chip:hover{border-color:var(--rk-acc)}
 .rk-btns{display:flex;gap:6px;flex-wrap:wrap}.rk-btns+.rk-btns{margin-top:6px}
@@ -9268,7 +9373,7 @@ ${SUMMARY_CSS}
 .rk-pop[hidden]{display:none}
 .rk-pop input{flex:1 0 100%;font-size:16px!important}.rk-pop>:last-child{margin-left:auto}
 .rk-pop .rk-mic{position:static}
-.rk-toast{position:fixed;left:50%;bottom:calc(18px + var(--rk-tp,0px));transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:60;font-size:14px}
+.rk-toast{position:fixed;left:50%;width:max-content;bottom:calc(18px + var(--rk-tp,0px));transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:60;font-size:14px}
 .rk-toast.rk-show{opacity:1;transform:translate(-50%,0)}
 .rk-banner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:40;background:var(--rk-acc);color:#fff;padding:8px 12px;border-radius:10px;display:flex;gap:8px;align-items:center;max-width:min(640px,92vw)}
 .rk-banner[hidden]{display:none}.rk-banner .rk-x{color:#fff}
@@ -9331,16 +9436,12 @@ ${SUMMARY_CSS}
 .rk-under .rk-marks{display:none}
 .rk-over .rk-marks{z-index:12}
 .rk-grip{display:none}
-.rk-spread{flex:none;height:30px;padding:0 7px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-soft);color:var(--rk-ink);font:inherit;font-size:11px;cursor:pointer}
-.rk-dropper{flex:none;width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-soft);cursor:pointer;padding:0}
-.rk-dropper .rk-i{width:15px;height:15px}
-.rk-dropper.rk-on{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
 .rk-picking .rk-vp{cursor:crosshair;box-shadow:inset 0 0 0 3px var(--rk-acc)}
 .rk-nudge{display:grid;grid-template-columns:repeat(3,40px) 12px 40px 40px;grid-template-rows:repeat(3,40px);gap:4px;margin:8px 0}
 .rk-nudge [data-nudge="0,-1"]{grid-area:1/2}.rk-nudge [data-nudge="-1,0"]{grid-area:2/1}.rk-nudge .rk-nstep{grid-area:2/2;font-size:11px}
 .rk-nudge [data-nudge="1,0"]{grid-area:2/3}.rk-nudge [data-nudge="0,1"]{grid-area:3/2}
 .rk-nudge [data-nscale="-1"]{grid-area:2/5}.rk-nudge [data-nscale="1"]{grid-area:2/6}
-.rk-nudge .rk-icon{width:40px;height:40px;font-size:17px}
+.rk-nudge .rk-icon{width:40px;height:40px;font-size:17px}.rk-nudge .rk-nstep{font-size:12px}
 .rk-reply{grid-column:2/-1;display:flex;gap:6px;align-items:flex-start;margin:0;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--rk-acc) 12%,transparent);color:var(--rk-ink);font-size:12px}
 .rk-reply .rk-i{width:14px;height:14px;color:var(--rk-acc);margin-top:1px}
 .rk-onote{font-size:13px}
@@ -9348,10 +9449,10 @@ ${SUMMARY_CSS}
 .rk-help{position:fixed;inset:0;z-index:70;background:#0008;display:grid;place-items:center;padding:16px}
 .rk-help[hidden]{display:none}
 .rk-duel{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:8px 10px;background:color-mix(in srgb,var(--rk-acc) 10%,var(--rk-panel));border-top:1px solid var(--rk-line)}.rk-duel[hidden]{display:none}.rk-duel .rk-btn{min-height:36px}.rk-duel .rk-btn[data-act=duel-l],.rk-duel .rk-btn[data-act=duel-r]{font-weight:600;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-duelq small{color:var(--rk-mute);margin-left:4px}.rk-duel .rk-x{display:grid;place-items:center;width:32px;height:32px;border:0;background:none;color:var(--rk-mute);cursor:pointer;border-radius:7px}
-.rk-walkin{flex:1 1 220px;min-width:0;min-height:34px;padding:4px 8px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-bg);color:var(--rk-fg);font:inherit}.rk-walk .rk-duelq{flex:1 1 260px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-walk .rk-btn[aria-pressed=true]{outline:2px solid var(--rk-acc)}
+.rk-walkin{flex:1 1 220px;min-width:0;min-height:34px;padding:4px 8px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-bg);color:var(--rk-fg);font:inherit}.rk-walk .rk-cq{white-space:normal!important}.rk-cq>span{color:var(--rk-mute)}.rk-cbtns{display:flex;gap:6px}.rk-cbtns .rk-btn:disabled{opacity:.4;cursor:default}.rk-swatch{display:inline-block;width:14px;height:14px;margin-right:4px;border-radius:4px;box-shadow:0 0 0 1px #0004;vertical-align:-2px}.rk-walk .rk-duelq{flex:1 1 260px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-walk .rk-btn[aria-pressed=true]{outline:2px solid var(--rk-acc)}
 .rk-retestbtn{margin:4px 0 8px}.rk-rcmp select{min-width:0;flex:1 1 auto;max-width:100%}.rk-rcmp .rk-btn{margin-top:6px}.rk-rdiff{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}.rk-rdiff th,.rk-rdiff td{text-align:left;padding:3px 6px;border-bottom:1px solid var(--rk-line);overflow-wrap:anywhere}.rk-rdiff tbody th{font-weight:500;color:var(--rk-mute)}.rk-played .rk-chip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}.rk-clipname{display:block;color:var(--rk-mute);font:11px ui-monospace,Menlo,Consolas,monospace}.rk-seen{color:var(--rk-mute);font-size:11px;align-self:center}.rk-verdict .rk-link{margin-left:auto}.rk-retestnow .rk-ring{animation:rk-ring 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes rk-ring{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.15)}}
-.rk-find{position:sticky;top:0;z-index:3;background:var(--rk-panel);padding:8px 0 6px;display:flex;align-items:center;gap:8px}.rk-find input{flex:1;min-width:0}.rk-find small{color:var(--rk-mute);font-size:11px;white-space:nowrap}.rk-tok[hidden],.rk-tsec[hidden],.rk-mix[hidden],.rk-since[hidden]{display:none}
-.rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-holdown{touch-action:none;user-select:none;-webkit-user-select:none}
+.rk-find{position:sticky;top:0;z-index:3;background:var(--rk-panel);padding:8px 0 6px;display:flex;align-items:center;gap:8px}.rk-find input{flex:1;min-width:0}.rk-find small{color:var(--rk-mute);font-size:12px;white-space:nowrap}.rk-find small:empty{display:none}.rk-find input{height:32px}.rk-pbody>.rk-find{margin:0 -12px;padding-left:12px;padding-right:12px}.rk-tok[hidden],.rk-tsec[hidden],.rk-mix[hidden],.rk-since[hidden]{display:none}
+.rk-helpcard.rk-valscard{width:fit-content;min-width:min(420px,100%);max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt thead .rk-vcur button{color:var(--rk-acc-t)}.rk-valt tr.rk-vgrp th{padding:12px 10px 4px;font-size:12px;font-weight:600;position:static;max-width:none;overflow:visible}.rk-vgrp span{position:sticky;left:10px}.rk-valt thead th:first-child{left:0;z-index:2}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-holdown{touch-action:none;user-select:none;-webkit-user-select:none}
 .rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}
 .rk-helpcard header{display:flex;justify-content:space-between;align-items:center;font-size:17px}
 .rk-steps{padding-left:20px;margin:10px 0}.rk-steps li{margin:6px 0}
@@ -9375,6 +9476,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
 }
 @media (max-width:1340px) and (min-width:761px){.rk-marking .rk-sw:not([aria-pressed=true]) span{display:none}}
 @media (max-width:1100px) and (min-width:761px){
+  .rk-edbar{gap:4px;font-size:12px}.rk-edbar .rk-btn{padding:5px 6px;font-size:12px}.rk-edbar .rk-btn .rk-i{display:none}
   .rk-body{grid-template-columns:auto minmax(0,1fr) 280px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
 }
@@ -9390,7 +9492,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-tabs kbd,.rk-kbd{display:none}
   .rk-cmp select{flex:1;max-width:none;min-height:40px}
   .rk-views{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}.rk-views button,.rk-views button span{display:flex}.rk-views button{flex-direction:column;justify-content:center;gap:3px;padding:7px 2px!important;font-size:11px;text-align:center;line-height:1.15;white-space:normal}
-  .rk-fly{left:8px!important;right:8px;width:auto;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important}.rk-fly[data-name=more]{top:54px!important;bottom:auto!important}.rk-fly>button{min-height:44px}
+  .rk-fly{left:8px!important;right:8px;width:auto;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important}.rk-fly[data-name=ways]{max-width:none}.rk-fly[data-name=more]{top:54px!important;bottom:auto!important}.rk-fly>button{min-height:44px}
   .rk-menu{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important;max-width:none}
   /* above the pictures there is no bar; the marking bar takes the place of the panel's tabs, right above the tools */
   .rk-vbar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
@@ -9421,8 +9523,16 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-speeds button{min-height:40px;padding:7px 4px}
   .rk input,.rk select,.rk textarea{font-size:16px!important}
   .rk-row{grid-template-columns:84px minmax(0,1fr) 22px}
-  .rk-ctl input[type=range]{min-height:36px}
   .rk-marklist li{grid-template-columns:10px 16px minmax(0,1fr) 28px}.rk-marklist textarea[data-mlabel]{font-size:16px!important}
+  /* a finger: taller rows, bigger thumbs, and one place at the end of a row: ×3 or the dropper, then back to how it was once changed */
+  .rk-tok{grid-template-columns:minmax(56px,var(--rk-nm,104px)) minmax(0,1fr) 40px;min-height:44px}.rk-tok.rk-changed::before{top:20px}
+  .rk-acts>*{width:40px;height:40px}.rk-tok.rk-changed .rk-spread{display:none}.rk-dropper{width:40px;height:40px}
+  .rk input.rk-range{height:40px!important}.rk-range::-webkit-slider-thumb{width:22px;height:22px}.rk-range::-moz-range-thumb{width:22px;height:22px}
+  .rk-nbox,.rk .rk-ctl input[type=color],.rk .rk-ctl .rk-hex,.rk-ctl select{height:38px}.rk-nbox,.rk-find input{font-size:16px}.rk .rk-ctl input[type=color]{width:40px}.rk .rk-switch{width:48px;height:28px;background-image:radial-gradient(circle,#fff 10px,#fff0 10.7px);background-size:28px 28px}.rk .rk-switch:checked{background-position:20px 0}
+  .rk-about .rk-btn,.rk-movesec .rk-btn,.rk-edbar .rk-btn{min-height:40px}.rk-find input{height:40px}.rk-mixc,.rk-parts .rk-chip{min-height:38px}.rk-mix .rk-x{width:40px;height:40px}
+  .rk[data-sheet=peek] .rk-edbar{display:none}.rk-edbar{padding:4px 12px}
+  .rk-walk:has(.rk-cq){display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px}.rk-walk .rk-cq{order:-2}.rk-walk:has(.rk-cq)>.rk-x{order:-1;width:40px;height:40px;align-self:start}.rk-cbtns{grid-column:1/-1}.rk-cbtns .rk-btn{flex:1 1 0;justify-content:center;min-height:42px}
+  .rk-valt th:first-child{max-width:112px}.rk-valt tbody th{padding:6px 8px}.rk-valt button{min-height:40px;padding:5px 8px}
   .rk-pop{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-kb,0px) + 8px);width:auto}
   .rk-toast{bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 10px)}
   .rk-banner{top:auto;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}

@@ -87,6 +87,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
 ### Fixed (a quieter page)
+- In a frame that may not use gamepads (a session, some hosts), new Chrome versions stopped the page while it read the reviewer's setup.
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.
 

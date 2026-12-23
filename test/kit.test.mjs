@@ -3850,7 +3850,7 @@ test('save clip: a mark made after playing keeps the last seconds on screen, in 
   d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();
   w.ReviewKit.state.playing = true;
   key(w, 'ArrowRight');
-  await new Promise((r) => setTimeout(r, 1200)); // a slow machine still copies a few frames
+  await new Promise((r) => setTimeout(r, 2000)); // a slow machine still copies a few frames
   w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
   key(w, 'Escape');
   key(w, 'p');

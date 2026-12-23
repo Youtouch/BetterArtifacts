@@ -8,7 +8,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Fixed
-- Notes for your apps: the page fits an iPhone's screen.
+- Notes for your apps: the page fits an iPhone's screen. The front page fits phones 320 to 360 pixels wide.
 - Measuring: an arrow key no longer raises an error when the measured option is out of sight.
 - Audio Desk and its mixer show the BetterArtifacts icon in the browser's tab.
 

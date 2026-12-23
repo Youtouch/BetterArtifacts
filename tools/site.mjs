@@ -16,7 +16,7 @@ import { connectPage, pageTemplate } from './connect.mjs';
 import { buildBlender } from './blender-addon.mjs';
 import { buildArtAddons } from './art-addons.mjs';
 import { buildEngines, buildEditorAddons } from './engines.mjs';
-import { cardTags, frontPage, lostPage } from './front.mjs';
+import { cardTags, frontPage, lostPage, siteBar } from './front.mjs';
 import { SHORT, TRY } from './gallery.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -92,7 +92,7 @@ mkdirSync(join(out, 'make'), { recursive: true });
 writeFileSync(join(out, 'make', 'index.html'), (await makerHtml()).replace('</title>', () => `</title>\n${cardTags({ title: 'Make a review page in your browser', line: 'Drop your pictures, clips, sounds, 3D models or web pages and get one file to send. People draw on it, pick one and send exact notes back. Nothing is uploaded.', path: 'make/' })}`));
 // Notes to and from other apps, with nothing to install (connect/)
 mkdirSync(join(out, 'connect'), { recursive: true });
-writeFileSync(join(out, 'connect', 'index.html'), connectPage());
+writeFileSync(join(out, 'connect', 'index.html'), connectPage().replace('</title>', () => `</title>\n${cardTags({ title: 'Take your review notes to the app you work in', line: 'Notes as markers in Premiere, Resolve or Final Cut, layers in Photoshop or Krita, tickets in Jira or GitHub, and more. In your browser, nothing is uploaded.', path: 'connect/' })}`).replace('<body>', () => `<body>${siteBar()}`));
 // The add-ons for art apps and game engines, under names that stay the same from version to version, for the guides to link to
 try {
   const to = { out: join(out, 'add-ons') }, godot = buildEngines({ ...to, unreal: [] }).filter((f) => f.endsWith('.zip'));

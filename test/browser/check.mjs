@@ -12,7 +12,7 @@
 //
 //   node test/browser/check.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/chrome [--only a,b]
 //   node test/browser/check.mjs --browser webkit --out shots/webkit
-// --only takes examples and set-choose, set-changes: pages of many pictures made for the check (pages.mjs), and
+// --only takes examples and set-choose, set-changes, set-outlines: pages of many pictures made for the check (pages.mjs), and
 // measure-pictures, measure-layout, measure-beside: measuring lengths and colors (measure.mjs).
 //
 // Chrome and Firefox go through puppeteer-core (a dev dependency; it downloads no browser) and the installed browser.
@@ -398,6 +398,46 @@ async function notePictures() {
   return row;
 }
 
+// Outlines on changed pictures, by hand: how many places changed, on to the next one, the same change on others in one press.
+async function outlinesReview(url, size) {
+  const row = { page: 'set-outlines', size: size.name, flow: 'what changed', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  const { ctx, page, errors } = await open(url, size), S = (f) => page.evaluate(f), want = (ok, what) => { if (!ok) row.errors.push(`set-outlines: ${what}`); };
+  const pic = async (id) => { await S(() => window.ReviewKit.state.view === 'grid' || document.querySelector('[data-act="set-all"]').click()); await wait(200); await tap(page, `.rk-cell[data-cell="${id}"] .rk-cpic`, row); await wait(1500); };
+  const lines = () => S(() => [...document.querySelectorAll('.rk-frame')].map((f) => ({ n: f.querySelectorAll('.rk-diffs .rk-dl').length, at: [...f.querySelectorAll('.rk-diffs .rk-dl')].map((r) => { const b = r.getBoundingClientRect(), v = f.querySelector('.rk-vp').getBoundingClientRect(); return [b.left - v.left, b.top - v.top, b.width, b.height].map(Math.round); }) })));
+  try {
+    await ready(page); await wait(900);
+    for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
+    await pic('news');
+    const news = await S(() => ({ d: window.ReviewKit.changed(), say: document.querySelector('.rk-setdiff')?.textContent, view: window.ReviewKit.state.view }));
+    want(news.d?.places?.length === 1 && news.d.moved?.by === 64, `the notice is one place and the rest moved 64 px: ${JSON.stringify(news)}`);
+    want(/1 place changed/.test(news.say || ''), `the bar says "${news.say}"`);
+    await shot(page, `set-outlines-${size.name}-moved`);
+    await pic('account');
+    const a = await lines();
+    want(a.every((f) => f.n === 1 && f.at[0][2] > 100), `an outline on each side: ${JSON.stringify(a)}`);
+    await tap(page, '[data-setdiff]', row); await wait(250);
+    await shot(page, `set-outlines-${size.name}-next`);
+    if (!size.mobile) { await page.keyboard.press('b'); await wait(100); want((await lines()).every((f) => f.n === 0), 'B did not take the outlines away'); await page.keyboard.press('b'); }
+    await wait(1200);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    await tap(page, '.rk-setv[data-setv="reject"]', row); await wait(500);
+    await shot(page, `set-outlines-${size.name}-offer`);
+    want(/also on 2 more/.test(await S(() => document.querySelector('.rk-toast').textContent)), 'the same change on the two others is not offered');
+    want(await S(() => { const t = document.querySelector('.rk-toast'), b = t.querySelector('button'); return b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= t.getBoundingClientRect().right; }), 'the button of the offer is cut');
+    await tap(page, '.rk-toast.rk-show button', row); await wait(400);
+    const said = await S(() => ({ v: window.ReviewKit.state.setv, at: window.ReviewKit.state.screen }));
+    want(['account', 'cart', 'orders'].every((k) => said.v[k] === 'reject') && !said.v.news && said.at === 'news', `after "Reject them too": ${JSON.stringify(said)}`);
+    row.digest = await S(() => window.ReviewKit.digest());
+    want(/what changed on account\.png, cart\.png, orders\.png: 1 place, .* in px: 0,0 960x48/.test(row.digest), 'the digest does not say where they changed');
+    await tap(page, '[data-act="undo"]', row); await wait(300);
+    want(!/also on/.test(await S(() => document.querySelector('.rk-toast.rk-show')?.textContent || '')), 'undo brought the offer back');
+    want((await S(() => Object.keys(window.ReviewKit.state.setv).length)) === 1, 'one undo did not take the two back');
+    await shot(page, `set-outlines-${size.name}-end`);
+  } catch (e) { row.errors.push('stopped: ' + String(e?.message || e).split('\n')[0]); try { await shot(page, `set-outlines-${size.name}-stopped`); } catch {} }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
 // Pages of many pictures (tools/set.mjs), gone through by hand: the sheet, a verdict by key and by button, a long page
 // that scrolls, a mark that belongs to its picture, and what comes back.
 async function setReview(kind, url, size) {
@@ -533,7 +573,8 @@ if (timing) { report.pages.push(timing); console.log(`${timing.errors.length ? '
 if (!only.length || only.some((x) => x.startsWith('set-'))) {
   const made = testPages(mkdtempSync(join(tmpdir(), 'ba-pages-')));
   for (const [kind, file] of Object.entries(made)) for (const size of SIZES) {
-    const row = await setReview(kind, pathToFileURL(file).href, size);
+    if (only.length && !only.includes(`set-${kind}`)) continue;
+    const row = await (kind === 'outlines' ? outlinesReview(pathToFileURL(file).href, size) : setReview(kind, pathToFileURL(file).href, size));
     report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} set-${kind} ${size.name}`);
     for (const e of [...row.errors, ...row.covered, ...row.audit, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
   }

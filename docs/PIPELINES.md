@@ -37,6 +37,9 @@ folder on this computer only (http://localhost:4417), saves Send as
 `ReviewKit/db/agent/<review>.json`. Opened at its top, it lists every page with where it stands: the newest round,
 what was picked in each earlier round, and the page's capture of Today (`captures/today.*`) as a picture when it has one.
 
+With the MCP server connected (`betterartifacts setup`, [connect/agents.md](connect/agents.md)), nothing has to be pasted or
+served: `wait_for_feedback` finds the file Send saved, in Downloads or in `ReviewKit/db`, and returns its digest.
+
 ## claude
 
 1. `publish_files` (claude-artifacts) with every file in `<out>`, `index.html` as `index.html`.

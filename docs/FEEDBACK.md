@@ -159,7 +159,8 @@ SET 62 pictures: 12 kept, 3 maybe, 40 no, 7 not decided; up to 15 asked for
   1. dislike pin top-left, at 312,220 px "this light" [on DSC_0412.NEF]
 ```
 
-With before and after it says `accepted` and `rejected`, and lists `REJECTED` and `NOT DECIDED` ones. Do what each verdict
+With before and after it says `accepted` and `rejected`, and lists `REJECTED` and `NOT DECIDED` ones. `what changed on home.png: 2 places, …` gives where a
+rejected picture differs, in its own pixels (left,top widthxheight): look there first. Do what each verdict
 says and nothing to the ones not decided; `node tools/set.mjs accept` puts accepted pictures in place. Merged, it lists `EVERYONE SAYS KEEP`, and `NOT AGREED` with who said what.
 [PICTURES.md](PICTURES.md) has the rest.
 
@@ -313,6 +314,9 @@ a description with the mark, who made it, where the part lives in the game, the 
 labels (`review` and the meaning) and the reference (`b#2`) that the reply file uses, so closing the issue and
 answering the note stay one thing. The page never talks to a tracker: the agent files them with its own tools,
 after the developer says yes. Sample: `examples/team-review/boss-bar-team-r1.issues.md` and `.csv`.
+
+For files each tracker imports as they are, GitHub issues made from the command line, and closed issues back as the next
+round's answers, see [connect/trackers.md](connect/trackers.md).
 
 ### Notes as markers on a video timeline
 

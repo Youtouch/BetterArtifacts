@@ -2476,6 +2476,7 @@ const baseline = () => opt(S.baseId) || S.opts[0];
 // Blind compare: names, summaries and what changed stay hidden, in a shuffled order, until the developer picks.
 const blinded = () => !!cfg.blind && !S.revealed;
 const realLabel = (o) => (o ? o.real?.label ?? o.label : '');
+const seenLabel = (o) => (blinded() ? o?.label || '' : realLabel(o)); // for what the reviewer reads, not the agent
 const prevRound = () => Math.max(1, (+cfg.round || 1) - 1);
 const hasChanges = (o) => !!(o.was || o.changes?.length);
 const tokDefs = () => Object.entries(cfg.tokens);
@@ -2822,9 +2823,7 @@ function hideNames(saved) {
 function showNames() {
   if (!blinded()) return;
   const names = S.opts.filter((o) => o.real).map((o) => `${o.label} is ${o.real.label}`);
-  for (const o of S.opts) if (o.real) { Object.assign(o, o.real); delete o.real; }
-  const own = cfg.options.map((c) => opt(String(c.id))).filter(Boolean);
-  S.opts = [...own, ...S.opts.filter((o) => !own.includes(o))];
+  realNames();
   S.revealed = true;
   renderAll(); changed();
   toast(names.join(' · '), 8000);
@@ -2853,6 +2852,7 @@ function restore(s) {
   }
   for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'retime', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
+  if (!blinded()) realNames(); // picked elsewhere: the names show here too
   if (cfg.set) {
     S.setv = cleanSetv(s.setv);
     if (S.screens.includes(s.screen)) S.screen = s.screen;
@@ -2879,8 +2879,15 @@ function pushUndo() {
 }
 const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime, setv: S.setv });
 function applyEditable(json) { // a presenter's version lent to you stays as it is
-  const e = JSON.parse(json);
-  S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {}; S.setv = e.setv || {};
+  const e = JSON.parse(json), back = e.pick && !opt(e.pick) ? e.pick : null; // your pick comes back with the version it was on
+  S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {}; S.setv = e.setv || {}; S.images = e.images; S.voice = e.voice;
+  if (!blinded()) realNames(); // from before the names were shown
+  if (back && !S.pick) S.pick = back;
+  optsGone();
+}
+// A version went (deleted, or undone): nothing on the page may still point at it.
+function optsGone() {
+  if (S.pick && !opt(S.pick)) S.pick = null;
   if (!opt(S.cur)) S.cur = S.opts[0].id;
   if (!opt(S.cmp)) S.cmp = S.opts[0].id;
 }
@@ -5431,7 +5438,7 @@ function valsTable() {
     const v = x.tokens[k], txt = tokVal(k, v), unit = d.unit && d.type !== 'select' ? unitText(d.unit) : '';
     const sw = d.type === 'color' ? `<i style="background:${esc(String(v).slice(0, 7))}"></i>` : '';
     const mine = x.id === o.id, eq = same(v, o.tokens[k]);
-    return `<td class="${mine ? 'rk-vcur' : ''}${same(v, base.tokens[k]) ? '' : ' rk-vdiff'}"><button data-take="${esc(x.id)}" data-tk="${esc(k)}"${mine || eq ? ' disabled' : ''} title="${mine ? `${esc(d.label)} in ${esc(x.label)}` : eq ? `Same as ${esc(o.label)}` : `Use ${esc(x.label)}'s ${esc(d.label.toLowerCase())} in ${esc(o.label)}`}">${sw}${esc(d.type === 'bool' ? (v ? 'on' : 'off') : txt)}${unit ? ` <small>${esc(unit)}</small>` : ''}</button></td>`;
+    return `<td class="${mine ? 'rk-vcur' : ''}${same(v, base.tokens[k]) || blinded() ? '' : ' rk-vdiff'}"><button data-take="${esc(x.id)}" data-tk="${esc(k)}"${mine || eq ? ' disabled' : ''} title="${mine ? `${esc(d.label)} in ${esc(x.label)}` : eq ? `Same as ${esc(o.label)}` : `Use ${esc(x.label)}'s ${esc(d.label.toLowerCase())} in ${esc(o.label)}`}">${sw}${esc(d.type === 'bool' ? (v ? 'on' : 'off') : txt)}${unit ? ` <small>${esc(unit)}</small>` : ''}</button></td>`;
   };
   let rows = '', hidden = 0;
   for (const [g, list] of Object.entries(groups)) {
@@ -5442,7 +5449,7 @@ function valsTable() {
     for (const [k, d] of shown) rows += `<tr><th title="${esc(d.hint || d.label)}">${esc(d.label)}</th>${cols.map((x) => cell(x, k, d)).join('')}</tr>`;
   }
   return `<div class="rk-helpcard rk-valscard"><header><b>Every value side by side</b><button class="rk-x" data-act="vals" aria-label="Close" title="Close">×</button></header>
-    <p class="rk-hint">Tinted values differ from ${esc(base.label)}. Tap one to use it in ${esc(o.label)}${o.mine ? '' : ', as a version of your own'}.</p>
+    <p class="rk-hint">${blinded() ? '' : `Tinted values differ from ${esc(base.label)}. `}Tap one to use it in ${esc(o.label)}${o.mine ? '' : ', as a version of your own'}.</p>
     <div class="rk-vscroll"><table class="rk-valt"><thead><tr><th></th>${cols.map((x, i) => `<th class="${x.id === o.id ? 'rk-vcur' : ''}"><button data-opt-vals="${esc(x.id)}" title="Look at ${esc(x.label)}">${i + 1} ${esc(x.label)}</button></th>`).join('')}</tr></thead>
     <tbody>${rows || `<tr><td colspan="${cols.length + 1}" class="rk-hint">Every option has the same values.</td></tr>`}</tbody></table></div>
     ${hidden || all ? `<button class="rk-btn" data-act="vals-all" title="${all ? 'Only show the values that differ between options' : 'Also show the values every option shares'}">${all ? 'Only what differs' : `Show all (${hidden} more the same everywhere)`}</button>` : ''}</div>`;
@@ -5543,7 +5550,7 @@ function feedbackPanel(o) {
   queueMicrotask(() => {
     const det = $('.rk-out details', els.pbody);
     if (!det) return;
-    const fill = () => { S.digestOpen = det.open; if (det.open) $('.rk-digest', det).textContent = digest(); };
+    const fill = () => { S.digestOpen = det.open; if (det.open) $('.rk-digest', det).textContent = blinded() ? 'It names the options, so it shows here once you pick.' : digest(); };
     det.open = !!S.digestOpen; fill();
     det.addEventListener('toggle', fill);
   });
@@ -5617,7 +5624,7 @@ function lastSvg(optId, k) {
 /* Accept or reject each change: a proposal's values that differ from the baseline, one at a time. A new version of
    yours starts as the baseline; each change shows in it while you judge it, stays if you accept it and goes back if
    you reject it. At the end that version is your pick, so APPLY carries only what you accepted. */
-const proposalChanges = (o) => (!o || o.mine || o.id === baseline().id || blinded() ? []
+const proposalChanges = (o) => (!o || o.mine || o.guest || o.id === baseline().id || blinded() ? []
   : tokDefs().filter(([k, d]) => d.type !== 'image' && !same(o.tokens[k], baseline().tokens[k])).map(([k]) => k));
 /* ---------- try the timing ---------- */
 const s2 = (n) => (+n).toFixed(2);
@@ -6589,7 +6596,7 @@ function openLink() {
   const map = (id) => ids[id] || (opt(id) ? id : null);
   if (map(L.c)) S.cur = map(L.c);
   if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(L.w) && !(narrow() && L.w === 'grid')) S.view = L.w;
-  if (L.p && map(L.p)) S.pick = map(L.p);
+  if (L.p && map(L.p) && !blinded()) S.pick = map(L.p); // names hidden: their pick would lead yours
   try { history.replaceState(null, '', location.href.split('#')[0]); } catch {}
   return n ? `Opened from a link: ${n} version${n > 1 ? 's' : ''} or change${n > 1 ? 's' : ''} came with it.` : 'Opened from a link.';
 }
@@ -8473,16 +8480,16 @@ function summaryHTML() {
   const tl = Object.fromEntries(tokDefs().map(([k, d]) => [k, d.label || k]));
   const stars = (n) => `<span class="stars" title="${n} of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
   let h = `<header><h1>${esc(cfg.title)}</h1>${cfg.question ? `<p class="q">${esc(cfg.question)}</p>` : ''}<p class="meta">${esc(cfg.review)}, round ${esc(cfg.round)}${doc.reviewer ? `, from ${esc(doc.reviewer)}` : ''}, ${esc(new Date().toLocaleString())}</p></header>`;
-  h += `<p class="pick">${cfg.set && !doc.pick ? '' : doc.pick ? `Pick: <b>${esc(realLabel(opt(doc.pick)))}</b>` : 'No pick yet'}${APPROVAL[doc.approval] ? ` · <b>${esc(APPROVAL[doc.approval][0])}</b>` : ''}</p>`;
+  h += `<p class="pick">${cfg.set && !doc.pick ? '' : doc.pick ? `Pick: <b>${esc(seenLabel(opt(doc.pick)))}</b>` : 'No pick yet'}${APPROVAL[doc.approval] ? ` · <b>${esc(APPROVAL[doc.approval][0])}</b>` : ''}</p>`;
   if (doc.overall) h += `<p class="overall">"${esc(doc.overall)}"</p>`;
-  if (others.length) {
-    h += `<p><b>${esc(others.length + 1)} reviewers:</b> ${votes().map((v) => `${esc(realLabel(opt(v.id)) || v.label)}${v.by.length ? `, picked by ${esc(v.by.join(', '))}` : ''}${v.stars ? `, ${v.stars}★ average` : ''}`).join('; ') || 'no picks yet'}.</p>`;
+  if (others.length && !blinded()) {
+    h += `<p><b>${esc(others.length + 1)} reviewers:</b> ${votes().map((v) => `${esc(seenLabel(opt(v.id)) || v.label)}${v.by.length ? `, picked by ${esc(v.by.join(', '))}` : ''}${v.stars ? `, ${v.stars}★ average` : ''}`).join('; ') || 'no picks yet'}.</p>`;
   }
   if (doc.set) h += setSummary(doc.set);
   for (const o of S.opts) {
     if (cfg.set) { h += setMarked(o, doc.options[o.id] || {}); continue; }
     const f = doc.options[o.id] || {}, n = S.ratings[o.id];
-    h += `<section${doc.pick === o.id ? ' class="picked"' : ''}><h2>${esc(realLabel(o))}${n ? ' ' + stars(n) : ''}${doc.pick === o.id ? ' <span class="tag">Picked</span>' : ''}</h2>`;
+    h += `<section${doc.pick === o.id ? ' class="picked"' : ''}><h2>${esc(seenLabel(o))}${n ? ' ' + stars(n) : ''}${doc.pick === o.id ? ' <span class="tag">Picked</span>' : ''}</h2>`;
     if (o.summary) h += `<p class="meta">${esc(o.summary)}</p>`;
     h += printPicture(o);
     if (f.note) h += `<p>"${esc(f.note)}"</p>`;
@@ -8493,7 +8500,7 @@ function summaryHTML() {
     if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
     h += `</section>`;
   }
-  h += `<h3>What the agent gets</h3><pre>${esc(doc.digest)}</pre>`;
+  h += blinded() ? '<p class="meta">Names are hidden until a pick is made.</p>' : `<h3>What the agent gets</h3><pre>${esc(doc.digest)}</pre>`;
   return h;
 }
 function fillPrint() {
@@ -8600,7 +8607,7 @@ async function noteShot(gr) {
   const probe = pic.c.getContext('2d'), o = opt(gr.opt), pad = 18, big = '700 19px system-ui,sans-serif', small = '16px system-ui,sans-serif';
   const wrap = (text, font, room) => { probe.font = font; const lines = ['']; for (const word of String(text).split(/\s+/)) { const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word; if (probe.measureText(next).width <= room || !lines.at(-1)) lines[lines.length - 1] = next; else lines.push(word); } return lines; };
   const said = gr.notes.map(({ who, m, n }) => ({ color: m.color, n: String(n), lines: wrap(`${who ? `${who}: ` : ''}${m.label || (m.voice ? 'voice note' : colorWord(m.color))}${PRIORITY[m.priority] ? ` (${PRIORITY[m.priority][0].toLowerCase()} priority)` : ''}`, small, w - pad * 2 - 40) }));
-  const at = [realLabel(o), gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t) ? ` (${momentOf(gr.t)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
+  const at = [seenLabel(o), gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t, gr.opt) ? ` (${momentOf(gr.t, gr.opt)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
   const out = document.createElement('canvas');
   out.width = w; out.height = h + pad * 2 + 26 + said.reduce((a, x) => a + x.lines.length * 22 + 6, 0) + 22;
   const g = out.getContext('2d');
@@ -8667,7 +8674,7 @@ async function notePictures(groups = shotGroups()) { // [{ name, blob }], leavin
         const { blob, lost: n } = await noteShot(gr);
         lost += n ? 1 : 0;
         const refs = gr.notes.map((x) => (x.who ? `${slug(x.who)}-` : '') + x.n).join('-');
-        files.push({ name: `${String(i + 1).padStart(2, '0')}-${slug(realLabel(opt(gr.opt)))}${gr.t != null ? `-${gr.t}s` : ''}-note-${refs}.png`.slice(0, 120), blob });
+        files.push({ name: `${String(i + 1).padStart(2, '0')}-${slug(seenLabel(opt(gr.opt)))}${gr.t != null ? `-${gr.t}s` : ''}-note-${refs}.png`.slice(0, 120), blob });
       } catch (e) { console.warn('review kit: picture failed', e); failed++; }
     }
   } finally {
@@ -8692,7 +8699,7 @@ async function savePictures() {
   if (files.length === 1) download(`${base}-${files[0].name.slice(3)}`, files[0].blob, 'image/png');
   else {
     const list = await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) })));
-    list.push({ name: 'feedback.txt', data: Uint8Array.from(unescape(encodeURIComponent(digest())), (c) => c.charCodeAt(0)) });
+    if (!blinded()) list.push({ name: 'feedback.txt', data: Uint8Array.from(unescape(encodeURIComponent(digest())), (c) => c.charCodeAt(0)) });
     download(`${base}-pictures.zip`, zipOf(list), 'application/zip');
   }
   const n = `${files.length} picture${files.length > 1 ? 's' : ''}`;

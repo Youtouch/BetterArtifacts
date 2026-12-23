@@ -1311,6 +1311,25 @@ test('blind: names and order hidden until the pick, then shown; the digest says 
   w.close();
 });
 
+test('blind: nothing read on the page names an option before the pick, and undo does not hide the names again', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = { ...spec('web-checkout'), blind: true }, { w, d, errs } = await load(specToHtml(s, 'review-kit.js'), (w) => fakeMedia(w, []));
+  const S = w.ReviewKit.state, real = s.options.map((o) => o.label), named = (t) => real.filter((x) => t.includes(x));
+  key(w, 'i'); // three variations: something to undo
+  d.querySelector('[data-panel="feedback"]').click();
+  await until(() => d.querySelector('.rk-out details')?.ontoggle !== undefined, 30);
+  const det = d.querySelector('.rk-out details'); det.open = true; det.dispatchEvent(new w.Event('toggle'));
+  assert.deepEqual(named(d.querySelector('.rk-digest').textContent), [], 'the text to send');
+  assert.deepEqual(named(w.ReviewKit.summary()), [], 'the printed summary');
+  key(w, 't');
+  assert.ok(!d.querySelector('.rk-vdiff') && !/differ from/.test(d.querySelector('.rk-valscard').textContent), 'the table does not point at Today');
+  key(w, 't');
+  const pick = d.querySelector('[data-pick]'); pick.checked = true; pick.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(named(w.ReviewKit.summary()).length, real.length);
+  key(w, 'z', { ctrlKey: true });
+  assert.deepEqual([...S.opts].map((o) => o.label), real, 'names and order as shown');
+  assert.deepEqual(errs, []);
+});
+
 test('blind example: the music loop builds clean and opens with names hidden', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const html = specToHtml(spec('music-loop'), 'review-kit.js');
   assert.deepEqual(check(html).warns, []);

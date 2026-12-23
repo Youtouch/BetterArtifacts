@@ -13,8 +13,8 @@
  "title": "Boss health bar (team review)",
  "question": "How should the boss health bar look?",
  "stage": [
-  1280,
-  720
+  1024,
+  576
  ],
  "options": {
   "a": {
@@ -31,7 +31,7 @@
      "region": "top-center",
      "at": [
       0.5,
-      0.13
+      0.21
      ],
      "meaning": "dislike",
      "label": "phase text fights the bar"
@@ -58,7 +58,7 @@
      "region": "top-center",
      "at": [
       0.72,
-      0.085
+      0.12
      ],
      "meaning": "change",
      "label": "a touch too wide on a small screen"

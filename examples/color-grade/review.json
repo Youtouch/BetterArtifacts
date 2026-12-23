@@ -2,24 +2,64 @@
   "format": "betterartifacts.review/1.1",
   "review": "color-grade",
   "title": "Color grade",
-  "question": "Which color grade should the sky islands level ship with? Drag the wipe across the picture, and try each one at half strength.",
-  "search": "A color grading review on a still of a real open-source 3D platformer (Kenney's Starter Kit 3D Platformer, CC0 art): the look-up tables the engine's post-processing takes, a .cube file and Unreal's 256x16 strips, tried on the level at any strength, with brightness and color strength against today.",
+  "question": "Which color grade should the phoenix reveal ship with? Drag the wipe across the picture, and try each one at half strength.",
+  "search": "A color grading review on a still of a game cutscene (a phoenix rising over a lone knight in a ruined hall, from our own real-time scene): the look-up tables an engine's post-processing takes, a .cube file and Unreal's 256x16 strips, tried on the shot at any strength, with brightness and color strength against today.",
   "view": "wipe",
-  "stage": { "width": 960, "height": 540 },
+  "stage": {
+    "width": 1280,
+    "height": 720
+  },
   "columns": 1,
   "tokens": {
-    "shot": "image =stills/wide.webp @Picture :Shot ?The level still the grade is tried on",
-    "grade": "lut @Grade ~environments/sky_islands.tres#resource:adjustment_color_correction ?The color look-up table over the finished picture"
+    "shot": "image =stills/phoenix.webp @Picture :Shot ?The still the grade is tried on",
+    "grade": "lut @Grade ~environments/phoenix_hall.tres#resource:adjustment_color_correction ?The color look-up table over the finished picture"
   },
   "data": {
-    "luts": { "golden": "luts/golden.cube", "night": "luts/night.png", "faded": "luts/faded.png" }
+    "luts": {
+      "golden": "luts/golden.cube",
+      "night": "luts/night.png",
+      "faded": "luts/faded.png"
+    }
   },
-  "panels": [{ "part": "level", "lut": "grade", "image": "{shot}" }],
-  "css": ".rk-panels{padding:0}.rk-p{border-radius:0}.rk-p-body{padding:0}",
+  "panels": [
+    {
+      "part": "shot",
+      "lut": "grade",
+      "image": "{shot}"
+    }
+  ],
+  "css": ".rk-panels{padding:0;background:#000}.rk-p{border-radius:0}.rk-p-body{padding:0}.rk-panels .rk-lut-info{font-size:23px;padding:44px 24px 16px;text-shadow:0 1px 3px #000}",
   "options": [
-    { "id": "today", "label": "Today", "summary": "No grade: the colors as the level renders them." },
-    { "id": "golden", "label": "Golden hour", "summary": "Warm lights and slightly blue shadows, for a friendly first level.", "tokens": { "grade-lut": "golden" } },
-    { "id": "night", "label": "Moonlight", "summary": "The same level turned to night: dark and blue, with most of the color gone. Check that the path still reads.", "tokens": { "grade-lut": "night" } },
-    { "id": "faded", "label": "Faded print", "summary": "Lifted blacks and washed colors, like an old photo, at three quarters of its strength.", "tokens": { "grade-lut": "faded", "grade-amount": 0.75 } }
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "No grade: fire against a cold blue hall, as the engine renders it."
+    },
+    {
+      "id": "golden",
+      "label": "Golden hour",
+      "summary": "Everything in the light of a low sun: gold lights, amber shadows and no blue left. Warm and triumphant.",
+      "tokens": {
+        "grade-lut": "golden"
+      }
+    },
+    {
+      "id": "night",
+      "label": "Moonlight",
+      "summary": "The fire turns to moonlight: silver feathers and deep blue shadows. Check that you still read it as a phoenix.",
+      "tokens": {
+        "grade-lut": "night",
+        "grade-amount": 1
+      }
+    },
+    {
+      "id": "faded",
+      "label": "Faded print",
+      "summary": "Lifted blacks and dusty rose, like an old film print, at three quarters of its strength.",
+      "tokens": {
+        "grade-lut": "faded",
+        "grade-amount": 0.75
+      }
+    }
   ]
 }

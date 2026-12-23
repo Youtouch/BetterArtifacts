@@ -3,41 +3,82 @@
   "review": "health-bar",
   "title": "Health bar hit feedback",
   "question": "How should the health bar react when the player gets hit? Watch three hits and a heal in each, and pick the one where you can tell how much each hit cost, and when you are in danger.",
-  "search": "A HUD review: a health bar taking three hits and a heal over a level still, with a trail of what each hit took, a white flash, tick marks, a low health color and pulse, and how long the lost part stays in view.",
+  "search": "A HUD review: a health bar taking three hits and a heal over a fight against a giant bird of ice, with a trail of what each hit took, a white flash, tick marks, a low health color and pulse, and how long the lost part stays in view.",
   "view": "grid",
   "loop": "auto",
   "stage": { "width": 1280, "height": 720 },
-  "columns": 2,
+  "theme": {
+    "accent": "#5cc8ff",
+    "mode": "dark"
+  },
+  "columns": 1,
   "tokens": {
     "hp": "meter @Health_bar ~Assets/UI/HealthBar.asset#bar"
   },
   "panels": [
-    { "meter": "hp", "image": "stills/path.webp", "title": "Three hits and a heal", "span": 2, "part": "hp" }
+    {
+      "meter": "hp",
+      "image": "stills/frostwing.webp",
+      "title": "Three hits and a heal",
+      "part": "hp"
+    }
   ],
+  "css": "@font-face{font-family:Kanit;font-weight:800;font-style:italic;src:url(data:font/woff2;base64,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) format('woff2')}\n.rk-panels{padding:0;background:#07050a}\n.rk-p{border-radius:0;background:none}\n.rk-p-body{padding:0}\n.rk-p h3{display:none}\n.rk-seq-info{position:absolute;z-index:1;left:0;right:0;bottom:0;padding:64px 40px 20px;font:600 22px/1.2 system-ui,sans-serif;color:#dfe8f2;opacity:1;background:linear-gradient(#0000,#03060bd9 78%)}\n.rk-shk-scene:after{content:\"\";position:absolute;inset:0 0 68%;background:linear-gradient(#03060bcc,#0000)}\n.rk-mtr{z-index:1;left:40px;top:34px;gap:14px;transform:scale(1.5);transform-origin:0 0}\n.rk-mtr:before{content:\"\";flex:none;width:58px;height:58px;background:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 2 62 32 32 62 2 32z' fill='%23101722' stroke='%23e9f3ff' stroke-width='3'/%3E%3Cpath d='M32 46 19 32a8 8 0 0 1 13-9 8 8 0 0 1 13 9z' fill='%23ff5a6a'/%3E%3C/svg%3E\") center/contain no-repeat;filter:drop-shadow(0 2px 6px #000)}\n.rk-mtr-bar{box-shadow:0 0 0 2px #e9f3ff,0 0 0 4px #0009,0 6px 20px #000a}\n.rk-mtr-fill,.rk-mtr-trail{box-shadow:inset 0 8px 8px -4px #ffffff80,inset 0 -8px 8px -4px #0006}\n.rk-mtr-num{position:absolute;left:76px;top:62px;font:italic 800 27px/1 Kanit,system-ui,sans-serif;white-space:nowrap;text-shadow:0 0 3px #000,0 2px 8px #000}",
   "options": [
     {
       "id": "today",
       "label": "Today",
       "summary": "The bar today: thin, and each hit just cuts it shorter, so you cannot tell how much a hit took or that you are low.",
-      "tokens": { "hp-height": 8, "hp-trail": 0, "hp-drain": 0, "hp-flash": 0, "hp-pulse": false, "hp-low": 25, "hp-low-color": "#4cc38a" }
+      "tokens": {
+        "hp-height": 8,
+        "hp-trail": 0,
+        "hp-drain": 0,
+        "hp-flash": 0,
+        "hp-pulse": false,
+        "hp-low": 25,
+        "hp-low-color": "#4cc38a"
+      }
     },
     {
       "id": "a",
       "label": "Chip trail",
       "summary": "A little thicker, and the part a hit takes stays yellow for a moment before draining, so every hit reads at a glance.",
-      "tokens": { "hp-height": 12, "hp-trail": 0.4, "hp-drain": 0.35 }
+      "tokens": {
+        "hp-height": 12,
+        "hp-trail": 0.4,
+        "hp-drain": 0.35
+      }
     },
     {
       "id": "b",
       "label": "Flash and pulse",
       "summary": "The trail, a white flash at each hit, ten ticks to count, and a red pulse below a third, so danger is hard to miss.",
-      "tokens": { "hp-height": 14, "hp-trail": 0.3, "hp-drain": 0.25, "hp-flash": 0.6, "hp-pulse": true, "hp-low": 35, "hp-low-color": "#e55353", "hp-segments": 10 }
+      "tokens": {
+        "hp-height": 14,
+        "hp-trail": 0.3,
+        "hp-drain": 0.25,
+        "hp-flash": 0.6,
+        "hp-pulse": true,
+        "hp-low": 35,
+        "hp-low-color": "#e55353",
+        "hp-segments": 10
+      }
     },
     {
       "id": "c",
       "label": "Chunky",
       "summary": "A big bar in five blocks with a white trail that lingers: easy to read from the couch, but it covers more of the screen.",
-      "tokens": { "hp-width": 360, "hp-height": 22, "hp-segments": 5, "hp-radius": 6, "hp-border": 2, "hp-trail": 0.6, "hp-drain": 0.5, "hp-trail-color": "#ffffff", "hp-flash": 0.4 }
+      "tokens": {
+        "hp-width": 360,
+        "hp-height": 22,
+        "hp-segments": 5,
+        "hp-radius": 6,
+        "hp-border": 2,
+        "hp-trail": 0.6,
+        "hp-drain": 0.5,
+        "hp-trail-color": "#ffffff",
+        "hp-flash": 0.4
+      }
     }
   ]
 }

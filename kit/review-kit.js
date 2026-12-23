@@ -3328,7 +3328,7 @@ function cleanMine(so, here) {
   const from = cleanText(so.from, 200), src = S.opts.find((o) => o.id === from && !o.mine && !o.guest) || S.opts[0], tokens = cleanTokens(so.tokens, here);
   const keys = (l) => listOf(l).filter((k) => own(cfg.tokens, k)), rv = isObj(so.reviewed) && Array.isArray(so.reviewed.keys) ? so.reviewed : null;
   return {
-    ...src, id: cleanText(so.id, 200), label: cleanText(so.label, 200) || 'My version', summary: cleanText(so.summary, 2000), mine: true, fam: cleanText(so.fam, 40) || undefined, guest: undefined, real: undefined, from: from || src.id,
+    ...src, id: cleanText(so.id, 200), label: cleanText(so.label, 200) || 'My version', summary: cleanText(so.summary, 2000), mine: true, fam: cleanText(so.fam, 40) || undefined, made: cleanText(so.made, 200) || undefined, guest: undefined, real: undefined, from: from || src.id,
     was: isObj(so.was) ? cleanTokens(so.was, here) : null, changes: listOf(so.changes).map((c) => cleanText(c, 1000)), isNew: !!so.isNew,
     tokens: { ...fullTokens(), ...tokens }, base: { ...fullTokens(), ...cleanTokens(so.base, here) }, layout: cleanLayoutIn(so.layout),
     ...(so.byClaude ? { byClaude: cleanText(so.byClaude, 500) } : {}), ...(rv ? { reviewed: { from: cleanText(rv.from, 200), keys: keys(rv.keys), acc: keys(rv.acc), rej: keys(rv.rej) } } : {}),
@@ -7943,11 +7943,11 @@ function checkSection() {
   const all = cfg.checklist, was = els.pbody && $('.rk-checks', els.pbody);
   if (!all.length) return '';
   if (was) S.ckRest = $$('[data-ckrest]', was).filter((d) => d.open).map((d) => d.dataset.ckrest);
-  const mine = all.filter(ckMine), left = ckOpen(mine), need = left.filter((c) => c.required), list = (l) => `<ul class="rk-cklist">${l.map((c, i) => `${c.group && c.group !== l[i - 1]?.group ? `<li class="rk-ckgroup">${esc(c.group)}</li>` : ''}${checkRow(c)}`).join('')}</ul>`;
+  const onward = sessionAt() && !lastPage(), mine = all.filter(ckMine), left = ckOpen(mine), need = left.filter((c) => c.required), list = (l) => `<ul class="rk-cklist">${l.map((c, i) => `${c.group && c.group !== l[i - 1]?.group ? `<li class="rk-ckgroup">${esc(c.group)}</li>` : ''}${checkRow(c)}`).join('')}</ul>`;
   const rest = [...new Set(all.filter((c) => !ckMine(c)).map(ckKey))];
   return `<div class="rk-sec rk-checks"><h4>Checklist <small>${left.length === mine.length ? `${mine.length} to go through` : left.length ? `${left.length} left` : 'all answered'}</small></h4>
     <div class="rk-ckbar" aria-hidden="true">${mine.map((c) => `<i${ckSaid(c.id) ? ` style="background:${ckSaid(c.id)[3]}"` : ''}></i>`).join('')}</div>
-    ${S.ckAsk && need.length ? `<div class="rk-ckask" role="alert"><p><b>${need.length === 1 ? 'One required check is' : `${need.length} required checks are`} still open.</b> You can send without ${need.length === 1 ? 'it' : 'them'}: your feedback will say so.</p><div class="rk-btns"><button class="rk-btn" data-act="check-go" title="Go to the first one that is open">Answer ${need.length === 1 ? 'it' : 'them'}</button><button class="rk-btn" data-act="send" title="Send your feedback as it is">Send anyway</button></div></div>` : ''}
+    ${S.ckAsk && need.length ? `<div class="rk-ckask" role="alert"><p><b>${need.length === 1 ? 'One required check is' : `${need.length} required checks are`} still open.</b> You can ${onward ? 'go on' : 'send'} without ${need.length === 1 ? 'it' : 'them'}: your feedback will say so.</p><div class="rk-btns"><button class="rk-btn" data-act="check-go" title="Go to the first one that is open">Answer ${need.length === 1 ? 'it' : 'them'}</button><button class="rk-btn" data-act="send" title="${onward ? 'Go to the next page as it is' : 'Send your feedback as it is'}">${onward ? 'Go on' : 'Send'} anyway</button></div></div>` : ''}
     ${mine.length ? list(mine) : ''}${rest.map((k) => { const l = all.filter((c) => ckKey(c) === k); return `<details class="rk-ckrest"${S.ckRest?.includes(k) ? ' open' : ''} data-ckrest="${esc(k)}"><summary>For ${esc(k)} (${l.length})</summary>${list(l)}</details>`; }).join('')}
     ${coarse() ? '' : '<p class="rk-hint rk-ckkeys"><kbd>Y</kbd> yes <kbd>N</kbd> no <kbd>X</kbd> doesn\'t apply <kbd>↑</kbd> <kbd>↓</kbd> move</p>'}</div>`;
 }
@@ -8052,7 +8052,7 @@ const STATUS = {
 const lastItems = () => (cfg.lastRound && Array.isArray(cfg.lastRound.items) ? cfg.lastRound.items.filter((x) => x && x.key) : []);
 const lastStatus = (x) => (STATUS[x.status] ? x.status : x.reply ? 'answered' : 'open');
 // A note from last round in the words this page uses for marks: "Change · Trail, on bar", with what was written on top.
-const LAST_RE = /^(like|dislike|change|idea)?\s*(?:pin|stroke|loop around|circle|cross out|arrow|note on a stretch|box around|text written on|mark|pen|loop|cross|span|box|text)?\b\s*(.*)$/;
+const LAST_RE = /^(like|dislike|change|idea)?\s*(?:pin|stroke|loop around|circle|cross out|arrow|note on a stretch|box around|text written on|mark|pen|loop|cross|span|box|text|words|measurement)?\b\s*(.*)$/;
 function lastWords(x) {
   const [, mean, rest] = LAST_RE.exec(String(x.what || '')) || [], kind = MARK_COLORS.find((m) => m.word === mean)?.name || (x.what === 'note' ? 'Note' : ''), where = String(x.what === 'note' ? '' : rest || '').replace(/ ?@([\d.]+(?:-[\d.]+)?)s/g, ', at $1 s').trim().replace(/^, /, '');
   const place = [x.label && x.label !== 'Overall' ? x.label : '', where].filter(Boolean).join(', ');
@@ -9298,8 +9298,8 @@ const saidAnything = () => Object.keys(S.setv || {}).length > 0 || Object.keys(S
 let emptyAsked = 0;
 async function send() {
   flushNote();
-  if (sessionAt()) return tellSession(sessionAt().n < sessionAt().of ? 'next' : 'send'); // the session sends every page at once
   if (checkAsk()) { emptyAsked = Infinity; return; } // one question, not two
+  if (sessionAt()) return tellSession(sessionAt().n < sessionAt().of ? 'next' : 'send'); // the session sends every page at once
   if (!saidAnything() && !inSession() && Date.now() - emptyAsked > 15000) { // the first press on an untouched page says what is missing
     emptyAsked = Date.now();
     S.panel = 'feedback'; if (S.fold && !narrow()) setFold(false); if (narrow() && els.root.dataset.sheet === 'peek') setSheet('half'); renderPanel();
@@ -11549,7 +11549,7 @@ function plainText(doc) {
   for (const [id, f] of Object.entries(doc.options)) {
     const o = opt(id), b = [];
     if (f.note) b.push(q(f.note));
-    (f.marks || []).forEach((m, i) => { const w = markFacts(m, colorOf(o, i)).join(', '); b.push(`${i + 1}. ${m.label ? `${q(m.label)} (${w})` : w}`); });
+    (f.marks || []).forEach((m, i) => { const w = markFacts(m, colorOf(o, i)).join(', '); b.push(`${i + 1}. ${m.words ? `${noteText(m)} (${w})` : m.label ? `${q(m.label)} (${w})` : w}`); });
     if (f.retime) b.push(`Timing: ${timingWords(f.retime)}`);
     if (f.tokens) b.push(`Changed: ${valueWords(f.tokens).map(([k, x, y]) => `${k} from ${x} to ${y}`).join('; ')}`);
     if (f.layout) b.push(`Layout: ${layoutSays(f.layout).join('; ')}`);

@@ -112,6 +112,22 @@ test('Resolve: a drop-frame timeline, and no emoji', () => {
   assert.throws(() => file('resolve', hard, { fps: 30, start: '01:00:00;00' }), /only 29\.97 and 59\.94/);
 });
 
+test('two reviewers: a marker says who once, and the reference is short', () => {
+  const docs = [review([pin(1, 1, 'late')], { reviewer: 'Zoë' }), review([pin(1, 2, 'soft')], { reviewer: 'Kim' })];
+  for (const id of ['premiere', 'finalcut', 'resolve', 'avid', 'reaper', 'audacity', 'audition', 'after-effects']) {
+    const { text } = file(id, docs);
+    assert.match(text, /b#1/, id);
+    assert.doesNotMatch(text, /(Zoë|Zo\\u00eb|Kim):b#1/, id);
+  }
+});
+
+test('Resolve: a stretch ends on the frame the other editors end it on, and a comma is a decimal point', () => {
+  const doc = review([span(1, 1.03, 2.05, 'a')]), at = onFrames([{ t: 1.03, end: 2.05 }], 25)[0];
+  assert.match(file('resolve', doc, { fps: 25 }).text, new RegExp(`\\|D:${at.length}\\r`));
+  assert.equal(file('premiere', doc, { fps: '23,976' }).text, file('premiere', doc, { fps: '23.976' }).text);
+  assert.deepEqual(file('midi', doc, { bpm: '97,5' }).bytes, file('midi', doc, { bpm: 97.5 }).bytes);
+});
+
 test('After Effects: the script runs, keeps markers that are there, and can be run twice', () => {
   const { text } = file('after-effects', hard);
   assert.ok(/^[\x00-\x7e]*$/.test(text), 'plain ASCII');
@@ -196,6 +212,7 @@ print(json.dumps([said, [[m.d['frame_number'].value, m.d['label'], m.d['comment'
 test('MIDI: markers at the right second at any tempo, checked with mido when it is here', (t) => {
   const quiet = file('midi', hard);
   assert.equal(Buffer.from(quiet.bytes.slice(0, 4)).toString(), 'MThd');
+  assert.deepEqual([...quiet.bytes.slice(8, 12)], [0, 0, 0, 1], 'one track: Ardour reads the markers of the last track with MIDI in it, and no other');
   assert.match(quiet.say[0], /accents/);
   assert.deepEqual(file('midi', review([pin(1, 1, 'It’s “late” … ok')], { reviewer: '', title: 'x' })).say, [], 'curly quotes become plain ones');
   assert.throws(() => file('midi', hard, { bpm: 'fast' }), /beats a minute/);
@@ -214,7 +231,7 @@ for e in m.tracks[0]:
     if e.type == 'marker': out.append([mido.tick2second(at, m.ticks_per_beat, tempo), e.text])
 print(json.dumps([mido.tempo2bpm(tempo), out, m.length, m.type]))`, f);
     assert.ok(Math.abs(got[0] - bpm) < 0.001);
-    [0, 0, 2.5, 10.01, 3599.98, 3601.5].forEach((s, i) => assert.ok(Math.abs(got[1][i][0] - s) < 0.001, `${bpm}: ${got[1][i]}`));
+    [0, 0.01, 2.5, 10.01, 3599.98, 3601.5].forEach((s, i) => assert.ok(Math.abs(got[1][i][0] - s) < 0.001, `${bpm}: ${got[1][i]}`));
     assert.match(got[1][2][1], /Good pace \[to 0:04\.000\] \(b#3\)/);
     assert.ok(got[2] > 3605.25);
   }

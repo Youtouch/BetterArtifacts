@@ -47,7 +47,7 @@ const EXPORT = {
   blend: 'Export it from Blender as GLB or FBX', dae: 'Export it as GLB', usd: 'Export it as GLB', usdz: 'Export it as GLB', max: 'Export it from 3ds Max as FBX or GLB', ma: 'Export it from Maya as FBX or GLB', mb: 'Export it from Maya as FBX or GLB', ztl: 'Export it from ZBrush as GLB or OBJ',
   avi: 'Export it as MP4 (H.264)', wmv: 'Export it as MP4 (H.264)', prproj: 'Export the sequence from Premiere as MP4', aep: 'Render the composition as MP4', drp: 'Export the timeline from Resolve as MP4',
   mid: 'Render it as WAV or MP3', midi: 'Render it as WAV or MP3', flp: 'Render it from FL Studio as WAV or MP3', als: 'Export it from Live as WAV or MP3', logicx: 'Bounce it from Logic as WAV or MP3',
-  doc: 'Save it as .docx or as a PDF', odt: 'Save it as .docx or as a PDF', rtf: 'Save it as .docx or as a PDF', pages: 'Export it from Pages as Word or PDF', xlsx: 'Save the sheet as CSV, or the file as a PDF', xls: 'Save the sheet as CSV, or the file as a PDF', numbers: 'Export it from Numbers as CSV or PDF',
+  doc: 'Save it as .docx or as a PDF', odt: 'Save it as .docx or as a PDF', rtf: 'Save it as .docx or as a PDF', pages: 'Export it from Pages as Word or PDF', xls: 'Save it as .xlsx or CSV', numbers: 'Export it from Numbers as CSV or PDF',
   pptx: 'Export its slides as pictures', key: 'Export its slides as pictures', rar: 'Unpack it first, then drop the files inside', '7z': 'Unpack it first, then drop the files inside',
 };
 export const howToExport = (name) => EXPORT[extOf(name)] || '';

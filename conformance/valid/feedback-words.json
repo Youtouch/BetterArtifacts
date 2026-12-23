@@ -1,0 +1,73 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "checkout",
+ "round": 1,
+ "status": "sent",
+ "stage": [
+  1280,
+  880
+ ],
+ "pick": "b",
+ "options": {
+  "b": {
+   "label": "Express first",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "words",
+     "meaning": "change",
+     "on": [
+      "desktop"
+     ],
+     "region": "top-left",
+     "at": [
+      0.12,
+      0.1
+     ],
+     "label": "shorter",
+     "words": {
+      "from": "Have an account? Sign in, or continue as a guest",
+      "to": "Sign in, or continue as a guest"
+     },
+     "also": {
+      "options": [
+       "a"
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "kind": "words",
+     "meaning": "change",
+     "on": [
+      "phone"
+     ],
+     "region": "top-right",
+     "at": [
+      0.8,
+      0.2
+     ],
+     "words": {
+      "from": "Email",
+      "to": "",
+      "everywhere": true
+     }
+    },
+    {
+     "n": 3,
+     "kind": "pin",
+     "meaning": "like",
+     "on": [
+      "desktop"
+     ],
+     "region": "center",
+     "at": [
+      0.5,
+      0.5
+     ],
+     "label": "good button"
+    }
+   ]
+  }
+ }
+}

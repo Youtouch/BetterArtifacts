@@ -66,9 +66,23 @@ How to read it:
 - `image: glow.png 1024×512` under a mark, or `OVERALL IMAGE`: a reference picture they attached ("like this").
   It is in the file (`images[].data`, a `data:` URL): look at it when you can read pictures, and match what it shows
   for the part the mark is on.
+- `[measured 23 px between div.f "Email" and div.btn "Pay"; today 16 px]` after a mark: they measured it on the page, and
+  the note says what it should be. After the `;` is the same measure on the other options on screen. `[contrast 2.9:1 (#8a8f98
+  on #ffffff), too low for 14 px text: needs 4.5:1]` is a color check of theirs, read from the real colors. The numbers
+  are in `measure` on the mark.
+- `[at 390 px, Phone, 506 px down]` after a mark: the page was laid out 390 px wide when they made it (`widths` in
+  `review.json`), and the spot is that far from its top. Fix it for that width, then check the others.
 - `[bug, polish] (priority high)` after a mark: the labels and priority the developer gave that note. `PRIORITY
   high: b#1; low: b#2` near the top lists them: do the high ones first. `review.mjs issues` turns them into tracker
   labels (`bug`, `priority-high`).
+- `CHECKLIST 6 checks: 1 failed, 4 passed, 1 not answered`: the checks you put in `checklist`. Fix the `FAILED` ones first
+  and answer each as `check#<id>` in the reply file: round 2 shows your answer under that check. Don't read `NOT ANSWERED`
+  as yes, above all when it says `(required)`: ask. In a merged file one no fails a check, and the line says who said yes;
+  `NOBODY ANSWERED` names what nobody looked at.
+- `PRINT 210 × 297 mm once cut, 3 mm bleed, 5 mm safe margin`: the piece is printed. A mark then says where it is on the
+  paper, `at 12 mm, 40 mm (24 × 10 mm)`, from the top left corner of the cut page: use those numbers in the layout program.
+  `in the bleed: cut off` and `2 mm from the trim` say what is wrong with the place. `LOW RESOLUTION` and `NO BLEED` list pictures a
+  printer would send back: export them again, larger or with bleed, whatever the notes say.
 - `SETUP Chrome 140 on Windows; screen 2560×1440 at 1.5×; 144 Hz display (the page ran at 52 fps); input:
   keyboard, gamepad: Xbox Wireless Controller`: what they reviewed on. Read feel notes in its light: "floaty" on a
   page that ran at 52 fps may be the frame rate, and a note from a gamepad is about the pad's feel.
@@ -104,6 +118,13 @@ How to read it:
   - `@0.4-1.15s (Dash to Land +0.10s)`: the mark covers that whole stretch of the loop, not one moment (`span` in
     the JSON). `note on the stretch` is a note with no spot on the picture: it is about how that stretch feels or
     plays, like "the whole dash feels floaty". Look at every frame in it, not only the first.
+- `on <div.btn "Place order"> 753×42, 14px #ffffff on #3b5bdb, padding 12` under a mark: on pages of real markup, the element they
+  pointed at (`element` in the JSON): its selector within the named part, first words, size, text size, text and background color,
+  then the component or file when the markup says it. Search the code for the class, test id or words; the numbers are what
+  they saw, so you can tell which rule to change and check it afterwards.
+- `change words [desktop] "Pay now" → "Pay $24"`: they pressed that text on the page and typed what it should say (`words` in the
+  JSON). Write the new words exactly as given, in the source the text comes from. `everywhere it says this`: every place on that
+  option with those words. `(in "Press E to open")`: the line the piece is part of. `(take it out)`: remove the text.
 - `[the same note also on b "Slow burn", c "Cold open"; also at 1.2s]`: one note about several places (`also` in the
   JSON). Fix it in all of them; an option with feedback of its own lists it as `here too: a#1`. Answer it once, as `a#1`.
 - `timing they tried and want: hold 0.10 s at 0.42 s (Contact); cut 0.60-0.72 s; 0.80-1.20 s at 1.5×; the loop goes

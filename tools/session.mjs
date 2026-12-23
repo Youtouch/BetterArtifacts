@@ -121,7 +121,7 @@ const CLIENT = String.raw`(function () {
     await Promise.race([Promise.all([].concat.apply([], [].map.call(all.querySelectorAll('section'), function (b) { return b.shadowRoot ? [].slice.call(b.shadowRoot.querySelectorAll('img')) : []; })).map(function (im) { return im.decode ? im.decode().catch(function () {}) : 0; })), new Promise(function (ok) { setTimeout(ok, 3000); })]);
     return n;
   }
-  function saidSomething(doc) { return !!(doc && (doc.pick || doc.overall || doc.approval || Object.keys(doc.options || {}).length)); }
+  function saidSomething(doc) { return !!(doc && (doc.pick || doc.overall || doc.approval || (doc.checklist && doc.checklist.items.some(function (x) { return x.verdict || x.note; })) || Object.keys(doc.options || {}).length)); }
   addEventListener('message', function (e) {
     var d = e.data; if (!d || typeof d.type !== 'string') return;
     var from = 0; for (var k in frames) if (frames[k].contentWindow === e.source) from = +k;

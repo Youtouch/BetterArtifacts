@@ -1,0 +1,23 @@
+{
+ "format": "betterartifacts.review/1.3",
+ "review": "poster",
+ "panels": [
+  {
+   "image": "a.png"
+  }
+ ],
+ "options": [
+  {
+   "id": "today"
+  },
+  {
+   "id": "a"
+  }
+ ],
+ "checklist": [
+  {
+   "id": "logo",
+   "required": true
+  }
+ ]
+}

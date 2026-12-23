@@ -50,6 +50,9 @@ or as markers in [Premiere](connect/premiere.md), [Final Cut](connect/final-cut.
 **A whole shoot or icon pack?** Drop the folder. People go through the pictures one by one and say keep, maybe or no, up to the
 number you agreed. The file names come back, ready to paste into Lightroom or your file browser.
 
+**A brochure, a deck or a comic?** Another command makes a page of a `.pdf`, or of two versions of it side by side:
+[read a document page by page](PICTURES.md#read-a-document-page-by-page).
+
 ## Good to know
 
 - **Your files stay with you.** The page maker works inside your browser and uploads nothing. The page you send is an

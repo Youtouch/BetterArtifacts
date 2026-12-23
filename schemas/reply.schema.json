@@ -50,7 +50,7 @@
           }
         ]
       },
-      "description": "Keys are <option>#<n> for marks, <option>#note for notes, overall, or a mark's id."
+      "description": "Keys are <option>#<n> for marks, <option>#note for notes, check#<id> for checks that failed, overall, or a mark's id."
     },
     "notes": {
       "type": "object",

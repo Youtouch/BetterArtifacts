@@ -1,0 +1,11 @@
+{
+ "format": "betterartifacts.review/1.3",
+ "review": "leaflet",
+ "print": {
+  "unit": "mm",
+  "bleed": 3
+ },
+ "set": [
+  "a.png"
+ ]
+}

@@ -20,6 +20,10 @@ The page opens on a sheet of every picture. Press one to see it large; the arrow
 says when there are more than you asked for, but never stops anyone. The tools draw on a picture as on any other page, and
 each picture has its own note. Subfolders become headings.
 
+Not sure between a few that are nearly the same? **Compare** (S) puts two to four beside each other, as large as they fit, with the same three
+answers under each. Click one to look closer: all of them show the same spot. When a filter shows two to four, like **Maybe**, it
+compares those.
+
 The file names come back:
 
 ```
@@ -87,6 +91,31 @@ you said yes to, where `--update-snapshots` takes all of them. A screenshot with
 Playwright has to write that one itself. BackstopJS and anything else that keeps two folders works with
 `compare <reference> <test>`.
 
+## Read a document page by page
+
+```bash
+node tools/set.mjs document brochure.pdf --out reviews/brochure
+node tools/set.mjs document "Brochure v1.pdf" "Brochure v2.pdf" --out reviews/brochure
+```
+
+A brochure, a deck, a comic: every page on one sheet, then one at a time, to mark and write on. Each document is a `.pdf`, or a folder
+with a picture of each page, in order. Notes come back with the page they are on:
+
+```
+[a] "Brochure v2"
+  1. dislike pin bottom-right, at 903,1430 px "still last year's price" [on page 4]
+```
+
+With several versions, the same page of each is shown side by side, wiped or overlaid, with a line around what is not the same. The sheet
+says which pages have no change, **Changed** shows only the others, and a page that only one version has says so. Pages go
+together by number: after a page put in the middle, the ones behind it are compared with their new neighbor.
+
+**Facing pages**, in the View menu, lays the sheet out as in print: the cover alone, then 2 and 3.
+
+To read a `.pdf`, the command uses a tool that is already on your computer: `pdftoppm` (Poppler), `mutool` (MuPDF), ImageMagick or
+Ghostscript. It never installs one; without any it says what to install, and pages exported as `.png` always work.
+`--dpi 200` makes the pages sharper than the usual 150. Fonts and colors look as that tool draws them: judge ink on a printer's proof.
+
 ## In a review.json of your own
 
 `set` takes the place of `panels` and `options`:
@@ -99,11 +128,41 @@ Playwright has to write that one itself. BackstopJS and anything else that keeps
 ```
 
 - `"set": { "folder": "thumbs" }` lists a folder; `"set": { "before": "old", "after": "new" }` pairs two.
+- `print` beside `set` is the printed size of every page, and an item can have its own (a cover, a card): see
+  [For print](#for-print).
+- A `checklist` beside `set` is one list for the whole review; `"screen": "castle-02.psd"` on a check points at a picture
+  ([format](../skills/game-review-page/references/format.md#checklist)).
+- Screenshots of one page at several widths go in as items of their own (`"group": "Phone"`). Live markup can be looked at in
+  every width instead: `widths` in [the format reference](../skills/game-review-page/references/format.md).
 - `ask` says what to ask: `choose`, `changes`, or `pages`: the same pages in several versions
   (`"images": { "today": "v1/p1.png", "a": "v2/p1.png" }`), where the person picks a version, not each page.
 - Every field: [spec/review.md](../spec/review.md), Sets.
 
 Build it with `node tools/review.mjs review.json <out>` as usual.
+
+## For print
+
+```json
+"print": { "width": 210, "height": 297, "unit": "mm", "bleed": 3, "safe": 5, "fold": [105] }
+```
+
+`width` and `height` are the size once cut; `unit` can be `in`. It works for a set (the pages of a brochure) and for a page that
+compares versions of one flyer, where each option's picture is a `media` or a single `image` panel. The pictures hold the
+bleed too: export the page with its bleed and without crop marks. One in the shape of the cut page is read as having no
+bleed, and the page says so.
+
+- **Print marks** (View, Guides) draws the trim, the bleed, the safe margin and the folds where the numbers put them, and can dim
+  what is cut off.
+- **Real size** shows the piece as large as it will be. A browser can't tell how large a screen is, so the first time it asks you to
+  match a bank card or a ruler; it keeps that in the browser. Do it again on another screen.
+- **Resolution**: each picture's pixels against its printed size. Under 300 dpi, or 150 from A2 up (a poster is looked at from
+  further away), the page and the feedback say so; `"dpi": 200` sets another limit. On a page of placed pictures, each is
+  worked out at the size it is drawn. SVG has no pixels to count.
+- **Marks in mm**: `change box around top-left, at 12 mm, 40 mm (24 × 10 mm) "too close to the fold"`, from the top left corner of
+  the cut page, with a word when it is in the bleed or inside the safe margin.
+
+What it can't tell: anything about ink. A browser shows RGB on whatever screen is in front of you, so colors, blacks, overprint and
+ink limits need a proof from the printer. PDFs have to be exported as pictures first.
 
 ## Size
 

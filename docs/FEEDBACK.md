@@ -252,14 +252,14 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
 - **Assign a note, mention someone:** Assign under a note says who should take it (the people on the page, the
   names `review.json` lists in `reviewers`, or one you type); `@Name` in a note or reply mentions them. Nobody is
   notified, since that needs something that sends: once their files are open, the page tells each person how many
-  open notes are for them, and **For me** in the filter row shows only those.
+  open notes are for them, and **For me** in Filter notes shows only those.
 - **Link to one note:** Link under a note copies this page's address with `#rk-note=Sam:b#1` at the end. Opened, the
   page goes to that option, its moment or stretch and its screen, opens Feedback with the thread lit, and rings the
   note on the picture. A colleague's note needs their file open: the page says so, and goes there once it is. The
   link carries only the name and the reference. Not inside a Claude Artifact, where a page has no address of its own.
 - **New since you last looked:** a colleague's note, or a reply from someone else, has a New tag until it has been
-  on screen in Feedback for a few seconds. A line above their notes says how many and on which options, with
-  **Show only new** and **Mark all read**; New in the filter row does the same. The page remembers what you have
+  on screen in Feedback for a few seconds. A line at the top of the panel goes to them; one above their notes says how
+  many and on which options, with **Show only new** and **Mark all read**; New in Filter notes does the same. The page remembers what you have
   seen in this browser.
 - **Who has answered:** with `reviewers` in `review.json`, Feedback lists the team: each one's decision (Approved,
   Approved with changes, Changes required) and pick once their file is on the page, Not yet for the others, and
@@ -268,10 +268,10 @@ Each reviewer types their name on the Feedback tab (kept for every review page i
   marked with a lock, and is left out of what you send, your file, the printed summary and a live review. Your other
   marks are numbered without it.
 - **Resolve a note:** Resolve under a note settles it for everyone who opens your file; Reopen undoes it, and the
-  newest of the two from anyone counts. Resolved notes fade on the picture, and **Hide resolved** in the filter row
+  newest of the two from anyone counts. Resolved notes fade on the picture, and **Hide resolved** in Filter notes
   takes them out of the list and the picture.
 - **Pin a note:** Pin under a note keeps it in sight for the team, as Kitsu's pinned comments do; Unpin undoes it,
-  the newest from anyone counts, and **Pinned** in the filter row shows only pinned notes.
+  the newest from anyone counts, and **Pinned** in Filter notes shows only pinned notes.
 - **Built in:** `"others": ["feedback/<review>-r1-sam.feedback.json", …]` in `review.json` puts their feedback in
   the page at build time, for a reviewer who joins late. See `examples/team-review`.
 - **For the agent:** `node tools/review.mjs merge <folder or files> [--out file] [--review review.json]` writes `<review>-r<round>.merged.json`,

@@ -3428,6 +3428,7 @@ function buildShell() {
     if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ''; S.find = ''; applyFind(); }
   });
   els.pbody.addEventListener('change', onPanelChange);
+  els.pbody.addEventListener('click', (e) => { const x = e.target.closest?.('summary')?.closest('[data-foldbox]'); if (x) (S.folds ||= {})[x.dataset.foldbox] = !x.open; }); // before it folds or opens
   els.pbody.addEventListener('keydown', onPanelKey);
   els.file.addEventListener('change', () => {
     const f = els.file.files[0];
@@ -3516,7 +3517,7 @@ function tabsRoom() {
   if (need <= room) return;
   // "changed" and "new" shrink to a dot before the tabs take a row of their own
   top.classList.add('rk-tabdots');
-  if (width() > room) { top.classList.remove('rk-tabdots'); top.classList.add('rk-tabrow'); }
+  if (width() > room) { top.classList.remove('rk-tabdots'); top.classList.add('rk-tabrow'); if (width() > els.tabs.clientWidth) top.classList.add('rk-tabdots'); }
 }
 function transportRoom() {
   els.root.style.setProperty('--rk-tp', els.media.hidden ? '0px' : Math.round(els.media.getBoundingClientRect().height || 44) + 'px');
@@ -3624,7 +3625,7 @@ function renderStages() {
     const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
     f.innerHTML = `<header class="rk-fhead">${name}${o.from ? `<em>from ${esc(opt(o.from)?.label || o.from)}</em>` : ''}${S.flash ? `<em class="rk-flash">showing ${esc(base.label)}</em>` : ''}${S.wasHold === id ? `<em class="rk-flash">showing round ${prevRound()}</em>` : ''}${S.ownHold === id ? `<em class="rk-flash">before your changes</em>` : presenterShown(id) ? `<em class="rk-flash" title="You follow ${esc(LV.presenter)}: the picture shows their values here. Yours stay in your panel and in what you send.">${esc(LV.presenter)}’s values</em>` : ''}${S.check ? `<em class="rk-flash">${esc(checkName(S.check))} check</em>` : ''}${note}`
       + `${canHold ? `<button class="rk-hold" data-hold="${esc(id)}" title="Hold to see ${esc(base.label)} in its place (or hold Space)">${ico('hold')}<span>Hold for </span><i class="rk-hn">${esc(base.label)}</i></button>` : ''}`
-      + `${o.was && !S.flash && (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for </span><i class="rk-hn">round ${prevRound()}</i></button>` : ''}</header><div class="rk-vp"></div>`;
+      + `${o.was && !S.flash && (S.view !== 'side' || i === ids.length - 1) ? `<button class="rk-hold" data-holdwas="${esc(id)}" title="Hold to see round ${prevRound()}'s values (or hold B)">${ico('hold')}<span>Hold for </span><i class="rk-hn">round ${prevRound()}</i></button>` : ''}</header><div class="rk-vp"></div>`;
     const vp = $('.rk-vp', f);
     if (under) {
       const bottom = buildStage(under, false);
@@ -5610,10 +5611,10 @@ function news() {
   const changedOpts = S.opts.filter((o) => hasChanges(o) || o.isNew);
   const items = Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
   if (blinded() || +cfg.round < 2 || (!items.length && !changedOpts.length) || tryLS(() => localStorage.getItem(nk))) return false;
-  els.coach.innerHTML = `<p><b>Round ${esc(cfg.round)}: here's what changed since your feedback.</b></p>`
+  const named = (f) => changedOpts.filter(f).map((o) => esc(o.label)).join(' · '), some = changedOpts.length && !(items.length && changedOpts.length === S.opts.length); // every tab marked: nothing to point out
+  els.coach.innerHTML = `<header><b>Round ${esc(cfg.round)}: here's what changed</b><button class="rk-btn" data-act="news-ok" title="Close this: the list stays in Feedback, folded">Got it</button></header>`
     + (items.length ? `<ul class="rk-changes">${items.slice(0, 6).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '')
-    + (changedOpts.length ? `<p class="rk-hint">Marked on the tabs: ${changedOpts.map((o) => `${esc(o.label)} (${o.isNew ? 'new' : 'changed'})`).join(', ')}. The Tweak panel lists each one's changes${changedOpts.some((o) => o.was) ? `, and you can hold to see round ${prevRound()}` : ''}.</p>` : '')
-    + `<div class="rk-btns"><button class="rk-btn rk-primary" data-act="news-ok" title="Close this">Got it</button></div>`;
+    + (some ? `<p class="rk-hint">Marked on the tabs. ${[[named((o) => o.isNew), 'New'], [named((o) => !o.isNew), 'Changed']].filter(([l]) => l).map(([l, w]) => `<b>${w}:</b> ${l}.`).join(' ')}</p>` : '');
   els.coach.dataset.news = nk;
   els.coach.hidden = false;
   renderPanel(); // the panel leaves out what the card says
@@ -5668,6 +5669,12 @@ function renderPanel() {
   renderSendState();
 }
 
+function toPart(sel) { // a part of the panel, brought to its top
+  const el = $(sel, els.pbody);
+  if (!el) return;
+  if (narrow() && els.root.dataset.sheet === 'peek') setSheet('half');
+  els.pbody.scrollTop += el.getBoundingClientRect().top - els.pbody.getBoundingClientRect().top;
+}
 function focusFind() {
   if (S.panel !== 'tweak') { S.panel = 'tweak'; renderPanel(); }
   if (S.fold && !narrow()) setFold(false);
@@ -6018,7 +6025,7 @@ const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 2
 
 function feedbackPanel(o) {
   const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" title="${n} of 5: how close it is" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
-  const news = newsSection() + lastRoundSection();
+  const news = newsSection() + lastRoundSection() + teamJump();
   let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? askHtml() : S.opts.length > 1 ? 'Which one?' : 'How close is it?'}</h4><ul class="rk-rate">`;
   for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
   html += `</ul><p class="rk-hint">${S.opts.length > 1 ? 'Pick the one to build on. Stars say how close each one is.' : 'Five stars: it is there. Notes and marks say what to change.'}${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
@@ -6034,8 +6041,8 @@ function feedbackPanel(o) {
     ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : m.web ? webLink('', m) : esc(m.kind)}</span><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark" title="Take this mark off">×</button><textarea data-mlabel="${esc(m.id)}" rows="1" placeholder="Add a note" aria-label="Note ${esc(String(no ?? ''))}" maxlength="300">${esc(m.label)}</textarea>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
-  html += othersSection(o);
   html += answeredSection();
+  html += othersSection(o);
   if (cfg.set?.ask !== 'choose') html += approvalSection(); // keep, maybe and no are the decision there
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So they know whose it is'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks">${ico('send')}Send feedback</button><button class="rk-btn" data-fly="more" aria-haspopup="true" aria-expanded="false" title="Save it as a file, copy it, print a summary, open a colleague's file">Other ways${ico('down')}</button></div>
@@ -6052,15 +6059,19 @@ function feedbackPanel(o) {
   return html;
 }
 
+// What changed in this round: the card says it on the first visit; from then on it is one line that opens.
 function newsSection() {
   if (blinded()) return '';
-  const items = els.coach?.dataset.news && !els.coach.hidden ? [] : Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
+  const card = !!els.coach?.dataset.news && !els.coach.hidden, items = card ? [] : Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
   if (!items.length && !agentMsg.message) return '';
-  let h = `<div class="rk-sec rk-since"><h4>${agentMsg.message ? `From ${esc(toWhom())}` : 'What changed'}${+cfg.round > 1 ? ` for round ${esc(cfg.round)}` : ''}</h4>`;
-  if (agentMsg.message) h += `<p class="rk-reply">${ico('reply')}<span>${esc(agentMsg.message)}</span></p>`;
-  if (items.length) h += `<ul class="rk-changes">${items.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
+  const read = !!tryLS(() => localStorage.getItem(`rk:news:${cfg.review}:r${cfg.round}`)), r = +cfg.round > 1 ? ` for round ${esc(cfg.round)}` : '';
+  let h = `<div class="rk-sec rk-since rk-plain">`;
+  if (agentMsg.message) h += `<h4>From ${esc(toWhom())}${r}</h4><p class="rk-reply">${ico('reply')}<span>${esc(agentMsg.message)}</span></p>`;
+  if (items.length) h += foldBox('since', `What changed${agentMsg.message ? '' : r}`, items.length, `<ul class="rk-changes">${items.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`, !read);
   return h + `</div>`;
 }
+// A part of the panel that folds to its title. It stays as you left it while the panel draws again.
+const foldBox = (id, title, side, body, open) => `<details class="rk-foldbox" data-foldbox="${id}" ${S.folds?.[id] ?? open ? 'open' : ''}><summary>${ico('down')}<span>${title}</span>${side ? `<small>${side}</small>` : ''}</summary>${body}</details>`;
 
 /* ---------- last round, closed by the agent; and the decision log. review.mjs builds both into the page. ---------- */
 // cfg.lastRound = { round, items: [{ key: "c#3", option: "c", label: "Corners", what: "change arrow [hotbar]", said: "closer",
@@ -6076,7 +6087,7 @@ function approvalSection() {
   const a = S.approval;
   return `<div class="rk-sec rk-approval"><h4>Your decision</h4><div class="rk-appr" role="radiogroup" aria-label="Your decision">${Object.entries(APPROVAL).map(([k, [word, hint]]) =>
     `<label class="rk-apr-${k}" title="${esc(hint)}"><input type="radio" name="rk-approval" data-approval="${k}" ${a === k ? 'checked' : ''}><span>${esc(word)}</span></label>`).join('')}</div>
-    <p class="rk-hint">${a ? esc(APPROVAL[a][1]) : `Tell ${esc(toWhom())} whether this is done or needs another round.`}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p></div>`;
+    <p class="rk-hint">${a ? esc(APPROVAL[a][1]) : `Tell ${esc(toWhom())} whether this is done or needs another round.`}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p>${blinded() || !lastOpen().length ? '' : `<p class="rk-hint">Not answered yet: ${lastOpen().length === 1 ? 'one note' : `${lastOpen().length} notes`} from round ${esc(cfg.lastRound.round || prevRound())}. <button class="rk-link" data-act="tolast">Go to ${lastOpen().length === 1 ? 'it' : 'them'}</button></p>`}</div>`;
 }
 const STATUS = {
   done: ['Done', '#34c759', '✓'], question: ['Asks you', '#ffb020', '?'], wontdo: ["Won't do", '#8e8e93', '×'],
@@ -6084,24 +6095,42 @@ const STATUS = {
 };
 const lastItems = () => (cfg.lastRound && Array.isArray(cfg.lastRound.items) ? cfg.lastRound.items.filter((x) => x && x.key) : []);
 const lastStatus = (x) => (STATUS[x.status] ? x.status : x.reply ? 'answered' : 'open');
+// A note from last round in the words this page uses for marks: "Change · Trail, on bar", with what was written on top.
+const LAST_RE = /^(like|dislike|change|idea)?\s*(?:pin|stroke|loop around|circle|cross out|arrow|note on a stretch|box around|text written on|mark|pen|loop|cross|span|box|text)?\b\s*(.*)$/;
+function lastWords(x) {
+  const [, mean, rest] = LAST_RE.exec(String(x.what || '')) || [], kind = MARK_COLORS.find((m) => m.word === mean)?.name || (x.what === 'note' ? 'Note' : ''), where = String(x.what === 'note' ? '' : rest || '').replace(/ ?@([\d.]+(?:-[\d.]+)?)s/g, ', at $1 s').trim().replace(/^, /, '');
+  const place = [x.label && x.label !== 'Overall' ? x.label : '', where].filter(Boolean).join(', ');
+  return { said: x.said ? `“${x.said}”` : '', about: x.option || x.label !== 'Overall' ? [kind, place].filter(Boolean).join(' · ') : 'Overall', keep: mean === 'like' };
+}
+// The two answers to a note: a fix is right or still wrong; something to keep is still good or not; an answer settles it or doesn't.
+const verdictWords = (x) => (lastStatus(x) !== 'done' ? ['Agreed', 'Not yet', 'This answer settles it', 'Not settled: say what is missing'] : lastWords(x).keep
+  ? ['Still good', 'Not any more', 'It is still as you liked it', 'It changed for the worse: say what'] : ['Fixed', 'Still wrong', 'Fixed: it looks right in this round', 'Still wrong in this round: say what is left']);
+const whyWords = (x) => (lastWords(x).keep ? 'What is not as good?' : lastStatus(x) === 'done' ? 'What is still wrong?' : 'What is still not right?');
+const lastOpen = () => lastItems().filter((x) => { const v = S.verdicts[x.key]; return v?.ok == null && !v?.text; }); // what you haven't said anything about
 function lastRoundSection() {
   const items = lastItems();
   if (!items.length || blinded()) return '';
   const r = cfg.lastRound.round || prevRound(), n = (s) => items.filter((x) => lastStatus(x) === s).length;
-  const closed = items.length - n('open'), agreed = items.filter((x) => S.verdicts[x.key]?.ok === true).length;
+  const closed = items.length - n('open'), left = lastOpen().length;
   const fixes = retestItems(), seen = fixes.filter((x) => S.verdicts[x.key]?.seen).length;
-  let h = `<div class="rk-sec rk-last"><h4>Your notes from round ${esc(r)}</h4>
-    <p class="rk-hint">${byPerson() ? esc(upper(toWhom())) + ' answered' : 'Your agent closed'} ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}. ${agreed ? `You agreed with ${agreed}.` : 'Say whether each one is settled.'}</p>
-    ${fixes.length ? `<button class="rk-btn${seen < fixes.length ? ' rk-primary' : ''} rk-retestbtn" data-act="retest" title="Go to each fix where you made the note, in this round's build, and say whether it is fixed (Y) or still wrong (N)">${ico('look')}${seen >= fixes.length ? 'Retest again' : `Retest ${fixes.length === 1 ? 'the fix' : `the ${fixes.length} fixes`}${seen ? `: ${seen} done` : ' one by one'}`}</button>` : ''}
-    <label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>Show them on the picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label><ol class="rk-lastlist">`;
-  for (const x of items) {
-    const st = lastStatus(x), [word, c, g] = STATUS[st], v = S.verdicts[x.key] || {};
-    const ask = st === 'question' || v.ok === false, fix = st === 'done';
-    h += `<li data-st="${st}"><i class="rk-st" style="--c:${c}" title="${esc(word)}">${g}</i><div>
-      <p><b>${esc(x.label || x.option || '')}</b> ${esc(x.what || '')}${x.said ? ` “${esc(x.said)}”` : ''}</p>
-      ${x.reply ? `<p class="rk-reply">${ico('reply')}<span><b>${esc(word)}:</b> ${esc(x.reply)}</span></p>` : `<p class="rk-hint">${esc(word)}</p>`}
-      <div class="rk-verdict"><button class="rk-chip" data-verdict="${esc(x.key)}" data-v="ok" aria-pressed="${v.ok === true}" title="${fix ? 'Fixed: it looks right in this round' : 'This answer settles it'}">${fix ? 'Fixed' : 'Agreed'}</button><button class="rk-chip" data-verdict="${esc(x.key)}" data-v="no" aria-pressed="${v.ok === false}" title="${fix ? 'Still wrong in this round: say what is left' : 'Not settled: say what is missing'}">${fix ? 'Still wrong' : 'Not yet'}</button>${v.seen ? `<small class="rk-seen" title="You checked it with Retest, at the spot, in this round's build">retested</small>` : ''}${x.option && opt(x.option) ? `<button class="rk-link" data-retestone="${esc(x.key)}" title="Go there: this option${x.span ? ', its stretch looping' : x.t != null ? ', at its moment' : ''}">Go there</button>` : ''}</div>
-      ${ask ? `<input data-vtext="${esc(x.key)}" value="${esc(v.text || '')}" maxlength="300" title="${st === 'question' && v.ok !== false ? 'Your answer' : 'What is still not right?'}" placeholder="${st === 'question' && v.ok !== false ? 'Your answer' : 'What is still not right?'}">` : ''}
+  let h = `<div class="rk-sec rk-last rk-plain"><h4>Your notes from round ${esc(r)}<small>${left ? `${left} to settle` : `${ico('tick')}all answered`}</small></h4>
+    <p class="rk-hint">${byPerson() ? esc(upper(toWhom())) + ' answered' : 'Your agent closed'} ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}.</p>
+    <div class="rk-lastdo">${fixes.length ? `<button class="rk-btn${seen < fixes.length ? ' rk-tinted' : ''} rk-retestbtn" data-act="retest" title="Go to each fix where you made the note, in this round's build, and say whether it is fixed (Y) or still wrong (N)">${ico('look')}${seen >= fixes.length ? 'Retest again' : `Retest ${fixes.length === 1 ? 'the fix' : `the ${fixes.length} fixes`}${seen ? `: ${seen} done` : ''}`}</button>` : ''}
+    <label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>Show on picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label></div><ol class="rk-lastlist">`;
+  const now = S.retest && S.retest.keys[S.retest.i];
+  for (const x of [...items].sort((a, b) => (lastStatus(b) === 'question') - (lastStatus(a) === 'question'))) { // what waits for you comes first
+    const st = lastStatus(x), [word, c, g] = STATUS[st], v = S.verdicts[x.key] || {}, L = lastWords(x), [yes, no, yesT, noT] = verdictWords(x);
+    const ask = (st === 'question' && v.ok !== true) || v.ok === false, answer = st === 'question' && v.ok !== false;
+    const chip = (k, on, w, t) => `<button class="rk-chip" data-verdict="${esc(x.key)}" data-v="${k}" aria-pressed="${on}" title="${esc(t)}">${w}</button>`;
+    if (v.ok === true && now !== x.key) { // settled: one line, and pressing its answer again opens it
+      h += `<li data-st="${st}" class="rk-settled"><i class="rk-st" style="--c:${c}" title="${esc(word)}">${g}</i><p title="${esc([L.about, x.reply && `${word}: ${x.reply}`].filter(Boolean).join('. '))}">${esc(L.said || L.about)}</p>${chip('ok', true, yes, `${yes}${v.seen ? ', and you retested it' : ''}. Press to change your mind`)}</li>`;
+      continue;
+    }
+    h += `<li data-st="${st}"${now === x.key ? ' class="rk-lastnow"' : ''}><i class="rk-st" style="--c:${c}" title="${esc(word)}">${g}</i><div>
+      <p class="rk-lsaid">${esc(L.said || L.about)}</p>${L.said ? `<p class="rk-hint">${esc(L.about)}</p>` : ''}
+      ${x.reply ? `<p class="rk-lans"><b>${esc(word)}:</b> ${esc(x.reply)}</p>` : `<p class="rk-lans"><b>${esc(word)}</b></p>`}
+      ${ask ? `<input data-vtext="${esc(x.key)}" value="${esc(v.text || '')}" maxlength="300" aria-label="${answer ? 'Your answer' : whyWords(x)}" placeholder="${answer ? 'Your answer' : whyWords(x)}">` : ''}
+      <div class="rk-verdict">${chip('ok', v.ok === true, yes, yesT)}${chip('no', v.ok === false, no, noT)}${v.seen ? `<small class="rk-seen" title="You checked it with Retest, at the spot, in this round's build">retested</small>` : ''}${x.option && opt(x.option) ? `<button class="rk-link" data-retestone="${esc(x.key)}" title="See it on ${esc(opt(x.option).label)}${x.span ? ', its stretch looping' : x.t != null ? ', at its moment' : ', where you made the note'}">Go there</button>` : ''}</div>
     </div></li>`;
   }
   return h + `</ol></div>`;
@@ -6109,11 +6138,11 @@ function lastRoundSection() {
 // Round markers from last round, on the option they were made on, at the spot they were made.
 function lastSvg(optId, k) {
   if (!S.showLast || (S.panel !== 'feedback' && !S.retest) || blinded()) return '';
-  return lastItems().filter((x) => x.option === optId && Array.isArray(x.at) && (!x.screen || !S.screens.includes(x.screen) || x.screen === S.screen)).map((x) => {
-    const [, c, g] = STATUS[lastStatus(x)], cx = x.at[0] * W, cy = x.at[1] * H, r = 14 * k;
-    const now = S.retest && S.retest.keys[S.retest.i] === x.key;
+  const only = S.retest && S.retest.keys[S.retest.i];
+  return lastItems().filter((x) => x.option === optId && Array.isArray(x.at) && (!only || only === x.key) && (!x.screen || !S.screens.includes(x.screen) || x.screen === S.screen)).map((x) => {
+    const [, c, g] = STATUS[lastStatus(x)], cx = x.at[0] * W, cy = x.at[1] * H, r = 11 * k, now = !!only, R = r * 3, bx = cx + (now ? R * 0.71 : 0), by = cy + (now ? R * 0.71 : 0); // while you judge a fix, its badge sits on a ring around the spot, not on top of it
     const lm = x.model && cleanModel(x.model), lw = cleanWeb(x.web), wrap = (g) => (lw ? onWeb({ web: lw }, g[0]) : lm ? onModel({ kind: 'pin', x: cx, y: cy, color: c, model: { ...lm, tri: undefined } }, k, g[1] || '', g[0]) : g[0]);
-    return wrap([`<g class="rk-lastmark${now ? ' rk-retestnow' : ''}">${now ? `<circle cx="${cx}" cy="${cy}" r="${r * 2.6}" fill="none" stroke="${c}" stroke-width="${3 * k}" class="rk-ring"/>` : ''}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" fill-opacity=".85" stroke="#fff" stroke-width="${2 * k}" stroke-dasharray="${4 * k} ${3 * k}"/><text x="${cx}" y="${cy}" font-size="${14 * k}" class="rk-num">${esc(g)}</text></g>`, g]);
+    return wrap([`<g class="rk-lastmark${now ? ' rk-retestnow' : ''}">${now ? `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="${4 * k}"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${c}" stroke-width="${2 * k}"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${c}" stroke-width="${3 * k}" class="rk-ring"/>` : ''}<circle cx="${bx}" cy="${by}" r="${r}" fill="${c}" fill-opacity=".9" stroke="#fff" stroke-width="${2 * k}"/><text x="${bx}" y="${by}" font-size="${12 * k}" class="rk-num">${esc(g)}</text></g>`, g]);
   }).join('');
 }
 /* Accept or reject each change: a proposal's values that differ from the baseline, one at a time. A new version of
@@ -6225,7 +6254,7 @@ function acceptStart(o = opt(S.cur)) {
     tokens: { ...o.tokens }, base: { ...base.tokens }, layout: clone(o.layout || {}), reviewed: { from: o.id, keys, acc: [], rej: [] } };
   for (const k of keys) t.tokens[k] = base.tokens[k];
   S.opts.push(t);
-  S.accept = { id: t.id, i: 0, was: { view: S.view } };
+  S.accept = { id: t.id, i: 0, was: { view: S.view, sheet: S.sheet } };
   roomToWatch();
   acceptShow();
 }
@@ -6238,14 +6267,14 @@ function acceptShow() {
   if (S.view === 'side') S.cmp = R.from;
   const unit = d.unit && d.type !== 'select' ? ` ${unitText(d.unit)}` : '', val = (v) => d.type === 'bool' ? (v ? 'on' : 'off') : tokVal(k, v) + unit;
   const said = R.acc.includes(k) ? 'ok' : R.rej.includes(k) ? 'no' : '';
-  els.walk.innerHTML = `<span class="rk-duelq"><b>Change ${A.i + 1} of ${R.keys.length}:</b> ${esc(d.label)} ${esc(val(base.tokens[k]))} → <b>${esc(val(src?.tokens[k]))}</b> <small>from ${esc(src?.label || R.from)}${d.group ? ` · ${esc(d.group)}` : ''}</small></span>
+  els.walk.innerHTML = `<span class="rk-duelq rk-wq"><span><b>Change ${A.i + 1} of ${R.keys.length}:</b> ${esc(d.label)} ${colorDot(d, base.tokens[k])}${esc(val(base.tokens[k]))} → <b>${colorDot(d, src?.tokens[k])}${esc(val(src?.tokens[k]))}</b></span><small>${esc(base.label)} → ${esc(src?.label || R.from)}</small></span>
     <button class="rk-btn" data-act="accept-ok" aria-pressed="${said === 'ok'}" title="Keep this change (Y)">✓ Accept</button>
     <button class="rk-btn" data-act="accept-no" aria-pressed="${said === 'no'}" title="Leave it as ${esc(base.label)} has it (N)">✗ Reject</button>
     ${A.i ? `<button class="rk-btn" data-act="accept-back" title="The change before (←)">Back</button>` : ''}
     <button class="rk-x" data-act="accept-stop" title="Stop here (Esc): what you decided so far stays" aria-label="Stop">×</button>`;
   els.walk.hidden = false;
   els.root.classList.add('rk-walking');
-  renderAll();
+  renderAll(); requestAnimationFrame(fitAll);
 }
 function acceptSay(ok) {
   const A = S.accept, t = opt(A?.id); if (!t) return;
@@ -6268,6 +6297,7 @@ function acceptBack() {
 function acceptEnd(done) {
   const A = S.accept; if (!A) return;
   S.accept = null;
+  if (narrow()) setSheet(A.was.sheet);
   els.walk.hidden = true; els.walk.innerHTML = ''; els.root.classList.remove('rk-walking');
   const t = opt(A.id);
   if (t) {
@@ -6299,24 +6329,27 @@ function retestStart(only) {
   const keys = (only ? lastItems().filter((x) => x.key === only) : retestItems()).map((x) => x.key);
   if (!keys.length || blinded()) return;
   const first = only ? 0 : Math.max(0, keys.findIndex((k) => !S.verdicts[k]?.seen));
-  S.retest = { keys, i: first, was: { view: S.view, cur: S.cur, panel: S.panel, sect: S.sect }, why: false, done: 0 };
+  S.retest = { keys, i: first, was: { view: S.view, cur: S.cur, panel: S.panel, sect: S.sect, sheet: S.sheet }, why: false, done: 0 };
+  roomToWatch();
   retestShow();
 }
 function retestShow() {
   const R = S.retest, x = lastItems().find((y) => y.key === R.keys[R.i]);
   if (!x) return retestEnd();
   goToNote(x);
-  const v = S.verdicts[x.key] || {}, many = R.keys.length > 1;
+  const v = S.verdicts[x.key] || {}, many = R.keys.length > 1, L = lastWords(x), [yes, no, yesT, noT] = verdictWords(x);
   els.walk.innerHTML = R.why
-    ? `<span class="rk-duelq"><b>What is still wrong?</b> <small>${esc(x.label || '')} ${esc(x.key)}</small></span><input class="rk-walkin" data-retestwhy="${esc(x.key)}" value="${esc(v.text || '')}" maxlength="300" placeholder="A few words, Enter to go on" aria-label="What is still wrong"><button class="rk-btn rk-primary" data-act="retest-next" title="Go on (Enter)">${many && R.i < R.keys.length - 1 ? 'Next' : 'Done'}</button><button class="rk-x" data-act="retest-stop" title="Stop (Esc)" aria-label="Stop">×</button>`
-    : `<span class="rk-duelq"><b>${many ? `Retest ${R.i + 1} of ${R.keys.length}:` : 'Retest:'}</b> ${esc(x.label || '')} ${esc(x.what || '')}${x.said ? ` “${esc(x.said)}”` : ''}${x.reply ? ` <small>· ${esc(x.reply)}</small>` : ''}</span>
-    <button class="rk-btn" data-act="retest-ok" aria-pressed="${v.ok === true}" title="Fixed: it looks right in this build (Y)">✓ Fixed</button>
-    <button class="rk-btn" data-act="retest-no" aria-pressed="${v.ok === false}" title="Still wrong in this build (N)">✗ Still wrong</button>
+    ? `<span class="rk-duelq rk-wq"><b>${whyWords(x)}</b><small>${esc(L.said || L.about)}</small></span><input class="rk-walkin" data-retestwhy="${esc(x.key)}" value="${esc(v.text || '')}" maxlength="300" placeholder="A few words, Enter to go on" aria-label="${whyWords(x)}"><button class="rk-btn rk-primary" data-act="retest-next" title="Go on (Enter)">${many && R.i < R.keys.length - 1 ? 'Next' : 'Done'}</button><button class="rk-x" data-act="retest-stop" title="Stop (Esc)" aria-label="Stop">×</button>`
+    : `<span class="rk-duelq rk-wq"><span><b>${many ? `Retest ${R.i + 1} of ${R.keys.length}:` : 'Retest:'}</b> ${esc(L.said || L.about)}</span><small>${x.reply ? `<b>${esc(STATUS[lastStatus(x)][0])}:</b> ${esc(x.reply)}` : esc(L.about)}</small></span>
+    <button class="rk-btn" data-act="retest-ok" aria-pressed="${v.ok === true}" title="${esc(yesT)} (Y)">✓ ${yes}</button>
+    <button class="rk-btn" data-act="retest-no" aria-pressed="${v.ok === false}" title="${esc(noT)} (N)">✗ ${no}</button>
     ${many ? `<button class="rk-btn" data-act="retest-skip" title="Leave this one for now (→)">Skip</button>` : ''}
     <button class="rk-x" data-act="retest-stop" title="Stop (Esc)" aria-label="Stop">×</button>`;
   els.walk.hidden = false;
   els.root.classList.add('rk-walking');
-  redrawAll();
+  redrawAll(); requestAnimationFrame(fitAll);
+  const row = $('.rk-lastnow', els.pbody)?.getBoundingClientRect(), box = els.pbody.getBoundingClientRect(); // its line in the list comes into sight, without moving anything else on the page
+  if (row && !narrow()) els.pbody.scrollTop += row.top < box.top ? row.top - box.top - 8 : Math.max(0, Math.min(row.bottom - box.bottom + 8, row.top - box.top));
   if (R.why) setTimeout(() => $('.rk-walkin', els.walk)?.focus(), 0);
 }
 function retestSay(ok) {
@@ -6341,12 +6374,13 @@ function retestEnd(done) {
   const R = S.retest; if (!R) return;
   S.retest = null;
   els.walk.hidden = true; els.walk.innerHTML = ''; els.root.classList.remove('rk-walking');
+  if (narrow()) setSheet(R.was.sheet);
   Object.assign(S, { view: R.was.view, cur: opt(R.was.cur) ? R.was.cur : S.cur, sect: R.was.sect });
   S.panel = 'feedback';
   renderAll();
   if (R.done) {
     const vs = R.keys.map((k) => S.verdicts[k]).filter((v) => v?.seen), still = vs.filter((v) => v.ok === false).length;
-    toast(`Retested ${vs.length}: ${vs.length - still} fixed${still ? `, ${still} still wrong` : ''}`);
+    toast(`Retested ${vs.length}: ${vs.length - still} settled${still ? `, ${still} not yet` : ''}`);
   }
 }
 /* Compare any two rounds: each round in the decision log carries the values of what was picked (with the reviewer's
@@ -6371,8 +6405,8 @@ function ghostOf(id) {
   return { ...src, id, label: c.label, ghost: true, tokens, base: { ...tokens }, layout: c.now ? src.layout : {}, was: undefined, isNew: false, changes: [], summary: '', from: undefined };
 }
 function roundsDefault() {
-  const cs = roundChoices(), first = cs.find((c) => !c.now);
-  return { a: first?.id, b: `now-${S.pick && opt(S.pick) ? S.pick : S.cur}` };
+  const cs = roundChoices(), past = cs.filter((c) => !c.now && !c.id.endsWith('-today'));
+  return { a: (past[past.length - 1] || cs[0])?.id, b: `now-${S.pick && opt(S.pick) ? S.pick : S.cur}` };
 }
 function roundsStart() {
   if (!roundChoices().length) return;
@@ -6394,17 +6428,19 @@ function roundsSection() {
   if (!cs.length) return '';
   const sel = (S.rcmpSel ||= roundsDefault()), A = cs.find((c) => c.id === sel.a), B = cs.find((c) => c.id === sel.b);
   const pick = (side) => `<select data-rcmp="${side}" aria-label="${side === 'a' ? 'Left' : 'Right'}">${cs.map((c) => `<option value="${esc(c.id)}" ${c.id === sel[side] ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
-  let h = `<div class="rk-sec rk-rcmp"><h4>Compare two rounds</h4><p class="rk-hint">Any earlier round's pick, or its Today, beside another round or an option on this page.</p>
+  let h = `<p class="rk-hint">What was picked in any round, or what the game had then (Today), beside another round or an option on this page.</p>
     <label class="rk-row"><span>Left</span>${pick('a')}</label><label class="rk-row"><span>Right</span>${pick('b')}</label>
-    ${S.rounds ? `<button class="rk-btn" data-act="rcmp-stop" title="Show this round's options again (Esc)">Back to this round</button>` : `<button class="rk-btn rk-primary" data-act="rcmp" title="Show the two side by side as pictures">${ico('side')}Show them side by side</button>`}`;
+    ${S.rounds ? `<button class="rk-btn rk-tinted" data-act="rcmp-stop" title="Show this round's options again (Esc)">${ico('back')}Back to this round</button>` : `<button class="rk-btn" data-act="rcmp" title="Show the two side by side as pictures">${ico('side')}Show side by side</button>`}`;
   if (A && B) {
     const ga = ghostFor(A), gb = ghostFor(B), rows = tokDefs().filter(([k, d]) => d.type !== 'image' && k in ga && k in gb && !same(ga[k], gb[k]));
-    const val = (k, d, v) => (d.type === 'bool' ? (v ? 'on' : 'off') : tokVal(k, v) + (d.unit && d.type !== 'select' ? ` ${unitText(d.unit)}` : ''));
-    h += rows.length ? `<table class="rk-rdiff"><thead><tr><th></th><th>${esc(A.label.replace(/^Round (\d+).*$/, 'Round $1'))}</th><th>${esc(B.label.replace(/^Round (\d+).*$/, 'Round $1'))}</th></tr></thead><tbody>${rows.map(([k, d]) => `<tr><th>${esc(d.label)}</th><td>${esc(val(k, d, ga[k]))}</td><td>${esc(val(k, d, gb[k]))}</td></tr>`).join('')}</tbody></table>`
+    const val = (k, d, v) => colorDot(d, v) + esc(d.type === 'bool' ? (v ? 'on' : 'off') : tokVal(k, v) + (d.unit && d.type !== 'select' ? ` ${unitText(d.unit)}` : ''));
+    const head = (c) => (c.now ? 'This round' : esc(c.label.replace(/^Round (\d+).*$/, 'Round $1')));
+    h += rows.length ? `<table class="rk-rdiff"><thead><tr><th>What differs</th><th>${head(A)}</th><th>${head(B)}</th></tr></thead><tbody>${rows.map(([k, d]) => `<tr><th>${esc(d.label)}</th><td>${val(k, d, ga[k])}</td><td>${val(k, d, gb[k])}</td></tr>`).join('')}</tbody></table>`
       : `<p class="rk-hint">${A.id === B.id ? 'Pick two different ones.' : 'They have the same values.'}</p>`;
   }
-  return h + `</div>`;
+  return `<div class="rk-sec rk-rcmp">${foldBox('rcmp', 'Compare two rounds', '', h, !!S.rounds)}</div>`;
 }
+const colorDot = (d, v) => (d?.type === 'color' ? `<i class="rk-cdot" style="background:${esc(String(v))}"></i>` : '');
 const ghostFor = (c) => { // a choice's values, filled in from its option as the page knows it
   const src = (c.opt && opt(c.opt)) || baseline(), out = { ...src.tokens };
   if (!c.now) for (const [k, v] of Object.entries(c.values)) { const f = fitToken(k, v); if (f !== undefined) out[k] = f; }
@@ -6413,21 +6449,25 @@ const ghostFor = (c) => { // a choice's values, filled in from its option as the
 // The decision log: one entry per earlier round, oldest first, carried inside the page.
 // cfg.history = [{ round, date, pick, pickLabel, stars, overall, reviewers, message, decision, changes }]
 const historyList = () => (Array.isArray(cfg.history) ? cfg.history.filter((x) => x && x.round != null) : []);
+const logDate = (t) => { const d = new Date(String(t)); return Number.isNaN(+d) ? String(t).slice(0, 10) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
+const keyWords = (k) => { const [o, n] = String(k).split('#'); return n == null ? (k === 'overall' ? 'the overall note' : k) : n === 'note' ? `the note on ${upper(o)}` : n === 'timing' ? `the timing of ${upper(o)}` : `mark ${upper(o)}${n}`; }; // a note's reference, the way people say it: "mark A2"
 function historyPanel() {
-  const list = historyList();
-  let h = `<div class="rk-sec"><h4>Decision log</h4><p class="rk-hint">What was picked and decided in each round so far. This page is round ${esc(cfg.round)}.</p></div>` + roundsSection();
-  if (Array.isArray(cfg.changes) && cfg.changes.length) h += `<div class="rk-sec rk-hist rk-hnow"><h4>Round ${esc(cfg.round)} (this page)</h4><ul class="rk-changes">${cfg.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`;
-  for (const x of [...list].reverse()) {
-    h += `<div class="rk-sec rk-hist"><h4>Round ${esc(x.round)}${x.date ? ` <small>${esc(String(x.date).slice(0, 10))}</small>` : ''}</h4>`;
+  const list = historyList(), done = [...list].reverse(), chg = (a) => `<ul class="rk-changes">${a.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
+  const madeIn = (r) => { const x = list.find((y) => +y.round === r - 1)?.changes; return Array.isArray(x) ? x : []; }; // what a round changed is written down with the round before it
+  let h = `<div class="rk-sec rk-hist rk-hnow"><h4>Round ${esc(cfg.round)}<small>this page</small></h4>${cfg.question ? `<p class="rk-hint">${esc(cfg.question)}</p>` : ''}${Array.isArray(cfg.changes) && cfg.changes.length ? foldBox('hnow', 'What changed', cfg.changes.length, chg(cfg.changes), false) : ''}</div>` + roundsSection();
+  for (const x of done) {
+    const who = x.reviewers?.length ? ` <small>by ${esc(x.reviewers.join(', '))}</small>` : '', made = madeIn(+x.round);
+    h += `<div class="rk-sec rk-hist"><h4>Round ${esc(x.round)}${x.date ? `<small>${esc(logDate(x.date))}</small>` : ''}</h4>`;
     if (x.question) h += `<p class="rk-hint">${esc(x.question)}</p>`;
-    h += `<p><b>Picked:</b> ${x.pick ? esc(x.pickLabel || x.pick) : 'nothing'}${x.stars && Object.keys(x.stars).length ? ` <small>(${Object.entries(x.stars).map(([k, v]) => `${esc(k)} ${'★'.repeat(+v || 0)}`).join(', ')})</small>` : ''}${x.reviewers?.length ? ` <small>by ${esc(x.reviewers.join(', '))}</small>` : ''}</p>`;
-    if (APPROVAL[x.approval]) h += `<p class="rk-hapr rk-apr-${esc(x.approval)}"><b>${esc(APPROVAL[x.approval][0])}</b>${x.reviewers?.length ? ` <small>by ${esc(x.reviewers.join(', '))}</small>` : ''}</p>`;
+    h += `<p class="rk-hpick"><span>Picked: <b>${x.pick ? esc(x.pickLabel || x.pick) : 'nothing'}</b></span><span class="rk-hapr">${APPROVAL[x.approval] ? `<span class="rk-apill rk-apr-${esc(x.approval)}">${esc(APPROVAL[x.approval][0])}</span>` : ''}${who}</span></p>`;
+    if (x.stars && Object.keys(x.stars).length) h += `<p class="rk-hint">${Object.entries(x.stars).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="rk-hstar">${esc(k)} ★${esc(v)}</span>`).join(' · ')}</p>`;
     if (x.overall) h += `<p>“${esc(x.overall)}”</p>`;
-    if (x.decision) h += `<p class="rk-reply">${ico('reply')}<span><b>Decided:</b> ${esc(x.decision)}</span></p>`;
-    if (x.message) h += `<p class="rk-reply">${ico('reply')}<span><b>Agent:</b> ${esc(x.message)}</span></p>`;
-    if (Array.isArray(x.changes) && x.changes.length) h += `<p class="rk-hint">Then, for round ${esc(+x.round + 1)}:</p><ul class="rk-changes">${x.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
+    if (x.decision) h += `<p class="rk-reply">${ico('tick')}<span><b>Decided:</b> ${esc(x.decision)}</span></p>`;
+    if (x.message) h += `<p class="rk-lans"><b>${byPerson() ? esc(upper(toWhom())) : 'Agent'}:</b> ${esc(x.message)}</p>`;
     const rt = x.retest && typeof x.retest === 'object' ? x.retest : null, ks = (a) => (Array.isArray(a) ? a.map(String) : []);
-    if (rt && (ks(rt.settled).length || ks(rt.still).length)) h += `<p class="rk-retestlog"><b>Retest in round ${esc(+x.round + 1)}:</b> ${ks(rt.settled).length} settled${ks(rt.still).length ? `, ${ks(rt.still).length} still not right (${esc(ks(rt.still).join(', '))})` : ''}${ks(rt.retested).length ? `. ${ks(rt.retested).length} checked at the spot in the build` : ''}.</p>`;
+    if (rt && (ks(rt.settled).length || ks(rt.still).length)) h += `<p class="rk-lans rk-retestlog"><b>Retest in round ${esc(+x.round + 1)}:</b> ${ks(rt.settled).length} settled${ks(rt.still).length ? `, ${ks(rt.still).length} still not right (${esc(ks(rt.still).map(keyWords).join(', '))})` : ''}${ks(rt.retested).length ? `. ${ks(rt.retested).length} checked at the spot in the build` : ''}.</p>`;
+    if (made.length) h += foldBox(`h${x.round}`, 'What changed', made.length, chg(made), false);
+    if (x.values && typeof x.values === 'object') h += `<button class="rk-link rk-hsee" data-rcmpwith="r${esc(x.round)}" title="Show ${esc(x.pickLabel || 'its pick')} from round ${esc(x.round)} and this round's option side by side, with the values that differ">${ico('side')}See it beside this round</button>`;
     h += `</div>`;
   }
   return h;
@@ -6609,7 +6649,11 @@ function onClick(e) {
   if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
   if (d.rate) { const n = +d.n; S.ratings[d.rate] = S.ratings[d.rate] === n ? n - 1 : n; if (!S.ratings[d.rate]) delete S.ratings[d.rate]; renderPanel(); renderTop(); changed(); return; }
   if (d.retestone) return retestStart(d.retestone);
-  if (d.act === 'retest') { timingEnd(); roomToWatch(); return retestStart(); }
+  if (d.act === 'retest') { timingEnd(); return retestStart(); }
+  if (d.seeopt) { selectOpt(d.seeopt); return toPart('.rk-others'); }
+  if (d.act === 'toteam') return toPart('.rk-others');
+  if (d.act === 'tolast') return toPart('.rk-last');
+  if (d.rcmpwith) { S.rcmpSel = { ...roundsDefault(), a: d.rcmpwith }; (S.folds ||= {}).rcmp = true; roundsStart(); return toPart('.rk-rcmp'); }
   if (d.act === 'rcmp') return roundsStart();
   if (d.act === 'rcmp-stop') return roundsStop();
   if (d.replyopen) { S.replyOpen = d.replyopen; renderPanel(); queueMicrotask(() => $(`[data-replyin="${cssEsc(d.replyopen)}"]`, els.pbody)?.focus()); return; }
@@ -7294,7 +7338,7 @@ function answeredSection() {
   }
   for (const r of others) if (!seenNames.has(r.name.toLowerCase())) row(r.name, r, false); // someone not on the list answered too
   const done = rows.filter((x) => x.sent).length;
-  return `<div class="rk-sec rk-answered"><h4>Who has answered (${done} of ${rows.length})</h4><ul class="rk-alist">${rows.map((x) => x.h).join('')}</ul>${done < rows.length ? `<p class="rk-hint">Open a colleague's feedback file to count it. Nobody is reminded from here.</p>` : ''}</div>`;
+  return `<div class="rk-sec rk-answered"><h4>Who has answered (${done} of ${rows.length})</h4><ul class="rk-alist">${rows.map((x) => x.h).join('')}</ul>${done < rows.length ? `<p class="rk-hint">Nobody is reminded from here. <button class="rk-link" data-act="open-file" title="Open a colleague's feedback file: it counts as their answer">Open a colleague's file</button></p>` : ''}</div>`;
 }
 function othersSection(o) {
   if (!others.length) return '';
@@ -7305,15 +7349,19 @@ function othersSection(o) {
   const mine = forMeCount();
   if (mine && !S.mf?.me) h += `<p class="rk-hint rk-forme">${mine === 1 ? 'One open note is' : `${mine} open notes are`} for you or mention you. <button class="rk-link" data-act="forme">Show only those</button></p>`;
   const v = votes();
-  if (v.length) h += `<ul class="rk-votes">${v.map((x) => `<li><b>${esc(x.label)}</b><span>${x.by.length ? `${x.by.length} pick${x.by.length > 1 ? 's' : ''} (${esc(x.by.join(', '))})` : 'no picks'}${x.stars ? ` · ★ ${x.stars}` : ''}</span></li>`).join('')}</ul>`;
+  if (v.length) h += `<ul class="rk-votes">${v.map((x) => `<li${x.id === o.id ? ' class="rk-cur"' : ''}><button class="rk-link" data-seeopt="${esc(x.id)}" title="See ${esc(x.label)} and what they say about it">${esc(x.label)}</button><span>${x.by.length ? `${x.by.length} pick${x.by.length > 1 ? 's' : ''} (${esc(x.by.join(', '))})` : 'no picks'}${x.stars ? ` · ★ ${x.stars}` : ''}</span></li>`).join('')}</ul>`;
   h += `<label class="rk-row rk-showlast" title="Show the other reviewers' marks on the picture"><span>Show their marks</span><input type="checkbox" data-showothers ${S.showOthers ? 'checked' : ''}></label><ul class="rk-olist">`;
+  const listed = (Array.isArray(cfg.reviewers) ? cfg.reviewers : []).length > 0; // Who has answered, right above, says each one's pick and decision
   for (const r of others) {
-    const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
-    h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
+    const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id], n = +r.ratings?.[o.id] || 0;
+    const away = S.opts.map((x) => [x, r.marks.filter((m) => m.opt === x.id).length + (r.notes?.[x.id] ? 1 : 0)]).filter(([x, c]) => c && x.id !== o.id);
+    h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${listed ? '' : r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${n ? `${listed ? '' : ' · '}<span title="${n} of 5 on ${esc(o.label)}">★${n}</span> on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
+    if (!listed && APPROVAL[r.approval]) h += `<p><span class="rk-apill rk-apr-${esc(r.approval)}">${esc(APPROVAL[r.approval][0])}</span></p>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
     if (r.retime?.[o.id]?.length) h += `<p class="rk-onote">Timing: ${esc(r.retime[o.id].map((e) => editWords(e)).join('; '))} <button class="rk-link" data-rttry="${esc(r.name)}" data-v="${esc(o.id)}" title="Play ${esc(o.label)} with ${esc(r.name)}'s timing">Try it</button></p>`;
     if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : m.web ? ` ${webLink(r.name, m)}` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
+    if (away.length) h += `<p class="rk-hint rk-oaway">${ms.length || note ? 'Also on' : `Nothing on ${esc(o.label)}. Notes on`} ${away.map(([x, c]) => `<button class="rk-link" data-seeopt="${esc(x.id)}" title="See ${esc(x.label)} with ${c === 1 ? 'that note' : `those ${c} notes`}">${esc(x.label)} (${c})</button>`).join('<span>, </span>')}</p>`;
     h += `</li>`;
   }
   return h + `</ul></div>`;
@@ -7517,8 +7565,16 @@ function newLine() {
   const list = newNotes();
   if (!list.length && !S.mf?.unread) return '';
   const by = {}; for (const x of list) by[x.m.opt] = (by[x.m.opt] || 0) + 1;
-  const where = S.opts.filter((o) => by[o.id]).map((o) => `${o.label} (${by[o.id]})`).join(', ');
-  return `<p class="rk-hint rk-newline">${list.length ? `<span class="rk-new">New</span> ${list.length === 1 ? 'One note has' : `${list.length} notes have`} something you haven't seen: ${esc(where)}. ` : 'Nothing new left. '}${S.mf?.unread ? '' : `<button class="rk-link" data-act="unread">Show only new</button> `}<button class="rk-link" data-act="allread">Mark all read</button></p>`;
+  const where = S.opts.filter((o) => by[o.id]).map((o) => `<button class="rk-link" data-seeopt="${esc(o.id)}" title="See ${esc(o.label)} with what is new on it">${esc(o.label)} (${by[o.id]})</button>`).join('<span>, </span>');
+  return `<p class="rk-hint rk-newline">${list.length ? `<span class="rk-new">New</span> ${list.length === 1 ? 'One note' : `${list.length} notes`} you haven't seen: ${where}. ` : 'Nothing new left. '}<span class="rk-newdo">${S.mf?.unread ? '' : `<button class="rk-link" data-act="unread">Show only new</button>`}<button class="rk-link" data-act="allread">Mark all read</button></span></p>`;
+}
+// Colleagues' notes sit low in the panel: when there is something new, one line at its top goes there.
+function teamJump() {
+  if (blinded() || !others.length) return '';
+  const list = newNotes(), who = [...new Set(list.map((x) => x.who).filter(Boolean))], me = forMeCount();
+  if (!list.length) return '';
+  const names = who.length > 3 ? `${who.length} people` : who.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  return `<button class="rk-jump" data-act="toteam" title="Go to what the other reviewers say">${ico('people')}<span><b>${list.length} new note${list.length === 1 ? '' : 's'}</b>${names ? ` from ${esc(names)}` : ''}${me ? `, ${me} for you` : ''}</span>${ico('down')}</button>`;
 }
 function assignSet(k, to) {
   const e = teamEntry(k);
@@ -8228,31 +8284,36 @@ function livePtr(name, m) {
 }
 
 function liveBox() {
-  const nameRow = `<label class="rk-row"><span>Your name</span><input data-livename maxlength="40" value="${esc(reviewerName())}" placeholder="So they know who points where"></label>`;
+  const nameRow = `<label class="rk-row"><span>Your name</span><input data-livename maxlength="40" value="${esc(reviewerName())}" placeholder="So they know it is you"></label>`;
   const how = liveOwnIce()
-    ? `<p class="rk-hint">To find each other this page uses its own servers: ${esc(liveOwnIce().map((s) => [].concat(s.urls || []).join(' ')).join(', '))}.</p>`
-    : `<label class="rk-lcheck"><input type="checkbox" data-livestun ${liveStun() ? 'checked' : ''}><span>Connect across networks. Each browser asks Google’s public STUN server for its public address; it sees your IP address, never the review. Untick to stay on your own network.</span></label>`;
+    ? `<p class="rk-hint rk-lhow">To find each other this page uses its own servers: ${esc(liveOwnIce().map((s) => [].concat(s.urls || []).join(' ')).join(', '))}.</p>`
+    : `<label class="rk-lcheck rk-lhow"><input type="checkbox" data-livestun ${liveStun() ? 'checked' : ''}><span><b>Connect across networks</b> Your browser asks Google’s public STUN server for its address. That server sees your IP address, never the review. Untick if you are on the same network.</span></label>`;
   const err = LV.err ? `<p class="rk-lerr" role="alert">${esc(LV.err)}</p>` : '';
   const busy = LV.busy ? `<p class="rk-hint">${esc(LV.busy)}</p>` : '';
-  const codeBox = (label) => `<label class="rk-lcode"><span>${label}</span><textarea readonly rows="3" data-livecode>${esc(LV.code)}</textarea></label><button class="rk-btn" data-live="copy">${ico('copy')}<span>Copy the code</span></button>`;
+  const wait = LV.busy ? 'disabled' : '';
+  const step = (n, words, body) => `<section class="rk-lstep"><i>${n}</i><div><p>${words}</p>${body}</div></section>`;
+  const codeBox = (label) => `<textarea readonly rows="2" data-livecode aria-label="${label}">${esc(LV.code)}</textarea><button class="rk-btn rk-tinted" data-live="copy">${ico('copy')}<span>Copy the code</span></button>`;
+  const codeIn = (label) => `<textarea rows="2" data-livein aria-label="${label}" placeholder="Starts with BALIVE1"></textarea>`;
   let h = `<header><b>Review together live</b><button class="rk-x" data-live="close" aria-label="Close" title="Close">×</button></header>`;
   if (LV.step === 'idle') {
-    h += `<p>See each other’s marks, notes and pointer as you go, and follow one presenter. Your browsers talk directly, with no BetterArtifacts server: you swap two codes in any chat. Each of you still sends your own feedback.</p>${nameRow}${how}${err}${busy}`
-      + `<div class="rk-lacts"><button class="rk-btn rk-primary" data-live="invite" ${LV.busy ? 'disabled' : ''}>Invite someone</button><button class="rk-btn" data-live="join" ${LV.busy ? 'disabled' : ''}>Join with a code</button></div>`;
+    h += `<p>See each other’s marks, notes and pointer as you go, and follow one presenter. You connect by swapping two codes in any chat.</p>${nameRow}${err}${busy}`
+      + `<div class="rk-lacts"><button class="rk-btn rk-primary" data-live="invite" ${wait}>Invite someone</button><button class="rk-btn" data-live="join" ${wait}>Join with a code</button></div>`
+      + `<p class="rk-hint">Your browsers talk directly, with no BetterArtifacts server. Each of you still sends your own feedback.</p>${how}`;
   } else if (LV.step === 'invite') {
-    h += `<p>1. Send this invite to the person joining, in any chat.</p>${codeBox('Your invite')}<p>2. They paste it in this same page and send you an answer code. Paste it here.</p>`
-      + `<label class="rk-lcode"><span>Their answer</span><textarea rows="3" data-livein placeholder="BALIVE1…"></textarea></label>${err}${busy}<div class="rk-lacts"><button class="rk-btn rk-primary" data-live="accept" ${LV.busy ? 'disabled' : ''}>Connect</button><button class="rk-btn" data-live="back">${liveOn() ? 'Back' : 'Cancel'}</button></div>`;
+    h += step(1, 'Send this code to one person, in any chat.', codeBox('Your invite'))
+      + step(2, 'They paste it in this same page and send you a code back. Paste it here.', codeIn('Their answer'))
+      + `${err}${busy}<div class="rk-lacts"><button class="rk-btn rk-primary" data-live="accept" ${wait}>Connect</button><button class="rk-btn" data-live="back">${liveOn() ? 'Back' : 'Cancel'}</button></div>`;
   } else if (LV.step === 'join') {
-    h += `${nameRow}<p>Paste the invite you were sent.</p><label class="rk-lcode"><span>The invite</span><textarea rows="3" data-livein placeholder="BALIVE1…"></textarea></label>${how}${err}${busy}`
-      + `<div class="rk-lacts"><button class="rk-btn rk-primary" data-live="answer" ${LV.busy ? 'disabled' : ''}>Make my answer</button><button class="rk-btn" data-live="back">Cancel</button></div>`;
+    h += `${nameRow}<p>Paste the code you were sent.</p>${codeIn('The invite')}${err}${busy}`
+      + `<div class="rk-lacts"><button class="rk-btn rk-primary" data-live="answer" ${wait}>Make my answer</button><button class="rk-btn" data-live="back">Cancel</button></div>${how}`;
   } else if (LV.step === 'answer') {
-    h += `<p>Send this answer back to ${esc(LV.hostName || 'them')}. You’re connected as soon as they paste it.</p>${codeBox('Your answer')}${err}<div class="rk-lacts"><button class="rk-btn" data-live="leave">Cancel</button></div>`;
+    h += `<p>Send this code back to ${esc(LV.hostName || 'them')}. You’re connected as soon as they paste it.</p>${codeBox('Your answer')}${err}<div class="rk-lacts"><button class="rk-btn" data-live="leave">Cancel</button></div>`;
   } else {
-    const who = liveWho(), pres = LV.presenter;
-    h += `<p class="rk-lwho">${[liveMe() + ' (you)', ...who].map((n) => `<span style="--c:${n.endsWith(' (you)') ? 'var(--rk-acc)' : liveColor(n)}">${esc(n)}${pres && (n === pres || n === pres + ' (you)') ? ' · presenting' : ''}</span>`).join('')}</p>`
-      + (pres === liveMe() ? `<p class="rk-hint">Everyone following sees your option, view, playhead and your values on the picture.</p><div class="rk-lacts"><button class="rk-btn" data-live="unpresent">Stop presenting</button></div>`
-        : `<div class="rk-lacts"><button class="rk-btn" data-live="present">Present: others follow you</button></div>${pres ? `<label class="rk-lcheck"><input type="checkbox" data-livefollow ${LV.follow ? 'checked' : ''}><span>Follow ${esc(pres)}</span></label>` : ''}`)
-      + `${err}${busy}<div class="rk-lacts">${LV.host ? `<button class="rk-btn" data-live="invite" ${LV.busy ? 'disabled' : ''}>Invite someone else</button>` : `<span class="rk-hint">${esc(LV.hostName)} can invite more people.</span>`}<button class="rk-btn" data-live="leave">Leave</button></div>`;
+    const who = liveWho(), pres = LV.presenter, me = liveMe();
+    h += `<ul class="rk-lwho">${[me, ...who].map((n, i) => `<li style="--c:${i ? liveColor(n) : 'var(--rk-acc)'}"><i>${esc(initial(n))}</i><b>${esc(n)}${i ? '' : ' (you)'}</b>${pres === n ? '<small>presenting</small>' : ''}</li>`).join('')}</ul>`
+      + (pres === me ? `<p class="rk-hint">Everyone who follows sees your option, view, playhead and values.</p><div class="rk-lacts"><button class="rk-btn rk-tinted" data-live="unpresent">Stop presenting</button></div>`
+        : `${pres ? `<label class="rk-lcheck"><input type="checkbox" data-livefollow ${LV.follow ? 'checked' : ''}><span><b>Follow ${esc(pres)}</b> See the option, view and values they show. Untick to look around on your own.</span></label>` : ''}<div class="rk-lacts"><button class="rk-btn" data-live="present" title="Everyone who follows sees your option, view, playhead and values">${pres ? 'Present instead' : 'Present: others follow you'}</button></div>`)
+      + `${err}${busy}<div class="rk-lacts rk-lfoot">${LV.host ? `<button class="rk-btn" data-live="invite" ${wait}>Invite someone else</button>` : `<span class="rk-hint">${esc(LV.hostName)} can invite more people.</span>`}<button class="rk-btn" data-live="leave">Leave</button></div>`;
   }
   return h;
 }
@@ -8474,7 +8535,7 @@ function markFilters(o) {
   const any = labs.length || names.length || anyRes || anyPin || anyMe || f0.me || anyNew || S.marks.some((m) => m.priority) || others.some((r) => r.marks.some((m) => m.priority));
   if (!any) return '';
   const f = S.mf || {}, sel = (k, opts, word) => `<select data-mfilter="${k}" aria-label="${word}" title="${word}">${opts.map(([v, t]) => `<option value="${esc(v)}"${(f[k] || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  return `<div class="rk-mfilter">${ico('filter')}${names.length ? sel('by', [['', 'Everyone'], ['__you__', 'You'], ...names.map((n) => [n, n])], 'Show the notes of') : ''}${labs.length ? sel('tag', [['', 'Any label'], ...labs.map((t) => [t, t])], 'Show notes with the label') : ''}${sel('pri', [['', 'Any priority'], ...Object.entries(PRIORITY).map(([k, [w]]) => [k, w])], 'Show notes with the priority')}${anyNew ? `<label class="rk-mres" title="Only notes with something you haven't seen"><input type="checkbox" data-mfunread ${f.unread ? 'checked' : ''}><span>New</span></label>` : ''}${anyPin ? `<label class="rk-mres" title="Only notes someone pinned"><input type="checkbox" data-mfpin ${f.pin ? 'checked' : ''}><span>Pinned</span></label>` : ''}${anyMe || f.me ? `<label class="rk-mres" title="Only notes given to you, or that name you with @"><input type="checkbox" data-mfme ${f.me ? 'checked' : ''}><span>For me</span></label>` : ''}${anyRes || f.res ? `<label class="rk-mres" title="Hide notes someone resolved, in the list and on the picture"><input type="checkbox" data-mfres ${f.res ? 'checked' : ''}><span>Hide resolved</span></label>` : ''}${filtering() ? `<button class="rk-link" data-act="mfilter-clear">Show all</button>` : ''}</div>`;
+  return `<details class="rk-mfilter" data-foldbox="mfilter" ${filtering() || S.folds?.mfilter ? 'open' : ''}><summary>${ico('filter')}<span>Filter notes</span>${filtering() ? '<small>some are hidden</small>' : ''}</summary><div>${names.length ? sel('by', [['', 'Everyone'], ['__you__', 'You'], ...names.map((n) => [n, n])], 'Show the notes of') : ''}${labs.length ? sel('tag', [['', 'Any label'], ...labs.map((t) => [t, t])], 'Show notes with the label') : ''}${sel('pri', [['', 'Any priority'], ...Object.entries(PRIORITY).map(([k, [w]]) => [k, w])], 'Show notes with the priority')}${anyNew ? `<label class="rk-mres" title="Only notes with something you haven't seen"><input type="checkbox" data-mfunread ${f.unread ? 'checked' : ''}><span>New</span></label>` : ''}${anyPin ? `<label class="rk-mres" title="Only notes someone pinned"><input type="checkbox" data-mfpin ${f.pin ? 'checked' : ''}><span>Pinned</span></label>` : ''}${anyMe || f.me ? `<label class="rk-mres" title="Only notes given to you, or that name you with @"><input type="checkbox" data-mfme ${f.me ? 'checked' : ''}><span>For me</span></label>` : ''}${anyRes || f.res ? `<label class="rk-mres" title="Hide notes someone resolved, in the list and on the picture"><input type="checkbox" data-mfres ${f.res ? 'checked' : ''}><span>Hide resolved</span></label>` : ''}${filtering() ? `<button class="rk-link" data-act="mfilter-clear">Show all</button>` : ''}</div></details>`;
 }
 function overallRecordings() {
   let h = '';
@@ -9296,7 +9357,7 @@ template{display:none}
 .rk-i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 12px;min-height:52px;background:var(--rk-panel);border-bottom:1px solid var(--rk-line)}
 .rk-title{display:grid;flex:1 1 200px;line-height:1.25}
-.rk-livepill{gap:7px;font-weight:600;min-height:36px}.rk-livepill i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:rk-pulse 1.6s ease-in-out infinite}.rk-livepill .rk-lcount{font-weight:600;color:var(--rk-mute)}@keyframes rk-pulse{50%{opacity:.35}}
+.rk-livepill{gap:7px;font-weight:600;min-height:36px}.rk-livepill i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:rk-pulse 1.6s ease-in-out infinite}.rk-livepill .rk-lcount{position:static;padding:0;background:none;font-size:13px;font-weight:600;color:var(--rk-mute)}@keyframes rk-pulse{50%{opacity:.35}}
 /* the bar above the pictures: the question, or while marking the shapes and meanings; then how the pictures are laid out */
 .rk-vbar{display:flex;align-items:center;gap:8px;min-height:46px;padding:5px 10px;background:var(--rk-bg);flex:none}
 .rk-ask-q{flex:1 1 0;margin:0 4px;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -9339,6 +9400,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-top.rk-tabrow{flex-wrap:wrap}.rk-tabrow .rk-tabs{order:5;flex:1 1 100%}
 .rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
 .rk-tabs [aria-selected=true] .rk-badge{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit}
+.rk-v-grid .rk-hold[data-holdwas] span{display:none}
 .rk-tabdots .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
 .rk-tabs small{font-size:10px;letter-spacing:-1px;color:light-dark(#b97f00,#f5b400)}
@@ -9347,10 +9409,9 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-was{display:block;font-size:11px;color:var(--rk-acc);font-weight:500}
 .rk-changes{margin:6px 0;padding-left:18px;display:grid;gap:4px}
 .rk-changes li{line-height:1.4}
-.rk-sec.rk-since,.rk-sec.rk-hnow{border-left:3px solid var(--rk-acc);padding-left:12px}
-.rk-sec.rk-last{border-left:3px solid #34c759;padding-left:12px}
+.rk-sec.rk-since:not(.rk-plain){border-left:3px solid var(--rk-acc);padding-left:12px}
 .rk-votes,.rk-olist,.rk-omarks{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}
-.rk-votes li{display:flex;justify-content:space-between;gap:8px;font-size:13px}.rk-votes span{color:var(--rk-mute)}
+.rk-votes li{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;min-height:28px;padding:0 8px;margin:0 -8px;border-radius:7px}.rk-votes li.rk-cur{background:var(--rk-soft)}.rk-votes .rk-link{font-weight:600;color:var(--rk-ink);min-height:28px}.rk-votes .rk-link:hover{color:var(--rk-acc-t)}.rk-votes span{color:var(--rk-mute)}
 .rk-olist{gap:10px}.rk-olist>li{border:1px solid var(--rk-line);border-radius:10px;padding:8px}
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
@@ -9359,15 +9420,28 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
-.rk-lastlist li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start}
-.rk-lastlist p{margin:0 0 4px}
-.rk-lastlist input{width:100%;margin-top:4px;padding:6px 8px;border:1px solid var(--rk-line);border-radius:8px;background:var(--rk-soft);color:inherit;font:inherit}
+.rk-lastlist li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:9px;align-items:start}
+.rk-last .rk-lastlist p{margin:0}.rk-lastlist .rk-lsaid{line-height:22px}.rk-lastlist li+li{border-top:1px solid var(--rk-line);padding-top:10px}
+.rk-lsaid{font-weight:550;overflow-wrap:anywhere}.rk-lans{font-size:13px;overflow-wrap:anywhere}.rk-last .rk-lastlist .rk-lans{margin-top:4px}
+.rk-lastlist [data-st=question] .rk-lans{padding:6px 9px;border-radius:8px;background:color-mix(in srgb,#ffb020 16%,transparent)}
+.rk-lastlist li.rk-settled{grid-template-columns:22px minmax(0,1fr) auto;align-items:center}.rk-settled p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--rk-mute)}
+.rk-lastlist li.rk-lastnow{margin:0 -8px;padding:10px 8px;border-radius:9px;background:var(--rk-tint);border-color:transparent}
+.rk-last h4,.rk-hist h4{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.rk-last h4 small{display:inline-flex;align-items:center;gap:4px;font-weight:500;font-size:12px;color:var(--rk-mute)}.rk-last h4 .rk-i{width:14px;height:14px;color:#1f9d4c}
+.rk-lastdo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 12px;margin:8px 0 10px}
+.rk-btn.rk-tinted{background:var(--rk-tint);color:var(--rk-acc-t);border-color:transparent;font-weight:600}
+.rk-foldbox summary,.rk-mfilter summary{display:flex;align-items:center;gap:6px;min-height:28px;cursor:pointer;list-style:none;font-size:13px;font-weight:650}.rk-foldbox summary::-webkit-details-marker,.rk-mfilter summary::-webkit-details-marker{display:none}.rk-foldbox summary .rk-i{width:16px;height:16px;margin-left:-3px;color:var(--rk-mute);transform:rotate(-90deg);transition:transform .12s}.rk-foldbox[open] summary .rk-i{transform:none}.rk-foldbox summary small{min-width:20px;padding:0 6px;border-radius:9px;background:var(--rk-soft);color:var(--rk-mute);font-size:12px;font-weight:600;line-height:20px;text-align:center}.rk-hist .rk-foldbox summary{font-weight:500;color:var(--rk-mute)}
+.rk-jump{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:8px 0 2px;padding:6px 10px;border:0;border-radius:9px;background:var(--rk-tint);color:var(--rk-acc-t);font-size:13px;text-align:start;cursor:pointer}.rk-jump span{flex:1;min-width:0}.rk-jump .rk-i{width:16px;height:16px;flex:none}
+.rk-cdot{display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:3px;vertical-align:-1px;box-shadow:0 0 0 1px #0004}
+.rk-lastlist input{width:100%;margin-top:6px;padding:6px 8px;border:1px solid var(--rk-line);border-radius:8px;background:var(--rk-soft);color:inherit;font:inherit}
 .rk-st{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-style:normal;font-weight:700;font-size:13px}
-.rk-verdict{display:flex;gap:6px;flex-wrap:wrap}
-.rk-verdict .rk-chip[aria-pressed=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
-label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:8px;margin:4px 0 10px}
+.rk-verdict{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:7px}.rk-verdict .rk-link{min-height:28px;font-size:13px}
+.rk-lastlist .rk-chip{min-height:28px;padding:3px 11px}.rk-lastlist .rk-chip[aria-pressed=true]{background:var(--rk-tint);color:var(--rk-acc-t);border-color:var(--rk-acc);font-weight:600}
+label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:7px;margin:4px 0;min-height:28px;cursor:pointer}
 .rk-lastmark text{fill:#fff}
-.rk-hist p{margin:4px 0}.rk-hist h4 small{font-weight:400;color:var(--rk-mute)}
+.rk-newline .rk-new,.rk-omarks .rk-new{background:var(--rk-tint);color:var(--rk-acc-t);font-size:11px}.rk-newline>.rk-link,.rk-oaway .rk-link{display:inline;text-align:start}.rk-newdo{display:flex;flex-wrap:wrap;gap:0 14px}.rk-newdo .rk-link{min-height:28px}
+.rk-mfilter{display:block}.rk-mfilter summary{font-weight:500;color:var(--rk-mute);font-size:12px}.rk-mfilter summary small{color:var(--rk-acc-t)}.rk-mfilter>div{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding-top:4px}
+.rk-alist li{min-height:26px}.rk-alist li>b{font-weight:600}.rk-ohead span span{flex:none}.rk-oaway{margin-top:6px}
+.rk-hist p{margin:5px 0}.rk-hist h4 small{font-weight:400;font-size:12px;color:var(--rk-mute)}.rk-sec.rk-hist h4{font-size:14px;margin-bottom:4px}.rk-hpick{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.rk-hpick small{color:var(--rk-mute)}.rk-hstar{white-space:nowrap}.rk-hsee{display:inline-flex;align-items:center;gap:6px;min-height:28px;font-size:13px}.rk-hsee .rk-i{width:15px;height:15px}
 .rk-who input{width:100%}.rk-row.rk-setup{display:flex;flex-wrap:wrap;align-items:flex-start;gap:2px 8px;margin-bottom:8px}.rk-setup input{flex:none;width:auto;margin:0}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
 .rk-off{display:none!important}
 .rk-panels{position:absolute;inset:0;display:grid;gap:16px;padding:20px;grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
@@ -9549,11 +9623,13 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-table small{margin-left:6px;font-size:.8em;white-space:nowrap}
 .rk-bcell small{margin-left:0;min-width:3.6em;text-align:left}
 .rk-table .rk-up{color:#3fb37f}.rk-table .rk-down{color:#e5534b}
-.rk-livebox{position:fixed;z-index:61;top:64px;right:12px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0006;display:grid;gap:8px;font-size:13px}
+.rk-livebox{position:fixed;z-index:61;top:64px;right:12px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0006;display:grid;gap:11px;font-size:13px}
 .rk-livebox header{display:flex;align-items:center;justify-content:space-between}.rk-livebox p{margin:0}
-.rk-lcode{display:grid;gap:4px}.rk-lcode textarea{width:100%;box-sizing:border-box;font:11px/1.35 ui-monospace,monospace;word-break:break-all;resize:vertical}
+.rk .rk-livebox textarea{display:block;width:100%;box-sizing:border-box;font:12px/1.4 ui-monospace,monospace;word-break:break-all;resize:vertical}
+.rk-lstep{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px}.rk-lstep>i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--rk-tint);color:var(--rk-acc-t);font-style:normal;font-weight:650;font-size:12px}.rk-lstep>div{display:grid;gap:7px;justify-items:start;padding-top:2px}
+.rk-lhow{border-top:1px solid var(--rk-line);padding-top:10px}.rk-lcheck b{display:block;color:var(--rk-ink);font-size:13px;font-weight:600}.rk-lfoot{justify-content:space-between;border-top:1px solid var(--rk-line);padding-top:10px}
 .rk-lacts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rk-lerr{color:#ff6b6b}.rk-lcheck{display:flex;gap:8px;align-items:flex-start}.rk-lcheck input{margin-top:2px;flex:none}.rk-lcheck span{font-size:12px;color:var(--rk-mute)}
-.rk-lwho{display:flex;flex-wrap:wrap;gap:6px}.rk-lwho span{border:1px solid var(--c);border-radius:99px;padding:2px 8px}
+.rk-lwho{display:grid;gap:6px;margin:0;padding:0;list-style:none}.rk-lwho li{display:flex;align-items:center;gap:8px}.rk-lwho i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--c);color:#14171f;font-style:normal;font-size:12px;font-weight:650}.rk-lwho li:first-child i{color:var(--rk-acc-ink)}.rk-livebox>.rk-btn{justify-self:start}.rk-lwho b{font-weight:600}.rk-lwho small{padding:0 7px;border-radius:9px;background:var(--rk-tint);color:var(--rk-acc-t);font-weight:600;font-size:12px;line-height:20px}
 .rk-liveb{position:relative}.rk-liveb[aria-pressed=true]{color:#36cfc9}.rk-lcount{position:absolute;top:-4px;right:-4px;font-size:10px;min-width:14px;line-height:14px;border-radius:7px;background:#36cfc9;color:#062;padding:0 3px}.rk-lcount:empty{display:none}
 .rk-lptr{position:absolute;z-index:20;pointer-events:none;transform-origin:0 0;transition:left .06s linear,top .06s linear}.rk-lptr i{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff8}.rk-lptr span{position:absolute;left:10px;top:6px;white-space:nowrap;font:600 12px/1.3 system-ui,sans-serif;background:var(--c);color:#111;border-radius:6px;padding:1px 6px}
 .rk-olive{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#36cfc9;margin:0 4px}
@@ -9643,7 +9719,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk[data-fold] .rk-fold .rk-i{transform:scaleX(-1)}
 .rk[data-fold] .rk-pbody{display:none}
 .rk[data-fold] .rk-coach{display:none}
-.rk-count{color:var(--rk-acc);font-weight:700}
+.rk-count{color:var(--rk-acc);font-weight:700}.rk-ptabs button{flex:1 1 auto;min-width:0;padding-left:4px;padding-right:4px;gap:4px}.rk-ptabs:has([data-panel=history]:not([hidden])) button{font-size:13px}
 .rk-pbody{flex:1 1 0;overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
 .rk-sec{padding:14px 0;border-bottom:1px solid var(--rk-line)}.rk-sec:first-child{padding-top:6px}
 .rk-mix summary{cursor:pointer;font-weight:600;font-size:13px}.rk-mix summary small{margin-left:6px;font-weight:400;color:var(--rk-mute)}.rk-mix[open] summary{margin-bottom:8px}
@@ -9800,8 +9876,8 @@ ${SUMMARY_CSS}
 .rk-help{position:fixed;inset:0;z-index:70;background:#0008;display:grid;place-items:center;padding:16px}
 .rk-help[hidden]{display:none}
 .rk-duel{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:8px 10px;background:color-mix(in srgb,var(--rk-acc) 10%,var(--rk-panel));border-top:1px solid var(--rk-line)}.rk-duel[hidden]{display:none}.rk-duel .rk-btn{min-height:36px}.rk-duel .rk-btn[data-act=duel-l],.rk-duel .rk-btn[data-act=duel-r]{font-weight:600;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-duelq small{color:var(--rk-mute);margin-left:4px}.rk-duel .rk-x{display:grid;place-items:center;width:32px;height:32px;border:0;background:none;color:var(--rk-mute);cursor:pointer;border-radius:7px}
-.rk-walkin{flex:1 1 220px;min-width:0;min-height:34px;padding:4px 8px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-bg);color:var(--rk-fg);font:inherit}.rk-walk .rk-duelq{flex:1 1 260px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-walk .rk-btn[aria-pressed=true]{outline:2px solid var(--rk-acc)}
-.rk-retestbtn{margin:4px 0 8px}.rk-rcmp select{min-width:0;flex:1 1 auto;max-width:100%}.rk-rcmp .rk-btn{margin-top:6px}.rk-rdiff{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}.rk-rdiff th,.rk-rdiff td{text-align:left;padding:3px 6px;border-bottom:1px solid var(--rk-line);overflow-wrap:anywhere}.rk-rdiff tbody th{font-weight:500;color:var(--rk-mute)}.rk-played .rk-chip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}.rk-clipname{display:block;color:var(--rk-mute);font:11px ui-monospace,Menlo,Consolas,monospace}.rk-seen{color:var(--rk-mute);font-size:11px;align-self:center}.rk-verdict .rk-link{margin-left:auto}.rk-retestnow .rk-ring{animation:rk-ring 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes rk-ring{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.15)}}
+.rk-walkin{flex:1 1 220px;min-width:0;min-height:34px;padding:4px 8px;border:1px solid var(--rk-line);border-radius:7px;background:var(--rk-bg);color:var(--rk-fg);font:inherit}.rk-walk .rk-duelq{flex:1 1 260px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-walk .rk-btn[aria-pressed=true]{outline:2px solid var(--rk-acc)}.rk-walk .rk-duelq.rk-wq{display:grid;gap:2px;white-space:normal;overflow-wrap:anywhere;font-size:14px;line-height:1.35}.rk-wq>small{margin:0!important;font-size:12.5px}.rk-wq>*{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.rk-rcmp select{min-width:0;width:100%}.rk-sec.rk-rcmp label.rk-row{grid-template-columns:44px minmax(0,1fr)}.rk-rcmp label.rk-row>span{grid-column:auto}.rk-rcmp .rk-btn{margin-top:6px}.rk-rdiff{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}.rk-rdiff th,.rk-rdiff td{text-align:left;padding:3px 6px;border-bottom:1px solid var(--rk-line);overflow-wrap:anywhere}.rk-rdiff th:first-child{padding-left:0}.rk-rdiff td{font-variant-numeric:tabular-nums}.rk-rdiff tbody th,.rk-rdiff thead th:first-child{font-weight:500;color:var(--rk-mute)}.rk-played .rk-chip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}.rk-clipname{display:block;color:var(--rk-mute);font:11px ui-monospace,Menlo,Consolas,monospace}.rk-seen{color:var(--rk-mute);font-size:11px;align-self:center}.rk-verdict .rk-link{margin-left:auto}.rk-retestnow .rk-ring{animation:rk-ring 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes rk-ring{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.15)}}
 .rk-find{position:sticky;top:0;z-index:3;background:var(--rk-panel);padding:8px 0 6px;display:flex;align-items:center;gap:8px}.rk-find input{flex:1;min-width:0}.rk-find small{color:var(--rk-mute);font-size:11px;white-space:nowrap}.rk-tok[hidden],.rk-tsec[hidden],.rk-mix[hidden],.rk-since[hidden]{display:none}
 .rk-valscard{max-width:min(1100px,100%)}.rk-vscroll{overflow:auto;max-height:calc(100dvh - 190px);margin:8px 0;border:1px solid var(--rk-line);border-radius:8px}.rk-valt{border-collapse:collapse;font-size:12.5px;min-width:100%}.rk-valt th,.rk-valt td{padding:0;border-bottom:1px solid var(--rk-line);text-align:left;white-space:nowrap}.rk-valt thead th{position:sticky;top:0;background:var(--rk-panel);z-index:1}.rk-valt tbody th{position:sticky;left:0;background:var(--rk-panel);padding:5px 10px;font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}.rk-valt tr.rk-vgrp th{padding:8px 10px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--rk-mute);font-weight:600;position:static}.rk-valt button{all:unset;box-sizing:border-box;display:flex;gap:5px;align-items:center;width:100%;padding:5px 10px;cursor:pointer;font-variant-numeric:tabular-nums}.rk-valt td button:hover:not(:disabled){background:color-mix(in srgb,var(--rk-acc) 14%,transparent)}.rk-valt button:focus-visible{outline:2px solid var(--rk-acc);outline-offset:-2px}.rk-valt td button:disabled{cursor:default}.rk-valt thead button{font-weight:600}.rk-valt .rk-vdiff{background:color-mix(in srgb,var(--rk-acc) 9%,transparent)}.rk-valt .rk-vcur{box-shadow:inset 2px 0 0 var(--rk-acc),inset -2px 0 0 var(--rk-acc)}.rk-valt i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #0004;flex:none}.rk-valt small{color:var(--rk-mute)}.rk-holdown{touch-action:none;user-select:none;-webkit-user-select:none}
 .rk-helpcard{background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:14px;padding:16px 18px;max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0006}
@@ -9819,7 +9895,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
 .rk-coach{flex:0 1 auto;overflow:auto;margin:0 12px 6px;padding:12px 14px;border-radius:12px;background:var(--rk-tint);font-size:13.5px}
 .rk-alone .rk-rate label{pointer-events:none}.rk-alone .rk-rate input[type=radio]{display:none}
 .rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 8px}
-.rk-coach header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px}.rk-coach header .rk-btn{min-height:32px;padding:4px 14px}
+.rk-coach header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px}.rk-coach header .rk-btn{min-height:32px;padding:4px 14px;flex:none}.rk-coach .rk-changes{margin-bottom:0}.rk-coach .rk-changes+p{margin:8px 0 0}
 .rk-first{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}.rk-first li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:9px;line-height:1.4}.rk-first .rk-i{margin-top:1px;color:var(--rk-acc-t)}
 .rk-sentcard{max-width:520px}.rk-sentcard header b{display:flex;align-items:center;gap:8px}.rk-sentcard header .rk-i{color:#34a853}.rk-handover{display:grid;gap:8px;margin:12px 0}.rk-handover section{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--rk-line);border-radius:11px}.rk-handover p{margin:2px 0 0;font-size:13px;color:var(--rk-mute);overflow-wrap:anywhere}.rk-handover code{font:12px ui-monospace,monospace;color:var(--rk-ink)}.rk-sentcard details{margin:10px 0 14px}.rk-sentcard summary{cursor:pointer;font-size:13px;color:var(--rk-mute)}
 @media (min-width:1280px){
@@ -9868,13 +9944,16 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-stages{padding:6px;gap:6px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
   .rk-v-grid{grid-template-columns:minmax(0,1fr)}
-  .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span{display:none}
+  .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span,.rk-fhead>em:not([class]){display:none}
   .rk-transport{gap:6px;padding:12px 8px 4px;border-top:0}.rk-transport .rk-frames{display:none}.rk-frames2{display:flex;margin-top:2px}.rk-frames2 button{min-height:42px}
   .rk-speeds button{min-height:40px;padding:7px 4px}
   .rk input,.rk select,.rk textarea{font-size:16px!important}
   .rk-row{grid-template-columns:84px minmax(0,1fr) 22px}
   .rk-ctl input[type=range]{min-height:36px}
   .rk-marklist li{grid-template-columns:10px 16px minmax(0,1fr) 28px}.rk-marklist textarea[data-mlabel]{font-size:16px!important}
+  /* what you judge on top with its close button, the answers in a row of their own */
+  .rk-walk:has(.rk-wq){justify-content:stretch;gap:6px 8px}.rk-walk .rk-duelq.rk-wq{flex:1 1 calc(100% - 48px)}.rk-walk:has(.rk-wq)>.rk-x{order:1}.rk-walk:has(.rk-wq)>.rk-btn,.rk-walk:has(.rk-wq)>.rk-walkin{order:2;flex:1 1 auto;justify-content:center;min-height:42px}
+  .rk-lastlist .rk-chip{min-height:38px;padding:6px 14px;font-size:13px!important}.rk-verdict .rk-link,.rk-jump,.rk-votes .rk-link,.rk-votes li,label.rk-row.rk-showlast,.rk-foldbox summary,.rk-mfilter summary,.rk-hsee,.rk-newdo .rk-link{min-height:40px}
   .rk-pop{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-kb,0px) + 8px);width:auto}
   .rk-toast{bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 10px)}
   .rk-banner{top:auto;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}

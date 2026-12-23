@@ -448,13 +448,22 @@ test('round 2: what changed is marked, old values show on hold, putting one back
   const coach = d.querySelector('.rk-coach');
   assert.equal(coach.hidden, false);
   assert.match(coach.textContent, /Round 2: here's what changed/);
-  assert.match(coach.textContent, /Snappy \(changed\).*Snappy, heavy landing \(new\)/);
+  assert.match(coach.textContent, /New: Snappy, heavy landing.*Changed: Snappy\./);
   coach.querySelector('[data-act="news-ok"]').click();
   assert.equal(coach.hidden, true);
   assert.equal(w.localStorage.getItem('rk:news:jump-feel-sample:r2'), '1');
+  // from then on Feedback keeps the list as one line, which stays open once opened
+  d.querySelector('[data-panel="feedback"]').click();
+  const fold = () => d.querySelector('[data-foldbox="since"]');
+  assert.equal(fold().open, false);
+  assert.match(fold().textContent, /What changed for round 2\s*3/);
+  fold().querySelector('summary').click();
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.equal(fold().open, true);
   // tabs
   const tabs = [...d.querySelectorAll('.rk-tabs button')].map((b) => b.querySelector('.rk-badge')?.textContent || '');
   assert.deepEqual(tabs, ['', 'changed', 'new', 'new']);
+  assert.deepEqual([...d.querySelectorAll('.rk-frame [data-holdwas]')].map((x) => x.dataset.holdwas), ['a'], 'with all options shown, the one that changed can be held for round 1');
   // the Tweak panel of the changed option lists the changes and the old values
   key(w, '2');
   d.querySelector('[data-view="single"]').click();
@@ -1672,12 +1681,16 @@ test('round 3: last round\'s notes come back as a checklist the agent closed, an
   const items = d.querySelectorAll('.rk-lastlist li');
   assert.equal(items.length, 4);
   assert.match(d.querySelector('.rk-last .rk-hint').textContent, /closed 4 of 4: 2 done, 1 asks you, 1 answered/);
-  assert.ok(items[2].querySelector('[data-vtext="b#1"]'), 'a question gets an answer box');
+  assert.ok(items[0].querySelector('[data-vtext="b#1"]'), 'a question comes first, with an answer box');
+  assert.match(items[0].textContent, /“only on bosses with phases\?”\s*Idea · Phases, on phase/, 'in the words the page uses for marks');
+  assert.match(d.querySelector('.rk-last h4').textContent, /4 to settle/);
+  assert.match(d.querySelector('.rk-approval').textContent, /Not answered yet: 4 notes from round 2/);
   assert.ok(d.querySelector('.rk-lastmark'), 'last round\'s spots show on the picture');
   d.querySelector('[data-verdict="a#2"][data-v="no"]').click();
   const why = d.querySelector('[data-vtext="a#2"]');
   why.value = 'still slow'; why.dispatchEvent(new w.Event('input', { bubbles: true }));
   d.querySelector('[data-verdict="a#1"][data-v="ok"]').click();
+  assert.equal(d.querySelectorAll('.rk-lastlist .rk-settled').length, 1, 'a settled note folds to one line');
   const ans = d.querySelector('[data-vtext="b#1"]');
   ans.value = 'yes, off by default'; ans.dispatchEvent(new w.Event('input', { bubbles: true }));
   const fb = w.ReviewKit.feedback();
@@ -1692,6 +1705,11 @@ test('round 3: last round\'s notes come back as a checklist the agent closed, an
   assert.ok(log.findIndex((t) => t.startsWith('Round 2')) < log.findIndex((t) => t.startsWith('Round 1')), 'newest first');
   assert.match(text, /Picked: Chunky/);
   assert.match(text, /Decided: Gold damage trail/);
+  const r2 = [...d.querySelectorAll('.rk-hist')].find((x) => /^Round 2/.test(x.querySelector('h4').textContent));
+  assert.match(r2.querySelector('[data-foldbox]').textContent, /Boss name is 24 px, as you asked/, 'each round lists what it changed');
+  assert.equal(text.split('a slimmer bar for minibosses').length, 2, 'and nothing is listed twice');
+  r2.querySelector('[data-rcmpwith="r2"]').click();
+  assert.match(d.querySelector('.rk-frame[data-opt="@a"] .rk-fhead').textContent, /Round 2: Trail/, 'one press shows a round beside this one');
 });
 
 test('several reviewers: colleagues\' files sit beside yours, and merge turns them into one feedback file with votes', { skip: !JSDOM && 'jsdom not installed' }, async () => {
@@ -2003,12 +2021,13 @@ test('unread: colleagues\' notes and replies carry New until seen a moment; Show
   w.ReviewKit.state.cur = 'c';
   d.querySelector('[data-panel="feedback"]').click();
   const line = () => d.querySelector('.rk-newline')?.textContent || '';
-  assert.match(line(), /6 notes have something you haven't seen: Wide \(1\), Chunky \(4\), Minimal \(1\)/);
+  assert.match(line(), /6 notes you haven't seen: Wide \(1\), Chunky \(4\), Minimal \(1\)/);
+  assert.match(d.querySelector('[data-act="toteam"]').textContent, /6 new notes from Sam, Lee and Ana/, 'and a line at the top goes there');
   assert.ok(d.querySelector('.rk-omarks .rk-new'), 'a New tag on the colleague\'s note');
   // seen after a moment on screen: c's note is read, the others still new
   await new Promise((r) => setTimeout(r, 3200));
   d.querySelector('[data-panel="feedback"]').click();
-  assert.match(line(), /5 notes have something you haven't seen: Wide \(1\), Chunky \(4\)/);
+  assert.match(line(), /5 notes you haven't seen: Wide \(1\), Chunky \(4\)/);
   // only new: Chunky's four
   d.querySelector('[data-act="unread"]').click();
   w.ReviewKit.state.cur = 'b';
@@ -2020,7 +2039,7 @@ test('unread: colleagues\' notes and replies carry New until seen a moment; Show
   const ana = JSON.parse(readFileSync(new URL('../examples/team-review/feedback/boss-bar-team-r1-ana.feedback.json', import.meta.url), 'utf8'));
   w.ReviewKit.open({ ...ana, team: [...ana.team, { on: 'Sam:b#2', id: 'm2', replies: [{ text: 'agree, keep it', at: '2026-12-14T10:00:00Z' }] }] });
   d.querySelector('[data-panel="feedback"]').click();
-  assert.match(line(), /One note has something you haven't seen: Chunky \(1\)/);
+  assert.match(line(), /One note you haven't seen: Chunky \(1\)/);
   assert.match(d.querySelector('.rk-treply .rk-new').closest('.rk-treply').textContent, /agree, keep it/);
   // the page remembers what you have seen
   assert.ok(JSON.parse(w.localStorage.getItem('rk:boss-bar-team:r1:seen')).length >= 9, 'six notes and three replies');
@@ -3106,7 +3125,8 @@ test('retest: last round\'s fixes one at a time, at the spot in this build, fixe
   const st = w.ReviewKit.state;
   d.querySelector('[data-panel="feedback"]').click();
   const chips = [...d.querySelectorAll('[data-verdict="a#1"]')].map((b) => b.textContent);
-  assert.deepEqual(chips, ['Fixed', 'Still wrong'], 'a fix asks fixed or still wrong');
+  assert.deepEqual(chips, ['Still good', 'Not any more'], 'something to keep asks whether it is still good');
+  assert.deepEqual([...d.querySelectorAll('[data-verdict="a#2"]')].map((b) => b.textContent), ['Fixed', 'Still wrong'], 'a fix asks fixed or still wrong');
   assert.deepEqual([...d.querySelectorAll('[data-verdict="b#1"]')].map((b) => b.textContent), ['Agreed', 'Not yet'], 'a question keeps agreed or not yet');
   const btn = d.querySelector('[data-act="retest"]');
   assert.match(btn.textContent, /Retest the 2 fixes/);
@@ -3117,6 +3137,7 @@ test('retest: last round\'s fixes one at a time, at the spot in this build, fixe
   assert.equal(st.cur, 'a', 'the fix\'s option is in focus');
   assert.equal(st.view, 'single');
   assert.ok(d.querySelector('.rk-retestnow'), 'its spot is ringed on the picture');
+  assert.equal(d.querySelectorAll('.rk-lastmark').length, 1, 'and only its spot');
   key(w, 'y');
   assert.match(bar.textContent, /Retest 2 of 2/);
   key(w, 'n');
@@ -3135,7 +3156,7 @@ test('retest: last round\'s fixes one at a time, at the spot in this build, fixe
   assert.equal(st.cur, 'b');
   key(w, 'Escape');
   d.querySelector('[data-panel="history"]').click();
-  assert.match(d.querySelector('.rk-retestlog').textContent, /Retest in round 2: 3 settled, 1 still not right \(c#note\)\. 3 checked at the spot in the build/);
+  assert.match(d.querySelector('.rk-retestlog').textContent, /Retest in round 2: 3 settled, 1 still not right \(the note on C\)\. 3 checked at the spot in the build/);
   assert.deepEqual(errs, []);
 });
 

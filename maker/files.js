@@ -11,7 +11,7 @@ const toBlob = (c, type, q) => new Promise((ok) => c.toBlob(ok, type, q));
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac' };
 const EVERYWHERE = ['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg'];
 
-async function picture(blob, name) {
+async function picture(blob, name, sheet = '') {
   const e = extOf(name);
   if (e === 'svg' || blob.type === 'image/svg+xml') { // an SVG with no size of its own has none in Firefox
     const text = await blob.text(), root = /<svg\b[^>]*>/i.exec(text)?.[0] || '', vb = /viewBox=["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(root);
@@ -30,6 +30,12 @@ async function picture(blob, name) {
   const redraw = async (max, type) => { const k = Math.min(1, max / Math.max(w, h)), c = canvas(w * k, h * k), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return { blob: await toBlob(c, type, 0.92), w: c.width, h: c.height }; };
   let out = { kind: 'picture', blob, w, h, clear, thumb: url };
   if (!EVERYWHERE.includes(e) && !['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'].includes(blob.type)) { const r = await redraw(4096, 'image/png'); if (r.blob) out = { ...out, ...r, ext: 'png' }; }
+  // one of many: photos go in as large as a screen shows them; screenshots stay as they are
+  else if (sheet === 'choose' && e !== 'gif' && e !== 'svg' && (Math.max(w, h) > 2000 || blob.size > 0.7 * MB)) {
+    let r = await redraw(1800, 'image/webp');
+    if (r.blob?.type !== 'image/webp' && !clear) r = await redraw(1800, 'image/jpeg');
+    if (r.blob && r.blob.size < blob.size * 0.9) { out = { ...out, ...r, ext: r.blob.type === 'image/webp' ? 'webp' : r.blob.type === 'image/jpeg' ? 'jpg' : 'png', thumb: URL.createObjectURL(r.blob), smaller: true }; URL.revokeObjectURL(url); }
+  }
   // a page people send around should open fast: big photos are made smaller, and the maker says so
   else if (e !== 'gif' && e !== 'svg' && (Math.max(w, h) > 4096 || blob.size > 6 * MB)) {
     const r = await redraw(4096, 'image/webp');
@@ -80,12 +86,28 @@ async function model(blob, name, beside) {
   return { kind: 'model', url: m.data, blob: new Blob([m.data]), triangles: m.triangles, used, thumb: '', ...(m.notes.length ? { note: `Left out: ${m.notes.join('; ')}.` } : m.triangles > 150000 ? { note: `${m.triangles.toLocaleString('en-US')} triangles: it may turn slowly on some computers.` } : {}) };
 }
 /** One dropped file as an item, or an error in plain words. */
-export async function readItem(file, beside = []) {
+export async function readItem(file, beside = [], sheet = '') {
   const kind = kindOf(file.name, file.type), how = howToExport(file.name);
   if (!kind || (how && kind !== 'picture')) throw new Error(how ? `A browser can't show .${extOf(file.name)} files. ${how}.` : `A review can't show .${extOf(file.name) || 'this kind of'} files. Pictures, clips, sounds and 3D models (GLB, glTF, OBJ) work.`);
   const typed = file.type || !TYPES[extOf(file.name)] ? file : new Blob([file], { type: TYPES[extOf(file.name)] });
-  return kind === 'picture' ? picture(typed, file.name) : kind === 'clip' ? clip(typed, file.name) : kind === 'sound' ? sound(typed, file.name) : model(file, file.name, beside);
+  return kind === 'picture' ? picture(typed, file.name, sheet) : kind === 'clip' ? clip(typed, file.name) : kind === 'sound' ? sound(typed, file.name) : model(file, file.name, beside);
 }
+
+/** The files of a drop, folders opened: each has its path in `rel`. Call it in the drop itself, before anything waits. */
+export function dropped(dt) {
+  const plain = [...dt.files], entries = [...(dt.items || [])].filter((i) => i.kind === 'file').map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (!entries.some((e) => e.isDirectory)) return Promise.resolve(plain);
+  const out = [], walk = async (e) => {
+    if (e.name.startsWith('.') || /^(thumbs\.db|desktop\.ini|__MACOSX)$/i.test(e.name) || out.length > 3000) return;
+    if (e.isFile) { try { const f = await new Promise((ok, no) => e.file(ok, no)); f.rel = e.fullPath.replace(/^\//, ''); out.push(f); } catch {} return; }
+    const r = e.createReader();
+    for (;;) { const some = await new Promise((ok) => r.readEntries(ok, () => ok([]))); if (!some.length) break; for (const x of some) await walk(x); } // it hands them out a hundred at a time
+  };
+  return (async () => { for (const e of entries) await walk(e); return out; })();
+}
+export const pathOf = (f) => f.rel || f.webkitRelativePath || f.name;
+/** A short number for what is in a file: two files with the same bytes have the same one. */
+export async function sumOf(blob) { const b = new Uint8Array(await blob.arrayBuffer()); let a = 2166136261, c = 5381; for (let i = 0; i < b.length; i++) { a = Math.imul(a ^ b[i], 16777619); c = (Math.imul(c, 33) + b[i]) | 0; } return `${b.length}-${(a >>> 0).toString(36)}-${(c >>> 0).toString(36)}`; }
 
 /* ---------- the draft: kept in this browser, so a closed tab loses nothing ---------- */
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('betterartifacts-maker', 1); r.onupgradeneeded = () => r.result.createObjectStore('draft'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });

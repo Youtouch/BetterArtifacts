@@ -1,7 +1,7 @@
 // The two steps of action.yml around the uploads. `build` finds the before and after pictures and makes the review;
 // `report` writes the job's summary and, when asked to, one pull request comment. Everything comes in through the
 // environment, never through a script's text, and nothing here needs a token except the comment.
-import { readFileSync, writeFileSync, appendFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, mkdirSync, copyFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -34,13 +34,17 @@ async function build() {
   const runner = one(E.IN_RUNNER).replace(/^auto$/, ''), before = one(E.IN_BEFORE), after = one(E.IN_AFTER), at = before || after ? [before, after] : one(E.IN_PATH) && one(E.IN_PATH) !== '.' ? [one(E.IN_PATH)] : [];
   if (at.length === 2 && !(before && after)) throw new Error('give both "before" and "after", or neither');
   const ofGit = async () => { const base = baseCommit(root, one(E.IN_BASE)); return base ? settle(await findShots({ at: runner === 'git' ? at : [], base, committed: true }), { root }) : null; };
+  // tests that pass often leave nothing at all, not even their folder: that must not turn a green job red
   let r = null, note = '';
-  if (runner !== 'git' && !one(E.IN_BASE)) try { r = await settle(await findShots({ at, runner, out }), { root }); } catch (e) { if (runner || at.length === 2 || !/^no visual test results/.test(e.message)) throw e; note = e.message; }
-  if (!r?.items.length && !runner && at.length < 2 || runner === 'git') r = (await ofGit()) || r; // the tests are happy: then the pictures this branch itself changes
+  if (runner !== 'git' && !one(E.IN_BASE)) try { r = await settle(await findShots({ at, runner, out }), { root }); } catch (e) { if (at.length === 2 || !/^no (visual test results|file or folder)/.test(e.message)) throw e; note = `${at.length && !existsSync(at[0]) ? `${at[0]} is not there` : `No results${runner ? ` from ${runner}` : ''} here`}. That is so when every test passed, and also when they ran somewhere else`; }
+  if (!r?.items.length && at.length < 2) r = (await ofGit()) || r; // the tests are happy: then the pictures this branch itself changes
+  if (!r && one(E.IN_BASE)) throw new Error(`git knows no branch or commit "${one(E.IN_BASE)}" here, and origin has none either: check "base"`);
   rmSync(out, { recursive: true, force: true });
-  const said = r?.say || [];
+  // nothing was compared at all: say so, not that nothing changed
+  const none = r ? '' : `${note ? `${note}. There was also` : 'There was'} nothing to compare the pictures in git with (a branch's first push, or a run started by hand): name it with "base".`, said = r?.say || [];
+  if (none) say('notice', 'Before/after review', none);
   for (const s of said) say('notice', 'Before/after review', s);
-  const state = { name, from: r?.name || '', count: r?.items.length || 0, same: r?.same || 0, said, root, commit: r?.commit || '', items: (r?.items || []).map(({ file, label, group, what, share, size, before: b, after: a, replaces }) => ({ file, label, group, what, share, size, was: !!b, is: !!a, replaces })) };
+  const state = { name, from: r?.name || '', count: r?.items.length || 0, same: r?.same || 0, none, said, root, commit: r?.commit || '', items: (r?.items || []).map(({ file, label, group, what, share, size, before: b, after: a, replaces }) => ({ file, label, group, what, share, size, was: !!b, is: !!a, replaces })) };
   let page = '';
   mkdirSync(place(), { recursive: true });
   if (state.count) {
@@ -48,7 +52,7 @@ async function build() {
     if (b.alone) { page = join(place(), `${name}.html`); copyFileSync(b.page, page); }
     if (b.left) state.said = [...said, `The review holds the first ${b.spec.set.items.length} of ${state.count}.`];
     console.log(`Found: ${r.name}. ${plural(state.count, 'screen')} changed${r.same ? `, ${r.same} the same` : ''}.`);
-  } else console.log(`${note || `Found: ${r?.name || 'nothing to compare'}`}. No screens changed.`);
+  } else if (r) console.log(`${note ? `${note}. ` : ''}Found: ${r.name}. No screens changed.`);
   writeFileSync(join(place(), `${name}.json`), JSON.stringify(state));
   output({ name, changed: state.count, folder: state.count ? out : '', page, state: join(place(), `${name}.json`) });
 }
@@ -57,6 +61,7 @@ async function build() {
 export const md = (s) => one(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/([\\`*_[\]|~])/g, '\\$1').replace(/([@#])(?=\w)/g, '$1\u200b').replace(/\b(https?):\/\//gi, '$1:\u200b//').replace(/\bwww\./gi, '$&\u200b').replace(/^([-+]|\d+\.)(?=\s)/, '\\$1');
 export function reportText(state, { review = '', files = '', run = '', repo = '', server = 'https://github.com', head = '', most = 60 } = {}) {
   const px = (z) => (z ? `${z[0]}×${z[1]}` : ''), L = [];
+  if (state.none) return `### No screens compared\n\n${md(state.none)}\n`;
   if (!state.count) return `### No screens changed\n\n${state.same ? `${plural(state.same)} compared (${md(state.from)}), all the same.` : 'No picture differs from its reference.'}\n`;
   L.push(`### ${plural(state.count, 'screen')} changed`, '');
   if (review) L.push(`**[Open the review](${review})**: one page, before beside after. Accept or reject each one, then press Send feedback, which saves a file.`, '');

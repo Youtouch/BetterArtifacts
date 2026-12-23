@@ -218,6 +218,28 @@ test('from the command line: next, then the answers go into its reply file, and 
   assert.equal(d.replies['b#1'], 'done: closed in #2'); assert.equal(d.replies['c#note'], 'done: closed in #5; closed in #6'); assert.ok('b#3' in d.replies, 'what nobody filed still waits for an answer');
   const built = run('build', 'review.json', 'out'); assert.equal(built.status, 0, built.stderr + built.stdout);
   assert.match(readFileSync(join(dir, 'out/index.html'), 'utf8'), /"key": "b#1"[\s\S]{0,400}"status": "done"/);
+  assert.match(ok.stdout, /write the \d+ that are still empty[\s\S]*betterartifacts build/, 'and what comes next, not what came before');
+
+  // the reply file is filled in where it is, also when that is not here
+  mkdirSync(join(dir, 'reviews'));
+  writeFileSync(join(dir, 'reviews/reply.r1.json'), JSON.stringify({ format: 'betterartifacts.reply/1.0', review: d.review, round: 1, message: 'Hi', replies: { 'b#1': '' } }));
+  assert.match(run('import', 'github-issues', 'issues.json', 'reviews/reply.r1.json').stdout, /wrote reviews.reply\.r1\.json/);
+  assert.match(JSON.parse(readFileSync(join(dir, 'reviews/reply.r1.json'), 'utf8')).replies['b#1'], /^done/);
+
+  // round 2: "a#1 isn't settled" says nothing to somebody in a tracker, so the note's own words and the answer come along
+  const two = { review: d.review, round: 2, options: {}, lastRound: { 'b#1': { ok: false }, 'b#2': { ok: true } } }, was = JSON.parse(readFileSync(join(dir, 'feedback.r1.json'), 'utf8')).options.b.marks[0].label;
+  writeFileSync(join(dir, 'two.feedback.json'), JSON.stringify({ ...two, reviewer: 'Ana' }));
+  const again = JSON.parse(run('export', 'two.feedback.json', '--to', 'github', '--out', '-').stdout);
+  assert.equal(again.length, 1); assert.equal(again[0].title, `Not settled yet: ${was}`); assert.match(again[0].body, /The answer was: done: closed in #&#8203;2/);
+  mkdirSync(join(dir, 'both'));
+  for (const who of ['Ana', 'Mia']) writeFileSync(join(dir, `both/${who}.feedback.json`), JSON.stringify({ ...two, reviewer: who }));
+  assert.match(run('export', 'both', '--to', 'jira', '--out', '-').stdout, new RegExp(`Not settled yet: ${was}[\\s\\S]*Ana, Mia says`));
+});
+test('who is who: says when it did nothing', async () => {
+  const { peopleSay } = await import('../connect/trackers.mjs');
+  assert.deepEqual(peopleSay([{ assignee: '' }], ''), []);
+  assert.match(peopleSay([{ assignee: '' }], 'Mia=m')[0], /Nobody is assigned/);
+  assert.match(peopleSay([{ assignee: 'Ana' }, { assignee: 'Mia' }], 'mia=m')[0], /No account given for Ana, who has/);
 });
 
 // A stand-in for gh: answers the calls the tool makes from a small file, writes down every one, creates nothing anywhere.

@@ -80,7 +80,7 @@ test('the command: lists the apps, writes the file, and says what went wrong in 
   assert.match(run('export', src, '--to', 'nowhere').stderr, /no connection "nowhere"[\s\S]*resolve/);
   assert.match(run('export', src, '--to', 'resolve', '--option', 'z').stderr, /no option "z"/);
   assert.match(run('export', 'examples/team-review/feedback', '--to', 'resolve').stderr, /no note here has a time/);
-  assert.match(run('export', src, '--to', 'resolve', '--color', 'red').stderr, /--color: DaVinci Resolve takes --fps/);
+  assert.match(run('export', src, '--to', 'resolve', '--color', 'red').stderr, /--color: not known\. .*DaVinci Resolve takes --fps/);
   assert.match(run('export', 'package.json', '--to', 'resolve').stderr, /not a feedback file/);
   execFileSync(process.execPath, [cli, 'connect', 'page', join(out, '../page.html')], { cwd: root });
   assert.doesNotMatch(readFileSync(join(out, '../page.html'), 'utf8'), /https?:\/\/(?!github\.com|youtouch\.github\.io|www\.w3\.org)[\w.]+\/[^"'\s]*\.(js|css)/, 'the page loads nothing');

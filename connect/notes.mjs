@@ -55,8 +55,9 @@ export function feedbackIssues(doc, { all = false } = {}) {
     const who = x.by.reject?.join(', ') || doc.reviewer || '', said = String(x.note).split('\n').map(oneLine).filter(Boolean).join(doc.reviewers ? ' / ' : ' ');
     out.push({ ref: x.ref, title: one(`${x.rejected ? 'Rejected' : ''}${said ? `${x.rejected ? ': ' : ''}${x.rejected ? said : cap(said)}` : ' change'} (${x.file})`), body: [`${from}, the pictures.`, said ? `"${said}"${doc.reviewer ? ` (${doc.reviewer})` : ''}` : '', `On the picture ${x.file}${x.rejected ? `: the change is rejected${who ? ` by ${who}` : ''}` : ''}.`].filter(Boolean).join('\n'), labels: ['review', x.rejected ? 'rejected' : 'note'], option: '', part: x.file, where: '', by: doc.reviewer || '', said });
   }
-  for (const [k, v] of Object.entries(doc.lastRound || {})) if (v?.ok === false) {
-    out.push({ ref: k, title: one(`Not settled yet: ${v.text || k}`), body: `${from}: the developer says your answer to last round's note ${k} didn't settle it${v.text ? `:\n"${v.text}"` : '.'}`, labels: ['review', 'reopened'], option: k.split('#')[0], part: '', where: '', by: doc.reviewer || '', said: v.text || '' });
+  for (const [k, x] of Object.entries(doc.lastRound || {})) if (x?.ok === false) {
+    const v = { ...Object.values(x.by || {}).find((o) => o?.said), ...x }, by = doc.reviewer || Object.entries(x.by || {}).filter(([, o]) => o?.ok === false).map(([n]) => n).join(', '), about = v.said ? oneLine(v.said) : ''; // `said` and `answer`: put in by tools/last-round.mjs
+    out.push({ ref: k, title: one(`Not settled yet: ${v.text || about || k}`), body: [`${from}: ${by || 'the reviewer'} says the answer to last round's note ${k} didn't settle it${v.text ? `:\n"${v.text}"` : '.'}`, about ? `The note: "${about}"` : '', v.answer ? `The answer was: ${oneLine(v.answer)}` : '', v.where ? `In the game: ${v.where}` : ''].filter(Boolean).join('\n'), labels: ['review', 'reopened'], option: k.split('#')[0], part: '', where: v.where || '', by, said: v.text || about });
   }
   const overall = doc.overall || (doc.voice ? SPOKEN : '');
   if (all && overall) out.push({ ref: 'overall', title: one(`Overall: ${overall}`), body: `${from}, overall:\n${overall}`, labels: ['review', 'note'], option: '', part: '', where: '', by: doc.reviewer || '', said: overall });

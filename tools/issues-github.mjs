@@ -8,8 +8,9 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
-import { ME, ran } from './say.mjs';
-import { trackerNotes, accounts, mdBody, readRef, sameNote } from '../connect/trackers.mjs';
+import { ME, guide, ran } from './say.mjs';
+import { withLast } from './last-round.mjs';
+import { trackerNotes, accounts, peopleSay, mdBody, readRef, sameNote } from '../connect/trackers.mjs';
 
 const MAX = 60000; // GitHub takes 65,536 characters in a body
 /** gh with these arguments: its output, or an error that says what gh said. */
@@ -54,16 +55,23 @@ export function plan(notes, { labels = new Map(), filed = [], make = false } = {
 
 export async function fileIssues(argv, { log = console.log, input = process.stdin, output = process.stdout } = {}) {
   const args = [...argv], flag = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args.splice(i, 2)[1] : undefined; }, on = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 && !!args.splice(i, 1); };
-  const repo = flag('repo'), people = flag('people'), dry = on('dry'), yes = on('yes'), all = on('all'), make = on('labels');
-  const odd = args.find((a) => a.startsWith('--')), usage = 'usage: betterartifacts file-issues <feedback.json...> --repo owner/name [--dry] [--yes] [--all] [--labels] [--people "Mia=mia-dev"]\n  --dry     show what would be filed, create nothing\n  --yes     don\'t ask (for scripts)\n  --labels  also make the labels the repository doesn\'t have\n  --all     likes and the overall note too\n  --people  who is who on GitHub, to assign notes';
+  const repo = flag('repo')?.replace(/^https?:\/\//, '').replace(/^(www\.)?github\.com\//, '').replace(/(\.git)?\/*$/, ''), people = flag('people'), dry = on('dry'), yes = on('yes'), all = on('all'), make = on('labels');
+  const odd = args.find((a) => a.startsWith('--')), usage = `usage: ${ME} file-issues <feedback.json... | folder> --repo owner/name [--dry] [--yes] [--all] [--labels] [--people "Mia=mia-dev"]
+  --dry     show what would be filed, create nothing
+  --yes     don't ask (for scripts)
+  --labels  also make the labels the repository doesn't have
+  --all     likes and the overall note too
+  --people  the GitHub names of the people notes were assigned to on the page
+It uses gh, signed in as you (gh auth login). A note that has an issue already is not filed again.
+Guide: ${guide('connect/github.md')}`;
   if (/^(--help|-h)$/.test(odd ?? args[0])) return log(usage);
   if (odd) throw new Error(`${odd}: not something this takes\n${usage}`);
-  if (!args.length || !repo) throw new Error(usage);
+  if (!args.length || !repo) throw new Error(`${args.length ? 'say which repository the issues go to: --repo owner/name' : 'give the feedback file, or a folder of them'}\n${usage}`);
   if (!/^([\w.-]+\/)?[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`--repo ${repo}: write it as owner/name`);
   const lost = args.find((f) => !existsSync(f));
   if (lost) throw new Error(`no file or folder ${lost}`);
   const docs = args.flatMap((f) => (statSync(f).isDirectory() ? readdirSync(f).filter((n) => /\.feedback\.json$/i.test(n)).sort().map((n) => join(f, n)) : [f]))
-    .map((f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${f}: ${e.message}`); } });
+    .map((f) => { try { return withLast(JSON.parse(readFileSync(f, 'utf8')), f); } catch (e) { throw new Error(`${f}: ${e.message}`); } });
   if (!docs.length) throw new Error(`no feedback file in ${args.join(', ')}`);
   const notes = trackerNotes(docs, { all });
   if (!notes.length) { log('Nothing to file: no note here asks for a change.'); return { created: [], skip: [] }; }
@@ -82,6 +90,7 @@ export async function fileIssues(argv, { log = console.log, input = process.stdi
     if (!there || can.get(login)) c.assignee = login;
   }
   create.forEach((c, i) => log(`${String(i + 1).padStart(3)}. ${c.title}\n     ${c.note.ref}${c.note.by ? ` from ${c.note.by}` : ''}${c.labels.length ? `  labels: ${c.labels.join(', ')}` : ''}${c.assignee ? `  for ${c.assignee}` : ''}`));
+  for (const m of peopleSay(create.map((c) => c.note), people)) log(`\nnote: ${m}`);
   const missing = [...new Set(create.flatMap((c) => c.missing))];
   if (create.length && there && missing.length) log(`\n${make ? 'Labels to make' : 'Labels the repository doesn\'t have, so they go in the text (--labels makes them)'}: ${missing.join(', ')}`);
   if (!create.length) { log('Every note here is filed already: nothing to do.'); return { created: [], skip }; }

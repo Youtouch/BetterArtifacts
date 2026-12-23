@@ -19,14 +19,16 @@ the screens and pick one. No account for them or for you, which helps with clien
 The page shows real, working markup with a control for each value. Your pick goes back into `theme.json` or whichever file
 holds the values: [quickstart for the web](QUICKSTART-WEB.md).
 
-**Check what a change did to every screen.** Give it two folders of screenshots, before and after. Screens that are the same
-are left out; each of the others is accepted or rejected with one key, with a note on what is wrong:
+**Check what a change did to every screen.** Two folders of screenshots, before and after: drop them on the page maker under
+*Every screen, before and after*. Screens that are the same are left out; each of the others is accepted or rejected with one
+key, with a note on what is wrong.
+
+The command line does the same, reads Playwright's results, and copies the accepted screens into place
+([many pictures](PICTURES.md)):
 
 ```bash
 node tools/set.mjs compare screens/before screens/after --out reviews/new-theme
 ```
-
-It also reads Playwright's results, and copies the accepted screens into place: [many pictures](PICTURES.md).
 
 ## Where the notes go
 

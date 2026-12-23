@@ -5671,7 +5671,7 @@ function lastRoundSection() {
   let h = `<div class="rk-sec rk-last rk-plain"><h4>Your notes from round ${esc(r)}<small>${left ? `${left} to settle` : `${ico('tick')}all answered`}</small></h4>
     <p class="rk-hint">${byPerson() ? esc(upper(toWhom())) + ' answered' : 'Your agent closed'} ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}.</p>
     <div class="rk-lastdo">${fixes.length ? `<button class="rk-btn${seen < fixes.length ? ' rk-tinted' : ''} rk-retestbtn" data-act="retest" title="Go to each fix where you made the note, in this round's build, and say whether it is fixed (Y) or still wrong (N)">${ico('look')}${seen >= fixes.length ? 'Retest again' : `Retest ${fixes.length === 1 ? 'the fix' : `the ${fixes.length} fixes`}${seen ? `: ${seen} done` : ''}`}</button>` : ''}
-    <label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>On the picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label></div><ol class="rk-lastlist">`;
+    <label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>Show on picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label></div><ol class="rk-lastlist">`;
   const now = S.retest && S.retest.keys[S.retest.i];
   for (const x of [...items].sort((a, b) => (lastStatus(b) === 'question') - (lastStatus(a) === 'question'))) { // what waits for you comes first
     const st = lastStatus(x), [word, c, g] = STATUS[st], v = S.verdicts[x.key] || {}, L = lastWords(x), [yes, no, yesT, noT] = verdictWords(x);
@@ -5934,7 +5934,7 @@ function retestEnd(done) {
   renderAll();
   if (R.done) {
     const vs = R.keys.map((k) => S.verdicts[k]).filter((v) => v?.seen), still = vs.filter((v) => v.ok === false).length;
-    toast(`Retested ${vs.length}: ${vs.length - still} fixed${still ? `, ${still} still wrong` : ''}`);
+    toast(`Retested ${vs.length}: ${vs.length - still} settled${still ? `, ${still} not yet` : ''}`);
   }
 }
 /* Compare any two rounds: each round in the decision log carries the values of what was picked (with the reviewer's
@@ -9492,7 +9492,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-stages{padding:6px;gap:6px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
   .rk-v-grid{grid-template-columns:minmax(0,1fr)}
-  .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span{display:none}
+  .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span,.rk-fhead>em:not([class]){display:none}
   .rk-transport{gap:6px;padding:12px 8px 4px;border-top:0}.rk-transport .rk-frames{display:none}.rk-frames2{display:flex;margin-top:2px}.rk-frames2 button{min-height:42px}
   .rk-speeds button{min-height:40px;padding:7px 4px}
   .rk input,.rk select,.rk textarea{font-size:16px!important}

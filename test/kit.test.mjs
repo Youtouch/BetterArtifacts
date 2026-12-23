@@ -459,6 +459,7 @@ test('round 2: what changed is marked, old values show on hold, putting one back
   // tabs
   const tabs = [...d.querySelectorAll('.rk-tabs button')].map((b) => b.querySelector('.rk-badge')?.textContent || '');
   assert.deepEqual(tabs, ['', 'changed', 'new', 'new']);
+  assert.deepEqual([...d.querySelectorAll('.rk-frame [data-holdwas]')].map((x) => x.dataset.holdwas), ['a'], 'with all options shown, the one that changed can be held for round 1');
   // the Tweak panel of the changed option lists the changes and the old values
   key(w, '2');
   d.querySelector('[data-view="single"]').click();
@@ -1681,7 +1682,6 @@ test('round 3: last round\'s notes come back as a checklist the agent closed, an
   assert.match(d.querySelector('.rk-last h4').textContent, /4 to settle/);
   assert.match(d.querySelector('.rk-approval').textContent, /Not answered yet: 4 notes from round 2/);
   assert.ok(d.querySelector('.rk-lastmark'), 'last round\'s spots show on the picture');
-  assert.equal(d.querySelectorAll('.rk-v-grid [data-holdwas]').length, 4, 'with all options shown, each one that changed can be held for round 2');
   d.querySelector('[data-verdict="a#2"][data-v="no"]').click();
   const why = d.querySelector('[data-vtext="a#2"]');
   why.value = 'still slow'; why.dispatchEvent(new w.Event('input', { bubbles: true }));

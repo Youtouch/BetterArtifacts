@@ -50,26 +50,43 @@ export function feedbackIssues(doc, { all = false } = {}) {
   if (all && doc.overall) out.push({ ref: 'overall', title: one(`Overall: ${doc.overall}`), body: `${from}, overall:\n${doc.overall}`, labels: ['review', 'note'], option: '', part: '', where: '', by: doc.reviewer || '' });
   return out;
 }
-// Seconds as timecode (non-drop) at a whole frame rate: 01:00:01:12
-export function timecode(s, fps) {
-  const f = Math.max(0, Math.round(s * fps)), p = (n) => String(n).padStart(2, '0');
-  return [Math.floor(f / fps / 3600), Math.floor(f / fps / 60) % 60, Math.floor(f / fps) % 60, f % fps].map(p).join(':');
+/** A frame number as timecode at a whole frame rate: 01:00:01:12. With drop, the numbering 29.97 and 59.94 timelines can use
+ * (01:00:01;12): it skips the first two (or four) numbers of every minute but each tenth, so it keeps up with the clock. */
+export function frameCode(frame, base, drop = false) {
+  let f = Math.max(0, Math.round(frame));
+  if (drop) {
+    const d = base / 15, ten = base * 600 - d * 9, rest = f % ten;
+    f += d * 9 * Math.floor(f / ten) + d * Math.max(0, Math.floor((rest - d) / (base * 60 - d)));
+  }
+  const p = (n) => String(n).padStart(2, '0');
+  return `${[Math.floor(f / base / 3600), Math.floor(f / base / 60) % 60, Math.floor(f / base) % 60].map(p).join(':')}${drop ? ';' : ':'}${p(f % base)}`;
+}
+export const timecode = (s, fps) => frameCode(s * fps, fps);
+/** Timecode as a frame number, and whether it counts drop-frame (a semicolon before the frames). */
+export function codeFrames(code, base) {
+  const m = /^(\d+):(\d\d?):(\d\d?)([:;.])(\d+)$/.exec(String(code).trim());
+  if (!m || +m[2] > 59 || +m[3] > 59 || +m[5] >= base) return null;
+  const drop = m[4] !== ':' && (base === 30 || base === 60), min = +m[1] * 60 + +m[2], d = drop ? base / 15 : 0;
+  return { frame: (min * 60 + +m[3]) * base + +m[5] - d * (min - Math.floor(min / 10)), drop };
 }
 /** The notes with a time as a marker EDL, the file DaVinci Resolve reads with Timelines > Import > Timeline Markers from EDL.
- * One option at a time, since each option is its own cut; `start` is where the timeline begins (Resolve: 01:00:00:00). */
+ * One option at a time, since each option is its own cut; `start` is where the timeline begins (Resolve: 01:00:00:00), with a
+ * semicolon before the frames when the timeline counts drop-frame. */
 export function markersEdl(list, { fps = 30, rate = fps, start = '01:00:00:00', title = 'Review notes' } = {}) {
-  const m = /^(\d+):(\d+):(\d+)[:;](\d+)$/.exec(start);
-  if (!m) throw new Error(`--start ${start}: write it as 01:00:00:00`);
   if (!Number.isInteger(+fps) || fps < 1 || fps > 240) throw new Error(`--fps ${fps}: a whole number of frames a second`);
-  const from = +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / fps, COLOR = { dislike: 'Red', change: 'Yellow', like: 'Green', idea: 'Blue' };
-  const text = (s) => String(s).replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const at = list.filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t), used = new Set();
-  const L = [`TITLE: ${text(title)}`, 'FCM: NON-DROP FRAME', ''];
+  fps = +fps;
+  const from = codeFrames(start, fps), COLOR = { dislike: 'Red', change: 'Yellow', like: 'Green', idea: 'Blue' };
+  if (!from) throw new Error(`--start ${start}: write it as 01:00:00:00`);
+  if (from.drop && rate === fps) throw new Error(`--start ${start}: only 29.97 and 59.94 count drop-frame; write it as 01:00:00:00`);
+  // Emoji come out garbled in Resolve's reader (checked by hand in 20.3 by github.com/yusufipk/OpenFrame), so they stay out
+  const text = (s) => String(s).replace(/[\u{10000}-\u{10ffff}][\u200d\ufe0f]*/gu, '').replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const at = list.filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t), used = new Set(), code = (f) => frameCode(from.frame + f, fps, from.drop);
+  const L = [`TITLE: ${text(title)}`, `FCM: ${from.drop ? '' : 'NON-'}DROP FRAME`, ''];
   at.forEach((x, i) => {
     let f = Math.round(x.t * rate);
     while (used.has(f)) f++; // one marker to a frame
     used.add(f);
-    const a = timecode(from + f / fps, fps), b = timecode(from + (f + 1) / fps, fps), len = x.end > x.t ? Math.max(1, Math.round((x.end - x.t) * rate)) : 1, n = String(i + 1).padStart(3, '0');
+    const a = code(f), b = code(f + 1), len = x.end > x.t ? Math.max(1, Math.round((x.end - x.t) * rate)) : 1, n = String(i + 1).padStart(3, '0');
     L.push(`${n}  001      V     C        ${a} ${b} ${a} ${b}  `, ` |C:ResolveColor${COLOR[x.meaning] || 'Blue'} |M:${text(`${x.by ? `${x.by}: ` : ''}${x.said || x.meaning} (${x.ref})`)} |D:${len}`, '');
   });
   return { text: L.join('\r\n') + '\r\n', markers: at.length, timeless: list.length - at.length };

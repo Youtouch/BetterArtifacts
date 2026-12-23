@@ -16,7 +16,7 @@ It tells by itself which program a list is from:
 | Premiere Pro | File > Export > Markers, as CSV or text |
 | DaVinci Resolve | in the Media Pool, right-click the timeline: Timelines > Export > Timeline Markers to EDL |
 | Avid Media Composer | Tools > Markers, right-click: Export Markers, as text |
-| Adobe Audition | in the Markers panel, select the markers and choose Export Selected Markers to CSV |
+| Adobe Audition | in the Markers panel, select the markers, right-click: Export Selected Markers to CSV |
 | Reaper | ruler set to Seconds, then View > Region/Marker Manager, right-click: Export regions/markers |
 | Audacity | File > Export Other > Export Labels |
 

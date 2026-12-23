@@ -11,7 +11,7 @@ stretch. Each has who wrote it, the words and the reference (`b#1`).
 | Studio One | `--to midi` | Open the file as a new song and save it. In your own song, **Song > Import Song Data**, with markers ticked. |
 | Ardour | `--to midi` | **Session > Import**, with **Import MIDI markers** ticked. |
 | Reaper | `--to reaper` | Right-click the ruler and choose **Seconds**. **View > Region/Marker Manager**, right-click its list, **Import regions/markers**. |
-| Adobe Audition | `--to audition` | Open the sound, **Window > Markers**, and press **Import Markers** in that panel. |
+| Adobe Audition | `--to audition` | Open the sound, then **File > Import > Markers from File**. **Window > Markers** lists them. |
 | Audacity | `--to audacity` | Open the sound, then **File > Import > Labels**. |
 
 ```

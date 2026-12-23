@@ -6,7 +6,7 @@ const text = (s) => plainMarks(s).replace(/\s+/g, ' ').replace(/"/g, "'").trim()
 export default {
   id: 'audition', guide: 'sound', name: 'Adobe Audition', group: 'Sound', ext: 'csv', takes: 'timed',
   what: 'Notes as cue markers; a stretch is a range.',
-  how: ['Open the sound the notes are about.', 'Window > Markers.', 'In the Markers panel press Import Markers, and pick the file.'],
+  how: ['Open the sound the notes are about.', 'File > Import > Markers from File, and pick the file. Window > Markers lists them.'],
   write({ notes }) {
     const rows = notes.map((x) => [text(markerName(x, 80)), clock(x.t), clock(x.end > x.t ? x.end - x.t : 0), 'decimal', 'Cue', text(markerNote({ ...x, title: cut(x.title, 1000) }, ' | '))]);
     return { text: '\ufeff' + [['Name', 'Start', 'Duration', 'Time Format', 'Type', 'Description'], ...rows].map((r) => r.join('\t')).join('\n') + '\n' };

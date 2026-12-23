@@ -3302,6 +3302,23 @@ test('save clip: a mark made after playing keeps the last seconds on screen, in 
       stop() { this.ondataavailable?.({ data: new win.Blob(['video']) }); setTimeout(() => this.onstop?.(), 0); }
     };
     win.URL.createObjectURL = (b) => { saved.push(b); return 'blob:clip'; };
+test('next round after going through the changes: what was rejected does not come back, and the pick written in is Today', async () => {
+  const { nextRound, resolvedValues, mergeFeedback, feedbackIssues, lastRoundOf } = await import('../tools/review.mjs');
+  const src = { review: 'x', round: 1, tokens: { fill: 'number 0..9 =1', trail: 'number 0..9 =1' }, options: [{ id: 'today', label: 'Today' }, { id: 'c', label: 'C', tokens: { fill: 5, trail: 7 } }] };
+  const fb = { review: 'x', round: 1, reviewer: 'Sam', status: 'sent', pick: 'mine-1', overall: '', options: {
+    'mine-1': { label: 'C, reviewed', from: 'c', accepted: ['fill'], rejected: ['trail'], tokens: { fill: [1, 5] }, values: { fill: 5, trail: 1 } },
+    c: { label: 'C', marks: [{ n: 1, id: 'k1', kind: 'pin', meaning: 'change', on: [], region: 'center', at: [0.5, 0.5], label: 'done already' }, { n: 2, id: 'k2', kind: 'pin', meaning: 'change', on: [], region: 'center', at: [0.5, 0.5], label: 'still open' }] } },
+    team: [{ on: 'c#1', id: 'k1', resolved: { done: true, at: '2026-12-13T10:00:00Z' } }] };
+  for (const doc of [fb, mergeFeedback([fb])]) {
+    const v = resolvedValues(nextRound(src, doc).spec)['mine-1'];
+    assert.deepEqual([v.fill, v.trail], [5, 1], 'the rejected one stays as Today has it');
+    const a = resolvedValues(nextRound(src, doc, true).spec);
+    assert.deepEqual([a.today, a['mine-1']], [{ fill: 5, trail: 1 }, { fill: 5, trail: 1 }]);
+    assert.deepEqual(feedbackIssues(doc).map((x) => x.ref), ['c#2'], 'a note the reviewer settled is not filed');
+    assert.deepEqual(lastRoundOf(doc, {}, 1).items.map((x) => x.status), ['answered', 'open']);
+  }
+});
+
     win.URL.revokeObjectURL = () => {};
     win.HTMLAnchorElement.prototype.click = function () { saved.push(this.download); };
   });

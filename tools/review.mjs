@@ -14,7 +14,7 @@ import { packCube } from './lut.mjs';
 import { withSet, setFiles } from './set.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
+import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory, withTeam } from './rounds.mjs';
 import { check } from './check.mjs';
 import { parseFormat } from './format.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
@@ -322,6 +322,7 @@ const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
  * says yes. Each keeps its reference (b#2), the one the reply file uses, so the agent can close the loop. */
 export function feedbackIssues(doc, { all = false } = {}) {
   if (!doc || typeof doc.options !== 'object') throw new Error('not a feedback file: no "options"');
+  doc = withTeam(doc);
   const one = (s, n = 80) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note' };

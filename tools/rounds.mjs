@@ -135,14 +135,16 @@ export function replyStatus(v) {
  * each with the agent's answer from the reply file (status done, question, wontdo, answered or open).
  */
 export function lastRoundOf(fb, reply = {}, round) {
-  fb = feedbackDoc(fb);
+  fb = withTeam(feedbackDoc(fb));
   const rep = reply?.replies || {}, items = [];
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) {
-      const key = `${id}#${m.n}`, r = replyStatus(rep[key] ?? (m.id && rep[m.id]));
+      const key = `${id}#${m.n}`, said = replyStatus(rep[key] ?? (m.id && rep[m.id]));
+      const r = said.status === 'open' && m.resolved ? { status: 'answered', reply: `Settled by ${m.resolved.by} last round` } : said;
       items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...r });
     }
-    if (f.retime?.edits?.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: retimeWords(f.retime), t: f.retime.edits[0].at ?? f.retime.edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
+    const rts = (f.retimes || [f.retime]).filter((x) => x?.edits?.length); // merged, there can be one from each reviewer
+    if (rts.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: rts.map((x) => `${x.by ? `${x.by}: ` : ''}${retimeWords(x)}`).join('; '), t: rts[0].edits[0].at ?? rts[0].edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
     if (f.note) items.push({ key: `${id}#note`, option: id, label: f.label || id, what: 'note', said: f.note, ...replyStatus(rep[`${id}#note`] ?? reply?.notes?.[id]) });
   }
   if (fb.overall) items.push({ key: 'overall', option: '', label: 'Overall', what: '', said: fb.overall, ...replyStatus(rep.overall ?? reply?.message) });
@@ -267,7 +269,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
       for (const [k, v] of Object.entries(f.tokens || {})) (seen[k] ||= []).push([r.name, v]);
       if (f.layout) out.layout = { ...(out.layout || {}), ...Object.fromEntries(Object.entries(f.layout).map(([p, e]) => [p, { ...e, by: r.name }])) };
       if (f.backToLastRound) out.backToLastRound = [...new Set([...(out.backToLastRound || []), ...f.backToLastRound])];
-      if (f.from) { out.from = f.from; out.by = r.name; }
+      if (f.from) { out.from = f.from; out.by = r.name; for (const k of ['values', 'accepted', 'rejected']) if (f[k]) out[k] = f[k]; }
     }
     for (const [k, list] of Object.entries(seen)) {
       if (new Set(list.map(([, v]) => JSON.stringify(v[1]))).size === 1) tokens[k] = list[0][1];
@@ -291,6 +293,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   for (const x of Object.values(lastRound)) {
     const vs = Object.values(x.by);
     if (vs.some((v) => v.ok === false)) x.ok = false; else if (vs.every((v) => v.ok === true)) x.ok = true;
+    if (vs.some((v) => v.retested)) x.retested = true;
     const t = Object.entries(x.by).filter(([, v]) => v.text).map(([n, v]) => `${n}: ${v.text}`).join('; ');
     if (t) x.text = t;
   }
@@ -372,6 +375,14 @@ function mergedDigest(d, tie) {
   return L.join('\n');
 }
 // What reviewers said on notes (Review Format 1.3 `team`), put on the merged marks they are about: each reply goes in
+// One reviewer's own file says these in `team` alone: put on their marks too, so a note they resolved reads as resolved.
+export function withTeam(fb) {
+  if (!fb?.options || fb.status === 'merged' || !Array.isArray(fb.team) || !fb.team.length) return fb;
+  const options = Object.fromEntries(Object.entries(fb.options).map(([id, f]) => [id, f?.marks ? { ...f, marks: f.marks.map((m) => ({ ...m })) } : f])), byNote = new Map(), name = oneLine(fb.reviewer) || 'the reviewer', who = name.toLowerCase();
+  for (const [id, f] of Object.entries(options)) for (const m of f?.marks || []) { byNote.set(`${who}|ref:${id}#${m.n}`, m); if (typeof m.id === 'string') byNote.set(`${who}|id:${id}#${m.id}`, m); }
+  teamOnMarks([{ name, doc: fb }], byNote);
+  return { ...fb, options };
+}
 // the mark's `thread` with who wrote it, oldest first; the newest resolve or reopen from anyone decides `resolved`. What is about a note that none of these files has stays in
 // `team`, with `by`.
 const REACTION_WORDS = { '👍': 'agree', '👎': 'disagree', '❤️': 'love it', '👀': 'looking into it', '❓': 'unclear' };
@@ -443,7 +454,7 @@ function nextSet(next, fb) {
 // into the options they made them on, turns "my version" into an option, and (applied=true, once the pick was
 // written into the game) makes the pick the new Today. Returns the new spec, a reply skeleton and what's left to do.
 export function nextRound(spec, fb, applied = false) {
-  fb = feedbackDoc(fb);
+  fb = withTeam(feedbackDoc(fb));
   const round = (spec.round || 1) + 1;
   const next = JSON.parse(JSON.stringify(expandSweep(spec))); // round 2 lists the swept options, so tweaks land on them
   delete next.sweepError;
@@ -458,6 +469,8 @@ export function nextRound(spec, fb, applied = false) {
     const tweaks = Object.entries(f.tokens || {});
     if (f.from) {
       // the developer's own version: keep it as an option of its own
+        // gone through one by one, it is Today with what they accepted: built on the proposal, what they rejected would come back
+        const from = f.accepted ? next.options[0]?.id : f.from;
       const nid = byId()[id] ? id : id.replace(/[^\w-]/g, '') || 'mine';
       if (!byId()[nid]) {
         next.options.push({ id: nid, label: f.label || 'Your version', summary: `Your version of ${byId()[f.from]?.label || f.from}, from round ${round - 1}.`,
@@ -472,7 +485,7 @@ export function nextRound(spec, fb, applied = false) {
     const left = [];
     if (f.note) left.push(`note: "${f.note}"`);
     for (const x of f.retimes || (f.retime?.edits?.length ? [f.retime] : [])) left.push(`timing${x.by ? ` (${x.by})` : ''}: ${retimeWords(x)}`);
-    for (const m of f.marks || []) left.push(`${id}#${m.n} ${m.meaning || ''} ${m.kind || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}${m.label ? ` "${m.label}"` : ''}${m.by ? ` (${m.by})` : ''}`.replace(/\s+/g, ' '));
+    for (const m of (f.marks || []).filter((x) => !x.resolved)) left.push(`${id}#${m.n} ${m.meaning || ''} ${m.kind || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}${m.label ? ` "${m.label}"` : ''}${m.by ? ` (${m.by})` : ''}`.replace(/\s+/g, ' '));
     if (f.layout) left.push(`layout: ${Object.keys(f.layout).join(', ')} (moved, scaled or hidden on the page)`);
     if (left.length) todo.push(`[${id}] ${f.label || id}: ${left.join(' | ')}`);
   }
@@ -488,6 +501,7 @@ export function nextRound(spec, fb, applied = false) {
     }
     if (Object.keys(extra).length) first.tokens = { ...(first.tokens || {}), ...extra };
     const picked = byId()[fb.pick];
+    if (picked !== first) delete picked.extends; // equal to Today, not to what it was built on
     first.summary = `${picked.label}, applied after round ${round - 1}.`;
     picked.tokens = Object.fromEntries(Object.entries(picked.tokens || {}).filter(([k]) => k === 'shot'));
     changes.unshift(`Today is now ${picked.label} (written into the game).`);
@@ -499,7 +513,7 @@ export function nextRound(spec, fb, applied = false) {
   const reply = { format: 'betterartifacts.reply/1.0', review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) reply.replies[`${id}#${m.n}`] = '';
-    if (f.retime?.edits?.length) reply.replies[`${id}#timing`] = '';
+    if ((f.retimes || [f.retime]).some((x) => x?.edits?.length)) reply.replies[`${id}#timing`] = '';
     if (f.note) reply.replies[`${id}#note`] = '';
   }
   if (fb.overall) reply.replies.overall = '';

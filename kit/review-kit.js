@@ -5712,7 +5712,7 @@ function renderTiming() { // the edits as bands on the bar
 }
 function timingRow(o) { // in Feedback: the timing you tried on this option
   const d = retimeDoc(o.id);
-  return d ? `<div class="rk-sec rk-rtsec"><h4>Your timing for ${esc(o.label)}</h4><p>${esc(d.edits.map((e) => editWords(e)).join('; '))}. <small>${s2(d.length[0])} s becomes ${s2(d.length[1])} s.</small></p><button class="rk-btn" data-act="timing">${S.timing ? 'Done' : 'Change it'}</button></div>` : '';
+  return d ? `<div class="rk-sec rk-rtsec"><h4>Your timing for ${esc(o.label)}</h4><p>${esc(d.edits.map((e) => editWords(e, true, o.id)).join('; '))}. <small>${s2(d.length[0])} s becomes ${s2(d.length[1])} s.</small></p><button class="rk-btn" data-act="timing">${S.timing ? 'Done' : 'Change it'}</button></div>` : '';
 }
 function timingTry(name, id) { // a colleague's timing, on your page
   const r = others.find((x) => x.name === name), e = r?.retime?.[id];

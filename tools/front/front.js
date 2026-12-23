@@ -70,9 +70,14 @@
   var drop = $('.dropin'), input = $('.make input');
   function hand(list) {
     list = [].slice.call(list || []); if (!list.length) return;
-    var go = function (h) { location.href = 'make/' + h; };
-    try { var r = indexedDB.open('betterartifacts-front', 1); r.onupgradeneeded = function () { r.result.createObjectStore('drop'); }; r.onerror = function () { go(''); };
-      r.onsuccess = function () { try { var t = r.result.transaction('drop', 'readwrite'); t.objectStore('drop').put({ at: Date.now(), files: list }, 'files'); t.oncomplete = function () { go('#dropped'); }; t.onabort = t.onerror = function () { go(''); }; } catch (_) { go(''); } }; } catch (_) { go(''); }
+    var gone = false, go = function (h) { if (gone) return; gone = true; location.href = 'make/' + h; }, put = function (files, no) {
+      try { var r = indexedDB.open('betterartifacts-front', 1); r.onupgradeneeded = function () { r.result.createObjectStore('drop'); }; r.onerror = no;
+        r.onsuccess = function () { try { var t = r.result.transaction('drop', 'readwrite'); t.objectStore('drop').put({ at: Date.now(), files: files }, 'files'); t.oncomplete = function () { go('#dropped'); }; t.onabort = no; } catch (_) { no(); } }; } catch (_) { no(); }
+    };
+    // Safari keeps no files in a private window, but it keeps what is in them; and where nothing is kept, the page maker says to choose them again
+    put(list, function () {
+      Promise.all(list.map(function (f) { return f.arrayBuffer().then(function (b) { return { name: f.name, type: f.type, inside: b }; }); })).then(function (l) { put(l, function () { go('#again'); }); }, function () { go('#again'); });
+    });
   }
   if (drop) {
     drop.addEventListener('click', function () { input.click(); }); input.addEventListener('change', function () { hand(input.files); });

@@ -7,15 +7,19 @@
   "view": "grid",
   "columns": 2,
   "stage": {
-    "width": 1280,
-    "height": 720
+    "width": 760,
+    "height": 480
   },
   "tokens": {
-    "icon": "image =icons/today.png :Icon ?The icon picture, 128 x 128",
+    "icon": "image =icons/today.png :Icon ?The icon picture, 256 x 256",
     "slot": "color =#3a3f4c @Inventory :Slot color ?Color of an inventory slot ~Assets/UI/Inventory.asset#slotColor",
     "icon-px": "px 16..64/8 =32 @Inventory :Icon size ?How big icons are drawn in the inventory ~Assets/UI/Inventory.asset#iconSize"
   },
   "panels": [
+    {
+      "html": "<div class=\"hero\"><i data-style=\"background:{slot}\"></i><img data-src=\"{icon}\" alt=\"The potion icon, large\"></div>",
+      "part": "icon"
+    },
     {
       "icons": "{icon}",
       "sizes": "16 24 32 48 64",
@@ -25,13 +29,10 @@
         "HUD=#0d0f14"
       ],
       "at": "icon-px",
-      "title": "Every size",
-      "span": 2,
       "part": "sizes"
     },
     {
-      "html": "<div style=\"display:flex;gap:6px;justify-content:center;align-items:center;height:100%;padding:12px;background:#0d0f14;border-radius:10px\"><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"><img data-src=\"{icon}\" alt=\"\" data-style=\"width:{icon-px}px;height:{icon-px}px\"><small style=\"position:absolute;right:3px;bottom:1px;font:600 11px system-ui;color:#fff;text-shadow:0 1px 2px #000\">3</small></div><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"><img data-src=\"{icon}\" alt=\"\" data-style=\"width:{icon-px}px;height:{icon-px}px\"></div><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"></div><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"></div><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"></div><div data-style=\"background:{slot};width:{icon-px + 16}px;height:{icon-px + 16}px\" style=\"display:grid;place-items:center;border-radius:6px;position:relative\"></div></div>",
-      "title": "In the inventory",
+      "html": "<div class=\"bar\"><div class=\"sl on\" data-style=\"background:{slot};width:{icon-px + 18}px;height:{icon-px + 18}px\"><img data-src=\"{icon}\" alt=\"\" data-style=\"width:{icon-px}px;height:{icon-px}px\"><b>9</b></div><div class=\"sl \" data-style=\"background:{slot};width:{icon-px + 18}px;height:{icon-px + 18}px\"><img data-src=\"{icon}\" alt=\"\" data-style=\"width:{icon-px}px;height:{icon-px}px\"><b>3</b></div><div class=\"sl \" data-style=\"background:{slot};width:{icon-px + 18}px;height:{icon-px + 18}px\"><img data-src=\"{icon}\" alt=\"\" data-style=\"width:{icon-px}px;height:{icon-px}px\"></div><div class=\"sl \" data-style=\"background:{slot};width:{icon-px + 18}px;height:{icon-px + 18}px\"></div><div class=\"sl \" data-style=\"background:{slot};width:{icon-px + 18}px;height:{icon-px + 18}px\"></div><div class=\"sl \" data-style=\"background:{slot};width:{icon-px + 18}px;height:{icon-px + 18}px\"></div><div class=\"sl \" data-style=\"background:{slot};width:{icon-px + 18}px;height:{icon-px + 18}px\"></div><div class=\"sl \" data-style=\"background:{slot};width:{icon-px + 18}px;height:{icon-px + 18}px\"></div></div>",
       "span": 2,
       "part": "inventory"
     }
@@ -40,12 +41,12 @@
     {
       "id": "today",
       "label": "Today",
-      "summary": "The icon in the game today: a thin outline and fine bubbles that turn to noise below 32 pixels."
+      "summary": "The icon in the game today: a tall flask with a thin outline and fine bubbles, which turn to noise below 32 pixels."
     },
     {
       "id": "a",
       "label": "Bold outline",
-      "summary": "The same drawing with a thick dark outline: it holds its shape on the light menu, but still gets lost on the dark HUD.",
+      "summary": "The same flask, larger and with a thick dark outline: it holds its shape on the light menu, but still gets lost on the dark HUD.",
       "tokens": {
         "icon": "icons/bold.png"
       }
@@ -53,7 +54,7 @@
     {
       "id": "b",
       "label": "Bigger shape",
-      "summary": "A simpler bottle that fills the square, with no bubbles: reads at 16 pixels, so the slots can shrink to 24.",
+      "summary": "A round bottle that fills the square, with one heart in place of the bubbles: reads at 16 pixels, so the slots can shrink to 24.",
       "tokens": {
         "icon": "icons/big.png",
         "icon-px": 24
@@ -62,12 +63,17 @@
     {
       "id": "c",
       "label": "Light rim",
-      "summary": "The bigger shape with a light rim outside the outline, so it stands out on the dark HUD and in dark slots too.",
+      "summary": "The round bottle with a light rim outside the outline, so it stands out on the dark HUD and in dark slots too.",
       "tokens": {
         "icon": "icons/rim.png",
         "icon-px": 24,
         "slot": "#23262f"
       }
     }
-  ]
+  ],
+  "theme": {
+    "accent": "#e0525f",
+    "mode": "dark"
+  },
+  "css": ".rk-panels{padding:12px;gap:12px;background:radial-gradient(90% 120% at 22% 30%,#3d2027,#17121b 60%,#0e0c12);grid-template:1fr 92px/300px 1fr}.rk-p{background:none;border-radius:14px;border:0}.rk-p-body{padding:0}.hero{position:absolute;inset:0;display:grid;place-items:center;border-radius:14px;overflow:hidden;box-shadow:inset 0 0 0 1px #ffffff1c}.hero i{position:absolute;inset:0;opacity:.75}.hero::before{content:'';position:absolute;inset:0;z-index:1;background:radial-gradient(56% 52% at 50% 56%,#ff4a4a66,transparent),radial-gradient(80% 80% at 50% 45%,transparent 45%,#0009)}.hero img{position:relative;z-index:2;width:272px;height:272px;filter:drop-shadow(0 12px 14px #0009)}.rk-ico{font-size:14px;height:100%;gap:8px 9px;padding:12px 14px;align-content:center;border-radius:14px;background:#0b0a0f8c;box-shadow:inset 0 0 0 1px #ffffff14}.rk-ico-cell{border-radius:9px}.bar{position:absolute;inset:0;display:flex;gap:9px;align-items:center;justify-content:center;border-radius:14px;background:linear-gradient(#0c0b10,#15121a);box-shadow:inset 0 0 0 1px #ffffff1c}.sl{position:relative;display:grid;place-items:center;border-radius:9px;box-shadow:inset 0 0 0 1px #ffffff26,inset 0 6px 14px #0006}.sl.on{box-shadow:inset 0 0 0 2px #ffd27a,0 0 14px #ffb84a66}.sl b{position:absolute;right:4px;bottom:1px;font:700 14px system-ui;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}"
 }

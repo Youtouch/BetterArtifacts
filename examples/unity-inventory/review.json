@@ -1,13 +1,19 @@
 {
   "format": "betterartifacts.review/1.1",
   "review": "unity-inventory",
-  "theme": {"accent": "#e8b64c", "mode": "dark"},
+  "theme": {
+    "accent": "#e8b64c",
+    "mode": "dark"
+  },
   "title": "Inventory screen",
   "question": "Which inventory layout should we build? The pictures are Game view captures; change a value to tell me what you want and I'll capture it next round.",
   "search": "A review of four inventory screen layouts captured from a Unity project's Game view, with the theme's colors, slot size and grid as values bound to the UI theme asset, so the developer's picks write straight back into Unity.",
   "view": "grid",
-  "stage": { "width": 1280, "height": 720 },
-  "columns": 3,
+  "stage": {
+    "width": 1280,
+    "height": 800
+  },
+  "columns": 2,
   "tokens": {
     "shot": "image =captures/today.svg",
     "columns": "4..14 =14 @Grid ~Assets/UI/InventoryTheme.asset#grid.columns ?How many slots in each row",
@@ -22,17 +28,79 @@
     "frame": "color =#6b7a92 @Colors ~Assets/UI/InventoryTheme.asset#frame ?Color of the slot frames"
   },
   "panels": [
-    { "image": "{shot}", "title": "Game view, 1280 × 720", "span": 2, "rows": 2, "part": "capture" },
-    { "swatches": ["accent", "panel", "frame"], "title": "Theme" },
-    { "text": "{columns} columns of {slot} px slots, {gap} px apart{tabs ? ', with category tabs' : ''}{details ? ', with a details pane' : ''}", "title": "Layout", "size": 13 }
+    {
+      "image": "{shot}",
+      "span": 2,
+      "part": "capture"
+    },
+    {
+      "swatches": [
+        "accent",
+        "panel",
+        "frame"
+      ],
+      "part": "theme"
+    },
+    {
+      "text": "{columns} columns of {slot} px slots, {gap} px apart{tabs ? ', with category tabs' : ''}{details ? ', with a details pane' : ''}",
+      "size": 24,
+      "part": "layout"
+    }
   ],
   "options": [
-    { "id": "today", "label": "Today", "summary": "The prototype screen: 84 small slots, grey frames, no way to sort or read an item." },
-    { "id": "a", "label": "Bigger slots and tabs", "summary": "Eight columns of big slots, category tabs and rarity colors. Weight bar at the bottom.",
-      "tokens": { "shot": "captures/a.svg", "columns": 8, "slot": 104, "gap": 14, "corner": 10, "tabs": true, "rarity": true, "panel": "#141a26", "frame": "#38445a" } },
-    { "id": "b", "label": "Grid and details", "summary": "A smaller grid with a details pane that shows the selected item's stats and actions.",
-      "tokens": { "shot": "captures/b.svg", "columns": 6, "slot": 80, "corner": 8, "details": true, "rarity": true, "accent": "#2ee6c5", "panel": "#10141c", "frame": "#2e384a" } },
-    { "id": "c", "label": "Satchel and hotbar", "summary": "A warm satchel with large tiles and a numbered hotbar below for quick use.",
-      "tokens": { "shot": "captures/c.svg", "columns": 6, "slot": 120, "gap": 16, "corner": 18, "rarity": true, "accent": "#ff9d47", "panel": "#1a120c", "frame": "#5a3d26" } }
-  ]
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The prototype screen: 84 small slots, grey frames, no way to sort or tell a rare item from a common one."
+    },
+    {
+      "id": "a",
+      "label": "Bigger slots and tabs",
+      "summary": "Eight columns of big slots, category tabs and rarity colors. Weight bar at the bottom.",
+      "tokens": {
+        "shot": "captures/a.svg",
+        "columns": 8,
+        "slot": 104,
+        "gap": 14,
+        "corner": 10,
+        "tabs": true,
+        "rarity": true,
+        "panel": "#141a26",
+        "frame": "#38445a"
+      }
+    },
+    {
+      "id": "b",
+      "label": "Grid and details",
+      "summary": "A smaller grid with a details pane that shows the selected item large, with its stats and actions.",
+      "tokens": {
+        "shot": "captures/b.svg",
+        "columns": 6,
+        "slot": 80,
+        "corner": 8,
+        "details": true,
+        "rarity": true,
+        "accent": "#2ee6c5",
+        "panel": "#10141c",
+        "frame": "#2e384a"
+      }
+    },
+    {
+      "id": "c",
+      "label": "Satchel and hotbar",
+      "summary": "A warm leather satchel with large tiles, and a numbered hotbar below for quick use.",
+      "tokens": {
+        "shot": "captures/c.svg",
+        "columns": 6,
+        "slot": 120,
+        "gap": 16,
+        "corner": 18,
+        "rarity": true,
+        "accent": "#ff9d47",
+        "panel": "#1a120c",
+        "frame": "#5a3d26"
+      }
+    }
+  ],
+  "css": ".rk-panels{padding:0;gap:0;grid-template:720px 80px/auto 1fr;background:#0b0d12}.rk-p{border-radius:0;background:none;border:0}.rk-p-body{padding:0}.rk-p[data-part=theme],.rk-p[data-part=layout]{border-top:1px solid #ffffff1f}.rk-p-swatches .rk-p-row,.rk-p-text{height:80px;display:flex;align-items:center;gap:30px;padding:0 28px;flex-wrap:nowrap}.rk-p-sw{flex-direction:row;align-items:center;gap:12px;width:auto;font-size:24px}.rk-p-sw i{width:52px;height:44px;border-radius:9px}.rk-p-sw b{font-weight:600}.rk-p-text{justify-content:flex-end;text-align:right;color:#dfe5ee}"
 }

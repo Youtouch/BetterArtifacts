@@ -6,28 +6,43 @@
 <title>Player jump feel review</title>
 <meta name="claude:search" content="A playable review page for a platformer's jump: the current jump next to three proposals (Snappy, Weighty, Floaty air). Every option replays the same inputs in sync so the arcs can be compared, and the developer can press Play to control any option with the keyboard or touch buttons. Jump height, rise time, fall gravity, variable jump, coyote time, input buffer, run speed, air control, squash and sounds are tweakable, and the gap and ledge can be dragged to change the level.">
 <style>
+@font-face{font-family:"Lilita One";font-display:block;src:url(data:font/woff2;base64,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) format("woff2")}
+.dusk{position:absolute;inset:0}
+.dusk::after{content:"";background:linear-gradient(#0000 74%,#1b1038b0)}
+.dusk img,.dusk::after{position:absolute;inset:0;width:100%;height:100%}
 /* The level is plain DOM, so the move tool can drag the ledge and the gap, and the physics reads where they are. */
-.level{position:absolute;inset:0;overflow:hidden}
+.level{position:absolute;inset:0;overflow:hidden;--blades:url(data:image/webp;base64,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);--turf:var(--grass)}
 .level canvas.play{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.solid{position:absolute;background:linear-gradient(#5f4a3a,#3b2d24);border-top:8px solid var(--grass)}
-.solid.thin{background:linear-gradient(#6c5848,#4a3a2e);border-top-width:6px;border-radius:4px}
-.gap-mark{position:absolute;border:2px dashed #ffffff40;border-top:0;border-radius:0 0 10px 10px}
-.flag{position:absolute;width:6px;height:70px;background:#d9dde4}
-.flag::after{content:"";position:absolute;left:6px;top:0;border:14px solid transparent;border-left:26px solid #ff5d5d;border-right:0}
-.stats{position:absolute;left:24px;top:20px;padding:10px 14px;border-radius:10px;background:#0b0e14cc;border:1px solid #ffffff1f;
-  color:#e8edf4;font:600 13px/1.5 system-ui,sans-serif;min-width:250px}
-.stats b{display:block;font-size:12px;opacity:.7;font-weight:600}
-.stats span{font-variant-numeric:tabular-nums}
-.ctrl{position:absolute;right:24px;top:20px;display:flex;gap:8px}
-.ctrl button,.pad button{font:700 15px/1 system-ui,sans-serif;color:#fff;background:#1e2533e6;border:1px solid #ffffff33;border-radius:12px;
-  padding:12px 16px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.ctrl button.on{background:#5b5bf0;border-color:#5b5bf0}
-.pad{position:absolute;left:0;right:0;bottom:16px;display:none;justify-content:space-between;padding:0 24px;pointer-events:none}
+.solid{position:absolute;isolation:isolate}
+/* the picture of the ground, cut to the solid */
+.earth{position:absolute;inset:0;overflow:hidden;border-radius:0 9px 0 0;background:#150d2b}
+.earth img{position:absolute;left:0;top:0;width:960px;height:130px}
+.earth::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(#0000 40%,#0b0718cc);box-shadow:inset -9px 0 12px -5px #080412,inset -2px 0 1px -1px #ffb0a066}
+.earth.far{border-radius:9px 0 0 0}.earth.far img{left:-540px}
+.earth.far::after{box-shadow:inset 9px 0 12px -5px #080412,inset 2px 0 1px -1px #ffb0a066}
+.slab{position:absolute;left:-12.5%;width:125%;top:-8px;height:120px}
+.solid::before{content:"";position:absolute;z-index:1;left:-3px;right:-3px;top:-10px;height:26px;background:linear-gradient(#fff0e0 0,color-mix(in srgb,var(--turf) 70%,#fff) 28%,var(--turf) 45%,color-mix(in srgb,var(--turf) 42%,#1d1038) 85%);-webkit-mask:var(--blades) 0 0/480px 26px repeat-x;mask:var(--blades) 0 0/480px 26px repeat-x;filter:drop-shadow(0 3px 3px #0a0616aa)}
+.solid.thin::before{left:0;right:0;top:-8px;height:20px;-webkit-mask:var(--blades) -190px 0/370px 20px repeat-x;mask:var(--blades) -190px 0/370px 20px repeat-x}
+.gap-mark{position:absolute;background:linear-gradient(#2a174a00,#150b2c 78%)}
+.flag{position:absolute;width:69px;height:100px;isolation:isolate}
+.flag img{position:relative;width:100%;height:100%}
+.flag::before{content:"";position:absolute;left:-83px;top:-68px;width:235px;height:235px;background:radial-gradient(closest-side,#ffb45aa0,#ff8a4a3d 45%,#ff7a4a00);z-index:-1}
+.stats{position:absolute;left:26px;top:460px;color:#fff3e2;font:400 21px/1.2 "Lilita One",system-ui,sans-serif;letter-spacing:.3px;text-shadow:0 2px 0 #0b0618,0 0 12px #0b0618,0 0 4px #0b0618}
+.stats .s-jump{display:block;font-size:37px;line-height:1.05;color:color-mix(in srgb,var(--player-color) 62%,#fff)}
+.stats .s-run{display:none}
+.level.playing .stats .s-run{display:inline;margin-left:12px;opacity:.8}
+.level.touch .stats{visibility:hidden}
+.ctrl{position:absolute;right:22px;top:18px;display:flex;gap:8px}
+.ctrl button,.pad button{font:400 23px/1 "Lilita One",system-ui,sans-serif;color:#fff;background:#1b1038e0;border:2px solid #ffffff52;border-radius:16px;
+  padding:13px 20px 14px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ctrl button:hover{background:#3a2470}
+.ctrl button.on{background:#ff8d5c;border-color:#ffd9b8;color:#2a0f2c}
+.pad{position:absolute;left:0;right:0;bottom:12px;display:none;justify-content:space-between;padding:0 24px;pointer-events:none}
 .pad.on{display:flex}
 .pad div{display:flex;gap:14px;pointer-events:auto}
-.pad button{width:92px;height:92px;font-size:30px;border-radius:50%;background:#1e2533b3}
-.pad button.down{background:#5b5bf0}
-.hint{position:absolute;right:24px;top:72px;color:#e8edf4;font:500 12px/1.4 system-ui,sans-serif;opacity:.75;text-align:right}
+.pad button{width:104px;height:104px;padding:0;font-size:36px;border-radius:50%;background:#1b1038b8}
+.pad button.down{background:#ff8d5c}
+.hint{position:absolute;right:24px;top:82px;max-width:330px;color:#fff3e2;font:400 17px/1.35 "Lilita One",system-ui,sans-serif;text-align:right;text-shadow:0 1px 3px #0b0618,0 0 10px #0b0618}
 </style>
 </head>
 <body>
@@ -36,6 +51,7 @@
 {
   "review": "jump-feel",
   "round": 1,
+  "theme": { "accent": "#ff9d6b", "mode": "dark", "stage": "#150d2b" },
   "title": "Player jump feel",
   "question": "Which jump should the main character have?",
   "loop": 4.6,
@@ -52,8 +68,8 @@
     "air-control":  { "type": "number", "label": "Air control", "min": 0, "max": 1, "step": 0.05, "group": "Run", "hint": "How much you can steer in the air. 1 is the same as on the ground" },
     "coyote-ms":    { "type": "number", "label": "Coyote time", "unit": "ms", "min": 0, "max": 250, "step": 10, "group": "Forgiveness", "hint": "You can still jump this long after running off a ledge" },
     "buffer-ms":    { "type": "number", "label": "Jump buffer", "unit": "ms", "min": 0, "max": 250, "step": 10, "group": "Forgiveness", "hint": "A press this long before landing still jumps" },
-    "player-color": { "type": "color", "label": "Player", "group": "Look", "hint": "Color of the player" },
-    "grass":        { "type": "color", "label": "Grass", "group": "Look", "hint": "Color of the grass on top of the ground" },
+    "player-color": { "type": "color", "label": "Player", "group": "Look", "hint": "Color of the cloak and the scarf" },
+    "grass":        { "type": "color", "label": "Grass", "group": "Look", "hint": "Color of the grass on the ledges" },
     "squash":       { "type": "number", "label": "Squash and stretch", "min": 0, "max": 0.5, "step": 0.05, "group": "Look", "hint": "How much the player squashes on landing and stretches on take-off" },
     "dust":         { "type": "bool", "label": "Landing dust", "group": "Look", "hint": "A puff of dust when you land" },
     "trail":        { "type": "bool", "label": "Show the arc", "group": "Look", "hint": "Draw the path of the last jump" },
@@ -65,7 +81,7 @@
     { "id": "today", "label": "Today", "template": "level",
       "summary": "What ships now: one fixed jump whatever the button length, the same gravity up and down, and no forgiveness at ledges. It can't reach the ledge.",
       "tokens": { "jump-height": 105, "rise-time": 0.45, "fall-gravity": 1, "jump-cut": 1, "max-fall": 700, "run-speed": 240, "accel-time": 0.25, "air-control": 0.6,
-        "coyote-ms": 0, "buffer-ms": 0, "player-color": "#e8c547", "grass": "#6abf4b", "squash": 0, "dust": false, "trail": true, "jump-sfx": "blip", "land-sfx": false, "volume": 0.5 } },
+        "coyote-ms": 0, "buffer-ms": 0, "player-color": "#e8c547", "grass": "#5fd0a0", "squash": 0, "dust": false, "trail": true, "jump-sfx": "blip", "land-sfx": false, "volume": 0.5 } },
     { "id": "a", "label": "Snappy", "template": "level",
       "summary": "Quick and precise: a fast rise, a hard fall, short taps make short hops, and generous ledge forgiveness. Good for a game about tight platforming.",
       "tokens": { "jump-height": 135, "rise-time": 0.3, "fall-gravity": 2, "jump-cut": 0.4, "max-fall": 1100, "run-speed": 320, "accel-time": 0.06, "air-control": 0.9,
@@ -83,22 +99,17 @@
 </script>
 
 <template data-template="sky">
-  <svg viewBox="0 0 960 540" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a5d9c"/><stop offset="1" stop-color="#9cc3e6"/></linearGradient></defs>
-    <rect width="960" height="540" fill="url(#sky)"/>
-    <g fill="#ffffff30"><ellipse cx="180" cy="110" rx="70" ry="18"/><ellipse cx="230" cy="98" rx="50" ry="16"/><ellipse cx="720" cy="150" rx="90" ry="20"/></g>
-    <path d="M0 400 120 330 230 390 360 300 480 380 600 320 740 390 860 310 960 360V540H0z" fill="#2f4d74" opacity=".55"/>
-  </svg>
+  <div class="dusk"><img src="dusk.webp" alt=""></div>
 </template>
 
 <template data-template="level">
   <div class="level" data-part="level" data-mount="jump">
-    <div class="solid" data-part="start-ground" data-solid style="left:0;top:440px;width:400px;height:100px"></div>
+    <div class="solid" data-part="start-ground" data-solid style="left:0;top:440px;width:400px;height:100px"><div class="earth"><img src="ground.webp" alt=""></div></div>
     <div class="gap-mark" data-part="gap" style="left:400px;top:440px;width:140px;height:100px"></div>
-    <div class="solid" data-part="far-ground" data-solid style="left:540px;top:440px;width:420px;height:100px"></div>
-    <div class="solid thin" data-part="ledge" data-solid style="left:700px;top:325px;width:160px;height:22px"></div>
-    <div class="flag" data-part="goal" style="left:910px;top:370px"></div>
-    <div class="stats" data-part="stats"><b>Last jump</b><span class="s-jump">no jump yet</span><br><span class="s-run"></span></div>
+    <div class="solid" data-part="far-ground" data-solid style="left:540px;top:440px;width:420px;height:100px"><div class="earth far"><img src="ground.webp" alt=""></div></div>
+    <div class="solid thin" data-part="ledge" data-solid style="left:700px;top:325px;width:160px;height:22px"><img class="slab" src="ledge.webp" alt=""></div>
+    <div class="flag" data-part="goal" style="left:884px;top:342px"><img src="lantern.webp" alt=""></div>
+    <div class="stats" data-part="stats"><span class="s-jump">Ready to jump</span><span class="s-more"></span><span class="s-run"></span></div>
     <div class="ctrl" data-part="controls"><button data-control="play" title="Play this option yourself">▶ Play</button></div>
     <div class="hint"></div>
     <div class="pad" data-control="pad">
@@ -134,7 +145,7 @@
     return { g: (2 * H) / (T * T), v0: (2 * H) / T };
   }
   const fresh = () => ({ x: START.x, y: START.y, vx: 0, vy: 0, ground: true, lastGround: 0, pressAt: -9, held: false, jumping: false,
-    landAt: -9, jumpAt: -9, t: 0, y0: 0, peak: 0, x0: 0, stat: null, events: [], trail: [], fell: false, face: 1 });
+    landAt: -9, jumpAt: -9, t: 0, y0: 0, peak: 0, x0: 0, stat: null, events: [], trail: [], hist: [], run: 0, top: null, landX: 0, landY: 0, topX: 0, fell: false, face: 1 });
 
   // One physics step. input: { left, right, jump } for this step.
   function step(s, t, input, level) {
@@ -153,7 +164,7 @@
     const canJump = s.ground || s.t - s.lastGround <= t['coyote-ms'] / 1000;
     if (canJump && !s.jumping && s.t - s.pressAt <= Math.max(DT, t['buffer-ms'] / 1000)) {
       s.vy = -P.v0; s.ground = false; s.jumping = true; s.jumpAt = s.t; s.pressAt = -9;
-      s.y0 = s.y; s.peak = s.y; s.x0 = s.x; s.events.push({ t: s.t, kind: 'jump' });
+      s.y0 = s.y; s.peak = s.y; s.x0 = s.topX = s.x; s.events.push({ t: s.t, kind: 'jump' });
     }
     // gravity, stronger when falling
     s.vy += P.g * (s.vy > 0 ? t['fall-gravity'] : 1) * dt;
@@ -177,13 +188,15 @@
     if (s.ground) {
       s.lastGround = s.t;
       if (!wasGround) {
-        s.landAt = s.t; s.events.push({ t: s.t, kind: 'land' });
-        if (s.jumping) s.stat = { high: Math.round(s.y0 - s.peak), air: s.t - s.jumpAt, long: Math.round(Math.abs(s.x - s.x0)) };
+        s.landAt = s.t; s.landX = s.x; s.landY = s.y; s.events.push({ t: s.t, kind: 'land' });
+        if (s.jumping) { s.stat = { high: Math.round(s.y0 - s.peak), air: s.t - s.jumpAt, long: Math.round(Math.abs(s.x - s.x0)) }; s.top = { x: s.topX, y0: s.y0, y: s.peak }; }
       }
       s.jumping = false;
     }
-    if (!s.ground) s.peak = Math.min(s.peak, s.y);
+    if (!s.ground && s.y < s.peak) { s.peak = s.y; s.topX = s.x; }
     if (s.y > 640) s.fell = true;
+    if (s.ground) s.run += Math.abs(s.vx) * dt;                // for the picture: steps taken, and where the scarf has been
+    s.hist.push(s.x, s.y); if (s.hist.length > 240) s.hist.splice(0, 2);
     if ((Math.round(s.t / DT) & 7) === 0) { s.trail.push(s.x, s.y); if (s.trail.length > 2400) s.trail.splice(0, 2); }
   }
 
@@ -231,14 +244,81 @@
     }
   }
 
+  // The hero, drawn from its feet at (0, 0), 56 px tall at size 1: a hooded wanderer with a glowing scarf. Everything comes from the
+  // state it is given, so scrubbing, slow motion and the onion skin show the same pose every time.
+  const mix = (hex, to, k) => { const n = parseInt(hex.slice(1, 7), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v + (to[i] - v) * k)); return `rgb(${c})`; };
+  function drawHero(g, { x, y, face, run, speed, air, vy, stretch, color, scarf, time, size = 1 }) {
+    const light = mix(color, [255, 255, 255], 0.55), deep = mix(color, [38, 18, 66], 0.62), dark = '#120c24';
+    // the light it carries
+    const halo = g.createRadialGradient(x, y - 30 * size, 4, x, y - 30 * size, 92 * size);
+    halo.addColorStop(0, mix(color, [255, 255, 255], 0.3).replace(')', ',.5)').replace('rgb', 'rgba')); halo.addColorStop(0.4, mix(color, [255, 255, 255], 0).replace(')', ',.17)').replace('rgb', 'rgba')); halo.addColorStop(1, 'rgba(0,0,0,0)');
+    g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = halo; g.fillRect(x - 95 * size, y - 125 * size, 190 * size, 190 * size); g.restore();
+    // the scarf: a ribbon through the points the neck has just been at
+    const ribbon = (pts, w0, off) => {
+      const up = [], down = [];
+      pts.forEach(([px, py], i) => {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, k = i / (pts.length - 1), w = w0 * (1 - k * 0.55) * (i ? 1 : 0.7);
+        up.push([px - dy / l * w, py + dx / l * w + off * k]); down.unshift([px + dy / l * w, py - dx / l * w + off * k]);
+      });
+      const all = [...up, ...down];
+      g.beginPath(); g.moveTo(all[0][0], all[0][1]);
+      for (let i = 1; i < all.length - 1; i++) g.quadraticCurveTo(all[i][0], all[i][1], (all[i][0] + all[i + 1][0]) / 2, (all[i][1] + all[i + 1][1]) / 2);
+      g.closePath(); g.fill();
+    };
+    if (scarf.length > 2) {
+      const end = scarf[scarf.length - 1], gr = g.createLinearGradient(scarf[0][0], scarf[0][1], end[0] + 0.1, end[1]);
+      gr.addColorStop(0, light); gr.addColorStop(0.55, color); gr.addColorStop(1, mix(color, [255, 255, 255], 0.2));
+      g.save(); g.shadowColor = color; g.shadowBlur = 16; g.fillStyle = deep; ribbon(scarf.slice(0, Math.ceil(scarf.length * 0.7)), 3.4 * size, 9 * size); g.fillStyle = gr; ribbon(scarf, 4 * size, 0); g.restore();
+    }
+    g.save(); g.translate(x, y); g.scale(face * (1 - stretch * 0.6) * size, (1 + stretch) * size); g.lineJoin = g.lineCap = 'round';
+    const go = Math.min(1, speed / 160), a = run / (15 * size), bob = air ? 0 : Math.abs(Math.sin(a)) * 2.4 * go, lean = air ? Math.max(-0.16, Math.min(0.2, vy / 3200)) * 1.2 + 0.05 : go * 0.13;
+    // legs: a run cycle on the ground, tucked going up, reaching down when falling
+    const leg = (p, back) => {
+      let kx, ky, fx, fy;
+      if (air) { const up = vy < 0; kx = back ? -3 : 7; ky = up ? -13 : -10; fx = back ? (up ? -10 : -7) : (up ? 3 : 7); fy = up ? (back ? -7 : -8) : (back ? -4 : -1); }
+      else { const s = Math.sin(p), c = Math.cos(p); fx = s * 11 * go + (back ? -4 : 4) * (1 - go); fy = -Math.max(0, c) * 9 * go; kx = fx * 0.45 + 3 * go; ky = -10 + fy * 0.4; }
+      g.strokeStyle = back ? '#0d0819' : dark; g.lineWidth = 5; g.beginPath(); g.moveTo(back ? -3 : 3, -17 - bob); g.quadraticCurveTo(kx, ky, fx, fy - 3); g.stroke();
+      g.fillStyle = back ? '#0d0819' : '#1c1233'; g.beginPath(); g.ellipse(fx + 2, fy - 2.6, 5, 2.9, air ? 0.25 : 0, 0, 7); g.fill();
+    };
+    leg(a + Math.PI, true); leg(a, false);
+    g.translate(0, -bob); g.rotate(lean);
+    // the cloak, flaring behind as it moves
+    const fl = go * 5 + (air ? Math.max(-3, Math.min(9, vy / 90)) : 0) + Math.sin(time * 7 + run / 20) * 1.2 * (0.4 + go), lift = air && vy > 0 ? Math.min(9, vy / 70) : 0;
+    const body = g.createLinearGradient(-14, -36, 12, -8); body.addColorStop(0, deep); body.addColorStop(0.55, color); body.addColorStop(1, light);
+    g.fillStyle = body; g.beginPath(); g.moveTo(-5, -36); g.bezierCurveTo(-10, -28, -13 - fl * 0.6, -20 - lift * 0.5, -15 - fl, -8 - lift);
+    g.quadraticCurveTo(-10 - fl * 0.5, -10.5 - lift * 0.4, -6 - fl * 0.2, -7.5); g.quadraticCurveTo(0, -10.5, 4, -7.5); g.quadraticCurveTo(8, -10, 11, -9); g.bezierCurveTo(11, -20, 9, -30, 6, -36); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(18,8,36,.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(1, -32); g.quadraticCurveTo(-2, -20, -5 - fl * 0.3, -10); g.stroke();
+    // the hood, its tip swept back
+    const tip = go * 3 + (air ? Math.max(-6, Math.min(4, -vy / 130)) : 0);
+    const hood = g.createLinearGradient(-14, -52, 14, -34); hood.addColorStop(0, deep); hood.addColorStop(0.5, color); hood.addColorStop(1, light);
+    g.fillStyle = hood; g.beginPath(); g.moveTo(-9, -33); g.bezierCurveTo(-15, -38, -14, -48, -17 - tip, -52 + tip * 0.6); g.bezierCurveTo(-10, -52, -6, -57, 2, -57); g.bezierCurveTo(12, -57, 15, -48, 14, -42); g.bezierCurveTo(13, -35, 8, -32, 0, -31.5); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,238,225,.75)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-3, -56.3); g.bezierCurveTo(10, -58.5, 15, -49, 13.8, -41); g.stroke();
+    // the face in its shadow, and two bright eyes
+    g.fillStyle = dark; g.beginPath(); g.ellipse(5.6, -43, 7.6, 8.4, 0.1, 0, 7); g.fill();
+    const blink = (time % 3.7) > 3.58 ? 0.15 : 1;
+    g.save(); g.shadowColor = '#fff3d0'; g.shadowBlur = 7; g.fillStyle = '#fffbe9'; g.beginPath(); g.ellipse(4, -43, 1.7, 3.3 * blink, 0, 0, 7); g.ellipse(9.6, -43, 1.5, 3.1 * blink, 0, 0, 7); g.fill(); g.restore();
+    // the scarf round the neck
+    g.fillStyle = light; g.beginPath(); g.ellipse(-0.5, -32.6, 9.6, 3.9, 0.06, 0, 7); g.fill(); g.fillStyle = mix(color, [60, 20, 80], 0.25); g.beginPath(); g.ellipse(-1.5, -31.1, 8.4, 1.7, 0.06, 0, 7); g.fill();
+    g.restore();
+  }
+  // Where the scarf hangs: the neck's last 0.4 s, blown back and pulled down a little more the older it is.
+  function scarfOf(hist, x, y, face, speed, time, stretch, size = 1) {
+    const N = 11, out = [], neck = 33 * (1 + stretch) * size;
+    for (let i = 0; i < N; i++) {
+      const at = hist.length / 2 - 1 - i * 5, hx = at >= 0 ? hist[at * 2] : hist[0] ?? x, hy = at >= 0 ? hist[at * 2 + 1] : hist[1] ?? y, k = i / (N - 1), gone = Math.min(1, Math.abs(hx - x) / 60);
+      out.push([hx - face * (4 + i * (2.2 + 1.6 * gone)), hy - neck + i * i * 0.16 * (1.6 - gone) + Math.sin(time * 8 - i * 0.8) * (1 + 3.4 * k) * (0.5 + 0.7 * gone)]);
+    }
+    return out;
+  }
+
   window.ReviewKit.mount('jump', (el, tokens, ctx) => {
     let t = tokens, raf = 0, mode = 'demo', sim = null, simKey = '', prevT = 0, last = performance.now(), acc = 0, script = null;
     const keys = { left: false, right: false, jump: false };
     const cv = document.createElement('canvas');
-    cv.className = 'play'; cv.width = 960; cv.height = 540;
+    cv.className = 'play'; const sharp = Math.min(2, Math.max(1, devicePixelRatio || 1)) > 1 ? 2 : 1.5; cv.width = 960 * sharp; cv.height = 540 * sharp;
     el.appendChild(cv);
-    const g = cv.getContext('2d');
-    const statJump = el.querySelector('.s-jump'), statRun = el.querySelector('.s-run');
+    const g = cv.getContext('2d'); g?.scale(sharp, sharp);
+    const statJump = el.querySelector('.s-jump'), statMore = el.querySelector('.s-more'), statRun = el.querySelector('.s-run');
     const playBtn = el.querySelector('[data-control="play"]'), pad = el.querySelector('.pad'), hint = el.querySelector('.hint');
 
     function setMode(m) {
@@ -247,6 +327,7 @@
       playBtn.textContent = m !== 'demo' ? '■ Stop' : '▶ Play';
       playBtn.classList.toggle('on', m !== 'demo');
       pad.classList.toggle('on', m === 'play' && ctx.coarse);
+      el.classList.toggle('playing', m !== 'demo'); el.classList.toggle('touch', m === 'play' && ctx.coarse);
       hint.textContent = m === 'play' ? (ctx.coarse ? 'Use the buttons below' : 'Arrows or A D to run, Space or W to jump, R to restart, Esc to stop') : m === 'replay' ? 'Your recorded input, on this option' : '';
       keys.left = keys.right = keys.jump = false;
       if (m !== 'demo') { sim = fresh(); sim.events = []; } else { sim = null; simKey = ''; script = null; }
@@ -306,37 +387,62 @@
         if (ctx.sound() && time > prevT) for (const e of sim.events.slice(n0)) if (e.t > prevT) sfx(t, e.kind);
         prevT = time;
       }
-      draw(sim, level);
+      if (sim) draw(sim, level);
     }
 
+    const FONT = '"Lilita One",system-ui,sans-serif';
+    function puff(x, y, r, a, warm) {
+      const p = g.createRadialGradient(x, y - r * 0.2, 0, x, y, r);
+      p.addColorStop(0, `rgba(${warm},${a})`); p.addColorStop(0.55, `rgba(${warm},${a * 0.55})`); p.addColorStop(1, `rgba(${warm},0)`);
+      g.fillStyle = p; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
     function draw(s, level) {
       g.clearRect(0, 0, 960, 540);
+      const color = /^#[0-9a-f]{6}/i.test(t['player-color']) ? t['player-color'] : '#5ad1ff', now = s.t;
+      // fireflies, on the clock like everything else
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 16; i++) {
+        const fx = (i * 137.5 + Math.sin(now * 0.7 + i * 2.1) * 34 + 960) % 960, fy = 250 + ((i * 71) % 170) + Math.sin(now * 1.1 + i * 1.7) * 18, a = 0.35 + 0.35 * Math.sin(now * 2.4 + i * 2.7);
+        puff(fx, fy, 9, a * 0.55, '255,190,110'); g.fillStyle = `rgba(255,240,205,${a + 0.2})`; g.beginPath(); g.arc(fx, fy, 1.4, 0, 7); g.fill();
+      }
+      g.restore();
+      // the path of the hero, dotted, brightest where it has just been
       if (t.trail && s.trail.length > 3) {
-        g.save(); g.setLineDash([2, 7]); g.lineCap = 'round'; g.strokeStyle = t['player-color']; g.globalAlpha = 0.75; g.lineWidth = 3;
-        g.beginPath(); g.moveTo(s.trail[0], s.trail[1] - PH / 2);
-        for (let i = 2; i < s.trail.length; i += 2) g.lineTo(s.trail[i], s.trail[i + 1] - PH / 2);
-        g.stroke(); g.restore();
+        const n = s.trail.length / 2;
+        g.save(); g.fillStyle = mix(color, [255, 255, 255], 0.45); g.shadowColor = color; g.shadowBlur = 6;
+        for (let i = n - 1, k = 0; i >= 0; i -= 2, k++) {
+          const px = s.trail[i * 2], py = s.trail[i * 2 + 1];
+          if (i && Math.abs(px - s.trail[i * 2 - 2]) + Math.abs(py - s.trail[i * 2 - 1]) < 0.5) continue; // standing still
+          g.globalAlpha = Math.max(0.45, 1 - k * 0.01); g.beginPath(); g.arc(px, py - 28, 3.3, 0, 7); g.fill();
+        }
+        g.restore();
+      }
+      // how high the last jump went, measured where it peaked
+      if (s.top && s.stat && s.stat.high > 8) {
+        const { x, y0, y } = s.top, old = Math.min(1, Math.max(0, 1 - (now - s.landAt - 1.6) / 0.5));
+        g.save(); g.globalAlpha = 0.9 * old; g.strokeStyle = g.fillStyle = '#fff3e2'; g.lineWidth = 2; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(x, y0 - 2); g.lineTo(x, y); g.stroke(); g.setLineDash([]);
+        g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x + 9, y); g.stroke(); g.restore();
       }
       // landing dust, from the time since landing
-      const since = s.t - s.landAt;
-      if (t.dust && since < 0.35) {
-        for (let i = 0; i < 8; i++) {
-          const side = i < 4 ? -1 : 1, k = since / 0.35, sp = 30 + (i % 4) * 18;
-          g.beginPath(); g.arc(s.x + side * (8 + sp * k), s.y - 4 - 10 * k * (1 + (i % 2)), 4 + 7 * k, 0, Math.PI * 2);
-          g.fillStyle = `rgba(235,225,205,${(0.55 * (1 - k)).toFixed(3)})`; g.fill();
-        }
+      const since = now - s.landAt, off = now - s.jumpAt;
+      if (t.dust && since < 0.5) {
+        const k = 1 - Math.pow(1 - since / 0.5, 2), big = 0.75 + t.squash;
+        for (let i = 0; i < 12; i++) { const side = i % 2 ? 1 : -1, sp = (22 + (i * 29) % 46) * big; puff(s.landX + side * (10 + sp * k), s.landY - 4 - ((i * 17) % 13) * k * big, (7 + 11 * k) * big, 0.62 * (1 - k), i % 3 ? '244,214,214' : '205,170,205'); }
+        g.save(); g.fillStyle = mix(color, [255, 255, 255], 0.5); for (let i = 0; i < 10; i++) { const a = -Math.PI * (0.08 + 0.84 * i / 9), v = 60 + (i * 37) % 60; g.globalAlpha = 1 - k; g.beginPath(); g.arc(s.landX + Math.cos(a) * v * since * 1.7, s.landY - 2 + Math.sin(a) * v * since * 1.7 + 170 * since * since, 2.1 * (1 - k * 0.6), 0, 7); g.fill(); } g.restore();
       }
-      // the player, with squash on landing and stretch while moving up or down
-      const sq = t.squash, land = since < 0.12 ? Math.sin((since / 0.12) * Math.PI) : 0;
-      const stretch = s.ground ? -land * sq : Math.min(1, Math.abs(s.vy) / 900) * sq;
-      const w = PW * (1 - stretch * 0.6), h = PH * (1 + stretch);
-      g.fillStyle = t['player-color']; g.strokeStyle = '#141820'; g.lineWidth = 3;
-      g.beginPath(); g.roundRect ? g.roundRect(s.x - w / 2, s.y - h, w, h, 6) : g.rect(s.x - w / 2, s.y - h, w, h); g.fill(); g.stroke();
-      g.fillStyle = '#141820'; g.fillRect(s.x + s.face * w * 0.12 - 2, s.y - h * 0.72, 4, 6);
-      if (s.fell) { g.font = '700 22px system-ui,sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText('fell in the gap', Math.min(880, Math.max(80, s.x)), 500); }
-      // stats
-      if (statJump) statJump.textContent = s.stat ? `${s.stat.high} px high, ${s.stat.air.toFixed(2)} s in the air, ${s.stat.long} px long` : 'no jump yet';
-      if (statRun) statRun.textContent = `${mode === 'play' ? 'You are playing' : mode === 'replay' ? 'Replaying your input' : 'Replaying the same inputs'} · speed ${Math.round(Math.abs(s.vx))} px/s`;
+      if (off < 0.3 && s.jumping) { g.save(); g.globalAlpha = 0.7 * (1 - off / 0.3); g.strokeStyle = mix(color, [255, 255, 255], 0.6); g.lineWidth = 2.5; g.beginPath(); g.ellipse(s.x0, s.y0 - 1, 10 + 90 * off, 3 + 12 * off, 0, 0, 7); g.stroke(); g.restore(); }
+      // the hero, with squash on landing and stretch while moving up or down
+      const sq = t.squash, land = since < 0.16 ? Math.sin((since / 0.16) * Math.PI) : 0;
+      const stretch = s.ground ? -land * sq : Math.min(1, Math.abs(s.vy) / 900) * sq * 0.8, speed = Math.abs(s.vx);
+      // a soft shadow on whatever is below
+      const under = level.filter((b) => s.x > b.x && s.x < b.x + b.w && b.y >= s.y - 2).sort((p, q) => p.y - q.y)[0];
+      if (under) { const d = Math.min(1, (under.y - s.y) / 170); g.save(); g.globalAlpha = 0.5 * (1 - d * 0.75); g.fillStyle = '#0c0618'; g.beginPath(); g.ellipse(s.x, under.y + 1, 19 * (1 - d * 0.4), 4, 0, 0, 7); g.fill(); g.restore(); }
+      drawHero(g, { x: s.x, y: s.y + 1, face: s.face, run: s.run, speed, air: !s.ground, vy: s.vy, stretch, color, time: now, size: 1.22, scarf: scarfOf(s.hist, s.x, s.y, s.face, speed, now, stretch, 1.22) });
+      if (s.fell) { g.font = `400 26px ${FONT}`; g.textAlign = 'center'; g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = '#150b2c'; g.fillStyle = '#ffd9b8'; const fx = Math.min(880, Math.max(80, s.x)); g.strokeText('Fell in the gap', fx, 420); g.fillText('Fell in the gap', fx, 420); }
+      // the numbers of the last jump
+      if (statJump) statJump.textContent = s.stat ? `${s.stat.high} px high` : 'Ready to jump';
+      if (statMore) statMore.textContent = s.stat ? `${s.stat.air.toFixed(2)} s in the air · ${s.stat.long} px long` : 'Same inputs on all four';
+      if (statRun) statRun.textContent = `${Math.round(speed)} px/s`;
     }
 
     if (ctx.resumed === 'play') setMode('play');

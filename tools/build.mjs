@@ -7,6 +7,7 @@ import { dirname, join, resolve, relative, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from './check.mjs';
 import { generatorTag } from './version.mjs';
+import { waiting } from './rounds.mjs';
 
 const [src, out] = process.argv.slice(2);
 if (!src || !out) { console[src === '--help' ? 'log' : 'error']('usage: node tools/build.mjs <page.html> <out folder>\n  For a page written by hand (kit/starter.html): checks it, puts the kit inside and copies the files it uses.'); process.exit(src === '--help' ? 0 : 2); }
@@ -20,6 +21,7 @@ if (errors.length) { for (const e of errors) console.log('error: ' + e); process
 const kit = readFileSync(join(root, '../kit/review-kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
 let inlined = false;
 html = html.replace(/<script\s+src=["'][^"']*review-kit(?:\.min)?\.js["'][^>]*>\s*<\/script>/i, () => { inlined = true; return `<script>\n${kit}\n</script>`; });
+if (inlined && !html.includes('id="rk-wait"')) html = html.replace(/<body[^>]*>/i, (b) => `${b}\n${waiting((/<title>([^<]*)<\/title>/i.exec(html)?.[1] || '').replace(/&(amp|lt|gt|quot|#39);/g, (_, x) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[x]))}`);
 html = generatorTag(html);
 if (!inlined) console.log('warn: no <script src=".../review-kit.js"> tag found, nothing inlined');
 

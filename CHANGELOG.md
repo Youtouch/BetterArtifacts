@@ -7,6 +7,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Changed (the first second)
+- A page shows its title and a turning ring as soon as it starts to arrive. On a slow phone or line it was a white sheet for five seconds
+  until the kit had run. Where nothing runs, like a mail preview, the plain text and pictures show as before.
+
 ### Fixed (with the keyboard, a screen reader, or a page zoomed in)
 - A whole review works without a mouse. With Note or a drawing tool the arrow keys move a crosshair over the picture and Enter puts
   the mark there; Adjust and Move go from mark to mark and part to part with Enter; + and - zoom the picture in hand.

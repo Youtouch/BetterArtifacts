@@ -1,0 +1,51 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "checkout",
+ "round": 1,
+ "status": "sent",
+ "pick": "b",
+ "options": {
+  "b": {
+   "label": "One page",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "pin",
+     "meaning": "change",
+     "on": [
+      "page"
+     ],
+     "region": "middle-center",
+     "at": [
+      0.52,
+      0.41
+     ],
+     "label": "say what it costs",
+     "web": {
+      "y": 640,
+      "panel": "page",
+      "selector": ".summary > button.pay",
+      "text": "Pay now"
+     }
+    },
+    {
+     "n": 2,
+     "kind": "circle",
+     "meaning": "dislike",
+     "on": [
+      "page"
+     ],
+     "region": "top-left",
+     "at": [
+      0.1,
+      0.08
+     ],
+     "label": "too close",
+     "web": {
+      "y": 0
+     }
+    }
+   ]
+  }
+ }
+}

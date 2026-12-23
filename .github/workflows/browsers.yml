@@ -16,10 +16,11 @@ on:
         required: false
         default: ''
 # A pull request runs in Chrome; main, and a run started by hand, in all of them. GitHub runs 20 jobs at a time for the
-# whole repository, and eight per push kept the required test waiting. Only the newest push to a branch counts, on main too.
+# whole repository, and eight per push kept the required test waiting. A newer push to a pull request cancels
+# its older run. On main a run that started finishes, or on a busy day none would, and only the newest waits after it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:

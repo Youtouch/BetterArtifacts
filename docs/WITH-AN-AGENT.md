@@ -95,16 +95,15 @@ Skills, in the Agent Skills format, usable by any agent that reads `SKILL.md` fi
 
 Feedback format: [docs/FEEDBACK.md](FEEDBACK.md). The format itself, versioned, for anyone writing a tool: [spec/](../spec/README.md).
 
-**Optional MCP server.** `tools/mcp.mjs` gives an agent five read-only tools over the feedback on disk:
-`list_feedback`, `read_feedback`, `merge_feedback`, `feedback_issues` and `review_format`. It is a separate process
-the agent's client starts; pages never talk to it, and nothing else needs it. Point it at the project and at the
-folder where saved files land:
+**Set up your agent in one command.** In your project, `npx github:Youtouch/BetterArtifacts setup` finds the agents you use (Claude Code,
+Codex, Gemini CLI, Cursor, Copilot, Windsurf, Zed, opencode), shows what it would add (these skills and the MCP server below),
+and asks. `--remove` takes it all out again. In Claude Code it is also a plugin: `/plugin marketplace add Youtouch/BetterArtifacts`,
+then `/plugin install betterartifacts@betterartifacts`. Each agent has its lines in [connect/agents.md](connect/agents.md).
 
-```
-claude mcp add betterartifacts -- node <kit>/tools/mcp.mjs --root . --root ~/Downloads
-```
-
-or in `.mcp.json`: `{ "mcpServers": { "betterartifacts": { "command": "node", "args": ["<kit>/tools/mcp.mjs", "--root", "."] } } }`.
+**Optional MCP server.** `tools/mcp.mjs` hands an agent the feedback on disk, so nobody has to paste it: `wait_for_feedback` returns when
+the reviewer presses Send, and `list_feedback`, `read_feedback`, `merge_feedback`, `feedback_issues`, `export_notes` and `review_format`
+do the rest. It only reads; with `--write` it can also build pages and write replies, inside the project's folder. It is a
+separate process the agent's client starts; pages never talk to it, and nothing else needs it.
 
 ## An open format
 
@@ -121,5 +120,5 @@ kit file, the examples, the schemas, an npm tarball, SHA256 checksums and a buil
 ([docs/RELEASING.md](RELEASING.md), changes in [CHANGELOG.md](../CHANGELOG.md)). The package carries one command,
 `betterartifacts` (`build`, `check`, `validate`, `conformance`, `doctor` and the rest; `betterartifacts help`); install
 it from a release tarball or with `npm install github:Youtouch/BetterArtifacts#v0.27.5`. Unity can install the bridge
-as a package from a git URL (see the Unity quickstart). Each release also carries the Godot add-on and the Unreal
-plugin as zips.
+as a package from a git URL (see the Unity quickstart). Each release also carries the Godot, Blender and Krita add-ons, the
+Unreal plugin, the Aseprite extension and the Photoshop script.

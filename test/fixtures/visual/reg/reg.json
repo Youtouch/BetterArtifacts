@@ -1,0 +1,30 @@
+{
+  "failedItems": [
+    "b.png"
+  ],
+  "newItems": [
+    "sub/new.png"
+  ],
+  "deletedItems": [
+    "c.png"
+  ],
+  "passedItems": [
+    "a.png"
+  ],
+  "expectedItems": [
+    "a.png",
+    "b.png",
+    "c.png"
+  ],
+  "actualItems": [
+    "a.png",
+    "b.png",
+    "sub/new.png"
+  ],
+  "diffItems": [
+    "b.png"
+  ],
+  "actualDir": "actual",
+  "expectedDir": "expected",
+  "diffDir": "diff"
+}

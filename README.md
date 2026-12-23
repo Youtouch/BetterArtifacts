@@ -55,6 +55,7 @@ working if this project disappears. What a page can and can't reach: [docs/TRUST
 
 - [Examples, one by one](docs/EXAMPLES.md), or [all of them as a zip](https://github.com/Youtouch/BetterArtifacts/archive/refs/heads/gh-pages.zip)
 - [Many pictures in one review](docs/PICTURES.md): a shoot, an icon pack, every screen before and after
+- [Your apps](docs/connect/README.md): notes into Premiere, Figma, Blender, Photoshop, Jira, pull requests and about 30 more, and back
 - [Feedback, colleagues and trackers](docs/FEEDBACK.md), [ways to show a page](docs/PIPELINES.md)
 - [Releases](https://github.com/Youtouch/BetterArtifacts/releases) and [what changed](CHANGELOG.md)
 

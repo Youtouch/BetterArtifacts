@@ -1,0 +1,53 @@
+# Runs the Blender add-on in real Blenders: Ubuntu's own (4.0, with a window and without), and the oldest and the newest one the
+# extension manifest covers, as the bpy module Blender publishes on PyPI. Only reads the repository. Not a required check.
+name: Blender
+on:
+  pull_request:
+    paths: ['engines/blender/**', 'connect/apps/**', 'tools/blender-addon.mjs', '.github/workflows/blender.yml']
+  push:
+    branches: [main]
+    paths: ['engines/blender/**', 'connect/apps/**', 'tools/blender-addon.mjs', '.github/workflows/blender.yml']
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy xvfb
+      - run: node tools/blender-addon.mjs "$RUNNER_TEMP/addon" --no-zip
+      - name: In the background
+        run: xvfb-run -a blender -b --factory-startup --python-exit-code 1 -P engines/blender/tests/run.py -- "$RUNNER_TEMP/addon/blender" 2>&1 | tee run.log && grep -q 'checks ok in Blender' run.log
+      - name: With a window
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" blender --factory-startup --python-exit-code 1 -P engines/blender/tests/run.py -- "$RUNNER_TEMP/addon/blender" 2>&1 | tee window.log && grep -q 'checks ok in Blender' window.log
+  newer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { bpy: '4.2.23', python: '3.11' }
+          - { bpy: '5.3.1', python: '3.13' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libxi6 libxrender1 libxfixes3 libxkbcommon0 libsm6
+      - run: pip install "bpy==${{ matrix.bpy }}"
+      - run: node tools/blender-addon.mjs "$RUNNER_TEMP/addon"
+      - name: The manifest, by Blender's own checker
+        run: python "$(python -c 'import importlib.util as u, glob, os; print(glob.glob(os.path.join(os.path.dirname(u.find_spec("bpy").origin), "*/scripts/addons_core/bl_pkg/cli/blender_ext.py"))[0])')" validate "$RUNNER_TEMP"/addon/*.zip
+      - run: xvfb-run -a python engines/blender/tests/run.py -- "$RUNNER_TEMP/addon/blender" 2>&1 | tee run.log && grep -q 'checks ok in Blender' run.log

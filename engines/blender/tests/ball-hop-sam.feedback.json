@@ -1,0 +1,363 @@
+{
+ "kit": "betterartifacts/review-kit@0.27.5",
+ "review": "ball-hop",
+ "round": 1,
+ "status": "sent",
+ "sentAt": "2026-12-23T03:31:31.899Z",
+ "updatedAt": "2026-12-23T03:31:31.896Z",
+ "reviewer": "Sam",
+ "pick": null,
+ "digest": "REVIEW ball-hop r1: Ball hop (from Sam)\nQ: Does the landing read as heavy?\nSETUP Safari 60 on Linux; screen 1280×1024, window 1280×800; 20 Hz display; input: mouse, keyboard\n[a] \"Heavier\"\n  1. dislike loop around [page] @0.79s (Contact)\n  2. change circle [page] \"post is distracting\" @0.79s (Contact)\n  3. idea arrow [page] → [page] \"come down faster\" @0.79s (Contact)\n  4. like pin [page] \"nice floor\" @0.79s (Contact)\n  5. change box around [page] \"empty corner\" @0.79s (Contact)\n  6. dislike text written on [page] @0.79s (Contact)",
+ "overall": "",
+ "title": "Ball hop",
+ "question": "Does the landing read as heavy?",
+ "stage": [
+  960,
+  540
+ ],
+ "format": "betterartifacts.feedback/1.3",
+ "setup": {
+  "browser": "Safari 60",
+  "os": "Linux",
+  "screen": [
+   1280,
+   1024
+  ],
+  "pixelRatio": 1,
+  "window": [
+   1280,
+   800
+  ],
+  "refreshHz": 20,
+  "fps": 27,
+  "color": "srgb",
+  "input": [
+   "mouse",
+   "keyboard"
+  ]
+ },
+ "options": {
+  "a": {
+   "label": "Heavier",
+   "marks": [
+    {
+     "n": 1,
+     "id": "mmxzkt070gko",
+     "kind": "loop",
+     "on": [
+      "page"
+     ],
+     "region": "bottom-center",
+     "at": [
+      0.5,
+      0.72
+     ],
+     "meaning": "dislike",
+     "label": "",
+     "t": 0.79,
+     "moment": "Contact"
+    },
+    {
+     "n": 2,
+     "id": "mmxzkt0jol2g",
+     "kind": "circle",
+     "on": [
+      "page"
+     ],
+     "region": "middle-right",
+     "at": [
+      0.76,
+      0.48
+     ],
+     "meaning": "change",
+     "label": "post is distracting",
+     "t": 0.79,
+     "moment": "Contact"
+    },
+    {
+     "n": 3,
+     "id": "mmxzkt0wyimx",
+     "kind": "arrow",
+     "on": [
+      "page"
+     ],
+     "region": "top-left",
+     "at": [
+      0.3,
+      0.2
+     ],
+     "to": {
+      "part": "page"
+     },
+     "meaning": "idea",
+     "label": "come down faster",
+     "t": 0.79,
+     "moment": "Contact"
+    },
+    {
+     "n": 4,
+     "id": "mmxzkt19p2ps",
+     "kind": "pin",
+     "on": [
+      "page"
+     ],
+     "region": "bottom-left",
+     "at": [
+      0.1,
+      0.85
+     ],
+     "meaning": "like",
+     "label": "nice floor",
+     "t": 0.79,
+     "moment": "Contact"
+    },
+    {
+     "n": 5,
+     "id": "mmxzkt1mtrzh",
+     "kind": "box",
+     "on": [
+      "page"
+     ],
+     "region": "top-left",
+     "at": [
+      0.11,
+      0.18
+     ],
+     "meaning": "change",
+     "label": "empty corner",
+     "t": 0.79,
+     "moment": "Contact"
+    },
+    {
+     "n": 6,
+     "id": "mmxzkt1zulbt",
+     "kind": "text",
+     "on": [
+      "page"
+     ],
+     "region": "bottom-center",
+     "at": [
+      0.6,
+      0.9
+     ],
+     "meaning": "dislike",
+     "label": "",
+     "t": 0.79,
+     "moment": "Contact"
+    }
+   ]
+  }
+ },
+ "state": {
+  "v": 1,
+  "cur": "a",
+  "cmp": "today",
+  "view": "single",
+  "marks": [
+   {
+    "kind": "pen",
+    "pts": [
+     [
+      566,
+      389
+     ],
+     [
+      564,
+      404
+     ],
+     [
+      549,
+      431
+     ],
+     [
+      520,
+      451
+     ],
+     [
+      503,
+      457
+     ],
+     [
+      484,
+      459
+     ],
+     [
+      447,
+      454
+     ],
+     [
+      417,
+      437
+     ],
+     [
+      398,
+      411
+     ],
+     [
+      394,
+      396
+     ],
+     [
+      394,
+      380
+     ],
+     [
+      398,
+      366
+     ],
+     [
+      407,
+      352
+     ],
+     [
+      418,
+      340
+     ],
+     [
+      433,
+      330
+     ],
+     [
+      467,
+      319
+     ],
+     [
+      486,
+      319
+     ],
+     [
+      505,
+      321
+     ],
+     [
+      522,
+      327
+     ],
+     [
+      550,
+      347
+     ],
+     [
+      565,
+      375
+     ],
+     [
+      566,
+      390
+     ]
+    ],
+    "id": "mmxzkt070gko",
+    "opt": "a",
+    "color": "#ff3b30",
+    "label": "",
+    "t": 0.79,
+    "part": "page"
+   },
+   {
+    "kind": "circle",
+    "x": 691,
+    "y": 189,
+    "w": 77,
+    "h": 135,
+    "id": "mmxzkt0jol2g",
+    "opt": "a",
+    "color": "#ffb020",
+    "label": "post is distracting",
+    "t": 0.79,
+    "part": "page"
+   },
+   {
+    "kind": "arrow",
+    "x1": 288,
+    "y1": 108,
+    "x2": 432,
+    "y2": 324,
+    "id": "mmxzkt0wyimx",
+    "opt": "a",
+    "color": "#2d9cff",
+    "label": "come down faster",
+    "t": 0.79,
+    "part": "page"
+   },
+   {
+    "kind": "pin",
+    "x": 96,
+    "y": 459,
+    "id": "mmxzkt19p2ps",
+    "opt": "a",
+    "color": "#34c759",
+    "label": "nice floor",
+    "t": 0.79,
+    "part": "page"
+   },
+   {
+    "kind": "box",
+    "x": 19,
+    "y": 27,
+    "w": 173,
+    "h": 135,
+    "id": "mmxzkt1mtrzh",
+    "opt": "a",
+    "color": "#ffb020",
+    "label": "empty corner",
+    "t": 0.79,
+    "part": "page"
+   },
+   {
+    "kind": "text",
+    "x": 576,
+    "y": 486,
+    "id": "mmxzkt1zulbt",
+    "opt": "a",
+    "color": "#ff3b30",
+    "label": "",
+    "t": 0.79,
+    "part": "page"
+   }
+  ],
+  "verdicts": {},
+  "ratings": {},
+  "pick": null,
+  "guides": {
+   "aspect": "",
+   "safe": 0,
+   "thirds": false,
+   "grid": 0,
+   "center": false
+  },
+  "retime": {},
+  "team": {},
+  "notes": {},
+  "overall": "",
+  "seq": 0,
+  "opts": [
+   {
+    "id": "today",
+    "tokens": {
+     "shot-sheet": "today",
+     "shot-fps": 24,
+     "shot-order": "",
+     "shot-scale": 4,
+     "shot-onion": 0,
+     "shot-flip": false,
+     "shot-bg": "#20242c"
+    },
+    "layout": {}
+   },
+   {
+    "id": "a",
+    "tokens": {
+     "shot-sheet": "a",
+     "shot-fps": 24,
+     "shot-order": "",
+     "shot-scale": 4,
+     "shot-onion": 0,
+     "shot-flip": false,
+     "shot-bg": "#20242c"
+    },
+    "layout": {}
+   }
+  ],
+  "at": 1797996691899
+ }
+}

@@ -119,3 +119,24 @@ export const draft = {
   load: async () => { try { return await blobs(await run('readonly', (s) => s.get('now')), (x) => x?.bytes instanceof ArrayBuffer, (x) => new Blob([x.bytes], { type: x.of })); } catch { return null; } },
   drop: () => run('readwrite', (s) => s.delete('now')).catch(() => {}),
 };
+
+/* ---------- the pages made here: kept in this browser, so the feedback finds its page by itself ---------- */
+const MADE = 20, ROOM = 300e6; // the newest twenty, and no more than about 300 MB of them
+export const madeKey = (review, round) => `${review}/${round || 1}`;
+export const shelf = {
+  list: async () => { try { return (await run('readonly', (s) => s.get('made'))) || []; } catch { return []; } },
+  put: async (about, blob) => {
+    try {
+      if (blob.size > ROOM / 2) return;
+      const bytes = await blob.arrayBuffer(), old = await shelf.list(), was = old.find((x) => x.key === about.key);
+      await run('readwrite', (s) => s.put(bytes, `made:${about.key}`));
+      const all = [{ who: was?.who || 0, ...about, size: blob.size }, ...old.filter((x) => x.key !== about.key)];
+      let sum = 0; const keep = all.filter((x, i) => { sum += x.size; return i === 0 || (i < MADE && sum <= ROOM); });
+      await run('readwrite', (s) => { for (const x of all) if (!keep.includes(x)) { s.delete(`made:${x.key}`); s.delete(`said:${x.key}`); } return s.put(keep, 'made'); });
+    } catch {}
+  },
+  /** The page as text and the feedback it got so far, or null. */
+  get: async (key) => { try { const b = await run('readonly', (s) => s.get(`made:${key}`)); return b ? { html: new TextDecoder().decode(b), docs: (await run('readonly', (s) => s.get(`said:${key}`))) || [] } : null; } catch { return null; } },
+  say: async (key, docs) => { try { const all = await shelf.list(), x = all.find((y) => y.key === key); if (!x) return; x.who = docs.length; await run('readwrite', (s) => { s.put(docs, `said:${key}`); return s.put(all, 'made'); }); } catch {} },
+  drop: async (key) => { try { const all = await shelf.list(); await run('readwrite', (s) => { s.delete(`made:${key}`); s.delete(`said:${key}`); return s.put(all.filter((x) => x.key !== key), 'made'); }); } catch {} },
+};

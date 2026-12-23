@@ -49,7 +49,7 @@
       e.style.left = p.px * 100 + '%'; e.style.top = p.py * 100 + '%'; pic.append(e); notes.push(n); ask(n);
     };
     var from = null, dragging = false;
-    pic.addEventListener('pointerdown', function (e) { if (e.button) return; from = { x: e.clientX, y: e.clientY, at: place(e) }; dragging = !!e.target.closest('.bar1'); if (dragging) { stop(); e.preventDefault(); } try { pic.setPointerCapture(e.pointerId); } catch (_) {} });
+    pic.addEventListener('pointerdown', function (e) { if (e.button) return; from = { x: e.clientX, y: e.clientY, at: place(e) }; dragging = !timer && !!e.target.closest('.bar1'); /* the line may sway under a finger that meant the picture */ stop(); if (dragging) e.preventDefault(); try { pic.setPointerCapture(e.pointerId); } catch (_) {} });
     pic.addEventListener('pointermove', function (e) { if (!from) return; if (!dragging && Math.abs(e.clientX - from.x) > 9 && Math.abs(e.clientX - from.x) > Math.abs(e.clientY - from.y)) { dragging = true; stop(); } if (dragging) set(place(e).px * 100); });
     pic.addEventListener('pointerup', function (e) { if (from && !dragging && Math.abs(e.clientX - from.x) < 9 && Math.abs(e.clientY - from.y) < 9) pin(from.at); from = null; dragging = false; });
     pic.addEventListener('pointercancel', function () { from = null; dragging = false; });

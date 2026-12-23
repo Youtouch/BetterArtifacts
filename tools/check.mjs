@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 // The kit's own short-token and expression code, so the check and the page read a config the same way.
 const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
 const region = kitSrc.slice(kitSrc.indexOf('/*<normalize>*/'), kitSrc.indexOf('/*</normalize>*/'));
-const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml };')();
+const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS };')();
 const isGlb = (s) => typeof s === 'string' && s.startsWith('data:model/gltf-binary;base64,');
 // the names of the animations in a packed glTF model
 const glbClips = (s) => { try { const b = Buffer.from(s.slice(s.indexOf(',') + 1), 'base64'); return (JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')).animations || []).map((a, i) => a.name || `clip ${i + 1}`); } catch { return []; } };
@@ -116,18 +116,32 @@ export function check(html) {
   checkMoments(cfg.moments, '');
   for (const o of cfg.options || []) checkMoments(o?.moments, `option "${o?.id}": `);
 
+  if (cfg.set != null) {
+    const said = Array.isArray(cfg.set) ? { items: cfg.set } : cfg.set || {}, { set, options } = setOf(cfg);
+    if (!set.items.length) errors.push('set: give "items": a list of pictures, or a "folder" of them');
+    if (said.ask != null && !SET_ASKS.includes(said.ask)) errors.push(`set.ask should be ${SET_ASKS.join(', ')}`);
+    if (said.limit != null && !(Number.isInteger(said.limit) && said.limit > 0)) errors.push('set.limit should be a whole number, how many they can keep');
+    if (said.limit > set.items.length) warns.push(`set.limit is ${said.limit}, more than the ${set.items.length} pictures`);
+    if (cfg.panels) errors.push('a page shows a set or panels, not both');
+    const none = set.items.filter((x) => !x.image && !options.some((o) => x.images[o.id]));
+    if (none.length) errors.push(`set: no picture for ${none.slice(0, 5).map((x) => `"${x.id}"`).join(', ')}`);
+    const odd = [...new Set(set.items.flatMap((x) => Object.keys(x.images)))].filter((k) => !options.some((o) => String(o.id) === k));
+    if (odd.length) errors.push(`set: pictures for ${odd.map((k) => `"${k}"`).join(', ')}, which is not an option${near(odd[0], options.map((o) => String(o.id)))}`);
+    if (set.items.length > 400) warns.push(`a set of ${set.items.length} is a lot to go through on one page: 400 or fewer opens faster`);
+    cfg.options = options;
+  }
   const opts = cfg.options || [];
-  if (opts.length < 2) errors.push('give at least two options (today plus proposals)');
+  if (opts.length < 2 && !cfg.set) errors.push('give at least two options (today plus proposals)');
   for (const f of ['title', 'question']) if (!String(cfg[f] ?? '').trim()) warns.push(`config "${f}" is empty: ${f === 'question' ? 'one sentence the developer answers' : 'a few words'}`);
-  for (const o of opts) if (o.id && !String(o.summary ?? '').trim()) warns.push(`option "${o.id}" has no summary: one line, the idea and why`);
+  for (const o of opts) if (o.id && !cfg.set && !String(o.summary ?? '').trim()) warns.push(`option "${o.id}" has no summary: one line, the idea and why`);
   const ids = new Set();
   for (const o of opts) {
     if (!o.id) { errors.push('an option has no id'); continue; }
     if (ids.has(o.id)) errors.push(`option id "${o.id}" is used twice`);
     ids.add(o.id);
     const tpl = o.template || (templates[o.id] ? o.id : cfg.template || Object.keys(templates)[0]);
-    if (!o.media && !templates[tpl]) errors.push(`option "${o.id}": no <template data-template="${tpl ?? o.id}">`);
-    if (o !== opts[0] && !o.media && !o.extends && !o.template && !templates[o.id] && !Object.keys(o.tokens || {}).length) warns.push(`option "${o.id}" is the same as ${opts[0].id}: give it the values that change`);
+    if (!o.media && !cfg.set && !templates[tpl]) errors.push(`option "${o.id}": no <template data-template="${tpl ?? o.id}">`);
+    if (o !== opts[0] && !cfg.set && !o.media && !o.extends && !o.template && !templates[o.id] && !Object.keys(o.tokens || {}).length) warns.push(`option "${o.id}" is the same as ${opts[0].id}: give it the values that change`);
     if (o.media && !['image', 'video', 'audio'].includes(o.media.type)) errors.push(`option "${o.id}": media.type must be image, video or audio`);
     for (const [k, v] of Object.entries(o.tokens || {})) {
       const d = tokens[k];

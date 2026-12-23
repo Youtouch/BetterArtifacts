@@ -390,6 +390,27 @@ function panelsHtml(c) {
   });
   return `<div class="rk-panels" data-part="page" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${cells.join('')}</div>`;
 }
+/* A set: many pictures in one review (review.json "set"), gone through one by one. Each item is one picture, or one per
+   option (before and after a change, or a page in several versions). Read the same way by the page and by check.mjs. */
+const SET_ASKS = ['choose', 'changes', 'pages'];
+function setOf(c) {
+  const s = Array.isArray(c.set) ? { items: c.set } : c.set && typeof c.set === 'object' ? c.set : {}, used = new Set();
+  const items = (Array.isArray(s.items) ? s.items : []).map((x) => {
+    const it = typeof x === 'string' ? { image: x } : { ...x }, images = { ...(it.images || {}) };
+    if (it.before) images.today = it.before;
+    if (it.after) images.a = it.after;
+    const main = it.image || images.a || Object.values(images)[0] || '', file = String(it.file || (/^data:/.test(main) ? '' : main).split(/[\\/]/).pop() || it.id || 'picture');
+    let id = String(it.id || file.replace(/\.\w+$/, '')).replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'picture';
+    for (let n = 2, base = id; used.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    return { id, file, label: String(it.label || file.replace(/\.\w+$/, '')), group: it.group ? String(it.group) : '', note: it.note ? String(it.note) : '', image: it.image || '', images, size: it.size, sizes: it.sizes || {} };
+  });
+  const paired = items.some((x) => x.images.today || x.images.a);
+  const options = Array.isArray(c.options) && c.options.length ? c.options
+    : paired ? [{ id: 'today', label: 'Before', summary: 'As it was.' }, { id: 'a', label: 'After', summary: 'As it is now.' }] : [{ id: 'set', label: String(s.label || 'The pictures') }];
+  const ask = SET_ASKS.includes(s.ask) ? s.ask : options.length < 2 ? 'choose' : paired && !(c.options || []).length ? 'changes' : 'pages';
+  return { set: { items, ask, limit: Number.isInteger(s.limit) && s.limit > 0 ? s.limit : 0, same: Number.isInteger(s.same) && s.same > 0 ? s.same : 0 }, options };
+}
 const exprCache = new Map();
 function compileExpr(src, names) {
   const key = src + '\u0000' + names.join(',');
@@ -2431,9 +2452,12 @@ let cfg, W, H, KEY;
 const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'feedback',
-  retime: {}, showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
+  retime: {}, setv: {}, setf: '', showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
   wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'fit', fold: false, speed: 1, verdicts: {}, team: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
 };
+// On a page with a set, the screen is the picture being looked at, and the stage takes that picture's own size.
+let screenNow = '';
+Object.defineProperty(S, 'screen', { enumerable: true, get: () => screenNow, set(v) { screenNow = v; if (cfg?.set) [W, H] = itemStage(setItem(v)); } });
 const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
 const els = {};
@@ -2476,6 +2500,7 @@ function pageNeeds() {
   need.audioOnly = kinds.length > 0 && kinds.every((k) => k === 'music' || k === 'sfx' || k === 'sound') && !media.some((m) => m !== 'audio');
   need.backdrop = !panelPage && !need.audioOnly;
   need.panels = panelPage;
+  if (cfg.set) { need.backdrop = need.move = need.sound = false; if (!tokDefs().length) S.panel = 'feedback'; }
   for (const k of ['move', 'sound', 'backdrop']) if (forced(k) !== null) need[k] = forced(k);
   if (!need.move && S.tool === 'move') S.tool = 'look';
   if (need.audioOnly && (S.view === 'wipe' || S.view === 'overlay')) S.view = 'single';
@@ -2491,6 +2516,11 @@ function applyNeeds() {
   hide('[data-act="timing"]', need.audioOnly);
   hide('[data-view="wipe"], [data-view="overlay"]', need.audioOnly);
   hide('[data-act="onion"]', !need.onion);
+  if (cfg.set) {
+    hide('.rk-tabs, .rk-views', S.opts.length < 2); // one version of each: the bar over the pictures goes between one and all
+    els.root.classList.toggle('rk-lone', S.opts.length < 2);
+    hide('[data-panel="tweak"]', !tokDefs().length);
+  }
 }
 
 function boot() {
@@ -2507,12 +2537,13 @@ function boot() {
   }));
   for (const o of S.opts) if (o.was && !Object.keys(o.was).length) o.was = null;
   S.baseId = S.opts[0].id;
-  S.screens = screensOf(); S.screenHist = [];
+  S.screens = cfg.set ? cfg.set.items.map((x) => x.id) : screensOf(); S.screenHist = [];
   S.screen = S.screens[0] || '';
   S.cur = S.opts[Math.min(1, S.opts.length - 1)].id;
   S.cmp = S.opts[0].id;
   S.view = ['single', 'side', 'wipe', 'overlay', 'grid'].includes(cfg.view) ? cfg.view : S.opts.length <= 4 && !narrow() ? 'grid' : 'single';
-  if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
+  if (cfg.set && !cfg.view) S.view = 'grid'; // a set opens on its sheet: every picture, small
+  else if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
   const saved = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
   if (saved) restore(saved);
   const linked = openLink();
@@ -2730,6 +2761,10 @@ function loadConfig() {
     d.label = d.label || humanize(k);
     d.group = d.group || ({ color: 'Colors', px: 'Sizes', number: 'Values' }[d.type] || 'Other');
   }
+  if (c.set) {
+    Object.assign(c, setOf(c));
+    if (!c.set.items.length) throw new Error('"set" has no pictures in it');
+  }
   if (!Array.isArray(c.options) || !c.options.length) throw new Error('rk-config needs an options array');
   // Options inherit: each starts from the option named in "extends", else from the first option, and lists only what differs.
   const resolved = {};
@@ -2762,7 +2797,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, screen: cfg.set ? S.screen : undefined, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2803,6 +2838,10 @@ function restore(s) {
   }
   for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'retime', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
+  if (cfg.set) {
+    S.setv = cleanSetv(s.setv);
+    if (S.screens.includes(s.screen)) S.screen = s.screen;
+  }
   if (!S.retime || typeof S.retime !== 'object') S.retime = {};
   for (const [id, e] of Object.entries(S.retime)) S.retime[id] = cleanEdits(e);
   if (!S.team || typeof S.team !== 'object' || Array.isArray(S.team)) S.team = {};
@@ -2823,10 +2862,10 @@ function pushUndo() {
   if (undoStack.length > 80) undoStack.shift();
   redoStack.length = 0;
 }
-const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime });
+const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime, setv: S.setv });
 function applyEditable(json) { // a presenter's version lent to you stays as it is
   const e = JSON.parse(json);
-  S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {};
+  S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {}; S.setv = e.setv || {};
   if (!opt(S.cur)) S.cur = S.opts[0].id;
   if (!opt(S.cmp)) S.cmp = S.opts[0].id;
 }
@@ -2930,7 +2969,7 @@ function buildShell() {
           <button data-view="side" title="Side by side (S)" aria-label="Side by side">${ico('side')}<span>Side by side</span></button>
           <button data-view="wipe" title="Wipe: one over the other, drag the line (W)" aria-label="Wipe compare">${ico('wipe')}<span>Wipe</span></button>
           <button data-view="overlay" title="Overlay: one on top of the other, see-through, or only the differences (L)" aria-label="Overlay compare">${ico('overlay')}<span>Overlay</span></button>
-          <button data-view="grid" title="All options (G)" aria-label="All options">${ico('grid')}<span>All</span></button>
+          <button data-view="grid" title="${cfg.set ? 'Every picture (G)' : 'All options (G)'}" aria-label="${cfg.set ? 'Every picture' : 'All options'}">${ico('grid')}<span>All</span></button>
         </div>
         <button class="rk-icon rk-viewb" data-fly="view" aria-haspopup="true" aria-expanded="false" title="View aids: marks, guides, readability checks, your own backdrop" aria-label="View aids">${ico('sliders')}</button>
       </div>
@@ -3171,7 +3210,7 @@ function renderTools() {
 }
 
 function renderSendState() {
-  const n = S.marks.length + Object.values(S.notes).filter(Boolean).length + (S.overall ? 1 : 0) + Object.keys(S.ratings).length + (S.pick ? 1 : 0) + Object.keys(S.verdicts || {}).length;
+  const n = S.marks.length + Object.values(S.notes).filter(Boolean).length + (S.overall ? 1 : 0) + Object.keys(S.ratings).length + (S.pick ? 1 : 0) + Object.keys(S.verdicts || {}).length + Object.keys(S.setv).length;
   const c = $('.rk-count', els.root);
   if (c) c.textContent = n ? ` ${n}` : '';
   els.send.classList.toggle('rk-ready', n > 0 || S.opts.some(isEdited));
@@ -3200,6 +3239,13 @@ function renderStages() {
   els.stages.style.setProperty('--n', S.opts.length);
   els.stages.innerHTML = '';
   ro?.disconnect();
+  if (cfg.set) {
+    if (S.view === 'grid' && !S.rounds) return renderSheet();
+    S.itemView = S.view;
+    // another picture starts whole (a long one at its top), unless they are zoomed in: then the same spot of the next one
+    if (S.zFor !== S.screen && (S.z.k <= 1.001 || S.zShape !== `${W}x${H}`)) S.z = homeZoom();
+    S.zFor = S.screen; S.zShape = `${W}x${H}`;
+  }
   ro = new ResizeObserver((ents) => ents.forEach((e) => fit(e.target)));
   const ids = shownIds();
   for (const [i, id] of ids.entries()) {
@@ -3282,6 +3328,7 @@ function buildStage(o, measuring) {
   const t = findTemplate(o.template);
   if (o.media) sc.append(mediaEl(o.media, measuring)); // a template, if any, sits on top of the media
   if (t) sc.append(t.content.cloneNode(true));
+  else if (cfg.set) sc.append(setPicture(o));
   else if (!o.media) sc.innerHTML = `<p class="rk-missing">No template "${esc(o.template)}" for option ${esc(o.id)}</p>`;
   applyTokens(sc, o);
   applyLayout(sc, o);
@@ -3346,6 +3393,7 @@ function showScreen(sc) {
   for (const el of $$('[data-go]', sc)) el.classList.toggle('rk-here', el.dataset.go === S.screen);
 }
 function goScreen(name) {
+  if (cfg.set) return goItem(name);
   if (name === 'back') name = S.screenHist.pop() || S.screens[0];
   else if (name !== S.screen) S.screenHist.push(S.screen);
   if (!S.screens.includes(name)) return;
@@ -3363,8 +3411,218 @@ function playSfx(el, name) {
 }
 function renderScreens() {
   if (!els.screens) return;
+  if (cfg.set) return renderSetBar();
   els.screens.hidden = S.screens.length < 2;
   els.screens.innerHTML = `<span>Screen</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" title="Show the ${esc(humanize(n).toLowerCase())} screen" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join('');
+}
+
+/* ---------- a set: many pictures in one review ----------
+   Photographers' proofing galleries (Pixieset, PhotoShelter, Pixpa: pick your favorites, up to so many), and the pages
+   web teams go through after a change (Chromatic, Percy, Argos, Sauce Labs: accept or reject each screen that differs).
+   A sheet of every picture, then one at a time with a verdict on each. The picture being looked at is the "screen", so a
+   mark belongs to its picture the way it belongs to a screen of a menu. */
+const SET_WORDS = {
+  choose: [['keep', 'Keep', 'y', '#34c759', '✓', 'kept'], ['maybe', 'Maybe', 'j', '#ffb020', '?', 'maybe'], ['no', 'No', 'n', '#ff3b30', '×', 'no']],
+  changes: [['accept', 'Accept', 'y', '#34c759', '✓', 'accepted'], ['reject', 'Reject', 'n', '#ff3b30', '×', 'rejected']],
+  pages: [],
+};
+const setWords = () => SET_WORDS[cfg.set.ask];
+const setItem = (id) => cfg.set.items.find((x) => x.id === id) || cfg.set.items[0];
+const cleanSetv = (v) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([k, x]) => cfg.set?.items.some((i) => i.id === k) && setWords().some((w) => w[0] === x)));
+const setNote = (id) => String(S.notes[`item:${id}`] || '').trim();
+const setCount = (v) => cfg.set.items.filter((x) => (v ? S.setv[x.id] === v : !S.setv[x.id])).length;
+const okSize = (z) => Array.isArray(z) && z.length === 2 && z.every((n) => Number.isFinite(n) && n > 0);
+// The picture's own size, over all its versions; the stage it is drawn on is that shape, 800 to 1600 wide, so marks and
+// their words are the same size on a 64 px icon and a 6000 px photo.
+function itemSize(it) {
+  const all = [it?.size, ...Object.values(it?.sizes || {})].filter(okSize);
+  return all.length ? [Math.max(...all.map((z) => z[0])), Math.max(...all.map((z) => z[1]))] : null;
+}
+function itemStage(it) {
+  const z = itemSize(it);
+  if (!z) return [cfg.stage.width, cfg.stage.height];
+  const w = clamp(z[0], 800, 1600);
+  return [Math.round(w), Math.max(1, Math.round((z[1] * w) / z[0]))];
+}
+function onItem(id, f) { // what is worked out in stage pixels, for a mark on another picture than the one shown
+  if (!cfg.set || !id) return f();
+  const was = [W, H];
+  [W, H] = itemStage(setItem(id));
+  try { return f(); } finally { [W, H] = was; }
+}
+const itemPx = (id, at) => { const z = itemSize(setItem(id)); return z && Array.isArray(at) ? [Math.round(at[0] * z[0]), Math.round(at[1] * z[1])] : null; };
+const longPicture = () => !!cfg.set && H / W > 2.3; // a whole web page: fit its width and scroll it, rather than a sliver
+const itemSrc = (it, o) => it.images[o.id] || (o.from && it.images[o.from]) || it.image || '';
+function setPicture(o) {
+  const it = setItem(S.screen), src = itemSrc(it, o), all = itemSize(it), own = okSize(it.sizes[o.id]) ? it.sizes[o.id] : okSize(it.size) ? it.size : null;
+  if (!src) { const p = document.createElement('p'); p.className = 'rk-setnone'; p.textContent = `${it.label} is not in ${o.label}`; return p; }
+  const img = document.createElement('img');
+  img.className = 'rk-setpic';
+  img.alt = it.label;
+  if (all && all[0] <= 160) img.style.imageRendering = 'pixelated';
+  if (all && own) { img.style.width = `${(own[0] / all[0]) * 100}%`; img.style.height = `${(own[1] / all[1]) * 100}%`; } // versions of different sizes line up at the top left
+  else if (!all) img.addEventListener('load', () => { if (!img.naturalWidth || itemSize(it)) return; it.size = [img.naturalWidth, img.naturalHeight]; if (setItem(S.screen) === it) { S.screen = it.id; if (S.view !== 'grid') renderStages(); } }, { once: true });
+  img.src = fileOf(src);
+  return img;
+}
+// Which pictures a filter shows; the one being looked at stays in, so going on from it works.
+const SET_FILTERS = () => [['', 'All', cfg.set.items.length], ...setWords().map((w) => [w[0], w[1], setCount(w[0])]), ...(setWords().length ? [['open', 'Not decided', setCount('')]] : []),
+  ['notes', 'With notes', cfg.set.items.filter((x) => setHasNote(x.id)).length]];
+const setHasNote = (id) => !!setNote(id) || S.marks.some((m) => m.screen === id) || others.some((r) => r.marks.some((m) => m.screen === id));
+const inFilter = (id, f = S.setf) => !f || (f === 'open' ? !S.setv[id] : f === 'notes' ? setHasNote(id) : S.setv[id] === f);
+const setShown = () => cfg.set.items.filter((x) => inFilter(x.id));
+function goItem(id) {
+  if (!S.screens.includes(id)) return;
+  popClose();
+  S.screen = id;
+  S.msel = [];
+  if (S.view === 'grid') { const v = S.itemView; S.view = S.opts.length < 2 ? 'single' : v || (cfg.set.ask === 'changes' && !narrow() ? 'side' : 'single'); }
+  renderTop(); renderScreens(); renderStages(); renderPanel(); changed();
+  const next = cfg.set.items[S.screens.indexOf(id) + 1]; // ready before they press the arrow
+  if (next) for (const o of S.opts) { const u = itemSrc(next, o); if (u) new Image().src = fileOf(u); }
+}
+function stepItem(d) {
+  const all = cfg.set.items, i = S.screens.indexOf(S.screen);
+  for (let j = i + d; j >= 0 && j < all.length; j += d) if (inFilter(all[j].id)) return S.view === 'grid' ? focusCell(all[j].id) : goItem(all[j].id);
+  toast(d > 0 ? `That was the last one${S.setf ? ' this filter shows' : ''}. G shows them all` : 'This is the first one', 2200);
+}
+function focusCell(id) {
+  S.screen = id;
+  for (const c of $$('.rk-cell', els.stages)) { const on = c.dataset.cell === id; c.toggleAttribute('data-on', on); if (on) { c.scrollIntoView?.({ block: 'nearest' }); $('.rk-cpic', c)?.focus({ preventScroll: true }); } }
+  renderPanel();
+}
+function setSay(id, v, on = true) { // a verdict; pressing the same one again takes it back
+  const w = setWords().find((x) => x[0] === v);
+  if (!w) return;
+  pushUndo();
+  const off = S.setv[id] === v;
+  if (off) delete S.setv[id]; else S.setv[id] = v;
+  refreshCell(id); renderScreens(); renderPanel(); changed();
+  const n = setCount('keep'), lim = cfg.set.limit;
+  if (!off && v === 'keep' && lim && n > lim) toast(`${n} kept, and ${lim} are asked for: take ${n - lim} back. Keep, in the row above, shows only those`, 4500);
+  if (off || !on) return;
+  const all = cfg.set.items, i = S.screens.indexOf(id), next = [...all.slice(i + 1), ...all.slice(0, i)].find((x) => !S.setv[x.id]);
+  if (next && (!S.setf || S.setf === 'open')) return S.view === 'grid' ? focusCell(next.id) : goItem(next.id);
+  if (S.view === 'grid') return;
+  if (S.setf) return stepItem(1);
+  S.view = 'grid'; renderTop(); renderScreens(); renderStages();
+  toast(`All ${all.length} decided. Send, when you are ready`, 4000);
+}
+function setRest(v) { // Accept the rest (Sauce Labs' and Percy's Accept all)
+  const open = cfg.set.items.filter((x) => !S.setv[x.id]);
+  if (!open.length) return;
+  pushUndo();
+  for (const x of open) S.setv[x.id] = v;
+  renderAll(); changed();
+  toast(`${open.length} accepted. Undo takes it back`, 3000);
+}
+const othersSaid = (id) => others.filter((r) => r.setv?.[id]).map((r) => [r.name, setWords().find((w) => w[0] === r.setv[id])]).filter(([, w]) => w);
+function cellHtml(it) {
+  const v = setWords().find((w) => w[0] === S.setv[it.id]), last = S.opts[S.opts.length - 1], src = itemSrc(it, last) || S.opts.map((o) => itemSrc(it, o)).find(Boolean);
+  const n = S.marks.filter((m) => m.screen === it.id).length + (setNote(it.id) ? 1 : 0), z = itemSize(it), said = blinded() ? [] : othersSaid(it.id);
+  const only = S.opts.length > 1 && S.opts.filter((o) => itemSrc(it, o)).length === 1 ? S.opts.find((o) => itemSrc(it, o)) : null;
+  return `<button class="rk-cpic" data-item="${esc(it.id)}" title="Look at ${esc(it.label)}${it.note ? `: ${esc(it.note)}` : ''}"><img loading="lazy" decoding="async" alt="" src="${esc(fileOf(src || ''))}"${z && z[1] / z[0] > 1.6 ? ' data-long' : ''}>${v ? `<i class="rk-cv" style="--c:${v[3]}">${v[4]}</i>` : ''}${n ? `<b class="rk-cn" title="Your notes on it">${n}</b>` : ''}</button>
+    <div class="rk-cname"><span title="${esc(it.file)}">${esc(it.label)}</span>${only ? `<small>only in ${esc(only.label)}</small>` : ''}${said.map(([who, w]) => `<i class="rk-csaid" style="--c:${w[3]}" title="${esc(who)}: ${esc(w[1])}">${esc(initial(who))}</i>`).join('')}</div>${setWords().length ? `<div class="rk-cbar">${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}</button>`).join('')}</div>` : ''}`;
+}
+function refreshCell(id) {
+  const c = $(`.rk-cell[data-cell="${cssEsc(id)}"]`, els.stages);
+  if (!c) return;
+  const img = $('img', c); // the picture stays: only what is said about it is drawn again
+  c.innerHTML = cellHtml(setItem(id));
+  if (img) $('img', c).replaceWith(img);
+}
+function renderSheet() {
+  els.stages.className = 'rk-stages rk-sheet';
+  const list = setShown(), groups = [...new Set(list.map((x) => x.group))], top = els.stages.scrollTop;
+  els.stages.innerHTML = (list.length ? groups.map((g) => `${g ? `<h3>${esc(g)}</h3>` : ''}${list.filter((x) => x.group === g).map((it) => `<div class="rk-cell" data-cell="${esc(it.id)}"${it.id === S.screen ? ' data-on' : ''}>${cellHtml(it)}</div>`).join('')}`).join('')
+    : `<p class="rk-setempty">None here. <button class="rk-link" data-setf="">Show them all</button></p>`)
+    + (cfg.set.same && !S.setf ? `<p class="rk-setempty">${cfg.set.same} more ${cfg.set.same === 1 ? 'is' : 'are'} the same before and after, so ${cfg.set.same === 1 ? 'it is' : 'they are'} not here.</p>` : '');
+  els.stages.scrollTop = top;
+}
+function setTally() { // "12 of 15 kept"
+  const w = setWords();
+  if (!w.length) return '';
+  if (cfg.set.limit) { const n = setCount('keep'); return `<b class="rk-setn"${n > cfg.set.limit ? ' data-over' : ''}>${n} of ${cfg.set.limit} kept</b>`; }
+  const n = cfg.set.items.length - setCount('');
+  return `<b class="rk-setn">${n} of ${cfg.set.items.length} decided</b>`;
+}
+function renderSetBar() {
+  const el = els.screens, it = setItem(S.screen), n = cfg.set.items.length, i = S.screens.indexOf(S.screen);
+  el.hidden = false;
+  el.classList.add('rk-setbar');
+  els.main?.classList.add('rk-with-screens');
+  if (S.view === 'grid') {
+    el.innerHTML = SET_FILTERS().filter(([k, , c]) => !k || c || k === S.setf).map(([k, word, c]) => `<button data-setf="${k}" aria-pressed="${S.setf === k}" title="Show ${k === 'open' ? 'what you have not decided on' : k === 'notes' ? 'the ones with notes' : k ? `only ${word}` : 'every picture'}">${esc(word)} ${c}</button>`).join('') + setTally();
+    return;
+  }
+  const v = S.setv[it.id];
+  el.innerHTML = `<button data-act="set-all" title="Back to every picture (G)">${ico('grid')}All ${n}</button><button data-setgo="-1" title="The one before (←)" aria-label="The one before" ${i ? '' : 'disabled'}>‹</button><button data-setgo="1" title="The next one (→)" aria-label="The next one" ${i < n - 1 ? '' : 'disabled'}>›</button>
+    <span class="rk-setname" title="${esc(it.file)}${itemSize(it) ? `, ${itemSize(it).join(' × ')} px` : ''}"><b>${esc(it.label)}</b> <small>${i + 1} of ${n}${it.group ? ` · ${esc(it.group)}` : ''}${setSizes(it)}</small></span>
+    ${setWords().map((w) => `<button class="rk-setv" data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w[0]}" title="${w[1]} (${w[2].toUpperCase()})" style="--c:${w[3]}">${w[4]} ${w[1]}</button>`).join('')}${setTally()}`;
+}
+const setSizes = (it) => { const a = it.sizes[S.opts[0].id], b = it.sizes[S.opts[1]?.id]; return okSize(a) && okSize(b) && String(a) !== String(b) ? ` · ${a.join('×')} → ${b.join('×')} px` : ''; };
+// In Feedback: what is chosen so far, the note on the picture in front, and the file names to take away.
+function setSection() {
+  const s = cfg.set, w = setWords(), it = setItem(S.screen), names = (v) => s.items.filter((x) => S.setv[x.id] === v);
+  let h = '';
+  if (w.length) {
+    const open = setCount(''), main = names(w[0][0]), over = s.limit && main.length > s.limit;
+    h += `<div class="rk-sec rk-setsec"><h4>${s.ask === 'choose' ? 'Which ones do you keep?' : 'Which changes are right?'}</h4><p class="rk-setsum">${w.map((x) => `<span style="--c:${x[3]}"><i></i>${names(x[0]).length} ${x[5]}</span>`).join('')}<span>${open} not decided</span></p>`;
+    if (s.limit) h += `<p class="rk-hint"${over ? ' data-over' : ''}>${over ? `${s.limit} are asked for: ${main.length - s.limit} too many.` : main.length === s.limit ? `That is the ${s.limit} asked for.` : `Up to ${s.limit} are asked for.`}</p>`;
+    if (main.length && s.ask === 'choose') h += `<ul class="rk-setlist">${main.map((x) => `<li><button class="rk-link" data-item="${esc(x.id)}" title="Look at it">${esc(x.label)}</button></li>`).join('')}</ul><button class="rk-btn" data-act="set-copy" title="Copy the file names of the ones you keep, one on each line, to find them in Lightroom, a folder or a chat">${ico('copy')}${main.length > 1 ? `Copy the ${main.length} file names` : 'Copy the file name'}</button>`;
+    const no = names('reject');
+    if (no.length) h += `<ul class="rk-setlist">${no.map((x) => `<li><button class="rk-link" data-item="${esc(x.id)}" title="Look at it">${esc(x.label)}</button> rejected</li>`).join('')}</ul>`;
+    if (s.ask === 'changes' && open) h += `<button class="rk-btn" data-act="set-rest" title="Accept every change you have not decided on">${ico('tick')}${open === s.items.length ? `Accept all ${open}` : open === 1 ? 'Accept the other one' : `Accept the other ${open}`}</button>`;
+    h += `</div>`;
+  }
+  const said = othersSaid(it.id);
+  h += `<div class="rk-sec"><h4>Note on ${esc(it.label)}</h4>${it.note ? `<p class="rk-hint">${esc(it.note)}</p>` : ''}${said.length && !blinded() ? `<p class="rk-hint">${said.map(([who, x]) => `${esc(who)}: ${esc(x[1])}`).join(' · ')}</p>` : ''}<div class="rk-ta"><textarea data-note="item:${esc(it.id)}" rows="2" title="Note on ${esc(it.label)}" placeholder="About this one picture">${esc(S.notes[`item:${it.id}`] || '')}</textarea></div></div>`;
+  return h;
+}
+const setNames = () => cfg.set.items.filter((x) => S.setv[x.id] === setWords()[0]?.[0]).map((x) => x.file);
+function setKeys(e, k) { // true when the key was for the set
+  const sheet = S.view === 'grid', cell = sheet && document.activeElement?.closest?.('.rk-cell')?.dataset.cell, id = cell || S.screen;
+  if (cell && cell !== S.screen) S.screen = cell;
+  const w = setWords().find((x) => x[2] === k);
+  if (w && !S.retest && !S.accept) { setSay(id, w[0]); return true; }
+  if (k === 'g') { if (sheet) goItem(id); else setAll(); return true; }
+  if (S.duel || (S.tool === 'select' && S.msel?.length)) return false;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); stepItem(e.key === 'ArrowRight' ? 1 : -1); return true; }
+  if (sheet && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    e.preventDefault();
+    const cells = $$('.rk-cell', els.stages), at = cells.findIndex((c) => c.dataset.cell === S.screen), r = cells[at]?.getBoundingClientRect(), dir = e.key === 'ArrowDown' ? 1 : -1;
+    if (!r) return true;
+    const far = cells.map((c) => [c, c.getBoundingClientRect()]).filter(([, q]) => (q.top - r.top) * dir > 4).sort((a, b) => Math.abs(a[1].top - r.top) - Math.abs(b[1].top - r.top) || Math.abs(a[1].left - r.left) - Math.abs(b[1].left - r.left))[0];
+    if (far) focusCell(far[0].dataset.cell);
+    return true;
+  }
+  if (sheet && e.key === 'Enter' && !cell) { goItem(id); return true; }
+  return false;
+}
+function setAll() { S.view = 'grid'; renderTop(); renderScreens(); renderStages(); renderPanel(); $(`.rk-cell[data-cell="${cssEsc(S.screen)}"]`, els.stages)?.scrollIntoView?.({ block: 'nearest' }); changed(); }
+function setClick(d) { // true when the press was for the set
+  if (d.setv) { setSay(d.it, d.setv, S.view !== 'grid'); return true; }
+  if (d.item) { goItem(d.item); return true; }
+  if (d.setgo) { stepItem(+d.setgo); return true; }
+  if (d.setf != null) { S.setf = d.setf; renderScreens(); renderStages(); return true; }
+  if (d.act === 'set-all') { setAll(); return true; }
+  if (d.act === 'set-rest') { setRest('accept'); return true; }
+  if (d.act === 'set-copy') { const l = setNames(); copyText(l.join('\n')).then((ok) => (ok ? toast(`${l.length} file name${l.length > 1 ? 's' : ''} copied`, 2000) : showDigestSelected(l.join('\n')))); return true; }
+  return false;
+}
+function setDoc() { // what goes in the feedback: only pictures something was said about
+  const items = cfg.set.items.map((x) => ({ id: x.id, file: x.file, ...(S.setv[x.id] ? { verdict: S.setv[x.id] } : {}), ...(setNote(x.id) ? { note: setNote(x.id) } : {}) })).filter((x) => x.verdict || x.note);
+  return { ask: cfg.set.ask, total: cfg.set.items.length, ...(cfg.set.limit ? { limit: cfg.set.limit } : {}), items };
+}
+function setDigest(x) {
+  const by = (v) => x.items.filter((i) => i.verdict === v), said = x.items.filter((i) => i.verdict).length, w = SET_WORDS[x.ask] || [], L = [];
+  if (w.length && said) {
+    L.push(`SET ${x.total} ${x.ask === 'changes' ? 'changed pictures' : 'pictures'}: ${w.map((y) => `${by(y[0]).length} ${y[5]}`).join(', ')}, ${x.total - said} not decided${x.limit ? `; up to ${x.limit} asked for${by('keep').length > x.limit ? ' (they kept more: ask which to drop)' : ''}` : ''}`);
+    for (const y of w) if (by(y[0]).length && y[0] !== 'no') L.push(`  ${y[5].toUpperCase()} ${by(y[0]).map((i) => i.file).join(', ')}`);
+    if (x.ask === 'changes' && said < x.total) L.push(`  NOT DECIDED ${cfg.set.items.filter((i) => !S.setv[i.id]).map((i) => i.file).join(', ')}`);
+  }
+  for (const i of x.items) if (i.note) L.push(`  note on ${i.file}: "${oneLine(i.note)}"`);
+  return L;
 }
 
 function mediaEl(m, measuring) {
@@ -3463,9 +3721,11 @@ function fit(vp) {
   if (!sts.length) return;
   const w = vp.clientWidth, h = vp.clientHeight;
   if (!w || !h) return;
-  const s0 = Math.min(w / W, h / H), z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
-  const x = (w - W * s) / 2 + z.x, y = (h - H * s) / 2 + z.y;
+  const s0 = longPicture() ? Math.min(1, w / W) : Math.min(w / W, h / H);
   vp.dataset.fit = s0;
+  if (S.z.y > 1e8) clampPan(vp); // the top of a long picture
+  const z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
+  const x = (w - W * s) / 2 + z.x, y = (h - H * s) / 2 + z.y;
   for (const st of sts) {
     st.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
     st.dataset.scale = s;
@@ -4127,7 +4387,7 @@ function bindVp(vp) {
     if (!o) return;
     const dx = e.clientX - o.x, dy = e.clientY - o.y;
     if (Math.hypot(dx, dy) > 6) o.moved = true;
-    if (S.z.k > 1.001) { S.z.x = o.zx + dx; S.z.y = o.zy + dy; clampPan(o.vp); fitAll(); }
+    if (S.z.k > 1.001 || longPicture()) { S.z.x = o.zx + dx; S.z.y = o.zy + dy; clampPan(o.vp); fitAll(); }
   }, true);
   const up = (e) => {
     G.pts.delete(e.pointerId);
@@ -4136,6 +4396,7 @@ function bindVp(vp) {
     if (!o || e.type === 'pointercancel') return;
     const dx = e.clientX - o.x, dy = e.clientY - o.y, dt = performance.now() - o.t;
     if (S.z.k <= 1.001 && o.type !== 'mouse' && S.view === 'single' && Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && dt < 800) {
+      if (cfg.set) return stepItem(dx < 0 ? 1 : -1);
       const i = S.opts.findIndex((x) => x.id === S.cur), n = S.opts.length;
       return selectOpt(S.opts[(i + (dx < 0 ? 1 : -1) + n) % n].id);
     }
@@ -4154,7 +4415,7 @@ function bindVp(vp) {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
       zoomAround(vp, clamp(S.z.k * Math.exp(-e.deltaY * 0.01), 1, 8), m, m, { k0: S.z.k, x0: S.z.x, y0: S.z.y });
-    } else if (S.z.k > 1.001) {
+    } else if (S.z.k > 1.001 || longPicture()) {
       e.preventDefault();
       S.z.x -= e.deltaX; S.z.y -= e.deltaY; clampPan(vp); fitAll();
     }
@@ -4168,7 +4429,7 @@ function zoomAround(vp, k, m0, m, P) {
   S.z.k = k;
   S.z.x = m.x - w / 2 - u * s0 * k;
   S.z.y = m.y - h / 2 - v * s0 * k;
-  if (k <= 1.001) S.z = { k: 1, x: 0, y: 0 };
+  if (k <= 1.001 && !longPicture()) S.z = { k: 1, x: 0, y: 0 };
   clampPan(vp);
   fitAll();
 }
@@ -4176,7 +4437,8 @@ function clampPan(vp) {
   const s = (+vp.dataset.fit || 1) * S.z.k, mx = Math.max(0, (W * s - vp.clientWidth) / 2) + 40, my = Math.max(0, (H * s - vp.clientHeight) / 2) + 40;
   S.z.x = clamp(S.z.x, -mx, mx); S.z.y = clamp(S.z.y, -my, my);
 }
-function resetZoom() { S.z = { k: 1, x: 0, y: 0 }; fitAll(); }
+const homeZoom = () => ({ k: 1, x: 0, y: longPicture() ? 1e9 : 0 }); // the whole picture, or the top of a long one
+function resetZoom() { S.z = homeZoom(); fitAll(); }
 
 function bindOverlay(vp) {
   const box = $('.rk-olay', vp);
@@ -4302,7 +4564,7 @@ function addMark(o, st, m, e) {
   for (const k of ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2']) if (m[k] != null) m[k] = Math.round(m[k]);
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
   if (S.check) m.check = S.check;
-  if (S.screens.length > 1) m.screen = S.screen;
+  if (S.screens.length > 1 || cfg.set) m.screen = S.screen;
   if (S.sect && !S.timing && m.t != null && loopLen()) m.span = [S.sect.a, S.sect.b]; // drawn while a section loops: it covers that stretch
   const play = recFor(o.id);
   if (play) { m.play = play; clipKeep(m); }
@@ -4820,6 +5082,7 @@ function toggleHelp(force) {
             : `<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li>${need.audioOnly ? '' : '<li>Drag the line in wipe view</li>'}${need.move ? '<li>Shift while moving a part keeps it straight</li>' : ''}<li>Shift while drawing: straight lines, arrows at 45°, square boxes and round circles</li>`}
         </ul></section>
         <section><h4>Keys</h4><ul class="rk-kbd">
+          ${cfg.set ? `<li><kbd>←</kbd> <kbd>→</kbd> the picture before or after <kbd>G</kbd> every picture${setWords().map((w) => ` <kbd>${w[2].toUpperCase()}</kbd> ${w[1].toLowerCase()}`).join('')}</li>` : ''}
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>Z</kbd> adjust your marks <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>Q</kbd> box <kbd>E</kbd> erase</li>
           ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section <kbd>J</kbd> note on a stretch <kbd>Y</kbd> try the timing: cut, hold, faster or slower</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>Shift</kbd>+<kbd>Space</kbd> hold: before your changes <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
@@ -4850,6 +5113,13 @@ function coach() {
   }
   if (tryLS(() => localStorage.getItem('rk:coach:1'))) return news();
   const touch = coarse();
+  if (cfg.set) {
+    const n = cfg.set.items.length, w = setWords();
+    els.coach.innerHTML = `<p><b>${n} picture${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}.</b> ${touch ? 'Tap one to look at it, swipe for the next.' : 'Click one to look at it, ← and → go on, G shows them all.'} ${w.length ? `${touch ? 'Press' : 'Use'} ${w.map((x) => `<b>${x[1]}</b>${touch ? '' : ` (${x[2].toUpperCase()})`}`).join(', ')} on each${cfg.set.limit ? `: up to ${cfg.set.limit} to keep` : ''}. ` : ''}Mark what you mean with the tools, then Send.</p>
+    <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></div>`;
+    els.coach.hidden = false;
+    return;
+  }
   els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, try values in Tweak, point at things with Note and Draw, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with Note and Draw on the left, then Send.'}</p>
     <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></div>`;
   els.coach.hidden = false;
@@ -5227,21 +5497,22 @@ function feedbackPanel(o) {
   let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? esc(cfg.question) : 'Which one?'}</h4><ul class="rk-rate">`;
   for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
   html += `</ul><p class="rk-hint">Pick the one to build on. Stars say how close each one is.${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
+  if (cfg.set) html = setSection() + (cfg.set.ask === 'pages' && S.opts.length > 1 ? html : '');
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
   html += newsSection();
   html += lastRoundSection();
-  html += `<div class="rk-sec rk-about"><h3>${esc(o.label)}</h3>${o.summary ? `<p>${esc(o.summary)}</p>` : ''}${!blinded() && agentMsg.notes[o.id] ? `<p class="rk-reply rk-onote">${ico('reply')}<span><b>The answer on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p>` : ''}<div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works on ${esc(o.label)}, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
+  if (!cfg.set || (cfg.set.ask === 'pages' && S.opts.length > 1)) html += `<div class="rk-sec rk-about"><h3>${esc(o.label)}</h3>${o.summary ? `<p>${esc(o.summary)}</p>` : ''}${!blinded() && agentMsg.notes[o.id] ? `<p class="rk-reply rk-onote">${ico('reply')}<span><b>The answer on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p>` : ''}<div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works on ${esc(o.label)}, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
   html += timingRow(o);
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += othersSection(o);
   html += answeredSection();
-  html += approvalSection();
+  if (cfg.set?.ask !== 'choose') html += approvalSection(); // keep, maybe and no are the decision there
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So they know whose it is'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks">${ico('send')}Send feedback</button><button class="rk-btn" data-fly="more" aria-haspopup="true" aria-expanded="false" title="Save it as a file, copy it, print a summary, open a colleague's file">Other ways${ico('down')}</button></div>
     <p class="rk-hint">${inSession() ? 'This page is part of a review session: Send all, beside the list of pages, sends every page at once. ' : ''}${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in a chat and saves the same feedback as a file.'}</p>
@@ -5314,7 +5585,7 @@ function lastRoundSection() {
 // Round markers from last round, on the option they were made on, at the spot they were made.
 function lastSvg(optId, k) {
   if (!S.showLast || (S.panel !== 'feedback' && !S.retest) || blinded()) return '';
-  return lastItems().filter((x) => x.option === optId && Array.isArray(x.at)).map((x) => {
+  return lastItems().filter((x) => x.option === optId && Array.isArray(x.at) && (!x.screen || !S.screens.includes(x.screen) || x.screen === S.screen)).map((x) => {
     const [, c, g] = STATUS[lastStatus(x)], cx = x.at[0] * W, cy = x.at[1] * H, r = 14 * k;
     const now = S.retest && S.retest.keys[S.retest.i] === x.key;
     const lm = x.model && cleanModel(x.model), wrap = (g) => (lm ? onModel({ kind: 'pin', x: cx, y: cy, color: c, model: { ...lm, tri: undefined } }, k, g[1] || '', g[0]) : g[0]);
@@ -5791,9 +6062,10 @@ function onClick(e) {
   if (b.closest('.rk-fly') && !['marks', 'onion'].includes(b.dataset.act) && !b.dataset.view) flyClose();
   const d = b.dataset, o = opt(S.cur);
   if ('check' in d && b.closest('.rk-menu')) { els.menu.hidden = true; return setCheck(d.check); }
+  if (cfg.set && setClick(d)) return;
   if (d.guide && b.closest('.rk-menu')) return setGuide(d.guide, d.v);
   if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
-  if (d.view) { S.view = d.view; renderTop(); renderStages(); changed(); return; }
+  if (d.view) { S.view = d.view; if (cfg.set) renderScreens(); renderTop(); renderStages(); changed(); return; }
   if (d.tool) return setTool(d.tool);
   if (d.color && S.tool === 'select' && selected(S.cur).length) { pushUndo(); for (const m of selected(S.cur)) m.color = d.color; S.color = d.color; renderTools(); redrawAll(); renderPanel(); changed(); return; }
   if (d.color) { S.color = d.color; if (['look', 'select', 'move', 'erase'].includes(S.tool)) S.tool = S.drawn || 'pen'; renderTools(); redrawAll(); return; }
@@ -6031,6 +6303,7 @@ function bindKeys() {
       if (e.key === 'Escape') { S.msel = []; return redrawAll(); }
       if (e.key.startsWith('Arrow')) { e.preventDefault(); const n = e.shiftKey ? 10 : 1; return nudgeMarks(e.key === 'ArrowLeft' ? -n : e.key === 'ArrowRight' ? n : 0, e.key === 'ArrowUp' ? -n : e.key === 'ArrowDown' ? n : 0); }
     }
+    if (cfg.set && setKeys(e, k)) return;
     const tool = TOOLS.find((t) => t[2] && t[2] === k);
     if (tool) return tool[0] === 'move' && !need.move ? undefined : setTool(tool[0]);
     if (k === 'g') { S.view = S.view === 'grid' ? 'single' : 'grid'; renderTop(); renderStages(); return; }
@@ -6066,7 +6339,7 @@ function bindKeys() {
     if (k === 'y' && loopLen() && !need.audioOnly) return S.timing ? timingEnd() : timingStart();
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
-    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); if (cfg.set && S.view !== 'grid' && !S.sel) return setAll(); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -6410,13 +6683,14 @@ function addReviewer(doc, name, baked = false) {
       const sp = Array.isArray(m.span) && m.span.length === 2 && m.span.every(Number.isFinite) ? { span: [...m.span], t: m.span[0] } : {};
       const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}), ...(m.model ? { model: m.model } : {}), ...(m.also ? { also: m.also } : {}) };
       if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
-      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * W, y: m.at[1] * H, color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
+      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * onItem(m.screen, () => W), y: m.at[1] * onItem(m.screen, () => H), color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
     }
   const r = {
     name: String(doc.reviewer).trim().slice(0, 40), pick: doc.pick || null, overall: String(doc.overall || ''),
     approval: APPROVAL[doc.approval] ? doc.approval : null, status: ['sent', 'sent-then-edited', 'draft'].includes(doc.status) ? doc.status : null, at: String(doc.sentAt || doc.updatedAt || '').slice(0, 40),
     ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
     team: teamFrom(doc.team),
+    ...(cfg.set && Array.isArray(doc.set?.items) ? { setv: cleanSetv(Object.fromEntries(doc.set.items.map((x) => [x?.id, x?.verdict]))) } : {}),
     retime: Object.fromEntries(Object.entries(fo).map(([id, f]) => [id, cleanEdits(f?.retime?.edits)]).filter(([, e]) => e.length)),
     marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot, also }) => ({ also: cleanAlso(also), id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
@@ -7317,7 +7591,7 @@ const liveModel = () => { // the angle the presenter turned a model to, while it
   const M = (!S.playing || modelHeld()) && modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0], v = M && M.view();
   return v ? { m3: [r2(deg(v.yaw)), r2(v.pitch), r2(v.zoom)] } : {};
 };
-const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
+const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set ? { screen: S.screen } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
 function liveTick() {
   if (!liveOn() || LV.presenter !== liveMe()) return;
   const v = liveViewNow(), k = JSON.stringify({ ...v, time: v.playing ? null : v.time }), now = Date.now();
@@ -7341,6 +7615,7 @@ function liveFollow(m) {
     if (opt(id) && id !== S.cur) selectOpt(id);
   }
   if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(m.view) && m.view !== S.view) { S.view = m.view; renderTop(); renderStages(); }
+  if (cfg.set && S.screens.includes(m.screen) && (m.screen !== S.screen || m.view === 'grid')) { S.screen = m.screen; renderScreens(); renderStages(); renderPanel(); }
   if (hasClock() && Number.isFinite(m.time)) {
     if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
     if (Math.abs(loopTime() - m.time) > (m.playing ? 0.3 : 0.02)) seek(m.time);
@@ -7960,7 +8235,7 @@ function optionFeedback(o) {
     if (r && !v.hide) { e.now = region(r.x + r.w / 2, r.y + r.h / 2); e.at = pos(r.x + r.w / 2, r.y + r.h / 2); e.box = [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)]; }
     layout[p] = e;
   }
-  const marks = sentMarks(o.id).map((m, i) => ({ n: i + 1, id: m.id, ...markMeaning(m, parts) }));
+  const marks = sentMarks(o.id).map((m, i) => { const x = { n: i + 1, id: m.id, ...onItem(m.screen, () => markMeaning(m, parts)) }, px = cfg.set && itemPx(m.screen, x.at); return px ? { ...x, px } : x; });
   const f = { label: realLabel(o) };
   if (o.mine) f.from = o.from;
   if (o.byClaude) f.askedClaude = o.byClaude;
@@ -7990,7 +8265,7 @@ function feedback(status) {
   }
   const doc = {
     format: 'betterartifacts.feedback/' + FORMAT, kit: 'betterartifacts/review-kit@' + VERSION, review: cfg.review, round: cfg.round, title: cfg.title, question: cfg.question || '',
-    status, updatedAt: new Date().toISOString(), stage: [W, H], pick: S.pick, overall: S.overall, options,
+    status, updatedAt: new Date().toISOString(), stage: cfg.set ? [cfg.stage.width, cfg.stage.height] : [W, H], pick: S.pick, overall: S.overall, options,
   };
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
@@ -7999,6 +8274,7 @@ function feedback(status) {
   if (S.voice?.audio) doc.voice = { ...S.voice };
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));
   if (S.recordings?.length) doc.recordings = S.recordings.map((r) => ({ ...r }));
+  if (cfg.set) { const x = setDoc(); if (x.items.length) doc.set = x; }
   const team = teamDoc();
   if (team.length) doc.team = team;
   const verd = Object.fromEntries(Object.entries(S.verdicts || {}).filter(([k, v]) => lastItems().some((x) => x.key === k) && (v.ok != null || v.text))
@@ -8031,6 +8307,7 @@ function digest(doc) {
   if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);
   if (APPROVAL[doc.approval]) L.push(APPROVAL[doc.approval][2].replace('the pick', doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'the work'));
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
+  if (doc.set) L.push(...setDigest(doc.set));
   const pri = Object.keys(PRIORITY).map((k) => [k, Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.priority === k).map((m) => `${id}#${m.n}`))]).filter(([, l]) => l.length);
   if (pri.length) L.push(`PRIORITY ${pri.map(([k, l]) => `${k}: ${l.join(', ')}`).join('; ')}`);
   if (doc.setup) L.push(`SETUP ${setupLine(doc.setup)}`);
@@ -8067,9 +8344,9 @@ function digest(doc) {
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
     for (const m of f.marks || []) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on' }[m.kind] || m.kind;
-      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : `${m.region} (${m.at})`;
+      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
       if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
@@ -8131,6 +8408,22 @@ const SUMMARY_CSS = `.rk-print{font:13px/1.45 system-ui,-apple-system,"Segoe UI"
 .rk-print code{font:12px ui-monospace,Menlo,Consolas,monospace;color:#444}.rk-print p{margin:4px 0}
 .rk-print pre{white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;background:#f4f4f4;padding:10px;border-radius:4px}
 .rk-print h3{font-size:14px;margin:18px 0 4px}`;
+// A set's summary: the list of what was kept or accepted, then each picture that has marks, with them on it.
+function setSummary(x) {
+  return (SET_WORDS[x.ask] || []).map((w) => { const l = x.items.filter((i) => i.verdict === w[0]); return l.length ? `<h3>${esc(w[1])} (${l.length})</h3><p>${l.map((i) => esc(i.file)).join(', ')}</p>` : ''; }).join('')
+    + x.items.filter((i) => i.note).map((i) => `<p><b>${esc(i.file)}:</b> "${esc(i.note)}"</p>`).join('');
+}
+function setMarked(o, f) {
+  const was = S.screen, ms = sentMarks(o.id);
+  let h = '';
+  try {
+    for (const id of S.screens.filter((x) => ms.some((m) => m.screen === x))) {
+      S.screen = id;
+      h += `<section><h2>${esc(setItem(id).label)}${S.opts.length > 1 ? ` <small>${esc(o.label)}</small>` : ''}</h2>${printPicture(o)}<ol>${ms.map((m, i) => (m.screen === id ? `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i>${esc(colorWord(m.color))}, ${esc(f.marks?.[i]?.region || '')}${m.label ? `: "${esc(m.label)}"` : ''}</li>` : '')).join('')}</ol></section>`;
+    }
+  } finally { S.screen = was; }
+  return h;
+}
 function printPicture(o) {
   const st = buildStage(o, true), s = PRINT_W / W, k = 1 / s;
   // drawings in a canvas are copied from the option on screen, when it is there
@@ -8151,7 +8444,7 @@ function printPicture(o) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'rk-marks');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = sentMarks(o.id).map((m) => markSvg(m, k, markNo(m))).join('');
+  svg.innerHTML = sentMarks(o.id).filter((m) => !cfg.set || m.screen === S.screen).map((m) => markSvg(m, k, markNo(m))).join('');
   st.append(svg);
   st.style.transform = `scale(${s})`;
   return `<div class="pic" style="width:${PRINT_W}px;height:${Math.round(H * s)}px;position:relative">${st.outerHTML}${watermarkOn() ? watermarkHtml() : ''}</div>`;
@@ -8161,12 +8454,14 @@ function summaryHTML() {
   const tl = Object.fromEntries(tokDefs().map(([k, d]) => [k, d.label || k]));
   const stars = (n) => `<span class="stars" title="${n} of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
   let h = `<header><h1>${esc(cfg.title)}</h1>${cfg.question ? `<p class="q">${esc(cfg.question)}</p>` : ''}<p class="meta">${esc(cfg.review)}, round ${esc(cfg.round)}${doc.reviewer ? `, from ${esc(doc.reviewer)}` : ''}, ${esc(new Date().toLocaleString())}</p></header>`;
-  h += `<p class="pick">${doc.pick ? `Pick: <b>${esc(realLabel(opt(doc.pick)))}</b>` : 'No pick yet'}${APPROVAL[doc.approval] ? ` · <b>${esc(APPROVAL[doc.approval][0])}</b>` : ''}</p>`;
+  h += `<p class="pick">${cfg.set && !doc.pick ? '' : doc.pick ? `Pick: <b>${esc(realLabel(opt(doc.pick)))}</b>` : 'No pick yet'}${APPROVAL[doc.approval] ? ` · <b>${esc(APPROVAL[doc.approval][0])}</b>` : ''}</p>`;
   if (doc.overall) h += `<p class="overall">"${esc(doc.overall)}"</p>`;
   if (others.length) {
     h += `<p><b>${esc(others.length + 1)} reviewers:</b> ${votes().map((v) => `${esc(realLabel(opt(v.id)) || v.label)}${v.by.length ? `, picked by ${esc(v.by.join(', '))}` : ''}${v.stars ? `, ${v.stars}★ average` : ''}`).join('; ') || 'no picks yet'}.</p>`;
   }
+  if (doc.set) h += setSummary(doc.set);
   for (const o of S.opts) {
+    if (cfg.set) { h += setMarked(o, doc.options[o.id] || {}); continue; }
     const f = doc.options[o.id] || {}, n = S.ratings[o.id];
     h += `<section${doc.pick === o.id ? ' class="picked"' : ''}><h2>${esc(realLabel(o))}${n ? ' ' + stars(n) : ''}${doc.pick === o.id ? ' <span class="tag">Picked</span>' : ''}</h2>`;
     if (o.summary) h += `<p class="meta">${esc(o.summary)}</p>`;
@@ -8626,9 +8921,28 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 
 .rk-screens{display:flex;gap:4px;align-items:center;padding:6px 10px;overflow-x:auto;border-bottom:1px solid var(--rk-line);background:var(--rk-panel);font-size:13px}
 .rk-screens[hidden]{display:none}
+.rk-setbar{gap:6px}.rk-setbar button{display:inline-flex;align-items:center;gap:6px;min-height:32px;flex:none}.rk-setbar button:disabled{opacity:.35;cursor:default}.rk-setbar .rk-i{width:15px;height:15px}
+.rk-setbar .rk-setname{color:inherit;margin:0 auto 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:90px}.rk-setname small,.rk-setn{color:var(--rk-mute);font-size:12px}
+.rk-setn{white-space:nowrap;font-weight:600;margin-left:auto;padding-left:6px;flex:none}.rk-setv+.rk-setn{margin-left:0}.rk-setn[data-over],.rk-setsec [data-over]{color:#e0352b}
+.rk-setbar .rk-setv[aria-pressed=true]{background:color-mix(in srgb,var(--c) 22%,var(--rk-panel));border-color:var(--c);color:inherit;font-weight:600}
+.rk-stages.rk-sheet{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));grid-auto-rows:max-content;align-content:start;gap:12px;padding-top:4px}
+.rk-sheet h3{grid-column:1/-1;margin:6px 0 -4px;font-size:14px}.rk-setempty{grid-column:1/-1;color:var(--rk-mute);margin:8px 2px}
+.rk-lone .rk-fhead{display:none}.rk-lone .rk-frame{grid-template-rows:minmax(0,1fr)}
+.rk-cell{display:grid;border:1px solid var(--rk-line);border-radius:10px;background:var(--rk-panel);overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 200px auto 190px}
+.rk-cell[data-on]{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
+.rk-cpic{position:relative;border:0;padding:0;background:var(--rk-stage);aspect-ratio:4/3;cursor:pointer;display:block;width:100%;overflow:hidden}.rk-cpic:focus-visible{outline:3px solid var(--rk-acc);outline-offset:-3px}
+.rk-cpic img{width:100%;height:100%;object-fit:contain;display:block}.rk-cpic img[data-long]{object-fit:cover;object-position:top}
+.rk-cv{position:absolute;left:8px;top:8px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:16px;line-height:1;background:var(--c);color:#111;box-shadow:0 0 0 2px #fff}
+.rk-cn{position:absolute;right:8px;top:8px;min-width:22px;padding:2px 6px;border-radius:11px;background:#111c;color:#fff;font-size:12px}
+.rk-cname{display:flex;align-items:center;gap:6px;padding:7px 9px 5px;font-size:12px;min-height:30px}.rk-cname span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-cname small{color:var(--rk-mute);flex:none}
+.rk-cbar{display:flex;gap:5px;padding:0 8px 8px}
+.rk-cbar button{flex:1;height:30px;border-radius:8px;border:1px solid var(--rk-line);background:none;cursor:pointer;font-weight:700;padding:0}.rk-cbar button:hover{border-color:var(--c)}.rk-cbar button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,var(--rk-panel));border-color:var(--c)}
+.rk-csaid{font-style:normal;font-weight:700;font-size:11px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--c);flex:none}
+.rk-setpic{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:top left;display:block}.rk-setnone{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:28px;color:#888;background:repeating-linear-gradient(45deg,#8881 0 12px,#0000 12px 24px)}
+.rk-setsum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px}.rk-setsum i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}.rk-setlist{margin:0 0 8px;padding-left:18px;max-height:180px;overflow:auto;font-size:13px}
 .rk-screens span{color:var(--rk-mute);margin-right:4px}
 .rk-screens button{border:1px solid var(--rk-line);background:none;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;white-space:nowrap}
-.rk-screens button[aria-pressed=true]{background:var(--rk-acc);border-color:var(--rk-acc);color:var(--rk-acc-ink)}
+.rk-screens button[aria-pressed=true]{background:var(--rk-tint);border-color:var(--rk-acc);color:var(--rk-acc-t);font-weight:600}
 .rk-screen [data-go]{cursor:pointer}
 .rk-unit{color:var(--rk-mute);font-size:11px;min-width:14px;flex:none}
 .rk-block-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -8978,6 +9292,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-coach{left:8px;right:8px;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 8px);max-width:none}
   .rk:is([data-sheet=fit],[data-sheet=half],[data-sheet=full]) .rk-coach{bottom:calc(var(--rk-bar) + 8px)} /* over the open panel, not the picture */
   .rk-wtag{font-size:11px}
+  .rk-stages.rk-sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rk-cbar button{height:38px}
+  .rk-setbar .rk-setname small{display:none}.rk-setbar .rk-setv{order:-1}
 }
 @media (prefers-reduced-motion:reduce){.rk-toast{transition:none}}
 /* hidden always wins, and comes last, over a kit class that sets display (an empty menu once showed as a pill at the top left) */

@@ -144,6 +144,21 @@ How to read it:
   means your answer didn't settle it: deal with it again. `  c#2 answer: "…"` lines answer the questions you asked.
   In the JSON: `"lastRound": { "b#2": { "ok": false, "text": "still clips" } }`.
 
+A review of many pictures (`review.json` `set`) has a verdict per picture, by file name, in place of a pick:
+
+```
+SET 62 pictures: 12 kept, 3 maybe, 40 no, 7 not decided; up to 15 asked for
+  KEPT DSC_0412.NEF, DSC_0418.NEF, ...
+  MAYBE DSC_0420.NEF, ...
+  note on DSC_0418.NEF: "Crop the left side"
+[set] "The pictures"
+  1. dislike pin top-left, at 312,220 px "this light" [on DSC_0412.NEF]
+```
+
+With before and after it says `accepted` and `rejected`, and lists `REJECTED` and `NOT DECIDED` ones. Do what each verdict
+says and nothing to the ones not decided; `node tools/set.mjs accept` puts accepted pictures in place. Merged, it lists `EVERYONE SAYS KEEP`, and `NOT AGREED` with who said what.
+[PICTURES.md](PICTURES.md) has the rest.
+
 ## Feedback document
 
 ```json

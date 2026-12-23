@@ -1,0 +1,104 @@
+# Many pictures in one review
+
+Most review pages compare a few versions of one thing. This is the other case: many finished pictures, and one
+answer for each. A photographer's client picks 15 out of 300. An art director goes through an icon pack. A developer
+changed the theme and needs someone to say whether 40 screens are still right.
+
+It is one page, like the others: open the file, host it anywhere, or publish it. Nothing is uploaded.
+
+## Choose from a folder
+
+```bash
+node tools/set.mjs choose shoot/ --out reviews/lea-and-tom --limit 15 --title "Lea and Tom"
+```
+
+The page opens on a sheet of every picture. Press one to see it large; the arrow keys, or a swipe, go to the next.
+**Keep** (Y), **Maybe** (J) and **No** (N) decide and go on to the next one not decided. The count (`12 of 15 kept`)
+says when there are more than you asked for, but never stops anyone. The tools draw on a picture as on any other page, and
+each picture has its own note. Subfolders become headings.
+
+The file names come back:
+
+```
+SET 62 pictures: 12 kept, 3 maybe, 40 no, 7 not decided; up to 15 asked for
+  KEPT DSC_0412.jpg, DSC_0418.jpg, …
+  note on DSC_0418.jpg: "Crop the left side"
+```
+
+`accept review.json feedback.json --to kept/` copies the pictures they kept into a folder. For a second round with the
+ones they said no to left out, run `node tools/review.mjs next` as for any review.
+
+Browsers can't show `.tif`, `.psd` or camera raw files. Export `.jpg` copies, and give each its original's name with
+`file` (below), so the names that come back are the ones on your disk.
+
+## Compare two folders
+
+```bash
+node tools/set.mjs compare screens/before screens/after --out reviews/new-theme
+```
+
+Pictures are paired by name. The ones that are the same, byte for byte, are left out and counted (`--all` keeps them).
+Each change is shown before and after, side by side, under the wipe or overlaid (L), and gets **Accept** (Y) or
+**Reject** (N); a picture in only one folder says so. **Accept the others** takes everything left once you have looked for what is
+wrong. Nothing to compare means no page: the command says so and ends well, so it can run in a script.
+
+A long page opens at its top, as wide as fits, and both sides scroll together.
+
+### Put the accepted ones in place
+
+```bash
+node tools/set.mjs accept reviews/new-theme/review.json new-theme-r1.feedback.json --dry   # say what it would do
+node tools/set.mjs accept reviews/new-theme/review.json new-theme-r1.feedback.json
+```
+
+Each accepted picture is copied over the old one, and one that was accepted as gone is removed. Rejected and undecided ones are
+left as they are and listed, with the note on each. A file that changed after the review was made is not
+written over; the command says so and ends with an error, so a script notices.
+
+When the rejected ones are fixed, take the screenshots again and go on with round 2, which asks only about what is still open:
+
+```bash
+node tools/set.mjs compare screens/before screens/after --out reviews/new-theme --next new-theme-r1.feedback.json
+```
+
+### Playwright's screenshots
+
+`npx playwright test` leaves every screenshot that differs in `test-results`. Name that folder alone:
+
+```bash
+node tools/set.mjs compare test-results --out reviews/screens
+```
+
+It takes the last retry of each and finds the reference in the project by its content, so `accept` updates only the snapshots
+you said yes to, where `--update-snapshots` takes all of them. A screenshot with no reference yet is shown, but
+Playwright has to write that one itself. BackstopJS and anything else that keeps two folders works with
+`compare <reference> <test>`.
+
+## In a review.json of your own
+
+`set` takes the place of `panels` and `options`:
+
+```json
+{ "review": "key-art", "title": "Key art thumbnails", "question": "Which 3 go on to color?",
+  "set": { "limit": 3, "items": [
+    "thumbs/castle-01.png",
+    { "image": "thumbs/castle-02.png", "file": "castle-02.psd", "label": "Low sun", "group": "Wide", "note": "From the second sketch" } ] } }
+```
+
+- `"set": { "folder": "thumbs" }` lists a folder; `"set": { "before": "old", "after": "new" }` pairs two.
+- `ask` says what to ask: `choose`, `changes`, or `pages`: the same pages in several versions
+  (`"images": { "today": "v1/p1.png", "a": "v2/p1.png" }`), where the person picks a version, not each page.
+- Every field: [spec/review.md](../spec/review.md), Sets.
+
+Build it with `node tools/review.mjs review.json <out>` as usual.
+
+## Size
+
+Up to 12 MB of pictures go inside `index.html`, which can then be sent on by itself. Beyond that, or for a picture over
+3 MB, they stay in the folder beside it: send the folder, zipped, or host it. For choosing, export photos
+at about 1600 px wide: 60 of them fit in the page, and nobody waits for the large files.
+
+## Several people
+
+Each saves a feedback file. **Open file** shows a colleague's verdicts on the sheet, with their initial. `node
+tools/review.mjs merge <folder>` lists what everyone keeps, and where they don't agree.

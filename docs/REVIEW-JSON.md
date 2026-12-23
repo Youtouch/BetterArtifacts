@@ -39,7 +39,7 @@ answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (se
 differs. `summary` is one line: the idea and why.
 
 **Panels** (all take `title` `part` `span` `rows` `bg` `show`):
-`image`/`video` `"{shot}"` (+ `rate`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
+`image`/`video` `"{shot}"` (+ `rate`) · `page` `"{mock}"` + `width` (an `.html` mockup, live; token `"page =mocks/a.html"`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
 a set's name for `music` `table` `sequence` `dialogue` (+ `script`) `sprite` (+ `frame`) `camera` `label` (+ `say` `on`), and
 `shake` `popup` `meter` (+ `image`), `transition` (+ `from` `to`) · `map` `"{layout}"` · `icons` `"{icon}"` + `sizes` `on` ·
 `controls` `["jump"]` · `swatches` `["accent"]` · `text` `"{expr}"` · `html`. `table` `sequence` `map` `dialogue` read `"data"`.

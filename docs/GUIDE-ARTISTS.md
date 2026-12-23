@@ -36,9 +36,10 @@ version in place, so nobody has to remember what changed.
 Illustrator, After Effects and camera raw files don't open in a browser. Export a copy first; the page maker says which kind.
 
 **Straight from your app:** add-ons for [Blender](connect/blender.md) and [Krita](connect/krita.md) make the page for you and bring the notes
-back, onto your timeline or as layers. [Photoshop](connect/photoshop.md) and [Aseprite](connect/aseprite.md) files turn into a page in the
+back, onto your timeline or as layers. There are new ones for [Nuke](connect/nuke.md), [Maya](connect/maya.md) and
+[After Effects](connect/after-effects.md), not yet tried in the apps themselves. [Photoshop](connect/photoshop.md) and [Aseprite](connect/aseprite.md) files turn into a page in the
 browser. Notes also come back as [layers in a .psd](connect/psd.md), or as markers in [Premiere](connect/premiere.md),
-[Final Cut](connect/final-cut.md), [Resolve](connect/resolve.md), [After Effects](connect/after-effects.md) and [sound programs](connect/sound.md).
+[Final Cut](connect/final-cut.md), [Resolve](connect/resolve.md) and [sound programs](connect/sound.md).
 
 **A whole shoot or icon pack?** Drop the folder. People go through the pictures one by one and say keep, maybe or no, up to the
 number you agreed. The file names come back, ready to paste into Lightroom or your file browser.

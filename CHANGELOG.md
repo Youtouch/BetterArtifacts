@@ -26,6 +26,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A Krita plugin that makes the page and brings notes back as layers. Notes as a layered `.psd` for Photoshop, Procreate, Clip
   Studio and others. Photoshop and Aseprite files into a review page, in the browser. New and not yet tried in the apps
   themselves: an Aseprite extension and a Photoshop script.
+- Nuke, Maya and After Effects, new and not yet tried in the apps themselves: send frames, playblasts or the work area as a review page
+  from inside the app; notes come back in a list, on the timeline and as drawings.
+- Notes inside the engines, with no agent: a Review dock in Godot, a window in Unity and a menu in Unreal open the feedback, select the
+  thing a note is about, take your answer, write the reply and put the picked values in after showing them. They also make a page from
+  pictures of the scene. `doctor --fix` installs them. Tried in Godot; not yet in Unity or Unreal.
 - Trackers: files that Linear, Jira, GitLab, Azure DevOps, Trello, Codecks, Asana, ClickUp and Notion import;
   `betterartifacts file-issues` files them on GitHub with your own `gh`, after asking and never twice. Closed issues come back as
   the next round's answers.
@@ -34,6 +39,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Agents: `betterartifacts setup` puts the skills and the MCP server into Claude Code, Codex, Gemini CLI, Cursor, Copilot, Windsurf,
   Zed and opencode, and `--remove` takes them out. A plugin for Claude Code and Codex, and a Gemini CLI extension. The MCP server
   gains `wait_for_feedback` and `export_notes`, and with `--write` also `build_review` and `reply_feedback`.
+
+### Fixed (your apps)
+- Notes on a set of pictures, and changes you rejected, reach trackers and `.psd` files, and their answers come back.
+- Exports leave out what the team settled, keep replies and who a note is for, and say what they left out.
+- The connections page shows the apps first, explains a wrong file, takes session files and works from the keyboard.
+- Reviews named in any script keep an id of their own, and Godot's captures no longer hang in an idle editor.
 
 ### Fixed (merged feedback)
 - In a merged file, the later lines of someone's note keep their author when they become issues.

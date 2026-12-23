@@ -41,7 +41,7 @@ async function open(file, size = 'desktop', dark = false) {
 }
 const shot = (page, n) => page.screenshot({ path: join(out, n + '.jpg'), type: 'jpeg', quality: 82 });
 // Files dropped on an element, as real File objects.
-const MIME = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', wav: 'audio/wav', obj: '', glb: '', json: 'application/json', html: 'text/html', psd: '' };
+const MIME = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', mkv: '', wav: 'audio/wav', obj: '', glb: '', json: 'application/json', html: 'text/html', psd: '' };
 const drop = (page, sel, list) => page.evaluate(([s, fs]) => {
   const dt = new DataTransfer();
   for (const [n, type, b64] of fs) dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], n, { type }));
@@ -146,6 +146,26 @@ await step('web pages', async (row) => {
   await p.close(); await close();
 });
 
+// a small game in a folder: modules, and a level, a picture and a worker its scripts load by themselves
+await step('a web game folder', async (row) => {
+  const { page, errors, close } = await open(maker), svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"/>';
+  const main = `import { size } from './lib/size.js'; const out = document.querySelector('#out'), say = (t) => { out.textContent += t + ' '; };
+    say(size); const l = await (await fetch('levels/one.json')).json(); say(l.name); const x = new XMLHttpRequest(); x.open('GET', './levels/one.json'); x.onload = () => { say('xhr' + JSON.parse(x.responseText).name); };  x.send();
+    const im = new Image(); im.onload = () => say('pic' + im.width); im.src = new URL('./art/a.svg', import.meta.url); const w = new Worker('work.js'); w.onmessage = (e) => say('work' + e.data);`;
+  const game = (n) => [[`g${n}/index.html`, `<!doctype html><title>g</title><h1 id="out"></h1><script type="module" src="main.js"></script>`], [`g${n}/main.js`, main], [`g${n}/lib/size.js`, `import { unit } from './unit.js'; export const size = 'size' + unit * ${n};`], [`g${n}/lib/unit.js`, 'export const unit = 2;'], [`g${n}/levels/one.json`, `{"name":"cave${n}"}`], [`g${n}/art/a.svg`, svg], [`g${n}/work.js`, 'postMessage(7)']];
+  await page.evaluate((list) => { // a folder chosen in the file window: each file knows its path
+    document.querySelectorAll('.start .go')[2].click(); const files = list.map(([p, t]) => { const f = new File([t], p.split('/').pop()); Object.defineProperty(f, 'webkitRelativePath', { value: p }); return f; }), input = document.querySelector('.add input[webkitdirectory]');
+    Object.defineProperty(input, 'files', { value: files, configurable: true }); input.dispatchEvent(new Event('change'));
+  }, [...game(1), ...game(2)].map(([p, t]) => [`builds/${p}`, t]));
+  await until(page, () => document.querySelectorAll('.opt').length === 2); await quiet(page);
+  const names = await page.evaluate(() => [[...document.querySelectorAll('.opt .name')].map((x) => x.value).join(), document.querySelector('.bad, .opt .note')?.textContent || '']); if (names[0] !== 'G1,G2' || names[1]) row.errors.push(`names and notes: ${names}`);
+  await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, `game-${file}`); writeFileSync(at, html);
+  const p = await open(at); await until(p.page, () => { const w = [...document.querySelectorAll('.rk-screen [data-block="page"]')].map((e) => e._w); return w.length === 2 && w.every((x) => x.ready); }); await wait(1500); await shot(p.page, '22-game');
+  const says = []; for (const f of p.page.frames()) { const t = await f.evaluate(() => document.querySelector('#out')?.textContent).catch(() => null); if (t != null) says.push(t); }
+  for (const n of [1, 2]) { const t = says.find((x) => x.includes(`size${n * 2} `)) || ''; for (const want of [`cave${n}`, `xhrcave${n}`, 'pic40', 'work7']) if (!t.includes(want)) row.errors.push(`game ${n} lacks ${want}: ${says.join(' | ')}`); }
+  row.errors.push(...p.errors, ...errors); await p.close(); await close();
+});
+
 // a big clip: cut to a part, at a smaller size, in the browser
 await step('a clip made smaller', async (row) => {
   const { page, errors, close } = await open(maker), kit = bundle('maker/video.js').replace(/\}\)\(\);\s*$/, 'return m0;\n})()');
@@ -171,6 +191,47 @@ await step('a clip made smaller', async (row) => {
   row.errors.push(...errors); await close();
 });
 
+// OBS's own files
+await step('nothing usable was dropped', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', [['menu.sketch', 'x']]); await until(page, () => document.querySelector('.bad')); await shot(page, '23-nothing');
+  if (!/Export the artboards/.test(await page.evaluate(() => document.querySelector('.bad').textContent))) row.errors.push('no advice');
+  row.errors.push(...errors); await close();
+});
+await step('an .mkv clip', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', ['test/files/video/obs.mkv', 'test/files/video/obs.mkv']);
+  await until(page, () => document.querySelectorAll('.opt').length === 2 || document.querySelector('.bad')); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || '');
+  if (bad && name === 'chrome') row.errors.push(bad); else if (bad) { row.skipped = bad; console.log(`      skipped: ${bad}`); }
+  else if ((await page.evaluate(() => document.querySelector('.opt .tag').textContent)) !== '1.0 s') row.errors.push('its length is wrong');
+  row.errors.push(...errors); await close();
+});
+
+// a take from the screen: the screen is a drawing here, the rest is real
+await step('record the screen', async (row) => {
+  const { page, errors, close } = await open(maker), { STARTS } = await import('../../maker/starts.js');
+  const can = await page.evaluate(() => {
+    if (!navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder !== 'function') return false;
+    navigator.mediaDevices.getDisplayMedia = async () => { const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d'); let i = 0; setInterval(() => { g.fillStyle = `hsl(${i * 7} 70% 50%)`; g.fillRect(0, 0, 640, 360); g.fillStyle = '#fff'; g.fillRect((i++ * 9) % 600, 150, 40, 40); }, 33); return c.captureStream(30); };
+    return true;
+  });
+  if (!can) { row.skipped = 'this browser cannot record'; console.log(`      skipped: ${row.skipped}`); await close(); return; }
+  await page.evaluate((n) => document.querySelectorAll('.start .go')[n].click(), STARTS.findIndex((x) => x.id === 'clip')); await wait(200);
+  await click(page, '.add .btn', 'Record the screen'); await until(page, () => document.querySelector('.recbar')); await wait(2300); await shot(page, '21-recording');
+  await click(page, '.recbar .btn'); await until(page, () => document.querySelector('.opt')); await quiet(page); await wait(800);
+  const now = await page.evaluate(() => ({ name: document.querySelector('.opt .name').value, tag: document.querySelector('.opt .tag')?.textContent, cutter: !!document.querySelector('.cutter'), type: MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42E02A,mp4a.40.2') && typeof VideoEncoder === 'function' }));
+  await shot(page, '21-recorded');
+  if (now.name !== 'Take 1' || !(parseFloat(now.tag) > 1) || now.cutter !== now.type) row.errors.push(JSON.stringify(now));
+  if (now.cutter) { // and cut: a recording is written in pieces
+    await page.evaluate(() => { const b = document.querySelectorAll('.cutbar input')[1]; b.value = 1; b.dispatchEvent(new Event('input', { bubbles: true })); }); await click(page, '.cutter .main');
+    await until(page, () => !document.querySelector('.cutter') || document.querySelector('.toast.on'), undefined, 40000);
+    const t = await page.evaluate(() => [document.querySelector('.opt .tag')?.textContent, document.querySelector('.toast.on')?.textContent || '']);
+    if (t[1] ? !/would not be any smaller/.test(t[1]) : !/^(0\.9|1\.0|1\.1) s$/.test(t[0])) row.errors.push(`cut: ${t}`);
+  }
+  row.errors.push(...errors); await close();
+});
+
 // 3. the whole way round: my own files, the page, two people's feedback, round 2 and its page
 await step('there and back', async (row) => {
   const { page, errors, close } = await open(maker), icons = ['today', 'bold', 'big'].map((n) => `examples/item-icons/icons/${n}.png`);
@@ -188,7 +249,7 @@ await step('there and back', async (row) => {
   let [file, html] = await saved(page);
   if (file !== 'potion-icon.html') row.errors.push(`file name ${file}`);
   const first = join(dir, file); writeFileSync(first, html);
-  { // where nothing runs, like an iPhone's file preview: the question and the options as plain pictures
+  if (name !== 'firefox') { // where nothing runs, like an iPhone's file preview (Firefox's driver can't switch scripts off): the question and the options as plain pictures
     const ctx = webkit ? await browser.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false }) : await browser.createBrowserContext(), p = await ctx.newPage();
     if (!webkit) { await p.setViewport({ width: 390, height: 844 }); await p.setJavaScriptEnabled(false); }
     await p.goto(pathToFileURL(first).href, { waitUntil: 'load' }); await wait(300); await shot(p, '8-asleep');

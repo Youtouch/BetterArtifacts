@@ -43,8 +43,8 @@ function keep(item, name) {
   const ext = item.ext || (/\.([a-z0-9]+)$/i.exec(name) || [])[1]?.toLowerCase() || 'png';
   const file = fileName(item.kind, ext);
   files[file] = { type: item.blob.type, blob: item.blob, ...(item.text ? { text: item.text } : {}), ...(item.url ? { url: item.url } : {}), ...(item.full ? { full: item.full } : {}), size: item.blob.size };
-  const { kind, w, h: hh, dur, clear, audio, thumb, note, triangles } = item;
-  return { kind, file, ...(w ? { w, h: hh } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), thumb, ...(note ? { note } : {}), ...(triangles ? { triangles } : {}), from: name };
+  const { kind, w, h: hh, dur, clear, audio, thumb, note, triangles, odd } = item;
+  return { kind, file, ...(w ? { w, h: hh } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(odd ? { odd } : {}), thumb, ...(note ? { note } : {}), ...(triangles ? { triangles } : {}), from: name };
 }
 /** Reads dropped files into items: numbered pictures become one animation. */
 async function take(list) {
@@ -137,7 +137,7 @@ function asOptions() {
   delete st.set; delete st.lots; changed(true);
 }
 function nameBlanks() { st.options.forEach((o, i) => { if (!o.label) o.label = start?.now && i < 2 && st.options.length === 2 ? ['Before', 'After'][i] : letterName(i); }); }
-function begin(s = null) {
+function begin(s = null) { errors.length = 0;
   start = s; st = fresh(); files = {}; seq = 0; page = null; pass = '';
   if (s) Object.assign(st, { question: s.question || '', view: s.view || 'auto', blind: !!s.blind });
   if (s?.set) st.set = { ask: s.set, limit: '', pics: [], old: [] };
@@ -399,6 +399,7 @@ function dropZone(cls, title, line, { accept = '', option = null, slot = null, s
     h('button.dropb', { type: 'button', onclick: () => input.click() }, h('span.dropi', { html: ico(icon) }), h('b', title), line ? h('span', line) : null), input, dir, dir && !coarse() ? btn('', 'Choose a folder', () => dir.click(), 'quiet pickdir') : null);
   return z;
 }
+const badFiles = () => (errors.length ? h('div.bad', { role: 'alert' }, h('span', { html: ico('warn') }), h('ul', errors.map((e) => h('li', h('b', e.name), ' ', e.why))), h('button.x', { type: 'button', 'aria-label': 'Hide', html: ico('x'), onclick: () => { errors.length = 0; render(); } })) : null);
 function startView() {
   const saved = h('div.saved', { hidden: true });
   draft.load().then((d) => {
@@ -420,6 +421,7 @@ function startView() {
     h('p.lead', 'Drop your pictures, clips, sounds, 3D models or web pages. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
     saved,
     dropZone('big', 'Drop your files here', 'or press to choose them. You can also paste a picture.'),
+    badFiles(),
     h('p.safe', { html: `${ico('lock')}<span>Your files stay on this device. Nothing is uploaded, there is no account, and it works offline.</span>` })),
   h('section',
     h('h2', 'What do you want an answer on?'),
@@ -497,9 +499,10 @@ function workView() {
     st.last ? answersView() : null,
     h('div.step', field(st.last ? `The question for round ${st.round}` : 'Your question', q)),
     h('div.step', h('h2', st.options.length ? (st.last ? `Round ${st.round}` : `The options (${st.options.length})`) : 'The options'),
-      errors.length ? h('div.bad', { role: 'alert' }, h('span', { html: ico('warn') }), h('ul', errors.map((e) => h('li', h('b', e.name), ' ', e.why))), h('button.x', { type: 'button', 'aria-label': 'Hide', html: ico('x'), onclick: () => { errors.length = 0; render(); } })) : null,
+      badFiles(),
       h('ol.opts', st.options.map(optionCard)),
       h('div.add', dropZone(st.options.length ? 'more' : 'mid', st.options.length ? (start?.words ? 'Add a file' : 'Add more') : start?.drop || 'Drop your files here', st.options.length ? '' : 'or press to choose them. You can also paste a picture.', { accept: st.options.length ? '' : start?.accept, icon: st.options.length ? 'plus' : 'drop', folder: start?.id === 'page' }),
+        canRecord() && (!start || ['clip', 'change', 'one'].includes(start.id) || clipsIn().length) ? btn('rec', 'Record the screen', recordTake, 'quiet') : null,
         btn('text', 'Type some words', () => { st.options.push({ label: letterName(st.options.length), summary: '', items: [{ kind: 'words', text: '' }], ...(st.round > 1 ? { isNew: true } : {}) }); changed(true); $$('.opt textarea.words').pop()?.focus(); }, 'quiet')),
       !st.options.length && start?.sample ? h('p.hint', 'Nothing at hand? ', h('button.link', { type: 'button', onclick: () => sample(start) }, 'Try it with a sample')) : null),
     st.options.length ? settings() : null);
@@ -539,11 +542,16 @@ const bigClips = () => clipsIn().filter((x) => files[x.file]?.size > 4e6 && !fil
 async function putClip(x, opts) { // the new clip in the old one's place, which can come back
   const f = files[x.file], was = f.full || { blob: f.blob, w: x.w, h: x.h, dur: x.dur, thumb: x.thumb, audio: x.audio }, r = await shrinkClip(was.blob, opts);
   if (!r) return false;
-  if (r.blob.size >= was.blob.size) return null; // it was small already
+  if (r.blob.size >= was.blob.size && !opts.any) return null; // it was small already
   const it = await readItem(new File([r.blob], 'clip.mp4', { type: 'video/mp4' }));
   Object.assign(f, { blob: it.blob, type: it.blob.type, size: it.blob.size, url: '', view: '', full: was });
+  delete x.odd;
   Object.assign(x, { w: it.w, h: it.h, dur: it.dur, thumb: it.thumb, audio: it.audio, note: `${size(was.blob.size)} is now ${size(it.blob.size)}${r.silent ? ', without its sound, which is of a kind that can\'t be kept' : ''}.` });
   return true;
+}
+async function playable(x) {
+  try { await putClip(x, { side: Math.max(x.w, x.h), any: true, onStep: (k) => busy(`Converting the clip, ${Math.round(k * 100)}%`) }); } catch (e) { toast(e.message, true); }
+  busy(''); changed(true);
 }
 async function shrinkAll() {
   const list = bigClips(), say = (i, k) => busy(`Making ${list.length > 1 ? `clip ${i + 1} of ${list.length}` : 'the clip'} smaller, ${Math.round(k * 100)}%`);
@@ -551,6 +559,27 @@ async function shrinkAll() {
   for (const [i, x] of list.entries()) { say(i, 0); try { if (await putClip(x, { side: 1280, onStep: (k) => say(i, k) }) === null) small++; } catch (e) { errors.push({ name: `Clip ${i + 1}`, why: e.message }); } }
   busy(''); if (small) toast(`${small > 1 ? `${small} clips were` : 'One clip was'} about as small as it gets already. Cut it shorter instead.`, true);
   changed(true);
+}
+/* A take straight from the screen: for whoever has no capture tool at hand. It stays in this browser like any dropped file. */
+const canRecord = () => !!navigator.mediaDevices?.getDisplayMedia && typeof MediaRecorder === 'function' && !coarse();
+async function recordTake() {
+  let cam;
+  try { cam = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60 }, audio: true }); } catch (e) { if (e.name !== 'NotAllowedError') toast('This browser could not record the screen.', true); return; }
+  const type = ['video/mp4;codecs=avc1.42E02A,mp4a.40.2', 'video/mp4;codecs=avc1.64002A,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '', rec = new MediaRecorder(cam, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 1e7 }), got = [], t0 = Date.now();
+  const clock = h('b', '0:00'), bar = h('div.recbar', { role: 'status' }, h('i.dot'), h('span', 'Recording'), clock, h('button.btn.main', { type: 'button', onclick: () => rec.stop() }, h('span', 'Stop')));
+  const tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 600) rec.stop(); }, 250);
+  rec.ondataavailable = (e) => { if (e.data.size) got.push(e.data); };
+  rec.onstop = async () => {
+    clearInterval(tick); bar.remove(); cam.getTracks().forEach((t) => t.stop());
+    const mp4 = /mp4/.test(rec.mimeType || type), blob = new Blob(got, { type: mp4 ? 'video/mp4' : 'video/webm' }), had = new Set(clipsIn());
+    const n = 1 + Math.max(0, ...(st?.options || []).map((o) => +(/^Take (\d+)$/.exec(o.label) || [])[1] || 0));
+    if (!blob.size) return toast('Nothing was recorded.', true);
+    await addFiles([new File([blob], `Take ${n}.${mp4 ? 'mp4' : 'webm'}`, { type: blob.type })]);
+    const x = clipsIn().find((y) => !had.has(y)), o = st?.options.find((y) => y.items.includes(x));
+    if (o) { o.label = `Take ${n}`; changed(true); if (mp4 && canShrink()) cutClip(x); } // the start is mostly someone finding their window
+  };
+  cam.getVideoTracks()[0].addEventListener('ended', () => { if (rec.state !== 'inactive') rec.stop(); });
+  document.body.append(bar); rec.start(1000);
 }
 function cutClip(x) {
   const f = files[x.file], src = f.full?.blob || f.blob, W = f.full?.w || x.w, H = f.full?.h || x.h, long = f.full?.dur || x.dur, url = URL.createObjectURL(src), part = { from: 0, to: long, side: Math.min(1280, Math.max(W, H)) };
@@ -597,7 +626,8 @@ function optionCard(o, i) {
   h('div.ths', o.items.map((x, n) => { const b = h('button.thb', { type: 'button', title: x.kind === 'words' ? null : 'Replace the file', disabled: x.kind === 'words', onclick: () => replace(n) }, thumb(x, n ? [] : notes)); return h('div.thw', b, n ? h('button.x', { type: 'button', title: 'Take this file out', 'aria-label': 'Take this file out', html: ico('x'), onclick: () => { o.items.splice(n, 1); changed(true); } }) : null); })),
   h('div.ob', h('div.on', name, o.now ? h('span.chip', 'What we have now') : null, o.isNew ? h('span.chip.new', 'New') : o.touched ? h('span.chip.new', 'New file') : null, menu), sum,
     o.items.map((x) => (x.kind === 'words' ? (() => { const t = h('textarea.words', { rows: 2, maxlength: '600', placeholder: 'Type the words here', 'aria-label': `Words of ${o.label}`, oninput: () => { x.text = t.value; $('.th.words p', card).textContent = t.value || '…'; changed(); } }); t.value = x.text; return t; })() : null)),
-    o.items.filter((x) => x.kind === 'clip' && !x.note && canShrink() && files[x.file]?.size > 8e6).map((x) => h('p.note', `This clip is ${size(files[x.file].size)}. `, h('button.link', { type: 'button', onclick: () => cutClip(x) }, 'Shorten or shrink it'))),
+    o.items.filter((x) => x.odd).map((x) => h('p.note', `This clip is ${x.odd}, which some browsers can't play. `, canShrink() ? h('button.link', { type: 'button', onclick: () => playable(x) }, 'Make it play everywhere') : 'Export it as MP4 (H.264) to be sure.')),
+    o.items.filter((x) => x.kind === 'clip' && !x.note && !x.odd && canShrink() && files[x.file]?.size > 8e6).map((x) => h('p.note', `This clip is ${size(files[x.file].size)}. `, h('button.link', { type: 'button', onclick: () => cutClip(x) }, 'Shorten or shrink it'))),
     o.items.filter((x) => x.note).map((x) => h('p.note', x.note, files[x.file]?.full ? h('button.link', { type: 'button', onclick: () => { const f = files[x.file]; Object.assign(f, { blob: f.full.blob, type: f.full.blob.type, size: f.full.blob.size, url: '', view: '' }); Object.assign(x, { w: f.full.w, h: f.full.h, note: '', ...(f.full.dur ? { dur: f.full.dur, thumb: f.full.thumb, audio: f.full.audio } : {}) }); delete f.full; changed(true); } }, 'Use the original') : null)),
     o.items[0]?.kind === 'frames' && st.round === 1 ? h('p.note', `${o.items[0].list.length} numbered pictures, played as one animation. `, h('button.link', { type: 'button', onclick: () => { if (many === 1 && o.items[0].list.length >= 9 && o.items.length === 1) return asPile(o.items[0]); st.options.splice(i, 1, ...o.items[0].list.map((f, n) => ({ label: `${o.label} ${n + 1}`.slice(0, 40), summary: '', items: [{ kind: 'picture', file: f, w: o.items[0].w, h: o.items[0].h, clear: o.items[0].clear, thumb: URL.createObjectURL(files[f].blob) }] }))); changed(true); } }, 'Show them separately')) : null,
     o.items.some((x) => x.kind === 'frames') ? h('label.fps', 'Pictures a second ', (() => { const n = h('input', { type: 'number', min: '1', max: '60', value: String(o.items.find((x) => x.kind === 'frames').fps), oninput: () => { o.items.filter((x) => x.kind === 'frames').forEach((x) => { x.fps = Math.min(60, Math.max(1, +n.value || 24)); }); changed(); } }); return n; })()) : null,

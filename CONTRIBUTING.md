@@ -35,7 +35,8 @@ for the maintainer's approval before they run.
 - **The kit is shared.** Never change `kit/review-kit.js` to make one page work; put page-specific code in the page.
   A kit change needs a test in `test/` and a bump of `VERSION` in the kit, then `node tools/version.mjs` so
   `package.json` and the Unity package follow it.
-- **Examples are documentation.** A new feature comes with an example or a change to one, and a line in the README.
+- **Examples are documentation.** A new feature comes with an example or a change to one, and a line in
+  [docs/EXAMPLES.md](docs/EXAMPLES.md). What a page can do is listed in [docs/FEATURES.md](docs/FEATURES.md).
 - **Each example has a picture.** `examples/<name>/preview.webp` is the still on its gallery card: a 1280 × 800
   screenshot of the page in a browser, scaled to 960 × 600 and saved as WebP (about 30 KB). Take a new one when
   the page's look changes.
@@ -58,3 +59,28 @@ rather than merged as is.
 Changes to the Review Format (`spec/`, `schemas/`, `conformance/`) follow [spec/PROPOSALS.md](spec/PROPOSALS.md).
 How the project is run is in [GOVERNANCE.md](GOVERNANCE.md), and where it's heading is in [ROADMAP.md](ROADMAP.md).
 Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## What is where
+
+```
+kit/review-kit.js     the kit: one file, no dependencies, inlined into each page by the build
+kit/starter.html      a page to copy
+examples/             complete review pages
+tools/check.mjs       validator     tools/build.mjs   builder     tools/review.mjs   page from one JSON file
+tools/set.mjs         many pictures in one review: choose from a folder, or compare two
+maker/                the page maker: drop files, get a page (tools/maker.mjs builds it into one file)
+tools/site.mjs        every example plus a gallery page, as plain files (site/)
+tools/mcp.mjs         optional MCP server: reads feedback files for an agent (stdio, no dependencies)
+tools/format.mjs      Review Format: validate files against the schemas, migrate older files
+bin/betterartifacts.mjs  one command for all the tools     tools/version.mjs  keeps package versions on the kit's
+spec/                 Review Format 1.0 specification (CC BY 4.0)     schemas/   its JSON Schemas
+conformance/          sample documents and a runner that checks any reader of the format
+readers/python/       a second reader of the format in standard-library Python
+engines/              Unity (C# editor script, also a Unity package) and Unreal (editor Python) bridges
+skills/               agent skills
+test/                 jsdom tests: npm test (needs jsdom: npm install); test/py: the Unreal bridge against a stand-in
+```
+
+The tests run on every pull request (`.github/workflows/test.yml`). The examples gallery is rebuilt on every push to
+`main` by `.github/workflows/pages.yml` and published from the `gh-pages` branch. Pushing a tag `vX.Y.Z` runs
+`.github/workflows/release.yml`, which tests, packs and publishes the GitHub release.

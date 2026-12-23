@@ -11,11 +11,14 @@ import { isPdf, pdfPages } from './pdf.js';
 import { fitSaid, readSaid } from './said.js';
 import { bitsFor, canShrink, fit, shrinkClip } from './video.js';
 import { colleague, specPage } from '../tools/rounds.mjs';
+import { makeSay } from '../tools/words.mjs';
 import { lockInBrowser, lockedIn, openLocked } from '../tools/lock-page.mjs';
 
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const text = (id) => document.getElementById(id)?.textContent || '';
-const KIT = text('bm-kit').trim(), GENERATOR = document.querySelector('meta[name=generator]')?.content || 'BetterArtifacts', SAMPLES = JSON.parse(text('bm-samples') || '{}'), ICONS = JSON.parse(text('bm-icons') || '{}');
+const KIT = text('bm-kit').trim(), GENERATOR = document.querySelector('meta[name=generator]')?.content || 'BetterArtifacts', SAMPLES = JSON.parse(text('bm-samples') || '{}'), ICONS = JSON.parse(text('bm-icons') || '{}'), WORDS = JSON.parse(text('bm-words') || '{"names":{},"lines":{}}');
+// the languages a page can speak, and what it needs for the one that was picked
+const wordsOf = (l) => (WORDS.lines[l] ? { [l]: WORDS.lines[l] } : {}), inTheirs = (s) => (WORDS.lines[st?.lang] ? s.split('\n').map(makeSay(WORDS.lines[st.lang])).join('\n') : s);
 const ico = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 /** Makes an element: h('button.big', { onclick, title }, child, 'text'). */
 function h(tag, attrs, ...kids) {
@@ -382,7 +385,7 @@ async function smallPictures() {
   } catch {} // a preview without this one
   return out;
 }
-const build = async (preview = false) => pageHtml(preview ? { ...st, id: 'preview' } : st, await filesFor(preview), { kit: KIT, generator: GENERATOR, ...(preview ? {} : { shown: await smallPictures() }) });
+const build = async (preview = false) => pageHtml(preview ? { ...st, id: 'preview' } : st, await filesFor(preview), { kit: KIT, generator: GENERATOR, words: wordsOf(st.lang), ...(preview ? {} : { shown: await smallPictures() }) });
 function ready() {
   if (st.set) return countOf(st.set) ? '' : st.set.ask === 'pages' ? 'Add a document first.' : st.set.ask === 'changes' ? (has() ? 'Nothing differs between the two yet. Add the other side.' : 'Add the pictures from before and after first.') : 'Add some pictures first.';
   if (!st.options.length) return 'Add something to review first.';
@@ -808,6 +811,7 @@ function settings() {
   const title = h('input', { type: 'text', value: st.title, maxlength: '80', placeholder: defaultTitle(st), oninput: () => { st.title = title.value; if (st.round === 1 && !st.again) delete st.id; changed(); } });
   const from = h('input', { type: 'text', value: st.from, maxlength: '40', placeholder: 'Mia', autocomplete: 'given-name', oninput: () => { st.from = from.value.trim(); tryLS(() => localStorage.setItem('bm:from', st.from)); changed(); } });
   const who = h('input', { type: 'text', value: st.reviewers.join(', '), maxlength: '300', placeholder: 'Sam, Lee, Ana', oninput: () => { st.reviewers = who.value.split(/[,;]/).map((x) => x.trim()).filter(Boolean).slice(0, 30); changed(); } });
+  const lang = h('select', { onchange: () => { st.lang = lang.value; changed(); } }, h('option', { value: '' }, 'English'), Object.entries(WORDS.names).map(([k, v]) => h('option', { value: k }, v))); lang.value = st.lang || '';
   const blind = h('input', { type: 'checkbox', checked: st.blind, onchange: () => { st.blind = blind.checked; changed(); } });
   // made of syllables, so it can be read out on the phone: about 50 bits
   const words = () => { const c = 'bdfgklmnprstvzjh', v = 'aeiou', r = crypto.getRandomValues(new Uint32Array(16)); let i = 0; return [0, 1, 2, 3].map(() => [0, 1].map(() => c[r[i++] % 16] + v[r[i++] % 5]).join('')).join('-'); };
@@ -816,6 +820,7 @@ function settings() {
   const deep = Math.max(0, ...st.options.map((o) => o.items.length)); // options of several files: what each file shows
   const parts = deep > 1 ? h('div.field', h('span.lab', 'What each file shows (optional)'), h('div.parts', Array.from({ length: deep }, (_, i) => { const x = h('input', { type: 'text', value: st.slots[i] || '', maxlength: '30', placeholder: ['Computer', 'Phone', 'Tablet'][i] || `File ${i + 1}`, 'aria-label': `What file ${i + 1} of each option shows`, oninput: () => { while (st.slots.length < i) st.slots.push(''); st.slots[i] = x.value.trim(); changed(); } }); return x; })), h('small', 'Each name goes over that file on the page.')) : null;
   return h('div.step', h('h2', 'About the page'), h('div.two', field('Title', title), field('Your name', from, 'They send their notes back to you.')), parts,
+    h('div.field.lang', h('label', { for: (lang.id = 'lang') }, 'Language of the buttons and hints'), lang),
     kinds.includes('page') && !onPaper(st) ? choice('Show the pages at', 'at', [['computer', 'Computer size'], ['phone', 'Phone size'], ['both', 'Both']]) : null,
     h('details.opt-more', { open: tryLS(() => sessionStorage.getItem('bm:more')) === '1', ontoggle: (e) => tryLS(() => sessionStorage.setItem('bm:more', e.target.open ? '1' : '')) }, h('summary', 'More choices'),
       field('Who will review it (optional)', who, 'The page then shows who has not answered yet.'),
@@ -825,7 +830,7 @@ function settings() {
       n > 1 ? h('label.check', blind, h('span', h('b', 'Hide the names until they pick'), h('small', 'So nobody is swayed by which one is yours or the current one.'))) : null));
 }
 function done(blob, name) {
-  const msg = h('textarea', { rows: 6, readonly: true, 'aria-label': 'Message to send with the file' }); msg.value = message();
+  const msg = h('textarea', { rows: 6, readonly: true, 'aria-label': 'Message to send with the file' }); msg.value = inTheirs(message());
   const file = tryLS(() => new File([blob], name, { type: 'text/html' })), share = file && tryLS(() => navigator.canShare?.({ files: [file] }));
   const d = h('dialog.done', { onclose: () => d.remove(), onclick: (e) => { if (e.target === d) d.close(); } }, h('div',
     h('button.x', { type: 'button', 'aria-label': 'Close', html: ico('x'), onclick: () => d.close() }),

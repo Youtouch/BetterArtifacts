@@ -167,7 +167,7 @@ function setSpec(st) {
   return {
     format: 'betterartifacts.review/1.3', review: reviewId(st), round: st.round || 1, title, question,
     search: set.ask === 'pages' ? `${title}: ${set.items.length} page${set.items.length === 1 ? '' : 's'}${st.set.docs.length > 1 ? ` in ${st.set.docs.length} versions` : ''}.` : `${title}: ${set.items.length} pictures, ${set.ask === 'changes' ? 'before and after, to accept or reject' : 'to keep or not'}.`,
-    maker: { v: 1, ...(back ? { behind: back } : {}) }, ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}),
+    maker: { v: 1, ...(back ? { behind: back } : {}) }, ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}), ...(st.lang ? { lang: st.lang } : {}),
     ...(back ? { theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[back] } } : {}), set, ...(set.ask === 'pages' ? { options: docOptions(st.set), ...(st.blind && st.set.docs.length > 1 ? { blind: true } : {}) } : {}),
     ...(st.changes?.length ? { changes: st.changes } : {}),
   };
@@ -234,7 +234,7 @@ export function specOf(st) {
     format: 'betterartifacts.review/1.3', review: reviewId(st), round: st.round || 1, title: st.title || defaultTitle(st), question: st.question || defaultQuestion(st),
     search: `${st.title || defaultTitle(st)}: ${st.options.map((o) => o.label).join(', ')}. ${st.question || defaultQuestion(st)}`,
     maker: { v: 1, ...(st.at && st.at !== 'computer' && kinds.includes('page') ? { at: st.at } : {}), ...((st.slots || []).some(Boolean) ? { slots: st.slots.map((x) => x || '') } : {}), ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title, paper }) => ({ kind, ...(paper ? { paper } : {}), ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
-    ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}),
+    ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}), ...(st.lang ? { lang: st.lang } : {}),
     view: n === 1 ? 'single' : st.view && st.view !== 'auto' ? st.view : n === 2 ? 'side' : kinds.includes('page') ? 'single' : 'grid', ...(loop ? { loop } : {}), ...(st.blind && n > 1 ? { blind: true } : {}),
     theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[behindOf(st)] || '#14171d' },
     columns: S.cols, stage: { width: S.width, height: S.height }, css, tokens, panels, ...(Object.keys(data).length ? { data } : {}), options,
@@ -276,9 +276,9 @@ export function stillOf(st, shown = {}) {
     return { name: st.blind && st.options.length > 1 ? letterName(i) : o.label || letterName(i), text: [st.blind ? '' : o.summary, k.length ? `(${k.map((y) => KINDS[y].one).join(', ')}: it plays on a computer)` : ''].filter(Boolean).join(' '), words: w?.text || '', picture: shown[x.file] || '' };
   }) };
 }
-export function pageHtml(st, files, { kit, generator, shown }) {
+export function pageHtml(st, files, { kit, generator, shown, words }) {
   const { spec, pictures } = pageParts(st, files);
-  return specPage(spec, { kitTag: `<script>\n${kit}\n</script>`, pictures, still: shown ? stillOf(st, shown) : null, generator });
+  return specPage(spec, { kitTag: `<script>\n${kit}\n</script>`, pictures, still: shown ? stillOf(st, shown) : null, generator, words });
 }
 export const pageName = (st) => `${slug(st.title || defaultTitle(st)) || 'review'}${(st.round || 1) > 1 ? `-round-${st.round}` : ''}.html`;
 
@@ -309,7 +309,7 @@ export function fromPage({ spec, files: pics }) {
       return { ...x, file: v[t] };
     }),
   }));
-  const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', at: spec.maker.at || 'computer', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set, spec.options) } : {}) };
+  const st = { lang: spec.lang || '', id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', at: spec.maker.at || 'computer', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set, spec.options) } : {}) };
   return { st, files };
 }
 /** "1, 4 and 7-9" as [1, 4, 7, 8, 9], up to `max`. */

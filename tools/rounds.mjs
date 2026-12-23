@@ -2,6 +2,7 @@
 // last round, last round's notes as a checklist, several people's feedback as one, the decision log, and the page around
 // it all. review.mjs reads and writes the files; the page maker (maker/) runs this same code in the browser, so nothing
 // here may import a Node module.
+import { makeSay, wordsTag } from './words.mjs';
 
 export const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // JSON inside a <script> tag: a text with </script> or <!-- in it stays a text
@@ -44,13 +45,13 @@ export function expandSweep(spec) {
    drive. There the page would be an empty white sheet, so it says what to do instead. Where it runs, it is gone at once. */
 const ASLEEP = "document.getElementById('rk-asleep').remove()";
 /** `still` is what can be shown without running: { title, question, many, items: [{ name, text, words, picture (a data: URL) }] }. */
-export function notRunning(still = null) {
+export function notRunning(still = null, say = (s) => s) {
   const wrap = (s) => `<div id="rk-asleep" style="max-width:${still ? 44 : 34}em;margin:${still ? '28px' : '12vh'} auto;padding:0 20px;font:17px/1.5 system-ui,sans-serif">${s}</div>\n<script>${ASLEEP}</script>`;
   if (!still?.items?.length) return wrap(`<h1 style="font-size:22px">This page needs a web browser</h1><p>You are looking at a preview, which can't run it. On a computer, save the file and open it with Chrome, Edge, Firefox or Safari.</p><p>On an iPhone or iPad, a saved file always opens like this. Ask whoever sent it for a link instead, or open it on a computer.</p>`);
   const n = still.items.length, pic = (x) => (x.picture ? `<img src="${escHtml(x.picture)}" alt="" style="display:block;max-width:100%;margin:6px auto 0;border-radius:8px">` : '');
   const ask = still.many === 'pages' ? 'reply with the page and what you would change' : still.many === 'changes' ? 'reply with the numbers that look wrong' : still.many ? 'reply with the numbers you would keep' : n > 1 ? 'reply with the number you would pick, and why' : 'reply with what you would change';
-  return wrap(`<h1 style="font-size:24px;line-height:1.25;margin:0 0 6px">${escHtml(still.title)}</h1><p style="margin:0 0 12px">${escHtml(still.question)}</p>
-<p style="margin:0 0 20px;padding:12px 14px;border-radius:10px;background:#ecebff;color:#14171c">This is a preview, so you can look but not draw. For now, ${ask}. To compare them up close and draw on them, open the file in a browser on a computer, or ask for a link.</p>
+  return wrap(`<h1 style="font-size:24px;line-height:1.25;margin:0 0 6px">${escHtml(still.title)}</h1><p style="margin:0 0 12px">${escHtml(say(still.question))}</p>
+<p style="margin:0 0 20px;padding:12px 14px;border-radius:10px;background:#ecebff;color:#14171c">${escHtml(say(`This is a preview, so you can look but not draw. For now, ${ask}. To compare them up close and draw on them, open the file in a browser on a computer, or ask for a link.`))}</p>
 <ol style="list-style:none;margin:0;padding:0${still.many ? ';display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px' : ''}">
 ${still.items.map((x, i) => `<li style="margin:0 0 ${still.many ? 0 : 26}px;min-width:0;overflow-wrap:anywhere${still.many ? ';font-size:14px' : ''}"><b>${n > 1 ? `${i + 1}. ` : ''}${escHtml(x.name)}</b>${x.text ? `<br>${escHtml(x.text)}` : ''}${x.words ? `<p style="margin:8px 0 0;padding:14px;border:1px solid #c9cdd4;border-radius:10px;font-size:20px;white-space:pre-wrap">${escHtml(x.words)}</p>` : ''}${pic(x)}</li>`).join('\n')}
 </ol>`);
@@ -64,13 +65,13 @@ export function waiting() {
 }
 
 /** The page itself: the config, the pictures built into it, and the kit (its script tag comes from the caller). */
-export function specPage(spec, { kitTag, pictures = null, still = null, generator = 'BetterArtifacts' }) {
+export function specPage(spec, { kitTag, pictures = null, still = null, generator = 'BetterArtifacts', words = {} }) {
   spec = expandSweep(spec);
   const { search = '', css = '', sweepError, ...cfg } = spec;
   if (sweepError) throw new Error(sweepError);
-  const json = scriptJson(cfg, 1);
+  const json = scriptJson(cfg, 1), only = Object.keys(words).length === 1 ? Object.keys(words)[0] : '';
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${only || 'en'}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -79,12 +80,12 @@ export function specPage(spec, { kitTag, pictures = null, still = null, generato
 <meta name="claude:search" content="${escHtml(search || cfg.question || cfg.title || '')}">
 ${css ? `<style>\n${css}\n</style>\n` : ''}</head>
 <body>
-${notRunning(still)}
+${notRunning(still, only ? makeSay(words[only]) : undefined)}
 ${waiting()}
 <script type="application/json" id="rk-config">
 ${json}
 </script>
-${pictures && Object.keys(pictures).length ? `<script type="application/json" id="rk-files">\n${scriptJson(pictures)}\n</script>\n` : ''}${kitTag}
+${pictures && Object.keys(pictures).length ? `<script type="application/json" id="rk-files">\n${scriptJson(pictures)}\n</script>\n` : ''}${wordsTag(words)}${kitTag}
 </body>
 </html>
 `;

@@ -109,6 +109,15 @@
         }
       }
     },
+    "lang": {
+      "type": [
+        "string",
+        "array"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
     "blind": {
       "type": "boolean"
     },

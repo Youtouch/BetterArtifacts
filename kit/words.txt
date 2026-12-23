@@ -1,0 +1,2362 @@
+# The words of a review page in other languages. A page made with "lang": "fr" shows them (docs/LANGUAGES.md).
+# First the English line as the page writes it, then one line a language. {0} {1} stand for a name or a number, ‹1› ‹2› for the bold
+# words and keys inside a line, which have lines of their own. A line that is missing here shows in English.
+# The first version was made by a machine: a better line from someone who speaks the language is very welcome.
+@ fr Français
+@ es Español
+@ de Deutsch
+@ pt Português
+@ ja 日本語
+@ zh 简体中文
+
+Send feedback
+fr Envoyer les retours
+es Enviar comentarios
+de Feedback senden
+pt Enviar feedback
+ja フィードバックを送る
+zh 发送反馈
+
+Send
+fr Envoyer
+es Enviar
+de Senden
+pt Enviar
+ja 送る
+zh 发送
+
+More
+fr Plus
+es Más
+de Mehr
+pt Mais
+ja その他
+zh 更多
+
+Options
+fr Options
+es Opciones
+de Optionen
+pt Opções
+ja 候補
+zh 方案
+
+Look
+fr Voir
+es Ver
+de Ansehen
+pt Ver
+ja 見る
+zh 查看
+
+Note
+fr Note
+es Nota
+de Notiz
+pt Nota
+ja メモ
+zh 批注
+
+Draw
+fr Dessiner
+es Dibujar
+de Zeichnen
+pt Desenhar
+ja 描く
+zh 绘制
+
+Move
+fr Déplacer
+es Mover
+de Bewegen
+pt Mover
+ja 動かす
+zh 移动
+
+Undo
+fr Annuler
+es Deshacer
+de Rückgängig
+pt Desfazer
+ja 元に戻す
+zh 撤销
+
+Redo
+fr Rétablir
+es Rehacer
+de Wiederholen
+pt Refazer
+ja やり直す
+zh 重做
+
+View
+fr Affichage
+es Vista
+de Ansicht
+pt Exibição
+ja 表示
+zh 视图
+
+One
+fr Une
+es Una
+de Eine
+pt Uma
+ja 1つ
+zh 单个
+
+Side by side
+fr Côte à côte
+es Lado a lado
+de Nebeneinander
+pt Lado a lado
+ja 並べる
+zh 并排
+
+Wipe
+fr Volet
+es Cortina
+de Wischen
+pt Cortina
+ja ワイプ
+zh 滑动对比
+
+Overlay
+fr Superposer
+es Superponer
+de Überlagern
+pt Sobrepor
+ja 重ねる
+zh 叠加
+
+All
+fr Toutes
+es Todas
+de Alle
+pt Todas
+ja すべて
+zh 全部
+
+Feedback
+fr Retours
+es Comentarios
+de Feedback
+pt Feedback
+ja フィードバック
+zh 反馈
+
+Tweak
+fr Ajuster
+es Ajustar
+de Anpassen
+pt Ajustar
+ja 調整
+zh 调整
+
+Which one?
+fr Laquelle ?
+es ¿Cuál?
+de Welche?
+pt Qual delas?
+ja どれにしますか？
+zh 选哪一个？
+
+Pick the one to build on.
+fr Choisissez celle à garder comme base.
+es Elige la que servirá de base.
+de Wählen Sie die, auf der es weitergeht.
+pt Escolha a que vai servir de base.
+ja 土台にするものを1つ選んでください。
+zh 选出要继续做下去的那一个。
+
+Stars say how close each one is.
+fr Les étoiles disent à quel point chacune s'en approche.
+es Las estrellas dicen cuánto se acerca cada una.
+de Die Sterne sagen, wie nah jede dran ist.
+pt As estrelas dizem o quanto cada uma chega perto.
+ja 星は、それぞれがどれだけ理想に近いかを表します。
+zh 星级表示每个方案有多接近理想。
+
+Names are hidden until you pick.
+fr Les noms sont cachés jusqu'à votre choix.
+es Los nombres se ocultan hasta que elijas.
+de Die Namen bleiben verborgen, bis Sie wählen.
+pt Os nomes ficam escondidos até você escolher.
+ja 選ぶまで名前は隠されています。
+zh 选择之前不显示名称。
+
+Not sure? Pick by elimination
+fr Pas sûr ? Choisir par élimination
+es ¿Dudas? Elige por descarte
+de Unsicher? Im Ausscheidungsverfahren wählen
+pt Na dúvida? Escolha por eliminação
+ja 迷ったら、2つずつ比べて選ぶ
+zh 拿不准？用淘汰法来选
+
+Which is better? {0} of {1}
+fr Laquelle est la meilleure ? {0} sur {1}
+es ¿Cuál es mejor? {0} de {1}
+de Welche ist besser? {0} von {1}
+pt Qual é melhor? {0} de {1}
+ja どちらが良いですか？ {0}/{1}
+zh 哪个更好？{0}/{1}
+
+Which is better?
+fr Laquelle est la meilleure ?
+es ¿Cuál es mejor?
+de Welche ist besser?
+pt Qual é melhor?
+ja どちらが良いですか？
+zh 哪个更好？
+
+Too close
+fr Trop proche
+es Muy parecidas
+de Zu ähnlich
+pt Muito parecidas
+ja 決められない
+zh 难分高下
+
+{0} is your pick. It beat {1}.
+fr Votre choix : {0}, préférée à {1}.
+es Tu elección es {0}. Ganó a {1}.
+de Ihre Wahl: {0}, vor {1}.
+pt Sua escolha é {0}. Venceu {1}.
+ja 選んだのは{0}です（{1}より上）。
+zh 您选择了 {0}，胜过 {1}。
+
+Five stars: it is there.
+fr Cinq étoiles : c'est bon.
+es Cinco estrellas: ya está.
+de Fünf Sterne: Es passt.
+pt Cinco estrelas: está pronto.
+ja 星5つ：これで完成。
+zh 五颗星：已经到位。
+
+Notes and marks say what to change.
+fr Les notes et les marques disent quoi changer.
+es Las notas y marcas dicen qué cambiar.
+de Notizen und Markierungen sagen, was zu ändern ist.
+pt Notas e marcas dizem o que mudar.
+ja 直してほしい所はメモや印で伝えてください。
+zh 用批注和标记说明要改什么。
+
+How close is it?
+fr Est-ce presque ça ?
+es ¿Cuánto se acerca?
+de Wie nah ist es dran?
+pt Está perto do ideal?
+ja どのくらい理想に近いですか？
+zh 离理想还差多少？
+
+1 star
+fr 1 étoile
+es 1 estrella
+de 1 Stern
+pt 1 estrela
+ja 星1つ
+zh 1 星
+
+{0#} stars
+fr {0#} étoiles
+es {0#} estrellas
+de {0#} Sterne
+pt {0#} estrelas
+ja 星{0#}つ
+zh {0#} 星
+
+{0#} of 5: how close it is
+fr {0#} sur 5 : à quel point c'est ça
+es {0#} de 5: cuánto se acerca
+de {0#} von 5: wie nah es dran ist
+pt {0#} de 5: o quanto chega perto
+ja 5段階の{0#}：理想への近さ
+zh {0#}/5：接近程度
+
+Pick {0} as the one to build on
+fr Choisir {0} comme base
+es Elegir {0} como base
+de {0} als Grundlage wählen
+pt Escolher {0} como base
+ja {0}を土台に選ぶ
+zh 选择 {0}
+
+Picked {0}
+fr Choix : {0}
+es Elegida: {0}
+de Gewählt: {0}
+pt Escolhida: {0}
+ja {0}を選びました
+zh 已选 {0}
+
+No pick
+fr Aucun choix
+es Sin elección
+de Keine Wahl
+pt Sem escolha
+ja 選択なし
+zh 未选择
+
+What works on {0}, what doesn't, what to try
+fr Ce qui marche dans {0}, ce qui ne marche pas, ce qu'on pourrait essayer
+es Qué funciona en {0}, qué no y qué probar
+de Was an {0} funktioniert, was nicht, was man probieren könnte
+pt O que funciona em {0}, o que não funciona, o que tentar
+ja {0}の良い所、良くない所、試してほしいこと
+zh {0} 哪里好、哪里不好、可以试试什么
+
+On the picture
+fr Sur l'image
+es Sobre la imagen
+de Auf dem Bild
+pt Na imagem
+ja 画像の上に
+zh 在图上
+
+‹1› pins a comment on the picture.
+fr ‹1› épingle un commentaire sur l'image.
+es ‹1› fija un comentario en la imagen.
+de ‹1› heftet einen Kommentar ans Bild.
+pt ‹1› prende um comentário na imagem.
+ja ‹1›で画像にコメントを付けられます。
+zh ‹1›：在图上钉一条评论。
+
+‹1› circles, points or writes on it.
+fr ‹1› entoure, pointe ou écrit dessus.
+es ‹1› rodea, señala o escribe encima.
+de ‹1› kreist ein, zeigt oder schreibt darauf.
+pt ‹1› circula, aponta ou escreve nela.
+ja ‹1›で囲む、指す、書き込むことができます。
+zh ‹1›：圈出、指出或写字。
+
+Note pins a comment on the picture, Draw circles it.
+fr Note épingle un commentaire sur l'image, Dessiner l'entoure.
+es Nota fija un comentario en la imagen, Dibujar la rodea.
+de Notiz heftet einen Kommentar ans Bild, Zeichnen kreist ein.
+pt Nota prende um comentário na imagem, Desenhar circula.
+ja 「メモ」でコメントを付け、「描く」で囲めます。
+zh “批注”可钉评论，“绘制”可圈出位置。
+
+Note pins a comment on a picture, Draw circles it.
+fr Note épingle un commentaire sur une image, Dessiner l'entoure.
+es Nota fija un comentario en una imagen, Dibujar la rodea.
+de Notiz heftet einen Kommentar an ein Bild, Zeichnen kreist ein.
+pt Nota prende um comentário em uma imagem, Desenhar circula.
+ja 「メモ」で画像にコメントを付け、「描く」で囲めます。
+zh “批注”可在图片上钉评论，“绘制”可圈出位置。
+
+Note pins a comment on a page, Draw circles it.
+fr Note épingle un commentaire sur une page, Dessiner l'entoure.
+es Nota fija un comentario en una página, Dibujar la rodea.
+de Notiz heftet einen Kommentar an eine Seite, Zeichnen kreist ein.
+pt Nota prende um comentário em uma página, Desenhar circula.
+ja 「メモ」でページにコメントを付け、「描く」で囲めます。
+zh “批注”可在页面上钉评论，“绘制”可圈出位置。
+
+Overall
+fr En général
+es En general
+de Insgesamt
+pt No geral
+ja 全体について
+zh 总体
+
+Anything about the whole question
+fr Vos remarques sur l'ensemble
+es Lo que quieras decir en general
+de Alles, was die ganze Frage betrifft
+pt Qualquer coisa sobre a questão toda
+ja 全体について気づいたこと
+zh 对整个问题的任何想法
+
+Voice
+fr Voix
+es Voz
+de Stimme
+pt Voz
+ja 音声
+zh 语音
+
+Image
+fr Image
+es Imagen
+de Bild
+pt Imagem
+ja 画像
+zh 图片
+
+Record screen and voice
+fr Enregistrer l'écran et la voix
+es Grabar pantalla y voz
+de Bildschirm und Stimme aufnehmen
+pt Gravar tela e voz
+ja 画面と声を録画する
+zh 录制屏幕和声音
+
+Your decision
+fr Votre décision
+es Tu decisión
+de Ihre Entscheidung
+pt Sua decisão
+ja あなたの判断
+zh 您的决定
+
+Approved
+fr Approuvé
+es Aprobado
+de Freigegeben
+pt Aprovado
+ja 承認
+zh 通过
+
+Approved with changes
+fr Approuvé avec modifications
+es Aprobado con cambios
+de Mit Änderungen freigegeben
+pt Aprovado com mudanças
+ja 修正すれば承認
+zh 修改后通过
+
+Changes required
+fr Modifications demandées
+es Requiere cambios
+de Änderungen nötig
+pt Precisa de mudanças
+ja 修正が必要
+zh 需要修改
+
+Tell the person who sent you this whether this is done or needs another round.
+fr Dites à la personne qui vous a envoyé cette page si c'est terminé ou s'il faut un autre tour.
+es Dile a quien te envió esto si ya está o si hace falta otra ronda.
+de Sagen Sie der Person, die Ihnen das geschickt hat, ob es fertig ist oder noch eine Runde braucht.
+pt Diga a quem enviou isto se está pronto ou se precisa de mais uma rodada.
+ja これで完成か、もう一度やり直すかを、送ってくれた人に伝えてください。
+zh 告诉发给您的人：已经完成，还是需要再来一轮。
+
+Tell {0} whether this is done or needs another round.
+fr Dites à {0} si c'est terminé ou s'il faut un autre tour.
+es Dile a {0} si ya está o si hace falta otra ronda.
+de Sagen Sie {0}, ob es fertig ist oder noch eine Runde braucht.
+pt Diga a {0} se está pronto ou se precisa de mais uma rodada.
+ja これで完成か、もう一度やり直すかを{0}さんに伝えてください。
+zh 告诉 {0}：已经完成，还是需要再来一轮。
+
+Build the pick as it is. No new round.
+fr Réaliser le choix tel quel. Pas de nouveau tour.
+es Hacer la elegida tal cual. Sin otra ronda.
+de Die Wahl so umsetzen. Keine neue Runde.
+pt Fazer a escolhida como está. Sem nova rodada.
+ja 選んだものをそのまま仕上げる。やり直しなし。
+zh 按所选方案原样完成，不再来一轮。
+
+Build the pick with my notes taken in. No new round.
+fr Réaliser le choix en tenant compte de mes notes. Pas de nouveau tour.
+es Hacer la elegida con mis notas aplicadas. Sin otra ronda.
+de Die Wahl mit meinen Notizen umsetzen. Keine neue Runde.
+pt Fazer a escolhida com as minhas notas. Sem nova rodada.
+ja 選んだものにメモを反映して仕上げる。やり直しなし。
+zh 按所选方案并采纳我的批注完成，不再来一轮。
+
+Make another round for me to review.
+fr Préparer un autre tour à me montrer.
+es Preparar otra ronda para que la revise.
+de Eine weitere Runde für mich vorbereiten.
+pt Fazer outra rodada para eu revisar.
+ja もう一度作り直して見せてほしい。
+zh 再做一轮给我看。
+
+Your name
+fr Votre nom
+es Tu nombre
+de Ihr Name
+pt Seu nome
+ja お名前
+zh 您的姓名
+
+So they know whose it is
+fr Pour qu'on sache que c'est vous
+es Para que sepan de quién es
+de Damit klar ist, von wem es kommt
+pt Para saberem de quem é
+ja 誰からのものか分かるように
+zh 让对方知道是谁写的
+
+Send saves a small file. Give that file to the person who sent you this.
+fr Envoyer enregistre un petit fichier. Donnez ce fichier à la personne qui vous a envoyé cette page.
+es Enviar guarda un archivo pequeño. Dáselo a quien te envió esto.
+de Senden speichert eine kleine Datei. Geben Sie diese Datei der Person, die Ihnen das geschickt hat.
+pt Enviar salva um pequeno arquivo. Entregue esse arquivo a quem enviou isto.
+ja 「送る」を押すと小さなファイルが保存されます。そのファイルを、このページを送ってくれた人に渡してください。
+zh 点“发送”会保存一个小文件，请把它交给发给您的人。
+
+Send saves a small file. Give that file to {0}.
+fr Envoyer enregistre un petit fichier. Donnez ce fichier à {0}.
+es Enviar guarda un archivo pequeño. Dáselo a {0}.
+de Senden speichert eine kleine Datei. Geben Sie diese Datei {0}.
+pt Enviar salva um pequeno arquivo. Entregue esse arquivo a {0}.
+ja 「送る」を押すと小さなファイルが保存されます。そのファイルを{0}さんに渡してください。
+zh 点“发送”会保存一个小文件，请把它交给 {0}。
+
+Other ways
+fr Autres façons
+es Otras formas
+de Andere Wege
+pt Outras formas
+ja ほかの方法
+zh 其他方式
+
+See the text that is sent
+fr Voir le texte envoyé
+es Ver el texto que se envía
+de Den Text sehen, der gesendet wird
+pt Ver o texto enviado
+ja 送られる文面を見る
+zh 查看要发送的文字
+
+See the text that will be sent
+fr Voir le texte qui sera envoyé
+es Ver el texto que se enviará
+de Den Text sehen, der gesendet wird
+pt Ver o texto que será enviado
+ja 送られる文面を見る
+zh 查看将要发送的文字
+
+See the text that was sent
+fr Voir le texte envoyé
+es Ver el texto enviado
+de Den gesendeten Text sehen
+pt Ver o texto enviado
+ja 送った文面を見る
+zh 查看已发送的文字
+
+Nothing is uploaded: you get a small file to give to the person who sent you this.
+fr Rien n'est mis en ligne : vous obtenez un petit fichier à donner à la personne qui vous a envoyé cette page.
+es No se sube nada: obtienes un archivo pequeño para dárselo a quien te envió esto.
+de Nichts wird hochgeladen: Sie bekommen eine kleine Datei für die Person, die Ihnen das geschickt hat.
+pt Nada é enviado para a internet: você recebe um pequeno arquivo para entregar a quem enviou isto.
+ja 何もアップロードされません。小さなファイルができるので、送ってくれた人に渡してください。
+zh 不会上传任何内容：您会得到一个小文件，交给发给您的人即可。
+
+Now send the file to the person who sent you this
+fr Envoyez maintenant le fichier à la personne qui vous a envoyé cette page
+es Ahora envía el archivo a quien te envió esto
+de Schicken Sie die Datei jetzt der Person, die Ihnen das geschickt hat
+pt Agora envie o arquivo a quem enviou isto
+ja 次に、このファイルを送ってくれた人に送ってください
+zh 现在把文件发给发给您的人
+
+Now send the file to {0}
+fr Envoyez maintenant le fichier à {0}
+es Ahora envía el archivo a {0}
+de Schicken Sie die Datei jetzt an {0}
+pt Agora envie o arquivo para {0}
+ja 次に、このファイルを{0}さんに送ってください
+zh 现在把文件发给 {0}
+
+Nothing was uploaded, so they don't have it yet.
+fr Rien n'a été mis en ligne : on ne l'a pas encore reçu.
+es No se subió nada, así que aún no lo tienen.
+de Es wurde nichts hochgeladen, die Datei ist also noch nicht dort.
+pt Nada foi enviado para a internet, então ainda não receberam.
+ja アップロードはされていないので、まだ相手には届いていません。
+zh 没有上传任何内容，所以对方还没有收到。
+
+The file
+fr Le fichier
+es El archivo
+de Die Datei
+pt O arquivo
+ja ファイル
+zh 文件
+
+‹1› is in your downloads.
+fr ‹1› est dans vos téléchargements.
+es ‹1› está en tus descargas.
+de ‹1› liegt in Ihren Downloads.
+pt ‹1› está nos seus downloads.
+ja ‹1›はダウンロードフォルダにあります。
+zh ‹1› 已在您的下载文件夹中。
+
+Everything you picked, wrote and drew is in it.
+fr Tout ce que vous avez choisi, écrit et dessiné s'y trouve.
+es Contiene todo lo que elegiste, escribiste y dibujaste.
+de Alles, was Sie gewählt, geschrieben und gezeichnet haben, ist darin.
+pt Tudo o que você escolheu, escreveu e desenhou está nele.
+ja 選んだこと、書いたこと、描いたことがすべて入っています。
+zh 您选的、写的、画的都在里面。
+
+Or as text
+fr Ou en texte
+es O como texto
+de Oder als Text
+pt Ou como texto
+ja または文面で
+zh 或用文字
+
+It is copied: paste it in a message.
+fr C'est copié : collez-le dans un message.
+es Ya está copiado: pégalo en un mensaje.
+de Er ist kopiert: Fügen Sie ihn in eine Nachricht ein.
+pt Já está copiado: cole em uma mensagem.
+ja コピー済みです。メッセージに貼り付けてください。
+zh 已复制：粘贴到消息里即可。
+
+The file is better, since it also holds what you drew.
+fr Le fichier est préférable, car il contient aussi vos dessins.
+es El archivo es mejor, porque también lleva lo que dibujaste.
+de Die Datei ist besser, denn sie enthält auch Ihre Zeichnungen.
+pt O arquivo é melhor, pois também leva o que você desenhou.
+ja 描いたものも入るので、ファイルのほうがおすすめです。
+zh 文件更好，因为它还包含您画的内容。
+
+Save again
+fr Enregistrer à nouveau
+es Guardar otra vez
+de Noch einmal speichern
+pt Salvar de novo
+ja もう一度保存
+zh 再次保存
+
+Copy again
+fr Copier à nouveau
+es Copiar otra vez
+de Noch einmal kopieren
+pt Copiar de novo
+ja もう一度コピー
+zh 再次复制
+
+Copy it
+fr Copier
+es Copiar
+de Kopieren
+pt Copiar
+ja コピー
+zh 复制
+
+Send it
+fr L'envoyer
+es Enviarlo
+de Abschicken
+pt Enviar
+ja 送る
+zh 发送
+
+See the text
+fr Voir le texte
+es Ver el texto
+de Text ansehen
+pt Ver o texto
+ja 文面を見る
+zh 查看文字
+
+Back to the page
+fr Retour à la page
+es Volver a la página
+de Zurück zur Seite
+pt Voltar à página
+ja ページに戻る
+zh 返回页面
+
+There is nothing to send yet.
+fr Il n'y a encore rien à envoyer.
+es Aún no hay nada que enviar.
+de Es gibt noch nichts zu senden.
+pt Ainda não há nada para enviar.
+ja まだ送るものがありません。
+zh 还没有可发送的内容。
+
+Pick one, rate it or leave a note first.
+fr Choisissez, notez ou laissez une remarque d'abord.
+es Primero elige una, puntúala o deja una nota.
+de Wählen, bewerten oder notieren Sie zuerst etwas.
+pt Primeiro escolha uma, avalie ou deixe uma nota.
+ja まず選ぶか、星を付けるか、メモを残してください。
+zh 请先选择、评分或留下批注。
+
+To send it empty, press Send again.
+fr Pour envoyer sans rien, appuyez encore sur Envoyer.
+es Para enviarlo vacío, pulsa Enviar otra vez.
+de Um leer zu senden, drücken Sie noch einmal Senden.
+pt Para enviar vazio, aperte Enviar de novo.
+ja 空のまま送るには、もう一度「送る」を押してください。
+zh 若要空着发送，请再点一次“发送”。
+
+First time here?
+fr Première visite ?
+es ¿Primera vez aquí?
+de Zum ersten Mal hier?
+pt Primeira vez aqui?
+ja 初めての方へ
+zh 第一次使用？
+
+Got it
+fr Compris
+es Entendido
+de Verstanden
+pt Entendi
+ja 分かりました
+zh 知道了
+
+Compare.
+fr Comparez.
+es Compara.
+de Vergleichen.
+pt Compare.
+ja 比べる
+zh 比较。
+
+Press ‹1› to ‹2›, or click a picture.
+fr Appuyez sur ‹1› à ‹2›, ou cliquez sur une image.
+es Pulsa ‹1› a ‹2› o haz clic en una imagen.
+de Drücken Sie ‹1› bis ‹2› oder klicken Sie auf ein Bild.
+pt Aperte ‹1› a ‹2› ou clique em uma imagem.
+ja ‹1›から‹2›のキー、または画像をクリック。
+zh 按 ‹1› 到 ‹2›，或点击图片。
+
+Hold ‹1› to see {0}.
+fr Maintenez ‹1› pour voir {0}.
+es Mantén ‹1› para ver {0}.
+de Halten Sie ‹1›, um {0} zu sehen.
+pt Segure ‹1› para ver {0}.
+ja ‹1›を押している間は{0}が見えます。
+zh 按住 ‹1› 可看到 {0}。
+
+Swipe the picture or tap the names above it.
+fr Balayez l'image ou touchez les noms au-dessus.
+es Desliza la imagen o toca los nombres de arriba.
+de Wischen Sie über das Bild oder tippen Sie oben auf die Namen.
+pt Deslize a imagem ou toque nos nomes acima dela.
+ja 画像をスワイプするか、上の名前をタップしてください。
+zh 滑动图片，或点上方的名称。
+
+Press and hold to see {0}.
+fr Gardez le doigt appuyé pour voir {0}.
+es Mantén pulsado para ver {0}.
+de Gedrückt halten, um {0} zu sehen.
+pt Toque e segure para ver {0}.
+ja 長押しすると{0}が見えます。
+zh 长按可看到 {0}。
+
+Point at things.
+fr Montrez du doigt.
+es Señala cosas.
+de Zeigen Sie auf Dinge.
+pt Aponte as coisas.
+ja 指して伝える
+zh 指出位置。
+
+Point at things, then send.
+fr Montrez du doigt, puis envoyez.
+es Señala cosas y envía.
+de Zeigen Sie auf Dinge, dann senden.
+pt Aponte as coisas e envie.
+ja 指して伝え、送る
+zh 指出位置，然后发送。
+
+Say what you think, send.
+fr Dites ce que vous en pensez, envoyez.
+es Di lo que piensas y envía.
+de Sagen Sie Ihre Meinung, dann senden.
+pt Diga o que acha e envie.
+ja 感想を書いて送る
+zh 说说想法，然后发送。
+
+Pick one, say why, send.
+fr Choisissez, dites pourquoi, envoyez.
+es Elige una, di por qué y envía.
+de Wählen, begründen, senden.
+pt Escolha uma, diga por quê e envie.
+ja 選んで、理由を書いて、送る
+zh 选一个，说明原因，发送。
+
+Look.
+fr Regardez.
+es Mira.
+de Ansehen.
+pt Olhe.
+ja 見る
+zh 查看。
+
+Click one to look at it.
+fr Cliquez dessus pour la voir de près.
+es Haz clic en una para verla.
+de Klicken Sie eines an, um es anzusehen.
+pt Clique em uma para ver.
+ja クリックすると大きく見られます。
+zh 点击即可查看大图。
+
+Tap one to look at it, swipe for the next.
+fr Touchez-en une pour la voir, balayez pour la suivante.
+es Toca una para verla y desliza para la siguiente.
+de Tippen Sie eines an, wischen Sie zum nächsten.
+pt Toque em uma para ver, deslize para a próxima.
+ja タップで表示、スワイプで次へ。
+zh 点开查看，滑动看下一张。
+
+‹1› ‹2› go on, ‹3› shows them all.
+fr ‹1› ‹2› pour avancer, ‹3› les montre toutes.
+es ‹1› ‹2› para avanzar, ‹3› las muestra todas.
+de ‹1› ‹2› blättern, ‹3› zeigt alle.
+pt ‹1› ‹2› para avançar, ‹3› mostra todas.
+ja ‹1› ‹2›で移動、‹3›ですべて表示。
+zh ‹1› ‹2› 翻看，‹3› 显示全部。
+
+Say it on each.
+fr Donnez votre avis sur chacune.
+es Opina sobre cada una.
+de Sagen Sie es zu jedem.
+pt Dê sua opinião em cada uma.
+ja 1枚ずつ答える
+zh 逐张表态。
+
+All tools and shortcuts
+fr Tous les outils et raccourcis
+es Todas las herramientas y atajos
+de Alle Werkzeuge und Tastenkürzel
+pt Todas as ferramentas e atalhos
+ja すべての道具とショートカット
+zh 所有工具和快捷键
+
+All tools and gestures
+fr Tous les outils et gestes
+es Todas las herramientas y gestos
+de Alle Werkzeuge und Gesten
+pt Todas as ferramentas e gestos
+ja すべての道具と操作
+zh 所有工具和手势
+
+{0#} options, names hidden.
+fr {0#} options, noms cachés.
+es {0#} opciones, nombres ocultos.
+de {0#} Optionen, Namen verborgen.
+pt {0#} opções, nomes escondidos.
+ja 候補{0#}つ、名前は非表示。
+zh {0#} 个方案，名称已隐藏。
+
+Compare them without knowing which is which, or which one is used today.
+fr Comparez-les sans savoir laquelle est laquelle, ni laquelle est utilisée aujourd'hui.
+es Compáralas sin saber cuál es cuál ni cuál se usa hoy.
+de Vergleichen Sie, ohne zu wissen, welche welche ist oder welche heute benutzt wird.
+pt Compare sem saber qual é qual, nem qual é usada hoje.
+ja どれがどれか、今使っているのがどれかを知らずに比べられます。
+zh 在不知道哪个是哪个、也不知道现用的是哪个的情况下比较。
+
+Pick one in Feedback and the names show.
+fr Choisissez dans Retours et les noms s'affichent.
+es Elige una en Comentarios y aparecen los nombres.
+de Wählen Sie unter Feedback eine aus, dann erscheinen die Namen.
+pt Escolha uma em Feedback e os nomes aparecem.
+ja フィードバックで選ぶと名前が表示されます。
+zh 在“反馈”中选择后会显示名称。
+
+Show the names
+fr Afficher les noms
+es Mostrar los nombres
+de Namen zeigen
+pt Mostrar os nomes
+ja 名前を表示
+zh 显示名称
+
+Keep
+fr Garder
+es Conservar
+de Behalten
+pt Manter
+ja 残す
+zh 保留
+
+Maybe
+fr Peut-être
+es Quizá
+de Vielleicht
+pt Talvez
+ja 保留
+zh 待定
+
+No
+fr Non
+es No
+de Nein
+pt Não
+ja 不要
+zh 不要
+
+Accept
+fr Accepter
+es Aceptar
+de Annehmen
+pt Aceitar
+ja 承認する
+zh 接受
+
+Reject
+fr Refuser
+es Rechazar
+de Ablehnen
+pt Rejeitar
+ja 却下する
+zh 拒绝
+
+✓ Keep
+fr ✓ Garder
+es ✓ Conservar
+de ✓ Behalten
+pt ✓ Manter
+ja ✓ 残す
+zh ✓ 保留
+
+? Maybe
+fr ? Peut-être
+es ? Quizá
+de ? Vielleicht
+pt ? Talvez
+ja ? 保留
+zh ? 待定
+
+× No
+fr × Non
+es × No
+de × Nein
+pt × Não
+ja × 不要
+zh × 不要
+
+✓ Accept
+fr ✓ Accepter
+es ✓ Aceptar
+de ✓ Annehmen
+pt ✓ Aceitar
+ja ✓ 承認する
+zh ✓ 接受
+
+× Reject
+fr × Refuser
+es × Rechazar
+de × Ablehnen
+pt × Rejeitar
+ja × 却下する
+zh × 拒绝
+
+Keep {0#}
+fr Garder {0#}
+es Conservar {0#}
+de {0#} behalten
+pt Manter {0#}
+ja 残す {0#}
+zh 保留 {0#}
+
+Maybe {0#}
+fr Peut-être {0#}
+es Quizá {0#}
+de Vielleicht {0#}
+pt Talvez {0#}
+ja 保留 {0#}
+zh 待定 {0#}
+
+No {0#}
+fr Non {0#}
+es No {0#}
+de Nein {0#}
+pt Não {0#}
+ja 不要 {0#}
+zh 不要 {0#}
+
+Accept {0#}
+fr Accepter {0#}
+es Aceptar {0#}
+de {0#} annehmen
+pt Aceitar {0#}
+ja 承認 {0#}
+zh 接受 {0#}
+
+Reject {0#}
+fr Refuser {0#}
+es Rechazar {0#}
+de {0#} ablehnen
+pt Rejeitar {0#}
+ja 却下 {0#}
+zh 拒绝 {0#}
+
+Not decided {0#}
+fr À décider {0#}
+es Sin decidir {0#}
+de Offen {0#}
+pt A decidir {0#}
+ja 未定 {0#}
+zh 未决定 {0#}
+
+All {0#}
+fr Toutes {0#}
+es Todas {0#}
+de Alle {0#}
+pt Todas {0#}
+ja すべて {0#}
+zh 全部 {0#}
+
+{0#} of {1#} decided
+fr {0#} sur {1#} décidées
+es {0#} de {1#} decididas
+de {0#} von {1#} entschieden
+pt {0#} de {1#} decididas
+ja {1#}枚中{0#}枚を判断済み
+zh 已决定 {0#}/{1#}
+
+{0#} of {1#} kept
+fr {0#} sur {1#} gardées
+es {0#} de {1#} conservadas
+de {0#} von {1#} behalten
+pt {0#} de {1#} mantidas
+ja {1#}枚中{0#}枚を残す
+zh 已保留 {0#}/{1#}
+
+{0#} of {1#}
+fr {0#} sur {1#}
+es {0#} de {1#}
+de {0#} von {1#}
+pt {0#} de {1#}
+ja {0#}/{1#}
+zh {0#}/{1#}
+
+Up to {0} are asked for.
+fr On en demande {0} au maximum.
+es Se piden hasta {0}.
+de Gefragt sind höchstens {0}.
+pt São pedidas até {0}.
+ja 選ぶのは最大{0}枚です。
+zh 最多选 {0} 张。
+
+That is the {0} asked for.
+fr Les {0} demandées y sont.
+es Ya están las {0} que se piden.
+de Das sind die {0} gefragten.
+pt São as {0} pedidas.
+ja 依頼された{0}枚がそろいました。
+zh 已选满要求的 {0} 张。
+
+{0#} are asked for: {1#} too many.
+fr On en demande {0#} : {1#} de trop.
+es Se piden {0#}: sobran {1#}.
+de Gefragt sind {0#}: {1#} zu viel.
+pt São pedidas {0#}: {1#} a mais.
+ja 依頼は{0#}枚です。{1#}枚多く選んでいます。
+zh 要求选 {0#} 张，多了 {1#} 张。
+
+{0#} pictures
+fr {0#} images
+es {0#} imágenes
+de {0#} Bilder
+pt {0#} imagens
+ja 画像{0#}枚
+zh {0#} 张图片
+
+{0#} pictures that changed
+fr {0#} images modifiées
+es {0#} imágenes que cambiaron
+de {0#} geänderte Bilder
+pt {0#} imagens que mudaram
+ja 変わった画像{0#}枚
+zh {0#} 张有变化的图片
+
+{0#} pages
+fr {0#} pages
+es {0#} páginas
+de {0#} Seiten
+pt {0#} páginas
+ja {0#}ページ
+zh {0#} 页
+
+Page {0#}
+fr Page {0#}
+es Página {0#}
+de Seite {0#}
+pt Página {0#}
+ja {0#}ページ
+zh 第 {0#} 页
+
+Note on {0}
+fr Note sur {0}
+es Nota sobre {0}
+de Notiz zu {0}
+pt Nota sobre {0}
+ja {0}へのメモ
+zh 对 {0} 的批注
+
+About this one picture
+fr À propos de cette image
+es Sobre esta imagen
+de Zu diesem einen Bild
+pt Sobre esta imagem
+ja この1枚について
+zh 关于这一张图
+
+About this one page
+fr À propos de cette page
+es Sobre esta página
+de Zu dieser einen Seite
+pt Sobre esta página
+ja このページについて
+zh 关于这一页
+
+Every picture (G)
+fr Toutes les images (G)
+es Todas las imágenes (G)
+de Alle Bilder (G)
+pt Todas as imagens (G)
+ja すべての画像 (G)
+zh 所有图片 (G)
+
+The one before (←)
+fr La précédente (←)
+es La anterior (←)
+de Zurück (←)
+pt A anterior (←)
+ja 前へ (←)
+zh 上一张 (←)
+
+The next one (→)
+fr La suivante (→)
+es La siguiente (→)
+de Weiter (→)
+pt A próxima (→)
+ja 次へ (→)
+zh 下一张 (→)
+
+Keep (Y)
+fr Garder (Y)
+es Conservar (Y)
+de Behalten (Y)
+pt Manter (Y)
+ja 残す (Y)
+zh 保留 (Y)
+
+Maybe (J)
+fr Peut-être (J)
+es Quizá (J)
+de Vielleicht (J)
+pt Talvez (J)
+ja 保留 (J)
+zh 待定 (J)
+
+No (N)
+fr Non (N)
+es No (N)
+de Nein (N)
+pt Não (N)
+ja 不要 (N)
+zh 不要 (N)
+
+Accept (Y)
+fr Accepter (Y)
+es Aceptar (Y)
+de Annehmen (Y)
+pt Aceitar (Y)
+ja 承認する (Y)
+zh 接受 (Y)
+
+Reject (N)
+fr Refuser (N)
+es Rechazar (N)
+de Ablehnen (N)
+pt Rejeitar (N)
+ja 却下する (N)
+zh 拒绝 (N)
+
+Pin a comment (P)
+fr Épingler un commentaire (P)
+es Fijar un comentario (P)
+de Kommentar anheften (P)
+pt Prender um comentário (P)
+ja コメントを付ける (P)
+zh 钉一条评论 (P)
+
+Look and play (H)
+fr Regarder et jouer (H)
+es Mirar y jugar (H)
+de Ansehen und spielen (H)
+pt Ver e jogar (H)
+ja 見る・遊ぶ (H)
+zh 查看和试玩 (H)
+
+Draw on the picture
+fr Dessiner sur l'image
+es Dibujar sobre la imagen
+de Auf das Bild zeichnen
+pt Desenhar na imagem
+ja 画像に描く
+zh 在图上绘制
+
+Draw freehand (D)
+fr Dessiner à main levée (D)
+es Dibujar a mano alzada (D)
+de Freihand zeichnen (D)
+pt Desenhar à mão livre (D)
+ja 手描き (D)
+zh 自由绘制 (D)
+
+Circle something (O)
+fr Entourer (O)
+es Rodear algo (O)
+de Etwas einkreisen (O)
+pt Circular algo (O)
+ja 丸で囲む (O)
+zh 圈出 (O)
+
+Draw an arrow (A)
+fr Dessiner une flèche (A)
+es Dibujar una flecha (A)
+de Pfeil zeichnen (A)
+pt Desenhar uma seta (A)
+ja 矢印を描く (A)
+zh 画箭头 (A)
+
+Draw a box (Q)
+fr Dessiner un cadre (Q)
+es Dibujar un recuadro (Q)
+de Rahmen zeichnen (Q)
+pt Desenhar uma caixa (Q)
+ja 四角で囲む (Q)
+zh 画方框 (Q)
+
+Cross something out (X)
+fr Barrer (X)
+es Tachar algo (X)
+de Etwas durchstreichen (X)
+pt Riscar algo (X)
+ja バツを付ける (X)
+zh 打叉 (X)
+
+Write text on the picture
+fr Écrire sur l'image
+es Escribir sobre la imagen
+de Text aufs Bild schreiben
+pt Escrever na imagem
+ja 画像に文字を書く
+zh 在图上写字
+
+Move, scale or hide parts (V)
+fr Déplacer, redimensionner ou masquer des éléments (V)
+es Mover, escalar u ocultar partes (V)
+de Teile bewegen, skalieren oder ausblenden (V)
+pt Mover, redimensionar ou esconder partes (V)
+ja 部品を動かす・拡大縮小・隠す (V)
+zh 移动、缩放或隐藏部件 (V)
+
+Undo (Ctrl+Z)
+fr Annuler (Ctrl+Z)
+es Deshacer (Ctrl+Z)
+de Rückgängig (Strg+Z)
+pt Desfazer (Ctrl+Z)
+ja 元に戻す (Ctrl+Z)
+zh 撤销 (Ctrl+Z)
+
+Redo (Ctrl+Shift+Z)
+fr Rétablir (Ctrl+Maj+Z)
+es Rehacer (Ctrl+Mayús+Z)
+de Wiederholen (Strg+Umschalt+Z)
+pt Refazer (Ctrl+Shift+Z)
+ja やり直す (Ctrl+Shift+Z)
+zh 重做 (Ctrl+Shift+Z)
+
+Nothing to undo
+fr Rien à annuler
+es Nada que deshacer
+de Nichts rückgängig zu machen
+pt Nada para desfazer
+ja 元に戻すものはありません
+zh 没有可撤销的操作
+
+Nothing to redo
+fr Rien à rétablir
+es Nada que rehacer
+de Nichts zu wiederholen
+pt Nada para refazer
+ja やり直すものはありません
+zh 没有可重做的操作
+
+Side by side (S)
+fr Côte à côte (S)
+es Lado a lado (S)
+de Nebeneinander (S)
+pt Lado a lado (S)
+ja 並べる (S)
+zh 并排 (S)
+
+Wipe: one over the other, drag the line (W)
+fr Volet : l'une sur l'autre, faites glisser la ligne (W)
+es Cortina: una sobre otra, arrastra la línea (W)
+de Wischen: übereinander, Linie ziehen (W)
+pt Cortina: uma sobre a outra, arraste a linha (W)
+ja ワイプ：重ねて線を動かす (W)
+zh 滑动对比：上下重叠，拖动分界线 (W)
+
+Overlay: one on top of the other, see-through, or only the differences (L)
+fr Superposer : l'une sur l'autre, en transparence, ou seulement les différences (L)
+es Superponer: una encima de otra, transparente, o solo las diferencias (L)
+de Überlagern: übereinander, durchscheinend oder nur die Unterschiede (L)
+pt Sobrepor: uma em cima da outra, transparente, ou só as diferenças (L)
+ja 重ねる：透かして重ねる、または違いだけを表示 (L)
+zh 叠加：半透明重叠，或只显示差异 (L)
+
+All options (G)
+fr Toutes les options (G)
+es Todas las opciones (G)
+de Alle Optionen (G)
+pt Todas as opções (G)
+ja すべての候補 (G)
+zh 所有方案 (G)
+
+All options
+fr Toutes les options
+es Todas las opciones
+de Alle Optionen
+pt Todas as opções
+ja すべての候補
+zh 所有方案
+
+One at a time
+fr Une à la fois
+es Una a la vez
+de Eine nach der anderen
+pt Uma de cada vez
+ja 1つずつ
+zh 一次一个
+
+Wipe compare
+fr Comparer avec un volet
+es Comparar con cortina
+de Wischvergleich
+pt Comparar com cortina
+ja ワイプで比べる
+zh 滑动对比
+
+Overlay compare
+fr Comparer en superposant
+es Comparar superponiendo
+de Überlagerungsvergleich
+pt Comparar sobrepondo
+ja 重ねて比べる
+zh 叠加对比
+
+View aids
+fr Aides visuelles
+es Ayudas visuales
+de Ansichtshilfen
+pt Ajudas visuais
+ja 表示の補助
+zh 视图辅助
+
+Hide the panel
+fr Masquer le panneau
+es Ocultar el panel
+de Bereich ausblenden
+pt Esconder o painel
+ja パネルを隠す
+zh 隐藏面板
+
+Show the panel again (F)
+fr Réafficher le panneau (F)
+es Mostrar el panel otra vez (F)
+de Bereich wieder zeigen (F)
+pt Mostrar o painel de novo (F)
+ja パネルを再表示 (F)
+zh 重新显示面板 (F)
+
+Show or hide the panel
+fr Afficher ou masquer le panneau
+es Mostrar u ocultar el panel
+de Bereich ein- oder ausblenden
+pt Mostrar ou esconder o painel
+ja パネルの表示・非表示
+zh 显示或隐藏面板
+
+Hold for
+fr Maintenir pour
+es Mantén para
+de Halten für
+pt Segure para
+ja 押して見る：
+zh 按住查看：
+
+Hold to see {0} in its place (or hold Space)
+fr Maintenir pour voir {0} à la place (ou Espace)
+es Mantén para ver {0} en su lugar (o Espacio)
+de Halten, um stattdessen {0} zu sehen (oder Leertaste)
+pt Segure para ver {0} no lugar (ou Espaço)
+ja 押している間は{0}を表示（スペースキーでも可）
+zh 按住以查看 {0}（或按住空格）
+
+Look at {0}
+fr Voir {0}
+es Ver {0}
+de {0} ansehen
+pt Ver {0}
+ja {0}を見る
+zh 查看 {0}
+
+Play
+fr Lecture
+es Reproducir
+de Abspielen
+pt Reproduzir
+ja 再生
+zh 播放
+
+Pause
+fr Pause
+es Pausa
+de Pause
+pt Pausar
+ja 一時停止
+zh 暂停
+
+Play or pause everything (K)
+fr Tout lire ou mettre en pause (K)
+es Reproducir o pausar todo (K)
+de Alles abspielen oder anhalten (K)
+pt Reproduzir ou pausar tudo (K)
+ja すべてを再生・一時停止 (K)
+zh 全部播放或暂停 (K)
+
+Back one frame
+fr Une image en arrière
+es Un fotograma atrás
+de Ein Bild zurück
+pt Um quadro para trás
+ja 1フレーム戻る
+zh 后退一帧
+
+Forward one frame
+fr Une image en avant
+es Un fotograma adelante
+de Ein Bild vor
+pt Um quadro para frente
+ja 1フレーム進む
+zh 前进一帧
+
+Back one frame (,)
+fr Une image en arrière (,)
+es Un fotograma atrás (,)
+de Ein Bild zurück (,)
+pt Um quadro para trás (,)
+ja 1フレーム戻る (,)
+zh 后退一帧 (,)
+
+Forward one frame (.)
+fr Une image en avant (.)
+es Un fotograma adelante (.)
+de Ein Bild vor (.)
+pt Um quadro para frente (.)
+ja 1フレーム進む (.)
+zh 前进一帧 (.)
+
+Timing
+fr Rythme
+es Ritmo
+de Timing
+pt Tempo
+ja タイミング
+zh 节奏
+
+Speed
+fr Vitesse
+es Velocidad
+de Tempo
+pt Velocidade
+ja 速度
+zh 速度
+
+Normal speed
+fr Vitesse normale
+es Velocidad normal
+de Normales Tempo
+pt Velocidade normal
+ja 通常の速度
+zh 正常速度
+
+Slow motion: {0}
+fr Ralenti : {0}
+es Cámara lenta: {0}
+de Zeitlupe: {0}
+pt Câmera lenta: {0}
+ja スロー：{0}
+zh 慢动作：{0}
+
+Loop one stretch
+fr Lire un passage en boucle
+es Repetir un tramo
+de Einen Abschnitt wiederholen
+pt Repetir um trecho
+ja 一部をくり返す
+zh 循环一段
+
+Note on this stretch…
+fr Note sur ce passage…
+es Nota sobre este tramo…
+de Notiz zu diesem Abschnitt…
+pt Nota sobre este trecho…
+ja この部分にメモ…
+zh 对这一段批注…
+
+Try another timing…
+fr Essayer un autre rythme…
+es Probar otro ritmo…
+de Ein anderes Timing probieren…
+pt Testar outro tempo…
+ja 別のタイミングを試す…
+zh 尝试另一种节奏…
+
+Sound
+fr Son
+es Sonido
+de Ton
+pt Som
+ja 音
+zh 声音
+
+Sound on or off (only the option in focus plays sound)
+fr Son activé ou coupé (seule l'option active s'entend)
+es Sonido sí o no (solo suena la opción activa)
+de Ton an oder aus (nur die aktive Option ist zu hören)
+pt Som ligado ou desligado (só a opção em foco toca)
+ja 音のオン・オフ（選択中の候補だけ鳴ります）
+zh 声音开关（只播放当前方案的声音）
+
+Add
+fr Ajouter
+es Añadir
+de Hinzufügen
+pt Adicionar
+ja 追加
+zh 添加
+
+Close
+fr Fermer
+es Cerrar
+de Schließen
+pt Fechar
+ja 閉じる
+zh 关闭
+
+Done
+fr Terminé
+es Listo
+de Fertig
+pt Pronto
+ja 完了
+zh 完成
+
+Delete
+fr Supprimer
+es Eliminar
+de Löschen
+pt Excluir
+ja 削除
+zh 删除
+
+Delete note {0}
+fr Supprimer la note {0}
+es Eliminar la nota {0}
+de Notiz {0} löschen
+pt Excluir a nota {0}
+ja メモ{0}を削除
+zh 删除批注 {0}
+
+Note deleted. Undo brings it back
+fr Note supprimée. Annuler la rétablit
+es Nota eliminada. Deshacer la recupera
+de Notiz gelöscht. Rückgängig holt sie zurück
+pt Nota excluída. Desfazer traz de volta
+ja メモを削除しました。「元に戻す」で復元できます
+zh 批注已删除，可撤销恢复
+
+Reply
+fr Répondre
+es Responder
+de Antworten
+pt Responder
+ja 返信
+zh 回复
+
+Resolve
+fr Régler
+es Resolver
+de Erledigen
+pt Resolver
+ja 解決済みにする
+zh 标为已解决
+
+Dictate
+fr Dicter
+es Dictar
+de Diktieren
+pt Ditar
+ja 音声入力
+zh 听写
+
+Label
+fr Étiquette
+es Etiqueta
+de Etikett
+pt Etiqueta
+ja ラベル
+zh 标签
+
+Keep private
+fr Garder pour moi
+es Mantener privada
+de Privat halten
+pt Manter privada
+ja 自分だけのメモにする
+zh 仅自己可见
+
+Pin
+fr Épingler
+es Fijar
+de Anheften
+pt Fixar
+ja 固定
+zh 置顶
+
+Assign
+fr Attribuer
+es Asignar
+de Zuweisen
+pt Atribuir
+ja 担当を決める
+zh 指派
+
+Also…
+fr Aussi…
+es También…
+de Auch…
+pt Também…
+ja ほかにも…
+zh 同时…
+
+Link
+fr Lien
+es Enlace
+de Link
+pt Link
+ja リンク
+zh 链接
+
+Problem
+fr Problème
+es Problema
+de Problem
+pt Problema
+ja 問題
+zh 问题
+
+Change
+fr Changer
+es Cambiar
+de Ändern
+pt Mudar
+ja 変更
+zh 修改
+
+Idea
+fr Idée
+es Idea
+de Idee
+pt Ideia
+ja アイデア
+zh 想法
+
+Red: problem or dislike
+fr Rouge : problème ou n'aime pas
+es Rojo: problema o no gusta
+de Rot: Problem oder gefällt nicht
+pt Vermelho: problema ou não gostei
+ja 赤：問題・好みでない
+zh 红色：有问题或不喜欢
+
+Amber: change this
+fr Orange : à changer
+es Ámbar: cambiar esto
+de Gelb: das ändern
+pt Âmbar: mudar isto
+ja 黄：ここを変える
+zh 黄色：需要修改
+
+Green: keep or like
+fr Vert : à garder ou aime
+es Verde: conservar o gusta
+de Grün: behalten oder gefällt
+pt Verde: manter ou gostei
+ja 緑：残す・好き
+zh 绿色：保留或喜欢
+
+Blue: idea
+fr Bleu : idée
+es Azul: idea
+de Blau: Idee
+pt Azul: ideia
+ja 青：アイデア
+zh 蓝色：想法
+
+What do you mean? Enter to save
+fr Que voulez-vous dire ? Entrée pour enregistrer
+es ¿Qué quieres decir? Intro para guardar
+de Was meinen Sie? Eingabe zum Speichern
+pt O que você quer dizer? Enter para salvar
+ja どういう意味ですか？ Enterで保存
+zh 想说什么？按回车保存
+
+What do you mean?
+fr Que voulez-vous dire ?
+es ¿Qué quieres decir?
+de Was meinen Sie?
+pt O que você quer dizer?
+ja どういう意味ですか？
+zh 想说什么？
+
+What’s wrong here? Enter to save
+fr Qu'est-ce qui ne va pas ici ? Entrée pour enregistrer
+es ¿Qué falla aquí? Intro para guardar
+de Was stimmt hier nicht? Eingabe zum Speichern
+pt O que está errado aqui? Enter para salvar
+ja ここの何が問題ですか？ Enterで保存
+zh 这里有什么问题？按回车保存
+
+What should change? Enter to save
+fr Que faut-il changer ? Entrée pour enregistrer
+es ¿Qué debería cambiar? Intro para guardar
+de Was soll sich ändern? Eingabe zum Speichern
+pt O que deve mudar? Enter para salvar
+ja 何を変えますか？ Enterで保存
+zh 应该改什么？按回车保存
+
+What’s the idea? Enter to save
+fr Quelle est l'idée ? Entrée pour enregistrer
+es ¿Cuál es la idea? Intro para guardar
+de Was ist die Idee? Eingabe zum Speichern
+pt Qual é a ideia? Enter para salvar
+ja どんなアイデアですか？ Enterで保存
+zh 有什么想法？按回车保存
+
+What do you like? Enter to save
+fr Qu'est-ce qui vous plaît ? Entrée pour enregistrer
+es ¿Qué te gusta? Intro para guardar
+de Was gefällt Ihnen? Eingabe zum Speichern
+pt Do que você gosta? Enter para salvar
+ja どこが好きですか？ Enterで保存
+zh 喜欢哪里？按回车保存
+
+What do you want to say about the change?
+fr Que voulez-vous dire de ce changement ?
+es ¿Qué quieres decir sobre el cambio?
+de Was möchten Sie zur Änderung sagen?
+pt O que você quer dizer sobre a mudança?
+ja この変更について一言
+zh 对这个改动有什么看法？
+
+What would you change?
+fr Que changeriez-vous ?
+es ¿Qué cambiarías?
+de Was würden Sie ändern?
+pt O que você mudaria?
+ja 何を変えますか？
+zh 您会改什么？
+
+No microphone was found. Type your note instead.
+fr Aucun micro trouvé. Écrivez votre note.
+es No se encontró micrófono. Escribe tu nota.
+de Kein Mikrofon gefunden. Schreiben Sie Ihre Notiz.
+pt Nenhum microfone encontrado. Digite sua nota.
+ja マイクが見つかりません。文字で入力してください。
+zh 未找到麦克风，请输入文字。
+
+Help and shortcuts
+fr Aide et raccourcis
+es Ayuda y atajos
+de Hilfe und Tastenkürzel
+pt Ajuda e atalhos
+ja ヘルプとショートカット
+zh 帮助和快捷键
+
+How to review
+fr Comment donner son avis
+es Cómo revisar
+de So geht das Review
+pt Como revisar
+ja レビューの仕方
+zh 如何评审
+
+Colors of this page
+fr Couleurs de cette page
+es Colores de esta página
+de Farben dieser Seite
+pt Cores desta página
+ja このページの色
+zh 页面颜色
+
+Auto
+fr Auto
+es Auto
+de Auto
+pt Auto
+ja 自動
+zh 自动
+
+Light
+fr Clair
+es Claro
+de Hell
+pt Claro
+ja ライト
+zh 浅色
+
+Dark
+fr Sombre
+es Oscuro
+de Dunkel
+pt Escuro
+ja ダーク
+zh 深色
+
+Open a feedback file…
+fr Ouvrir un fichier de retours…
+es Abrir un archivo de comentarios…
+de Feedback-Datei öffnen…
+pt Abrir um arquivo de feedback…
+ja フィードバックファイルを開く…
+zh 打开反馈文件…
+
+Save my feedback as a file
+fr Enregistrer mes retours dans un fichier
+es Guardar mis comentarios en un archivo
+de Mein Feedback als Datei speichern
+pt Salvar meu feedback em um arquivo
+ja フィードバックをファイルに保存
+zh 将我的反馈保存为文件
+
+Copy my feedback as text
+fr Copier mes retours en texte
+es Copiar mis comentarios como texto
+de Mein Feedback als Text kopieren
+pt Copiar meu feedback como texto
+ja フィードバックを文面でコピー
+zh 将我的反馈复制为文字
+
+Copy a link to what I see
+fr Copier un lien vers ce que je vois
+es Copiar un enlace a lo que veo
+de Link zu meiner Ansicht kopieren
+pt Copiar um link para o que vejo
+ja 今の表示へのリンクをコピー
+zh 复制当前视图的链接
+
+Print or save a PDF
+fr Imprimer ou enregistrer en PDF
+es Imprimir o guardar un PDF
+de Drucken oder als PDF speichern
+pt Imprimir ou salvar em PDF
+ja 印刷・PDFで保存
+zh 打印或保存为 PDF
+
+Save the summary as a page
+fr Enregistrer le résumé comme page
+es Guardar el resumen como página
+de Zusammenfassung als Seite speichern
+pt Salvar o resumo como página
+ja まとめをページとして保存
+zh 将摘要保存为网页
+
+Save pictures with the notes
+fr Enregistrer les images avec les notes
+es Guardar imágenes con las notas
+de Bilder mit den Notizen speichern
+pt Salvar imagens com as notas
+ja メモ付きの画像を保存
+zh 保存带批注的图片
+
+Review together, live
+fr Donner son avis ensemble, en direct
+es Revisar juntos, en vivo
+de Gemeinsam live ansehen
+pt Revisar juntos, ao vivo
+ja 一緒にリアルタイムでレビュー
+zh 实时一起评审
+
+Start again
+fr Recommencer
+es Empezar de nuevo
+de Von vorn
+pt Começar de novo
+ja 最初から
+zh 重新开始
+
+Outline what changed
+fr Entourer ce qui a changé
+es Resaltar lo que cambió
+de Änderungen umranden
+pt Contornar o que mudou
+ja 変わった所を囲む
+zh 标出变化
+
+1 place changed
+fr 1 endroit a changé
+es 1 zona cambió
+de 1 Stelle geändert
+pt 1 lugar mudou
+ja 1か所が変わりました
+zh 1 处变化
+
+{0#} places changed
+fr {0#} endroits ont changé
+es {0#} zonas cambiaron
+de {0#} Stellen geändert
+pt {0#} lugares mudaram
+ja {0#}か所が変わりました
+zh {0#} 处变化
+
+Most of it changed
+fr Presque tout a changé
+es Cambió casi todo
+de Fast alles geändert
+pt Quase tudo mudou
+ja ほとんどが変わりました
+zh 大部分都变了
+
+{0#} notes
+fr {0#} notes
+es {0#} notas
+de {0#} Notizen
+pt {0#} notas
+ja メモ{0#}件
+zh {0#} 条批注
+
+1 note
+fr 1 note
+es 1 nota
+de 1 Notiz
+pt 1 nota
+ja メモ1件
+zh 1 条批注
+
+Which one works best, and why?
+fr Laquelle fonctionne le mieux, et pourquoi ?
+es ¿Cuál funciona mejor y por qué?
+de Welche funktioniert am besten, und warum?
+pt Qual funciona melhor, e por quê?
+ja どれが一番良いですか？ その理由は？
+zh 哪个最好？为什么？
+
+Which one should we go with, and what would you change?
+fr Laquelle garder, et que changeriez-vous ?
+es ¿Con cuál seguimos y qué cambiarías?
+de Welche sollen wir nehmen, und was würden Sie ändern?
+pt Com qual devemos seguir, e o que você mudaria?
+ja どれで進めますか？ 変えたい所はありますか？
+zh 我们该选哪个？您会改什么？
+
+Which screen is easier to use?
+fr Quel écran est le plus simple à utiliser ?
+es ¿Qué pantalla es más fácil de usar?
+de Welcher Bildschirm ist einfacher zu bedienen?
+pt Qual tela é mais fácil de usar?
+ja どの画面が使いやすいですか？
+zh 哪个界面更好用？
+
+Mark what gets in the way.
+fr Marquez ce qui gêne.
+es Marca lo que estorba.
+de Markieren Sie, was stört.
+pt Marque o que atrapalha.
+ja じゃまな所に印を付けてください。
+zh 标出碍事的地方。
+
+Which page works best?
+fr Quelle page fonctionne le mieux ?
+es ¿Qué página funciona mejor?
+de Welche Seite funktioniert am besten?
+pt Qual página funciona melhor?
+ja どのページが一番良いですか？
+zh 哪个页面最好？
+
+Scroll, press things, and mark what you would change.
+fr Faites défiler, cliquez, et marquez ce que vous changeriez.
+es Desplázate, pulsa cosas y marca lo que cambiarías.
+de Scrollen, klicken und markieren Sie, was Sie ändern würden.
+pt Role, clique e marque o que você mudaria.
+ja スクロールしたり押したりして、変えたい所に印を付けてください。
+zh 滚动、点击，并标出想改的地方。
+
+Is the new one better?
+fr La nouvelle est-elle meilleure ?
+es ¿Es mejor la nueva?
+de Ist die neue besser?
+pt A nova é melhor?
+ja 新しいほうが良いですか？
+zh 新的更好吗？
+
+Mark anything it made worse.
+fr Marquez ce qui est devenu moins bien.
+es Marca lo que haya empeorado.
+de Markieren Sie, was schlechter wurde.
+pt Marque o que piorou.
+ja 悪くなった所に印を付けてください。
+zh 标出变差的地方。
+
+Which take works best?
+fr Quelle prise fonctionne le mieux ?
+es ¿Qué toma funciona mejor?
+de Welche Aufnahme funktioniert am besten?
+pt Qual tomada funciona melhor?
+ja どのテイクが一番良いですか？
+zh 哪个版本最好？
+
+Stop on the moment that feels wrong and mark it.
+fr Arrêtez-vous au moment qui cloche et marquez-le.
+es Detente en el momento que no convence y márcalo.
+de Halten Sie an der Stelle an, die nicht passt, und markieren Sie sie.
+pt Pare no momento que parece errado e marque.
+ja 違和感のある瞬間で止めて、印を付けてください。
+zh 停在感觉不对的那一刻并标记。
+
+Which one sounds right?
+fr Laquelle sonne juste ?
+es ¿Cuál suena bien?
+de Welche klingt richtig?
+pt Qual soa certa?
+ja どの音がしっくりきますか？
+zh 哪个听起来对？
+
+Drop a note where something bothers you.
+fr Laissez une note là où quelque chose vous gêne.
+es Deja una nota donde algo te moleste.
+de Setzen Sie eine Notiz, wo Sie etwas stört.
+pt Deixe uma nota onde algo incomodar.
+ja 気になる所にメモを残してください。
+zh 在觉得不妥的地方留下批注。
+
+Which model should we go with?
+fr Quel modèle garder ?
+es ¿Con qué modelo seguimos?
+de Welches Modell sollen wir nehmen?
+pt Com qual modelo devemos seguir?
+ja どのモデルで進めますか？
+zh 我们该选哪个模型？
+
+Turn it and mark what looks off.
+fr Tournez-le et marquez ce qui ne va pas.
+es Gíralo y marca lo que se vea raro.
+de Drehen Sie es und markieren Sie, was nicht stimmt.
+pt Gire e marque o que parece estranho.
+ja 回して見て、おかしい所に印を付けてください。
+zh 转动模型，标出不对的地方。
+
+Which one says it best?
+fr Laquelle le dit le mieux ?
+es ¿Cuál lo dice mejor?
+de Welche sagt es am besten?
+pt Qual diz melhor?
+ja どの言い方が一番伝わりますか？
+zh 哪个说得最好？
+
+Change the words if you have a better idea.
+fr Changez les mots si vous avez une meilleure idée.
+es Cambia las palabras si tienes una idea mejor.
+de Ändern Sie die Worte, wenn Sie eine bessere Idee haben.
+pt Mude as palavras se tiver uma ideia melhor.
+ja もっと良い言い方があれば書き換えてください。
+zh 如有更好的说法，可以直接修改。
+
+Which ones do you keep?
+fr Lesquelles gardez-vous ?
+es ¿Cuáles conservas?
+de Welche behalten Sie?
+pt Quais você mantém?
+ja どれを残しますか？
+zh 保留哪些？
+
+Which {0#} should we keep?
+fr Quelles {0#} garder ?
+es ¿Qué {0#} conservamos?
+de Welche {0#} sollen wir behalten?
+pt Quais {0#} devemos manter?
+ja どの{0#}枚を残しますか？
+zh 我们该保留哪 {0#} 张？
+
+Which changes are right?
+fr Quels changements sont corrects ?
+es ¿Qué cambios están bien?
+de Welche Änderungen sind richtig?
+pt Quais mudanças estão certas?
+ja 正しい変更はどれですか？
+zh 哪些改动是对的？
+
+Are these changes right?
+fr Ces changements sont-ils corrects ?
+es ¿Están bien estos cambios?
+de Sind diese Änderungen richtig?
+pt Estas mudanças estão certas?
+ja この変更で合っていますか？
+zh 这些改动对吗？
+
+Which version works best, and what would you change?
+fr Quelle version fonctionne le mieux, et que changeriez-vous ?
+es ¿Qué versión funciona mejor y qué cambiarías?
+de Welche Version funktioniert am besten, und was würden Sie ändern?
+pt Qual versão funciona melhor, e o que você mudaria?
+ja どの版が一番良いですか？ 変えたい所はありますか？
+zh 哪个版本最好？您会改什么？
+
+Before
+fr Avant
+es Antes
+de Vorher
+pt Antes
+ja 変更前
+zh 之前
+
+After
+fr Après
+es Después
+de Nachher
+pt Depois
+ja 変更後
+zh 之后
+
+Option {0}
+fr Option {0}
+es Opción {0}
+de Option {0}
+pt Opção {0}
+ja 候補{0}
+zh 方案 {0}
+
+This is a preview, so you can look but not draw.
+fr Ceci est un aperçu : vous pouvez regarder, mais pas dessiner.
+es Esto es una vista previa: puedes mirar, pero no dibujar.
+de Das ist eine Vorschau: Sie können schauen, aber nicht zeichnen.
+pt Isto é uma prévia: dá para ver, mas não para desenhar.
+ja これはプレビューなので、見ることはできますが描き込めません。
+zh 这是预览，只能看，不能绘制。
+
+For now, reply with the number you would pick, and why.
+fr Pour l'instant, répondez avec le numéro de votre choix, et pourquoi.
+es Por ahora, responde con el número que elegirías y por qué.
+de Antworten Sie vorerst mit der Nummer Ihrer Wahl und warum.
+pt Por enquanto, responda com o número que escolheria e por quê.
+ja とりあえず、選ぶ番号と理由を返信してください。
+zh 现在请先回复您会选的编号和理由。
+
+For now, reply with the numbers you would keep.
+fr Pour l'instant, répondez avec les numéros que vous garderiez.
+es Por ahora, responde con los números que conservarías.
+de Antworten Sie vorerst mit den Nummern, die Sie behalten würden.
+pt Por enquanto, responda com os números que manteria.
+ja とりあえず、残したい番号を返信してください。
+zh 现在请先回复您想保留的编号。
+
+For now, reply with the numbers that look wrong.
+fr Pour l'instant, répondez avec les numéros qui posent problème.
+es Por ahora, responde con los números que se ven mal.
+de Antworten Sie vorerst mit den Nummern, die falsch aussehen.
+pt Por enquanto, responda com os números que parecem errados.
+ja とりあえず、おかしいと思う番号を返信してください。
+zh 现在请先回复看起来有问题的编号。
+
+For now, reply with the page and what you would change.
+fr Pour l'instant, répondez avec la page et ce que vous changeriez.
+es Por ahora, responde con la página y lo que cambiarías.
+de Antworten Sie vorerst mit der Seite und dem, was Sie ändern würden.
+pt Por enquanto, responda com a página e o que mudaria.
+ja とりあえず、ページ番号と変えたい所を返信してください。
+zh 现在请先回复页码和想改的内容。
+
+For now, reply with what you would change.
+fr Pour l'instant, répondez avec ce que vous changeriez.
+es Por ahora, responde con lo que cambiarías.
+de Antworten Sie vorerst mit dem, was Sie ändern würden.
+pt Por enquanto, responda com o que mudaria.
+ja とりあえず、変えたい所を返信してください。
+zh 现在请先回复您想改的内容。
+
+To compare them up close and draw on them, open the file in a browser on a computer, or ask for a link.
+fr Pour comparer de près et dessiner, ouvrez le fichier dans un navigateur sur un ordinateur, ou demandez un lien.
+es Para comparar de cerca y dibujar, abre el archivo en un navegador en un ordenador, o pide un enlace.
+de Zum genauen Vergleichen und Zeichnen öffnen Sie die Datei am Computer im Browser oder bitten Sie um einen Link.
+pt Para comparar de perto e desenhar, abra o arquivo em um navegador no computador, ou peça um link.
+ja 詳しく比べたり描き込んだりするには、パソコンのブラウザでファイルを開くか、リンクを送ってもらってください。
+zh 想仔细比较并绘制，请在电脑浏览器中打开文件，或向对方要一个链接。
+
+Could you look at these {0#} versions?
+fr Pouvez-vous regarder ces {0} versions ?
+es ¿Puedes mirar estas {0} versiones?
+de Könnten Sie sich diese {0} Versionen ansehen?
+pt Você pode olhar estas {0} versões?
+ja この{0}つの候補を見てもらえますか？
+zh 能帮忙看看这 {0} 个版本吗？
+
+Could you look at this?
+fr Pouvez-vous regarder ceci ?
+es ¿Puedes mirar esto?
+de Könnten Sie sich das ansehen?
+pt Você pode olhar isto?
+ja これを見てもらえますか？
+zh 能帮忙看看这个吗？
+
+Could you go through these {0#} pictures?
+fr Pouvez-vous parcourir ces {0} images ?
+es ¿Puedes repasar estas {0} imágenes?
+de Könnten Sie diese {0} Bilder durchgehen?
+pt Você pode ver estas {0} imagens?
+ja この{0}枚の画像を見てもらえますか？
+zh 能帮忙过一遍这 {0} 张图片吗？
+
+Could you check these {0#} changes?
+fr Pouvez-vous vérifier ces {0} changements ?
+es ¿Puedes revisar estos {0} cambios?
+de Könnten Sie diese {0} Änderungen prüfen?
+pt Você pode conferir estas {0} mudanças?
+ja この{0}件の変更を確認してもらえますか？
+zh 能帮忙检查这 {0} 处改动吗？
+
+Could you go through these {0#} pages?
+fr Pouvez-vous parcourir ces {0} pages ?
+es ¿Puedes repasar estas {0} páginas?
+de Könnten Sie diese {0} Seiten durchgehen?
+pt Você pode ver estas {0} páginas?
+ja この{0}ページを見てもらえますか？
+zh 能帮忙过一遍这 {0} 页吗？
+
+Round {0#} is ready: your notes are in.
+fr Le tour {0} est prêt : vos notes sont prises en compte.
+es La ronda {0} está lista: tus notas están aplicadas.
+de Runde {0} ist fertig: Ihre Notizen sind drin.
+pt A rodada {0} está pronta: suas notas foram incluídas.
+ja 第{0}回ができました。メモを反映しています。
+zh 第 {0} 轮已准备好，已采纳您的批注。
+
+Round {0#} is ready: only what is still open.
+fr Le tour {0} est prêt : seulement ce qui reste à décider.
+es La ronda {0} está lista: solo lo que queda abierto.
+de Runde {0} ist fertig: nur das, was noch offen ist.
+pt A rodada {0} está pronta: só o que ainda está em aberto.
+ja 第{0}回ができました。まだ決まっていないものだけです。
+zh 第 {0} 轮已准备好：只包含尚未决定的部分。
+
+Open the attached file in a browser on a computer.
+fr Ouvrez le fichier joint dans un navigateur, sur un ordinateur.
+es Abre el archivo adjunto en un navegador, en un ordenador.
+de Öffnen Sie die angehängte Datei am Computer im Browser.
+pt Abra o arquivo anexo em um navegador, no computador.
+ja 添付のファイルをパソコンのブラウザで開いてください。
+zh 请在电脑浏览器中打开附件。
+
+Draw or write on it, pick one, and press Send feedback.
+fr Dessinez ou écrivez dessus, choisissez, puis appuyez sur Envoyer les retours.
+es Dibuja o escribe encima, elige una y pulsa Enviar comentarios.
+de Zeichnen oder schreiben Sie darauf, wählen Sie eine und drücken Sie Feedback senden.
+pt Desenhe ou escreva, escolha uma e aperte Enviar feedback.
+ja 描いたり書き込んだりして1つ選び、「フィードバックを送る」を押してください。
+zh 在上面绘制或写字，选出一个，然后点“发送反馈”。
+
+Draw or write on it, and press Send feedback.
+fr Dessinez ou écrivez dessus, puis appuyez sur Envoyer les retours.
+es Dibuja o escribe encima y pulsa Enviar comentarios.
+de Zeichnen oder schreiben Sie darauf und drücken Sie Feedback senden.
+pt Desenhe ou escreva e aperte Enviar feedback.
+ja 描いたり書き込んだりして、「フィードバックを送る」を押してください。
+zh 在上面绘制或写字，然后点“发送反馈”。
+
+Draw or write on the pages, pick a version, and press Send feedback.
+fr Dessinez ou écrivez sur les pages, choisissez une version, puis appuyez sur Envoyer les retours.
+es Dibuja o escribe en las páginas, elige una versión y pulsa Enviar comentarios.
+de Zeichnen oder schreiben Sie auf die Seiten, wählen Sie eine Version und drücken Sie Feedback senden.
+pt Desenhe ou escreva nas páginas, escolha uma versão e aperte Enviar feedback.
+ja ページに描いたり書き込んだりして版を1つ選び、「フィードバックを送る」を押してください。
+zh 在页面上绘制或写字，选一个版本，然后点“发送反馈”。
+
+Draw or write on the pages, and press Send feedback.
+fr Dessinez ou écrivez sur les pages, puis appuyez sur Envoyer les retours.
+es Dibuja o escribe en las páginas y pulsa Enviar comentarios.
+de Zeichnen oder schreiben Sie auf die Seiten und drücken Sie Feedback senden.
+pt Desenhe ou escreva nas páginas e aperte Enviar feedback.
+ja ページに描いたり書き込んだりして、「フィードバックを送る」を押してください。
+zh 在页面上绘制或写字，然后点“发送反馈”。
+
+Say keep, maybe or no on each one.
+fr Dites garder, peut-être ou non pour chacune.
+es Di conservar, quizá o no en cada una.
+de Sagen Sie bei jedem behalten, vielleicht oder nein.
+pt Diga manter, talvez ou não em cada uma.
+ja 1枚ずつ「残す・保留・不要」を選んでください。
+zh 对每一张选择保留、待定或不要。
+
+Accept or reject each one.
+fr Acceptez ou refusez chacun.
+es Acepta o rechaza cada uno.
+de Nehmen Sie jede an oder lehnen Sie sie ab.
+pt Aceite ou rejeite cada uma.
+ja 1件ずつ承認か却下を選んでください。
+zh 逐一接受或拒绝。
+
+You can write and draw on them too.
+fr Vous pouvez aussi écrire et dessiner dessus.
+es También puedes escribir y dibujar encima.
+de Sie können auch darauf schreiben und zeichnen.
+pt Você também pode escrever e desenhar nelas.
+ja 書き込んだり描いたりもできます。
+zh 也可以在上面写字和绘制。
+
+Then press Send feedback.
+fr Appuyez ensuite sur Envoyer les retours.
+es Después pulsa Enviar comentarios.
+de Drücken Sie dann Feedback senden.
+pt Depois aperte Enviar feedback.
+ja 終わったら「フィードバックを送る」を押してください。
+zh 然后点“发送反馈”。
+
+That saves a small file: please send it back to me.
+fr Cela enregistre un petit fichier : merci de me le renvoyer.
+es Eso guarda un archivo pequeño: envíamelo de vuelta, por favor.
+de Das speichert eine kleine Datei: Bitte schicken Sie sie mir zurück.
+pt Isso salva um pequeno arquivo: envie de volta para mim, por favor.
+ja 小さなファイルが保存されるので、私に送り返してください。
+zh 这会保存一个小文件，请发回给我。
+
+Only have a phone?
+fr Vous n'avez qu'un téléphone ?
+es ¿Solo tienes un móvil?
+de Nur ein Handy zur Hand?
+pt Só tem um celular?
+ja スマホしかない場合は、
+zh 手边只有手机？
+
+Open it anyway and tell me the number you would pick.
+fr Ouvrez-le quand même et dites-moi le numéro que vous choisiriez.
+es Ábrelo igual y dime qué número elegirías.
+de Öffnen Sie sie trotzdem und sagen Sie mir die Nummer, die Sie wählen würden.
+pt Abra mesmo assim e me diga o número que escolheria.
+ja そのまま開いて、選ぶ番号を教えてください。
+zh 也可以打开，然后告诉我您会选哪个编号。
+
+The page asks for a passphrase, which I'll send you separately.
+fr La page demande une phrase secrète, que je vous enverrai à part.
+es La página pide una contraseña, que te enviaré aparte.
+de Die Seite fragt nach einem Kennwort, das ich Ihnen getrennt schicke.
+pt A página pede uma senha, que vou enviar separadamente.
+ja ページを開くにはパスフレーズが必要です。別にお送りします。
+zh 页面需要口令，我会另外发给您。
+
+The names stay hidden until you pick.
+fr Les noms restent cachés jusqu'à votre choix.
+es Los nombres se ocultan hasta que elijas.
+de Die Namen bleiben verborgen, bis Sie wählen.
+pt Os nomes ficam escondidos até você escolher.
+ja 選ぶまで名前は隠れています。
+zh 选择之前不显示名称。
+
+Say keep, maybe or no on each one, up to {0#} to keep.
+fr Dites garder, peut-être ou non pour chacune, {0} au maximum à garder.
+es Di conservar, quizá o no en cada una; conserva {0} como máximo.
+de Sagen Sie bei jedem behalten, vielleicht oder nein, höchstens {0} behalten.
+pt Diga manter, talvez ou não em cada uma, até {0} para manter.
+ja 1枚ずつ「残す・保留・不要」を選んでください。残すのは最大{0}枚です。
+zh 对每一张选择保留、待定或不要，最多保留 {0} 张。

@@ -1,0 +1,19 @@
+# A review page in another language
+
+The buttons, hints and questions of a review page can be in the language of the people who answer: Français, Español, Deutsch,
+Português, 日本語 or 简体中文. What you write yourself (your question, the names of the options) stays as you wrote it.
+
+- **In the [page maker](https://youtouch.github.io/BetterArtifacts/make/):** choose it under *Language of the buttons and hints*. The
+  message to send with the file comes in that language too.
+- **In a review.json, or the `rk-config` of a page by hand:** `"lang": "fr"`. Codes: `fr` `es` `de` `pt` `ja` `zh`.
+- **People with different languages:** `"lang": ["fr", "ja"]` or `"lang": "all"`. The page then speaks the one each reader's browser
+  prefers, and English to everyone else. Each language adds about 20 KB.
+
+What comes back stays in English around their words: the text and the `.feedback.json` are the same in every language, so the page
+maker, coding agents and other tools read them as before.
+
+## Making it better
+
+The translations were made by a machine and nobody who speaks the languages has checked them yet. They cover what most people see; a
+line that is missing shows in English. To fix or add one, edit [`kit/words.txt`](../kit/words.txt): the English line as the page
+shows it, then one line for each language. For a new language, add a line such as `@ it Italiano` at the top and `it …` under each line.

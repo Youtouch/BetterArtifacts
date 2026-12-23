@@ -24,10 +24,10 @@ All: `skills/game-review-page/references/format.md`.
   ] }
 ```
 
-**Top:** `review` (id, same every round), `round`, `title`, `question` (what the developer
-answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds, or `"auto"`; turns on the timeline),
+**Top:** `review` (id, same every round), `round`, `title`, `question` (what the
+reader answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds or `"auto"`: the timeline),
 `columns`, `stage` (pixels), `theme` (
-`{"accent": "#e8b64c", "mode": "dark"}`), `blind` (hide names till the pick). `labels` (`["bug"]`: note labels). `sweep` (`"height 10 14 18"`: an option per value).
+`{"accent": "#e8b64c", "mode": "dark"}`), `blind` (hide names till the pick). `labels` (`["bug"]`: note labels). `sweep` (`"height 10 14"`: option per value). `lang` (`"fr"`).
 
 **Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?tooltip`
 - units `px ms s deg % hz x db`; types `color bool text image`; `a|b|c` a choice; `_` is a space in text.

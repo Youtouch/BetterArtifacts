@@ -15,7 +15,7 @@ import { encodePng, decodePng } from '../connect/png.mjs';
 import { writePsd, readPsd } from '../connect/psd.mjs';
 import { strokeFont, wrap } from '../connect/draw.mjs';
 import { notesByPerson, layerName } from '../connect/layers.mjs';
-import { reviewPictures } from '../connect/review-page.mjs';
+import { reviewPictures, shownPictures } from '../connect/review-page.mjs';
 import { buildArtAddons, stageKrita, stageAseprite, stagePhotoshop } from '../tools/art-addons.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -118,6 +118,7 @@ test('the review page brings each option\'s picture and the exact spots', async 
   assert.deepEqual([full.pictures.a.rect, at(full.pictures.a.image, 0, 0)], [[0, 0, 800, 400], [2, 2, 2, 255]]);
   const panel = await reviewPictures({ docs: [doc()], picture: pixels, files: [await page({ ...base, tokens: { shot: 'image =t.png ?The shot' }, panels: [{ image: '{shot}' }], options: [{ id: 'today' }, { id: 'a', tokens: { shot: 'a.png' } }, { id: 'b', extends: 'a' }] }, files)] });
   assert.deepEqual(panel.pictures.today.rect, [40, 20, 720, 360], 'inside the panels\' margin');
+  assert.deepEqual(shownPictures({ ...base, panels: [{ image: 'x.png' }], options: [{ id: 'today' }] }, true).today.area, [0, 0, 800, 400], 'a page whose style takes the margin off');
   assert.equal(panel.pictures.b.image, panel.pictures.a.image);
   const drawn = await reviewPictures({ docs: [doc()], picture: pixels, files: [await page({ ...base, panels: [{ html: '<b>hi</b>' }], options: [{ id: 'today' }, { id: 'a' }] }, {})] });
   assert.match(drawn.say.join(' '), /add a screenshot/);

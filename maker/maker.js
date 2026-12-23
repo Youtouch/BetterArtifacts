@@ -66,7 +66,7 @@ async function take(list) {
     try {
       const items = []; for (const f of s.list) items.push(await readItem(f));
       const n = ++seq, ext = items[0].ext || (/\.(\w+)$/.exec(s.list[0].name))[1].toLowerCase(), names = items.map((it, i) => { const k = `frames/r${st.round}-${n}_${String(i).padStart(3, '0')}.${ext}`; files[k] = { type: it.blob.type, blob: it.blob, size: it.blob.size }; return k; });
-      out.push({ item: { kind: 'frames', file: `frames/r${st.round}-${n}_###.${ext}`, list: names, fps: 24, w: items[0].w, h: items[0].h, clear: items[0].clear, thumb: items[0].thumb }, name: `${s.name}.${ext}` });
+      out.push({ item: { kind: 'frames', file: `frames/r${st.round}-${n}_###.${ext}`, list: names, from: s.list.map((f) => f.name), fps: 24, w: items[0].w, h: items[0].h, clear: items[0].clear, thumb: items[0].thumb }, name: `${s.name}.${ext}` });
     } catch (e) { errors.push({ name: s.name, why: e.message }); }
     step();
   }
@@ -97,7 +97,7 @@ async function addFiles(list, { option = null, slot = null, side = '' } = {}) {
 }
 /** Pictures for a review of many: read one after the other, with the name (and folder) each came with. */
 async function addToSet(list, side = '') {
-  const S = st.set, no = [], got = { old: [], pics: [] };
+  const S = st.set, no = [], got = { old: [], pics: [] }, empty = !S.old.length; // dropped beside the two boxes: before first, then after
   let paths = list.map(pathOf);
   if (S.ask === 'choose' || side || !paths.some((x) => sideOf(x).side)) paths = withoutRoot(paths);
   errors.length = 0;
@@ -106,7 +106,7 @@ async function addToSet(list, side = '') {
     if (kindOf(f.name, f.type) !== 'picture') { no.push(f.name); continue; }
     try {
       const it = await readItem(f, [], S.ask), at = S.ask === 'changes' ? sideOf(paths[i]) : { name: paths[i] };
-      const to = S.ask !== 'changes' ? 'pics' : side || (at.side === 'old' ? 'old' : 'pics'), kept = keep({ ...it, full: null, note: '' }, f.name);
+      const to = S.ask !== 'changes' ? 'pics' : side || (at.side ? { old: 'old', now: 'pics' }[at.side] : empty ? 'old' : 'pics'), kept = keep({ ...it, full: null, note: '' }, f.name);
       got[to].push({ name: at.side || S.ask !== 'changes' ? at.name : paths[i], file: kept.file, w: kept.w, h: kept.h, thumb: kept.thumb, ...(S.ask === 'changes' ? { sum: await sumOf(f) } : {}) });
       if (it.smaller) S.smaller = true;
     } catch (e) { errors.push({ name: f.name, why: e.message }); }
@@ -119,6 +119,10 @@ async function addToSet(list, side = '') {
   changed(true);
 }
 // The two ways to look at a pile of pictures, and back.
+function asPile(it) {
+  st.set = { ask: 'choose', limit: '', old: [], pics: it.list.map((f, i) => ({ name: it.from?.[i] || `${String(i + 1).padStart(3, '0')}${/\.\w+$/.exec(f)[0]}`, file: f, w: it.w, h: it.h, thumb: URL.createObjectURL(files[f].blob) })) };
+  st.options = []; st.lots = true; changed(true);
+}
 function asOptions() {
   const pics = st.set.pics, names = niceNames(pics.map((x) => x.name));
   st.options = pics.map((x, i) => ({ label: names[i] || letterName(i), summary: '', items: [{ kind: 'picture', file: x.file, w: x.w, h: x.h, thumb: x.thumb, from: x.name }] }));
@@ -458,7 +462,7 @@ function optionCard(o, i) {
   h('div.ob', h('div.on', name, o.now ? h('span.chip', 'What we have now') : null, o.isNew ? h('span.chip.new', 'New') : o.touched ? h('span.chip.new', 'New file') : null, menu), sum,
     o.items.map((x) => (x.kind === 'words' ? (() => { const t = h('textarea.words', { rows: 2, maxlength: '600', placeholder: 'Type the words here', 'aria-label': `Words of ${o.label}`, oninput: () => { x.text = t.value; $('.th.words p', card).textContent = t.value || '…'; changed(); } }); t.value = x.text; return t; })() : null)),
     o.items.filter((x) => x.note).map((x) => h('p.note', x.note, files[x.file]?.full ? h('button.link', { type: 'button', onclick: () => { const f = files[x.file]; Object.assign(f, { blob: f.full.blob, type: f.full.blob.type, size: f.full.blob.size, url: '', view: '' }); Object.assign(x, { w: f.full.w, h: f.full.h, note: '' }); delete f.full; changed(true); } }, 'Use the original') : null)),
-    o.items[0]?.kind === 'frames' && st.round === 1 ? h('p.note', `${o.items[0].list.length} numbered pictures, played as one animation. `, h('button.link', { type: 'button', onclick: () => { st.options.splice(i, 1, ...o.items[0].list.map((f, n) => ({ label: `${o.label} ${n + 1}`.slice(0, 40), summary: '', items: [{ kind: 'picture', file: f, w: o.items[0].w, h: o.items[0].h, clear: o.items[0].clear, thumb: URL.createObjectURL(files[f].blob) }] }))); changed(true); } }, 'Show them separately')) : null,
+    o.items[0]?.kind === 'frames' && st.round === 1 ? h('p.note', `${o.items[0].list.length} numbered pictures, played as one animation. `, h('button.link', { type: 'button', onclick: () => { if (many === 1 && o.items[0].list.length >= 9 && o.items.length === 1) return asPile(o.items[0]); st.options.splice(i, 1, ...o.items[0].list.map((f, n) => ({ label: `${o.label} ${n + 1}`.slice(0, 40), summary: '', items: [{ kind: 'picture', file: f, w: o.items[0].w, h: o.items[0].h, clear: o.items[0].clear, thumb: URL.createObjectURL(files[f].blob) }] }))); changed(true); } }, 'Show them separately')) : null,
     o.items.some((x) => x.kind === 'frames') ? h('label.fps', 'Pictures a second ', (() => { const n = h('input', { type: 'number', min: '1', max: '60', value: String(o.items.find((x) => x.kind === 'frames').fps), oninput: () => { o.items.filter((x) => x.kind === 'frames').forEach((x) => { x.fps = Math.min(60, Math.max(1, +n.value || 24)); }); changed(); } }); return n; })()) : null,
     st.last && !o.isNew && o.items[0]?.kind !== 'words' ? h('div.newv', btn(o.touched ? 'check' : 'swap', o.touched ? 'New version in. Change it' : 'Put in the new version', () => replace(0))) : null,
     notes.length ? h('ul.notes', notes.map((n) => noteRow(n))) : null), swap);

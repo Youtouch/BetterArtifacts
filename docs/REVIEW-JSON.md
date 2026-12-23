@@ -55,12 +55,12 @@ Close each note in `reply.r1.json`: `done:`, `won't do:`, a question.
 
 ## Feedback, as you get it back
 
-Read `digest`; open `options`, `marks`, `apply` only if needed.
+Read `digest`; the rest only if needed.
 
 ```
 REVIEW inventory r1: Inventory screen
 PICK b "Grid and details" | stars a=2 b=4/5
-OVERALL "Go with B."
+OVERALL "Go with B"
 [b] "Grid and details"
   note: "Slots feel small."
   values: slot 56→72

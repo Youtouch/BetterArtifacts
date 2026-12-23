@@ -62,7 +62,7 @@ const save = (name, data) => { const a = el('a', { href: URL.createObjectURL(new
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav' };
 const asUrl = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(new Blob([f.bytes ?? f.text], { type: TYPES[f.name.split('.').pop().toLowerCase()] || 'application/octet-stream' })); });
 async function reviewPage(files) {
-  const spec = JSON.parse(files.find((f) => f.name === 'review.json').text), inside = {}, put = (v) => JSON.stringify(v).replace(/<(?=\/|!--)/g, '\\u003c');
+  const spec = { maker: {}, ...JSON.parse(files.find((f) => f.name === 'review.json').text) }, inside = {}, put = (v) => JSON.stringify(v).replace(/<(?=\/|!--)/g, '\\u003c');
   for (const f of files) if (f.name !== 'review.json') inside[f.name] = await asUrl(f);
   return JSON.parse(document.getElementById('empty-page').textContent).replace('RK-TITLE', () => String(spec.title || spec.review).replace(/&/g, '&amp;').replace(/</g, '&lt;'))
     .replace('/*RK-CONFIG*/', () => put(spec)).replace('/*RK-FILES*/', () => put(inside));

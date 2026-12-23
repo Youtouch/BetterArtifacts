@@ -46,6 +46,44 @@ mesh = SubResource("BoxMesh_1")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
 mesh = SubResource("BoxMesh_1")
 `);
+// a 2D level: a camera that isn't at the origin, a background, words in the project's own font and color, and a HUD that is
+// a scene of its own on an empty layer over everything
+writeFileSync(join(project, 'level.tscn'), `[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://addons/betterartifacts/demo/hud.tscn" id="1"]
+
+[sub_resource type="GradientTexture2D" id="Sky_1"]
+width = 1280
+height = 720
+
+[node name="Level" type="Node2D"]
+
+[node name="Sky" type="Sprite2D" parent="."]
+texture = SubResource("Sky_1")
+centered = false
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(740, 300)
+limit_top = 0
+
+[node name="Words" type="Label" parent="."]
+offset_left = 700.0
+offset_top = 500.0
+offset_right = 1000.0
+offset_bottom = 600.0
+theme_override_font_sizes/font_size = 80
+text = "MMM"
+
+[node name="Layer" type="CanvasLayer" parent="."]
+
+[node name="Everything" type="MarginContainer" parent="Layer"]
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+
+[node name="Hud" parent="Layer/Everything" instance=ExtResource("1")]
+layout_mode = 2
+`);
 
 const env = { ...process.env, BA_SHOTS: process.env.BA_SHOTS ? resolve(process.env.BA_SHOTS) : '' };
 const run = (args) => {

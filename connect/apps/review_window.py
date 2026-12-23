@@ -349,7 +349,7 @@ class Window(QtWidgets.QDialog):
     def write_replies(self):
         self._answered()
         paths = self.desk.write_replies()
-        return "%d repl%s written to %s. Send each reviewer theirs: they open it on their page with Open file." % (
+        return "%d repl%s written to %s. Send each reviewer theirs: they drop it on their review page (or use its ··· menu, Open a feedback file)." % (
             len(paths), "y" if len(paths) == 1 else "ies", os.path.dirname(paths[0]))
 
     def _pick_kind(self):

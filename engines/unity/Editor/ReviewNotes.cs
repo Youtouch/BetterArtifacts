@@ -67,16 +67,20 @@ public static class ReviewNotes
     /// Letters, digits, _ and - of any language; anything else becomes one dash.
     public static string Slug(string text, bool lower = true) => Regex.Replace(lower ? (text ?? "").ToLowerInvariant() : text ?? "", @"[^\w-]+", "-").Trim('-');
 
-    /// A review's id from its title. The page keeps only plain letters in an id, so other scripts add a few characters
-    /// that tell their titles apart (the same ones as connect/apps/review_page.py).
+    /// A review's id from its title. The page keeps only plain letters in an id: é becomes e, and other scripts add a few
+    /// characters that tell their titles apart (the same ones as connect/apps/review_page.py).
     public static string ReviewId(string title)
     {
-        var plain = Regex.Replace(title ?? "", "[^A-Za-z0-9_-]+", "-").Trim('-').ToLowerInvariant();
-        if ((title ?? "").Any(c => c > 127 && char.IsLetterOrDigit(c)))
+        var bare = string.Concat((title ?? "").ToLowerInvariant().Normalize(NormalizationForm.FormD)
+            .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).Select(c => NoAccent.TryGetValue(c, out var s) ? s : c.ToString()));
+        var plain = Regex.Replace(bare, "[^a-z0-9_]+", "-").Trim('-');
+        if (bare.Any(c => c > 127 && char.IsLetterOrDigit(c)))
             using (var md5 = MD5.Create())
                 plain += (plain == "" ? "review-" : "-") + string.Concat(md5.ComputeHash(Encoding.UTF8.GetBytes(title)).Take(3).Select(b => b.ToString("x2")));
         return plain == "" ? "review" : plain;
     }
+    static readonly Dictionary<char, string> NoAccent = new Dictionary<char, string>
+        { ['ß'] = "ss", ['æ'] = "ae", ['œ'] = "oe", ['ø'] = "o", ['ð'] = "d", ['þ'] = "th", ['đ'] = "d", ['ħ'] = "h", ['ı'] = "i", ['ł'] = "l" };
 
     // =====================================================================================================
     // Reading
@@ -530,8 +534,9 @@ public static class ReviewNotes
         }
         return new Map
         {
-            ["format"] = "betterartifacts.review/1.0", ["review"] = ReviewId(title), ["round"] = round, ["title"] = title,
+            ["format"] = "betterartifacts.review/1.3", ["review"] = ReviewId(title), ["round"] = round, ["title"] = title,
             ["question"] = string.IsNullOrEmpty(question) ? (several ? "Which one, and why?" : "What should change?") : question,
+            ["maker"] = new Map(), // a person made it here: the page tells reviewers to send the file to that person, not to an agent
             ["view"] = several ? "grid" : "single",
             ["panels"] = new List<object> { new Map { ["image"] = files.Keys.First(), ["part"] = "picture" } },
             ["options"] = options,

@@ -247,4 +247,4 @@ export const csvReplies = ({ files, options }) => {
 };
 export const REVIEW = { label: 'Only this review', value: '', help: 'its id, when the file has several' };
 export const NEXT = 'Start the next round first (betterartifacts next), and give the reply file it wrote (reply.r1.json for round 1) with this one: the answers go into it, and what you wrote yourself stays.';
-export const OPEN_IT = 'One reviewer? The reply file also opens on that round\'s own page, with Open file: each answer shows under its note.';
+export const OPEN_IT = 'One reviewer? The reply file can also be dropped on that round\'s own page: each answer shows under its note.';

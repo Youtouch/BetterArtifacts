@@ -1393,6 +1393,27 @@ test('no engine: new --from a JSON config, the page, then apply writes the pick 
   assert.equal(out.space.scale, 1.25, 'untouched');
 });
 
+test('serve.mjs: an address or a document that makes no sense gets an error, and the server goes on; other sites are kept out', async () => {
+  const { startServer } = await import('../tools/serve.mjs');
+  const { request } = await import('node:http');
+  const { mkdirSync: md, writeFileSync: wf, existsSync: ex } = await import('node:fs');
+  const root = mkdtempSync(pjoin(tmpdir(), 'rks-')), pages = pjoin(root, 'pages'), db = pjoin(root, 'db');
+  md(pages); wf(pjoin(pages, 'index.html'), '<p>x</p>'); wf(pjoin(root, 'secret.json'), '{}');
+  const server = await startServer({ root: pages, db, port: 0, log: () => {} }), port = server.address().port;
+  const ask = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, no) => { const r = request({ host: '127.0.0.1', port, path, method, headers: { host: `localhost:${port}`, ...headers } }, (x) => { x.resume(); x.on('end', () => ok(x.statusCode)); }); r.on('error', no); r.end(body); });
+  try {
+    for (const p of ['/%', '//', '/%E0%A4%A', '/%00']) assert.ok((await ask(p)) >= 400, p);
+    for (const p of ['/..%2fsecret.json', '/%2e%2e/secret.json', '/__review/doc?path=feedback/../../secret', '/__review/doc?path=other/x']) assert.ok((await ask(p)) >= 400, p);
+    const put = (body, headers) => ask('/__review/doc?path=feedback/x', { method: 'PUT', body, headers });
+    for (const b of ['null', '5', '"x"', 'nope']) assert.equal(await put(b), 400, b);
+    assert.equal(await put('{}', { origin: 'https://evil.example' }), 403);
+    assert.equal(await put('{}', { host: 'evil.example' }), 403);
+    assert.ok(!ex(pjoin(db, 'feedback', 'x.json')));
+    assert.equal(await put('{"a":1}', { origin: `http://localhost:${port}` }), 200);
+    assert.equal(await ask('/'), 200, 'and it still answers');
+  } finally { server.close(); }
+});
+
 test('serve.mjs: the page list says where each review stands', async () => {
   const { startServer, reviewStatus } = await import('../tools/serve.mjs');
   const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');

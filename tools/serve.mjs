@@ -58,7 +58,10 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
   root = resolve(root);
   db = resolve(db);
   const docFile = (p) => join(db, ...p.split('/')) + '.json';
-  const server = createServer((req, res) => {
+  // one request that goes wrong (an address like /%, a full disk) is answered with an error: the server goes on
+  const server = createServer((req, res) => { try { answer(req, res); } catch (e) { failed(res, e); } });
+  const failed = (res, e) => { if (!res.headersSent) res.writeHead(e instanceof URIError || e instanceof TypeError ? 400 : 500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: e.message })); };
+  const answer = (req, res) => {
     const u = new URL(req.url, 'http://localhost');
     const send = (code, body, type = 'application/json') => {
       res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' });
@@ -81,9 +84,12 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
         req.on('end', () => {
           let doc;
           try { doc = JSON.parse(body); } catch { return send(400, { error: 'not JSON' }); }
-          mkdirSync(dirname(file), { recursive: true });
-          writeFileSync(file + '.tmp', JSON.stringify(doc, null, 1));
-          renameSync(file + '.tmp', file); // readers never see half a file
+          if (!doc || typeof doc !== 'object') return send(400, { error: 'not a document' });
+          try {
+            mkdirSync(dirname(file), { recursive: true });
+            writeFileSync(file + '.tmp', JSON.stringify(doc, null, 1));
+            renameSync(file + '.tmp', file); // readers never see half a file
+          } catch (e) { return failed(res, e); }
           if (doc.status === 'sent') log(`feedback sent: ${file}${doc.digest ? '\n' + doc.digest : ''}`);
           send(200, { ok: true });
         });
@@ -110,7 +116,7 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
     }
     if (!existsSync(file)) return send(404, { error: 'not found' });
     send(200, readFileSync(file), TYPES[extname(file).toLowerCase()] || 'application/octet-stream');
-  });
+  };
   return new Promise((ok, fail) => {
     server.once('error', fail);
     server.listen(port, '127.0.0.1', () => ok(server));

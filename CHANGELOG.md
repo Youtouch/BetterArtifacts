@@ -82,6 +82,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   what the scripts load by themselves, so two builds of a small web game can be played side by side. It says what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
 
 ### Added (make a page without an agent)
+- 3D files as they are: FBX, as bytes or as text, with its materials, pictures, bones and animations; STL and PLY. A picture dropped
+  with a model goes on it, Targa, TIFF and Photoshop files too.
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
   or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to
   read everyone's answers and make the next round. It runs in the browser, from a link or a saved file, and uploads nothing.
@@ -157,6 +159,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   don't agree. `set` in `review.json` and in feedback, Review Format 1.3; see [docs/PICTURES.md](docs/PICTURES.md).
 
 ### Changed (a quieter page)
+- How to review has every shortcut on a line of its own, grouped by what you are doing, and only those that work on this page.
+- On a phone, going back to Look after drawing brings the panel back.
 - The question is read whole: its first sentence in bold, and a line of its own above the pictures when it is long. On a phone
   it heads the Feedback tab only.
 - "New" and "changed" on the option tabs shrink to a dot before the tabs take a second row.
@@ -168,12 +172,37 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - The page can be set to light, dark, or as the system is, in More; the choice holds for every review page.
 - On a phone the title and the button row take one line instead of two, the layouts are in View, and while you draw the
   shapes sit right above the tools and the panel steps aside.
+- A review session has its pages in one bar at the top, each with what you said on it, so the pictures get the whole width. Send
+  all first says which pages have nothing from you, then shows a card with what was copied and saved. A page leaves
+  sending to the session, stops playing when you leave it, and comes back after a reload.
+- Fixed: in a session opened from a file in Chrome, the Feedback tab was empty and Send all did nothing.
+- The printed summary is made for someone who never opens the page: the pick, the decision and the overall note first, the
+  options that were talked about large with numbered notes under them, colleagues' notes, and the rest small. Fixed:
+  pictures printed white unless "Background graphics" was on, clips printed empty, and panels were cut.
+- The card after Send says what is in your feedback and what is missing, and copies it in plain words for a person.
 - Only Send is in solid color. "Send to agent" is "Send feedback", since a person may be the one reading it.
+
+- Coming back for a new round: what changed is one line once read, last round's notes start with the questions that wait for
+  you, each settled note folds to one line, and Your decision says what you haven't answered yet.
+- Retest shows your whole note and its answer, puts a ring around the spot instead of a badge on it, and shows one spot at
+  a time. A note about something to keep asks "Still good" or "Not any more".
+- History lists what each round changed once, under that round, and "See it beside this round" on each one opens the two side
+  by side. Compare two rounds folds away.
+- Colleagues: one line at the top goes to their new notes, option names in votes and new notes go to that option, who has
+  answered comes first, and filters fold behind Filter notes.
+- Review together live reads as two numbered steps, and lists who is here and who presents.
 
 - The panel opens on Feedback: which one, then the option in front with its note and marks, then the whole question,
   your decision and Send. Saving, copying, printing and opening files are in More (or "Other ways", beside Send).
-- Tweak starts with the option, Make my version and one "Ways to explore" menu (go through each change, every value side
-  by side, three variations). Mix and match folds away, and ×3 and the color dropper show on the row in hand.
+- Tweak starts with the option, Make my version and one "Ways to explore" menu, where each way says what it does: go through
+  each change, every value side by side, mix and match, three variations.
+- Changing a value moves nothing in the list. What you changed is counted in a bar under it, with Hold to see before and Reset.
+- Values line up: names take only the room they need, sliders are longer and mark where the value started, a unit sits in the
+  number's box, on and off is a switch, and a color's opacity has its own named slider instead of two more digits. Hex colors can
+  be pasted without the # or as three digits. The keyboard stays in the control you use. ×3 and the color dropper show on
+  the row in hand.
+- Three variations and ×3 bring the new versions into sight, and "Keep only this one" clears the others in one press.
+- With the Move tool in hand, its controls come first, with every part by name.
 
 - First-time tips and what changed since last round sit at the top of the panel, not over the pictures, in three short
   steps.
@@ -195,6 +224,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
 ### Fixed (a quieter page)
+- The number of people in a live review sits in the Live button; it was in the corner of the window.
+- With all options shown, every option that changed can be held for the round before; only the last one had the button.
+- A second row of option tabs that is still too short keeps the names and shows "changed" as a dot, and three panel tabs
+  fit a narrow panel.
 - In a frame that may not use gamepads (a session, some hosts), new Chrome versions stopped the page while it read the reviewer's setup.
 
 - A note on a stretch could stay unfolded after a jump to another moment.

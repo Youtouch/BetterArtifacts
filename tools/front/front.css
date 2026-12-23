@@ -50,7 +50,7 @@ h2{font-size:32px;line-height:1.15;letter-spacing:-.025em;font-weight:740;text-w
 .dropin{display:grid;justify-items:center;align-content:center;gap:6px;width:100%;min-height:250px;padding:26px;border:2px dashed #ffffffa8;border-radius:20px;background:#ffffff1c;color:#fff;font:inherit;text-align:center;cursor:pointer}.dropin:hover,.dropin.over{background:#ffffff33;border-color:#fff}.dropin .i{width:40px;height:40px;margin-bottom:6px}.dropin b{font-size:20px}.dropin>span{font-size:15px;opacity:.94}
 .make :focus-visible{outline-color:#fff}.make .alt{margin-top:12px;font-size:15px}.make a{color:#fff}
 
-.apps{padding-top:76px}.apps ul{display:grid;grid-template-columns:repeat(3,1fr);gap:0 36px;margin-top:18px}.apps li{display:grid;gap:1px;padding:13px 0;border-top:1px solid var(--line)}.apps li b{font-size:15.5px}.apps li span{color:var(--mute);font-size:15.5px}.apps .more{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:15px}
+.apps{padding-top:76px}.apps ul{display:grid;grid-template-columns:repeat(3,1fr);gap:0 36px;margin-top:18px}.apps li{display:grid;align-content:start;gap:1px;padding:13px 0;border-top:1px solid var(--line)}.apps li b{font-size:15.5px}.apps li span{color:var(--mute);font-size:15.5px}.apps .more{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:15px}
 .start{padding-top:76px}.doors{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}
 .door{display:flex;flex-direction:column;gap:8px;padding:18px;background:var(--card);border:1px solid var(--line);border-radius:16px}.door h3{font-size:18px;letter-spacing:-.01em}.door>p{font-size:15px;color:var(--mute)}
 .di{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--tint);color:var(--acc-t)}.di .i{width:23px;height:23px}
@@ -79,3 +79,4 @@ h2{font-size:27px}.shows{grid-template-columns:1fr;gap:14px}.big,.big:nth-child(
 .make{margin-top:52px;border-radius:20px}.dropin{min-height:180px}.start,.ex,.apps{padding-top:56px}.apps ul{grid-template-columns:1fr}.apps li{padding:10px 0}.agent{margin-top:56px;padding:20px}.doors{grid-template-columns:1fr}.grid{gap:10px}.open{padding:0 10px 6px}.open img,.nopic{width:calc(100% + 20px);margin:0 -10px 10px}.open h3{font-size:15px}.open p{font-size:13.5px}.card details{padding:0 10px 10px}}
 @media (min-width:641px){.under{display:none}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.pin,.back{animation:none}.big{transition:none}}
+@media (max-width:380px){.top nav{gap:4px 14px}.top nav a{font-size:14px}}

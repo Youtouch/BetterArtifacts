@@ -2828,6 +2828,21 @@ function showNames() {
   S.revealed = true;
   renderAll(); changed();
   toast(names.join(' · '), 8000);
+function realNames() {
+  if (!S.opts.some((o) => o.real)) return;
+  for (const o of S.opts) if (o.real) { Object.assign(o, o.real); delete o.real; }
+  const own = cfg.options.map((c) => opt(String(c.id))).filter(Boolean);
+  S.opts = [...own, ...S.opts.filter((o) => !own.includes(o))];
+}
+// Your own session back, from a file or a database: private notes and what you said on them never leave this page, so they
+// are not in it. They stay, and a note that is private here stays private.
+function restoreOwn(s) {
+  const priv = S.marks.filter((m) => m.private), ids = new Set(priv.map((m) => m.id)), said = Object.entries(S.team).filter(([k]) => k[0] === '|' && ids.has(k.slice(1)));
+  restore(s);
+  if (!priv.length || !s || s.v !== 1) return;
+  S.marks = [...S.marks.filter((m) => !ids.has(m.id)), ...priv.filter((m) => opt(m.opt))];
+  for (const [k, e] of said) S.team[k] = e;
+}
 }
 function restore(s) {
   if (!s || s.v !== 1) return;
@@ -6386,7 +6401,7 @@ async function connect() {
       const data = snap.data();
       const saved = st?.exists ? st.data() : data.state; // pages before 0.8 kept the session inside the feedback
       const local = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
-      if (saved && (!local || (saved.at || 0) > (local.at || 0))) { restore(clone(saved)); renderAll(); }
+      if (saved && (!local || (saved.at || 0) > (local.at || 0))) { restoreOwn(clone(saved)); renderAll(); }
       lastSent = data.status === 'sent' ? data.sentAt : null;
     }
   } catch (e) { console.warn('review kit: could not read saved feedback', e); }
@@ -6653,9 +6668,7 @@ function openDoc(doc, name = 'file') {
       if (+doc.round !== +cfg.round) return `${name} is from round ${doc.round}; this page is round ${cfg.round}`;
       if (!doc.state) return `${name} has no session to restore`;
       pushUndo();
-      const priv = S.marks.filter((m) => m.private); // never in a file: they stay as they are
-      restore(clone(doc.state));
-      S.marks.push(...priv.filter((p) => !S.marks.some((m) => m.id === p.id)));
+      restoreOwn(clone(doc.state));
       if (theirs) { const i = others.findIndex((r) => r.name.toLowerCase() === theirs.toLowerCase()); if (i >= 0) { others.splice(i, 1); saveOthers(); } }
       changed();
       return `Your feedback from ${name} is back on the page`;
@@ -8290,10 +8303,9 @@ function feedback(status) {
   }
   doc.digest = digest(doc);
   doc.state = snapshot();
-  if (S.marks.some((m) => m.private)) { // private notes stay on this page: not in the session a colleague restores
-    const priv = new Set(S.marks.filter((m) => m.private).map((m) => m.id));
-    doc.state = { ...doc.state, marks: doc.state.marks.filter((m) => !m.private), team: Object.fromEntries(Object.entries(doc.state.team || {}).filter(([k]) => !priv.has(k.slice(k.indexOf('|') + 1)) || k.indexOf('|') > 0)) };
-  }
+  // private notes stay on this page: not in the session a colleague restores, nor what you said under one, even one you deleted since
+  const out = new Set(S.marks.filter((m) => !m.private).map((m) => m.id));
+  doc.state = { ...doc.state, marks: doc.state.marks.filter((m) => !m.private), team: Object.fromEntries(Object.entries(doc.state.team || {}).filter(([k]) => k[0] !== '|' || out.has(k.slice(1)))) };
   return doc;
 }
 

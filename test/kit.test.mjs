@@ -2147,6 +2147,35 @@ test('overlay view and onion skin: one option seen through another, and a trail 
   assert.ok(d.querySelector('.rk-over .rk-onion'), 'a trail canvas sits on the top picture');
   assert.equal(d.querySelector('.rk-under .rk-onion'), null);
   key(w, 'n');
+test('private notes: a session read back from a database keeps them, and an old file cannot make them public', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w: w0 } = await load();
+  const doc0 = JSON.parse(JSON.stringify(w0.ReviewKit.feedback())), o = w0.ReviewKit.state.cur, store = `rk:${doc0.review}:r${doc0.round}`;
+  const mark = (id, label, more = {}) => ({ id, opt: o, kind: 'pin', x: 100, y: 100, color: '#e0352b', label, t: null, ...more });
+  const mine = { ...doc0.state, marks: [mark('p1', 'only for me', { private: true }), mark('p2', 'for all')], team: { '|p1': { replies: [{ text: 'secret aside', at: '2026-12-13T00:00:00Z' }] } }, at: 1000 };
+  const saved = { ...doc0.state, marks: [mark('p2', 'for all'), mark('p3', 'newer')], at: 2000 };
+  const sets = {};
+  const db = { doc: (p) => ({ get: async () => (p.startsWith('feedback/') ? { exists: true, data: () => ({ ...doc0, state: undefined, status: 'draft' }) } : p.startsWith('state/') ? { exists: true, data: () => saved } : { exists: false }), set: async (d) => { sets[p] = JSON.stringify(d); }, onSnapshot() {} }) };
+  const { w, d, errs } = await load(example, (x) => { x.localStorage.setItem(store, JSON.stringify(mine)); x.claude = { use: async (n) => { if (n === 'db') return db; throw new Error('no'); } }; });
+  const S = w.ReviewKit.state;
+  await until(() => S.marks.some((m) => m.id === 'p3'));
+  assert.deepEqual([...S.marks].map((m) => m.id).sort(), ['p1', 'p2', 'p3'], 'the newer session, and the private note that was never in it');
+  assert.equal(w.ReviewKit.thread('', 'p1').replies[0].text, 'secret aside');
+  // private after it was sent: opening the file it went out in leaves it private
+  const sent = JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
+  S.marks.find((m) => m.id === 'p2').private = true;
+  w.ReviewKit.open(sent);
+  assert.equal(S.marks.filter((m) => m.id === 'p2').length, 1);
+  assert.equal(S.marks.find((m) => m.id === 'p2').private, true);
+  // deleted: what was said under it goes nowhere either
+  d.querySelector('[data-panel="feedback"]').click();
+  for (const id of ['p1', 'p2']) d.querySelector(`[data-mdel="${id}"]`).click();
+  assert.ok(!/secret aside|only for me|for all/.test(JSON.stringify(w.ReviewKit.feedback())));
+  await w.document.querySelector('[data-act="send"]').click();
+  await until(() => Object.keys(sets).length >= 2);
+  assert.ok(!/secret aside|only for me/.test(JSON.stringify(sets)), 'nor into the database');
+  assert.deepEqual(errs, []);
+});
+
   assert.equal(w.ReviewKit.state.onion, false);
   assert.ok(d.querySelector('.rk-onion').hidden);
   assert.deepEqual(errs, []);

@@ -64,7 +64,7 @@ const CLIENT = String.raw`(function () {
     var d = e.data; if (!d || d.type !== 'ba-session:feedback-is' || !waiting[d.id]) return;
     var ok = waiting[d.id]; delete waiting[d.id]; ok(d.doc || null);
   });
-  function saidSomething(doc) { return !!(doc && (doc.pick || doc.overall || doc.approval || Object.keys(doc.options || {}).length)); }
+  function saidSomething(doc) { return !!(doc && (doc.pick || doc.overall || doc.approval || (doc.checklist && doc.checklist.items.some(function (x) { return x.verdict || x.note; })) || Object.keys(doc.options || {}).length)); }
   setInterval(function () { // which pages have feedback yet, for the list
     Object.keys(frames).forEach(function (n) { feedbackOf(+n).then(function (doc) { var s = saidSomething(doc); if (s !== !!said[n]) { said[n] = s; list(); } }); });
   }, 2500);

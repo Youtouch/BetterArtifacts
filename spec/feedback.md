@@ -30,6 +30,7 @@ and the rest is the same content as structured fields.
 | `team` | `[{ on, id, replies }]` | | Since 1.3: what the person said about notes on the page, their own or a colleague's (below). |
 | `recordings` | `[{ file, seconds }]` | | Since 1.3: videos of their screen with their voice, saved by them as files beside the document. Only the names are here. |
 | `set` | `{ ask, total, limit, items: [{ id, file, verdict, note }] }` | | Since 1.3: what they said about the pictures of a set (`review.json` `set`), only the ones they said something about. `verdict` is `keep`, `maybe` or `no` when choosing, `accept` or `reject` for changes; an item without one has only a note. |
+| `checklist` | `{ total, items: [{ id, text, verdict, note, required, for, group }] }` | | Since 1.3: the review's checklist with their answers. `verdict` is `pass`, `fail` or `na` (doesn't apply). Every check is listed; one without a verdict was not answered, and agents **SHOULD** say so rather than take it as passed. |
 | `lastRound` | `{ ref: { ok, text, retested } }` | | Round 2+: their verdict on how each of last round's notes was closed. `ok: false` means not settled (for a fix: still wrong). `retested: true` (since 1.2) when they checked it again in this round's build, at the spot, before saying so. |
 | `blind` | `{ revealed, pickedBlind }` | | On blind reviews: whether the pick was made before names were shown. |
 | `apply` | `{ option, set: [{ token, value, src }] }` | | The picked option's values that differ from Today, ready to write into the game. `value` is always text. `src` is the token's `~path`. |
@@ -42,6 +43,7 @@ A merged document (several reviewers, `status: "merged"`) adds `reviewers` (name
 `{ name: setup }`), `conflicts` (values two people set differently) and
 `sameSpot` (parts marked by more than one person). In it, notes are `Name: text` and every mark has `by`.
 Its `set` items (since 1.3) carry `by: { verdict: [names] }`, and `verdict` only when everyone who gave one agrees.
+Its `checklist` items (since 1.3) carry `by` too: one `fail` from anyone makes the `verdict` `fail`, else one `pass` makes it `pass`.
 Since 1.3 it also carries `notYet`: the people on the team (`review.json` `reviewers`) who sent nothing in the
 merged files. Since 1.3 a merged mark carries `thread`: the replies to it from everyone's `team`, `[{ by, text, at }]`, oldest
 first, `resolved: { by, at }` when the newest resolve or reopen resolved it, `pinned: { by, at }` when the newest pin or unpin
@@ -103,7 +105,7 @@ A mark is something the person drew on an option. Each has:
 ### The mark reference
 
 `<option>#<n>` (like `b#2`) names one mark in one round. `<option>#note` names an option's note, `overall` the
-overall note. Replies, issue exports and `lastRound` all use these references, so closing an issue and answering
+overall note, and since 1.3 `check#<id>` a check of the checklist that failed. Replies, issue exports and `lastRound` all use these references, so closing an issue and answering
 a note stay one thing. Writers **MUST** keep `n` stable once a document is sent. A merge renumbers marks per
 option so each reference stays unique.
 

@@ -7,6 +7,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (a checklist before the decision)
+- `checklist` in `review.json` puts the things to check above Your decision: Yes, No or Doesn't apply on each, a note when
+  something is wrong, what is left, and Show me, which goes to the option, picture, moment or part it is about. Shift C
+  goes there, Y, N and X answer and move on. Headings, required ones, and checks for one reviewer or role.
+- Failed checks come first in the digest, with their note; the ones nobody answered are named. They are in the merge (who said
+  no), the printed summary, the issues and a live review, and come back in the next round with your answer.
+- Ziflow, PageProof and GoProof ship checklists; Workfront's users have asked for one since 2019 (17 votes, "we desperately
+  need this feature"). Theirs is one list that everyone ticks and that can hold back an approval; here everyone answers their
+  own, side by side, and Send asks once about a required one that is open.
+
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
   accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;

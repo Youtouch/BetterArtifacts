@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 // The kit's own short-token and expression code, so the check and the page read a config the same way.
 const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
 const region = kitSrc.slice(kitSrc.indexOf('/*<normalize>*/'), kitSrc.indexOf('/*</normalize>*/'));
-const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS };')();
+const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS, checklistOf } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS, checklistOf };')();
 const isGlb = (s) => typeof s === 'string' && s.startsWith('data:model/gltf-binary;base64,');
 // the names of the animations in a packed glTF model
 const glbClips = (s) => { try { const b = Buffer.from(s.slice(s.indexOf(',') + 1), 'base64'); return (JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')).animations || []).map((a, i) => a.name || `clip ${i + 1}`); } catch { return []; } };
@@ -116,6 +116,19 @@ export function check(html) {
   checkMoments(cfg.moments, '');
   for (const o of cfg.options || []) checkMoments(o?.moments, `option "${o?.id}": `);
 
+  if (cfg.checklist != null) {
+    const raw = Array.isArray(cfg.checklist) ? cfg.checklist : cfg.checklist?.items, list = checklistOf(cfg), known = ['id', 'text', 'help', 'group', 'for', 'required', 'option', 'screen', 'part', 't', 'was'];
+    if (!Array.isArray(raw) || !raw.length) errors.push('checklist: give a list of checks, like ["The logo is the new one"]');
+    else if (list.length < raw.length) errors.push('checklist: every check needs a "text"');
+    for (const x of Array.isArray(raw) ? raw : []) for (const k of Object.keys(typeof x === 'object' && x ? x : {})) if (!known.includes(k)) warns.push(`checklist: "${k}" is not used${near(k, known)}`);
+    const optIds = cfg.set && !cfg.options ? setOf(cfg).options.map((o) => String(o.id)) : (cfg.options || []).map((o) => String(o?.id)), pics = cfg.set ? setOf(cfg).set.items : [], parts = [...new Set([...Object.values(templates).flat(), ...html.matchAll(/data-part=["']([^"'$]+)["']/g)].map((x) => (Array.isArray(x) ? x[1] : x)))];
+    for (const c of list) {
+      if (c.option && !optIds.includes(c.option)) errors.push(`checklist "${c.id}": no option "${c.option}"${near(c.option, optIds)}`);
+      if (c.screen && cfg.set && !pics.some((x) => x.id === c.screen || x.file === c.screen)) errors.push(`checklist "${c.id}": no picture "${c.screen}" in the set${near(c.screen, pics.map((x) => x.file))}`);
+      if (c.part && !cfg.set && parts.length && !parts.includes(c.part)) warns.push(`checklist "${c.id}": no part "${c.part}" on the page${near(c.part, parts)}`);
+    }
+    if (list.length > 40) warns.push(`a checklist of ${list.length} is long: people stop reading. Give each reviewer theirs with "for", or keep the ones that matter`);
+  }
   if (cfg.set != null) {
     const said = Array.isArray(cfg.set) ? { items: cfg.set } : cfg.set || {}, { set, options } = setOf(cfg);
     if (!set.items.length) errors.push('set: give "items": a list of pictures, or a "folder" of them');

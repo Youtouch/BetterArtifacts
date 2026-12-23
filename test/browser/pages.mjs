@@ -31,6 +31,26 @@ const screen = (w, h, { accent = [59, 91, 219], bar = [29, 35, 48], gap = 0 } = 
   return [255, 255, 255];
 });
 
+// A poster with a checklist to go through before the decision: groups, required checks, one for someone else, and where each one is.
+export function checklistPage(dir) {
+  const src = join(dir, 'checklist-src'), out = join(dir, 'checklist');
+  mkdirSync(src, { recursive: true });
+  const poster = `<div style="position:absolute;inset:0;background:var(--paper);color:var(--ink);font:400 30px system-ui">
+    <div data-part="logo" style="position:absolute;left:70px;top:60px;font-weight:800;font-size:38px;letter-spacing:.08em">LAKESIDE</div>
+    <div data-part="headline" style="position:absolute;left:70px;top:170px;font-weight:800;font-size:112px;line-height:1">Summer<br>swim week</div>
+    <div data-part="date" style="position:absolute;left:70px;top:440px;font-size:44px">Saturday 12 to Sunday 20 July</div>
+    <div data-part="offer" style="position:absolute;right:60px;top:50px;width:190px;height:190px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-weight:800;font-size:40px;text-align:center">2 for 1</div>
+    <div data-part="small-print" style="position:absolute;left:70px;bottom:50px;right:70px;font-size:20px">One free ticket with each ticket bought. Children under 8 swim with an adult.</div></div>`;
+  writeFileSync(join(src, 'review.json'), JSON.stringify({ format: 'betterartifacts.review/1.3', review: 'swim-poster', round: 1, title: 'Swim week poster', question: 'Is the poster ready to go out?', view: 'single',
+    stage: { width: 1000, height: 720 }, tokens: { paper: 'color =#e7f3f1 @Colors ?The paper', ink: 'color =#0b4f6c @Colors ?Text and shapes' }, panels: [{ html: poster, part: 'poster' }],
+    options: [{ id: 'today', label: 'Last year', summary: 'The colors of last year.' }, { id: 'a', label: 'Sun', summary: 'Warm paper, dark red ink.', tokens: { paper: '#ffe8b8', ink: '#8c2f1b' } }],
+    checklist: [{ text: 'The logo is the 2026 one', group: 'Brand', required: true, part: 'logo' }, { text: 'Colors are from the summer palette', group: 'Brand' },
+      { text: 'Dates and weekdays match the calendar', group: 'Words', required: true, part: 'date', help: '12 July is a Saturday this year.' }, { text: 'No spelling mistakes', group: 'Words' },
+      { text: 'The offer says who it is for', group: 'Words', for: 'Legal', part: 'offer' }, { text: 'The small print can be read from one metre', group: 'Words', for: 'Legal', required: true, part: 'small-print' }] }));
+  execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(src, 'review.json'), out], { stdio: 'pipe' });
+  return join(out, 'index.html');
+}
+
 export function testPages(dir) {
   const src = join(dir, 'src'), put = (p, b) => { mkdirSync(dirname(join(src, p)), { recursive: true }); writeFileSync(join(src, p), b); };
   for (let n = 1; n <= 14; n++) put(`shoot/${n > 9 ? 'evening/' : ''}DSC_${String(n).padStart(4, '0')} (web).png`, n % 3 ? photo(n, 480, 320) : photo(n, 320, 480));

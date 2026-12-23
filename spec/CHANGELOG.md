@@ -6,6 +6,8 @@
   answers review tools such as Ziflow, Workfront Proof and Filestage give. It tells the agent whether to build the
   pick and stop, or make another round. A merged document carries each reviewer's in `approvals` and the strictest
   one in `approval`.
+- A checklist: `checklist` in `review.json` lists what to check before the decision, and in feedback the answer to each, `pass`,
+  `fail` or `na`, with a note. Replies and issues call a failed one `check#<id>`.
 - Marks on a 3D model: `model: { mesh, part, material, clip, point, tri, view }` on a mark, the spot on the surface and the
   angle it was seen from.
 - Voice notes: `voice: { audio, seconds }` on a mark or on the whole document, the sound inside the document as a

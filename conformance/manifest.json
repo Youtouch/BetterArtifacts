@@ -547,6 +547,48 @@
    "version": "1.3",
    "valid": false,
    "why": "1.3: a verdict says which picture it is about, by id"
+  },
+  {
+   "file": "valid/review-checklist.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": true,
+   "options": [
+    "today",
+    "a"
+   ],
+   "checklist": [
+    "The logo is the 2026 one",
+    "Dates match the calendar"
+   ],
+   "why": "1.3: a checklist to go through before the decision: a check can be only its text"
+  },
+  {
+   "file": "valid/feedback-checklist.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "a",
+   "checklist": {
+    "logo": "fail",
+    "spelling": "pass",
+    "dates": null
+   },
+   "why": "1.3: a check that failed with a note, one that passed, and one nobody answered"
+  },
+  {
+   "file": "invalid/review-checklist-no-text.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: a check says what to check"
+  },
+  {
+   "file": "invalid/feedback-checklist-verdict.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: a check passes, fails or does not apply"
   }
  ]
 }

@@ -110,7 +110,7 @@ Several reviewers' files, the optional MCP server, or the notes wanted in a trac
   `"decision"` sentence. Next round's page shows them as a checklist the developer agrees with or reopens.
   `message` shows as a banner. `replies` answer marks one by one, keyed `<option>#<mark number>` as the
   digest numbers them (or by the mark's `id` from the feedback JSON); each reply shows under the mark on the
-  picture and in the marks list. `notes` show at the top of that option's feedback. Answer the marks that
+  picture and in the marks list. A check that failed is `check#<id>`. `notes` show at the top of that option's feedback. Answer the marks that
   asked something or that you won't follow, not every mark. `round` keeps old replies off a new round.
   Also answer in your normal channel.
 

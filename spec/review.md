@@ -26,6 +26,7 @@ the only logic in it is the expressions described below, a closed little languag
 | `columns` | integer | | Panel grid columns. |
 | `loop` | number > 0, or `"auto"` | | Seconds in one loop of the shared clock; turns on the timeline. |
 | `moments` | `[{ t, label }]` | | Key beats on the timeline; marks name the nearest one. |
+| `checklist` | array, or `{ required, items }` | | Since 1.3: checks to go through before the decision. See Checklist. |
 | `watermark` | boolean, string or `{ text, opacity }` | | Since 1.3: draw the reviewer's name and the date (and `text`) across the pictures, the printed summary and saved clips. A deterrent, not protection. |
 | `guides` | `{ aspect, safe, thirds, grid, center }` | | Since 1.3: guides on from the start: an aspect mask (`16:9`, `2.39:1`, `9:16`…), safe areas (`true`, or the action-safe percent `93`, `90`, `95`), thirds, a grid of `4` to `16` columns, a center cross. |
 | `live` | `false` or `{ ice }` | | Since 1.3: live review together, browser to browser. `false` hides it. `ice` lists the STUN or TURN servers (WebRTC `RTCIceServer` objects) the browsers use to find each other, in place of the default public STUN server; a TURN server there also relays for networks that block direct connections. Nothing about it is written in feedback. |
@@ -133,6 +134,23 @@ An item is a picture's path or `data:` URL, or an object:
 
 Without `options`, a set of before and after has two: `today` (Before) and `a` (After). A set of single pictures has
 one, `set`.
+
+## Checklist (since 1.3)
+
+Statements the person says yes, no or "doesn't apply" to before they decide: one list for the whole review, on any kind
+of page. An item is its text, or an object:
+
+| Field | | Meaning |
+|---|---|---|
+| `text` | **MUST** | What to check, worded so that yes means it is fine. |
+| `help`, `group` | | A line on how to check it; a heading to show it under. |
+| `required` | | Pages ask about it when it is still open on Send. They **MUST NOT** keep the person from sending. `{ "required": true, "items": [...] }` makes it so for every item that doesn't say `false`. |
+| `for` | | Whose it is: a name, a role, or a list of them. Everyone's when left out. |
+| `option`, `screen`, `part`, `t` | | Where it is: an option, a picture of the set (`id` or `file`) or a screen, a named part, a moment in seconds. |
+| `id` | | What feedback and replies call it, `check#<id>`. Made from the text when left out. |
+| `was` | | Round 2+: it failed before: `{ round, note, reply: { status, text } }`. |
+
+In the next round, checks that passed or didn't apply are left out, and the ones that failed come back with `was`.
 
 ## Checking a review.json
 

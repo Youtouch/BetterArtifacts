@@ -14,7 +14,7 @@ import { packCube } from './lut.mjs';
 import { withSet, setFiles } from './set.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
+import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, replyStatus, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
 import { check } from './check.mjs';
 import { parseFormat } from './format.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
@@ -312,6 +312,12 @@ export function withRounds(spec, src) {
     try { out.lastRound = lastRoundOf(readJson(fbFile), reply, round - 1); } catch (e) { console.log(`warn: ${fbFile}: ${e.message}`); }
     if (!out.lastRound?.items.length) delete out.lastRound;
   }
+  const cl = Array.isArray(out.checklist) ? out.checklist : out.checklist?.items; // what you answered on each check that failed
+  if (Array.isArray(cl) && cl.some((x) => x?.was && x.id)) {
+    const answer = (x) => { try { return replyStatus(readJson(roundFile(src, 'reply', x.was.round || round - 1)).replies?.[`check#${x.id}`]); } catch { return null; } };
+    const items = cl.map((x) => { const r = x?.was && x.id && !x.was.reply ? answer(x) : null; return r?.reply ? { ...x, was: { ...x.was, reply: { status: r.status, text: r.reply } } } : x; });
+    out.checklist = Array.isArray(out.checklist) ? items : { ...out.checklist, items };
+  }
   if (!out.history) { const h = historyOf(src, round); if (h.length) out.history = h; }
   return out;
 }
@@ -357,6 +363,10 @@ export function feedbackIssues(doc, { all = false } = {}) {
       const mm = doc.reviewers && /^([^:]{1,40}): (.*)$/.exec(line), by = mm ? mm[1] : doc.reviewer || '', text = mm ? mm[2] : line;
       out.push({ ref: `${id}:note${i ? i + 1 : ''}`, title: one(`${cap(text)} (${f.label || id})`), body: `${from}, note on ${opt}${by ? ` from ${by}` : ''}:\n"${text}"`, labels: ['review', 'note'], option: id, part: '', where: '', by });
     });
+  }
+  for (const x of doc.checklist?.items || []) if (x?.verdict === 'fail') {
+    const by = x.by?.fail?.join(', ') || doc.reviewer || '';
+    out.push({ ref: `check#${x.id}`, title: one(`Check failed: ${x.text || x.id}`), body: [`${from}, checklist${x.group ? `, ${x.group}` : ''}${x.required ? ' (required)' : ''}.`, `"${x.text || x.id}": no${by ? ` (${by})` : ''}.`, x.note ? `"${x.note}"` : '', x.by?.pass ? `Passed for ${x.by.pass.join(', ')}.` : '', `Reference: check#${x.id} (answer it as check#${x.id} in the reply file).`].filter(Boolean).join('\n'), labels: ['review', 'change', 'checklist'], option: '', part: '', where: '', by, meaning: 'change', said: x.note || x.text || '', priority: '' });
   }
   for (const [k, v] of Object.entries(doc.lastRound || {})) if (v?.ok === false) {
     out.push({ ref: k, title: one(`Not settled yet: ${v.text || k}`), body: `${from}: the developer says your answer to last round's note ${k} didn't settle it${v.text ? `:\n"${v.text}"` : '.'}`, labels: ['review', 'reopened'], option: k.split('#')[0], part: '', where: '', by: doc.reviewer || '' });

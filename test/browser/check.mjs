@@ -12,7 +12,7 @@
 //
 //   node test/browser/check.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/chrome [--only a,b]
 //   node test/browser/check.mjs --browser webkit --out shots/webkit
-// --only takes examples and set-choose, set-changes: pages of many pictures made for the check (pages.mjs).
+// --only takes examples and set-choose, set-changes (pages of many pictures) and checklist: made for the check (pages.mjs).
 //
 // Chrome and Firefox go through puppeteer-core (a dev dependency; it downloads no browser) and the installed browser.
 // WebKit, the engine of Safari on iPhone and Mac, goes through playwright-core and the WebKit build that
@@ -24,7 +24,7 @@ import { join, extname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { testPages } from './pages.mjs';
+import { checklistPage, testPages } from './pages.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -459,6 +459,52 @@ async function setReview(kind, url, size) {
   return row;
 }
 
+// A checklist, answered by hand: by key at a desk, by touch on a phone, with a note on what is wrong; Show me; and Send asks once.
+async function checklistReview(url, size) {
+  const row = { page: 'checklist', size: size.name, flow: 'checklist', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  const { ctx, page, errors } = await open(url, size);
+  const want = (ok, what) => { if (!ok) row.errors.push(`checklist: ${what}`); };
+  const S = (f) => page.evaluate(f), shell = () => S(() => Math.round(document.querySelector('.rk-top').getBoundingClientRect().top));
+  try {
+    await ready(page);
+    await wait(600);
+    for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
+    if (size.mobile) {
+      await tap(page, '[data-panel="feedback"]', row); await wait(300);
+      await tap(page, '[data-ck="logo-2026-one"][data-v="fail"]', row); await wait(150);
+      await tap(page, '[data-ck="colors-from-summer-palette"][data-v="pass"]', row); await wait(150);
+    } else {
+      await page.keyboard.down('Shift'); await page.keyboard.press('KeyC'); await page.keyboard.up('Shift');
+      await page.keyboard.press('n'); await wait(100);
+      await page.keyboard.type('Still the one from 2025');
+      await page.keyboard.press('Enter'); await page.keyboard.press('y'); await wait(150);
+    }
+    want(await S(() => JSON.stringify(Object.values(window.ReviewKit.state.checks).map((x) => x.v))) === '["fail","pass"]', `answers: ${await S(() => JSON.stringify(window.ReviewKit.state.checks))}`);
+    await shot(page, `checklist-${size.name}-answered`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    await tap(page, '.rk-top [data-act="send"]', row); await wait(400);
+    want(await visible(page, '.rk-ckask'), 'Send did not ask about the open required checks');
+    want(await S(() => { const a = document.querySelector('.rk-ckask').getBoundingClientRect(), b = document.querySelector('.rk-pbody').getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1; }), 'the question is out of sight');
+    want(await shell() === 0, `the page moved by ${await shell()} px`);
+    await shot(page, `checklist-${size.name}-asks`);
+    row.auditAfterTips.push(...((await audit(page)) || []));
+    await tap(page, '[data-act="check-go"]', row); await wait(200);
+    want(await S(() => document.activeElement?.dataset.ck) === 'dates-weekdays-match-calendar', 'Answer them did not go to the first open one');
+    await tap(page, '[data-ckshow="dates-weekdays-match-calendar"]', row); await wait(300);
+    want(await S(() => { const r = document.querySelector('.rk-ckring')?.getBoundingClientRect(), p = document.querySelector('.rk-stages [data-part="date"]').getBoundingClientRect(); return !!r && r.left <= p.left && r.right >= p.right && r.top <= p.top && r.bottom >= p.bottom; }), 'Show me did not frame the date');
+    await shot(page, `checklist-${size.name}-show`);
+    row.digest = await S(() => window.ReviewKit.digest());
+    want(/CHECKLIST 6 checks: 1 failed, 1 passed, 4 not answered/.test(row.digest), 'the checklist is not in the digest');
+    await S(() => { document.documentElement.dataset.theme = 'dark'; document.querySelector('.rk-ckb button').focus({ preventScroll: true }); });
+    if (size.mobile) await S(() => document.querySelector('.rk-grip').click());
+    await wait(300);
+    await shot(page, `checklist-${size.name}-dark`);
+  } catch (e) { row.errors.push('checklist stopped: ' + String(e?.message || e).split('\n')[0]); try { await shot(page, `checklist-${size.name}-stopped`); } catch {} }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
 async function gallery(size) {
   const row = { page: 'gallery', size: size.name, errors: [], audit: [], auditAfterTips: [], covered: [] };
   const { ctx, page, errors } = await open(pathToFileURL(join(site, 'index.html')).href, size);
@@ -530,6 +576,14 @@ if (!only.length || only.some((x) => x.startsWith('set-'))) {
     const row = await setReview(kind, pathToFileURL(file).href, size);
     report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} set-${kind} ${size.name}`);
     for (const e of [...row.errors, ...row.covered, ...row.audit, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
+  }
+}
+if (!only.length || only.includes('checklist')) {
+  const url = pathToFileURL(checklistPage(mkdtempSync(join(tmpdir(), 'ba-pages-')))).href;
+  for (const size of SIZES) {
+    const row = await checklistReview(url, size);
+    report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} checklist ${size.name}`);
+    for (const e of [...row.errors, ...row.covered, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
   }
 }
 const drawn = await notePictures();

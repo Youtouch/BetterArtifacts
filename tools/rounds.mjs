@@ -193,7 +193,8 @@ export function colleague(d) {
       ...(Array.isArray(e.reactions) && e.reactions.length ? { reactions: e.reactions.filter((y) => typeof y === 'string') } : {}),
       ...(typeof e.assigned?.to === 'string' ? { assigned: { to: e.assigned.to, at: String(e.assigned.at || '') } } : {}) }))
     .filter((e) => e.replies || e.resolved || e.pinned || e.reactions?.length || e.assigned);
-  return { reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}),
+  const checks = (Array.isArray(d.checklist?.items) ? d.checklist.items : []).filter((x) => x && (x.verdict || x.note));
+  return { reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}), ...(checks.length ? { checklist: { total: d.checklist.total, items: checks } } : {}),
     ...(['approved', 'approved-with-changes', 'changes-required'].includes(d.approval) ? { approval: d.approval } : {}), ...(d.status ? { status: d.status } : {}), ...(d.sentAt ? { sentAt: d.sentAt } : {}) };
 }
 
@@ -262,7 +263,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     const key = out.from && options[id] ? `${id}-${out.by.toLowerCase().replace(/[^\w-]+/g, '-')}` : id;
     if (Object.keys(out).length > 1) options[key] = out;
   }
-  const set = mergeSet(rs);
+  const set = mergeSet(rs), checklist = mergeChecklist(rs);
   const overall = rs.filter((r) => r.doc.overall).map((r) => `${r.name}: ${r.doc.overall}`).join('\n');
   const lastRound = {};
   for (const r of rs) for (const [k, v] of Object.entries(r.doc.lastRound || {})) {
@@ -281,13 +282,35 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   const doc = {
     format: 'betterartifacts.feedback/1.3', kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
     status: 'merged', updatedAt: docs.map((d) => d.sentAt || d.updatedAt || '').sort().pop() || new Date().toISOString(),
-    reviewers: names, ...notYet(expect, names), pick, votes, ...(set ? { set } : {}), overall, options,
+    reviewers: names, ...notYet(expect, names), pick, votes, ...(checklist ? { checklist } : {}), ...(set ? { set } : {}), overall, options,
     ...approvalsOf(rs),
     ...(rs.some((r) => r.doc.setup && typeof r.doc.setup === 'object') ? { setups: Object.fromEntries(rs.filter((r) => r.doc.setup && typeof r.doc.setup === 'object').map((r) => [r.name, r.doc.setup])) } : {}),
     ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(team.length ? { team } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),
   };
   doc.digest = mergedDigest(doc, tie && ranked.filter(([, v]) => v.picks.length === top[1].picks.length && (v.avg || 0) === (top[1].avg || 0)).map(([id]) => id));
   return doc;
+}
+// Everyone's checklist as one: who said what on each check. One "no" fails it, since somebody saw something wrong.
+function mergeChecklist(rs) {
+  const items = new Map();
+  for (const r of rs) for (const x of Array.isArray(r.doc.checklist?.items) ? r.doc.checklist.items : []) {
+    if (!x || x.id == null) continue;
+    const { verdict, note, by, ...own } = x, it = items.get(x.id) || items.set(x.id, { ...own, by: {} }).get(x.id);
+    if (CHECK_WORDS[verdict]) (it.by[verdict] ||= []).push(r.name);
+    if (note) it.note = [it.note, `${r.name}: ${note}`].filter(Boolean).join('\n');
+  }
+  const list = [...items.values()].map(({ by, ...x }) => { const v = Object.keys(CHECK_WORDS).find((k) => by[k]); return { ...x, ...(v ? { verdict: v, by } : {}) }; });
+  return list.length ? { total: list.length, items: list } : null;
+}
+const CHECK_WORDS = { fail: 'FAILED', pass: 'passed', na: "doesn't apply" };
+function mergedCheckLines(c) {
+  const said = (v) => c.items.filter((x) => (x.verdict || '') === v), q = (x) => `check#${x.id} "${oneLine(x.text || x.id)}"`, open = said(''), whose = (x) => `${x.required ? ' (required)' : ''}${x.for ? ` (for ${x.for.join(', ')})` : ''}`;
+  const L = [`CHECKLIST ${c.total} checks: ${[['fail', 'failed'], ['pass', 'passed'], ['na', "didn't apply"], ['', 'nobody answered']].filter(([v]) => said(v).length).map(([v, w]) => `${said(v).length} ${w}`).join(', ')}`];
+  const notes = (x) => String(x.note || '').split('\n').filter(Boolean).map((n) => n.replace(/^([^:]+): /, '$1: "') + '"').join('; ');
+  for (const x of said('fail')) L.push(`  FAILED ${q(x)}${whose(x)}: no from ${x.by.fail.join(', ')}${x.by.pass ? `, yes from ${x.by.pass.join(', ')}` : ''}${x.note ? `. ${notes(x)}` : ''}`);
+  for (const x of c.items) if (x.verdict !== 'fail' && x.note) L.push(`  note on ${q(x)}: ${notes(x)}`);
+  if (open.length) L.push(`  NOBODY ANSWERED ${open.map((x) => q(x) + whose(x)).join('; ')}`);
+  return L;
 }
 // What each reviewer said about the pictures of a set: every picture with who said what, and the verdict they agree on.
 const SET_VERDICTS = { choose: ['keep', 'maybe', 'no'], changes: ['accept', 'reject'] };
@@ -327,6 +350,7 @@ function mergedDigest(d, tie) {
   if (d.set) L.push(...mergedSetLines(d.set));
   if (d.pick || vs.length || !d.set) L.push(d.pick ? `PICK ${d.pick} ${q(d.votes[d.pick].label)} (most votes)` : tie?.length ? `PICK none: a tie between ${tie.join(' and ')}. Ask the developer.` : 'PICK none');
   if (d.approval) L.push(`${APPROVAL_LINE[d.approval]}${Object.keys(d.approvals || {}).length > 1 ? ` (the strictest: ${Object.entries(d.approvals).map(([n, a]) => `${n} ${a}`).join(', ')})` : ''}`);
+  if (d.checklist) L.push(...mergedCheckLines(d.checklist));
   for (const [n, x] of Object.entries(d.setups || {})) L.push(`SETUP ${n}: ${[`${x.browser || '?'}${x.os ? ` on ${x.os}` : ''}`, x.refreshHz ? `${x.refreshHz} Hz` : '', x.fps && x.refreshHz && x.fps < x.refreshHz * 0.9 ? `ran at ${x.fps} fps` : '', Array.isArray(x.input) && x.input.length ? `input: ${x.input.join(', ')}` : ''].filter(Boolean).join('; ')}`);
   for (const s of d.sameSpot || []) L.push(`SAME SPOT [${s.part}] on ${s.option}: marked by ${s.by.join(', ')}`);
   for (const c of d.conflicts || []) L.push(`DISAGREE ${c.option} ${c.token}: ${Object.entries(c.values).map(([n, v]) => `${n} ${fv(v)}`).join(', ')}`);
@@ -416,6 +440,27 @@ function nextSet(next, fb) {
   if (!set.items.length) todo.unshift('every picture is settled: there is no next round to make');
   return { todo, changes: gone ? [`${gone} picture${gone === 1 ? '' : 's'} you ${done === 'no' ? 'said no to' : 'accepted'} ${gone === 1 ? 'is' : 'are'} not here again.`] : [] };
 }
+// The next round's checklist: what passed or didn't apply is not asked again; what failed comes back with what they said.
+function nextChecklist(next, fb, round) {
+  const spec = next.checklist, wrap = spec && !Array.isArray(spec) && typeof spec === 'object';
+  const said = new Map((Array.isArray(fb.checklist?.items) ? fb.checklist.items : []).map((x) => [oneLine(x.text), x])), list = wrap ? spec.items : spec, todo = [], changes = [];
+  if (!said.size || !Array.isArray(list)) return { todo, changes, failed: [] };
+  const failed = [], settled = [], left = [];
+  for (const x of list) {
+    const o = typeof x === 'string' ? { text: x } : x, s = said.get(oneLine(o?.text));
+    if (s?.verdict === 'pass' || s?.verdict === 'na') { settled.push(o); continue; }
+    if (s?.verdict !== 'fail') { left.push(x); continue; }
+    failed.push(s);
+    left.push({ ...o, id: s.id, was: { round, ...(s.note ? { note: s.note } : {}) } });
+    todo.push(`check#${s.id} "${oneLine(s.text)}" failed${s.note ? `: "${oneLine(s.note)}"` : ''}`);
+  }
+  if (!left.length) delete next.checklist; else if (wrap) spec.items = left; else next.checklist = left;
+  if (settled.length) {
+    changes.push(`${settled.length} check${settled.length === 1 ? '' : 's'} you settled ${settled.length === 1 ? 'is' : 'are'} not asked again.`);
+    todo.push(`checks they settled are out of the checklist; put back any that your changes could break: ${settled.map((o) => `"${oneLine(o.text)}"`).join(', ')}`);
+  }
+  return { todo, changes, failed };
+}
 // Starts round N+1 from round N's feedback: keeps round N as review.r<N>.json, folds the developer's own tweaks
 // into the options they made them on, turns "my version" into an option, and (applied=true, once the pick was
 // written into the game) makes the pick the new Today. Returns the new spec, a reply skeleton and what's left to do.
@@ -427,7 +472,7 @@ export function nextRound(spec, fb, applied = false) {
   next.round = round;
   delete next.changes;
   next.options = (next.options || []).map(({ was, new: isNew, changes, ...o }) => o);
-  const setTodo = nextSet(next, fb);
+  const setTodo = nextSet(next, fb), checks = nextChecklist(next, fb, round - 1);
   const todo = [], changes = [];
   const byId = () => Object.fromEntries(next.options.map((o) => [o.id, o]));
   const fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
@@ -471,7 +516,7 @@ export function nextRound(spec, fb, applied = false) {
     todo.unshift(`option ${picked.id} now equals Today: give it a new idea, or remove it`);
   }
   next.changes = changes;
-  todo.push(...setTodo.todo); changes.push(...setTodo.changes);
+  todo.push(...setTodo.todo, ...checks.todo); changes.push(...setTodo.changes, ...checks.changes);
   if (!next.options.length) delete next.options; // a set says its own
   const reply = { format: 'betterartifacts.reply/1.0', review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
   for (const [id, f] of Object.entries(fb.options || {})) {
@@ -479,6 +524,7 @@ export function nextRound(spec, fb, applied = false) {
     if (f.retime?.edits?.length) reply.replies[`${id}#timing`] = '';
     if (f.note) reply.replies[`${id}#note`] = '';
   }
+  for (const x of checks.failed) reply.replies[`check#${x.id}`] = '';
   if (fb.overall) reply.replies.overall = '';
   reply.decision = '';
   return { spec: next, reply, todo };

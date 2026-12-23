@@ -21,7 +21,7 @@ page turns it into a checklist the person can agree with, and a decision log.
 | `review` | string | The review it answers. **SHOULD** be present in files; a page **MUST** refuse a reply for another review. |
 | `round` | integer | The round it answers. A page **MUST** show replies only on that round's feedback. |
 | `message` | string | One or two sentences at the top: what was taken and what comes next. |
-| `replies` | `{ ref: answer }` | One answer per mark or note, keyed by its reference (`b#2`, `b#note`, `overall`, or a mark's `id`). |
+| `replies` | `{ ref: answer }` | One answer per mark or note, keyed by its reference (`b#2`, `b#note`, `overall`, since 1.3 `check#<id>`, or a mark's `id`). |
 | `notes` | `{ option: text }` | A note shown on that option's feedback. |
 | `decision` | string | What this round settled, for the decision log. |
 

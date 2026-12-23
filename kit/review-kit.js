@@ -332,7 +332,11 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 let filesIn = null;
 const fileOf = (u) => {
   if (!filesIn) { filesIn = {}; try { filesIn = JSON.parse(document.getElementById('rk-files')?.textContent || '{}') || {}; } catch {} }
-  return Object.prototype.hasOwnProperty.call(filesIn, u) ? filesIn[u] : u;
+  if (!Object.prototype.hasOwnProperty.call(filesIn, u)) return u;
+  // a clip inside the page plays from memory: Safari does not play one straight from a data: address
+  const f = filesIn[u];
+  if (typeof f === 'string' && /^data:(video|audio)\//.test(f)) try { const b = atob(f.slice(f.indexOf(',') + 1)), n = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) n[i] = b.charCodeAt(i); filesIn[u] = URL.createObjectURL(new Blob([n], { type: /^data:([^;,]+)/.exec(f)[1] })); } catch {}
+  return filesIn[u];
 };
 const filesInCss = (css) => String(css).replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (all, q, u) => { const f = fileOf(u.trim()); return f === u.trim() ? all : `url("${f}")`; });
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -351,7 +355,7 @@ function panelsHtml(c) {
     const st = [p.span && `grid-column:span ${p.span}`, p.rows && `grid-row:span ${p.rows}`, p.bg && `background:${p.bg}`, p.color && `color:${p.color}`, p.size && `font-size:${p.size}px`].filter(Boolean).join(';');
     let body = '';
     if (kind === 'image') body = `<img class="rk-p-img" data-src="${pAttr(p.image)}" alt="" style="object-fit:${p.fit === 'cover' ? 'cover' : 'contain'}">`;
-    else if (kind === 'video') body = `<video class="rk-p-img" data-src="${pAttr(p.video)}"${p.rate ? ` data-rk-rate="${pAttr(p.rate)}"` : ''} muted playsinline loop autoplay></video>`;
+    else if (kind === 'video') body = `<video class="rk-p-img" data-src="${pAttr(p.video)}"${p.rate ? ` data-rk-rate="${pAttr(p.rate)}"` : ''} ${p.sound ? ' data-rk-sound' : ''} muted playsinline loop autoplay></video>`;
     else if (kind === 'particles') body = pList(p.particles).map((u) => `<div class="rk-p-fill" data-block="particles" data-use="${pAttr(u)}" data-origin="${pAttr(p.origin || '0.5,0.5')}"></div>`).join('');
     else if (kind === 'motion') body = `<div class="rk-p-list" data-block="motion" data-use="${pAttr(p.motion)}">${pList(p.items || ['One', 'Two', 'Three']).map((t) => `<div class="rk-p-item" data-motion>${pAttr(t)}</div>`).join('')}</div>`;
     else if (kind === 'curve') body = `<div class="rk-p-fill" data-block="curve" data-use="${pAttr(p.curve)}"></div>`;
@@ -2508,9 +2512,12 @@ function pageNeeds() {
   const kinds = [...html.matchAll(/\brk-p rk-p-(\w+)/g)].map((m) => m[1]);
   const media = S.opts.map((o) => o.media?.type).filter(Boolean);
   const scripts = $$('script').map((x) => x.textContent).filter((t) => !t.includes('function buildShell(')).join('\n');
-  const soundRe = /data-block="(?:sfx|music|sound)"|data-sfx|<audio|<video|rk-p-(?:sfx|music|video)\b|ReviewKit\.audio\(|\bRK\.audio\(|AudioContext|new Audio\(/;
+  const soundRe = /data-block="(?:sfx|music|sound)"|data-sfx|<audio|rk-p-(?:sfx|music)\b|ReviewKit\.audio\(|\bRK\.audio\(|AudioContext|new Audio\(/;
   need.move = tpls.flatMap((t) => $$('[data-part]', t.content)).some((el) => !el.matches('.rk-panels, .rk-p') && !el.closest('.rk-p:not(.rk-p-html)'));
-  need.sound = media.some((m) => m === 'video' || m === 'audio') || soundRe.test(html) || soundRe.test(scripts) || Object.values(cfg.tokens).some((d) => d.type === 'sfx');
+  const clips = /<video[^>]* data-rk-sound/.test(html), other = media.includes('audio') || soundRe.test(html) || soundRe.test(scripts) || Object.values(cfg.tokens).some((d) => d.type === 'sfx');
+  need.sound = clips || other;
+  // clips start silent, as people expect of a page that plays by itself; the page says there is something to hear
+  if (clips && !other && !need.told) { need.told = S.muted = true; setTimeout(() => toast(`These clips have sound. Press ${coarse() ? 'the speaker' : 'M'} to hear the one in front.`, 6000), 900); }
   need.audioOnly = kinds.length > 0 && kinds.every((k) => k === 'music' || k === 'sfx' || k === 'sound') && !media.some((m) => m !== 'audio');
   need.backdrop = !panelPage && !need.audioOnly;
   need.panels = panelPage;
@@ -2533,9 +2540,13 @@ function applyNeeds() {
   if (cfg.set) {
     hide('.rk-tabs, .rk-views', S.opts.length < 2); // one version of each: the bar over the pictures goes between one and all
     els.root.classList.toggle('rk-lone', S.opts.length < 2);
-    hide('[data-panel="tweak"]', !tokDefs().length);
   }
+  hide('[data-panel="tweak"]', !tweakable());
+  if (S.opts.length < 2 && !cfg.set) hide('[data-view]', true);
+  els.root.classList.toggle('rk-alone', S.opts.length < 2 && !cfg.set);
 }
+// Something to change on this page: a value, or a part to move. Pictures alone have neither, so there is no Tweak.
+const tweakable = () => need.move || tokDefs().some(([, d]) => d.type !== 'image');
 
 function boot() {
   try { cfg = loadConfig(); } catch (e) { return fatal(e.message); }
@@ -2619,7 +2630,7 @@ function audit() {
   const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]') && (el.closest('summary') || !el.closest('details:not([open])'));
   const name = (el) => {
     const t = ((el.matches('input, select, textarea') ? el.value : el.textContent) ?? '').trim().replace(/\s+/g, ' ').slice(0, 50);
-    const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-bar') ? 'view bar' : el.closest('.rk-fly') ? 'menu' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
+    const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-vbar') ? 'view bar' : el.closest('.rk-fly') ? 'menu' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
     return { where, text: t };
   };
   const add = (kind, el, extra = '') => {
@@ -2628,7 +2639,7 @@ function audit() {
     seen.add(key);
     found.push({ kind, ...name(el), ...(extra ? { detail: extra } : {}), el });
   };
-  const chrome = $$('.rk-top, .rk-bar, .rk-fly, .rk-tools, .rk-media, .rk-panel, .rk-fhead, .rk-coach', els.root).filter(shown);
+  const chrome = $$('.rk-top, .rk-vbar, .rk-fly, .rk-tools, .rk-media, .rk-panel, .rk-fhead, .rk-coach', els.root).filter(shown);
   const textEls = [];
   for (const box of chrome) for (const el of $$('*', box)) {
     if (!shown(el) || el.closest('svg')) continue;
@@ -2673,11 +2684,11 @@ function audit() {
     if (w > 2 && h > 2 && !a.el.closest('.rk-fly') === !b.el.closest('.rk-fly')) add('overlaps', a.el, `with “${name(b.el).text}”`);
   }
   // the coach card or a message covering a control
-  for (const cover of $$('.rk-coach, .rk-banner', els.root).filter(shown)) {
+  for (const cover of $$('.rk-banner', els.root).filter(shown)) {
     const c = cover.getBoundingClientRect();
     for (const btn of $$('button, input, select', els.root).filter((x) => shown(x) && !cover.contains(x))) {
       const r = btn.getBoundingClientRect();
-      if (r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom) { add('covered', btn, 'under the ' + (cover.classList.contains('rk-coach') ? 'tips card' : 'message')); }
+      if (r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom) { add('covered', btn, 'under the message'); }
     }
   }
   // an option's picture taller than its frame: its bottom is hidden, and nothing says so
@@ -2931,7 +2942,7 @@ function menuFromView(html) {
 }
 // on a phone the layout of the options is in the View menu; elsewhere it sits above the pictures
 function placeViews() {
-  const views = $('.rk-views', els.root), cmp = els.cmpWrap, home = $('.rk-bar', els.root), fly = $('.rk-flyviews', els.root);
+  const views = $('.rk-views', els.root), cmp = els.cmpWrap, home = $('.rk-vbar', els.root), fly = $('.rk-flyviews', els.root);
   const to = narrow() ? fly : home;
   if (views.parentElement === to) return;
   if (to === fly) fly.append(views, cmp); else { home.insertBefore(cmp, $('.rk-viewb', home)); home.insertBefore(views, $('.rk-viewb', home)); }
@@ -2970,7 +2981,7 @@ function buildShell() {
       <button class="rk-railview" data-fly="view" aria-haspopup="true" aria-expanded="false" title="How the options are laid out, and aids like guides" aria-label="View">${ico('sliders')}<span>View</span></button>
     </div>
     <main class="rk-main">
-      <div class="rk-bar">
+      <div class="rk-vbar">
         <p class="rk-ask-q"></p>
         <div class="rk-marking" role="toolbar" aria-label="Marking" hidden>
           <div class="rk-shapes" role="group" aria-label="Shape">${TOOLS.filter(([t]) => DRAWS.includes(t)).map(toolButton).join('')}</div>
@@ -2992,22 +3003,13 @@ function buildShell() {
       <div class="rk-duel" role="group" aria-label="Pick by elimination" hidden></div>
       <div class="rk-duel rk-walk" role="group" aria-label="One at a time" hidden></div>
       <div class="rk-transport rk-media" hidden>
-        <div class="rk-seg">
-          <button data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
-          <button data-act="restart" title="Restart everything together (R)" aria-label="Restart">${ico('restart')}</button>
-        </div>
-        <button class="rk-icon" data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button>
+        <button class="rk-icon rk-playb" data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
+        <div class="rk-seg rk-frames"><button data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button><button data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button></div>
         <div class="rk-scrub"><div class="rk-rt" aria-hidden="true"></div><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
-        <button class="rk-icon" data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button>
         <output class="rk-time">0.00 s</output>
-        <div class="rk-seg">
-          <button data-act="speed" class="rk-speed" title="Playback speed: slow motion, then backwards" aria-label="Playback speed">1×</button>
-          <button data-act="loop" title="Loop" aria-label="Loop">${ico('loop')}</button>
-          <button data-act="sect" title="Loop one section: the stretch between the key moments around now. [ and ] set its ends here, and you can drag them" aria-label="Loop a section">${ico('sect')}</button>
-          <button data-act="timing" title="Try the timing: cut a stretch, hold a moment, or play a stretch faster or slower, and send that as your note (Y)" aria-label="Try the timing">${ico('timing')}</button>
-          <button data-act="spannote" title="A note on a stretch of time, like &quot;the whole dash feels floaty&quot;: it covers the looped section, or the stretch between the key moments around now (J). Marks you draw while a section loops cover it too" aria-label="Note on a stretch of time">${ico('spannote')}</button>
-          <button data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
-        </div>
+        <button class="rk-icon rk-speed" data-act="speed" title="Playback speed: slow motion, then backwards" aria-label="Playback speed">1×</button>
+        <button class="rk-icon" data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
+        <button class="rk-btn rk-timeb" data-fly="time" aria-haspopup="true" aria-expanded="false" title="Speed, loop, one stretch, notes on a stretch, and trying another timing" aria-label="Timing">${ico('timing')}<span>Timing</span></button>
       </div>
     </main>
     <aside class="rk-panel">
@@ -3015,6 +3017,7 @@ function buildShell() {
       <div class="rk-phead"><div class="rk-seg rk-ptabs" role="tablist">
         <button data-panel="feedback" title="Pick an option, rate them and write notes">Feedback<span class="rk-count"></span></button><button data-panel="tweak" title="Change the values of the option you see">Tweak</button><button data-panel="history" title="Earlier rounds and what came of each note" hidden>History</button>
       </div><button class="rk-icon rk-fold" data-act="fold" aria-pressed="false" title="Hide the panel so the pictures get the whole width (F)" aria-label="Hide the panel">${ico('fold')}</button></div>
+      <div class="rk-coach" hidden></div>
       <div class="rk-pbody"></div>
     </aside>
   </div>
@@ -3027,6 +3030,17 @@ function buildShell() {
     ${flyRow('data-act="check"', 'check', 'Readability checks…', 'C', 'Check readability: values, blur, color blindness (C)')}
     ${flyRow('data-act="onion"', 'onion', 'Onion skin', 'N', 'Onion skin: a fading trail of the last frames, for anything that moves (N)')}
     ${flyRow('data-act="backdrop"', 'image', 'Your own backdrop…', '', 'Put your own screenshot behind the options')}
+  </div>
+  <div class="rk-fly" data-name="time" role="group" aria-label="Timing" hidden>
+    <p>Speed</p><div class="rk-speeds">${SPEEDS.map((v) => `<button data-speed="${v}" title="${v === 1 ? 'Normal speed' : v < 0 ? `Backwards at ${-v}×, without sound` : `Slow motion at ${v}×`}">${v < 0 ? '◀ ' : ''}${Math.abs(v)}×</button>`).join('')}</div>
+    <div class="rk-speeds rk-frames2"><button data-act="step-" title="Back one frame">${ico('stepb')}Back a frame</button><button data-act="step+" title="Forward one frame">Next frame${ico('stepf')}</button></div>
+    <hr>
+    ${flyRow('data-act="restart"', 'restart', 'Start again', 'R', 'Restart everything together (R)')}
+    ${flyRow('data-act="loop"', 'loop', 'Loop', '', 'Play over and over')}
+    ${flyRow('data-act="sect"', 'sect', 'Loop one stretch', '[ ]', 'Loop one section: the stretch between the key moments around now. [ and ] set its ends here, and you can drag them')}
+    <hr>
+    ${flyRow('data-act="spannote"', 'spannote', 'Note on this stretch…', 'J', 'A note on a stretch of time, like "the whole dash feels floaty": it covers the looped section, or the stretch between the key moments around now (J). Marks you draw while a section loops cover it too')}
+    ${flyRow('data-act="timing"', 'timing', 'Try another timing…', 'Y', 'Cut a stretch, hold a moment, or play a stretch faster or slower, and send that as your note (Y)')}
   </div>
   <div class="rk-fly" data-name="ways" role="group" aria-label="Ways to explore" hidden></div>
   <div class="rk-fly" data-name="more" role="group" aria-label="More" hidden>
@@ -3050,7 +3064,7 @@ function buildShell() {
   <div class="rk-measure" aria-hidden="true"></div>
   <div class="rk-help" role="dialog" aria-label="How to review" hidden></div>
   <div class="rk-help rk-vals" role="dialog" aria-label="Every value side by side" hidden></div>
-  <div class="rk-coach" hidden></div>
+  <div class="rk-help rk-sent" role="dialog" aria-label="Your feedback" hidden></div>
   <div class="rk-menu" role="menu" hidden></div>
   <div class="rk-livebox" role="dialog" aria-label="Review together live" hidden></div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -3064,7 +3078,7 @@ function buildShell() {
     cmpWrap: $('.rk-cmp', root), media: $('.rk-media', root), stages: $('.rk-stages', root), duel: $('.rk-duel:not(.rk-walk)', root), walk: $('.rk-walk', root), tools: $('.rk-tools', root),
     pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
-    scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals)', root), vals: $('.rk-vals', root),
+    scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals):not(.rk-sent)', root), sent: $('.rk-sent', root), vals: $('.rk-vals', root),
     coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
     jsonfile: $('.rk-jsonfile', root), live: $('.rk-livebox', root),
   });
@@ -3096,7 +3110,7 @@ function buildShell() {
   els.title.textContent = cfg.title;
   els.q.textContent = cfg.question || '';
   els.q.title = cfg.question || '';
-  els.ask.textContent = els.ask.title = cfg.question || '';
+  els.ask.innerHTML = askHtml(); els.ask.title = cfg.question || '';
   placeViews(); themeApply();
   els.title.title = cfg.title || '';
   root.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; }, true);
@@ -3110,7 +3124,7 @@ function buildShell() {
     attachImages(t, imgs);
   });
   root.addEventListener('click', onClick);
-  root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); if (e.target === els.vals) toggleVals(false); });
+  root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); if (e.target === els.vals) toggleVals(false); if (e.target === els.sent) els.sent.hidden = true; });
   els.cmp.addEventListener('change', () => { S.cmp = els.cmp.value; renderStages(); changed(); });
   els.pbody.addEventListener('input', onPanelInput);
   els.walk.addEventListener('input', (e) => { // Retest: what is still wrong
@@ -3143,8 +3157,8 @@ function buildShell() {
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
-  window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
-  document.fonts?.ready?.then(() => { tabsRoom(); fitAll(); });
+  window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); askRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
+  document.fonts?.ready?.then(() => { tabsRoom(); askRoom(); fitAll(); });
   bindTransport();
   bindSheet();
   bindHold();
@@ -3180,30 +3194,46 @@ function renderTop() {
   transportRoom();
   const sp = $('[data-act="speed"]', els.media);
   if (sp) { sp.textContent = S.speed < 0 ? `◀ ${pace()}×` : S.speed + '×'; sp.setAttribute('aria-pressed', S.speed !== 1); }
+  $$('[data-speed]', els.root).forEach((b) => b.setAttribute('aria-pressed', +b.dataset.speed === S.speed));
   renderMoments();
   const play = $('[data-act="play"]', els.media);
   if (play) play.innerHTML = ico(S.playing ? 'pause' : 'play');
-  $('[data-act="loop"]', els.media)?.setAttribute('aria-pressed', S.loop);
-  $('[data-act="sect"]', els.media)?.setAttribute('aria-pressed', !!S.sect);
+  $('[data-act="loop"]', els.root)?.setAttribute('aria-pressed', S.loop);
+  $('[data-act="sect"]', els.root)?.setAttribute('aria-pressed', !!S.sect);
+  $('.rk-timeb', els.media)?.classList.toggle('rk-on', !!S.sect || !!S.timing || !S.loop); // one stretch loops, or a timing is being tried
   renderSect(); renderTiming();
   const mute = $('[data-act="mute"]', els.media);
   if (mute) { mute.innerHTML = ico(S.muted ? 'mute' : 'sound'); mute.setAttribute('aria-pressed', !S.muted); }
+  clipSound();
 }
 
 // Things pinned to the bottom of the window (coach card, toast) sit above the play bar, not on it.
+// The question first, in bold, and what to do about it after: "Which dash should the player get? Scrub to the press…"
+function askHtml() {
+  const q = (cfg.question || '').trim(), at = q.search(/[?.!](?=\s)/);
+  return at < 0 ? `<b>${esc(q)}</b>` : `<b>${esc(q.slice(0, at + 1))}</b> ${esc(q.slice(at + 1).trim())}`;
+}
+// A question too long for the space beside the views gets the line above them, so it is read whole.
+function askRoom() {
+  const c = els.root.classList;
+  c.remove('rk-longask');
+  if (els.ask.clientHeight && els.ask.scrollHeight > els.ask.clientHeight + 2) c.add('rk-longask');
+}
 // option tabs that don't fit beside the title move to a row of their own, so no name is cut to a stub
 function tabsRoom() {
   const top = els.tabs.parentElement;
   if (!top) return;
-  top.classList.remove('rk-tabrow');
+  top.classList.remove('rk-tabrow', 'rk-tabdots');
   if (innerWidth <= 760 || !top.clientWidth) return;
-  top.classList.add('rk-tabmeasure');
-  const need = els.tabs.scrollWidth;
-  top.classList.remove('rk-tabmeasure');
+  const width = () => { top.classList.add('rk-tabmeasure'); const x = els.tabs.scrollWidth; top.classList.remove('rk-tabmeasure'); return x; };
+  const need = width();
   const cs = getComputedStyle(top), gap = parseFloat(cs.columnGap) || 10;
   let room = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 170 - gap;
   for (const c of top.children) if (c !== els.tabs && !c.classList.contains('rk-title') && c.getClientRects().length) room -= c.getBoundingClientRect().width + gap;
-  top.classList.toggle('rk-tabrow', need > room);
+  if (need <= room) return;
+  // "changed" and "new" shrink to a dot before the tabs take a row of their own
+  top.classList.add('rk-tabdots');
+  if (width() > room) { top.classList.remove('rk-tabdots'); top.classList.add('rk-tabrow'); }
 }
 function transportRoom() {
   els.root.style.setProperty('--rk-tp', els.media.hidden ? '0px' : Math.round(els.media.getBoundingClientRect().height || 44) + 'px');
@@ -3244,6 +3274,26 @@ function shownIds() {
   }
   if (S.view === 'wipe' || S.view === 'overlay') return [S.cur];
   return S.opts.map((o) => o.id);
+}
+
+/* All options: as many columns as makes each picture largest with all of them in sight, so four options are two by two
+   and not three and one. When that would make them too small to read, they go to a readable size and the area scrolls. */
+function gridFit() {
+  const el = els.stages;
+  if (S.view !== 'grid' || S.rounds || !el || !$(':scope > .rk-frame', el)) return;
+  const cs = getComputedStyle(el), gap = parseFloat(cs.columnGap) || 10, n = el.children.length;
+  const w = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0), h = el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+  if (!(w > 0 && h > 0) || !n) return;
+  const head = 36, least = Math.min(w, narrow() ? w : 300);
+  let best = null;
+  for (let c = 1; c <= n; c++) {
+    const rows = Math.ceil(n / c), cw = (w - gap * (c - 1)) / c, ch = (h - gap * (rows - 1)) / rows - head;
+    const pic = Math.min(cw, ch * W / H);
+    if (!best || pic > best.pic + 1) best = { c, pic, cw };
+  }
+  if (best.pic < least) { const c = Math.max(1, Math.min(n, Math.floor((w + gap) / (least + gap)))); best = { c, pic: (w - gap * (c - 1)) / c }; }
+  el.style.setProperty('--cols', best.c);
+  el.style.setProperty('--picw', Math.floor(best.pic) + 'px');
 }
 
 let ro;
@@ -3304,7 +3354,7 @@ function renderStages() {
   if (!need.stageSet) stageFromPage();
   const onionOk = forced('onion') ?? (hasClock() && $$('.rk-screen', els.stages).some((sc) => onionSources(sc).length > 0));
   if (onionOk !== need.onion) { need.onion = onionOk; if (!onionOk && S.onion) setOnion(false); applyNeeds(); }
-  requestAnimationFrame(() => fitAll());
+  requestAnimationFrame(() => { askRoom(); fitAll(); });
 }
 
 // A page drawn edge to edge in one solid color gets that color around it too, so letterboxing doesn't frame it in grey.
@@ -3732,7 +3782,7 @@ function styleLayout(el, v) {
 }
 const partEl = (sc, part) => sc.querySelector(`[data-part="${cssEsc(part)}"]`);
 
-function fitAll() { $$('.rk-vp', els.stages).forEach(fit); }
+function fitAll() { gridFit(); $$('.rk-vp', els.stages).forEach(fit); }
 const zoomable = () => S.view !== 'grid';
 function styleOverlay(vp) {
   const over = $(':scope > .rk-over', vp);
@@ -3776,10 +3826,16 @@ function captureMedia() {
   const m = $('video,audio', els.stages);
   return m ? { t: m.currentTime, playing: !m.paused } : null;
 }
+/* A clip panel with "sound": true plays its own sound, only on the option in front, so two takes never talk over each
+   other. Browsers let a page make sound after the first click or key, so until then the clips play silent. */
+let handled = false;
+const clipHeard = (m) => handled && !S.muted && S.speed > 0 && m.hasAttribute('data-rk-sound') && m.closest('.rk-screen')?.dataset.option === S.cur && !m.closest('.rk-under');
+const clipSound = () => { for (const m of $$('video[data-rk-sound]', els.stages)) { const quiet = !clipHeard(m); if (m.muted !== quiet) { m.muted = quiet; if (S.playing && m.paused) m.play().catch(() => { m.muted = true; m.play().catch(() => {}); }); } } };
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (!handled) { handled = true; if (els.stages) clipSound(); } }, true);
 function restoreMedia(state) {
   for (const m of $$('video,audio', els.stages)) {
     m.loop = S.loop;
-    m.muted = m.tagName === 'VIDEO' || S.muted;
+    m.muted = m.tagName === 'VIDEO' ? !clipHeard(m) : S.muted;
     const go = () => {
       if (state) try { m.currentTime = Math.min(state.t, (m.duration || state.t + 1) - 0.01); } catch {}
       if (state ? state.playing : S.playing) m.play().catch(() => {});
@@ -3812,7 +3868,7 @@ function seekPlay(p, t = p) { // p: the time you watch; t: the game's time there
   for (const l of live) try { l.inst.seek?.(t); } catch {}
   tick(true);
 }
-function mediaAct(act) {
+function mediaAct(act, to) {
   const ms = $$('video,audio', els.stages);
   if (act === 'play') {
     setPlaying(!S.playing);
@@ -3828,7 +3884,7 @@ function mediaAct(act) {
     else seek(loopTime() + by);
   } else if (act === 'speed') {
     const at = playPos();
-    S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length];
+    S.speed = SPEEDS.includes(to) ? to : SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length];
     clockRate(S.speed); clockSet(at);
     for (const m of ms) m.playbackRate = clamp((+m.dataset.rkBase || 1) * pace(), 0.0625, 16);
     for (const l of live) try { l.inst.rate?.(pace()); } catch {}
@@ -3926,7 +3982,8 @@ function tick(force) {
   if (L) { els.scrub.max = String(r2(L)); if (!scrubbing || force) els.scrub.value = String(t); }
   els.scrub.disabled = !L;
   const m = momentOf(t);
-  els.time.textContent = `${t.toFixed(2)} s${m ? ` · ${m}` : ''}`;
+  const [a, b] = (els.time._p ||= (() => { els.time.innerHTML = '<b></b><i></i>'; return [...els.time.children]; })());
+  a.textContent = `${t.toFixed(2)} s`; b.textContent = m ? ` · ${m}` : ''; // a narrow bar shows the time alone
   els.time.title = els.time.textContent;
   syncMedia(t);
   spanTick();
@@ -4636,10 +4693,10 @@ function renderSpans() {
   const ms = L && S.showMarks ? S.marks.filter((m) => m.opt === S.cur && Array.isArray(m.span) && (!m.screen || m.screen === S.screen)) : [];
   box.innerHTML = ms.map((m, i) => `<i style="left:${(clamp(m.span[0], 0, L) / L) * 100}%;width:${(Math.max(0, clamp(m.span[1], 0, L) - clamp(m.span[0], 0, L)) / L) * 100}%;--c:${esc(m.color)};--row:${i % 3}"></i>`).join('');
 }
-let spanSig = '';
-function spanTick() { // the clock moved: redraw only when a stretch note turns on or off
-  const sig = [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
-  if (sig !== spanSig) { spanSig = sig; redrawAll(); }
+const spansOn = () => [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
+function spanTick() { // the clock moved: redraw only when a stretch note turned on or off since its picture was drawn
+  const now = spansOn();
+  if ($$('.rk-marks', els.stages).some((svg) => (svg._spans || '') !== now)) redrawAll();
 }
 function nearestMark(optId, p0, tol, st) {
   let best = null, bd = tol;
@@ -4687,6 +4744,7 @@ const markNo = (m) => (m.private ? 'P' : sentMarks(m.opt).indexOf(m) + 1);
 function drawMarks(st, temp) {
   const svg = $('.rk-marks', st);
   if (!svg) return;
+  svg._spans = spansOn();
   const optId = $('.rk-screen', st).dataset.option;
   const s = +st.dataset.scale || 1, k = 1 / s;
   let out = '';
@@ -4900,7 +4958,7 @@ function popOpen(m, x, y) {
   inp.value = m.label || '';
   const vb = $('[data-voicepop]', f);
   if (vb) { vb.hidden = !canVoice(); vb.classList.toggle('rk-live', voiceRec?.target === m.id); }
-  inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for the agent, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : (MARK_COLORS.find((x) => x.c === m.color)?.ask || 'What do you mean?') + ' Enter to save';
+  inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for ${toWhom()}, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : (MARK_COLORS.find((x) => x.c === m.color)?.ask || 'What do you mean?') + ' Enter to save';
   f.hidden = false;
   const r = f.getBoundingClientRect();
   f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
@@ -5022,7 +5080,7 @@ function foldApply() {
     b.title = on ? 'Show the panel again (F)' : 'Hide the panel so the pictures get the whole width (F)';
     b.setAttribute('aria-label', on ? 'Show the panel' : 'Hide the panel');
   }
-  requestAnimationFrame(() => { fitAll(); transportRoom(); });
+  requestAnimationFrame(() => { askRoom(); fitAll(); transportRoom(); });
 }
 /* On phones the panel is a bottom sheet: a peek strip with the tabs, half height to tweak while watching
    the stage above it, or full height to write. Drag the grip or tap it. */
@@ -5105,7 +5163,7 @@ function toggleHelp(force) {
         <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and all options are above them.' : 'Side by side, wipe, overlay and all options are above the pictures. Overlay shows one through the other, or only what differs.'}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
         <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, <b>Mix and match</b> takes each group from any proposal, <b>Every value side by side</b> (T) lays out all the values in one table, <b>Three variations</b> (I) makes three versions near the one you look at, and you can make your own version.</li>
         <li><b>Point at things.</b> <i>Note</i> pins a comment; <i>Draw</i> has a pen, shapes and text. Say what a mark means: a problem, a change, something to keep, or an idea. Type a word or two when asked. <i>Adjust your marks</i> moves, resizes and turns what you drew${touch ? '' : ' (Z)'}, and the eraser rubs out part of a pen line.</li>
-        <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
+        <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. ${byPerson() ? `That saves a file to give back to ${esc(toWhom())}.` : 'Your agent\'s answers appear under your marks.'}</li>
       </ol>
       <div class="rk-keys">
         <section><h4>${touch ? 'Touch' : 'Mouse and trackpad'}</h4><ul>
@@ -5133,11 +5191,12 @@ function news() {
     + `<div class="rk-btns"><button class="rk-btn rk-primary" data-act="news-ok" title="Close this">Got it</button></div>`;
   els.coach.dataset.news = nk;
   els.coach.hidden = false;
+  renderPanel(); // the panel leaves out what the card says
   return true;
 }
 function coach() {
   if (blinded() && !tryLS(() => localStorage.getItem(KEY + ':blind-ok'))) {
-    els.coach.innerHTML = `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one ships today. Pick one in Feedback and the names show.</p>
+    els.coach.innerHTML = `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one is used today. Pick one in Feedback and the names show.</p>
     <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="blind-ok" title="Close this and start">Got it</button></div>`;
     els.coach.hidden = false;
     return;
@@ -5146,13 +5205,20 @@ function coach() {
   const touch = coarse();
   if (cfg.set) {
     const n = cfg.set.items.length, w = setWords();
-    els.coach.innerHTML = `<p><b>${n} picture${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}.</b> ${touch ? 'Tap one to look at it, swipe for the next.' : 'Click one to look at it, ← and → go on, G shows them all.'} ${w.length ? `${touch ? 'Press' : 'Use'} ${w.map((x) => `<b>${x[1]}</b>${touch ? '' : ` (${x[2].toUpperCase()})`}`).join(', ')} on each${cfg.set.limit ? `: up to ${cfg.set.limit} to keep` : ''}. ` : ''}Mark what you mean with the tools, then Send.</p>
-    <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></div>`;
+    els.coach.innerHTML = `<header><b>${n} picture${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+      <li>${ico('grid')}<span><b>Look.</b> ${touch ? 'Tap one to look at it, swipe for the next.' : 'Click one to look at it. <kbd>←</kbd> <kbd>→</kbd> go on, <kbd>G</kbd> shows them all.'}</span></li>
+      ${w.length ? `<li>${ico('tick')}<span><b>Say it on each.</b> ${w.map((x) => `${x[1]}${touch ? '' : ` <kbd>${x[2].toUpperCase()}</kbd>`}`).join(', ')}${cfg.set.limit ? `, up to ${cfg.set.limit} to keep` : ''}.</span></li>` : ''}
+      <li>${ico('send')}<span><b>Point at things, then send.</b> Note pins a comment on a picture, Draw circles it.</span></li>
+    </ol><button class="rk-link" data-act="help" title="Every tool, gesture and shortcut">All tools and shortcuts</button>`;
     els.coach.hidden = false;
     return;
   }
-  els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, try values in Tweak, point at things with Note and Draw, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with Note and Draw on the left, then Send.'}</p>
-    <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></div>`;
+  const n = Math.min(9, S.opts.length), base = esc(baseline().label);
+  els.coach.innerHTML = `<header><b>First time here?</b><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+      ${S.opts.length < 2 ? '' : `<li>${ico('grid')}<span><b>Compare.</b> ${touch ? `Swipe the picture or tap the names above it. Press and hold to see ${base}.` : `Press <kbd>1</kbd> to <kbd>${n}</kbd>, or click a picture. Hold <kbd>Space</kbd> to see ${base}.`}</span></li>`}
+      <li>${ico('pin')}<span><b>Point at things.</b> Note pins a comment on the picture, Draw circles it.</span></li>
+      <li>${ico('send')}<span><b>${S.opts.length < 2 ? 'Say what you think, send.' : 'Pick one, say why, send.'}</b> ${caps.db ? 'It goes back to whoever made this page.' : byPerson() ? `Nothing is uploaded: you get a small file to give to ${esc(toWhom())}.` : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
+    </ol><button class="rk-link" data-act="help" title="Every tool, gesture and shortcut">All tools and shortcuts</button>`;
   els.coach.hidden = false;
 }
 
@@ -5525,13 +5591,13 @@ const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 2
 
 function feedbackPanel(o) {
   const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" title="${n} of 5: how close it is" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
-  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? esc(cfg.question) : 'Which one?'}</h4><ul class="rk-rate">`;
+  const news = newsSection() + lastRoundSection();
+  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? askHtml() : S.opts.length > 1 ? 'Which one?' : 'How close is it?'}</h4><ul class="rk-rate">`;
   for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
-  html += `</ul><p class="rk-hint">Pick the one to build on. Stars say how close each one is.${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
+  html += `</ul><p class="rk-hint">${S.opts.length > 1 ? 'Pick the one to build on. Stars say how close each one is.' : 'Five stars: it is there. Notes and marks say what to change.'}${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
   if (cfg.set) html = setSection() + (cfg.set.ask === 'pages' && S.opts.length > 1 ? html : '');
+  html = news + html;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
-  html += newsSection();
-  html += lastRoundSection();
   if (!cfg.set || (cfg.set.ask === 'pages' && S.opts.length > 1)) html += `<div class="rk-sec rk-about"><h3>${esc(o.label)}</h3>${o.summary ? `<p>${esc(o.summary)}</p>` : ''}${!blinded() && agentMsg.notes[o.id] ? `<p class="rk-reply rk-onote">${ico('reply')}<span><b>The answer on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p>` : ''}<div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works on ${esc(o.label)}, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
   html += timingRow(o);
   const ms = S.marks.filter((m) => m.opt === o.id);
@@ -5546,7 +5612,7 @@ function feedbackPanel(o) {
   if (cfg.set?.ask !== 'choose') html += approvalSection(); // keep, maybe and no are the decision there
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So they know whose it is'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks">${ico('send')}Send feedback</button><button class="rk-btn" data-fly="more" aria-haspopup="true" aria-expanded="false" title="Save it as a file, copy it, print a summary, open a colleague's file">Other ways${ico('down')}</button></div>
-    <p class="rk-hint">${inSession() ? 'This page is part of a review session: Send all, beside the list of pages, sends every page at once. ' : ''}${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in a chat and saves the same feedback as a file.'}</p>
+    <p class="rk-hint">${inSession() ? 'This page is part of a review session: Send all, beside the list of pages, sends every page at once. ' : ''}${caps.db ? `Send saves it where ${esc(toWhom())} can read it.` : byPerson() ? `Send saves a small file. Give that file to ${esc(toWhom())}.` : 'Send copies a short text to paste in a chat and saves the same feedback as a file.'}</p>
     <details><summary title="See the text that will be sent">See the text that is sent</summary><pre class="rk-digest"></pre></details></div>`;
   queueMicrotask(seenSoon);
   queueMicrotask(() => {
@@ -5561,9 +5627,9 @@ function feedbackPanel(o) {
 
 function newsSection() {
   if (blinded()) return '';
-  const items = Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
+  const items = els.coach?.dataset.news && !els.coach.hidden ? [] : Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
   if (!items.length && !agentMsg.message) return '';
-  let h = `<div class="rk-sec rk-since"><h4>From your agent${+cfg.round > 1 ? ` for round ${esc(cfg.round)}` : ''}</h4>`;
+  let h = `<div class="rk-sec rk-since"><h4>${agentMsg.message ? `From ${esc(toWhom())}` : 'What changed'}${+cfg.round > 1 ? ` for round ${esc(cfg.round)}` : ''}</h4>`;
   if (agentMsg.message) h += `<p class="rk-reply">${ico('reply')}<span>${esc(agentMsg.message)}</span></p>`;
   if (items.length) h += `<ul class="rk-changes">${items.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
   return h + `</div>`;
@@ -5583,7 +5649,7 @@ function approvalSection() {
   const a = S.approval;
   return `<div class="rk-sec rk-approval"><h4>Your decision</h4><div class="rk-appr" role="radiogroup" aria-label="Your decision">${Object.entries(APPROVAL).map(([k, [word, hint]]) =>
     `<label class="rk-apr-${k}" title="${esc(hint)}"><input type="radio" name="rk-approval" data-approval="${k}" ${a === k ? 'checked' : ''}><span>${esc(word)}</span></label>`).join('')}</div>
-    <p class="rk-hint">${a ? esc(APPROVAL[a][1]) : 'Tell your agent whether this is done or needs another round.'}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p></div>`;
+    <p class="rk-hint">${a ? esc(APPROVAL[a][1]) : `Tell ${esc(toWhom())} whether this is done or needs another round.`}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p></div>`;
 }
 const STATUS = {
   done: ['Done', '#34c759', '✓'], question: ['Asks you', '#ffb020', '?'], wontdo: ["Won't do", '#8e8e93', '×'],
@@ -5598,7 +5664,7 @@ function lastRoundSection() {
   const closed = items.length - n('open'), agreed = items.filter((x) => S.verdicts[x.key]?.ok === true).length;
   const fixes = retestItems(), seen = fixes.filter((x) => S.verdicts[x.key]?.seen).length;
   let h = `<div class="rk-sec rk-last"><h4>Your notes from round ${esc(r)}</h4>
-    <p class="rk-hint">Your agent closed ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}. ${agreed ? `You agreed with ${agreed}.` : 'Say whether each one is settled.'}</p>
+    <p class="rk-hint">${byPerson() ? esc(upper(toWhom())) + ' answered' : 'Your agent closed'} ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}. ${agreed ? `You agreed with ${agreed}.` : 'Say whether each one is settled.'}</p>
     ${fixes.length ? `<button class="rk-btn${seen < fixes.length ? ' rk-primary' : ''} rk-retestbtn" data-act="retest" title="Go to each fix where you made the note, in this round's build, and say whether it is fixed (Y) or still wrong (N)">${ico('look')}${seen >= fixes.length ? 'Retest again' : `Retest ${fixes.length === 1 ? 'the fix' : `the ${fixes.length} fixes`}${seen ? `: ${seen} done` : ' one by one'}`}</button>` : ''}
     <label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>Show them on the picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label><ol class="rk-lastlist">`;
   for (const x of items) {
@@ -5705,7 +5771,7 @@ function timingAct(act, v) {
 }
 function renderTiming() { // the edits as bands on the bar
   const box = $('.rk-rt', els.media), L = loopLen(), e = L && !S.rtOff ? retimeOf(S.cur) || [] : [];
-  $('[data-act="timing"]', els.media)?.setAttribute('aria-pressed', !!S.timing || e.length > 0);
+  $('[data-act="timing"]', els.root)?.setAttribute('aria-pressed', !!S.timing || e.length > 0);
   if (S.timing) { if (opt(S.cur)?.guest) return timingEnd(); timingShow(); }
   if (box) box.innerHTML = e.map((x) => { const a = clamp(editStart(x), 0, L), b = x.do === 'hold' ? a : clamp(x.to, 0, L); return `<i class="rk-rt-${x.do}" style="left:${(a / L) * 100}%;width:${((b - a) / L) * 100}%"></i>`; }).join('');
 }
@@ -6091,7 +6157,8 @@ function onClick(e) {
   if (b.dataset.fly) return flyToggle(b.dataset.fly, b, e.detail === 0);
   if ('theme' in b.dataset) return setTheme(b.dataset.theme);
   // rows that switch something stay open, so the picture can be seen changing; the others are done once pressed
-  if (b.closest('.rk-fly') && !['marks', 'onion'].includes(b.dataset.act) && !b.dataset.view) flyClose();
+  if (b.closest('.rk-fly') && !['marks', 'onion', 'loop', 'sect', 'restart', 'step-', 'step+'].includes(b.dataset.act) && !b.dataset.view && !b.dataset.speed) flyClose();
+  if (b.dataset.speed) return mediaAct('speed', +b.dataset.speed);
   const d = b.dataset, o = opt(S.cur);
   if ('check' in d && b.closest('.rk-menu')) { els.menu.hidden = true; return setCheck(d.check); }
   if (cfg.set && setClick(d)) return;
@@ -6194,7 +6261,7 @@ function onClick(e) {
   if (act === 'vals-all') { S.valsAll = !S.valsAll; els.vals.innerHTML = valsTable(); return; }
   if (act === 'help') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return toggleHelp(); }
   if (act === 'coach-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); news(); return; }
-  if (act === 'news-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(els.coach.dataset.news, '1')); return; }
+  if (act === 'news-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(els.coach.dataset.news, '1')); delete els.coach.dataset.news; return renderPanel(); }
   if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(els.root.dataset.sheet === 'peek' ? 'half' : 'peek'); }
   if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
   if (act === 'onion') return setOnion(!S.onion);
@@ -6209,6 +6276,7 @@ function onClick(e) {
   if (act === 'spannote') return addSpanNote();
   if (act === 'sect') return toggleSect();
   if (act === 'send') return send();
+  if (act === 'sent-close') { els.sent.hidden = true; els.send.focus(); return; }
   if (act === 'copy') return copyDigest();
   if (act === 'copy-link') return copyLink();
   if (act === 'save-file') { const n = saveFile(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); } // in an artifact frame the save says how it went
@@ -6377,7 +6445,7 @@ function bindKeys() {
     if (k === 'y' && loopLen() && !need.audioOnly) return S.timing ? timingEnd() : timingStart();
     if (e.key === '?') return toggleHelp();
     if (num === '0') return resetZoom();
-    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); if (cfg.set && S.view !== 'grid' && !S.sel) return setAll(); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (!els.sent.hidden) { els.sent.hidden = true; return; } if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); if (cfg.set && S.view !== 'grid' && !S.sel) return setAll(); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -6442,7 +6510,7 @@ function showBanner(m) {
   if (!m.message) return;
   els.banner.hidden = false;
   els.banner.textContent = '';
-  const b = document.createElement('b'); b.textContent = 'From your agent: ';
+  const b = document.createElement('b'); b.textContent = `From ${toWhom()}: `;
   const sp = document.createElement('span'); sp.textContent = String(m.message);
   const x = document.createElement('button'); x.textContent = '×'; x.className = 'rk-x'; x.setAttribute('aria-label', 'Hide'); x.title = 'Hide';
   x.onclick = () => { els.banner.hidden = true; };
@@ -6531,16 +6599,45 @@ async function saveDb(status) {
   }
 }
 
+/* What happened after Send, and what to do with it. It stays until closed: a message that fades after a few seconds
+   left people with a file in their downloads and no idea who it was for. */
+let sentText = '';
+// The saved file for the device's share sheet, where it takes files; some take only text files, so .txt is the second try.
+function sentFiles(name, doc) {
+  const json = JSON.stringify({ ...forAgent(doc), state: doc.state }, null, 1);
+  return [[name, 'application/json'], [name.replace(/\.json$/, '.txt'), 'text/plain']].map(([n, type]) => tryLS(() => [new File([json], n, { type })])).filter(Boolean).find((f) => tryLS(() => navigator.canShare?.({ files: f })));
+}
+function sentCard(name, copied, text, doc) {
+  sentText = text;
+  const share = doc && byPerson() ? sentFiles(name, doc) : null, who = esc(toWhom());
+  const asText = `<section>${ico('copy')}<div><b>${byPerson() ? 'Or as text' : copied ? 'Copied as text' : 'As text'}</b><p>${copied ? byPerson() ? 'It is copied: paste it in a message. The file is better, since it also holds what you drew.' : 'Paste it in your chat, a ticket or an email.' : 'This browser blocked copying. Press Copy, or select the text below.'}</p></div><button class="rk-btn${copied || byPerson() ? '' : ' rk-primary'}" data-act="copy" title="Copy the feedback as text to paste anywhere">${copied ? 'Copy again' : 'Copy'}</button></section>`;
+  const asFile = `<section>${ico('save')}<div><b>${byPerson() ? 'The file' : 'Saved as a file'}</b><p><code>${esc(name)}</code> is in your downloads. ${byPerson() ? 'Everything you picked, wrote and drew is in it.' : 'It also holds your marks, so a colleague can open it on this page.'}</p></div>${share ? `<button class="rk-btn rk-primary" data-sentshare title="Send the file with an app on this device">Send it</button>` : `<button class="rk-btn" data-act="save-file" title="Download your feedback as a file">Save again</button>`}</section>`;
+  els.sent.innerHTML = `<div class="rk-helpcard rk-sentcard"><header><b>${ico('tick')}${byPerson() ? `Now send the file to ${who}` : 'Your feedback is ready to hand over'}</b><button class="rk-x" data-act="sent-close" aria-label="Close" title="Close">×</button></header>
+    <p class="rk-hint">${byPerson() ? 'Nothing was uploaded, so they don\'t have it yet.' : 'This page has no server, so nothing was uploaded. Give it to whoever asked you, either way:'}</p>
+    <div class="rk-handover">${byPerson() ? asFile + asText : asText + asFile}</div>
+    ${reviewerName() ? '' : `<label class="rk-row rk-who"><span>Your name</span><input data-sentname maxlength="40" placeholder="So they know whose it is" title="Add it and the text is copied and the file saved again, with your name"></label>`}
+    <details><summary title="See the text that was sent">See the text</summary><pre class="rk-digest">${esc(text)}</pre></details>
+    <div class="rk-btns"><button class="rk-btn rk-primary" data-act="sent-close" title="Back to the page">Done</button><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print a summary</button></div></div>`;
+  els.sent.hidden = false;
+  $('[data-sentname]', els.sent)?.addEventListener('change', (e) => { if (!e.target.value.trim()) return; setReviewer(e.target.value); changed(); renderPanel(); if (watermarkOn()) refreshWatermark(); send(); });
+  $('[data-sentshare]', els.sent)?.addEventListener('click', () => navigator.share({ files: share, title: cfg.title }).catch(() => {}));
+  if (copied) $('.rk-btns .rk-primary', els.sent)?.focus();
+}
+const saidAnything = () => Object.keys(S.setv || {}).length > 0 || S.marks.some((m) => !m.private) || Object.values(S.notes).some(Boolean) || !!S.overall || !!S.voice || S.images?.length > 0 || Object.keys(S.ratings).length > 0 || !!S.pick || !!S.approval || Object.keys(S.verdicts || {}).length > 0 || Object.keys(S.retime || {}).length > 0 || Object.keys(S.team || {}).length > 0 || S.opts.some((o) => o.mine || isEdited(o));
+let emptyAsked = 0;
 async function send() {
+  if (!saidAnything() && !inSession() && Date.now() - emptyAsked > 15000) { // the first press on an untouched page says what is missing
+    emptyAsked = Date.now();
+    S.panel = 'feedback'; if (S.fold && !narrow()) setFold(false); if (narrow() && els.root.dataset.sheet === 'peek') setSheet('half'); renderPanel();
+    return toast('There is nothing to send yet. Pick one, rate it or leave a note first. To send it empty, press Send again.', 6000);
+  }
   if (!caps.db) {
     // No database here (a file, a static host, a pod): the feedback leaves as text to paste and as a file.
     const doc = feedback('sent');
     doc.sentAt = new Date().toISOString();
     const name = saveFile(doc);
     const copied = await copyText(doc.digest);
-    if (copied) toast(`Feedback copied and saved as ${name}. Paste it in your chat, or give your agent the file.`, 7000);
-    else { showDigestSelected(doc.digest); toast(`Saved as ${name}. Copy was blocked: the text is selected below, press Ctrl+C or Cmd+C.`, 7000); }
-    return;
+    return sentCard(name, copied, doc.digest, doc);
   }
   els.send.disabled = true;
   toast('Sending…');
@@ -6549,8 +6646,8 @@ async function send() {
   lastSent = null;
   const ok = await saveDbSent(sentAt);
   els.send.disabled = false;
-  if (ok) { lastSent = sentAt; toast(`Sent. Tell your agent "feedback is in" (review ${cfg.review}, round ${cfg.round}).`, 6000); }
-  else { toast('Could not save it for the agent. Use Copy feedback and paste it in your chat instead.', 7000); }
+  if (ok) { lastSent = sentAt; toast(byPerson() ? `Sent. ${upper(toWhom())} can read it now.` : `Sent. Tell your agent "feedback is in" (review ${cfg.review}, round ${cfg.round}).`, 6000); }
+  else { toast('Could not save it. Use Copy feedback and paste it in your chat instead.', 7000); }
 }
 async function saveDbSent(sentAt) {
   try {
@@ -6628,6 +6725,11 @@ function showDigestSelected(text) {
 }
 
 /* ---------- feedback as a file: works with no server at all ---------- */
+/* Who gets the feedback: "from" names the person who made the page ("Mia"), and "maker" says a person made it with the
+   page maker. With neither, an agent did. The page's words follow. */
+const byPerson = () => !!(cfg.from || cfg.maker);
+const toWhom = () => (cfg.from ? cutAt(String(cfg.from).trim(), 40) : cfg.maker ? 'the person who sent you this' : 'your agent');
+const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // The reviewer's name, shared by every review page in this browser, so several reviewers' files can be told apart.
 let reviewer = null;
 /* The name: kept for this browser, and for this window too, so a reload keeps it. A window given a name of its own (a
@@ -6707,7 +6809,7 @@ function openDoc(doc, name = 'file') {
   if (doc.replies || doc.message || doc.notes) {
     tryLS(() => localStorage.setItem(KEY + ':agent', JSON.stringify(doc)));
     showAgent(doc); showBanner(doc);
-    return `Your agent's reply is on the page`;
+    return byPerson() ? 'The reply is on the page' : `Your agent's reply is on the page`;
   }
   return `${name}: not a feedback or reply file`;
 }
@@ -7826,7 +7928,7 @@ function browserOf() {
 }
 function setupInfo() {
   const { browser, os } = browserOf(), sc = window.screen || {}, mq = (q) => !!window.matchMedia?.(q).matches;
-  for (const g of (navigator.getGamepads?.() || [])) if (g?.id) setupSeen.pads.add(padName(g.id));
+  for (const g of tryLS(() => navigator.getGamepads?.()) || []) if (g?.id) setupSeen.pads.add(padName(g.id));
   const fps = setupSeen.fps.length ? [...setupSeen.fps].sort((a, b) => a - b)[Math.floor(setupSeen.fps.length / 2)] : 0;
   const out = { browser, ...(os ? { os } : {}), screen: [sc.width || 0, sc.height || 0], pixelRatio: Math.round((window.devicePixelRatio || 1) * 100) / 100, window: [innerWidth, innerHeight] };
   if (setupSeen.hz) out.refreshHz = setupSeen.hz;
@@ -7848,8 +7950,9 @@ function setupLine(x) {
   return parts.join('; ');
 }
 function setupRow() {
+  if (cfg.maker) return ''; // someone picking a drawing is not asked about their screen
   const on = S.sendSetup !== false;
-  return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so your agent knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
+  return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so ${esc(toWhom())} knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
 }
 
 /* ---------- voice notes ----------
@@ -8001,7 +8104,7 @@ function voiceKeep(r) {
     pushUndo();
     if (r.target === '*') S.voice = v; else S.marks.find((m) => m.id === r.target).voice = v;
     changed(); refreshVoiceUi();
-    toast(`Voice note kept (${voiceSecs(v)}). A typed line helps your agent too: it can't listen`, 4000);
+    toast(`Voice note kept (${voiceSecs(v)}). ${byPerson() ? 'A typed line helps too: it can be searched and copied' : 'A typed line helps your agent too: it can\'t listen'}`, 4000);
   };
   fr.readAsDataURL(blob);
 }
@@ -8311,7 +8414,7 @@ function feedback(status) {
   };
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
-  if (S.sendSetup !== false) doc.setup = setupInfo();
+  if (S.sendSetup !== false && !cfg.maker) doc.setup = setupInfo();
   if (guidesOn()) doc.guides = guidesDoc();
   if (S.voice?.audio) doc.voice = { ...S.voice };
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));
@@ -8520,7 +8623,7 @@ function summaryHTML() {
     if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "<bdi>${esc(m.label)}</bdi>"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
     h += `</section>`;
   }
-  h += `<h3>What the agent gets</h3><pre>${quoted(doc.digest)}</pre>`;
+  h += `<h3>${byPerson() ? 'The same as text' : 'What the agent gets'}</h3><pre>${quoted(doc.digest)}</pre>`;
   return h;
 }
 function fillPrint() {
@@ -8779,8 +8882,10 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-title{display:grid;flex:1 1 200px;line-height:1.25}
 .rk-livepill{gap:7px;font-weight:600;min-height:36px}.rk-livepill i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:rk-pulse 1.6s ease-in-out infinite}.rk-livepill .rk-lcount{font-weight:600;color:var(--rk-mute)}@keyframes rk-pulse{50%{opacity:.35}}
 /* the bar above the pictures: the question, or while marking the shapes and meanings; then how the pictures are laid out */
-.rk-bar{display:flex;align-items:center;gap:8px;min-height:46px;padding:5px 10px;background:var(--rk-bg);flex:none}
+.rk-vbar{display:flex;align-items:center;gap:8px;min-height:46px;padding:5px 10px;background:var(--rk-bg);flex:none}
 .rk-ask-q{flex:1 1 0;margin:0 4px;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rk-ask-q b{font-weight:650}
+.rk-longask:not(.rk-ismarking) .rk-vbar{flex-wrap:wrap;row-gap:6px;padding-top:9px}.rk-longask .rk-ask-q{flex:1 1 100%;-webkit-line-clamp:3}
 .rk-ismarking .rk-ask-q{display:none}
 .rk-marking{flex:1 1 0;display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none}
 .rk-marking>div{display:flex;gap:2px;flex:none}.rk-marking>div+div{padding-left:7px;border-left:1px solid var(--rk-line)}
@@ -8818,6 +8923,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-top.rk-tabrow{flex-wrap:wrap}.rk-tabrow .rk-tabs{order:5;flex:1 1 100%}
 .rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
 .rk-tabs [aria-selected=true] .rk-badge{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit}
+.rk-tabdots .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
 .rk-tabs small{font-size:10px;letter-spacing:-1px;color:light-dark(#b97f00,#f5b400)}
 .rk-pickdot{width:8px;height:8px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px var(--rk-panel)}
@@ -8843,7 +8949,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-st{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-style:normal;font-weight:700;font-size:13px}
 .rk-verdict{display:flex;gap:6px;flex-wrap:wrap}
 .rk-verdict .rk-chip[aria-pressed=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
-.rk-showlast{margin:4px 0}
+label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:8px;margin:4px 0 10px}
 .rk-lastmark text{fill:#fff}
 .rk-hist p{margin:4px 0}.rk-hist h4 small{font-weight:400;color:var(--rk-mute)}
 .rk-who input{width:100%}.rk-row.rk-setup{display:flex;flex-wrap:wrap;align-items:flex-start;gap:2px 8px;margin-bottom:8px}.rk-setup input{flex:none;width:auto;margin:0}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
@@ -9072,7 +9178,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-stages{display:grid;gap:10px;padding:0 10px 10px;min-height:0;overflow:auto;background:var(--rk-bg)}
 .rk-v-single{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .rk-v-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
-.rk-v-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-content:start;grid-auto-rows:minmax(${Math.round(clamp(340 * H / W, 90, 240)) + 40}px,max-content)}
+.rk-v-grid{grid-template-columns:repeat(var(--cols,2),minmax(0,var(--picw,1fr)));justify-content:center;align-content:start;grid-auto-rows:max-content}
 .rk-frame{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;border-radius:12px;background:var(--rk-panel);border:1px solid var(--rk-line);overflow:hidden;overflow:clip}
 .rk-frame.rk-on{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
 .rk-fhead{display:flex;gap:8px;align-items:center;padding:3px 10px;font-size:13px;min-height:34px}
@@ -9115,7 +9221,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-plabel{fill:#fff;paint-order:stroke;stroke:#5b5bf0;stroke-width:4px;font-weight:600;font-family:system-ui,sans-serif}
 .rk-hide{visibility:hidden}
 .rk[data-tool=move] .rk-hide{visibility:visible;opacity:.25}
-.rk-panel{display:grid;grid-template-rows:auto 1fr;background:var(--rk-panel);border-left:1px solid var(--rk-line);min-height:0}
+.rk-panel{display:flex;flex-direction:column;background:var(--rk-panel);border-left:1px solid var(--rk-line);min-height:0}
 .rk-phead{display:flex;align-items:center;gap:6px;margin:8px}.rk-ptabs{flex:1;min-width:0;border-radius:9px}.rk-ptabs button{flex:1;justify-content:center}
 .rk-fold{flex:none}
 .rk[data-fold] .rk-body{grid-template-columns:auto minmax(0,1fr) 46px}
@@ -9124,9 +9230,9 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk[data-fold] .rk-ptabs button{writing-mode:vertical-rl;padding:10px 0;flex:none}
 .rk[data-fold] .rk-fold .rk-i{transform:scaleX(-1)}
 .rk[data-fold] .rk-pbody{display:none}
-.rk[data-fold] .rk-coach{right:62px}
+.rk[data-fold] .rk-coach{display:none}
 .rk-count{color:var(--rk-acc);font-weight:700}
-.rk-pbody{overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
+.rk-pbody{flex:1 1 0;overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
 .rk-sec{padding:14px 0;border-bottom:1px solid var(--rk-line)}.rk-sec:first-child{padding-top:6px}
 .rk-mix summary{cursor:pointer;font-weight:600;font-size:13px}.rk-mix summary small{margin-left:6px;font-weight:400;color:var(--rk-mute)}.rk-mix[open] summary{margin-bottom:8px}
 .rk-vers{margin-top:10px}.rk-btn .rk-i:last-child:not(:first-child){width:15px;height:15px;margin-right:-3px}
@@ -9134,7 +9240,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 @media (hover:hover) and (pointer:fine){.rk-tok .rk-spread,.rk-tok .rk-dropper{opacity:0;transition:opacity .12s}.rk-tok:hover :is(.rk-spread,.rk-dropper),.rk-tok:focus-within :is(.rk-spread,.rk-dropper),.rk-tok .rk-dropper.rk-on{opacity:1}}
 .rk-sec:last-child{border:0}
 .rk-sec h3{margin:4px 0;font-size:16px}.rk-sec h3 small{font-weight:400;color:var(--rk-mute);font-size:12px}
-.rk-sec h4{margin:0 0 8px;font-size:13px;color:var(--rk-ink);font-weight:650}.rk-sec h4.rk-qhead{font-size:15px;line-height:1.35}
+.rk-sec h4{margin:0 0 8px;font-size:13px;color:var(--rk-ink);font-weight:650}.rk-sec h4.rk-qhead{font-size:15px;line-height:1.35}.rk-qhead:has(b){font-weight:400;font-size:14px}.rk-qhead b{font-weight:650;font-size:15px}
 .rk-sec p{margin:4px 0}
 .rk-hint{color:var(--rk-mute);font-size:12px}
 .rk-row{display:grid;grid-template-columns:104px minmax(0,1fr) 18px;align-items:center;gap:6px;margin:4px 0}
@@ -9210,13 +9316,11 @@ ${SUMMARY_CSS}
 /* the play area answers to its own width, not the window's: the side panel and the tool bar take room too */
 .rk-main{container-type:inline-size}
 .rk-transport>*{flex:none}.rk-transport>.rk-scrub{flex:1 1 160px;min-width:80px}
+@container (max-width:620px){.rk-timeb span,.rk-time i{display:none}.rk-timeb{padding:8px 10px}.rk-transport>.rk-time{width:auto!important;min-width:4.2em}}
 @container (max-width:1040px){.rk-ismarking .rk-views button span{display:none}}
 @container (max-width:800px){.rk-views button span{display:none}}
 @container (max-width:700px){
-  .rk-ismarking .rk-bar{flex-wrap:wrap}.rk-ismarking .rk-marking{flex:1 1 100%;order:-1}
-  .rk-transport{flex-wrap:wrap;row-gap:2px}
-  .rk-transport>.rk-scrub{order:-1;flex:1 1 100%}
-  .rk-transport>.rk-time{flex:1 1 0;min-width:4.5em;overflow:hidden;text-overflow:ellipsis}
+  .rk-ismarking .rk-vbar{flex-wrap:wrap}.rk-ismarking .rk-marking{flex:1 1 100%;order:-1}
   /* one option per row: each keeps its full picture and the column scrolls, instead of four slivers squeezed into the window */
   .rk-v-grid{grid-auto-rows:max-content}
 }
@@ -9236,8 +9340,13 @@ ${SUMMARY_CSS}
 .rk-sect{position:absolute;top:7px;bottom:7px;background:color-mix(in srgb,var(--rk-acc) 22%,transparent);border-radius:4px;pointer-events:none}.rk-sect[hidden]{display:none}.rk-sect b{position:absolute;top:-5px;bottom:-5px;width:12px;margin-left:-6px;pointer-events:auto;cursor:ew-resize;touch-action:none;z-index:2}.rk-sect b::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:4px;border-radius:2px;background:var(--rk-acc)}.rk-sect b[data-sect="a"]{left:0}.rk-sect b[data-sect="b"]{left:100%}
 .rk-moments i{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;background:#f5b400;border-radius:1px}
 .rk-moments span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:600 10px/1 system-ui,sans-serif;font-style:normal;color:#b98500;white-space:nowrap;padding-bottom:1px}
-.rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;flex:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.rk-speed{font-variant-numeric:tabular-nums;min-width:44px;justify-content:center}
+.rk-time :is(b,i){font:inherit}.rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;flex:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rk-speed{font-variant-numeric:tabular-nums;width:auto;min-width:44px;padding:0 8px;font-size:13px}.rk-icon[aria-pressed=true].rk-speed,.rk-timeb.rk-on{background:var(--rk-tint);color:var(--rk-acc-t);border-color:transparent}
+.rk-playb{background:var(--rk-ink);color:var(--rk-panel);border-color:transparent}.rk-playb:hover{opacity:.85}.rk-playb .rk-i{fill:currentColor}
+.rk-frames button{padding:7px 8px}.rk-timeb .rk-i:first-child{width:16px;height:16px}
+.rk-fly>p{margin:4px 10px 6px;font-size:12px;color:var(--rk-mute)}
+.rk-speeds{display:flex;gap:3px;padding:0 6px 4px}.rk-speeds button{flex:1 1 auto;border:0;border-radius:8px;background:none;padding:7px 8px;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}.rk-speeds button:hover{background:var(--rk-hover)}.rk-speeds button[aria-pressed=true]{background:var(--rk-tint);color:var(--rk-acc-t);font-weight:600}
+.rk-frames2{display:none}.rk-frames2 button{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--rk-soft)}
 .rk-vp{touch-action:none}
 .rk[data-tool=look] .rk-v-grid .rk-vp{touch-action:pan-y}
 .rk-v-wipe,.rk-v-overlay{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
@@ -9293,16 +9402,18 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
 .rk [hidden]{display:none!important}
 .rk-audit{position:fixed;z-index:90;left:12px;top:64px;max-width:min(520px,90vw);max-height:60vh;overflow:auto;background:#1b1f27;color:#f2f4f7;border:2px solid #e5534b;border-radius:10px;padding:10px 12px;font-size:12px;box-shadow:0 12px 40px #0007}
 .rk-audit ol{margin:6px 0 0;padding-left:18px}.rk-audit .rk-x{float:right}
-.rk-coach{position:fixed;z-index:45;right:352px;bottom:calc(16px + var(--rk-tp,0px));max-width:380px;background:var(--rk-panel);border:1px solid var(--rk-acc);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0005}
-.rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 10px}
+.rk-coach{flex:0 1 auto;overflow:auto;margin:0 12px 6px;padding:12px 14px;border-radius:12px;background:var(--rk-tint);font-size:13.5px}
+.rk-alone .rk-rate label{pointer-events:none}.rk-alone .rk-rate input[type=radio]{display:none}
+.rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 8px}
+.rk-coach header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px}.rk-coach header .rk-btn{min-height:32px;padding:4px 14px}
+.rk-first{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}.rk-first li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:9px;line-height:1.4}.rk-first .rk-i{margin-top:1px;color:var(--rk-acc-t)}
+.rk-sentcard{max-width:520px}.rk-sentcard header b{display:flex;align-items:center;gap:8px}.rk-sentcard header .rk-i{color:#34a853}.rk-handover{display:grid;gap:8px;margin:12px 0}.rk-handover section{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--rk-line);border-radius:11px}.rk-handover p{margin:2px 0 0;font-size:13px;color:var(--rk-mute);overflow-wrap:anywhere}.rk-handover code{font:12px ui-monospace,monospace;color:var(--rk-ink)}.rk-sentcard details{margin:10px 0 14px}.rk-sentcard summary{cursor:pointer;font-size:13px;color:var(--rk-mute)}
 @media (min-width:1280px){
   .rk-body{grid-template-columns:auto minmax(0,1fr) 360px}
-  .rk-coach{right:376px}
 }
 @media (max-width:1340px) and (min-width:761px){.rk-marking .rk-sw:not([aria-pressed=true]) span{display:none}}
 @media (max-width:1100px) and (min-width:761px){
   .rk-body{grid-template-columns:auto minmax(0,1fr) 280px}
-  .rk-coach{right:296px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:760px){
@@ -9310,7 +9421,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   claude-header.rk-top,.rk-top{gap:4px 6px;padding:5px 8px}
   .rk-title{flex:1 1 0}
   .rk-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rk-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+  .rk-title span{display:none} /* the question heads the Feedback tab */
+  .rk-top .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
   .rk-tabs{flex:1 1 100%;order:5;padding-bottom:2px}
   .rk-tabs button{padding:6px 11px;min-height:38px;flex:none}
   .rk-tabs kbd,.rk-kbd{display:none}
@@ -9319,7 +9431,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-fly{left:8px!important;right:8px;width:auto;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important}.rk-fly[data-name=more]{top:54px!important;bottom:auto!important}.rk-fly>button{min-height:44px}
   .rk-menu{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important;max-width:none}
   /* above the pictures there is no bar; the marking bar takes the place of the panel's tabs, right above the tools */
-  .rk-bar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
+  .rk-vbar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
   .rk-marking{position:fixed;z-index:34;left:0;right:0;bottom:var(--rk-bar);min-height:54px;display:grid;grid-template-columns:6fr 2fr;align-items:center;gap:4px 8px;padding:6px 8px;background:var(--rk-panel);border-top:1px solid var(--rk-line);box-shadow:0 -6px 20px #0002}
   .rk-marking button{min-width:40px;height:42px;flex:1 1 0;padding:0 4px}.rk-marking>div.rk-means{order:-1;grid-column:1/-1;padding:0;border:0}.rk-marking>div.rk-edits{padding-left:6px}.rk-marking .rk-sw i{width:15px;height:15px}
   .rk-marking[data-kind=pin]>div.rk-edits{grid-column:1/-1;display:none}
@@ -9333,9 +9445,9 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-tools button{flex:1 1 0;min-height:48px}.rk-railview{display:flex!important}.rk-tools [data-act="redo"]{display:none}
   .rk-rtdo{gap:4px}.rk-rtdo .rk-btn{padding:6px 9px}
   .rk-tools hr{display:none}
-  .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;grid-template-rows:auto auto minmax(0,1fr);box-shadow:0 -8px 30px #0003;transition:height .22s ease}
+  .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;overflow:hidden;box-shadow:0 -8px 30px #0003;transition:height .22s ease}
   .rk[data-sheet=drag] .rk-panel{transition:none}
-  .rk-grip{display:grid;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}
+  .rk-grip{display:grid;flex:none;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}
   .rk-grip i{width:44px;height:5px;border-radius:3px;background:var(--rk-line)}
   .rk-phead{margin:0 8px 6px}.rk-fold{display:none}
   .rk[data-sheet=peek] .rk-pbody{visibility:hidden}
@@ -9343,9 +9455,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
   .rk-v-grid{grid-template-columns:minmax(0,1fr)}
   .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span{display:none}
-  .rk-transport{flex-wrap:wrap;gap:6px;padding:6px 8px}
-  .rk-scrub{order:-1;flex:1 1 100%}
-  .rk-time{margin-left:auto}
+  .rk-transport{gap:6px;padding:12px 8px 4px;border-top:0}.rk-transport .rk-frames{display:none}.rk-frames2{display:flex;margin-top:2px}.rk-frames2 button{min-height:42px}
+  .rk-speeds button{min-height:40px;padding:7px 4px}
   .rk input,.rk select,.rk textarea{font-size:16px!important}
   .rk-row{grid-template-columns:84px minmax(0,1fr) 22px}
   .rk-ctl input[type=range]{min-height:36px}
@@ -9353,8 +9464,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-pop{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-kb,0px) + 8px);width:auto}
   .rk-toast{bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 10px)}
   .rk-banner{top:auto;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}
-  .rk-coach{left:8px;right:8px;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 8px);max-width:none}
-  .rk:is([data-sheet=fit],[data-sheet=half],[data-sheet=full]) .rk-coach{bottom:calc(var(--rk-bar) + 8px)} /* over the open panel, not the picture */
+  .rk-handover section{grid-template-columns:20px minmax(0,1fr)}.rk-handover .rk-btn{grid-column:2;justify-self:start}
   .rk-wtag{font-size:11px}
   .rk-stages.rk-sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rk-cbar button{height:38px}
   .rk-setbar .rk-setname small{display:none}.rk-setbar .rk-setv{order:-1}

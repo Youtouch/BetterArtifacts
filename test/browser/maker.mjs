@@ -97,7 +97,7 @@ for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', fa
 });
 
 // 2. the samples: each makes a page that opens and says nothing went wrong
-for (const id of ['screen', 'change', 'clip', 'sound', 'model', 'words', 'one']) await step(`sample: ${id}`, async (row) => {
+for (const id of ['screen', 'page', 'change', 'clip', 'sound', 'model', 'words', 'one']) await step(`sample: ${id}`, async (row) => {
   const { page, errors, close } = await open(maker);
   const { STARTS } = await import('../../maker/starts.js'), i = STARTS.findIndex((x) => x.id === id);
   await page.evaluate((n) => document.querySelectorAll('.start .try')[n].click(), i);
@@ -118,6 +118,31 @@ for (const id of ['screen', 'change', 'clip', 'sound', 'model', 'words', 'one'])
   if (seen.clips.some((x) => x < 2)) row.errors.push(`a clip on the page did not load (${seen.clips})`);
   row.audit = seen.audit;
   row.errors.push(...errors, ...p.errors);
+  await p.close(); await close();
+});
+
+// web pages: dropped with the styles beside them, live on the page, scrolled together, and a note knows what it points at
+await step('web pages', async (row) => {
+  const { page, errors, close } = await open(maker), one = (h1, more) => `<!doctype html><link rel="stylesheet" href="look.css"><h1>${h1}</h1><button id="buy" onclick="this.textContent='Bought'">${more}</button><p style="height:2400px">Long</p><a href="https://example.com">out</a>`;
+  await drop(page, 'window', [['shop-calm.html', one('Calm', 'Buy now')], ['shop-loud.html', one('Loud', 'BUY!')], ['look.css', 'body{margin:0;background:rgb(1,2,3);color:#fff}button{display:block;width:600px;height:200px;font-size:60px}']]);
+  await until(page, () => document.querySelectorAll('.opt').length === 2); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || ''); if (bad) row.errors.push(bad);
+  await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1200); await shot(page, '18-web'); row.errors.push(...(await cut(page)).map((x) => 'web: ' + x));
+  await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, file); writeFileSync(at, html);
+  const p = await open(at); await until(p.page, () => { const w = [...document.querySelectorAll('.rk-screen [data-block="page"]')].map((e) => e._w); return w.length === 2 && w.every((x) => x.ready); }); await wait(700);
+  for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) .rk-primary')?.click()); await wait(150); }
+  await shot(p.page, '18-web-page');
+  const spot = (n, y) => p.page.evaluate(([i, d]) => { const e = document.querySelectorAll('.rk-screen [data-block="page"]')[i], r = e.getBoundingClientRect(), f = e._w.f; return { x: r.x + 100 * f, y: r.y + d * f }; }, [n, y]);
+  let b = await spot(0, 150); await p.page.mouse.click(b.x, b.y); // the page itself answers
+  await p.page.evaluate(() => { document.querySelectorAll('.rk-screen [data-block="page"]')[0]._w.by(120); }); await wait(700);
+  const ys = await p.page.evaluate(() => [...document.querySelectorAll('.rk-screen [data-block="page"]')].map((e) => Math.round(e._w.y)));
+  if (ys.join() !== '120,120') row.errors.push(`the two do not scroll together: ${ys}`);
+  await p.page.evaluate(() => { window.focus(); document.activeElement?.blur(); }); await p.page.keyboard.press('p'); await wait(200);
+  b = await spot(0, 60); await p.page.mouse.click(b.x, b.y); await wait(400); await p.page.keyboard.type('Say what it costs'); await p.page.keyboard.press('Enter'); await wait(900);
+  await p.page.keyboard.press('Escape'); await shot(p.page, '18-web-note');
+  const web = await p.page.evaluate(() => Object.values(window.ReviewKit.feedback().options).flatMap((o) => o.marks || []).map((m) => m.web)[0]);
+  if (web?.selector !== '#buy' || web.text !== 'Bought' || web.y !== 120) row.errors.push(`the note points at ${JSON.stringify(web)}`);
+  row.errors.push(...p.errors.filter((x) => !/example\.com/.test(x)), ...errors);
   await p.close(); await close();
 });
 

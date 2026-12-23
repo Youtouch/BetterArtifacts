@@ -7,15 +7,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
-### Added (a checklist before the decision)
-- `checklist` in `review.json` puts the things to check above Your decision: Yes, No or Doesn't apply on each, a note when
-  something is wrong, what is left, and Show me, which goes to the option, picture, moment or part it is about. Shift C
-  goes there, Y, N and X answer and move on. Headings, required ones, and checks for one reviewer or role.
-- Failed checks come first in the digest, with their note; the ones nobody answered are named. They are in the merge (who said
-  no), the printed summary, the issues and a live review, and come back in the next round with your answer.
-- Ziflow, PageProof and GoProof ship checklists; Workfront's users have asked for one since 2019 (17 votes, "we desperately
-  need this feature"). Theirs is one list that everyone ticks and that can hold back an approval; here everyone answers their
-  own, side by side, and Send asks once about a required one that is open.
+### Added (working web pages)
+- Compare working web pages: mockups, prototypes, single-file web games. Each one runs in a sealed frame, at computer size,
+  phone size or both, and they scroll together. People can press things, then draw and pin notes on them; a note stays on its
+  spot while the page scrolls and says which element it points at (`web` in the feedback file, Review Format 1.3).
+- In the page maker, drop the `.html` files or their folders: styles, scripts and pictures beside them go in too, and it says
+  what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
 
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
@@ -30,7 +27,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   itself, and *Pages you made* opens each one again. Nothing is sent anywhere, and you can take a page off the list.
 - Feedback shared from a phone as a `.txt` file is read too. `make/#clip` opens a starting point, `make/#clip-sample` its sample.
 - Options made of several files can say what each one shows, such as Computer and Phone.
-- Ten starting points, by what you want to show, each with a sample to try.
+- Eleven starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.
@@ -49,6 +46,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   (#24310), where the answer is that a static report can't write files; here the page says what, and a command writes.
 - `compare … --next <feedback.json>` makes round 2 of a comparison: what was accepted and still looks the same is not asked
   about again, and rejected ones come back with your notes.
+
+### Added (a checklist before the decision)
+- `checklist` in `review.json` puts the things to check above Your decision: Yes, No or Doesn't apply on each, a note when
+  something is wrong, what is left, and Show me, which goes to the option, picture, moment or part it is about. Shift C
+  goes there, Y, N and X answer and move on. Headings, required ones, and checks for one reviewer or role.
+- Failed checks come first in the digest, with their note; the ones nobody answered are named. They are in the merge (who said
+  no), the printed summary, the issues and a live review, and come back in the next round with your answer.
+- Ziflow, PageProof and GoProof ship checklists; Workfront's users have asked for one since 2019 (17 votes, "we desperately
+  need this feature"). Theirs is one list that everyone ticks and that can hold back an approval; here everyone answers their
+  own, side by side, and Send asks once about a required one that is open.
 
 ### Added (many pictures in one review)
 - `betterartifacts choose <folder> --out <folder> --limit 15` makes one page of a whole folder of pictures: a sheet of all of them,

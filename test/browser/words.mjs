@@ -69,6 +69,8 @@ export async function wordsReview(file, size, t) {
     await page.keyboard.press('Enter'); await t.wait(200);
     const twice = [await spot('See what is in it'), await spot('See what is in it', 1)];
     want(twice.every(Boolean), 'everywhere it says this: only one changed');
+    await press('Try it'); // a piece of a line: the agent gets the whole line with it
+    await say('Give it a go'); await page.keyboard.press('Enter'); await t.wait(150);
     await press('Buy now');
     await say('Pay $24');
     await t.shot(page, `words-${size.name}-value`);
@@ -93,6 +95,7 @@ export async function wordsReview(file, size, t) {
     row.digest = await S(() => window.ReviewKit.digest());
     want(/1\. change words \[headline\] "Plans for evryone" → "Plans for everyone, and for every team"/.test(row.digest), `the headline is not in the digest:\n${row.digest}`);
     want(/2\. change words \[team\] "Learn more" → "See what is in it" everywhere it says this .*\[the same note also on a "Loud", b "Green"\]/.test(row.digest), 'the repeated words are not in the digest');
+    want(/3\. change words \[plans\] "Try it" → "Give it a go" \(in "Start small\. Press Try it to see it work\."\)/.test(row.digest), 'the piece of a line does not say its line');
     want(/cta Buy now→Pay \$24/.test(row.digest), 'the button is not a changed value');
     await page.reload({ waitUntil: 'load' }); await t.ready(page); await t.wait(600);
     want(!!(await spot('Plans for everyone, and for every team')), 'the words are gone after a reload');

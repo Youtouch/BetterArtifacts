@@ -79,9 +79,8 @@ test('change words: typed on the page, shown at once, sent as old and new, undon
   assert.deepEqual([m.kind, m.meaning, m.words], ['words', 'change', { from: 'Plans for evryone', to: 'Plans for everyone' }]);
   assert.match(fb.digest, /1\. change words .*"Plans for evryone" → "Plans for everyone"/);
   assert.match(p.w.ReviewKit.summary(), /Plans for evryone<\/span> → /, 'in the printed summary');
-  // a piece of a line says which line
   p.press('today', 'Try it'); p.type('Give it a go'); p.keep();
-  assert.equal(p.doc().options.today.marks[1].words.within, 'Start small. Press Try it to see it work.');
+  assert.match(p.texts('today'), /Press Give it a go to see it work/, 'the words around it stay');
   // undo, one suggestion at a time; Esc leaves things as they were
   p.key('z', { ctrlKey: true });
   assert.match(p.texts('today'), /Press Try it to/);

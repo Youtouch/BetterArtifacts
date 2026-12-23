@@ -1,4 +1,5 @@
 // Smoke tests for the review kit in jsdom (no layout, so geometry is not checked here).
+import { readSaid } from '../maker/said.js';
 import { test as run, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -174,6 +175,9 @@ test('tweaks, marks, notes and ratings end up in the digest and feedback', { ski
   assert.match(dg, /values: accent #ff9d47→#00ff88; hud-scale 1→1\.2/);
   assert.match(dg, /1\. dislike circle .*"too busy here"/);
   assert.match(dg, /2\. dislike arrow .*→ top-right/);
+  const [back] = readSaid(dg); // the page maker reads the copied text back
+  assert.deepEqual([back.review, back.pick, back.options.c.rating, back.options.c.marks.map((m) => m.kind).join(), back.options.c.marks[0].label], ['combat-hud', 'c', 4, 'circle,arrow', 'too busy here']);
+  assert.equal(back.options.c.note, 'Love the corners, the ability bar is too far right');
   const fb = w.ReviewKit.feedback();
   assert.equal(fb.pick, 'c');
   assert.equal(fb.options.c.marks.length, 2);
@@ -1339,7 +1343,7 @@ test('review.mjs apply: writes the pick into JSON files, keeps types and indent,
   const doc = JSON.parse(text);
   assert.equal(doc.color.accent, '#2f9e44'); assert.equal(doc.radius.input, 8); assert.equal(doc.flags[0].on, true);
   assert.ok(text.startsWith('{\n    "color"') && text.endsWith('}\n'), 'same indent and final newline');
-  assert.deepEqual(r.skipped.map((x) => x.why), ['no such field', 'not a JSON or Godot file: change it by hand', 'outside the project']);
+  assert.deepEqual(r.skipped.map((x) => x.why), ['no such field', 'no such file', 'outside the project']);
   assert.equal(applyToFiles({ review: 'x', options: {}, digest: 'REVIEW x r1' }, { root }).ok, false);
   // the block in the feedback document wins over the digest
   const blk = applyList({ review: 'x', options: {}, apply: { option: 'b', set: [{ token: 'r', value: 6, src: 'a.json#r' }, { token: 'q', value: 'x' }] } });
@@ -3073,6 +3077,7 @@ test('notes on a stretch of time: J notes the looped section, marks drawn while 
   d.querySelector('[data-act="step+"]').click();
   w.ReviewKit.state.playing = false;
   d.querySelector('.rk-moments [data-moment]').click(); // a moment before 1 s
+  await until(() => line().getAttribute('opacity') === '0.7');
   assert.equal(line().getAttribute('opacity'), '0.7', 'folded to its number while the clock is outside the stretch');
   assert.equal(line().querySelector('rect'), null);
   // its time in Feedback loops it again

@@ -6,10 +6,10 @@ export default {
   how: ['In the Media Pool, right-click the timeline.', 'Timelines > Import > Timeline Markers from EDL, and pick the file.'],
   options: {
     fps: { label: 'Frame rate', value: 30, help: 'the timeline\'s own' },
-    start: { label: 'Timeline starts at', value: '01:00:00:00', help: 'Resolve\'s own default' },
+    start: { label: 'Timeline starts at', value: '01:00:00:00', help: 'as Resolve shows it; 01:00:00;00 if it counts drop-frame' },
   },
   write({ notes, title, options }) {
     const r = frameRate(options.fps);
-    return { text: markersEdl(notes, { fps: r.base, rate: r.fps, start: options.start, title }).text };
+    return { text: markersEdl(notes.map((x) => ({ ...x, said: x.title })), { fps: r.base, rate: r.fps, start: options.start, title }).text };
   },
 };

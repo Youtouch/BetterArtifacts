@@ -136,6 +136,6 @@ async function main(argv) {
     for (const x of list) { if (x.group !== g) console.log(`  ${g = x.group}`); console.log(`    ${x.id.padEnd(14)}${x.name}: ${x.what}`); }
     console.log('');
   }
-  console.log('Without Node: https://youtouch.github.io/BetterArtifacts/connect.html does the same in a browser. Guides: docs/connect/');
+  console.log('Without Node: https://youtouch.github.io/BetterArtifacts/connect/ does the same in a browser. Guides: docs/connect/');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));

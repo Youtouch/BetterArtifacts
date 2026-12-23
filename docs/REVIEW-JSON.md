@@ -1,9 +1,9 @@
 # review.json in one page
 
-The only format an agent needs. `node tools/review.mjs new <folder> [export.json]` writes a starter;
-`node tools/review.mjs capture review.json inbox/capture.json` asks the engine for a picture per option;
-`node tools/review.mjs review.json out/` turns it into one web page; fix what it prints.
-All of it: `skills/game-review-page/references/format.md`.
+`node tools/review.mjs new <folder> [export.json]` writes a starter;
+`… capture review.json inbox/capture.json` asks the engine for a picture per option;
+`… review.json out/` makes the page; fix its errors.
+All: `skills/game-review-page/references/format.md`.
 
 ```json
 { "review": "inventory", "round": 1, "title": "Inventory screen",
@@ -45,10 +45,13 @@ a set's name for `music` `table` `sequence` `dialogue` (+ `script`) `sprite` (+ 
 `controls` `["jump"]` · `swatches` `["accent"]` · `text` `"{expr}"` · `html`. `table` `sequence` `map` `dialogue` read `"data"`.
 `{expr}`: tokens, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed contrast`.
 
-**Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` keeps round 1,
-folds the developer's tweaks in, writes a reply skeleton and lists the notes and marks left.
-Change the options; the build marks what changed (`was`, `new`). Add `changes` lines for what you did.
-Close each note in `reply.r1.json`: `done:`, `won't do:` or a question.
+**Many pictures:** no `panels` or `options` but `"set": { "folder": "shots", "limit": 15 }` (keep, maybe, no)
+or `{ "before": "old", "after": "new" }`: [PICTURES.md](PICTURES.md).
+
+**Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` folds the developer's tweaks
+in, writes a reply skeleton and lists what is left.
+Change the options; the build marks what changed. List yours in `changes`.
+Close each note in `reply.r1.json`: `done:`, `won't do:`, a question.
 
 ## Feedback, as you get it back
 

@@ -1,0 +1,121 @@
+// Reading the files someone drops, in their browser. Nothing here sends anything anywhere.
+import { packGltfBytes } from '../tools/gltf-pack.mjs';
+import { extOf, howToExport, kindOf } from './page.js';
+
+const MB = 1e6;
+export const size = (n) => (n < 1000 ? `${n} bytes` : n < MB ? `${Math.round(n / 1000)} KB` : `${(n / MB).toFixed(n < 10 * MB ? 1 : 0)} MB`);
+const once = (el, ok, bad = 'error', ms = 20000) => new Promise((yes, no) => { const t = setTimeout(() => no(new Error('timeout')), ms); el.addEventListener(ok, () => { clearTimeout(t); yes(); }, { once: true }); el.addEventListener(bad, () => { clearTimeout(t); no(new Error('unreadable')); }, { once: true }); });
+export const dataUrl = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+const toBlob = (c, type, q) => new Promise((ok) => c.toBlob(ok, type, q));
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac' };
+const EVERYWHERE = ['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg'];
+
+async function picture(blob, name, sheet = '') {
+  const e = extOf(name);
+  if (e === 'svg' || blob.type === 'image/svg+xml') { // an SVG with no size of its own has none in Firefox
+    const text = await blob.text(), root = /<svg\b[^>]*>/i.exec(text)?.[0] || '', vb = /viewBox=["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(root);
+    if (root && !(/\swidth=["'][\d.]+(px)?["']/i.test(root) && /\sheight=["'][\d.]+(px)?["']/i.test(root))) {
+      let w = +(vb?.[1] || 1024), h = +(vb?.[2] || 1024); const k = Math.max(w, h) < 1024 ? 1024 / Math.max(w, h) : 1; w = Math.round(w * k); h = Math.round(h * k);
+      blob = new Blob([text.replace(root, root.replace(/\s(width|height)=["'][^"']*["']/gi, '').replace(/^<svg/i, `<svg width="${w}" height="${h}"`))], { type: 'image/svg+xml' });
+    }
+  }
+  const url = URL.createObjectURL(blob), im = new Image();
+  im.src = url;
+  try { await once(im, 'load'); } catch { URL.revokeObjectURL(url); throw new Error(e === 'heic' || e === 'heif' ? 'This browser can\'t open HEIC photos. Export it as JPEG.' : /^tiff?$/.test(e) ? 'This browser can\'t open TIFF. Export it as PNG.' : 'This picture can\'t be opened. Is the file complete?'); }
+  const w = im.naturalWidth || 1024, h = im.naturalHeight || 1024;
+  const t = canvas(Math.min(96, w), Math.min(96, h)), cx = t.getContext('2d', { willReadFrequently: true });
+  let clear = false;
+  try { cx.drawImage(im, 0, 0, t.width, t.height); const d = cx.getImageData(0, 0, t.width, t.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 200) n++; clear = n > d.length / 4 * 0.02; } catch {}
+  const redraw = async (max, type) => { const k = Math.min(1, max / Math.max(w, h)), c = canvas(w * k, h * k), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return { blob: await toBlob(c, type, 0.92), w: c.width, h: c.height }; };
+  let out = { kind: 'picture', blob, w, h, clear, thumb: url };
+  if (!EVERYWHERE.includes(e) && !['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'].includes(blob.type)) { const r = await redraw(4096, 'image/png'); if (r.blob) out = { ...out, ...r, ext: 'png' }; }
+  // one of many: photos go in as large as a screen shows them; screenshots stay as they are
+  else if (sheet === 'choose' && e !== 'gif' && e !== 'svg' && (Math.max(w, h) > 2000 || blob.size > 0.7 * MB)) {
+    let r = await redraw(1800, 'image/webp');
+    if (r.blob?.type !== 'image/webp' && !clear) r = await redraw(1800, 'image/jpeg');
+    if (r.blob && r.blob.size < blob.size * 0.9) { out = { ...out, ...r, ext: r.blob.type === 'image/webp' ? 'webp' : r.blob.type === 'image/jpeg' ? 'jpg' : 'png', thumb: URL.createObjectURL(r.blob), smaller: true }; URL.revokeObjectURL(url); }
+  }
+  // a page people send around should open fast: big photos are made smaller, and the maker says so
+  else if (e !== 'gif' && e !== 'svg' && (Math.max(w, h) > 4096 || blob.size > 6 * MB)) {
+    const r = await redraw(4096, 'image/webp');
+    if (r.blob && r.blob.type === 'image/webp' && r.blob.size < blob.size * 0.8) out = { ...out, ...r, ext: 'webp', full: { blob, w, h }, note: `Made smaller: ${size(blob.size)} is now ${size(r.blob.size)}.` };
+  }
+  return out;
+}
+async function clip(blob, name) {
+  if (!TYPES[extOf(name)] && !blob.type) blob = new Blob([blob], { type: 'video/mp4' });
+  if (/quicktime/.test(blob.type) || extOf(name) === 'mov') blob = new Blob([blob], { type: 'video/mp4' }); // most .mov files are MP4 inside
+  const url = URL.createObjectURL(blob), v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+  try { await once(v, 'loadedmetadata'); if (!v.videoWidth) throw new Error('no picture'); } catch { URL.revokeObjectURL(url); throw new Error('This browser can\'t play this clip. Export it as MP4 (H.264), which plays everywhere.'); }
+  let dur = v.duration;
+  if (!Number.isFinite(dur)) { v.currentTime = 1e7; await once(v, 'durationchange').catch(() => {}); dur = Number.isFinite(v.duration) ? v.duration : 0; } // screen recordings often don't say how long they are
+  let thumb = '';
+  try { v.currentTime = Math.min(dur / 3 || 0, 2); await once(v, 'seeked', 'error', 4000); const k = Math.min(1, 480 / v.videoWidth), c = canvas(v.videoWidth * k, v.videoHeight * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); thumb = c.toDataURL('image/jpeg', 0.8); } catch {}
+  const audio = v.mozHasAudio ?? (v.audioTracks ? v.audioTracks.length > 0 : v.webkitAudioDecodedByteCount === 0 && v.readyState > 2 ? false : true);
+  const out = { kind: 'clip', blob, w: v.videoWidth, h: v.videoHeight, dur: Math.round(dur * 100) / 100, audio, thumb };
+  v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url);
+  return out;
+}
+async function sound(blob, name) {
+  const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  let buf;
+  try { const b = await blob.arrayBuffer(), ac = new AC(1, 1, 44100); buf = await new Promise((ok, no) => { const p = ac.decodeAudioData(b, ok, no); p?.then?.(ok, no); }); } catch { throw new Error('This browser can\'t play this sound. MP3, WAV and M4A play everywhere.'); }
+  // the outline, for its card
+  const c = canvas(480, 270), x = c.getContext('2d'), d = buf.getChannelData(0), n = 96, step = Math.floor(d.length / n) || 1;
+  let top = 0.01; const bars = Array.from({ length: n }, (_, i) => { let m = 0; for (let j = i * step; j < (i + 1) * step && j < d.length; j += 4) m = Math.max(m, Math.abs(d[j])); top = Math.max(top, m); return m; });
+  x.fillStyle = '#14171d'; x.fillRect(0, 0, 480, 270); x.fillStyle = '#8b8bff';
+  bars.forEach((m, i) => { const h = Math.max(2, (m / top) * 200); x.fillRect(i * 5 + 1, 135 - h / 2, 3, h); });
+  const e = extOf(name);
+  return { kind: 'sound', blob: blob.type ? blob : new Blob([blob], { type: TYPES[e] || 'audio/mpeg' }), dur: Math.round(buf.duration * 100) / 100, thumb: c.toDataURL('image/png'), ...(['ogg', 'oga', 'opus', 'flac', 'webm'].includes(e) ? { note: 'Some iPhones and older Safari versions can\'t play this kind. MP3, WAV and M4A play everywhere.' } : {}) };
+}
+async function model(blob, name, beside) {
+  if (extOf(name) === 'obj') {
+    const text = (await blob.text()).split('\n').filter((l) => /^(v|f|usemtl)\s/.test(l)).map((l) => l.trim().replace(/\s+/g, ' ')).join('\n');
+    if (!/^f /m.test(text)) throw new Error('This OBJ file has no surfaces in it.');
+    return { kind: 'model', text, blob: new Blob([text], { type: 'text/plain' }), ...(/^usemtl /m.test(text) ? {} : {}), thumb: '' };
+  }
+  const near = new Map();
+  for (const f of beside) near.set(f.name.toLowerCase(), f);
+  const bytes = new Uint8Array(await blob.arrayBuffer()), used = new Set(), read = new Map();
+  // the files a .gltf names are read ahead, since packing doesn't wait
+  if (extOf(name) === 'gltf') { let j = {}; try { j = JSON.parse(new TextDecoder().decode(bytes)); } catch {} for (const x of [...(j.buffers || []), ...(j.images || [])]) if (x.uri && !/^data:/.test(x.uri)) { const k = decodeURIComponent(x.uri).replace(/^.*\//, '').toLowerCase(), f = near.get(k); if (f) { used.add(f); read.set(k, new Uint8Array(await f.arrayBuffer())); } } }
+  let m;
+  try { m = packGltfBytes(bytes, (p) => { const b = read.get(p.replace(/^.*\//, '').toLowerCase()); if (!b) throw new Error(`it also needs ${p.replace(/^.*\//, '')}. Drop them together, or export one GLB file`); return b; }); } catch (e) { throw new Error(`This model can't be read: ${e.message}.`); }
+  return { kind: 'model', url: m.data, blob: new Blob([m.data]), triangles: m.triangles, used, thumb: '', ...(m.notes.length ? { note: `Left out: ${m.notes.join('; ')}.` } : m.triangles > 150000 ? { note: `${m.triangles.toLocaleString('en-US')} triangles: it may turn slowly on some computers.` } : {}) };
+}
+/** One dropped file as an item, or an error in plain words. */
+export async function readItem(file, beside = [], sheet = '') {
+  const kind = kindOf(file.name, file.type), how = howToExport(file.name);
+  if (!kind || (how && kind !== 'picture')) throw new Error(how ? `A browser can't show .${extOf(file.name)} files. ${how}.` : `A review can't show .${extOf(file.name) || 'this kind of'} files. Pictures, clips, sounds and 3D models (GLB, glTF, OBJ) work.`);
+  const typed = file.type || !TYPES[extOf(file.name)] ? file : new Blob([file], { type: TYPES[extOf(file.name)] });
+  return kind === 'picture' ? picture(typed, file.name, sheet) : kind === 'clip' ? clip(typed, file.name) : kind === 'sound' ? sound(typed, file.name) : model(file, file.name, beside);
+}
+
+/** The files of a drop, folders opened: each has its path in `rel`. Call it in the drop itself, before anything waits. */
+export function dropped(dt) {
+  const plain = [...dt.files], entries = [...(dt.items || [])].filter((i) => i.kind === 'file').map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (!entries.some((e) => e.isDirectory)) return Promise.resolve(plain);
+  const out = [], walk = async (e) => {
+    if (e.name.startsWith('.') || /^(thumbs\.db|desktop\.ini|__MACOSX)$/i.test(e.name) || out.length > 3000) return;
+    if (e.isFile) { try { const f = await new Promise((ok, no) => e.file(ok, no)); f.rel = e.fullPath.replace(/^\//, ''); out.push(f); } catch {} return; }
+    const r = e.createReader();
+    for (;;) { const some = await new Promise((ok) => r.readEntries(ok, () => ok([]))); if (!some.length) break; for (const x of some) await walk(x); } // it hands them out a hundred at a time
+  };
+  return (async () => { for (const e of entries) await walk(e); return out; })();
+}
+export const pathOf = (f) => f.rel || f.webkitRelativePath || f.name;
+/** A short number for what is in a file: two files with the same bytes have the same one. */
+export async function sumOf(blob) { const b = new Uint8Array(await blob.arrayBuffer()); let a = 2166136261, c = 5381; for (let i = 0; i < b.length; i++) { a = Math.imul(a ^ b[i], 16777619); c = (Math.imul(c, 33) + b[i]) | 0; } return `${b.length}-${(a >>> 0).toString(36)}-${(c >>> 0).toString(36)}`; }
+
+/* ---------- the draft: kept in this browser, so a closed tab loses nothing ---------- */
+const db = () => new Promise((ok, no) => { const r = indexedDB.open('betterartifacts-maker', 1); r.onupgradeneeded = () => r.result.createObjectStore('draft'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const run = async (mode, fn) => { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction('draft', mode), r = fn(t.objectStore('draft')); t.oncomplete = () => ok(r?.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error); }); } finally { d.close(); } };
+// Safari's private windows can't keep a Blob, so the bytes are kept instead.
+const blobs = async (v, from, to) => { if (from(v)) return to(v); if (Array.isArray(v)) return Promise.all(v.map((x) => blobs(x, from, to))); if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(await Promise.all(Object.entries(v).map(async ([k, x]) => [k, await blobs(x, from, to)]))); return v; };
+export const draft = {
+  save: async (v) => { try { const flat = await blobs(v, (x) => x instanceof Blob, async (b) => ({ bytes: await b.arrayBuffer(), of: b.type })); await run('readwrite', (s) => s.put(flat, 'now')); } catch {} },
+  load: async () => { try { return await blobs(await run('readonly', (s) => s.get('now')), (x) => x?.bytes instanceof ArrayBuffer, (x) => new Blob([x.bytes], { type: x.of })); } catch { return null; } },
+  drop: () => run('readwrite', (s) => s.delete('now')).catch(() => {}),
+};

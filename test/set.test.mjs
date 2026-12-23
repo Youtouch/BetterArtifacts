@@ -1,0 +1,246 @@
+// Many pictures in one review: the command that makes one, the page that goes through it, what comes back, the merge.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { png } from './browser/pages.mjs';
+import { imageSize, listPictures, pairFolders } from '../tools/set.mjs';
+import { mergeFeedback } from '../tools/review.mjs';
+import { check } from '../tools/check.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url)), require = createRequire(import.meta.url);
+let JSDOM;
+try { ({ JSDOM } = require('jsdom')); } catch { JSDOM = null; }
+const opened = [];
+after(() => { for (const w of opened) w.close(); });
+const flat = (w, h, c = [90, 120, 200]) => png(w, h, () => c);
+function folder(files) {
+  const dir = mkdtempSync(join(tmpdir(), 'ba-set-'));
+  for (const [p, b] of Object.entries(files)) { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), b); }
+  return dir;
+}
+const tool = (...a) => spawnSync(process.execPath, [join(root, 'tools/set.mjs'), ...a], { encoding: 'utf8' });
+
+const fbOf = (dir, verdicts, more = {}) => {
+  const f = join(dir, 'sent.json');
+  writeFileSync(f, JSON.stringify({ format: 'betterartifacts.feedback/1.3', review: 'page', round: 1, status: 'sent', options: {}, set: { ask: 'changes', total: 9, items: Object.entries(verdicts).map(([file, v]) => ({ id: file.replace(/\W+/g, '-'), file, ...(v.verdict || v.note ? v : { verdict: v }) })) }, ...more }));
+  return f;
+};
+const at = (cwd, ...a) => spawnSync(process.execPath, [join(root, 'tools/set.mjs'), ...a], { encoding: 'utf8', cwd });
+
+test('accept: accepted pictures replace the old files; rejected, undecided and since changed ones are left alone', () => {
+  const dir = folder({ 'old/a.png': flat(8, 8), 'old/b.png': flat(8, 8), 'old/c.png': flat(8, 8), 'old/gone.png': flat(8, 8), 'new/a.png': flat(8, 8, [1, 1, 1]), 'new/b.png': flat(8, 8, [2, 2, 2]), 'new/c.png': flat(8, 8, [3, 3, 3]), 'new/ui/fresh.png': flat(8, 8, [4, 4, 4]) });
+  assert.equal(at(dir, 'compare', 'old', 'new', '--out', 'page').status, 0);
+  const rv = JSON.parse(readFileSync(join(dir, 'page/review.json'), 'utf8'));
+  assert.equal(rv.set.items[0].replaces, '../old/a.png');
+  const fb = fbOf(dir, { 'a.png': 'accept', 'b.png': { verdict: 'reject', note: 'too dark' }, 'c.png': 'accept', 'gone.png': 'accept', 'ui/fresh.png': 'accept' });
+  writeFileSync(join(dir, 'old/c.png'), flat(8, 8, [9, 9, 9])); // someone saved a newer one meanwhile
+  const dry = at(dir, 'accept', 'page/review.json', fb, '--dry');
+  assert.match(dry.stdout, /would write: old\/a\.png/);
+  assert.ok(readFileSync(join(dir, 'old/a.png')).equals(flat(8, 8)), '--dry writes nothing');
+  const r = at(dir, 'accept', 'page/review.json', fb);
+  assert.equal(r.status, 1, 'one could not be done');
+  assert.match(r.stdout, /wrote: old\/a\.png[^]*not done: c\.png: the file changed after the review was made[^]*removed: old\/gone\.png[^]*wrote: old\/ui\/fresh\.png[^]*left as it is: b\.png: rejected, "too dark"[^]*3 changes accepted, 1 left, 1 not done/);
+  assert.ok(readFileSync(join(dir, 'old/a.png')).equals(flat(8, 8, [1, 1, 1])));
+  assert.ok(readFileSync(join(dir, 'old/c.png')).equals(flat(8, 8, [9, 9, 9])), 'the newer one is kept');
+  assert.equal(existsSync(join(dir, 'old/gone.png')), false);
+  assert.match(at(dir, 'accept', 'page/review.json', fb).stdout, /already done: old\/a\.png/, 'twice does no harm');
+  assert.match(at(join(dir, 'page'), 'accept', 'review.json', fb).stdout, /outside this folder/);
+  assert.match(at(dir, 'accept', 'page/review.json', fbOf(dir, { 'a.png': 'accept' }, { status: 'draft' })).stderr, /has not pressed Send/);
+});
+
+test('compare --next: accepted and still the same is not asked again; a rejected one comes back with its note', () => {
+  const dir = folder({ 'old/a.png': flat(8, 8), 'old/b.png': flat(8, 8), 'new/a.png': flat(8, 8, [1, 1, 1]), 'new/b.png': flat(8, 8, [2, 2, 2]) });
+  at(dir, 'compare', 'old', 'new', '--out', 'page', '--title', 'Theme');
+  const fb = fbOf(dir, { 'a.png': 'accept', 'b.png': { verdict: 'reject', note: 'too dark' } });
+  writeFileSync(join(dir, 'new/b.png'), flat(8, 8, [5, 5, 5]));
+  const r = at(dir, 'compare', 'old', 'new', '--out', 'page', '--next', fb);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /to do: b\.png \(rejected\): "too dark"/);
+  const rv = JSON.parse(readFileSync(join(dir, 'page/review.json'), 'utf8'));
+  assert.deepEqual([rv.round, rv.title, rv.set.items.map((x) => x.file)], [2, 'Theme', ['b.png']]);
+  assert.deepEqual(rv.changes, ['1 change you accepted is not here again.', '1 picture you rejected is back to look at.']);
+  assert.ok(readFileSync(join(dir, 'page/after/b.png')).equals(flat(8, 8, [2, 2, 2])), 'round 1 keeps its pictures');
+  assert.ok(existsSync(join(dir, 'page/review.r1.json')) && existsSync(join(dir, 'page/feedback.r1.json')));
+  assert.match(at(dir, 'accept', 'page/review.json', fbOf(dir, { 'b.png': 'accept' }, { round: 2 })).stdout, /wrote: old\/b\.png/);
+});
+
+test('compare a Playwright run: the last retry, its reference found by what is in it, then accepted into place', () => {
+  const ref = flat(20, 10), dir = folder({ 'tests/home.spec.ts-snapshots/hero-chromium-linux.png': ref, 'tests/home.spec.ts-snapshots/hero-firefox-linux.png': ref, 'tests/other.png': ref,
+    'test-results/home-hero-chromium/hero-expected.png': ref, 'test-results/home-hero-chromium/hero-actual.png': flat(20, 10, [1, 1, 1]), 'test-results/home-hero-chromium/hero-diff.png': ref, 'test-results/home-hero-chromium/test-failed-1.png': ref,
+    'test-results/home-hero-chromium-retry1/hero-expected.png': ref, 'test-results/home-hero-chromium-retry1/hero-actual.png': flat(20, 10, [2, 2, 2]), 'test-results/cart-chromium/cart-actual.png': flat(6, 6) });
+  assert.equal(at(dir, 'compare', 'test-results', '--out', 'page').status, 0);
+  const { items } = JSON.parse(readFileSync(join(dir, 'page/review.json'), 'utf8')).set;
+  assert.deepEqual(items.map((x) => [x.file, x.replaces, !!x.before]), [['cart-chromium/cart.png', undefined, false], ['home-hero-chromium/hero.png', '../tests/home.spec.ts-snapshots/hero-chromium-linux.png', true]]);
+  const r = at(dir, 'accept', 'page/review.json', fbOf(dir, { 'cart-chromium/cart.png': 'accept', 'home-hero-chromium/hero.png': 'accept' }));
+  assert.match(r.stdout, /not done: cart-chromium\/cart\.png: nothing says which file it replaces/);
+  assert.ok(readFileSync(join(dir, 'tests/home.spec.ts-snapshots/hero-chromium-linux.png')).equals(flat(20, 10, [2, 2, 2])), 'the last retry');
+  assert.ok(readFileSync(join(dir, 'tests/home.spec.ts-snapshots/hero-firefox-linux.png')).equals(ref), "the other browser's twin is left");
+  assert.match(at(dir, 'compare', 'tests', '--out', 'none').stdout, /No screenshots that differ/);
+});
+
+test('accept --to copies the pictures kept, under their own names; next leaves out the ones refused', () => {
+  const dir = folder({ 'shoot/1.png': flat(4, 4), 'shoot/2.png': flat(4, 4, [2, 2, 2]), 'shoot/x/3.png': flat(4, 4, [3, 3, 3]) });
+  at(dir, 'choose', 'shoot', '--out', 'page');
+  const fb = fbOf(dir, {}, { set: { ask: 'choose', total: 3, items: [{ id: '1', file: '1.png', verdict: 'no' }, { id: 'x-3', file: 'x/3.png', verdict: 'keep' }] } });
+  assert.match(at(dir, 'accept', 'page/review.json', fb, '--to', 'kept').stdout, /copied the 1 picture they kept to kept: x\/3\.png/);
+  assert.ok(existsSync(join(dir, 'kept/x/3.png')) && !existsSync(join(dir, 'kept/1.png')));
+  const r = spawnSync(process.execPath, [join(root, 'tools/review.mjs'), 'next', 'page/review.json', fb], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const rv = JSON.parse(readFileSync(join(dir, 'page/review.json'), 'utf8'));
+  assert.deepEqual([rv.round, rv.options, rv.set.items.map((x) => x.file)], [2, undefined, ['2.png', 'x/3.png']]);
+  assert.equal(spawnSync(process.execPath, [join(root, 'tools/review.mjs'), 'page/review.json', 'page'], { cwd: dir }).status, 0, 'and it builds');
+});
+
+async function open(file) {
+  const errs = [];
+  const dom = new JSDOM(readFileSync(file, 'utf8'), {
+    runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.test/',
+    beforeParse(w) {
+      w.ResizeObserver = class { observe() {} disconnect() {} };
+      w.Element.prototype.setPointerCapture = () => {};
+      w.addEventListener('error', (e) => errs.push(e.message));
+    },
+  });
+  const w = dom.window;
+  opened.push(w);
+  await new Promise((r) => setTimeout(r, 50));
+  return { w, d: w.document, S: w.ReviewKit?.state, errs, key: (k) => w.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true })) };
+}
+
+test('the size of a picture is read from its first bytes', () => {
+  assert.deepEqual(imageSize(flat(321, 45)), [321, 45]);
+  assert.deepEqual(imageSize(readFileSync(join(root, 'examples/unity-hud/preview.webp'))).length, 2);
+  assert.deepEqual(imageSize(Buffer.from('<svg xmlns="x" viewBox="0 0 24 48">')), [24, 48]);
+  assert.deepEqual(imageSize(Buffer.from('<svg width="100px" height="50">')), [100, 50]);
+  const jpg = (turn) => Buffer.concat([Buffer.from([0xff, 0xd8]), ...(turn ? [Buffer.from([0xff, 0xe1, 0, 34]), Buffer.from('Exif\0\0II*\0'), Buffer.from([8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, turn, 0, 0, 0, 0, 0, 0, 0])] : []), Buffer.from([0xff, 0xc0, 0, 17, 8, 0x0f, 0xa0, 0x17, 0x70, 3, 0, 0, 0, 0, 0, 0, 0])]);
+  assert.deepEqual(imageSize(jpg(0)), [6000, 4000]);
+  assert.deepEqual(imageSize(jpg(6)), [4000, 6000], 'a camera held upright');
+  assert.equal(imageSize(Buffer.from('not a picture at all')), null);
+});
+
+test('a folder is listed in the order a person counts, with its subfolders; files a browser can\'t show are named', () => {
+  const dir = folder({ 'b/x 10.png': flat(4, 4), 'b/x 2.png': flat(4, 4), 'a.jpg': 'x', 'raw.CR3': 'x', '.hidden.png': 'x', 'notes.txt': 'x' });
+  const l = listPictures(dir);
+  assert.deepEqual(l.files, ['a.jpg', 'b/x 2.png', 'b/x 10.png']);
+  assert.deepEqual(l.skipped, ['raw.CR3']);
+});
+
+test('two folders: changed, new and gone; the ones that are the same are only counted', () => {
+  const before = folder({ 'login.png': flat(8, 8), 'home.png': flat(8, 8), 'old.png': flat(8, 8) }), after = folder({ 'login.png': flat(8, 8, [1, 2, 3]), 'home.png': flat(8, 8), 'new.png': flat(8, 8) });
+  const l = pairFolders(before, after);
+  assert.equal(l.same, 1);
+  assert.deepEqual(l.items.map((x) => [x.file, !!x.before, !!x.after]), [['login.png', true, true], ['new.png', false, true], ['old.png', true, false]]);
+  const none = tool('compare', before, before, '--out', join(before, 'out'));
+  assert.equal(none.status, 0);
+  assert.match(none.stdout, /Nothing changed: all 3 pictures are the same/);
+  assert.equal(existsSync(join(before, 'out')), false, 'no page to look at');
+});
+
+test('check.mjs reads a set: no panels, one option is enough, mistakes are named', () => {
+  const page = (set, more = {}) => `<title>x</title><meta name="claude:search" content="x"><script src="review-kit.js"></script><script type="application/json" id="rk-config">${JSON.stringify({ review: 'x', title: 't', question: 'q', set, ...more })}</script>`;
+  assert.deepEqual(check(page(['a.png', 'b.png'])).errors, []);
+  assert.match(check(page([])).errors.join(), /give "items"/);
+  assert.match(check(page({ items: ['a.png'], ask: 'chose' })).errors.join(), /set\.ask should be choose, changes, pages/);
+  assert.match(check(page({ items: ['a.png'], limit: 0 })).errors.join(), /set\.limit/);
+  assert.match(check(page({ items: [{ id: 'p', images: { today: 'a.png', bb: 'b.png' } }] }, { options: [{ id: 'today' }, { id: 'b' }] })).errors.join(), /pictures for "bb", which is not an option/);
+  assert.match(check(page(['a.png'], { panels: [{ text: 'x' }] })).errors.join(), /not both/);
+});
+
+test('choose: a sheet of pictures, a verdict on each, up to a limit, and the file names come back', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const dir = folder({ 'DSC 1.png': flat(600, 400), 'DSC 2.png': flat(400, 600), 'DSC 3.png': flat(600, 400), 'late/DSC 4.png': flat(6000, 40) }), out = join(dir, 'page');
+  assert.equal(tool('choose', dir, '--out', out, '--limit', '1').status, 0);
+  const { w, d, S, errs, key } = await open(join(out, 'index.html'));
+  assert.deepEqual(errs, []);
+  assert.equal(S.view, 'grid');
+  assert.equal(d.querySelectorAll('.rk-cell').length, 4, 'every picture on the sheet');
+  assert.match(d.querySelector('.rk-sheet h3').textContent, /late/, 'a subfolder is a group');
+  assert.ok(d.querySelector('.rk-cell img').src.startsWith('data:image/png'), 'a name with a space is in the page');
+  assert.ok(d.querySelector('.rk-tabs').hidden && d.querySelector('.rk-views').hidden && d.querySelector('[data-panel="tweak"]').hidden, 'nothing to compare, nothing to tweak: those controls are away');
+  key('y');
+  assert.equal(S.setv[S.screens[0]], 'keep');
+  assert.equal(S.screen, S.screens[1], 'on to the next one');
+  assert.match(d.querySelector('.rk-screens').textContent, /1 of 1 kept/);
+  d.querySelector(`.rk-cell[data-cell="${S.screens[1]}"] .rk-cpic`).click();
+  assert.equal(S.view, 'single', 'a press opens it');
+  assert.match(d.querySelector('.rk-setname').textContent, /DSC 2.*2 of 4/);
+  key('y');
+  assert.match(d.querySelector('.rk-toast').textContent, /2 kept, and 1 are asked for/);
+  assert.equal(S.screen, S.screens[2]);
+  key('n');
+  assert.equal(S.screen, S.screens[3]);
+  const note = d.querySelector('textarea[data-note^="item:"]');
+  note.value = 'Crop the left side'; note.dispatchEvent(new w.Event('input', { bubbles: true }));
+  key('ArrowLeft');
+  assert.equal(S.screen, S.screens[2]);
+  key('Escape');
+  assert.equal(S.view, 'grid', 'Escape goes back to the sheet');
+  d.querySelector('[data-setf="keep"]').click();
+  assert.equal(d.querySelectorAll('.rk-cell').length, 2, 'only the kept ones');
+  key('z'); // not a verdict
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+  assert.equal(S.setv[S.screens[2]], undefined, 'undo takes the last verdict back');
+  const fb = w.ReviewKit.feedback(), dg = w.ReviewKit.digest();
+  assert.deepEqual(JSON.parse(JSON.stringify(fb.set.items.map((x) => [x.file, x.verdict || '', x.note || '']))), [['DSC 1.png', 'keep', ''], ['DSC 2.png', 'keep', ''], ['late/DSC 4.png', '', 'Crop the left side']]);
+  assert.match(dg, /SET 4 pictures: 2 kept, 0 maybe, 0 no, 2 not decided; up to 1 asked for \(they kept more: ask which to drop\)/);
+  assert.match(dg, /KEPT DSC 1\.png, DSC 2\.png/);
+  assert.match(dg, /note on late\/DSC 4\.png: "Crop the left side"/);
+  assert.match(w.ReviewKit.summary(), /Keep \(2\)/);
+});
+
+test('changes: before and after, accept and reject, a mark in the picture\'s own pixels, sizes per picture', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const dir = folder({ 'old/login.png': flat(400, 300), 'new/login.png': flat(400, 300, [1, 2, 3]), 'old/home.png': flat(1000, 4000), 'new/home.png': flat(1000, 4400, [1, 2, 3]), 'new/list.png': flat(500, 500) }), out = join(dir, 'page');
+  assert.equal(tool('compare', join(dir, 'old'), join(dir, 'new'), '--out', out).status, 0);
+  const { w, d, S, errs, key } = await open(join(out, 'index.html'));
+  assert.deepEqual(errs, []);
+  assert.deepEqual([...S.screens], ['home', 'list', 'login']);
+  key('Enter');
+  assert.equal(S.view, 'side', 'before beside after');
+  assert.equal(d.querySelectorAll('.rk-frame .rk-setpic').length, 2);
+  assert.match(d.querySelector('.rk-setname').textContent, /1000×4000 → 1000×4400 px/);
+  assert.equal(d.querySelector('.rk-stage').style.height, '4400px', 'the stage takes the picture\'s size');
+  S.marks.push({ id: 'm1', opt: 'a', kind: 'pin', x: 500, y: 2200, color: '#ff3b30', label: 'gap', screen: 'home', t: null });
+  key('ArrowRight');
+  assert.match(d.querySelector('.rk-setnone').textContent, /list is not in Before/);
+  key('ArrowRight');
+  assert.equal(d.querySelector('.rk-stage').style.width, '800px', 'a small picture is drawn on a stage big enough for notes');
+  key('y');
+  assert.equal(S.setv.login, 'accept');
+  assert.equal(S.screen, 'home', 'round to the first one not decided');
+  key('n');
+  assert.equal(S.screen, 'list');
+  d.querySelector('[data-act="set-rest"]').click();
+  assert.equal(S.setv.list, 'accept', 'Accept the others');
+  const dg = w.ReviewKit.digest();
+  assert.match(dg, /SET 3 changed pictures: 2 accepted, 1 rejected, 0 not decided/);
+  assert.match(dg, /REJECTED home\.png/);
+  assert.match(dg, /pin center, at 500,2200 px "gap" \[on home\.png\]/, 'worked out on its own picture, whichever one is shown');
+  assert.match(w.ReviewKit.summary(), /<h2>home <small>After<\/small><\/h2>/);
+  // a colleague's file: their verdicts on the sheet, and in a merge
+  const mine = JSON.parse(JSON.stringify(w.ReviewKit.feedback())), theirs = { ...mine, reviewer: 'Sam', set: { ...mine.set, items: mine.set.items.map((x) => (x.id === 'home' ? { ...x, verdict: 'accept', note: 'fine by me' } : x)) } };
+  w.ReviewKit.open(theirs);
+  d.querySelector('[data-act="set-all"]').click();
+  assert.equal(d.querySelectorAll('.rk-csaid').length, 3);
+  const m = mergeFeedback([{ ...mine, reviewer: 'Ana' }, theirs]);
+  assert.deepEqual(m.set.items.find((x) => x.id === 'home').by, { reject: ['Ana'], accept: ['Sam'] });
+  assert.match(m.digest, /EVERYONE SAYS ACCEPT 2 of 3: list\.png, login\.png/);
+  assert.match(m.digest, /NOT AGREED home\.png: reject \(Ana\), accept \(Sam\)/);
+});
+
+test('pages of a document in two versions: no verdicts, the usual pick', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const dir = folder({ 'v1/1.png': flat(300, 400), 'v1/2.png': flat(300, 400), 'v2/1.png': flat(300, 400), 'v2/2.png': flat(300, 400) });
+  writeFileSync(join(dir, 'review.json'), JSON.stringify({ review: 'brochure', title: 'Brochure', question: 'Which one?', options: [{ id: 'today', label: 'First' }, { id: 'a', label: 'Second' }],
+    set: { items: [1, 2].map((n) => ({ id: `p${n}`, label: `Page ${n}`, images: { today: `v1/${n}.png`, a: `v2/${n}.png` } })) } }));
+  execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(dir, 'review.json'), join(dir, 'out')], { stdio: 'pipe' });
+  const { w, d, S, errs } = await open(join(dir, 'out/index.html'));
+  assert.deepEqual(errs, []);
+  assert.equal(d.querySelectorAll('.rk-cbar button').length, 0);
+  assert.equal(d.querySelectorAll('[data-pick]').length, 2);
+  d.querySelector('[data-pick="a"]').click();
+  assert.match(w.ReviewKit.digest(), /PICK a "Second"/);
+  assert.equal(S.screens.length, 2);
+});

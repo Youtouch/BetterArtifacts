@@ -19,7 +19,7 @@ function shared() {
     renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false, alpha: false });
   } catch { return (gpu = { failed: true }); }
   renderer.setPixelRatio(1);
-  const g = (gpu = { canvas, renderer, pipe: new Pipeline(renderer), views: new Set(), quality: small() ? .8 : 1, slow: 0, fast: 0, world: null, lost: false, crawl: 0, slowOk });
+  const g = (gpu = { canvas, renderer, pipe: new Pipeline(renderer), views: new Set(), quality: small() ? .8 : 1, slow: 0, fast: 0, world: null, lost: false, crawl: 0, stuck: 0, was: 0, slowOk });
   // a phone may take the graphics chip away (another app, low memory): the stills show, and the scene comes back with it
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); g.lost = true; for (const v of g.views) v.still(true); });
   canvas.addEventListener('webglcontextrestored', () => { g.lost = false; for (const v of g.views) v.still(false); });
@@ -33,12 +33,15 @@ function loop(now) {
   // at its coarsest and still slow: the option in focus keeps every frame, the others take turns
   for (const v of g.views) if (!g.turns || v.active() || (n++ + turn) % 3 === 0) drew += v.draw(dt) ? 1 : 0;
   // as coarse as it gets and still under 8 pictures a second for a while: stop, show the stills, and leave the page quick to use
+  // One long wait is the graphics chip getting a new effect ready, which is normal at the start; a row of them is a machine that can't do it.
   const gap = now - g.was; g.was = now;
-  if (drew && !g.slowOk) { g.crawl = Math.max(0, g.crawl + (gap > 700 ? 5 : gap > 125 && g.quality <= .4 ? 1 : -1)); if (g.crawl > 24) { g.gaveUp = true; for (const v of g.views) { v.still(true); v.say('A still picture: 3D is slow on this device'); } } }
+  if (drew && !g.slowOk) {
+    g.stuck = gap > 400 ? g.stuck + 1 : 0; g.crawl = gap > 125 && g.quality <= .4 ? g.crawl + 1 : Math.max(0, g.crawl - 2);
+    if (g.stuck === 5) { g.quality = .4; g.turns = true; }
+    if (g.stuck > 12 || g.crawl > 40) { g.gaveUp = true; for (const v of g.views) { v.still(true); v.say('A still picture: 3D is slow on this device'); } }
+  }
   if (drew) { // the picture gets coarser when the machine can't keep up, and finer again when it can
     if (dt > .03) { g.slow++; g.fast = 0; } else if (dt < .019) { g.fast++; g.slow = Math.max(0, g.slow - .5); }
-    if (dt >= .1) g.slow += 3; // far too slow: get coarser four times as fast
-    if (gap > 400) g.quality = Math.min(g.quality, .5);
     if (g.slow > 14) { if (g.quality <= .4) g.turns = true; g.quality = Math.max(.4, g.quality * .8); g.slow = 0; }
     if (g.fast > 420) { g.quality = Math.min(1, g.quality * 1.12); g.fast = 0; }
   }

@@ -74,8 +74,8 @@ export function pageTemplate() {
 const typed = (s) => s.replace(/(^|[^\w/])betterartifacts (?=[a-z])/g, `$1${ME} `); // the page prints these too, and knows no npx
 async function main(argv) {
   const [cmd, ...args] = argv;
-  const flag = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
   const fail = (m) => { console.error(m); process.exit(1); };
+  const flag = (n) => { const i = args.indexOf(`--${n}`); if (i < 0) return undefined; const v = args.splice(i, 2)[1]; if (n !== 'to' && (v === undefined || v.startsWith('--'))) fail(`error: --${n} needs a value`); return v; };
   if (cmd === 'page' || cmd === 'template') {
     const out = args[0] || (cmd === 'page' ? 'connect.html' : 'template.html'), html = cmd === 'page' ? connectPage() : pageTemplate();
     mkdirSync(dirname(resolve(out)), { recursive: true });

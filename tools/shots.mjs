@@ -16,6 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { readRunner, RUNNERS, PICTURE, slash, walk } from './runners.mjs';
 import { readPng, pngDiff } from './png.mjs';
 import { ME, word, ran } from './say.mjs';
+import { inside } from './config-edit.mjs';
 import { oneLine } from './rounds.mjs';
 import { isFeedback } from '../connect/notes.mjs';
 
@@ -126,11 +127,11 @@ export function buildReview(r, out, { title = '', question = '', max = 400 } = {
 export function openReview(at) {
   const f = statSync(at).isDirectory() ? ['review.json', 'index.html'].map((n) => join(at, n)).find(existsSync) || readdirSync(at).filter((n) => /\.html?$/i.test(n)).map((n) => join(at, n))[0] : at;
   if (!f) throw new Error(`${at}: no review.json or page in it`);
-  const text = readFileSync(f, 'utf8');
-  if (!/\.html?$/i.test(f)) return { spec: JSON.parse(text), picture: (p) => { const x = resolve(dirname(f), p); if (relative(dirname(resolve(f)), x).startsWith('..') || isAbsolute(relative(dirname(resolve(f)), x))) throw new Error(`${p}: not in the review's folder`); return existsSync(x) ? readFileSync(x) : null; } };
+  const text = readFileSync(f, 'utf8'), beside = (p) => { const x = resolve(dirname(f), p); return existsSync(x) && statSync(x).isFile() ? readFileSync(x) : null; };
+  if (!/\.html?$/i.test(f)) return { spec: JSON.parse(text), picture: (p) => { if (!inside(dirname(f), p)) throw new Error(`${p}: not in the review's folder`); return beside(p); } };
   const part = (id) => { const m = new RegExp(`<script type="application/json" id="${id}">([\\s\\S]*?)</script>`).exec(text); return m ? JSON.parse(m[1]) : null; }, spec = part('rk-config'), files = part('rk-files') || {};
   if (!spec) throw new Error(`${f}: not a review page`);
-  return { spec, picture: (p) => { const d = files[p]; if (typeof d === 'string') return Buffer.from(d.slice(d.indexOf(',') + 1), 'base64'); const x = resolve(dirname(f), p); return !relative(dirname(resolve(f)), x).startsWith('..') && existsSync(x) ? readFileSync(x) : null; } };
+  return { spec, picture: (p) => { const d = files[p]; if (typeof d === 'string') return Buffer.from(d.slice(d.indexOf(',') + 1), 'base64'); return inside(dirname(f), p) ? beside(p) : null; } };
 }
 /** What everyone said about each picture of a set, from one feedback file, several, or a merged one: Map of file name to
  * { verdict, notes: [{ by, text }], by: { accept: [names] } }. The verdict is there only when all who gave one agree. */

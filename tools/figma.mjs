@@ -172,7 +172,7 @@ export async function figma(argv, { api, token = process.env.FIGMA_TOKEN, log = 
     if (m[1] === 'token') throw new Error('keep the token off the command line, where the shell\'s history keeps it: put it in FIGMA_TOKEN');
     if (!TAKES[cmd].includes(m[1])) throw new Error(`--${m[1]}: figma ${cmd} takes ${TAKES[cmd].map((x) => `--${x}`).join(', ')}`);
     if (['resolved', 'all', 'dry', 'yes'].includes(m[1])) flags[m[1]] = true;
-    else { flags[m[1]] = m[2] ?? args[++i]; if (flags[m[1]] === undefined) throw new Error(`--${m[1]} needs a value`); }
+    else { flags[m[1]] = m[2] ?? args[++i]; if (flags[m[1]] === undefined || (m[2] === undefined && /^--/.test(flags[m[1]]))) throw new Error(`--${m[1]} needs a value`); }
   }
   if (!rest.length) return COMMANDS[cmd](rest, { flags }); // its usage, before asking for a token
   const call = figmaApi({ token, api, what: cmd, log, sleep });

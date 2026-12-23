@@ -9,7 +9,7 @@ import { resolve, relative, dirname, basename, isAbsolute, join } from 'node:pat
 export function inside(folder, file) {
   const root = realpathSync(resolve(folder)), rest = [];
   let real = resolve(root, file);
-  while (!existsSync(real)) { rest.unshift(basename(real)); real = dirname(real); }
+  while (!existsSync(real)) { if (dirname(real) === real) return false; rest.unshift(basename(real)); real = dirname(real); } // a drive that isn't there
   const rel = relative(root, join(realpathSync(real), ...rest));
   return rel !== '..' && !/^\.\.[\\/]/.test(rel) && !isAbsolute(rel);
 }

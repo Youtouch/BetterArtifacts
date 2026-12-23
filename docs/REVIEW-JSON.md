@@ -53,7 +53,7 @@ in, writes a reply skeleton and lists what is left.
 Change the options; the build marks what changed. List yours in `changes`.
 Close each note in `reply.r1.json`: `done:`, `won't do:`, a question.
 
-## Feedback, as you get it back
+## Feedback you get back
 
 Read `digest`; open `options`, `marks`, `apply` only if needed.
 
@@ -68,9 +68,9 @@ OVERALL "Go with B."
 APPLY b: Assets/UI/Inv.asset#grid.columns=6; #grid.slotSize=72; #accent=#2ee6c5
 ```
 
-`values` are the developer's own tweaks (Today's value → theirs). `APPLY` is what to write: the pick's values
+`values`: the developer's own tweaks (Today's → theirs). `APPLY` is what to write: the pick's values
 that differ from Today; an entry starting `#` (Unity) or `.` (Unreal) is in the asset before it. Engine
-bridges take this as is; with none, `node tools/review.mjs apply feedback.json` writes it into JSON
+bridges take this as is; else `node tools/review.mjs apply feedback.json` writes it into JSON
 (`~a.json#a.b`), CSS (`~a.css#:root/--gap`), `.ts` (`~a.ts#radius`) and Godot (`~a.tscn#Health:modulate`)
 files, the rest by hand. Reply on the page with
 `{"round":1, "message":"Going with B.", "replies":{"b#1":"Done"}, "notes":{"a":"Too dense"}}`

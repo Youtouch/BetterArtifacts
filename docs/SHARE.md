@@ -9,6 +9,8 @@ Email, chat, a shared drive, a USB stick. They save it and open it, and it runs 
 - **Opened inside a mail app or a cloud drive, it may look empty or show code.** Those only preview the file. Download it
   first, then open it. The page says so itself when a preview can't run it.
 - **Some mail systems block HTML files.** Put it in a zip, or share it from a drive.
+- **Too big to send?** Clips are what makes a page heavy. In the page maker, *Shorten or shrink the clip* keeps the part that
+  matters at a size that is enough, and *Make the clips smaller* does all of them in one press.
 
 ## They are on a phone or a tablet: send a link
 

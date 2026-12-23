@@ -26,7 +26,7 @@ All: `skills/game-review-page/references/format.md`.
 
 **Top:** `review` (id, same every round), `round`, `title`, `question` (what the developer
 answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (seconds, or `"auto"`; turns on the timeline),
-`columns`, `stage` (game pixels), `theme` (the game's look:
+`columns`, `stage` (pixels), `theme` (
 `{"accent": "#e8b64c", "mode": "dark"}`), `blind` (hide names till the pick). `labels` (`["bug"]`: note labels). `sweep` (`"height 10 14 18"`: an option per value).
 
 **Token:** `[unit|type|a|b|c] [min..max[/step]] =default @Group :Label ~where/it/lives ?tooltip`
@@ -39,7 +39,7 @@ answers), `search`, `view` (`grid` `side` `wipe` `overlay` `single`), `loop` (se
 differs. `summary` is one line: the idea and why.
 
 **Panels** (all take `title` `part` `span` `rows` `bg` `show`):
-`image`/`video` `"{shot}"` (+ `rate`) · `page` `"{mock}"` + `width` (an `.html` mockup, live; token `"page =mocks/a.html"`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
+`image`/`video` `"{shot}"` (+ `rate`) · `page` `"{mock}"` (live `.html`, + `width`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
 a set's name for `music` `table` `sequence` `dialogue` (+ `script`) `sprite` (+ `frame`) `camera` `label` (+ `say` `on`), and
 `shake` `popup` `meter` (+ `image`), `transition` (+ `from` `to`) · `map` `"{layout}"` · `icons` `"{icon}"` + `sizes` `on` ·
 `controls` `["jump"]` · `swatches` `["accent"]` · `text` `"{expr}"` · `html`. `table` `sequence` `map` `dialogue` read `"data"`.
@@ -50,7 +50,7 @@ or `{ "before": "old", "after": "new" }`: [PICTURES.md](PICTURES.md).
 
 **Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` folds the developer's tweaks
 in, writes a reply skeleton and lists what is left.
-Change the options; the build marks what changed. List yours in `changes`.
+Change the options; list what you changed in `changes`.
 Close each note in `reply.r1.json`: `done:`, `won't do:`, a question.
 
 ## Feedback, as you get it back

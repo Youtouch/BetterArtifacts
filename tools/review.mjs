@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statS
 import { generator } from './version.mjs';
 import { packGltf } from './gltf.mjs';
 import { packCube } from './lut.mjs';
-import { withSet, setFiles } from './set.mjs';
+import { withChanged, withSet, setFiles } from './set.mjs';
 import { isPage, packPage, pageData } from './web-page.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -637,7 +637,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   for (const w of warns) console.log('warn: ' + w);
   if (errors.length) { for (const e of errors) console.log('error: ' + e); process.exit(1); }
   mkdirSync(outDir, { recursive: true });
-  const base = dirname(resolve(src)), files = filesOf(spec, base), { pictures, beside } = picturesIn(files, base), html = specToHtml(spec, 'inline', pictures);
+  const base = dirname(resolve(src)), files = filesOf(spec, base), { pictures, beside } = picturesIn(files, base), html = specToHtml(withChanged(spec, base, beside), 'inline', pictures);
   for (const f of files) { mkdirSync(dirname(join(outDir, f)), { recursive: true }); copyFileSync(join(base, f), join(outDir, f)); }
   writeFileSync(join(outDir, 'index.html'), html);
   console.log(`built ${relative(process.cwd(), join(outDir, 'index.html'))} (${Math.round(html.length / 1024)} KB, config ${Math.round(JSON.stringify(spec).length / 102.4) / 10} KB)${beside.length ? ' + ' + beside.join(', ') + ' (send the folder, not only index.html)' : ''} | review ${info.review} r${info.round} | parts ${info.parts.join(',')}`);

@@ -55,14 +55,15 @@ const CLIENT = String.raw`(function () {
   function feedbackOf(n) {
     return new Promise(function (ok) {
       var f = frames[n]; if (!f || !f.contentWindow) return ok(null);
-      var id = ++ask; waiting[id] = ok;
+      var id = ++ask; waiting[id] = { ok: ok, from: f.contentWindow };
       f.contentWindow.postMessage({ type: 'ba-session:feedback', id: id }, '*');
       setTimeout(function () { if (waiting[id]) { delete waiting[id]; ok(null); } }, 3000);
     });
   }
   addEventListener('message', function (e) {
-    var d = e.data; if (!d || d.type !== 'ba-session:feedback-is' || !waiting[d.id]) return;
-    var ok = waiting[d.id]; delete waiting[d.id]; ok(d.doc || null);
+    var d = e.data; if (!d || d.type !== 'ba-session:feedback-is' || typeof d.id !== 'number') return;
+    var w = waiting[d.id]; if (!w || e.source !== w.from) return; // only the page that was asked can answer
+    delete waiting[d.id]; w.ok(d.doc || null);
   });
   function saidSomething(doc) { return !!(doc && (doc.pick || doc.overall || doc.approval || Object.keys(doc.options || {}).length)); }
   setInterval(function () { // which pages have feedback yet, for the list

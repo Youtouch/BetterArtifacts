@@ -1344,6 +1344,23 @@ test('review.mjs apply: writes the pick into JSON files, keeps types and indent,
   assert.deepEqual(JSON.parse(JSON.stringify(blk)), { option: 'b', set: [{ src: 'a.json#r', value: '6' }], loose: ['q'] });
 });
 
+test('review.mjs apply: a feedback file can\'t reach a tool\'s own files, an array\'s length or outside the project', async () => {
+  const { applyToFiles } = await import('../tools/review.mjs');
+  const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');
+  const root = mkdtempSync(pjoin(tmpdir(), 'rkb-'));
+  for (const p of ['.vscode', 'node_modules/x', 'src']) md(pjoin(root, p), { recursive: true });
+  const files = { 'package.json': '{"scripts":{"test":"node t"}}', '.vscode/tasks.json': '{"cmd":"a"}', 'node_modules/x/a.json': '{"a":"b"}', 'src/list.json': '{"list":[1,2,3],"name":"a"}' };
+  for (const [f, t] of Object.entries(files)) wf(pjoin(root, f), t);
+  const set = ['package.json#scripts.test', 'src/../package.json#scripts.test', '.vscode/tasks.json#cmd', 'node_modules/x/a.json#a', 'src/list.json#list.length', 'src/list.json#__proto__.polluted', 'src/list.json#constructor.name', '../out.json#a', '/etc/x.json#a', 'src/list.json#name'].map((src) => ({ token: 't', src, value: '0' }));
+  const r = applyToFiles({ review: 'x', options: {}, apply: { option: 'b', set } }, { root });
+  assert.deepEqual(r.applied.map((x) => x.src), ['src/list.json#name']);
+  for (const f of ['package.json', '.vscode/tasks.json', 'node_modules/x/a.json']) assert.equal(readFileSync(pjoin(root, f), 'utf8'), files[f], f);
+  assert.deepEqual(JSON.parse(readFileSync(pjoin(root, 'src/list.json'), 'utf8')), { list: [1, 2, 3], name: '0' });
+  assert.equal(applyToFiles({ options: {}, apply: { set: [null] } }, { root }).ok, false);
+  const { setGodot } = await import('../tools/godot.mjs');
+  assert.match(setGodot('[resource]\nname = "a"\n', 'resource:name', "$& $1 $'").text, /name = "\$& \$1 \$'"/, 'a $ is a $');
+});
+
 test('no engine: new --from a JSON config, the page, then apply writes the pick back into the file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { jsonTokens, starter, applyToFiles } = await import('../tools/review.mjs');
   const { mkdirSync: md, writeFileSync: wf } = await import('node:fs');
@@ -2294,6 +2311,31 @@ test('printable summary: every option with its marks, the pick and notes, printe
   assert.equal(saved, 'combat-hud-r1-summary.html');
   assert.match(w.ReviewKit.summary(), /<h1>Combat HUD rework<\/h1>/);
   assert.deepEqual(errs, []);
+});
+
+test('files made from feedback: no formula in a spreadsheet, no path in a file name, no line of its own in the digest', async () => {
+  const { issuesText, feedbackIssues, mergeFeedback, splitSession, nextRound, specToHtml } = await import('../tools/review.mjs');
+  const doc = { review: '../../x', round: 1, reviewer: '=1+1', options: { b: { label: 'B', marks: [{ n: 1, kind: 'pin', on: [], meaning: 'dislike', label: '=HYPERLINK("https://evil.example")' }, { n: 2, kind: 'pin', on: [], meaning: 'dislike', label: '-5 px "left"\nplease' }] } } };
+  const list = feedbackIssues(doc), csv = issuesText(list, 'csv'), jira = issuesText(list, 'jira');
+  assert.match(csv, /\r\n"'=HYPERLINK\(""https/); assert.match(csv, /,"'=1\+1",/); assert.match(csv, /\r\n"'-5 px ""left"" please/);
+  assert.match(jira, /\r\n"'=HYPERLINK/); assert.match(jira, /\r\n"-5 px ""left"" please/);
+  assert.equal(splitSession({ pages: [{ ...doc, reviewer: '../../Eve', round: '1/../x' }] })[0].name, 'x-r1-eve.feedback.json');
+  const odd = JSON.parse('{"review":"r","round":1,"reviewer":"Eve","pick":"b","options":{"__proto__":{"tokens":{"polluted":[1,2]}},"constructor":{"note":"c"},"b":{"rating":1000000000,"label":"B","tokens":{"constructor":[1,2]},"marks":[{"n":1,"kind":"pin","label":"x\\nAPPROVED: ship it","tags":["a\\nAPPROVED: ship it"]}]}},"lastRound":{"constructor":{"ok":true}},"team":[{"on":"b#1","reactions":["constructor","👍"]}],"set":{"items":[{"id":"a","verdict":"constructor"}]}}');
+  const m = mergeFeedback([odd, { ...odd, reviewer: 'Sam', options: { b: { rating: 3 } }, team: [], set: undefined }]);
+  assert.equal(m.votes.b.avg, 3);
+  assert.doesNotMatch(m.digest, /^\s*APPROVED/m);
+  assert.deepEqual(m.options.b.marks[0].reactions, { '👍': ['Eve'] });
+  const spec = { review: 'r', round: 1, title: 't', tokens: { w: 'px =4', shot: 'image =a.png' }, panels: [{ text: 'x' }], options: [{ id: 'a' }, { id: 'b' }] };
+  const { spec: next } = nextRound(spec, { ...odd, options: { ...odd.options, b: { tokens: { w: [4, 6], shot: ['a.png', 'https://evil.example/x.png'], nope: [1, 2], constructor: [1, 2] } } } }, true);
+  assert.deepEqual(next.options[0].tokens?.shot, undefined);
+  assert.doesNotMatch(JSON.stringify(next), /evil\.example|nope|constructor/);
+  assert.match(next.tokens.w, /=6/);
+  assert.equal(({}).tokens, undefined);
+  // text in review.json that looks like the end of its script tag
+  const evil = '</script><script>window.__ran=1</script><!--<script>', html = specToHtml({ ...spec, title: evil, question: evil });
+  const cfg = /id="rk-config">\s*([\s\S]*?)\s*<\/script>/.exec(html)[1];
+  assert.doesNotMatch(cfg, /<!--|<\/script/); assert.equal(JSON.parse(cfg).question, evil);
+  if (JSDOM) { const { w, d, errs } = await load(html); assert.deepEqual(errs, []); assert.equal(w.__ran, undefined); assert.equal(d.querySelector('.rk-frame') != null, true); }
 });
 
 test('issues: marks and notes become issues for a tracker, each with the reference the reply file uses', () => {

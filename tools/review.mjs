@@ -14,9 +14,9 @@ import { packCube } from './lut.mjs';
 import { withSet, setFiles } from './set.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
+import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, fileSafe, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
 import { check } from './check.mjs';
-import { parseFormat } from './format.mjs';
+import { check as checkFormat, parseFormat } from './format.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
 
 // the parts that touch no files live in rounds.mjs, so the page maker runs the same code in the browser
@@ -193,7 +193,7 @@ export function historyOf(src, upTo) {
     try { after = k + 1 < upTo ? readJson(histFile(src, k + 1)) : readJson(src); } catch {}
     let next = {}; // round k+1's feedback: what the developer said about how round k's notes were closed
     try { if (k + 1 < upTo) next = feedbackDoc(readJson(roundFile(src, 'feedback', k + 1))); } catch {}
-    out.push(roundEntry(k, { spec, fb, reply, after, next }));
+    try { out.push(roundEntry(k, { spec, fb, reply, after, next })); } catch (e) { console.log(`warn: ${f}: left out of the decision log: ${e.message}`); }
   }
   return out;
 }
@@ -296,7 +296,7 @@ export function withOthers(spec, src) {
     let d = x;
     if (typeof x === 'string') try { d = feedbackDoc(readJson(join(base, x))); } catch (e) { console.log(`warn: ${x}: ${e.message}`); continue; }
     if (!d?.options || !d.reviewer) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: not a feedback file with a reviewer name`); continue; }
-    others.push(colleague(d));
+    try { others.push(colleague(d)); } catch (e) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: ${badFile(d, e)}`); }
   }
   return { ...spec, others };
 }
@@ -316,6 +316,8 @@ export function withRounds(spec, src) {
   return out;
 }
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
+/** What is wrong with a feedback file that couldn't be read, in the format's own words where it says. */
+const badFile = (doc, e) => { try { return `not a valid feedback file: ${checkFormat(doc, 'feedback').errors[0] || e.message}`; } catch { return e.message; } };
 /* Issues for a tracker, from a feedback file or a merged one: one per mark that asks for something (dislike,
  * change, idea; likes only with all), one per option note line, one per last-round note marked "not yet".
  * The page never talks to a tracker: the agent turns these into issues with its own tools, after the developer
@@ -388,16 +390,18 @@ export function markersEdl(list, { fps = 30, start = '01:00:00:00', title = 'Rev
   });
   return { text: L.join('\r\n') + '\r\n', markers: at.length, timeless: list.length - at.length };
 }
+// A spreadsheet runs a cell that starts with = + - or @ as a formula; with a ' in front it is a text
+const csvCell = (s, risky = /^[=+\-@\t\r]/) => { s = String(s ?? ''); return `"${(risky.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
 export function issuesText(list, format = 'md', doc = {}) {
   if (format === 'jira') { // Jira's importer: Summary is the one field it needs, and each label sits in its own Labels column
-    const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`, n = Math.max(1, ...list.map((x) => x.labels.length));
+    const q = (s) => csvCell(s, /^[=@\t\r]|^[+-][^]*(\w\(|\|)/), n = Math.max(1, ...list.map((x) => x.labels.length)); // Jira takes a "-5 px" as it is
     const PRI = { high: 'High', medium: 'Medium', low: 'Low' };
     return [['Summary', 'Issue Type', 'Priority', 'Description', ...Array(n).fill('Labels')].join(','),
       ...list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium', x.assignee ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))].map(q).join(','))].join('\r\n') + '\r\n';
   }
   if (format === 'json' || format === 'github') return JSON.stringify(list.map(({ title, body, labels }) => ({ title, body, labels })), null, 1) + '\n';
   if (format === 'csv') {
-    const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+    const q = (s) => csvCell(s);
     return ['Title,Description,Labels,Reference,Option,Part,Where,Reviewer,Assignee', ...list.map((x) => [x.title, x.body, x.labels.join(' '), x.ref, x.option, x.part, x.where, x.by, x.assignee || ''].map(q).join(','))].join('\r\n') + '\r\n';
   }
   const L = [`# Issues from ${doc.title || doc.review || 'the review'}${doc.round ? `, round ${doc.round}` : ''}`, ''];
@@ -477,7 +481,8 @@ export function applyList(fb) {
  * Anything else (other file types, missing fields) is skipped with why, for the agent to do by hand.
  */
 export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
-  const list = applyList(fb);
+  let list = null;
+  try { list = applyList(fb); } catch {}
   if (!list) return { ok: false, error: 'no pick with values in this feedback' };
   const applied = [], skipped = list.loose.map((t) => ({ token: t, why: 'no ~path: do it by hand' }));
   const files = new Map();
@@ -485,6 +490,8 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
     const hash = src.indexOf('#'), rel = decPath(hash < 0 ? src : src.slice(0, hash)), field = decPath(hash < 0 ? '' : src.slice(hash + 1));
     const full = resolve(root, rel), inside = relative(resolve(root), full);
     if (inside.startsWith('..') || isAbsolute(inside) || !rel) { skipped.push({ src, why: 'outside the project' }); continue; }
+    // a file that a tool runs or trusts is never a review's to write, whatever the feedback says
+    if (/(^|[\\/])(\.[^.\\/][^\\/]*|node_modules)([\\/]|$)|(^|[\\/])(package(-lock)?|composer|deno)\.json$/i.test(inside)) { skipped.push({ src, why: 'a tool\'s own file, not the game\'s: change it by hand' }); continue; }
     const godot = /\.(tres|tscn)$/i.test(rel);
     if (!godot && !/\.json$/i.test(rel)) { skipped.push({ src, why: 'not a JSON or Godot file: change it by hand' }); continue; }
     if (!field) { skipped.push({ src, why: 'no #field' }); continue; }
@@ -507,8 +514,8 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
     if (f.error) { skipped.push({ src, why: f.error }); continue; }
     const keys = field.split('.'), last = keys.pop();
     let obj = f.doc;
-    for (const k of keys) obj = obj != null && typeof obj === 'object' ? obj[k] : undefined;
-    if (obj == null || typeof obj !== 'object' || !(last in obj)) { skipped.push({ src, why: 'no such field' }); continue; }
+    for (const k of keys) obj = obj != null && typeof obj === 'object' && Object.hasOwn(obj, k) ? obj[k] : undefined;
+    if (obj == null || typeof obj !== 'object' || !Object.hasOwn(obj, last) || (Array.isArray(obj) && last === 'length')) { skipped.push({ src, why: 'no such field' }); continue; }
     const was = obj[last];
     let now;
     if (typeof was === 'number') { now = Number(value); if (!Number.isFinite(now)) { skipped.push({ src, why: `"${value}" is not a number` }); continue; } }
@@ -586,7 +593,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   try { spec = readJson(src); fb = readJson(fbFile); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
   const keep = histFile(src, spec.round || 1);
   if (existsSync(keep)) { console.error(`error: ${keep} exists: round ${spec.round || 1} was already moved on`); process.exit(1); }
-  const { spec: next, reply, todo } = nextRound(spec, fb, applied);
+  let made;
+  try { made = nextRound(spec, fb, applied); } catch (e) { console.error(`error: ${fbFile}: ${badFile(feedbackDoc(fb), e)}`); process.exit(1); }
+  const { spec: next, reply, todo } = made;
   copyFileSync(src, keep);
   writeFileSync(src, compactJson(next));
   // keep the feedback beside the round, for the next page's checklist and decision log
@@ -617,8 +626,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   if (!args.length) { console.error('usage: node tools/review.mjs merge <folder | *.feedback.json ...> [--out merged.json] [--review review.json | --expect Sam,Lee]'); process.exit(2); }
   const files = args.flatMap((a) => (existsSync(a) && statSync(a).isDirectory() ? readdirSync(a).filter((f) => /\.feedback\.json$/i.test(f)).sort().map((f) => join(a, f)) : [a]));
   let doc;
-  try { doc = mergeFeedback(files.map((f) => { try { return readJson(f); } catch (e) { throw new Error(`${f}: ${e.message}`); } }), { expect }); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
-  const dest = out || join(dirname(resolve(files[0])), `${doc.review}-r${doc.round}.merged.json`);
+  const docs = files.map((f) => { try { return readJson(f); } catch (e) { console.error(`error: ${f}: ${e.message}`); return process.exit(1); } });
+  try { doc = mergeFeedback(docs, { expect }); } catch (e) {
+    const bad = docs.findIndex((d) => { try { mergeFeedback([d]); return false; } catch { return true; } }); // which file it is
+    console.error('error: ' + (bad >= 0 && docs.length > 1 ? `${files[bad]}: ${badFile(docs[bad], e)}. Leave it out to merge the others` : e.message)); process.exit(1);
+  }
+  const dest = out || join(dirname(resolve(files[0])), `${fileSafe(doc.review)}-r${+doc.round || 1}.merged.json`);
   writeFileSync(dest, JSON.stringify(doc, null, 1));
   console.log(`merged ${files.length} file${files.length > 1 ? 's' : ''} (${doc.reviewers.join(', ')}) into ${relative(process.cwd(), dest)}\n${doc.digest}`);
   console.log(`Then: node tools/review.mjs next <review.json> ${relative(process.cwd(), dest)}  (the reply file gets one line per mark, numbered as above)`);

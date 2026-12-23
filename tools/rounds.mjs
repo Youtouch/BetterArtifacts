@@ -4,6 +4,10 @@
 // here may import a Node module.
 
 export const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// JSON inside a <script> tag: a text with </script> or <!-- in it stays a text
+export const scriptJson = (v, space) => JSON.stringify(v, null, space).replace(/<\//g, '<\\/').replace(/<!--/g, '\\u003c!--');
+const map = (entries = []) => Object.assign(Object.create(null), Object.fromEntries(entries)); // keys come from files: "constructor" is a name like any other
+const star = (v) => (+v >= 1 && +v <= 5 ? +v : 0);
 export const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 // "sweep": "jump 10 12 14" (or {"token":"jump","values":[10,12,14]}) adds one option per value, Today with only
@@ -32,7 +36,7 @@ export function specPage(spec, { kitTag, pictures = null, generator = 'BetterArt
   spec = expandSweep(spec);
   const { search = '', css = '', sweepError, ...cfg } = spec;
   if (sweepError) throw new Error(sweepError);
-  const json = JSON.stringify(cfg, null, 1).replace(/<\//g, '<\\/');
+  const json = scriptJson(cfg, 1);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -46,7 +50,7 @@ ${css ? `<style>\n${css}\n</style>\n` : ''}</head>
 <script type="application/json" id="rk-config">
 ${json}
 </script>
-${pictures && Object.keys(pictures).length ? `<script type="application/json" id="rk-files">\n${JSON.stringify(pictures)}\n</script>\n` : ''}${kitTag}
+${pictures && Object.keys(pictures).length ? `<script type="application/json" id="rk-files">\n${scriptJson(pictures)}\n</script>\n` : ''}${kitTag}
 </body>
 </html>
 `;
@@ -222,7 +226,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   const votes = {};
   for (const id of ids) {
     const picks = rs.filter((r) => r.doc.pick === id).map((r) => r.name);
-    const stars = Object.fromEntries(rs.filter((r) => +r.doc.options?.[id]?.rating).map((r) => [r.name, +r.doc.options[id].rating]));
+    const stars = Object.fromEntries(rs.filter((r) => star(r.doc.options?.[id]?.rating)).map((r) => [r.name, star(r.doc.options[id].rating)]));
     if (picks.length || Object.keys(stars).length) votes[id] = { label: labelOf(id), picks, stars, avg: avg(Object.values(stars)) };
   }
   const ranked = Object.entries(votes).sort(([, a], [, b]) => b.picks.length - a.picks.length || (b.avg || 0) - (a.avg || 0));
@@ -231,7 +235,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   const pick = top && top[1].picks.length && !tie ? top[0] : null;
   const options = {}, conflicts = [], spots = new Map(), byNote = new Map(); // "name|id:b#m3" and "name|ref:b#2" -> the merged mark
   for (const id of ids) {
-    const out = { label: labelOf(id) }, notes = [], marks = [], tokens = {}, seen = {};
+    const out = { label: labelOf(id) }, notes = [], marks = [], tokens = {}, seen = map();
     for (const r of rs) {
       const f = r.doc.options?.[id];
       if (!f) continue;
@@ -264,7 +268,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   }
   const set = mergeSet(rs);
   const overall = rs.filter((r) => r.doc.overall).map((r) => `${r.name}: ${r.doc.overall}`).join('\n');
-  const lastRound = {};
+  const lastRound = map();
   for (const r of rs) for (const [k, v] of Object.entries(r.doc.lastRound || {})) {
     const x = (lastRound[k] ||= { by: {} });
     x.by[r.name] = v;
@@ -296,11 +300,11 @@ function mergeSet(rs) {
   if (!docs.length) return null;
   for (const r of docs) for (const x of r.doc.set.items) {
     if (!x || x.id == null) continue;
-    const it = items.get(x.id) || items.set(x.id, { id: x.id, file: x.file || String(x.id), by: {} }).get(x.id);
-    if (x.verdict) (it.by[x.verdict] ||= []).push(r.name);
+    const it = items.get(x.id) || items.set(x.id, { id: x.id, file: x.file || String(x.id), by: map() }).get(x.id);
+    if (typeof x.verdict === 'string') (it.by[x.verdict] ||= []).push(r.name);
     if (x.note) it.note = [it.note, `${r.name}: ${x.note}`].filter(Boolean).join('\n');
   }
-  const list = [...items.values()].map(({ by, ...x }) => { const said = Object.keys(by); return { ...x, ...(said.length === 1 && by[said[0]].length === docs.length ? { verdict: said[0] } : {}), ...(said.length ? { by } : {}) }; });
+  const list = [...items.values()].map(({ by: said0, ...x }) => { const by = { ...said0 }; const said = Object.keys(by); return { ...x, ...(said.length === 1 && by[said[0]].length === docs.length ? { verdict: said[0] } : {}), ...(said.length ? { by } : {}) }; });
   const s = docs[0].doc.set;
   return { ask: s.ask, total: s.total, ...(s.limit ? { limit: s.limit } : {}), items: list };
 }
@@ -350,7 +354,7 @@ function mergedDigest(d, tie) {
   }
   for (const x of d.team || []) { for (const y of x.replies || []) L.push(`ON ${x.on} (not in these files) ${x.by}: ${q(y.text)}`); if (x.resolved?.done) L.push(`ON ${x.on} (not in these files) resolved by ${x.by}`); if (x.pinned?.done) L.push(`ON ${x.on} (not in these files) pinned by ${x.by}`); if (x.assigned?.to) L.push(`ON ${x.on} (not in these files) assigned to ${x.assigned.to} by ${x.by}`); }
   if (d.apply?.set?.length) L.push(`APPLY ${d.apply.option}: ${d.apply.set.map((x) => `${x.src || x.token}=${x.value}`).join('; ')}`);
-  return L.join('\n');
+  return L.map((x) => x.replace(/[\r\n]+/g, ' ')).join('\n'); // one line each, so a text can't pass for a line of its own
 }
 // What reviewers said on notes (Review Format 1.3 `team`), put on the merged marks they are about: each reply goes in
 // the mark's `thread` with who wrote it, oldest first; the newest resolve or reopen from anyone decides `resolved`. What is about a note that none of these files has stays in
@@ -365,7 +369,7 @@ function teamOnMarks(rs, byNote) {
     const replies = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim());
     const res = e.resolved && typeof e.resolved.done === 'boolean' ? { by: r.name, done: e.resolved.done, at: String(e.resolved.at || '') } : null;
     const pin = e.pinned && typeof e.pinned.done === 'boolean' ? { by: r.name, done: e.pinned.done, at: String(e.pinned.at || '') } : null;
-    const rx = [...new Set((Array.isArray(e.reactions) ? e.reactions : []).filter((y) => REACTION_WORDS[y]))];
+    const rx = [...new Set((Array.isArray(e.reactions) ? e.reactions : []).filter((y) => Object.hasOwn(REACTION_WORDS, y)))];
     const asg = e.assigned && typeof e.assigned.to === 'string' ? { to: e.assigned.to.trim(), by: r.name, at: String(e.assigned.at || '') } : null;
     if (!mark) { if (replies.length || res || pin || rx.length || asg) left.push({ ...e, by: r.name }); continue; }
     if (pin && (!pins.has(mark) || pin.at >= pins.get(mark).at)) pins.set(mark, pin);
@@ -394,12 +398,14 @@ function approvalsOf(rs) {
   if (!vals.length) return {};
   return { approval: APPROVALS[Math.max(...vals.map((a) => APPROVALS.indexOf(a)))], approvals };
 }
+/** A review id as part of a file name: never a path. */
+export const fileSafe = (s) => String(s).replace(/[^\w.-]+/g, '-').replace(/^[.-]+/, '') || 'review';
 /** A session file (tools/session.mjs, Review Format 1.3): [{ name, doc }], one feedback document per page. */
 export function splitSession(s) {
   s = s?.data?.pages ? s.data : s;
   if (!s || !Array.isArray(s.pages)) throw new Error('not a session file: it has no "pages"');
   const slug = (x) => String(x).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
-  return s.pages.filter((d) => d && d.review && d.options).map((d) => ({ name: `${d.review}-r${d.round || 1}${d.reviewer ? '-' + slug(d.reviewer) : ''}.feedback.json`, doc: d }));
+  return s.pages.filter((d) => d && d.review && d.options).map((d) => ({ name: `${fileSafe(d.review)}-r${+d.round || 1}${d.reviewer ? '-' + slug(d.reviewer) : ''}.feedback.json`, doc: d }));
 }
 // A feedback file as the db or the local server returns it, or wrapped by a tool.
 export const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x.data : x?.value?.review ? x.value : x?.doc?.review ? x.doc : x);
@@ -429,10 +435,13 @@ export function nextRound(spec, fb, applied = false) {
   next.options = (next.options || []).map(({ was, new: isNew, changes, ...o }) => o);
   const setTodo = nextSet(next, fb);
   const todo = [], changes = [];
-  const byId = () => Object.fromEntries(next.options.map((o) => [o.id, o]));
+  const byId = () => map(next.options.map((o) => [o.id, o]));
   const fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
+  const blocks = Object.keys(next.tokens || {}).filter((k) => BLOCKS.includes(tokenParts(next.tokens[k]?.block || next.tokens[k]).kind));
+  const known = (k) => (Object.hasOwn(next.tokens || {}, k) ? !/^(image|video)\b/.test(String(next.tokens[k]?.type ?? next.tokens[k])) : blocks.some((b) => k.startsWith(b + '-')));
   for (const [id, f] of Object.entries(fb.options || {})) {
-    const tweaks = Object.entries(f.tokens || {});
+    // only values this review has, and never where a picture comes from: the page can't change those either
+    const tweaks = Object.entries(f.tokens || {}).filter(([k, v]) => Array.isArray(v) && known(k));
     if (f.from) {
       // the developer's own version: keep it as an option of its own
       const nid = byId()[id] ? id : id.replace(/[^\w-]/g, '') || 'mine';

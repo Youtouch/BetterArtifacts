@@ -2494,7 +2494,12 @@ function applyNeeds() {
   hide('[data-act="timing"]', need.audioOnly);
   hide('[data-view="wipe"], [data-view="overlay"]', need.audioOnly);
   hide('[data-act="onion"]', !need.onion);
+  hide('[data-panel="tweak"]', !tweakable());
+  for (const v of $$('[data-view]', els.root)) if (v.dataset.view !== 'single' && S.opts.length < 2) v.hidden = true;
+  els.root.classList.toggle('rk-alone', S.opts.length < 2);
 }
+// Something to change on this page: a value, or a part to move. Pictures alone have neither, so there is no Tweak.
+const tweakable = () => need.move || Object.values(cfg.tokens).some((d) => d.type !== 'image');
 
 function boot() {
   try { cfg = loadConfig(); } catch (e) { return fatal(e.message); }
@@ -4853,14 +4858,15 @@ function news() {
 }
 function coach() {
   if (blinded() && !tryLS(() => localStorage.getItem(KEY + ':blind-ok'))) {
-    els.coach.innerHTML = `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one ships today. Pick one in Feedback and the names show.</p>
+    els.coach.innerHTML = `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which. Pick one in Feedback and the names show.</p>
     <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="blind-ok" title="Close this and start">Got it</button></div>`;
     els.coach.hidden = false;
     return;
   }
   if (tryLS(() => localStorage.getItem('rk:coach:1'))) return news();
   const touch = coarse();
-  els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, try values in Tweak, point at things with Note and Draw, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with Note and Draw on the left, then Send.'}</p>
+  const n = S.opts.length, keys = n > 1 ? (touch ? 'Swipe or tap the tabs to compare. ' : `Press 1 to ${Math.min(9, n)} to compare, and hold Space for ${esc(baseline().label)}. `) : '';
+  els.coach.innerHTML = `<p><b>${n > 1 ? `${n} options.` : `${esc(S.opts[0].label)}.`}</b> ${keys}${tweakable() ? 'Try values in Tweak. ' : ''}Point at things with Note and Draw${n > 1 ? ', pick one' : ''}, then press Send.</p>
     <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></div>`;
   els.coach.hidden = false;
 }
@@ -5234,9 +5240,9 @@ const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 2
 
 function feedbackPanel(o) {
   const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" title="${n} of 5: how close it is" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
-  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? esc(cfg.question) : 'Which one?'}</h4><ul class="rk-rate">`;
+  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? esc(cfg.question) : S.opts.length > 1 ? 'Which one?' : 'How close is it?'}</h4><ul class="rk-rate">`;
   for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
-  html += `</ul><p class="rk-hint">Pick the one to build on. Stars say how close each one is.${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
+  html += `</ul><p class="rk-hint">${S.opts.length > 1 ? 'Pick the one to build on. Stars say how close each one is.' : 'Five stars: it is there. Notes and marks say what to change.'}${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
   html += newsSection();
   html += lastRoundSection();
@@ -8964,6 +8970,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
 .rk-audit ol{margin:6px 0 0;padding-left:18px}.rk-audit .rk-x{float:right}
 .rk-coach{position:fixed;z-index:45;right:352px;bottom:calc(16px + var(--rk-tp,0px));max-width:380px;background:var(--rk-panel);border:1px solid var(--rk-acc);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0005}
 .rk-sent{width:min(460px,calc(100vw - 24px));padding:24px;border-radius:18px;color:var(--rk-ink);background:var(--rk-panel);border:1px solid var(--rk-line);box-shadow:0 20px 60px #0006}.rk-sent::backdrop{background:#0007}.rk-sent h3{margin:0 30px 6px 0;font-size:20px;letter-spacing:-.01em}.rk-sent p{margin:0 0 14px;overflow-wrap:anywhere}.rk-sent .rk-btns{margin-bottom:12px}.rk-sent p:last-child{margin:0}.rk-sent>.rk-x{position:absolute;right:12px;top:12px}
+.rk-alone .rk-rate label{pointer-events:none}.rk-alone .rk-rate input[type=radio]{display:none}
 .rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 10px}
 @media (min-width:1280px){
   .rk-body{grid-template-columns:auto minmax(0,1fr) 360px}

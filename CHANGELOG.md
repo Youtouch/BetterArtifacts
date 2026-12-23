@@ -31,6 +31,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   silent clips no longer show a Sound button that did nothing.
 
 ### Fixed (a quieter page)
+- A page with nothing to change shows no Tweak tab, a page with one picture offers nothing to compare it with, and the
+  first card counts right (it said "1 proposals and Before").
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.
 

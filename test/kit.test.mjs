@@ -4123,3 +4123,18 @@ test('clips with sound: the one in front is heard once someone turns the sound o
   assert.equal(q.d.querySelector('[data-act="mute"]').hidden, true);
   q.w.close();
 });
+
+test('one picture with nothing to change: no Tweak, no comparing, and the first card says only what works', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = (n) => ({ review: 'one', title: 'One', question: 'What would you change?', from: 'Mia', tokens: { shot: 'image =a.png' }, panels: [{ image: '{shot}' }], options: ['a', 'b'].slice(0, n).map((id) => ({ id, label: `Picture ${id}`, tokens: { shot: `${id}.png` } })) });
+  const { w, d, errs } = await load(specToHtml(s(1), 'review-kit.js'));
+  assert.equal(d.querySelector('[data-panel="tweak"]').hidden, true);
+  assert.ok([...d.querySelectorAll('[data-view]')].every((b) => b.hidden === (b.dataset.view !== 'single')));
+  assert.match(d.querySelector('.rk-qhead').textContent, /How close is it/);
+  assert.deepEqual(errs, []);
+  w.close();
+  const two = await load(specToHtml(s(2), 'review-kit.js'));
+  assert.equal(two.d.querySelector('[data-view="side"]').hidden, false);
+  assert.match(two.d.querySelector('.rk-coach').textContent, /^2 options\. Press 1 to 2/);
+  assert.doesNotMatch(two.d.querySelector('.rk-coach').textContent, /Tweak/);
+  two.w.close();
+});

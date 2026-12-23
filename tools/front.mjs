@@ -48,6 +48,8 @@ h2{font-size:28px;line-height:1.2;letter-spacing:-.02em;font-weight:720}
 .doors{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}
 .door{display:flex;flex-direction:column;gap:8px;padding:18px;background:var(--card);border:1px solid var(--line);border-radius:16px}.door h3{font-size:18px;letter-spacing:-.01em}.door>p{font-size:15px;color:var(--mute)}
 .di{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--tint);color:var(--acc-t)}.di .i{width:23px;height:23px}
+.door .btn{white-space:nowrap}
+@supports (grid-template-rows:subgrid){.door{display:grid;grid-template-rows:subgrid;grid-row:span 5;row-gap:8px;align-items:start}} /* buttons and links line up from card to card */
 .door .go{display:flex;align-items:center;gap:14px;margin-top:auto;padding-top:6px}.door .see{font-size:14px;padding-top:10px;border-top:1px solid var(--line)}
 .ex{padding-top:64px}.exhead{display:flex;align-items:end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}.exhead p{color:var(--mute);margin-top:4px}
 .bar{position:sticky;top:0;z-index:2;background:var(--bg);padding:12px 0;margin-top:8px}.bar .in{display:flex;gap:12px;align-items:center}

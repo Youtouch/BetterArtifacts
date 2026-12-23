@@ -2,6 +2,7 @@
 import { packGltfBytes } from '../tools/gltf-pack.mjs';
 import { extOf, howToExport, kindOf } from './page.js';
 import { isPage, packPage } from '../tools/web-page.mjs';
+import { canShrink, readClip, shrinkClip, toMp4 } from './video.js';
 
 const MB = 1e6;
 export const size = (n) => (n < 1000 ? `${n} bytes` : n < MB ? `${Math.round(n / 1000)} KB` : `${(n / MB).toFixed(n < 10 * MB ? 1 : 0)} MB`);
@@ -44,7 +45,13 @@ async function picture(blob, name, sheet = '') {
   }
   return out;
 }
+const MUTE = 'Its sound is of a kind that can\'t be kept, so it plays without.';
 async function clip(blob, name) {
+  if (extOf(name) === 'mkv') { // OBS's own files: the same pictures and sound in an MP4, which every browser opens
+    const r = (await toMp4(blob)) || (canShrink() ? await shrinkClip(blob, { side: 4096 }) : null);
+    if (!r) throw new Error('This browser can\'t read this clip. Export it as MP4 (H.264), which plays everywhere.');
+    return { ...await clip(r.blob, 'clip.mp4'), ext: 'mp4', ...(r.silent ? { note: MUTE } : {}) };
+  }
   if (!TYPES[extOf(name)] && !blob.type) blob = new Blob([blob], { type: 'video/mp4' });
   if (/quicktime/.test(blob.type) || extOf(name) === 'mov') blob = new Blob([blob], { type: 'video/mp4' }); // most .mov files are MP4 inside
   const url = URL.createObjectURL(blob), v = document.createElement('video');
@@ -55,7 +62,8 @@ async function clip(blob, name) {
   let thumb = '';
   try { v.currentTime = Math.min(dur / 3 || 0, 2); await once(v, 'seeked', 'error', 4000); const k = Math.min(1, 480 / v.videoWidth), c = canvas(v.videoWidth * k, v.videoHeight * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); thumb = c.toDataURL('image/jpeg', 0.8); } catch {}
   const audio = v.mozHasAudio ?? (v.audioTracks ? v.audioTracks.length > 0 : v.webkitAudioDecodedByteCount === 0 && v.readyState > 2 ? false : true);
-  const out = { kind: 'clip', blob, w: v.videoWidth, h: v.videoHeight, dur: Math.round(dur * 100) / 100, audio, thumb };
+  const kind = /mp4/.test(blob.type) ? await readClip(blob).then((m) => m.video.codec, () => '') : '', odd = /^hvc1/.test(kind) ? 'HEVC' : /^av01/.test(kind) ? 'AV1' : ''; // plays here, but not everywhere
+  const out = { kind: 'clip', ...(odd ? { odd } : {}), blob, w: v.videoWidth, h: v.videoHeight, dur: Math.round(dur * 100) / 100, audio, thumb };
   v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url);
   return out;
 }
@@ -93,11 +101,13 @@ export async function readPages(htmls, all) {
   const tops = homes.filter((d, i) => !homes.slice(0, i).some((x) => d.startsWith(`${x}/`))), under = (p, d) => p.startsWith(`${d}/`);
   const list = htmls.filter((f) => { const p = pathOf(f), d = tops.find((x) => under(p, x)); return !d || (dir(p) === d && /^index\.html?$/i.test(f.name)); });
   const bytes = new Map(), used = new Set(htmls.filter((f) => !list.includes(f)));
-  for (const f of all) if (f.size < 60 * MB) bytes.set(pathOf(f), { f, bytes: new Uint8Array(await f.arrayBuffer()), type: f.type });
+  for (const f of [...all, ...htmls]) if (f.size < 60 * MB) bytes.set(pathOf(f), { f, bytes: new Uint8Array(await f.arrayBuffer()), type: f.type });
   const get = (p) => { const near = p.replace(/^.*\//, ''), x = bytes.get(p) || (() => { const l = [...bytes.values()].filter((y) => pathOf(y.f) === y.f.name && y.f.name === near); return l.length === 1 ? l[0] : null; })(); if (x) used.add(x.f); return x || null; };
+  const own = new Map(); for (const f of list) own.set(f, { f, bytes: new Uint8Array(await f.arrayBuffer()), type: f.type }); // two loose files can have one name
   const out = list.map((f) => {
-    const { html, missing, remote } = packPage(pathOf(f), get), up = dir(pathOf(f)).split('/').filter((x) => !/^(dist|build|out|public|www|html)$/i.test(x)), says = [];
+    const { html, missing, remote, left } = packPage(pathOf(f), (p) => (p === pathOf(f) ? own.get(f) : get(p)), [...bytes.keys()].filter((p) => p.includes('/'))), up = dir(pathOf(f)).split('/').filter((x) => !/^(dist|build|out|public|www|html)$/i.test(x)), says = [];
     if (missing.length) says.push(`It uses ${missing.length === 1 ? 'a file' : `${missing.length} files`} you didn't drop (${missing.slice(0, 3).map((x) => x.replace(/^.*\//, '')).join(', ')}${missing.length > 3 ? '…' : ''}). Drop its whole folder.`);
+    if (left.length) says.push(`${left.length === 1 ? 'One file was' : `${left.length} files were`} left out, because the folder is over 90 MB.`);
     if (remote.length) says.push(`It loads parts from ${remote.slice(0, 2).join(' and ')}${remote.length > 2 ? ` and ${remote.length - 2} more` : ''}, so people need to be online to see it right.`);
     return { name: /^index\.html?$/i.test(f.name) && up.length ? `${up.at(-1)}.html` : f.name, item: { kind: 'page', ext: 'html', blob: new Blob([html], { type: 'text/html' }), thumb: '', ...(says.length ? { note: says.join(' ') } : {}) } };
   });

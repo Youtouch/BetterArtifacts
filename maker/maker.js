@@ -540,11 +540,16 @@ const bigClips = () => clipsIn().filter((x) => files[x.file]?.size > 4e6 && !fil
 async function putClip(x, opts) { // the new clip in the old one's place, which can come back
   const f = files[x.file], was = f.full || { blob: f.blob, w: x.w, h: x.h, dur: x.dur, thumb: x.thumb, audio: x.audio }, r = await shrinkClip(was.blob, opts);
   if (!r) return false;
-  if (r.blob.size >= was.blob.size) return null; // it was small already
+  if (r.blob.size >= was.blob.size && !opts.any) return null; // it was small already
   const it = await readItem(new File([r.blob], 'clip.mp4', { type: 'video/mp4' }));
   Object.assign(f, { blob: it.blob, type: it.blob.type, size: it.blob.size, url: '', view: '', full: was });
+  delete x.odd;
   Object.assign(x, { w: it.w, h: it.h, dur: it.dur, thumb: it.thumb, audio: it.audio, note: `${size(was.blob.size)} is now ${size(it.blob.size)}${r.silent ? ', without its sound, which is of a kind that can\'t be kept' : ''}.` });
   return true;
+}
+async function playable(x) {
+  try { await putClip(x, { side: Math.max(x.w, x.h), any: true, onStep: (k) => busy(`Converting the clip, ${Math.round(k * 100)}%`) }); } catch (e) { toast(e.message, true); }
+  busy(''); changed(true);
 }
 async function shrinkAll() {
   const list = bigClips(), say = (i, k) => busy(`Making ${list.length > 1 ? `clip ${i + 1} of ${list.length}` : 'the clip'} smaller, ${Math.round(k * 100)}%`);
@@ -619,7 +624,8 @@ function optionCard(o, i) {
   h('div.ths', o.items.map((x, n) => { const b = h('button.thb', { type: 'button', title: x.kind === 'words' ? null : 'Replace the file', disabled: x.kind === 'words', onclick: () => replace(n) }, thumb(x, n ? [] : notes)); return h('div.thw', b, n ? h('button.x', { type: 'button', title: 'Take this file out', 'aria-label': 'Take this file out', html: ico('x'), onclick: () => { o.items.splice(n, 1); changed(true); } }) : null); })),
   h('div.ob', h('div.on', name, o.now ? h('span.chip', 'What we have now') : null, o.isNew ? h('span.chip.new', 'New') : o.touched ? h('span.chip.new', 'New file') : null, menu), sum,
     o.items.map((x) => (x.kind === 'words' ? (() => { const t = h('textarea.words', { rows: 2, maxlength: '600', placeholder: 'Type the words here', 'aria-label': `Words of ${o.label}`, oninput: () => { x.text = t.value; $('.th.words p', card).textContent = t.value || '…'; changed(); } }); t.value = x.text; return t; })() : null)),
-    o.items.filter((x) => x.kind === 'clip' && !x.note && canShrink() && files[x.file]?.size > 8e6).map((x) => h('p.note', `This clip is ${size(files[x.file].size)}. `, h('button.link', { type: 'button', onclick: () => cutClip(x) }, 'Shorten or shrink it'))),
+    o.items.filter((x) => x.odd).map((x) => h('p.note', `This clip is ${x.odd}, which some browsers can't play. `, canShrink() ? h('button.link', { type: 'button', onclick: () => playable(x) }, 'Make it play everywhere') : 'Export it as MP4 (H.264) to be sure.')),
+    o.items.filter((x) => x.kind === 'clip' && !x.note && !x.odd && canShrink() && files[x.file]?.size > 8e6).map((x) => h('p.note', `This clip is ${size(files[x.file].size)}. `, h('button.link', { type: 'button', onclick: () => cutClip(x) }, 'Shorten or shrink it'))),
     o.items.filter((x) => x.note).map((x) => h('p.note', x.note, files[x.file]?.full ? h('button.link', { type: 'button', onclick: () => { const f = files[x.file]; Object.assign(f, { blob: f.full.blob, type: f.full.blob.type, size: f.full.blob.size, url: '', view: '' }); Object.assign(x, { w: f.full.w, h: f.full.h, note: '', ...(f.full.dur ? { dur: f.full.dur, thumb: f.full.thumb, audio: f.full.audio } : {}) }); delete f.full; changed(true); } }, 'Use the original') : null)),
     o.items[0]?.kind === 'frames' && st.round === 1 ? h('p.note', `${o.items[0].list.length} numbered pictures, played as one animation. `, h('button.link', { type: 'button', onclick: () => { if (many === 1 && o.items[0].list.length >= 9 && o.items.length === 1) return asPile(o.items[0]); st.options.splice(i, 1, ...o.items[0].list.map((f, n) => ({ label: `${o.label} ${n + 1}`.slice(0, 40), summary: '', items: [{ kind: 'picture', file: f, w: o.items[0].w, h: o.items[0].h, clear: o.items[0].clear, thumb: URL.createObjectURL(files[f].blob) }] }))); changed(true); } }, 'Show them separately')) : null,
     o.items.some((x) => x.kind === 'frames') ? h('label.fps', 'Pictures a second ', (() => { const n = h('input', { type: 'number', min: '1', max: '60', value: String(o.items.find((x) => x.kind === 'frames').fps), oninput: () => { o.items.filter((x) => x.kind === 'frames').forEach((x) => { x.fps = Math.min(60, Math.max(1, +n.value || 24)); }); changed(); } }); return n; })()) : null,

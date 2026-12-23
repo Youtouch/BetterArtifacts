@@ -1,6 +1,8 @@
 // Makes a clip shorter and smaller in the browser, so a page with a game capture or a phone video can be sent. Reads MP4 and
 // MOV files, decodes and encodes with the browser's own codecs (WebCodecs), keeps the sound as it is, and writes an MP4
 // that plays everywhere (H.264, its index first). The parts that need no codec run in Node's tests too.
+import { isMkv, readMkv } from './mkv.js';
+
 const code = (b, p) => String.fromCharCode(b[p], b[p + 1], b[p + 2], b[p + 3]);
 const view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 function* boxes(b, from = 0, to = b.length) {
@@ -93,7 +95,7 @@ export async function readMp4(blob) {
     if (code(h, 4) === 'moov') { moov = new Uint8Array(await blob.slice(p, p + n).arrayBuffer()); break; }
     p += n;
   }
-  if (!moov) throw new Error('Only MP4 and MOV clips can be made smaller here.');
+  if (!moov) throw new Error('This clip can\'t be read here. Export it as MP4 (H.264).');
   const v = view(moov), top = find(moov, 'moov'), mvhd = find(moov, 'mvhd', top.at, top.end), movie = v.getUint32(mvhd.at + (moov[mvhd.at] ? 20 : 12)) || 1000, out = {};
   for (const trak of boxes(moov, top.at, top.end)) {
     if (trak.type !== 'trak') continue;
@@ -121,6 +123,9 @@ export async function readMp4(blob) {
   return out;
 }
 
+/** What any clip this knows holds: MP4, MOV, MKV or WebM. */
+export const readClip = async (blob) => (isMkv(new Uint8Array(await blob.slice(0, 4).arrayBuffer())) ? readMkv(blob) : readMp4(blob));
+
 /* ---------- writing ---------- */
 const join = (list) => { const out = new Uint8Array(list.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of list) { out.set(x, p); p += x.length; } return out; };
 const all4 = (n) => { const b = new Uint8Array(n.length * 4), v = view(b); n.forEach((x, i) => v.setUint32(i * 4, x >>> 0)); return b; }, u4 = (...n) => all4(n); // long lists go in whole
@@ -129,19 +134,21 @@ const chars = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
 const box = (type, ...parts) => { const body = join(parts); return join([u4(body.length + 8), chars(type), body]); };
 const runs = (list) => { const out = []; for (const x of list) { const l = out[out.length - 1]; if (l && l[1] === x) l[0]++; else out.push([1, x]); } return out; };
 const MATRIX = u4(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
-/** An MP4 from encoded frames: video { width, height, avcC, list: [{ data, t, dur, key }] } in seconds, sound { rate, channels, esds, scale, list }. */
+/** An MP4 from encoded frames: video { width, height, avcC, list: [{ data, t, dur, key }] } in seconds, sound { rate, channels, esds, scale, list, late }.
+ * Frames that are not stored in the order they show in say when they are decoded too (dts). `late`: the sound starts so many seconds after the picture. */
 export function writeMp4({ video, sound }) {
-  const V = 90000, tracks = [{ id: 1, scale: V, list: video.list, durs: video.list.map((x, i, l) => Math.max(1, Math.round((l[i + 1] ? l[i + 1].t : x.t + x.dur) * V) - Math.round(x.t * V))) }];
-  if (sound?.list.length) tracks.push({ id: 2, scale: sound.scale, list: sound.list, durs: sound.list.map((x) => Math.round(x.dur * sound.scale)) });
+  const V = 90000, when = (x) => x.dts ?? x.t, tracks = [{ id: 1, scale: V, list: video.list, durs: video.list.map((x, i, l) => Math.max(1, Math.round((l[i + 1] ? when(l[i + 1]) : when(x) + x.dur) * V) - Math.round(when(x) * V))) }], shifts = runs(video.list.map((x) => Math.round(x.t * V) - Math.round(when(x) * V) + (video.list.length ? Math.round(when(video.list[0]) * V) : 0)));
+  if (sound?.list.length) tracks.push({ id: 2, scale: sound.scale, list: sound.list, late: sound.late || 0, durs: sound.list.map((x) => Math.round(x.dur * sound.scale)) });
   const long = tracks.map((k) => Math.round((k.durs.reduce((a, b) => a + b, 0) / k.scale) * 1000));
   const trak = (k, i, at) => {
     const pic = k.id === 1, total = k.durs.reduce((a, b) => a + b, 0), stts = runs(k.durs), keys = k.list.map((x, n) => (x.key ? n + 1 : 0)).filter(Boolean);
     const entry = pic ? box('avc1', u4(0), u2(0, 1), u4(0, 0, 0, 0), u2(video.width, video.height), u4(0x480000, 0x480000, 0), u2(1), new Uint8Array(32), u2(24, 0xffff), box('avcC', video.avcC))
-      : box('mp4a', u4(0), u2(0, 1), u4(0, 0), u2(sound.channels, 16, 0, 0), u4(sound.rate * 65536), sound.esds);
+      : box(sound.opus ? 'Opus' : 'mp4a', u4(0), u2(0, 1), u4(0, 0), u2(sound.channels, 16, 0, 0), u4(sound.rate * 65536), sound.esds);
     return box('trak', box('tkhd', u4(3, 0, 0, k.id, 0, long[i], 0, 0), u2(0, 0, pic ? 0 : 0x100, 0), MATRIX, u4(pic ? video.width * 65536 : 0, pic ? video.height * 65536 : 0)),
+      ...(Math.abs(k.late || 0) < 0.002 ? [] : [box('edts', box('elst', k.late > 0 ? u4(0, 2, Math.round(k.late * 1000), -1, 0x10000, long[i], 0, 0x10000) : u4(0, 1, long[i], Math.round(-k.late * k.scale), 0x10000)))]),
       box('mdia', box('mdhd', u4(0, 0, 0, k.scale, total), u2(0x55c4, 0)), box('hdlr', u4(0, 0), chars(pic ? 'vide' : 'soun'), u4(0, 0, 0), chars(pic ? 'Video\0' : 'Sound\0')),
         box('minf', pic ? box('vmhd', u4(1, 0, 0)) : box('smhd', u4(0, 0)), box('dinf', box('dref', u4(0, 1), box('url ', u4(1)))),
-          box('stbl', box('stsd', u4(0, 1), entry), box('stts', u4(0, stts.length), all4(stts.flat())), ...(pic ? [box('stss', u4(0, keys.length), all4(keys))] : []),
+          box('stbl', box('stsd', u4(0, 1), entry), box('stts', u4(0, stts.length), all4(stts.flat())), ...(pic && shifts.some(([, d]) => d) ? [box('ctts', u4(0x1000000, shifts.length), all4(shifts.flat()))] : []), ...(pic ? [box('stss', u4(0, keys.length), all4(keys))] : []),
             box('stsc', u4(0, 1, 1, k.list.length, 1)), box('stsz', u4(0, 0, k.list.length), all4(k.list.map((x) => x.data.length))), box('stco', u4(0, 1, at))))));
   };
   const head = box('ftyp', chars('isom'), u4(512), chars('isomiso2avc1mp41')), sizes = tracks.map((k) => k.list.reduce((n, x) => n + x.data.length, 0));
@@ -150,15 +157,25 @@ export function writeMp4({ video, sound }) {
   return join([head, moov(from), u4(sizes.reduce((a, b) => a + b, 8)), chars('mdat'), ...tracks.flatMap((k) => k.list.map((x) => x.data))]);
 }
 
+const reader = (blob) => { let from = 0, got = new Uint8Array(0); return async (at, n) => { if (at < from || at + n > from + got.length) { from = at; got = new Uint8Array(await blob.slice(at, at + Math.max(n, 4e6)).arrayBuffer()); } return got.slice(at - from, at - from + n); }; };
+/** The same pictures and sound in an MP4, untouched: for OBS's .mkv files, which not every browser opens. Null when they aren't H.264. */
+export async function toMp4(blob) {
+  const m = await readClip(blob), V = m.video;
+  if (!/^avc1/.test(V.codec)) return null;
+  const read = reader(blob), hear = reader(blob), start = Math.min(...V.list.slice(0, 40).map((s) => s.t)), list = [], sound = m.sound?.esds ? { ...m.sound, late: m.sound.list[0].t - start, list: [] } : null;
+  for (const s of V.list) list.push({ data: await read(s.at, s.size), t: s.t - start, dts: s.dts - start, dur: s.dur, key: s.key });
+  if (sound) for (const s of m.sound.list) sound.list.push({ data: await hear(s.at, s.size), dur: s.dur });
+  return { blob: new Blob([writeMp4({ video: { width: V.width, height: V.height, avcC: V.description, list }, sound })], { type: 'video/mp4' }), silent: !!m.sound && !sound };
+}
+
 /* ---------- shorter and smaller ---------- */
 export const canShrink = () => typeof VideoEncoder === 'function' && typeof VideoDecoder === 'function' && typeof VideoFrame === 'function';
 export const fit = (w, h, side) => { const k = Math.min(1, side / Math.max(w, h)); return [w, h].map((x) => Math.max(2, Math.round((x * k) / 2) * 2)); };
 /** Bits a second that look right for a size: about 3 million for 1280 by 720 at 30 a second. */
 export const bitsFor = (w, h, fps = 30) => Math.round(Math.max(600e3, w * h * Math.sqrt(fps / 30) * 3.2));
-const reader = (blob) => { let from = 0, got = new Uint8Array(0); return async (at, n) => { if (at < from || at + n > from + got.length) { from = at; got = new Uint8Array(await blob.slice(at, at + Math.max(n, 4e6)).arrayBuffer()); } return got.slice(at - from, at - from + n); }; };
 /** The part of a clip from `from` to `to` seconds, no bigger than `side` pixels: { blob, silent }, or null when stopped. */
 export async function shrinkClip(blob, { from = 0, to = Infinity, side = 1280, onStep = () => {}, stopped = () => false } = {}) {
-  const m = await readMp4(blob), V = m.video, all = V.list, across = V.turn % 180 !== 0, [w, h] = fit(across ? V.height : V.width, across ? V.width : V.height, side);
+  const m = await readClip(blob), V = m.video, all = V.list, across = V.turn % 180 !== 0, [w, h] = fit(across ? V.height : V.width, across ? V.width : V.height, side);
   to = Math.min(to, m.length); from = Math.max(0, Math.min(from, to - 0.05));
   const fps = Math.min(60, Math.max(1, all.length / Math.max(0.01, m.length))), setup = { codec: V.codec, codedWidth: V.width, codedHeight: V.height, ...(V.description ? { description: V.description } : {}) };
   if (!(await VideoDecoder.isConfigSupported(setup).catch(() => ({}))).supported) throw new Error('This browser can\'t read this clip\'s format. Try another browser, such as Chrome or Edge.');
@@ -197,7 +214,7 @@ export async function shrinkClip(blob, { from = 0, to = Infinity, side = 1280, o
   if (m.sound?.esds) {
     const read = reader(blob), part = m.sound.list.filter((s) => s.t + s.dur / 2 > from && s.t < to), l = [];
     for (const s of part) l.push({ data: await read(s.at, s.size), dur: s.dur });
-    sound = { ...m.sound, list: l };
+    sound = { ...m.sound, list: l, late: part.length ? part[0].t - first : 0 };
   }
   return { blob: new Blob([writeMp4({ video: { width: w, height: h, avcC, list }, sound })], { type: 'video/mp4' }), silent: !!m.sound && !sound };
 }

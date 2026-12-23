@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bitsFor, fit, readMp4, writeMp4 } from '../maker/video.js';
+import { bitsFor, fit, readClip, readMp4, toMp4, writeMp4 } from '../maker/video.js';
 
 const clip = new Blob([readFileSync(new URL('../examples/dash-clips/clips/a.mp4', import.meta.url))]);
 
@@ -12,7 +12,7 @@ test('an MP4 is read: its size, codec, and where each frame is', async () => {
   assert.ok(m.video.width >= 320 && l.length > 10 && l[0].key && m.length > 0.5);
   assert.ok(Math.abs(Math.min(...l.map((s) => s.t))) < 0.05, 'starts at 0 once its edit list is counted');
   assert.ok(l.every((s) => s.at + s.size <= clip.size));
-  await assert.rejects(readMp4(new Blob(['RIFF nothing here at all'])), /Only MP4 and MOV/);
+  await assert.rejects(readMp4(new Blob(['RIFF nothing here at all'])), /can't be read here/);
 });
 
 test('what is written reads back the same, with sound beside it', async () => {
@@ -46,4 +46,17 @@ test('a clip written in pieces is read too', async () => {
   const file = new Blob([whole.subarray(0, moovAt), withEx, piece(0, [5, 6]), piece(6000, [7])]), got = (await readMp4(file)).video.list;
   assert.deepEqual(got.map((s) => [s.size, s.key, Math.round(s.t * 90000)]), [[5, true, 0], [6, false, 3000], [7, true, 6000]]);
   assert.deepEqual([...new Uint8Array(await file.slice(got[1].at, got[1].at + 6).arrayBuffer())], [2, 2, 2, 2, 2, 2]);
+});
+
+test('an .mkv from OBS becomes an MP4 with the same pictures and sound in it', async () => {
+  const mkv = new Blob([readFileSync(new URL('./files/video/obs.mkv', import.meta.url))]), m = await readClip(mkv), r = await toMp4(mkv), n = await readClip(r.blob);
+  assert.match(m.video.codec, /^avc1\./);
+  assert.equal(r.silent, false);
+  assert.equal(n.video.codec, m.video.codec);
+  assert.deepEqual([n.video.width, n.video.height, n.video.list.length, n.sound.list.length, n.sound.rate], [m.video.width, m.video.height, m.video.list.length, m.sound.list.length, m.sound.rate]);
+  assert.ok(m.video.list.some((s, i, l) => i && s.t < l[i - 1].t), 'some frames are shown in another order than they are stored');
+  assert.ok(n.video.list.every((s, i) => Math.abs(s.t - m.video.list[i].t) < 0.002), 'and each one is still shown when it was');
+  const bytes = async (b, s) => new Uint8Array(await b.slice(s.at, s.at + s.size).arrayBuffer());
+  for (const i of [0, 1, m.video.list.length - 1]) assert.deepEqual(await bytes(r.blob, n.video.list[i]), await bytes(mkv, m.video.list[i]));
+  assert.deepEqual(await bytes(r.blob, n.sound.list[3]), await bytes(mkv, m.sound.list[3]));
 });

@@ -41,7 +41,7 @@ async function open(file, size = 'desktop', dark = false) {
 }
 const shot = (page, n) => page.screenshot({ path: join(out, n + '.jpg'), type: 'jpeg', quality: 82 });
 // Files dropped on an element, as real File objects.
-const MIME = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', wav: 'audio/wav', obj: '', glb: '', json: 'application/json', html: 'text/html', psd: '' };
+const MIME = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', mkv: '', wav: 'audio/wav', obj: '', glb: '', json: 'application/json', html: 'text/html', psd: '' };
 const drop = (page, sel, list) => page.evaluate(([s, fs]) => {
   const dt = new DataTransfer();
   for (const [n, type, b64] of fs) dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], n, { type }));
@@ -168,6 +168,17 @@ await step('a clip made smaller', async (row) => {
   const now = await page.evaluate(() => ({ tag: document.querySelector('.opt .tag')?.textContent, note: document.querySelector('.opt .note')?.textContent, toast: document.querySelector('.toast.on')?.textContent }));
   if (now.toast || !/^(1\.0|0\.9|1\.1) s$/.test(now.tag) || !/is now/.test(now.note)) row.errors.push(JSON.stringify(now));
   await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1500); await shot(page, '20-cut-done');
+  row.errors.push(...errors); await close();
+});
+
+// OBS's own files
+await step('an .mkv clip', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', ['test/files/video/obs.mkv', 'test/files/video/obs.mkv']);
+  await until(page, () => document.querySelectorAll('.opt').length === 2 || document.querySelector('.bad')); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || '');
+  if (bad && name === 'chrome') row.errors.push(bad); else if (bad) { row.skipped = bad; console.log(`      skipped: ${bad}`); }
+  else if ((await page.evaluate(() => document.querySelector('.opt .tag').textContent)) !== '1.0 s') row.errors.push('its length is wrong');
   row.errors.push(...errors); await close();
 });
 

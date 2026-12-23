@@ -29,6 +29,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Options made of several files can say what each one shows, such as Computer and Phone.
 - An iPhone or a mail app shows a saved page without running it. A page from the page maker still shows its question and a plain
   picture of each option there, by number, so people can answer.
+- *Type in an answer*: someone told you in a message or on the phone, and it counts with the others.
 - Eleven starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.

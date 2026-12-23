@@ -45,5 +45,7 @@ the file. Drop it on the [page maker](https://youtouch.github.io/BetterArtifacts
 next round. A page you made in the same browser is found by itself; on another computer, or for a page an agent made, drop the
 page's `.html` file with it.
 
+Someone answered in a message instead, or on the phone? Press **Type in an answer** and it counts with the others.
+
 The page itself never sends anything, wherever it is. That is also why nobody's answers appear on the link: they are
 in the files.

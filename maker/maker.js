@@ -1,7 +1,7 @@
 // The page maker's own page: drop files, name them, ask the question, get one HTML file to send; and drop that page with
 // the feedback it got to make the next round. Everything happens in the browser; nothing is uploaded.
 import { STARTS } from './starts.js';
-import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gather, kindsIn, kindOf, letterName, niceNames, notesOf, numbered, pageHtml, pageName, readPage, reviewId, slug, specOf, startRound, votesOf } from './page.js';
+import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gather, kindsIn, kindOf, letterName, niceNames, notesOf, numbered, numbersIn, pageHtml, pageName, readPage, reviewId, slug, specOf, startRound, typedAnswer, votesOf } from './page.js';
 import { VERDICTS, addPics, countOf, pairs, picsOf, saidLine, saidOn, sayName, sideOf, withoutRoot } from './set.js';
 import { dataUrl, draft, dropped, isPage, madeKey, pathOf, readItem, readPages, shelf, size, sumOf } from './files.js';
 import { colleague, specPage } from '../tools/rounds.mjs';
@@ -235,6 +235,29 @@ function unlock(shut, name) {
     document.body.append(d); d.showModal(); input.focus();
   });
 }
+/** An answer that came as a message ("the second one, but bigger"), typed in here so it counts with the others. */
+function typeIn() {
+  const spec = page?.spec || st.last.spec, set = spec.set, opts = set ? [] : spec.options || [];
+  let pick = '';
+  const who = h('input', { type: 'text', maxlength: '40', placeholder: 'Sam', autocomplete: 'off' }), said = h('textarea', { rows: 3, maxlength: '2000', placeholder: 'The second one, but bigger.' });
+  const keep = h('input', { type: 'text', placeholder: '1, 4, 7-9', autocomplete: 'off' });
+  const choose = (e, id) => { pick = id; $$('button', list).forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); };
+  const list = h('div.picks', { role: 'group', 'aria-label': 'What they picked' }, [...opts.map((o, i) => [o.id, `${i + 1}. ${o.label}`]), ['', 'None, or not said']].map(([id, t]) => h('button', { type: 'button', 'aria-pressed': String(id === pick), onclick: (e) => choose(e, id) }, t)));
+  const add = async (e) => {
+    e.preventDefault();
+    const nums = set ? numbersIn(keep.value, set.items.length) : [];
+    if (!pick && !said.value.trim() && !nums.length) return toast('Type what they said, or choose what they picked.', true);
+    const there = new Set((page?.docs || st.last.fbs).map((x) => String(x.reviewer || '').toLowerCase())); let name = who.value.trim() || 'Someone';
+    if (!who.value.trim()) for (let k = 2; there.has(name.toLowerCase()); k++) name = `Someone ${k}`;
+    const doc = typedAnswer(spec, { who: name, pick: pick || null, text: said.value, keep: nums });
+    d.close(); await answers([], [new File([JSON.stringify(doc)], 'typed.json')]);
+  };
+  const what = set ? field('Numbers of the pictures they keep', keep) : opts.length > 1 ? h('div.field', h('span.lab', 'What did they pick?'), list) : null;
+  const d = h('dialog.done.typed', { onclose: () => d.remove() }, h('form', { onsubmit: add }, h('button.x', { type: 'button', 'aria-label': 'Close', html: ico('x'), onclick: () => d.close() }),
+    h('h2', 'Type in an answer'), h('p', 'For someone who told you in a message, on the phone or across the desk.'), field('Who was it?', who), what, field('What did they say?', said), h('div.row', h('button.btn.main', { type: 'submit' }, h('span', 'Add it')))));
+  document.body.append(d); d.showModal(); who.focus();
+}
+const typeBtn = (spec, words = 'Type in an answer') => (spec.set?.ask === 'changes' ? null : btn('text', words, typeIn, 'quiet'));
 async function blobOf(u) { return (await fetch(u)).blob(); }
 async function hydrate(fs) { // data: URLs from a page, as blobs with a thumbnail
   for (const [n, f] of Object.entries(fs)) if (f.url && !f.blob) { try { f.blob = await blobOf(f.url); } catch { const m = /^data:([^;,]+)[^,]*;base64,(.*)$/s.exec(f.url); f.blob = m ? new Blob([Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))], { type: m[1] }) : new Blob([]); } f.size = f.blob.size; } else if (f.text) { f.blob ||= new Blob([f.text]); f.size = f.blob.size; }
@@ -411,7 +434,7 @@ function when(t) { const m = Math.round((Date.now() - t) / 60000); return m < 60
 function waitingView() {
   return [h('section.hero', h('h1', page.spec.title || 'Your review page'), h('p.lead', `This is round ${page.spec.round || 1}, with ${page.spec.set ? `${page.spec.set.items.length} pictures` : (page.spec.options || []).length < 2 ? 'one thing to look at' : `${page.spec.options.length} options`}. Now drop the feedback you got back.`),
     dropZone('big', 'Drop the feedback files here', 'They end in .feedback.json. Several people? Drop them all.', { accept: '.json,.txt', icon: 'inbox' }),
-    h('div.row', page.foreign ? null : btn('edit', 'Change the page instead', editPage), btn('', 'Start over', reset, 'quiet')))];
+    h('div.row', page.foreign ? null : btn('edit', 'Change the page instead', editPage), typeBtn(page.spec, 'Someone told you? Type it in'), btn('', 'Start over', reset, 'quiet')))];
 }
 function field(label, input, hint) { const id = input.id || (input.id = `f${Math.random().toString(36).slice(2, 7)}`); return h('div.field', h('label', { for: id }, label), input, hint ? h('small', hint) : null); }
 const grow = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
@@ -462,7 +485,7 @@ function setAnswers() {
     h('div.blocks', block('Not agreed', said.filter((x) => x.split), true), ...VERDICTS[ask].map(([v, words], i) => block(words, said.filter((x) => x.verdict === v), i === 0 || v === 'reject', true)), block('Not decided', said.filter((x) => !x.verdict && !x.split), false, true)),
     noted.length ? [h('h2', `Notes on ${plural(noted.length, 'picture')}`), h('ul.notes.on-pics', noted.map((x) => h('li', h('div.on', thumbs[x.id] ? h('img', { src: thumbs[x.id], alt: '' }) : null, h('b', sayName(x.name))), x.notes.map((n) => h('p', who.length > 1 && n.who ? h('b', `${n.who}: `) : null, n.text)), x.marks.length ? h('ul.notes', x.marks.map(noteRow)) : null)))] : null,
     over.length ? h('ul.notes', over.map(noteRow)) : null,
-    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' })),
+    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(L.spec)),
     countOf(st.set) ? [h('h2', 'Make the next round'), h('p.hint', ask === 'changes' ? 'Only what was not accepted by everyone is asked about again.' : 'What everyone said no to stays behind. Take out more, or ask for fewer.')] : h('p.hint', ask === 'changes' ? 'Everything is accepted. There is nothing left to ask.' : 'Nothing is left to choose from.'));
 }
 function workView() {
@@ -556,7 +579,7 @@ function answersView() {
     h('p.eyebrow', `Round ${L.spec.round || 1}, ${n === 1 ? (fb.reviewer || 'one person') : `${n} people`}`), h('h1', leadOf(fb, votes, n)),
     votesList(votes),
     over.length ? h('ul.notes', over.map(noteRow)) : null,
-    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' })),
+    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(L.spec)),
     h('h2', 'Make the next round'), h('p.hint', 'Put in the new versions, say what you did about each note, and send it again. Notes you answer come back as a checklist.'),
     field('A word to go with it (optional)', m));
 }
@@ -583,7 +606,7 @@ function readView() {
     h('div.row.acts', btn('eye', 'See it all on the page', () => seeAnswers(page, fbs), 'main'),
       text ? btn('copy', 'Copy it as text', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(text); $('span', b).textContent = 'Copied'; } catch { toast('This browser blocked copying. Save the file instead.', true); } }) : null,
       n > 1 ? btn('save', 'Save it as one file', () => saveAs(new Blob([JSON.stringify(fb, null, 1)], { type: 'application/json' }), `${slug(String(page.spec.review))}-r${page.spec.round || 1}.merged.json`)) : null,
-      dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' })),
+      dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(page.spec)),
     h('p.hint', `An agent or a script made this page, so its next round comes from there. Give it ${n > 1 ? 'the one file' : 'the feedback file'}, or paste the text.`)))];
 }
 function choice(label, key, list) {

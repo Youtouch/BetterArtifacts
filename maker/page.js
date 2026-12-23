@@ -304,6 +304,21 @@ export function fromPage({ spec, files: pics }) {
   const st = { id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', at: spec.maker.at || 'computer', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set) } : {}) };
   return { st, files };
 }
+/** "1, 4 and 7-9" as [1, 4, 7, 8, 9], up to `max`. */
+export function numbersIn(s, max) {
+  const out = new Set();
+  for (const [, a, b] of String(s).matchAll(/(\d+)(?:\s*(?:-|–|to)\s*(\d+))?/g)) for (let i = +a; i <= Math.min(+(b || a), max); i++) if (i > 0) out.add(i);
+  return [...out].sort((x, y) => x - y);
+}
+/** An answer someone gave in a message, typed in by whoever sent the page, as the feedback file it would have been. */
+export function typedAnswer(spec, { who = '', pick = null, text = '', keep = [] }, now = new Date().toISOString()) {
+  const said = text.trim(), one = (spec.options || []).length < 2, at = spec.set ? null : pick || (one ? spec.options?.[0]?.id : null), pics = spec.set ? spec.set.items : [];
+  return {
+    review: String(spec.review), round: spec.round || 1, title: spec.title || '', reviewer: who.trim() || 'Someone', sentAt: now, updatedAt: now, pick: one ? null : pick,
+    options: Object.fromEntries((spec.options || []).map((o) => [o.id, { label: o.label || '', ...(said && o.id === at ? { note: said } : {}) }])), ...(said && !at ? { overall: said } : {}),
+    ...(spec.set ? { set: { ask: spec.set.ask, total: pics.length, items: keep.filter((n) => pics[n - 1]).map((n) => ({ id: pics[n - 1].id, file: pics[n - 1].file, verdict: 'keep' })) } } : {}),
+  };
+}
 /** Feedback files for one page, as one: { fb, fbs }. Says in plain words when they are for another page. */
 export function gather(spec, docs) {
   const fbs = docs.map(feedbackDoc).filter((d) => d && d.options);

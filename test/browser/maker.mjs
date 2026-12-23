@@ -207,9 +207,12 @@ await step('there and back', async (row) => {
   await drop(page, '.back .drop', [[file, html], ...said]);
   await until(page, () => document.body.dataset.at === 'round'); await quiet(page); await wait(1500);
   await shot(page, '10-answers');
+  await click(page, '.said .btn', 'Type in an answer'); await wait(200); await page.keyboard.type('Ana'); await click(page, '.typed .picks button', '2.'); await page.focus('.typed textarea'); await page.keyboard.type('The second one, on the phone'); await shot(page, '10-type-in');
+  await click(page, '.typed .main'); await until(page, () => /3 people/.test(document.querySelector('.said .eyebrow')?.textContent || '')); await quiet(page);
+  if (!/on the phone/.test(await page.evaluate(() => document.querySelector('main').textContent))) row.errors.push('a typed answer does not show');
   row.errors.push(...(await cut(page)).map((x) => 'answers: ' + x));
   const lead = await page.evaluate(() => document.querySelector('.said h1').textContent);
-  if (!/Bold has the most votes: 2 of 2/.test(lead)) row.errors.push(`lead: ${lead}`);
+  if (!/Bold has the most votes: 2 of 3/.test(lead)) row.errors.push(`lead: ${lead}`);
   const notes = await page.evaluate(() => [...document.querySelectorAll('.opt .notes p')].map((x) => x.textContent));
   if (!notes.some((x) => /cork gets lost/.test(x)) || !notes.some((x) => /thin here/.test(x))) row.errors.push(`notes: ${notes.join(' | ')}`);
   await click(page, '.opt .ans button', 'Done');

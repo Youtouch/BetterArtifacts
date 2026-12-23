@@ -81,7 +81,8 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
     assert.deepEqual(errs, [], `${d}: no script errors`);
     assert.ok(d0.querySelectorAll('.rk-tabs [role="tab"], .rk-tabs button').length >= 2, `${d}: options are on the page`);
     assert.equal(d0.querySelector('pre')?.textContent.startsWith('Review kit:') ? d0.querySelector('pre').textContent : '', '', `${d}: no kit error`);
-    const visible = (el) => !!el && !el.closest('[hidden]') && dom.window.getComputedStyle(el).display !== 'none';
+    // a row of a closed menu counts: it is there for whoever opens the menu
+    const visible = (el) => !!el && !el.closest('[hidden]:not(.rk-fly)') && dom.window.getComputedStyle(el).display !== 'none';
     for (const c of EXPECT[d]?.shown || []) assert.ok(visible(d0.querySelector(CONTROLS[c])), `${d}: shows ${c}`);
     for (const c of EXPECT[d]?.hidden || []) assert.ok(!visible(d0.querySelector(CONTROLS[c])), `${d}: keeps ${c} out of the way`);
     if (d === 'boss-bar-rounds') {
@@ -100,7 +101,7 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
       assert.equal(row.querySelector('.rk-unit').textContent, 'BPM');
     }
     if (d === 'menu-flow') {
-      assert.ok(d0.querySelector('.rk-main').classList.contains('rk-with-screens'), 'the screen picker gets a row of its own');
+      assert.ok(visible(d0.querySelector('.rk-screens')), 'the screen picker gets a row of its own');
       d0.querySelector('[data-panel="tweak"]')?.click();
       assert.ok(d0.querySelector('[data-k="hover-pitch"]'), 'the tweaks are open');
       assert.ok(!d0.querySelector('[data-k="hover-at"]'), 'no "Plays at" row for sounds that only play on hover or click');

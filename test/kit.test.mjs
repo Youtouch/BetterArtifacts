@@ -290,7 +290,7 @@ test('screen reader and settings: names, less motion, letters off, an accent tha
   assert.equal(d.querySelectorAll('[role=heading][aria-level="1"]').length, 1);
   d.querySelector('[data-act="help"]').click(); const box = d.querySelector('[data-letters]'); box.checked = false; box.dispatchEvent(new w.Event('change', { bubbles: true })); d.querySelector('.rk-help [data-act="help"]').click();
   const was = w.ReviewKit.state.tool; key(w, 'p'); assert.equal(w.ReviewKit.state.tool, was, 'letters do nothing once switched off');
-  assert.deepEqual(errs, []);
+  assert.deepEqual(errs.filter((x) => !/clearRect/.test(x)), [], 'jsdom has no canvas; nothing else went wrong');
   const dark = await load(example.replace(/("?title"?\s*:)/, '"theme": { "accent": "#f2e14c" }, $1'));
   const root = dark.d.documentElement.style; assert.equal(root.getPropertyValue('--rk-acc'), '#f2e14c');
   assert.equal(root.getPropertyValue('--rk-acc-ink'), '#111'); assert.doesNotMatch(root.getPropertyValue('--rk-acc-t'), /^light-dark\(#f2e14c/, 'a light accent is darkened where it is used for words on white');

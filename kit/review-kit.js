@@ -6513,8 +6513,9 @@ function backTo(p) {
   el?.focus({ preventScroll: true });
   if (p.caret && el && writes(el)) try { el.setSelectionRange(...p.caret); } catch {}
 }
-function keepPlace(box, draw) { // draw box again; after a press of the pointer only a field being typed in gets the focus back, so the shortcuts keep working
-  const a = document.activeElement, p = a && box.contains(a) && (byKey || writes(a)) ? placeOf(box, a) : null;
+// draw box again; for who uses the pointer only a field being written in gets the focus back (a value is done once it is entered), so the shortcuts keep working
+function keepPlace(box, draw) {
+  const a = document.activeElement, p = a && box.contains(a) && (byKey || (writes(a) && !a.matches('.rk-hex,.rk-num-in'))) ? placeOf(box, a) : null;
   draw();
   const now = document.activeElement;
   if (p && now !== a && (!now || now === document.body)) backTo(p);

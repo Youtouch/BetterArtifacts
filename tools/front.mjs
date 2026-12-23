@@ -1,7 +1,7 @@
 // The gallery's front page: what this is in one glance, a way in for each kind of person, and the examples, grouped and
 // searchable. One plain HTML file; the words are in gallery.mjs.
 import { readFileSync } from 'node:fs';
-import { DOORS, GROUPS, SHORT, SHOW, TRY } from './gallery.mjs';
+import { APPS, DOORS, GROUPS, SHORT, SHOW, TRY } from './gallery.mjs';
 import { ICONS } from '../maker/icons.js';
 
 const here = (f) => readFileSync(new URL(`./front/${f}`, import.meta.url), 'utf8'), CSS = here('front.css'), JS = here('front.js');
@@ -54,8 +54,10 @@ ${CSS}</style></head><body>
 <div class="say1" aria-live="polite"><p class="hint">Drag the line to compare.</p></div></div>
 <p class="facts under">Free and open source. No account, no upload, nothing to install.</p></section>
 ${shows.length ? `<section class="in show" id="show"><h2>Not screenshots. The real thing.</h2><p class="sub">Play it, hear it, turn it around, change it. Then draw on it and send your answer.</p><div class="shows" data-n="${shows.length}">${shows.map(big).join('')}</div></section>` : ''}
-<section class="in" id="make"><div class="make"><div><h2>Make one with your own files</h2><p class="sub">Right in your browser, in about a minute.</p><ol><li>Drop two or more versions: pictures, clips, sounds, 3D models, web pages.</li><li>Ask your question and send the one file you get.</li><li>Drop their answers back in, and make round two.</li></ol></div>
+<section class="in" id="make"><div class="make"><div><h2>Make one with your own files</h2><p class="sub">Right in your browser, in about a minute.</p><ol><li>Drop two or more versions: pictures, clips, sounds, 3D models, documents, web pages.</li><li>Ask your question and send the one file you get.</li><li>Drop their answers back in, and make round two.</li></ol></div>
 <div><button type="button" class="dropin">${ico('drop')}<b class="fine">Drop your files here</b><b class="touch">Choose your files</b><span><span class="fine">or press to choose them. </span>They stay on your device.</span></button><input type="file" multiple hidden tabindex="-1"><p class="alt"><a href="make/">Or start from a sample</a></p></div></div></section>
+<section class="in apps"><h2>It fits the apps you use</h2><p class="sub">Notes come out as markers on your timeline, layers over your picture, tickets, or a list a coding agent can act on. In a game engine, the pick goes back into your project.</p>
+<ul>${APPS.map(([kind, list]) => `<li><b>${esc(kind)}</b><span>${esc(list)}</span></li>`).join('')}</ul><p class="more"><a class="btn" href="connect/">Take notes to your app</a> <a href="${DOC}docs/connect/README.md">All of them, and which ones we tried in the app itself</a></p></section>
 <section class="in start"><h2>Where do you start?</h2><ul class="doors">${DOORS.map(door).join('')}</ul></section>
 <section class="ex" id="examples"><div class="in exhead"><div><h2>All ${cards.length} examples</h2><p>Each one runs in your browser. Nothing you do on it is sent anywhere.</p></div></div>
 <div class="bar"><div class="in"><label class="find">${ico('find')}<input type="search" placeholder="Search the examples" aria-label="Search the examples"></label><div class="chips" role="group" aria-label="Show"><button type="button" data-g="" aria-pressed="true">All</button>${groups.map(([g, [name, , short]]) => `<button type="button" data-g="${g}" aria-pressed="false" title="${esc(name)}">${esc(short || name)}</button>`).join('')}</div></div></div>

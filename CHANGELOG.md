@@ -7,6 +7,29 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (for the agents)
+- `betterartifacts read <feedback | folder>`: what came back, as short as an agent can act on it. The decision first, then their words
+  marked as theirs, the values to write with what the project has now, and the next command. Several people's files count as one.
+- `apply` and `next` take several people's files or their folder too. `apply --skip shake` leaves out a value their words rule out,
+  `--root` names the project, and it lists the notes no value covers.
+- A feedback file can come from anybody, so values the review never had are left out and named, by `read`, `apply`, `next` and the MCP server.
+- `betterartifacts show <files>`: 2 to 9 clips, pictures, drawing files, sounds or 3D models next to each other in one command, clips
+  in step, with `--now` for the one in use, `--as "file=Name: line"`, `--moment "0.4 Dash starts"` and `--from` for who asks.
+- `show` and `set choose` read Photoshop, Krita, Aseprite, TIFF, OpenEXR and camera files as they are, and `show` takes `.fbx`, `.stl` and `.ply`
+  models with the pictures beside them, with the page maker's own readers. A camera file with its `.jpg` beside it is not shown twice.
+- `betterartifacts look <page>`: a picture of the page and the texts that are cut off or on top of each other, taken by a browser the
+  computer already has. `--option` and `--phone` for the other views.
+- Every command has a `--help` that names all its options, and `betterartifacts help <command>`. `set` takes `--from` and `--note "file=text"`.
+- `--one-file` puts the pictures in the page, so it can be sent by itself, and the build says whether it can.
+- [docs/HTML-PANEL.md](docs/HTML-PANEL.md): a dialog, HUD or any screen from your own HTML as a panel, in one tested example. The page
+  skill is a third of its length and starts from the job; AGENTS.md is the way in.
+- Seven jobs that agents are measured on, with their projects: `test/agents/`.
+
+### Fixed (for the agents)
+- `apply` run from the wrong folder says so and ends with an error; it used to end well with nothing written.
+- A build with a picture that isn't there, or that lies outside the review's folder, says which and where a near one is. It used to
+  build a page with a gap in it.
+
 ### Added (your apps)
 - Reviews fit into the apps you already use: [the list](docs/connect/README.md), each with a guide that says what was tried in the
   app itself. `betterartifacts export feedback.json --to <app>` and `betterartifacts import <app> <files>`, or
@@ -71,6 +94,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   what the scripts load by themselves, so two builds of a small web game can be played side by side. It says what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
 
 ### Added (make a page without an agent)
+- Written work: Word files with their headings, lists, tables and pictures, Markdown, plain text and CSV tables, one draft beside
+  another, with notes on the words. AIFF sounds. A 3D model's card shows the model.
+- 3D files as they are: FBX, as bytes or as text, with its materials, pictures, bones and animations; STL and PLY. A picture dropped
+  with a model goes on it, Targa, TIFF and Photoshop files too.
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
   or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to
   read everyone's answers and make the next round. It runs in the browser, from a link or a saved file, and uploads nothing.
@@ -139,6 +166,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   don't agree. `set` in `review.json` and in feedback, Review Format 1.3; see [docs/PICTURES.md](docs/PICTURES.md).
 
 ### Changed (a quieter page)
+- How to review has every shortcut on a line of its own, grouped by what you are doing, and only those that work on this page.
+- On a phone, going back to Look after drawing brings the panel back.
 - The question is read whole: its first sentence in bold, and a line of its own above the pictures when it is long. On a phone
   it heads the Feedback tab only.
 - "New" and "changed" on the option tabs shrink to a dot before the tabs take a second row.
@@ -150,12 +179,37 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - The page can be set to light, dark, or as the system is, in More; the choice holds for every review page.
 - On a phone the title and the button row take one line instead of two, the layouts are in View, and while you draw the
   shapes sit right above the tools and the panel steps aside.
+- A review session has its pages in one bar at the top, each with what you said on it, so the pictures get the whole width. Send
+  all first says which pages have nothing from you, then shows a card with what was copied and saved. A page leaves
+  sending to the session, stops playing when you leave it, and comes back after a reload.
+- Fixed: in a session opened from a file in Chrome, the Feedback tab was empty and Send all did nothing.
+- The printed summary is made for someone who never opens the page: the pick, the decision and the overall note first, the
+  options that were talked about large with numbered notes under them, colleagues' notes, and the rest small. Fixed:
+  pictures printed white unless "Background graphics" was on, clips printed empty, and panels were cut.
+- The card after Send says what is in your feedback and what is missing, and copies it in plain words for a person.
 - Only Send is in solid color. "Send to agent" is "Send feedback", since a person may be the one reading it.
+
+- Coming back for a new round: what changed is one line once read, last round's notes start with the questions that wait for
+  you, each settled note folds to one line, and Your decision says what you haven't answered yet.
+- Retest shows your whole note and its answer, puts a ring around the spot instead of a badge on it, and shows one spot at
+  a time. A note about something to keep asks "Still good" or "Not any more".
+- History lists what each round changed once, under that round, and "See it beside this round" on each one opens the two side
+  by side. Compare two rounds folds away.
+- Colleagues: one line at the top goes to their new notes, option names in votes and new notes go to that option, who has
+  answered comes first, and filters fold behind Filter notes.
+- Review together live reads as two numbered steps, and lists who is here and who presents.
 
 - The panel opens on Feedback: which one, then the option in front with its note and marks, then the whole question,
   your decision and Send. Saving, copying, printing and opening files are in More (or "Other ways", beside Send).
-- Tweak starts with the option, Make my version and one "Ways to explore" menu (go through each change, every value side
-  by side, three variations). Mix and match folds away, and ×3 and the color dropper show on the row in hand.
+- Tweak starts with the option, Make my version and one "Ways to explore" menu, where each way says what it does: go through
+  each change, every value side by side, mix and match, three variations.
+- Changing a value moves nothing in the list. What you changed is counted in a bar under it, with Hold to see before and Reset.
+- Values line up: names take only the room they need, sliders are longer and mark where the value started, a unit sits in the
+  number's box, on and off is a switch, and a color's opacity has its own named slider instead of two more digits. Hex colors can
+  be pasted without the # or as three digits. The keyboard stays in the control you use. ×3 and the color dropper show on
+  the row in hand.
+- Three variations and ×3 bring the new versions into sight, and "Keep only this one" clears the others in one press.
+- With the Move tool in hand, its controls come first, with every part by name.
 
 - First-time tips and what changed since last round sit at the top of the panel, not over the pictures, in three short
   steps.
@@ -177,6 +231,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
 ### Fixed (a quieter page)
+- In the browser inside LinkedIn, Facebook, Instagram and other apps, where a download does nothing, Send copies the feedback and says how to
+  get the file. Copying also works on a page served over plain http, where browsers have no clipboard.
+- The number of people in a live review sits in the Live button; it was in the corner of the window.
+- With all options shown, every option that changed can be held for the round before; only the last one had the button.
+- A second row of option tabs that is still too short keeps the names and shows "changed" as a dot, and three panel tabs
+  fit a narrow panel.
 - In a frame that may not use gamepads (a session, some hosts), new Chrome versions stopped the page while it read the reviewer's setup.
 
 - A note on a stretch could stay unfolded after a jump to another moment.

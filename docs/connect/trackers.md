@@ -26,7 +26,7 @@ or drop the feedback file on [the connections page](https://youtouch.github.io/B
 - **Several people reviewed?** Give the whole folder. Their notes become one list, with the replies under the note they answer,
   and without what the team settled. The numbers are those of the merged file, so start the next round from that:
   `npx github:Youtouch/BetterArtifacts merge <folder>`, then `next` with the file it writes.
-- **Who is who.** This is for notes that were given to somebody on the page (**Assign**, under a note); who wrote a note is in its text. Names there are what people typed. `--people "Mia=mia@studio.com, Ana=ana@studio.com"` (or the field on the
+- **Who is who.** This is for notes that were given to somebody on the page (**Assign**, under a note); who wrote a note is in its text. Names there are what people typed. `--people "Mia=mia@example.com, Ana=ana@example.com"` (or the field on the
   page) puts the names your tracker knows in its assignee column.
 - `--all` (a tick box on the page) adds likes and the overall note. Without it, the export says what it left out.
 - **Still not settled from last round?** Those come with the words of the note and of your answer, when the review's folder is in `review/` or `reviews/` here.

@@ -83,9 +83,11 @@ for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', fa
   await until(page, () => document.querySelectorAll('.opt').length === 3); await quiet(page);
   if (size === 'desktop') await until(page, () => document.querySelector('.pv-frame iframe.on'));
   await wait(1200);
+  const broken = () => page.evaluate(() => { const d = document.querySelector('.pv-frame iframe.on')?.contentDocument; return d ? [...d.querySelectorAll('.rk-screen img')].filter((x) => !x.naturalWidth).length : 0; });
+  if (await broken()) row.errors.push('the preview does not show its pictures');
   await shot(page, `3-work-${tag}`);
   row.errors.push(...(await cut(page)).map((x) => 'work: ' + x));
-  if (!page.evaluate(() => document.querySelector('.size').textContent)) row.errors.push('no size shown');
+  if (!(await page.evaluate(() => document.querySelector('.size').textContent))) row.errors.push('no size shown');
   if (size !== 'desktop') { await click(page, '.pv-btn'); await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1200); await shot(page, `4-preview-${tag}`); await click(page, '.pv-close'); }
   await click(page, '.foot .main'); await until(page, () => document.querySelector('dialog[open]')); await wait(300);
   await shot(page, `5-done-${tag}`);

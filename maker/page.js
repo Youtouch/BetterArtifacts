@@ -123,7 +123,7 @@ export function stageOf(st) {
 }
 const BEHIND = { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: 'repeating-conic-gradient(#d9dce1 0 25%,#ffffff 0 50%) 0 0/28px 28px' };
 /** What to put behind the pictures: what was chosen, or white under see-through ones, so a black logo is not lost on a dark page. */
-export const behindOf = (st) => (st.behind && st.behind !== 'auto' ? st.behind : st.options.some((o) => o.items.some((x) => x.clear)) ? 'checker' : 'dark');
+export const behindOf = (st) => (st.behind && st.behind !== 'auto' ? st.behind : kindsIn(st).every((k) => k === 'words') ? 'white' : st.options.some((o) => o.items.some((x) => x.clear)) ? 'checker' : 'dark');
 const tokenOf = (kind, i) => KINDS[kind].token + (i ? `-${i + 1}` : '');
 /** The tokens an option sets for its items. */
 function valuesOf(items, uses) {
@@ -193,7 +193,7 @@ export function specOf(st) {
   const plain = slots === 1 && !(st.slots || [])[0];
   const css = [
     `.rk-panels{${plain ? 'padding:0;' : `padding:0;gap:${S.gap}px;`}background:${bg};--page-ink:${behindOf(st) === 'dark' ? '#e9ecf1' : '#14171c'}}`,
-    `.rk-p{border-radius:0;background:none}.rk-p-image .rk-p-body,.rk-p-video .rk-p-body{padding:0}`,
+    `.rk-p{border-radius:0;background:none}.rk-p-sound .rk-p-fill{inset:14px 20px}.rk-p-image .rk-p-body,.rk-p-video .rk-p-body{padding:0}`,
     ...(S.small ? ['.rk-p-img{image-rendering:pixelated}'] : []),
     ...(kinds.includes('words') ? ['.bm-words{height:100%;display:grid;place-items:center;text-align:center;white-space:pre-wrap;font-size:44px;line-height:1.25;font-weight:600;padding:24px 40px;overflow:hidden}'] : []),
   ].join('');
@@ -204,6 +204,7 @@ export function specOf(st) {
     maker: { v: 1, ...(st.behind && st.behind !== 'auto' ? { behind: st.behind } : {}), ...(st.view && st.view !== 'auto' ? { view: st.view } : {}), items: Object.fromEntries(st.options.map((o) => [o.id, o.items.map(({ kind, w, h, dur, clear, audio, fps, title }) => ({ kind, ...(w ? { w, h } : {}), ...(dur ? { dur } : {}), ...(clear ? { clear } : {}), ...(audio ? { audio } : {}), ...(fps ? { fps } : {}), ...(title ? { title } : {}) }))])) },
     ...(st.from ? { from: st.from } : {}), ...(st.reviewers?.length ? { reviewers: st.reviewers } : {}),
     view: n === 1 ? 'single' : st.view && st.view !== 'auto' ? st.view : n === 2 ? 'side' : 'grid', ...(loop ? { loop } : {}), ...(st.blind && n > 1 ? { blind: true } : {}),
+    theme: { stage: { white: '#ffffff', grey: '#7d828c', dark: '#14171d', checker: '#eceef1' }[behindOf(st)] || '#14171d' },
     columns: S.cols, stage: { width: S.width, height: S.height }, css, tokens, panels, ...(Object.keys(data).length ? { data } : {}), options,
     ...(st.changes?.length ? { changes: st.changes } : {}),
   };

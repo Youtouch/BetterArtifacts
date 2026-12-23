@@ -18,6 +18,17 @@ export default {
 };
 ```
 
+Two more fields, for the ones that draw notes on a picture (`to/psd.mjs`):
+
+```js
+  all: true,                                                  // notes include the likes and the overall note
+  extra: { id: 'picture', label: 'The review page or the picture', accept: '.html,image/*', help: '…' }, // files to add; --picture on the command line
+  async prepare({ docs, files, picture, font }) { … },        // its result is `ready` in write(). files: [{ name, bytes }]; picture(bytes, name)
+                                                              // gives { width, height, data } in RGBA; font writes any language, in the page only
+```
+
+`psd.mjs`, `png.mjs`, `draw.mjs` and `layers.mjs` here write and read those files, and draw lines, shapes and words as pixels.
+
 `docs` are feedback documents (one or several people's, or a merged one); `notes` comes from `timedNotes` or `feedbackIssues`
 in `notes.mjs`. Throw an `Error` with a sentence a person can act on.
 

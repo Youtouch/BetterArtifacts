@@ -2,6 +2,7 @@
 // Notes to and from the apps people already work in (connect/):
 //   node tools/connect.mjs                                          what there is
 //   node tools/connect.mjs export <feedback.json...> --to premiere [--option b] [--fps 24] [--out file]
+//        [--picture page.html]                                     what to draw on, for the ones that draw
 //   node tools/connect.mjs import <app> <files...> [--out folder]
 //   node tools/connect.mjs template [out.html]                      an empty review page for add-ons to fill in (connect/apps/)
 //   node tools/connect.mjs page [out.html]                          the same as one web page, for people without Node
@@ -12,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { allNotes, timedNotes, timedOption, optionLabel, feedbackOf } from '../connect/notes.mjs';
 import { generatorTag } from './version.mjs';
 import { specToHtml } from './review.mjs';
+import { decodePng, isPng } from '../connect/png.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), dir = join(root, 'connect');
 const ORDER = ['Video', 'Sound', 'Art', 'Design', 'Trackers', 'Code'];
@@ -23,8 +25,13 @@ export async function connections(way) {
 }
 const slug = (s) => String(s || 'review').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
 
-/** What a connection writes for these feedback documents: { file, text | bytes, say }. */
-export function exportNotes(app, docs, { option, options = {} } = {}) {
+/** A picture's bytes as pixels, for connections that draw on one (`extra` in connect/README.md). */
+export async function pixels(bytes, name = 'the picture') {
+  if (isPng(bytes)) return decodePng(bytes);
+  throw new Error(`${name}: the command line reads .png. Save it as one, or use the connections page, which reads every picture a browser shows`);
+}
+/** What a connection writes for these feedback documents: { file, text | bytes, say }. `ready`: what its own prepare() gave. */
+export function exportNotes(app, docs, { option, options = {}, ready } = {}) {
   docs = docs.map(feedbackOf);
   const d = docs[0], given = Object.fromEntries(Object.entries(app.options || {}).map(([k, o]) => [k, options[k] ?? o.value]));
   const say = [];
@@ -41,11 +48,11 @@ export function exportNotes(app, docs, { option, options = {} } = {}) {
     const rest = ids.filter((x) => x !== option);
     if (rest.length) say.push(`Options ${rest.join(', ')} have notes with a time too: each is a file of its own.`);
   } else {
-    notes = allNotes(docs, { all: !!options.all });
+    notes = allNotes(docs, { all: !!(app.all || options.all) });
     if (!notes.length) throw new Error('nothing here asks for a change');
   }
   const title = `${d.title || d.review}${label ? ` ${label}` : ''}`;
-  const r = app.write({ docs, notes, option, label, title, options: given });
+  const r = app.write({ docs, notes, option, label, title, options: given, ready });
   return { file: r.file || `${slug(d.review)}-r${d.round}${option && app.takes === 'timed' ? `-${slug(option)}` : ''}.${app.id}.${app.ext}`, text: r.text, bytes: r.bytes, count: notes.length, say: [...(r.say || []), ...say] };
 }
 
@@ -103,14 +110,17 @@ async function main(argv) {
     const out = flag('out'), option = flag('option'), options = {};
     if (cmd === 'export') { const i = args.indexOf('--all'); if (i >= 0) { args.splice(i, 1); options.all = true; } }
     for (const k of Object.keys(app.options || {})) { const v = flag(k); if (v !== undefined) options[k] = v; }
+    const extras = [];
+    for (let v; app.extra && (v = flag(app.extra.id)) !== undefined;) extras.push(v);
     const odd = args.find((a) => a.startsWith('--'));
-    if (odd) fail(`${odd}: ${app.name} takes ${Object.entries(app.options || {}).map(([k, o]) => `--${k} (${o.label}, ${o.value})`).join(', ') || 'no options'}`);
+    if (odd) fail(`${odd}: ${app.name} takes ${[...Object.entries(app.options || {}).map(([k, o]) => `--${k} (${o.label}, ${o.value})`), ...(app.extra ? [`--${app.extra.id} <file> (${app.extra.label})`] : [])].join(', ') || 'no options'}`);
     if (!args.length) fail(usage);
     try {
       if (cmd === 'export') {
         const docs = args.flatMap((f) => (statSync(f).isDirectory() ? readdirSync(f).filter((n) => /\.feedback\.json$/i.test(n)).sort().map((n) => join(f, n)) : [f]))
           .map((f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${f}: ${e.message}`); } });
-        const r = exportNotes(app, docs, { option, options }), dest = out || r.file;
+        const ready = app.prepare && await app.prepare({ docs: docs.map(feedbackOf), files: extras.map((f) => ({ name: basename(f), bytes: new Uint8Array(readFileSync(f)) })), picture: pixels });
+        const r = exportNotes(app, docs, { option, options, ready }), dest = out || r.file;
         if (dest === '-') return process.stdout.write(r.text ?? Buffer.from(r.bytes));
         mkdirSync(dirname(resolve(dest)), { recursive: true });
         writeFileSync(dest, r.text ?? r.bytes);

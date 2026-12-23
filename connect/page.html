@@ -14,6 +14,7 @@ p{margin:0 0 10px}.lead{color:var(--mute);max-width:60ch;margin-bottom:22px}
 .drop{display:block;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);padding:26px 20px;text-align:center;cursor:pointer}
 .drop:hover,.drop.over{border-color:var(--acc)}.drop:focus-within{outline:2px solid var(--acc);outline-offset:2px}.drop input{position:absolute;opacity:0;pointer-events:none}
 .drop b{color:var(--acc)}.drop small{display:block;color:var(--mute);margin-top:4px}
+.drop.small{padding:14px 16px;background:var(--bg);margin:14px 0;font-size:15px}
 .files{list-style:none;margin:12px 0 0;padding:0}.files li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}.files span{color:var(--mute);flex:1;min-width:0;overflow-wrap:anywhere}.files button{border:0;background:none;color:var(--mute);font:inherit;cursor:pointer;padding:0 6px}.files button:hover{color:var(--ink)}
 .step{margin-top:30px}.group{display:flex;gap:8px 14px;align-items:baseline;margin:0 0 10px}.group>b{flex:0 0 84px;font-weight:400;color:var(--mute);font-size:14px}.apps{display:flex;flex-wrap:wrap;gap:8px}
 .apps button{border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;border-radius:8px;padding:7px 13px;cursor:pointer}.apps button:hover{border-color:var(--acc)}.apps [aria-pressed=true]{background:var(--soft);border-color:var(--acc);font-weight:600}
@@ -43,7 +44,7 @@ const TEXT = {
   to: ['Take your review notes to another app', 'Send on a review page saves a feedback file. Put it here and get your notes as markers, layers or tickets in the app you work in.', 'Drop the feedback file here', 'Several people reviewed? Add everyone\'s files.'],
   from: ['Bring something into a review', 'Turn what another app wrote into files a review page opens.', 'Drop the files here', ''],
 };
-const S = { way: location.hash === '#in' && APPS.from.length ? 'from' : 'to', docs: [], files: [], app: null, opt: {}, option: '', err: '' };
+const S = { way: location.hash === '#in' && APPS.from.length ? 'from' : 'to', docs: [], files: [], app: null, opt: {}, extra: {}, option: '', err: '' };
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k in e && typeof v !== 'string' ? (e[k] = v) : v != null && e.setAttribute(k, v); e.append(...kids.filter((x) => x != null && x !== false)); return e; };
 const slug = (s) => String(s || 'review').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
 const save = (name, data) => { const a = el('a', { href: URL.createObjectURL(new Blob([data])), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
@@ -58,11 +59,33 @@ async function take(list) {
   S.option = ''; draw();
 }
 const values = () => Object.fromEntries(Object.entries(S.app.options || {}).map(([k, o]) => [k, S.opt[`${S.app.id}.${k}`] ?? o.value]));
-function make() {
+// Pictures as pixels, and words in the browser's own letters, for connections that draw (extra and prepare in connect/README.md)
+async function picture(bytes, name) {
+  let im;
+  try { im = await createImageBitmap(new Blob([bytes], /\.svg$/i.test(name) ? { type: 'image/svg+xml' } : {})); } catch { throw new Error(`${name} is not a picture this browser can read. Save it as a .png`); }
+  const c = el('canvas', { width: im.width, height: im.height }), g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(im, 0, 0);
+  try { return { width: im.width, height: im.height, data: g.getImageData(0, 0, im.width, im.height).data }; } catch { throw new Error(`${name} is too big for this browser (${im.width}×${im.height})`); }
+}
+const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), face = (size, bold) => `${bold ? 800 : 600} ${size}px system-ui,-apple-system,Segoe UI,sans-serif`;
+const font = {
+  can: () => true,
+  wide: (text, size) => { pen.font = face(size); return pen.measureText(text).width; },
+  paint(text, x, y, size, color, edge, bold) {
+    const pad = Math.ceil((edge?.r || 0) + size * 0.4), w = Math.ceil(font.wide(text, size) * (bold ? 1.1 : 1)) + pad * 2 + 1, h = Math.ceil(size * 1.5) + pad * 2, x0 = Math.floor(x) - pad, y0 = Math.floor(y - size * 1.1) - pad;
+    if (!text) return [];
+    pen.canvas.width = w; pen.canvas.height = h;
+    const mask = (draw) => { pen.clearRect(0, 0, w, h); pen.font = face(size, bold); pen.lineJoin = 'round'; draw(x - x0, y - y0); const d = pen.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3]; return m; };
+    return [...(edge ? [{ mask: mask((a, b) => { pen.lineWidth = edge.r * 2; pen.strokeText(text, a, b); pen.fillText(text, a, b); }), x: x0, y: y0, w, h, color: edge.color, a: edge.a }] : []), { mask: mask((a, b) => pen.fillText(text, a, b)), x: x0, y: y0, w, h, color }];
+  },
+};
+const extras = () => S.extra[S.app.id] || [];
+async function make() {
   const docs = S.docs.map((x) => x.doc), app = S.app, timed = app.takes === 'timed';
-  const option = timed ? S.option || timedOption(docs).option : '', notes = timed ? timedNotes(docs, option) : allNotes(docs, { all: false });
+  const option = timed ? S.option || timedOption(docs).option : '', notes = timed ? timedNotes(docs, option) : allNotes(docs, { all: !!app.all });
   const label = timed ? optionLabel(docs, option) : '', d = docs[0];
-  const r = app.write({ docs, notes, option, label, title: `${d.title || d.review}${label ? ` ${label}` : ''}`, options: values() });
+  const ready = app.prepare && await app.prepare({ docs, files: extras(), picture, font });
+  const r = app.write({ docs, notes, option, label, ready, title: `${d.title || d.review}${label ? ` ${label}` : ''}`, options: values() });
   return { ...r, count: notes.length, file: r.file || `${slug(d.review)}-r${d.round}${timed ? `-${slug(option)}` : ''}.${app.id}.${app.ext}` };
 }
 function fields(extra) {
@@ -80,8 +103,14 @@ function result() {
     if (timed && !ids.length) { box.append(el('p', { class: 'bad' }, 'No note here has a time, so there are no markers to make. Notes get a time on review pages with a play bar.')); return box; }
     if (timed && !S.option) S.option = option || ids[0];
     box.append(fields(timed && ids.length > 1 ? el('label', {}, 'Notes on', el('select', { onchange: (e) => { S.option = e.target.value; draw(); } }, ...ids.map((id) => el('option', { value: id, selected: id === S.option }, optionLabel(docs, id)))), el('small', {}, 'each is its own cut')) : null));
-    const n = timed ? timedNotes(docs, S.option).length : allNotes(docs, { all: false }).length;
-    box.append(el('button', { class: 'go', disabled: !n, onclick: () => { try { const r = make(); save(r.file, r.text ?? r.bytes); tell([`Saved ${r.file}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } } }, n ? `Save ${n} note${n > 1 ? 's' : ''} for ${S.app.name}` : 'Nothing here asks for a change'));
+    if (S.app.extra) {
+      const x = S.app.extra, put = async (list) => { S.extra[S.app.id] = await Promise.all([...list].map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))); draw(); };
+      const zone = el('label', { class: 'drop small', ondragover: (e) => { e.preventDefault(); zone.classList.add('over'); }, ondragleave: () => zone.classList.remove('over'), ondrop: (e) => { e.preventDefault(); e.stopPropagation(); put(e.dataTransfer.files); } }, el('input', { type: 'file', accept: x.accept, multiple: true, onchange: (e) => put(e.target.files) }),
+        el('span', {}, extras().length ? `${extras().map((f) => f.name).join(', ')}, or ` : `${x.label}: drop it here, or `, el('b', {}, extras().length ? 'choose another' : 'choose it')), el('small', {}, x.help));
+      box.append(zone);
+    }
+    const n = timed ? timedNotes(docs, S.option).length : allNotes(docs, { all: !!S.app.all }).length;
+    box.append(el('button', { class: 'go', disabled: !n, onclick: async (e) => { const b = e.currentTarget; b.disabled = true; tell('Working on it…'); await new Promise((r) => setTimeout(r, 30)); try { const r = await make(); save(r.file, r.text ?? r.bytes); tell([`Saved ${r.file}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } b.disabled = false; } }, n ? `Save ${n} note${n > 1 ? 's' : ''} for ${S.app.name}` : 'Nothing here asks for a change'));
   } else {
     box.append(fields(null), el('button', { class: 'go', disabled: !S.files.length, onclick: async () => { try { const r = await S.app.read({ files: S.files, options: values() }); for (const f of r.files) save(f.name, f.text ?? f.bytes); tell([`Saved ${r.files.map((f) => f.name).join(', ')}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } } }, S.files.length ? 'Convert and save' : 'Add the files first'));
   }

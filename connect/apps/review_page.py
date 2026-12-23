@@ -30,21 +30,16 @@ def image_review(review, title, pictures, question="", summaries=None, size=None
         raise ValueError("no pictures")
     ids = ["today"] + [chr(ord("a") + i) for i in range(len(pictures) - 1)]
     files, options = {}, []
-    for i, (oid, (label, path)) in enumerate(zip(ids, pictures)):
+    for oid, (label, path) in zip(ids, pictures):
         ext = os.path.splitext(path)[1].lstrip(".").lower() or "png"
         name = "%s.%s" % (oid, ext)
         files[name] = path
-        option = {"id": oid, "label": label, "summary": (summaries or {}).get(label, "")}
-        if i:
-            option["tokens"] = {"shot": name}
-        options.append(option)
-    first = next(iter(files))
+        # the picture fills the page's stage, so a note's place on the page is its place in the picture
+        options.append({"id": oid, "label": label, "summary": (summaries or {}).get(label, ""), "media": {"type": "image", "src": name}})
     spec = {
         "format": "betterartifacts.review/1.0", "review": slug(review), "round": round, "title": title,
         "question": question or ("Which one, and why?" if len(options) > 1 else "What should change?"),
         "view": "grid" if len(options) > 1 else "single",
-        "tokens": {"shot": "image =%s" % first},
-        "panels": [{"image": "{shot}", "span": 2, "rows": 2, "part": "picture"}],
         "options": options,
     }
     if size:

@@ -495,7 +495,7 @@ function startView() {
   });
   return [h('section.hero',
     h('h1', 'Show the options. Get a clear answer.'),
-    h('p.lead', 'Drop your pictures, clips, sounds, 3D models or web pages. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
+    h('p.lead', 'Drop your pictures, clips, sounds, 3D models, documents or web pages. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
     saved,
     coarse() ? dropZone('big', 'Choose your files', 'Two or more versions of the same thing') : dropZone('big', 'Drop your files here', 'or press to choose them. You can also paste a picture.'),
     badFiles(), phoneNote(),

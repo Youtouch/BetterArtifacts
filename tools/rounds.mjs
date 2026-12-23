@@ -146,7 +146,8 @@ export function withHistory(spec, prev) {
 export const onModel = (a) => `${[a.part, a.material && a.material !== a.part ? (a.part ? `(${a.material})` : a.material) : ''].filter(Boolean).join(' ')}${a.part || a.material ? ' of ' : ''}the model ${a.mesh || ''}${a.view ? `, turned ${Math.round(a.view.yaw)}°, tilted ${Math.round(a.view.pitch)}°` : ''}`;
 // "“Buy now” (.hero > button), 640 px down": where a mark on a web page points, for people
 export const onWeb = (a) => [[a.text ? `“${a.text}”` : '', a.selector ? (a.text ? `(${a.selector})` : a.selector) : ''].filter(Boolean).join(' '), a.y ? `${a.y} px down` : 'at the top'].filter(Boolean).join(', ');
-const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch', box: 'box around', text: 'text written on' };
+const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch', box: 'box around', text: 'text written on', measure: 'measurement' };
+export const measureWords = (x) => (typeof x?.text === 'string' ? `${x.text}${x.options && Object.keys(x.options).length ? `; ${Object.entries(x.options).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}` : '');
 function markWhat(m) {
   const on = m.model ? `on ${onModel(m.model)}` : m.web ? `on ${onWeb(m.web)}` : m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
   const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';
@@ -155,7 +156,7 @@ function markWhat(m) {
   const also = m.also ? ` (the same note ${[m.also.options?.length ? `also on ${m.also.options.join(', ')}` : '', m.also.times?.length ? `also at ${m.also.times.map((t) => `${t}s`).join(', ')}` : ''].filter(Boolean).join('; ')})` : '';
   const pr = Array.isArray(m.print?.at) ? ` at ${m.print.at.map((v) => `${v} ${m.print.unit}`).join(', ')}${m.print.size ? ` (${m.print.size.join(' × ')} ${m.print.unit})` : ''}` : '';
   const kind = KIND_WORDS[m.kind] || m.kind || 'mark', spot = / (on|around)$/.test(kind) ? on.replace(/^on /, '') : on; // "box around cut", not "around on cut"
-  return `${m.meaning || ''} ${kind} ${spot}${pr}${to}${at}${tags}${pri}${also}`.replace(/\s+/g, ' ').trim();
+  return `${m.meaning || ''} ${kind} ${spot}${pr}${to}${at}${m.width ? ` at ${m.width} px wide` : ''}${measureWords(m.measure) ? ` [${measureWords(m.measure)}]` : ''}${tags}${pri}${also}`.replace(/\s+/g, ' ').trim();
 }
 // The timing the person tried on an option: "hold 0.10 s at 0.42 s; cut 0.60-0.72 s (2.10 s becomes 2.08 s)".
 const secs = (n) => (+n).toFixed(2);
@@ -188,7 +189,7 @@ export function lastRoundOf(fb, reply = {}, round) {
     for (const m of f.marks || []) {
       const key = `${id}#${m.n}`, said = replyStatus(rep[key] ?? (m.id && rep[m.id]));
       const r = said.status === 'open' && m.resolved ? { status: 'answered', reply: `Settled by ${m.resolved.by} last round` } : said;
-      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...(m.web ? { web: m.web } : {}), ...r });
+      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.width ? { width: m.width } : {}), ...(m.model ? { model: m.model } : {}), ...(m.web ? { web: m.web } : {}), ...r });
     }
     const rts = retimesOf(f);
     if (rts.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: rts.map((x) => `${x.by ? `${x.by}: ` : ''}${retimeWords(x)}`).join('\n'), t: rts[0].edits[0].at ?? rts[0].edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
@@ -233,7 +234,7 @@ export function roundEntry(k, { spec = {}, fb, reply = {}, after = {}, next = {}
 export function colleague(d) {
   const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
     label: f.label, ...(f.from ? { from: f.from } : {}), ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
-    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, web, also, print }) => ({ n, ...(print ? { print } : {}), ...(web ? { web } : {}), ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
+    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, web, also, print, measure, width, px }) => ({ n, ...(print ? { print } : {}), ...(width ? { width, ...(px ? { px } : {}) } : {}), ...(measure ? { measure } : {}), ...(web ? { web } : {}), ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
   }]));
   // what they said about notes (replies, resolved), without anything else from their file
   const team = (Array.isArray(d.team) ? d.team : []).filter((e) => e && typeof e.on === 'string')

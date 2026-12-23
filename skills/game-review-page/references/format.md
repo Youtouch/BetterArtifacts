@@ -31,6 +31,13 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 - `print`: a printed piece: `{ "width": 210, "height": 297, "unit": "mm", "bleed": 3, "safe": 5, "fold": [105] }`, the size once cut. Trim, bleed, margin
   and folds are drawn, marks come back in mm, and pictures with too few pixels for that size are named. Leave `stage` out. See [For print](../../../docs/PICTURES.md#for-print).
 - `checklist`: what to go through before the decision, see Checklist below.
+- `widths`: `[390, 768, 1280]`, or `[{ "name": "Phone", "width": 390, "height": 844 }]`: a live web page, form or menu (`html` or `page` panels, or templates)
+  looked at in several widths. A row above the pictures switches between them, an edge drags to any width between, All widths puts them
+  beside each other, and a note keeps the width it was made at (`[at 390 px, Phone, 506 px down]`). The markup is laid out in that many pixels, edge
+  to edge, and the page is as high as it comes out; panels go under each other. Write the CSS as for the web: `@media` rules on `width` and the
+  units `vw` and `vh` answer to the page's width, not the browser window. `height` is what `100vh` is. Still about the window: `@media` on height or
+  orientation, `matchMedia` and `<picture media>`; use `@container` or a token, or give the page as a `page` panel, where all of it answers to that width. Don't draw a phone version in a second panel: let the one page
+  answer to its width. Screenshots taken at several widths are pictures: put them in a `set`.
 - `theme`: the page in the game's look. `{ "accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif" }`.
 - `from`: `"Mia"`: the person the feedback goes back to, when a person sends the page rather than an agent. The page then says "Send the file to Mia" where it would speak of the agent.
 - `onion`: `{ "frames": 6, "every": 0.06 }`: the onion skin's trail length and the game time between its frames. The developer turns it on (N); it trails canvases and clips.

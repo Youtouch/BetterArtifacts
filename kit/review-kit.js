@@ -1830,6 +1830,7 @@ const BLOCKS = {
       g.fillStyle = T('bg') || '#20242c';
       g.fillRect(0, 0, w, h);
       const sc = Math.max(list ? 0.02 : 0.25, Math.min(+T('scale') || 4, (h - 8) / fh, (w - 8) / fw)), dw = Math.round(fw * sc), dh = Math.round(fh * sc), x = Math.round((w - dw) / 2), y = Math.round((h - dh) / 2);
+      cv._grid = { x, y, k: sc }; // for measuring in the sprite's own pixels
       if (T('ground') !== false && !list) { g.fillStyle = '#ffffff30'; g.fillRect(0, Math.round(y + dh - sc), w, Math.max(1, Math.round(sc / 2))); }
       if (img) {
         g.imageSmoothingEnabled = !!list || T('pixel') === false;
@@ -2518,7 +2519,7 @@ const BLOCKS = {
   // Page: a web page or a prototype (one .html file) as it is, in a sealed frame of its own width, made to fit the panel.
   page(el, tokens, ctx) {
     let t = tokens, src = null, dead = false, f = 1, y = 0, high = 0, ready = false, n = 0;
-    const width = +el.dataset.width || 1280, part = el.closest('[data-part]')?.dataset.part || '', asks = new Map();
+    let width = +el.dataset.width || 1280; const part = el.closest('[data-part]')?.dataset.part || '', asks = new Map();
     el.innerHTML = '<div class="rk-web"><iframe sandbox="allow-scripts allow-forms allow-pointer-lock" referrerpolicy="no-referrer" title=""></iframe><p class="rk-web-info" hidden></p></div>';
     const box = $('.rk-web', el), fr = $('iframe', el), info = $('.rk-web-info', el);
     fr.title = `${ctx.label}, live`;
@@ -2536,6 +2537,7 @@ const BLOCKS = {
     const size = () => {
       const w = el.clientWidth, h = el.clientHeight;
       if (!w || !h) return;
+      if (cfg.widths) width = w; // the page has the whole stage, and its own rules answer to that
       f = Math.min(1, w / width);
       box.style.width = `${Math.round(width * f)}px`;
       Object.assign(fr.style, { width: `${width}px`, height: `${h / f}px`, transform: `scale(${f})` });
@@ -2742,6 +2744,7 @@ const ICONS = {
   cross: 'M6 6l12 12M18 6 6 18',
   box: 'M4 6h16v12H4z',
   ruler: 'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v3',
+  measure: 'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v3',
   guides: 'M3 5h18v14H3zM9 5v14M15 5v14M3 10h18M3 14h18',
   text: 'M5 7V4h14v3M12 4v16M9 20h6',
   erase: 'M15 4l5 5-10 10H6l-3-3zM9 10l5 5',
@@ -2905,7 +2908,7 @@ function applyNeeds() {
   hide('[data-act="mute"]', !need.sound);
   hide('[data-act="backdrop"]', !need.backdrop);
   hide('[data-act="check"]', need.audioOnly);
-  hide('[data-act="guides"]', need.audioOnly);
+  hide('[data-act="guides"], [data-tool="measure"]', need.audioOnly);
   hide('[data-act="real"]', !hasPrint());
   hide('[data-act="timing"]', need.audioOnly);
   hide('[data-view="wipe"], [data-view="overlay"]', need.audioOnly);
@@ -2945,6 +2948,7 @@ function boot() {
   else if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
   DR.key = draftKey(); DR.text = tryLS(() => localStorage.getItem(DR.key)) || '';
   const saved = parse(DR.text);
+  if (cfg.widths) { widthStyles(); S.width = (narrow() ? cfg.widths.reduce((a, b) => (b.width < a.width ? b : a)) : cfg.widths[0]).width; W = S.width; H = widthHigh(W); S.z = { k: 1, x: 0, y: 1e9 }; }
   if (saved) { try { restore(saved, true); } catch (e) { console.warn('review kit: the draft could not be read', e); } DR.base = parse(DR.text); DR.id = DR.saw = DR.base?.id; }
   const gone = S.away?.marks.length;
   const linked = openLink();
@@ -3174,6 +3178,7 @@ function loadConfig() {
     d.label = d.label || humanize(k);
     d.group = d.group || ({ color: 'Colors', px: 'Sizes', number: 'Values' }[d.type] || 'Other');
   }
+  c.widths = c.set ? null : widthsOf(c.widths);
   if (c.set) {
     Object.assign(c, setOf(c));
     if (!c.set.items.length) throw new Error('"set" has no pictures in it');
@@ -3211,7 +3216,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, id: DR.id, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, checks: S.checks, screen: cfg.set ? S.screen : undefined, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick, away: S.away,
+    v: 1, id: DR.id, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, checks: S.checks, screen: cfg.set ? S.screen : undefined, width: S.width, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick, away: S.away,
     opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, ...optTokens(o), layout: o.layout })),
     at: Date.now(),
   };
@@ -3270,10 +3275,11 @@ const cleanPlay = (p) => {
   return presses.length ? { seconds: clamp(cleanNum(p.seconds) || 0, 0, 3600), speed: cleanNum(p.speed) || 1, presses } : undefined;
 };
 // A mark with what its kind needs to be drawn, or null. A new field of a mark is read here too, or it is lost on a reload.
+const cleanWidth = (w) => (Number.isInteger(w) && w >= 200 && w <= 4000 ? w : undefined);
 function cleanMark(m) {
   if (!isObj(m) || typeof m.kind !== 'string' || !m.kind || !['string', 'number'].includes(typeof m.opt)) return null;
   const kind = cleanText(m.kind, 20), out = { opt: String(m.opt), kind };
-  for (const k of kind === 'arrow' ? ['x1', 'y1', 'x2', 'y2'] : kind === 'pen' || kind === 'span' ? [] : kind === 'pin' || kind === 'text' ? ['x', 'y'] : ['x', 'y', 'w', 'h'])
+  for (const k of kind === 'arrow' || kind === 'measure' ? ['x1', 'y1', 'x2', 'y2'] : kind === 'pen' || kind === 'span' ? [] : kind === 'pin' || kind === 'text' ? ['x', 'y'] : ['x', 'y', 'w', 'h'])
     if ((out[k] = cleanNum(m[k])) === undefined) return null;
   if (out.w < 0) { out.x += out.w; out.w = -out.w; }
   if (out.h < 0) { out.y += out.h; out.h = -out.h; }
@@ -3288,7 +3294,7 @@ function cleanMark(m) {
     id: id || undefined, color: cleanColor(m.color), label: cleanText(m.label, 5000), span, t: m.t === null ? null : t, size: size === undefined ? undefined : clamp(size, 0.5, 6),
     tags: tags.length ? tags : undefined, priority: oneOf(PRIORITY, m.priority) ? m.priority : undefined, model: cleanModel(m.model), web: cleanWeb(m.web), spot: cleanSpan(m.spot), also: cleanAlso(m.also),
     screen: cleanText(m.screen, 300) || undefined, part: cleanText(m.part, 300) || undefined, check: typeof m.check === 'string' && checkName(m.check) ? m.check : undefined, clipFile: cleanText(m.clipFile, 300) || undefined,
-    play: cleanPlay(m.play), voice: cleanVoice(m.voice), images: Array.isArray(m.images) ? cleanImages(m.images) : undefined, private: m.private === true || undefined,
+    play: cleanPlay(m.play), width: cleanWidth(m.width), measure: cleanMeasure(m.measure), voice: cleanVoice(m.voice), images: Array.isArray(m.images) ? cleanImages(m.images) : undefined, private: m.private === true || undefined,
   };
   for (const [k, v] of Object.entries(more)) if (v !== undefined) out[k] = v;
   return out;
@@ -3332,7 +3338,7 @@ function cleanSession(s, here) {
     guides: (v) => (isObj(v) ? cleanGuides(v) : undefined), duelLog: (v) => (isObj(v) ? { win: str(v.win), beat: listOf(v.beat).map(str).filter(Boolean), ties: cleanNum(v.ties) || 0 } : null),
     retime: obj((v) => cleanMap(v, cleanEdits)), team: obj((v) => cleanMap(v, (e, k) => (k.includes('|') && isObj(e) ? teamBits(e) : undefined))),
     verdicts: obj((v) => cleanMap(v, (x) => (isObj(x) ? { ...(typeof x.ok === 'boolean' ? { ok: x.ok } : {}), ...(x.text ? { text: cleanText(x.text, 1000) } : {}), ...(x.seen ? { seen: true } : {}) } : undefined))),
-    view: (v) => (['single', 'side', 'wipe', 'overlay', 'grid'].includes(v) ? v : undefined), seq: (v) => (Number.isInteger(v) && v >= 0 && v < 1e9 ? v : undefined),
+    view: (v) => (['single', 'side', 'wipe', 'overlay', 'grid', 'widths'].includes(v) ? v : undefined), seq: (v) => (Number.isInteger(v) && v >= 0 && v < 1e9 ? v : undefined),
   };
   const out = {};
   for (const [k, f] of Object.entries(fields)) if (s[k] !== undefined) { const v = f(s[k]); if (v !== undefined) out[k] = v; }
@@ -3373,6 +3379,8 @@ function restore(s, here = false) {
   S.checks = cleanChecks(s.checks);
   if (!blinded()) realNames(); // picked elsewhere: the names show here too
   S.seq = Math.max(S.seq || 0, ...S.opts.map((o) => +/^mine-(\d{1,9})$/.exec(o.id)?.[1] || 0));
+  if (cfg.widths && s.width >= 200 && s.width <= 4000) S.width = Math.round(s.width);
+  if (S.view === 'widths' && !cfg.widths) S.view = 'single';
   if (cfg.set) {
     const all = { ...was.setv, ...s.setv };
     S.setv = cleanSetv(all);
@@ -3784,6 +3792,13 @@ function buildShell() {
           <div class="rk-shapes" role="group" aria-label="Shape">${TOOLS.filter(([t]) => DRAWS.includes(t)).map(toolButton).join('')}</div>
           <div class="rk-means" role="group" aria-label="What the mark means">${MARK_COLORS.map((m) => `<button class="rk-sw" data-color="${m.c}" title="${m.label}" aria-label="${m.label}" style="--c:${m.c}"><i></i><span>${m.name}</span></button>`).join('')}</div>
           <div class="rk-edits" role="group" aria-label="Your marks">${TOOLS.filter(([t]) => ['select', 'erase'].includes(t)).map(toolButton).join('')}</div>
+          <div class="rk-meas" role="group" aria-label="Measure">
+            <div class="rk-seg"><button data-measmode="length" title="Sizes and distances">Length</button><button data-measmode="color" title="Read a color, or the contrast between two">Color</button></div>
+            <output class="rk-mread" aria-live="polite"></output>
+            <button class="rk-btn" data-act="meas-dropper" title="Take that color with the browser's own dropper" hidden>${ico('dropper')}<span>Use the dropper</span></button>
+            <button class="rk-btn" data-act="meas-keep" title="Keep this as a note with its numbers (Enter)" disabled>${ico('pin')}<span>Keep as a note</span></button>
+            <button class="rk-icon" data-act="meas-done" title="Stop measuring (Esc)" aria-label="Stop measuring">×</button>
+          </div>
         </div>
         <label class="rk-cmp" title="Compare with"><span>with</span><select aria-label="Compare with"></select></label>
         <div class="rk-seg rk-views" role="group" aria-label="View">
@@ -3796,6 +3811,7 @@ function buildShell() {
         <button class="rk-icon rk-viewb" data-fly="view" aria-expanded="false" title="View aids: marks, guides, readability checks, your own backdrop" aria-label="View aids">${ico('sliders')}</button>
       </div>
       <nav class="rk-screens" aria-label="${cfg.set ? 'Pictures' : 'Screens'}" hidden></nav>
+      <nav class="rk-screens rk-widths" aria-label="Width of the layout" hidden></nav>
       <div class="rk-stages"></div>
       <div class="rk-duel" role="group" aria-label="Pick by elimination" hidden></div>
       <div class="rk-duel rk-walk" role="group" aria-label="One at a time" hidden></div>
@@ -3824,6 +3840,7 @@ function buildShell() {
   <div class="rk-fly" data-name="view" role="group" aria-label="View" hidden>
     <div class="rk-flyviews"></div>
     ${flyRow('data-act="marks"', 'eye', 'Notes and marks', 'M', 'Show or hide marks (M)')}
+    ${flyRow('data-tool="measure"', 'measure', 'Measure and colors', '-', 'Measure sizes and distances, read colors and check contrast (-)')}
     ${flyRow('data-act="diffs"', 'box', 'Outline what changed', 'B', 'A dashed line around each place that is not the same in both versions (B). Shift and → goes to the next one')}
     ${flyRow('data-act="real"', 'ruler', 'Real size', '', 'Show it as large as it will be on paper, on this screen')}
     ${flyRow('data-act="guides"', 'guides', 'Guides…', '', 'Guides: aspect masks, safe areas, thirds and a grid over every option')}
@@ -3880,9 +3897,11 @@ function buildShell() {
     pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), say: $('[data-say]', root), alert: $('[data-alert]', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
     scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals):not(.rk-sent)', root), sent: $('.rk-sent', root), vals: $('.rk-vals', root),
-    coach: $('.rk-coach', root), edbar: $('.rk-edbar', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
+    coach: $('.rk-coach', root), edbar: $('.rk-edbar', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root), widths: $('.rk-widths', root),
     jsonfile: $('.rk-jsonfile', root), live: $('.rk-livebox', root),
   });
+  root.classList.toggle('rk-atwidths', !!cfg.widths);
+  els.widths.addEventListener('change', (e) => { if (e.target.matches('[data-widthpx]')) setWidth(+e.target.value); });
   els.jsonfile.addEventListener('change', () => { openFiles([...els.jsonfile.files]); els.jsonfile.value = ''; });
   S.fold = tryLS(() => localStorage.getItem('rk:fold')) === '1';
   foldApply();
@@ -4045,15 +4064,16 @@ function transportRoom() {
 }
 
 function renderTools() {
-  const on = MARKING.includes(S.tool), press = (sel, v) => $$(sel, els.root).forEach((b) => b.setAttribute('aria-pressed', !!v));
+  const meas = measuring(), on = MARKING.includes(S.tool) || meas, press = (sel, v) => $$(sel, els.root).forEach((b) => b.setAttribute('aria-pressed', !!v));
   els.root.dataset.tool = S.tool; poke();
   pictureNames();
   els.root.classList.toggle('rk-ismarking', on);
   els.marking.hidden = !on;
-  els.marking.dataset.kind = S.tool === 'pin' ? 'pin' : 'draw';
+  els.marking.dataset.kind = meas ? 'measure' : S.tool === 'pin' ? 'pin' : 'draw';
   $$('[data-tool]', els.root).forEach((b) => b.setAttribute('aria-pressed', b.dataset.tool === S.tool));
   $$('[data-color]', els.marking).forEach((b) => b.setAttribute('aria-pressed', b.dataset.color === S.color));
-  press('[data-act="draw"]', on && S.tool !== 'pin');
+  press('[data-act="draw"]', on && !meas && S.tool !== 'pin');
+  if (meas) measRead();
   press('[data-act="marks"]', S.showMarks);
   press('[data-act="backdrop"]', S.backdrop);
   press('[data-act="check"]', S.check);
@@ -4103,6 +4123,163 @@ function gridFit() {
   el.style.setProperty('--picw', Math.floor(best.pic) + 'px');
 }
 
+/* ---------- widths: a live layout at phone, tablet and desktop size ----------
+   Pastel's responsive view, BugHerd and Chromatic's modes: the same markup laid out at each width, and a note that keeps
+   the width it was made at. review.json "widths": [390, 768, 1280], or { name, width, height } each. The stage takes the
+   width, so the markup is really laid out in that many pixels. A page's @media rules look at the browser window, which stays
+   as it is, so its width rules are turned into container rules on the stage (widthCss), and vw and vh into the stage's own. */
+const widthName = (w) => (w <= 600 ? 'Phone' : w <= 1024 ? 'Tablet' : 'Desktop');
+const windowHigh = (w) => (w <= 600 ? 844 : w <= 1024 ? 1024 : 800); // how much of the page such a screen shows at once: what 100vh is
+function widthsOf(list) {
+  const out = [], all = (Array.isArray(list) ? list : []).map((x) => (typeof x === 'number' ? { width: x } : x && typeof x === 'object' ? x : {}));
+  for (const x of all) {
+    const width = Math.round(+x.width), height = Math.round(+x.height) || 0;
+    if (!(width >= 200 && width <= 4000) || out.some((y) => y.width === width)) continue;
+    const name = String(x.name || '').trim().slice(0, 24) || widthName(width);
+    out.push({ width, height: height >= 200 ? height : 0, name });
+  }
+  for (const x of out) if (out.filter((y) => y.name === x.name).length > 1) x.name = `${x.name} ${x.width}`;
+  return out.length ? out : null;
+}
+// The nearest named width tells how high the window is; the stage is at least that, and as high as the page is at that width.
+const widthNear = (w) => cfg.widths.reduce((a, b) => (Math.abs(b.width - w) < Math.abs(a.width - w) ? b : a));
+const widthHigh = (w) => { const x = widthNear(w); return x.height && widthName(x.width) === widthName(w) ? x.height : windowHigh(w); };
+const widthLabel = (w) => { const x = cfg.widths?.find((y) => y.width === w); return `${w} px${x && x.name !== `${w} px` ? `, ${x.name}` : ''}`; };
+let highs = { key: '' };
+function heightAt(w) {
+  const key = JSON.stringify([S.opts.map((o) => [o.id, o.tokens, o.layout]), S.screen]);
+  if (highs.key !== key) highs = { key };
+  if (highs[w]) return highs[w];
+  const was = [W, H], min = widthHigh(w);
+  let h = min;
+  [W, H] = [w, min];
+  try {
+    for (const o of S.opts) {
+      const st = buildStage(o, true);
+      st.classList.add('rk-tall'); st.style.height = 'auto'; st.style.minHeight = min + 'px';
+      els.measure.append(st);
+      h = Math.max(h, Math.min(20000, Math.ceil(st.scrollHeight || 0)));
+      st.remove();
+    }
+  } finally { [W, H] = was; }
+  return (highs[w] = h);
+}
+function onWidth(w, f) { // what is worked out in stage pixels, at another width than the one shown
+  if (!cfg.widths || !w || w === S.width) return f();
+  const was = [W, H, S.width];
+  S.width = w; [W, H] = [w, heightAt(w)];
+  try { return f(); } finally { [W, H, S.width] = was; }
+}
+const onMark = (m, f) => onItem(m.screen, () => onWidth(m.width, f));
+// Whether a mark belongs on what is shown: its screen (or picture of a set) and its width.
+const onShow = (m) => (!m.screen || m.screen === S.screen) && (!m.width || !cfg.widths || m.width === S.width);
+function setWidth(w, more = {}) {
+  if (!cfg.widths) return;
+  w = clamp(Math.round(w) || S.width, 200, 4000);
+  if (S.view === 'widths') S.view = S.widthsWas || 'single';
+  if (w !== S.width) S.z = { k: 1, x: 0, y: 1e9 };
+  S.width = w; S.meas = S.mhov = null; popClose();
+  if (!more.quiet) { renderTop(); renderStages(); renderPanel(); changed(); }
+}
+function allWidths() {
+  S.widthsWas = S.view === 'widths' ? S.widthsWas : S.view;
+  S.view = S.view === 'widths' ? S.widthsWas || 'single' : 'widths';
+  renderTop(); renderStages(); changed();
+}
+function sizeStage() { // before anything is drawn: the height of the page at this width
+  if (!cfg.widths) return;
+  H = heightAt(W = S.width);
+}
+function renderWidthBar() {
+  const el = els.widths; if (!el) return;
+  el.hidden = !cfg.widths; if (!cfg.widths) return;
+  if (el.contains(document.activeElement) && document.activeElement.matches('input') && S.edge) return;
+  const n = (w) => S.marks.filter((m) => m.width === w).length;
+  el.innerHTML = `<span>Width</span>${cfg.widths.map((x) => `<button data-width="${x.width}" aria-pressed="${S.view !== 'widths' && x.width === S.width}" title="Lay it out ${x.width} px wide${n(x.width) ? `. ${n(x.width)} of your notes ${n(x.width) > 1 ? 'are' : 'is'} at this width` : ''}">${esc(x.name)}${/\d/.test(x.name) ? '' : ` <small>${x.width}</small>`}${n(x.width) ? `<em>${n(x.width)}</em>` : ''}</button>`).join('')}${cfg.widths.length > 1 ? `<button data-act="all-widths" aria-pressed="${S.view === 'widths'}" title="${esc(opt(S.cur)?.label || 'This option')} at every width, beside each other">All widths</button>` : ''}<label title="Any width: type it, or drag the edge of the picture"><input type="number" data-widthpx min="200" max="4000" value="${S.width}" aria-label="Width in pixels"><span>px</span></label>`;
+}
+/* The edge: drag it and the page lays itself out again as it goes. The picture keeps its scale while it is held, so the
+   edge stays under the pointer. */
+function bindEdge(vp) {
+  const e0 = $('.rk-edge', vp); if (!e0) return;
+  const to = (w) => {
+    S.width = clamp(Math.round(w), 200, 4000); sizeStage(); S.meas = null; S.z = { k: 1, x: 0, y: 1e9 };
+    for (const st of $$('.rk-stage', els.stages)) sizeOf(st);
+    fitAll(); renderWidthBar(); $$('.rk-edge', els.stages).forEach((x) => { x.setAttribute('aria-valuenow', S.width); $('span', x).textContent = `${S.width} px`; });
+  };
+  e0.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation(); popClose();
+    const r = vp.getBoundingClientRect(), s = +$('.rk-stage', vp).dataset.scale || 1, off = e.clientX - (r.left + r.width / 2 + (S.width * s) / 2);
+    S.z = { k: 1, x: 0, y: 1e9 };
+    S.edge = { s }; els.root.classList.add('rk-edging'); e0.setPointerCapture(e.pointerId);
+    let raf = 0, x = 0;
+    const move = (ev) => { x = ev.clientX; raf ||= requestAnimationFrame(() => { raf = 0; if (S.edge) to(Math.min((2 * (x - off - r.left - r.width / 2)) / s, (r.width - 24) / s)); }); };
+    const up = () => { cancelAnimationFrame(raf); e0.removeEventListener('pointermove', move); S.edge = null; els.root.classList.remove('rk-edging'); renderTop(); renderStages(); renderPanel(); changed(); };
+    e0.addEventListener('pointermove', move);
+    e0.addEventListener('pointerup', up, { once: true }); e0.addEventListener('pointercancel', up, { once: true });
+  });
+  e0.addEventListener('keydown', (e) => {
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return;
+    e.preventDefault(); e.stopPropagation();
+    setWidth(S.width + d * (e.shiftKey ? 50 : 10)); $('.rk-edge', els.stages)?.focus();
+  });
+}
+function sizeOf(st) { // a stage takes the width and height in force
+  st.style.width = W + 'px'; st.style.height = H + 'px';
+  if (cfg.widths) { st.classList.add('rk-atw'); st.style.setProperty('--rk-vw', W / 100 + 'px'); st.style.setProperty('--rk-vh', widthHigh(W) / 100 + 'px'); }
+  for (const g of $$(':scope > .rk-marks, :scope > .rk-guides', st)) g.setAttribute('viewBox', `0 0 ${W} ${H}`);
+}
+function renderAllWidths() { // one option at every width, all at one scale; press one to go there
+  const o = opt(S.cur) || S.opts[0];
+  els.stages.style.gridTemplateColumns = narrow() ? '' : cfg.widths.map((x) => `minmax(0,${x.width}fr)`).join(' ');
+  for (const x of cfg.widths) onWidth(x.width, () => {
+    const f = document.createElement('section');
+    f.className = 'rk-frame'; f.dataset.opt = o.id; f.dataset.width = x.width;
+    f.innerHTML = `<header class="rk-fhead"><b>${esc(x.name)}</b><span>${x.width} px</span></header><div class="rk-vp"></div>`;
+    const vp = $('.rk-vp', f), st = buildStage(o, false);
+    st._w = x.width; vp.style.aspectRatio = `${W}/${H}`; vp.append(st);
+    if (watermarkOn()) vp.insertAdjacentHTML('beforeend', watermarkHtml());
+    els.stages.append(f); ro.observe(vp);
+  });
+}
+/* A page's own rules for the width of the screen, made to look at the stage. @media (max-width: 600px) becomes
+   @container rk-page (max-width: 600px); parts of a query that aren't about width stay in @media; em are the browser's 16 px.
+   A query mixing width with "or" or "not" and something else is left as it is, and so is height. */
+function widthCss(css) {
+  let out = '', i = 0;
+  const parts = (t, re) => { const l = ['']; let d = 0; for (const x of t.split(re)) { if (d === 0 && re.test(x) && x) { l.push(''); re.lastIndex = 0; continue; } d += (x.match(/\(/g) || []).length - (x.match(/\)/g) || []).length; l[l.length - 1] += x; } return l.map((x) => x.trim()).filter(Boolean); };
+  const isWidth = (x) => /^\(.*\bwidth\b/i.test(x) && !/device-width|height|ratio/i.test(x), px = (x) => x.replace(/(\d*\.?\d+)r?em\b/gi, (a, n) => `${+n * 16}px`);
+  const wrap = (q, body) => {
+    const qs = parts(q, /(,)/), bits = qs.map((x) => parts(x, /(\sand\s)/i));
+    if (/\b(or|not)\b/i.test(q)) return /\bwidth\b/i.test(q) && !/height|ratio|device|prefers|hover|pointer|orientation|resolution|screen|print|all\b/i.test(q) && qs.length === 1 ? `@container rk-page ${px(q)}{${body}}` : `@media ${q}{${body}}`;
+    if (bits.every((b) => b.length && b.every(isWidth))) return `@container rk-page ${bits.length > 1 ? bits.map((b) => `(${px(b.join(' and '))})`).join(' or ') : px(bits[0].join(' and '))}{${body}}`;
+    return bits.map((b, k) => { const own = b.filter(isWidth), rest = b.filter((x) => !isWidth(x)); return own.length ? `${rest.length ? `@media ${rest.join(' and ')}{` : ''}@container rk-page ${px(own.join(' and '))}{${body}}${rest.length ? '}' : ''}` : `@media ${qs[k]}{${body}}`; }).join('\n');
+  };
+  const skip = (k) => { // past a comment or a quoted text
+    if (css.startsWith('/*', k)) { const e = css.indexOf('*/', k + 2); return e < 0 ? css.length : e + 2; }
+    if (css[k] === '"' || css[k] === "'") { let e = k + 1; while (e < css.length && css[e] !== css[k]) e += css[e] === '\\' ? 2 : 1; return e + 1; }
+    return k;
+  };
+  while (i < css.length) {
+    const j = skip(i);
+    if (j > i) { out += css.slice(i, j); i = j; continue; }
+    if (/^@media\b/i.test(css.slice(i, i + 7))) {
+      const a = css.indexOf('{', i); if (a < 0) break;
+      let d = 1, e = a + 1;
+      while (e < css.length && d) { const n = skip(e); if (n > e) { e = n; continue; } if (css[e] === '{') d++; else if (css[e] === '}') d--; e++; }
+      out += wrap(css.slice(i + 6, a).trim(), widthCss(css.slice(a + 1, d ? e : e - 1))); i = e; continue;
+    }
+    out += css[i++];
+  }
+  return out + css.slice(i);
+}
+const widthUnits = (t) => t.replace(/(url\([^)]*\)|"[^"]*"|'[^']*')|(^|[\s:,(+*/])(-?\d*\.?\d+)[dsl]?v(w|h|min|max)\b/gi, (all, q, pre, n, u) => (q ? all : `${pre}calc(${n}*${{ w: 'var(--rk-vw)', h: 'var(--rk-vh)', min: 'min(var(--rk-vw),var(--rk-vh))', max: 'max(var(--rk-vw),var(--rk-vh))' }[u.toLowerCase()]})`));
+function widthStyles() { // once, as the page starts: its own styles, and the ones written on its markup
+  const tpls = $$('template');
+  for (const el of [...$$('style'), ...tpls.flatMap((t) => $$('style', t.content))]) if (el.id !== 'rk-css') { const t = widthUnits(widthCss(el.textContent)); if (t !== el.textContent) el.textContent = t; }
+  for (const el of tpls.flatMap((t) => $$('[style],[data-style]', t.content))) for (const a of ['style', 'data-style']) { const v = el.getAttribute(a); if (v && /\dv(w|h|min|max)\b/i.test(v)) el.setAttribute(a, widthUnits(v)); }
+}
+
 /* Two at a time: next to each other, unless the pictures are wide and one above the other makes them clearly bigger. */
 function sideFit() {
   const el = els.stages;
@@ -4119,11 +4296,14 @@ function renderStages() { keepPlace(els.stages, drawStages); }
 function drawStages() {
   const media = captureMedia();
   destroyMounts();
+  sizeStage(); renderWidthBar();
+  els.stages.style.gridTemplateColumns = '';
   els.stages.className = `rk-stages rk-v-${S.view}`;
   if (S.sheet === 'fit' && els.root.dataset.sheet) requestAnimationFrame(() => sheetApply()); // a stacked view takes the room back
   els.stages.dataset.check = S.check || '';
   els.stages.style.setProperty('--rk-squint', `${Math.max(2, W / 240)}px`);
   els.stages.style.setProperty('--n', S.opts.length);
+  if (cfg.widths) els.stages.style.setProperty('--ar', `${W}/${H}`);
   els.stages.innerHTML = '';
   ro?.disconnect(); sight?.disconnect();
   if (cfg.set) {
@@ -4136,6 +4316,7 @@ function drawStages() {
   }
   ro = new ResizeObserver((ents) => ents.forEach((e) => fit(e.target)));
   sight = window.IntersectionObserver ? new IntersectionObserver((ents) => { for (const e of ents) { if (e.target._off && e.isIntersecting) poke(); e.target._off = !e.isIntersecting; } }, { root: els.stages, rootMargin: '200px' }) : null;
+  if (S.view === 'widths' && !S.rounds) { renderAllWidths(); restoreMedia(media); return requestAnimationFrame(() => fitAll()); }
   const ids = shownIds();
   for (const [i, id] of ids.entries()) {
     const o = opt(id) || ghostOf(id);
@@ -4167,6 +4348,7 @@ function drawStages() {
       }
     } else vp.append(buildStage(o, false));
     if (watermarkOn()) vp.insertAdjacentHTML('beforeend', watermarkHtml());
+    if (cfg.widths && i === ids.length - 1 && zoomable()) { vp.insertAdjacentHTML('beforeend', `<div class="rk-edge" role="slider" tabindex="0" aria-label="Width of the layout" aria-valuemin="200" aria-valuemax="4000" aria-valuenow="${S.width}" title="Drag to lay it out narrower or wider"><i></i><span>${S.width} px</span></div>`); bindEdge(vp); }
     bindVp(vp);
     els.stages.append(f);
     ro.observe(vp);
@@ -4200,8 +4382,7 @@ function buildStage(o, measuring) {
   if (pt) o = { ...o, tokens: { ...o.tokens, ...pt.tokens }, layout: pt.layout };
   const st = document.createElement('div');
   st.className = 'rk-stage';
-  st.style.width = W + 'px';
-  st.style.height = H + 'px';
+  sizeOf(st);
   const bd = document.createElement('div');
   bd.className = 'rk-backdrop';
   if (S.backdrop && !measuring) {
@@ -4344,7 +4525,7 @@ function onItem(id, f) { // what is worked out in stage pixels, for a mark on an
   try { return f(); } finally { [W, H] = was; }
 }
 const itemPx = (id, at) => { const z = itemSize(setItem(id)); return z && Array.isArray(at) ? [Math.round(at[0] * z[0]), Math.round(at[1] * z[1])] : null; };
-const longPicture = () => !!cfg.set && H / W > 2.3; // a whole web page: fit its width and scroll it, rather than a sliver
+const longPicture = () => (!!cfg.set && H / W > 2.3) || (!!cfg.widths && S.view !== 'grid' && S.view !== 'widths'); // a whole web page: fit its width and scroll it, rather than a sliver
 const itemSrc = (it, o) => it.images[o.id] || (o.from && it.images[o.from]) || it.image || '';
 function setPicture(o) {
   const it = setItem(S.screen), src = itemSrc(it, o), all = itemSize(it), own = okSize(it.sizes[o.id]) ? it.sizes[o.id] : okSize(it.size) ? it.size : null;
@@ -4746,7 +4927,7 @@ function styleLayout(el, v) {
 const partEl = (sc, part) => sc.querySelector(`[data-part="${cssEsc(part)}"]`);
 
 function fitAll() { gridFit(); sideFit(); $$('.rk-vp', els.stages).forEach(fit); }
-const zoomable = () => S.view !== 'grid';
+const zoomable = () => S.view !== 'grid' && S.view !== 'widths';
 function styleOverlay(vp) {
   const over = $(':scope > .rk-over', vp);
   if (!over || S.view !== 'overlay') return;
@@ -4757,15 +4938,20 @@ function styleOverlay(vp) {
   }
 }
 function fit(vp) {
+  const one = $(':scope > .rk-stage', vp);
+  if (one?._w) return onWidth(one._w, () => fitAt(vp));
+  return fitAt(vp);
+}
+function fitAt(vp) {
   styleOverlay(vp);
   const sts = $$(':scope > .rk-stage', vp);
   if (!sts.length) return;
   const w = vp.clientWidth, h = vp.clientHeight;
   if (!w || !h) return;
-  const s0 = longPicture() ? Math.min(1, w / W) : Math.min(w / W, h / H);
+  const s0 = S.edge ? Math.min(S.edge.s, (w - 20) / W) : longPicture() ? Math.min(1, (w - (cfg.widths ? 28 : 0)) / W) : Math.min(w / W, h / H);
   if (+vp.dataset.fit !== s0) poke();
   vp.dataset.fit = s0;
-  if (S.z.y > 1e8) clampPan(vp); // the top of a long picture
+  if (S.z.y > 1e8 || (S.z.top && longPicture())) { S.z.y = 1e9; clampPan(vp); } // the top of a long picture, also when the room around it changes
   if (S.real && zoomable()) S.z.k = (realScale() || s0) / s0;
   const z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
   const x = (w - W * s) / 2 + z.x, y = (h - H * s) / 2 + z.y;
@@ -4783,6 +4969,8 @@ function fit(vp) {
     line.style.left = `${x + W * s * S.wipe}px`;
     line.setAttribute('aria-valuenow', Math.round(S.wipe * 100));
   }
+  const edge = $(':scope > .rk-edge', vp);
+  if (edge) edge.style.left = `${Math.min(w - 14, x + W * s)}px`;
   vp.classList.toggle('rk-zoomed', z.k > 1.001);
   for (const st of sts) if (!st.classList.contains('rk-under')) drawMarks(st);
 }
@@ -5069,7 +5257,7 @@ const GHOST_SAY = 'This is an earlier round, shown to compare. Marks go on this 
 function bindStage(st, o) {
   const svg = $('.rk-marks', st);
   let drag = null;
-  st._cancel = () => { if (drag) { if (drag.kind === 'move' && drag.moved) { drag.L.dx = drag.dx; drag.L.dy = drag.dy; styleLayout(drag.el, drag.L); } if (drag.how) adjustCancel(drag); if (drag.cut) changed(); drag = null; st._rub = null; drawMarks(st); } };
+  st._cancel = () => { if (measDrag) measCancel(); if (drag) { if (drag.kind === 'move' && drag.moved) { drag.L.dx = drag.dx; drag.L.dy = drag.dy; styleLayout(drag.el, drag.L); } if (drag.how) adjustCancel(drag); if (drag.cut) changed(); drag = null; st._rub = null; drawMarks(st); } };
   svg.addEventListener('dblclick', (e) => {
     if (S.tool !== 'select' || o.guest) return;
     const m = markHit(o.id, toStage(st, e), st);
@@ -5079,6 +5267,8 @@ function bindStage(st, o) {
     if (e.button !== 0 || S.tool === 'look' || G.pinch || G.pts.size > 1) return;
     if (e.pointerType === 'pen' && !G.pen) { G.pen = true; if (coarse()) toast('Your pen draws. Fingers and the palm of your hand only move the picture', 3500); }
     if (G.pen && e.pointerType === 'touch') return; // a hand resting on the screen while the pen draws
+    if (st._w) { e.preventDefault(); return setWidth(st._w); } // drawing starts on the width itself
+    if (measuring()) { e.preventDefault(); popClose(); measDown(st, toStage(st, e), e); return svg.setPointerCapture(e.pointerId); }
     if (o.guest || o.ghost) { toast(o.ghost ? GHOST_SAY : guestSay(o), 5000); return; }
     e.preventDefault();
     popClose();
@@ -5113,6 +5303,7 @@ function bindStage(st, o) {
   });
   svg.addEventListener('pointermove', (e) => {
     if (G.pinch) return;
+    if (measuring()) return measMove(st, toStage(st, e), e);
     if (!drag) {
       if (S.tool === 'move' && e.pointerType === 'mouse') hoverPart(st, toStage(st, e));
       return;
@@ -5141,6 +5332,7 @@ function bindStage(st, o) {
     }
   });
   const end = (e) => {
+    if (measDrag && !G.pinch) return measUp(st, toStage(st, e));
     if (!drag || G.pinch) return;
     const d = drag; drag = null;
     if (d.how) return adjustEnd(st, o, d);
@@ -5174,6 +5366,7 @@ function bindStage(st, o) {
   };
   svg.addEventListener('pointerup', end);
   svg.addEventListener('pointercancel', () => { st._cancel(); });
+  svg.addEventListener('pointerleave', () => { if (measuring() && !measDrag) measCancel(); });
 }
 
 /* The picture with the keyboard. Tab goes to it. With Note or a drawing tool the arrow keys move a crosshair (Shift: further)
@@ -5276,12 +5469,12 @@ function pictureNames() { // the picture says what it is, what is on it, and wha
    mark stays the same note: its words, replies and labels go with it. */
 const penRuns = (m) => { const c = [0, ...(m.cuts || []), m.pts.length]; return c.slice(1).map((b, i) => m.pts.slice(c[i], b)).filter((r) => r.length); };
 const penPath = (m) => penRuns(m).map((r) => 'M' + r.map((p) => p.join(' ')).join('L')).join('');
-const selected = (optId) => (S.msel || []).map((id) => S.marks.find((m) => m.id === id)).filter((m) => m && m.opt === optId && m.kind !== 'span' && (!m.screen || m.screen === S.screen) && markShown(m));
+const selected = (optId) => (S.msel || []).map((id) => S.marks.find((m) => m.id === id)).filter((m) => m && m.opt === optId && m.kind !== 'span' && onShow(m) && markShown(m));
 const followed = (m, st) => ((m.model || m.web) && $(`.rk-m3 [data-id="${cssEsc(m.id)}"], .rk-onweb [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3, .rk-onweb')?._d) || [0, 0]; // how far a mark on a model has moved with it
 function markBox(m, k) { // [left, top, right, bottom] of what is drawn, in stage pixels
   if (m.kind === 'pin') { const r = 13 * k, up = m.y > r * 2.8; return [m.x - r * 0.7, up ? m.y - r * 2.6 : m.y, m.x + r * 0.7, up ? m.y : m.y + r * 2.6]; }
   if (m.kind === 'text') { const z = 22 * k * (m.size || 1); return [m.x, m.y - z, m.x + inkW(m.label || '…', z), m.y + z * 0.25]; }
-  const ps = m.kind === 'pen' ? m.pts : m.kind === 'arrow' ? [[m.x1, m.y1], [m.x2, m.y2]] : [[m.x, m.y], [m.x + m.w, m.y + m.h]], xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1]);
+  const ps = m.kind === 'pen' ? m.pts : m.x1 != null ? [[m.x1, m.y1], [m.x2, m.y2]] : [[m.x, m.y], [m.x + m.w, m.y + m.h]], xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1]);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 const boxOf = (list, st, k) => list.map((m) => { const b = markBox(m, k), [dx, dy] = followed(m, st); return [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy]; }).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
@@ -5290,7 +5483,7 @@ function markHit(optId, p, st) { // the mark under the pointer: its line, or els
   if (near) return near;
   let best = null, size = Infinity;
   for (const m of S.marks) {
-    if (m.opt !== optId || m.kind === 'span' || (m.screen && m.screen !== S.screen) || !markShown(m)) continue;
+    if (m.opt !== optId || m.kind === 'span' || !onShow(m) || !markShown(m)) continue;
     const b = boxOf([m], st, k), a = (b[2] - b[0]) * (b[3] - b[1]);
     if (p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] && a < size) { best = m; size = a; }
   }
@@ -5298,7 +5491,7 @@ function markHit(optId, p, st) { // the mark under the pointer: its line, or els
 }
 function handles(list, st, k) { // where the handles are: { how: [x, y] }, and the box around the selection
   const b = boxOf(list, st, k), pad = 8 * k, [l, t, r, bt] = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
-  if (list.length === 1 && list[0].kind === 'arrow') { const m = list[0], [dx, dy] = followed(m, st); return { box: [l, t, r, bt], at: { p1: [m.x1 + dx, m.y1 + dy], p2: [m.x2 + dx, m.y2 + dy] } }; }
+  if (list.length === 1 && list[0].x1 != null) { const m = list[0], [dx, dy] = followed(m, st); return { box: [l, t, r, bt], at: { p1: [m.x1 + dx, m.y1 + dy], p2: [m.x2 + dx, m.y2 + dy] } }; }
   if (list.every((m) => m.kind === 'pin') && list.length < 2) return { box: [l, t, r, bt], at: {} };
   const at = { nw: [l, t], ne: [r, t], se: [r, bt], sw: [l, bt] };
   if (list.length > 1 || list[0].kind === 'pen') at.turn = [(l + r) / 2, t > 34 * k ? t - 26 * k : bt + 26 * k];
@@ -5364,7 +5557,7 @@ function adjustMove(st, d, p, shift) {
   if (d.how === 'lasso') {
     d.moved = true;
     const q = st._lasso = [Math.min(p.x, d.p0.x), Math.min(p.y, d.p0.y), Math.max(p.x, d.p0.x), Math.max(p.y, d.p0.y)], optId = $('.rk-screen', st).dataset.option;
-    const inside = S.marks.filter((m) => { if (m.opt !== optId || m.kind === 'span' || (m.screen && m.screen !== S.screen) || !markShown(m)) return false; const b = boxOf([m], st, k); return b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]; });
+    const inside = S.marks.filter((m) => { if (m.opt !== optId || m.kind === 'span' || !onShow(m) || !markShown(m)) return false; const b = boxOf([m], st, k); return b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]; });
     S.msel = [...new Set([...d.keep, ...inside.map((m) => m.id)])];
     return drawMarks(st);
   }
@@ -5409,7 +5602,7 @@ function settleMarks(st, list) { // what is under a mark after it moved: the par
   for (const m of list) {
     const x = m.x ?? m.x1 ?? m.pts?.[0]?.[0], y = m.y ?? m.y1 ?? m.pts?.[0]?.[1], hit = partAt(parts, m.w ? x + m.w / 2 : x, m.h ? y + m.h / 2 : y);
     if (hit) m.part = hit.name; else delete m.part;
-    markOnModel(st, m); markOnSound(st, m); markOnWeb(st, m);
+    markOnModel(st, m); markOnSound(st, m); markOnWeb(st, m); measAgain(st, m);
   }
 }
 function nudgeMarks(dx, dy) {
@@ -5488,7 +5681,7 @@ function rubMove(st, o, d, p) {
   if (!d.moved && Math.hypot(p.x - d.p0.x, p.y - d.p0.y) < 4 * k) return;
   d.moved = true;
   const from = d.p1, n = Math.max(1, Math.ceil(Math.hypot(p.x - from.x, p.y - from.y) / (r * 0.8)));
-  for (const m of S.marks.filter((x) => x.opt === o.id && x.kind === 'pen' && (!x.screen || x.screen === S.screen) && markShown(x))) {
+  for (const m of S.marks.filter((x) => x.opt === o.id && x.kind === 'pen' && onShow(x) && markShown(x))) {
     const [dx, dy] = followed(m, st);
     for (let i = 0; i <= n; i++) {
       const left = rubPen(m, { x: from.x + ((p.x - from.x) * i) / n - dx, y: from.y + ((p.y - from.y) * i) / n - dy }, r);
@@ -5592,8 +5785,8 @@ function zoomAround(vp, k, m0, m, P) {
   fitAll();
 }
 function clampPan(vp) {
-  const s = (+vp.dataset.fit || 1) * S.z.k, mx = Math.max(0, (W * s - vp.clientWidth) / 2) + 40, my = Math.max(0, (H * s - vp.clientHeight) / 2) + 40;
-  S.z.x = clamp(S.z.x, -mx, mx); S.z.y = clamp(S.z.y, -my, my);
+  const s = (+vp.dataset.fit || 1) * S.z.k, edge = cfg.widths ? 10 : 40, mx = Math.max(0, (W * s - vp.clientWidth) / 2) + edge, my = Math.max(0, (H * s - vp.clientHeight) / 2) + edge;
+  S.z.x = clamp(S.z.x, -mx, mx); S.z.top = S.z.y >= my; S.z.y = clamp(S.z.y, -my, my);
 }
 const homeZoom = () => ({ k: 1, x: 0, y: longPicture() ? 1e9 : 0 }); // the whole picture, or the top of a long one
 function resetZoom() { realOff(); S.z = homeZoom(); S.zAuto = false; fitAll(); }
@@ -5723,6 +5916,7 @@ function addMark(o, st, m, e) {
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
   if (S.check) m.check = S.check;
   if (S.screens.length > 1 || cfg.set) m.screen = S.screen;
+  if (cfg.widths) m.width = S.width;
   if (S.sect && !S.timing && m.t != null && loopLen()) m.span = [S.sect.a, S.sect.b]; // drawn while a section loops: it covers that stretch
   const play = recFor(o.id);
   if (play) { m.play = play; clipKeep(m); }
@@ -5765,7 +5959,7 @@ const inSpan = (sp, t = loopTime()) => t >= sp[0] - 0.005 && t <= sp[1] + 0.005;
 function renderSpans() {
   const box = $('.rk-spans', els.media), L = loopLen();
   if (!box) return;
-  const ms = L && S.showMarks ? S.marks.filter((m) => m.opt === S.cur && Array.isArray(m.span) && (!m.screen || m.screen === S.screen)) : [];
+  const ms = L && S.showMarks ? S.marks.filter((m) => m.opt === S.cur && Array.isArray(m.span) && onShow(m)) : [];
   box.innerHTML = ms.map((m, i) => `<i style="left:${(clamp(m.span[0], 0, L) / L) * 100}%;width:${(Math.max(0, clamp(m.span[1], 0, L) - clamp(m.span[0], 0, L)) / L) * 100}%;--c:${esc(m.color)};--row:${i % 3}"></i>`).join('');
 }
 const spansOn = () => { let ids = ''; for (const l of [S.marks, ...others.map((r) => r.marks)]) for (const m of l) if (m.kind === 'span' && m.span && inSpan(m.span)) ids += m.id + ','; return ids; };
@@ -5791,7 +5985,7 @@ function segDist(p, a, b) {
 function markDist(m, p) {
   if (m.kind === 'pin') return Math.hypot(p.x - m.x, p.y - m.y);
   if (m.kind === 'pen') { let d = 1e9; for (const r of penRuns(m)) for (let i = 1; i < r.length; i++) d = Math.min(d, segDist(p, r[i - 1], r[i])); return d; }
-  if (m.kind === 'arrow') return segDist(p, [m.x1, m.y1], [m.x2, m.y2]);
+  if (m.x1 != null) return segDist(p, [m.x1, m.y1], [m.x2, m.y2]);
   const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
   if (m.kind === 'text') return Math.hypot(p.x - m.x, p.y - m.y) < 60 ? 0 : Math.hypot(p.x - m.x, p.y - m.y);
   if (m.kind === 'box') return Math.min(segDist(p, [m.x, m.y], [m.x + m.w, m.y]), segDist(p, [m.x + m.w, m.y], [m.x + m.w, m.y + m.h]), segDist(p, [m.x + m.w, m.y + m.h], [m.x, m.y + m.h]), segDist(p, [m.x, m.y + m.h], [m.x, m.y]));
@@ -5817,6 +6011,7 @@ function simplify(pts, tol) { // Ramer-Douglas-Peucker
 const sentMarks = (optId) => S.marks.filter((x) => x.opt === optId && !x.private);
 const markNo = (m) => (m.private ? 'P' : sentMarks(m.opt).indexOf(m) + 1);
 function drawMarks(st, temp) {
+  if (st._w && st._w !== S.width) return onWidth(st._w, () => drawMarks(st, temp));
   const svg = $('.rk-marks', st);
   if (!svg) return;
   svg._spans = spansOn();
@@ -5838,10 +6033,10 @@ function drawMarks(st, temp) {
     for (const m of S.marks) {
       if (m.opt !== optId) continue;
       const no = m.private ? 'P' : ++sent; // as markNo counts them
-      if ((!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, no, row++) : markSvg(shown(m), k, no); out += onModel(m, k, no, (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); }
+      if (onShow(m) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, no, row++) : markSvg(shown(m), k, no); out += onModel(m, k, no, (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); }
     }
   }
-  if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m)) out += copySvg(m, k, markNo(m), '');
+  if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && onShow(m) && markShown(m)) out += copySvg(m, k, markNo(m), '');
   out += lastSvg(optId, k);
   out += checkRing(optId, st, k);
   out += othersSvg(optId, k);
@@ -5858,7 +6053,7 @@ function drawMarks(st, temp) {
   if (svg._now !== now) {
     svg._now = now;
     let g = $(':scope > .rk-now', svg);
-    if (!now) g?.remove(); else { if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'rk-now'); svg.append(g); } g.innerHTML = now; }
+    if (!now) g?.remove(); else { if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'rk-now'); svg.append(g); } g.innerHTML = now + (measuring() ? `<g class="rk-mm">${measSvg(st, k)}</g>` : ''); }
   }
   const mine = S.showMarks ? S.marks.filter((m) => m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) : [];
   if (mine.length) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', mine.map(markWords).join('. ')); svg.removeAttribute('aria-hidden'); } else { svg.setAttribute('aria-hidden', 'true'); svg.removeAttribute('role'); svg.removeAttribute('aria-label'); }
@@ -5996,6 +6191,10 @@ function markSvg(m, k, n) {
     const h1 = [m.x2 - L * Math.cos(ang - 0.45), m.y2 - L * Math.sin(ang - 0.45)], h2 = [m.x2 - L * Math.cos(ang + 0.45), m.y2 - L * Math.sin(ang + 0.45)];
     shape = `<path d="M${m.x1} ${m.y1}L${m.x2} ${m.y2}M${h1}L${m.x2} ${m.y2}L${h2}" fill="none" ${sw}/>`;
     lx = m.x1; ly = m.y1;
+  } else if (m.kind === 'measure') { // a kept measurement: a line with a foot at each end
+    const l = Math.hypot(m.x2 - m.x1, m.y2 - m.y1) || 1, u = ((m.y2 - m.y1) / l) * 7 * k, v = ((m.x2 - m.x1) / l) * 7 * k;
+    shape = `<path d="M${m.x1 - u} ${m.y1 + v}L${m.x1 + u} ${m.y1 - v}M${m.x1} ${m.y1}L${m.x2} ${m.y2}M${m.x2 - u} ${m.y2 + v}L${m.x2 + u} ${m.y2 - v}" fill="none" stroke="${c}" stroke-width="${3 * k}"/>`;
+    [lx, ly] = m.x2 >= m.x1 ? [m.x2 + 14 * k, m.y2] : [m.x1 + 14 * k, m.y1];
   } else if (m.kind === 'circle') {
     shape = `<ellipse cx="${m.x + m.w / 2}" cy="${m.y + m.h / 2}" rx="${m.w / 2}" ry="${m.h / 2}" fill="none" ${sw}/>`;
     lx = m.x + m.w * 0.85; ly = m.y + m.h * 0.1;
@@ -6015,7 +6214,8 @@ function markSvg(m, k, n) {
   let tag = '';
   if (m.kind !== 'pin') { lx = clamp(lx, 12 * k, Math.max(12 * k, W - 12 * k)); ly = clamp(ly, 12 * k, Math.max(12 * k, H - 12 * k)); } // the number stays on the picture whole
   if (n && m.kind !== 'pin') tag = `<circle cx="${lx}" cy="${ly}" r="${11 * k}" fill="${c}"/><text x="${lx}" y="${ly}" font-size="${12 * k}" dy=".36em" class="rk-num">${n}</text>`;
-  let ltext = m.label && m.kind !== 'text' ? (m.label.length > 60 ? cutAt(m.label, 58) + '…' : m.label) : '';
+  const said = m.measure ? [measShort(m.measure), m.label].filter(Boolean).join(': ') : m.label;
+  let ltext = said && m.kind !== 'text' ? (said.length > 60 ? cutAt(said, 58) + '…' : said) : '';
   const rep = n ? replyFor(m, n) : '';
   let rtext = rep ? '↳ ' + (rep.length > 70 ? cutAt(rep, 68) + '…' : rep) : '';
   // Labels stay on the picture: they go left of the mark near the right edge, and below the top edge.
@@ -6154,6 +6354,402 @@ function bindPick() {
   }, true);
 }
 
+/* ---------- measure: lengths and colors on the picture ----------
+   Checking a build against its design: PageProof's ruler (which makes the measurement a comment), Ziflow's box, PixelSnap's
+   snapping to edges, Figma's distances to what you point at, and xScope; Figma users ask for spacing and color checks on
+   the built page. Drag for a length: the ends catch on edges, read from the picture's pixels or from the elements of live
+   markup. Point at a flat area for the room around it; click an element for its size, a second one for the distance.
+   Colors: one point reads a color, two give their contrast, and text in live markup is read with what is behind it.
+   The same measure is taken on every option on screen. Nothing is kept until they press Keep as a note.
+   S.meas is what is being measured, as a way to find it again on any option: { mode, kind, … } in stage pixels. */
+const MEAS_C = '#ff2e93';
+const measNum = (v) => { const n = Math.abs(v); return Math.abs(n - Math.round(n)) < 0.06 ? String(Math.round(n)) : n.toFixed(1); };
+const measuring = () => S.tool === 'measure';
+const scaleOf = (st) => +st.dataset.scale || 1;
+const rasters = new WeakMap();
+// The pixels of a picture, clip or canvas. d is null where the browser won't let the page read them.
+function rasterOf(el) {
+  const sw = el.naturalWidth || el.videoWidth || el.width, sh = el.naturalHeight || el.videoHeight || el.height, still = el.tagName === 'IMG', key = still ? el.currentSrc || el.src : '', was = rasters.get(el), now = performance.now();
+  if (!sw || !sh || (still && !el.complete)) return null;
+  if (was && was.key === key && was.sw === sw && was.sh === sh && (still || now - was.at < 200)) return was;
+  const f = Math.min(1, Math.sqrt(16e6 / (sw * sh))), r = { key, sw, sh, at: now, w: Math.max(1, Math.round(sw * f)), h: Math.max(1, Math.round(sh * f)), d: null };
+  try {
+    const c = document.createElement('canvas'); c.width = r.w; c.height = r.h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(el, 0, 0, r.w, r.h);
+    r.d = g.getImageData(0, 0, r.w, r.h).data; r.c = c;
+  } catch {}
+  rasters.set(el, r);
+  return r;
+}
+const rectIn = (el, st) => { const r = el.getBoundingClientRect(), b = st.getBoundingClientRect(), s = scaleOf(st); return { x: (r.left - b.left) / s, y: (r.top - b.top) / s, w: r.width / s, h: r.height / s }; };
+const stackAt = (st, p) => { const b = st.getBoundingClientRect(), s = scaleOf(st), sc = $('.rk-screen', st); return (document.elementsFromPoint?.(b.left + p.x * s, b.top + p.y * s) || []).filter((el) => st.contains(el) && (sc.contains(el) || el.closest('.rk-backdrop'))); };
+const isPicture = (el) => /^(IMG|CANVAS|VIDEO)$/.test(el.tagName);
+// A picture on the stage: where it is, its pixels, and how many of its own pixels one stage pixel is (per).
+function pictureBox(el, st) {
+  const b = rectIn(el, st), ras = rasterOf(el), fit = el.tagName === 'CANVAS' ? '' : getComputedStyle(el).objectFit;
+  if (ras && /contain|cover|scale-down/.test(fit)) { // the picture inside its box
+    const s = [b.w / ras.sw, b.h / ras.sh], k = fit === 'cover' ? Math.max(...s) : Math.min(...s, fit === 'contain' ? Infinity : 1), w = ras.sw * k, h = ras.sh * k;
+    b.x += (b.w - w) / 2; b.y += (b.h - h) / 2; b.w = w; b.h = h;
+  }
+  const grid = el._grid || { x: 0, y: 0, k: ras && el.tagName !== 'CANVAS' ? ras.w / ras.sw : 0 }; // pixel art drawn large says how large
+  const fx = ras ? ras.w / b.w : 1, fy = ras ? ras.h / b.h : 1;
+  return { ...b, el, ras, fx, fy, grid, per: grid.k ? fx / grid.k : 1 };
+}
+function pictureAt(st, p) { // the picture under a point; a small one in a layout is one of its elements
+  const el = stackAt(st, p)[0], b = el && isPicture(el) && pictureBox(el, st);
+  return b && (el.closest('.rk-p, .rk-setpic') || b.w * b.h > W * H * 0.2) ? b : null;
+}
+const pageAt = (st, p) => { const el = stackAt(st, p)[0]; return (el?.tagName === 'IFRAME' && el.closest('[data-block="page"]')?._w) || null; }; // a web page in its own frame: its size is known, what is in it isn't
+const pxAt = (ras, x, y) => { const i = (clamp(Math.floor(y), 0, ras.h - 1) * ras.w + clamp(Math.floor(x), 0, ras.w - 1)) * 4; return [ras.d[i], ras.d[i + 1], ras.d[i + 2], ras.d[i + 3]]; };
+const colorGap = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]), Math.abs(a[3] - b[3]));
+// The nearest clear edge along x (or y) within r stage pixels: where the color steps, with the colors on both sides.
+function pictureEdge(pic, p, axis, r, like, not) {
+  const { ras } = pic, hx = axis === 'x', n = hx ? ras.w : ras.h, f = hx ? pic.fx : pic.fy, at = (hx ? p.x - pic.x : p.y - pic.y) * f, other = hx ? (p.y - pic.y) * pic.fy : (p.x - pic.x) * pic.fx;
+  const get = (i) => (hx ? pxAt(ras, i, other) : pxAt(ras, other, i));
+  let best = null, top = 0;
+  for (let i = Math.max(1, Math.round(at - r * f)); i <= Math.min(n - 1, at + r * f); i++) {
+    const a = get(i - 1), b = get(i), d = colorGap(a, b);
+    if (d < 18 || (not != null && Math.abs(gridded(pic, i, axis) - not) * pic.per < 0.6)) continue;
+    const far = Math.abs(i - at) / (r * f), v = like ? 400 - colorGap(a, like[0]) - colorGap(b, like[1]) - far * 120 : d * (1 - far * 0.6);
+    if ((!like || colorGap(a, like[0]) + colorGap(b, like[1]) < 90) && v > top) { top = v; best = { i, sig: [a, b] }; }
+  }
+  return best && { v: gridded(pic, best.i, axis), sig: best.sig };
+}
+const gridded = (pic, i, axis) => { const g = pic.grid, o = g[axis], k = g.k; return (axis === 'x' ? pic.x : pic.y) + (k ? o + Math.round((i - o) / k) * k : i) / (axis === 'x' ? pic.fx : pic.fy); };
+// Elements are found again in another option by their place in the markup, since options share a template.
+const pathOf = (el, sc) => { const out = []; for (let e = el; e && e !== sc; e = e.parentElement) out.unshift([...e.parentElement.children].indexOf(e)); return out; };
+function elAt(st, path, tag) {
+  let e = $('.rk-screen', st);
+  for (const i of path) e = e?.children[i];
+  return e && e.tagName === tag && e.getClientRects().length ? e : null;
+}
+const elRef = (el, st) => ({ path: pathOf(el, $('.rk-screen', st)), tag: el.tagName });
+const elOf = (st, r) => r && elAt(st, r.path, r.tag);
+function elName(el) {
+  const t = (el.textContent || '').replace(/\s+/g, ' ').trim(), c = [...el.classList].filter((x) => !x.startsWith('rk-'))[0];
+  return `${el.tagName.toLowerCase()}${c ? '.' + c : ''}${t && t.length <= 40 ? ` "${t}"` : ''}`;
+}
+const inSvg = (el) => !!el.ownerSVGElement;
+const elementAt = (st, p) => { const sc = $('.rk-screen', st), el = stackAt(st, p).find((e) => e !== sc && sc.contains(e) && !e.matches('.rk-panels')); return el && (el.closest('.rk-p-html, .rk-p-text') || !el.closest('.rk-p')) ? el : el?.closest('.rk-p') || null; };
+function elementEdge(st, p, axis, r, not) {
+  st._edges ||= $$('*', $('.rk-screen', st)).filter((e) => !inSvg(e) && e.getClientRects().length).slice(0, 3000).map((e) => ({ e, b: rectIn(e, st) }));
+  let best = null, top = r;
+  for (const { e, b } of st._edges) {
+    if (!b.w || !b.h) continue;
+    const [lo, hi, a, z, q, v] = axis === 'x' ? [b.y, b.y + b.h, b.x, b.x + b.w, p.y, p.x] : [b.x, b.x + b.w, b.y, b.y + b.h, p.x, p.y];
+    if (q < lo - r || q > hi + r) continue;
+    for (const [side, at] of [[0, a], [1, z]]) { const d = Math.abs(at - v); if (d < top && (not == null || Math.abs(at - not) > 0.4)) { top = d; best = { v: at, el: elRef(e, st), side }; } }
+  }
+  return best;
+}
+// One end of a line: where they put it, moved onto an edge close by (not the one the other end is on).
+function measEnd(st, p, how, not) {
+  const pic = pictureAt(st, p), r = (coarse() ? 12 : 7) / scaleOf(st), end = { x: clamp(p.x, 0, W), y: clamp(p.y, 0, H) };
+  for (const a of ['x', 'y']) {
+    const hit = !how.includes(a) ? null : pic?.ras?.d ? pictureEdge(pic, p, a, r, null, not?.[a]) : pic ? null : elementEdge(st, p, a, r, not?.[a]);
+    if (hit) { end[a] = hit.v; end['s' + a] = hit.sig ? { sig: hit.sig } : { el: hit.el, side: hit.side }; }
+    else if (pic?.ras) end[a] = gridded(pic, (end[a] - pic[a]) * (a === 'x' ? pic.fx : pic.fy), a);
+    else end[a] = Math.round(end[a]);
+  }
+  return end;
+}
+function endOn(st, e, len) { // the same end on another option: the same edge of the same element, or the same step in color close by
+  const out = { x: e.x, y: e.y };
+  for (const a of ['x', 'y']) {
+    const s = e['s' + a]; if (!s) continue;
+    if (s.el) { const el = elOf(st, s.el), b = el && rectIn(el, st); if (!b) return null; out[a] = a === 'x' ? b.x + (s.side ? b.w : 0) : b.y + (s.side ? b.h : 0); continue; }
+    const pic = pictureAt(st, e), hit = pic?.ras?.d && pictureEdge(pic, e, a, Math.max(24, len * 0.5), s.sig);
+    if (!hit) return null;
+    out[a] = hit.v;
+  }
+  return out;
+}
+/* ---- colors ---- */
+let ink1 = null;
+function rgbaOf(css) { // any CSS color as [r, g, b, a], by letting the browser paint it
+  ink1 ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  if (!ink1 || !css || css === 'transparent') return [0, 0, 0, 0];
+  ink1.clearRect(0, 0, 1, 1); ink1.fillStyle = '#000'; ink1.fillStyle = css; ink1.fillRect(0, 0, 1, 1);
+  const d = ink1.getImageData(0, 0, 1, 1).data;
+  return [d[0], d[1], d[2], d[3] / 255];
+}
+const over = (a, b) => { const k = a[3] + b[3] * (1 - a[3]); return k ? [0, 1, 2].map((i) => (a[i] * a[3] + b[i] * b[3] * (1 - a[3])) / k).concat(k) : [0, 0, 0, 0]; };
+const opacityOf = (el, st) => { let o = 1; for (let e = el; e && e !== st; e = e.parentElement) o *= +getComputedStyle(e).opacity; return Number.isFinite(o) ? o : 1; };
+// What color shows at a point, words left out: { hex }, or { why } when a layer can't be read.
+function paintAt(st, p) {
+  let acc = [0, 0, 0, 0];
+  for (const el of stackAt(st, p)) {
+    if (acc[3] > 0.995) break;
+    if (el.tagName === 'IFRAME') return { why: 'page' };
+    const cs = getComputedStyle(el), o = opacityOf(el, st);
+    if (isPicture(el)) {
+      const b = pictureBox(el, st), ras = b.ras;
+      if (!ras?.d) return { why: 'closed' };
+      const x = (p.x - b.x) * b.fx, y = (p.y - b.y) * b.fy;
+      if (x >= 0 && y >= 0 && x < ras.w && y < ras.h) { const c = pxAt(ras, x, y); acc = over(acc, [c[0], c[1], c[2], (c[3] / 255) * o]); }
+      continue;
+    }
+    if (cs.backgroundImage !== 'none') return { why: 'drawn' };
+    const c = rgbaOf(cs.backgroundColor); acc = over(acc, [c[0], c[1], c[2], c[3] * o]);
+  }
+  if (acc[3] < 0.995) acc = over(acc, rgbaOf(getComputedStyle(els.stages).getPropertyValue('--rk-stage').trim() || '#ffffff'));
+  return { hex: toHex(acc[0], acc[1], acc[2]) };
+}
+const WORDS_AT = (el, x, y) => [...el.childNodes].some((n) => { if (n.nodeType !== 3 || !n.textContent.trim()) return false; const g = document.createRange(); g.selectNodeContents(n); return [...g.getClientRects()].some((r) => x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 && y <= r.bottom + 3); });
+function wordsAt(st, p) { // the element whose own words are under a point
+  const b = st.getBoundingClientRect(), s = scaleOf(st), sc = $('.rk-screen', st);
+  return stackAt(st, p).find((el) => sc.contains(el) && !isPicture(el) && !inSvg(el) && WORDS_AT(el, b.left + p.x * s, b.top + p.y * s)) || null;
+}
+/* WCAG 2.2, 1.4.3 (AA) and 1.4.6 (AAA): text needs 4.5:1, or 3:1 when large (24 px, or 18.66 px bold); AAA asks 7:1 and
+   4.5:1. The ratios are thresholds and are not rounded up, so 4.49 shows as 4.4 and fails. */
+const ratioWords = (r) => `${String(Math.floor(r * 10 + 1e-9) / 10)}:1`;
+function contrastSays(r, size, bold) {
+  if (!size) return r >= 7 ? 'easy to read at any size (AAA)' : r >= 4.5 ? 'fine for text of any size (AA)' : r >= 3 ? 'fine only for large text, 24 px and up (AA)' : 'too low for text';
+  const big = size >= 24 || (bold && size >= 18.66), at = `${measNum(size)} px${bold ? ' bold' : ''} text`;
+  return r >= (big ? 4.5 : 7) ? `easy to read for ${at} (AAA)` : r >= (big ? 3 : 4.5) ? `fine for ${at} (AA)` : `too low for ${at}: needs ${big ? 3 : 4.5}:1`;
+}
+/* ---- one measure on one option ---- */
+// { short: for the picture, more: for the bar, doc: for the feedback, lines, boxes, dots: to draw } or null where it can't be taken
+function measOn(st, m) {
+  if (!m || !onShow(m)) return null;
+  const own = $('.rk-screen', st).dataset.option === m.opt;
+  if (m.kind === 'line') {
+    const len = Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y), a = own ? m.a : endOn(st, m.a, len), b = own ? m.b : endOn(st, m.b, len);
+    return a && b ? lineSays(st, a, b) : null;
+  }
+  if (m.kind === 'gap') return gapSays(st, m.p);
+  if (m.kind === 'pts') return colorSays(m.pts.map((p) => (own && p.hex ? { hex: p.hex } : paintAt(st, p))), m.pts);
+  const el = elOf(st, m.r), b = el && rectIn(el, st);
+  if (!b) return null;
+  if (m.kind === 'words') return wordsSay(st, el, b, m.at);
+  const to = m.r2 && elOf(st, m.r2);
+  if (m.r2) return to ? pairSays(el, b, to, rectIn(to, st)) : null;
+  const cs = getComputedStyle(el), size = `${measNum(b.w)} × ${measNum(b.h)} px`, pad = ['Top', 'Right', 'Bottom', 'Left'].map((k) => measNum(parseFloat(cs[`padding${k}`]) || 0)), words = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+  return { short: size, more: [pad.some((x) => x !== '0') ? `padding ${new Set(pad).size === 1 ? pad[0] : pad.join(' ')}` : '', words ? `text ${measNum(parseFloat(cs.fontSize))} px` : ''].filter(Boolean).join(', '), doc: { size: [r1(b.w), r1(b.h)], of: elName(el), text: `measured ${size} (${elName(el)})` }, boxes: [b], lines: [] };
+}
+const r1 = (v) => Math.round(v * 10) / 10;
+function lineSays(st, a, b) {
+  const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, web = pageAt(st, c), per = web ? 1 / web.f : pictureAt(st, c)?.per || 1, dx = Math.abs(b.x - a.x) * per, dy = Math.abs(b.y - a.y) * per, flat = dx < 0.5 || dy < 0.5, len = Math.hypot(dx, dy);
+  const short = flat ? `${measNum(len)} px` : `${measNum(dx)} × ${measNum(dy)} px`, note = Math.abs(per - 1) > 0.01 ? ` in the ${web ? 'page' : 'picture'}’s own pixels` : '';
+  return { short, more: flat ? '' : `${measNum(len)} px corner to corner`, lines: [[a.x, a.y, b.x, b.y]], boxes: flat ? [] : [{ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y), faint: true }],
+    doc: { px: r1(len), ...(flat ? { axis: dx >= dy ? 'x' : 'y' } : { size: [r1(dx), r1(dy)] }), text: `measured ${flat ? `${short} ${dx >= dy ? 'wide' : 'high'}` : `${short}, ${measNum(len)} px corner to corner`}${note}` } };
+}
+function gapSays(st, p) { // the flat area around a point: how far each way until the color changes
+  const pic = pictureAt(st, p), ras = pic?.ras;
+  if (!ras?.d) return null;
+  const x = Math.floor((p.x - pic.x) * pic.fx), y = Math.floor((p.y - pic.y) * pic.fy), c = pxAt(ras, x, y), go = (dx, dy) => { let i = 0; while (true) { const u = x + dx * (i + 1), v = y + dy * (i + 1); if (u < 0 || v < 0 || u >= ras.w || v >= ras.h || colorGap(pxAt(ras, u, v), c) > 18) return i; i++; } };
+  const l = gridded(pic, x - go(-1, 0), 'x'), r = gridded(pic, x + go(1, 0) + 1, 'x'), t = gridded(pic, y - go(0, -1), 'y'), b = gridded(pic, y + go(0, 1) + 1, 'y'), w = (r - l) * pic.per, h = (b - t) * pic.per;
+  const short = `${measNum(w)} × ${measNum(h)} px`;
+  return { short, more: 'to the nearest edges', lines: [[l, p.y, r, p.y], [p.x, t, p.x, b]], boxes: [], doc: { size: [r1(w), r1(h)], text: `measured the space around the spot: ${measNum(w)} px wide, ${measNum(h)} px high${Math.abs(pic.per - 1) > 0.01 ? ' in the picture’s own pixels' : ''}` } };
+}
+const roomWords = (n) => n.map((v, i) => '↑→↓←'[i] + measNum(v)).join(' ') + ' px';
+function pairSays(el, a, to, b) {
+  const holds = (p, q) => p.x <= q.x + 0.5 && p.y <= q.y + 0.5 && p.x + p.w >= q.x + q.w - 0.5 && p.y + p.h >= q.y + q.h - 0.5, names = [elName(el), elName(to)];
+  if (holds(a, b) || holds(b, a)) { // one inside the other: the room on each side
+    const [o, i] = holds(a, b) ? [a, b] : [b, a], cx = i.x + i.w / 2, cy = i.y + i.h / 2, n = [i.y - o.y, o.x + o.w - i.x - i.w, o.y + o.h - i.y - i.h, i.x - o.x], [io, oo] = holds(a, b) ? [names[1], names[0]] : names;
+    const lines = [[cx, o.y, cx, i.y], [i.x + i.w, cy, o.x + o.w, cy], [cx, i.y + i.h, cx, o.y + o.h], [o.x, cy, i.x, cy]].map((l, k) => [...l, measNum(n[k])]).filter((l, k) => n[k] > 0.5);
+    return { short: n.every((v) => Math.abs(v - n[0]) < 0.6) ? `${measNum(n[0])} px all round` : roomWords(n), more: 'from the edges', lines, boxes: [a, { ...b, faint: true }], pills: true, doc: { inside: n.map(r1), of: io, to: oo, text: `measured ${n.map((v, k) => `${['top', 'right', 'bottom', 'left'][k]} ${measNum(v)}`).join(', ')} px, ${io} inside ${oo}` } };
+  }
+  const gx = Math.max(b.x - a.x - a.w, a.x - b.x - b.w), gy = Math.max(b.y - a.y - a.h, a.y - b.y - b.h), lines = [];
+  const mid = (p, pl, q, ql) => (Math.max(p, q) + Math.min(p + pl, q + ql)) / 2, x0 = b.x > a.x ? a.x + a.w : b.x + b.w, y0 = b.y > a.y ? a.y + a.h : b.y + b.h;
+  if (gx > 0) lines.push([x0, mid(a.y, a.h, b.y, b.h), x0 + gx, mid(a.y, a.h, b.y, b.h), measNum(gx)]);
+  if (gy > 0) lines.push([mid(a.x, a.w, b.x, b.w), y0, mid(a.x, a.w, b.x, b.w), y0 + gy, measNum(gy)]);
+  const both = gx > 0 && gy > 0, short = both ? `${measNum(gx)} × ${measNum(gy)} px` : gx > 0 || gy > 0 ? `${measNum(Math.max(gx, gy))} px` : 'They overlap';
+  return { short, more: both ? 'apart, across and down' : gx > 0 || gy > 0 ? 'between them' : '', lines, boxes: [a, { ...b, faint: true }], pills: both, doc: { ...(both ? { size: [r1(gx), r1(gy)] } : gx > 0 || gy > 0 ? { px: r1(Math.max(gx, gy)), axis: gx > 0 ? 'x' : 'y' } : {}), of: names[0], to: names[1], text: gx > 0 || gy > 0 ? `measured ${both ? `${measNum(gx)} px across and ${measNum(gy)} px down` : short} between ${names[0]} and ${names[1]}` : `${names[0]} and ${names[1]} overlap` } };
+}
+function colorSays(got, pts) {
+  if (got.some((c) => !c?.hex)) return { short: '?', why: got.find((c) => !c?.hex)?.why, lines: [], boxes: [], dots: [] };
+  const [a, b] = got.map((c) => c.hex), dots = pts.map((p, i) => [p.x, p.y, got[i].hex]);
+  if (!b) return { short: a, more: '', lines: [], boxes: [], dots, doc: { color: a, text: `color ${a}` } };
+  const r = EXPR_FNS.contrast(a, b), says = contrastSays(r);
+  return { short: ratioWords(r), more: `${a} on ${b}, ${says}`, low: r < 4.5, lines: [[...dots[0].slice(0, 2), ...dots[1].slice(0, 2)]], boxes: [], dots, doc: { color: a, on: b, contrast: Math.floor(r * 100) / 100, text: `contrast ${ratioWords(r)} (${a} on ${b}), ${says}` } };
+}
+function wordsSay(st, el, b, at) {
+  const cs = getComputedStyle(el), bg = paintAt(st, { x: b.x + b.w * at[0], y: b.y + b.h * at[1] }), size = parseFloat(cs.fontSize), bold = +cs.fontWeight >= 700;
+  if (!bg.hex) return { short: '?', why: bg.why, lines: [], boxes: [b] };
+  const c = rgbaOf(cs.color), t = over([c[0], c[1], c[2], c[3] * opacityOf(el, st)], rgbaOf(bg.hex)), a = toHex(t[0], t[1], t[2]), r = EXPR_FNS.contrast(a, bg.hex), says = contrastSays(r, size, bold), big = size >= 24 || (bold && size >= 18.66);
+  return { short: ratioWords(r), more: `${a} on ${bg.hex}, ${says}`, low: r < (big ? 3 : 4.5), lines: [], boxes: [b], chips: [a, bg.hex], doc: { color: a, on: bg.hex, contrast: Math.floor(r * 100) / 100, textPx: r1(size), of: elName(el), text: `contrast ${ratioWords(r)} (${a} on ${bg.hex}), ${says} (${elName(el)})` } };
+}
+/* ---- on screen ---- */
+const measStages = () => $$('.rk-stage', els.stages).map((st) => ({ st, id: $('.rk-screen', st).dataset.option, frame: st.closest('.rk-frame') }));
+const measHome = (m) => measStages().find((x) => x.id === m?.opt)?.st || null;
+function measSvg(st, k) {
+  const m = S.mhov || S.meas;
+  if (!measuring() || !m) return '';
+  const home = st.classList.contains('rk-over') && measHome(m)?.parentElement === st.parentElement ? measHome(m) : st, r = measOn(home, m);
+  if (!r) return '';
+  const tick = (x1, y1, x2, y2) => { const l = Math.hypot(x2 - x1, y2 - y1) || 1, u = ((y2 - y1) / l) * 5 * k, v = ((x2 - x1) / l) * 5 * k; return `M${x1 - u} ${y1 + v}L${x1 + u} ${y1 - v}M${x1} ${y1}L${x2} ${y2}M${x2 - u} ${y2 + v}L${x2 + u} ${y2 - v}`; };
+  const pill = (x, y, t, low) => { const w = (inkW(t, 13) + 14) * k, h = 22 * k, px = clamp(x - w / 2, 2 * k, Math.max(2 * k, W - w - 2 * k)), py = clamp(y - h / 2, 2 * k, H - h - 2 * k); return `<g><rect x="${px}" y="${py}" width="${w}" height="${h}" rx="${6 * k}" fill="${low ? '#b3261e' : '#14171c'}" stroke="#fff" stroke-width="${k}"/><text x="${px + w / 2}" y="${py + h / 2}" font-size="${13 * k}" class="rk-num">${esc(t)}</text></g>`; };
+  let out = r.boxes.map((b) => `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${b.faint || b.w * b.h > W * H * 0.3 ? 'none' : MEAS_C}" fill-opacity=".1" stroke="${MEAS_C}" stroke-width="${1.5 * k}"${b.faint ? ` stroke-dasharray="${5 * k} ${4 * k}"` : ''}/>`).join('');
+  const d = r.lines.map((l) => (r.dots ? `M${l[0]} ${l[1]}L${l[2]} ${l[3]}` : tick(...l))).join('');
+  if (d) out += `<path d="${d}" fill="none" stroke="#fff" stroke-width="${4 * k}" stroke-opacity=".85"/><path d="${d}" fill="none" stroke="${MEAS_C}" stroke-width="${2 * k}"/>`;
+  if (r.pills) for (const l of r.lines) out += pill((l[0] + l[2]) / 2 + (l[0] === l[2] ? 22 * k : 0), (l[1] + l[3]) / 2 - (l[1] === l[3] ? 16 * k : 0), l[4]);
+  for (const [x, y, c] of r.dots || []) out += `<circle cx="${x}" cy="${y}" r="${8 * k}" fill="${c}" stroke="#fff" stroke-width="${3.5 * k}"/><circle cx="${x}" cy="${y}" r="${10 * k}" fill="none" stroke="#14171c" stroke-width="${1.2 * k}"/>`;
+  if (m === S.meas && m.kind === 'line' && home === measHome(m)) for (const e of [m.a, m.b]) out += `<circle class="rk-selh" cx="${e.x}" cy="${e.y}" r="${clamp(Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y) * 0.45, 4 * k, (coarse() ? 11 : 6) * k)}" fill-opacity=".35" stroke-width="${1.5 * k}"/>`;
+  if (!r.pills && r.short !== '?') {
+    const b = r.boxes[0], l = r.lines[0], dot = r.dots?.at(-1);
+    const [x, y] = dot && !l ? [dot[0], dot[1] - 26 * k] : l && m.kind !== 'gap' ? [(l[0] + l[2]) / 2 + (l[0] === l[2] ? (inkW(r.short, 13) / 2 + 18) * k : 0), (l[1] + l[3]) / 2 - (l[0] === l[2] ? 0 : 20 * k)] : l ? [m.p.x, m.p.y - 24 * k] : [b.x + b.w / 2, b.y > 30 * k ? b.y - 16 * k : b.y + b.h + 16 * k];
+    out += pill(x, y, r.short, r.low);
+  }
+  return out;
+}
+function drawMeas() {
+  for (const { st } of measStages()) { const g = $('.rk-mm', st); if (g) g.innerHTML = measSvg(st, 1 / scaleOf(st)); }
+  measRead();
+}
+function measRead() { // what the bar says
+  const box = $('.rk-mread', els.marking); if (!box || !measuring()) return;
+  const m = S.mhov || S.meas, home = measHome(m), r = home && measOn(home, m), color = S.measMode === 'color';
+  $$('[data-measmode]', els.marking).forEach((b) => b.setAttribute('aria-pressed', (b.dataset.measmode === 'color') === color));
+  const keep = $('[data-act="meas-keep"]', els.marking), ok = !!(S.meas && home && measOn(measHome(S.meas) || home, S.meas)?.doc);
+  keep.disabled = !ok;
+  $('[data-act="meas-dropper"]', els.marking).hidden = !(/closed|page/.test(r?.why) && S.meas?.kind === 'pts' && window.EyeDropper && !coarse());
+  if (!r) { box.innerHTML = `<span class="rk-mhint">${color ? (coarse() ? 'Tap a color. A second tap gives the contrast between the two' : 'Click a color. A second click gives the contrast between the two') : coarse() ? 'Drag from edge to edge, or tap something for its size' : 'Drag from edge to edge, or click something for its size'}</span>`; return; }
+  if (r.why) { box.innerHTML = `<span class="rk-mhint"${r.why === 'closed' ? ' title="It happens when pictures sit beside a page opened from disk. A page with its pictures inside, or one on a web host, can read them"' : ''}>${esc(MEAS_WHY[r.why] || MEAS_WHY.closed)}</span>`; return; }
+  // every picture shows its own number; under a wipe or an overlay only one can, so the other's is said here
+  const swatch = (r.dots?.map((d) => d[2]) || r.chips || []).map((c) => `<i style="background:${esc(c)}"></i>`).join(''), pair = measStages().filter((x) => x.st !== home && x.st.parentElement === home.parentElement)[0], p = pair && measOn(pair.st, m);
+  box.innerHTML = `${swatch}${pair ? `<span>${esc(opt(m.opt)?.label || m.opt)} <b>${esc(r.short)}</b></span><span>${esc(opt(pair.id)?.label || pair.id)} <b>${p?.doc ? esc(p.short) : 'not found'}</b></span>` : `<b>${esc(r.short)}</b>`}${r.more && !(pair && !color) ? `<small${r.low ? ' class="rk-low"' : ''}>${esc(r.more)}</small>` : ''}`;
+}
+const MEAS_WHY = { page: 'A page shown live keeps its colors to itself. Lengths still work.', closed: 'The browser won’t let this page read that picture’s colors. Lengths still work.', drawn: 'A gradient or background picture is behind that, so its color can’t be read.' };
+/* ---- by hand ---- */
+let measDrag = null, measRaf = 0;
+const measSoon = () => { if (!measRaf) measRaf = requestAnimationFrame(() => { measRaf = 0; drawMeas(); }); };
+const measStage = (st, p) => { const u = st.classList.contains('rk-over') && stackAtAny(st, p)?.closest('.rk-under'); return u || st; }; // the wipe shows two options: the one under the pointer
+const stackAtAny = (st, p) => { const b = st.getBoundingClientRect(), s = scaleOf(st); return (document.elementsFromPoint?.(b.left + p.x * s, b.top + p.y * s) || []).find((el) => st.parentElement.contains(el) && el.closest('.rk-screen')); };
+function measTarget(st, p) { // what a click here would measure
+  const base = { opt: $('.rk-screen', st).dataset.option, screen: S.screen || undefined }, was = S.meas?.opt === base.opt ? S.meas : null;
+  if (S.measMode === 'color') {
+    const one = was?.kind === 'pts' && was.pts.length === 1 && measOn(st, was)?.doc ? was : null, el = !one && wordsAt(st, p);
+    if (el) { const b = rectIn(el, st); return { ...base, kind: 'words', r: elRef(el, st), at: [(p.x - b.x) / b.w, (p.y - b.y) / b.h] }; }
+    return { ...base, kind: 'pts', pts: [...(one ? one.pts : []), { x: p.x, y: p.y }] };
+  }
+  if (pageAt(st, p)) return null;
+  const pic = pictureAt(st, p);
+  if (pic) return pic.ras?.d ? { ...base, kind: 'gap', p: { x: p.x, y: p.y } } : null;
+  const el = elementAt(st, p); if (!el) return null;
+  const r = elRef(el, st), first = was?.kind === 'el' ? was.r : null;
+  return first && String(first.path) !== String(r.path) ? { ...base, kind: 'el', r: first, r2: r } : { ...base, kind: 'el', r };
+}
+function measDown(st0, p, e) {
+  const st = measStage(st0, p), tol = (coarse() ? 26 : 12) / scaleOf(st), m = S.meas, ends = m?.opt === $('.rk-screen', st).dataset.option ? (m.kind === 'line' ? [m.a, m.b] : m.kind === 'pts' ? m.pts : []) : [];
+  if (S.playing && hasClock()) { setPlaying(false); renderTop(); }
+  st._edges = null;
+  const i = ends.map((q) => Math.hypot(q.x - p.x, q.y - p.y)).reduce((a, d, k, l) => (d < tol && (a < 0 || d < l[a]) ? k : a), -1);
+  measDrag = { st, p0: p, end: i, moved: false, id: e.pointerId };
+  S.mhov = null;
+}
+function measMove(st0, p, e) {
+  const d = measDrag;
+  if (!d) { // only pointing: what a click would give
+    if (e.pointerType !== 'mouse') return;
+    const st = measStage(st0, p), m = S.meas;
+    const free = !m || (S.measMode === 'color' ? m.kind === 'pts' && m.pts.length === 1 : m.kind === 'el' && !m.r2);
+    S.mhov = free ? measTarget(st, p) : null;
+    loupe(S.measMode === 'color' ? st : null, p, e);
+    return measSoon();
+  }
+  const { st } = d, k = 1 / scaleOf(st);
+  if (!d.moved && Math.hypot(p.x - d.p0.x, p.y - d.p0.y) < 5 * k) return;
+  d.moved = true;
+  const opts = { opt: $('.rk-screen', st).dataset.option, screen: S.screen || undefined };
+  if (S.measMode === 'color') {
+    const pts = d.end >= 0 ? S.meas.pts.map((q, i) => (i === d.end ? { x: p.x, y: p.y } : q)) : [{ x: d.p0.x, y: d.p0.y }, { x: p.x, y: p.y }];
+    S.meas = { ...opts, kind: 'pts', pts };
+  } else {
+    const fixed = d.end >= 0 ? (d.end ? S.meas.a : S.meas.b) : d.p0, ax = Math.abs(p.x - fixed.x), ay = Math.abs(p.y - fixed.y);
+    const how = e.shiftKey || Math.min(ax, ay) < Math.max(6 * k, Math.max(ax, ay) * 0.06) ? (ax >= ay ? 'x' : 'y') : 'xy', line = how === 'x' ? 'y' : 'x';
+    // the end that stays keeps its edge while this one moves; a straight line keeps to its row
+    const q = how === 'xy' ? p : { ...p, [line]: fixed[line] }, a = d.end >= 0 ? { ...fixed } : d.from?.[how] || ((d.from ||= {})[how] = measEnd(st, d.p0, how)), b = measEnd(st, { ...q, ...(how === 'xy' ? {} : { [line]: a[line] }) }, how, a);
+    if (how !== 'xy') { b[line] = a[line]; b['s' + line] = a['s' + line]; }
+    S.meas = { ...opts, kind: 'line', ...(d.end === 0 ? { a: b, b: a } : { a, b }) };
+  }
+  loupe(st, p, e);
+  measSoon();
+}
+function measUp(st0, p) {
+  const d = measDrag; measDrag = null; loupe(null);
+  if (!d) return;
+  if (!d.moved && d.end < 0) {
+    const m = measTarget(d.st, d.p0), again = m?.kind === 'el' && !m.r2 && S.meas?.kind === 'el' && !S.meas.r2 && String(S.meas.r.path) === String(m.r.path);
+    S.meas = again ? null : m;
+    if (!m && S.measMode !== 'color') toast('Drag from one edge to the other to measure here', 2500);
+  }
+  S.mhov = null;
+  drawMeas();
+}
+function measCancel() { measDrag = null; loupe(null); S.mhov = null; if (measuring()) drawMeas(); }
+function loupe(st, p, e) { // the pixels under the pointer, large: a finger covers what it points at, and small pages hide single pixels
+  let c = $('.rk-loupe', els.root);
+  const pic = st && pictureAt(st, p), ras = pic?.ras;
+  if (!ras?.c) { if (c) c.hidden = true; return; }
+  if (!c) { c = document.createElement('canvas'); c.className = 'rk-loupe'; c.width = c.height = 99; els.root.append(c); }
+  const g = c.getContext('2d'), n = 11, u = Math.floor((p.x - pic.x) * pic.fx), v = Math.floor((p.y - pic.y) * pic.fy);
+  g.imageSmoothingEnabled = false; g.fillStyle = '#20242c'; g.fillRect(0, 0, 99, 99);
+  g.drawImage(ras.c, u - 5, v - 5, n, n, 0, 0, 99, 99);
+  g.strokeStyle = '#000'; g.strokeRect(44.5, 44.5, 10, 10); g.strokeStyle = '#fff'; g.strokeRect(45.5, 45.5, 8, 8);
+  c.hidden = false;
+  const up = e.pointerType === 'mouse' ? 24 : 70;
+  c.style.left = clamp(e.clientX + (up === 24 ? 22 : -50), 4, innerWidth - 104) + 'px';
+  c.style.top = (e.clientY - 99 - up < 4 ? e.clientY + up : e.clientY - 99 - up) + 'px';
+}
+function measMode(mode) { S.measMode = mode; S.meas = S.mhov = null; drawMeas(); }
+function measKeep() { // PageProof's Create comment: the measurement becomes a note, and they say what it should be
+  const m = S.meas, st = measHome(m), r = st && measOn(st, m), o = m && (opt(m.opt) || null);
+  if (!r?.doc) return;
+  if (!o || o.guest) return toast('Notes go on this round’s own options');
+  const rest = {};
+  for (const x of measStages()) if (x.st !== st && opt(x.id) && !opt(x.id).guest) { const y = measOn(x.st, m); if (y?.doc) rest[x.id] = y.short; }
+  const l = r.lines[0], b = r.boxes[0], at = m.kind === 'pts' ? m.pts[0] : m.p, one = l && !r.pills && (m.kind === 'line' || (m.r2 && r.lines.length === 1));
+  const g = one ? { kind: 'measure', x1: l[0], y1: l[1], x2: l[2], y2: l[3] } : at ? { kind: 'pin', x: at.x, y: at.y } : { kind: 'box', x: b.x, y: b.y, w: b.w, h: b.h };
+  if (Object.keys(rest).length) r.doc.options = rest;
+  const v = st.getBoundingClientRect(), s = scaleOf(st), was = S.color;
+  S.color = MARK_COLORS[1].c; // a change, unless they say otherwise
+  S.meas = S.mhov = null;
+  if (o.id !== S.cur) selectOpt(o.id);
+  addMark(o, measHome({ opt: o.id }) || st, { ...g, measure: r.doc }, { clientX: v.left + (one ? (l[0] + l[2]) / 2 : at ? at.x : b.x + b.w) * s, clientY: v.top + (one ? (l[1] + l[3]) / 2 : at ? at.y : b.y + b.h) * s });
+  S.color = was;
+  $('input', els.pop).placeholder = r.doc.contrast || r.doc.color ? 'What should the color be? Enter to save' : 'What should it be? Enter to save';
+  drawMeas();
+}
+async function measDropper() { // the browser's own dropper reads any pixel on screen, also where the page may not: it fills in the spot they pressed
+  try {
+    const { sRGBHex } = await new window.EyeDropper().open(), hex = cssColorHex(sRGBHex) || sRGBHex, st = measHome(S.meas), pts = S.meas?.kind === 'pts' ? [...S.meas.pts] : [], i = pts.findIndex((p) => !p.hex && !paintAt(st, p).hex);
+    if (i < 0) return;
+    pts[i] = { ...pts[i], hex: hex.toLowerCase() }; S.meas = { ...S.meas, pts };
+    drawMeas();
+  } catch {}
+}
+function measKey(e) { // while measuring: true when the key was for it
+  if (!measuring()) return false;
+  if (e.key === 'Escape') { if (S.meas) { S.meas = S.mhov = null; drawMeas(); } else setTool('look'); return true; }
+  if (e.key === 'Enter' && S.meas && !e.target.closest?.('button')) { e.preventDefault(); measKeep(); return true; }
+  if (e.key.startsWith('Arrow') && S.meas?.kind === 'line') { // the end drawn last, by one pixel of the picture
+    e.preventDefault();
+    const st = measHome(S.meas), per = pictureAt(st, S.meas.b)?.per || 1, n = (e.shiftKey ? 10 : 1) / per, a = /Left|Right/.test(e.key) ? 'x' : 'y', b = { ...S.meas.b };
+    b[a] = clamp(b[a] + (/Left|Up/.test(e.key) ? -n : n), 0, a === 'x' ? W : H); delete b['s' + a];
+    S.meas = { ...S.meas, b }; drawMeas(); return true;
+  }
+  return false;
+}
+// A kept one moved or resized with Adjust your marks is read again where it is now, or lets its numbers go.
+function measAgain(st, m) {
+  if (!m.measure) return;
+  const r = m.kind === 'measure' ? lineSays(st, { x: m.x1, y: m.y1 }, { x: m.x2, y: m.y2 }) : m.kind === 'pin' && m.measure.color && !m.measure.on ? colorSays([paintAt(st, m)], [m]) : null;
+  if (r?.doc) m.measure = r.doc; else delete m.measure;
+}
+// From a file: only what this page knows, in the sizes it expects.
+function cleanMeasure(x) {
+  if (!x || typeof x !== 'object' || typeof x.text !== 'string') return undefined;
+  const n = (v) => (Number.isFinite(v) ? v : undefined), list = (v, k) => (Array.isArray(v) && v.length === k && v.every(Number.isFinite) ? [...v] : undefined), str = (v, k = 120) => (typeof v === 'string' ? cleanText(v, k) : undefined);
+  const out = { text: cleanText(x.text, 300), px: n(x.px), axis: x.axis === 'x' || x.axis === 'y' ? x.axis : undefined, size: list(x.size, 2), inside: list(x.inside, 4), color: str(x.color, 9), on: str(x.on, 9), contrast: n(x.contrast), textPx: n(x.textPx), of: str(x.of), to: str(x.to),
+    options: x.options && typeof x.options === 'object' ? Object.fromEntries(Object.entries(x.options).filter(([, v]) => typeof v === 'string').slice(0, 20).map(([k, v]) => [cleanText(k, 200), cleanText(v, 60)])) : undefined };
+  for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
+  return out;
+}
+const measShort = (x) => (x.contrast ? ratioWords(x.contrast) : x.color ? x.color : x.inside ? roomWords(x.inside) : x.size ? `${x.size.map(measNum).join(' × ')} px` : x.px != null ? `${measNum(x.px)} px` : '');
+const measWords = (x) => `${x.text}${x.options && Object.keys(x.options).length ? `; ${Object.entries(x.options).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}`;
+
 // Nudge the selected part with buttons: the touch version of the arrow keys.
 function nudge(dir, sc) {
   if (!S.sel) return;
@@ -6273,7 +6869,7 @@ function toggleHelp(force) {
       <ol class="rk-steps">
         <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and all options are above them.' : `Side by side, wipe, overlay and all options are ${narrow() ? 'in <i>View</i>' : 'above the pictures'}. Overlay shows one through the other, or only what differs.`}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
         <li><b>Try changes.</b> Open <i>Tweak</i> and change any value; the picture follows. <i>Ways to explore</i> tries several at once, and <i>Make my version</i> keeps what you made as an option of its own.</li>
-        <li><b>Point at things.</b> <i>Note</i> pins a comment; <i>Draw</i> has a pen, shapes and text. Say whether it is a problem, a change, something to keep or an idea, and type a few words.</li>
+        <li><b>Point at things.</b> <i>Note</i> pins a comment; <i>Draw</i> has a pen, shapes and text. Say whether it is a problem, a change, something to keep or an idea, and type a few words.${need.audioOnly ? '' : ' <i>Measure and colors</i>, in <i>View</i>, gives sizes, distances and contrast, and keeps one as a note.'}</li>
         <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. ${byPerson() ? `That saves a file to give back to ${esc(toWhom())}.` : 'Your agent\'s answers appear under your marks.'}</li>
       </ol>
       <div class="rk-keys">
@@ -6295,7 +6891,7 @@ function keyGroups() {
     (cfg.set || diffVers()) && ['The pictures', [cfg.set && ['← →', 'the one before or after'], ...(cfg.set ? setWords().map((w) => [w[2].toUpperCase(), esc(w[1])]) : []), cfg.set && ['G', 'every picture'], diffVers() && ['Shift + →', 'the next place that changed'], diffVers() && ['B', 'outlines on or off'], diffVers() && setWords().length && ['Shift', 'with a verdict: also every picture with the same change']]],
     ['Compare', [[`1 to ${Math.min(9, S.opts.length)}`, 'go to an option'], base, S.opts.some((o) => o.was) && ['B', `hold: see round ${prevRound()}`], ['Shift + Space', 'hold: before your changes'],
       ['S', 'side by side'], pic && ['W', 'wipe'], pic && ['L', 'overlay'], !cfg.set && ['G', 'all options'], S.opts.length > 2 && ['U', 'pick by elimination'], ['0', 'zoom back out'], ['F', 'hide the panel']]],
-    ['Mark', [['P', 'note'], ['D', 'pen'], ['O', 'circle'], ['A', 'arrow'], ['X', 'cross'], ['Q', 'box'], ['Z', 'adjust your marks'], ['E', 'eraser'], ['H', 'back to looking'], ['M', 'show or hide marks'], ['Ctrl + Z', 'undo']]],
+    ['Mark', [['P', 'note'], ['D', 'pen'], ['O', 'circle'], ['A', 'arrow'], ['X', 'cross'], ['Q', 'box'], ['Z', 'adjust your marks'], ['E', 'eraser'], pic && ['-', 'measure and colors'], ['H', 'back to looking'], ['M', 'show or hide marks'], ['Ctrl + Z', 'undo']]],
     cfg.checklist.length > 0 && ['The checklist', [['Shift + C', 'the first one still open'], ['Y', 'yes'], ['N', 'no'], ['X', 'doesn’t apply']]],
     hasClock() && ['Play', [['K', 'play or pause'], ['R', 'start again'], [', .', 'one frame back or on'], ['Shift + , .', 'key moments'], ['[ ]', 'loop one stretch'], ['J', 'note on a stretch'], ['Y', 'try another timing'], need.onion && ['N', 'onion skin']]],
     ['Try values', [need.move && ['V', 'move parts'], ['/', 'find a value'], ['T', 'every value side by side'], ['I', 'three variations']]],
@@ -6809,7 +7405,7 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}" role="img" aria-label="${meaning(m.color)}" title="${meaning(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : m.web ? webLink('', m) : `<span title="${esc(m.kind)}">${meaning(m.color) || esc(m.kind)}</span>`}</span><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete ${m.private ? 'this private note' : `note ${no}`}" title="Take this mark off">×</button><textarea data-mlabel="${esc(m.id)}" rows="1" placeholder="Add a note" aria-label="${esc(m.private ? 'Private note' : `Note ${no}`)}, ${meaning(m.color)} ${esc(m.kind)}" maxlength="300">${esc(m.label)}</textarea>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}" role="img" aria-label="${meaning(m.color)}" title="${meaning(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : m.width && cfg.widths && m.width !== S.width ? `<button class="rk-link" data-width="${m.width}" data-go="${esc(m.id)}" title="Made at ${esc(widthLabel(m.width))}: lay it out that wide">${m.width} px</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : m.measure ? esc(measShort(m.measure)) : m.web ? webLink('', m) : `<span title="${esc(m.kind)}">${meaning(m.color) || esc(m.kind)}</span>`}</span><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete ${m.private ? 'this private note' : `note ${no}`}" title="Take this mark off">×</button><textarea data-mlabel="${esc(m.id)}" rows="1" placeholder="Add a note" aria-label="${esc(m.private ? 'Private note' : `Note ${no}`)}, ${meaning(m.color)} ${esc(m.kind)}" maxlength="300">${esc(m.label)}</textarea>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.measure ? `<p class="rk-where rk-measured">${ico('measure')}<span>${esc(measWords({ ...m.measure, options: Object.fromEntries(Object.entries(m.measure.options || {}).map(([k, v]) => [opt(k)?.label || k, v])) }))}</span></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" aria-label="Notes on the whole question" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += answeredSection();
@@ -7039,7 +7635,7 @@ function lastRoundSection() {
 function lastSvg(optId, k) {
   if (!S.showLast || (S.panel !== 'feedback' && !S.retest) || blinded()) return '';
   const only = S.retest && S.retest.keys[S.retest.i];
-  return lastItems().filter((x) => x.option === optId && Array.isArray(x.at) && (!only || only === x.key) && (!x.screen || !S.screens.includes(x.screen) || x.screen === S.screen)).map((x) => {
+  return lastItems().filter((x) => x.option === optId && Array.isArray(x.at) && (!only || only === x.key) && (!x.screen || !S.screens.includes(x.screen) || x.screen === S.screen) && (!x.width || !cfg.widths || x.width === S.width)).map((x) => {
     const [, c, g] = STATUS[lastStatus(x)], cx = x.at[0] * W, cy = x.at[1] * H, r = 11 * k, now = !!only, R = r * 3, bx = cx + (now ? R * 0.71 : 0), by = cy + (now ? R * 0.71 : 0); // while you judge a fix, its badge sits on a ring around the spot, not on top of it
     const lm = x.model && cleanModel(x.model), lw = cleanWeb(x.web), wrap = (g) => (lw ? onWeb({ web: lw }, g[0]) : lm ? onModel({ kind: 'pin', x: cx, y: cy, color: c, model: { ...lm, tri: undefined } }, k, g[1] || '', g[0]) : g[0]);
     return wrap([`<g class="rk-lastmark${now ? ' rk-retestnow' : ''}">${now ? `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="${4 * k}"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${c}" stroke-width="${2 * k}"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${c}" stroke-width="${3 * k}" class="rk-ring"/>` : ''}<circle cx="${bx}" cy="${by}" r="${r}" fill="${c}" fill-opacity=".9" stroke="#fff" stroke-width="${2 * k}"/><text x="${bx}" y="${by}" font-size="${12 * k}" dy=".36em" class="rk-num">${esc(g)}</text></g>`, g]);
@@ -7222,6 +7818,7 @@ const retestItems = () => lastItems().filter((x) => lastStatus(x) === 'done');
 function goToNote(x) {
   if (x.option && opt(x.option)) { S.cur = x.option; if (S.view !== 'single') S.view = 'single'; }
   if (x.screen && S.screens.includes?.(x.screen)) S.screen = x.screen;
+  if (x.width) setWidth(x.width, { quiet: true });
   S.showLast = true;
   renderAll();
   if (x.web) setTimeout(() => webGo({ web: cleanWeb(x.web) }), 60);
@@ -7418,6 +8015,7 @@ function updateTokensLive(o) {
   poke();
   for (const sc of $$(`.rk-screen[data-option="${cssEsc(o.id)}"]`, els.stages)) applyTokens(sc, o);
   for (const l of live) if (l.opt === o.id) try { l.inst.update?.({ ...o.tokens }); } catch (e) { console.error(e); }
+  if (cfg.widths) { const h = H; sizeStage(); if (H !== h) { S.z.y += ((H - h) * (+$('.rk-stage', els.stages)?.dataset.scale || 1)) / 2; $$('.rk-stage', els.stages).forEach((st) => { if (!st._w) sizeOf(st); }); fitAll(); } }
   requestAnimationFrame(redrawAll);
 }
 // a color as people type or paste it: with or without the #, with the opacity at the end or not; three digits once they are done
@@ -7514,7 +8112,7 @@ function openChecks() {
 }
 function setCheck(c) {
   S.check = c || '';
-  if (S.check === 'mirror' && ['select', 'move'].includes(S.tool)) setTool('look');
+  if (S.check === 'mirror' && ['select', 'move', 'measure'].includes(S.tool)) setTool('look');
   renderTools(); renderStages();
   if (S.check) toast(`${CHECKS.find((x) => x[0] === S.check)[1].replace(/([^?])$/, '$1.')} Marks you make now say so. Press C, or View, to change.`);
 }
@@ -7522,7 +8120,7 @@ function setCheck(c) {
 let downAt = null; // where the last press started, so a drag that ends on an option does not count as a click on it
 function onClick(e) {
   const fh = e.target.closest('.rk-fhead');
-  if (fh && !e.target.closest('button')) return selectOpt(fh.parentElement.dataset.opt);
+  if (fh && !e.target.closest('button') && !fh.parentElement.dataset.width) return selectOpt(fh.parentElement.dataset.opt);
   const snd = S.tool === 'look' && e.target.closest('.rk-screen [data-sfx]');
   if (snd) playSfx(snd, snd.dataset.sfx);
   const go = S.tool === 'look' && e.target.closest('.rk-screen [data-go]');
@@ -7530,6 +8128,8 @@ function onClick(e) {
   const sp = e.target.closest('[data-screenpick]');
   if (sp) return goScreen(sp.dataset.screenpick);
   if (e.target.closest('[data-control]')) return; // buttons that belong to a playable option
+  const wv = S.view === 'widths' && !S.rounds && e.target.closest('.rk-frame');
+  if (wv) return setWidth(+wv.dataset.width);
   const gv = S.view === 'grid' && S.tool === 'look' && e.target.closest('.rk-vp');
   if (gv) {
     if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) return; // a drag (turning a model), not a pick
@@ -7552,7 +8152,13 @@ function onClick(e) {
   if (d.guide && b.closest('.rk-menu')) return setGuide(d.guide, d.v);
   if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
   if (d.view) { S.view = d.view; if (cfg.set) renderScreens(); renderTop(); renderStages(); changed(); return; }
-  if (d.tool) return setTool(d.tool);
+  if (d.tool) return setTool(d.tool === 'measure' && measuring() ? 'look' : d.tool);
+  if (d.width) { if (d.go) { const m = S.marks.find((x) => x.id === d.go); if (m) S.flashNote = noteKey('', m); setTimeout(() => { S.flashNote = null; redrawAll(); }, 2500); } return setWidth(+d.width); }
+  if (d.act === 'all-widths') return allWidths();
+  if (d.measmode) return measMode(d.measmode);
+  if (d.act === 'meas-keep') return measKeep();
+  if (d.act === 'meas-dropper') { measDropper(); return; }
+  if (d.act === 'meas-done') return setTool('look');
   if (d.color && S.tool === 'select' && selected(S.cur).length) { pushUndo(); for (const m of selected(S.cur)) m.color = d.color; S.color = d.color; renderTools(); redrawAll(); renderPanel(); changed(); return; }
   if (d.color) { S.color = d.color; if (['look', 'select', 'move', 'erase'].includes(S.tool)) S.tool = S.drawn || 'pen'; renderTools(); redrawAll(); return; }
   if (d.act === 'fold') return setFold(!S.fold);
@@ -7715,12 +8321,13 @@ function selectOpt(id) {
   renderPanel();
 }
 function setTool(t) {
-  if (mirrored() && (t === 'select' || t === 'move')) setCheck(''); // these work on the picture as it is
+  if (mirrored() && ['select', 'move', 'measure'].includes(t)) setCheck(''); // these work on the picture as it is
   const was = S.tool;
   S.tool = t;
+  measDrag = null; S.meas = S.mhov = null; loupe(null);
   if (DRAWS.includes(t)) S.drawn = t; // Draw comes back to the shape used last
   // on a phone: room to draw, the marking bar takes the panel's place; back to Look brings the panel back as it was
-  if (narrow() && MARKING.includes(t)) { if (els.root.dataset.sheet !== 'peek') { S.sheetWas = S.sheet; setSheet('peek'); } }
+  if (narrow() && (MARKING.includes(t) || t === 'measure')) { if (els.root.dataset.sheet !== 'peek') { S.sheetWas = S.sheet; setSheet('peek'); } }
   else if (S.sheetWas) { setSheet(S.sheetWas); S.sheetWas = null; }
   if (t !== 'move') S.sel = null;
   else { S.panel = 'tweak'; if (was !== t) els.pbody.scrollTop = 0; } // its controls are there, first in the list
@@ -7943,6 +8550,8 @@ function bindKeys() {
       if (e.key.startsWith('Arrow')) { e.preventDefault(); const n = e.shiftKey ? 10 : 1; return nudgeMarks(e.key === 'ArrowLeft' ? -n : e.key === 'ArrowRight' ? n : 0, e.key === 'ArrowUp' ? -n : e.key === 'ArrowDown' ? n : 0); }
     }
     if (cfg.set && setKeys(e, k)) return;
+    if (measKey(e)) return;
+    if (e.key === '-' && !need.audioOnly) return setTool(measuring() ? 'look' : 'measure');
     const tool = TOOLS.find((t) => t[2] && t[2] === k);
     if (tool) return tool[0] === 'move' && !need.move ? undefined : setTool(tool[0]);
     if (k === 'g') { S.view = S.view === 'grid' ? 'single' : 'grid'; renderTop(); renderStages(); return; }
@@ -8255,7 +8864,7 @@ const b64u = { enc: (str) => btoa(unescape(encodeURIComponent(plain(str)))).repl
   dec: (b) => decodeURIComponent(escape(atob(b.replace(/-/g, '+').replace(/_/g, '/')))) }; // UTF-8 safe, and works where TextEncoder is missing
 function linkState() {
   const diff = (o, from) => Object.fromEntries(Object.entries(o.tokens).filter(([k, v]) => cfg.tokens[k]?.type !== 'image' && !same(v, from[k])));
-  const L = { v: 1, c: S.cur, w: S.view, p: S.pick || undefined, e: {}, m: [] };
+  const L = { v: 1, c: S.cur, w: S.view, ...(cfg.widths ? { x: S.width } : {}), p: S.pick || undefined, e: {}, m: [] };
   for (const o of S.opts) {
     if (o.mine) L.m.push([o.id, o.label, o.from || '', diff(o, (opt(o.from) || S.opts[0]).base || {})]);
     else { const d = diff(o, o.base); if (Object.keys(d).length) L.e[o.id] = d; }
@@ -8289,6 +8898,7 @@ function openLink() {
   const map = (id) => (typeof id === 'string' && ids[id]) || (opt(id) ? id : null);
   if (map(L.c)) S.cur = map(L.c);
   if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(L.w) && !(narrow() && L.w === 'grid')) S.view = L.w;
+  if (cfg.widths && L.x >= 200 && L.x <= 4000) S.width = Math.round(L.x);
   if (L.p && map(L.p) && !blinded()) S.pick = map(L.p); // names hidden: their pick would lead yours
   try { history.replaceState(null, '', location.href.split('#')[0] + (/[#&]rk-audit\b/.test(location.hash) ? '#rk-audit' : '')); } catch {}
   return n ? `Opened from a link: ${n} version${n > 1 ? 's' : ''} or change${n > 1 ? 's' : ''} came with it.` : 'Opened from a link.';
@@ -8449,9 +9059,9 @@ function addReviewer(doc, name, baked = false) {
   let marks = listOf(st.marks).filter((m) => m && m.opt && m.kind).map((m) => ({ ...m, docId: m.docId || (doc.state ? m.id : undefined) }));
   if (!marks.length) // a file with no session: its marks become pins where they were made
     for (const [id, f] of Object.entries(fo)) for (const m of listOf(f?.marks).filter(isObj)) {
-      const span = cleanSpan(m.span), at = { ...m, id: `${id}#${cleanNum(m.n) ?? '?'}`, docId: m.id, opt: id, color: meaningColor(m.meaning), size: undefined, t: span ? span[0] : undefined, span };
+      const span = cleanSpan(m.span), at = { ...m, id: `${id}#${cleanNum(m.n) ?? '?'}`, docId: m.id, opt: id, width: cleanWidth(m.width), color: meaningColor(m.meaning), size: undefined, t: span ? span[0] : undefined, span };
       if (m.kind === 'span' && span) marks.push(at);
-      else if (Array.isArray(m.at)) marks.push({ ...at, kind: 'pin', x: cleanNum(m.at[0]) * onItem(m.screen, () => W), y: cleanNum(m.at[1]) * onItem(m.screen, () => H) });
+      else if (Array.isArray(m.at)) marks.push({ ...at, kind: 'pin', ...(Array.isArray(m.px) && cleanWidth(m.width) ? { x: cleanNum(m.px[0]), y: cleanNum(m.px[1]) } : { x: cleanNum(m.at[0]) * onMark(at, () => W), y: cleanNum(m.at[1]) * onMark(at, () => H) }) });
     }
   const r = cleanReviewer({
     name: doc.reviewer, pick: doc.pick, overall: doc.overall, approval: doc.approval, status: doc.status, at: doc.sentAt || doc.updatedAt,
@@ -8525,7 +9135,7 @@ function othersSection(o) {
     if (!listed && APPROVAL[r.approval]) h += `<p><span class="rk-apill rk-apr-${esc(r.approval)}">${esc(APPROVAL[r.approval][0])}</span></p>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
     if (r.retime?.[o.id]?.length) h += `<p class="rk-onote">Timing: ${esc(r.retime[o.id].map((e) => editWords(e)).join('; '))} <button class="rk-link" data-rttry="${esc(r.name)}" data-v="${esc(o.id)}" title="Play ${esc(o.label)} with ${esc(r.name)}'s timing">Try it</button></p>`;
-    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : m.web ? ` ${webLink(r.name, m)}` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : m.web ? ` ${webLink(r.name, m)}` : ''}${m.width && cfg.widths ? ` <button class="rk-link" data-width="${m.width}" title="Lay it out as wide as when it was made">${m.width} px</button>` : ''}${m.measure ? ` <small title="${esc(m.measure.text)}">${esc(measShort(m.measure))}</small>` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
     if (away.length) h += `<p class="rk-hint rk-oaway">${ms.length || note ? 'Also on' : `Nothing on ${esc(o.label)}. Notes on`} ${away.map(([x, c]) => `<button class="rk-link" data-seeopt="${esc(x.id)}" title="See ${esc(x.label)} with ${c === 1 ? 'that note' : `those ${c} notes`}">${esc(x.label)} (${c})</button>`).join('<span>, </span>')}</p>`;
     h += `</li>`;
@@ -8535,11 +9145,11 @@ function othersSection(o) {
 const initial = (n) => (firstLetter(String(n).trim()) || '?').toUpperCase();
 function othersSvg(optId, k) {
   if (!others.length || !S.showOthers || !S.showMarks || blinded()) return '';
-  let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && (!m.screen || m.screen === S.screen)).length; // their notes on a stretch go under yours
+  let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && onShow(m)).length; // their notes on a stretch go under yours
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === optId);
-    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += onModel(m, k, initial(r.name) + (i + 1), `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(shown(m), k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, shown(m), k)}`); });
-    for (const m of r.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += copySvg(m, k, initial(r.name) + m.ref.split('#')[1], 'rk-othermark');
+    ms.forEach((m, i) => { if (onShow(m) && markShown(m, r.name)) out += onModel(m, k, initial(r.name) + (i + 1), `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(shown(m), k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, shown(m), k)}`); });
+    for (const m of r.marks) if (alsoOn(m, optId) && onShow(m) && markShown(m, r.name)) out += copySvg(m, k, initial(r.name) + m.ref.split('#')[1], 'rk-othermark');
   }
   return out;
 }
@@ -8676,7 +9286,7 @@ async function copyNoteLink(k) {
   try { history.replaceState(null, '', url); } catch {}
   toast('Copy was blocked. The link is in the address bar now.', 6000);
 }
-const markCenter = (m) => m.kind === 'pin' || m.kind === 'text' ? [m.x, m.y] : m.kind === 'arrow' ? [m.x1, m.y1] : m.pts?.length ? [m.pts.reduce((a, p) => a + p[0], 0) / m.pts.length, m.pts.reduce((a, p) => a + p[1], 0) / m.pts.length] : Number.isFinite(m.w) ? [m.x + m.w / 2, m.y + m.h / 2] : null;
+const markCenter = (m) => m.kind === 'pin' || m.kind === 'text' ? [m.x, m.y] : m.kind === 'arrow' ? [m.x1, m.y1] : m.x1 != null ? [(m.x1 + m.x2) / 2, (m.y1 + m.y2) / 2] : m.pts?.length ? [m.pts.reduce((a, p) => a + p[0], 0) / m.pts.length, m.pts.reduce((a, p) => a + p[1], 0) / m.pts.length] : Number.isFinite(m.w) ? [m.x + m.w / 2, m.y + m.h / 2] : null;
 function noteRing(who, m, k) { // a ring that pulses on the note a link opened, for a few seconds
   if (S.flashNote !== noteKey(who, m)) return '';
   const c = markCenter(m);
@@ -8684,6 +9294,7 @@ function noteRing(who, m, k) { // a ring that pulses on the note a link opened, 
 }
 function goNote(who, m) {
   if (m.screen && m.screen !== S.screen && S.screens?.includes(m.screen)) goScreen(m.screen);
+  if (m.width && cfg.widths) setWidth(m.width, { quiet: true });
   if (m.opt !== S.cur) selectOpt(m.opt);
   if (S.view === 'grid') S.view = 'single';
   if (Array.isArray(m.span) && m.span.every(Number.isFinite) && hasClock()) { S.sect = { a: m.span[0], b: m.span[1] }; seek(m.span[0]); }
@@ -9591,7 +10202,7 @@ const liveModel = () => { // the angle the presenter turned a model to, while it
   const M = (!S.playing || modelHeld()) && modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0], v = M && M.view();
   return v ? { m3: [r2(deg(v.yaw)), r2(v.pitch), r2(v.zoom)] } : {};
 };
-const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set || S.screens.length > 1 ? { screen: S.screen } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
+const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set || S.screens.length > 1 ? { screen: S.screen } : {}), ...(cfg.widths ? { width: S.width } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
 function liveTick() {
   if (!liveOn() || LV.presenter !== liveMe()) return;
   const v = liveViewNow(), k = JSON.stringify({ ...v, time: v.playing ? null : v.time }), now = Date.now();
@@ -9614,8 +10225,9 @@ function liveFollow(m) {
     LV.wantCur = opt(id) ? '' : m.cur; // their version comes with their next feedback
     if (opt(id) && id !== S.cur) selectOpt(id);
   }
-  if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(m.view) && m.view !== S.view) { S.view = m.view; renderTop(); renderStages(); }
+  if (['single', 'side', 'wipe', 'overlay', 'grid', ...(cfg.widths ? ['widths'] : [])].includes(m.view) && m.view !== S.view) { S.view = m.view; renderTop(); renderStages(); }
   if (!cfg.set && S.screens.includes(m.screen) && m.screen !== S.screen) goScreen(m.screen);
+  if (cfg.widths && m.width >= 200 && m.width !== S.width) setWidth(m.width);
   if (cfg.set && S.screens.includes(m.screen) && (m.screen !== S.screen || m.view === 'grid')) { S.screen = m.screen; renderScreens(); renderStages(); renderPanel(); }
   if (hasClock() && Number.isFinite(m.time)) {
     if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
@@ -10174,10 +10786,12 @@ function region(x, y) {
   return v === 'middle' && h === 'center' ? 'center' : `${v}-${h}`;
 }
 const pos = (x, y) => [r2(x / W), r2(y / H)];
+const markPx = (m) => { const c = m.x1 != null && m.kind === 'arrow' ? [m.x1, m.y1] : markCenter(m); return c && c.map(Math.round); };
 function markMeaning(m, parts) {
   const out = markWhere(m, parts);
   if (m.model) out.model = cleanModel(m.model);
   if (m.web) out.web = cleanWeb(m.web);
+  if (m.measure) out.measure = { ...m.measure };
   if (m.voice?.audio) out.voice = { ...m.voice };
   if (m.images?.length) out.images = m.images.map((x) => ({ ...x }));
   if (m.tags?.length) out.tags = [...m.tags];
@@ -10197,6 +10811,7 @@ function markWhere(m, parts) {
   const names = (list) => [...new Set(list.filter(Boolean).map((p) => p.name))];
   let on = [], at, to;
   if (m.kind === 'pin' || m.kind === 'text') { on = names([partAt(parts, m.x, m.y)]); at = [m.x, m.y]; }
+  else if (m.kind === 'measure') { at = [(m.x1 + m.x2) / 2, (m.y1 + m.y2) / 2]; on = names([partAt(parts, ...at)]); }
   else if (m.kind === 'arrow') {
     on = names([partAt(parts, m.x1, m.y1)]);
     const end = partAt(parts, m.x2, m.y2);
@@ -10256,7 +10871,11 @@ function optionFeedback(o) {
     if (r && !v.hide) { e.now = region(r.x + r.w / 2, r.y + r.h / 2); e.at = pos(r.x + r.w / 2, r.y + r.h / 2); e.box = [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)]; }
     layout[p] = e;
   }
-  const marks = sentMarks(o.id).map((m, i) => { const x = { n: i + 1, id: m.id, ...onItem(m.screen, () => markMeaning(m, parts)) }, px = cfg.set && itemPx(m.screen, x.at); return px ? { ...x, px } : x; });
+  const at = { [S.width || 0]: parts }; // where the parts are, at each width that has a mark
+  const marks = sentMarks(o.id).map((m, i) => onMark(m, () => {
+    const x = { n: i + 1, id: m.id, ...markMeaning(m, m.width && cfg.widths ? (at[m.width] ||= measure(o)) : parts) }, px = cfg.set ? itemPx(m.screen, x.at) : m.width && Array.isArray(x.at) ? markPx(m) : null;
+    return { ...x, ...(px ? { px } : {}), ...(m.width ? { width: m.width } : {}) };
+  }));
   const f = { label: realLabel(o) };
   if (o.mine) f.from = o.from;
   if (o.byClaude) f.askedClaude = o.byClaude;
@@ -10364,10 +10983,12 @@ function digest(doc) {
     if (f.backToLastRound) L.push(`  put back to round ${prevRound()}: ${f.backToLastRound.join(', ')}`);
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
     for (const m of f.marks || []) {
-      const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on' }[m.kind] || m.kind;
-      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.print ? `${m.region},` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
+      const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on', measure: 'measurement on' }[m.kind] || m.kind;
+      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.print ? `${m.region},` : m.px && cfg.set ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
       L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${markPrint(m)}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0], id) ? ` (${momentOf(m.span[0], id)} to ${momentOf(m.span[1], id)})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}${m.web ? ` [${[m.web.selector, m.web.text && `"${oneLine(m.web.text)}"`, `${m.web.y} px down the page`].filter(Boolean).join(', ')}]` : ''}`);
+      if (m.width) L[L.length - 1] += ` [at ${widthLabel(m.width)}${m.px && !m.web ? `, ${m.px[1]} px down` : ''}]`;
+      if (m.measure) L[L.length - 1] += ` [${measWords(m.measure)}]`;
       if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
@@ -10425,7 +11046,7 @@ function markPlace(m) {
   const at = m.kind === 'span' ? '' : (m.on?.length ? m.on.map(wordsOf).join(', ') : m.region ? regionWords(m.region) : '') + to;
   return [m.screen && cfg.set ? setItem(m.screen).label : '', at, m.span ? `from ${m.span[0]} to ${m.span[1]} s` : m.t != null ? `at ${m.t} s` : ''].filter(Boolean).join(', ');
 }
-const markFacts = (m, c) => [markName(c), markPlace(m), markPrint(m).trim(), PRIORITY[m.priority] ? `${PRIORITY[m.priority][0]} priority` : '', ...(m.tags || []), m.voice ? 'with a voice note' : ''].filter(Boolean);
+const markFacts = (m, c) => [markName(c), markPlace(m), markPrint(m).trim(), m.measure ? measWords(m.measure) : '', PRIORITY[m.priority] ? `${PRIORITY[m.priority][0]} priority` : '', ...(m.tags || []), m.voice ? 'with a voice note' : ''].filter(Boolean);
 const layoutSays = (l) => Object.entries(l).map(([p, e]) => `${wordsOf(p)} ${[e.moved && 'moved ' + [e.moved[0] && `${Math.abs(e.moved[0])} px ${e.moved[0] > 0 ? 'right' : 'left'}`, e.moved[1] && `${Math.abs(e.moved[1])} px ${e.moved[1] > 0 ? 'down' : 'up'}`].filter(Boolean).join(' and '), e.scale && `at ${Math.round(e.scale * 100)}% size`, e.hidden && 'taken off', e.order && `put at place ${e.order}`].filter(Boolean).join(', ')}`);
 const valueWords = (t) => Object.entries(t).map(([k, [a, b]]) => [cfg.tokens[k]?.label || wordsOf(k), tokVal(k, a), tokVal(k, b)]);
 const timingWords = (r) => `${r.edits.map((e) => editWords(e)).join('; ')} (${s2(r.length[0])} s becomes ${s2(r.length[1])} s)`;
@@ -10544,7 +11165,7 @@ function printPicture(o, max = PRINT_W) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'rk-marks');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = sentMarks(o.id).filter((m) => !cfg.set || m.screen === S.screen).map((m) => markSvg(m.kind === 'text' ? m : { ...m, label: '' }, k, markNo(m))).join(''); // the words are in the list under it
+  svg.innerHTML = sentMarks(o.id).filter((m) => (!cfg.set || m.screen === S.screen) && (!m.width || !cfg.widths || m.width === S.width)).map((m) => markSvg(m.kind === 'text' ? m : { ...m, label: '' }, k, markNo(m))).join(''); // the words are in the list under it
   st.append(svg);
   st.style.transform = `scale(${s})`;
   return `<div class="pic" data-w="${w}" data-sw="${W}" data-sh="${H}" style="width:${w}px;height:${Math.round(H * s)}px;position:relative">${st.outerHTML}${watermarkOn() ? watermarkHtml() : ''}</div>`;
@@ -10654,14 +11275,14 @@ function saveSummary() {
 function shotGroups() {
   const groups = new Map(), add = (who, m, n) => {
     if (m.screen && !S.screens.includes(m.screen)) return;
-    const t = hasClock() && m.t != null ? r2(m.t) : null, v = m.model?.view, key = [m.opt, m.screen || '', t, v ? [v.yaw, v.pitch, v.zoom].map((x) => Math.round(x * 10)) : ''].join('|');
-    (groups.get(key) || groups.set(key, { opt: m.opt, screen: m.screen, t, model: m.model, notes: [] }).get(key)).notes.push({ who, m, n });
+    const t = hasClock() && m.t != null ? r2(m.t) : null, v = m.model?.view, key = [m.opt, m.screen || '', m.width || '', t, v ? [v.yaw, v.pitch, v.zoom].map((x) => Math.round(x * 10)) : ''].join('|');
+    (groups.get(key) || groups.set(key, { opt: m.opt, screen: m.screen, width: m.width, t, model: m.model, notes: [] }).get(key)).notes.push({ who, m, n });
   };
   for (const o of S.opts) {
     sentMarks(o.id).filter((m) => markShown(m)).forEach((m) => add('', m, markNo(m)));
     if (S.showOthers && !blinded()) for (const r of others) r.marks.filter((m) => m.opt === o.id).forEach((m, i) => { if (markShown(m, r.name)) add(r.name, m, initial(r.name) + (i + 1)); });
   }
-  return [...groups.values()].sort((a, b) => S.opts.findIndex((o) => o.id === a.opt) - S.opts.findIndex((o) => o.id === b.opt) || (a.t ?? 0) - (b.t ?? 0));
+  return [...groups.values()].sort((a, b) => S.opts.findIndex((o) => o.id === a.opt) - S.opts.findIndex((o) => o.id === b.opt) || (a.width || 0) - (b.width || 0) || (a.t ?? 0) - (b.t ?? 0));
 }
 const loadImage = (src) => new Promise((ok, no) => { const i = new Image(), late = setTimeout(() => no(new Error('picture took too long')), 8000); i.onload = () => { clearTimeout(late); ok(i); }; i.onerror = () => { clearTimeout(late); no(new Error('picture')); }; i.src = src; });
 // a copy of what a picture, clip or canvas shows now, as a data: URL; throws where the browser won't let a page read it
@@ -10723,7 +11344,7 @@ function stageCanvases(st, w, h) { // the way Save clip copies: canvases, clips 
 const MARK_CSS = 'text{text-rendering:geometricPrecision}.rk-num{fill:#fff;font-weight:700;text-anchor:middle;font-family:system-ui,sans-serif}.rk-mlabel,.rk-slabel,.rk-mreply,.rk-mtext{font-family:system-ui,sans-serif;font-weight:600}.rk-mlabel,.rk-slabel,.rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c}';
 async function noteShot(gr) {
   const st = $(`.rk-frame[data-opt="${cssEsc(gr.opt)}"] .rk-stage:not(.rk-under)`, els.stages) || $('.rk-stage:not(.rk-under)', els.stages);
-  const w = Math.round(clamp(W, 960, 1600)), s = w / W, h = Math.round(H * s), k = 1 / Math.max(0.5, s);
+  const w = Math.round(cfg.widths ? clamp(W, 640, 1600) : clamp(W, 960, 1600)), s = w / W, h = Math.round(H * s), k = 1 / Math.max(0.5, s);
   let pic;
   try { pic = await stagePixels(st, w, h); } catch (e) { console.warn('review kit: picture copied the simpler way', e); pic = stageCanvases(st, w, h); }
   // the notes, over the picture; a note on a stretch says so at the top
@@ -10743,8 +11364,8 @@ async function noteShot(gr) {
       lines[lines.length - 1] = word;
     }
     return lines; };
-  const said = gr.notes.map(({ who, m, n }) => ({ color: m.color, n: String(n), lines: wrap(`${who ? `${who}: ` : ''}${m.label || (m.voice ? 'voice note' : colorWord(m.color))}${PRIORITY[m.priority] ? ` (${PRIORITY[m.priority][0].toLowerCase()} priority)` : ''}`, small, w - pad * 2 - 40).map((l) => bidi(l, m.label || who || '')) }));
-  const at = [bidi(seenLabel(o)), gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t, gr.opt) ? ` (${momentOf(gr.t, gr.opt)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
+  const said = gr.notes.map(({ who, m, n }) => ({ color: m.color, n: String(n), lines: wrap(`${who ? `${who}: ` : ''}${m.label || (m.voice ? 'voice note' : colorWord(m.color))}${m.measure ? ` [${measWords(m.measure)}]` : ''}${PRIORITY[m.priority] ? ` (${PRIORITY[m.priority][0].toLowerCase()} priority)` : ''}`, small, w - pad * 2 - 40).map((l) => bidi(l, m.label || who || '')) }));
+  const at = [bidi(seenLabel(o)), gr.width && cfg.widths ? widthLabel(gr.width) : '', gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t, gr.opt) ? ` (${momentOf(gr.t, gr.opt)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
   const out = document.createElement('canvas');
   out.width = w; out.height = h + pad * 2 + 26 + said.reduce((a, x) => a + x.lines.length * 22 + 6, 0) + 22;
   const g = out.getContext('2d');
@@ -10794,12 +11415,12 @@ function zipOf(files) {
 let shotsBusy = false;
 async function notePictures(groups = shotGroups()) { // [{ name, blob }], leaving the page as it was
   shotsBusy = true;
-  const was = { cur: S.cur, view: S.view, screen: S.screen, playing: S.playing, time: hasClock() ? loopTime() : null, sect: S.sect, z: S.z, view3: { ...MODEL_VIEW }, tool: S.tool }, files = [];
+  const was = { cur: S.cur, view: S.view, screen: S.screen, width: S.width, playing: S.playing, time: hasClock() ? loopTime() : null, sect: S.sect, z: S.z, view3: { ...MODEL_VIEW }, tool: S.tool }, files = [];
   let lost = 0, failed = 0;
   try {
     setPlaying(false); S.view = 'single'; S.sect = null; S.z = { k: 1, x: 0, y: 0 }; S.tool = 'look';
     for (const [i, gr] of groups.entries()) {
-      S.cur = gr.opt; if (gr.screen) S.screen = gr.screen;
+      S.cur = gr.opt; if (gr.screen) S.screen = gr.screen; if (gr.width && cfg.widths) { S.width = gr.width; sizeStage(); }
       renderAll();
       if (gr.t != null) seek(gr.t);
       await sleep(90); // the stage takes its size, mounts draw their first frame
@@ -10815,7 +11436,7 @@ async function notePictures(groups = shotGroups()) { // [{ name, blob }], leavin
       } catch (e) { console.warn('review kit: picture failed', e); failed++; }
     }
   } finally {
-    Object.assign(S, { cur: was.cur, view: was.view, screen: was.screen, sect: was.sect, z: was.z, tool: was.tool });
+    Object.assign(S, { cur: was.cur, view: was.view, screen: was.screen, ...(cfg.widths ? { width: was.width } : {}), sect: was.sect, z: was.z, tool: was.tool });
     Object.assign(MODEL_VIEW, was.view3); MODEL_SPIN.until = 0;
     renderAll();
     if (was.time != null) seek(was.time);
@@ -10918,6 +11539,12 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-marking button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:34px;padding:0 7px;border:0;border-radius:8px;background:none;cursor:pointer;font-size:13px}
 .rk-marking button:hover{background:var(--rk-hover)}
 .rk-marking button[aria-pressed=true]{background:var(--rk-tint);color:var(--rk-acc-t)}
+.rk-marking[data-kind=measure]>div:not(.rk-meas),.rk-marking:not([data-kind=measure]) .rk-meas{display:none}
+.rk-marking>div.rk-meas{flex:1 1 auto;align-items:center;gap:8px;padding:0;border:0;min-width:0}.rk-meas .rk-btn{border:1px solid var(--rk-line);background:var(--rk-soft);white-space:nowrap;flex:none}.rk-meas .rk-icon{font-size:18px}.rk-meas .rk-btn:disabled{opacity:.5;cursor:default}
+.rk-mread{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:13px;line-height:1.3;max-height:36px;overflow:hidden}.rk-mread>i{width:16px;height:16px;border-radius:5px;border:1px solid var(--rk-line)}.rk-mread small{font-size:12px;color:var(--rk-mute)}.rk-mread .rk-low{color:color-mix(in srgb,#e5382e 75%,var(--rk-ink));font-weight:600}
+.rk-mhint{color:var(--rk-mute)}
+.rk-loupe{position:fixed;z-index:60;width:99px;height:99px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0008,0 6px 20px #0006;pointer-events:none}
+.rk-mm{pointer-events:none}.rk[data-tool=measure] .rk-marks{cursor:crosshair}
 .rk-marking .rk-sw i{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
 .rk-marking .rk-sw[aria-pressed=true]{background:color-mix(in srgb,var(--c) 18%,transparent);color:inherit;font-weight:600}
 .rk-marking .rk-sw[aria-pressed=true] i{box-shadow:0 0 0 2px var(--rk-bg),0 0 0 4px var(--c)}
@@ -11152,6 +11779,17 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-ckkeys{visibility:hidden;margin:10px 0 0!important}.rk-checks:focus-within .rk-ckkeys{visibility:visible}
 .rk-setsum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px}.rk-setsum i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}.rk-setlist{margin:0 0 8px;padding-left:18px;max-height:180px;overflow:auto;font-size:13px}
 .rk-screens span{color:var(--rk-mute);margin-right:4px}
+.rk-widths>*{flex:none}.rk-widths button small{opacity:.7;font-size:11px}.rk-widths em{font-style:normal;font-size:11px;font-weight:600;background:var(--rk-tint);color:var(--rk-acc-t);border-radius:99px;padding:1px 6px;margin-left:5px}
+.rk-widths label{display:flex;align-items:center;gap:5px;margin-left:auto;flex:none}.rk-widths input{width:72px;padding:4px 6px;text-align:right}.rk-widths label span{margin:0}
+.rk-atwidths .rk-stages{padding-top:10px}
+.rk-atw .rk-screen{container:rk-page/inline-size}
+.rk-atw .rk-panels{padding:0px;gap:0;grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:auto}.rk-atw .rk-p{border-radius:0;background:none;grid-area:auto!important}
+.rk-atw .rk-p-html>.rk-p-body{padding:0}.rk-atw .rk-p:only-child>h3{display:none}.rk-atw .rk-p:not(.rk-p-html,.rk-p-text,.rk-p-table,.rk-p-swatches){min-height:260px}.rk-atw .rk-p.rk-p-page{min-height:calc(100*var(--rk-vh))}
+.rk-tall,.rk-tall .rk-screen,.rk-tall .rk-panels{position:relative;inset:auto}.rk-tall .rk-screen,.rk-tall .rk-panels{height:auto}
+.rk-edge{position:absolute;z-index:16;top:0;bottom:0;width:14px;cursor:ew-resize;touch-action:none;display:grid;place-items:center}.rk-edge i{width:5px;height:54px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px #0006,0 2px 8px #0006}
+.rk-edge:hover i,.rk-edging .rk-edge i{background:var(--rk-acc)}.rk-edge span{position:absolute;top:8px;right:18px;padding:3px 8px;border-radius:7px;background:#14171c;color:#fff;font:600 12px system-ui,sans-serif;white-space:nowrap;display:none}.rk-edging .rk-edge span,.rk-edge:focus-visible span{display:block}
+.rk-edging .rk-marks{opacity:0}
+.rk-v-widths{align-content:start;align-items:start;grid-auto-rows:max-content}.rk-v-widths .rk-frame{cursor:pointer;grid-template-rows:auto auto}.rk-v-widths .rk-vp{min-height:0}.rk-v-widths :is(.rk-mlabel,.rk-mreply,.rk-mref,.rk-mlead){display:none}.rk-v-widths .rk-fhead span{display:inline!important}
 .rk-screens button{border:1px solid var(--rk-line);background:none;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;white-space:nowrap}
 .rk-screens button[aria-pressed=true]{background:var(--rk-tint);border-color:var(--rk-acc);color:var(--rk-acc-t);font-weight:600}
 .rk-screen [data-go]{cursor:pointer}
@@ -11250,7 +11888,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-setbar .rk-setdiff{border-color:color-mix(in srgb,#e0218a 45%,var(--rk-line));gap:5px}.rk-setbar .rk-setdiff .rk-i{width:13px;height:13px}.rk-setbar span.rk-setdiff{border:0;margin:0;font-size:12px;white-space:nowrap;flex:none}.rk-glabel{fill:#fff;fill-opacity:.85;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:#000;stroke-opacity:.6;stroke-width:3px}.rk-gchips{display:flex;flex-wrap:wrap;gap:2px}.rk-gchips button{padding:6px 8px!important}.rk-menu [aria-checked=true]{background:var(--rk-soft);font-weight:600}
 .rk-wm{position:absolute;inset:0;z-index:6;pointer-events:none;background-repeat:repeat;user-select:none}
 /* a row takes the picture's shape while there is room; with less, each picture is drawn smaller, whole, down to a size that still reads */
-.rk-v-grid .rk-vp{aspect-ratio:${W}/${H};align-self:start;justify-self:stretch}
+.rk-v-grid .rk-vp{aspect-ratio:var(--ar,${W}/${H});align-self:start;justify-self:stretch}
 .rk-stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;isolation:isolate}
 .rk-backdrop{position:absolute;inset:0;background-size:cover;background-position:center}
 .rk-backdrop>video{width:100%;height:100%;object-fit:cover}
@@ -11402,8 +12040,8 @@ ${SUMMARY_CSS}
 /* the play area answers to its own width, not the window's: the side panel and the tool bar take room too */
 .rk-main{container-type:inline-size}
 .rk-transport>*{flex:none}.rk-transport>.rk-scrub{flex:1 1 160px;min-width:80px}
+@container (max-width:1040px){.rk-ismarking .rk-views button span,.rk[data-tool=measure] .rk-cmp{display:none}}
 @container (max-width:620px){.rk-timeb span,.rk-time i{display:none}.rk-timeb{padding:8px 10px}.rk-transport>.rk-time{width:auto!important;min-width:4.2em}}
-@container (max-width:1040px){.rk-ismarking .rk-views button span{display:none}}
 @container (max-width:800px){.rk-views button span{display:none}}
 @container (max-width:700px){
   .rk-ismarking .rk-vbar{flex-wrap:wrap}.rk-ismarking .rk-marking{flex:1 1 100%;order:-1}
@@ -11520,6 +12158,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-vbar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
   .rk-marking{position:fixed;z-index:34;left:0;right:0;bottom:var(--rk-bar);min-height:54px;display:grid;grid-template-columns:6fr 2fr;align-items:center;gap:4px 8px;padding:6px 8px;background:var(--rk-panel);border-top:1px solid var(--rk-line);box-shadow:0 -6px 20px #0002}
   .rk-marking button{min-width:40px;height:42px;flex:1 1 0;padding:0 4px}.rk-marking>div.rk-means{order:-1;grid-column:1/-1;padding:0;border:0}.rk-marking>div.rk-edits{padding-left:6px}.rk-marking .rk-sw i{width:15px;height:15px}
+  .rk-marking[data-kind=measure]{display:block}.rk-marking>div.rk-meas{flex-wrap:wrap;gap:6px}.rk-meas .rk-mread{order:-1;flex:1 1 100%;max-height:52px;min-height:20px}.rk-meas .rk-icon{flex:none;margin-left:auto}
   .rk-marking[data-kind=pin]>div.rk-edits{grid-column:1/-1;display:none}
   .rk-ismarking .rk-main{padding-bottom:calc(100px + var(--rk-bar))}.rk-ismarking[data-tool=pin] .rk-main{padding-bottom:calc(54px + var(--rk-bar))}
   .rk-fly kbd{display:none}
@@ -11537,7 +12176,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-grip i{width:44px;height:5px;border-radius:3px;background:var(--rk-line)}
   .rk-phead{margin:0 8px 6px}.rk-fold{display:none}
   .rk[data-sheet=peek] .rk-pbody{visibility:hidden}
-  .rk-stages{padding:6px;gap:6px}
+  .rk-stages{padding:6px;gap:6px}.rk-widths>span{display:none}.rk-widths input{width:64px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
   .rk-v-grid{grid-template-columns:minmax(0,1fr)}
   .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span,.rk-fhead>em:not([class]){display:none}

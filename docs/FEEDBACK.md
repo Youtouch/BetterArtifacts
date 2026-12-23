@@ -66,6 +66,12 @@ How to read it:
 - `image: glow.png 1024×512` under a mark, or `OVERALL IMAGE`: a reference picture they attached ("like this").
   It is in the file (`images[].data`, a `data:` URL): look at it when you can read pictures, and match what it shows
   for the part the mark is on.
+- `[measured 23 px between div.f "Email" and div.btn "Pay"; today 16 px]` after a mark: they measured it on the page, and
+  the note says what it should be. After the `;` is the same measure on the other options on screen. `[contrast 2.9:1 (#8a8f98
+  on #ffffff), too low for 14 px text: needs 4.5:1]` is a color check of theirs, read from the real colors. The numbers
+  are in `measure` on the mark.
+- `[at 390 px, Phone, 506 px down]` after a mark: the page was laid out 390 px wide when they made it (`widths` in
+  `review.json`), and the spot is that far from its top. Fix it for that width, then check the others.
 - `[bug, polish] (priority high)` after a mark: the labels and priority the developer gave that note. `PRIORITY
   high: b#1; low: b#2` near the top lists them: do the high ones first. `review.mjs issues` turns them into tracker
   labels (`bug`, `priority-high`).

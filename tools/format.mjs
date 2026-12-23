@@ -145,6 +145,8 @@ export function summary(raw) {
     out.priority = priority;
     out.setup = !!(doc.setup && typeof doc.setup === 'object' && !Array.isArray(doc.setup));
     out.tags = tags;
+    out.measured = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => typeof m.measure?.text === 'string').map((m) => [`${id}#${m.n}`, m.measure.text])));
+    out.widths = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => Number.isInteger(m.width)).map((m) => [`${id}#${m.n}`, m.width])));
     out.team = teamSummary(doc);
     out.also = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.also && typeof m.also === 'object').map((m) => [`${id}#${m.n}`, { ...(m.also.options ? { options: [...m.also.options].sort() } : {}), ...(m.also.times ? { times: m.also.times } : {}) }])));
     out.retime = Object.fromEntries(Object.entries(doc.options).filter(([, f]) => f.retime?.edits?.length).map(([id, f]) => [id, f.retime.edits.map((e) => e.do)]));

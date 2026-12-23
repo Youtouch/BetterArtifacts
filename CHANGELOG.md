@@ -270,6 +270,30 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   give the spot in the picture's own pixels. Several people's verdicts merge: what everyone keeps, and where they
   don't agree. `set` in `review.json` and in feedback, Review Format 1.3; see [docs/PICTURES.md](docs/PICTURES.md).
 
+### Added (every width of a page)
+- `"widths": [390, 768, 1280]` in `review.json`: a live web page, form or menu is laid out at phone, tablet and desktop width.
+  Switch above the pictures, drag its edge to any width between, or see all widths beside each other. A page longer than the
+  screen scrolls, and side by side, wipe, tweaks and measuring work at every width.
+- The page's own `@media` width rules, `vw` and `vh` answer to that width, with nothing to rewrite, so it works from
+  a file and inside a Claude artifact. A whole web page given as a `page` panel gets the width itself.
+- A note keeps the width it was made at: `[at 390 px, Phone, 506 px down]`, shows only there, and takes you there from the list.
+  Pastel's responsive view and BugHerd keep the screen size with each comment; Chromatic runs its checks per width.
+  `widths` and a mark's `width`, Review Format 1.3.
+
+### Fixed (the summary of a live page)
+- Printed and saved summaries drew live markup in the summary's own headings and spacing, and a saved one lost the panels'
+  layout. The pictures in them now look as they do on the page.
+
+### Added (measuring)
+- Measure and colors, in View (or `-`): drag from edge to edge for a length, and the ends catch on the edges in the picture;
+  press a flat area for the room around it. On live markup, click an element for its size, padding and text size, and a
+  second one for the distance between them. The same measure shows on every option on screen: 24 px here, 40 px there.
+- Color reads a pixel, two give their contrast with a plain verdict (WCAG 2.2 AA and AAA), and text in live markup is
+  read with what is behind it. A picture the browser won't let the page read still takes lengths, and the bar says why not colors.
+- Keep as a note makes it a mark with its numbers: `"make this 24" [measured 40 px wide; today 24 px]`. Otherwise it leaves
+  nothing behind. PageProof's ruler makes a comment this way, and Ziflow measures too; Figma users ask for spacing,
+  padding and color checks of the built page against the design. `measure` on a mark, Review Format 1.3.
+
 ### Changed (a quieter page)
 - How to review has every shortcut on a line of its own, grouped by what you are doing, and only those that work on this page.
 - On a phone, going back to Look after drawing brings the panel back.

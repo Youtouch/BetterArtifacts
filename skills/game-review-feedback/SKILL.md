@@ -46,6 +46,7 @@ short question that names the mark ("Mark 3, closer to health: beside it, or abo
 - `timing they tried and want: hold …; cut …`: exact seconds. Answer it as `b#timing`.
 - `the same note also on …`, `here too: a#1`: one note, several places. Fix every one.
 - `play:` the keys pressed just before the mark: repeat them before you change anything. `SETUP … ran at 41 fps`: a feel note may be the frame rate; say so first.
+- `[measured 23 px …; today 16 px]`, `[contrast 2.9:1 (#… on #…), …]`: numbers they read on the page. The label says what they want; check the new number before you answer.
 - `voice:` or `image:` is in the file (`voice.audio`, `images[].data`). Look at the picture; if you can't listen, ask what they said.
 - `CHECKLIST`: a `FAILED check#logo` is a fix, like a `change`; answer it as `check#logo`. `NOT ANSWERED` is not a yes: say which ones.
 - `PRINT`: places are in mm (or inches) from the corner of the cut page. `LOW RESOLUTION` or `NO BLEED`: that picture needs a new export before it goes to a printer.

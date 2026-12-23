@@ -1,7 +1,7 @@
 // The notes in a feedback document, as a plain list that every connection writes out in its own app's format.
 // Nothing here (or anywhere in connect/) reads a file or needs Node, so the same code runs on the command line and in
 // the one-file page that tools/connect.mjs builds.
-import { onModel, editWords, retimeWords, mergeFeedback, tokenParts, expandSweep, retimesOf, picturesSaid, withTeam, oneLine, cutAt } from '../tools/rounds.mjs';
+import { onModel, editWords, retimeWords, measureWords, mergeFeedback, tokenParts, expandSweep, retimesOf, picturesSaid, withTeam, oneLine, cutAt } from '../tools/rounds.mjs';
 const SPOKEN = 'Spoken note: listen to it on the review page';
 /* Issues for a tracker, from a feedback file or a merged one: one per mark that asks for something (dislike,
  * change, idea; likes only with all), one per option note line, one per last-round note marked "not yet".
@@ -12,7 +12,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
   [doc] = withTeam([doc]); // what they settled, assigned or answered on their own notes
   const one = (s, n = 80) => { s = String(s).replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); return s.length > n ? cutAt(s, n - 1).trimEnd() + '…' : s; };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note', box: 'box', text: 'text written' }, files = new Map((doc.set?.items || []).map((x) => [x.id, x.file || x.id]));
+  const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note', box: 'box', text: 'text written', measure: 'measurement' }, files = new Map((doc.set?.items || []).map((x) => [x.id, x.file || x.id]));
   const from = `From the review "${doc.title || doc.review}" (${doc.review}, round ${doc.round})`;
   const out = [];
   for (const [id, f] of Object.entries(doc.options)) {
@@ -30,12 +30,14 @@ export function feedbackIssues(doc, { all = false } = {}) {
         `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}${m.px ? ` at ${m.px.join(', ')} px` : m.at ? ` at (${m.at.join(', ')}) of the screen` : ''}${m.to ? `, pointing to ${m.to.part || m.to.region}` : ''}.`,
         m.label ? `"${m.label}"${by ? ` (${by})` : ''}` : by ? `From ${by}.` : '',
         Array.isArray(m.print?.at) ? `On paper: ${m.print.at.map((v) => `${v} ${m.print.unit}`).join(', ')} from the top left corner of the cut page${m.print.size ? `, ${m.print.size.join(' × ')} ${m.print.unit}` : ''}.` : '',
+        measureWords(m.measure) ? `${cap(measureWords(m.measure))}.` : '',
         m.voice ? `With a spoken note of ${Math.round(m.voice.seconds) || 1} s: listen to it on the review page.` : '', m.images?.length ? `With ${m.images.length === 1 ? 'a reference picture' : `${m.images.length} reference pictures`} (${m.images.map((x) => x.name || 'picture').join(', ')}): in the feedback file.` : '',
         place ? `In the game: ${place}` : '',
         also ? `The same note: ${also}.` : '',
         Array.isArray(m.span) ? `From ${m.span[0]} s to ${m.span[1]} s${m.moment ? ` (from ${m.moment})` : ''}: the whole stretch, not one moment.` : m.t != null ? `At ${m.t} s${m.moment ? ` (${m.moment})` : ''}.` : '',
         m.play?.presses?.length ? `Input before the mark (last ${m.play.seconds} s): ${m.play.presses.map((p) => `${p.key} at ${p.at} s for ${p.held} s`).join(', ')}.` : '',
         m.clip ? `Video of those seconds: ${m.clip} (sent beside the feedback).` : '',
+        m.width ? `On the page laid out ${m.width} px wide${m.px ? `, ${m.px[1]} px down` : ''}.` : '',
         pic ? `On the picture ${pic}.` : m.screen ? `On the ${m.screen} screen.` : '', m.seenAs ? `Seen in the ${m.seenAs} check.` : '',
         m.thread?.length ? `Replies: ${m.thread.map((x) => `${x.by}: "${x.text}"`).join(' / ')}` : '',
         m.assigned?.to ? `For ${m.assigned.to}${m.assigned.by && m.assigned.by !== m.assigned.to ? ` (assigned by ${m.assigned.by})` : ''}.` : '',

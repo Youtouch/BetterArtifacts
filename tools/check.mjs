@@ -44,6 +44,15 @@ export function check(html) {
     const dup = parts.filter((p, i) => parts.indexOf(p) !== i);
     if (dup.length) errors.push(`${id === 'panels' ? 'the panels use' : `template "${id}" repeats`} data-part ${[...new Set(dup)].join(', ')}${id === 'panels' ? ' more than once' : ''}: each name is one place to point at${id === 'panels' ? ' (a panel\'s own "part" counts too, so give it another name than what is in it)' : ''}`);
   }
+  if (cfg.widths != null) {
+    const list = Array.isArray(cfg.widths) ? cfg.widths.map((x) => (x && typeof x === 'object' ? x.width : x)) : null;
+    if (!list || !list.length) errors.push('widths: give a list, like [390, 768, 1280]');
+    else for (const w of list) if (!(Number.isInteger(w) && w >= 200 && w <= 4000)) errors.push(`widths: ${JSON.stringify(w)} is not a width in pixels from 200 to 4000`);
+    if (cfg.set != null) warns.push('widths: a set of pictures has no widths; give each picture its own item');
+    else if (Array.isArray(cfg.panels) && !cfg.panels.some((p) => 'html' in (p || {}) || 'page' in (p || {}))) warns.push('widths: nothing here is laid out again, since no panel is html or page; pictures taken at several widths go in a set');
+    const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((x) => x[1]).join('\n');
+    if (/@media[^{]*\b(?:height|orientation|aspect-ratio)\b/i.test(css)) warns.push('widths: @media on height or orientation still looks at the browser window, not at the page');
+  }
   if (cfg.where != null) {
     const all = new Set(Object.values(templates).flat());
     if (typeof cfg.where !== 'object' || Array.isArray(cfg.where)) errors.push('where: give an object, { "part": "where it lives in the game" }');

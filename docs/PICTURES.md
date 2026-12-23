@@ -103,6 +103,8 @@ Playwright has to write that one itself. BackstopJS and anything else that keeps
   [For print](#for-print).
 - A `checklist` beside `set` is one list for the whole review; `"screen": "castle-02.psd"` on a check points at a picture
   ([format](../skills/game-review-page/references/format.md#checklist)).
+- Screenshots of one page at several widths go in as items of their own (`"group": "Phone"`). Live markup can be looked at in
+  every width instead: `widths` in [the format reference](../skills/game-review-page/references/format.md).
 - `ask` says what to ask: `choose`, `changes`, or `pages`: the same pages in several versions
   (`"images": { "today": "v1/p1.png", "a": "v2/p1.png" }`), where the person picks a version, not each page.
 - Every field: [spec/review.md](../spec/review.md), Sets.

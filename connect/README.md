@@ -29,7 +29,8 @@ Two more fields, for the ones that draw notes on a picture (`to/psd.mjs`):
 
 `psd.mjs`, `png.mjs`, `draw.mjs` and `layers.mjs` here write and read those files, and draw lines, shapes and words as pixels.
 
-`docs` are feedback documents (one or several people's, or a merged one); `notes` comes from `timedNotes` or `feedbackIssues`
+`docs` are feedback documents of one round (one or several people's, or a merged one), as `roundOf` in `notes.mjs` gives them: someone's newest
+file only, and what the team settled, answered or assigned already on the marks; `notes` comes from `timedNotes` or `feedbackIssues`
 in `notes.mjs`, or from a `notes(docs, { all })` of the module's own (the trackers share `trackerNotes` in `trackers.mjs`, with the
 reference that brings a closed issue back as an answer). `timeline.mjs` has what marker files share: a marker's words, and times as
 frames. With `takes: 'values'`, `write` gets `values`, the picked option's values that differ from Today (`pickedValues` in `notes.mjs`),

@@ -6,11 +6,13 @@ from krita import DockWidget
 
 from . import notes
 from .qt import Krita, QtCore, QtGui, QtWidgets
+from .review_notes import read_files
 from .review_page import image_review, write_page
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LONGEST = 3000  # a page carries its pictures inside, so a very big one is made smaller
 SRGB = "sRGB-elle-V2-srgbtrc.icc"
+GROUP = "Notes from "
 LABEL = {"dislike": 6, "change": 4, "like": 2, "idea": 1}  # Krita's color labels: red, orange, green, blue
 
 
@@ -23,8 +25,20 @@ def _small(image):
 def picture_of(doc, node=None):
     """The document as it looks now, or one layer or group of it, as a QImage."""
     if node is None:
-        doc.waitForDone()
-        return doc.projection(0, 0, doc.width(), doc.height())
+        # notes brought in earlier are for the artist, not for the next round's page
+        shown = [n for n in doc.topLevelNodes() if n.type() == "grouplayer" and n.name().startswith(GROUP) and n.visible()]
+        try:
+            for n in shown:
+                n.setVisible(False)
+            if shown:
+                doc.refreshProjection()
+            doc.waitForDone()
+            return doc.projection(0, 0, doc.width(), doc.height())
+        finally:
+            for n in shown:
+                n.setVisible(True)
+            if shown:
+                doc.refreshProjection()
     alone = Krita.instance().createDocument(doc.width(), doc.height(), "version", "RGBA", "U8", SRGB, doc.resolution())
     try:
         for old in alone.topLevelNodes():
@@ -62,10 +76,10 @@ def _solid(image):
 
 def add_notes(doc, docs, option):
     """Everyone's notes on one option as groups of layers on top of the document. Returns how many notes."""
-    stage = docs[0].get("stage") or [doc.width(), doc.height()]
+    stage = notes.stage_of(docs, option)
     groups, count = notes.draw(notes.people(docs, option), doc.width(), doc.height(), stage), 0
     for name, layers in reversed(groups):
-        group = doc.createGroupLayer(name)
+        group = doc.createGroupLayer(GROUP + (name if name != "Notes" else "a reviewer"))
         doc.rootNode().addChildNode(group, None)
         for title, meaning, hide, x, y, image in reversed(layers):  # the first note on top
             node = doc.createNode(title[:250], "paintlayer")
@@ -228,14 +242,14 @@ class ReviewDocker(DockWidget):
         if not paths or not doc:
             return
         try:
-            docs = [notes.load(p) for p in paths]
-        except (OSError, ValueError) as e:
+            docs = read_files(paths)
+        except ValueError as e:
             return self.tell(str(e))
-        if len({d["review"] for d in docs}) > 1:
-            return self.tell("These files are about different reviews. Bring them in one review at a time.")
         ids, label = notes.options_with_notes(docs)
         if not ids:
             return self.tell("No notes in there.")
+        here = self.doc_name(doc).lower()  # of a set, the picture with this file's name first
+        ids.sort(key=lambda i: os.path.splitext(os.path.basename(next((d["options"][i].get("file") for d in docs if i in d["options"]), None) or ""))[0].lower() != here)
         option = ids[0]
         if len(ids) > 1:
             name, ok = QtWidgets.QInputDialog.getItem(self, "Bring notes in", "Which version is this picture?", [label[i] for i in ids], 0, False)
@@ -246,7 +260,7 @@ class ReviewDocker(DockWidget):
         n = add_notes(doc, docs, option)
         if was:
             doc.setActiveNode(was)  # so the next stroke goes where they were painting, not on a note
-        stage = docs[0].get("stage") or [1, 1]
+        stage = notes.stage_of(docs, option)
         off = abs(doc.width() / doc.height() - stage[0] / stage[1]) > 0.02 * doc.width() / doc.height()
         self.tell("%d note%s on %s added as layers." % (n, "" if n == 1 else "s", label[option]) + (" This picture has another shape than the one they reviewed, so the spots are only close." if off else ""))
 

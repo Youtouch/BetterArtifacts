@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tool = (f) => join(root, f);
 const [cmd, ...args] = process.argv.slice(2);
-const REVIEW = ['new', 'capture', 'next', 'merge', 'split', 'issues', 'apply', 'wait', 'doctor', 'ask'];
+const REVIEW = ['read', 'new', 'capture', 'next', 'merge', 'split', 'issues', 'apply', 'wait', 'doctor', 'ask'];
 const FORMAT = ['validate', 'migrate', 'summary'];
 const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'utf8')).version}: review pages for game work made with an AI agent
 
@@ -27,7 +27,8 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   session <pages...> [--out f] [--title t]       several pages in one file, one send for all
   split <name.session.json> [folder]             a session file back into one feedback file per page
   new <folder> [export.json] [--from config]     start a review.json
-  next <review.json> <feedback.json>             start the next round and a reply skeleton
+  read <feedback.json | folder>                  what came back: the decision, their words, the values, the next command
+  next <review.json> <feedback.json | folder>    start the next round and a reply skeleton
   merge <folder | files>                         merge several reviewers' feedback
   issues <feedback.json> [--format md|csv|github]  turn feedback into issues
   file-issues <feedback.json> --repo owner/name  make GitHub issues of the notes with gh (asks first)
@@ -35,7 +36,7 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   export <feedback.json> --to <app>              notes for Premiere, Resolve, a tracker… (connect lists them)
   import <app> <files...>                        what another app wrote, into a review
   figma comments | review | send                 Figma comments for an agent, frames as a review, notes back
-  apply <feedback.json> [--dry]                  write the pick into JSON, CSS, theme, token and Godot files
+  apply <feedback.json> [--dry] [--skip name]    write the pick into JSON, CSS, theme, token and Godot files
   capture | wait | doctor | ask                  engine bridges (see docs/ENGINES.md)
   validate <file | folder>                       check Review Format files against the schemas
   migrate <file>                                 add the format version to older files

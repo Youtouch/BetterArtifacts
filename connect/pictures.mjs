@@ -1,6 +1,7 @@
 // A review of pictures or animations made from another app's file: the review.json and what every one of them needs.
 
-export const slug = (s) => String(s || '').normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'review';
+// every script's letters stay: with only a to z, 走る and 跳ぶ were the same review, and one page opened with the other's notes
+export const slug = (s) => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]+/g, '').normalize('NFC').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'review';
 export const baseName = (f) => String(f).replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, '');
 /** The first is Today, the others a, b, c… Twenty-seven fit. */
 export const optionIds = (n) => { if (n > 27) throw new Error(`${n} is more than one page can compare: choose up to 27`); return ['today', ...'abcdefghijklmnopqrstuvwxyz'].slice(0, n); };

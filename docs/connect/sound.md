@@ -34,8 +34,9 @@ or drop the feedback file on [the connections page](https://youtouch.github.io/B
 To bring markers from Reaper, Audition or Audacity into a review page, see [markers](markers.md).
 
 **Checked:** the MIDI file with mido, at three tempos and past one hour; the Reaper and Audition files against files those programs exported;
-notes put on the waveform of the coin sound example in a browser come out at the right times in all of them. **Not checked:** in any of the
-programs themselves. What each does with MIDI markers is from its makers' pages, and for Studio One and Ardour from their users' forums:
+notes put on the waveform of the coin sound example in a browser come out at the right times in all of them. In **Audacity 3.4** itself
+the labels land on their moments and stretches, accents, Japanese and emoji included. **Not checked:** in any of the other programs
+themselves. What each does with MIDI markers is from its makers' pages, and for Studio One and Ardour from their users' forums:
 [Pro Tools](https://apps.avid.com/protoolsfirsthelp/version12.3/enu/Pro%20Tools%20First%20Help/sess7.import.17.20.html),
 [Logic Pro](https://help.apple.com/logicpro/mac/10.2.1/en.lproj/lgcpdf6a3851.html),
 [Cubase](https://steinberg.help/cubase_pro/v10/en/cubase_nuendo/topics/markers/markers_importing_markers_via_midi_c.html),

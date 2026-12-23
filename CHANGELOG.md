@@ -7,12 +7,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
-### Added (read a document page by page)
-- `betterartifacts document <v1.pdf> [<v2.pdf>] --out <folder>` makes a page of a document, from a `.pdf` or a folder of page pictures: every
-  page on a sheet, then one at a time to mark, and notes come back as "on page 3". Several versions sit side by side, page by page, with
-  what changed outlined and a filter for the changed pages. PageProof, Ziflow, Filestage and Approval Studio compare
-  the versions of a document this way.
-- Facing pages, in the View menu, lays the pages out two by two as they face each other in print.
+### Added (for the agents)
+- `betterartifacts read <feedback | folder>`: what came back, as short as an agent can act on it. The decision first, then their words
+  marked as theirs, the values to write with what the project has now, and the next command. Several people's files count as one.
+- `apply` and `next` take several people's files or their folder too. `apply --skip shake` leaves out a value their words rule out,
+  `--root` names the project, and it lists the notes no value covers.
+- A feedback file can come from anybody, so values the review never had are left out and named, by `read`, `apply`, `next` and the MCP server.
+- Seven jobs that agents are measured on, with their projects: `test/agents/`.
+
+### Fixed (for the agents)
+- `apply` run from the wrong folder says so and ends with an error; it used to end well with nothing written.
 
 ### Added (your apps)
 - Reviews fit into the apps you already use: [the list](docs/connect/README.md), each with a guide that says what was tried in the
@@ -33,6 +37,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A Krita plugin that makes the page and brings notes back as layers. Notes as a layered `.psd` for Photoshop, Procreate, Clip
   Studio and others. Photoshop and Aseprite files into a review page, in the browser. New and not yet tried in the apps
   themselves: an Aseprite extension and a Photoshop script.
+- Nuke, Maya and After Effects, new and not yet tried in the apps themselves: send frames, playblasts or the work area as a review page
+  from inside the app; notes come back in a list, on the timeline and as drawings.
+- Notes inside the engines, with no agent: a Review dock in Godot, a window in Unity and a menu in Unreal open the feedback, select the
+  thing a note is about, take your answer, write the reply and put the picked values in after showing them. They also make a page from
+  pictures of the scene. `doctor --fix` installs them. Tried in Godot; not yet in Unity or Unreal.
 - Trackers: files that Linear, Jira, GitLab, Azure DevOps, Trello, Codecks, Asana, ClickUp and Notion import;
   `betterartifacts file-issues` files them on GitHub with your own `gh`, after asking and never twice. Closed issues come back as
   the next round's answers.
@@ -42,7 +51,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   Zed and opencode, and `--remove` takes them out. A plugin for Claude Code and Codex, and a Gemini CLI extension. The MCP server
   gains `wait_for_feedback` and `export_notes`, and with `--write` also `build_review` and `reply_feedback`.
 
+### Fixed (your apps)
+- `.psd` files with 16 bits a channel are read, layers included.
+- Every command names all its options with `--help`, and `export --to <app> --help` that app's own.
+- Notes on a set of pictures, and changes you rejected, reach trackers and `.psd` files, and their answers come back.
+- Exports leave out what the team settled, keep replies and who a note is for, and say what they left out.
+- The connections page has sample notes to try and lists the add-ons, shows the apps first, explains a wrong file, takes session files and works from the keyboard.
+- Reviews named in any script keep an id of their own, and Godot's captures no longer hang in an idle editor.
+
 ### Fixed (merged feedback)
+- A merged file keeps the object in the game that a note points to, and says who left a spoken note.
 - In a merged file, the later lines of someone's note keep their author when they become issues.
 - Command line: files from other people can't write outside the project, run commands or pass for instructions; printed commands work through
   npx.
@@ -78,21 +96,43 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Options made of several files can say what each one shows, such as Computer and Phone.
 - An iPhone or a mail app shows a saved page without running it. A page from the page maker still shows its question and a plain
   picture of each option there, by number, so people can answer.
+- Feedback that came as text in a chat (*Copy my feedback as text*) can be pasted on the page maker: the pick, stars and notes count
+  like the file's. Several people's messages at once work too.
 - *Type in an answer*: someone told you in a message or on the phone, and it counts with the others.
 - Big clips: cut one to the part that matters and to a size that is enough, or make them all smaller in one press. It happens in the
   browser, the sound stays, and your own file is not touched. MP4 and MOV, where the browser has WebCodecs.
 - `.mkv` captures from OBS work as they are: the same pictures and sound go into an MP4, untouched. A clip in a format that only
   some browsers play (HEVC, AV1) says so, with a button that makes it play everywhere.
 - *Record the screen* in the page maker makes a take without a capture tool, then lets you cut it to the part that matters.
-- Eleven starting points, by what you want to show, each with a sample to try.
+- Camera raw files (CR2, CR3, NEF, ARW, RAF, RW2, ORF, DNG and more) work as they are: people see the picture the camera made, and
+  the names that come back are your raw files'. A photo that is there twice, raw and JPEG, goes in once.
+- TIFF (16 bits and print colors too), OpenEXR and Radiance HDR renders open in the page maker, in every browser.
+- Drop a `.zip`: a web build or a client's folder opens in place. Illustrator's `.ai` files open like a PDF.
+- Drop a PDF (a brochure, a deck, a comic, a portfolio) and people go through it page by page, with notes drawn on each. Several
+  PDFs are versions of one document, page against page. The PDF is read in the browser and not sent; the reader (Mozilla's
+  pdf.js) is fetched the first time you use one.
+- Twelve starting points, by what you want to show, each with a sample to try.
+- Drop files from drawing apps as they are: Photoshop (`.psd`), Krita (`.kra`), Aseprite (`.aseprite`, playing with its own
+  timing, each tag an option), OpenRaster and Targa. No export first.
+- *Take the notes to your app*, beside the answers, opens the connections page with the feedback already in it.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.
+- The front page starts with a small review to do on the spot: drag between two looks, tap to leave a note, pick one, and see what
+  comes back. Files dropped on it open in the page maker. Links to it, and to every example, show a picture when they are shared.
+- On a phone, the page maker offers to send the page with an app, and says so when it is open inside another app's small browser.
 
 ### Changed (notes and pictures side by side)
 - A note in Feedback shows its whole text. Voice, Image and More sit under it; label, private, other places, reply, assign,
   pin, resolve and reactions wait behind More until the note uses them or a colleague's feedback is open.
 - Side by side puts two wide pictures one above the other when that makes them at least a quarter bigger.
+
+### Added (read a document page by page)
+- `betterartifacts document <v1.pdf> [<v2.pdf>] --out <folder>` makes a page of a document, from a `.pdf` or a folder of page pictures: every
+  page on a sheet, then one at a time to mark, and notes come back as "on page 3". Several versions sit side by side, page by page, with
+  what changed outlined and a filter for the changed pages. PageProof, Ziflow, Filestage and Approval Studio compare
+  the versions of a document this way.
+- Facing pages, in the View menu, lays the pages out two by two as they face each other in print.
 
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones

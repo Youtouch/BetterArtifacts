@@ -2376,16 +2376,22 @@ const ICONS = {
   plus: 'M12 5v14M5 12h14',
   spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
   save: 'M12 3v12M7 10l5 5 5-5M4 19h16',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  sliders: 'M4 7h9M17 7h3M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 17h3M11 17h9M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+  back: 'M14 6l-6 6 6 6',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7L11.5 6.8M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5',
+  people: 'M9 5a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 9 5zM3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M15.5 5.4a3 3 0 0 1 0 5.6M17.5 14.4c2.2.6 3.5 2.5 3.5 5.1',
+  help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.1.9-1.1 1.7M12 16.5h.01',
   open: 'M3 6h6l2 2h10v11H3zM12 17v-6M9 14l3-3 3 3',
   print: 'M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z',
   fold: 'M3 4h18v16H3zM15 4v16M8 9l3 3-3 3',
 };
 const ico = (n) => `<svg class="rk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 const MARK_COLORS = [
-  { c: '#ff3b30', word: 'dislike', label: 'Red: problem or dislike' },
-  { c: '#ffb020', word: 'change', label: 'Amber: change this' },
-  { c: '#34c759', word: 'like', label: 'Green: keep or like' },
-  { c: '#2d9cff', word: 'idea', label: 'Blue: idea' },
+  { c: '#ff3b30', word: 'dislike', name: 'Problem', ask: 'What’s wrong here?', label: 'Red: problem or dislike' },
+  { c: '#ffb020', word: 'change', name: 'Change', ask: 'What should change?', label: 'Amber: change this' },
+  { c: '#34c759', word: 'like', name: 'Keep', ask: 'What works here?', label: 'Green: keep or like' },
+  { c: '#2d9cff', word: 'idea', name: 'Idea', ask: 'What’s the idea?', label: 'Blue: idea' },
 ];
 const colorWord = (c) => MARK_COLORS.find((m) => m.c === c)?.word || c;
 const TOOLS = [
@@ -2437,6 +2443,8 @@ let picking = null; // token name while the developer is taking a color from the
 let dirty = false, dbTimer = 0, dbBusy = false, dbAgain = false, lastSent = null;
 
 const opt = (id) => S.opts.find((o) => o.id === id);
+const DRAWS = ['pen', 'circle', 'arrow', 'cross', 'box', 'text'];
+const MARKING = ['pin', ...DRAWS, 'select', 'erase']; // the tools that put notes on the picture or change them: they show the marking bar
 const narrow = () => !!window.matchMedia?.('(max-width: 760px)').matches;
 const coarse = () => !!window.matchMedia?.('(pointer: coarse)').matches;
 const baseline = () => opt(S.baseId) || S.opts[0];
@@ -2565,7 +2573,7 @@ function audit() {
   const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]');
   const name = (el) => {
     const t = ((el.matches('input, select, textarea') ? el.value : el.textContent) ?? '').trim().replace(/\s+/g, ' ').slice(0, 50);
-    const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
+    const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-bar') ? 'view bar' : el.closest('.rk-fly') ? 'menu' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
     return { where, text: t };
   };
   const add = (kind, el, extra = '') => {
@@ -2574,7 +2582,7 @@ function audit() {
     seen.add(key);
     found.push({ kind, ...name(el), ...(extra ? { detail: extra } : {}), el });
   };
-  const chrome = $$('.rk-top, .rk-tools, .rk-media, .rk-panel, .rk-fhead, .rk-coach', els.root).filter(shown);
+  const chrome = $$('.rk-top, .rk-bar, .rk-fly, .rk-tools, .rk-media, .rk-panel, .rk-fhead, .rk-coach', els.root).filter(shown);
   const textEls = [];
   for (const box of chrome) for (const el of $$('*', box)) {
     if (!shown(el) || el.closest('svg')) continue;
@@ -2616,7 +2624,7 @@ function audit() {
     const a = boxes[i], b = boxes[j];
     if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
     const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
-    if (w > 2 && h > 2) add('overlaps', a.el, `with “${name(b.el).text}”`);
+    if (w > 2 && h > 2 && !a.el.closest('.rk-fly') === !b.el.closest('.rk-fly')) add('overlaps', a.el, `with “${name(b.el).text}”`);
   }
   // the coach card or a message covering a control
   for (const cover of $$('.rk-coach, .rk-banner', els.root).filter(shown)) {
@@ -2829,7 +2837,63 @@ function undo(redo) {
   renderAll(); changed();
 }
 
-/* ---------- shell ---------- */
+/* ---------- shell ----------
+   Where a control goes, so the page stays quiet as features are added:
+   the rail holds the few tools everyone needs, with their names; the bar above the pictures holds how they are laid
+   out, and while marking, the shapes and what a mark means; anything that changes how you look at the pictures is a row
+   in the View menu, anything that takes feedback in or out is a row in the More menu. Only Send is in solid color. */
+const toolButton = ([t, tip]) => `<button data-tool="${t}" title="${tip}" aria-label="${tip}">${ico(t)}</button>`;
+const railTool = (t, name) => { const tip = TOOLS.find((x) => x[0] === t)[1]; return `<button data-tool="${t}" title="${tip}" aria-label="${tip}">${ico(t)}<span>${name}</span></button>`; };
+const flyRow = (attrs, icon, name, key, tip, end = '') => `<button ${attrs} title="${esc(tip)}">${ico(icon)}<span>${esc(name)}</span>${end}${key ? `<kbd>${key}</kbd>` : ''}</button>`;
+const flyOf = (name) => $(`.rk-fly[data-name="${name}"]`, els.root);
+function flyClose(focus) {
+  for (const f of $$('.rk-fly', els.root)) if (!f.hidden) { f.hidden = true; if (focus) f._by?.focus(); }
+  for (const b of $$('[data-fly]', els.root)) b.setAttribute('aria-expanded', 'false');
+}
+function flyToggle(name, btn, byKey) {
+  const f = flyOf(name), show = f.hidden;
+  flyClose(); els.menu.hidden = true;
+  if (!show) return;
+  // opened from a button that is itself in a menu (Back): hang it from the button on the page
+  const by = btn && btn.getClientRects().length && !btn.closest('.rk-menu') ? btn : $$(`[data-fly="${name}"]`, els.root).find((b) => b.getClientRects().length && !b.closest('.rk-menu')) || btn;
+  f.hidden = false; f._by = by;
+  by.setAttribute('aria-expanded', 'true');
+  hang(f, by);
+  if (byKey) $$('button', f).find((b) => b.getClientRects().length)?.focus({ preventScroll: true });
+}
+// a menu under its button, kept on the screen; on a phone, over the bar at the bottom or under the top row
+function hang(f, by) {
+  const r = by.getBoundingClientRect(), w = f.offsetWidth, h = f.offsetHeight;
+  const under = r.bottom + 6 + h <= innerHeight - 8;
+  Object.assign(f.style, { bottom: '', left: Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px', top: (under ? r.bottom + 6 : Math.max(8, Math.min(r.top - 6 - h, innerHeight - h - 8))) + 'px' });
+}
+// a list opened from the View menu (guides, checks) takes the menu's place, with a way back
+function menuFromView(html) {
+  flyClose();
+  els.menu.innerHTML = `<button class="rk-menuback" data-fly="view" title="Back to the View menu">${ico('back')}<span>View</span></button>` + html;
+  els.menu.hidden = false;
+  const by = $$('[data-fly="view"]', els.root).find((b) => b.getClientRects().length && !b.closest('.rk-menu'));
+  if (by) hang(els.menu, by);
+}
+// on a phone the layout of the options is in the View menu; elsewhere it sits above the pictures
+function placeViews() {
+  const views = $('.rk-views', els.root), cmp = els.cmpWrap, home = $('.rk-bar', els.root), fly = $('.rk-flyviews', els.root);
+  const to = narrow() ? fly : home;
+  if (views.parentElement === to) return;
+  if (to === fly) fly.append(views, cmp); else { home.insertBefore(cmp, $('.rk-viewb', home)); home.insertBefore(views, $('.rk-viewb', home)); }
+}
+/* Light, dark, or as the system is set. The reviewer's own choice wins over the page's, and holds for every review page. */
+function setTheme(v) {
+  tryLS(() => (v ? localStorage.setItem('rk:theme', v) : localStorage.removeItem('rk:theme')));
+  themeApply();
+}
+function themeApply() {
+  const el = document.documentElement, own = tryLS(() => localStorage.getItem('rk:theme'));
+  els.hostTheme ??= el.dataset.theme || ''; // what the place this page is shown in asked for
+  const v = [own, cfg.theme?.mode, els.hostTheme].find((x) => x === 'light' || x === 'dark');
+  if (v) el.dataset.theme = v; else delete el.dataset.theme;
+  $$('[data-theme]', els.root).forEach((b) => b.setAttribute('aria-pressed', b.dataset.theme === (own || '')));
+}
 function buildShell() {
   const root = document.createElement('div');
   root.className = 'rk';
@@ -2837,35 +2901,38 @@ function buildShell() {
   <claude-header class="rk-top">
     <div class="rk-title"><b></b><span></span></div>
     <div class="rk-tabs" role="tablist" aria-label="Options"></div>
-    <div class="rk-seg rk-views" role="group" aria-label="View">
-      <button data-view="single" title="One at a time (hold Space, or the Hold button, to see ${esc(baseline().label)})" aria-label="One at a time">${ico('single')}</button>
-      <button data-view="side" title="Side by side (S)" aria-label="Side by side">${ico('side')}</button>
-      <button data-view="wipe" title="Wipe: one over the other, drag the line (W)" aria-label="Wipe compare">${ico('wipe')}</button>
-      <button data-view="overlay" title="Overlay: one on top of the other, see-through, or only the differences (L)" aria-label="Overlay compare">${ico('overlay')}</button>
-      <button data-view="grid" title="All options (G)" aria-label="All options">${ico('grid')}</button>
-    </div>
-    <label class="rk-cmp" title="Compare with"><span>vs</span><select aria-label="Compare with"></select></label>
-    <button class="rk-icon rk-liveb" data-act="live" aria-label="Live review" aria-pressed="false" hidden>${ico('live')}<b class="rk-lcount"></b></button>
-    <button class="rk-icon rk-helpb" data-act="help" title="Tools, gestures and shortcuts (?)" aria-label="Help">?</button>
-    <button class="rk-btn rk-primary rk-send" data-act="send" title="Send your pick, stars, notes and marks to the agent">${ico('send')}<span class="rk-long">Send to agent</span><span class="rk-short">Send</span></button>
+    <button class="rk-btn rk-livepill" data-act="live-now" title="Who is here, and who presents" hidden><i></i>Live<b class="rk-lcount"></b></button>
+    <button class="rk-icon rk-moreb" data-fly="more" aria-haspopup="true" aria-expanded="false" title="More: review together, open or save a file, print, help" aria-label="More">${ico('more')}</button>
+    <button class="rk-btn rk-primary rk-send" data-act="send" title="Send your pick, stars, notes and marks">${ico('send')}<span class="rk-long">Send feedback</span><span class="rk-short">Send</span></button>
   </claude-header>
   <div class="rk-body">
     <div class="rk-tools" role="toolbar" aria-label="Tools">
-      ${TOOLS.map(([t, tip]) => `<button data-tool="${t}" title="${tip}" aria-label="${tip}">${ico(t)}</button>`).join('')}
+      ${railTool('look', 'Look')}${railTool('pin', 'Note')}
+      <button data-act="draw" title="Draw on the picture: pen (D), circle (O), arrow (A), cross (X), box (Q) or text" aria-label="Draw on the picture">${ico('pen')}<span>Draw</span></button>
+      ${railTool('move', 'Move')}
       <hr>
-      ${MARK_COLORS.map((m) => `<button class="rk-sw" data-color="${m.c}" title="${m.label}" aria-label="${m.label}" style="--c:${m.c}"></button>`).join('')}
-      <hr>
-      <button data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">${ico('undo')}</button>
-      <button data-act="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">${ico('redo')}</button>
-      <button data-act="marks" title="Show or hide marks (M)" aria-label="Show or hide marks">${ico('eye')}</button>
-      <button data-act="backdrop" title="Put your own screenshot behind the options" aria-label="Backdrop image">${ico('image')}</button>
-      <button data-act="onion" title="Onion skin: a fading trail of the last frames, for anything that moves (N)" aria-label="Onion skin">${ico('onion')}</button>
-      <button data-act="check" title="Check readability: values, blur, color blindness (C)" aria-label="Readability checks">${ico('check')}</button>
-      <button data-act="guides" title="Guides: aspect masks, safe areas, thirds and a grid over every option" aria-label="Guides">${ico('guides')}</button>
-      <input type="file" accept="image/*,video/*" hidden class="rk-file">
-      <input type="file" accept="application/json,.json" multiple hidden class="rk-jsonfile">
+      <button data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">${ico('undo')}<span>Undo</span></button>
+      <button data-act="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">${ico('redo')}<span>Redo</span></button>
+      <button class="rk-railview" data-fly="view" aria-haspopup="true" aria-expanded="false" title="How the options are laid out, and aids like guides" aria-label="View">${ico('sliders')}<span>View</span></button>
     </div>
     <main class="rk-main">
+      <div class="rk-bar">
+        <p class="rk-ask-q"></p>
+        <div class="rk-marking" role="toolbar" aria-label="Marking" hidden>
+          <div class="rk-shapes" role="group" aria-label="Shape">${TOOLS.filter(([t]) => DRAWS.includes(t)).map(toolButton).join('')}</div>
+          <div class="rk-means" role="group" aria-label="What the mark means">${MARK_COLORS.map((m) => `<button class="rk-sw" data-color="${m.c}" title="${m.label}" aria-label="${m.label}" style="--c:${m.c}"><i></i><span>${m.name}</span></button>`).join('')}</div>
+          <div class="rk-edits" role="group" aria-label="Your marks">${TOOLS.filter(([t]) => ['select', 'erase'].includes(t)).map(toolButton).join('')}</div>
+        </div>
+        <label class="rk-cmp" title="Compare with"><span>with</span><select aria-label="Compare with"></select></label>
+        <div class="rk-seg rk-views" role="group" aria-label="View">
+          <button data-view="single" title="One at a time (hold Space, or the Hold button, to see ${esc(baseline().label)})" aria-label="One at a time">${ico('single')}<span>One</span></button>
+          <button data-view="side" title="Side by side (S)" aria-label="Side by side">${ico('side')}<span>Side by side</span></button>
+          <button data-view="wipe" title="Wipe: one over the other, drag the line (W)" aria-label="Wipe compare">${ico('wipe')}<span>Wipe</span></button>
+          <button data-view="overlay" title="Overlay: one on top of the other, see-through, or only the differences (L)" aria-label="Overlay compare">${ico('overlay')}<span>Overlay</span></button>
+          <button data-view="grid" title="All options (G)" aria-label="All options">${ico('grid')}<span>All</span></button>
+        </div>
+        <button class="rk-icon rk-viewb" data-fly="view" aria-haspopup="true" aria-expanded="false" title="View aids: marks, guides, readability checks, your own backdrop" aria-label="View aids">${ico('sliders')}</button>
+      </div>
       <nav class="rk-screens" hidden></nav>
       <div class="rk-stages"></div>
       <div class="rk-duel" role="group" aria-label="Pick by elimination" hidden></div>
@@ -2897,6 +2964,31 @@ function buildShell() {
       <div class="rk-pbody"></div>
     </aside>
   </div>
+  <input type="file" accept="image/*,video/*" hidden class="rk-file">
+  <input type="file" accept="application/json,.json" multiple hidden class="rk-jsonfile">
+  <div class="rk-fly" data-name="view" role="group" aria-label="View" hidden>
+    <div class="rk-flyviews"></div>
+    ${flyRow('data-act="marks"', 'eye', 'Notes and marks', 'M', 'Show or hide marks (M)')}
+    ${flyRow('data-act="guides"', 'guides', 'Guides…', '', 'Guides: aspect masks, safe areas, thirds and a grid over every option')}
+    ${flyRow('data-act="check"', 'check', 'Readability checks…', 'C', 'Check readability: values, blur, color blindness (C)')}
+    ${flyRow('data-act="onion"', 'onion', 'Onion skin', 'N', 'Onion skin: a fading trail of the last frames, for anything that moves (N)')}
+    ${flyRow('data-act="backdrop"', 'image', 'Your own backdrop…', '', 'Put your own screenshot behind the options')}
+  </div>
+  <div class="rk-fly" data-name="more" role="group" aria-label="More" hidden>
+    ${flyRow('data-act="live" class="rk-liveb"', 'people', 'Review together, live', '', 'Review together live: see each other’s marks and pointer, follow one presenter', '<b class="rk-lcount"></b>')}
+    <hr>
+    ${flyRow('data-act="open-file"', 'open', 'Open a feedback file…', '', 'Open a feedback file or a reply (or drop it on the page)')}
+    ${flyRow('data-act="save-file"', 'save', 'Save my feedback as a file', '', 'Download your feedback as a file')}
+    ${flyRow('data-act="copy"', 'copy', 'Copy my feedback as text', '', 'Copy the feedback as text to paste anywhere')}
+    ${canLink() ? flyRow('data-act="copy-link"', 'link', 'Copy a link to what I see', '', 'A link that opens this page with your versions and changes, the option you look at and your pick') : ''}
+    <hr>
+    ${flyRow('data-act="print"', 'print', 'Print a summary', '', "Print one summary: every option's picture with your marks, the pick, stars and notes")}
+    ${flyRow('data-act="save-summary"', 'save', 'Save the summary as a page', '', 'Download the same summary as a page to share')}
+    ${flyRow('data-act="pictures"', 'image', 'Save pictures with the notes', '', 'Save a picture of each moment you marked, with the notes drawn in and written under it')}
+    <hr>
+    <div class="rk-flytheme" role="group" aria-label="Colors of this page"><span>Colors</span>${[['', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-theme="${v}" title="${v ? l + ' page' : 'As your system is set'}">${l}</button>`).join('')}</div>
+    ${flyRow('data-act="help" class="rk-helpb"', 'help', 'Help and shortcuts', '?', 'Tools, gestures and shortcuts (?)')}
+  </div>
   <div class="rk-banner" hidden></div>
   <div class="rk-toast" role="status" aria-live="polite"></div>
   <form class="rk-pop" hidden><input maxlength="300" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button></form>
@@ -2913,7 +3005,7 @@ function buildShell() {
   </defs></svg>`;
   document.body.append(root);
   Object.assign(els, {
-    root, title: $('.rk-title b', root), q: $('.rk-title span', root), tabs: $('.rk-tabs', root), cmp: $('.rk-cmp select', root),
+    root, title: $('.rk-title b', root), q: $('.rk-title span', root), ask: $('.rk-ask-q', root), marking: $('.rk-marking', root), tabs: $('.rk-tabs', root), cmp: $('.rk-cmp select', root),
     cmpWrap: $('.rk-cmp', root), media: $('.rk-media', root), stages: $('.rk-stages', root), duel: $('.rk-duel:not(.rk-walk)', root), walk: $('.rk-walk', root), tools: $('.rk-tools', root),
     pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
@@ -2949,6 +3041,8 @@ function buildShell() {
   els.title.textContent = cfg.title;
   els.q.textContent = cfg.question || '';
   els.q.title = cfg.question || '';
+  els.ask.textContent = els.ask.title = cfg.question || '';
+  placeViews(); themeApply();
   els.title.title = cfg.title || '';
   root.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; }, true);
   // A picture pasted while a mark's comment box or note is in use goes onto that mark as a reference.
@@ -2986,11 +3080,11 @@ function buildShell() {
     S.backdrop = { url: URL.createObjectURL(f), video: f.type.startsWith('video') };
     els.file.value = '';
     renderStages();
-    toast('Backdrop set for this visit. Click the image button again to clear it.');
+    toast('Backdrop set for this visit. View > Your own backdrop takes it away again.');
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
-  window.addEventListener('resize', () => { tabsRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
+  window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
   document.fonts?.ready?.then(() => { tabsRoom(); fitAll(); });
   bindTransport();
   bindSheet();
@@ -3048,7 +3142,7 @@ function tabsRoom() {
   const need = els.tabs.scrollWidth;
   top.classList.remove('rk-tabmeasure');
   const cs = getComputedStyle(top), gap = parseFloat(cs.columnGap) || 10;
-  let room = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 220 - gap;
+  let room = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 170 - gap;
   for (const c of top.children) if (c !== els.tabs && !c.classList.contains('rk-title') && c.getClientRects().length) room -= c.getBoundingClientRect().width + gap;
   top.classList.toggle('rk-tabrow', need > room);
 }
@@ -3057,14 +3151,21 @@ function transportRoom() {
 }
 
 function renderTools() {
+  const on = MARKING.includes(S.tool), press = (sel, v) => $$(sel, els.root).forEach((b) => b.setAttribute('aria-pressed', !!v));
   els.root.dataset.tool = S.tool;
-  $$('[data-tool]', els.tools).forEach((b) => b.setAttribute('aria-pressed', b.dataset.tool === S.tool));
-  $$('[data-color]', els.tools).forEach((b) => b.setAttribute('aria-pressed', b.dataset.color === S.color));
-  $('[data-act="marks"]', els.tools).setAttribute('aria-pressed', S.showMarks);
-  $('[data-act="backdrop"]', els.tools).setAttribute('aria-pressed', !!S.backdrop);
-  $('[data-act="check"]', els.tools).setAttribute('aria-pressed', !!S.check);
-  $('[data-act="guides"]', els.tools)?.setAttribute('aria-pressed', guidesOn());
-  $('[data-act="onion"]', els.tools)?.setAttribute('aria-pressed', !!S.onion);
+  els.root.classList.toggle('rk-ismarking', on);
+  els.marking.hidden = !on;
+  els.marking.dataset.kind = S.tool === 'pin' ? 'pin' : 'draw';
+  $$('[data-tool]', els.root).forEach((b) => b.setAttribute('aria-pressed', b.dataset.tool === S.tool));
+  $$('[data-color]', els.marking).forEach((b) => b.setAttribute('aria-pressed', b.dataset.color === S.color));
+  press('[data-act="draw"]', on && S.tool !== 'pin');
+  press('[data-act="marks"]', S.showMarks);
+  press('[data-act="backdrop"]', S.backdrop);
+  press('[data-act="check"]', S.check);
+  press('[data-act="guides"]', guidesOn());
+  press('[data-act="onion"]', S.onion);
+  // something that changes the pictures is on: the button to its menu says so, or it would be easy to forget
+  els.root.classList.toggle('rk-aided', !S.showMarks || !!S.backdrop || !!S.check || !!S.onion || guidesOn());
 }
 
 function renderSendState() {
@@ -3105,7 +3206,7 @@ function renderStages() {
     const f = document.createElement('section');
     f.className = 'rk-frame' + (id === S.cur ? ' rk-on' : '');
     f.dataset.opt = id;
-    const note = (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay') && o.summary ? `<span>${esc(o.summary)}</span>` : '';
+    const note = (S.view === 'single' || S.view === 'wipe' || S.view === 'overlay') && o.summary ? `<span title="${esc(o.summary)}">${esc(o.summary)}</span>` : '';
     const base = baseline(), canHold = !o.ghost && !blinded() && (S.view === 'single' || (S.view === 'side' && i === ids.length - 1)) && (id !== base.id || S.flash);
     const under = S.view === 'wipe' || S.view === 'overlay' ? opt(S.cmp && S.cmp !== S.cur ? S.cmp : S.opts.find((x) => x.id !== S.cur)?.id) : null;
     const name = under ? `<b class="rk-wname">${esc(under.label)}</b><i>vs</i><b>${esc(o.label)}</b>` : `<b>${esc(o.label)}</b>`;
@@ -3261,7 +3362,6 @@ function playSfx(el, name) {
 function renderScreens() {
   if (!els.screens) return;
   els.screens.hidden = S.screens.length < 2;
-  els.main?.classList.toggle('rk-with-screens', !els.screens.hidden); // the screen picker gets its own row above the stages
   els.screens.innerHTML = `<span>Screen</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" title="Show the ${esc(humanize(n).toLowerCase())} screen" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join('');
 }
 
@@ -4505,7 +4605,7 @@ function popOpen(m, x, y) {
   inp.value = m.label || '';
   const vb = $('[data-voicepop]', f);
   if (vb) { vb.hidden = !canVoice(); vb.classList.toggle('rk-live', voiceRec?.target === m.id); }
-  inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for the agent, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : m.kind === 'pin' ? 'Your comment, Enter to save' : 'Optional note, Enter to save';
+  inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for the agent, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : (MARK_COLORS.find((x) => x.c === m.color)?.ask || 'What do you mean?') + ' Enter to save';
   f.hidden = false;
   const r = f.getBoundingClientRect();
   f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
@@ -4707,9 +4807,9 @@ function toggleHelp(force) {
     const touch = coarse();
     els.help.innerHTML = `<div class="rk-helpcard"><header><b>How to review</b><button class="rk-x" data-act="help" aria-label="Close" title="Close">×</button></header>
       <ol class="rk-steps">
-        <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and grid views are at the top.' : 'Side by side, wipe, overlay and grid views are at the top. Overlay shows one through the other, or only what differs.'}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
+        <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and all options are above them.' : 'Side by side, wipe, overlay and all options are above the pictures. Overlay shows one through the other, or only what differs.'}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
         <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, <b>Mix and match</b> takes each group from any proposal, <b>Every value side by side</b> (T) lays out all the values in one table, <b>Three variations</b> (I) makes three versions near the one you look at, and you can make your own version.</li>
-        <li><b>Point at things.</b> Pick a color for what you mean (red no, amber change, green yes, blue idea), then a tool: pin, pen, circle, arrow or cross. Type a word or two when asked. <i>Adjust your marks</i> moves, resizes and turns what you drew${touch ? '' : ' (Z)'}, and the eraser rubs out part of a pen line.</li>
+        <li><b>Point at things.</b> <i>Note</i> pins a comment; <i>Draw</i> has a pen, shapes and text. Say what a mark means: a problem, a change, something to keep, or an idea. Type a word or two when asked. <i>Adjust your marks</i> moves, resizes and turns what you drew${touch ? '' : ' (Z)'}, and the eraser rubs out part of a pen line.</li>
         <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
       </ol>
       <div class="rk-keys">
@@ -4748,7 +4848,7 @@ function coach() {
   }
   if (tryLS(() => localStorage.getItem('rk:coach:1'))) return news();
   const touch = coarse();
-  els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, try values in Tweak, pick a color and a tool to point at things, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with the tools on the left, then Send.'}</p>
+  els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, try values in Tweak, point at things with Note and Draw, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with Note and Draw on the left, then Send.'}</p>
     <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></div>`;
   els.coach.hidden = false;
 }
@@ -5135,7 +5235,7 @@ function feedbackPanel(o) {
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
     ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
-    : `<p class="rk-hint">Use the pin, pen, circle, arrow, cross, box or text on the left. Red means a problem, amber a change, green keep, blue an idea.</p>`;
+    : `<p class="rk-hint">Press Note to pin a comment on the picture, or Draw to circle, point or write on it.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So the agent can tell reviewers apart'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks to the agent">${ico('send')}Send to agent</button><button class="rk-btn" data-act="copy" title="Copy the feedback as text to paste anywhere">${ico('copy')}Copy feedback</button></div>
@@ -5649,19 +5749,15 @@ function onPanelChange(e) {
 
 const hasModels = (pics) => Object.values(cfg.uses || {}).includes('model') && Object.values(cfg.data?.models || {}).some((s) => typeof s === 'string' && (!pics || isGlb(s) && glbOf(s).prims.some((p) => p.uv)));
 const checkList = () => CHECKS.filter(([c]) => (c === 'silhouette' ? hasSilhouettes() : c === 'clay' || c === 'wire' ? hasModels() : c === 'uv' ? hasModels(true) : true));
-function openChecks(btn) {
+function openChecks() {
   els.menu.dataset.kind = 'checks';
-  els.menu.innerHTML = `<p>See every option as:</p>` + checkList().map(([c, label]) => `<button role="menuitemradio" data-check="${c}" aria-checked="${(S.check || '') === c}">${esc(label)}</button>`).join('');
-  const r = btn.getBoundingClientRect();
-  const left = narrow() ? 8 : r.right + 8, top = narrow() ? null : Math.min(r.top, innerHeight - 320);
-  Object.assign(els.menu.style, { left: left + 'px', top: top == null ? '' : top + 'px', bottom: top == null ? 'calc(var(--rk-bar, 56px) + 8px)' : '' });
-  els.menu.hidden = false;
+  menuFromView(`<p>See every option as:</p>` + checkList().map(([c, label]) => `<button role="menuitemradio" data-check="${c}" aria-checked="${(S.check || '') === c}">${esc(label)}</button>`).join(''));
 }
 function setCheck(c) {
   S.check = c || '';
   if (S.check === 'mirror' && ['select', 'move'].includes(S.tool)) setTool('look');
   renderTools(); renderStages();
-  if (S.check) toast(`${CHECKS.find((x) => x[0] === S.check)[1].replace(/([^?])$/, '$1.')} Marks you make now say so. Press C or the button to change.`);
+  if (S.check) toast(`${CHECKS.find((x) => x[0] === S.check)[1].replace(/([^?])$/, '$1.')} Marks you make now say so. Press C, or View, to change.`);
 }
 
 let downAt = null; // where the last press started, so a drag that ends on an option does not count as a click on it
@@ -5684,7 +5780,12 @@ function onClick(e) {
   }
   const b = e.target.closest('button');
   if (!els.menu.hidden && !e.target.closest('.rk-menu, [data-act="check"], [data-act="guides"]')) els.menu.hidden = true;
+  if (!e.target.closest('.rk-fly, [data-fly]')) flyClose();
   if (!b || !els.root.contains(b)) return;
+  if (b.dataset.fly) return flyToggle(b.dataset.fly, b, e.detail === 0);
+  if ('theme' in b.dataset) return setTheme(b.dataset.theme);
+  // rows that switch something stay open, so the picture can be seen changing; the others are done once pressed
+  if (b.closest('.rk-fly') && !['marks', 'onion'].includes(b.dataset.act) && !b.dataset.view) flyClose();
   const d = b.dataset, o = opt(S.cur);
   if ('check' in d && b.closest('.rk-menu')) { els.menu.hidden = true; return setCheck(d.check); }
   if (d.guide && b.closest('.rk-menu')) return setGuide(d.guide, d.v);
@@ -5692,7 +5793,7 @@ function onClick(e) {
   if (d.view) { S.view = d.view; renderTop(); renderStages(); changed(); return; }
   if (d.tool) return setTool(d.tool);
   if (d.color && S.tool === 'select' && selected(S.cur).length) { pushUndo(); for (const m of selected(S.cur)) m.color = d.color; S.color = d.color; renderTools(); redrawAll(); renderPanel(); changed(); return; }
-  if (d.color) { S.color = d.color; if (['look', 'select', 'move', 'erase'].includes(S.tool)) S.tool = 'pen'; renderTools(); redrawAll(); return; }
+  if (d.color) { S.color = d.color; if (['look', 'select', 'move', 'erase'].includes(S.tool)) S.tool = S.drawn || 'pen'; renderTools(); redrawAll(); return; }
   if (d.act === 'fold') return setFold(!S.fold);
   if (d.panel) {
     if (S.fold && !narrow()) setFold(false);
@@ -5773,6 +5874,7 @@ function onClick(e) {
   const act = d.act;
   if (!act) return;
   if (act === 'undo' || act === 'redo') return undo(act === 'redo');
+  if (act === 'draw') return setTool(MARKING.includes(S.tool) && S.tool !== 'pin' ? 'look' : S.drawn || 'pen');
   if (act === 'reveal') return showNames();
   if (act === 'blind-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(KEY + ':blind-ok', '1')); return; }
   if (act === 'nstep') { S.nstep = S.nstep === 1 ? 10 : 1; return renderPanel(); }
@@ -5789,9 +5891,9 @@ function onClick(e) {
   if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(els.root.dataset.sheet === 'peek' ? 'half' : 'peek'); }
   if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
   if (act === 'onion') return setOnion(!S.onion);
-  if (act === 'check') { if (els.menu.hidden) openChecks(b); else els.menu.hidden = true; return; }
-  if (act === 'live') return liveToggle();
-  if (act === 'guides') { if (els.menu.hidden || els.menu.dataset.kind !== 'guides') openGuides(b); else els.menu.hidden = true; return; }
+  if (act === 'check') { if (els.menu.hidden) openChecks(); else els.menu.hidden = true; return; }
+  if (act === 'live' || act === 'live-now') return liveToggle();
+  if (act === 'guides') { if (els.menu.hidden || els.menu.dataset.kind !== 'guides') openGuides(); else els.menu.hidden = true; return; }
   if (act === 'backdrop') {
     if (S.backdrop) { URL.revokeObjectURL(S.backdrop.url); S.backdrop = null; renderTools(); renderStages(); return; }
     return els.file.click();
@@ -5826,6 +5928,8 @@ function selectOpt(id) {
 function setTool(t) {
   if (mirrored() && (t === 'select' || t === 'move')) setCheck(''); // these work on the picture as it is
   S.tool = t;
+  if (DRAWS.includes(t)) S.drawn = t; // Draw comes back to the shape used last
+  if (narrow() && MARKING.includes(t) && els.root.dataset.sheet !== 'peek') setSheet('peek'); // room to draw; the marking bar takes the panel's place
   if (t !== 'move') S.sel = null;
   if (t !== 'select') S.msel = [];
   else {
@@ -5959,7 +6063,7 @@ function bindKeys() {
     if (k === 'y' && loopLen() && !need.audioOnly) return S.timing ? timingEnd() : timingStart();
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
-    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -6884,16 +6988,12 @@ function guidesSvg() {
   if (g.center) { const cx = f.x + f.w / 2, cy = f.y + f.h / 2, r = Math.min(f.w, f.h) / 30; out += `<path d="M${cx - r} ${cy}h${2 * r}M${cx} ${cy - r}v${2 * r}" ${line}/>`; }
   return out;
 }
-function openGuides(btn) {
+function openGuides() {
   const g = guideState(), item = (k, v, label, on) => `<button role="menuitemcheckbox" data-guide="${k}" data-v="${esc(v)}" aria-checked="${on}">${esc(label)}</button>`;
   els.menu.dataset.kind = 'guides';
-  els.menu.innerHTML = `<p>Aspect mask</p><div class="rk-gchips">${['', ...ASPECTS].map((a) => item('aspect', a, a || 'None', g.aspect === a)).join('')}</div>`
+  menuFromView(`<p>Aspect mask</p><div class="rk-gchips">${['', ...ASPECTS].map((a) => item('aspect', a, a || 'None', g.aspect === a)).join('')}</div>`
     + `<p>Safe areas</p>${SAFES.map(([v, l]) => item('safe', v, l, g.safe === v)).join('')}`
-    + `<p>Composition</p><div class="rk-gchips">${item('thirds', '', 'Thirds', g.thirds)}${item('center', '', 'Center', g.center)}${[0, 4, 8, 16].map((n) => item('grid', n, n ? `Grid ${n}` : 'No grid', g.grid === n)).join('')}</div>`;
-  const r = btn.getBoundingClientRect();
-  const left = narrow() ? 8 : r.right + 8, top = narrow() ? null : Math.max(8, Math.min(r.top, innerHeight - 440));
-  Object.assign(els.menu.style, { left: left + 'px', top: top == null ? '' : top + 'px', bottom: top == null ? 'calc(var(--rk-bar, 56px) + 8px)' : '' });
-  els.menu.hidden = false;
+    + `<p>Composition</p><div class="rk-gchips">${item('thirds', '', 'Thirds', g.thirds)}${item('center', '', 'Center', g.center)}${[0, 4, 8, 16].map((n) => item('grid', n, n ? `Grid ${n}` : 'No grid', g.grid === n)).join('')}</div>`);
 }
 function setGuide(k, v) {
   const g = guideState();
@@ -6904,7 +7004,7 @@ function setGuide(k, v) {
   const svg = guidesSvg();
   $$('.rk-guides', els.root).forEach((x) => { x.innerHTML = svg; });
   renderTools(); changed();
-  const btn = $('[data-act="guides"]', els.tools); if (btn) openGuides(btn); // the menu stays open to try another
+  openGuides(); // the menu stays open to try another
 }
 const guidesDoc = () => { const g = guideState(), o = {}; if (g.aspect) o.aspect = g.aspect; if (g.safe) o.safe = [g.safe, { 93: 90, 90: 80, 95: 90 }[g.safe]]; if (g.thirds) o.thirds = true; if (g.grid) o.grid = g.grid; if (g.center) o.center = true; return o; };
 const guidesLine = (x) => [x.aspect && `${x.aspect} mask`, Array.isArray(x.safe) && `action safe ${x.safe[0]}%, title safe ${x.safe[1]}%`, x.thirds && 'thirds', x.grid && `grid of ${x.grid}`, x.center && 'center'].filter(Boolean).join(', ');
@@ -7313,14 +7413,14 @@ function liveBox() {
   return h;
 }
 function liveRender() {
-  const b = $('[data-act="live"]', els.root);
-  if (b) {
-    const n = liveWho().length;
-    b.hidden = !liveOk();
+  const n = liveWho().length;
+  for (const b of $$('[data-act="live"], .rk-livepill', els.root)) {
+    b.hidden = !liveOk() || (b.classList.contains('rk-livepill') && !liveOn());
     b.setAttribute('aria-pressed', liveOn());
     b.title = liveOn() ? `Live with ${liveWho().join(', ')}${LV.presenter ? `; ${LV.presenter === liveMe() ? 'you are' : LV.presenter + ' is'} presenting` : ''}` : 'Review together live: see each other’s marks and pointer, follow one presenter';
-    $('.rk-lcount', b).textContent = liveOn() && n ? String(n + 1) : '';
   }
+  for (const c of $$('.rk-lcount', els.root)) c.textContent = liveOn() && n ? String(n + 1) : '';
+  if (els.root) tabsRoom();
   if (els.live && !els.live.hidden) {
     const keep = $('[data-livein]', els.live)?.value || '';
     els.live.innerHTML = liveBox();
@@ -8297,7 +8397,6 @@ function toast(msg, ms = 3000) {
 function applyTheme(t) {
   if (!t || typeof t !== 'object') return;
   const r = document.documentElement, hex = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
-  if (t.mode === 'light' || t.mode === 'dark') r.dataset.theme = t.mode;
   if (hex(t.accent)) {
     const [R, G, B] = [1, 3, 5].map((i) => parseInt(t.accent.slice(i, i + 2), 16) / 255);
     r.style.setProperty('--rk-acc', t.accent);
@@ -8312,7 +8411,7 @@ function injectCSS() {
   const css = document.createElement('style');
   css.id = 'rk-css';
   css.textContent = `
-:root{color-scheme:light dark;--rk-bg:light-dark(#eef0f3,#111317);--rk-panel:light-dark(#fff,#1a1d23);--rk-ink:light-dark(#14171c,#e9ecf1);--rk-mute:light-dark(#5d6573,#9aa3b2);--rk-line:light-dark(#d9dde4,#2b3039);--rk-soft:light-dark(#f2f4f7,#22262e);--rk-acc:#5b5bf0;--rk-acc-ink:#fff;--rk-stage:light-dark(#d5d9e0,#08090b)}
+:root{color-scheme:light dark;--rk-bg:light-dark(#eef0f3,#111317);--rk-panel:light-dark(#fff,#1a1d23);--rk-ink:light-dark(#14171c,#e9ecf1);--rk-mute:light-dark(#5d6573,#9aa3b2);--rk-line:light-dark(#d9dde4,#2b3039);--rk-soft:light-dark(#f2f4f7,#22262e);--rk-acc:#5b5bf0;--rk-acc-ink:#fff;--rk-acc-t:color-mix(in srgb,var(--rk-acc) 72%,var(--rk-ink));--rk-tint:color-mix(in srgb,var(--rk-acc) 13%,transparent);--rk-hover:color-mix(in srgb,var(--rk-ink) 7%,transparent);--rk-pop:0 1px 2px #0002,0 12px 36px #0004;--rk-stage:light-dark(#dfe2e8,#08090b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 html,body{margin:0;height:100%}
 body{background:var(--rk-bg);color:var(--rk-ink);font:14px/1.45 var(--rk-font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);overflow:hidden}
@@ -8321,19 +8420,43 @@ template{display:none}
 .rk *{box-sizing:border-box;min-width:0}
 .rk button{font:inherit;color:inherit}
 .rk-i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:var(--rk-panel);border-bottom:1px solid var(--rk-line)}
+claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 12px;min-height:52px;background:var(--rk-panel);border-bottom:1px solid var(--rk-line)}
 .rk-title{display:grid;flex:1 1 200px;line-height:1.25}
-.rk-title b{font-size:16px}.rk-title span{color:var(--rk-mute);font-size:13px}
+.rk-livepill{gap:7px;font-weight:600;min-height:36px}.rk-livepill i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:rk-pulse 1.6s ease-in-out infinite}.rk-livepill .rk-lcount{font-weight:600;color:var(--rk-mute)}@keyframes rk-pulse{50%{opacity:.35}}
+/* the bar above the pictures: the question, or while marking the shapes and meanings; then how the pictures are laid out */
+.rk-bar{display:flex;align-items:center;gap:8px;min-height:46px;padding:5px 10px;background:var(--rk-bg);flex:none}
+.rk-ask-q{flex:1 1 0;margin:0 4px;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rk-ismarking .rk-ask-q{display:none}
+.rk-marking{flex:1 1 0;display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none}
+.rk-marking>div{display:flex;gap:2px;flex:none}.rk-marking>div+div{padding-left:7px;border-left:1px solid var(--rk-line)}
+.rk-marking[data-kind=pin] .rk-shapes{display:none}.rk-marking[data-kind=pin] .rk-means{padding-left:0;border:0}
+.rk-marking button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:34px;padding:0 7px;border:0;border-radius:8px;background:none;cursor:pointer;font-size:13px}
+.rk-marking button:hover{background:var(--rk-hover)}
+.rk-marking button[aria-pressed=true]{background:var(--rk-tint);color:var(--rk-acc-t)}
+.rk-marking .rk-sw i{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
+.rk-marking .rk-sw[aria-pressed=true]{background:color-mix(in srgb,var(--c) 18%,transparent);color:inherit;font-weight:600}
+.rk-marking .rk-sw[aria-pressed=true] i{box-shadow:0 0 0 2px var(--rk-bg),0 0 0 4px var(--c)}
+.rk-viewb,.rk-moreb,.rk-railview{position:relative}.rk-aided .rk-viewb::after,.rk-aided .rk-railview::after{content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--rk-acc);box-shadow:0 0 0 2px var(--rk-panel)}
+.rk-fly{position:fixed;z-index:60;width:max-content;min-width:230px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;padding:6px;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;box-shadow:var(--rk-pop)}
+.rk-fly hr{border:0;border-top:1px solid var(--rk-line);margin:6px 4px}
+.rk-fly>button{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:6px 10px;border:0;border-radius:8px;background:none;text-align:left;cursor:pointer;font-size:13.5px}
+.rk-fly>button:hover,.rk-fly>button:focus-visible{background:var(--rk-hover)}.rk-fly>button .rk-i{color:var(--rk-mute)}.rk-fly>button span{flex:1}
+.rk-fly>button[aria-pressed=true] .rk-i{color:var(--rk-acc-t)}.rk-fly>button[aria-pressed=true] span::after{content:"on";margin-left:8px;padding:1px 7px;border-radius:99px;background:var(--rk-tint);color:var(--rk-acc-t);font-size:11px;font-weight:600}
+.rk-flyviews:empty{display:none}.rk-flyviews{display:grid;gap:8px;padding:4px 4px 8px;margin-bottom:6px;border-bottom:1px solid var(--rk-line)}
+.rk-flytheme{display:flex;align-items:center;gap:2px;padding:4px 10px;font-size:13.5px}.rk-flytheme span{flex:1;margin-right:12px}.rk-flytheme button{border:0;background:none;border-radius:7px;padding:5px 9px;font-size:12.5px;cursor:pointer}.rk-flytheme button:hover{background:var(--rk-hover)}.rk-flytheme button[aria-pressed=true]{background:var(--rk-tint);color:var(--rk-acc-t);font-weight:600}
+.rk-menu .rk-menuback{display:flex;align-items:center;gap:4px;color:var(--rk-mute);font-size:12.5px;padding:6px 8px}.rk-menuback .rk-i{width:15px;height:15px}
+.rk-title b{font-size:15px;font-weight:650;letter-spacing:-.005em}.rk-title span{color:var(--rk-mute);font-size:13px}
 @media (min-width:761px){
   claude-header.rk-top,.rk-top{flex-wrap:nowrap}
   .rk-title{flex:1 1 180px;min-width:150px}
   .rk-title b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rk-title span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .rk-title span{display:none} /* the question is above the pictures */
   .rk-top>*:not(.rk-title):not(.rk-tabs){flex:none}
 }
 .rk-tabs{display:flex;gap:4px;overflow-x:auto;flex:0 1 auto;scrollbar-width:thin}
-.rk-tabs button{display:flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;white-space:nowrap;min-height:38px}
-.rk-tabs button[aria-selected=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
+.rk-tabs button{display:flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid transparent;border-radius:9px;background:none;cursor:pointer;white-space:nowrap;min-height:36px}
+.rk-tabs button:hover{background:var(--rk-hover)}
+.rk-tabs button[aria-selected=true]{background:var(--rk-tint);color:var(--rk-acc-t);border-color:var(--rk-acc);font-weight:600}
 .rk-tabs kbd{font:11px/1 ui-monospace,monospace;opacity:.6}
 .rk-tabs button{min-width:0;flex:0 1 auto}.rk-tabs button>*{flex:none}
 .rk-tabmeasure .rk-tabs button{flex:none}
@@ -8341,8 +8464,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
 .rk-tabs [aria-selected=true] .rk-badge{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
-.rk-tabs small{font-size:10px;letter-spacing:-1px;color:#f5b400}
-.rk-tabs [aria-selected=true] small{color:#ffe08a}
+.rk-tabs small{font-size:10px;letter-spacing:-1px;color:light-dark(#b97f00,#f5b400)}
 .rk-pickdot{width:8px;height:8px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px var(--rk-panel)}
 .rk-badge{font-style:normal;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:1px 5px;border-radius:6px;background:color-mix(in srgb,var(--rk-acc) 22%,transparent);color:var(--rk-acc)}
 .rk-was{display:block;font-size:11px;color:var(--rk-acc);font-weight:500}
@@ -8540,7 +8662,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-liveb{position:relative}.rk-liveb[aria-pressed=true]{color:#36cfc9}.rk-lcount{position:absolute;top:-4px;right:-4px;font-size:10px;min-width:14px;line-height:14px;border-radius:7px;background:#36cfc9;color:#062;padding:0 3px}.rk-lcount:empty{display:none}
 .rk-lptr{position:absolute;z-index:20;pointer-events:none;transform-origin:0 0;transition:left .06s linear,top .06s linear}.rk-lptr i{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff8}.rk-lptr span{position:absolute;left:10px;top:6px;white-space:nowrap;font:600 12px/1.3 system-ui,sans-serif;background:var(--c);color:#111;border-radius:6px;padding:1px 6px}
 .rk-olive{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#36cfc9;margin:0 4px}
-.rk-menu{position:fixed;z-index:60;min-width:240px;max-width:min(320px,calc(100vw - 16px));background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;padding:6px;box-shadow:0 12px 40px #0006;display:grid;gap:2px}
+.rk-menu{position:fixed;z-index:60;min-width:240px;max-width:min(320px,calc(100vw - 16px));background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:12px;padding:6px;box-shadow:var(--rk-pop);display:grid;gap:2px;max-height:calc(100dvh - 16px);overflow:auto}
 .rk-menu p{margin:4px 8px 6px;font-size:12px;color:var(--rk-mute)}
 .rk-menu button{all:unset;cursor:pointer;padding:9px 10px;border-radius:8px;font-size:13px;line-height:1.3}
 .rk-menu button:hover,.rk-menu button:focus-visible{background:var(--rk-soft)}
@@ -8552,35 +8674,36 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:10px;flex-wrap:
 .rk-stages[data-check="tritan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-tritan)}
 .rk-stages[data-check="mirror"] .rk-stage>:is(.rk-backdrop,.rk-screen){transform:scaleX(-1)}
 .rk-stages[data-check="silhouette"] [data-silhouette]{filter:brightness(0)}
-.rk-seg{display:flex;border:1px solid var(--rk-line);border-radius:9px;overflow:hidden;background:var(--rk-soft)}
-.rk-seg button{border:0;background:none;padding:8px 10px;cursor:pointer;min-height:38px;display:flex;align-items:center;gap:6px}
-.rk-seg button[aria-pressed=true],.rk-seg button[aria-selected=true]{background:var(--rk-panel);color:var(--rk-acc);box-shadow:inset 0 -2px 0 var(--rk-acc)}
-.rk-cmp{display:flex;align-items:center;gap:6px;color:var(--rk-mute)}
+.rk-seg{display:flex;flex:none;border:1px solid var(--rk-line);border-radius:9px;overflow:hidden;background:var(--rk-soft)}
+.rk-seg button{border:0;background:none;padding:7px 10px;cursor:pointer;min-height:34px;display:flex;align-items:center;gap:6px}
+.rk-seg button:hover{background:var(--rk-hover)}
+.rk-seg button[aria-pressed=true],.rk-seg button[aria-selected=true]{background:var(--rk-tint);color:var(--rk-acc-t);font-weight:600}
+.rk-views{background:var(--rk-panel)}.rk-views button{font-size:13px;white-space:nowrap;padding:7px 9px}
+.rk-cmp{display:flex;align-items:center;gap:6px;color:var(--rk-mute);font-size:13px;flex:0 1 auto}.rk-cmp select{max-width:150px;background:var(--rk-panel)!important}
 .rk-cmp select,.rk select,.rk input,.rk textarea{font:inherit;color:var(--rk-ink);background:var(--rk-soft);border:1px solid var(--rk-line);border-radius:7px;padding:6px 8px}
 .rk-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;min-height:36px;border-radius:9px;border:1px solid var(--rk-line);background:var(--rk-soft);cursor:pointer}
-.rk-btn:hover{border-color:var(--rk-acc)}
+.rk-btn:hover{border-color:color-mix(in srgb,var(--rk-ink) 28%,var(--rk-line))}.rk-primary:hover{border-color:transparent;filter:brightness(1.08)}
 .rk-primary{background:var(--rk-acc);border-color:var(--rk-acc);color:var(--rk-acc-ink)!important}
-.rk-send{opacity:.75}.rk-send.rk-ready{opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(--rk-acc) 25%,transparent)}
+.rk-send{font-weight:600;min-height:36px;padding:7px 14px}.rk-send:not(.rk-ready){background:var(--rk-tint);border-color:transparent;color:var(--rk-acc-t)!important}
 .rk-danger{color:#d93025!important}
 .rk :focus-visible{outline:2px solid var(--rk-acc);outline-offset:2px}
 .rk-body{display:grid;grid-template-columns:auto minmax(0,1fr) 336px;grid-template-rows:minmax(0,1fr);min-height:0}
-.rk-tools{display:flex;flex-direction:column;gap:3px;padding:8px 6px;background:var(--rk-panel);border-right:1px solid var(--rk-line);overflow-y:auto}
-.rk-tools button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:9px;background:none;cursor:pointer}
-.rk-tools button:hover{background:var(--rk-soft)}
-.rk-tools button[aria-pressed=true]{background:var(--rk-acc);color:var(--rk-acc-ink)}
+.rk-tools{display:flex;flex-direction:column;gap:2px;padding:8px 5px;width:62px;background:var(--rk-panel);border-right:1px solid var(--rk-line);overflow-y:auto}
+.rk-tools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:50px;padding:5px 2px;border:0;border-radius:10px;background:none;cursor:pointer;font-size:11px;line-height:1.1;flex:none}
+.rk-tools .rk-i{width:20px;height:20px}
+.rk-tools button:hover{background:var(--rk-hover)}
+.rk-tools button[aria-pressed=true]{background:var(--rk-tint);color:var(--rk-acc-t);font-weight:600}
+.rk-railview{display:none!important}
 .rk-tools hr{width:70%;border:0;border-top:1px solid var(--rk-line);margin:4px auto}
-.rk-tools .rk-sw::before{content:"";width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--rk-panel)}
-.rk-tools .rk-sw[aria-pressed=true]{background:var(--rk-soft)!important}
-.rk-tools .rk-sw[aria-pressed=true]::before{box-shadow:0 0 0 2px var(--rk-panel),0 0 0 4px var(--c)}
-.rk-stages{display:grid;gap:10px;padding:10px;min-height:0;overflow:auto;background:var(--rk-bg)}
+.rk-stages{display:grid;gap:10px;padding:0 10px 10px;min-height:0;overflow:auto;background:var(--rk-bg)}
 .rk-v-single{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .rk-v-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
 .rk-v-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-content:start;grid-auto-rows:minmax(${Math.round(clamp(340 * H / W, 90, 240)) + 40}px,max-content)}
 .rk-frame{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;border-radius:12px;background:var(--rk-panel);border:1px solid var(--rk-line);overflow:hidden;overflow:clip}
 .rk-frame.rk-on{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
-.rk-fhead{display:flex;gap:8px;align-items:center;padding:4px 10px;font-size:13px;flex-wrap:wrap;min-height:38px}
+.rk-fhead{display:flex;gap:8px;align-items:center;padding:3px 10px;font-size:13px;min-height:34px}
 .rk-v-grid .rk-hold,.rk-v-side .rk-hold{padding:3px 9px}
-.rk-fhead span{color:var(--rk-mute);flex:1 1 300px}
+.rk-fhead span{color:var(--rk-mute);flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-fhead .rk-hold span{flex:none}
 .rk-fhead em{font-style:normal;color:var(--rk-mute);font-size:12px}
 .rk-fhead .rk-flash{color:var(--rk-acc)}
 .rk-v-grid .rk-fhead{cursor:pointer}
@@ -8666,8 +8789,9 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 .rk-rate li.rk-cur{background:var(--rk-soft)}
 .rk-rate label{display:flex;gap:8px;align-items:center;cursor:pointer}
 .rk-rate input{accent-color:#34c759;width:18px;height:18px}
-.rk-star{border:0;background:none;cursor:pointer;font-size:18px;color:var(--rk-line);padding:0 1px;line-height:1}
-.rk-star[aria-pressed=true]{color:#f5b400}
+.rk .rk-star{border:0;background:none;cursor:pointer;font-size:19px;color:light-dark(#c9ced8,#454c59);padding:0 1px;line-height:1}
+.rk .rk-star:hover{color:light-dark(#e0a93a,#c08f1f)}
+.rk .rk-star[aria-pressed=true]{color:light-dark(#e59f00,#f5b400)}
 .rk-ta{position:relative}
 .rk-ta textarea{width:100%;resize:vertical;font-size:14px;padding-right:36px}
 .rk-mic{position:absolute;right:4px;top:4px;border:0;background:none;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:7px;color:var(--rk-mute)}
@@ -8698,12 +8822,14 @@ ${SUMMARY_CSS}
 .rk-banner[hidden]{display:none}.rk-banner .rk-x{color:#fff}
 .rk-measure{position:fixed;left:-200000px;top:0;visibility:hidden;pointer-events:none}
 .rk-measure .rk-stage{position:relative}
-.rk-main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
-.rk-main.rk-with-screens{grid-template-rows:auto minmax(0,1fr) auto}
+.rk-main{display:flex;flex-direction:column;min-height:0;min-width:0}.rk-main>*{flex:none}.rk-main>.rk-stages{flex:1 1 0}
 /* the play area answers to its own width, not the window's: the side panel and the tool bar take room too */
 .rk-main{container-type:inline-size}
 .rk-transport>*{flex:none}.rk-transport>.rk-scrub{flex:1 1 160px;min-width:80px}
+@container (max-width:1040px){.rk-ismarking .rk-views button span{display:none}}
+@container (max-width:800px){.rk-views button span{display:none}}
 @container (max-width:700px){
+  .rk-ismarking .rk-bar{flex-wrap:wrap}.rk-ismarking .rk-marking{flex:1 1 100%;order:-1}
   .rk-transport{flex-wrap:wrap;row-gap:2px}
   .rk-transport>.rk-scrub{order:-1;flex:1 1 100%}
   .rk-transport>.rk-time{flex:1 1 0;min-width:4.5em;overflow:hidden;text-overflow:ellipsis}
@@ -8712,7 +8838,6 @@ ${SUMMARY_CSS}
 }
 .rk-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border:1px solid var(--rk-line);border-radius:9px;background:var(--rk-soft);cursor:pointer;padding:0}
 .rk-icon:hover{border-color:var(--rk-acc)}
-.rk-helpb{font-weight:700;font-size:16px}
 .rk-short{display:none}
 .rk-transport{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--rk-panel);border-top:1px solid var(--rk-line)}
 .rk-transport[hidden]{display:none}
@@ -8790,31 +8915,40 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-body{grid-template-columns:auto minmax(0,1fr) 360px}
   .rk-coach{right:376px}
 }
+@media (max-width:1340px) and (min-width:761px){.rk-marking .rk-sw:not([aria-pressed=true]) span{display:none}}
 @media (max-width:1100px) and (min-width:761px){
   .rk-body{grid-template-columns:auto minmax(0,1fr) 280px}
   .rk-coach{right:296px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:760px){
-  .rk{--rk-bar:calc(56px + env(safe-area-inset-bottom,0px));grid-template-rows:auto minmax(0,1fr)}
-  claude-header.rk-top,.rk-top{gap:6px;padding:6px 8px}
-  .rk-title{flex:1 1 100%}
+  .rk{--rk-bar:calc(58px + env(safe-area-inset-bottom,0px));grid-template-rows:auto minmax(0,1fr)}
+  claude-header.rk-top,.rk-top{gap:4px 6px;padding:5px 8px}
+  .rk-title{flex:1 1 0}
   .rk-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rk-title span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px}
+  .rk-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
   .rk-tabs{flex:1 1 100%;order:5;padding-bottom:2px}
-  .rk-tabs button{padding:6px 10px;min-height:40px;flex:none}
+  .rk-tabs button{padding:6px 11px;min-height:38px;flex:none}
   .rk-tabs kbd,.rk-kbd{display:none}
-  .rk-views{order:1}.rk-cmp{order:2;flex:1 1 auto}.rk-cmp span{display:none}.rk-cmp select{width:100%;min-height:40px}
-  .rk-helpb{order:3}.rk-send{order:4}
+  .rk-cmp select{flex:1;max-width:none;min-height:40px}
+  .rk-views{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}.rk-views button,.rk-views button span{display:flex}.rk-views button{flex-direction:column;justify-content:center;gap:3px;padding:7px 2px!important;font-size:11px;text-align:center;line-height:1.15;white-space:normal}
+  .rk-fly{left:8px!important;right:8px;width:auto;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important}.rk-fly[data-name=more]{top:54px!important;bottom:auto!important}.rk-fly>button{min-height:44px}
+  .rk-menu{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important;max-width:none}
+  /* above the pictures there is no bar; the marking bar takes the place of the panel's tabs, right above the tools */
+  .rk-bar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
+  .rk-marking{position:fixed;z-index:34;left:0;right:0;bottom:var(--rk-bar);min-height:54px;display:grid;grid-template-columns:6fr 2fr;align-items:center;gap:4px 8px;padding:6px 8px;background:var(--rk-panel);border-top:1px solid var(--rk-line);box-shadow:0 -6px 20px #0002}
+  .rk-marking button{min-width:40px;height:42px;flex:1 1 0;padding:0 4px}.rk-marking>div.rk-means{order:-1;grid-column:1/-1;padding:0;border:0}.rk-marking>div.rk-edits{padding-left:6px}.rk-marking .rk-sw i{width:15px;height:15px}
+  .rk-marking[data-kind=pin]>div.rk-edits{grid-column:1/-1;display:none}
+  .rk-ismarking .rk-main{padding-bottom:calc(100px + var(--rk-bar))}.rk-ismarking[data-tool=pin] .rk-main{padding-bottom:calc(54px + var(--rk-bar))}
+  .rk-fly kbd{display:none}
   .rk-long{display:none}.rk-short{display:inline}
-  .rk-seg button{min-height:40px;padding:8px 9px}
+  .rk-seg button{min-height:40px;padding:8px 9px}.rk-icon{width:40px;height:40px}
   .rk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
   .rk-main{padding-bottom:calc(var(--rk-sheet,54px) + var(--rk-bar))}
-  .rk-tools{position:fixed;z-index:35;left:0;right:0;bottom:0;height:var(--rk-bar);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));flex-direction:row;align-items:center;border-right:0;border-top:1px solid var(--rk-line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
-  .rk-tools button{width:44px;height:44px;flex:none}
-  .rk-tools [data-act="undo"]{position:sticky;right:0;z-index:1;background:var(--rk-panel);box-shadow:-10px 0 10px -4px var(--rk-panel),0 0 0 1px var(--rk-line);order:9}
+  .rk-tools{position:fixed;z-index:35;left:0;right:0;bottom:0;width:auto;height:var(--rk-bar);padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));flex-direction:row;align-items:center;gap:2px;border-right:0;border-top:1px solid var(--rk-line);overflow:hidden}
+  .rk-tools button{flex:1 1 0;min-height:48px}.rk-railview{display:flex!important}.rk-tools [data-act="redo"]{display:none}
   .rk-rtdo{gap:4px}.rk-rtdo .rk-btn{padding:6px 9px}
-  .rk-tools hr{width:0;height:28px;margin:0 3px;border:0;border-left:1px solid var(--rk-line)}
+  .rk-tools hr{display:none}
   .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;grid-template-rows:auto auto minmax(0,1fr);box-shadow:0 -8px 30px #0003;transition:height .22s ease}
   .rk[data-sheet=drag] .rk-panel{transition:none}
   .rk-grip{display:grid;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}

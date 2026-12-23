@@ -56,6 +56,13 @@ ${still.items.map((x, i) => `<li style="margin:0 0 ${still.many ? 0 : 26}px;min-
 </ol>`);
 }
 
+/** The first thing on the screen: the kit is a big script, and on a slow phone or line the sheet would stay white for seconds.
+    A bar with the page's title, there until the page is drawn. A script puts it up, so it never shows where nothing runs. */
+export function waiting() {
+  return `<div id="rk-wait" role="status" hidden><style>#rk-wait{position:fixed;inset:0;z-index:2147483000;background:#eef0f3;color:#14171c;font:700 15px/52px system-ui,sans-serif}#rk-wait b{display:block;height:52px;padding:0 14px;background:#fff;border-bottom:1px solid #d9dde4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rk-wait i{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;border:3px solid #8884;border-top-color:#5b5bf0;animation:rk-wait 1s linear infinite}@keyframes rk-wait{to{transform:rotate(1turn)}}@media (prefers-color-scheme:dark){#rk-wait{background:#111317;color:#e9ecf1}#rk-wait b{background:#1a1d23;border-color:#2b3039}}@media (prefers-reduced-motion:reduce){#rk-wait i{animation-duration:4s}}[hidden]#rk-wait{display:none}</style><b></b><i></i></div>
+<script>(function(w){w.querySelector('b').textContent=document.title;w.hidden=false;addEventListener('DOMContentLoaded',function(){w.remove()})})(document.getElementById('rk-wait'))</script>`;
+}
+
 /** The page itself: the config, the pictures built into it, and the kit (its script tag comes from the caller). */
 export function specPage(spec, { kitTag, pictures = null, still = null, generator = 'BetterArtifacts' }) {
   spec = expandSweep(spec);
@@ -73,6 +80,7 @@ export function specPage(spec, { kitTag, pictures = null, still = null, generato
 ${css ? `<style>\n${css}\n</style>\n` : ''}</head>
 <body>
 ${notRunning(still)}
+${waiting()}
 <script type="application/json" id="rk-config">
 ${json}
 </script>

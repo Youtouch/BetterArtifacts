@@ -111,3 +111,17 @@ test('show: a moment of one clip only', () => {
   const spec = JSON.parse(readFileSync(join(d, 'o/review.json'), 'utf8'));
   assert.deepEqual([spec.moments, spec.options[1].moments, spec.options[0].moments], [[{ t: 0.1, label: 'Hit' }], [{ t: 0.05, label: 'Tail' }, { t: 0.1, label: 'Hit' }], undefined]);
 });
+
+test('a page says its name at once: a slow phone shows the title and a turning ring, not a white sheet, until the kit has drawn it', () => {
+  const dir = temp();
+  writeFileSync(join(dir, 'review.json'), JSON.stringify({ review: 'w', title: 'Q & A <b>', question: 'Which?', tokens: { line: 'text =One' }, panels: [{ text: '{line}' }], options: [{ id: 'a', label: 'A', summary: 'x' }, { id: 'b', label: 'B', summary: 'x', tokens: { line: 'Two' } }] }));
+  run(dir, 'tools/review.mjs', 'review.json', 'out');
+  run(dir, 'tools/build.mjs', join(root, 'kit/starter.html'), 'own');
+  for (const f of ['out', 'own']) {
+    const html = readFileSync(join(dir, f, 'index.html'), 'utf8'), at = html.indexOf('id="rk-wait"');
+    assert.ok(at > 0 && at < html.indexOf('id="rk-config"'), 'before the config and the kit');
+    assert.equal(html.split('id="rk-wait"').length, 2, 'once');
+    assert.match(html, /id="rk-wait" role="status" hidden/, 'a script shows it, so a preview that runs nothing never does');
+    assert.match(html, /textContent=document\.title;w\.hidden=false/); assert.match(html, /DOMContentLoaded',function\(\)\{w\.remove\(\)/);
+  }
+});

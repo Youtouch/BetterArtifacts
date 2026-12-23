@@ -45,6 +45,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Tweak starts with the option, Make my version and one "Ways to explore" menu (go through each change, every value side
   by side, three variations). Mix and match folds away, and ×3 and the color dropper show on the row in hand.
 
+- First-time tips and what changed since last round sit at the top of the panel, not over the pictures, in three short
+  steps.
+- Send opens a card that stays: the text is copied, the file is saved and what to do with each, with the name asked for
+  if there is none. On an untouched page Send first says there is nothing to send yet.
+- All options picks the number of columns that makes every picture largest (four are two by two, not three and one).
+
 ### Fixed (a quieter page)
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// One command for everything in BetterArtifacts, for when it is installed from npm (npx betterartifacts ...).
+// One command for everything in BetterArtifacts. Without a checkout: npx github:Youtouch/BetterArtifacts <command>.
 // Each command runs the tool in tools/ that does the work; see README.md and docs/ for what each one does.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,7 +31,9 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   migrate <file>                                 add the format version to older files
   summary <file>                                 what a reader gets out of a file (conformance)
   conformance [-- <reader command>]              run the conformance suite against a reader
-  serve | site | mcp                             local server, examples gallery, optional MCP reader
+  setup [agent...] [--dry] [--remove]            make it work in Claude Code, Cursor, Codex, Gemini, Copilot…
+  serve | site | mcp                             local server, examples gallery, optional MCP server
+  where                                          the folder this copy is in
 
 https://github.com/Youtouch/BetterArtifacts`;
 
@@ -47,7 +49,8 @@ else if (cmd === 'export' || cmd === 'import') argv = [tool('tools/connect.mjs')
 else if (REVIEW.includes(cmd)) argv = [tool('tools/review.mjs'), cmd, ...args];
 else if (FORMAT.includes(cmd)) argv = [tool('tools/format.mjs'), cmd, ...args];
 else if (cmd === 'conformance') argv = [tool('conformance/run.mjs'), ...args];
-else if (['serve', 'site', 'mcp'].includes(cmd)) argv = [tool(`tools/${cmd}.mjs`), ...args];
+else if (cmd === 'where') { console.log(resolve(root)); process.exit(0); }
+else if (['serve', 'site', 'mcp', 'setup', 'hook'].includes(cmd)) argv = [tool(`tools/${cmd}.mjs`), ...args];
 else { console.error(`unknown command "${cmd}"\n\n${HELP}`); process.exit(2); }
 const r = spawnSync(process.execPath, argv, { stdio: 'inherit' });
 process.exit(r.status ?? 1);

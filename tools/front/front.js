@@ -76,7 +76,7 @@
     };
     // Safari keeps no files in a private window, but it keeps what is in them; and where nothing is kept, the page maker says to choose them again
     put(list, function () {
-      Promise.all(list.map(function (f) { return f.arrayBuffer().then(function (b) { return { name: f.name, type: f.type, bytes: b }; }); })).then(function (l) { put(l, function () { go('#again'); }); }, function () { go('#again'); });
+      Promise.all(list.map(function (f) { return f.arrayBuffer().then(function (b) { return { name: f.name, type: f.type, inside: b }; }); })).then(function (l) { put(l, function () { go('#again'); }); }, function () { go('#again'); });
     });
   }
   if (drop) {

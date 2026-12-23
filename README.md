@@ -27,6 +27,8 @@ nothing to install, free and open source.
 
 ## How it works
 
+**Working with audio?** [Make a listening session](docs/connect/audio.md) for game audio, mixes, picture or dialogue. Compare takes, solo stems and send timecoded notes to the sound designer.
+
 1. **Put the options on a page.** Drop files on the [page maker](https://youtouch.github.io/BetterArtifacts/make/), which runs in
    your browser and uploads nothing. Or let a coding agent build the page from your project.
 2. **Send it.** It is one file, for email, chat or your own web server ([on phones, send a link](docs/SHARE.md)), and its

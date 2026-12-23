@@ -29,6 +29,7 @@ programs that read the format; each guide says how. If one doesn't work for you,
 | [Kdenlive](kdenlive.md) | Notes as guides, in the color of what they ask for | Yes |
 | [Premiere Pro](premiere.md), [Final Cut Pro](final-cut.md), [DaVinci Resolve](resolve.md), [Avid](avid.md) | Notes as markers | No |
 | [Pro Tools, Logic, Cubase, Studio One, Ardour, Reaper, Audition, Audacity](sound.md) | Notes as markers or labels | Audacity, Ardour |
+| [Audio reviews and Wwise](audio.md) | Compare stems and takes, review against picture, export cue sheets and return to a Wwise object and capture time | Browser tested, Wwise simulated |
 | [Unreal Sequencer](sequencer.md) | Notes as marked frames | No |
 | [Any editor's markers](markers.md) | Your timeline's markers as the review page's key moments | Audacity |
 | [GitHub issues](github.md) | Issues filed with your own `gh`; closed ones answer the notes next round | The list, not the filing |

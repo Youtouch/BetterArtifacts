@@ -9,7 +9,7 @@
 
   /* a small review, right here: drag the line, tap to leave a note, pick one */
   // what is where in the picture, so a note knows what it is on, as it does on a real page
-  var PARTS = [['the hero', 0.715, 0.68, 0.805, 0.84], ['the flag', 0.865, 0.34, 0.915, 0.45], ['the crates', 0.205, 0.22, 0.262, 0.315], ['the crates', 0.575, 0.325, 0.635, 0.42], ['the crates', 0.635, 0.51, 0.70, 0.62], ['the coins', 0.54, 0.41, 0.62, 0.5], ['a coin', 0.495, 0.69, 0.52, 0.735], ['a coin', 0.65, 0.625, 0.675, 0.67], ['a coin', 0.595, 0.235, 0.62, 0.28], ['a coin', 0.89, 0.295, 0.915, 0.345], ['the goal platform', 0.81, 0.375, 0.96, 0.53], ['the island', 0.165, 0.315, 0.315, 0.445], ['the island', 0.51, 0.42, 0.675, 0.58], ['the red platforms', 0.295, 0.535, 0.46, 0.685], ['a red platform', 0.445, 0.325, 0.53, 0.415], ['a platform', 0.425, 0.655, 0.59, 0.87], ['a platform', 0.585, 0.6, 0.74, 0.79], ['a platform', 0.705, 0.71, 0.82, 0.86], ['a platform', 0.24, 0.46, 0.33, 0.565], ['a platform', 0.32, 0.345, 0.435, 0.46], ['a platform', 0.29, 0.27, 0.36, 0.33], ['a platform', 0.325, 0.2, 0.39, 0.26], ['a platform', 0.68, 0.46, 0.78, 0.565], ['a platform', 0.72, 0.36, 0.82, 0.46], ['a cloud', 0.47, 0.135, 0.565, 0.315], ['a cloud', 0, 0.4, 0.135, 0.67], ['a cloud', 0, 0.67, 0.19, 0.84], ['a cloud', 0.85, 0.58, 1, 0.72]];
+  var PARTS = [['the hero', 0.43, 0.765, 0.53, 0.985], ['the sword', 0.53, 0.81, 0.57, 0.985], ['the head', 0.44, 0.09, 0.505, 0.19], ['the crest', 0.505, 0.07, 0.575, 0.2], ['the neck', 0.48, 0.19, 0.555, 0.34], ['the chest', 0.455, 0.34, 0.555, 0.55], ['the sparks', 0.26, 0, 0.44, 0.185], ['the sparks', 0.575, 0, 0.74, 0.185], ['the left wing', 0.1, 0.035, 0.455, 0.54], ['the right wing', 0.555, 0.035, 0.9, 0.56], ['the tail', 0.18, 0.74, 0.8, 0.87], ['the tail', 0.35, 0.54, 0.66, 0.74], ['the falling stone', 0.93, 0.15, 0.99, 0.35], ['the pillars', 0, 0, 0.1, 0.8], ['the pillars', 0.88, 0.3, 1, 0.82], ['the floor', 0, 0.87, 1, 1]];
   var box = $('.try'), pic = $('.pic'), line = $('.pic input'), foot = $('.say1'), x = 50, notes = [], open = -1, picked = '', timer = 0;
   if (box) {
     var set = function (v) { x = Math.max(0, Math.min(100, v)); pic.style.setProperty('--x', x + '%'); line.value = Math.round(x); };
@@ -19,17 +19,17 @@
       var r = pic.getBoundingClientRect(), k = Math.max(r.width / 16, r.height / 9), w = 16 * k, h = 9 * k, a = parseFloat(getComputedStyle($('img', pic)).objectPosition) / 100;
       return { px: (e.clientX - r.left) / r.width, py: (e.clientY - r.top) / r.height, u: (e.clientX - r.left + (w - r.width) * a) / w, v: (e.clientY - r.top + (h - r.height) / 2) / h };
     };
-    var part = function (p) { for (var i = 0; i < PARTS.length; i++) { var q = PARTS[i]; if (p.u >= q[1] && p.u <= q[3] && p.v >= q[2] && p.v <= q[4]) return q[0]; } return p.v < 0.4 ? 'the sky' : 'the background'; };
+    var part = function (p) { for (var i = 0; i < PARTS.length; i++) { var q = PARTS[i]; if (p.u >= q[1] && p.u <= q[3] && p.v >= q[2] && p.v <= q[4]) return q[0]; } return 'the background'; };
     var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     var put = function () { foot.replaceChildren.apply(foot, arguments); };
     var picks = function () {
-      var d = el('div', 'picks'); ['Day', 'Night'].forEach(function (n) { var b = el('button', 'btn', 'Pick ' + n); b.type = 'button'; b.onclick = function () { picked = n; stop(); slide(n === 'Day' ? 100 : 0); done(); }; d.append(b); }); return d;
+      var d = el('div', 'picks'); ['Fire', 'Frost'].forEach(function (n) { var b = el('button', 'btn', 'Pick ' + n); b.type = 'button'; b.onclick = function () { picked = n; stop(); slide(n === 'Fire' ? 100 : 0); done(); }; d.append(b); }); return d;
     };
     var hint = function (html) { var p = el('p', 'hint'); p.innerHTML = html; return p; };
     var home = function () { open = -1; put(hint(notes.length ? '<b>Noted.</b> Tap something else, or pick one.' : '<b>Drag the line</b> to compare. <b>Tap anything</b> to leave a note. Then pick one.'), picks()); };
     var ask = function (n) {
       open = n.i; var q = el('div', 'quick'), say = function (t) { n.text = t; home(); };
-      ['Love it', 'Too dark', 'Make it bigger'].forEach(function (t) { var b = el('button', '', t); b.type = 'button'; b.onclick = function () { say(t); }; q.append(b); });
+      ['Love it', 'More sparks', 'Too bright'].forEach(function (t) { var b = el('button', '', t); b.type = 'button'; b.onclick = function () { say(t); }; q.append(b); });
       var f = el('form'), i = el('input'); i.placeholder = 'Or type it'; i.maxLength = 80; i.setAttribute('aria-label', 'Your note'); f.append(i); f.onsubmit = function (e) { e.preventDefault(); if (i.value.trim()) say(i.value.trim()); }; q.append(f);
       var p = el('p'); p.append('What about '); p.append(el('b', '', n.on)); p.append('?'); put(p, q);
     };
@@ -45,7 +45,7 @@
     var pin = function (p) {
       stop(); if (open >= 0 && notes[open] && !notes[open].text) { notes.splice(open, 1); all('.pin', pic)[open].remove(); }
       if (notes.length > 7) return;
-      var e = el('span', 'pin', notes.length + 1), n = { i: notes.length, on: part(p), look: p.px * 100 < x ? 'Day' : 'Night', text: '' };
+      var e = el('span', 'pin', notes.length + 1), n = { i: notes.length, on: part(p), look: p.px * 100 < x ? 'Fire' : 'Frost', text: '' };
       e.style.left = p.px * 100 + '%'; e.style.top = p.py * 100 + '%'; pic.append(e); notes.push(n); ask(n);
     };
     var from = null, dragging = false;

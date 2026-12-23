@@ -86,7 +86,7 @@ if (SESSION_DEMO.pages.every((p) => existsSync(join(root, 'examples', p, 'review
 
 writeFileSync(join(out, 'index.html'), generatorTag(frontPage(cards)));
 writeFileSync(join(out, '404.html'), lostPage());
-for (const f of ['day.webp', 'night.webp', 'share.jpg', 'icon.png']) copyFileSync(join(root, 'tools', 'front', f), join(out, f));
+for (const f of ['fire.webp', 'frost.webp', 'share.jpg', 'icon.png']) copyFileSync(join(root, 'tools', 'front', f), join(out, f));
 // The page maker: drop files, get a review page (maker/)
 mkdirSync(join(out, 'make'), { recursive: true });
 writeFileSync(join(out, 'make', 'index.html'), (await makerHtml()).replace('</title>', () => `</title>\n${cardTags({ title: 'Make a review page in your browser', line: 'Drop your pictures, clips, sounds, 3D models or web pages and get one file to send. People draw on it, pick one and send exact notes back. Nothing is uploaded.', path: 'make/' })}`));

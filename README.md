@@ -2,7 +2,7 @@
 
 **Show people the options. Get a clear answer.**
 
-[![Two looks of a game level. The line slides between day and night, two notes land on the picture, and Night is picked](docs/pictures/hero.webp)](https://youtouch.github.io/BetterArtifacts/)
+[![One creature, two looks. The line slides between fire and frost, two notes land on the picture, and Frost is picked](docs/pictures/hero.webp)](https://youtouch.github.io/BetterArtifacts/)
 
 A review page is one HTML file that shows your options next to each other: pictures, screens, clips, sounds, 3D models, working web
 pages, or something you can play. People compare them, draw on them, pick one, and send exact notes back. No account, no server,
@@ -10,9 +10,11 @@ nothing to install, free and open source.
 
 ### [Try it right now](https://youtouch.github.io/BetterArtifacts/) · [Make a page from your own files](https://youtouch.github.io/BetterArtifacts/make/)
 
-| [![Four versions of a jump to play](examples/jump-feel/preview.webp)](https://youtouch.github.io/BetterArtifacts/examples/jump-feel/) | [![Four recorded takes in step](examples/dash-clips/preview.webp)](https://youtouch.github.io/BetterArtifacts/examples/dash-clips/) | [![A checkout at two sizes, four ways](examples/web-checkout/preview.webp)](https://youtouch.github.io/BetterArtifacts/examples/web-checkout/) |
-|---|---|---|
-| **Play it.** Jump in four versions, keep the one that feels right. | **Stop it.** Freeze four takes on the same frame and draw on it. | **Compare it.** A shop's checkout, on a computer and a phone. |
+| [![Four summons rise at once: fire, ice and shadow](examples/emberwing/share.jpg)](https://youtouch.github.io/BetterArtifacts/examples/emberwing/) | [![A race with four ways a boost can feel](examples/sunward/share.jpg)](https://youtouch.github.io/BetterArtifacts/examples/sunward/) |
+|---|---|
+| **Stop it.** Four summons in real 3D. Freeze the moment, draw on it, turn up the sparks. | **Play it.** One boost, four ways it can feel. Fly each and keep one. |
+| [![Four endings for one payment on a phone](examples/tap-to-pay/share.jpg)](https://youtouch.github.io/BetterArtifacts/examples/tap-to-pay/) | [![Four moving posters for one festival](examples/lowlight/share.jpg)](https://youtouch.github.io/BetterArtifacts/examples/lowlight/) |
+| **Compare it.** The second after you pay, four ways, each with the time it takes. | **Pick it.** Four moving posters for one festival. Swap the inks, circle what you love. |
 
 ## Who it is for
 

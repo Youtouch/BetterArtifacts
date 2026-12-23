@@ -8,7 +8,7 @@ nothing to install, free and open source.
 
 [![Four takes of a dash, playing in step, each with its values](examples/dash-clips/preview.webp)](https://youtouch.github.io/BetterArtifacts/examples/dash-clips/)
 
-### [Make a page](https://youtouch.github.io/BetterArtifacts/make/) · [Look at 33 examples](https://youtouch.github.io/BetterArtifacts/)
+### [Make a page](https://youtouch.github.io/BetterArtifacts/make/) · [Look at the examples](https://youtouch.github.io/BetterArtifacts/)
 
 ## Who it is for
 

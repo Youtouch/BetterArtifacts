@@ -296,7 +296,7 @@ for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', fa
     const seen = () => page.evaluate(() => [...document.querySelectorAll('.card')].filter((c) => c.getClientRects().length).map((c) => c.querySelector('h3').textContent));
     const found = await seen(); if (!found.length || found.length > 12) row.errors.push(`"sound" finds ${found.length} pages`);
     await page.evaluate(() => { const q = document.querySelector('.find input'); q.value = ''; q.dispatchEvent(new Event('input')); });
-    await click(page, '.chips button', '3D models'); const three = await seen(); if (three.length !== 2) row.errors.push(`3D models shows ${three.length} pages`);
+    await click(page, '.chips button', '3D'); const three = await seen(); if (three.length !== 2) row.errors.push(`3D models shows ${three.length} pages`);
     await shot(page, `${n}-3d`);
   }
   row.errors.push(...errors, ...row.audit.filter((x) => /px wide/.test(x))); await close();

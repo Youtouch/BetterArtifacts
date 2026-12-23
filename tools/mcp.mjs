@@ -10,6 +10,7 @@ import { join, relative, resolve, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { feedbackIssues, issuesText, mergeFeedback } from './review.mjs';
+import { readText } from './text.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const VERSION = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8')).version;
@@ -29,7 +30,7 @@ export function feedbackDocs(roots, { depth = 6, max = 2000 } = {}) {
       if (st.isDirectory()) { if (!SKIP.has(n)) walk(p, d + 1); continue; }
       if (!n.endsWith('.json') || st.size > 5e6) continue;
       let doc;
-      try { doc = JSON.parse(readFileSync(p, 'utf8')); } catch { continue; }
+      try { doc = JSON.parse(readText(p)); } catch { continue; }
       if (!doc || typeof doc !== 'object' || !doc.review || doc.round == null || !doc.options || typeof doc.options !== 'object' || Array.isArray(doc.options)) continue;
       found.push({ file: p, mtime: st.mtimeMs, doc });
     }

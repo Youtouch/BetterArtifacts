@@ -131,6 +131,7 @@ export function check(html) {
     cfg.options = options;
   }
   const opts = cfg.options || [];
+  if (/[^\w-]/.test(cfg.review || '')) warns.push(`review "${cfg.review}": use only a-z, 0-9 and - in it: feedback files, drafts and "wait" go by this name`);
   if (opts.length < 2 && !cfg.set) errors.push('give at least two options (today plus proposals)');
   for (const f of ['title', 'question']) if (!String(cfg[f] ?? '').trim()) warns.push(`config "${f}" is empty: ${f === 'question' ? 'one sentence the developer answers' : 'a few words'}`);
   for (const o of opts) if (o.id && !cfg.set && !String(o.summary ?? '').trim()) warns.push(`option "${o.id}" has no summary: one line, the idea and why`);

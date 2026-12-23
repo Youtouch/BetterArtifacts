@@ -13,8 +13,9 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve, relative, basename, normalize, extname, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { specToHtml, withModels, withOthers, withRounds } from './review.mjs';
+import { filesOf, picturesIn, slashed, specToHtml, withModels, withOthers, withRounds } from './review.mjs';
 import { generatorTag } from './version.mjs';
+import { readText } from './text.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const kitText = () => readFileSync(join(root, 'kit/review-kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
@@ -90,7 +91,7 @@ const CLIENT = String.raw`(function () {
     var who = docs.filter(Boolean).map(function (d) { return d.reviewer; }).filter(Boolean)[0];
     var out = { format: 'betterartifacts.session/1.3', title: title, status: 'sent', sentAt: sentAt, pages: docs.filter(Boolean), digest: digestOf(docs, sentAt) };
     if (who) out.reviewer = who;
-    var text = JSON.stringify(out, null, 1), name = (title.toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'review') + (who ? '-' + who.toLowerCase().replace(/[^\w-]+/g, '-') : '') + '.session.json';
+    var text = JSON.stringify(out, null, 1), name = (title.toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'review') + (who ? '-' + who.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-') : '') + '.session.json';
     var copied = false;
     try { await navigator.clipboard.writeText(out.digest); copied = true; } catch (e) {}
     save(name, text).then(function (ok) {
@@ -117,9 +118,13 @@ const CLIENT = String.raw`(function () {
 /** One page's HTML from a built page, a page that still loads the kit by address, or a review.json, with the local
  * pictures, clips and sounds it names put inside it, since in the session the page no longer sits beside them. */
 export function pageHtml(file) {
-  const src = resolve(file), base = dirname(src), text = readFileSync(src, 'utf8');
+  const src = resolve(file), base = dirname(src), text = readText(src);
   let html;
-  if (/\.json$/i.test(file)) html = specToHtml(withRounds(withOthers(withModels(JSON.parse(text), src), src), src));
+  if (/\.json$/i.test(file)) {
+    const spec = withRounds(withOthers(withModels(slashed(JSON.parse(text), base), src), src), src);
+    // names with other letters or spaces than the pattern below looks for ("体力バー (2).png")
+    html = specToHtml(spec, 'inline', picturesIn(filesOf(spec, base).filter((f) => /[^\w./-]/.test(f)), base, { each: Infinity, all: Infinity }).pictures);
+  }
   else html = text.replace(/<script\s+src=["'][^"']*review-kit(?:\.min)?\.js["'][^>]*>\s*<\/script>/i, () => `<script>\n${kitText()}\n</script>`);
   const own = new Set(Object.keys(JSON.parse(/<script type="application\/json" id="rk-files">\s*([\s\S]*?)\s*<\/script>/.exec(html)?.[1] || '{}')));
   const seen = new Map(), kit = `<script>\n${kitText()}\n</script>`;

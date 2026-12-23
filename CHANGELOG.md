@@ -7,13 +7,6 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
-### Added (connections)
-- Take your notes to the app you work in: `betterartifacts export feedback.json --to <app>`, or the same on one web page
-  with nothing to install, [the connections page](https://youtouch.github.io/BetterArtifacts/connect/), which runs in the
-  browser and uploads nothing. `betterartifacts connect` lists the apps; each has a guide in `docs/connect/`. Several
-  people's files go in together, and a note also placed at other moments gets a marker at each.
-- DaVinci Resolve markers at 23.976, 29.97 and 59.94 frames a second.
-
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
   or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to

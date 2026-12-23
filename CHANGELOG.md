@@ -43,7 +43,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ### Fixed (your apps)
 - Notes on a set of pictures, and changes you rejected, reach trackers and `.psd` files, and their answers come back.
 - Exports leave out what the team settled, keep replies and who a note is for, and say what they left out.
-- The connections page shows the apps first, explains a wrong file, takes session files and works from the keyboard.
+- The connections page has sample notes to try and lists the add-ons, shows the apps first, explains a wrong file, takes session files and works from the keyboard.
 - Reviews named in any script keep an id of their own, and Godot's captures no longer hang in an idle editor.
 
 ### Fixed (merged feedback)

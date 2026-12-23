@@ -522,8 +522,8 @@ async function printReview(url, size) {
     want(await S(() => [...document.querySelectorAll('.rk-cpr')].map((x) => x.textContent).join()) === '76 dpi,no bleed', 'the sheet does not say what a printer would send back');
     await shot(page, `print-${size.name}-sheet`);
     await tap(page, '.rk-cpic[data-item="outside"]', row); await wait(500);
-    const lines = await S(() => { const pic = document.querySelector('.rk-setpic').getBoundingClientRect(), k = pic.width / 303, f = [...document.querySelectorAll('.rk-prl.rk-prf')].map((x) => (x.getBoundingClientRect().left - pic.left) / k), t = document.querySelector('.rk-prl.rk-prc').getBoundingClientRect(); return { f, t: [(t.left - pic.left) / k, t.width / k] }; });
-    want(Math.abs(lines.t[0] - 3) < 0.6 && Math.abs(lines.t[1] - 297) < 1 && Math.abs(lines.f[0] - 102) < 0.6 && Math.abs(lines.f[1] - 201) < 0.6, `the lines are off: ${JSON.stringify(lines)}`);
+    const lines = await S(() => { const pic = document.querySelector('.rk-setpic').getBoundingClientRect(), k = pic.width / 303, mid = (r) => ((r.left + r.right) / 2 - pic.left) / k, t = document.querySelector('.rk-prl.rk-prc').getBoundingClientRect(); return { f: [...document.querySelectorAll('.rk-prl.rk-prf')].map((x) => mid(x.getBoundingClientRect())), t: [mid(t), t.width / k] }; }); // Firefox counts the thickness of a line
+    want(Math.abs(lines.t[0] - 151.5) < 0.6 && Math.abs(lines.t[1] - 297) < 2 && Math.abs(lines.f[0] - 102) < 0.6 && Math.abs(lines.f[1] - 201) < 0.6, `the lines are off: ${JSON.stringify(lines)}`);
     if (!size.mobile) {
       await tap(page, '.rk-prsec [data-act="guides"]', row); await wait(150);
       for (const g of ['bleed', 'margin', 'cut']) { await tap(page, `[data-guide="${g}"]`, row); await wait(80); }

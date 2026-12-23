@@ -3889,7 +3889,7 @@ function buildShell() {
   <div class="rk-banner" hidden></div>
   <div class="rk-toast" aria-hidden="true"></div>
   <div class="rk-sr" data-say role="status" aria-live="polite"></div><div class="rk-sr" data-alert role="alert"></div>
-  <form class="rk-pop" aria-label="Say what the mark means" hidden><input maxlength="300" aria-label="What do you mean?" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" aria-label="Dictate" title="Dictate" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button><button type="button" class="rk-chip rk-popwords" data-popwords hidden></button></form>
+  <form class="rk-pop" aria-label="Say what the mark means" hidden><input maxlength="300" aria-label="What do you mean?" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" aria-label="Dictate" title="Dictate" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button><button type="button" class="rk-chip rk-popwords" data-popwords hidden aria-label="Change the words"></button></form>
   <form class="rk-pop rk-reword" aria-label="Change words" hidden></form>
   <div class="rk-measure" aria-hidden="true"></div>
   <div class="rk-help" role="dialog" aria-modal="true" aria-label="How to review" hidden></div>
@@ -4193,7 +4193,7 @@ function setWidth(w, more = {}) {
   if (S.view === 'widths') S.view = S.widthsWas || 'single';
   if (w !== S.width) S.z = { k: 1, x: 0, y: 1e9 };
   S.width = w; S.meas = S.mhov = null; popClose();
-  if (!more.quiet) { renderTop(); renderStages(); renderPanel(); changed(); }
+  if (!more.quiet) { renderTop(); renderStages(); redrawAll(); renderPanel(); changed(); }
 }
 function allWidths() {
   S.widthsWas = S.view === 'widths' ? S.widthsWas : S.view;
@@ -6191,10 +6191,10 @@ function drawMarks(st, temp) {
     let row = 0;
     let sent = 0;
     for (const m0 of S.marks) {
-      { const m = onWords(m0, st); if (m && m.opt !== optId) continue;
-      const no = m.private ? 'P' : ++sent; // as markNo counts them
-      if (onShow(m) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, no, row++) : markSvg(shown(m), k, no); out += onModel(m, k, no, (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); }
-    } }
+      if (m0.opt !== optId) continue;
+      const no = m0.private ? 'P' : ++sent, m = onWords(m0, st); // numbered as markNo counts them; words out of sight have nothing to mark
+      if (m && onShow(m) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, no, row++) : markSvg(shown(m), k, no); out += onModel(m, k, no, (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); }
+    }
   }
   if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && onShow(m) && markShown(m)) out += copySvg(onWords(m, st), k, markNo(m), '');
   out += lastSvg(optId, k);
@@ -6425,7 +6425,7 @@ function popOpen(m, x, y) {
   inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for ${toWhom()}, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : (MARK_COLORS.find((x) => x.c === m.color)?.ask || 'What do you mean?') + ' Enter to save';
   inp.setAttribute('aria-label', inp.placeholder);
   const u = m.kind === 'pin' && !m.label && pinWords(m), wb = $('[data-popwords]', f); // a note on words often wants other words
-  if (wb) { wb.hidden = !u; wb.innerHTML = u ? `${ico('words')}<span>Change the words “${esc(short(u.base, 28))}”</span>` : ''; }
+  if (wb) { wb.hidden = !u; wb[u ? 'removeAttribute' : 'setAttribute']('aria-label', 'Change the words'); wb.innerHTML = u ? `${ico('words')}<span>Change the words “${esc(short(u.base, 28))}”</span>` : ''; }
   f.hidden = false;
   const r = f.getBoundingClientRect();
   f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
@@ -6530,7 +6530,7 @@ function describe(st, el) {
   const out = { selector: elementPath(el, sc), size: [Math.round(b.width / s), Math.round(b.height / s)] }, role = roleOf(el), name = hintOf(el, sc, NAME_HINTS), src = hintOf(el, sc, SOURCE_HINTS);
   if (role) out.role = role;
   if (text) out.text = short(text, 40);
-  if (ownText(el) || (us.some((u) => u.el === el))) { out.fontSize = r2(parseFloat(cs.fontSize)); const c = cssColorHex(cs.color); if (c) out.color = c; }
+  if (ownText(el) || (us.some((u) => u.el === el))) { if (parseFloat(cs.fontSize)) out.fontSize = r2(parseFloat(cs.fontSize)); const c = cssColorHex(cs.color); if (c) out.color = c; }
   const bg = behind(el, sc); if (bg) out.background = bg;
   const pad = ['Top', 'Right', 'Bottom', 'Left'].map((k) => px(cs['padding' + k]));
   if (pad.some(Boolean)) out.padding = pad[0] === pad[2] && pad[1] === pad[3] ? (pad[0] === pad[1] ? [pad[0]] : pad.slice(0, 2)) : pad;

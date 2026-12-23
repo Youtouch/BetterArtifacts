@@ -213,7 +213,7 @@ async function sample(s) {
     st.set.limit = s.sample.limit || '';
     if (s.set === 'pages') { for (const v of new Set(list.map((x) => x[1]))) await documents(list.filter((x) => x[1] === v).map(([f]) => { f.rel = `${v}/${f.name}`; return f; }), false, ''); st.set.docs.forEach((d, i) => { d.label = [...new Set(list.map((x) => x[1]))][i]; }); }
     else for (const side of new Set(list.map((x) => x[1] || ''))) await addToSet(list.filter((x) => (x[1] || '') === side).map((x) => x[0]), side === 'now' ? 'pics' : side);
-    st.sample = look();
+    st.sample = look(); changed(true);
     return scrollTo(0, 0);
   }
   if (s.sample.words) st.options = s.sample.words.map(([w, label, summary]) => ({ label, summary, items: [{ kind: 'words', text: w }] }));
@@ -430,7 +430,7 @@ const INAPP = /LinkedInApp/i.test(navigator.userAgent) ? 'LinkedIn' : /FBAN|FBAV
 function phoneNote() {
   if (!coarse() || innerWidth > 700) return null;
   const real = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'Safari' : 'Chrome';
-  return h('div.phone', INAPP ? [h('p', h('b', INAPP === 'an app' ? 'This is an app\'s own small browser. ' : `This is ${INAPP}'s own small browser. `), `The samples below work here. To make a page and keep it, open this one in ${real}.`), btn('copy', 'Copy the link', async (e) => { const b = e.currentTarget, u = location.href.split('#')[0]; try { await navigator.clipboard.writeText(u); $('span', b).textContent = 'Copied'; } catch { prompt('Copy this address:', u); } })]
+  return h('div.phone', INAPP ? [h('p', h('b', INAPP === 'an app' ? 'This is an app\'s own small browser. ' : `This is ${INAPP}'s own small browser. `), `The samples work here. To make a page and keep it, open this one in ${real}.`), btn('copy', 'Copy the link', async (e) => { const b = e.currentTarget, u = location.href.split('#')[0]; try { await navigator.clipboard.writeText(u); $('span', b).textContent = 'Copied'; } catch { prompt('Copy this address:', u); } })]
     : h('p', h('b', 'On a phone? '), 'Pictures, clips and sounds work well. For folders, web pages and 3D models, a computer is easier.'));
 }
 const wide = () => matchMedia('(min-width:1000px)').matches;
@@ -477,6 +477,14 @@ function dropZone(cls, title, line, { accept = '', option = null, slot = null, s
   return z;
 }
 const badFiles = () => (errors.length ? h('div.bad', { role: 'alert' }, h('span', { html: ico('warn') }), h('ul', errors.map((e) => h('li', h('b', e.name), ' ', e.why))), h('button.x', { type: 'button', 'aria-label': 'Hide', html: ico('x'), onclick: () => { errors.length = 0; render(); } })) : null);
+// Three samples to look at, right under the drop area: most people come with nothing at hand.
+function trials() {
+  const s = (id) => STARTS.find((x) => x.id === id), pic = (f, side) => h('img', { src: SAMPLES[f], alt: '', draggable: 'false', class: side || '' }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tile = (x, words, inside) => h('button.trial', { type: 'button', onclick: () => sample(x) }, h(`span.tp.${x.id}`, inside), h('b', words));
+  const art = s('art'), clip = s('clip'), doc = s('doc'), v = h('video', { src: SAMPLES[clip.sample.files[1][0]], muted: '', loop: '', playsinline: '', preload: 'auto', tabindex: '-1' }); v.muted = true;
+  if (!calm) v.play()?.catch(() => {});
+  return h('div.trials', h('p', 'Nothing at hand? See it work with a sample:'), h('div', tile(art, 'Pictures', art.sample.files.slice(0, 2).map(([f], i) => pic(f, i ? 'r' : 'l'))), tile(clip, 'Clips', v), tile(doc, 'A document', [doc.sample.files[0], doc.sample.files[3]].map(([f]) => pic(f)))));
+}
 function startView() {
   const saved = h('div.saved', { hidden: true });
   draft.load().then((d) => {
@@ -498,7 +506,7 @@ function startView() {
     h('p.lead', 'Drop your pictures, clips, sounds, 3D models, documents or web pages. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
     saved,
     coarse() ? dropZone('big', 'Choose your files', 'Two or more versions of the same thing') : dropZone('big', 'Drop your files here', 'or press to choose them. You can also paste a picture.'),
-    badFiles(), phoneNote(),
+    badFiles(), trials(), phoneNote(),
     h('p.safe', { html: `${ico('lock')}<span>Your files stay on this device. Nothing is uploaded, there is no account, and it works offline.</span>` })),
   h('section',
     h('h2', 'What do you want an answer on?'),

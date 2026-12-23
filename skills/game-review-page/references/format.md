@@ -26,6 +26,7 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 | `stage` | `{ width, height, backdrop }` in game pixels, 1920x1080 by default (1280x720 for review.json panels). The page scales it to fit. `backdrop` is a template id drawn behind every option, or a CSS background. |
 | `tokens` | The knobs. See below. |
 | `options` | Today first, then proposals. See below. |
+| `set` | Many pictures in one review, in place of `options` and templates: `{ "folder": "shots", "limit": 15 }` to choose from, `{ "before": "old", "after": "new" }` to accept or reject each change, or `items`. See [docs/PICTURES.md](../../../docs/PICTURES.md). |
 
 - `theme`: the page in the game's look. `{ "accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif" }`.
 - `from`: `"Mia"`: the person the feedback goes back to, when a person sends the page rather than an agent. The page then says "Send the file to Mia" where it would speak of the agent.

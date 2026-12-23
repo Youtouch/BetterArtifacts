@@ -1,5 +1,5 @@
 // Smoke tests for the review kit in jsdom (no layout, so geometry is not checked here).
-import { test, after } from 'node:test';
+import { test as run, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -7,17 +7,24 @@ import { createRequire } from 'node:module';
 import { check } from '../tools/check.mjs';
 
 const require = createRequire(import.meta.url);
-let JSDOM;
-try { ({ JSDOM } = require('jsdom')); } catch { JSDOM = null; }
+let JSDOM, VirtualConsole;
+try { ({ JSDOM, VirtualConsole } = require('jsdom')); } catch { JSDOM = null; }
 const kit = readFileSync(new URL('../kit/review-kit.js', import.meta.url), 'utf8');
 const example = readFileSync(new URL('../examples/unity-hud/index.html', import.meta.url), 'utf8');
+
+// test/run.mjs splits this file over a few processes (KIT_PART=0/4, 1/4…); run on its own, it does every test
+const [part, parts] = (process.env.KIT_PART || '0/1').split('/').map(Number);
+let nth = 0;
+const test = (...a) => (nth++ % parts === part ? run(...a) : undefined);
 
 const opened = [];
 after(() => { for (const w of opened) w.close(); });
 async function load(html = example, beforeParse = () => {}, url = 'https://example.test/') {
   const errs = [];
+  const virtualConsole = new VirtualConsole(); // what the page prints, without jsdom's note for every canvas it can't draw
+  virtualConsole.on('jsdomError', (e) => { if (e.type !== 'not implemented' && !/^Not implemented/.test(e.message)) console.error(e.stack || e.message); });
   const dom = new JSDOM(html.replace(/<script src="[^"]*review-kit\.js"><\/script>/, () => '<script>' + kit.replace(/<\/script/g, '<\\/script') + '</script>'), {
-    runScripts: 'dangerously', pretendToBeVisual: true, url,
+    runScripts: 'dangerously', pretendToBeVisual: true, url, virtualConsole,
     beforeParse(w) {
       w.ResizeObserver = class { observe() {} disconnect() {} };
       w.Element.prototype.setPointerCapture = () => {};
@@ -4087,8 +4094,8 @@ test('a page made by a person: it says their name, asks for something to send, a
   const saved = [], { w, d, errs } = await load(specToHtml(s, 'review-kit.js'), (w) => { w.URL.createObjectURL = (b) => { saved.push(b); return 'blob:x'; }; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = () => {}; });
   d.querySelector('[data-act="send"]').click();
   await new Promise((r) => setTimeout(r, 50));
-  assert.match(d.querySelector('.rk-toast').textContent, /Nothing to send yet/);
-  assert.equal(d.querySelector('.rk-sent'), null);
+  assert.match(d.querySelector('.rk-toast').textContent, /nothing to send yet/);
+  assert.equal(d.querySelector('.rk-sent').hidden, true);
   d.querySelector('[data-panel="feedback"]').click();
   assert.match(d.querySelector('.rk-out').textContent, /Give that file to Mia/);
   d.querySelector('[data-pick="b"]').click();
@@ -4096,7 +4103,7 @@ test('a page made by a person: it says their name, asks for something to send, a
   await new Promise((r) => setTimeout(r, 50));
   assert.match(d.querySelector('.rk-sent').textContent, /Now send the file to Mia/);
   assert.match(d.querySelector('.rk-sent').textContent, /fox-r1\.feedback\.json/);
-  assert.equal(d.querySelector('[data-sent="share"]'), null, 'no share button where the browser cannot share files');
+  assert.equal(d.querySelector('[data-sentshare]'), null, 'no share button where the browser cannot share files');
   assert.doesNotMatch(d.querySelector('.rk-side, .rk').textContent, /your agent/i);
   assert.deepEqual(errs, []);
   w.close();
@@ -4128,13 +4135,13 @@ test('one picture with nothing to change: no Tweak, no comparing, and the first 
   const s = (n) => ({ review: 'one', title: 'One', question: 'What would you change?', from: 'Mia', tokens: { shot: 'image =a.png' }, panels: [{ image: '{shot}' }], options: ['a', 'b'].slice(0, n).map((id) => ({ id, label: `Picture ${id}`, tokens: { shot: `${id}.png` } })) });
   const { w, d, errs } = await load(specToHtml(s(1), 'review-kit.js'));
   assert.equal(d.querySelector('[data-panel="tweak"]').hidden, true);
-  assert.ok([...d.querySelectorAll('[data-view]')].every((b) => b.hidden === (b.dataset.view !== 'single')));
+  assert.ok([...d.querySelectorAll('[data-view]')].every((b) => b.hidden));
   assert.match(d.querySelector('.rk-qhead').textContent, /How close is it/);
   assert.deepEqual(errs, []);
   w.close();
   const two = await load(specToHtml(s(2), 'review-kit.js'));
   assert.equal(two.d.querySelector('[data-view="side"]').hidden, false);
-  assert.match(two.d.querySelector('.rk-coach').textContent, /^2 options\. Press 1 to 2/);
-  assert.doesNotMatch(two.d.querySelector('.rk-coach').textContent, /Tweak/);
+  assert.equal(two.d.querySelector('[data-panel="tweak"]').hidden, true);
+  assert.match(two.d.querySelector('.rk-coach').textContent, /small file to give to Mia/);
   two.w.close();
 });

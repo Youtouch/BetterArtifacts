@@ -1,0 +1,38 @@
+{
+ "format": "betterartifacts.review/1.3",
+ "review": "release-42",
+ "round": 2,
+ "title": "Screens that changed",
+ "question": "Accept each change?",
+ "set": {
+  "ask": "changes",
+  "same": 58,
+  "items": [
+   {
+    "id": "login",
+    "file": "login.png",
+    "before": "before/login.png",
+    "after": "after/login.png",
+    "sizes": {
+     "today": [
+      1280,
+      720
+     ],
+     "a": [
+      1280,
+      760
+     ]
+    }
+   },
+   {
+    "id": "wishlist",
+    "file": "wishlist.png",
+    "after": "after/wishlist.png",
+    "size": [
+     1280,
+     720
+    ]
+   }
+  ]
+ }
+}

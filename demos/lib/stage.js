@@ -14,6 +14,8 @@ function shared() {
   const how = { failIfMajorPerformanceCaveat: !slowOk, alpha: false, antialias: false, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' };
   let renderer; try { // asked for here first, so a browser without it gets the stills and no complaint
     const gl = canvas.getContext('webgl2', how); if (!gl?.getShaderPrecisionFormat?.(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)?.precision) return (gpu = { failed: true });
+    const chip = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(chip ? chip.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); // some browsers draw in software without saying so
+    if (!slowOk && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name)) return (gpu = { failed: true, weak: true });
     renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false, alpha: false });
   } catch { return (gpu = { failed: true }); }
   renderer.setPixelRatio(1);
@@ -32,7 +34,7 @@ function loop(now) {
   for (const v of g.views) if (!g.turns || v.active() || (n++ + turn) % 3 === 0) drew += v.draw(dt) ? 1 : 0;
   // as coarse as it gets and still under 8 pictures a second for a while: stop, show the stills, and leave the page quick to use
   const gap = now - g.was; g.was = now;
-  if (drew && !g.slowOk) { g.crawl = Math.max(0, g.crawl + (gap > 700 ? 5 : gap > 125 && g.quality <= .4 ? 1 : -1)); if (g.crawl > 24) { g.gaveUp = true; for (const v of g.views) { v.still(true); v.say('Still picture: 3D is slow on this device'); } } }
+  if (drew && !g.slowOk) { g.crawl = Math.max(0, g.crawl + (gap > 700 ? 5 : gap > 125 && g.quality <= .4 ? 1 : -1)); if (g.crawl > 24) { g.gaveUp = true; for (const v of g.views) { v.still(true); v.say('A still picture: 3D is slow on this device'); } } }
   if (drew) { // the picture gets coarser when the machine can't keep up, and finer again when it can
     if (dt > .03) { g.slow++; g.fast = 0; } else if (dt < .019) { g.fast++; g.slow = Math.max(0, g.slow - .5); }
     if (dt >= .1) g.slow += 3; // far too slow: get coarser four times as fast
@@ -41,19 +43,28 @@ function loop(now) {
     if (g.fast > 420) { g.quality = Math.min(1, g.quality * 1.12); g.fast = 0; }
   }
 }
+let swiped = false, first = null; // on a phone one option fills the screen: say once that there are more
+function swipeHint(el, ctx, top) {
+  if (first === null) first = ctx.option; if (ctx.option !== first) swiped = true;
+  if (swiped || !small() || innerWidth > 700) return;
+  const n = [...document.querySelectorAll('.rk-tabs [role="tab"]')], h = document.createElement('div'), px = ctx.stage.width / Math.max(300, innerWidth);
+  h.textContent = `${n.length > 1 ? `${n.length} versions: s` : 'S'}wipe to compare \u2192`; h.setAttribute('aria-hidden', 'true');
+  h.style.cssText = `position:absolute;left:50%;top:${top || `${12 * px}px`};translate:-50% 0;padding:${7 * px}px ${14 * px}px;border-radius:${20 * px}px;background:#000c;color:#fff;font:600 ${14 * px}px system-ui,sans-serif;white-space:nowrap;pointer-events:none;z-index:3;transition:opacity .6s`;
+  el.append(h); setTimeout(() => { h.style.opacity = 0; setTimeout(() => h.remove(), 700); }, 5500);
+}
 /**
  * ReviewKit.mount(name, …) for a scene. `make({ THREE, renderer, pipe })` is called once for the page and gives
  * { frame({ tokens, t, w, h, state, ctx, dt }) } which draws one picture on the renderer's canvas at w x h.
  * `extra(el, ctx, api)` may add what one option needs beyond the picture (sound, a playable mode, captions):
  * { update, frame(t, dt), state, destroy, busy() }. `stills` ({ option id: picture }) show until the first frame, and where 3D can't run.
  */
-export function stage(name, make, extra, { maxWidth = 1600, minRatio = 1, stills = {} } = {}) {
+export function stage(name, make, extra, { maxWidth = 1600, minRatio = 1, stills = {}, hintTop = '' } = {}) {
   window.ReviewKit.mount(name, (el, tokens, ctx) => {
     const g = shared();
     const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;background:#0a0c12 center/cover no-repeat'; el.prepend(cv);
     const pic = stills[ctx.option]; if (pic) cv.style.backgroundImage = `url(${pic})`;
-    const say = (words) => { el.classList.add('is-still'); const s = document.createElement('small'); s.textContent = words; s.style.cssText = 'position:absolute;right:16px;top:16px;padding:6px 14px;border-radius:99px;background:#000a;color:#fff;font:500 22px system-ui;pointer-events:none'; el.append(s); };
-    if (g.failed && pic) { say('Still picture: no 3D in this browser'); return {}; } // the still says it all but the movement
+    const say = (words) => { el.classList.add('is-still'); el.insertAdjacentHTML('beforeend', `<p style="position:absolute;left:50%;bottom:1.2em;translate:-50% 0;margin:0;padding:.35em .8em;border-radius:2em;background:#000c;color:#fff;font:500 ${ctx.stage.width / 54}px system-ui;white-space:nowrap;z-index:2">${words}</p>`); };
+    if (g.failed && pic) { say(g.weak ? 'A still picture: this computer draws without a graphics chip' : 'A still picture: this browser has 3D turned off'); return {}; } // the still says it all but the movement
     if (g.failed) { el.insertAdjacentHTML('beforeend', '<p style="position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#cfd6e4;font:500 28px system-ui">This picture needs WebGL, which this browser has turned off.</p>'); return {}; }
     const c2 = cv.getContext('2d'); // see-through, so the still shows until the first frame
     let t = tokens, key = '', dirty = true;
@@ -72,6 +83,7 @@ export function stage(name, make, extra, { maxWidth = 1600, minRatio = 1, stills
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       c2.drawImage(g.canvas, 0, 0); return true;
     } };
+    swipeHint(el, ctx, hintTop);
     g.views.add(view); if (!raf) raf = requestAnimationFrame(() => { raf = requestAnimationFrame((n) => { last = n; loop(n); }); });
     return { ...more, update(tk) { t = tk; dirty = true; more.update?.(tk); }, destroy() { g.views.delete(view); more.destroy?.(); if (!g.views.size) { cancelAnimationFrame(raf); raf = 0; } } };
   });

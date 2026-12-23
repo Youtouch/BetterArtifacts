@@ -5,7 +5,7 @@ import { buildCraft, NOZZLE } from './craft.js';
 import { SHARED, FRAG, SKY_FS, NOISE_FS, CLOUD_FS, WARP_FS } from './glsl.js';
 export { THREE, Pipeline };
 
-export const LOOP = 7, HIT = 1.0;
+export const LOOP = 5.8, HIT = 1.0;
 const base = { cruise: 430, gain: 40, rise: .5, hold: 2.6, view: 58, widen: 0, lag: 0, 'cam-height': 3.1, shake: 0, blur: .1,
   flame: 2.2, 'flame-color': '#8fe3ff', diamonds: .15, heat: .1, sparks: 0, streaks: .2, threads: 0, cool: 0, sun: 6, haze: .5,
   volume: .7, thump: .1, rumble: .25, wind: .35, tone: .5 };
@@ -44,7 +44,7 @@ export function demo(tk, t) {
   return { time: t, s, speed, x: clamp(x, -HALF, HALF), slip: 0, bank: clamp(c1 * -58, -.25, .25) + Math.sin(t * 1.7) * .03, boost: b, age: t >= HIT ? t - HIT : -1, off: t >= HIT + hold ? t - HIT - hold : -1,
     meter: t < HIT ? 1 : t < HIT + hold ? 1 - (t - HIT) / hold * .92 : .08 + .92 * smooth(0, LOOP - HIT - hold - .3, t - HIT - hold), scrape: 0, arches, fin: end,
     rings: [{ s: S0 + run(HIT)[1] + .5, x: xh, hit: t >= HIT ? t - HIT : -1 }],
-    flash: Math.max(Math.exp(-t * 11) * .42, smooth(LOOP - .34, LOOP - .01, t) ** 2.4 * 1.6), gate: smooth(LOOP - 1.3, LOOP, t) };
+    flash: 0, sweep: t > LOOP / 2 ? t - LOOP : t }; // seconds from the loop's cut, which sunlight sweeps over
 }
 
 /* ---------- geometry ---------- */
@@ -111,13 +111,18 @@ export function make({ renderer, pipe }) {
         c+=lamp*ch*(.07+.05*uBoost)*fade;
         // arches mirrored in the deck: follow the reflected ray to each one
         vec3 Q=vec3(-L.x,L.y,-L.z); // reflected, in track axes
-        for(int i=0;i<4;i++){ float dz=uArch[i]-vL.z; if(dz>0.&&Q.z>.02){ vec2 h=vec2(x+(rip.x-(pv-.5)*.01)*9.,0.)+Q.xy/Q.z*dz; float r=length((h-vec2(0.,3.4))*vec2(.86,1.)); c+=lamp*(exp(-abs(r-11.)*1.1)*.9+exp(-abs(r-11.)*.3)*.10)*step(0.,h.y)*(fr*1.1+.05)*exp(-D*.022); } }
+        for(int i=0;i<4;i++){ float dz=uArch[i]-vL.z; if(dz>0.&&Q.z>.02){ vec2 h=vec2(x+(rip.x-(pv-.5)*.01)*9.,0.)+Q.xy/Q.z*dz; float r=length((h-vec2(0.,3.4))*vec2(.86,1.)); float sf=1./(1.+dz*.03+D*.02); c+=lamp*(exp(-abs(r-11.)*1.1*sf)*.75*sf+exp(-abs(r-11.)*.3)*.08)*smoothstep(0.,2.5,h.y)*(fr*1.1+.05)*exp(-D*.03)*smoothstep(150.,60.,dz)*(.5+wet); } }
+        // the craft mirrored in the wet deck: soft pools of its lights, drawn out toward the eye, fainter the further they reach
+        { float dz=uCraft.y-3.1-vL.z; if(dz>-1.&&dz<30.&&Q.z>.02){ float g=max(dz,.3),sg=.40+.10*g,on=smoothstep(-1.,1.2,dz)*exp(-g*.16)*(.45+.9*wet); vec2 h=vec2(x+rip.x*g*2.5,0.)+Q.xy/Q.z*g-vec2(uCraft.x,1.02);
+            float grain=.45+.9*n2(vec2(x*3.2,s*.02)); float m=0.; for(int i=0;i<2;i++){ float sd=i==0?-1.92:1.92; vec2 w=(h-vec2(sd,sd*uCraft.w))*vec2(1.,.38); m+=exp(-dot(w,w)/(sg*sg)*.6); }
+            float bw=(h.y-h.x*uCraft.w)*.8/sg; c*=1.-.35*on*exp(-h.x*h.x*.12)*exp(-bw*bw*.25);
+            c+=uFlameCol*m*grain*on*(.10+.16*uCraft.z)*.40/sg*(.4+fr); c+=vec3(1.,.15,.03)*exp(-bw*bw*.6)*exp(-h.x*h.x*.55)*on*.06; } }
         // edge light spilled on the deck, streaked toward the eye
         float e=9.6-ax; c+=lamp*(exp(-e*1.4)*.16+exp(-e*.4)*.02);
         // under the craft: its shadow, the hover glow, the light of its flames
         vec2 u=vec2(x-uCraft.x,vL.z-uCraft.y); float sh=exp(-pow(length(u*vec2(.42,.26)),3.)*1.0); c*=1.-.82*sh;
         float pl=0.; for(int i=0;i<2;i++){ float hx=uCraft.x+(i==0?-1.92:1.92); vec2 w=vec2(x-hx,vL.z-uCraft.y); c+=uFlameCol*.30*exp(-dot(w*vec2(1.7,.62),w*vec2(1.7,.62))*1.5); float bz=-(w.y+3.4); float L2=uPool; pl+=exp(-w.x*w.x*mix(1.2,.22,clamp(bz/8.,0.,1.)))*smoothstep(-1.4,.8,bz)*exp(-max(bz,0.)/L2); }
-        c+=uFlameCol*pl*uCraft.z*(.10+.55*fr+.35*rip.x+.12*ch);
+        c+=uFlameCol*pl*uCraft.z*(.07+.42*fr+.35*rip.x+.12*ch)*(.35+.6*wet+.55*n2(vec2(x*2.6+5.,s*.018)));
       } else { // barriers and belly: pale panels, dark gaps, a lit rail
         vec3 N=dn; float seg=stripes(s,12.,.965,blur*.5),sg=floor(s/12.); float pv=h21(vec2(sg,sign(x)*3.)); bool rail=vL.y>1.13&&abs(x)<10.62&&abs(x)>10.3;
         vec3 base=mix(vec3(.30,.31,.29),vec3(.40,.385,.34),pv); float ry=vL.y;
@@ -165,10 +170,10 @@ export function make({ renderer, pipe }) {
       float a=smoothstep(-75.-uOffY,20.-uOffY,vK); gl_FragColor=vec4(haze(c,vP,length(vP)*.00022),a); }`, { uOffY: 0 }, { transparent: true, side: THREE.DoubleSide });
   add(pylons, pylM, -2);
 
-  /* the craft, and its reflection in the deck */
-  const craftG = buildCraft(), craftV = /* glsl */`attribute float mat; varying vec3 vP,vN,vL,vLN; varying vec2 vU; varying float vM; uniform mat4 uM; uniform float uFlip; uniform mat3 uMN;
+  /* the craft (its reflection is worked out in the deck's own shader) */
+  const craftG = buildCraft(), craftV = /* glsl */`attribute float mat; varying vec3 vP,vN,vL,vLN; varying vec2 vU; varying float vM; uniform mat4 uM; uniform mat3 uMN;
     void main(){ vec3 p=position; vec4 q=uM*vec4(p,1.); vP=q.xyz-uCam; vN=uMN*normal; vL=position; vLN=normal; vU=uv; vM=mat; gl_Position=projectionMatrix*viewMatrix*q; }`;
-  const craftF = /* glsl */`varying vec3 vP,vN,vL,vLN; varying vec2 vU; varying float vM; uniform float uFlip,uGlow,uHot; uniform vec3 uTail; uniform sampler2D uDecal;
+  const craftF = /* glsl */`varying vec3 vP,vN,vL,vLN; varying vec2 vU; varying float vM; uniform float uGlow,uHot; uniform vec3 uTail; uniform sampler2D uDecal;
     float seam(float x,float w){ float a=fwidth(x); return smoothstep(w+a,w,abs(fract(x-.5)-.5))*min(1.,w*2.5/(a+1e-5)); }
     void main(){ vec3 V=-normalize(vP),N=normalize(vN); if(dot(N,V)<0.) N=-N; float m=floor(vM+.5); vec3 c; float ax=abs(vL.x);
       float ao=.55+.45*smoothstep(-.5,.45,vL.y); ao*=mix(1.,.5,smoothstep(.75,.0,abs(ax-1.02))*smoothstep(.7,.0,abs(vL.y-.1))); 
@@ -187,11 +192,11 @@ export function make({ renderer, pipe }) {
       else if(m==6.){ float k=clamp((vL.z-2.46)/.6,0.,1.); vec3 tint=mix(mix(vec3(.34,.33,.31),vec3(.46,.29,.13),smoothstep(.0,.35,k)),mix(vec3(.20,.17,.34),vec3(.10,.22,.36),smoothstep(.6,1.,k)),smoothstep(.35,.7,k)); float pet=seam(vU.x*20.,.035); c=lit(N,V,tint*(1.-.75*pet),.3,1.,1.)+uFlameCol*uHot*pow(k,2.5)*1.0+vec3(1.,.22,.03)*uHot*pow(k,1.6)*.4; }
       else if(m==7.){ float k=clamp((3.06-vL.z)/.76,0.,1.),rr=length(vec2(ax-1.92,vL.y-.1))/.36; float van=smoothstep(.25,.6,abs(fract(vU.x*18.)-.5)*2.); c=mix(vec3(.02),uFlameCol*.55,smoothstep(.0,.5,k)*van); c=mix(c,mix(uFlameCol,vec3(1.),.5)*4.5,smoothstep(.75,.1,rr)*k)*(.45+.75*uHot); }
       else if(m==8.) c=mix(uFlameCol,vec3(1.),.25)*1.6; else c=uTail*(3.2+5.*uHot);
-      if(uFlip>.5){ if(m==8.) c*=.12; if(m==7.) c*=.4; gl_FragColor=vec4(min(c,vec3(3.))*.10*smoothstep(.7,-.5,vL.y),1.); return; }
+      if(m<5.){ float nv=max(dot(N,V),0.),e=uBoost*pow(1.-nv,1.5); c*=(1.-.30*uBoost)*(1.-.80*e*smoothstep(1.,.1,N.y)); } // a shadow side, so the outline holds against the fire
       gl_FragColor=vec4(c,1.); }`;
-  const cu = { uM: new THREE.Matrix4(), uMN: new THREE.Matrix3(), uFlip: 0, uGlow: 1, uHot: 0, uTail: v3(1.0, .16, .03), uDecal: null };
-  const craftM = mat(craftV, craftF, cu, { side: THREE.DoubleSide }), mirM = mat(craftV, craftF, { ...cu, uM: new THREE.Matrix4(), uMN: new THREE.Matrix3(), uFlip: 1 }, { side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false });
-  add(craftG, mirM, 4); add(craftG, craftM, 5);
+  const cu = { uM: new THREE.Matrix4(), uMN: new THREE.Matrix3(), uGlow: 1, uHot: 0, uTail: v3(1.0, .16, .03), uDecal: null };
+  const craftM = mat(craftV, craftF, cu, { side: THREE.DoubleSide });
+  add(craftG, craftM, 5);
 
   /* flames: soft discs strung along each jet, brighter where the gas pinches */
   const FN = 46, flameG = inst(new THREE.PlaneGeometry(2, 2), FN * 2); attr(flameG, 'k', Array.from({ length: FN * 4 }, (_, i) => (i % 2 ? ((i >> 1) % 2 ? 1 : -1) : (i >> 2) / (FN - 1))), 2, true);
@@ -220,12 +225,15 @@ export function make({ renderer, pipe }) {
   add(trailG, trailM, 7);
 
   /* boost rings floating over the deck */
-  const ringG = join([(() => { const g = new THREE.TorusGeometry(3.3, .13, 8, 60); g.deleteAttribute('uv'); return attr(g, 'part', new Float32Array(g.attributes.position.count).fill(0), 1); })(), ...[0, 1, 2].map((i) => half2(i))]);
-  function half2(i) { const a = i / 3 * Math.PI * 2 + Math.PI / 2; const g = slab([...arc(4.15, a - .5, a + .5, 10), ...arc(3.55, a + .5, a - .5, 10)], .3, .06, 1); return g; }
-  const rings = inst(ringG, 4), rA = new THREE.InstancedBufferAttribute(new Float32Array(12), 3); rA.setUsage(THREE.DynamicDrawUsage); rings.setAttribute('at', rA);
-  const ringM = mat(solid + /* glsl */`attribute float part; attribute vec3 at; void main(){ float k=at.z<0.?1.:1.+at.z*7.; float a=uT*1.1; vec3 p=position; if(part>.5) p.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xy; p.xy*=k; p.x+=at.y; p.y+=1.7; mat3 F; vec3 c,T; float b; path(at.x,c,T,b); F=frameAt(T,b); vec3 q=c+F[0]*p.x+F[1]*p.y+F[2]*p.z; vP=q-uCam; vPart=part; vK=at.z<0.?1.:.4*max(0.,1.-at.z*3.2); vL=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`,
-    solid + /* glsl */`void main(){ if(vK<=0.) discard; vec3 c=vPart>.5?vec3(1.,.20,.04)*3.4:mix(vec3(1.,.45,.12),vec3(1.),.45)*4.6; gl_FragColor=vec4(c*vK*smoothstep(5.,11.,length(vP))*exp(-length(vP)*.0012),1.); }`, {}, ADD);
-  add(rings, ringM, 6);
+  const lights = (geo, part) => { geo.deleteAttribute('uv'); return attr(geo, 'part', new Float32Array(geo.attributes.position.count).fill(part), 1); }, seg = (r1, r2, a, w, d, b, part) => slab([...arc(r2, a - w, a + w, 8), ...arc(r1, a + w, a - w, 8)], d, b, part);
+  const six = [0, 1, 2, 3, 4, 5].map((i) => i * Math.PI / 3 + Math.PI / 6), ringG = lights(new THREE.TorusGeometry(3.42, .055, 8, 72), 0);
+  // a machined collar of six dark plates, clamped by small blocks at the joints, with a lit tube inside it
+  const collarG = join([...six.map((a) => seg(3.56, 4.06, a, .475, .62, .05, 0)), ...six.map((a) => seg(3.50, 4.26, a + Math.PI / 6, .055, .9, .04, 2))]);
+  const rA = new THREE.InstancedBufferAttribute(new Float32Array(12), 3); rA.setUsage(THREE.DynamicDrawUsage); const rings = inst(ringG, 4), collars = inst(collarG, 4); for (const g of [rings, collars]) g.setAttribute('at', rA);
+  const ringV = (grow) => solid + /* glsl */`attribute float part; attribute vec3 at; void main(){ float k=${grow ? 'at.z<0.?1.:1.+at.z*5.' : '1.'}; vec3 p=position; p.xy*=k; p.x+=at.y; p.y+=1.9; mat3 F; vec3 c,T; float b; path(at.x,c,T,b); F=frameAt(T,b); vec3 q=c+F[0]*p.x+F[1]*p.y+F[2]*p.z; vP=q-uCam; vPart=part; vK=at.z<0.?1.:max(0.,1.-at.z*2.6); vL=position; vN=F*normal; gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`;
+  const collarM = mat(ringV(false), solid + /* glsl */`void main(){ vec3 V=-normalize(vP),N=normalize(vN); if(dot(N,V)<0.) N=-N; vec3 b=vPart>1.?vec3(.60,.16,.03):vec3(.13,.145,.145); b*=1.-.6*line(length(vL.xy)-3.86,.02,0.); vec3 c=lit(N,V,b,.34,.3,.9)+b*vec3(1.,.50,.18)*max(dot(N,normalize(vec3(-vL.xy,.6))),0.)*2.2; gl_FragColor=vec4(haze(c,vP,0.),smoothstep(3.5,7.,length(vP))); }`, {}, { transparent: true, side: THREE.DoubleSide });
+  const ringM = mat(ringV(true), solid + /* glsl */`void main(){ if(vK<=0.) discard; vec3 c=mix(vec3(1.,.45,.12),vec3(1.),.35)*4.2; gl_FragColor=vec4(c*vK*smoothstep(4.,9.,length(vP))*exp(-length(vP)*.0012),1.); }`, {}, ADD);
+  add(collars, collarM, 3); add(rings, ringM, 6);
 
   /* streaks of lit air, long thin and fast */
   const SN = 420, streakG = inst(attr(new THREE.PlaneGeometry(1, 2), 'part', [0, 0, 0, 0], 1), SN), sr = rng(5); attr(streakG, 'k', Array.from({ length: SN * 4 }, () => sr()), 4, true);
@@ -246,6 +254,10 @@ export function make({ renderer, pipe }) {
     /* glsl */`varying vec2 vUv; varying vec3 vC; void main(){ gl_FragColor=vec4(vC*max(0.,1.-vUv.y*vUv.y)*clamp(vUv.x,0.,1.),1.); }`, { uM: cu.uM, uAmt: 0, uSide: 0 }, ADD);
   add(sparkG, sparkM, 9);
 
+  /* low sun sweeping across the lens: hides the loop's cut without a white flash */
+  const sweepM = new THREE.ShaderMaterial({ uniforms: own({ uK: 0, uAsp: 1 }), vertexShader: 'varying vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: /* glsl */`varying vec2 vUv; uniform float uK,uAsp; void main(){ float x=vUv.x+(vUv.y-.5)*.35-.5-uK*1.7; float body=exp(-pow(abs(x)*1.12,3.)*3.6),core=exp(-x*x*26.); float a=clamp(body*1.02,0.,1.)*smoothstep(1.,.45,abs(uK)); float y=vUv.y-.56; vec3 c=mix(vec3(.21,.070,.017),vec3(.84,.35,.085),(core*.75+.25*body)*exp(-y*y*5.))+vec3(.55,.24,.07)*exp(-abs(y)*42.)*exp(-abs(x)*2.6); gl_FragColor=vec4(c,a); }`, transparent: true, depthTest: false, depthWrite: false });
+  const sweep = add(tri, sweepM, 30);
+
   /* ---------- one picture ---------- */
   const own2 = new Map(); // half-size clouds and the picture before the warp, per size
   function targets(w, h) { const key = `${w}x${h}`; let t = own2.get(key); if (t) return t; const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
@@ -256,10 +268,12 @@ export function make({ renderer, pipe }) {
   return { frame({ tokens: tk, t, w, h, state }) {
     const n = (k) => N(tk, k), st = state || demo(tk, t), T = st.time, asp = w / h, tall = clamp((1.35 - asp) / .55), b = st.boost, age = st.age, off = st.off;
     const kick = age >= 0 ? Math.exp(-age * 5.5) : 0, S = st.s;
-    // the lag: the craft leaps, hangs out ahead, and the camera whips back onto it
-    const lagU = age < 0 ? 0 : smooth(0, .20, age) * (1 - smooth(.30, .62, age)) - .20 * Math.exp(-Math.max(0, age - .62) * 6) * Math.sin(Math.max(0, age - .62) * 13) * (age > .62 ? 1 : 0);
-    const lead = n('lag') * (lagU + .045 * b) - (off >= 0 ? n('lag') * .06 * Math.exp(-off * 3) * smooth(0, .15, off) : 0);
-    const wide = n('widen') * b * (1 + .22 * lagU) * lerp(1, .55, tall);
+    // left behind: the craft leaps away, hangs there for a beat, then the camera whips back onto it and overshoots a little
+    const lagU = age < 0 ? 0 : smooth(0, .16, age) * (1 - smooth(.30, .56, age)) - .30 * Math.exp(-Math.max(0, age - .56) * 5) * Math.sin(Math.max(0, age - .56) * 11) * (age > .56 ? 1 : 0);
+    const wide = n('widen') * b * (1 + .22 * Math.max(0, lagU)) * lerp(1, .55, tall);
+    // the lens widens while the camera closes in, so the world stretches and the craft keeps its size: `size` is how big it
+    // looks next to cruising, measured at the engines, and never much under .6
+    const back0 = lerp(7.9, 9.9, tall), tanH = (d) => Math.tan(d * Math.PI / 360), zoom = tanH(n('view')) / tanH(n('view') + wide), size = zoom ** .15 * (1 - .40 * (1 - Math.exp(-n('lag') / 7)) * lagU), back = 2.4 + (back0 - 2.4) * zoom / size;
     // sun, haze, track
     const el = n('sun') * Math.PI / 180; U.uSun.value.set(0.03, Math.sin(el), -Math.cos(el)).normalize(); U.uHaze.value = n('haze'); U.uS.value = S % 11880; U.uT.value = T % 1000; U.uBoost.value = b; U.uSpeed.value = st.speed;
     PX.forEach(([a, f, p], i) => U.uPX.value[i].set(a, f, (f * S + p) % (Math.PI * 2))); PY.forEach(([a, f, p], i) => U.uPY.value[i].set(a, f, (f * S + p) % (Math.PI * 2)));
@@ -267,15 +281,13 @@ export function make({ renderer, pipe }) {
     const offY = PY.reduce((q, [a, f, p]) => q + a * Math.sin(f * S + p), 0), offX = PX.reduce((q, [a, f, p]) => q + a * Math.sin(f * S + p), 0);
     // the craft
     const jig = n('shake') * (.35 + .65 * b) * (.3 + n('rumble')), bob = Math.sin(T * 2.1) * .05 + Math.sin(T * 37) * .012 * jig;
-    const C = at(S, st.x, .92 + bob, lead), bank = st.bank, pitch = -.045 + .05 * (age >= 0 ? Math.exp(-age * 4) : 0) - .012 * b, yaw = (st.slip || 0) * -.5 + bank * .18;
+    const C = at(S, st.x, .92 + bob, 0), bank = st.bank, pitch = -.045 + .05 * (age >= 0 ? Math.exp(-age * 4) : 0) - .012 * b, yaw = (st.slip || 0) * -.5 + bank * .18;
     M4.makeBasis(C.R, C.U, C.T.clone().negate()); M4.setPosition(C.p); const L = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pitch, yaw, bank, 'YXZ'));
     cu.uM.copy(M4).multiply(L); cu.uMN.setFromMatrix4(cu.uM);
-    const mm = mirM.uniforms.uM.value; mm.copy(cu.uM).premultiply(M4.clone().multiply(new THREE.Matrix4().makeScale(1, 1, 1))).copy(cu.uM); // mirrored through the deck, in the track's axes
-    const plane = at(S, 0, 0, lead), nr = plane.U, dd = nr.dot(plane.p); mm.premultiply(new THREE.Matrix4().set(1 - 2 * nr.x * nr.x, -2 * nr.x * nr.y, -2 * nr.x * nr.z, 2 * dd * nr.x, -2 * nr.y * nr.x, 1 - 2 * nr.y * nr.y, -2 * nr.y * nr.z, 2 * dd * nr.y, -2 * nr.z * nr.x, -2 * nr.z * nr.y, 1 - 2 * nr.z * nr.z, 2 * dd * nr.z, 0, 0, 0, 1)); mirM.uniforms.uMN.value.setFromMatrix4(mm);
-    const hot = .22 + .78 * b + .5 * kick; for (const m of [craftM, mirM]) { m.uniforms.uGlow.value = (.35 + 1.5 * b + kick) * (.5 + n('flame') * .16); m.uniforms.uHot.value = hot; }
+    const hot = .22 + .78 * b + .5 * kick; craftM.uniforms.uGlow.value = (.35 + 1.1 * b + .5 * kick) * (.5 + n('flame') * .12); craftM.uniforms.uHot.value = hot;
     // the camera
-    const back = lerp(7.9, 9.9, tall) + .5 * b, low = n('cam-height'), sh = n('shake'), amp = sh * (kick * .20 + b * .035 * (.25 + n('rumble')) + (st.scrape ? .08 * Math.abs(st.scrape) : 0)), wob = (f, p) => Math.sin(T * f + p) + .6 * Math.sin(T * f * 1.73 + p * 2.1);
-    const cam = at(S, st.x * (state ? .94 : lerp(.76, .9, tall)) + wob(47, 1) * amp, low + .5 + tall * .5 + wob(53, 2) * amp, -back), aim = at(S, st.x * (state ? .88 : lerp(.58, .8, tall)), lerp(1.3, 2.7, tall) + (low - 3.1) * (low > 3.1 ? -.95 : .28), 16 + lead * .4);
+    const low = n('cam-height'), sh = n('shake'), amp = sh * (kick * .20 + b * .035 * (.25 + n('rumble')) + (st.scrape ? .08 * Math.abs(st.scrape) : 0)), wob = (f, p) => Math.sin(T * f + p) + .6 * Math.sin(T * f * 1.73 + p * 2.1);
+    const cam = at(S, st.x * (state ? .94 : lerp(.76, .9, tall) - n('lag') * .012) + wob(47, 1) * amp, lerp(.92, low + .5 + tall * .5, lerp(1, back / back0, .55)) + wob(53, 2) * amp, -back), aim = at(S, st.x * (state ? .88 : lerp(.58, .8, tall)), lerp(1.3, state ? .9 : 2.7, tall) + (low - 3.1) * (low > 3.1 ? -.95 : .28), 16);
     camera.position.copy(cam.p); const roll = at(S, 0, 0, 0).lean; camera.up.set(0, 1, 0).lerp(cam.U, .55).addScaledVector(cam.R, -bank * .10 + wob(41, 3) * amp * .12).normalize(); camera.lookAt(aim.p); void roll;
     const f0 = (n('view') + wide) * Math.PI / 180, half = Math.tan(f0 / 2); camera.fov = clamp(2 * Math.atan(asp > 1.35 ? half : Math.max(half, half * lerp(1, .98 / asp, tall))) * 180 / Math.PI, 20, 128); camera.aspect = asp; camera.near = .25; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     U.uCam.value.copy(camera.position); const inv = M4.multiplyMatrices(camera.projectionMatrix, new THREE.Matrix4().copy(camera.matrixWorldInverse).setPosition(0, 0, 0)).invert(); skyM.uniforms.uInv.value.copy(inv); cloud.u.uInv.value.copy(inv); cloud.u.uOff.value.set(offX, offY, -S);
@@ -283,23 +295,24 @@ export function make({ renderer, pipe }) {
     const ar = st.arches.filter((q) => q > S - 30).slice(0, 6), g = gA.array; for (let i = 0; i < 6; i++) { g[i * 2] = i < ar.length ? ar[i] - S : -9e3; g[i * 2 + 1] = ar[i] === st.fin ? 1.12 : 1; } gA.needsUpdate = true; for (let i = 0; i < 4; i++) trackM.uniforms.uArch.value[i] = i < ar.length ? ar[i] - S : -9e3;
     const rg = st.rings || [], ra = rA.array; for (let i = 0; i < 4; i++) { const r = rg[i]; ra[i * 3] = r ? r.s - S : -9e3; ra[i * 3 + 1] = r ? r.x : 0; ra[i * 3 + 2] = r ? r.hit : 9; } rA.needsUpdate = true;
     gateM.uniforms.uOffY.value = pylM.uniforms.uOffY.value = offY;
-    trackM.uniforms.uCraft.value.set(st.x, lead, .25 + 1.6 * b + 1.5 * kick, 0); trackM.uniforms.uPool.value = 1.5 + n('flame') * (.4 + .8 * b);
+    trackM.uniforms.uCraft.value.set(st.x, 0, .25 + 1.25 * b + .5 * kick, Math.sin(bank)); trackM.uniforms.uPool.value = 1.5 + n('flame') * (.4 + .8 * b);
     // engines, trails, air
-    const len = n('flame') * (.30 + .70 * b + .45 * kick); flameM.uniforms.uLen.value = Math.max(.8, len); flameM.uniforms.uDia.value = n('diamonds') * clamp(b * 1.3); flameM.uniforms.uHot.value = hot; flameM.uniforms.uFlk.value = .4 + n('rumble');
+    const len = n('flame') * (.38 + .62 * b + .40 * kick); flameM.uniforms.uLen.value = Math.max(.8, len); flameM.uniforms.uDia.value = n('diamonds') * clamp(.35 + b * 1.3); flameM.uniforms.uHot.value = hot; flameM.uniforms.uFlk.value = .4 + n('rumble');
     for (const k of ['uLen', 'uDia', 'uFlk']) shellM.uniforms[k].value = flameM.uniforms[k].value; shellM.uniforms.uAmt.value = .22 + (1.5 - .5 * n('diamonds')) * b;
-    flareM.uniforms.uSize.value = 1.1 + .16 * n('flame') * b + 1.5 * kick; flareM.uniforms.uAmt.value = .12 + .20 * b + 1.0 * kick * clamp(n('flame') / 5);
-    trailM.uniforms.uTL.value = 8 + lead + 26 * b; trailM.uniforms.uD0.value = lead; trailM.uniforms.uAmt.value = .25 + .75 * b; trailM.uniforms.uSlip.value = -(st.slip || 0) * .35;
-    const thr = n('threads') * b; streakM.uniforms.uLong.value = 1.5 + st.speed * .022 + 9 * n('streaks') * b + 60 * thr; streakM.uniforms.uAmt.value = clamp(n('streaks') * (.22 + .9 * b) + thr * .5); streakM.uniforms.uThr.value = Math.max(thr, 0); streakM.uniforms.uGain.value = .9 + 1.1 * b + 1.2 * thr;
-    sparkM.uniforms.uAmt.value = st.scrape ? .8 : n('sparks') * clamp(b * 1.2) * .8; sparkM.uniforms.uSide.value = st.scrape || 0;
+    flareM.uniforms.uSize.value = 1.1 + .10 * n('flame') * b + .8 * kick; flareM.uniforms.uAmt.value = .12 + .14 * b + .40 * kick * clamp(n('flame') / 5);
+    trailM.uniforms.uTL.value = 8 + 26 * b + n('lag') * 1.2; trailM.uniforms.uD0.value = 0; trailM.uniforms.uAmt.value = .25 + .75 * b; trailM.uniforms.uSlip.value = -(st.slip || 0) * .35;
+    const thr = n('threads') * (.20 + .80 * b); streakM.uniforms.uLong.value = 1.5 + st.speed * .022 + 9 * n('streaks') * b + 60 * thr; streakM.uniforms.uAmt.value = clamp(n('streaks') * (.30 + .9 * b) + thr * .5); streakM.uniforms.uThr.value = Math.max(thr, 0); streakM.uniforms.uGain.value = .9 + 1.1 * b + 1.2 * thr;
+    sparkM.uniforms.uAmt.value = st.scrape ? .8 : n('sparks') * clamp(.16 + b * 1.2) * .8; sparkM.uniforms.uSide.value = st.scrape || 0;
+    sweep.visible = st.sweep !== undefined && Math.abs(st.sweep) < .36; if (sweep.visible) sweepM.uniforms.uK.value = st.sweep / .36;
     // draw
-    const own3 = targets(w, h), heat = n('heat') * clamp(b * 1.1 + kick), cool = n('cool') * smooth(0, 1, b), px = (z) => { P.set(z * NOZZLE.x, NOZZLE.y + .1, NOZZLE.z + .9 + len * .3).applyMatrix4(cu.uM).project(camera); return [P.x * .5 + .5, P.y * .5 + .5]; };
+    const own3 = targets(w, h), heat = n('heat') * clamp(.30 + b * 1.1 + kick), cool = n('cool') * lerp(.45, 1, smooth(0, 1, b)), px = (z) => { P.set(z * NOZZLE.x, NOZZLE.y + .1, NOZZLE.z + .9 + len * .3).applyMatrix4(cu.uM).project(camera); return [P.x * .5 + .5, P.y * .5 + .5]; };
     cloud.render(renderer, own3.cloud); skyM.uniforms.uCloud.value = own3.cloud.texture; skyM.uniforms.uPx.value.set(2 / w, 2 / h);
-    P.copy(at(S, st.x * .4, 2.5, 420).p).project(camera); const vx = P.x * .5 + .5, vy = P.y * .5 + .5; P.copy(C.p).project(camera); const cx = clamp(lerp(vx, P.x * .5 + .5, .6), .2, .8), cy = clamp(lerp(vy, P.y * .5 + .5, .6), .2, .8), e0 = px(-1), e1 = px(1);
+    P.copy(at(S, st.x * .4, 2.5, 420).p).project(camera); const vx = P.x * .5 + .5, vy = P.y * .5 + .5; P.copy(C.p).project(camera); const cx = clamp(lerp(vx, P.x * .5 + .5, .8), .2, .8), cy = clamp(lerp(vy, P.y * .5 + .5, .75), .2, .8), e0 = px(-1), e1 = px(1);
     P.copy(U.uSun.value).multiplyScalar(1e4).add(camera.position).project(camera);
     pipe.render({ w, h, time: T, draw(out) {
       if (heat > .01 || thr > .01 || cool > .01) { renderer.setRenderTarget(own3.pre); renderer.render(scene, camera); warp.u.res.value.set(w, h); warp.u.uC.value.set(cx, cy); warp.u.uE0.value.set(...e0); warp.u.uE1.value.set(...e1); warp.set({ src: own3.pre.texture, uHeat: heat, uThread: thr, uCool: cool, uT: T % 1000, uER: Math.max(.05, Math.hypot(e1[0] - e0[0], (e1[1] - e0[1]) / asp) * asp * .75) }); warp.render(renderer, out); }
       else { renderer.setRenderTarget(out); renderer.render(scene, camera); }
-    }, look: { bloom: .075 + .02 * b, exposure: 1.02 * (1 - .25 * st.gate * 0), vignette: .55, grain: .028, fringe: .006 + .05 * n('blur') * (b * .5 + kick), radial: clamp(n('blur') * (.12 + b * .75 + kick * 1.0), 0, 1.6), center: [cx, cy], saturation: 1.16, contrast: 1.12, lift: [.0, .008, .012],
-      flash: st.flash * .9 + kick * .08 * n('shake') * (n('heat') + .3), flashColor: [1.5, .70, .22] } });
+    }, look: { bloom: .075 + .02 * b, exposure: 1.02, vignette: .55, grain: .028, fringe: .006 + .05 * n('blur') * (b * .5 + kick * .6), radial: clamp(n('blur') * (.16 + b * .75 + kick * .5), 0, 1.2), center: [cx, cy], saturation: 1.16, contrast: 1.12, lift: [.0, .008, .012],
+      flash: st.flash * .6 + kick * .03 * n('shake'), flashColor: [1.5, .70, .22] } });
   } };
 }

@@ -49,5 +49,18 @@ page's `.html` file with it.
 
 Someone answered in a message instead, or on the phone? Press **Type in an answer** and it counts with the others.
 
-The page itself never sends anything, wherever it is. That is also why nobody's answers appear on the link: they are
-in the files.
+Sharing a link alone does not publish anyone's answers. With a standalone file, people can review offline and
+send the feedback file later.
+
+## Review together live
+
+1. Open the same review on both computers. In **More**, choose **Review together** and enter a name.
+2. Choose **Invite someone**. Send the code privately. The other person chooses **Join with a code**,
+   pastes the invite and selects **Make my answer**. Paste their answer into your window and press **Connect**.
+3. Pin a note, reply to it or pick an option. The connected browsers share these changes as you work.
+   Choose **Present** to let others follow your view. Save the feedback file to keep a record.
+
+Live review needs a network. On the same network, both people can turn off **Connect across networks** before
+making codes. With the default setting, a public address lookup service sees your IP address. Invite codes
+contain network addresses. See [what live review shares](TRUST.md) for details. Blind reviews and pages with
+`"live": false` hide this option.

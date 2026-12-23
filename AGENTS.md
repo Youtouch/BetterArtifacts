@@ -13,6 +13,7 @@ Run these from that project's folder. Each says what to fix and has `--help`, so
 | Choose some out of many pictures | `node <here>/tools/set.mjs choose <folder> --out reviews/<name> --limit 6` |
 | Screens before and after a change | `node <here>/tools/set.mjs compare <before> <after> --out reviews/<name>` |
 | Web pages or prototypes | `node <here>/tools/pages.mjs <a.html> <b.html> --out reviews/<name>` |
+| Several reviews in one sitting | `node <here>/tools/session.mjs <pages> --out session.html`, then `node <here>/tools/review.mjs split <feedback file>` |
 | Something to draw or tune (a dialog, a HUD, a feel), with values that go back into the project | `skills/game-review-page/SKILL.md`, section 2 |
 | Read what somebody sent back, put it in, or make the next round | `node <here>/tools/review.mjs read <file or folder>`, then what it says. Don't open the file itself: most of it is for the page. More in `skills/game-review-feedback/SKILL.md` |
 | A picture of the page you made | `node <here>/tools/look.mjs <page>` |

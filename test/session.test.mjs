@@ -43,6 +43,12 @@ test('the session page: a list, one frame per page as you go, Next page, and a d
   assert.equal(fs.length, 2, 'the second page opens in a frame of its own');
   assert.equal(fs[0].hidden, true, 'the first is kept, out of sight, with what was done on it');
   assert.equal(d.getElementById('ba-next').disabled, true, 'nothing after the last');
+  assert.match(fs[1].getAttribute('srcdoc'), /window\.BA_PAGE=\{n:2,of:2\}/, 'the page knows its place');
+  assert.deepEqual(JSON.parse(w.localStorage.getItem('ba-session:Two pages|health-bar-r1|damage-numbers-r1')), { cur: 2, seen: [1, 2] }, 'a reload brings both back');
+  const from = (f, data) => w.dispatchEvent(new w.MessageEvent('message', { data, source: f.contentWindow }));
+  from(fs[0], { type: 'ba-session:said', any: true, said: 'Picked Chunky, 2 notes' });
+  assert.match(d.querySelector('#ba-list li').textContent, /Picked Chunky, 2 notes/);
+  assert.equal(d.querySelector('#ba-list li').dataset.state, 'said');
   assert.equal(d.querySelector('#ba-list [aria-current="true"]').dataset.n, '2');
   const dig = w.BA_SESSION.digestOf([{ digest: 'REVIEW health-bar r1: Health bar\nPICK b "Chunky"', reviewer: 'Sam' }, null]);
   assert.match(dig, /^SESSION "Two pages": 2 pages, 1 reviewed \(from Sam\)$/m);
@@ -82,6 +88,30 @@ test('a page answers the session with its feedback, only inside a session\'s own
   w2.dispatchEvent(new w2.MessageEvent('message', { data: { type: 'ba-session:feedback', id: 1 }, source: other }));
   assert.equal(got2.length, 0);
   w2.close();
+});
+
+test('a page in a session leaves sending to the session, and says what was said on it', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const page = readFileSync(new URL('../examples/unity-hud/index.html', import.meta.url), 'utf8').replace(/<script src="[^"]*review-kit\.js"><\/script>/, () => '<script>' + kit.replace(/<\/script/g, '<\\/script') + '</script>');
+  const got = [], parent = { postMessage: (m) => got.push(JSON.parse(JSON.stringify(m))) };
+  const w = new JSDOM(page, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'about:srcdoc', beforeParse(w) {
+    w.ResizeObserver = class { observe() {} disconnect() {} };
+    w.Element.prototype.setPointerCapture = () => {};
+    w.navigator.getGamepads = () => { throw new w.DOMException('not in a frame', 'SecurityError'); }; // Chrome, in a frame that was not given gamepads
+    w.BA_PAGE = { n: 1, of: 2 };
+    Object.defineProperty(w, 'parent', { value: parent, configurable: true });
+  } }).window, d = w.document;
+  await new Promise((r) => setTimeout(r, 80));
+  d.querySelector('[data-panel="feedback"]').click();
+  d.querySelector('[data-pick="c"]').click();
+  assert.match(d.querySelector('.rk-out .rk-btns').textContent, /Next page/);
+  d.querySelector('.rk-out [data-act="send"]').click();
+  assert.equal(got.at(-1).type, 'ba-session:next');
+  assert.equal(d.querySelector('.rk-sent').hidden, true, 'no card of its own');
+  await new Promise((r) => setTimeout(r, 400));
+  assert.deepEqual({ any: true, said: 'Picked Arcade' }, (({ any, said }) => ({ any, said }))(got.filter((m) => m.type === 'ba-session:said').at(-1)));
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }));
+  assert.deepEqual(got.at(-1), { type: 'ba-session:go', by: 1 });
+  w.close();
 });
 
 test('split: a session file back into one feedback file per page', () => {

@@ -77,7 +77,7 @@ export function startServer({ root, db = 'ReviewKit/db', port = 4417, log = cons
       if (req.method === 'PUT') {
         let body = '';
         req.setEncoding('utf8');
-        req.on('data', (c) => { body += c; if (body.length > 5e6) req.destroy(); });
+        req.on('data', (c) => { body += c; if (body.length > 2e8) req.destroy(); }); // pictures and voice notes are in it
         req.on('end', () => {
           let doc;
           try { doc = JSON.parse(body); } catch { return send(400, { error: 'not JSON' }); }

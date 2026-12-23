@@ -2,6 +2,7 @@
 
 ## 1.3 (unreleased)
 
+- Web pages as options: a `page` panel and token in a review, and `web: { y, panel, selector, text }` on marks made on one.
 - The reviewer's decision: `approval` is `approved`, `approved-with-changes` or `changes-required`, the three
   answers review tools such as Ziflow, Workfront Proof and Filestage give. It tells the agent whether to build the
   pick and stop, or make another round. A merged document carries each reviewer's in `approvals` and the strictest

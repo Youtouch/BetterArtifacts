@@ -23,6 +23,7 @@ var _read := {}  # path -> [when it was saved, its review and round, or "" for a
 var _at := -1
 var _filling := false
 var _next_look := 0.0
+var _save_in := -1.0  # seconds until what was typed is saved
 
 var _new_button: Button
 var _summary: Label
@@ -61,7 +62,16 @@ func _ready() -> void:
 	_fill_versions()
 
 
+func _exit_tree() -> void:
+	if _save_in >= 0.0:
+		_save_state()
+
+
 func _process(delta: float) -> void:
+	if _save_in >= 0.0:
+		_save_in -= delta
+		if _save_in < 0.0:
+			_save_state()
 	if not is_visible_in_tree():
 		return
 	_next_look -= delta
@@ -241,10 +251,16 @@ func _read_state() -> void:
 
 func _keep(key: String, value: Variant) -> void:
 	_state[key] = value
-	_save_state()
+	_save_soon()
+
+
+## Once the typing stops: the file knows where everything is in every picture, too much to write for each letter.
+func _save_soon() -> void:
+	_save_in = 0.5
 
 
 func _save_state() -> void:
+	_save_in = -1.0
 	_write_file(home.path_join("notes.json"), JSON.stringify(_state, " ", false))
 
 
@@ -277,6 +293,7 @@ func _file_dialog(title: String, filters: Array, picked: Callable) -> void:
 	d.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILES
 	d.access = EditorFileDialog.ACCESS_FILESYSTEM
 	d.title = title
+	d.display_mode = EditorFileDialog.DISPLAY_LIST  # as thumbnails, the long names all look the same
 	for f: String in filters:
 		d.add_filter(f.get_slice(";", 0), f.get_slice(";", 1))
 	var downloads := OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
@@ -394,7 +411,10 @@ func _fill() -> void:
 		c.visible = some
 	if not some:
 		_detail.hide()
-		_status.text = "When a reviewer presses Send on a review page, they get a feedback file. Open it here."
+		_status.text = (
+			"When a reviewer presses Send on a review page, they get a feedback file. Open it here."
+			+ "\n\nNo page yet? Make one under Send to review."
+		)
 		return
 	var d: Dictionary = _docs[0]
 	var who := PackedStringArray()
@@ -443,6 +463,7 @@ func _fill_tree() -> void:
 	var root := _tree.create_item()
 	var groups := {}
 	var dots := {}
+	var several := _notes.any(func(n: Dictionary) -> bool: return n.who != _notes[0].who)
 	for i in _notes.size():
 		var n: Dictionary = _notes[i]
 		if _hide_done.button_pressed and _is_done(n):
@@ -457,14 +478,10 @@ func _fill_tree() -> void:
 			dots[n.meaning] = _dot(Notes.RGB[n.meaning])
 		var item := _tree.create_item(groups[n.option])
 		item.set_icon(0, dots[n.meaning])
-		item.set_text(
-			0,
-			(
-				"%s%s%s"
-				% ["%s: " % n.who if n.who != "" else "", n.title, " (%s priority)" % n.priority if n.priority else ""]
-			)
-		)
-		item.set_tooltip_text(0, n.title)
+		# the words first: a dock is narrow, and a name in front leaves no room for them
+		var who: String = " · " + n.who if several and n.who != "" else ""
+		item.set_text(0, "%s%s%s" % [n.title, " (%s priority)" % n.priority if n.priority else "", who])
+		item.set_tooltip_text(0, "%s: %s" % [n.who, n.title] if n.who != "" else n.title)
 		item.set_cell_mode(1, TreeItem.CELL_MODE_CHECK)
 		item.set_editable(1, true)
 		item.set_checked(1, _is_done(n))
@@ -535,7 +552,7 @@ func _on_answered() -> void:
 
 func _answered(i: int, done: bool, text: String) -> void:
 	_state.answers[_notes[i].key] = {"done": done, "text": text}
-	_save_state()
+	_save_soon()
 	if i == _at:
 		_filling = true
 		_done.button_pressed = done
@@ -565,7 +582,10 @@ func _write() -> void:
 			_status.text = why
 			return
 	_status.text = (
-		"%s in ReviewKit/replies. Send %s: they choose Open file on their review page and see your answers."
+		(
+			"%s in ReviewKit/replies. Send %s: they drop it on their review page (or use its ··· menu, "
+			+ "Open a feedback file) and see your answers."
+		)
 		% [
 			replies[0].name if replies.size() == 1 else "%d reply files" % replies.size(),
 			"it back" if replies.size() == 1 else "each reviewer theirs"
@@ -707,7 +727,7 @@ func _fill_versions() -> void:
 		edit.text_changed.connect(
 			func(t: String) -> void:
 				v.name = t
-				_save_state()
+				_save_soon()
 		)
 		row.add_child(edit)
 		if i > 0:
@@ -787,4 +807,5 @@ func make_page() -> void:
 		% [path.get_file(), FileAccess.get_file_as_bytes(path).size() / 1000000.0]
 	)
 	if DisplayServer.get_name() != "headless":
-		OS.shell_open("file://" + path if path.begins_with("/") else "file:///" + path)
+		# Linux and Windows take a path with spaces, accents or a # in it as it is; macOS wants an address
+		OS.shell_open("file://" + path if OS.get_name() == "macOS" else path)

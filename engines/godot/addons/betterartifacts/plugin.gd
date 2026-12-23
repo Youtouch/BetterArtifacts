@@ -65,6 +65,11 @@ func _enter_tree() -> void:
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, _panel)
 
 
+## When it's ticked in Project Settings: beside the Inspector there is no room for one more tab, so nobody would see it.
+func _enable_plugin() -> void:
+	_show_panel.call_deferred()
+
+
 func _exit_tree() -> void:
 	remove_tool_menu_item(MENU)
 	if is_instance_valid(_menu):
@@ -387,6 +392,10 @@ func show_place(place: String) -> String:
 		return "%s is open, but it has no %s any more." % [file.get_file(), target]
 	var info := Bridge.find_property(found.obj, key) if key != "" else {}
 	if found.obj is Node:
+		var root := EditorInterface.get_edited_scene_root()
+		while found.obj != root and found.obj.owner != root and not root.is_editable_instance(found.obj.owner):
+			found.obj = found.obj.get_parent()  # inside an instanced scene: the instance is what can be selected here
+			info = {}
 		var selection := EditorInterface.get_selection()
 		selection.clear()
 		selection.add_node(found.obj)
@@ -470,14 +479,14 @@ func _parts_of(copy: Node, edited: Node, camera: Camera3D, size: Vector2, parts:
 	var picture := Rect2(Vector2.ZERO, size)
 	for node in copy.find_children("*", "", true, false):
 		var path := copy.get_path_to(node)
-		var own := edited.get_node_or_null(path)
-		if own == null or own.owner != edited:
-			continue  # inside an instanced scene: the instance itself is what can be selected
+		if not edited.has_node(path):
+			continue  # made by a script
 		var r := Rect2()
-		if node is Control and node.is_visible_in_tree():
-			r = node.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, node.size)
-		elif node is Sprite2D and node.is_visible_in_tree():
-			r = node.get_global_transform_with_canvas() * node.get_rect()
+		if node is CanvasItem:
+			if node.is_visible_in_tree():
+				r = node.get_global_transform_with_canvas() * _rect_of(node)
+				if r.encloses(picture) and _draws_nothing(node):
+					continue  # the empty layer that holds a HUD: a note beside the HUD is about what's behind it
 		elif node is VisualInstance3D and camera != null and node.is_visible_in_tree():
 			var box: AABB = node.global_transform * node.get_aabb()
 			for i in 8:
@@ -491,6 +500,27 @@ func _parts_of(copy: Node, edited: Node, camera: Camera3D, size: Vector2, parts:
 			var at := Vector2i(r.position.round())
 			var wide := Vector2i(r.size.ceil())
 			parts[str(path)] = [at.x, at.y, wide.x, wide.y]
+
+
+func _rect_of(node: CanvasItem) -> Rect2:
+	if node is Control:
+		return Rect2(Vector2.ZERO, node.size)
+	if node is Sprite2D or node is AnimatedSprite2D or node is Polygon2D or node is TouchScreenButton:
+		return node.call("_edit_get_rect")  # what the editor draws around it; there is no other way for an AnimatedSprite2D
+	if node.has_method("get_used_rect") and node.get("tile_set") is TileSet:
+		var cells: Rect2i = node.call("get_used_rect")
+		var tile: Vector2i = node.get("tile_set").tile_size
+		return Rect2(cells.position * tile, cells.size * tile)
+	return Rect2()
+
+
+func _draws_nothing(node: CanvasItem) -> bool:
+	if node.has_method("_draw"):
+		return false
+	return (
+		node.get_class() == "Control"
+		or (node is Container and not (node is PanelContainer or node is TabContainer or node is ScrollContainer))
+	)
 
 
 # =====================================================================================================
@@ -652,7 +682,12 @@ func apply_values(values: Dictionary, action := "Apply review feedback") -> Dict
 		if save != null:
 			err = ResourceSaver.save(save)
 		elif context != null:
-			err = EditorInterface.save_scene()
+			# not save_scene(): it also draws a thumbnail, and in the middle of a frame that can crash Godot 4.7
+			var path: String = (context as Node).scene_file_path
+			if FileAccess.open(path, FileAccess.READ_WRITE) == null:  # neither of them says that it couldn't write
+				err = ERR_FILE_CANT_WRITE
+			else:
+				EditorInterface.save_scene_as(path, false)
 		for c in changes:
 			if err == OK:
 				applied.append({"src": c[4], "was": Bridge.text_of(c[2]), "now": Bridge.text_of(c[3])})
@@ -696,6 +731,7 @@ func _cmd_capture(cmd: Dictionary) -> Dictionary:
 		view.own_world_3d = true
 		view.transparent_bg = false
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_draw_like_the_game(view)
 		var copy := edited.duplicate()
 		view.add_child(copy)
 		var restore := []  # shared resources changed for this shot, put back after it
@@ -725,7 +761,9 @@ func _cmd_capture(cmd: Dictionary) -> Dictionary:
 			if obj is Resource:
 				restore.append([obj, info.name, was])
 			obj.set(info.name, conv[1])
-		EditorInterface.get_base_control().add_child(view)
+		# in the 2D view and not beside the editor's own buttons: there, the game's would get the editor's font and colors
+		EditorInterface.get_editor_viewport_2d().add_child(view)
+		_look_through_2d(view, copy, str(cmd.get("camera", "")))
 		_pick_camera(view, copy, str(cmd.get("camera", "")))
 		for _i in 3:
 			await get_tree().process_frame
@@ -752,6 +790,45 @@ func _cmd_capture(cmd: Dictionary) -> Dictionary:
 	if not failed.is_empty():
 		result.error = "no file for " + ", ".join(failed)
 	return result
+
+
+## A new viewport smooths pixel art and has no anti-aliasing, whatever the project says.
+func _draw_like_the_game(view: SubViewport) -> void:
+	for pair: Array in [
+		["textures/canvas_textures/default_texture_filter", "canvas_item_default_texture_filter"],
+		["textures/canvas_textures/default_texture_repeat", "canvas_item_default_texture_repeat"],
+		["2d/snap/snap_2d_transforms_to_pixel", "snap_2d_transforms_to_pixel"],
+		["2d/snap/snap_2d_vertices_to_pixel", "snap_2d_vertices_to_pixel"],
+		["anti_aliasing/quality/msaa_2d", "msaa_2d"],
+		["anti_aliasing/quality/msaa_3d", "msaa_3d"],
+		["anti_aliasing/quality/screen_space_aa", "screen_space_aa"],
+		["anti_aliasing/quality/use_debanding", "use_debanding"],
+		["lights_and_shadows/positional_shadow/atlas_size", "positional_shadow_atlas_size"]
+	]:
+		var v: Variant = ProjectSettings.get_setting("rendering/" + pair[0])
+		if v != null:
+			view.set(pair[1], v)
+
+
+## What the scene's Camera2D shows (the first one that's on, as in the game, or the one named). Cameras do nothing in
+## the editor, so this is Camera2D::get_camera_transform again, without the smoothing and the drag margins.
+func _look_through_2d(view: SubViewport, copy: Node, camera_name: String) -> void:
+	var cams := copy.find_children("*", "Camera2D", true, false)
+	if copy is Camera2D:
+		cams.push_front(copy)
+	cams = cams.filter(func(c: Camera2D) -> bool: return c.name == camera_name if camera_name != "" else c.enabled)
+	if cams.is_empty():
+		return
+	var cam: Camera2D = cams[0]
+	var wide := Vector2(view.size) / cam.zoom
+	var angle := 0.0 if cam.ignore_rotation else cam.global_rotation
+	var from := cam.global_position
+	if cam.anchor_mode == Camera2D.ANCHOR_MODE_DRAG_CENTER:
+		from -= (wide / 2.0).rotated(angle)
+	if cam.get("limit_enabled") != false:  # Godot 4.5 and newer can switch the limits off
+		from.x = minf(maxf(from.x, cam.limit_left), cam.limit_right - wide.x)
+		from.y = minf(maxf(from.y, cam.limit_top), cam.limit_bottom - wide.y)
+	view.canvas_transform = Transform2D(angle, Vector2.ONE / cam.zoom, 0.0, from + cam.offset).affine_inverse()
 
 
 ## 3D scenes need a camera: the one named in the command, else the scene's first Camera3D, else one placed where

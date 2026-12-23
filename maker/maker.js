@@ -267,8 +267,8 @@ async function openPage(html, name) {
   const shut = lockedIn(html);
   if (shut) { busy(''); html = await unlock(shut, name); if (html == null) return null; busy('Reading the review page'); }
   const p = readPage(html);
-  if (p.spec.maker) fromPage(p); // says why, when it can't be read
-  return { ...p, html, name, docs: [], foreign: !p.spec.maker }; // foreign: an agent or a script made it, so its next round comes from there
+  if (p.spec.maker?.v) fromPage(p); // says why, when it can't be read
+  return { ...p, html, name, docs: [], foreign: !p.spec.maker?.v }; // foreign: an agent or another app made it, so its next round comes from there
 }
 /** A page made here before, with the feedback it already got: null when it isn't here, false when they'd rather not. */
 async function shelved(key) {
@@ -779,7 +779,7 @@ function readView() {
       text ? btn('copy', 'Copy it as text', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(text); $('span', b).textContent = 'Copied'; } catch { toast('This browser blocked copying. Save the file instead.', true); } }) : null,
       n > 1 ? btn('save', 'Save it as one file', () => saveAs(new Blob([JSON.stringify(fb, null, 1)], { type: 'application/json' }), `${slug(String(page.spec.review))}-r${page.spec.round || 1}.merged.json`)) : null,
       dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(page.spec)),
-    h('p.hint', `An agent or a script made this page, so its next round comes from there. Give it ${n > 1 ? 'the one file' : 'the feedback file'}, or paste the text.`)))];
+    h('p.hint', `An agent or another app made this page, so its next round comes from there. Give it ${n > 1 ? 'the one file' : 'the feedback file'}, or paste the text.`)))];
 }
 // The notes as markers, layers or tickets: the connections page opens beside this one and is handed the feedback in the browser
 const APPS = /\/make\/(index\.html)?$/.test(location.pathname) && /^http/.test(location.protocol) ? new URL('../connect/', location.href).href : 'https://youtouch.github.io/BetterArtifacts/connect/';

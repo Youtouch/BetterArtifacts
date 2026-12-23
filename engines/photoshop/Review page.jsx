@@ -101,7 +101,7 @@
       options.push('{"id":' + quote(id) + ',"label":' + quote(list[i].label) + ',"summary":"","media":{"type":"image","src":' + quote(name) + '}}');
       files.push(quote(name) + ':"data:image/' + (list[i].shot.type === 'png' ? 'png' : 'jpeg') + ';base64,' + list[i].shot.data + '"');
     }
-    spec = '{"format":"betterartifacts.review/1.0","review":' + quote(slug(title)) + ',"round":1,"title":' + quote(title) + ',"question":' + quote(question) + ',"view":"' + (list.length > 1 ? 'grid' : 'single')
+    spec = '{"format":"betterartifacts.review/1.3","maker":{},"review":' + quote(slug(title)) + ',"round":1,"title":' + quote(title) + ',"question":' + quote(question) + ',"view":"' + (list.length > 1 ? 'grid' : 'single')
       + '","stage":{"width":' + list[0].shot.width + ',"height":' + list[0].shot.height + '},"panels":[{"image":' + quote('today.' + list[0].shot.type) + ',"part":"picture"}],"options":[' + options.join(',') + ']}';
     title = title.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     return put(put(put(empty, 'RK-TITLE', title), '/*RK-CONFIG*/', spec), '/*RK-FILES*/', '{' + files.join(',') + '}');

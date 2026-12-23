@@ -6,7 +6,8 @@ take pictures of your scene, and get a review page to send. No agent, no Node, n
 ## Install
 
 - **Godot 4.2 or newer.** [Download the add-on](https://youtouch.github.io/BetterArtifacts/add-ons/betterartifacts-godot.zip), unzip it into your
-  project, then tick **BetterArtifacts Review Bridge** in **Project > Project Settings > Plugins**. The **Review** tab is beside the Inspector.
+  project's folder (the one with `project.godot`), then tick **BetterArtifacts Review Bridge** in **Project > Project Settings > Plugins**. The
+  **Review** tab opens beside the Inspector. Lost it among the other tabs? **Project > Tools > Review Kit > Review Notes**.
 - **Unity 2021.3 or newer.** [Download the package](https://youtouch.github.io/BetterArtifacts/add-ons/betterartifacts-unity.tgz), don't unpack it, then
   **Window > Package Manager > + > Install package from tarball**. Open **Tools > Review Kit > Review Notes**.
 - **Unreal 5.** [Download the plugin](https://youtouch.github.io/BetterArtifacts/add-ons/betterartifacts-unreal-python.zip), unzip it into your project's
@@ -20,9 +21,10 @@ Reviewers press **Send** on the page and send you the `.feedback.json` file they
    window. Files you put in your project's `ReviewKit` folder are offered by themselves; in Unreal, **Look in my Downloads folder** finds the rest.
 2. The notes are grouped by the version they're on, each in its color: red problem, amber change, green keep, blue idea.
 3. Click a note. The scene or prefab it's about opens with the object selected, or the asset is shown in the file browser.
-   In Unreal, choose **Show it** under the note.
+   In Unreal, choose **Show it** under the note. In Godot, press **F** over the scene to go to it.
 4. Tick it when it's done, or write an answer.
-5. **Write replies** saves a reply file for each reviewer. They choose **Open file** on their review page and see your answer under each note.
+5. **Write replies** saves a reply file for each reviewer. They drop it on their review page (or press **···** there and
+   choose **Open a feedback file**) and see your answer under each note.
 
 **Apply** beside "Sam picked: Loud" lists each value as it is now and as it would be, and writes them after your yes. Undo takes it back.
 It's there when the page's values came from your project.
@@ -38,6 +40,10 @@ When the notes on that page come back, Godot and Unity know which object was und
 
 ## Good to know
 
+- Godot's pictures of a 2D scene are taken through its Camera2D, with the project's own font, colors and pixel art settings. Things your scripts
+  add when the game runs aren't in them, and parallax layers stand where the editor shows them. Take a screenshot of the running game for
+  those, and use **Add pictures**.
+- A note on something inside an instanced scene selects the instance, and the line under the note says what is inside it.
 - Which notes find their object: the ones on pages made here, and on pages where the parts say where they live (`where` in the page's review.json,
   which an agent fills in). Others stay in the list, with the words and no place.
 - Everything is in `ReviewKit` in your project: pages, pictures, replies, and `notes.json` with your ticks and answers. Add that folder to `.gitignore`.
@@ -47,7 +53,8 @@ When the notes on that page come back, Godot and Unity know which object was und
 - In Unreal it is a menu and not a window, because a window would need compiled code for each engine version.
 - With Node, `npx github:Youtouch/BetterArtifacts doctor --fix` in your project's folder installs the same things.
 
-**Checked:** in Godot 4.2.2 and 4.7.2, with a window and without: opening files of two people, clicking notes, answers, replies, applying, pictures of 2D and 3D
+**Checked:** two whole rounds in Godot 4.7.2 on Linux, clicked through from the download: install, pictures of a 2D level compared with the running
+game, the page answered by two people in WebKit, notes, answers, replies opened on the page. In Godot 4.2.2 and 4.7.2, by script, with a window and without: opening files of two people, clicking notes, answers, replies, applying, pictures of 2D and 3D
 scenes, the page, and a note drawn on that page in WebKit finding its node again. **Not checked:** in Unity and Unreal
 themselves. Unity's code is compiled against stand-ins written from Unity's published C# source, and each button is pressed in a
 test; Unreal's runs against a stand-in written from Epic's Python reference. If something fails in yours, please

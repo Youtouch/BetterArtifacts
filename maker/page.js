@@ -289,7 +289,7 @@ export function readPage(html) {
 }
 /** A review to go on with, from the page's config. Only pages made here: others draw things this maker can't. */
 export function fromPage({ spec, files: pics }) {
-  if (!spec.maker) throw new Error('An agent or a script made this page, so its next round comes from there. To make a new page from the same pictures, drop the pictures themselves.');
+  if (!spec.maker?.v) throw new Error('An agent or another app made this page, so its next round comes from there. To make a new page from the same pictures, drop the pictures themselves.');
   const files = {}, typeOf = (u) => (/^data:([^;,]+)/.exec(u) || [])[1] || 'application/octet-stream';
   for (const [n, u] of Object.entries(pics)) files[n] = { type: typeOf(u), url: u };
   for (const [k, u] of Object.entries(spec.data?.sounds || {})) files[`sounds/${k}`] = { type: typeOf(u), url: u };

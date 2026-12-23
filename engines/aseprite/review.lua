@@ -61,7 +61,8 @@ function M.page(template, title, question, shots, sheets, w, h)
   for name, data in pairs(sheets) do files[#files + 1] = M.str(name) .. ':"data:image/png;base64,' .. data .. '"' end
   table.sort(files)
   local scale = math.max(1, math.min(12, math.floor(math.min(900 / w, 480 / h))))
-  local slug = title:lower():gsub('[^%w]+', '-'):gsub('^%-+', ''):gsub('%-+$', '')
+  local slug = title:lower():gsub('[^%w\128-\255]+', '-') -- other scripts' letters stay, or two sprites named in Japanese would be one review
+    :gsub('^%-+', ''):gsub('%-+$', '')
   local spec = string.format('{"format":"betterartifacts.review/1.0","review":%s,"round":1,"title":%s,"question":%s,"view":%s,"loop":"auto","columns":1,"stage":{"width":960,"height":640},'
     .. '"tokens":{"sprite":"sprite @Sprite","sprite-scale":"1..12/1 =%d @Sprite :Size"},"panels":[{"sprite":"sprite","frame":"%dx%d","part":"sprite"}],"options":[%s]}',
     M.str(slug ~= '' and slug or 'sprite'), M.str(title), M.str(question), M.str(#shots > 1 and 'grid' or 'single'), scale, w, h, table.concat(opts, ','))
@@ -112,7 +113,10 @@ function M.make(what, title, question, out, template)
     local frames = M.order(p.from or 0, p.to or #p.sprite.frames - 1, p.way)
     for _, f in ipairs(frames) do seconds = seconds + times[f] end
     local fps, order = M.timing(frames, times)
-    shots[i] = { label = p.label ~= '' and p.label or ('Version ' .. i), sheet = names[p.sprite], fps = fps, order = order, frames = #frames, seconds = seconds }
+    local label, n = p.label ~= '' and p.label or ('Version ' .. i), 2
+    while names[label] do label = p.label .. ' (' .. n .. ')'; n = n + 1 end -- two files or tags of one name
+    names[label] = true
+    shots[i] = { label = label, sheet = names[p.sprite], fps = fps, order = order, frames = #frames, seconds = seconds }
   end
   local f, why = io.open(out, 'wb')
   if not f then error(why) end

@@ -20,17 +20,21 @@ programs that read the format; each guide says how. If one doesn't work for you,
 | [Playwright](playwright.md), [other visual tests](visual-tests.md) | What changed on one page; the accepted pictures into the reference folder | Playwright, Jest, BackstopJS, reg-cli |
 | [Figma](figma.md) | Comments an agent can read, frames as a review, notes back as comments | No |
 | [Blender](blender.md) | An add-on: pictures, playblasts and models out; notes back as markers and drawings | Yes |
+| [Nuke](nuke.md) | A menu: frames and ranges out; notes back in a list with the drawings, and as sticky notes | No |
+| [After Effects](after-effects.md) | A panel: frames and work areas out; notes back as markers and guide layers | No |
+| [Maya](maya.md) | A window: pictures and playblasts out; notes back in a list with the drawings, and as time slider bookmarks | No |
 | [Krita](krita.md) | A docker: versions out, notes back as layers | Yes |
 | [Photoshop, Procreate, Clip Studio and others](psd.md) | A `.psd` with the notes as layers | Krita and GIMP |
 | [Photoshop](photoshop.md), [Aseprite](aseprite.md) | Files into a review page, in the browser; a script and an extension that do it from inside | No |
-| [Premiere Pro](premiere.md), [Final Cut Pro](final-cut.md), [DaVinci Resolve](resolve.md), [Avid](avid.md), [After Effects](after-effects.md) | Notes as markers | No |
-| [Pro Tools, Logic, Cubase, Studio One, Reaper, Audition, Audacity](sound.md) | Notes as markers or labels | No |
+| [Premiere Pro](premiere.md), [Final Cut Pro](final-cut.md), [DaVinci Resolve](resolve.md), [Avid](avid.md) | Notes as markers | No |
+| [Pro Tools, Logic, Cubase, Studio One, Reaper, Audition, Audacity](sound.md) | Notes as markers or labels | Audacity |
 | [Unreal Sequencer](sequencer.md) | Notes as marked frames | No |
 | [Any editor's markers](markers.md) | Your timeline's markers as the review page's key moments | No |
 | [GitHub issues](github.md) | Issues filed with your own `gh`; closed ones answer the notes next round | The list, not the filing |
 | [Jira](jira.md), [Linear](linear.md), [GitLab](gitlab.md), [Azure DevOps](azure-devops.md), [Trello](trello.md), [Asana](asana.md), [ClickUp](clickup.md), [Notion](notion.md), [Codecks](codecks.md) | A file each one imports, and the answers back ([how that works](trackers.md)) | No |
 | [CSS, Sass, Tailwind, theme files](css.md), [design tokens](design-tokens.md) | Values read from your code, and the pick written back | Yes |
 | [Claude Code, Codex, Gemini CLI, Cursor, Copilot and others](agents.md) | One command that sets them up | Claude Code, Codex, Gemini CLI, opencode |
+| [Unity, Unreal and Godot, without an agent](engines.md) | Notes in the editor: click one to select what it's about, answer it, apply the pick; a review page from pictures of the scene | Godot |
 | [Unity](../QUICKSTART-UNITY.md), [Unreal](../QUICKSTART-UNREAL.md), [Godot](../QUICKSTART-GODOT.md) | Values and pictures from the engine, and the pick back into the assets | Godot |
 
 To add one, see [connect/README.md](../../connect/README.md): it is one small file.

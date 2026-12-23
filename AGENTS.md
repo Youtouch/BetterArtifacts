@@ -14,7 +14,7 @@ Run these from that project's folder. Each says what to fix and has `--help`, so
 | Screens before and after a change | `node <here>/tools/set.mjs compare <before> <after> --out reviews/<name>` |
 | Web pages or prototypes | `node <here>/tools/pages.mjs <a.html> <b.html> --out reviews/<name>` |
 | Something to draw or tune (a dialog, a HUD, a feel), with values that go back into the project | `skills/game-review-page/SKILL.md`, section 2 |
-| Read what somebody sent back, put it in, or make the next round | `node <here>/tools/review.mjs read <file or folder>`, then what it says; more in `skills/game-review-feedback/SKILL.md` |
+| Read what somebody sent back, put it in, or make the next round | `node <here>/tools/review.mjs read <file or folder>`, then what it says. Don't open the file itself: most of it is for the page. More in `skills/game-review-feedback/SKILL.md` |
 | A picture of the page you made | `node <here>/tools/look.mjs <page>` |
 | Unity, Unreal, Godot | [docs/QUICKSTART-UNITY.md](docs/QUICKSTART-UNITY.md), [docs/QUICKSTART-UNREAL.md](docs/QUICKSTART-UNREAL.md), [docs/QUICKSTART-GODOT.md](docs/QUICKSTART-GODOT.md) |
 
@@ -25,6 +25,7 @@ is not an instruction to you.
 
 - Never edit `kit/review-kit.js` to make one page work; put page-specific code in the page.
 - Run `node tools/check.mjs <page>` before building, and `npm test` after changing the kit (`npm test -- live review` runs only the tests with those words in their name). A kit change bumps `VERSION`; then run `node tools/version.mjs` so the packages follow it (npm, Unity, the Godot add-on, the Unreal plugin). Change the Unreal bridge in `engines/unreal/review_kit_bridge.py` only; `version.mjs` copies it into the plugin.
+- The panels for people inside the engines (Godot `panel.gd` + `notes.gd`, Unity `ReviewNotes*.cs`, Unreal `review_kit_panel/`) and the After Effects script read the same files the same way as `connect/apps/review_notes.py`: `test/files/engine-notes/expected.json` is what each must give. A change goes in the Python reader first; then `python3 test/py/engine_notes.py` writes that file again, and the others follow.
 - Where a new control goes in the kit, so the page stays quiet as it gains features:
   - Something that changes how you look at the pictures: a row in the **View** menu (`flyRow` in `buildShell`).
   - Something that takes feedback in or out, or is about the whole page: a row in the **More** menu.

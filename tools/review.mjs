@@ -85,6 +85,18 @@ export function filesOf(spec, base) {
   return [...out];
 }
 
+/** What the person does on the page and how the answer comes back, so nobody has to read the kit to say it. */
+export function tellOf(spec, { alone = true } = {}) {
+  const set = spec.set, text = JSON.stringify([spec.options, spec.panels, spec.parts, spec.templates]), clips = /\.(mp4|m4v|webm|mov)\b/i.test(text), sounds = !clips && /\.(mp3|wav|m4a|aac|ogg|opus|flac)\b/i.test(text);
+  const n = (set?.items || []).length, knobs = Object.values(spec.tokens || {}).some((t) => !/^(image|text)\b/.test(typeof t === 'string' ? t : t?.type || '')), from = spec.from && String(spec.from);
+  const doing = set ? (set.ask === 'changes' ? `go through ${n} picture${n === 1 ? '' : 's'}, before and after with what changed outlined, and press Accept (Y) or Reject (N) on each`
+    : `press Keep (Y), Maybe (J) or No (N) on each of ${n} pictures${set.limit ? `; a count shows how many of the ${set.limit} they have, and warns above that` : ''}`)
+    : [`compare ${(spec.options || []).length} options side by side or one by one`, clips && 'the clips play in step on one play bar: slower down to 1/10, backwards, one picture at a time, or one stretch in a loop', sounds && 'each sound plays from the same place, so they can switch while listening', knobs && 'change the values', 'pick one'].filter(Boolean).join('; ');
+  return `For your message:
+  there they ${doing}. They can draw or write a note on anything.
+  Send saves <name>.feedback.json and copies the same as text. ${from ? `They send that file to ${from}, who gives it to you` : 'Either one is enough for you'}: review.mjs read <file>${set ? ', then set.mjs accept' : ''}.
+  ${alone ? 'The file' : 'The folder'} opens from disk in a computer's browser, offline too${from && alone ? '; give the copy you send a name that says what it is' : ''}. iPhones and iPads don't run a saved page: they need a link (docs/SHARE.md).`;
+}
 /** Pictures, clips and sounds the config names that won't be on the page: { outside, missing }, with near names for the missing ones. */
 export function lostFiles(spec, base) {
   const outside = new Set(), missing = new Map(), have = (d) => { try { return readdirSync(join(base, d)); } catch { return []; } };
@@ -754,5 +766,6 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   writeFileSync(join(outDir, 'index.html'), html);
   const page = rel(join(outDir, 'index.html')), parts = info.parts.filter((x) => x !== 'page');
   console.log(`built ${page} (${Math.round(html.length / 1024)} KB, config ${Math.round(JSON.stringify(spec).length / 102.4) / 10} KB)${beside.length ? ' + ' + beside.join(', ') + ' (send the folder, not only index.html)' : ': one file, it can be sent by itself'} | review ${info.review} r${info.round}${parts.length ? ` | parts ${parts.join(',')}` : ''}`);
+  console.log(tellOf(spec, { alone: !beside.length }));
   console.log(`Look at it before you hand it over: node ${word(rel(join(root, 'look.mjs')))} ${word(page)}`);
 }

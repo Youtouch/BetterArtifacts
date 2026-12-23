@@ -42,7 +42,7 @@ export function check(html) {
   }
   for (const [id, parts] of Object.entries(templates)) {
     const dup = parts.filter((p, i) => parts.indexOf(p) !== i);
-    if (dup.length) errors.push(`template "${id}" repeats data-part ${[...new Set(dup)].join(', ')}`);
+    if (dup.length) errors.push(`${id === 'panels' ? 'the panels use' : `template "${id}" repeats`} data-part ${[...new Set(dup)].join(', ')}${id === 'panels' ? ' more than once' : ''}: each name is one place to point at${id === 'panels' ? ' (a panel\'s own "part" counts too, so give it another name than what is in it)' : ''}`);
   }
   if (cfg.where != null) {
     const all = new Set(Object.values(templates).flat());

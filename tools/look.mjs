@@ -61,7 +61,7 @@ async function main(args) {
   const html = readFileSync(page, 'utf8'), ids = [...(/"options":\s*\[([\s\S]*?)\n \]/.exec(html)?.[1] || '').matchAll(/\n {2,3}"id":\s*"([^"]+)"/g)].map((m) => m[1]);
   if (option && ids.length && !ids.includes(option)) { console.error(`error: no option "${option}" (it has ${ids.join(', ')})`); return 1; }
   const exe = browsers()[0];
-  if (!exe) { console.log('No browser on this computer that can do it (Chrome, Edge, Chromium), so there is no picture. The build\'s own checks still count; say that nobody has looked at the page yet. BROWSER_EXE=<path> names one.'); return 0; }
+  if (!exe) { console.log('No browser here that can do it (looked for Chrome, Edge, Chromium, Brave, Playwright\'s and Puppeteer\'s), so no picture, of this page or any other: no need to look further or try again. The build has checked the page. Say that you haven\'t seen it.'); return 0; }
   const out = outSaid || join(dirname(page), `look${option ? `-${option}` : ''}${phone ? '-phone' : ''}.png`), r = await look(page, { out, option, width: +size[1], height: +size[2], exe }), rel = (p) => relative(process.cwd(), p).split('\\').join('/');
   if (r.picture) console.log(`picture: ${rel(out)} (${size[1]}x${size[2]}). Open it: it is what they will see.`);
   if (r.stopped) console.log(`error: the page stops with: ${r.stopped}`);

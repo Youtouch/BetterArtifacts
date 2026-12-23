@@ -1,8 +1,8 @@
 // The commands an agent makes pages with: show, look, --help on each tool, and what they say when something is wrong.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,8 @@ import { lostFiles } from '../tools/review.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const run = (cwd, tool, ...a) => { const r = spawnSync(process.execPath, [join(root, tool), ...a], { cwd, encoding: 'utf8' }); return { code: r.status, out: r.stdout + r.stderr }; };
-const temp = () => mkdtempSync(join(tmpdir(), 'make-')), png = (w, h, a = 255) => { const data = Buffer.alloc(w * h * 4, 120); for (let i = 3; i < data.length; i += 4) data[i] = a; return writePng({ w, h, data }); };
+const made = []; after(() => { for (const d of made) rmSync(d, { recursive: true, force: true }); });
+const temp = () => { const d = mkdtempSync(join(tmpdir(), 'make-')); made.push(d); return d; }, png = (w, h, a = 255) => { const data = Buffer.alloc(w * h * 4, 120); for (let i = 3; i < data.length; i += 4) data[i] = a; return writePng({ w, h, data }); };
 const wav = () => { const b = Buffer.alloc(44 + 800); b.write('RIFF', 0); b.writeUInt32LE(836, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(800, 40); return b; };
 const config = (page) => JSON.parse(/id="rk-config">\n([\s\S]*?)\n<\/script>/.exec(readFileSync(page, 'utf8'))[1]);
 
@@ -91,4 +92,21 @@ test('look: a picture of a built page, one option, the size of a phone', { skip:
   const b = readFileSync(join(d, 'page/look.png')); assert.equal(b.readUInt32BE(16), 1440); assert.ok(b.length > 20000, `${b.length} bytes: an empty page`);
   const one = run(d, 'tools/look.mjs', 'page', '--option', 'a', '--phone'); assert.equal(one.code, 0, one.out); assert.ok(existsSync(join(d, 'page/look-a-phone.png')));
   assert.match(run(d, 'tools/look.mjs', 'page', '--option', 'zz').out, /no option "zz" \(it has today, a/);
+});
+
+test('the build says what the person does there, for each kind of page', async () => {
+  const { tellOf } = await import('../tools/review.mjs');
+  assert.match(tellOf({ set: { ask: 'choose', limit: 6, items: [1, 2] }, from: 'Mia' }), /Keep \(Y\).*of 2 pictures; a count.*of the 6[\s\S]*send that file to Mia/);
+  assert.match(tellOf({ set: { ask: 'changes', items: [1] } }), /1 picture, before and after.*Accept \(Y\) or Reject \(N\)[\s\S]*set\.mjs accept/);
+  const clips = tellOf({ tokens: { clip: { type: 'image' } }, options: [{ tokens: { clip: 'a.mp4' } }, {}] });
+  assert.match(clips, /compare 2 options.*in step/); assert.doesNotMatch(clips, /change the values/);
+  assert.match(tellOf({ tokens: { gap: 'px 0..40 =12' }, options: [{}, {}] }, { alone: false }), /change the values[\s\S]*The folder opens/);
+});
+
+test('show: a moment of one clip only', () => {
+  const d = temp(); for (const n of ['a.wav', 'b.wav']) writeFileSync(join(d, n), wav());
+  const r = spawnSync(process.execPath, [join(root, 'tools/show.mjs'), 'a.wav', 'b.wav', '--out', 'o', '--moment', '0.1 Hit', '--moment', 'b.wav=0.05 Tail'], { cwd: d, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const spec = JSON.parse(readFileSync(join(d, 'o/review.json'), 'utf8'));
+  assert.deepEqual([spec.moments, spec.options[1].moments, spec.options[0].moments], [[{ t: 0.1, label: 'Hit' }], [{ t: 0.05, label: 'Tail' }, { t: 0.1, label: 'Hit' }], undefined]);
 });

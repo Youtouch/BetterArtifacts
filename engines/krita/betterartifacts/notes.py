@@ -1,5 +1,4 @@
 """The notes in feedback files, per person, and each one drawn as a picture of its own. The drawing follows connect/layers.mjs."""
-import json
 import math
 
 COLORS = {"dislike": "#ff3b30", "change": "#ffb020", "like": "#34c759", "idea": "#2d9cff"}
@@ -7,19 +6,6 @@ COLORS = {"dislike": "#ff3b30", "change": "#ffb020", "like": "#34c759", "idea": 
 
 def words(text):
     return " ".join(str(text or "").split())
-
-
-def load(path):
-    try:
-        with open(path, encoding="utf-8-sig") as f:
-            doc = json.load(f)
-    except (ValueError, UnicodeDecodeError):
-        doc = None
-    if isinstance(doc, dict) and not isinstance(doc.get("options"), dict) and isinstance(doc.get("data"), dict):
-        doc = doc["data"]
-    if not isinstance(doc, dict) or not isinstance(doc.get("options"), dict) or not doc.get("review"):
-        raise ValueError("%s is not a feedback file from a review page" % path)
-    return doc
 
 
 def _numbers(*values):
@@ -43,8 +29,13 @@ def _shape(mark, drawn, stage):
     return {"kind": "words"}
 
 
+def stage_of(docs, option):
+    """The page's stage under that version: a picture of a set has its own."""
+    return next((d["options"][option]["stage"] for d in docs if (d["options"].get(option) or {}).get("stage")), None) or docs[0].get("stage") or [1280, 720]
+
+
 def marks_of(doc, option):
-    stage, session, out = doc.get("stage") or [1280, 720], (doc.get("state") or {}).get("marks") or [], []
+    stage, session, out = stage_of([doc], option), (doc.get("state") or {}).get("marks") or [], []
     for oid in [option] + [o for o in doc["options"] if o != option]:
         for m in (doc["options"].get(oid) or {}).get("marks") or []:
             if m.get("resolved") or (oid != option and option not in ((m.get("also") or {}).get("options") or [])):
@@ -68,10 +59,10 @@ def people(docs, option, overall=True):
             out.setdefault(m["by"], []).append(m)
         names = d.get("reviewers") or []
         for text, what in [((d["options"].get(option) or {}).get("note"), "Note"), (d.get("overall") if overall else "", "Overall")]:
+            by = d.get("reviewer") or ""
             for line in str(text or "").split("\n") if names else [str(text or "")]:
-                by, said = d.get("reviewer") or "", line.strip()
-                if names and line.split(":")[0] in names:
-                    by, said = line.split(":")[0], line.split(":", 1)[1].strip()
+                name = next((n for n in names if line.startswith(n + ": ")), None)  # the lines after it are the same person's
+                by, said = name or by, line[len(name) + 2:].strip() if name else line.strip()
                 if said:
                     out.setdefault(by, []).append({"kind": "words", "n": "", "what": what, "by": by, "said": said, "meaning": "", "color": COLORS.get("", "#8e8e93"), "thread": []})
     return [(words(name) or "Notes", marks) for name, marks in out.items()]
@@ -82,6 +73,8 @@ def options_with_notes(docs):
     pick = next((d.get("pick") for d in docs if d.get("pick")), None)
     found = [o for o in ids if people(docs, o, overall=False)]
     label = {o: next((d["options"][o].get("label") for d in docs if o in d["options"] and d["options"][o].get("label")), o) for o in ids}
+    named = list(label.values())
+    label = {o: l if named.count(l) == 1 else "%s (%s)" % (l, o) for o, l in label.items()}
     return sorted(found or ([pick] if pick in ids else ids[:1]), key=lambda o: o != pick), label
 
 

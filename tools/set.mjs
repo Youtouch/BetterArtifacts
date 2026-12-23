@@ -81,7 +81,8 @@ export function listPictures(dir) {
   walk('');
   return { files: out, skipped };
 }
-const group = (p) => (p.includes('/') ? { group: dirname(p).split('/').map((x) => x.replace(/[-_]+/g, ' ')).join(' / ') } : {});
+const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const group = (p) => (p.includes('/') ? { group: dirname(p).split('/').map((x) => upper(x.replace(/[-_]+/g, ' ').trim())).join(' / ') } : {});
 const sayName = (p) => basename(p, extname(p));
 
 // Two folders paired by name: what changed, what is only in one, and how many are the same.

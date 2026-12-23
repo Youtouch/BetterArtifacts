@@ -1,0 +1,329 @@
+{
+ "kit": "betterartifacts/review-kit@0.27.5",
+ "review": "cutscene-timing",
+ "round": 1,
+ "status": "sent",
+ "sentAt": "2026-12-23T03:59:33.113Z",
+ "updatedAt": "2026-12-23T03:59:33.113Z",
+ "reviewer": "Lee",
+ "pick": null,
+ "digest": "REVIEW cutscene-timing r1: Level intro timing (from Lee)\nQ: How long should the level intro hold each shot? Scrub, drag a shot's length, or mark where it drags.\nSETUP Safari 60 on Linux; screen 1280×1024, window 1400×1000; 16 Hz display; input: keyboard, mouse\nLOOPED 3.5-6.5s (from Push in): the stretch they were watching\n[a] \"Tight\"\n  timing they tried and want: 3.50-6.50 s at 0.5× (Push in); hold 0.10 s at 6.36 s (Push in +2.86s); the loop goes from 12.80 to 15.90 s\n  1. dislike pin [cut] \"Lee: my note, assign to Mia\" @3.32s (Wide +3.32s)\n  2. dislike pin [cut] \"Lee settled this one\" @3.73s (Push in +0.23s) [resolved by me: settled, nothing to do]\n  3. dislike pin [cut] \"too slow, also elsewhere\" @4.13s (Push in +0.63s) [the same note also on c \"Cold open\"; also at 6.36s]\nON Zoë \"Z\" Müller, 田中:a#1 \"Logo \"late\", cut <b>here</b> & é 日本 🎬, line\": replied \"agree, \"strongly\"\"\nON Zoë \"Z\" Müller, 田中:a#2 \"=SUM(1) @Mia #2 circle\": resolved it\nON a#1 \"Lee: my note, assign to Mia\": assigned it to Mia\nON a#2 \"Lee settled this one\": resolved it",
+ "overall": "",
+ "title": "Level intro timing",
+ "question": "How long should the level intro hold each shot? Scrub, drag a shot's length, or mark where it drags.",
+ "stage": [
+  1280,
+  720
+ ],
+ "format": "betterartifacts.feedback/1.3",
+ "setup": {
+  "browser": "Safari 60",
+  "os": "Linux",
+  "screen": [
+   1280,
+   1024
+  ],
+  "pixelRatio": 1,
+  "window": [
+   1400,
+   1000
+  ],
+  "refreshHz": 16,
+  "fps": 15,
+  "color": "srgb",
+  "input": [
+   "keyboard",
+   "mouse"
+  ]
+ },
+ "team": [
+  {
+   "on": "Zoë \"Z\" Müller, 田中:a#1",
+   "id": "mmxzlen81b79",
+   "replies": [
+    {
+     "text": "agree, \"strongly\"",
+     "at": "2026-12-23T03:59:29.315Z"
+    }
+   ]
+  },
+  {
+   "on": "Zoë \"Z\" Müller, 田中:a#2",
+   "id": "mmxzlenq58pi",
+   "resolved": {
+    "done": true,
+    "at": "2026-12-23T03:59:29.540Z"
+   }
+  },
+  {
+   "on": "a#1",
+   "id": "mmxzlszn51jf",
+   "assigned": {
+    "to": "Mia",
+    "at": "2026-12-23T03:59:30.009Z"
+   }
+  },
+  {
+   "on": "a#2",
+   "id": "mmxzlszykm1a",
+   "resolved": {
+    "done": true,
+    "at": "2026-12-23T03:59:30.223Z"
+   }
+  }
+ ],
+ "options": {
+  "a": {
+   "label": "Tight",
+   "retime": {
+    "edits": [
+     {
+      "do": "speed",
+      "from": 3.5,
+      "to": 6.5,
+      "rate": 0.5
+     },
+     {
+      "do": "hold",
+      "at": 6.36,
+      "seconds": 0.1
+     }
+    ],
+    "length": [
+     12.8,
+     15.9
+    ]
+   },
+   "marks": [
+    {
+     "n": 1,
+     "id": "mmxzlszn51jf",
+     "kind": "pin",
+     "on": [
+      "cut"
+     ],
+     "region": "top-center",
+     "at": [
+      0.5,
+      0.3
+     ],
+     "meaning": "dislike",
+     "label": "Lee: my note, assign to Mia",
+     "t": 3.32,
+     "moment": "Wide +3.32s"
+    },
+    {
+     "n": 2,
+     "id": "mmxzlszykm1a",
+     "kind": "pin",
+     "on": [
+      "cut"
+     ],
+     "region": "center",
+     "at": [
+      0.6,
+      0.6
+     ],
+     "meaning": "dislike",
+     "label": "Lee settled this one",
+     "t": 3.73,
+     "moment": "Push in +0.23s"
+    },
+    {
+     "n": 3,
+     "id": "mmxzlt09mgac",
+     "kind": "pin",
+     "on": [
+      "cut"
+     ],
+     "region": "middle-left",
+     "at": [
+      0.2,
+      0.6
+     ],
+     "meaning": "dislike",
+     "label": "too slow, also elsewhere",
+     "t": 4.13,
+     "moment": "Push in +0.63s",
+     "also": {
+      "options": [
+       "c"
+      ],
+      "times": [
+       6.36
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "state": {
+  "v": 1,
+  "cur": "a",
+  "cmp": "today",
+  "view": "single",
+  "marks": [
+   {
+    "kind": "pin",
+    "x": 640,
+    "y": 216,
+    "id": "mmxzlszn51jf",
+    "opt": "a",
+    "color": "#ff3b30",
+    "label": "Lee: my note, assign to Mia",
+    "t": 3.32,
+    "part": "cut"
+   },
+   {
+    "kind": "pin",
+    "x": 768,
+    "y": 432,
+    "id": "mmxzlszykm1a",
+    "opt": "a",
+    "color": "#ff3b30",
+    "label": "Lee settled this one",
+    "t": 3.73,
+    "part": "cut"
+   },
+   {
+    "kind": "pin",
+    "x": 256,
+    "y": 432,
+    "id": "mmxzlt09mgac",
+    "opt": "a",
+    "color": "#ff3b30",
+    "label": "too slow, also elsewhere",
+    "t": 4.13,
+    "part": "cut",
+    "also": {
+     "options": [
+      "c"
+     ],
+     "times": [
+      6.36
+     ]
+    }
+   }
+  ],
+  "verdicts": {},
+  "ratings": {},
+  "pick": null,
+  "guides": {
+   "aspect": "",
+   "safe": 0,
+   "thirds": false,
+   "grid": 0,
+   "center": false
+  },
+  "retime": {
+   "a": [
+    {
+     "do": "speed",
+     "from": 3.5,
+     "to": 6.5,
+     "rate": 0.5
+    },
+    {
+     "do": "hold",
+     "at": 6.36,
+     "seconds": 0.1
+    }
+   ]
+  },
+  "setv": {},
+  "team": {
+   "Zoë \"Z\" Müller, 田中|a/mmxzlen81b79": {
+    "on": "Zoë \"Z\" Müller, 田中:a#1",
+    "id": "mmxzlen81b79",
+    "replies": [
+     {
+      "text": "agree, \"strongly\"",
+      "at": "2026-12-23T03:59:29.315Z"
+     }
+    ]
+   },
+   "Zoë \"Z\" Müller, 田中|a/mmxzlenq58pi": {
+    "on": "Zoë \"Z\" Müller, 田中:a#2",
+    "id": "mmxzlenq58pi",
+    "resolved": {
+     "done": true,
+     "at": "2026-12-23T03:59:29.540Z"
+    }
+   },
+   "|mmxzlszn51jf": {
+    "assigned": {
+     "to": "Mia",
+     "at": "2026-12-23T03:59:30.009Z"
+    }
+   },
+   "|mmxzlszykm1a": {
+    "resolved": {
+     "done": true,
+     "at": "2026-12-23T03:59:30.223Z"
+    }
+   }
+  },
+  "notes": {},
+  "overall": "",
+  "seq": 0,
+  "opts": [
+   {
+    "id": "today",
+    "tokens": {
+     "wide": 3.5,
+     "path": 3,
+     "hero": 2.8,
+     "reveal": 2.5,
+     "falling": 2,
+     "title": 2.5,
+     "handoff": 1,
+     "xfade": 0.5
+    },
+    "layout": {}
+   },
+   {
+    "id": "a",
+    "tokens": {
+     "wide": 2,
+     "path": 2,
+     "hero": 2.2,
+     "reveal": 1.8,
+     "falling": 1.5,
+     "title": 1.8,
+     "handoff": 1,
+     "xfade": 0.3
+    },
+    "layout": {}
+   },
+   {
+    "id": "b",
+    "tokens": {
+     "wide": 2.5,
+     "path": 2.2,
+     "hero": 3.6,
+     "reveal": 3.5,
+     "falling": 2.6,
+     "title": 2,
+     "handoff": 1,
+     "xfade": 0.8
+    },
+    "layout": {}
+   },
+   {
+    "id": "c",
+    "tokens": {
+     "wide": 0,
+     "path": 0,
+     "hero": 3.4,
+     "reveal": 2.2,
+     "falling": 1.8,
+     "title": 1.5,
+     "handoff": 0.6,
+     "xfade": 0.2
+    },
+    "layout": {}
+   }
+  ],
+  "at": 1797998373113
+ }
+}

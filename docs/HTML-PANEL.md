@@ -26,12 +26,13 @@ For a dialog, a form, a HUD, a card: your own markup in a `review.json`, with ev
 
 - **Space.** `stage` is the picture area in pixels; draw as in the real thing, at its real size. Panels come with room around them (20 px around all, 16 between, 10 to 14 inside)
   and a dark background: the first three rules of `css` above take that away. `css` holds for the whole page, so use class names of your own.
+  The page sets `box-sizing: border-box` on everything: a size your CSS gives without the padding needs `.rk .card{box-sizing:content-box}` to stay true.
 - **A token is a CSS variable.** `px` and `%` tokens come with their unit; a plain number has none (`calc(var(--lift)*1px)`); a color is its `#rrggbb`;
   a choice is its word. A `bool` that is on puts a class on the option: `.is-bar`.
 - **`data-text="{done}% explored"`** fills in values. **`data-show="bar && done > 0"`** hides when false. **`data-style="width: {done}%; color: {accent}"`** sets CSS, `;` between.
   `{…}` takes the expressions of REVIEW-JSON.md: `{layout == 'row' ? 'Load' : 'Load this save'}`.
 - **Options that differ in structure** are one markup with `data-show` on the pieces, driven by a choice token, so people can mix them.
-- **`data-part`** names the pieces: notes come back as `[load]`. Use the names in the code. Every piece somebody may point at gets one.
+- **`data-part`** names the pieces: notes come back as `[load]`. Use the names in the code. Every piece somebody may point at gets one, each name once: the panel's `part` is one too.
 - **Today first, and true.** Copy the real markup and styles, and only simplify what doesn't matter. Values the project has carry their `~path`, so the pick
   can be written back; a new idea (a shadow the code has no value for) has none, and is yours to build once they pick it.
 - **No scripts** in a panel. Something that has to move or be played: `page` panels (`tools/pages.mjs`) or [the full format](../skills/game-review-page/references/format.md).

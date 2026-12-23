@@ -1,0 +1,109 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "door",
+ "round": 2,
+ "title": "How the door opens",
+ "status": "sent",
+ "reviewer": "Kim: lead",
+ "sentAt": "2026-12-21T11:00:00Z",
+ "pick": "b",
+ "voice": {
+  "audio": "data:audio/webm;base64,AAAA",
+  "seconds": 4
+ },
+ "options": {
+  "b": {
+   "label": "Fast",
+   "note": "Ship it",
+   "retime": {
+    "edits": [
+     {
+      "do": "cut",
+      "from": 0.5,
+      "to": 0.8
+     }
+    ]
+   },
+   "where": {
+    "hinge": "Assets/Scenes/Camp.unity#Door/Hinge",
+    "lamp": "Assets/Scenes/Camp.unity#Lamp"
+   },
+   "marks": [
+    {
+     "n": 1,
+     "id": "m1",
+     "kind": "arrow",
+     "on": [],
+     "at": [
+      0.1,
+      0.9
+     ],
+     "to": {
+      "part": "lamp",
+      "at": [
+       0.4,
+       0.4
+      ]
+     },
+     "meaning": "idea",
+     "label": "Swing the lamp too",
+     "span": [
+      0.5,
+      1
+     ]
+    }
+   ]
+  }
+ },
+ "team": [
+  {
+   "on": "Ana:b#4",
+   "id": "m1",
+   "replies": [
+    {
+     "text": "second",
+     "at": "2026-12-21T10:45:00Z"
+    }
+   ]
+  },
+  {
+   "on": "Ana:b#1",
+   "replies": [
+    {
+     "text": "first",
+     "at": "2026-12-21T10:40:00Z"
+    }
+   ],
+   "resolved": {
+    "done": true,
+    "at": "2026-12-21T10:41:00Z"
+   }
+  },
+  {
+   "on": "Ana:b#1",
+   "id": "m1",
+   "resolved": {
+    "done": false,
+    "at": "2026-12-21T10:46:00Z"
+   }
+  },
+  {
+   "on": "ana:a#1",
+   "id": "m1",
+   "resolved": {
+    "done": true,
+    "at": "2026-12-21T10:47:00Z"
+   }
+  },
+  {
+   "on": "b#2",
+   "id": "gone",
+   "replies": [
+    {
+     "text": "on a note I took off",
+     "at": "2026-12-21T10:48:00Z"
+    }
+   ]
+  }
+ ]
+}

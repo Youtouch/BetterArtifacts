@@ -15,7 +15,7 @@ With Node: `npx github:Youtouch/BetterArtifacts import psd hero.psd --compare gr
 - Comparing files uses the finished picture Photoshop puts in the file, so it is exact.
 - Comparing groups puts the layers together here. Layer effects, adjustment layers, soft masks and a few blend modes are Photoshop's own: when a file has them, you are told,
   and exporting each version as a `.png` (or the script below) is the way to an exact picture.
-- 8-bit RGB and grayscale `.psd` files. For CMYK, 16-bit or `.psb`, it says what to change.
+- RGB and grayscale `.psd` files, 8 or 16 bits a channel (the page shows 8). For CMYK, 32-bit or `.psb`, it says what to change.
 
 **From inside Photoshop**
 

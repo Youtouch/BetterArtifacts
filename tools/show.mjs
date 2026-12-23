@@ -18,6 +18,7 @@ export const USAGE = `usage: node tools/show.mjs <file | folder>... --out <folde
   --now <file>                 the one that is in use today: first, and what the others are compared with
   --as "<file>=<Name>: <what is different>"   its name and one line under it (repeat). Without it, names come from the file names
   --moment "<seconds> <name>"  a moment to jump to on the play bar, in every clip (repeat): --moment "0.4 Dash starts"
+  --moment "<file>=<seconds> <name>"  the same in one clip, where they differ: --moment "fast.mp4=0.9 Dash ends"
   --question "…" --title "…"   what they answer, and what it is called
   --from <name>                who the answer goes back to, when that is a person and not you: the page then says so
   --blind                      names hidden until they pick
@@ -44,7 +45,7 @@ export async function itemOf(file, b = readFileSync(file)) {
 }
 
 /** The page's review.json for these files: [{ path, file (its name on the page) }]. */
-export async function showSpec(list, { id, now = '', as = {}, moments = [], title = '', question = '', from = '', blind = false, behind = '' } = {}) {
+export async function showSpec(list, { id, now = '', as = {}, moments = [], own = {}, title = '', question = '', from = '', blind = false, behind = '' } = {}) {
   const nice = niceNames(list.map((x) => basename(x.path))), options = [];
   for (const [i, x] of list.entries()) {
     const said = as[x.path] || {}, it = await itemOf(x.path, x.bytes);
@@ -52,6 +53,7 @@ export async function showSpec(list, { id, now = '', as = {}, moments = [], titl
   }
   const spec = specOf({ id, round: 1, title, question, from, blind, behind, options });
   if (moments.length) spec.moments = moments;
+  for (const [i, x] of list.entries()) if (own[x.path]) spec.options[i].moments = [...moments, ...own[x.path]].sort((a, b) => a.t - b.t); // an option's moments take the place of the shared ones
   if (!from) delete spec.maker; // it makes the page speak of the person who made it; here that is an agent
   return { spec, options };
 }
@@ -75,11 +77,16 @@ async function main(args) {
   if (files.length > 9) bad(`${files.length} files are too many to compare next to each other.${kinds.has('picture') && kinds.size === 1 ? ' For many pictures: node tools/set.mjs choose <folder> --out <folder> --limit <how many to keep>' : ' Give the best 9 or fewer.'}`);
   const as = {};
   for (const s of asSaid) { const m = /^([^=]+)=([^:]*)(?::\s*(.*))?$/s.exec(s) || bad(`--as "${s}": write "<file>=<Name>: <what is different>"`); as[which(m[1].trim(), '--as')] = { label: m[2].trim(), text: (m[3] || '').trim() }; }
-  const moments = momentSaid.map((s) => { const m = /^\s*([\d.]+)\s*s?\s+(.+)$/.exec(s) || bad(`--moment "${s}": write the seconds, then the name, like "0.4 Dash starts"`); return { t: +m[1], label: m[2].trim() }; }).sort((a, b) => a.t - b.t);
+  const moments = [], own = {};
+  for (const s of momentSaid) {
+    const m = /^(?:([^=]+)=)?\s*([\d.]+)\s*s?\s+(.+)$/s.exec(s) || bad(`--moment "${s}": write the seconds, then the name, like "0.4 Dash starts", or "fast.mp4=0.9 Dash ends" for one clip`);
+    (m[1] ? own[which(m[1].trim(), '--moment')] ??= [] : moments).push({ t: +m[2], label: m[3].trim() });
+  }
+  moments.sort((a, b) => a.t - b.t);
   const order = now ? [now, ...files.filter((f) => f !== now)] : files, used = new Set();
   const list = order.map((path) => { const e = extOf(path), stem = slug(basename(path).replace(/\.\w+$/, '')) || 'file'; let n = stem; for (let i = 2; used.has(n); i++) n = `${stem}-${i}`; used.add(n); return { path, file: `media/${n}.${ART.includes(e) ? 'png' : e}` }; });
   for (const x of list) if (ART.includes(extOf(x.path))) { const a = await artPicture(new Uint8Array(readFileSync(x.path)), extOf(x.path)); x.bytes = Buffer.from(await a.blob.arrayBuffer()); if (a.note) console.log(`note: ${basename(x.path)}: ${a.note}`); }
-  const { spec, options } = await showSpec(list, { id: slug(basename(resolve(out))) || 'review', now, as, moments, title, question, from, blind, behind });
+  const { spec, options } = await showSpec(list, { id: slug(basename(resolve(out))) || 'review', now, as, moments, own, title, question, from, blind, behind });
   mkdirSync(join(out, 'media'), { recursive: true });
   for (const x of list) if (x.bytes) writeFileSync(join(out, x.file), x.bytes); else copyFileSync(x.path, join(out, x.file));
   const file = join(out, 'review.json');

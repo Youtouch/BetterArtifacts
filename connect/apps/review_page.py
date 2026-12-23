@@ -8,6 +8,7 @@ pictures written into it. Python 3.7 or newer, so it runs in the Python that Ble
     write_page("template.html", "/tmp/hero-pose.html", spec, files)
 """
 import base64
+import hashlib
 import json
 import os
 import re
@@ -21,7 +22,13 @@ MOST_PICTURES = 300  # of one sequence, the same limit as tools/review.mjs
 
 
 def slug(text):
-    return re.sub(r"[^\w-]+", "-", text or "").strip("-").lower() or "review"
+    """A review's id from its title. The page keeps only plain letters in an id, so other scripts add a few characters that tell
+    their titles apart."""
+    text = text or ""
+    plain = re.sub(r"[^A-Za-z0-9_-]+", "-", text).strip("-").lower()
+    if any(ord(c) > 127 and c.isalnum() for c in text):
+        plain += ("-" if plain else "review-") + hashlib.md5(text.encode("utf-8")).hexdigest()[:6]
+    return plain or "review"
 
 
 def _script(value):

@@ -1,4 +1,4 @@
-import { readPsd } from '../psd.mjs';
+import { openPsd } from '../psd.mjs';
 import { encodePng } from '../png.mjs';
 import { mix, blends } from '../blend.mjs';
 import { baseName, unlike, optionIds, pictureReview } from '../pictures.mjs';
@@ -52,7 +52,7 @@ export default {
     if (groups && files.length > 1) throw new Error('groups are compared in one file at a time');
     for (const f of files) {
       let p;
-      try { p = readPsd(f.bytes, { layers: groups }); if (!groups && !p.real) p = readPsd(f.bytes); } catch (e) { throw new Error(`${f.name}: ${e.message}`); }
+      try { p = await openPsd(f.bytes, { layers: groups }); if (!groups && !p.real) p = await openPsd(f.bytes); } catch (e) { throw new Error(`${f.name}: ${e.message}`); }
       const { width, height } = p;
       if (!groups) {
         if (!p.real) say.push(`${f.name} was saved without its finished picture, so its layers were put together here. In Photoshop, save it with Maximize Compatibility on for the exact one.`);

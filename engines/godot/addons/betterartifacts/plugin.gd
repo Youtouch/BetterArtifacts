@@ -2,9 +2,10 @@
 extends EditorPlugin
 ## BetterArtifacts review kit, Godot side (Godot 4.2+). Editor only: nothing here ships in a game.
 ##
-## Moves values between a Godot project and a review page, three ways, all doing the same thing:
+## Moves values between a Godot project and a review page:
 ##   Menu   Project > Tools > Review Kit > Copy Tokens From Selection / Apply Feedback From Clipboard /
 ##          Apply Feedback From File... / Ask Before Applying
+##   Dock   the Review dock (panel.gd), for people without an agent: the notes that came back, and a page from pictures
 ##   Inbox  with the editor open, an agent writes a command to <project>/ReviewKit/inbox/<name>.json (through a
 ##          .tmp file and a rename) and reads the answer from <project>/ReviewKit/outbox/<name>.json.
 ##   Files  with the editor closed, `node tools/review.mjs apply` writes the pick into the .tscn/.tres text itself.
@@ -23,9 +24,10 @@ extends EditorPlugin
 ##       first unless "confirm": false or Ask Before Applying is off.
 ##   Any command may add "scene":"res://ui/hud.tscn" to open that scene first.
 
-enum { COPY_TOKENS, APPLY_CLIPBOARD, APPLY_FILE, ASK, GUIDE_ID }
+enum { COPY_TOKENS, APPLY_CLIPBOARD, APPLY_FILE, ASK, GUIDE_ID, NOTES }
 
 const Bridge := preload("bridge.gd")
+const ReviewPanel := preload("panel.gd")
 const MENU := "Review Kit"
 const ASK_SETTING := "betterartifacts/review_kit/ask_before_applying"
 const GUIDE := "https://github.com/Youtouch/BetterArtifacts/blob/main/docs/QUICKSTART-GODOT.md"
@@ -34,6 +36,7 @@ const LOG := "Review Kit: "
 var _menu: PopupMenu
 var _timer: Timer
 var _busy := false
+var _panel: TabContainer
 
 
 func _enter_tree() -> void:
@@ -41,6 +44,8 @@ func _enter_tree() -> void:
 	if not settings.has_setting(ASK_SETTING):
 		settings.set_setting(ASK_SETTING, true)
 	_menu = PopupMenu.new()
+	_menu.add_item("Review Notes", NOTES)
+	_menu.add_separator()
 	_menu.add_item("Copy Tokens From Selection", COPY_TOKENS)
 	_menu.add_item("Apply Feedback From Clipboard", APPLY_CLIPBOARD)
 	_menu.add_item("Apply Feedback From File...", APPLY_FILE)
@@ -55,6 +60,9 @@ func _enter_tree() -> void:
 	_timer.timeout.connect(_poll)
 	add_child(_timer)
 	_timer.start()
+	_panel = ReviewPanel.new()
+	_panel.plugin = self
+	add_control_to_dock(DOCK_SLOT_RIGHT_UL, _panel)
 
 
 func _exit_tree() -> void:
@@ -63,6 +71,9 @@ func _exit_tree() -> void:
 		_menu.queue_free()
 	if is_instance_valid(_timer):
 		_timer.queue_free()
+	if is_instance_valid(_panel):
+		remove_control_from_docks(_panel)
+		_panel.queue_free()
 
 
 func _ask() -> bool:
@@ -111,6 +122,18 @@ func _on_menu(id: int) -> void:
 			_menu.set_item_checked(_menu.get_item_index(ASK), on)
 		GUIDE_ID:
 			OS.shell_open(GUIDE)
+		NOTES:
+			_show_panel()
+
+
+## Brings the Review dock to the front, wherever it was moved to.
+func _show_panel() -> void:
+	var child: Node = _panel
+	while child != null and not (child.get_parent() is TabContainer):
+		child = child.get_parent()
+	if child != null:
+		var tabs: TabContainer = child.get_parent()
+		tabs.current_tab = tabs.get_tab_idx_from_control(child)
 
 
 func _copy_tokens() -> void:
@@ -324,6 +347,150 @@ func _resolve(file: String, target: String) -> Dictionary:
 		var sub2 := _find_sub_resource([res], path + "::" + target)
 		return {"obj": sub2, "save": res} if sub2 != null else {"why": "no sub-resource %s in %s" % [target, file]}
 	return {"why": "not a Godot scene or resource: for JSON files run node tools/review.mjs apply"}
+
+
+# =====================================================================================================
+# For the Review dock
+# =====================================================================================================
+
+
+## Opens and selects what a note is about: a node, a sub-resource, a resource, a script, any file of the project.
+## Returns "" or a sentence that says why it couldn't.
+func show_place(place: String) -> String:
+	var hash := place.find("#")
+	var file := Bridge.dec_path(place if hash < 0 else place.left(hash)).trim_prefix("res://")
+	var target := "" if hash < 0 else Bridge.dec_path(place.substr(hash + 1))
+	var path := "res://" + file
+	if not FileAccess.file_exists(path) and not ResourceLoader.exists(path):
+		return (
+			"%s isn't in this project." % file
+			if file.get_extension() != ""
+			else 'The page says "%s", which is not a file of this project.' % place
+		)
+	EditorInterface.select_file(path)
+	var ext := file.get_extension()
+	if not (ext in ["tscn", "scn", "tres", "res"]):
+		var other: Variant = load(path) if ext in ["gd", "cs"] else null
+		if other is Script:
+			EditorInterface.edit_script(other)
+		return ""
+	var key := ""
+	var found := _resolve(file, target)
+	var colon := target.rfind(":")
+	if found.has("why") and colon > 0:
+		key = target.substr(colon + 1)
+		target = target.left(colon)
+		found = _resolve(file, target)
+	if found.has("why"):
+		if not (ext in ["tscn", "scn"]) or EditorInterface.get_edited_scene_root() == null:
+			return found.why + "."
+		return "%s is open, but it has no %s any more." % [file.get_file(), target]
+	var info := Bridge.find_property(found.obj, key) if key != "" else {}
+	if found.obj is Node:
+		var selection := EditorInterface.get_selection()
+		selection.clear()
+		selection.add_node(found.obj)
+		EditorInterface.edit_node(found.obj)
+		if found.obj is CanvasItem:
+			EditorInterface.set_main_screen_editor("2D")
+		elif found.obj is Node3D:
+			EditorInterface.set_main_screen_editor("3D")
+	else:
+		EditorInterface.edit_resource(found.obj)
+	if not info.is_empty():
+		EditorInterface.inspect_object(found.obj, info.name)
+	return ""
+
+
+## What applying these values would do, without doing it: [{src, was, now}], or {src, why} for one that can't be.
+func preview_values(values: Dictionary) -> Array:
+	var out := []
+	for src: String in values:
+		var at := Bridge.split_src(src)
+		if at.is_empty():
+			out.append({"src": src, "why": "not a place in this project"})
+			continue
+		var found := _resolve(at.file, at.target)
+		if found.has("why"):
+			out.append({"src": src, "why": found.why})
+			continue
+		var info := Bridge.find_property(found.obj, at.key)
+		if info.is_empty():
+			out.append({"src": src, "why": "%s has no %s" % [at.target, at.key]})
+			continue
+		var was: Variant = found.obj.get(info.name)
+		var conv := Bridge.convert_value(str(values[src]), was, info)
+		if conv[0]:
+			out.append({"src": src, "was": Bridge.text_of(was), "now": Bridge.text_of(conv[1])})
+		else:
+			out.append({"src": src, "why": conv[1]})
+	return out
+
+
+## A picture of the open scene -> {ok, version: {file, size, scene, parts}} or {ok: false, error}. as_seen: what the
+## editor's view shows, instead of what the game would show.
+func take_picture(folder: String, id: String, as_seen: bool) -> Dictionary:
+	var root := EditorInterface.get_edited_scene_root()
+	if root == null:
+		return {"ok": false, "error": "Open the scene you want a picture of first."}
+	var file := folder.path_join(id + ".png")
+	var parts := {}
+	if not as_seen:
+		var r := await _cmd_capture({"out": folder, "options": {id: {}}, "parts": parts})
+		if not r.ok:
+			return {"ok": false, "error": r.error.left(1).to_upper() + r.error.substr(1) + "."}
+	else:
+		var view_3d := EditorInterface.get_editor_viewport_3d(0)
+		var is_3d := (view_3d.get_parent() as Control).is_visible_in_tree()
+		var view := view_3d if is_3d else EditorInterface.get_editor_viewport_2d()
+		if DisplayServer.get_name() == "headless":
+			return {"ok": false, "error": "This editor has no window, so there is nothing to take a picture of."}
+		if not (view.get_parent() as Control).is_visible_in_tree():
+			return {"ok": false, "error": "Switch to the 2D or 3D view first."}
+		var img := view.get_texture().get_image()  # already drawn: an idle editor draws nothing new to wait for
+		if img == null or img.save_png(file) != OK:
+			return {"ok": false, "error": "The picture can't be saved in %s." % folder}
+		_parts_of(root, root, view_3d.get_camera_3d() if is_3d else null, view.get_visible_rect().size, parts)
+	var size := Image.load_from_file(file).get_size()
+	return {
+		"ok": true,
+		"version":
+		{
+			"file": file,
+			"size": [size.x, size.y],
+			"scene": root.scene_file_path.trim_prefix("res://"),
+			"parts": parts
+		}
+	}
+
+
+## Where each thing of the scene is in a picture: {node path: [x, y, width, height]} into `parts`, so a note drawn there
+## finds its node again. `copy` is the scene that was drawn, `edited` the one in the editor.
+func _parts_of(copy: Node, edited: Node, camera: Camera3D, size: Vector2, parts: Dictionary) -> void:
+	var picture := Rect2(Vector2.ZERO, size)
+	for node in copy.find_children("*", "", true, false):
+		var path := copy.get_path_to(node)
+		var own := edited.get_node_or_null(path)
+		if own == null or own.owner != edited:
+			continue  # inside an instanced scene: the instance itself is what can be selected
+		var r := Rect2()
+		if node is Control and node.is_visible_in_tree():
+			r = node.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, node.size)
+		elif node is Sprite2D and node.is_visible_in_tree():
+			r = node.get_global_transform_with_canvas() * node.get_rect()
+		elif node is VisualInstance3D and camera != null and node.is_visible_in_tree():
+			var box: AABB = node.global_transform * node.get_aabb()
+			for i in 8:
+				if camera.is_position_behind(box.get_endpoint(i)):
+					r = Rect2()
+					break
+				var p := camera.unproject_position(box.get_endpoint(i))
+				r = Rect2(p, Vector2.ZERO) if i == 0 else r.expand(p)
+		r = r.intersection(picture)
+		if r.has_area():
+			var at := Vector2i(r.position.round())
+			var wide := Vector2i(r.size.ceil())
+			parts[str(path)] = [at.x, at.y, wide.x, wide.y]
 
 
 # =====================================================================================================
@@ -561,11 +728,14 @@ func _cmd_capture(cmd: Dictionary) -> Dictionary:
 		EditorInterface.get_base_control().add_child(view)
 		_pick_camera(view, copy, str(cmd.get("camera", "")))
 		for _i in 3:
-			await RenderingServer.frame_post_draw
+			await get_tree().process_frame
+			RenderingServer.force_draw(false)  # an editor nobody touches draws nothing by itself
 		var path := out.path_join("%s.png" % id)
 		var tex := view.get_texture()
 		var img: Image = tex.get_image() if tex != null else null
 		var err := img.save_png(path) if img != null and not img.is_empty() else ERR_CANT_CREATE
+		if cmd.get("parts") is Dictionary:
+			_parts_of(copy, edited, view.get_camera_3d(), Vector2(size), cmd.parts)
 		for r in restore:
 			r[0].set(r[1], r[2])
 		view.queue_free()

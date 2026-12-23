@@ -78,3 +78,14 @@ test('mcp: a value the review never had is named before the feedback', async () 
   assert.match(r, /^Do not apply "package\.json#scripts\.test": the review has no such value/); assert.match(r, /\nThe next \d+ lines are the feedback/);
   assert.doesNotMatch(callTool('read_feedback', { file: 'feedback/jump-feel-r1-lee.feedback.json' }, [p]).content[0].text, /Do not apply/);
 });
+
+test('read on many pictures: the answers are the decision, and the next command is the one for sets', () => {
+  const d = mkdtempSync(join(tmpdir(), 'read-')), fb = (set) => JSON.stringify({ format: 'betterartifacts.feedback/1.3', review: 'shoot', round: 1, status: 'sent', pick: null, options: {}, set, digest: 'REVIEW shoot r1\nSET' });
+  writeFileSync(join(d, 'a.json'), fb({ ask: 'choose', total: 9, limit: 2, items: [{ file: 'x.jpg', verdict: 'keep' }, { file: 'y.jpg', verdict: 'no' }] }));
+  writeFileSync(join(d, 'b.json'), fb({ ask: 'changes', total: 1, items: [{ file: 'x.png', verdict: 'accept' }] }));
+  writeFileSync(join(d, 'c.json'), fb({ ask: 'changes', total: 1, items: [{ file: 'x.png', verdict: 'reject' }] }));
+  const said = (f) => spawnSync(process.execPath, [KIT, 'read', f], { cwd: d, encoding: 'utf8' }).stdout;
+  assert.match(said('a.json'), /^Of 9 pictures: 1 kept, 0 maybe, 1 no$[\s\S]*set\.mjs accept <review\.json> a\.json --to <folder>/m);
+  assert.match(said('b.json'), /1 accepted, 0 rejected[\s\S]*set\.mjs accept <review\.json> b\.json[\s\S]*compare <before> <after> --out <its folder> --next b\.json/);
+  assert.match(said('c.json'), /0 accepted, 1 rejected[\s\S]*Next: node \S+set\.mjs compare /);
+});

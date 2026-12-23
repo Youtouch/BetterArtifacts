@@ -1,0 +1,13 @@
+{
+ "format": "betterartifacts.review/1.3",
+ "review": "key-art",
+ "question": "Which ones do we keep?",
+ "set": [
+  "thumbs/castle 01.png",
+  {
+   "image": "thumbs/castle-02.png",
+   "file": "castle-02.psd",
+   "group": "Wide"
+  }
+ ]
+}

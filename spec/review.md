@@ -17,8 +17,9 @@ the only logic in it is the expressions described below, a closed little languag
 | `round` | integer ≥ 1 | | Default 1. Feedback is per round. |
 | `title`, `question` | string | | Shown to the person. `question` is what they answer. |
 | `search` | string | | One sentence on what the page shows, for search and link previews. |
-| `panels` | array of objects, at least one | **MUST** | What the page shows. See Panels. |
-| `options` | array of objects, at least two | **MUST** | Today first, then the proposals. See Options. |
+| `set` | array, or `{ items, ask, limit, same }` | | Since 1.3: many pictures in one review, in place of `panels`. See Sets. |
+| `panels` | array of objects, at least one | **MUST** without `set` | What the page shows. See Panels. |
+| `options` | array of objects, at least two | **MUST** without `set` | Today first, then the proposals. See Options. |
 | `tokens` | object | | The values that can change. See Tokens. |
 | `stage` | `{ width, height, backdrop }` | | The game's pixel size; pages scale it to fit. |
 | `view` | `single` `side` `wipe` `overlay` `grid` | | How options are compared at first. |
@@ -29,6 +30,8 @@ the only logic in it is the expressions described below, a closed little languag
 | `guides` | `{ aspect, safe, thirds, grid, center }` | | Since 1.3: guides on from the start: an aspect mask (`16:9`, `2.39:1`, `9:16`…), safe areas (`true`, or the action-safe percent `93`, `90`, `95`), thirds, a grid of `4` to `16` columns, a center cross. |
 | `live` | `false` or `{ ice }` | | Since 1.3: live review together, browser to browser. `false` hides it. `ice` lists the STUN or TURN servers (WebRTC `RTCIceServer` objects) the browsers use to find each other, in place of the default public STUN server; a TURN server there also relays for networks that block direct connections. Nothing about it is written in feedback. |
 | `labels` | array of strings or `{ name }` | | Since 1.3: the team's own labels for notes (`bug`, `polish`, `for audio`). The person picks from them and can add more. |
+| `from` | string | | Since 1.3: the person who made the page and gets the feedback back, by name, when it was not an agent. Pages say the name where they would say the agent. |
+| `maker` | object | | Since 1.3: what a page maker for people keeps to make the next round. Readers and tools leave it as it is. |
 | `reviewers` | array of strings or `{ name }` | | Since 1.3: the people on the team for this review. Pages offer their names when someone says who a note is for, and show who has answered. |
 | `theme` | `{ accent, mode, stage, font }` | | The page in the game's look. |
 | `blind` | boolean | | Hide names and order until the pick. |
@@ -99,6 +102,39 @@ agent that wrote it. A reader that takes `review.json` from someone it does not 
 panels and `css`, or show them in a sandboxed frame. Expressions (`{hp / max * 100}`) use only token names, numbers, quoted text,
 `+ - * / % ( ) ? : < > == != && || !` and `min max round floor ceil abs sqrt pow clamp lerp fixed`; anything else
 is refused.
+
+## Sets (since 1.3)
+
+A set is many pictures gone through one at a time in one review: a shoot to choose from, every icon of a pack, the
+screens a change touched, the pages of a brochure. Each gets its own verdict, note and marks. `set` takes the place of
+`panels`, and `options` can be left out.
+
+`set` is a list of items, or an object:
+
+| Field | | Meaning |
+|---|---|---|
+| `items` | **MUST**, at least one | The pictures, in order. |
+| `ask` | | `choose`: keep, maybe or no on each (the default when each item has one picture). `changes`: accept or reject each (the default when items have a before or an after). `pages`: no verdict per picture; the person picks a whole option. |
+| `limit` | | With `choose`: how many the person may keep. Pages say when it is passed; they **SHOULD NOT** stop the person. |
+| `same` | | With `changes`: how many pictures were compared and left out because nothing changed. |
+
+Tools **MAY** read `folder`, or `before` and `after`, as folders to list the items from. A page has `items`.
+
+An item is a picture's path or `data:` URL, or an object:
+
+| Field | Meaning |
+|---|---|
+| `image` | The picture. |
+| `before`, `after` | The picture before and after a change. One alone: it is new, or gone. |
+| `images` | `{ option id: picture }`, for named versions of every picture. |
+| `file` | The name that comes back in feedback. Without it, the picture's own file name. |
+| `id` | What verdicts, notes and marks refer to (a mark's `screen`). Made from `file` when left out. |
+| `label`, `group`, `note` | The name shown; a heading to show it under; a line about it. |
+| `size`, `sizes` | `[width, height]` in pixels, or per option id. Pages use it before the picture is loaded and to give marks in its own pixels. |
+| `replaces` | The file an accepted picture is to be copied over, as a path from the `review.json`, for tools. |
+
+Without `options`, a set of before and after has two: `today` (Before) and `a` (After). A set of single pictures has
+one, `set`.
 
 ## Checking a review.json
 

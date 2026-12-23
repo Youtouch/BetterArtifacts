@@ -7,14 +7,47 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
-### Added (connections)
-- Take your notes to the app you work in: `betterartifacts export feedback.json --to <app>`, or the same on one web page
-  with nothing to install, [connect.html](https://youtouch.github.io/BetterArtifacts/connect.html), which runs in the
-  browser and uploads nothing. `betterartifacts connect` lists the apps; each has a guide in `docs/connect/`. Several
-  people's files go in together, and a note also placed at other moments gets a marker at each.
-- DaVinci Resolve markers at 23.976, 29.97 and 59.94 frames a second.
+### Added (make a page without an agent)
+- The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
+  or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to
+  read everyone's answers and make the next round. It runs in the browser, from a link or a saved file, and uploads nothing.
+- Drop a whole folder and people go through the pictures one by one, keeping up to the number you ask for. Drop a before and
+  an after folder and they accept or reject each picture that changed. The file names come back, to copy or save as a list.
+- Lock a page with a passphrase from the page maker (*More choices*), in the browser; no command needed.
+- Feedback on a page an agent made can be dropped on the page maker too, to read everyone's votes and notes in one place and
+  save them as one file for the agent.
+- Options made of several files can say what each one shows, such as Computer and Phone.
+- Ten starting points, by what you want to show, each with a sample to try.
+- Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
+  that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
+- The gallery's front page has a way in for each kind of person, groups, and a search box.
+
+### Added (accepted pictures go into place)
+- `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
+  accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;
+  `--dry` only says what it would do. For a review to choose from, `--to <folder>` copies the ones kept.
+- `betterartifacts compare test-results` reads a Playwright run: every screenshot that differs, before and after, and `accept`
+  updates only the snapshots you said yes to. Asked for on Playwright's tracker as an accept button in its report
+  (#24310), where the answer is that a static report can't write files; here the page says what, and a command writes.
+- `compare … --next <feedback.json>` makes round 2 of a comparison: what was accepted and still looks the same is not asked
+  about again, and rejected ones come back with your notes.
+
+### Added (many pictures in one review)
+- `betterartifacts choose <folder> --out <folder> --limit 15` makes one page of a whole folder of pictures: a sheet of all of them,
+  or one at a time, with Keep (Y), Maybe (J) and No (N) on each, a count against the limit, filters, and a note and
+  marks per picture. The file names come back (`KEPT DSC_0412.NEF, …`), and Copy the file names gives them to
+  anything else. Photographers' proofing galleries (Pixieset, Pic-Time, Lightfolio) are built around this.
+- `betterartifacts compare <before> <after> --out <folder>` pairs two folders by name, leaves out what is the same, and asks to
+  Accept (Y) or Reject (N) each change, side by side, wiped or overlaid. Chromatic, Percy and Argos sell this for web
+  screens; here it is a file, with no account.
+- Pictures of any size and shape in one page: long web pages open at their top, as wide as fits, and scroll. Marks
+  give the spot in the picture's own pixels. Several people's verdicts merge: what everyone keeps, and where they
+  don't agree. `set` in `review.json` and in feedback, Review Format 1.3; see [docs/PICTURES.md](docs/PICTURES.md).
 
 ### Changed (a quieter page)
+- The question is read whole: its first sentence in bold, and a line of its own above the pictures when it is long. On a phone
+  it heads the Feedback tab only.
+- "New" and "changed" on the option tabs shrink to a dot before the tabs take a second row.
 - The 22 unnamed icons on the left are now a few tools with their names: Look, Note, Draw, Move, Undo, Redo. The shapes
   and what a mark means (Problem, Change, Keep, Idea) show above the pictures while you mark, by name.
 - The question sits above the pictures, beside how they are laid out (One, Side by side, Wipe, Overlay, All), by name.
@@ -30,7 +63,28 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Tweak starts with the option, Make my version and one "Ways to explore" menu (go through each change, every value side
   by side, three variations). Mix and match folds away, and ×3 and the color dropper show on the row in hand.
 
+- First-time tips and what changed since last round sit at the top of the panel, not over the pictures, in three short
+  steps.
+- Send opens a card that stays: the text is copied, the file is saved and what to do with each, with the name asked for
+  if there is none. On an untouched page Send first says there is nothing to send yet.
+- All options picks the number of columns that makes every picture largest (four are two by two, not three and one).
+
+- The play bar is one line at every size: play, frame steps, the timeline, speed and sound, and one Timing menu with
+  every speed by name, start again, loop, loop one stretch, a note on a stretch, and trying another timing.
+
+### Added (pages people make for people)
+- `"from": "Mia"` in a page says who the feedback goes back to. The page then says Mia where it spoke of the agent, and the
+  card after Send reads "Now send the file to Mia", with the device's own share sheet where it takes files.
+- `"sound": true` on a `video` panel: the clip in front is heard, once the reviewer turns the sound on. Pages with
+  silent clips no longer show a Sound button that did nothing.
+- A page opened in a preview that can't run it (Files on an iPhone, a mail app) says so and what to do, instead of
+  staying white.
+- Pages from the page maker don't ask to send the reviewer's browser and screen.
+- A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
+
 ### Fixed (a quieter page)
+- A note on a stretch could stay unfolded after a jump to another moment.
+- Pages in a review session said "SecurityError" in the console where the browser keeps gamepads from framed pages.
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.
 

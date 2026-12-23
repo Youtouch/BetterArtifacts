@@ -1,0 +1,11 @@
+{
+  "name": "betterartifacts-review",
+  "displayName": "BetterArtifacts review",
+  "description": "Makes a review page from your animations: compare them with their own timing, step through the frames, draw notes.",
+  "version": "0.0.0",
+  "author": { "name": "the BetterArtifacts authors", "url": "https://github.com/Youtouch/BetterArtifacts" },
+  "publisher": "betterartifacts",
+  "license": "Apache-2.0",
+  "categories": ["Scripts"],
+  "contributes": { "scripts": [{ "path": "./review.lua" }] }
+}

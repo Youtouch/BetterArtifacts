@@ -45,9 +45,8 @@ It builds the page with live values from your project, you pick, and the pick go
 works with [Unity](docs/QUICKSTART-UNITY.md), [Unreal](docs/QUICKSTART-UNREAL.md), [Godot](docs/QUICKSTART-GODOT.md), and
 [web projects or anything with values in JSON](docs/QUICKSTART-WEB.md).
 
-**If you are the agent:** read the quickstart for your project from the line above, then
-[docs/REVIEW-JSON.md](docs/REVIEW-JSON.md). That is all you need (about 3,000 tokens). More, with skills, an MCP server and what each
-step costs: [docs/WITH-AN-AGENT.md](docs/WITH-AN-AGENT.md).
+**If you are the agent:** [AGENTS.md](AGENTS.md) has the one command for each job, and that is mostly all you need. More, with skills, an MCP
+server and what jobs cost: [docs/WITH-AN-AGENT.md](docs/WITH-AN-AGENT.md).
 
 ## Your work stays yours
 

@@ -13,8 +13,10 @@
     <StartupObject>BridgeTests</StartupObject>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../engines/unity/Editor/ReviewKitBridge.cs" />
+    <Compile Include="../../engines/unity/Editor/*.cs" />
     <Compile Include="FakeUnity.cs" />
+    <Compile Include="FakeUnityGui.cs" />
     <Compile Include="BridgeTests.cs" />
+    <Compile Include="NotesTests.cs" />
   </ItemGroup>
 </Project>

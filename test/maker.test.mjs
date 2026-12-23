@@ -29,8 +29,8 @@ test('numbered pictures are one animation; six or more, evenly numbered', () => 
 });
 
 test('files a browser cannot show say how to export them', () => {
-  for (const n of ['a.psb', 'a.xcf', 'b.fbx', 'c.blend', 'e.avi']) assert.ok(P.howToExport(n), n);
-  assert.equal(P.kindOf('x.GLB'), 'model');
+  for (const n of ['a.psb', 'a.xcf', 'b.max', 'c.blend', 'e.avi']) assert.ok(P.howToExport(n), n);
+  for (const n of ['x.GLB', 'x.fbx', 'x.stl', 'x.ply']) { assert.equal(P.kindOf(n), 'model'); assert.equal(P.howToExport(n), ''); }
   assert.equal(P.kindOf('noname', 'image/png'), 'picture');
 });
 

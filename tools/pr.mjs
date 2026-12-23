@@ -123,6 +123,12 @@ async function main(argv) {
   const args = [...argv], usage = 'usage: betterartifacts pr <feedback.json... | review folder> [--review <folder | page.html>] [--out pr] [--before a.png --after b.png] [--pictures 10]';
   const take = (f) => { const i = args.indexOf(f); if (i < 0) return undefined; const v = args.splice(i, 2)[1]; if (v === undefined || v.startsWith('--')) throw new Error(`${f} needs a value\n${usage}`); return v; };
   const at = take('--review'), out0 = take('--out'), b = take('--before'), a = take('--after'), max = Math.max(0, Math.min(25, +(take('--pictures') ?? 10) || 0));
+  if (args.some((x) => x === '--help' || x === '-h')) return console.log(`${usage}
+  --review    the review the feedback is about, for its pictures, when it isn't beside it
+  --out       the folder for the text and the pictures (pr)
+  --before, --after   your own two pictures, for a page that draws its options itself
+  --pictures  how many before and after pairs, 25 at most (10)
+It writes files and prints the gh command that posts them. It posts nothing.`);
   if (!args.length || args.some((x) => x.startsWith('--'))) { console.error(usage); process.exit(2); }
   const missing = [...args, at, b, a].find((x) => x && !existsSync(x));
   if (missing) throw new Error(`no file or folder ${missing}`);

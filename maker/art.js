@@ -1,7 +1,7 @@
 // Files from drawing apps, read as they are so nobody has to export first: Photoshop (.psd), Aseprite (.ase, .aseprite),
 // Krita (.kra), OpenRaster (.ora) and Targa (.tga). Plain JavaScript, for the page maker and Node's tests alike.
 import { readAse, playOrder } from '../connect/ase.mjs';
-import { readPsd } from '../connect/psd.mjs';
+import { openPsd } from '../connect/psd.mjs';
 import { render } from '../connect/from/psd.mjs';
 import { asOrder } from '../connect/from/aseprite.mjs';
 import { encodePng } from '../connect/png.mjs';
@@ -53,9 +53,9 @@ const say = (e, app) => new Error(`${/[.!]$/.test(e.message) ? e.message : `${e.
 export async function artPicture(bytes, ext) {
   if (ext === 'psd') {
     try {
-      let p = readPsd(bytes, { layers: false });
+      let p = await openPsd(bytes, { layers: false });
       if (p.real) return { blob: await png({ width: p.width, height: p.height, data: p.merged.data, icc: p.icc }) };
-      p = readPsd(bytes); const odd = new Set(), data = render(p.layers, p.width, p.height, odd);
+      p = await openPsd(bytes); const odd = new Set(), data = render(p.layers, p.width, p.height, odd);
       return { blob: await png({ width: p.width, height: p.height, data, icc: p.icc }), note: odd.size ? `Put together from its layers, without ${[...odd].join(', ')}. For the exact picture, save it from Photoshop with Maximize Compatibility on.` : '' };
     } catch (e) { throw say(e, 'Photoshop'); }
   }

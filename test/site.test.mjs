@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, mkdtempSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -36,7 +36,7 @@ const EXPECT = {
 
 test('site.mjs builds every example and a gallery; each page boots from disk with no errors', { skip: !JSDOM && 'jsdom not installed', timeout: 120000 }, async () => {
   const out = mkdtempSync(join(tmpdir(), 'ba-site-'));
-  execFileSync(process.execPath, [join(root, 'tools/site.mjs'), out], { stdio: 'pipe' });
+  execFileSync(process.execPath, [join(root, 'tools/site.mjs'), basename(out)], { cwd: dirname(out), stdio: 'pipe' }); // a relative name, as the gallery's workflow gives it
   const examples = readdirSync(join(root, 'examples')).filter((d) => existsSync(join(root, 'examples', d, 'index.html')) || existsSync(join(root, 'examples', d, 'review.json')));
   const gallery = readFileSync(join(out, 'index.html'), 'utf8');
   for (const d of examples) assert.ok(gallery.includes(`href="examples/${d}/index.html"`), `gallery links ${d}`);
@@ -105,8 +105,8 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
       d0.querySelector('[data-panel="tweak"]')?.click();
       assert.ok(d0.querySelector('[data-k="hover-pitch"]'), 'the tweaks are open');
       assert.ok(!d0.querySelector('[data-k="hover-at"]'), 'no "Plays at" row for sounds that only play on hover or click');
-      assert.match(d0.querySelector('input.rk-num-in[data-k="hover-filter"]').getAttribute('style') || '', /width:calc\(5ch/, 'a box for values up to 12000 is wide enough for them');
-      const box = (k) => d0.querySelector(`input.rk-num-in[data-k="${k}"]`).getAttribute('style');
+      assert.match(d0.querySelector('input.rk-num-in[data-k="hover-filter"]').closest('.rk-nbox').getAttribute('style') || '', /width:calc\(5ch/, 'a box for values up to 12000 is wide enough for them');
+      const box = (k) => d0.querySelector(`input.rk-num-in[data-k="${k}"]`).closest('.rk-nbox').getAttribute('style');
       assert.equal(box('hover-attack'), box('hover-filter'), 'number boxes in one group share a width so the sliders line up');
       assert.equal(box('pad'), box('hover-filter'), 'and every number box in the panel shares it, so the columns line up between groups');
       assert.ok(d0.querySelector('[data-k="gap"]').closest('.rk-row').querySelector('.rk-unit'), 'rows in other groups keep the unit slot too');

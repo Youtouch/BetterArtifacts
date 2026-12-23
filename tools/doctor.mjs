@@ -9,6 +9,7 @@ const UNITY_PACKAGE = 'io.github.youtouch.betterartifacts'; // engines/unity/pac
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const GODOT_ADDON = join(KIT, 'engines/godot/addons/betterartifacts'); // the Godot add-on, as the Asset Library ships it
 const UNREAL_PLUGIN = join(KIT, 'engines/unreal/BetterArtifacts'); // the Unreal plugin, as Fab ships it
+const UNITY_WINDOW = ['ReviewNotes.cs', 'ReviewNotesWindow.cs']; // Tools > Review Kit > Review Notes, beside ReviewKitBridge.cs
 const cfgVersion = (file) => { try { return readFileSync(file, 'utf8').match(/^version="([^"]*)"/m)?.[1] ?? null; } catch { return null; } };
 const same = (a, b) => { try { return readFileSync(a, 'utf8').replace(/\r\n/g, '\n') === readFileSync(b, 'utf8').replace(/\r\n/g, '\n'); } catch { return false; } };
 
@@ -18,6 +19,15 @@ export function detectEngine(root) {
   try { if (readdirSync(root).some((f) => f.endsWith('.uproject'))) return 'unreal'; } catch {}
   if (existsSync(join(root, 'project.godot'))) return 'godot';
   return 'web';
+}
+
+/** Writes the empty review page an editor panel fills in, unless this one is there already. True when it did. */
+async function putTemplate(file) {
+  const { pageTemplate } = await import('./connect.mjs'), html = pageTemplate();
+  try { if (readFileSync(file, 'utf8') === html) return false; } catch {}
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, html);
+  return true;
 }
 
 /** Every file called `name` under dir, skipping folders an engine rebuilds (Library, Intermediate...). */
@@ -99,6 +109,14 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
     else if (copies.length > 1) fix(`${copies.length} copies of ReviewKitBridge.cs (Unity won't compile two): keep only Assets/Editor/ReviewKitBridge.cs, remove ${copies.map(at).filter((c) => c !== 'Assets/Editor/ReviewKitBridge.cs').join(', ')}`);
     else if (!inEditor(copies[0])) fix(`ReviewKitBridge.cs must sit in a folder named Editor (it is at ${at(copies[0])})`);
     else { bridge = true; same(copies[0], repo) ? ok('bridge installed and current') : fix(`bridge is an older copy: run doctor --fix, or: cp ${kit}/engines/unity/Editor/ReviewKitBridge.cs ${at(copies[0])}`); }
+    if (pkg == null && copies.length === 1 && inEditor(copies[0])) {
+      // the window for people: optional, and always from the same version as the bridge it calls
+      const dir = dirname(copies[0]), here = (f) => join(KIT, 'engines/unity/Editor', f), old = UNITY_WINDOW.filter((f) => !same(join(dir, f), here(f)));
+      if (old.length && fixIt) { for (const f of old) copyFileSync(here(f), join(dir, f)); ok(`installed the Review window (Tools > Review Kit > Review Notes): ${old.join(', ')}`); }
+      if (fixIt && await putTemplate(join(root, 'ReviewKit/template.html'))) ok('put the empty review page in ReviewKit/template.html, for the window to fill in');
+      else if (old.some((f) => existsSync(join(dir, f)))) fix('the Review window is an older copy: run doctor --fix');
+      else if (old.length) note('for a window with the notes and a page maker (Tools > Review Kit > Review Notes), run doctor --fix');
+    }
     if (pkg == null && !existsSync(want) && copies.length === 1) note(`bridge found at ${at(copies[0])}`);
   } else if (engine === 'unreal') {
     const repo = join(KIT, 'engines/unreal/review_kit_bridge.py'), have = join(root, 'Content/Python/review_kit_bridge.py');
@@ -121,10 +139,21 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
         : note('the inbox starts only by hand: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  or add that line to Content/Python/init_unreal.py');
       note(`for a Tools > Review Kit menu, copy ${kit}/engines/unreal/BetterArtifacts into Plugins/ instead (it is C++: the project needs a compiler) and remove Content/Python/review_kit_bridge.py`);
     }
+    // the Review menu for people: a folder of Python beside the bridge
+    const python = plugins.length ? join(dirname(plugins[0]), 'Content/Python') : join(root, 'Content/Python'), menu = join(python, 'review_kit_panel');
+    const mine = [['__init__.py', 'engines/unreal/review_kit_panel/__init__.py'], ['review_notes.py', 'connect/apps/review_notes.py'], ['review_page.py', 'connect/apps/review_page.py']];
+    const stale = mine.some(([f, from]) => !same(join(menu, f), join(KIT, from)));
+    if (fixIt) {
+      const { addUnrealPanel } = await import('./engines.mjs');
+      if (stale) { addUnrealPanel(python); ok(`installed the Review menu (${at(menu)})${plugins.length ? '' : '; add  import review_kit_panel; review_kit_panel.start()  to Content/Python/init_unreal.py'}`); }
+      else if (await putTemplate(join(menu, 'template.html'))) ok(`updated ${at(menu)}/template.html`);
+    } else if (existsSync(menu) && stale) fix(`the Review menu at ${at(menu)} is an older copy: run doctor --fix`);
+    else if (stale) note('for a Review menu with the notes and a page maker, run doctor --fix');
   } else if (engine === 'godot') {
     // Optional: review.mjs reads and writes .tscn/.tres on its own. The add-on adds captures, the inbox and a menu.
     const cfg = join(root, 'addons/betterartifacts/plugin.cfg'), want = cfgVersion(join(GODOT_ADDON, 'plugin.cfg'));
     if (fixIt && cfgVersion(cfg) !== want) { const was = existsSync(cfg); cpSync(GODOT_ADDON, dirname(cfg), { recursive: true }); ok(`${was ? 'updated' : 'installed'} addons/betterartifacts (version ${want})`); }
+    if (fixIt && await putTemplate(join(dirname(cfg), 'template.html'))) ok('put the empty review page in the add-on, for the Review dock to fill in');
     if (!existsSync(cfg)) ok('Godot works without an add-on: review.mjs reads and writes .tscn/.tres files. For captures, the inbox and an editor menu, run doctor --fix (installs addons/betterartifacts)');
     else {
       const have = cfgVersion(cfg);

@@ -1,3 +1,4 @@
+import { picturesApart, pictureKey, pictureStage } from './layers.mjs';
 // The pictures in a review page's own file, and where each one sits on the page's stage, so notes land on the exact spot.
 
 const script = (html, id) => { const m = new RegExp(`<script[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</script>`, 'i').exec(html); try { return m ? JSON.parse(m[1]) : null; } catch { return null; } };
@@ -26,15 +27,48 @@ export function shownPictures(cfg, bare = false) {
     return [o.id, { src: name ? tok(o.id, name) ?? def(name) : p.image, area: [edge, edge, W - edge * 2, H - edge * 2], cover: p.fit === 'cover' }];
   }));
 }
+/** The pictures of a set as the page names them (setOf in kit/review-kit.js): { id: { version: src } }. */
+function setPictures(cfg) {
+  const used = new Set();
+  return Object.fromEntries((Array.isArray(cfg.set) ? cfg.set : cfg.set.items || []).map((x) => {
+    const it = typeof x === 'string' ? { image: x } : x, v = { ...(it.images || {}), ...(it.before ? { today: it.before } : {}), ...(it.after ? { a: it.after } : {}) };
+    const main = it.image || v.a || Object.values(v)[0] || '', file = String(it.file || (/^data:/.test(main) ? '' : main).split(/[\\/]/).pop() || it.id || 'picture');
+    let id = String(it.id || file.replace(/\.\w+$/, '')).replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'picture';
+    for (let n = 2, base = id; used.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    return [id, { ...v, ...(it.image ? { set: it.image } : {}) }];
+  }));
+}
 /** What to/psd.mjs draws on, from the files someone added: a review page, or one picture. `picture` turns a file's bytes into pixels. */
 export async function reviewPictures({ docs, files = [], picture, font }) {
   const stage = docs[0]?.stage || [1280, 720], out = { pictures: {}, any: null, say: [], font };
+  const noted = docs.some((d) => d.set) ? Object.values(Object.assign({}, ...docs.map((d) => picturesApart(d).options))) : null; // of a set, only the pictures with something on them
+  const plain = (s) => String(s).split(/[\\/]/).pop().replace(/\.\w+$/, '').toLowerCase();
   for (const f of files) {
-    if (!/\.html?$/i.test(f.name)) { const image = await picture(f.bytes, f.name); out.any = { image, rect: inside(image.width, image.height, [0, 0, ...stage]) }; continue; }
+    if (!/\.html?$/i.test(f.name)) { const image = await picture(f.bytes, f.name), on = noted?.filter((x) => plain(x.label.replace(/ \([^()]*\)$/, '')) === plain(f.name)) || [];
+      if (noted) { const st = pictureStage(image.width, image.height); for (const x of on) out.pictures[pictureKey(x.item, x.version)] = { image, rect: [0, 0, ...st] }; if (!on.length) out.any = { image, rect: [0, 0, ...st] }; continue; }
+      out.any = { image, rect: inside(image.width, image.height, [0, 0, ...stage]) }; continue; }
     const html = new TextDecoder().decode(f.bytes), cfg = script(html, 'rk-config'), inPage = script(html, 'rk-files') || {};
-    if (!cfg?.options) throw new Error(`${f.name} is not a review page`);
+    if (!cfg?.options && !cfg?.set) throw new Error(`${f.name} is not a review page`);
     if (docs[0] && cfg.review !== docs[0].review) throw new Error(`${f.name} is the page of another review (${cfg.review}); these notes are on ${docs[0].review}`);
     const missing = [], made = new Map();
+    if (cfg.set) {
+      const all = setPictures(cfg);
+      for (const id of new Set((noted || []).map((x) => x.item))) {
+        const got = {};
+        let kept = false;
+        for (const [v, src] of Object.entries(all[id] || {})) {
+          const data = fromUrl(Object.hasOwn(inPage, src) ? inPage[src] : src);
+          if (!data) kept = true; else try { got[v] = await picture(data.bytes, src.startsWith('data:') ? 'the picture' : src); } catch (e) { out.say.push(e.message); }
+        }
+        const list = Object.values(got);
+        if (!list.length) { if (kept || !all[id]) missing.push(id); continue; }
+        const st = pictureStage(Math.max(...list.map((x) => x.width)), Math.max(...list.map((x) => x.height)));
+        for (const x of noted.filter((y) => y.item === id)) { const image = got[x.version] || got.set; if (image) out.pictures[pictureKey(id, x.version)] = { image, rect: inside(image.width, image.height, [0, 0, ...st]) }; }
+      }
+      if (missing.length) out.say.push('This page keeps its large pictures in a folder beside it: add the ones with notes here too, and each is matched by its name.');
+      continue;
+    }
     for (const [id, p] of Object.entries(shownPictures(cfg, /\.rk-panels\s*\{[^}]*padding:\s*0\s*[;}]/.test(html)))) {
       if (!p?.src) { missing.push(id); continue; }
       const data = fromUrl(Object.hasOwn(inPage, p.src) ? inPage[p.src] : p.src);

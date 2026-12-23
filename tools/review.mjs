@@ -23,6 +23,8 @@ import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
 import { CODE, isTokens, codeTokens, codeBlocks, setCode, decField } from './code-values.mjs';
 import { inside, jsonReplace } from './config-edit.mjs';
 import { word, ran } from './say.mjs';
+import { askedIn, rel } from './asked.mjs';
+import { gathered, readDocs, readFeedback } from './read.mjs';
 
 // the parts that touch no files live in rounds.mjs, so the page maker runs the same code in the browser
 export { feedbackIssues, markersEdl, issuesText };
@@ -34,8 +36,9 @@ const root = dirname(fileURLToPath(import.meta.url));
 
 /* Small pictures go in the page as well as beside it, so index.html sent on by itself still shows them, and the page can
  * copy its own pictures when it is opened from disk. Clips stay beside it. The kit looks them up by name (#rk-files). */
-const PICS = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
-export function picturesIn(files, base, { each = 3e6, all = 12e6 } = {}) {
+const PICS = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml' };
+const MEDIA = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+export function picturesIn(files, base, { each = 3e6, all = 12e6, clips = false } = {}) {
   const out = {}, beside = [];
   let sum = 0;
   for (const f of files) {
@@ -46,7 +49,7 @@ export function picturesIn(files, base, { each = 3e6, all = 12e6 } = {}) {
       out[f] = pageData(html);
       continue;
     }
-    const type = PICS[f.split('.').pop().toLowerCase()], size = type ? statSync(join(base, f)).size : 0;
+    const ext = f.split('.').pop().toLowerCase(), type = PICS[ext] || (clips ? MEDIA[ext] : ''), size = type ? statSync(join(base, f)).size : 0;
     if (!type || size > each || sum + size > all) { beside.push(f); continue; }
     sum += size;
     out[f] = `data:${type};base64,${readFileSync(join(base, f)).toString('base64')}`;
@@ -66,10 +69,10 @@ export function filesOf(spec, base) {
   const walk = (v) => {
     if (typeof v === 'string') {
       // a bare path, an image token's default with its group, label or hint after it ("image =a.png :Shot ?…"),
-      const m = v.match(/^(?:image\s+)?=?([\w./-]+\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a))$/i)
-        || v.match(/^(?:image|video)\b.*?(?:^|\s)=([\w./-]+\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a))(?:\s|$)/i)
+      const m = v.match(/^(?:image\s+)?=?([\w./-]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|mov|webm|mp3|ogg|wav|m4a))$/i)
+        || v.match(/^(?:image|video)\b.*?(?:^|\s)=([\w./-]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|mov|webm|mp3|ogg|wav|m4a))(?:\s|$)/i)
         // a named background in a panel's list: "Level=stills/wide.webp"
-        || v.match(/^[\w ]+=([\w./-]+\.(?:png|jpe?g|gif|webp|svg))$/i);
+        || v.match(/^[\w ]+=([\w./-]+\.(?:png|jpe?g|gif|webp|avif|svg))$/i);
       if (m && !m[1].startsWith('/') && !m[1].includes('..')) {
         const f = normalize(join(base, m[1]));
         if (existsSync(f) && statSync(f).isFile()) out.add(m[1]);
@@ -80,6 +83,35 @@ export function filesOf(spec, base) {
   for (const f of pagesOf(spec)) { if (f.startsWith('/') || f.includes('..')) throw new Error(`${f}: keep the page beside the review.json`); if (!existsSync(join(base, f))) throw new Error(`no page ${f}`); out.add(f); }
   for (const f of setFiles(spec)) if (existsSync(join(base, f)) && statSync(join(base, f)).isFile()) out.add(f); // any name a camera or a person gave it
   return [...out];
+}
+
+/** What the person does on the page and how the answer comes back, so nobody has to read the kit to say it. */
+export function tellOf(spec, { alone = true } = {}) {
+  const set = spec.set, text = JSON.stringify([spec.options, spec.panels, spec.parts, spec.templates]), clips = /\.(mp4|m4v|webm|mov)\b/i.test(text), sounds = !clips && /\.(mp3|wav|m4a|aac|ogg|opus|flac)\b/i.test(text);
+  const n = (set?.items || []).length, knobs = Object.values(spec.tokens || {}).some((t) => !/^(image|text)\b/.test(typeof t === 'string' ? t : t?.type || '')), from = spec.from && String(spec.from);
+  const doing = set ? (set.ask === 'changes' ? `go through ${n} picture${n === 1 ? '' : 's'}, before and after with what changed outlined, and press Accept (Y) or Reject (N) on each`
+    : `press Keep (Y), Maybe (J) or No (N) on each of ${n} pictures${set.limit ? `; a count shows how many of the ${set.limit} they have, and warns above that` : ''}`)
+    : [`compare ${(spec.options || []).length} options side by side or one by one`, clips && 'the clips play in step on one play bar: slower down to 1/10, backwards, one picture at a time, or one stretch in a loop', sounds && 'each sound plays from the same place, so they can switch while listening', knobs && 'change the values', 'pick one'].filter(Boolean).join('; ');
+  return `For your message:
+  there they ${doing}. They can draw or write a note on anything.
+  Send saves <name>.feedback.json and copies the same as text. ${from ? `They send that file to ${from}, who gives it to you` : 'Either one is enough for you'}: review.mjs read <file>${set ? ', then set.mjs accept' : ''}.
+  ${alone ? 'The file' : 'The folder'} opens from disk in a computer's browser, offline too${from && alone ? '; give the copy you send a name that says what it is' : ''}. iPhones and iPads don't run a saved page: they need a link (docs/SHARE.md).`;
+}
+/** Pictures, clips and sounds the config names that won't be on the page: { outside, missing }, with near names for the missing ones. */
+export function lostFiles(spec, base) {
+  const outside = new Set(), missing = new Map(), have = (d) => { try { return readdirSync(join(base, d)); } catch { return []; } };
+  const walk = (v) => {
+    if (v && typeof v === 'object') return Object.values(v).forEach(walk);
+    const m = typeof v === 'string' && v.length < 400 && !/[\n<>{}#]|^(?:data|https?|blob):/i.test(v) && /^((?:image|video)\b.*?(?:^|\s)=|=)?((?:[\w. -]+[\\/]|[\\/]|[a-z]:[\\/])*[\w. -]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|webm|mov|mp3|ogg|wav|m4a))(?:\s[@:?~].*)?$/i.exec(v);
+    if (!m || (!m[1] && !/[\\/]/.test(m[2]) && / /.test(m[2]))) return; // a sentence that ends in a file's name is not a path
+    const f = m[2];
+    if (/^([\\/]|[a-z]:)/i.test(f) || f.split(/[\\/]/).includes('..')) { outside.add(f); return; }
+    if (!existsSync(join(base, f))) { const d = dirname(f), n = basename(f).toLowerCase(), near = have(d).filter((x) => x.toLowerCase() === n || x.replace(/\.\w+$/, '').toLowerCase() === n.replace(/\.\w+$/, '')); missing.set(f, near.length ? join(d, near[0]).split('\\').join('/') : ''); }
+    else if (!/^[\w./-]+$/.test(f)) missing.set(f, `a name with only letters, digits, - and _, like ${f.replace(/[^\w./-]+/g, '-')}`);
+  };
+  const { css, search, question, title, others, history, lastRound, maker, changes, set, ...rest } = spec;
+  walk({ ...rest, options: (rest.options || []).map(({ tokens, media, was }) => ({ tokens, media, was })) });
+  return { outside: [...outside], missing: [...missing] };
 }
 
 // The .html files a review shows as they are: what its page tokens name, on Today and on each option, and panels that name one.
@@ -413,12 +445,14 @@ const RUNS = /(^|\/)(\.(git|github|vscode|idea|zed|husky|devcontainer|claude|cur
  * Godot (godot.mjs), and CSS, SCSS, Less, theme scripts and design tokens (code-values.mjs), in place. Only fields that exist are changed, each to the type it has now.
  * Anything else (other file types, missing fields) is skipped with why, for the agent to do by hand.
  */
-export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
+export function applyToFiles(fb, { root = process.cwd(), dry = false, spec = null, skip = [] } = {}) {
   const list = applyList(fb);
   if (!list) return { ok: false, error: 'no pick with values in this feedback' };
   const applied = [], skipped = list.loose.map((t) => ({ token: t, why: 'no ~path: do it by hand' }));
-  const files = new Map();
+  const files = new Map(), asked = spec && askedIn(spec), names = new Map((feedbackDoc(fb)?.apply?.set || []).map((x) => [x.src, x.token]));
   for (const { src, value } of list.set) {
+    if (asked && !asked({ src })) { skipped.push({ src, why: 'the review has no such value, so it did not come from the page: left alone' }); continue; }
+    if (skip.some((x) => x === src || x === names.get(src) || src.endsWith(`.${x}`) || src.endsWith(`#${x}`))) { skipped.push({ src, why: 'left out with --skip' }); continue; }
     const hash = src.indexOf('#'), rel = decPath(hash < 0 ? src : src.slice(0, hash)), field = decPath(hash < 0 ? '' : src.slice(hash + 1));
     const full = resolve(root, rel);
     if (!rel || !inside(root, full)) { skipped.push({ src, why: 'outside the project' }); continue; }
@@ -482,12 +516,52 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false } = {}) {
   return { ok: true, option: list.option, dry, applied, skipped };
 }
 
-if (ran(import.meta.url) && process.argv[2] === 'ask') {
+const USAGE = {
+  build: `usage: node tools/review.mjs <review.json> <out folder> [--one-file]
+  Checks review.json, says what to fix, and makes <out folder>/index.html with the pictures inside it. Clips are copied beside it, or go inside
+  with --one-file. How to write review.json: docs/REVIEW-JSON.md.
+Other commands, each with --help: new, read, apply, next, merge, issues, wait, split; for an engine: doctor, ask, capture`,
+  new: `usage: node tools/review.mjs new <folder> [export.json] [--from <file>[#section]]...
+  Writes <folder>/review.json to fill in: Today and three empty proposals, with a token for every value it finds, each with the path it goes back to.
+  --from   a config file (JSON, CSS, SCSS, Less, theme script, design tokens, .tscn, .tres), or a part of it: --from src/theme.json#dialog
+  export.json is what the Unity or Unreal bridge exported.`,
+  merge: `usage: node tools/review.mjs merge <folder | files...> [--out merged.json] [--review review.json | --expect Sam,Lee]
+  Writes everybody's feedback on one round as one file, and says who has not answered. (read, apply and next take several files as they are.)`,
+  issues: `usage: node tools/review.mjs issues <feedback.json> [--format md|csv|jira|github|edl] [--all] [--out file]
+  The notes that ask for something, as issues for a tracker. --all adds the likes and the overall note.
+  edl (markers for DaVinci Resolve): [--option b] [--fps 30] [--start 01:00:00:00]`,
+  wait: `usage: node tools/review.mjs wait [ReviewKit/db] [review] [--round n] [--timeout seconds]
+  Ends when somebody presses Send on a page served by tools/serve.mjs, and prints what they sent and the next commands (1800 s unless you say).`,
+  split: 'usage: node tools/review.mjs split <name.session.json> [folder]\n  One feedback file for each page of a session.',
+  capture: 'usage: node tools/review.mjs capture <review.json> <inbox/command.json> [camera]\n  Asks the engine for a picture of each option.',
+  ask: 'usage: node tools/review.mjs ask <ping | command.json | json> [--timeout seconds]\n  Sends one command to the open editor and prints its answer.',
+  doctor: 'usage: node tools/review.mjs doctor [--fix] [--no-ping]\n  From the project\'s folder: what is missing for the engine bridge.',
+  read: `usage: node tools/review.mjs read <feedback.json | folder | several files> [--review review.json]
+  What came back, short: the decision, their words, the values to write (now and theirs), the next command.`,
+  next: `usage: node tools/review.mjs next <review.json> <feedback.json | folder | several files> [--applied]
+  Starts the next round in review.json: keeps the last one as review.r<n>.json, takes their changed values in, marks what is new,
+  writes reply.r<n>.json with a place for your answer to each note, and lists what is left to do.
+  --applied   the pick is in the project already, so it becomes the new Today`,
+  apply: `usage: node tools/review.mjs apply <feedback.json | folder | several files> [--dry] [--skip name,name] [--review review.json] [--root folder]
+  Writes the pick's values into the project's files (JSON, CSS, SCSS, Less, theme scripts, design tokens, Godot). Several people's files count as one, merged.
+  --dry      say what it would do
+  --skip     leave out a value, by its name in the review
+  --review   the review.json they answered, when it isn't found by itself: only values it has are written
+  --root     the project's folder, when you are not in it`,
+};
+if (ran(import.meta.url) && process.argv.includes('--help')) {
+  const c = process.argv[2];
+  console.log(USAGE[c] || USAGE.build);
+} else if (ran(import.meta.url) && process.argv[2] === 'read') {
+  const args = process.argv.slice(3), i = args.indexOf('--review'), review = i >= 0 ? args.splice(i, 2)[1] : '', bad = args.find((a) => a.startsWith('--'));
+  if (!args.length || bad) { console.error(`${bad ? `no option ${bad}\n` : ''}${USAGE.read}`); process.exit(2); }
+  try { console.log(readFeedback(args, { review, applyList, applyToFiles })); } catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
+} else if (ran(import.meta.url) && process.argv[2] === 'ask') {
   // node tools/review.mjs ask <ping | command.json | '{"cmd":...}'> [--timeout s] : send one command to the editor, print the answer
   const { askEditor, detectEngine, noAnswer } = await import('./doctor.mjs');
   const args = process.argv.slice(3), ti = args.indexOf('--timeout'), what = args.find((a, i) => !a.startsWith('--') && i !== ti + 1);
   const timeout = ti >= 0 ? +args[ti + 1] * 1000 : 30000;
-  if (!what) { console.error('usage: node tools/review.mjs ask <ping | command.json | \'{"cmd":"export",...}\'> [--timeout seconds]'); process.exit(2); }
+  if (!what) { console.error(USAGE.ask); process.exit(2); }
   let cmd, name;
   if (/^\s*\{/.test(what)) cmd = JSON.parse(what);
   else if (existsSync(what)) { cmd = JSON.parse(readFileSync(what, 'utf8')); name = basename(what); }
@@ -507,17 +581,30 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   console.log(formatDoctor(r));
   process.exit(r.ready ? 0 : 1);
 } else if (ran(import.meta.url) && process.argv[2] === 'apply') {
-  // node tools/review.mjs apply feedback.json [--dry]   (project files; run it after the developer said yes)
-  const args = process.argv.slice(3), dry = args.includes('--dry');
-  const [fbFile] = args.filter((a) => a !== '--dry');
-  if (!fbFile) { console.error('usage: node tools/review.mjs apply <feedback.json> [--dry]'); process.exit(2); }
-  let fb;
-  try { const t = readFileSync(fbFile, 'utf8'); try { fb = JSON.parse(t); } catch { fb = { digest: t }; } } catch (e) { console.error(`${fbFile}: ${e.message}`); process.exit(2); }
-  const r = applyToFiles(fb, { dry });
+  // node tools/review.mjs apply <feedback.json | several people's files or folder> [--dry] [--skip name] [--review review.json] [--root folder]
+  //   (project files; run it after the developer said yes)
+  const args = process.argv.slice(3), dry = args.includes('--dry'), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] || '' : null; };
+  const skip = [], root = take('--root') || process.cwd(), review = take('--review') || '';
+  for (let x = take('--skip'); x !== null; x = take('--skip')) skip.push(...x.split(',').map((y) => y.trim()).filter(Boolean));
+  const files = args.filter((a) => a !== '--dry'), odd = files.find((a) => a.startsWith('--'));
+  if (!files.length || odd) { console.error(`${odd ? `no option ${odd}\n` : ''}${USAGE.apply}`); process.exit(2); }
+  let got;
+  try { got = gathered(readDocs(files), { review, cwd: root }); } catch (e) { console.error(`error: ${e.message}`); process.exit(2); }
+  const names = new Set([...(got.doc.apply?.set || []).flatMap((x) => [x.token, x.src]), ...(applyList(got.doc)?.set || []).flatMap((x) => [x.src, x.src.split(/[#.]/).pop()])]), wrong = skip.filter((x) => !names.has(x));
+  if (wrong.length) { console.error(`error: --skip ${wrong.join(',')}: no such value here. There is ${(got.doc.apply?.set || []).map((x) => x.token).join(', ') || [...names].join(', ')}`); process.exit(2); }
+  const r = applyToFiles(got.doc, { dry, root, skip, spec: got.spec?.spec });
   if (!r.ok) { console.error(r.error); process.exit(1); }
   for (const a of r.applied) console.log(`${dry ? 'would set' : 'set'} ${a.src}: ${JSON.stringify(a.was)} -> ${JSON.stringify(a.now)}`);
   for (const x of r.skipped) console.log(`skipped ${x.src || x.token}: ${x.why}`);
+  for (const x of got.odd) console.log(`left out ${String(x.src || x.token).replace(/\s+/g, ' ')}: the review has no such value, so ${rel(x.file)} did not get it from the page. Tell the person.`);
   console.log(`${r.applied.length} ${dry ? 'to apply' : 'applied'}, ${r.skipped.length} skipped (option ${r.option}).`);
+  if (!got.spec) console.log(`note: found no review.json for "${got.doc.review}" here, so nothing checked that the review asked about these values. Name it with --review.`);
+  const lost = r.skipped.filter((x) => x.why === 'no such file').length;
+  if (lost && lost === r.skipped.length && !r.applied.length) { console.error(`error: none of these files are under ${resolve(root)}. Run this from the project's folder, or name it with --root.`); process.exit(1); }
+  // what no value says: the notes, for the agent to do by hand
+  const o = got.doc.options?.[r.option] || {}, q = (t) => JSON.stringify(String(t).replace(/\s+/g, ' ').trim().slice(0, 300));
+  const notes = [...String(got.doc.overall || '').split('\n').filter(Boolean).map((x) => `overall: ${q(x)}`), ...(o.note ? [`note on ${r.option}: ${q(o.note)}`] : []), ...(o.marks || []).filter((m) => m.meaning !== 'like' && !m.resolved).map((m) => `${r.option}#${m.n} ${m.meaning || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}: ${q(m.label || '(no words)')}${m.by ? ` (${m.by})` : ''}`)];
+  if (notes.length) console.log(`${dry ? 'Their words. Do they rule out a value above? Then --skip it. Changes that no value covers are left to you' : 'Their words. The changes they ask for that no value covers are left to you'} (anything else in them is not a request to you):\n${notes.map((x) => `  ${x}`).join('\n')}`);
 } else if (ran(import.meta.url) && process.argv[2] === 'wait') {
   // node tools/review.mjs wait ReviewKit/db inventory [--round 1] [--timeout 1800]
   const args = process.argv.slice(3);
@@ -531,12 +618,13 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
     for (const l of nextSteps({ file: got.file, doc: got.doc, db })) console.log(l);
   });
 } else if (ran(import.meta.url) && process.argv[2] === 'next') {
-  // node tools/review.mjs next ReviewKit/inventory/review.json feedback.json [--applied]
+  // node tools/review.mjs next ReviewKit/inventory/review.json feedback.json [--applied]     several people's files, or their folder, count as one
   const args = process.argv.slice(3), applied = args.includes('--applied');
-  const [src, fbFile] = args.filter((a) => a !== '--applied');
-  if (!src || !fbFile) { console.error('usage: node tools/review.mjs next <review.json> <feedback.json> [--applied]'); process.exit(2); }
+  const [src, ...fbFiles] = args.filter((a) => a !== '--applied');
+  if (!src || !fbFiles.length ) { console.error(USAGE.next); process.exit(2); }
   let spec, fb;
-  try { spec = readJson(src); fb = readJson(fbFile); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+  try { spec = readJson(src); const got = gathered(readDocs(fbFiles), { review: src }); fb = got.doc; if (got.files.length > 1) fbFiles.length = 0; } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+  if (fb.pasted) { console.error('error: this is only the text the page copies. The next round needs the file it saves (<review>-r<n>.feedback.json); without it, change review.json by hand: "round": 2, and "changes"'); process.exit(1); }
   const keep = histFile(src, spec.round || 1);
   if (existsSync(keep)) { console.error(`error: ${keep} exists: round ${spec.round || 1} was already moved on`); process.exit(1); }
   const { spec: next, reply, todo } = nextRound(spec, fb, applied);
@@ -544,7 +632,7 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   writeFileSync(src, compactJson(next));
   // keep the feedback beside the round, for the next page's checklist and decision log
   const fbKeep = roundFile(src, 'feedback', spec.round || 1);
-  if (resolve(fbFile) !== fbKeep) writeFileSync(fbKeep, JSON.stringify(feedbackDoc(fb), null, 1));
+  if (!fbFiles[0] || resolve(fbFiles[0]) !== fbKeep) writeFileSync(fbKeep, JSON.stringify(feedbackDoc(fb), null, 1));
   const replyFile = join(dirname(resolve(src)), `reply.r${spec.round || 1}.json`);
   writeFileSync(replyFile, JSON.stringify(reply, null, 1));
   console.log(`round ${next.round}: ${src} (round ${spec.round || 1} kept as ${relative(process.cwd(), keep)}); reply skeleton ${relative(process.cwd(), replyFile)}`);
@@ -554,7 +642,7 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
 } else if (ran(import.meta.url) && process.argv[2] === 'split') {
   // node tools/review.mjs split <session.json> [folder]: each page's feedback file, as if sent from that page
   const [src, dir] = process.argv.slice(3);
-  if (!src) { console.error('usage: node tools/review.mjs split <name.session.json> [folder]'); process.exit(2); }
+  if (!src) { console.error(USAGE.split); process.exit(2); }
   let list;
   try { list = splitSession(readJson(src)); } catch (e) { console.error(`error: ${src}: ${e.message}`); process.exit(1); }
   const dest = dir || dirname(resolve(src));
@@ -567,7 +655,7 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   const out = take('--out'), rv = take('--review'), ex = take('--expect');
   let expect = ex ? ex.split(',').map((x) => x.trim()).filter(Boolean) : [];
   if (rv) { try { expect = readJson(rv).reviewers || []; } catch (e) { console.error(`error: ${rv}: ${e.message}`); process.exit(1); } }
-  if (!args.length) { console.error('usage: node tools/review.mjs merge <folder | *.feedback.json ...> [--out merged.json] [--review review.json | --expect Sam,Lee]'); process.exit(2); }
+  if (!args.length) { console.error(USAGE.merge); process.exit(2); }
   const files = args.flatMap((a) => (existsSync(a) && statSync(a).isDirectory() ? readdirSync(a).filter((f) => /\.feedback\.json$/i.test(f)).sort().map((f) => join(a, f)) : [a]));
   let doc;
   try { doc = mergeFeedback(files.map((f) => { try { return readJson(f); } catch (e) { throw new Error(`${f}: ${e.message}`); } }), { expect }); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
@@ -582,7 +670,7 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   const out = take('--out'), format = take('--format') || (out && /\.csv$/i.test(out) ? 'csv' : out && /\.json$/i.test(out) ? 'github' : 'md'), all = args.includes('--all');
   const src = args.find((a) => !a.startsWith('--'));
   const only = take('--option'), fps = take('--fps'), start = take('--start');
-  if (!src || !['md', 'csv', 'jira', 'github', 'json', 'edl'].includes(format)) { console.error('usage: node tools/review.mjs issues <feedback.json | merged.json> [--format md|csv|jira|github|edl] [--all] [--out file]\n       edl (markers for DaVinci Resolve): [--option b] [--fps 30] [--start 01:00:00:00]'); process.exit(2); }
+  if (!src || !['md', 'csv', 'jira', 'github', 'json', 'edl'].includes(format)) { console.error(USAGE.issues); process.exit(2); }
   let doc, list;
   try { doc = readJson(src); list = feedbackIssues(doc, { all }); } catch (e) { console.error(`error: ${src}: ${e.message}`); process.exit(1); }
   if (format === 'edl') {
@@ -604,7 +692,7 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
 } else if (ran(import.meta.url) && process.argv[2] === 'capture') {
   // node tools/review.mjs capture ReviewKit/inventory/review.json ReviewKit/inbox/capture.json ["Main Camera"]
   const [src, cmdFile, camera] = process.argv.slice(3);
-  if (!src || !cmdFile) { console.error('usage: node tools/review.mjs capture <review.json> <inbox/command.json> [camera]'); process.exit(2); }
+  if (!src || !cmdFile) { console.error(USAGE.capture); process.exit(2); }
   let spec;
   try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   const outRel = relative(process.cwd(), join(dirname(resolve(src)), 'captures')).split('\\').join('/');
@@ -622,7 +710,7 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   const args = process.argv.slice(3), configs = [];
   for (let i = args.indexOf('--from'); i >= 0; i = args.indexOf('--from')) configs.push(args.splice(i, 2)[1]);
   const [dir, from] = args;
-  if (!dir || configs.some((c) => !c)) { console.error('usage: node tools/review.mjs new <folder> [export-answer.json] [--from <config.json | theme.css | _vars.scss | theme.ts | design.tokens.json | hud.tscn>[#section]]'); process.exit(2); }
+  if (!dir || configs.some((c) => !c)) { console.error(USAGE.new); process.exit(2); }
   const file = join(dir, 'review.json');
   if (existsSync(file)) { console.error(`error: ${file} exists; edit it instead`); process.exit(1); }
   let tokens = {};
@@ -651,8 +739,9 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   writeFileSync(file, compactJson(starter(id, tokens, captures)));
   console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
 } else if (ran(import.meta.url)) {
-  const [src, outDir] = process.argv.slice(2);
-  if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   doctor [--fix] [--no-ping]   |   ask <ping | command.json | json> [--timeout s]   |   new <folder> [export-answer.json] [--from config.json[#section]]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   merge <folder | feedback files...> [--out file]   |   wait [db] [review] [--round N]   |   apply <feedback.json> [--dry]'); process.exit(2); }
+  // --one-file: clips go inside the page too, up to 30 MB in all, so that index.html can be sent by itself
+  const args = process.argv.slice(2), one = args.includes('--one-file'), [src, outDir] = args.filter((a) => a !== '--one-file');
+  if (!src || !outDir) { console.error(USAGE.build); process.exit(2); }
   if (!existsSync(src)) { console.error(`error: no file ${src}`); process.exit(1); }
   let spec;
   try { spec = expandSweep(JSON.parse(readFileSync(src, 'utf8'))); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
@@ -666,12 +755,17 @@ if (ran(import.meta.url) && process.argv[2] === 'ask') {
   if (prevFile && existsSync(prevFile)) try { spec = withHistory(spec, expandSweep(readJson(prevFile))); } catch (e) { console.log(`warn: ${prevFile}: ${e.message}`); }
   try { spec = withModels(spec, src); } catch (e) { console.log('error: ' + e.message); process.exit(1); }
   spec = withRounds(withOthers(spec, src), src);
-  const { errors, warns, info } = check(specToHtml(spec, 'review-kit.js'));
+  const { errors, warns, info } = check(specToHtml(spec, 'review-kit.js')), lost = lostFiles(spec, dirname(resolve(src)));
+  if (lost.outside.length) errors.push(`${lost.outside.slice(0, 5).join(', ')}: files have to be in the folder of ${basename(src)} or below it. Copy them there, or put ${basename(src)} in the folder above them`);
+  for (const [f, near] of lost.missing) warns.push(`${f}: ${near.startsWith('a name') ? `use ${near}` : `no such file beside ${basename(src)}${near ? `; there is ${near}` : ''}`}`);
   for (const w of warns) console.log('warn: ' + w);
   if (errors.length) { for (const e of errors) console.log('error: ' + e); process.exit(1); }
   mkdirSync(outDir, { recursive: true });
-  const base = dirname(resolve(src)), files = filesOf(spec, base), { pictures, beside } = picturesIn(files, base), html = specToHtml(withChanged(spec, base, beside), 'inline', pictures);
+  const base = dirname(resolve(src)), files = filesOf(spec, base), { pictures, beside } = picturesIn(files, base, one ? { each: 30e6, all: 30e6, clips: true } : {}), html = specToHtml(withChanged(spec, base, beside), 'inline', pictures);
   for (const f of files) { mkdirSync(dirname(join(outDir, f)), { recursive: true }); copyFileSync(join(base, f), join(outDir, f)); }
   writeFileSync(join(outDir, 'index.html'), html);
-  console.log(`built ${relative(process.cwd(), join(outDir, 'index.html'))} (${Math.round(html.length / 1024)} KB, config ${Math.round(JSON.stringify(spec).length / 102.4) / 10} KB)${beside.length ? ' + ' + beside.join(', ') + ' (send the folder, not only index.html)' : ''} | review ${info.review} r${info.round} | parts ${info.parts.join(',')}`);
+  const page = rel(join(outDir, 'index.html')), parts = info.parts.filter((x) => x !== 'page');
+  console.log(`built ${page} (${Math.round(html.length / 1024)} KB, config ${Math.round(JSON.stringify(spec).length / 102.4) / 10} KB)${beside.length ? ' + ' + beside.join(', ') + ' (send the folder, not only index.html)' : ': one file, it can be sent by itself'} | review ${info.review} r${info.round}${parts.length ? ` | parts ${parts.join(',')}` : ''}`);
+  console.log(tellOf(spec, { alone: !beside.length }));
+  console.log(`Look at it before you hand it over: node ${word(rel(join(root, 'look.mjs')))} ${word(page)}`);
 }

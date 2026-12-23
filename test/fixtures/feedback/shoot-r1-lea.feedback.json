@@ -1,0 +1,136 @@
+{
+ "kit": "betterartifacts/review-kit@0.27.5",
+ "review": "shoot",
+ "round": 1,
+ "status": "sent",
+ "sentAt": "2026-12-23T03:51:18.364Z",
+ "updatedAt": "2026-12-23T03:51:18.360Z",
+ "reviewer": "Lea",
+ "pick": null,
+ "digest": "REVIEW shoot r1: Lea & Tom (from Lea)\nQ: Which 3 do you want to keep?\nOVERALL \"Overall lovely\"\nSET 5 pictures: 1 kept, 0 maybe, 1 no, 3 not decided; up to 3 asked for\n  KEPT DSC 02.jpg\n  note on DSC 03.jpg: \"Crop the left side, please\"\nSETUP Safari 60 on Linux; screen 1280×1024, window 1400×900; 63 Hz display (the page ran at 53 fps); input: keyboard, mouse\n[set] \"The pictures\"\n  1. dislike pin center, at 288,192 px \"this light \"too\" hard\" [on DSC 03.jpg]",
+ "overall": "Overall lovely",
+ "title": "Lea & Tom",
+ "question": "Which 3 do you want to keep?",
+ "stage": [
+  1920,
+  1080
+ ],
+ "format": "betterartifacts.feedback/1.3",
+ "setup": {
+  "browser": "Safari 60",
+  "os": "Linux",
+  "screen": [
+   1280,
+   1024
+  ],
+  "pixelRatio": 1,
+  "window": [
+   1400,
+   900
+  ],
+  "refreshHz": 63,
+  "fps": 53,
+  "color": "srgb",
+  "input": [
+   "keyboard",
+   "mouse"
+  ]
+ },
+ "set": {
+  "ask": "choose",
+  "total": 5,
+  "limit": 3,
+  "items": [
+   {
+    "id": "DSC-01",
+    "file": "DSC 01.jpg",
+    "verdict": "no"
+   },
+   {
+    "id": "DSC-02",
+    "file": "DSC 02.jpg",
+    "verdict": "keep"
+   },
+   {
+    "id": "DSC-03",
+    "file": "DSC 03.jpg",
+    "note": "Crop the left side,\nplease"
+   }
+  ]
+ },
+ "options": {
+  "set": {
+   "label": "The pictures",
+   "marks": [
+    {
+     "n": 1,
+     "id": "mmxzlih6q8qe",
+     "kind": "pin",
+     "on": [],
+     "region": "center",
+     "at": [
+      0.45,
+      0.4
+     ],
+     "meaning": "dislike",
+     "label": "this light \"too\" hard",
+     "t": null,
+     "screen": "DSC-03",
+     "px": [
+      288,
+      192
+     ]
+    }
+   ]
+  }
+ },
+ "state": {
+  "v": 1,
+  "cur": "set",
+  "cmp": "",
+  "view": "single",
+  "marks": [
+   {
+    "kind": "pin",
+    "x": 360,
+    "y": 240,
+    "id": "mmxzlih6q8qe",
+    "opt": "set",
+    "color": "#ff3b30",
+    "label": "this light \"too\" hard",
+    "t": null,
+    "screen": "DSC-03"
+   }
+  ],
+  "verdicts": {},
+  "ratings": {},
+  "pick": null,
+  "guides": {
+   "aspect": "",
+   "safe": 0,
+   "thirds": false,
+   "grid": 0,
+   "center": false
+  },
+  "retime": {},
+  "setv": {
+   "DSC-01": "no",
+   "DSC-02": "keep"
+  },
+  "screen": "DSC-03",
+  "team": {},
+  "notes": {
+   "item:DSC-03": "Crop the left side,\nplease"
+  },
+  "overall": "Overall lovely",
+  "seq": 0,
+  "opts": [
+   {
+    "id": "set",
+    "tokens": {},
+    "layout": {}
+   }
+  ],
+  "at": 1797997878364
+ }
+}

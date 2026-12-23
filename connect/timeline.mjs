@@ -10,7 +10,7 @@ const by = (x) => (x.by ? `${x.by}: ` : '');
 export const markerLine = (x, n = Infinity) => `${by(x)}${cut(x.title, n)} (${x.ref})`;
 /** A short name and everything else, for apps whose markers have both. */
 export const markerName = (x, n = 60) => cut(`${by(x)}${x.title}`, n);
-export const markerNote = (x, gap = '\n') => `${by(x)}${x.title}${gap}${[x.meaning, ...(x.priority ? [`${x.priority} priority`] : []), ...(x.labels || []), x.ref].join(', ')}`;
+export const markerNote = (x, gap = '\n') => `${by(x)}${x.title}${gap}${(x.replies || []).map((r) => `${by(r)}${r.said}${gap}`).join('')}${[x.meaning, ...(x.priority ? [`${x.priority} priority`] : []), ...(x.labels || []), x.ref].join(', ')}`;
 /** Each note's first frame and length in frames. No two start on the same frame: editors keep one marker there, so the second
  * goes one frame later. */
 export function onFrames(notes, fps) {

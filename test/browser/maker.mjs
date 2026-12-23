@@ -251,6 +251,19 @@ await step('before and after', async (row) => {
   row.errors.push(...errors); await close();
 });
 
+await step('feedback on a page an agent made', async (row) => {
+  const { page, errors, close } = await open(maker), site = join(dir, 'site-one'); execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(root, 'examples/health-bar/review.json'), site], { stdio: 'ignore' });
+  const html = readFileSync(join(site, 'index.html')), spec = JSON.parse(readFileSync(join(root, 'examples/health-bar/review.json'), 'utf8')), ids = spec.options.map((o) => o.id);
+  const said = (who, pick, label) => [`${who}.feedback.json`, JSON.stringify({ review: spec.review, round: spec.round || 1, reviewer: who, pick, status: 'sent', sentAt: '2026-12-23T10:00:00Z', overall: 'Close', options: Object.fromEntries(ids.map((id) => [id, { label: spec.options.find((o) => o.id === id).label, ...(id === pick ? { rating: 4, marks: [{ n: 1, kind: 'pin', at: [0.4, 0.4], meaning: 'change', label, t: 0.5 }] } : {}) }])) })];
+  await drop(page, 'window', [['health.html', html]]); await until(page, () => /Now drop the feedback/.test(document.querySelector('main').textContent));
+  await drop(page, 'window', [said('Sam', ids[1], 'too fast'), said('Lee', ids[1], 'nice red')]);
+  await until(page, () => document.querySelector('.read h1')); await wait(200); await shot(page, '17-agent-answers');
+  const text = await page.evaluate(() => document.querySelector('.read').textContent);
+  for (const w of ['has the most votes: 2 of 2', 'Sam: too fast', 'Lee: nice red', 'comes from there']) if (!text.includes(w)) row.errors.push(`it does not say "${w}"`);
+  await click(page, '.acts .btn', 'Save it as one file'); const [n, t] = await saved(page); if (!/\.merged\.json$/.test(n) || JSON.parse(t).status !== 'merged') row.errors.push(`saved ${n}`);
+  row.errors.push(...(await cut(page)), ...errors); await close();
+});
+
 await step('a locked page', async (row) => {
   const { page, errors, close } = await open(maker);
   await click(page, '.start .try'); await until(page, () => document.querySelectorAll('.opt').length === 3); await quiet(page);

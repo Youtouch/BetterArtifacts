@@ -13,6 +13,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   read everyone's answers and make the next round. It runs in the browser, from a link or a saved file, and uploads nothing.
 - Drop a whole folder and people go through the pictures one by one, keeping up to the number you ask for. Drop a before and
   an after folder and they accept or reject each picture that changed. The file names come back, to copy or save as a list.
+- Lock a page with a passphrase from the page maker (*More choices*), in the browser; no command needed.
+- Feedback on a page an agent made can be dropped on the page maker too, to read everyone's votes and notes in one place and
+  save them as one file for the agent.
 - Ten starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.

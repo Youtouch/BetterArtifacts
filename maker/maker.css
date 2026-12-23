@@ -106,6 +106,7 @@ input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px;bord
 .said>h2:not(:first-of-type){margin-top:4px}.blocks+h2{margin-top:26px!important}.on-pics .on img{width:52px;height:39px;object-fit:contain;border-radius:6px;background:var(--soft)}
 
 /* answers */
+.read{padding-top:34px!important;padding-bottom:40px!important;max-width:760px!important}.on-opt{margin-top:24px}.on-opt h2{font-size:17px}.on-opt .notes{gap:0}.on-opt .notes li{padding:10px 0}.read .acts{margin:28px 0 12px}.names{padding:0 0 12px;columns:180px;font-size:14px}.read .blocks,.read .said-set{margin-top:8px}
 .said{gap:0}.eyebrow{color:var(--acc-t);font-weight:650;font-size:14px}.said h1{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:2px 0 14px;text-wrap:balance}
 .said>.notes{margin:14px 0}.said>.row{margin:14px 0 30px}.said>h2{margin-bottom:4px}.said>.hint{margin-bottom:14px}
 .votes{display:grid;gap:8px}.votes li{display:grid;grid-template-columns:minmax(0,130px) 1fr;align-items:center;gap:2px 12px;font-size:14px}.votes li>span{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.votes small{grid-column:2;color:var(--mute);font-size:13px}

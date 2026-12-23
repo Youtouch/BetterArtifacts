@@ -169,19 +169,19 @@ async function answers(pages, said) {
       let html = await f.text(); const shut = lockedIn(html);
       if (shut) { busy(''); html = await unlock(shut, f.name); if (html == null) return; busy('Reading the review page'); }
       const p = readPage(html);
-      fromPage(p); // says why, when the next round can't be made here
-      page = { ...p, name: f.name, docs: [] };
+      if (p.spec.maker) fromPage(p); // says why, when it can't be read
+      page = { ...p, html, name: f.name, docs: [], foreign: !p.spec.maker }; // foreign: an agent or a script made it, so its next round comes from there
     }
     const docs = [];
     for (const f of said) { let d; try { d = JSON.parse(await f.text()); } catch { throw new Error(`${f.name} is not a feedback file.`); } docs.push(...(Array.isArray(d.pages) ? d.pages : [d])); }
     if (docs.length) {
-      if (!page && st?.last && docs.some((d) => String(d.review) === String(st.last.spec.review))) page = { ...st.last.source, docs: st.last.fbs };
+      if (!page && st?.last && docs.some((d) => String(d.review) === String(st.last.spec.review))) page = { ...st.last.source, docs: st.last.fbs, foreign: false };
       if (!page) throw new Error('That is feedback. Drop the review page you sent as well (the .html file), so the two go together.');
       gather(page.spec, docs);
       const who = new Map([...page.docs, ...docs].map((d) => [String(d.reviewer || JSON.stringify(d)).toLowerCase(), d]));
       page.docs = [...who.values()];
     }
-    if (page.docs.length) openRound(); else { st = null; render(); }
+    if (page.docs.length && !page.foreign) openRound(); else { st = null; render(); scrollTo(0, 0); }
   } catch (e) { toast(e.message, true); }
   busy('');
 }
@@ -211,7 +211,7 @@ async function thumbs() {
 async function openRound() {
   const r = startRound(page, page.docs);
   st = r.st; files = r.files; start = null; seq = 0;
-  st.last.source = { spec: page.spec, files: page.files, name: page.name };
+  st.last.source = { spec: page.spec, files: page.files, name: page.name, html: page.html };
   await hydrate(files); await thumbs();
   page = null;
   changed(true);
@@ -311,7 +311,7 @@ function changed(structure = false) { if (st?.made && !structure) st.made = null
 function render() {
   const main = $('main');
   document.body.dataset.at = st ? (st.last ? 'round' : 'make') : page ? 'waiting' : 'start';
-  main.replaceChildren(...(st ? workView() : page ? waitingView() : startView()));
+  main.replaceChildren(...(st ? workView() : page ? (page.foreign && page.docs.length ? readView() : waitingView()) : startView()));
   $('.top .again').hidden = !st && !page;
   foot(); fitPreview();
 }
@@ -347,9 +347,9 @@ function startView() {
 const SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML; // as it was opened, before anything was drawn
 function when(t) { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? 'just now' : m < 60 * 20 ? 'earlier today' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }); }
 function waitingView() {
-  return [h('section.hero', h('h1', page.spec.title || 'Your review page'), h('p.lead', `This is round ${page.spec.round || 1}, with ${page.spec.set ? `${page.spec.set.items.length} pictures` : page.spec.options.length === 1 ? 'one thing to look at' : `${page.spec.options.length} options`}. Now drop the feedback you got back.`),
+  return [h('section.hero', h('h1', page.spec.title || 'Your review page'), h('p.lead', `This is round ${page.spec.round || 1}, with ${page.spec.set ? `${page.spec.set.items.length} pictures` : (page.spec.options || []).length < 2 ? 'one thing to look at' : `${page.spec.options.length} options`}. Now drop the feedback you got back.`),
     dropZone('big', 'Drop the feedback files here', 'They end in .feedback.json. Several people? Drop them all.', { accept: '.json', icon: 'inbox' }),
-    h('div.row', btn('edit', 'Change the page instead', editPage), btn('', 'Start over', reset, 'quiet')))];
+    h('div.row', page.foreign ? null : btn('edit', 'Change the page instead', editPage), btn('', 'Start over', reset, 'quiet')))];
 }
 function field(label, input, hint) { const id = input.id || (input.id = `f${Math.random().toString(36).slice(2, 7)}`); return h('div.field', h('label', { for: id }, label), input, hint ? h('small', hint) : null); }
 const grow = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
@@ -400,7 +400,7 @@ function setAnswers() {
     h('div.blocks', block('Not agreed', said.filter((x) => x.split), true), ...VERDICTS[ask].map(([v, words], i) => block(words, said.filter((x) => x.verdict === v), i === 0 || v === 'reject', true)), block('Not decided', said.filter((x) => !x.verdict && !x.split), false, true)),
     noted.length ? [h('h2', `Notes on ${plural(noted.length, 'picture')}`), h('ul.notes.on-pics', noted.map((x) => h('li', h('div.on', thumbs[x.id] ? h('img', { src: thumbs[x.id], alt: '' }) : null, h('b', sayName(x.name))), x.notes.map((n) => h('p', who.length > 1 && n.who ? h('b', `${n.who}: `) : null, n.text)), x.marks.length ? h('ul.notes', x.marks.map(noteRow)) : null)))] : null,
     over.length ? h('ul.notes', over.map(noteRow)) : null,
-    h('div.row', btn('eye', 'See it all on the page', seeAnswers), dropZone('tiny', 'Add more feedback', '', { accept: '.json', icon: 'plus' })),
+    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json', icon: 'plus' })),
     countOf(st.set) ? [h('h2', 'Make the next round'), h('p.hint', ask === 'changes' ? 'Only what was not accepted by everyone is asked about again.' : 'What everyone said no to stays behind. Take out more, or ask for fewer.')] : h('p.hint', ask === 'changes' ? 'Everything is accepted. There is nothing left to ask.' : 'Nothing is left to choose from.'));
 }
 function workView() {
@@ -479,24 +479,44 @@ function noteRow(n) {
   const words = n.parts ? n.parts.map((p) => h('p', p.who ? h('b', `${p.who}: `) : null, p.text)) : [h('p', h('i.no', { 'data-m': n.meaning }, String(n.n)), n.who ? h('b', `${n.who}: `) : null, n.text || `${MEANING[n.meaning] || 'A mark'} (no words)`, n.t != null ? h('small', ` at ${(+n.t).toFixed(1)} s`) : null)];
   return h('li', words, h('div.ans', seg, input));
 }
+const leadOf = (fb, votes, n) => { const top = votes[0]; return fb.pick && n === 1 ? `${fb.reviewer || 'They'} picked ${votes.find((v) => v.id === fb.pick)?.label || 'a version of their own'}.` : top?.picks.length ? (votes[1]?.picks.length === top.picks.length ? `A tie between ${votes.filter((v) => v.picks.length === top.picks.length).map((v) => v.label).join(' and ')}.` : `${top.label} has the most votes: ${top.picks.length} of ${n}.`) : 'Nobody picked one yet.'; };
+const votesList = (votes) => { const max = Math.max(1, ...votes.map((v) => v.picks.length)); return h('ul.votes', votes.map((v) => h('li', h('span', v.label), h('div.bar', (() => { const b = h('i'); b.style.width = `${(v.picks.length / max) * 100}%`; return b; })()), h('small', [v.picks.join(', '), v.stars ? `${'★'.repeat(Math.round(v.stars))}` : ''].filter(Boolean).join(' · ') || 'no votes')))); };
 function answersView() {
-  const L = st.last, fb = L.fb, votes = votesOf(fb, L.spec.options), top = votes[0], n = L.fbs.length, all = (L.notes ||= notesOf(fb)), over = all[''] || [];
-  const lead = fb.pick && n === 1 ? `${fb.reviewer || 'They'} picked ${votes.find((v) => v.id === fb.pick)?.label || 'a version of their own'}.` : top?.picks.length ? (votes[1]?.picks.length === top.picks.length ? `A tie between ${votes.filter((v) => v.picks.length === top.picks.length).map((v) => v.label).join(' and ')}.` : `${top.label} has the most votes: ${top.picks.length} of ${n}.`) : 'Nobody picked one yet.';
-  const max = Math.max(1, ...votes.map((v) => v.picks.length));
+  const L = st.last, fb = L.fb, votes = votesOf(fb, L.spec.options), n = L.fbs.length, all = (L.notes ||= notesOf(fb)), over = all[''] || [];
   const m = h('textarea', { rows: 2, maxlength: '600', placeholder: 'Going with the owl. The eyes are rounder now.', oninput: () => { L.message = m.value; changed(); } }); m.value = L.message;
   return h('div.step.said',
-    h('p.eyebrow', `Round ${L.spec.round || 1}, ${n === 1 ? (fb.reviewer || 'one person') : `${n} people`}`), h('h1', lead),
-    h('ul.votes', votes.map((v) => h('li', h('span', v.label), h('div.bar', (() => { const b = h('i'); b.style.width = `${(v.picks.length / max) * 100}%`; return b; })()), h('small', [v.picks.join(', '), v.stars ? `${'★'.repeat(Math.round(v.stars))}` : ''].filter(Boolean).join(' · ') || 'no votes')))),
+    h('p.eyebrow', `Round ${L.spec.round || 1}, ${n === 1 ? (fb.reviewer || 'one person') : `${n} people`}`), h('h1', leadOf(fb, votes, n)),
+    votesList(votes),
     over.length ? h('ul.notes', over.map(noteRow)) : null,
-    h('div.row', btn('eye', 'See it all on the page', seeAnswers), dropZone('tiny', 'Add more feedback', '', { accept: '.json', icon: 'plus' })),
+    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json', icon: 'plus' })),
     h('h2', 'Make the next round'), h('p.hint', 'Put in the new versions, say what you did about each note, and send it again. Notes you answer come back as a checklist.'),
     field('A word to go with it (optional)', m));
 }
-async function seeAnswers() { // last round's page, with everyone's feedback already in it
-  const w = open('', '_blank'), { source, fbs } = st.last;
-  const html = specPage({ ...source.spec, others: fbs.map(colleague).map((x, i) => ({ ...x, reviewer: x.reviewer || `Reviewer ${i + 1}` })) }, { kitTag: `<script>\n${KIT}\n</script>`, pictures: source.files, generator: GENERATOR });
-  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-  if (w) w.location = url; else location.href = url;
+/** The page as it was sent, with everyone's feedback already in it, in a tab of its own. */
+function seeAnswers({ html, spec }, fbs) {
+  const others = JSON.stringify({ ...spec, others: fbs.map(colleague).map((x, i) => ({ ...x, reviewer: x.reviewer || `Reviewer ${i + 1}` })) }).replace(/<\//g, '<\\/');
+  const out = html.replace(/(<script type="application\/json" id="rk-config">)[\s\S]*?(<\/script>)/, (_, a, b) => a + others + b), url = URL.createObjectURL(new Blob([out], { type: 'text/html' })), w = open(url, '_blank');
+  if (!w) location.href = url;
+}
+/** The feedback on a page an agent or a script made: who picked what and every note, to read here and to hand on in one file. */
+function readView() {
+  const { fb, fbs } = gather(page.spec, page.docs), n = fbs.length, set = fb.set && page.spec.set, all = notesOf(fb), votes = set ? [] : votesOf(fb, page.spec.options || Object.entries(fb.options).map(([id, o]) => ({ id, label: o.label || id })));
+  const who = fb.reviewers || [fb.reviewer || ''], label = (id) => votes.find((v) => v.id === id)?.label || fb.options?.[id]?.label || '';
+  const line = (x) => h('li', x.parts ? x.parts.map((p) => h('p', n > 1 && p.who ? h('b', `${p.who}: `) : null, p.text)) : h('p', h('i.no', { 'data-m': x.meaning }, String(x.n)), n > 1 && x.who ? h('b', `${x.who}: `) : null, x.text || `${MEANING[x.meaning] || 'A mark'} (no words)`, x.t != null ? h('small', ` at ${(+x.t).toFixed(1)} s`) : null));
+  const said = set ? saidOn(fb, page.spec) : [], text = fb.digest || '';
+  return [h('section.read', h('div.step.said',
+    h('p.eyebrow', `${page.spec.title || 'Review'}, round ${page.spec.round || 1}, ${n === 1 ? who[0] || 'one person' : `${n} people`}`),
+    h('h1', set ? saidLine(said, fb.set.ask, who) : leadOf(fb, votes, n)),
+    votes.length ? votesList(votes) : null,
+    ...(set ? VERDICTS[fb.set.ask].map(([v, words], i) => { const l = said.filter((x) => x.verdict === v); return l.length ? h('details.said-set', { open: i === 0 }, h('summary', h('b', words), h('span', String(l.length))), h('ul.names', l.map((x) => h('li', x.name)))) : null; }) : []),
+    ...said.filter((x) => x.notes.length || x.marks.length).map((x) => h('div.on-opt', h('h2', x.name), h('ul.notes', x.notes.map((p) => line({ parts: [p] })), x.marks.map(line)))),
+    ...Object.entries(all).filter(([id, l]) => id && l.length).map(([id, l]) => h('div.on-opt', h('h2', label(id)), h('ul.notes', l.map(line)))),
+    all['']?.length ? h('div.on-opt', h('h2', 'Overall'), h('ul.notes', all[''].map(line))) : null,
+    h('div.row.acts', btn('eye', 'See it all on the page', () => seeAnswers(page, fbs), 'main'),
+      text ? btn('copy', 'Copy it as text', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(text); $('span', b).textContent = 'Copied'; } catch { toast('This browser blocked copying. Save the file instead.', true); } }) : null,
+      n > 1 ? btn('save', 'Save it as one file', () => saveAs(new Blob([JSON.stringify(fb, null, 1)], { type: 'application/json' }), `${slug(String(page.spec.review))}-r${page.spec.round || 1}.merged.json`)) : null,
+      dropZone('tiny', 'Add more feedback', '', { accept: '.json', icon: 'plus' })),
+    h('p.hint', `An agent or a script made this page, so its next round comes from there. Give it ${n > 1 ? 'the one file' : 'the feedback file'}, or paste the text.`)))];
 }
 function choice(label, key, list) {
   const g = h('div.seg', { role: 'group', 'aria-label': label }, list.map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(st[key] === k), onclick: (e) => { st[key] = k; $$('button', g).forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); changed(); } }, t)));

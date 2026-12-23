@@ -315,7 +315,7 @@ export function notesOf(fb) {
   const out = {}, names = (s) => { const m = /^([^:\n]{1,40}): ([\s\S]*)$/.exec(s); return fb.status === 'merged' && m ? { who: m[1], text: m[2] } : { who: fb.reviewer || '', text: s }; };
   for (const [id, f] of Object.entries(fb.options || {})) {
     const list = (out[id] = []);
-    for (const m of f.marks || []) if (!m.screen) list.push({ key: `${id}#${m.n}`, kind: 'mark', n: m.n, meaning: m.meaning || '', text: m.label || '', who: m.by || fb.reviewer || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), shape: m.kind });
+    for (const m of f.marks || []) if (!(m.screen && fb.set)) list.push({ key: `${id}#${m.n}`, kind: 'mark', n: m.n, meaning: m.meaning || '', text: m.label || '', who: m.by || fb.reviewer || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), shape: m.kind });
     if (f.note) { const parts = fb.status === 'merged' ? String(f.note).split(/\n(?=[^:\n]{1,40}: )/) : [f.note]; list.push({ key: `${id}#note`, kind: 'note', parts: parts.map(names) }); }
   }
   if (fb.overall) out[''] = [{ key: 'overall', kind: 'overall', parts: (fb.status === 'merged' ? String(fb.overall).split(/\n(?=[^:\n]{1,40}: )/) : [fb.overall]).map(names) }];

@@ -77,7 +77,7 @@ test('check.mjs names a check with no text, and one that points nowhere', () => 
 
 async function open(file) {
   const errs = [], dom = new JSDOM(readFileSync(file, 'utf8'), { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.test/',
-    beforeParse(w) { w.ResizeObserver = class { observe() {} disconnect() {} }; w.Element.prototype.setPointerCapture = () => {}; w.Element.prototype.getClientRects = () => [{}]; w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.addEventListener('error', (e) => errs.push(e.message)); } });
+    beforeParse(w) { w.ResizeObserver = class { observe() {} disconnect() {} }; w.Element.prototype.setPointerCapture = () => {}; w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.addEventListener('error', (e) => errs.push(e.message)); } });
   const w = dom.window, d = w.document;
   opened.push(w);
   await new Promise((r) => setTimeout(r, 50));

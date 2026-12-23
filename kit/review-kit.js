@@ -5152,6 +5152,7 @@ function renderPanel() {
     const el = els.pbody.querySelector(`[data-k="${cssEsc(keep.id)}"],[data-note="${cssEsc(keep.id)}"]`);
     if (el && el.tagName !== 'SELECT' && el.type !== 'range' && el.type !== 'color') { el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch {} }
   }
+  if (active?.dataset?.ck && !els.pbody.contains(active)) $(ckBtn(active.dataset.ck, active.dataset.v), els.pbody)?.focus({ preventScroll: true }); // a colleague's notes came in while you go through the checklist
   const mix = $('.rk-mix', els.pbody);
   mix?.addEventListener('toggle', () => { S.mixOpen = mix.open; });
   applyFind();
@@ -5615,13 +5616,15 @@ function ckFocus(el, to = el?.closest('li') || el) { // in sight inside the pane
   const b = els.pbody.getBoundingClientRect(), r = to.getBoundingClientRect();
   if (r.top < b.top + 8 || r.bottom > b.bottom - 8) els.pbody.scrollTop += r.top - b.top - Math.max(8, (b.height - r.height) / 2);
 }
+const ckRows = () => $$('[data-ckrow]', els.pbody).filter((x) => !x.closest('details:not([open])')); // the ones in sight, not those folded away
+const ckNext = (id) => { const l = ckRows().map((x) => x.dataset.ckrow), i = l.indexOf(id); return [...l.slice(i + 1), ...l.slice(0, i)].find((x) => !ckSaid(x)); };
 const ckBtn = (id, v) => `[data-ck="${cssEsc(id)}"][data-v="${v || S.checks[id]?.v || 'pass'}"]`;
 function checkSay(id, v, on) { // on: from the keyboard, so go to the next open one
   pushUndo();
   const a = (S.checks[id] ||= {});
   if (a.v === v) delete a.v; else a.v = v;
   if (!a.v && !a.note) delete S.checks[id];
-  const rows = $$('[data-ckrow]', els.pbody).map((x) => x.dataset.ckrow), i = rows.indexOf(id), next = on && a.v ? [...rows.slice(i + 1), ...rows.slice(0, i)].find((x) => !ckSaid(x)) : null;
+  const next = on && a.v ? ckNext(id) : null;
   checkDraw(a.v === 'fail' && !coarse() ? `[data-cknote="${cssEsc(id)}"]` : ckBtn(next || id, next ? '' : v));
   changed();
 }
@@ -5629,7 +5632,7 @@ function checkKey(e, k) { // true when the key was for the checklist: the focus 
   if (e.shiftKey && k === 'c' && cfg.checklist.length) { checkGo((ckOpen()[0] || cfg.checklist[0]).id); return true; }
   const row = document.activeElement?.closest?.('[data-ckrow]');
   if (!row) return false;
-  const v = Object.keys(CK).find((x) => CK[x][4].toLowerCase() === k), rows = $$('[data-ckrow]', els.pbody).filter((x) => x.getClientRects().length);
+  const v = Object.keys(CK).find((x) => CK[x][4].toLowerCase() === k), rows = ckRows();
   if (v) { e.preventDefault(); checkSay(row.dataset.ckrow, v, true); return true; }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const to = rows[rows.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)]; if (to) ckFocus($(ckBtn(to.dataset.ckrow), to)); return true; }
   return e.key === ' ' || e.key === 'Enter'; // the button in hand
@@ -6139,8 +6142,7 @@ function onPanelKey(e) {
   const t = e.target;
   if (t.dataset?.cknote && (e.key === 'Enter' || e.key === 'Escape')) { // on to the next open one, or back to the buttons
     e.preventDefault(); e.stopPropagation();
-    const rows = $$('[data-ckrow]', els.pbody).map((x) => x.dataset.ckrow), id = t.dataset.cknote, i = rows.indexOf(id), next = e.key === 'Enter' && [...rows.slice(i + 1), ...rows.slice(0, i)].find((x) => !ckSaid(x));
-    return ckFocus($(ckBtn(next || id), els.pbody));
+    return ckFocus($(ckBtn((e.key === 'Enter' && ckNext(t.dataset.cknote)) || t.dataset.cknote), els.pbody));
   }
   if (t.dataset?.replyin != null && e.key === 'Enter') { e.preventDefault(); return replyAdd(t.dataset.replyin, t.value); }
   if (t.dataset?.assignin != null && e.key === 'Enter') { e.preventDefault(); if (t.value.trim()) assignSet(t.dataset.assignin, t.value); return; }
@@ -6156,7 +6158,7 @@ function onPanelChange(e) {
   if (t.dataset.mfpin != null) { (S.mf ||= {}).pin = t.checked; renderPanel(); redrawAll(); return; }
   if (t.dataset.mfunread != null) { (S.mf ||= {}).unread = t.checked; renderPanel(); redrawAll(); return; }
   if (t.dataset.sendsetup != null) { S.sendSetup = t.checked; changed(); renderPanel(); return; }
-  if (t.dataset.reviewer != null) checkDraw(); // whose checks are whose goes by the name
+  if (t.dataset.reviewer != null && cfg.checklist.some((c) => c.for.length)) checkDraw(); // whose checks are whose goes by the name
   if (t.dataset.approval) { S.approval = APPROVAL[t.dataset.approval] ? t.dataset.approval : null; renderPanel(); changed(); }
   if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
   if (t.dataset.k || t.dataset.lay) { if (t.dataset.lay) cleanLayout(opt(S.cur)); renderPanel(); }

@@ -36,18 +36,19 @@ export function feedbackIssues(doc, { all = false } = {}) {
         m.reactions?.['👍']?.length ? `Agreed by ${m.reactions['👍'].join(', ')}.` : '', m.reactions?.['👎']?.length ? `Disagreed: ${m.reactions['👎'].join(', ')}.` : '',
         `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
       ].filter(Boolean).join('\n');
-      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, assignee: m.assigned?.to || '', labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(m.pinned ? ['pinned'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by, ...(Array.isArray(m.span) ? { t: m.span[0], end: m.span[1] } : Number.isFinite(m.t) ? { t: m.t } : {}), meaning: m.meaning || 'note', said: m.label || '', priority: m.priority || '' });
+      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, assignee: m.assigned?.to || '', labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(m.pinned ? ['pinned'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by, ...(Array.isArray(m.span) ? { t: m.span[0], end: m.span[1] } : Number.isFinite(m.t) ? { t: m.t } : {}), meaning: m.meaning || 'note', said: m.label || '', priority: m.priority || '', ...(typeof m.id === 'string' ? { mark: m.id } : {}) });
     }
-    for (const x of f.retimes || (f.retime?.edits?.length ? [{ by: doc.reviewer || '', ...f.retime }] : [])) out.push({ ref: `${id}#timing`, title: one(`Timing: ${x.edits.map(editWords).join('; ')} (${f.label || id})`), body: `${from}, the timing ${x.by || 'they'} tried on ${opt} and want${x.by ? 's' : ''}:\n${retimeWords(x)}`, labels: ['review', 'change', 'timing'], option: id, part: '', where: '', by: x.by });
+    for (const x of f.retimes || (f.retime?.edits?.length ? [{ by: doc.reviewer || '', ...f.retime }] : [])) out.push({ ref: `${id}#timing`, title: one(`Timing: ${x.edits.map(editWords).join('; ')} (${f.label || id})`), body: `${from}, the timing ${x.by || 'they'} tried on ${opt} and want${x.by ? 's' : ''}:\n${retimeWords(x)}`, labels: ['review', 'change', 'timing'], option: id, part: '', where: '', by: x.by, said: x.edits.map(editWords).join('; ') });
+    let last = doc.reviewer || ''; // merged notes say who once, on the first line of each person's note
     if (f.note) String(f.note).split('\n').filter((s) => s.trim()).forEach((line, i) => {
-      const mm = doc.reviewers && /^([^:]{1,40}): (.*)$/.exec(line), by = mm ? mm[1] : doc.reviewer || '', text = mm ? mm[2] : line;
-      out.push({ ref: `${id}:note${i ? i + 1 : ''}`, title: one(`${cap(text)} (${f.label || id})`), body: `${from}, note on ${opt}${by ? ` from ${by}` : ''}:\n"${text}"`, labels: ['review', 'note'], option: id, part: '', where: '', by });
+      const name = (doc.reviewers || []).find((r) => line.startsWith(`${r}: `)), by = (last = name || last), text = name ? line.slice(name.length + 2) : line;
+      out.push({ ref: `${id}:note${i ? i + 1 : ''}`, title: one(`${cap(text)} (${f.label || id})`), body: `${from}, note on ${opt}${by ? ` from ${by}` : ''}:\n"${text}"`, labels: ['review', 'note'], option: id, part: '', where: '', by, said: text });
     });
   }
   for (const [k, v] of Object.entries(doc.lastRound || {})) if (v?.ok === false) {
-    out.push({ ref: k, title: one(`Not settled yet: ${v.text || k}`), body: `${from}: the developer says your answer to last round's note ${k} didn't settle it${v.text ? `:\n"${v.text}"` : '.'}`, labels: ['review', 'reopened'], option: k.split('#')[0], part: '', where: '', by: doc.reviewer || '' });
+    out.push({ ref: k, title: one(`Not settled yet: ${v.text || k}`), body: `${from}: the developer says your answer to last round's note ${k} didn't settle it${v.text ? `:\n"${v.text}"` : '.'}`, labels: ['review', 'reopened'], option: k.split('#')[0], part: '', where: '', by: doc.reviewer || '', said: v.text || '' });
   }
-  if (all && doc.overall) out.push({ ref: 'overall', title: one(`Overall: ${doc.overall}`), body: `${from}, overall:\n${doc.overall}`, labels: ['review', 'note'], option: '', part: '', where: '', by: doc.reviewer || '' });
+  if (all && doc.overall) out.push({ ref: 'overall', title: one(`Overall: ${doc.overall}`), body: `${from}, overall:\n${doc.overall}`, labels: ['review', 'note'], option: '', part: '', where: '', by: doc.reviewer || '', said: doc.overall });
   return out;
 }
 // Seconds as timecode (non-drop) at a whole frame rate: 01:00:01:12
@@ -74,13 +75,17 @@ export function markersEdl(list, { fps = 30, rate = fps, start = '01:00:00:00', 
   });
   return { text: L.join('\r\n') + '\r\n', markers: at.length, timeless: list.length - at.length };
 }
+/** Jira's own CSV import: Summary is the one field it needs, each label sits in a Labels column of its own, and an Assignee
+ * is an e-mail address or an account id (`account`), so a bare name goes in the description instead.
+ * https://support.atlassian.com/jira-software-cloud/docs/create-issues-using-the-csv-importer/ */
+export function jiraCsv(list) {
+  const n = Math.max(1, ...list.map((x) => x.labels.length)), who = list.some((x) => x.account), PRI = { high: 'High', medium: 'Medium', low: 'Low' };
+  const head = ['Summary', 'Issue Type', 'Priority', 'Description', ...(who ? ['Assignee'] : []), ...Array(n).fill('Labels')];
+  return `${head.join(',')}\r\n` + (list.length ? csvText(list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium',
+    x.assignee && !x.account ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...(who ? [x.account] : []), ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))])) : '');
+}
 export function issuesText(list, format = 'md', doc = {}) {
-  if (format === 'jira') { // Jira's importer: Summary is the one field it needs, and each label sits in its own Labels column
-    const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`, n = Math.max(1, ...list.map((x) => x.labels.length));
-    const PRI = { high: 'High', medium: 'Medium', low: 'Low' };
-    return [['Summary', 'Issue Type', 'Priority', 'Description', ...Array(n).fill('Labels')].join(','),
-      ...list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium', x.assignee ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))].map(q).join(','))].join('\r\n') + '\r\n';
-  }
+  if (format === 'jira') return jiraCsv(list);
   if (format === 'json' || format === 'github') return JSON.stringify(list.map(({ title, body, labels }) => ({ title, body, labels })), null, 1) + '\n';
   if (format === 'csv') {
     const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;

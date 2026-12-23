@@ -295,6 +295,9 @@ labels (`review` and the meaning) and the reference (`b#2`) that the reply file 
 answering the note stay one thing. The page never talks to a tracker: the agent files them with its own tools,
 after the developer says yes. Sample: `examples/team-review/boss-bar-team-r1.issues.md` and `.csv`.
 
+For files each tracker imports as they are, GitHub issues made from the command line, and closed issues back as the next
+round's answers, see [connect/trackers.md](connect/trackers.md).
+
 ### Notes as markers on a video timeline
 
 For a cutscene, a trailer or any clip, the notes can go on the editor's own timeline:

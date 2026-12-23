@@ -19,11 +19,12 @@ export default {
 ```
 
 `docs` are feedback documents (one or several people's, or a merged one); `notes` comes from `timedNotes` or `feedbackIssues`
-in `notes.mjs`. Throw an `Error` with a sentence a person can act on.
+in `notes.mjs`, or from a `notes(docs, { all })` of the module's own (the trackers share `trackerNotes` in `trackers.mjs`, with the
+reference that brings a closed issue back as an answer). Throw an `Error` with a sentence a person can act on.
 
 **Into a review**, `connect/from/<id>.mjs`: the same fields, with `accept: ['.json']` for the files it reads and
 `read({ files, options })`, where a file is `{ name, text, bytes }` (`text` for text files, `bytes` a `Uint8Array`); it returns
-`{ files: [{ name, text | bytes }], say }`.
+`{ files: [{ name, text | bytes }], say }`. A file with `fresh: true` is never written over one that is there already.
 
 Rules
 - No `node:` imports, no network, no libraries: the page runs the same files. Import only from files in `connect/`, and from

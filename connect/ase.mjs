@@ -10,6 +10,9 @@ export const isAse = (b) => b.length > 128 && b[4] === 0xe0 && b[5] === 0xa5;
 /** { width, height, frames: [{ ms, data (RGBA) }], tags: [{ name, from, to, way }], layers: [{ name, visible }] } */
 export async function readAse(b) {
   if (!isAse(b)) throw new Error('not an Aseprite file');
+  try { return await parse(b); } catch (e) { throw e instanceof RangeError || e instanceof TypeError ? new Error('this Aseprite file is damaged or cut short') : e; }
+}
+async function parse(b) {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u2 = (p) => v.getUint16(p, true), i2 = (p) => v.getInt16(p, true), u4 = (p) => v.getUint32(p, true);
   const text = (p) => new TextDecoder().decode(b.subarray(p + 2, p + 2 + u2(p)));
   const count = u2(6), W = u2(8), H = u2(10), bits = u2(12), flags = u4(14), speed = u2(18), clear = b[28], size = bits >> 3;

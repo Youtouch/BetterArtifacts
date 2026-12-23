@@ -74,6 +74,11 @@ export async function decodePng(b) {
         if (f === 1) cur[i] += a; else if (f === 2) cur[i] += u; else if (f === 3) cur[i] += (a + u) >> 1;
         else if (f === 4) { const p = a + u - c, pa = Math.abs(p - a), pb = Math.abs(p - u), pc = Math.abs(p - c); cur[i] += pa <= pb && pa <= pc ? a : pb <= pc ? u : c; }
       }
+      if (bits === 8 && (type === 6 || (type === 2 && !key))) { // the usual kinds, the quick way
+        for (let x = 0, i = 0; x < w; x++, i += chans) { const o = ((y0 + y * dy) * W + x0 + x * dx) * 4; out[o] = cur[i]; out[o + 1] = cur[i + 1]; out[o + 2] = cur[i + 2]; out[o + 3] = type === 6 ? cur[i + 3] : 255; }
+        up = cur;
+        continue;
+      }
       const at8 = (i) => (bits === 8 ? cur[i] : bits === 16 ? (cur[i * 2] << 8) | cur[i * 2 + 1] : (cur[(i * bits) >> 3] >> (8 - bits - ((i * bits) & 7))) & top);
       for (let x = 0; x < w; x++) {
         const o = ((y0 + y * dy) * W + x0 + x * dx) * 4, s = Array.from({ length: chans }, (_, c) => at8(x * chans + c)), full = (q) => (bits === 16 ? q >> 8 : (q * 255) / top);

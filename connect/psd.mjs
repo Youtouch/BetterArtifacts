@@ -146,8 +146,11 @@ export const isPsd = (b) => b[0] === 0x38 && b[1] === 0x42 && b[2] === 0x50 && b
  * A .psd as { width, height, merged, real, layers }: `merged` the picture as the app saw it ({ width, height, data } in RGBA; `real` false when the
  * app saved the file without one), `icc` its color profile, `layers` as writePsd takes them, with `needs` where a layer has more to it than pixels.
  */
-export function readPsd(b, { layers: want = true } = {}) {
+export function readPsd(b, options) {
   if (!isPsd(b)) throw new Error('not a .psd');
+  try { return parse(b, options); } catch (e) { throw e instanceof RangeError ? new Error('this .psd is damaged or cut short') : e; }
+}
+function parse(b, { layers: want = true } = {}) {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u4 = (p) => v.getUint32(p), text = (p, n) => String.fromCharCode(...b.subarray(p, p + n));
   if (v.getUint16(4) !== 1) throw new Error('a .psb (large document) can\'t be read here: save it as .psd');
   const chans = v.getUint16(12), H = u4(14), W = u4(18), depth = v.getUint16(22), mode = v.getUint16(24);

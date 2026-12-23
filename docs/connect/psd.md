@@ -28,7 +28,7 @@ npx betterartifacts export sam.feedback.json lee.feedback.json --to psd --pictur
 - Notes that aren't about a spot (on the whole option, on the round) are at the top left. When they would cover half the picture, the rest start hidden.
 - The words are pixels, not editable text. A name longer than 250 letters is cut, since Photoshop allows 255.
 - A page that draws its options itself (a menu, an effect) has no picture inside. Add a screenshot of the option instead.
-- In Affinity, Clip Studio Paint and Procreate, open the file as you would any `.psd`.
+- In Krita, [the plugin](krita.md) adds the notes to the picture you have open. To put your own versions on a page from Photoshop, see [its guide](photoshop.md).
 
 **Checked:** opened in Krita 5.2.2 and GIMP 2.10 (groups, names in every language, hidden layers, positions; the color tags in Krita), and with psd-tools and
 ImageMagick; the pictures all of them make are the same. **Not checked:** in Photoshop, Procreate, Clip Studio Paint and Affinity themselves.

@@ -6,13 +6,17 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { readAse, playOrder } from '../connect/ase.mjs';
+import { asOrder } from '../connect/from/aseprite.mjs';
+import { check as formatCheck } from '../tools/format.mjs';
 import { exportNotes, connections, pixels, pageTemplate } from '../tools/connect.mjs';
 import { encodePng, decodePng } from '../connect/png.mjs';
 import { writePsd, readPsd } from '../connect/psd.mjs';
 import { strokeFont, wrap } from '../connect/draw.mjs';
 import { notesByPerson, layerName } from '../connect/layers.mjs';
 import { reviewPictures } from '../connect/review-page.mjs';
-import { buildArtAddons, stageKrita } from '../tools/art-addons.mjs';
+import { buildArtAddons, stageKrita, stageAseprite, stagePhotoshop } from '../tools/art-addons.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const has = (cmd, ...a) => spawnSync(cmd, a.length ? a : ['--version']).status === 0;
@@ -145,4 +149,110 @@ except ValueError as e: print(e)`;
   assert.deepEqual(options, ['a', 'b']);
   assert.deepEqual(people, js.map(({ name, marks }) => [name, marks.map((m) => [layerName(m), m.kind])]));
   assert.match(said, /not a feedback file/);
+});
+
+const sample = (f) => new Uint8Array(readFileSync(join(root, 'test/files/art', f)));
+const near = (a, b, most = 1) => { assert.equal(a.length, b.length); let off = 0; for (let i = 0; i < a.length; i += 4) { off = Math.max(off, Math.abs(a[i + 3] - b[i + 3])); if (b[i + 3]) for (let c = 0; c < 3; c++) off = Math.max(off, Math.abs(a[i + c] - b[i + c])); } assert.ok(off <= most, `off by ${off}`); };
+const pageParts = (html) => { const json = (id) => JSON.parse(new RegExp(`id="${id}">\\n([\\s\\S]*?)\\n</script>`).exec(html)[1]); return { spec: json('rk-config'), files: json('rk-files') }; };
+
+test('Aseprite files: every frame as Aseprite itself exports it', async () => {
+  const tags = await readAse(sample('layers_and_tags.aseprite'));
+  assert.deepEqual([tags.width, tags.height, tags.frames.map((f) => f.ms)], [16, 16, [100, 100, 100, 100]]);
+  assert.deepEqual(tags.tags.map((t) => [t.name, t.from, t.to, t.way]), [['T1', 0, 1, 'forward'], ['T3', 1, 3, 'forward'], ['T2', 3, 3, 'forward']]);
+  for (const [name, n, digits] of [['layers_and_tags', 4], ['linked_cels', 3], ['transparency', 2]]) {
+    const s = await readAse(sample(`${name}.aseprite`));
+    assert.equal(s.frames.length, n, name);
+    for (let i = 0; i < n; i++) near(s.frames[i].data, (await decodePng(sample(`${name}_0${i + 1}.png`))).data);
+  }
+  near((await readAse(sample('tilemap_indexed.aseprite'))).frames[0].data, (await decodePng(sample('tilemap_indexed.png'))).data);
+  assert.deepEqual(['forward', 'reverse', 'pingpong', 'pingpong_reverse'].map((way) => playOrder({ from: 2, to: 5, way }).join('')), ['2345', '5432', '234543', '543234']);
+  await assert.rejects(readAse(sample('hidden-groups.psd')), /not an Aseprite file/);
+  await assert.rejects(readAse(sample('linked_cels.aseprite').slice(0, 700)), /damaged or cut short/);
+});
+
+test('Aseprite into a review: tags or files, their timing, one frame size', async () => {
+  assert.deepEqual(asOrder([0, 1, 2], [100, 100, 200]), { fps: 10, off: 0, order: [0, 1, 2, 2] });
+  assert.deepEqual(asOrder([0, 1], [83, 83]).fps, 12);
+  assert.deepEqual(asOrder([0], [2500]), { fps: 2, off: 0, order: [0, 0, 0, 0, 0] });
+  const from = await app('from', 'aseprite'), one = [{ name: 'Slime.aseprite', bytes: sample('layers_and_tags.aseprite') }];
+  const r = await from.read({ files: one, options: { tag: '' } }), spec = JSON.parse(r.files[0].text);
+  assert.deepEqual(spec.options.map((o) => [o.id, o.label, o.tokens['sprite-order'], o.tokens['sprite-fps']]), [['today', 'T1', '0 1', 10], ['a', 'T3', '1 2 3', 10], ['b', 'T2', '3', 10]]);
+  assert.deepEqual(r.files.map((f) => f.name), ['review.json', 'sprites/today.png'], 'tags of one file share its sheet');
+  assert.deepEqual(formatCheck(spec).errors, []);
+  const sheet = await decodePng(r.files[1].bytes);
+  assert.deepEqual([sheet.width, sheet.height, spec.panels[0].frame], [64, 16, '16x16']);
+  const two = await from.read({ files: [...one, { name: 'tiles.ase', bytes: sample('tilemap_indexed.aseprite') }], options: {} }), s2 = JSON.parse(two.files[0].text);
+  assert.deepEqual([s2.options.map((o) => o.label), s2.panels[0].frame, two.files.length], [['Slime', 'tiles'], '32x32', 3]);
+  assert.match(two.say.join(' '), /different sizes/);
+  await assert.rejects(from.read({ files: one, options: { tag: 'run' } }), /no tag "run" in Slime; there is T1, T3, T2/);
+  assert.equal(JSON.parse((await from.read({ files: one, options: { tag: 't3' } })).files[0].text).options.length, 1);
+});
+
+test('Photoshop files: what Photoshop saved, whole or a group at a time', async () => {
+  const p = readPsd(sample('hidden-groups.psd'));
+  assert.deepEqual([p.width, p.height, p.real, p.layers.map((l) => [l.name, !!l.children])], [100, 200, true, [['Background', false], ['Group 1', true], ['Group 2', true]]]);
+  const { render } = await import('../connect/from/psd.mjs'), m = readPsd(sample('masks3.psd')), odd = new Set();
+  near(render(m.layers, m.width, m.height, odd), m.merged.data, 3);
+  assert.equal(odd.size, 0, 'a group\'s own mask is followed');
+  const from = await app('from', 'psd'), one = [{ name: 'Key art.psd', bytes: sample('hidden-groups.psd') }];
+  const whole = await from.read({ files: [...one, { name: 'Key art.psd', bytes: sample('masks3.psd') }], options: { compare: 'files' } }), spec = JSON.parse(whole.files[0].text);
+  assert.deepEqual([spec.options.map((o) => o.label), spec.stage, spec.review], [['Key art', 'Key art (2)'], { width: 100, height: 200 }, 'key-art']);
+  assert.deepEqual(formatCheck(spec).errors, []);
+  const groups = await from.read({ files: one, options: { compare: 'groups' } });
+  assert.deepEqual(JSON.parse(groups.files[0].text).options.map((o) => o.label), p.layers.filter((l) => l.children).map((l) => l.name));
+  assert.notDeepEqual(groups.files[1].bytes, groups.files[2].bytes);
+  await assert.rejects(from.read({ files: [{ name: 'a.psd', bytes: writePsd({ width: 2, height: 2, layers: [] }) }], options: { compare: 'groups' } }), /no groups at the top/);
+  assert.throws(() => readPsd(sample('masks3.psd').slice(0, 9000)), /damaged or cut short/);
+  const deep = sample('masks3.psd'); deep[23] = 16;
+  await assert.rejects(from.read({ files: [{ name: 'deep.psd', bytes: deep }] }), /deep\.psd: 16 bits a channel.*8 Bits\/Channel/);
+});
+
+test('the Aseprite extension, run by Lua with a stand-in for the app', (t) => {
+  const dir = stageAseprite(join(mkdtempSync(join(tmpdir(), 'ase-')), 'x'));
+  const pack = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  assert.match(pack.version, /^\d+\.\d+\.\d+$/); assert.equal(pack.contributes.scripts[0].path, './review.lua');
+  const lua = ['lua5.4', 'lua5.3', 'lua'].find((x) => has(x, '-v'));
+  if (!lua) return t.skip('no Lua');
+  const run = (what) => { const out = join(dir, `${what}.html`), said = execFileSync(lua, [join(root, 'test/files/art/fake-aseprite.lua'), join(dir, 'review.lua'), dir, out, what], { encoding: 'utf8' }); return { said, ...pageParts(readFileSync(out, 'utf8')) }; };
+  const tags = run('tags');
+  assert.match(tags.said, /group file_export/); assert.match(tags.said, /launch url .*tags\.html/);
+  assert.deepEqual(tags.spec.options.map((o) => [o.id, o.label, o.tokens['sprite-fps'], o.tokens['sprite-order']]), [['today', 'Hop "up" </script>', 20, '0 0 1 1 2 2 2 2 3'], ['a', '戻る', 10, '0 1 2 2 1'], ['b', 'back', 20, '3 2 2 2 2 1 1']]);
+  assert.deepEqual(formatCheck(tags.spec).errors, []);
+  const sheet = (f) => Buffer.from(f.split(',')[1], 'base64').toString('latin1').slice(4);
+  assert.equal(sheet(tags.files['sheet-1.png']), '192x32 /art/slime.aseprite@1 0,0;/art/slime.aseprite@2 48,0;/art/slime.aseprite@3 96,0;/art/slime.aseprite@4 144,0');
+  const open = run('open');
+  assert.equal(open.spec.options.length, 2);
+  assert.equal(sheet(open.files['sheet-2.png']), '96x32 @1 16,16;@2 64,16', 'a smaller sprite stands on the same line');
+  assert.equal(run('alone').spec.view, 'single');
+});
+
+test('the Photoshop script: ES3, and the page it writes, with a stand-in for Photoshop', () => {
+  const dir = join(stagePhotoshop(join(mkdtempSync(join(tmpdir(), 'ps-')), 'x')), 'BetterArtifacts for Photoshop'), src = readFileSync(join(dir, 'Review page.jsx'), 'utf8').replace(/^#target.*$/m, '');
+  const es3 = spawnSync(process.execPath, ['--expose-internals', '-e', "const a = require('internal/deps/acorn/acorn/dist/acorn'); a.parse(require('fs').readFileSync(0, 'utf8'), { ecmaVersion: 3 }); console.log('ok')"], { input: src, encoding: 'utf8' });
+  if (/Cannot find module/.test(es3.stderr)) assert.doesNotMatch(src, /=>|\blet\b|\bconst\b|`/); else assert.match(es3.stdout, /ok/, es3.stderr);
+  const run = (choose) => {
+    const log = [], disk = {}, px = (v) => ({ as: () => v });
+    class File { constructor(p) { this.fsName = p; this.name = p.split('/').pop(); this.parent = p.split('/').slice(0, -1).join('/'); } get exists() { return this.fsName.endsWith('Review page.html'); } open() { return true; } close() {} remove() { log.push('removed'); }
+      read() { return this.fsName.endsWith('.html') ? readFileSync(this.fsName, 'utf8') : disk[this.fsName]; } write(s) { disk.out = s; } execute() { log.push(`opened ${this.name}`); } }
+    File.saveDialog = () => new File('/art/Hero');
+    const doc = (name, clear) => { const d = { name, mode: 1, layerComps: [], layerSets: [], activeHistoryState: 'h0', duplicate(as, flat) { const seen = d.layerSets.map((s) => (s.visible ? s.name : '')).join('') + (d.comp || ''); return { mode: 2, bitsPerChannel: 16, width: px(6000), height: px(3000), activeLayer: { isBackgroundLayer: !clear }, changeMode() {}, convertProfile() {}, resizeImage(w, h) { log.push(`resized ${w.v}x${h.v}`); }, saveAs(f) { disk[f.fsName] = `\u00ff${name}:${seen}`; }, close() { log.push('closed'); } }; } }; return d; };
+    const main = doc('Hero "ü".psd', false), other = doc('Other.psd', true);
+    main.layerSets.push({ name: 'New', visible: true }, { name: 'Old', visible: false });
+    for (const n of ['Day', 'Night']) main.layerComps.push({ name: n, apply() { main.comp = n; main.activeHistoryState = n; } });
+    const box = { add: (kind, _, v) => (kind === 'dropdownlist' ? { set selection(i) {}, get selection() { return { index: v.findIndex((x) => x.startsWith(choose)) }; } } : kind === 'group' ? { add() {} } : { text: v }) };
+    const docs = [other, main];
+    vm.runInNewContext(src, { File, Folder: { temp: '/tmp' }, $: { fileName: join(dir, 'Review page.jsx') }, UnitValue: (v) => ({ v }), Window: class { constructor() { this.add = box.add; } show() { return 1; } }, alert: (m) => { throw new Error(m); }, app: { documents: docs, activeDocument: main },
+      ...Object.fromEntries(['PNGSaveOptions', 'JPEGSaveOptions'].map((k) => [k, class {}])), DocumentMode: { RGB: 2 }, ChangeMode: {}, BitsPerChannelType: { EIGHT: 8 }, Intent: {}, ResampleMethod: {}, Extension: {}, SaveOptions: {}, DialogModes: {} });
+    return { log, main, ...pageParts(disk.out) };
+  };
+  const text = (u) => Buffer.from(u.split(',')[1], 'base64').toString('latin1');
+  const groups = run('Top groups');
+  assert.deepEqual(groups.spec.options.map((o) => [o.id, o.label, text(groups.files[o.media.src])]), [['today', 'Old', 'ÿHero "ü".psd:Old'], ['a', 'New', 'ÿHero "ü".psd:New']]);
+  assert.deepEqual([groups.main.layerSets.map((s) => s.visible), groups.main.activeHistoryState], [[true, false], 'h0'], 'the document is as it was');
+  assert.deepEqual([groups.spec.title, groups.spec.review, groups.spec.stage], ['Hero "ü"', 'hero', { width: 3000, height: 1500 }]);
+  assert.ok(groups.log.includes('resized 3000x1500') && groups.log.at(-1) === 'opened Hero.html');
+  assert.deepEqual(formatCheck(groups.spec).errors, []);
+  assert.deepEqual(run('Layer comps').spec.options.map((o) => o.label), ['Day', 'Night']);
+  const open = run('Open documents');
+  assert.deepEqual(open.spec.options.map((o) => [o.label, o.media.src]), [['Hero "ü"', 'today.jpg'], ['Other', 'a.png']]);
 });

@@ -1,0 +1,327 @@
+{
+ "kit": "betterartifacts/review-kit@0.27.5",
+ "review": "cutscene-timing",
+ "round": 1,
+ "status": "sent",
+ "sentAt": "2026-12-23T03:48:22.425Z",
+ "updatedAt": "2026-12-23T03:48:22.422Z",
+ "reviewer": "Zoë \"Z\" Müller, 田中",
+ "pick": "a",
+ "digest": "REVIEW cutscene-timing r1: Level intro timing (from Zoë \"Z\" Müller, 田中)\nQ: How long should the level intro hold each shot? Scrub, drag a shot's length, or mark where it drags.\nPICK a \"Tight\" | stars a=4/5\nOVERALL \"Overall: nice but slow\"\nSETUP Safari 60 on Linux; screen 1280×1024, window 1400×900; 18 Hz display; input: keyboard, mouse\n[a] \"Tight\"\n  note: \"First line, with \"quotes\" Second: line\"\n  1. dislike pin [cut] \"Logo \"late\", cut <b>here</b> & é 日本 🎬, line\" @1.83s (Wide +1.83s)\n  2. dislike circle [cut] \"=SUM(1) @Mia #2 circle\" @2.48s (Wide +2.48s)\n  3. dislike arrow [cut] → [cut] @3.09s (Wide +3.09s)\n  4. dislike text written on [cut] \"BIGGER\" @3.66s (Push in +0.16s)\n[c] \"Cold open\"\n  1. dislike pin [cut] \"on the last option\" @4.85s (Push in +1.35s)\nAPPLY a: res://cutscenes/level_intro.tres#wide=2; #path=2; #hero=2.2; #reveal=1.8; #falling=1.5; #title=1.8; #crossfade=0.3",
+ "apply": {
+  "option": "a",
+  "set": [
+   {
+    "token": "wide",
+    "value": "2",
+    "src": "res://cutscenes/level_intro.tres#wide"
+   },
+   {
+    "token": "path",
+    "value": "2",
+    "src": "res://cutscenes/level_intro.tres#path"
+   },
+   {
+    "token": "hero",
+    "value": "2.2",
+    "src": "res://cutscenes/level_intro.tres#hero"
+   },
+   {
+    "token": "reveal",
+    "value": "1.8",
+    "src": "res://cutscenes/level_intro.tres#reveal"
+   },
+   {
+    "token": "falling",
+    "value": "1.5",
+    "src": "res://cutscenes/level_intro.tres#falling"
+   },
+   {
+    "token": "title",
+    "value": "1.8",
+    "src": "res://cutscenes/level_intro.tres#title"
+   },
+   {
+    "token": "xfade",
+    "value": "0.3",
+    "src": "res://cutscenes/level_intro.tres#crossfade"
+   }
+  ]
+ },
+ "overall": "Overall: nice\nbut slow",
+ "title": "Level intro timing",
+ "question": "How long should the level intro hold each shot? Scrub, drag a shot's length, or mark where it drags.",
+ "stage": [
+  1280,
+  720
+ ],
+ "format": "betterartifacts.feedback/1.3",
+ "setup": {
+  "browser": "Safari 60",
+  "os": "Linux",
+  "screen": [
+   1280,
+   1024
+  ],
+  "pixelRatio": 1,
+  "window": [
+   1400,
+   900
+  ],
+  "refreshHz": 18,
+  "fps": 17,
+  "color": "srgb",
+  "input": [
+   "keyboard",
+   "mouse"
+  ]
+ },
+ "options": {
+  "a": {
+   "label": "Tight",
+   "rating": 4,
+   "note": "First line, with \"quotes\"\n\nSecond: line",
+   "marks": [
+    {
+     "n": 1,
+     "id": "mmxzlen81b79",
+     "kind": "pin",
+     "on": [
+      "cut"
+     ],
+     "region": "top-left",
+     "at": [
+      0.3,
+      0.3
+     ],
+     "meaning": "dislike",
+     "label": "Logo \"late\", cut <b>here</b> & é 日本 🎬, line",
+     "t": 1.83,
+     "moment": "Wide +1.83s"
+    },
+    {
+     "n": 2,
+     "id": "mmxzlenq58pi",
+     "kind": "circle",
+     "on": [
+      "cut"
+     ],
+     "region": "center",
+     "at": [
+      0.5,
+      0.51
+     ],
+     "meaning": "dislike",
+     "label": "=SUM(1) @Mia #2 circle",
+     "t": 2.48,
+     "moment": "Wide +2.48s"
+    },
+    {
+     "n": 3,
+     "id": "mmxzleo74h3y",
+     "kind": "arrow",
+     "on": [
+      "cut"
+     ],
+     "region": "bottom-left",
+     "at": [
+      0.2,
+      0.7
+     ],
+     "to": {
+      "part": "cut"
+     },
+     "meaning": "dislike",
+     "label": "",
+     "t": 3.09,
+     "moment": "Wide +3.09s"
+    },
+    {
+     "n": 4,
+     "id": "mmxzleomxkex",
+     "kind": "text",
+     "on": [
+      "cut"
+     ],
+     "region": "top-center",
+     "at": [
+      0.6,
+      0.2
+     ],
+     "meaning": "dislike",
+     "label": "BIGGER",
+     "t": 3.66,
+     "moment": "Push in +0.16s"
+    }
+   ]
+  },
+  "c": {
+   "label": "Cold open",
+   "marks": [
+    {
+     "n": 1,
+     "id": "mmxzlepjxje8",
+     "kind": "pin",
+     "on": [
+      "cut"
+     ],
+     "region": "center",
+     "at": [
+      0.5,
+      0.5
+     ],
+     "meaning": "dislike",
+     "label": "on the last option",
+     "t": 4.85,
+     "moment": "Push in +1.35s"
+    }
+   ]
+  }
+ },
+ "state": {
+  "v": 1,
+  "cur": "c",
+  "cmp": "today",
+  "view": "single",
+  "marks": [
+   {
+    "kind": "pin",
+    "x": 384,
+    "y": 216,
+    "id": "mmxzlen81b79",
+    "opt": "a",
+    "color": "#ff3b30",
+    "label": "Logo \"late\", cut <b>here</b> & é 日本 🎬, line",
+    "t": 1.83,
+    "part": "cut"
+   },
+   {
+    "kind": "circle",
+    "x": 512,
+    "y": 288,
+    "w": 256,
+    "h": 158,
+    "id": "mmxzlenq58pi",
+    "opt": "a",
+    "color": "#ff3b30",
+    "label": "=SUM(1) @Mia #2 circle",
+    "t": 2.48,
+    "part": "cut"
+   },
+   {
+    "kind": "arrow",
+    "x1": 256,
+    "y1": 504,
+    "x2": 640,
+    "y2": 360,
+    "id": "mmxzleo74h3y",
+    "opt": "a",
+    "color": "#ff3b30",
+    "label": "",
+    "t": 3.09,
+    "part": "cut"
+   },
+   {
+    "kind": "text",
+    "x": 768,
+    "y": 144,
+    "id": "mmxzleomxkex",
+    "opt": "a",
+    "color": "#ff3b30",
+    "label": "BIGGER",
+    "t": 3.66,
+    "part": "cut"
+   },
+   {
+    "kind": "pin",
+    "x": 640,
+    "y": 360,
+    "id": "mmxzlepjxje8",
+    "opt": "c",
+    "color": "#ff3b30",
+    "label": "on the last option",
+    "t": 4.85,
+    "part": "cut"
+   }
+  ],
+  "verdicts": {},
+  "ratings": {
+   "a": 4
+  },
+  "pick": "a",
+  "guides": {
+   "aspect": "",
+   "safe": 0,
+   "thirds": false,
+   "grid": 0,
+   "center": false
+  },
+  "retime": {},
+  "setv": {},
+  "team": {},
+  "notes": {
+   "a": "First line, with \"quotes\"\n\nSecond: line"
+  },
+  "overall": "Overall: nice\nbut slow",
+  "seq": 0,
+  "opts": [
+   {
+    "id": "today",
+    "tokens": {
+     "wide": 3.5,
+     "path": 3,
+     "hero": 2.8,
+     "reveal": 2.5,
+     "falling": 2,
+     "title": 2.5,
+     "handoff": 1,
+     "xfade": 0.5
+    },
+    "layout": {}
+   },
+   {
+    "id": "a",
+    "tokens": {
+     "wide": 2,
+     "path": 2,
+     "hero": 2.2,
+     "reveal": 1.8,
+     "falling": 1.5,
+     "title": 1.8,
+     "handoff": 1,
+     "xfade": 0.3
+    },
+    "layout": {}
+   },
+   {
+    "id": "b",
+    "tokens": {
+     "wide": 2.5,
+     "path": 2.2,
+     "hero": 3.6,
+     "reveal": 3.5,
+     "falling": 2.6,
+     "title": 2,
+     "handoff": 1,
+     "xfade": 0.8
+    },
+    "layout": {}
+   },
+   {
+    "id": "c",
+    "tokens": {
+     "wide": 0,
+     "path": 0,
+     "hero": 3.4,
+     "reveal": 2.2,
+     "falling": 1.8,
+     "title": 1.5,
+     "handoff": 0.6,
+     "xfade": 0.2
+    },
+    "layout": {}
+   }
+  ],
+  "at": 1797997702425
+ }
+}

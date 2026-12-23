@@ -28,7 +28,9 @@ or drop the feedback file on [the connections page](https://youtouch.github.io/B
   `npx github:Youtouch/BetterArtifacts merge <folder>`, then `next` with the file it writes.
 - **Who is who.** Names on a review page are what people typed. `--people "Mia=mia@studio.com, Ana=ana@studio.com"` (or the field on the
   page) puts the names your tracker knows in its assignee column.
-- `--all` adds likes and the overall note.
+- `--all` (a tick box on the page) adds likes and the overall note. Without it, the export says what it left out.
+- **[Many pictures in one review](../PICTURES.md)?** Each note on a picture is an issue, and so is each rejected change. Its reference is `picture#` and the
+  picture's name, and its answer comes back beside that picture.
 
 ## Back
 

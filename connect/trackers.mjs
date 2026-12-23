@@ -210,7 +210,7 @@ export function repliesFrom(issues, { given = [], review = '' } = {}) {
     const was = base?.replies || {}, isSaid = (v) => (typeof v === 'object' && v ? v.text : String(v ?? '').trim());
     for (const [k, v] of Object.entries(was)) { if (isSaid(v)) { if (k in replies) kept.push(k); replies[k] = v; } }
     const doc = { format: 'betterartifacts.reply/1.0', ...(base || {}), review: g.review, round: g.round, message: base?.message || '', replies: { ...was, ...replies } };
-    if (Object.keys(replies).length) out.push({ name: new Set([...rounds.values()].map((x) => x.review)).size > 1 ? `${g.review.replace(/[^\w-]+/g, '-')}/reply.r${g.round}.json` : `reply.r${g.round}.json`, text: `${JSON.stringify(doc, null, 1)}\n`, ...(base ? {} : { fresh: true }) });
+    if (Object.keys(replies).length) out.push({ name: new Set([...rounds.values()].map((x) => x.review)).size > 1 ? `${g.review.replace(/[^\p{L}\p{N}_-]+/gu, '-')}/reply.r${g.round}.json` : `reply.r${g.round}.json`, text: `${JSON.stringify(doc, null, 1)}\n`, ...(base ? {} : { fresh: true }) });
     note.push(`${g.review}, round ${g.round}: ${n.done} done, ${n.wontdo} won't do, ${n.question} asking something, ${open.length} still open${open.length ? ` (${open.slice(0, 8).join(', ')}${open.length > 8 ? '…' : ''}) and left out` : ''}.`);
     if (kept.length) note.push(`Kept your own answer on ${kept.join(', ')}.`);
     if (again.length) note.push(`About the round before, so with no place of its own in this reply: ${again.join('; ')}. Say it in "message" if they should know.`);

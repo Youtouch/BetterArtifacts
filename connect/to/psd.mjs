@@ -2,6 +2,7 @@ import { writePsd } from '../psd.mjs';
 import { notesByPerson, noteGroups, picturesApart } from '../layers.mjs';
 import { reviewPictures } from '../review-page.mjs';
 import { strokeFont } from '../draw.mjs';
+import { fileSlug } from '../values.mjs';
 
 export default {
   id: 'psd', name: 'Photoshop, Krita, Procreate and others (.psd)', group: 'Art', ext: 'psd', takes: 'notes', all: true,
@@ -38,6 +39,6 @@ export default {
     else if (shots.some((x) => !x)) say.push(`No picture for ${noted.filter((_, i) => !shots[i]).map(label).join(', ')}.`);
     if (small) say.push('The picture is too small to write on, so the words are in the layers\' names only.');
     if (unsaid.length && options.words !== 'no') say.push(`${unsaid.join(', ')}: these words are in the layers' names only, since the command line draws Latin letters. The connections page draws every language.`);
-    return { file: `${String(d.review).replace(/[^\w-]+/g, '-') || 'review'}-r${d.round ?? 1}${option ? `-${option}` : ''}-notes.psd`, bytes: writePsd({ width: W, height: H, layers }), say };
+    return { file: `${fileSlug(d.review)}-r${d.round ?? 1}${option ? `-${option}` : ''}-notes.psd`, bytes: writePsd({ width: W, height: H, layers }), say };
   },
 };

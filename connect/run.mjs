@@ -1,7 +1,7 @@
 // Runs one connection on a person's feedback files: the command line and the web page both go through here.
 import { allNotes, timedNotes, timedOption, optionLabel, feedbackOf, apartReview, pickedValues, roundOf } from './notes.mjs';
 
-export const slug = (s) => String(s || 'review').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
+export const slug = (s) => String(s || '').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'review';
 /**
  * What a connection has to write out: { docs, review, option, label, notes, values, ids }. `docs` are feedback documents, with
  * the review.json among them if there is one. `ids` are the options with timed notes. Throws when there is nothing to write.
@@ -34,8 +34,8 @@ function leftOut(g, app, all) {
   const settled = rest.filter((x) => x.labels.includes('resolved')).length, open = rest.filter((x) => !x.labels.includes('resolved'));
   const still = timed ? open.filter((x) => !Number.isFinite(x.t) && !x.labels.includes('timing') && (!x.option || x.option === g.option || !g.ids.includes(x.option))) : [];
   if (still.length) out.push(`${n(still.length, 'note')} with no time ${still.length > 1 ? 'are' : 'is'} not in it: ${still.slice(0, 3).map((x) => `"${short(x.said || x.title)}"`).join(', ')}${still.length > 3 ? '…' : ''}`);
-  const overall = open.find((x) => x.ref === 'overall'), likes = open.filter((x) => x.meaning === 'like').length;
-  if (!timed && !app.all && !all && (overall || likes)) out.push(`Left out, since a tracker holds what to change: ${[likes ? n(likes, 'like') : '', overall ? `the overall note ("${short(overall.said)}")` : ''].filter(Boolean).join(' and ')}`);
+  const overall = open.filter((x) => x.ref === 'overall'), likes = open.filter((x) => x.meaning === 'like').length;
+  if (!timed && !app.all && !all && (overall.length || likes)) out.push(`Left out, since a tracker holds what to change: ${[likes ? n(likes, 'like') : '', overall.length ? `the overall note${overall.length > 1 ? 's' : ''} (${overall.map((x) => `"${short(x.said)}"`).join(', ')})` : ''].filter(Boolean).join(' and ')}`);
   if (settled && !all) out.push(`${n(settled, 'note')} the team settled ${settled > 1 ? 'are' : 'is'} left out`);
   return out.map((s) => (/[.…]$/.test(s) ? s : `${s}.`));
 }
@@ -43,7 +43,7 @@ function leftOut(g, app, all) {
 export function exportNotes(app, given, { option, options = {}, ready } = {}) {
   const g = gather(app, given, { option, all: options.all }), d = g.docs[0], timed = app.takes === 'timed', say = [];
   const rest = g.ids.filter((x) => x !== g.option);
-  if (rest.length) say.push(`Options ${rest.join(', ')} have notes with a time too: each is a file of its own.`);
+  if (rest.length) say.push(`${rest.map((x) => optionLabel(g.docs, x)).join(', ')} ${rest.length > 1 ? 'have' : 'has'} notes with a time too: each option is a file of its own.`);
   if (app.takes !== 'values') say.push(...leftOut(g, app, !!options.all));
   const r = app.write({ ...g, ready, title: `${d.title || d.review}${g.label ? ` ${g.label}` : ''}`,
     options: Object.fromEntries(Object.entries(app.options || {}).map(([k, o]) => [k, options[k] ?? o.value])) });

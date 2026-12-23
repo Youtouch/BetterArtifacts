@@ -252,7 +252,7 @@ test('the Photoshop script: ES3, and the page it writes, with a stand-in for Pho
   const groups = run('Top groups');
   assert.deepEqual(groups.spec.options.map((o) => [o.id, o.label, text(groups.files[o.media.src])]), [['today', 'Old', 'ÿHero "ü".psd:Old'], ['a', 'New', 'ÿHero "ü".psd:New']]);
   assert.deepEqual([groups.main.layerSets.map((s) => s.visible), groups.main.activeHistoryState], [[true, false], 'h0'], 'the document is as it was');
-  assert.deepEqual([groups.spec.title, groups.spec.review, groups.spec.stage], ['Hero "ü"', 'hero', { width: 3000, height: 1500 }]);
+  assert.deepEqual([groups.spec.title, groups.spec.review, groups.spec.stage], ['Hero "ü"', 'hero-ü', { width: 3000, height: 1500 }]);
   assert.ok(groups.log.includes('resized 3000x1500') && groups.log.at(-1) === 'opened Hero.html');
   assert.deepEqual(formatCheck(groups.spec).errors, []);
   assert.deepEqual(run('Layer comps').spec.options.map((o) => o.label), ['Day', 'Night']);

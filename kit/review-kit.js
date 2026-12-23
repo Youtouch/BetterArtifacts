@@ -6240,6 +6240,7 @@ function updateTokensLive(o) {
 }
 // a color as people type or paste it: with or without the #, with the opacity at the end or not; three digits once they are done
 const hexTyped = (v, done) => { const h = String(v).trim().replace(/^#/, '').toLowerCase(); return /^([0-9a-f]{6}|[0-9a-f]{8})$/.test(h) ? `#${h}` : done && /^[0-9a-f]{3}$/.test(h) ? `#${[...h].map((c) => c + c).join('')}` : null; };
+const byKeys = (t) => { try { return t.matches(':focus-visible'); } catch { return false; } };
 function onPanelInput(e) {
   const t = e.target, o = opt(S.cur);
   if ('find' in t.dataset) { S.find = t.value; return applyFind(); }
@@ -6284,6 +6285,8 @@ function onPanelInput(e) {
 }
 function onPanelKey(e) {
   const t = e.target;
+  // Enter in a value's box is "done": the box lets go, so the next key is a shortcut again and Tab goes on from here
+  if (t.dataset?.k && e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); if (/^(range|checkbox)$/.test(t.type)) return; return t.blur(); }
   if (t.dataset?.replyin != null && e.key === 'Enter') { e.preventDefault(); return replyAdd(t.dataset.replyin, t.value); }
   if (t.dataset?.assignin != null && e.key === 'Enter') { e.preventDefault(); if (t.value.trim()) assignSet(t.dataset.assignin, t.value); return; }
   if (t.dataset?.replyin != null && e.key === 'Escape') { e.preventDefault(); S.replyOpen = null; return renderPanel(); }
@@ -6301,7 +6304,10 @@ function onPanelChange(e) {
   if (t.dataset.sendsetup != null) { S.sendSetup = t.checked; changed(); renderPanel(); return; }
   if (t.dataset.approval) { S.approval = APPROVAL[t.dataset.approval] ? t.dataset.approval : null; renderPanel(); changed(); }
   if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
-  if (t.dataset.k) tweakSync(opt(S.cur));
+  if (t.dataset.k) {
+    tweakSync(opt(S.cur));
+    if (t.matches('select, [type=color]') && !byKeys(t)) t.blur(); // chosen with the mouse: the keyboard goes back to the page
+  }
   if (t.dataset.lay) { cleanLayout(opt(S.cur)); renderPanel(); }
   if (t.dataset.actInput === 'rename') renderStages();
   if (t.dataset.rcmp) { (S.rcmpSel ||= roundsDefault())[t.dataset.rcmp] = t.value; if (S.rounds) S.rounds = { ...S.rcmpSel }; if (S.rounds) renderStages(); renderPanel(); }
@@ -6573,8 +6579,10 @@ function bindKeys() {
     if (c && S.keysTaken && c.dataset.control !== 'play' && c.closest('.rk-screen')?.dataset.option === S.keysTaken) recDown('control:' + c.dataset.control);
   }, true);
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { for (const k of Object.keys(rec?.down || {})) if (k.startsWith('control:')) recUp(k); }, true);
+  // a slider or a switch in hand keeps only the keys it uses itself; every shortcut still works after a drag
+  const itsOwn = (e) => !e.target.matches('.rk-range, .rk-switch') || /^(Arrow|Home|End|Page|Tab|Enter)/.test(e.key) || (e.key === ' ' && e.target.type === 'checkbox');
   addEventListener('keydown', (e) => {
-    if (typing(e.target)) return;
+    if (typing(e.target) && itsOwn(e)) return;
     if (S.keysTaken && S.keysTaken === S.cur) return; // a playable option has the keyboard
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); return undo(e.shiftKey); }

@@ -2971,6 +2971,12 @@ test('changing a value in Tweak redraws nothing: the control keeps the keyboard,
   assert.equal(alpha.parentElement.querySelector('output').textContent, '50%');
   set(hex, 'not a color'); assert.equal(o.tokens.panel, '#33bb5580'); assert.equal(hex.value, '#33bb55', 'what is not a color goes back');
   assert.match(bar.textContent, /2 changes/);
+  // the shortcuts of the page still work after a drag, and after Enter in a box; the slider keeps its arrows
+  const press = (el, k) => el.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  range.focus(); press(range, 's'); assert.equal(st.view, 'side'); press(range, 'ArrowRight'); assert.equal(st.cur, o.id);
+  const box = d.querySelector('.rk-pbody [data-hex][data-k="accent"]');
+  box.focus(); press(box, 'g'); assert.equal(st.view, 'side', 'a letter typed in a box is only a letter');
+  press(box, 'Enter'); assert.notEqual(d.activeElement, box);
   row.querySelector('[data-reset]').click();
   assert.match(bar.textContent, /1 change/);
   bar.querySelector('[data-act="reset-opt"]').click();

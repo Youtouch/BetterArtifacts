@@ -4,6 +4,11 @@ import { clamp, lerp, rng } from '../lib/util.js';
 import { make, demo, HIT, LOOP, HALF } from './scene.js';
 import { fresh, step, DT, RUN } from './game.js';
 import anton from './anton.woff2';
+import still_today from './stills/today.webp';
+import still_a from './stills/a.webp';
+import still_b from './stills/b.webp';
+import still_c from './stills/c.webp';
+const stills = { today: still_today, a: still_a, b: still_b, c: still_c };
 
 try { const f = new FontFace('Sunward', `url(${anton})`); f.load().then((x) => document.fonts.add(x)).catch(() => {}); } catch { /* the fallback font is fine */ }
 
@@ -107,4 +112,4 @@ stage('sunward', make, (el, ctx, api) => {
   el.__sunward = { get mode() { return mode; }, get sim() { return sim; }, play: () => setMode('play'), keys, step: (n) => { for (let i = 0; i < n; i++) step(sim, api.tokens(), keys); api.redraw(); } }; // read by tests
   void LOOP; void HALF;
   return out;
-});
+}, { stills });

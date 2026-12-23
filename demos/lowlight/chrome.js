@@ -82,7 +82,7 @@ float metal(vec2 p,out vec2 g){
   g=rot(g,-tilt)/size;
   // drops that swell under a letter, stretch and let go
   for(int i=0;i<7;i++){ if(float(i)>=drips) break; vec4 D=i==0?vec4(946.,1110.,.0,24.):i==1?vec4(110.,1086.,.37,22.):i==2?vec4(482.,1098.,.62,26.):i==3?vec4(806.,1090.,.21,16.):i==4?vec4(276.,1090.,.8,17.):i==5?vec4(188.,650.,.5,17.):vec4(656.,1090.,.93,17.);
-    float k=fract(ph+D.z+.02), grow=smoothstep(0.,.5,k), fall=max(0.,k-.52)/.2; float len=grow*(36.+D.w*1.3)*(.4+.6*move), y1=D.y+len+fall*fall*520., r=D.w*(.45+.55*grow);
+    float k=fract(ph+D.z+.02), grow=smoothstep(0.,.5,k), fall=max(0.,k-.52)/.2; float len=grow*(36.+D.w*1.3)*(.4+.6*move), y1=D.y+len+fall*fall*520., r=D.w*(.45+.55*grow)*(D.y>1000.?1.-smoothstep(1128.,1172.,y1+D.w*.4):1.);
     float hang=1.-smoothstep(.5,.58,k); float yb=D.y-36., x=p0.x-D.x-3.*sin(p0.y*.03+ph*TAU);
     vec2 a=vec2(x,p0.y-y1); float lim=k>.76?0.:1.; r*=lim; float st=1.+fall*.8; vec2 aa=a*vec2(1.,1./st); float ud=(r*r-dot(aa,aa)*.9)*1.1; vec2 gd=-2.*a*vec2(1.,1./(st*st))*.99;
     float yy=clamp(p0.y,yb,D.y+len), rr=mix(D.w*.8,D.w*.32,clamp((yy-yb)/(len+37.),0.,1.))*mix(.0,1.,hang); vec2 b=vec2(x,p0.y-yy); float un=(rr*rr-dot(b,b))-(1.-hang)*900.; vec2 gn=-2.*b;

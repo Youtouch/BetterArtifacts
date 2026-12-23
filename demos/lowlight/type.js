@@ -10,7 +10,7 @@ export const loaded = () => version > 0;
 /** Resolves when every face can be drawn. In a browser through FontFace; in the lab through the canvas package. */
 export const ready = (async () => {
   if (typeof FontFace !== 'undefined') await Promise.all(Object.entries(FACES).map(async ([n, src]) => document.fonts.add(await new FontFace(n, `url(${src})`).load())));
-  else { const lib = '@napi-rs/canvas', { GlobalFonts } = await import(lib); for (const [n, src] of Object.entries(FACES)) GlobalFonts.register(Uint8Array.from(atob(src.split(',')[1]), (c) => c.charCodeAt(0)), n); }
+  else globalThis.addFace && Object.entries(FACES).forEach(([n, src]) => globalThis.addFace(Uint8Array.from(atob(src.split(',')[1]), (c) => c.charCodeAt(0)), n)); // drawing without a browser
   version++;
 })();
 

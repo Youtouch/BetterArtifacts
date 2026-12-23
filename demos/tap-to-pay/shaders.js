@@ -23,7 +23,7 @@ float shade(vec3 P, int self){ float s=1.; for(int i=0;i<3;i++){ if(i==self||uOc
 vec3 glowAt(vec3 P, vec3 N){ vec3 d=uCenter-P; float r2=dot(d,d); return uGlowCol*uBloom*(.35+.65*max(0.,dot(N,normalize(d))))/(1.+r2*5.); }
 vec3 lit(vec3 alb, vec3 N, vec3 P, float s){ float k=max(0.,dot(N,uL)); return alb*(vec3(1.,.975,.94)*k*s*.86+mix(mix(uWall,vec3(1.),.4)*.3,vec3(.44,.45,.47),N.y*.5+.5)*(.55+.45*s)); }
 `;
-const HEAD = 'precision highp float; precision highp int;\n';
+const HEAD = 'precision highp float; precision highp sampler2D; precision highp int;\n';
 export const VS = HEAD + /* glsl */`in vec3 position, normal; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; out vec3 vL, vP, vN;
 void main(){ vL=position; vec4 p=modelMatrix*vec4(position,1.); vP=p.xyz; vN=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*p; }`;
 const FS = HEAD + 'in vec3 vL, vP, vN; out vec4 o;\n' + STUDIO;

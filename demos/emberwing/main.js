@@ -2,6 +2,11 @@
 import { stage } from '../lib/stage.js';
 import { make } from './scene.js';
 import { sound, BEATS } from './sound.js';
+import still_today from './stills/today.webp';
+import still_ember from './stills/ember.webp';
+import still_frost from './stills/frost.webp';
+import still_void from './stills/void.webp';
+const stills = { today: still_today, ember: still_ember, frost: still_frost, void: still_void };
 
 const HEAR = { volume: 'blast', depth: 'blast', choir: 'burst', whoosh: 'beat' };
 stage('summon', make, (el, ctx, api) => {
@@ -19,4 +24,4 @@ stage('summon', make, (el, ctx, api) => {
     update(tk) { const k = Object.keys(HEAR).find((x) => tk[x] !== old[x]); old = tk; if (k && ctx.sound()) { clearTimeout(wait); wait = setTimeout(() => { hush(); play(HEAR[k]); }, 250); } },
     destroy() { clearTimeout(wait); if (live.length) hush(); },
   };
-});
+}, { stills });

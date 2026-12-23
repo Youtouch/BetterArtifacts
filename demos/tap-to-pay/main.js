@@ -4,6 +4,11 @@ import { rng } from '../lib/util.js';
 import { make } from './scene.js';
 import { story, BEATS } from './story.js';
 import w5 from './figtree-500.woff2'; import w6 from './figtree-600.woff2'; import w7 from './figtree-700.woff2';
+import still_today from './stills/today.webp';
+import still_a from './stills/a.webp';
+import still_b from './stills/b.webp';
+import still_c from './stills/c.webp';
+const stills = { today: still_today, a: still_a, b: still_b, c: still_c };
 
 let world = null; const views = new Set();
 Promise.all([[500, w5], [600, w6], [700, w7]].map(([weight, src]) => new FontFace('Figtree', `url(${src})`, { weight: String(weight) }).load().then((f) => document.fonts.add(f)))).then(() => { world?.redrawText(); for (const v of views) v.redraw(); }).catch(() => {});
@@ -82,4 +87,4 @@ stage('pocketfern', (x) => (world = make(x)), (el, ctx, api) => {
     update(next) { const old = from; if (old && SOUND.some((k) => next[k] !== old[k]) && ctx.sound()) { clearTimeout(wait); wait = setTimeout(() => { const s = story(next, 0); for (const [at, f] of score(next)) if (Math.abs(at - s.A) < .001) play(f, next); }, 220); } },
     destroy() { clearTimeout(wait); views.delete(api); },
   };
-});
+}, { stills, minRatio: 1.75 });

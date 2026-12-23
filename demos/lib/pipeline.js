@@ -11,7 +11,7 @@ const CAM = new THREE.Camera();
 export class Pass {
   constructor(frag, uniforms = {}, opts = {}) {
     this.u = Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }]));
-    this.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: `precision highp float;\n${VS}`, fragmentShader: `precision highp float;\nin vec2 v; out vec4 o;\n${frag}`, uniforms: this.u, depthTest: false, depthWrite: false, ...opts });
+    this.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: `precision highp float;\n${VS}`, fragmentShader: `precision highp float; precision highp sampler2D;\nin vec2 v; out vec4 o;\n${frag}`, uniforms: this.u, depthTest: false, depthWrite: false, ...opts });
     const mesh = new THREE.Mesh(TRI, this.material); mesh.frustumCulled = false;
     this.scene = new THREE.Scene(); this.scene.add(mesh);
   }
@@ -60,7 +60,8 @@ export class Pipeline {
   targets(w, h) {
     const key = `${w}x${h}`; let t = this.sizes.get(key);
     if (t) { this.sizes.delete(key); this.sizes.set(key, t); return t; }
-    const opt = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
+    const hdr = this.hdr ??= !!(this.r.extensions.has('EXT_color_buffer_float') || this.r.extensions.has('EXT_color_buffer_half_float')); // a few old phones have neither
+    const opt = { type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
     t = { main: new THREE.WebGLRenderTarget(w, h, { ...opt, depthBuffer: true, samples: 4 }), chain: [] };
     for (let i = 0, a = w >> 1, b = h >> 1; i < 7 && Math.min(a, b) >= 4; i++, a >>= 1, b >>= 1) t.chain.push(new THREE.WebGLRenderTarget(a, b, opt));
     this.sizes.set(key, t);

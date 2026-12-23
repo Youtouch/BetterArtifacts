@@ -7524,6 +7524,7 @@ function news() {
   const changedOpts = S.opts.filter((o) => hasChanges(o) || o.isNew);
   const items = Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
   if (blinded() || +cfg.round < 2 || (!items.length && !changedOpts.length) || tryLS(() => localStorage.getItem(nk))) return false;
+  if (narrow() && items.length) return false; // on a phone a card that stays above the panel takes half of it: the list is the first thing in the panel, open
   const named = (f) => changedOpts.filter(f).map((o) => esc(o.label)).join(' · '), some = changedOpts.length && !(items.length && changedOpts.length === S.opts.length); // every tab marked: nothing to point out
   els.coach.innerHTML = `<header><b>Round ${esc(cfg.round)}: here's what changed</b><button class="rk-btn" data-act="news-ok" title="Close this: the list stays in Feedback, folded">Got it</button></header>`
     + (items.length ? `<ul class="rk-changes">${items.slice(0, 6).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '')
@@ -7534,7 +7535,7 @@ function news() {
   return true;
 }
 // On a phone the tips are two or three lines, so the question and its answers are in sight under them.
-const shortTips = (words) => `<p class="rk-tips">${words} <button class="rk-link" data-act="help" title="Every tool and gesture">All tools</button></p><button class="rk-x" data-act="coach-ok" title="Close this and start" aria-label="Close the tips">×</button>`;
+const shortTips = (words, act = 'coach-ok') => `<p class="rk-tips">${words} <button class="rk-link" data-act="help" title="Every tool and gesture">All tools</button></p><button class="rk-x" data-act="${act}" title="Close this and start" aria-label="Close the tips">×</button>`;
 // Someone who put a note on a picture, or sends, has found their way: the tips go. A pick or a star leaves them, since the row under the finger would move.
 function tipsDone() {
   if (els.coach.hidden || els.coach.dataset.news || !$('[data-act="coach-ok"]', els.coach)) return;
@@ -7542,7 +7543,7 @@ function tipsDone() {
 }
 function coach() {
   if (blinded() && !tryLS(() => localStorage.getItem(KEY + ':blind-ok'))) {
-    els.coach.innerHTML = `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one is used today. Pick one in Feedback and the names show.</p>
+    els.coach.innerHTML = narrow() ? shortTips(`<b>${esc(S.opts.length)} options, names hidden.</b> Compare without knowing which is which. Pick one and the names show.`, 'blind-ok') : `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one is used today. Pick one in Feedback and the names show.</p>
     <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="blind-ok" title="Close this and start">Got it</button></div>`;
     els.coach.hidden = false;
     return;
@@ -12821,7 +12822,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk{--rk-bar:calc(58px + env(safe-area-inset-bottom,0px));grid-template-rows:auto minmax(0,1fr)}
   claude-header.rk-top,.rk-top{gap:4px 6px;padding:5px 8px}
   .rk-title{flex:1 1 0}
-  .rk-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rk-title b{font-size:15px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
   .rk-title span{display:none} /* the question heads the Feedback tab */
   .rk-top .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
   .rk-tabs{flex:1 1 100%;order:5;padding-bottom:2px}

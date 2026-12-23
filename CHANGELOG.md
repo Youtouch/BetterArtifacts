@@ -21,6 +21,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - On a computer the bar at the top could slide out of the window when something far down the panel was brought into sight.
 - The first-time tips are two or three lines on a phone, so the question and its answers show under them, and they go by themselves
   once a note is on a picture or the feedback is sent.
+- On a phone a long title takes two lines instead of ending in "…", and what changed since the last round scrolls with the panel
+  instead of standing on half of it.
 - A note's words on the picture go on in a second line where one is too short for them.
 - In All, the picture you go to by its name or its number comes into sight.
 

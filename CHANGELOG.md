@@ -71,13 +71,25 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Options made of several files can say what each one shows, such as Computer and Phone.
 - An iPhone or a mail app shows a saved page without running it. A page from the page maker still shows its question and a plain
   picture of each option there, by number, so people can answer.
+- Feedback that came as text in a chat (*Copy my feedback as text*) can be pasted on the page maker: the pick, stars and notes count
+  like the file's. Several people's messages at once work too.
 - *Type in an answer*: someone told you in a message or on the phone, and it counts with the others.
 - Big clips: cut one to the part that matters and to a size that is enough, or make them all smaller in one press. It happens in the
   browser, the sound stays, and your own file is not touched. MP4 and MOV, where the browser has WebCodecs.
 - `.mkv` captures from OBS work as they are: the same pictures and sound go into an MP4, untouched. A clip in a format that only
   some browsers play (HEVC, AV1) says so, with a button that makes it play everywhere.
 - *Record the screen* in the page maker makes a take without a capture tool, then lets you cut it to the part that matters.
-- Eleven starting points, by what you want to show, each with a sample to try.
+- Camera raw files (CR2, CR3, NEF, ARW, RAF, RW2, ORF, DNG and more) work as they are: people see the picture the camera made, and
+  the names that come back are your raw files'. A photo that is there twice, raw and JPEG, goes in once.
+- TIFF (16 bits and print colors too), OpenEXR and Radiance HDR renders open in the page maker, in every browser.
+- Drop a `.zip`: a web build or a client's folder opens in place. Illustrator's `.ai` files open like a PDF.
+- Drop a PDF (a brochure, a deck, a comic, a portfolio) and people go through it page by page, with notes drawn on each. Several
+  PDFs are versions of one document, page against page. The PDF is read in the browser and not sent; the reader (Mozilla's
+  pdf.js) is fetched the first time you use one.
+- Twelve starting points, by what you want to show, each with a sample to try.
+- Drop files from drawing apps as they are: Photoshop (`.psd`), Krita (`.kra`), Aseprite (`.aseprite`, playing with its own
+  timing, each tag an option), OpenRaster and Targa. No export first.
+- *Take the notes to your app*, beside the answers, opens the connections page with the feedback already in it.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.

@@ -7,7 +7,7 @@ Português, 日本語 or 简体中文. What you write yourself (your question, t
   message to send with the file comes in that language too.
 - **In a review.json, or the `rk-config` of a page by hand:** `"lang": "fr"`. Codes: `fr` `es` `de` `pt` `ja` `zh`.
 - **People with different languages:** `"lang": ["fr", "ja"]` or `"lang": "all"`. The page then speaks the one each reader's browser
-  prefers, and English to everyone else. Each language adds about 20 KB.
+  prefers, and English to everyone else. Each language adds about 30 KB.
 
 What comes back stays in English around their words: the text and the `.feedback.json` are the same in every language, so the page
 maker, coding agents and other tools read them as before.

@@ -2945,22 +2945,6 @@ pt Mostrar todas
 ja すべて表示
 zh 全部显示
 
-Nothing to undo
-fr Rien à annuler
-es Nada que deshacer
-de Es gibt nichts zurückzunehmen
-pt Nada para desfazer
-ja 元に戻す操作はありません
-zh 没有可撤销的操作
-
-Nothing to redo
-fr Rien à rétablir
-es Nada que rehacer
-de Es gibt nichts zu wiederholen
-pt Nada para refazer
-ja やり直す操作はありません
-zh 没有可重做的操作
-
 Could you check this change?
 fr Pouvez-vous vérifier cette modification ?
 es ¿Podrías revisar este cambio?

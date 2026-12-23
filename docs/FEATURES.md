@@ -5,17 +5,26 @@ You need none of this to review: look, pick one, say why, press Send. This is th
 - **Compare:** tabs (1–9, or swipe), single, side by side with "vs", wipe (one over the other with a draggable
   line), or grid. Hold Space or the Hold button to flash Today. Shift + Space flashes the option as it was before your changes. Pinch or Ctrl+wheel to zoom into details. Not sure which? Pick by elimination (U): two at a time, keep the better one, until one is left.
 - **Go through many pictures:** a shoot, an icon pack or a folder of renders on one sheet, with keep, maybe or no on
-  each, up to the number you ask for; or the screens a change touched, before and after, to accept or reject one by
-  one. Each has its own note and marks, given in its own pixels, and the file names come back
-  ([how](PICTURES.md)).
+  each, up to the number you ask for, and two to four beside each other when they are nearly the same; or the screens a change touched, before and after, to accept or reject one by
+  one, with a line around each place that changed (Shift and → goes to the next) and one press for the same change on many. Each has its own
+  note and marks, given in its own pixels, and the file names come back ([how](PICTURES.md)).
+- **Read a document:** a `.pdf` or a folder of pages, page by page or one version beside another, with only the changed pages if you like, and
+  facing pages as in print ([how](PICTURES.md#read-a-document-page-by-page)).
 - **Compare working web pages:** mockups or prototypes as they are, at computer or phone size, scrolled together. Press things,
   then pin a note: it stays on its spot and names the element ([how](QUICKSTART-WEB.md#whole-pages-instead-of-one-part)).
+- **Go through a checklist:** what has to be right before you decide, each Yes, No or Doesn't apply, with a note, and a button that
+  shows where to look. The agent gets what failed first, and it comes back in the next round
+  ([how](../skills/game-review-page/references/format.md#checklist)).
+- **Check it for print:** trim, bleed, safe margin and folds drawn in mm or inches, the piece at its real size on your screen, a
+  warning for pictures with too few pixels, and marks that say where they are on the paper ([how](PICTURES.md#for-print)).
 - **Tweak:** a control for every token, grouped; a find box (/) that keeps only the values whose name, group or hint match what you type; a dropper to take any color from the picture; mix and match: a small board with a row for each group and a column for each proposal, where one tap takes that group from that proposal into your own version; every value side by side (T): a table with a row for each value and a column for each option, where a tap takes one value; three variations (I): three versions near the one you look at, each moving a few values a small step, made on the page, and "Keep only this one" to clear the others; "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant" when the page is published as a Claude artifact.
 - **Accept or reject each change:** a proposal that changes five values doesn't have to be taken or left whole.
   Tweak's "Go through each change", in Ways to explore, goes through them one at a time (Y or N), each shown on the picture while
   you judge it. The accepted ones make a version of your own, your pick, so only they go into the game.
 - **Judge blind:** with `"blind": true` names and order stay hidden until the pick, for feel and sound.
 - **Move:** drag, scale, hide, reorder any named part of the screen; nudge buttons for touch.
+- **Point without naming:** on pages of real markup, every note carries the element under it (selector, words, size, colors, and its
+  component or file when the page says so), so the agent finds it in the code.
 - **Know where it lives:** each part can say where it is in the game (a prefab, a node, a source file). The page
   shows it under your marks and the selected part, and the agent gets a `WHERE` line, so it opens the right file.
 - **Hear back:** the agent's replies show under each mark and on each option, so the conversation stays on the picture.
@@ -23,9 +32,16 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   for anything animated, the moment in the loop.
 - **Rate and say:** stars, a pick, notes per option and overall, with dictation.
 - **Play it:** gameplay options can be played with the keyboard or on-screen buttons, not only watched.
+- **Every width of a page:** a live web page, form or menu laid out at phone, tablet and desktop width, or any width between by
+  dragging its edge, or all of them beside each other. A note keeps the width it was made at (`widths` in `review.json`).
+- **Measure and colors** (View, or `-`): drag from edge to edge for a length, click an element for its size and a second one
+  for the distance, read a color, or check the contrast of two. The same number shows on every option on screen, and one
+  can be kept as a note for the agent (`"make this 16" [measured 23 px; today 16 px]`).
 - **Overlay and onion skin:** overlay puts one option over another, see-through with a slider, or shows only
   the differences (black where both match). Onion skin leaves a fading trail of the last frames on anything
   drawn in a canvas or a clip, to judge arcs, spacing and timing.
+- **Change the words:** on pages made of real text (web screens, menus, dialogs), press any words and type what they
+  should say. The page shows them in place, so you see whether they fit, and the agent gets the old and the new.
 - **Say it once:** a note can also be on other options and at other moments, and stays one note. Or copy marks from one
   option to another (Ctrl C, Ctrl V with the select tool).
 - **Try the timing:** cut a stretch, hold a moment, or play a stretch faster or slower while you watch (Y). The agent

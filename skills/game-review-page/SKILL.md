@@ -19,6 +19,7 @@ project's folder. Each one says what to fix, and `--help` lists its options, so 
 | 2 to 9 clips, pictures, sounds or 3D models of one thing | `node <kit>/tools/show.mjs <files or folder> --out reviews/<name> --now <the one in use>` |
 | Many pictures, some to choose | `node <kit>/tools/set.mjs choose <folder> --out reviews/<name> --limit <how many>` |
 | The same screens before and after | `node <kit>/tools/set.mjs compare <before> <after> --out reviews/<name>` |
+| A document, page by page | `node <kit>/tools/set.mjs document <v1.pdf> [<v2.pdf>] --out reviews/<name>` |
 | Web pages or prototypes (`.html`, a folder each) | `node <kit>/tools/pages.mjs <a> <b> <c> --out reviews/<name> --now` |
 | Something to draw or tune, with values: a dialog, a HUD, a jump, a palette | section 2 |
 | A Unity or Unreal project | the `game-review-from-engine` skill |

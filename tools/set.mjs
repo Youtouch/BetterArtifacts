@@ -5,15 +5,17 @@
 //   node tools/set.mjs compare <before folder> <after folder> --out reviews/ui [--title "..."] [--all]
 //   node tools/set.mjs compare test-results --out reviews/ui          a Playwright run: every screenshot that failed
 //   node tools/set.mjs compare <before> <after> --out reviews/ui --next feedback.json     round 2: what is still open
+//   node tools/set.mjs document <v1> [<another version>...] --out reviews/brochure   each a .pdf or a folder of page pictures
 //   node tools/set.mjs accept reviews/ui/review.json feedback.json [--dry]   accepted pictures become the new ones
 //
 // `choose` is a proofing gallery: keep, maybe or no on each picture, up to a limit, and the file names come back.
 // `compare` pairs the pictures of two folders by name, leaves out the ones that are the same, and asks to accept or
-// reject each change. Both copy the pictures into the review's folder, write its review.json, and build index.html beside
+// reject each change. `document`: read one page by page, or one version beside another. All copy the pictures into the review's folder, write its review.json, and build index.html beside
 // it: one page, no server. In a review.json of your own, "set" takes the same things: { "folder": "shots", "limit": 15 }, { "before":
 // "old", "after": "new" }, or "items" one by one.
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, statSync, unlinkSync, readdirSync, openSync, readSync, closeSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, copyFileSync, existsSync, statSync, unlinkSync, readdirSync, openSync, readSync, closeSync } from 'node:fs';
 import { dirname, join, resolve, relative, basename, extname } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ran } from './say.mjs';
@@ -233,10 +235,53 @@ function nextCompare(out, fbFile, l, args) {
   return { ...next, changes: [...(kept.length ? [`${plural(kept.length, 'change')} you accepted ${kept.length === 1 ? 'is' : 'are'} not here again.`] : []), ...(again ? [`${plural(again, 'picture')} you rejected ${again === 1 ? 'is' : 'are'} back to look at.`] : [])] };
 }
 
+// The pages of a .pdf as pictures, made by a tool that is already on this computer. Nothing is installed for it.
+const PDF_TOOLS = [
+  ['pdftoppm', ['-v'], (pdf, dir, dpi) => ['-r', dpi, '-png', pdf, join(dir, 'page')]],
+  ['mutool', ['-v'], (pdf, dir, dpi) => ['draw', '-r', dpi, '-o', join(dir, 'page-%d.png'), pdf]],
+  ['magick', ['-version'], (pdf, dir, dpi) => ['-density', dpi, pdf, '-background', 'white', '-alpha', 'remove', '-scene', '1', join(dir, 'page-%d.png')]],
+  [process.platform === 'win32' ? 'gswin64c' : 'gs', ['--version'], (pdf, dir, dpi) => ['-dSAFER', '-dBATCH', '-dNOPAUSE', '-q', '-sDEVICE=png16m', '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', `-r${dpi}`, `-sOutputFile=${join(dir, 'page-%d.png')}`, pdf]],
+];
+/** Makes them in a new folder under the system's temporary one; returns their paths in order. */
+export function pdfPages(pdf, dpi = 150) {
+  const said = [];
+  for (const [cmd, ask, args] of PDF_TOOLS) {
+    if (spawnSync(cmd, ask, { stdio: 'ignore' }).error) continue;
+    const dir = mkdtempSync(join(tmpdir(), 'ba-pdf-')), r = spawnSync(cmd, args(resolve(pdf), dir, String(dpi)), { encoding: 'utf8' }), made = readdirSync(dir).filter((f) => /^page-\d+\.png$/.test(f)).sort(byName);
+    if (!r.status && made.length) return made.map((f) => join(dir, f));
+    said.push(`${cmd}: ${String(r.stderr || r.stdout || 'made no pages').trim().split('\n')[0]}`); // ImageMagick needs Ghostscript for a .pdf: the next one may do it
+  }
+  if (said.length) throw new Error(`${basename(pdf)} could not be turned into pictures. ${said.join('; ')}`);
+  throw new Error(`no tool here turns a .pdf into pictures. Install one of these, or export the pages as .png and name their folder:
+  Poppler      Mac: brew install poppler    Linux: apt install poppler-utils    Windows: winget install oschwartz10612.Poppler
+  MuPDF        mutool, from mupdf.com
+  ImageMagick with Ghostscript`);
+}
+/** A document, or several versions of it: the pages side by side by number. put(from, to) copies a file into the review's folder. */
+function pagesOf(args, put, dpi) {
+  const names = args.map((a) => basename(resolve(a)).replace(/\.pdf$/i, '')), used = new Set();
+  const vers = args.map((a, i) => {
+    let label = names[i] || `Version ${i + 1}`;
+    for (let n = 2; used.has(label); n++) label = `${names[i]} (${n})`; // old/brochure.pdf and new/brochure.pdf
+    used.add(label);
+    let files;
+    if (statSync(a).isDirectory()) files = listPictures(a).files.map((f) => join(a, f));
+    else if (/\.pdf$/i.test(a)) files = pdfPages(a, dpi);
+    else throw new Error(`${a}: name a .pdf, or a folder with a picture of each page`);
+    if (!files.length) throw new Error(`${a}: no pictures of pages there that a browser can show (.png, .jpg, .webp, .svg)`);
+    return { label, pages: files.map((f, n) => { const to = `v${i + 1}/page-${n + 1}${extname(f).toLowerCase()}`; put(f, to); return to; }) };
+  });
+  const id = (i) => (i ? String.fromCharCode(96 + i) : 'today'), n = Math.max(...vers.map((v) => v.pages.length));
+  const items = Array.from({ length: n }, (_, p) => ({ id: `p${p + 1}`, file: `page ${p + 1}`, label: `Page ${p + 1}`, ...(vers.length > 1 ? { images: Object.fromEntries(vers.flatMap((v, i) => (v.pages[p] ? [[id(i), v.pages[p]]] : []))) } : { image: vers[0].pages[p] }) }));
+  return { vers, items, options: vers.map((v, i) => ({ id: id(i), label: v.label, summary: plural(v.pages.length, 'page') })) };
+}
+
 const USAGE = `usage: node tools/set.mjs choose <folder | pictures...> --out <folder> [options]            keep, maybe or no on each picture
                                                                                             (.psd .kra .aseprite .tif .exr and camera files too)
        node tools/set.mjs compare <before folder> <after folder> --out <folder> [options]   accept or reject each one that changed
        node tools/set.mjs compare <test-results of Playwright> --out <folder>
+       node tools/set.mjs document <document.pdf | folder of page pictures> [<another version>...] --out <folder>
+                                                                                            page by page, versions side by side
        node tools/set.mjs accept <review.json> <feedback.json> [--dry] [--outside]          accepted pictures replace the ones before
        node tools/set.mjs accept <review.json> <feedback.json> --to <folder>                copies the pictures they kept
   --limit 6                  choose: how many they should keep
@@ -244,6 +289,7 @@ const USAGE = `usage: node tools/set.mjs choose <folder | pictures...> --out <fo
   --from <name>              who the answer goes back to, when that is a person and not you: the page then says so
   --note "<file>=<text>"     a line shown with one picture: what to look at there (repeat)
   --all                      compare: also the ones that are the same
+  --dpi 150                  document: how sharp the pages of a .pdf are drawn
   --next <feedback.json>     compare: round 2, with only what is still open
   It copies the pictures, writes <folder>/review.json and <folder>/index.html, and names what it left out.`;
 function usage(m = '') {
@@ -262,6 +308,7 @@ function accept(args) {
   if (spec.shots) { console.error('error: this review was made with "shots", which says where the files are from the project\'s folder: use shots apply <feedback.json> --review <its folder>'); process.exit(1); }
   if (fb.review !== spec.review || (fb.round || 1) !== (spec.round || 1)) { console.error(`error: this feedback is on ${fb.review} round ${fb.round}, and the review.json is ${spec.review} round ${spec.round || 1}`); process.exit(1); }
   if (fb.status === 'draft') { console.error('error: this feedback is a draft: the reviewer has not pressed Send'); process.exit(1); }
+  if (fb.set.ask === 'pages') { console.error('error: this review is of the pages of a document: there are no files to put in place'); process.exit(1); }
   if (fb.set.ask === 'choose') {
     if (!into) { console.error('error: this review was to choose pictures. Say where to copy the ones kept: --to <folder>'); process.exit(1); }
     const kept = new Set(fb.set.items.filter((x) => x.verdict === 'keep').map((x) => x.file)), base = dirname(resolve(args[0]));
@@ -287,17 +334,23 @@ async function main(argv) {
   if (argv.includes('--help')) usage('--help');
   if (argv[0] === 'accept') return accept(argv.slice(1));
   const args = argv.slice(1), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : null; }, flag = (f) => { const i = args.indexOf(f); if (i >= 0) args.splice(i, 1); return i >= 0; };
-  const out = take('--out'), limit = +take('--limit') || 0, title = take('--title'), question = take('--question'), all = flag('--all'), after = take('--next'), from = take('--from'), notes = [];
+  const out = take('--out'), limit = +take('--limit') || 0, title = take('--title'), question = take('--question'), all = flag('--all'), after = take('--next'), from = take('--from'), dpi = Math.min(600, Math.max(36, +take('--dpi') || 150)), notes = [];
   for (let n = take('--note'); n !== null; n = take('--note')) { const m = /^([^=]+)=(.+)$/s.exec(n || '') || usage(`--note "${n}": write "<file>=<text>"`); notes.push([m[1].trim(), m[2].trim()]); }
   const odd = args.find((a) => a.startsWith('--'));
   if (odd) usage(`no option ${odd}`);
-  if (!out || !['choose', 'compare'].includes(argv[0]) || !args.length || (argv[0] === 'compare' && args.length > 2) || (after && argv[0] !== 'compare')) usage();
+  if (!out || !['choose', 'compare', 'document'].includes(argv[0]) || !args.length || (argv[0] === 'compare' && args.length > 2) || (after && argv[0] !== 'compare')) usage();
   const missing = args.find((a) => !existsSync(a));
   if (missing) { console.error(`error: no file or folder ${missing}`); process.exit(1); }
   const id = idFrom(basename(resolve(out)), 'pictures'), put = (from, to) => { mkdirSync(dirname(join(out, to)), { recursive: true }); copyFileSync(from, join(out, to)); };
   const say = (n) => `${n} picture${n === 1 ? '' : 's'}`;
   let spec;
-  if (argv[0] === 'choose') {
+  if (argv[0] === 'document') {
+    let d;
+    try { if (args.length > 9) throw new Error('nine versions at most'); d = pagesOf(args, put, dpi); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+    const last = d.vers[d.vers.length - 1].label, one = d.vers.length === 1;
+    spec = { format: 'betterartifacts.review/1.3', review: id, round: 1, title: title || last, question: question || `Is ${one ? 'it' : last} ready?`, search: `${plural(d.items.length, 'page')}${one ? '' : `, ${d.vers.length} versions side by side`}, to read and mark up.`,
+      set: { ask: 'pages', ...(one ? { label: last } : {}), items: d.items }, ...(one ? {} : { options: d.options }) };
+  } else if (argv[0] === 'choose') {
     const lists = new Map(args.filter((a) => statSync(a).isDirectory()).map((a) => [a, listPictures(a)])), stem = (p) => p.replace(/\.[^./\\]+$/, '').toLowerCase();
     const all = args.flatMap((a) => { const l = lists.get(a), has = new Set(l?.files.map(stem)); return l ? [...l.files, ...l.skipped].sort(byName).map((p) => ({ from: join(a, p), name: args.length > 1 ? `${basename(resolve(a))}/${p}` : p, twin: !l.files.includes(p) && has.has(stem(p)) })) : [{ from: a, name: basename(a) }]; });
     const list = [], left = [], twins = [];

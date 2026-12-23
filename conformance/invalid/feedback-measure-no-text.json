@@ -1,0 +1,19 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "checkout",
+ "round": 1,
+ "options": {
+  "a": {
+   "label": "Build",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "measure",
+     "measure": {
+      "px": 23
+     }
+    }
+   ]
+  }
+ }
+}

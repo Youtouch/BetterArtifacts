@@ -46,6 +46,7 @@ and a small `ReviewKit.mount()` for anything the built-in blocks can't draw. Sta
 node tools/show.mjs a.mp4 b.mp4 --out reviews/dash --now a.mp4    # clips, pictures, sounds or models next to each other
 node tools/set.mjs choose shots --out reviews/shoot --limit 15   # many pictures: keep, maybe or no on each
 node tools/set.mjs compare before after --out reviews/ui         # two folders: accept or reject what changed
+node tools/set.mjs document v1.pdf v2.pdf --out reviews/brochure # a document page by page, one version beside another
 node tools/pages.mjs a.html b.html --out reviews/menu            # working web pages, live
 node tools/review.mjs reviews/x/review.json reviews/x/page       # a page from review.json: checks, then builds
 node tools/look.mjs reviews/x/page                               # a picture of it, and any text that is cut off

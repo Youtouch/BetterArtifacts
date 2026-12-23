@@ -32,6 +32,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Words, stars and focus rings can be read in light, dark and with any `theme.accent`; Windows' high contrast shows what is on.
 - When the system asks for less motion, the page's own movement stops and moving options wait for Play.
 - Zoomed in to 300 or 400%, or on a small phone on its side, the page scrolls instead of leaving no room for the picture.
+### Added (a few pictures beside each other)
+- On a sheet to choose from, Compare (S) shows two to four pictures beside each other, as large as they fit, with Keep, Maybe and No under
+  each. Looking closer at one looks closer at the same spot of all. Shift and click starts it from a picture, and a filter that
+  shows two to four, like Maybe, compares those. Lightroom has Survey and Compare for the photographer, and Pixpa gives clients the
+  same in their gallery; one photographer asks Adobe for it because clients take screenshots to compare
+  frames that aren't final.
+
 ### Added (for the agents)
 - `betterartifacts read <feedback | folder>`: what came back, as short as an agent can act on it. The decision first, then their words
   marked as theirs, the values to write with what the project has now, and the next command. Several people's files count as one.
@@ -229,6 +236,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   files in the folder; `merge` and `next` say which file is wrong and what is wrong with it.
 - Text with `<!-- <script>` in `review.json` no longer breaks the built page.
 
+### Added (read a document page by page)
+- `betterartifacts document <v1.pdf> [<v2.pdf>] --out <folder>` makes a page of a document, from a `.pdf` or a folder of page pictures: every
+  page on a sheet, then one at a time to mark, and notes come back as "on page 3". Several versions sit side by side, page by page, with
+  what changed outlined and a filter for the changed pages. PageProof, Ziflow, Filestage and Approval Studio compare
+  the versions of a document this way.
+- Facing pages, in the View menu, lays the pages out two by two as they face each other in print.
+
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
   accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;
@@ -238,6 +252,25 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   (#24310), where the answer is that a static report can't write files; here the page says what, and a command writes.
 - `compare … --next <feedback.json>` makes round 2 of a comparison: what was accepted and still looks the same is not asked
   about again, and rejected ones come back with your notes.
+
+### Added (for print)
+- `print` in `review.json` gives a flyer's, poster's or brochure's size once cut, in mm or inches, with bleed, safe margin and folds.
+  Print marks draws them where they belong and can dim what is cut off; Real size shows the piece as large as it will be, once
+  you have matched the screen to a bank card or a ruler.
+- Marks say where they are on the paper (`at 12 mm, 40 mm`), and when they are in the bleed or too close to the trim. A picture
+  with too few pixels for its printed size, or with no bleed, is named on the page, in the feedback and when the page is built.
+- PageProof and Approval Studio measure proofs in mm, Ziflow measures the bleed, and Acrobat shows a PDF's trim and bleed. Colors
+  stay the screen's: no CMYK, no ink.
+
+### Added (a checklist before the decision)
+- `checklist` in `review.json` puts the things to check above Your decision: Yes, No or Doesn't apply on each, a note when
+  something is wrong, what is left, and Show me, which goes to the option, picture, moment or part it is about. Shift C
+  goes there, Y, N and X answer and move on. Headings, required ones, and checks for one reviewer or role.
+- Failed checks come first in the digest, with their note; the ones nobody answered are named. They are in the merge (who said
+  no), the printed summary, the issues and a live review, and come back in the next round with your answer.
+- Ziflow, PageProof and GoProof ship checklists; Workfront's users have asked for one since 2019 (17 votes, "we desperately
+  need this feature"). Theirs is one list that everyone ticks and that can hold back an approval; here everyone answers their
+  own, side by side, and Send asks once about a required one that is open.
 
 ### Added (many pictures in one review)
 - `betterartifacts choose <folder> --out <folder> --limit 15` makes one page of a whole folder of pictures: a sheet of all of them,
@@ -250,6 +283,30 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Pictures of any size and shape in one page: long web pages open at their top, as wide as fits, and scroll. Marks
   give the spot in the picture's own pixels. Several people's verdicts merge: what everyone keeps, and where they
   don't agree. `set` in `review.json` and in feedback, Review Format 1.3; see [docs/PICTURES.md](docs/PICTURES.md).
+
+### Added (every width of a page)
+- `"widths": [390, 768, 1280]` in `review.json`: a live web page, form or menu is laid out at phone, tablet and desktop width.
+  Switch above the pictures, drag its edge to any width between, or see all widths beside each other. A page longer than the
+  screen scrolls, and side by side, wipe, tweaks and measuring work at every width.
+- The page's own `@media` width rules, `vw` and `vh` answer to that width, with nothing to rewrite, so it works from
+  a file and inside a Claude artifact. A whole web page given as a `page` panel gets the width itself.
+- A note keeps the width it was made at: `[at 390 px, Phone, 506 px down]`, shows only there, and takes you there from the list.
+  Pastel's responsive view and BugHerd keep the screen size with each comment; Chromatic runs its checks per width.
+  `widths` and a mark's `width`, Review Format 1.3.
+
+### Fixed (the summary of a live page)
+- Printed and saved summaries drew live markup in the summary's own headings and spacing, and a saved one lost the panels'
+  layout. The pictures in them now look as they do on the page.
+
+### Added (measuring)
+- Measure and colors, in View (or `-`): drag from edge to edge for a length, and the ends catch on the edges in the picture;
+  press a flat area for the room around it. On live markup, click an element for its size, padding and text size, and a
+  second one for the distance between them. The same measure shows on every option on screen: 24 px here, 40 px there.
+- Color reads a pixel, two give their contrast with a plain verdict (WCAG 2.2 AA and AAA), and text in live markup is
+  read with what is behind it. A picture the browser won't let the page read still takes lengths, and the bar says why not colors.
+- Keep as a note makes it a mark with its numbers: `"make this 24" [measured 40 px wide; today 24 px]`. Otherwise it leaves
+  nothing behind. PageProof's ruler makes a comment this way, and Ziflow measures too; Figma users ask for spacing,
+  padding and color checks of the built page against the design. `measure` on a mark, Review Format 1.3.
 
 ### Changed (a quieter page)
 - How to review has every shortcut on a line of its own, grouped by what you are doing, and only those that work on this page.
@@ -354,6 +411,24 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Pages in a review session said "SecurityError" in the console where the browser keeps gamepads from framed pages.
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.
+
+### Added (what a note points at)
+- On pages of real markup, a mark tells the agent which element it is on, with nothing named beforehand: `on <div.btn "Place
+  order"> 753×42, 14px #ffffff on #3b5bdb, padding 12`. A component's name and file come along when the markup has them
+  (`data-component`, `data-source`, and what Sentry, TanStack, Astro and the React, Vue and code inspectors write). The author's own part paths
+  still come first. While placing a note with a mouse, a thin outline shows what is under it.
+- Agentation (first on Product Hunt in March 2026) and Spikes exist for this alone; Marker.io and BugHerd attach the selector to every
+  report. Review Format 1.3 (`element`); in issues and merged feedback too.
+
+### Added (other words, typed on the page)
+- Change words: with Draw open, press any text that is real text in the page and type what it should say, or double click it
+  while looking. The page shows the new words as you type, underlined, and says when they take another line or run out of their
+  box; the original is one press away. One place, everywhere the option says it, or the other options too.
+- It goes to the agent as `change words [desktop] "Pay now" → "Pay $24"`, with a reference a reply answers (`b#3`), and into the
+  printed summary, issues, the next round's checklist, live review and merged feedback, which lists two people who want
+  different words for the same text. Words that come from a text token change the token instead. BugHerd added Suggest text
+  edits this year and Ziflow has them for PDFs; content quality is the most voted request on Marker.io's board (61), with
+  spelling and grammar (20 each) behind it. Review Format 1.3 (`words`).
 
 ### Added (looking at it another way)
 - Mirrored: the checks (C) can turn every picture left to right, to see whether it is balanced. Marks you draw meanwhile

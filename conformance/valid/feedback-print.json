@@ -1,0 +1,60 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "leaflet",
+ "round": 1,
+ "status": "sent",
+ "print": {
+  "width": 297,
+  "height": 210,
+  "unit": "mm",
+  "bleed": 3,
+  "safe": 5,
+  "pictures": [
+   {
+    "id": "inside",
+    "file": "inside.png",
+    "px": [
+     909,
+     648
+    ],
+    "dpi": 76,
+    "problem": "low"
+   }
+  ]
+ },
+ "options": {
+  "set": {
+   "label": "The pictures",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "box",
+     "meaning": "change",
+     "on": [],
+     "region": "top-left",
+     "at": [
+      0.05,
+      0.2
+     ],
+     "px": [
+      75,
+      210
+     ],
+     "print": {
+      "at": [
+       12,
+       40.5
+      ],
+      "size": [
+       24,
+       10
+      ],
+      "unit": "mm"
+     },
+     "label": "too close to the fold",
+     "screen": "outside"
+    }
+   ]
+  }
+ }
+}

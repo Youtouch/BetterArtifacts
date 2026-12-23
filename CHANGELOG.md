@@ -54,6 +54,15 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - The play bar is one line at every size: play, frame steps, the timeline, speed and sound, and one Timing menu with
   every speed by name, start again, loop, loop one stretch, a note on a stretch, and trying another timing.
 
+### Added (pages people make for people)
+- `"from": "Mia"` in a page says who the feedback goes back to. The page then says Mia where it spoke of the agent, and the
+  card after Send reads "Now send the file to Mia", with the device's own share sheet where it takes files.
+- `"sound": true` on a `video` panel: the clip in front is heard, once the reviewer turns the sound on. Pages with
+  silent clips no longer show a Sound button that did nothing.
+- A page opened in a preview that can't run it (Files on an iPhone, a mail app) says so and what to do, instead of
+  staying white.
+- A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
+
 ### Fixed (a quieter page)
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.

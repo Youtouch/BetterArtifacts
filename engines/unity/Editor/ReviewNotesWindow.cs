@@ -330,8 +330,8 @@ public class ReviewNotesWindow : EditorWindow
         Directory.CreateDirectory(folder);
         foreach (var r in replies) File.WriteAllText(Path.Combine(folder, r.name), Json.Write(r.doc, pretty: true));
         status = replies.Count == 1
-            ? $"{replies[0].name} is in ReviewKit/replies. Send it back: they choose Open file on their review page and see your answers."
-            : $"{replies.Count} reply files are in ReviewKit/replies. Send each reviewer theirs: they choose Open file on their review page and see your answers.";
+            ? $"{replies[0].name} is in ReviewKit/replies. Send it back: they drop it on their review page (or use its ··· menu, Open a feedback file) and see your answers."
+            : $"{replies.Count} reply files are in ReviewKit/replies. Send each reviewer theirs: they drop it on their review page (or use its ··· menu, Open a feedback file) and see your answers.";
         EditorUtility.RevealInFinder(Path.Combine(folder, replies[0].name));
     }
 

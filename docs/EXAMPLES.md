@@ -5,6 +5,10 @@ with a search box.
 
 | Example | Shows | Open it |
 |---|---|---|
+| `examples/emberwing` | **3D scene.** An ultimate ability in real-time 3D: four giant birds rise over a ruined temple on one shared clock, with creature, fire, light, camera, feel and sound to tune. Source: `demos/emberwing` | [Open](https://youtouch.github.io/BetterArtifacts/examples/emberwing/) |
+| `examples/sunward` | **3D scene, playable.** A hover racer above the clouds: one boost, four ways it can feel, and you can fly each of them (keys or touch). Source: `demos/sunward` | [Open](https://youtouch.github.io/BetterArtifacts/examples/sunward/) |
+| `examples/tap-to-pay` | **3D scene, not a game.** The moment a payment goes through, four ways, with the seconds each one costs worked out live. Source: `demos/tap-to-pay` | [Open](https://youtouch.github.io/BetterArtifacts/examples/tap-to-pay/) |
+| `examples/lowlight` | **Moving pictures, not a game.** Four moving posters for one festival: flat type, liquid chrome, three printed inks, a beam of light. Source: `demos/lowlight` | [Open](https://youtouch.github.io/BetterArtifacts/examples/lowlight/) |
 | `examples/unity-hud` | A Unity combat HUD: layout and colors, 13 tokens, 14 named parts, each with the prefab it lives in. Try overlay (L) with Differences to see exactly what moved | [Open](https://youtouch.github.io/BetterArtifacts/examples/unity-hud/) |
 | `examples/impact-fx` | A heavy sword hit: sparks, flash, ring, smoke, debris, shake, hit-stop, slow motion, damage numbers and a synthesized sound, all in sync | [Open](https://youtouch.github.io/BetterArtifacts/examples/impact-fx/) |
 | `examples/jump-feel` | A platformer jump you can play: each option replays the same inputs in sync, then Play hands you the controls (keys or touch buttons); a mark after playing keeps your input, and Replay runs it on all four options; 18 tokens, draggable ledge | [Open](https://youtouch.github.io/BetterArtifacts/examples/jump-feel/) |

@@ -63,7 +63,7 @@ function M.page(template, title, question, shots, sheets, w, h)
   local scale = math.max(1, math.min(12, math.floor(math.min(900 / w, 480 / h))))
   local slug = title:lower():gsub('[^%w\128-\255]+', '-') -- other scripts' letters stay, or two sprites named in Japanese would be one review
     :gsub('^%-+', ''):gsub('%-+$', '')
-  local spec = string.format('{"format":"betterartifacts.review/1.0","review":%s,"round":1,"title":%s,"question":%s,"view":%s,"loop":"auto","columns":1,"stage":{"width":960,"height":640},'
+  local spec = string.format('{"format":"betterartifacts.review/1.3","maker":{},"review":%s,"round":1,"title":%s,"question":%s,"view":%s,"loop":"auto","columns":1,"stage":{"width":960,"height":640},'
     .. '"tokens":{"sprite":"sprite @Sprite","sprite-scale":"1..12/1 =%d @Sprite :Size"},"panels":[{"sprite":"sprite","frame":"%dx%d","part":"sprite"}],"options":[%s]}',
     M.str(slug ~= '' and slug or 'sprite'), M.str(title), M.str(question), M.str(#shots > 1 and 'grid' or 'single'), scale, w, h, table.concat(opts, ','))
   local html = put(template, 'RK-TITLE', (title:gsub('&', '&amp;'):gsub('<', '&lt;')))

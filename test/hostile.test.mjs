@@ -66,7 +66,7 @@ test('shots: a report cannot name other files as pictures, and a broken one is a
 
 test('shots apply: not over a newer picture, and not on a review another command made', () => {
   const d = folder({ 'old/a.png': png(1), 'new/a.png': png(90) }), said = (review, file) => fb({ review, options: {}, set: { ask: 'changes', items: [{ id: '1', file, verdict: 'accept' }] } });
-  run(d, 'shots', 'old', 'new'); writeFileSync(join(d, 'f.json'), JSON.stringify(said('shots', 'old/a.png')));
+  run(d, 'shots', 'old', 'new'); writeFileSync(join(d, 'f.json'), JSON.stringify(said(JSON.parse(readFileSync(join(d, 'review/shots/review.json'), 'utf8')).review, 'old/a.png')));
   writeFileSync(join(d, 'old/a.png'), png(44));
   const late = run(d, 'shots', 'apply', 'f.json'); assert.equal(late.status, 1); assert.match(late.out, /changed after this review was made/); assert.ok(readFileSync(join(d, 'old/a.png')).equals(png(44)));
   const wrong = run(d, 'accept', 'review/shots/review.json', 'f.json'); assert.equal(wrong.status, 1); assert.match(wrong.out, /use shots apply/);

@@ -26,9 +26,10 @@ or drop the feedback file on [the connections page](https://youtouch.github.io/B
 - **Several people reviewed?** Give the whole folder. Their notes become one list, with the replies under the note they answer,
   and without what the team settled. The numbers are those of the merged file, so start the next round from that:
   `npx github:Youtouch/BetterArtifacts merge <folder>`, then `next` with the file it writes.
-- **Who is who.** Names on a review page are what people typed. `--people "Mia=mia@example.com, Ana=ana@example.com"` (or the field on the
+- **Who is who.** This is for notes that were given to somebody on the page (**Assign**, under a note); who wrote a note is in its text. Names there are what people typed. `--people "Mia=mia@example.com, Ana=ana@example.com"` (or the field on the
   page) puts the names your tracker knows in its assignee column.
 - `--all` (a tick box on the page) adds likes and the overall note. Without it, the export says what it left out.
+- **Still not settled from last round?** Those come with the words of the note and of your answer, when the review's folder is in `review/` or `reviews/` here.
 - **[Many pictures in one review](../PICTURES.md)?** Each note on a picture is an issue, and so is each rejected change. Its reference is `picture#` and the
   picture's name, and its answer comes back beside that picture.
 
@@ -38,8 +39,9 @@ When the issues are closed, their state answers the notes on the next round's pa
 
 1. Start the next round as usual: `npx github:Youtouch/BetterArtifacts next review.json feedback.json`. It writes `reply.r1.json`, with an empty answer for each note.
 2. Export the issues from your tracker, with their descriptions: the review reference is in there.
-3. Give both files: `npx github:Youtouch/BetterArtifacts import csv export.csv reply.r1.json` (or `github-issues`, `jira`, `linear`, `trello`).
-4. Build. The page opens with each note and its answer, and the reviewer says Agreed or Not yet.
+3. Give both files: `npx github:Youtouch/BetterArtifacts import csv export.csv reply.r1.json` (or `github-issues`, `jira`, `linear`, `trello`). The answers go
+   into that reply file, wherever it is.
+4. Read it, write the answers that are still empty, and build: `npx github:Youtouch/BetterArtifacts build review.json out`. The page opens with each note and its answer, and the reviewer says Agreed or Not yet.
 
 | In the tracker | On the page |
 |---|---|

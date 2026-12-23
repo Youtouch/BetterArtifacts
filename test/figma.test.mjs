@@ -127,6 +127,11 @@ test('review: a branch beside its file, and what it can\'t do in words', async (
   assert.ok(!existsSync(gone), 'nothing half made is left');
 });
 
+test('send: a note of several lines is one comment', () => {
+  const doc = (reviewer, note) => ({ review: 'r', round: 1, reviewer, options: { a: { label: 'A', note } } }), spec = { options: [{ id: 'a', figma: { key: 'K', node: '1:1', w: 9, h: 9, box: [0, 0, 9, 9] } }] };
+  const { posts } = notesToPost([doc('Sam', 'One\n- two\n- three'), doc('Mia', 'Other')], { spec });
+  assert.deepEqual(posts.map((p) => p.message), ['One\n- two\n- three\n\nSam (r r1 Sam:a:note)', 'Other\n\nMia (r r1 Mia:a:note)']);
+});
 test('send: the notes land on the frames at their spots, once, after a yes', async () => {
   const no = await run(['send', sam], { ask: async () => 'n' });
   assert.match(no.out, /4 comments to post, in your name:[\s\S]*nothing was posted/);

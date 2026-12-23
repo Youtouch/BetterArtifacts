@@ -88,7 +88,8 @@ test('words someone changed come back as the next round\'s words, and their own 
 });
 
 test('pages from agents are refused in plain words', () => {
-  assert.throws(() => P.fromPage({ spec: { options: [] }, files: {} }), /An agent or a script made this page/);
+  assert.throws(() => P.fromPage({ spec: { options: [] }, files: {} }), /An agent or another app made this page/);
+  assert.throws(() => P.fromPage({ spec: { maker: {}, options: [] }, files: {} }), /its next round comes from there/, 'a page made inside Godot, Blender or Krita');
   assert.throws(() => P.readPage('<p>hello</p>'), /not a review page/);
 });
 

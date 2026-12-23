@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunward: how should the boost feel?</title>
+<meta name="claude:search" content="A playable review page for an invented hover racing game above a sea of clouds. Four versions of the speed boost (Today, Slingshot, Afterburner, Slipstream) run side by side on one clock, and you can fly any of them with the keyboard or touch. Speed, camera, engine, world and sound are all tweakable.">
+<style>
+.race{position:absolute;inset:0;overflow:hidden;background:#0a1013;font-family:Sunward,'Arial Narrow',Impact,system-ui,sans-serif;color:#fff3e0;--hot:#ff6a1f}
+.zone{position:absolute}
+.hud{position:absolute;left:44px;bottom:34px;pointer-events:none;text-shadow:0 2px 14px #0009}
+.kmh{display:flex;align-items:baseline;gap:12px;transform:skewX(-9deg);transform-origin:0 100%;font-variant-numeric:tabular-nums;line-height:.95}
+.kmh b{font-weight:400;font-size:112px;letter-spacing:-1px;min-width:172px}
+.kmh span{font-size:32px;letter-spacing:1px;opacity:.85}
+.meter{position:relative;width:300px;height:18px;margin-top:14px;transform:skewX(-28deg);background:#0a1013a6;overflow:hidden;box-shadow:0 0 0 2px #fff3e02e}
+.meter i{position:absolute;left:0;top:0;bottom:0;width:100%;background:#fff3e0}
+.meter::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 21px,#0a1013e6 21px 25px)}
+.hot .meter i{background:var(--hot);box-shadow:0 0 22px var(--hot)}
+.run{display:none}
+.playing .run{display:flex;gap:26px;align-items:baseline;margin-bottom:10px;font-size:40px;transform:skewX(-9deg);transform-origin:0 100%;font-variant-numeric:tabular-nums}
+.run b{font-weight:400}.run small{font-size:24px;opacity:.8;margin-left:5px}
+.ctrl{position:absolute;right:36px;bottom:34px}
+.race button{font:400 34px/1 Sunward,'Arial Narrow',Impact,system-ui,sans-serif;letter-spacing:.5px;color:#1a0d04;background:#ffb25e;border:0;border-radius:6px;padding:17px 26px 18px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.race button:hover{background:#ffc98d}
+.race button:focus-visible{outline:4px solid #fff3e0;outline-offset:3px}
+.pad{position:absolute;left:0;right:0;bottom:44px;display:none;justify-content:space-between;align-items:flex-end;padding:0 40px;pointer-events:none}
+.pad.on{display:flex}
+.pad div{display:flex;gap:20px;pointer-events:auto}
+.race .pad button{width:190px;height:190px;border-radius:50%;padding:0;font-size:64px;color:#fff3e0;background:#0a10138c;box-shadow:inset 0 0 0 4px #fff3e066}
+.race .pad .go{width:230px;height:230px;font-size:52px;color:#1a0d04;background:#ff8a3ce0;box-shadow:none}
+.race .pad button.down{background:#ffd9ab;color:#1a0d04}
+.done{position:absolute;left:50%;top:15%;transform:translateX(-50%);display:none;text-align:center;padding:26px 44px 32px;border-radius:12px;background:#0a1013e0;white-space:nowrap}
+.done.on{display:block}
+.done b{display:block;font-weight:400;font-size:92px;line-height:1.1}
+.done span{display:block;font:500 25px/1.35 system-ui,sans-serif;margin:4px 0 22px;opacity:.92}
+.keys{display:none;position:absolute;right:240px;bottom:36px;font:500 27px/1.35 system-ui,sans-serif;text-shadow:0 1px 8px #000c;text-align:right;pointer-events:none}
+.playing~.keys{display:block}.touch~.keys{display:none}
+/* phones: a taller picture, bigger letters, the readout out of the thumbs' way while playing */
+.tall .hud{left:52px;bottom:48px}.tall .kmh b{font-size:150px;min-width:232px}.tall .kmh span{font-size:44px}
+.tall .meter{width:400px;height:24px}.tall .playing .run{font-size:56px}.tall .run small{font-size:36px}
+.tall .ctrl{right:44px;bottom:48px}.tall .ctrl button,.tall .done button{font-size:52px;padding:26px 38px 28px}
+.tall .hud.touch{bottom:auto;top:40px}.tall .touch~.ctrl{bottom:auto;top:44px}
+.tall .done{top:24%}.tall .done b{font-size:130px}.tall .done span{font-size:38px}
+</style>
+</head>
+<body>
+
+<script type="application/json" id="rk-config">
+{
+  "review": "sunward",
+  "round": 1,
+  "title": "Sunward: the boost",
+  "question": "How should the boost feel?",
+  "view": "grid",
+  "loop": 7,
+  "moments": [
+    { "t": 1, "label": "Boost" },
+    { "t": 3.6, "label": "Release" },
+    { "t": 6.6, "label": "Gate" }
+  ],
+  "theme": {
+    "accent": "#ff7a2f",
+    "mode": "dark",
+    "stage": "#0a1013"
+  },
+  "stage": {
+    "width": 1280,
+    "height": 720,
+    "backdrop": "#0a1013"
+  },
+  "controls": {
+    "sound": true,
+    "move": true
+  },
+  "tokens": {
+    "cruise": { "type": "number", "label": "Cruising speed", "unit": "km/h", "min": 250, "max": 700, "step": 10, "group": "Speed", "hint": "How fast you fly without the boost" },
+    "gain": { "type": "number", "label": "Boost adds", "unit": "%", "min": 0, "max": 120, "step": 5, "group": "Speed", "hint": "How much faster the boost makes you" },
+    "rise": { "type": "number", "label": "Time to top speed", "unit": "s", "min": 0.1, "max": 1.6, "step": 0.05, "group": "Speed", "hint": "Short is a kick in the back, long is a swell" },
+    "hold": { "type": "number", "label": "Boost lasts", "unit": "s", "min": 0.8, "max": 4.2, "step": 0.1, "group": "Speed", "hint": "How long one full boost burns" },
+    "view": { "type": "number", "label": "View width", "unit": "deg", "min": 42, "max": 80, "step": 1, "group": "Camera", "hint": "How wide the camera sees at normal speed" },
+    "widen": { "type": "number", "label": "Widens on boost", "unit": "deg", "min": 0, "max": 50, "step": 1, "group": "Camera", "hint": "A wider view makes the edges rush past faster" },
+    "lag": { "type": "number", "label": "Left behind", "unit": "m", "min": 0, "max": 24, "step": 0.5, "group": "Camera", "hint": "How far the craft leaps ahead before the camera catches up" },
+    "cam-height": { "type": "number", "label": "Camera height", "unit": "m", "min": 1.2, "max": 6, "step": 0.1, "group": "Camera", "hint": "Low puts you on the track, high shows the road ahead" },
+    "shake": { "type": "number", "label": "Shake", "min": 0, "max": 1.2, "step": 0.05, "group": "Camera", "hint": "How hard the picture jolts when the boost hits" },
+    "blur": { "type": "number", "label": "Blur", "min": 0, "max": 1, "step": 0.05, "group": "Camera", "hint": "Smears the world outward from the middle" },
+    "flame": { "type": "number", "label": "Flame length", "unit": "m", "min": 1, "max": 12, "step": 0.1, "group": "Engine", "hint": "How far the fire reaches behind the engines" },
+    "flame-color": { "type": "color", "label": "Flame color", "group": "Engine", "hint": "The fire, the edge lights and the glow on the track" },
+    "diamonds": { "type": "number", "label": "Bright knots", "min": 0, "max": 1, "step": 0.05, "group": "Engine", "hint": "The beads of light you see in a real jet flame" },
+    "heat": { "type": "number", "label": "Heat shimmer", "min": 0, "max": 1, "step": 0.05, "group": "Engine", "hint": "Hot air bends the picture behind the engines" },
+    "sparks": { "type": "number", "label": "Sparks", "min": 0, "max": 1, "step": 0.05, "group": "Engine", "hint": "Hot metal thrown off the sides during the boost" },
+    "streaks": { "type": "number", "label": "Speed streaks", "min": 0, "max": 1, "step": 0.05, "group": "World", "hint": "Bright lines in the air that race past you" },
+    "threads": { "type": "number", "label": "Threads of light", "min": 0, "max": 1, "step": 0.05, "group": "World", "hint": "Pulls the edges of the picture into long thin lines" },
+    "cool": { "type": "number", "label": "Turns cold", "min": 0, "max": 1, "step": 0.05, "group": "World", "hint": "Drains the warm colors away while you boost" },
+    "sun": { "type": "number", "label": "Sun height", "unit": "deg", "min": 1, "max": 16, "step": 0.5, "group": "World", "hint": "Low is a long golden road of light, high is flatter" },
+    "haze": { "type": "number", "label": "Haze", "min": 0, "max": 1, "step": 0.05, "group": "World", "hint": "How soon distant towers fade away" },
+    "volume": { "type": "number", "label": "Volume", "min": 0, "max": 1, "step": 0.05, "group": "Sound", "hint": "Loudness of everything" },
+    "thump": { "type": "number", "label": "Thump", "min": 0, "max": 1, "step": 0.05, "group": "Sound", "hint": "The low hit you feel when the boost starts" },
+    "rumble": { "type": "number", "label": "Rumble", "min": 0, "max": 1, "step": 0.05, "group": "Sound", "hint": "A constant growl while boosting. It also makes the camera tremble" },
+    "wind": { "type": "number", "label": "Wind", "min": 0, "max": 1, "step": 0.05, "group": "Sound", "hint": "Air rushing past, louder as you go faster" },
+    "tone": { "type": "number", "label": "Engine pitch", "min": 0, "max": 1, "step": 0.05, "group": "Sound", "hint": "Low is a heavy machine, high is a light one" }
+  },
+  "options": [
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "You simply go 40% faster and the camera stays put. Clean and easy to read, but you see the number change more than you feel it.",
+      "template": "race",
+      "tokens": {
+        "cruise": 430,
+        "gain": 40,
+        "rise": 0.5,
+        "hold": 2.6,
+        "view": 58,
+        "widen": 0,
+        "lag": 0,
+        "cam-height": 3.1,
+        "shake": 0,
+        "blur": 0.1,
+        "flame": 2.2,
+        "flame-color": "#8fe3ff",
+        "diamonds": 0.15,
+        "heat": 0.1,
+        "sparks": 0,
+        "streaks": 0.2,
+        "threads": 0,
+        "cool": 0,
+        "sun": 6,
+        "haze": 0.5,
+        "volume": 0.7,
+        "thump": 0.1,
+        "rumble": 0.25,
+        "wind": 0.35,
+        "tone": 0.5
+      }
+    },
+    {
+      "id": "a",
+      "label": "Slingshot",
+      "summary": "The craft leaps ahead, the camera hangs back for a beat, then snaps after it as the view opens wide. A real kick, but for half a second you steer something small and far away.",
+      "template": "race",
+      "tokens": {
+        "gain": 75,
+        "rise": 0.22,
+        "view": 56,
+        "widen": 36,
+        "lag": 11,
+        "shake": 0.6,
+        "blur": 0.75,
+        "flame": 5.5,
+        "flame-color": "#ffb066",
+        "diamonds": 0.4,
+        "heat": 0.25,
+        "streaks": 0.75,
+        "volume": 0.8,
+        "thump": 0.95,
+        "rumble": 0.3,
+        "wind": 0.6,
+        "tone": 0.55
+      }
+    },
+    {
+      "id": "b",
+      "label": "Afterburner",
+      "summary": "All engine: long fire, shimmering air, sparks and a growl that never stops. Raw power, but it shakes and glows right where you are trying to look.",
+      "template": "race",
+      "tokens": {
+        "gain": 60,
+        "rise": 0.3,
+        "view": 62,
+        "widen": 12,
+        "lag": 1.5,
+        "cam-height": 2,
+        "shake": 0.9,
+        "blur": 0.14,
+        "flame": 8.5,
+        "flame-color": "#ff6a14",
+        "diamonds": 1,
+        "heat": 1,
+        "sparks": 0.9,
+        "streaks": 0.35,
+        "volume": 0.85,
+        "thump": 0.6,
+        "rumble": 1,
+        "wind": 0.3,
+        "tone": 0.25
+      }
+    },
+    {
+      "id": "c",
+      "label": "Slipstream",
+      "summary": "The noise falls away, the colors turn cold and the world stretches into threads of light. Calm and very fast, but the track edges get harder to judge.",
+      "template": "race",
+      "tokens": {
+        "gain": 90,
+        "rise": 1,
+        "view": 60,
+        "widen": 17,
+        "cam-height": 2.7,
+        "blur": 0.35,
+        "flame": 3.4,
+        "flame-color": "#9ffcf0",
+        "diamonds": 0,
+        "heat": 0,
+        "streaks": 0.5,
+        "threads": 0.95,
+        "cool": 0.85,
+        "volume": 0.65,
+        "thump": 0,
+        "rumble": 0,
+        "wind": 0.9,
+        "tone": 0.85
+      }
+    }
+  ]
+}
+</script>
+<script>
+// phones hold the picture upright, so give it a taller one
+if (innerWidth < 700) { const c = document.getElementById('rk-config'), v = JSON.parse(c.textContent); v.stage.width = 1080; v.stage.height = 1350; c.textContent = JSON.stringify(v); document.documentElement.classList.add('tall'); }
+</script>
+
+<template data-template="race">
+  <div class="race" data-mount="sunward" data-part="world">
+    <div class="zone" data-part="sky" style="left:0;top:0;width:100%;height:32%"></div>
+    <div class="zone" data-part="track-ahead" style="left:30%;top:34%;width:40%;height:17%"></div>
+    <div class="zone" data-part="craft" style="left:29%;top:53%;width:42%;height:34%"></div>
+    <div class="hud" data-part="readout">
+      <div class="run"><span><b class="clock">40.0</b><small>s left</small></span><span class="dist"><b>0.00</b><small>km</small></span></div>
+      <div class="kmh" data-part="speed"><b>430</b><span>KM/H</span></div>
+      <div class="meter" data-part="boost-meter"><i></i></div>
+    </div>
+    <div class="keys">Steer: arrows or A D. Boost: hold Space.<br>Rings refill the boost. R restarts, Esc stops.</div>
+    <div class="ctrl"><button data-control="play" title="Fly this version yourself">▶ Play it</button></div>
+    <div class="done"><b></b><span></span><button data-control="again" title="Start again (R)">Fly again</button></div>
+    <div class="pad" data-control="pad">
+      <div><button data-control="left" aria-label="Steer left" title="Steer left (Left arrow or A)">◀</button><button data-control="right" aria-label="Steer right" title="Steer right (Right arrow or D)">▶</button></div>
+      <div><button class="go" data-control="boost" aria-label="Boost" title="Hold to boost (Space)">BOOST</button></div>
+    </div>
+  </div>
+</template>
+
+<script>
+/* scene.js (built from demos/sunward by demos/build.mjs) calls ReviewKit.mount('sunward', …) and reads these settings:
+   'cruise', 'gain', 'rise', 'hold', 'view', 'widen', 'lag', 'cam-height', 'shake',
+   'blur', 'flame', 'flame-color', 'diamonds', 'heat', 'sparks', 'streaks', 'threads', 'cool',
+   'sun', 'haze', 'volume', 'thump', 'rumble', 'wind', 'tone'. */
+</script>
+<script src="../../kit/review-kit.js"></script>
+<script src="scene.js"></script>
+</body>
+</html>

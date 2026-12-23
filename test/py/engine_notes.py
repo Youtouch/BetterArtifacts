@@ -53,7 +53,7 @@ def make(rn, page):
     spec, files = page.image_review(page.slug(title), title, [("Today", "a.png"), ("B", "b.JPG")], "", size=(1280, 720), round=2, fill=True)
     out["page"] = {"spec": {k: v for k, v in spec.items() if k != "css"}, "files": files}
     out["answers"] = {t: [rn.answer_of(False, t) or {}, rn.answer_of(True, t)] for t in ("", " ok ", "How big?", "Won't do: it hides the map", "won’t do", "Wont do that", "Won't double it")}
-    out["ids"] = {t: page.slug(t) for t in ("Boss bar", "体力", "Épée no 5", "!!", "  A__b--c ")}
+    out["ids"] = {t: page.slug(t) for t in ("Boss bar", "体力", "Épée no 5", "!!", "  A__b--c ", "L'été : Straße, Œuf 猫の夏")}
     out["whys"] = {}
     path = os.path.join(tempfile.mkdtemp(), "x.json")
     for text in ("", "nope", "[1]", '{"options": {}}', '{"review": "a", "panels": []}', '{"review": "a", "set": {"items": []}}', '{"pages": []}'):

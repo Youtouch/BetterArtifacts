@@ -77,6 +77,13 @@ test('a path from a CI run is found here by its end', () => {
   assert.equal(relocate('/nowhere/else.png', d), '');
 });
 
+test('Playwright: a name it cut in the middle is read whole from the reference', () => {
+  const pic = flat(9, 9), long = 'Réglages-du-compte-très-très-long-nom-de-l’écran-avec-plusieurs-étapes';
+  const d = folder({ [`t/x.spec.ts-snapshots/${long}-phone-linux.png`]: pic, 'test-results/x-phone/error-context.md': '- Name: x.spec.ts >> x\n- Location: t/x.spec.ts:1:1', 'test-results/x-phone/Réglages-du-compte-très-tr-37bb2-n-avec-plusieurs-étapes-expected.png': pic, 'test-results/x-phone/Réglages-du-compte-très-tr-37bb2-n-avec-plusieurs-étapes-actual.png': flat(9, 9, [1, 1, 1]) });
+  const [p] = readRunner(d, { root: d }).pairs;
+  assert.deepEqual([p.name, p.who], [long.replace(/-/g, ' '), 'phone']);
+});
+
 test('BackstopJS, jest-image-snapshot and reg-cli, from what they really wrote', () => {
   const d = folder();
   cpSync(real, d, { recursive: true });
@@ -195,6 +202,21 @@ test('one review of what changed, and the accepted ones back where the runner ke
   assert.equal(again.status, 0, again.stderr);
 });
 
+test('other pictures are another review, so last run\'s answers are not on them', { skip: noSets }, () => {
+  const d = folder({ 'old/a.png': flat(9, 9), 'new/a.png': flat(9, 9, [1, 1, 1]) }), made = () => { assert.equal(run(d, 'shots.mjs', ['old', 'new']).status, 0); return openReview(join(d, 'review/shots')).spec; };
+  const one = made(), f = join(d, 'sent', 'x.feedback.json');
+  assert.match(one.review, /^shots-[0-9a-f]{6}$/);
+  assert.equal(made().review, one.review, 'the same pictures: the same review');
+  put(d, 'sent/x.feedback.json', JSON.stringify(fb(one, () => ({ verdict: 'accept' }))));
+  assert.match(run(d, 'shots.mjs', ['apply', f, '--dry']).stdout, /1 picture to take over/, 'found in review/ without being told');
+  put(d, 'new/a.png', flat(9, 9, [2, 2, 2]));
+  assert.notEqual(made().review, one.review);
+  const r = run(d, 'shots.mjs', ['apply', f]);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /made for an earlier run/);
+  assert.match(run(folder(), 'shots.mjs', ['apply', f]).stderr, /Add --review <its folder, or its page>/);
+});
+
 test('two plain folders, nothing changed, nothing found: said in words', { skip: noSets }, () => {
   const d = folder({ 'old/a.png': flat(9, 9), 'new/a.png': flat(9, 9), 'new/b.png': flat(9, 9), 'same/a.png': flat(9, 9), 'empty/x.txt': '' });
   assert.match(run(d, 'shots.mjs', ['old', 'new', '--out', 'r']).stdout, /b\.png: New/);
@@ -274,6 +296,22 @@ test('the action on a pull request whose tests pass: the pictures the branch cha
   assert.match(text, /--restore/, 'here the new pictures are in the branch already');
 });
 
+test('the action: tests that pass leave nothing behind, and that is not an error', { skip: noSets }, () => {
+  const d = folder({ 'ui/a.png': flat(9, 9) }), tmp = folder(), ev = join(tmp, 'e.json'), sum = join(tmp, 'sum');
+  git(d, 'init', '-q', '-b', 'main'); git(d, 'add', '-A'); git(d, 'commit', '-qm', 'one');
+  const go = (more, event = { before: '0'.repeat(40) }) => { writeFileSync(ev, JSON.stringify(event)); writeFileSync(sum, ''); const env = { RUNNER_TEMP: tmp, GITHUB_OUTPUT: join(tmp, 'o'), GITHUB_STEP_SUMMARY: sum, GITHUB_EVENT_PATH: ev, IN_NAME: 'x', ...more }, b = run(d, 'shots-ci.mjs', ['build'], env); if (!b.status) run(d, 'shots-ci.mjs', ['report'], { ...env, STATE: join(tmp, 'betterartifacts/x.json') }); return [b.status, b.stdout, readFileSync(sum, 'utf8')]; };
+  for (const more of [{ IN_RUNNER: 'unity' }, { IN_PATH: 'test-results' }, {}]) {
+    const [code, , text] = go(more);
+    assert.equal(code, 0);
+    assert.match(text, /### No screens compared\n\n.*name it with "base"/, 'nothing was compared, so it doesn\'t say nothing changed');
+  }
+  const first = git(d, 'rev-parse', 'HEAD');
+  put(d, 'ui/a.png', flat(9, 9, [1, 1, 1])); git(d, 'commit', '-qam', 'two');
+  assert.match(go({ IN_RUNNER: 'unity' }, { before: first })[2], /### 1 screen changed/, 'then the pictures the branch changes');
+  assert.match(go({ IN_BASE: 'nope' })[1], /::error .*no branch or commit "nope"/);
+  assert.equal(go({ IN_RUNNER: 'chrome' })[0], 1);
+});
+
 test('the action\'s comment: written once, updated after that, quiet when nothing changed or the token only reads', async () => {
   const seen = [], comments = [];
   let status = 200;
@@ -342,6 +380,7 @@ test('a review of many pictures as a comment: rejected first, with before and af
   const r = prText([d], { review: { spec, picture: () => flat(3, 3) }, pictures: 3 });
   assert.match(r.text, /14 pictures: 1 rejected, 12 accepted, 1 not decided/);
   assert.match(r.text, /- \[ \] `ui\/s0\.png`: "the gap is back"/);
+  assert.equal(r.text.split('<details><summary>All of it')[0].split('the gap is back').length, 2, 'said once, not again under To do');
   assert.match(r.text, /- \[ \] "gap" \(`ui\/s0\.png` at 64, 8 px\) `a#1`/);
   assert.equal(r.files.length, 6);
   assert.match(r.say.join(), /first 3 are in/);

@@ -1,10 +1,10 @@
 // Releases: one version for the kit, npm and the Unity package; the CLI; doctor with the Unity package installed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -60,4 +60,15 @@ test('provenance: every built page names the kit and the official repository', a
   assert.match(readFileSync(join(out, 'index.html'), 'utf8'), /<meta name="generator" content="BetterArtifacts /);
   for (const f of ['NOTICE', 'TRADEMARKS.md']) assert.ok(read('package.json').files.includes(f), f + ' ships in the package');
   assert.match(readFileSync(join(root, 'NOTICE'), 'utf8'), /Youtouch\/BetterArtifacts/);
+});
+
+test('--help answers and does nothing else: no file, no server, no question', () => {
+  const cli = join(root, 'bin/betterartifacts.mjs'), d = mkdtempSync(join(tmpdir(), 'help-'));
+  for (const c of ['lock', 'session', 'serve', 'site', 'mcp', 'hook', 'conformance', 'validate', 'migrate', 'summary', 'shots', 'pr', 'export', 'import', 'figma', 'file-issues', 'setup']) {
+    const r = spawnSync(process.execPath, [cli, c, '--help'], { cwd: d, encoding: 'utf8', timeout: 20000, input: '' });
+    assert.equal(r.status, 0, `${c}: ${r.stderr}`);
+    assert.match(r.stdout, /^usage:/, c);
+    assert.match(r.stdout, new RegExp(`betterartifacts ${c}`), c);
+  }
+  assert.deepEqual(readdirSync(d), []);
 });

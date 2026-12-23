@@ -13,7 +13,7 @@ import { check as formatCheck } from '../tools/format.mjs';
 import { exportNotes, connections, pixels, pageTemplate } from '../tools/connect.mjs';
 import { encodePng, decodePng } from '../connect/png.mjs';
 import { writePsd, readPsd, openPsd } from '../connect/psd.mjs';
-import { strokeFont, wrap } from '../connect/draw.mjs';
+import { strokeFont, wrap, paint } from '../connect/draw.mjs';
 import { notesByPerson, layerName } from '../connect/layers.mjs';
 import { reviewPictures, shownPictures } from '../connect/review-page.mjs';
 import { buildArtAddons, stageKrita, stageAseprite, stagePhotoshop } from '../tools/art-addons.mjs';
@@ -264,4 +264,12 @@ test('the Photoshop script: ES3, and the page it writes, with a stand-in for Pho
   assert.deepEqual(run('Layer comps').spec.options.map((o) => o.label), ['Day', 'Night']);
   const open = run('Open documents');
   assert.deepEqual(open.spec.options.map((o) => [o.label, o.media.src]), [['Hero "ü"', 'today.jpg'], ['Other', 'a.png']]);
+});
+
+test('words with an emoji keep its colors: a mask can bring its own', () => {
+  const rgba = new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255]), at = { mask: new Uint8Array([255, 255]), x: 3, y: 2, w: 2, h: 1, color: [9, 9, 9] };
+  const own = paint([{ ...at, rgba }], 8, 8), flat = paint([at], 8, 8), px = (l, x, y) => [...l.data.slice(((y - l.y) * l.width + x - l.x) * 4).slice(0, 4)];
+  assert.deepEqual([px(own, 3, 2), px(own, 4, 2)], [[255, 0, 0, 255], [0, 255, 0, 255]]);
+  assert.deepEqual(px(flat, 3, 2), [9, 9, 9, 255]);
+  assert.deepEqual(px(paint([{ ...at, rgba, x: -1 }], 8, 8), 0, 2), [0, 255, 0, 255], 'half off the picture');
 });

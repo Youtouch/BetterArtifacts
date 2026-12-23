@@ -4,6 +4,7 @@ extends EditorPlugin
 ## ReviewKit/panel.json. Started by tests/panel_check.mjs in a copy of the project; not part of the add-on.
 ## With BA_SHOTS=<folder> it also saves pictures of the editor.
 
+const Notes := preload("res://addons/betterartifacts/notes.gd")
 const HUD := "res://addons/betterartifacts/demo/hud.tscn"
 
 var _fails: Array[String] = []
@@ -214,3 +215,22 @@ func _send() -> void:
 		_eq(_panel.plugin.show_place("boxes.tscn#Left%20Box"), "", "a name with a space")
 		_eq(_selected(), ["Left Box"], "is found")
 		await _shot("6-3d")
+
+		EditorInterface.open_scene_from_path("res://level.tscn")
+		await _wait()
+		shot = await _panel.plugin.take_picture(kit.path_join("versions"), "level", false)
+		parts = shot.version.parts
+		_eq(parts.get("Sky"), [0, 0, 1180, 720], "a 2D scene is seen through its camera, which stops at its limit")
+		_eq(parts.get("Words"), [600, 500, 300, 110], "and what's in it moves along")
+		_eq(parts.has("Layer/Everything"), false, "an empty layer over the whole picture catches no notes")
+		_eq(parts.has("Layer/Everything/Hud/Health/Bar"), true, "what is inside an instanced scene does")
+		var page := {"stage": [1280, 720], "options": {"today": shot.version}}
+		_eq(Notes.thing_at(page, "today", Vector2(0.8, 0.2)), "level.tscn#Sky", "a note beside the HUD is about the sky")
+		_eq(_panel.plugin.show_place("level.tscn#Layer/Everything/Hud/Health/Bar"), "", "a node inside the instance")
+		_eq(_selected(), ["Hud"], "selects the instance")
+		img = Image.load_from_file(shot.version.file)
+		var lightest := 0.0
+		for x in range(600, 900):
+			lightest = maxf(lightest, img.get_pixel(x, 555).get_luminance())
+		_eq(lightest > 0.99, true, "words are in the game's colors and not in the editor's: %s" % lightest)
+		await _shot("7-level")

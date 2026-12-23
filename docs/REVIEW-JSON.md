@@ -3,7 +3,7 @@
 `node tools/review.mjs new <folder> [export.json]` writes a starter;
 `… capture review.json inbox/capture.json` asks the engine for a picture per option;
 `… review.json out/` makes the page; fix what it prints.
-All of it: `skills/game-review-page/references/format.md`.
+All: `skills/game-review-page/references/format.md`.
 
 ```json
 { "review": "inventory", "round": 1, "title": "Inventory screen",
@@ -50,7 +50,7 @@ or `{ "before": "old", "after": "new" }`: [PICTURES.md](PICTURES.md).
 
 **Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` folds the developer's tweaks
 in, writes a reply skeleton and lists what is left.
-Change the options; the build marks what changed. Say what you did in `changes`.
+Change the options; the build marks what changed. List yours in `changes`.
 Close each note in `reply.r1.json`: `done:`, `won't do:` or a question.
 
 ## Feedback, as you get it back

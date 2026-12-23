@@ -16,6 +16,9 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   build <review.json | page.html> <out-folder>   build one review page (one HTML file)
   check <page.html>                              check a page before building
   lock <page.html> [out.html]                    encrypt a page; it opens with a passphrase
+  shots [folder] [--git main]                    what a visual test runner or a branch changed, to accept or reject
+  shots apply <feedback.json> --review <folder>  the accepted pictures into the runner's reference folder
+  pr <feedback.json | review folder>             a review as a pull request comment, with its pictures (never posts)
   session <pages...> [--out f] [--title t]       several pages in one file, one send for all
   split <name.session.json> [folder]             a session file back into one feedback file per page
   new <folder> [export.json] [--from config]     start a review.json
@@ -42,6 +45,7 @@ else if (cmd === 'build') argv = [tool(/\.html?$/i.test(args[0] || '') ? 'tools/
 else if (cmd === 'check') argv = [tool('tools/check.mjs'), ...args];
 else if (cmd === 'lock') argv = [tool('tools/lock.mjs'), ...args];
 else if (cmd === 'session') argv = [tool('tools/session.mjs'), ...args];
+else if (cmd === 'shots' || cmd === 'pr') argv = [tool(`tools/${cmd}.mjs`), ...args];
 else if (cmd === 'connect') argv = [tool('tools/connect.mjs'), ...args];
 else if (cmd === 'export' || cmd === 'import') argv = [tool('tools/connect.mjs'), cmd, ...args];
 else if (REVIEW.includes(cmd)) argv = [tool('tools/review.mjs'), cmd, ...args];

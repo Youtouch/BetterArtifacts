@@ -18,7 +18,7 @@ let nth = 0;
 const test = (...a) => (nth++ % parts === part ? run(...a) : undefined);
 
 const opened = [];
-after(() => { for (const w of opened) w.close(); });
+after(() => { if (!process.env.KIT_KEEP) for (const w of opened) w.close(); });
 async function load(html = example, beforeParse = () => {}, url = 'https://example.test/') {
   const errs = [];
   const virtualConsole = new VirtualConsole(); // what the page prints, without jsdom's note for every canvas it can't draw
@@ -3072,6 +3072,7 @@ test('notes on a stretch of time: J notes the looped section, marks drawn while 
   d.querySelector('[data-act="step+"]').click();
   w.ReviewKit.state.playing = false;
   d.querySelector('.rk-moments [data-moment]').click(); // a moment before 1 s
+  await until(() => line().getAttribute('opacity') === '0.7');
   assert.equal(line().getAttribute('opacity'), '0.7', 'folded to its number while the clock is outside the stretch');
   assert.equal(line().querySelector('rect'), null);
   // its time in Feedback loops it again

@@ -7,6 +7,19 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Fixed (with the keyboard, a screen reader, or a page zoomed in)
+- A whole review works without a mouse. With Note or a drawing tool the arrow keys move a crosshair over the picture and Enter puts
+  the mark there; Adjust and Move go from mark to mark and part to part with Enter; + and - zoom the picture in hand.
+- Every press used to send the keyboard back to the top of the page. The control in use now keeps its place, and closing a menu,
+  a dialog, the label box or a question bar goes back to where it was opened. Dialogs keep Tab inside.
+- Space and Enter press the button in hand; Space on a button used to show Today instead. The option tabs, panel tabs, stars and
+  menus work with the arrow keys, and Hold works while Space or Enter is down.
+- Screen readers get a name for every control, what is marked on each picture, headings, and one quiet place for messages; the
+  running clock is no longer read out many times a second.
+- Letters as shortcuts can be switched off in Help, for speech input.
+- Words, stars and focus rings can be read in light, dark and with any `theme.accent`; Windows' high contrast shows what is on.
+- When the system asks for less motion, the page's own movement stops and moving options wait for Play.
+- Zoomed in to 300 or 400%, or on a small phone on its side, the page scrolls instead of leaving no room for the picture.
 ### Added (for the agents)
 - `betterartifacts read <feedback | folder>`: what came back, as short as an agent can act on it. The decision first, then their words
   marked as theirs, the values to write with what the project has now, and the next command. Several people's files count as one.
@@ -77,6 +90,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Command line: files from other people can't write outside the project, run commands or pass for instructions; printed commands work through
   npx.
 
+### Faster and lighter
+- A paused page stands still: the built-in panels and the play bar ask for no frames until something changes, where they
+  kept drawing sixty times a second. Easier on a laptop's battery, and pages with many options answer at once.
+- While playing, options scrolled out of sight wait until you scroll to them (sound and the option in focus go on).
+- Reviews with hundreds of notes from several people switch options, open Feedback and take marks several times faster.
+- Drawing, moving a slider and panning no longer draw every mark again.
+- 3D models are read once for the page, not once for every option that shows them.
+- Typing stays quick with voice notes and pictures in the draft: a big draft is saved once a second, and at once when you leave
+  the page. Pictures written into the page itself are not copied into the draft, which could make it too big to save.
+
 ### Added (see what changed on a picture)
 - On a page of changed pictures, a dashed line goes around each place that is not the same before and after, the bar says how many, and
   Shift and → goes to the next one, close enough to see. Argos and Percy do this; here the page
@@ -85,6 +108,20 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - The same change on several pictures, like one header color on twenty screens, is accepted or rejected in one press, after
   a verdict on the first (Percy's "snapshot grouping with matching diffs"). One undo takes it back.
 - Feedback says where a rejected picture differs, in its own pixels.
+### Fixed (feedback is never lost)
+- When a browser has no room left (pictures and voice notes fill it), the draft stopped being saved without a word and a
+  reload lost it. The pictures and sound now go to the browser's larger store. Where nothing can be kept (a blocked or
+  sandboxed page), the page says so, points at Save my feedback as a file, and asks before it closes.
+- Two tabs of one page wrote over each other's notes. Each now takes in what the other changed, as it changes.
+- With the local server or a Claude artifact: changes made while a save was under way never got saved, a slow draft could
+  turn "sent" back into a draft, work done while the page was still loading replaced what was saved elsewhere, two
+  browsers wrote over each other, private notes were gone after a reload, and feedback over 5 MB was refused.
+- Opening your own feedback file over newer work can be undone whole: stars, notes, pick and decision too.
+- A page rebuilt in the same round: notes on an option it no longer has are kept, and come back with the option, and values
+  the page changed are no longer reported as changes of yours.
+- Closing the page keeps the words still in the note box, and asks first while a voice or screen recording runs.
+- Reviewers whose names are not in Latin letters (さくら, Борис, an emoji) shared one file name and one draft. Each has their own now.
+- Live review: a page with a lot of drawing stopped reaching the others, because a browser drops a message over 256 KB.
 
 ### Added (working web pages)
 - Compare working web pages: mockups, prototypes, single-file web games. Each one runs in a sealed frame, at computer size,
@@ -92,6 +129,22 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   spot while the page scrolls and says which element it points at (`web` in the feedback file, Review Format 1.3).
 - In the page maker, drop the `.html` files or their folders: styles, scripts, modules and pictures beside them go in too, with
   what the scripts load by themselves, so two builds of a small web game can be played side by side. It says what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
+### Fixed (any language, any length)
+- Arabic and Hebrew names and notes read in their own order in the panel, on the picture, in note pictures and in the
+  printed summary; they were scrambled around numbers, brackets and Latin words.
+- Emoji and letters with marks are no longer cut in half in names and labels, which could stop Save pictures from saving any.
+- Two reviewers with names in Japanese, Chinese or another alphabet get a feedback file and a draft each; before, both
+  were one file name and one draft. Merge keeps each person's own version apart, with its votes and marks.
+- A note of several lines keeps its author on every line of a merge, and no name, value or note can start a line of its
+  own in the text the agent gets. Notes over 600 letters are no longer cut there without a word.
+- Long names break onto a new line instead of running over the stars; the number of a mark in a corner and long
+  words written on a picture stay on it; note pictures break lines in Japanese, Chinese and Thai.
+- Pixel-size stages (16×16) show their picture; a picture or clip that doesn't load says which file.
+- Enter that takes a Japanese, Chinese or Korean word no longer sends the reply or closes the label. Shortcuts work on
+  Russian, Greek, Hebrew and Arabic keyboards, and 1 to 9 without Shift on French ones.
+- An emptied number box no longer sets the value to its lowest, and typing 12,5 gives 12.5, not 125.
+- `review.mjs` finds pictures with spaces, brackets or other alphabets in their names and `captures\a.png` from Windows,
+  says which pictures are missing, and reads JSON with a byte order mark or in UTF-16; `apply` keeps a file's line ends.
 
 ### Added (make a page without an agent)
 - iPhone photos (HEIC) in every browser, upright and in their own colors.
@@ -143,6 +196,21 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A note in Feedback shows its whole text. Voice, Image and More sit under it; label, private, other places, reply, assign,
   pin, resolve and reactions wait behind More until the note uses them or a colleague's feedback is open.
 - Side by side puts two wide pictures one above the other when that makes them at least a quarter bigger.
+
+### Security
+- A colleague's feedback file, a live reviewer or a shared link could run code in your page or make it call a web address,
+  through a mark's position, color or picture. Everything from outside is now checked first; markup is only ever text.
+
+### Fixed (odd files)
+- One odd value in a feedback file (stars of -1, a missing point, a null) no longer empties the Feedback panel or stops the
+  page. What makes sense is kept, your own feedback stays, and the message says what was wrong with the file.
+- A damaged link or an old draft that doesn't fit no longer leaves the page blank each time it is opened.
+- Pictures with notes no longer fail when a long note has an emoji where it is cut.
+- `serve` no longer stops when a browser asks for an address like `/%`.
+- `issues --format csv` puts a `'` before a note that starts with `=`, `+`, `-` or `@`, so a spreadsheet doesn't run it.
+- `apply` never writes to `package.json`, `node_modules` or hidden files, or cuts a list short; `merge` and `split` keep their
+  files in the folder; `merge` and `next` say which file is wrong and what is wrong with it.
+- Text with `<!-- <script>` in `review.json` no longer breaks the built page.
 
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
@@ -230,6 +298,30 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   staying white.
 - Pages from the page maker don't ask to send the reviewer's browser and screen.
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
+
+### Fixed (features used together)
+- Private notes could vanish on a reload where feedback is saved to a database (a Claude artifact, `serve.mjs`), and a
+  note made private after sending turned public again when you opened your own file. What you wrote under a private note
+  you then deleted no longer stays in the file you send.
+- The eraser could take a mark off another picture or screen, out of sight, or one the filter hid. Pasted marks go on
+  the picture or screen in front.
+- Undo: with a note's words still being typed it lost them; undoing a version you had picked left a pick of nothing, and
+  during elimination or accept and reject it broke the page. Your pick, the round's pictures and its voice note come back
+  too, and in a set the page goes to the picture that changed.
+- Two reviewers' own versions, both "My version 1", were counted, marked and merged as one. They stay apart now, on the
+  page, in a live review and in `review.mjs merge`.
+- A reply to a note its author later took off no longer lands on the note that took its number.
+- `review.mjs next` after accept and reject: rejected changes came back in the next round. Timing from several reviewers
+  reaches the checklist, and notes the reviewer resolved are not listed as open or filed as issues.
+- Blind compare: the text to send, the printed summary, saved pictures, the values table and a shared link no longer give
+  the names or the pick away, and Undo after the pick doesn't hide the names again.
+- A note on an option names that option's key moments, whichever option is in focus. Pausing while a stretch loops stops
+  on the frame you saw, not somewhere else on the timeline.
+- Shortcuts work on Russian, Greek and other alphabets, on a French number row and with AltGr for `[` and `]`, and after a
+  click on a pick or a tick box. Ctrl Z works with a slider in focus.
+- Moving a mark on a web page that had scrolled made it jump by as much as the page had scrolled.
+- Drawing on an earlier round, while comparing two, no longer breaks the page.
+- Live review: followers go to the presenter's screen in a flow, and a pointer shows only on the screen it is on.
 
 ### Fixed (a quieter page)
 - The time slider of the play bar has the same quiet track as the other sliders, in dark too.

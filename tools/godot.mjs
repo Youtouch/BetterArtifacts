@@ -96,6 +96,6 @@ export function setGodot(text, field, value) {
   const now = writeValue(p.raw, String(value));
   if (now == null) return { why: `"${value}" doesn't fit ${p.raw}` };
   if (now === p.raw) return { text, was: p.raw, now, same: true };
-  lines[p.line] = lines[p.line].replace(/=\s*.*$/, '= ' + now);
+  lines[p.line] = lines[p.line].replace(/=\s*.*$/, () => '= ' + now);
   return { text: lines.join('\n'), was: p.raw, now };
 }

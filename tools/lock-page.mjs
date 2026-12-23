@@ -121,7 +121,7 @@ export function lockedPage(payload, title) {
 :root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:light-dark(#f4f5f7,#101216);color:light-dark(#14171c,#e9ecf1);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
 form{width:min(380px,calc(100vw - 32px));padding:22px;border:1px solid light-dark(#dde1e7,#2b3039);border-radius:14px;background:light-dark(#fff,#1a1d23);display:grid;gap:12px}
 h1{font-size:18px;margin:0}p{margin:0;color:light-dark(#5d6573,#9aa3b2);font-size:13px}input{font:inherit;padding:10px 12px;border-radius:9px;border:1px solid light-dark(#cfd4db,#3a404b);background:transparent;color:inherit}
-button{font:inherit;font-weight:600;padding:10px 12px;border-radius:9px;border:0;background:#5b5bf0;color:#fff;cursor:pointer}button:disabled{opacity:.6;cursor:wait}.bad{color:#e0352b}
+button{font:inherit;font-weight:600;padding:10px 12px;border-radius:9px;border:0;background:#5b5bf0;color:#fff;cursor:pointer}button:disabled{opacity:.6;cursor:wait}.bad{color:light-dark(#c92a20,#ff7b72)}
 </style>
 </head>
 <body>

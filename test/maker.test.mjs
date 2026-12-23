@@ -151,3 +151,11 @@ test('many pictures: before and after, accepted ones are not asked about again',
   assert.deepEqual(S.pairs(r.st.set).list.map((x) => x.name), ['home.png', 'old.png']);
   assert.equal(S.saidLine(S.saidOn(r.st.last.fb, page.spec), 'changes', ['Sam']), 'Sam accepted 1 of 3, 1 not decided.');
 });
+
+test('options of several files: what each one shows is written over it, and comes back', () => {
+  const files = Object.fromEntries(['a1', 'a2', 'b1', 'b2'].map((n) => [`pictures/${n}.png`, u('image/png')]));
+  const html = make({ round: 1, slots: ['Computer', 'Phone'], options: ['a', 'b'].map((k) => ({ label: k, items: [pic(`pictures/${k}1.png`), pic(`pictures/${k}2.png`)] })) }, files), page = P.readPage(html);
+  assert.deepEqual(errorsOf(html), []);
+  assert.deepEqual(page.spec.panels.map((p) => [p.title, p.part]), [['Computer', 'computer'], ['Phone', 'phone']]);
+  assert.deepEqual(P.fromPage(page).st.slots, ['Computer', 'Phone']);
+});

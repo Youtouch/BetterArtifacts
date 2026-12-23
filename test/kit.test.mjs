@@ -3032,6 +3032,14 @@ test('pictures with notes: one per marked moment, and a zip any tool opens', { s
   assert.deepEqual(errs, []);
   assert.equal(got.files.length + got.failed, 1, 'both notes on one picture, the private one on none'); // jsdom can't draw, so it is counted as failed
   assert.deepEqual([S.cur, S.view], [cur, view], 'the page is left as it was');
+  // while the pictures are drawn the page shows one note after another: a press then lands nowhere, and an option may go
+  const busy = w.ReviewKit.pictures(), n = S.marks.length;
+  await new Promise((ok) => setTimeout(ok, 30));
+  assert.equal(d.querySelector('.rk').inert, true);
+  key(w, 'b'); key(w, '1'); key(w, 'z', { ctrlKey: true }); S.opts = S.opts.filter((o) => o.id !== 'b' && o.id !== cur);
+  await busy;
+  assert.deepEqual([d.querySelector('.rk').inert, S.view, S.marks.length, S.opts.some((o) => o.id === S.cur)], [false, view, n, true]);
+  assert.deepEqual(errs, []);
   d.querySelector('[data-panel="feedback"]').click();
   assert.ok(d.querySelector('[data-act="pictures"]'));
 });

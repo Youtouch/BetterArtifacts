@@ -7715,6 +7715,7 @@ function bindKeys() {
   // a menu closes when the keyboard moves on
   for (const f of $$('.rk-fly,.rk-menu', els.root)) f.addEventListener('focusout', (e) => { const to = e.relatedTarget; if (to && !f.contains(to) && !to.closest('[data-fly]')) f === els.menu ? menuClose() : flyClose(); });
   addEventListener('keydown', (e) => {
+    if (shotsBusy) { e.preventDefault(); return; }
     const t = e.target?.matches ? e.target : document.body, over = $$(DIALOGS, els.root).pop();
     if (over) { // a dialog: nothing behind it answers
       if (e.key === 'Tab') return within(over, e);
@@ -10448,11 +10449,14 @@ function zipOf(files) {
 let shotsBusy = false;
 async function notePictures(groups = shotGroups()) { // [{ name, blob }], leaving the page as it was
   shotsBusy = true;
+  const held = document.activeElement; // the page shows one note after another now: a press in between would land on the wrong option
+  els.root.inert = true;
   const was = { cur: S.cur, view: S.view, screen: S.screen, playing: S.playing, time: hasClock() ? loopTime() : null, sect: S.sect, z: S.z, view3: { ...MODEL_VIEW }, tool: S.tool }, files = [];
   let lost = 0, failed = 0;
   try {
     setPlaying(false); S.view = 'single'; S.sect = null; S.z = { k: 1, x: 0, y: 0 }; S.tool = 'look';
     for (const [i, gr] of groups.entries()) {
+      if (!opt(gr.opt)) { lost++; continue; } // gone meanwhile, in another window of the same review
       S.cur = gr.opt; if (gr.screen) S.screen = gr.screen;
       renderAll();
       if (gr.t != null) seek(gr.t);
@@ -10469,13 +10473,15 @@ async function notePictures(groups = shotGroups()) { // [{ name, blob }], leavin
       } catch (e) { console.warn('review kit: picture failed', e); failed++; }
     }
   } finally {
-    Object.assign(S, { cur: was.cur, view: was.view, screen: was.screen, sect: was.sect, z: was.z, tool: was.tool });
+    els.root.inert = false;
+    Object.assign(S, { cur: opt(was.cur) ? was.cur : S.opts[0].id, view: was.view, screen: was.screen, sect: was.sect, z: was.z, tool: was.tool });
     Object.assign(MODEL_VIEW, was.view3); MODEL_SPIN.until = 0;
     renderAll();
     if (was.time != null) seek(was.time);
     if (was.playing) setPlaying(true);
     renderTop();
     shotsBusy = false;
+    if (held?.isConnected && document.activeElement === document.body) held.focus?.({ preventScroll: true });
   }
   return { files, lost, failed };
 }

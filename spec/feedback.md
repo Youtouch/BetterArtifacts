@@ -99,6 +99,10 @@ A mark is something the person drew on an option. Each has:
   the glTF node and the material under the spot, the animation that was playing, the spot in the model's own units,
   the triangle it is on (`[index, v, w]`), and `view: { yaw, pitch, zoom }`, the angle it was seen from in degrees.
   Only `view` is always there: a mark beside the model has no spot. Agents **SHOULD** go by `part`, `material` and `point`, not by `at`.
+- `web` (since 1.3): the mark was made on a web page shown live. `{ y, panel, selector, text }`: how far the page was scrolled in
+  its own pixels, the panel it is in when there are several, a CSS selector for the element under the mark and what that
+  element says. Only `y` is always there. Agents **SHOULD** go by `selector` and `text`, not by `at`, which is where the mark
+  sat in the panel at that moment.
 - `clip` (since 1.2): the file name of a short video of those seconds that the person saved beside the feedback
   document. The video itself is never inside the document.
 - `px` (since 1.3): on a picture of a set, `at` in that picture's own pixels, `[x, y]` from its top left. `screen` is then the item's id.

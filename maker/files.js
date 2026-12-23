@@ -1,6 +1,7 @@
 // Reading the files someone drops, in their browser. Nothing here sends anything anywhere.
 import { packGltfBytes } from '../tools/gltf-pack.mjs';
 import { extOf, howToExport, kindOf } from './page.js';
+import { isPage, packPage } from '../tools/web-page.mjs';
 
 const MB = 1e6;
 export const size = (n) => (n < 1000 ? `${n} bytes` : n < MB ? `${Math.round(n / 1000)} KB` : `${(n / MB).toFixed(n < 10 * MB ? 1 : 0)} MB`);
@@ -85,11 +86,31 @@ async function model(blob, name, beside) {
   try { m = packGltfBytes(bytes, (p) => { const b = read.get(p.replace(/^.*\//, '').toLowerCase()); if (!b) throw new Error(`it also needs ${p.replace(/^.*\//, '')}. Drop them together, or export one GLB file`); return b; }); } catch (e) { throw new Error(`This model can't be read: ${e.message}.`); }
   return { kind: 'model', url: m.data, blob: new Blob([m.data]), triangles: m.triangles, used, thumb: '', ...(m.notes.length ? { note: `Left out: ${m.notes.join('; ')}.` } : m.triangles > 150000 ? { note: `${m.triangles.toLocaleString('en-US')} triangles: it may turn slowly on some computers.` } : {}) };
 }
+/* Working pages: each .html file, or each folder with an index.html, with the styles, scripts and pictures dropped with it.
+ * Gives [{ item, name }] and the files they used. */
+export async function readPages(htmls, all) {
+  const dir = (p) => p.split('/').slice(0, -1).join('/'), homes = htmls.filter((f) => /^index\.html?$/i.test(f.name) && pathOf(f).includes('/')).map((f) => dir(pathOf(f))).sort((a, b) => a.length - b.length);
+  const tops = homes.filter((d, i) => !homes.slice(0, i).some((x) => d.startsWith(`${x}/`))), under = (p, d) => p.startsWith(`${d}/`);
+  const list = htmls.filter((f) => { const p = pathOf(f), d = tops.find((x) => under(p, x)); return !d || (dir(p) === d && /^index\.html?$/i.test(f.name)); });
+  const bytes = new Map(), used = new Set(htmls.filter((f) => !list.includes(f)));
+  for (const f of all) if (f.size < 60 * MB) bytes.set(pathOf(f), { f, bytes: new Uint8Array(await f.arrayBuffer()), type: f.type });
+  const get = (p) => { const near = p.replace(/^.*\//, ''), x = bytes.get(p) || (() => { const l = [...bytes.values()].filter((y) => pathOf(y.f) === y.f.name && y.f.name === near); return l.length === 1 ? l[0] : null; })(); if (x) used.add(x.f); return x || null; };
+  const out = list.map((f) => {
+    const { html, missing, remote } = packPage(pathOf(f), get), up = dir(pathOf(f)).split('/').filter((x) => !/^(dist|build|out|public|www|html)$/i.test(x)), says = [];
+    if (missing.length) says.push(`It uses ${missing.length === 1 ? 'a file' : `${missing.length} files`} you didn't drop (${missing.slice(0, 3).map((x) => x.replace(/^.*\//, '')).join(', ')}${missing.length > 3 ? '…' : ''}). Drop its whole folder.`);
+    if (remote.length) says.push(`It loads parts from ${remote.slice(0, 2).join(' and ')}${remote.length > 2 ? ` and ${remote.length - 2} more` : ''}, so people need to be online to see it right.`);
+    return { name: /^index\.html?$/i.test(f.name) && up.length ? `${up.at(-1)}.html` : f.name, item: { kind: 'page', ext: 'html', blob: new Blob([html], { type: 'text/html' }), thumb: '', ...(says.length ? { note: says.join(' ') } : {}) } };
+  });
+  for (const f of all) if (tops.some((d) => under(pathOf(f), d))) used.add(f); // the rest of a page's folder is its own business
+  return { out, used };
+}
+export { isPage };
 /** One dropped file as an item, or an error in plain words. */
 export async function readItem(file, beside = [], sheet = '') {
   const kind = kindOf(file.name, file.type), how = howToExport(file.name);
-  if (!kind || (how && kind !== 'picture')) throw new Error(how ? `A browser can't show .${extOf(file.name)} files. ${how}.` : `A review can't show .${extOf(file.name) || 'this kind of'} files. Pictures, clips, sounds and 3D models (GLB, glTF, OBJ) work.`);
+  if (!kind || (how && kind !== 'picture')) throw new Error(how ? `A browser can't show .${extOf(file.name)} files. ${how}.` : `A review can't show .${extOf(file.name) || 'this kind of'} files. Pictures, clips, sounds, 3D models (GLB, glTF, OBJ) and web pages (HTML) work.`);
   const typed = file.type || !TYPES[extOf(file.name)] ? file : new Blob([file], { type: TYPES[extOf(file.name)] });
+  if (kind === 'page') return { kind, ext: 'html', blob: typed, thumb: '' };
   return kind === 'picture' ? picture(typed, file.name, sheet) : kind === 'clip' ? clip(typed, file.name) : kind === 'sound' ? sound(typed, file.name) : model(file, file.name, beside);
 }
 
@@ -118,4 +139,25 @@ export const draft = {
   save: async (v) => { try { const flat = await blobs(v, (x) => x instanceof Blob, async (b) => ({ bytes: await b.arrayBuffer(), of: b.type })); await run('readwrite', (s) => s.put(flat, 'now')); } catch {} },
   load: async () => { try { return await blobs(await run('readonly', (s) => s.get('now')), (x) => x?.bytes instanceof ArrayBuffer, (x) => new Blob([x.bytes], { type: x.of })); } catch { return null; } },
   drop: () => run('readwrite', (s) => s.delete('now')).catch(() => {}),
+};
+
+/* ---------- the pages made here: kept in this browser, so the feedback finds its page by itself ---------- */
+const MADE = 20, ROOM = 300e6; // the newest twenty, and no more than about 300 MB of them
+export const madeKey = (review, round) => `${review}/${round || 1}`;
+export const shelf = {
+  list: async () => { try { return (await run('readonly', (s) => s.get('made'))) || []; } catch { return []; } },
+  put: async (about, blob) => {
+    try {
+      if (blob.size > ROOM / 2) return;
+      const bytes = await blob.arrayBuffer(), old = await shelf.list(), was = old.find((x) => x.key === about.key);
+      await run('readwrite', (s) => s.put(bytes, `made:${about.key}`));
+      const all = [{ who: was?.who || 0, ...about, size: blob.size }, ...old.filter((x) => x.key !== about.key)];
+      let sum = 0; const keep = all.filter((x, i) => { sum += x.size; return i === 0 || (i < MADE && sum <= ROOM); });
+      await run('readwrite', (s) => { for (const x of all) if (!keep.includes(x)) { s.delete(`made:${x.key}`); s.delete(`said:${x.key}`); } return s.put(keep, 'made'); });
+    } catch {}
+  },
+  /** The page as text and the feedback it got so far, or null. */
+  get: async (key) => { try { const b = await run('readonly', (s) => s.get(`made:${key}`)); return b ? { html: new TextDecoder().decode(b), docs: (await run('readonly', (s) => s.get(`said:${key}`))) || [] } : null; } catch { return null; } },
+  say: async (key, docs) => { try { const all = await shelf.list(), x = all.find((y) => y.key === key); if (!x) return; x.who = docs.length; await run('readwrite', (s) => { s.put(docs, `said:${key}`); return s.put(all, 'made'); }); } catch {} },
+  drop: async (key) => { try { const all = await shelf.list(); await run('readwrite', (s) => { s.delete(`made:${key}`); s.delete(`said:${key}`); return s.put(all.filter((x) => x.key !== key), 'made'); }); } catch {} },
 };

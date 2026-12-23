@@ -75,6 +75,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   silent clips no longer show a Sound button that did nothing.
 - A page opened in a preview that can't run it (Files on an iPhone, a mail app) says so and what to do, instead of
   staying white.
+- Pages from the page maker don't ask to send the reviewer's browser and screen.
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
 ### Fixed (a quieter page)

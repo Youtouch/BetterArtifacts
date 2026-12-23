@@ -4113,6 +4113,8 @@ test('a page made by a person: it says their name, asks for something to send, a
   const p = await load(specToHtml({ ...s, from: undefined, maker: { v: 1 } }, 'review-kit.js'));
   p.d.querySelector('[data-panel="feedback"]').click();
   assert.match(p.d.querySelector('.rk-out').textContent, /Give that file to the person who sent you this/);
+  assert.equal(p.d.querySelector('.rk-setup'), null, 'nor asked about their screen');
+  assert.equal(p.w.ReviewKit.feedback().setup, undefined);
 });
 
 test('clips with sound: the one in front is heard once someone turns the sound on, and silent clips get no Sound button', { skip: !JSDOM && 'jsdom not installed' }, async () => {

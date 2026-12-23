@@ -7894,6 +7894,7 @@ function setupLine(x) {
   return parts.join('; ');
 }
 function setupRow() {
+  if (cfg.maker) return ''; // someone picking a drawing is not asked about their screen
   const on = S.sendSetup !== false;
   return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so ${esc(toWhom())} knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
 }
@@ -8357,7 +8358,7 @@ function feedback(status) {
   };
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
-  if (S.sendSetup !== false) doc.setup = setupInfo();
+  if (S.sendSetup !== false && !cfg.maker) doc.setup = setupInfo();
   if (guidesOn()) doc.guides = guidesDoc();
   if (S.voice?.audio) doc.voice = { ...S.voice };
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));

@@ -4408,7 +4408,7 @@ function fitAt(vp) {
   if (!w || !h) return;
   const s0 = S.edge ? Math.min(S.edge.s, (w - 20) / W) : longPicture() ? Math.min(1, (w - (cfg.widths ? 28 : 0)) / W) : Math.min(w / W, h / H);
   vp.dataset.fit = s0;
-  if (S.z.y > 1e8) clampPan(vp); // the top of a long picture
+  if (S.z.y > 1e8 || (S.z.top && longPicture())) { S.z.y = 1e9; clampPan(vp); } // the top of a long picture, also when the room around it changes
   const z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
   const x = (w - W * s) / 2 + z.x, y = (h - H * s) / 2 + z.y;
   for (const st of sts) {
@@ -5136,7 +5136,7 @@ function zoomAround(vp, k, m0, m, P) {
 }
 function clampPan(vp) {
   const s = (+vp.dataset.fit || 1) * S.z.k, edge = cfg.widths ? 10 : 40, mx = Math.max(0, (W * s - vp.clientWidth) / 2) + edge, my = Math.max(0, (H * s - vp.clientHeight) / 2) + edge;
-  S.z.x = clamp(S.z.x, -mx, mx); S.z.y = clamp(S.z.y, -my, my);
+  S.z.x = clamp(S.z.x, -mx, mx); S.z.top = S.z.y >= my; S.z.y = clamp(S.z.y, -my, my);
 }
 const homeZoom = () => ({ k: 1, x: 0, y: longPicture() ? 1e9 : 0 }); // the whole picture, or the top of a long one
 function resetZoom() { S.z = homeZoom(); S.zAuto = false; fitAll(); }
@@ -10152,7 +10152,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-widths label{display:flex;align-items:center;gap:5px;margin-left:auto;flex:none}.rk-widths input{width:72px;padding:4px 6px;text-align:right}.rk-widths label span{margin:0}
 .rk-atwidths .rk-stages{padding-top:10px}
 .rk-atw .rk-screen{container:rk-page/inline-size}
-.rk-atw .rk-panels{padding:0;gap:0;grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:auto}.rk-atw .rk-p{border-radius:0;background:none;grid-area:auto!important}
+.rk-atw .rk-panels{padding:0px;gap:0;grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:auto}.rk-atw .rk-p{border-radius:0;background:none;grid-area:auto!important}
 .rk-atw .rk-p-html>.rk-p-body{padding:0}.rk-atw .rk-p:only-child>h3{display:none}.rk-atw .rk-p:not(.rk-p-html,.rk-p-text,.rk-p-table,.rk-p-swatches){min-height:260px}.rk-atw .rk-p.rk-p-page{min-height:calc(100*var(--rk-vh))}
 .rk-tall,.rk-tall .rk-screen,.rk-tall .rk-panels{position:relative;inset:auto}.rk-tall .rk-screen,.rk-tall .rk-panels{height:auto}
 .rk-edge{position:absolute;z-index:16;top:0;bottom:0;width:14px;cursor:ew-resize;touch-action:none;display:grid;place-items:center}.rk-edge i{width:5px;height:54px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px #0006,0 2px 8px #0006}

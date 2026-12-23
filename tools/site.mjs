@@ -12,6 +12,7 @@ import { generatorTag } from './version.mjs';
 import { lockHtml } from './lock.mjs';
 import { sessionHtml, pageHtml } from './session.mjs';
 import { makerHtml } from './maker.mjs';
+import { connectPage } from './connect.mjs';
 import { frontPage } from './front.mjs';
 import { TRY } from './gallery.mjs';
 
@@ -78,6 +79,9 @@ writeFileSync(join(out, 'index.html'), generatorTag(frontPage(cards)));
 // The page maker: drop files, get a review page (maker/)
 mkdirSync(join(out, 'make'), { recursive: true });
 writeFileSync(join(out, 'make', 'index.html'), await makerHtml());
+// Notes to and from other apps, with nothing to install (connect/)
+mkdirSync(join(out, 'connect'), { recursive: true });
+writeFileSync(join(out, 'connect', 'index.html'), connectPage());
 writeFileSync(join(out, '.nojekyll'), '');
 // The Review Format schemas, at the address their $id names (https://youtouch.github.io/BetterArtifacts/schemas/1.0/...)
 mkdirSync(join(out, 'schemas', '1.0'), { recursive: true });

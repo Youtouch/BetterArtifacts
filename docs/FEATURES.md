@@ -57,6 +57,9 @@ You need none of this to review: look, pick one, say why, press Send. This is th
 - **Into the tracker:** `node tools/review.mjs issues <feedback file> --format md|csv|jira|github` turns every note and
   mark that asks for something into an issue with its place in the game, for the agent to file once you say yes.
   `--format edl` puts them on a video editor's timeline as markers.
+- **Into the app you work in:** `betterartifacts export <feedback file> --to <app>` writes the notes the way that app reads
+  them, and [the connections page](https://youtouch.github.io/BetterArtifacts/connect/) does the same in a browser with nothing
+  to install. `betterartifacts connect` lists the apps; each has a guide in [docs/connect/](connect/).
 - **Try color grades:** a `lut` panel lays the engine's own look-up tables (`.cube`, or Unreal's and Unity's strips) over
   a still, at any strength, side by side or under the wipe, with brightness and color strength against Today.
 - **Listen to recordings:** a `sound` panel puts a `.wav`, `.mp3` or `.m4a` in the page as a waveform with its length,

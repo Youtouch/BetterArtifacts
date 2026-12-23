@@ -10,7 +10,7 @@ const SPOKEN = 'Spoken note: listen to it on the review page';
 export function feedbackIssues(doc, { all = false } = {}) {
   if (!doc?.options || typeof doc.options !== 'object') throw new Error('not a feedback file: no "options"');
   [doc] = withTeam([doc]); // what they settled, assigned or answered on their own notes
-  const one = (s, n = 80) => { s = String(s).replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+  const one = (s, n = 80) => { s = String(s).replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); return s.length > n ? cutAt(s, n - 1).trimEnd() + '…' : s; };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note', box: 'box', text: 'text written' }, files = new Map((doc.set?.items || []).map((x) => [x.id, x.file || x.id]));
   const from = `From the review "${doc.title || doc.review}" (${doc.review}, round ${doc.round})`;
@@ -171,7 +171,7 @@ export function roundOf(docs) {
 }
 /** Several people's files as one list: with more than one, a reference says whose it is ("Sam:b#1"), as on the page. */
 export function allNotes(docs, { all = true } = {}) {
-  return docs.flatMap((d) => feedbackIssues(d, { all }).map((x) => ({ ...x, doc: d, ref: docs.length > 1 && d.reviewer ? `${d.reviewer}:${x.ref}` : x.ref })));
+  return withTeam(docs).flatMap((d) => feedbackIssues(d, { all }).map((x) => ({ ...x, doc: d, ref: docs.length > 1 && d.reviewer ? `${d.reviewer}:${x.ref}` : x.ref })));
 }
 /**
  * The notes with a time, oldest first, for one option (each option is its own cut): { t, end?, by, ref, meaning, said, title,

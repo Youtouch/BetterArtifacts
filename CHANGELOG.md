@@ -117,6 +117,22 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   spot while the page scrolls and says which element it points at (`web` in the feedback file, Review Format 1.3).
 - In the page maker, drop the `.html` files or their folders: styles, scripts, modules and pictures beside them go in too, with
   what the scripts load by themselves, so two builds of a small web game can be played side by side. It says what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
+### Fixed (any language, any length)
+- Arabic and Hebrew names and notes read in their own order in the panel, on the picture, in note pictures and in the
+  printed summary; they were scrambled around numbers, brackets and Latin words.
+- Emoji and letters with marks are no longer cut in half in names and labels, which could stop Save pictures from saving any.
+- Two reviewers with names in Japanese, Chinese or another alphabet get a feedback file and a draft each; before, both
+  were one file name and one draft. Merge keeps each person's own version apart, with its votes and marks.
+- A note of several lines keeps its author on every line of a merge, and no name, value or note can start a line of its
+  own in the text the agent gets. Notes over 600 letters are no longer cut there without a word.
+- Long names break onto a new line instead of running over the stars; the number of a mark in a corner and long
+  words written on a picture stay on it; note pictures break lines in Japanese, Chinese and Thai.
+- Pixel-size stages (16×16) show their picture; a picture or clip that doesn't load says which file.
+- Enter that takes a Japanese, Chinese or Korean word no longer sends the reply or closes the label. Shortcuts work on
+  Russian, Greek, Hebrew and Arabic keyboards, and 1 to 9 without Shift on French ones.
+- An emptied number box no longer sets the value to its lowest, and typing 12,5 gives 12.5, not 125.
+- `review.mjs` finds pictures with spaces, brackets or other alphabets in their names and `captures\a.png` from Windows,
+  says which pictures are missing, and reads JSON with a byte order mark or in UTF-16; `apply` keeps a file's line ends.
 
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,

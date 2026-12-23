@@ -24,6 +24,7 @@ import { check, formatId } from './format.mjs';
 import { inside } from './config-edit.mjs';
 import { ME, ran } from './say.mjs';
 import { askedIn, reviewFor } from './asked.mjs';
+import { readText } from './text.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const VERSION = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8')).version;

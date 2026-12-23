@@ -9,6 +9,15 @@ export const scriptJson = (v, space) => JSON.stringify(v, null, space).replace(/
 const map = (entries = []) => Object.assign(Object.create(null), Object.fromEntries(entries)); // keys come from files: "constructor" is a name like any other
 const star = (v) => (+v >= 1 && +v <= 5 ? +v : 0);
 export const oneLine = (s) => String(s ?? '').replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); // no codes a terminal would obey either
+// The first n units of a text, never ending inside a letter (an emoji, a Thai or Hindi syllable).
+export function cutAt(s, n) {
+  s = String(s ?? '');
+  if (s.length <= n) return s;
+  const i = (cutAt.seg ||= new Intl.Segmenter()).segment(s.slice(0, n + 64)).containing(n)?.index;
+  return s.slice(0, i || n);
+}
+const eachLine = (name, text) => String(text).split(/\r?\n/).filter((l) => l.trim()).map((l) => `${name}: ${l}`).join('\n'); // a note of several lines is theirs on every line
+const slugOf = (s) => String(s).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, ''); // letters of any language, so 山田 and 李雷 stay two people
 
 // "sweep": "jump 10 12 14" (or {"token":"jump","values":[10,12,14]}) adds one option per value, Today with only
 // that value changed: a tuning sweep in one line instead of three options.
@@ -26,7 +35,7 @@ export function expandSweep(spec) {
     const id = 'abcdefghijklmnopqrstuvwxyz'.split('').find((c) => !used.has(c)) || `s${used.size}`;
     used.add(id);
     const shown = `${typeof v === 'string' ? v.replace(/_/g, ' ') : v}${unit}`;
-    opts.push({ id, label: `${label} ${shown}`.slice(0, 40), summary: `${opts[0]?.label || 'Today'} with ${label} at ${shown}.`, tokens: { [sw.token]: v } });
+    opts.push({ id, label: `${cutAt(label, Math.max(8, 39 - shown.length))} ${shown}`, summary: `${opts[0]?.label || 'Today'} with ${label} at ${shown}.`, tokens: { [sw.token]: v } });
   }
   return { ...rest, options: opts };
 }
@@ -287,14 +296,15 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     for (const r of rs) {
       const f = r.doc.options?.[id];
       if (!f) continue;
-      if (f.note) notes.push(`${r.name}: ${f.note}`);
+      if (f.note) notes.push(eachLine(r.name, f.note));
       if (f.retime?.edits?.length) (out.retimes ||= []).push({ by: r.name, ...f.retime });
       for (const m of f.marks || []) {
         const mm = { ...m, n: marks.length + 1, by: r.name };
         marks.push(mm);
         const who = r.name.toLowerCase();
-        byNote.set(`${who}|ref:${id}#${m.n}`, mm);
-        if (typeof m.id === 'string') byNote.set(`${who}|id:${id}#${m.id}`, mm);
+        const own = r.was?.[id] || id; // as their file and the replies to it call it
+        byNote.set(`${who}|ref:${own}#${m.n}`, mm);
+        if (typeof m.id === 'string') byNote.set(`${who}|id:${own}#${m.id}`, mm);
         for (const p of m.on || []) { const k = `${id}|${p}`; if (!spots.has(k)) spots.set(k, new Set()); spots.get(k).add(r.name); }
       }
       for (const [k, v] of Object.entries(f.tokens || {})) (seen[k] ||= []).push([r.name, v]);
@@ -314,7 +324,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     if (Object.keys(out).length > 1) options[id] = Object.keys(where).length ? { ...out, where } : out;
   }
   const set = mergeSet(rs);
-  const overall = rs.flatMap((r) => [r.doc.overall, r.doc.voice && `(a spoken note of ${Math.round(r.doc.voice.seconds) || 1} s, in their own file)`].filter(Boolean).map((x) => `${r.name}: ${x}`)).join('\n');
+  const overall = rs.flatMap((r) => [r.doc.overall, r.doc.voice && `(a spoken note of ${Math.round(r.doc.voice.seconds) || 1} s, in their own file)`].filter(Boolean).map((x) => eachLine(r.name, x))).join('\n');
   const lastRound = map();
   for (const r of rs) for (const [k, v] of Object.entries(r.doc.lastRound || {})) {
     const x = (lastRound[k] ||= { by: {} });
@@ -351,7 +361,7 @@ function mergeSet(rs) {
     const it = items.get(x.id) || items.set(x.id, { id: x.id, file: x.file || String(x.id), by: map() }).get(x.id);
     if (typeof x.verdict === 'string') (it.by[x.verdict] ||= []).push(r.name);
     if (x.changed) it.changed ||= x.changed;
-    if (x.note) it.note = [it.note, `${r.name}: ${x.note}`].filter(Boolean).join('\n');
+    if (x.note) it.note = [it.note, eachLine(r.name, x.note)].filter(Boolean).join('\n');
   }
   const list = [...items.values()].map(({ by: said0, ...x }) => { const by = { ...said0 }; const said = Object.keys(by); return { ...x, ...(said.length === 1 && by[said[0]].length === docs.length ? { verdict: said[0] } : {}), ...(said.length ? { by } : {}) }; });
   const s = docs[0].doc.set;
@@ -371,7 +381,7 @@ function notYet(expect, names) {
   return left.length ? { notYet: left } : {};
 }
 function mergedDigest(d, tie) {
-  const L = [], q = (s) => `"${oneLine(s).slice(0, 600)}"`, fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
+  const L = [], q = (s) => { s = oneLine(s); return `"${s.length > 4000 ? cutAt(s, 4000) + '… (cut: the whole text is in the feedback file)' : s}"`; }, fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
   L.push(`REVIEW ${d.review} r${d.round}: ${d.title} (${d.reviewers.length} reviewers: ${d.reviewers.join(', ')})`);
   if (d.question) L.push(`Q: ${d.question}`);
   if (d.notYet?.length) L.push(`NOT YET ${d.notYet.join(', ')}: no feedback from them in these files. Ask the developer whether to wait before you build.`);
@@ -470,8 +480,7 @@ export const fileId = (s) => oneLine(s).replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').
 export function splitSession(s) {
   s = s?.data?.pages ? s.data : s;
   if (!s || !Array.isArray(s.pages)) throw new Error('not a session file: it has no "pages"');
-  const slug = (x) => String(x).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
-  return s.pages.filter((d) => d && d.review && d.options).map((d) => ({ name: `${fileId(d.review)}-r${+d.round || 1}${d.reviewer ? '-' + slug(d.reviewer) : ''}.feedback.json`, doc: d }));
+  return s.pages.filter((d) => d && d.review && d.options).map((d, i) => ({ name: `${fileId(d.review)}-r${+d.round || 1}${d.reviewer ? '-' + (slugOf(d.reviewer) || i + 1) : ''}.feedback.json`, doc: d }));
 }
 // A feedback file as the db or the local server returns it, or wrapped by a tool.
 export const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x.data : x?.value?.review ? x.value : x?.doc?.review ? x.doc : x);
@@ -510,7 +519,8 @@ export function nextRound(spec, fb, applied = false) {
     const tweaks = Object.entries(f.tokens || {}).filter(([k, v]) => Array.isArray(v) && known(k));
     if (f.from) {
       // the developer's own version: keep it as an option of its own
-      const nid = byId()[id] ? id : id.replace(/[^\w-]/g, '') || 'mine';
+      let nid = byId()[id] ? id : id.replace(/[^\w-]/g, '') || 'mine';
+      if (nid !== id) { const base = nid.replace(/-+$/, '') || 'mine'; nid = base; for (let i = 2; byId()[nid]; i++) nid = `${base}-${i}`; } // two people's versions, whose names leave nothing in an id, both stay
       if (!byId()[nid]) {
         // gone through one by one, it is Today with what they accepted: built on the proposal, what they rejected would come back
         const from = f.accepted ? next.options[0]?.id : f.from;
@@ -525,7 +535,7 @@ export function nextRound(spec, fb, applied = false) {
       changes.push(`${o.label}: your tweaks kept (${tweaks.map(([k, [a, b]]) => `${k} ${fv(a)}→${fv(b)}`).join(', ')}).`);
     }
     const left = [];
-    if (f.note) left.push(`note: "${f.note}"`);
+    if (f.note) left.push(`note: "${oneLine(f.note)}"`);
     for (const x of f.retimes || (f.retime?.edits?.length ? [f.retime] : [])) left.push(`timing${x.by ? ` (${x.by})` : ''}: ${retimeWords(x)}`);
     for (const m of (f.marks || []).filter((x) => !x.resolved)) left.push(`${id}#${m.n} ${m.meaning || ''} ${m.kind || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}${m.label ? ` "${m.label}"` : ''}${m.by ? ` (${m.by})` : ''}`.replace(/\s+/g, ' '));
     if (f.layout) left.push(`layout: ${Object.keys(f.layout).join(', ')} (moved, scaled or hidden on the page)`);

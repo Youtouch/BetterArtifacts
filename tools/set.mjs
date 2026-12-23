@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ran } from './say.mjs';
 import { diffFiles } from './diff.mjs';
+import { idFrom, readText } from './text.mjs';
 
 const SHOWN = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
 const NOT_SHOWN = /\.(tiff?|heic|heif|psd|psb|ai|eps|cr2|cr3|nef|arw|dng|raf|orf|rw2|bmp|tga|exr|hdr|pdf)$/i;
@@ -217,7 +218,7 @@ export function setFiles(spec) {
 function nextCompare(out, fbFile, l, args) {
   const src = join(out, 'review.json'), stop = (m) => { console.error('error: ' + m); process.exit(1); };
   if (!existsSync(src)) stop(`${src} is not there: --next goes on from the review in --out`);
-  const was = new Map(withSet(JSON.parse(readFileSync(src, 'utf8')), src).set.items.map((x) => [x.file, x])), fb = JSON.parse(readFileSync(fbFile, 'utf8')), said = new Map(((fb.data || fb).set?.items || []).map((x) => [x.file, x.verdict]));
+  const was = new Map(withSet(JSON.parse(readText(src)), src).set.items.map((x) => [x.file, x])), fb = JSON.parse(readText(fbFile)), said = new Map(((fb.data || fb).set?.items || []).map((x) => [x.file, x.verdict]));
   const kept = l.items.filter((x) => {
     const w = was.get(x.file), old = w?.after && join(out, w.after), now = x.after && join(args[1] || args[0], x.after);
     return said.get(x.file) === 'accept' && w && !old === !now && (!old || (existsSync(old) && readFileSync(old).equals(readFileSync(now))));
@@ -226,7 +227,7 @@ function nextCompare(out, fbFile, l, args) {
   if (!l.items.length) { console.log(`Nothing left to review: ${plural(kept.length, 'change')} accepted last round, and nothing else differs. No page made.`); process.exit(0); }
   const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'review.mjs'), 'next', src, fbFile], { stdio: 'inherit' });
   if (r.status) process.exit(r.status);
-  const next = JSON.parse(readFileSync(src, 'utf8')), again = l.items.filter((x) => said.get(x.file) === 'reject').length;
+  const next = JSON.parse(readText(src)), again = l.items.filter((x) => said.get(x.file) === 'reject').length;
   return { ...next, changes: [...(kept.length ? [`${plural(kept.length, 'change')} you accepted ${kept.length === 1 ? 'is' : 'are'} not here again.`] : []), ...(again ? [`${plural(again, 'picture')} you rejected ${again === 1 ? 'is' : 'are'} back to look at.`] : [])] };
 }
 
@@ -239,7 +240,7 @@ function accept(args) {
   const flag = (f) => { const i = args.indexOf(f); if (i >= 0) args.splice(i, 1); return i >= 0; }, ti = args.indexOf('--to'), into = ti >= 0 ? args.splice(ti, 2)[1] : null, dry = flag('--dry'), outside = flag('--outside');
   if (args.length !== 2) usage();
   let spec, fb;
-  try { [spec, fb] = args.map((f) => JSON.parse(readFileSync(f, 'utf8'))); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+  try { [spec, fb] = args.map((f) => JSON.parse(readText(f))); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
   if (fb && !fb.review && fb.data) fb = fb.data;
   if (!spec.set || !fb.set) { console.error('error: accept is for a review of many pictures ("set") and the feedback on it'); process.exit(1); }
   if (spec.shots) { console.error('error: this review was made with "shots", which says where the files are from the project\'s folder: use shots apply <feedback.json> --review <its folder>'); process.exit(1); }
@@ -273,7 +274,7 @@ function main(argv) {
   if (!out || !['choose', 'compare'].includes(argv[0]) || !args.length || (argv[0] === 'compare' && args.length > 2) || (after && argv[0] !== 'compare')) usage();
   const missing = args.find((a) => !existsSync(a));
   if (missing) { console.error(`error: no file or folder ${missing}`); process.exit(1); }
-  const id = basename(resolve(out)).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'pictures', put = (from, to) => { mkdirSync(dirname(join(out, to)), { recursive: true }); copyFileSync(from, join(out, to)); };
+  const id = idFrom(basename(resolve(out)), 'pictures'), put = (from, to) => { mkdirSync(dirname(join(out, to)), { recursive: true }); copyFileSync(from, join(out, to)); };
   const say = (n) => `${n} picture${n === 1 ? '' : 's'}`;
   let spec;
   if (argv[0] === 'choose') {

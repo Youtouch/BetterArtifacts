@@ -19,6 +19,7 @@ import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, fileId, lastRound
 import { check } from './check.mjs';
 import { check as checkFormat, parseFormat } from './format.mjs';
 import { feedbackIssues, markersEdl, issuesText } from '../connect/notes.mjs';
+import { idFrom, readText } from './text.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
 import { CODE, isTokens, codeTokens, codeBlocks, setCode, decField } from './code-values.mjs';
 import { inside, jsonReplace } from './config-edit.mjs';
@@ -49,7 +50,7 @@ export function picturesIn(files, base, { each = 3e6, all = 12e6 } = {}) {
       continue;
     }
     const type = PICS[f.split('.').pop().toLowerCase()], size = type ? statSync(join(base, f)).size : 0;
-    if (!type || size > each || sum + size > all) { beside.push(f); continue; }
+    if (!type || size > each || sum + size > all) { beside.push(f); if (/[#?%]/.test(f)) out[f] = f.split('/').map(encodeURIComponent).join('/'); continue; } // "IMG #12.jpg": a page's address ends at #
     sum += size;
     out[f] = `data:${type};base64,${readFileSync(join(base, f)).toString('base64')}`;
   }
@@ -63,25 +64,32 @@ export function specToHtml(spec, kit = 'inline', pictures = null) {
 }
 
 // Relative file paths named anywhere in the config: token values, panel images and videos, option media.
+const EXT = '\\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a)';
+// The files a string can name: a bare path, in any language and with spaces ("captures/体力バー (2).png"), an image token's
+// default with its group, label or hint after it ("image =a.png :Shot ?…"), or a named background ("Level=stills/wide.webp").
+const pathsIn = (v) => [new RegExp(`^(?:image\\s+)?=(\\S+${EXT})$`, 'i'), new RegExp(`^(?:image|video)\\b.*?(?:^|\\s)=(\\S+${EXT})(?:\\s|$)`, 'i'), new RegExp(`^([^\\n:*?"<>|{}]+${EXT})$`, 'i'), new RegExp(`^[^=\\n]+=([^\\n:*?"<>|{}]+${EXT})$`, 'i')]
+  .map((re) => re.exec(v)?.[1]).filter((f) => f && !f.startsWith('/') && !f.includes('..'));
+const isFile = (f) => existsSync(f) && statSync(f).isFile();
 export function filesOf(spec, base) {
   const out = new Set();
   const walk = (v) => {
-    if (typeof v === 'string') {
-      // a bare path, an image token's default with its group, label or hint after it ("image =a.png :Shot ?…"),
-      const m = v.match(/^(?:image\s+)?=?([\w./-]+\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a))$/i)
-        || v.match(/^(?:image|video)\b.*?(?:^|\s)=([\w./-]+\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a))(?:\s|$)/i)
-        // a named background in a panel's list: "Level=stills/wide.webp"
-        || v.match(/^[\w ]+=([\w./-]+\.(?:png|jpe?g|gif|webp|svg))$/i);
-      if (m && !m[1].startsWith('/') && !m[1].includes('..')) {
-        const f = normalize(join(base, m[1]));
-        if (existsSync(f) && statSync(f).isFile()) out.add(m[1]);
-      }
-    } else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
+    if (typeof v === 'string') { const f = pathsIn(v).find((x) => isFile(normalize(join(base, x)))); if (f) out.add(f); }
+    else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
   };
   walk(spec);
   for (const f of pagesOf(spec)) { if (f.startsWith('/') || f.includes('..')) throw new Error(`${f}: keep the page beside the review.json`); if (!existsSync(join(base, f))) throw new Error(`no page ${f}`); out.add(f); }
   for (const f of setFiles(spec)) if (existsSync(join(base, f)) && statSync(join(base, f)).isFile()) out.add(f); // any name a camera or a person gave it
   return [...out];
+}
+// "captures\\a.png", as Windows writes it, named the way a page and every system reads it.
+export function slashed(v, base) {
+  if (typeof v === 'string') { const t = v.includes('\\') ? v.replace(/\\/g, '/') : v; return t !== v && pathsIn(t).some((x) => isFile(normalize(join(base, x)))) ? t : v; }
+  return Array.isArray(v) ? v.map((x) => slashed(x, base)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, slashed(x, base)])) : v;
+}
+// Pictures and clips the options name that are not there: the page would show an empty panel.
+function lostFiles(spec, base) {
+  const named = [...Object.values(spec.tokens || {}).filter((t) => /^image\b/.test(t)), ...(spec.options || []).flatMap((o) => [...Object.values(o.tokens || {}), o.media?.src]), ...(spec.panels || []).flatMap((p) => [p?.image, p?.video])];
+  return [...new Set(named.filter((v) => typeof v === 'string' && !/^data:/.test(v)).map((v) => { const l = pathsIn(v); return l.some((x) => existsSync(join(base, x))) ? null : l[0]; }).filter(Boolean))];
 }
 
 // The .html files a review shows as they are: what its page tokens name, on Today and on each option, and panels that name one.
@@ -340,7 +348,7 @@ export function withRounds(spec, src) {
   if (!out.history) { const h = historyOf(src, round); if (h.length) out.history = h; }
   return out;
 }
-const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
+const readJson = (f) => JSON.parse(readText(f));
 /** What is wrong with a feedback file that couldn't be read, in the format's own words where it says. */
 const badFile = (doc, e) => { try { return `not a valid feedback file: ${checkFormat(doc, 'feedback').errors[0] || e.message}`; } catch { return e.message; } };
 
@@ -395,7 +403,7 @@ export function nextSteps({ file, doc, db = 'ReviewKit/db', cwd = process.cwd() 
 export function applyList(fb) {
   fb = feedbackDoc(fb);
   if (fb?.apply?.set) return { option: fb.apply.option, set: fb.apply.set.filter((x) => x.src).map((x) => ({ src: x.src, value: String(x.value) })), loose: fb.apply.set.filter((x) => !x.src).map((x) => x.token) };
-  const line = String(fb?.digest ?? (typeof fb === 'string' ? fb : '')).split('\n').find((l) => l.startsWith('APPLY '));
+  const line = String(fb?.digest ?? (typeof fb === 'string' ? fb : '')).split(/\r?\n/).find((l) => l.startsWith('APPLY '));
   if (!line) return null;
   const m = /^APPLY ([\w-]+): (.*)$/.exec(line);
   if (!m) return null;
@@ -515,7 +523,7 @@ if (ran(import.meta.url) && process.argv[2] === 'read') {
   if (!what) { console.error('usage: node tools/review.mjs ask <ping | command.json | \'{"cmd":"export",...}\'> [--timeout seconds]'); process.exit(2); }
   let cmd, name;
   if (/^\s*\{/.test(what)) cmd = JSON.parse(what);
-  else if (existsSync(what)) { cmd = JSON.parse(readFileSync(what, 'utf8')); name = basename(what); }
+  else if (existsSync(what)) { cmd = readJson(what); name = basename(what); }
   else cmd = { cmd: what };
   if (name && resolve(dirname(what)) === resolve('ReviewKit/inbox')) {
     // already in the inbox (review.mjs capture writes it there): take it back and send it again, so the answer is fresh
@@ -652,7 +660,7 @@ if (ran(import.meta.url) && process.argv[2] === 'read') {
   const [src, cmdFile, camera] = process.argv.slice(3);
   if (!src || !cmdFile) { console.error('usage: node tools/review.mjs capture <review.json> <inbox/command.json> [camera]'); process.exit(2); }
   let spec;
-  try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
+  try { spec = readJson(src); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   const outRel = relative(process.cwd(), join(dirname(resolve(src)), 'captures')).split('\\').join('/');
   const { cmd, spec: wiredSpec } = captureCommand(spec, outRel, camera);
   const empty = Object.entries(cmd.options).filter(([id, v]) => id !== spec.options?.[0]?.id && !Object.keys(v).length).map(([id]) => id);
@@ -672,13 +680,13 @@ if (ran(import.meta.url) && process.argv[2] === 'read') {
   const file = join(dir, 'review.json');
   if (existsSync(file)) { console.error(`error: ${file} exists; edit it instead`); process.exit(1); }
   let tokens = {};
-  if (from) try { tokens = JSON.parse(readFileSync(from, 'utf8')); } catch (e) { console.error('error: ' + from + ': ' + e.message); process.exit(1); }
+  if (from) try { tokens = readJson(from); } catch (e) { console.error('error: ' + from + ': ' + e.message); process.exit(1); }
   tokens = { ...(tokens.tokens || tokens) };
   for (const c of configs) {
     const cut = c.indexOf('#'), path = cut < 0 ? c : c.slice(0, cut), section = cut < 0 ? '' : c.slice(cut + 1);
     const rel = relative(process.cwd(), resolve(path)).split('\\').join('/');
     try {
-      const text = readFileSync(path, 'utf8'), code = CODE.test(path) || (/\.json$/i.test(path) && isTokens(text)), read = code ? codeTokens : godotTokens;
+      const text = readText(path), code = CODE.test(path) || (/\.json$/i.test(path) && isTokens(text)), read = code ? codeTokens : godotTokens;
       const got = code || /\.(tres|tscn)$/i.test(path) ? read(text, rel, section) : jsonTokens(JSON.parse(text), rel, section);
       if (code) {
         const n = Object.keys(got).length, all = Object.keys(codeTokens(text, rel, section, Infinity)).length, other = codeBlocks(text, rel).filter((b) => !configs.some((x) => x.replace(/["']/g, '').endsWith(`#${b}`)));
@@ -692,7 +700,7 @@ if (ran(import.meta.url) && process.argv[2] === 'read') {
   }
   const capDir = join(dir, 'captures');
   const captures = existsSync(capDir) ? ['today', 'a', 'b', 'c'].filter((o) => existsSync(join(capDir, o + '.png'))) : [];
-  const id = (dir.split(/[\\/]/).filter(Boolean).pop() || 'review').toLowerCase().replace(/[^\w-]+/g, '-');
+  const id = idFrom(dir.split(/[\\/]/).filter(Boolean).pop() || '', 'review');
   mkdirSync(dir, { recursive: true });
   writeFileSync(file, compactJson(starter(id, tokens, captures)));
   console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
@@ -701,7 +709,7 @@ if (ran(import.meta.url) && process.argv[2] === 'read') {
   if (!src || !outDir) { console.error('usage: node tools/review.mjs review.json out/dir   |   doctor [--fix] [--no-ping]   |   ask <ping | command.json | json> [--timeout s]   |   new <folder> [export-answer.json] [--from config.json[#section]]   |   capture <review.json> <inbox/command.json> [camera]   |   next <review.json> <feedback.json> [--applied]   |   merge <folder | feedback files...> [--out file]   |   wait [db] [review] [--round N]   |   apply <feedback.json> [--dry]'); process.exit(2); }
   if (!existsSync(src)) { console.error(`error: no file ${src}`); process.exit(1); }
   let spec;
-  try { spec = expandSweep(JSON.parse(readFileSync(src, 'utf8'))); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
+  try { spec = expandSweep(slashed(readJson(src), dirname(resolve(src)))); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   if (!spec || typeof spec !== 'object' || (spec.options !== undefined && !Array.isArray(spec.options))) { console.error(`error: ${src} is not a review.json${spec?.options ? ': it looks like the feedback on one' : ''}`); process.exit(1); }
   if (spec.sweepError) { console.log('error: ' + spec.sweepError); process.exit(1); }
   if (spec.format != null) {
@@ -716,8 +724,9 @@ if (ran(import.meta.url) && process.argv[2] === 'read') {
   for (const w of warns) console.log('warn: ' + w);
   if (errors.length) { for (const e of errors) console.log('error: ' + e); process.exit(1); }
   mkdirSync(outDir, { recursive: true });
-  const base = dirname(resolve(src)), files = filesOf(spec, base), { pictures, beside } = picturesIn(files, base), html = specToHtml(withChanged(spec, base, beside), 'inline', pictures);
+  const base = dirname(resolve(src)), files = filesOf(spec, base), lost = lostFiles(spec, base), { pictures, beside } = picturesIn(files, base), html = specToHtml(withChanged(spec, base, beside), 'inline', pictures);
   for (const f of files) { mkdirSync(dirname(join(outDir, f)), { recursive: true }); copyFileSync(join(base, f), join(outDir, f)); }
   writeFileSync(join(outDir, 'index.html'), html);
+  if (lost.length) console.log(`warn: no such file beside ${basename(src)}: ${lost.join(', ')} (the page shows an empty panel there)`);
   console.log(`built ${relative(process.cwd(), join(outDir, 'index.html'))} (${Math.round(html.length / 1024)} KB, config ${Math.round(JSON.stringify(spec).length / 102.4) / 10} KB)${beside.length ? ' + ' + beside.join(', ') + ' (send the folder, not only index.html)' : ''} | review ${info.review} r${info.round} | parts ${info.parts.join(',')}`);
 }

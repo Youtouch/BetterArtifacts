@@ -1,7 +1,7 @@
 // What the page maker makes: from the options someone put together to a review page, and back again from a page (and the
 // feedback it got) to the options of the next round. No file reading and no buttons here, so Node's tests run it too.
 import { RASTER } from './raster.js';
-import { expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, oneLine, roundEntry, specPage } from '../tools/rounds.mjs';
+import { cutAt, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, oneLine, roundEntry, specPage } from '../tools/rounds.mjs';
 import { docOptions, fromSet, picsOf, setOf, setQuestion, setTitle } from './set.js';
 import { WIDTHS, pagePanels } from '../tools/web-page.mjs';
 
@@ -68,7 +68,7 @@ export function niceNames(names) {
   return words.map((w, i) => {
     const s = w.join(' ').trim();
     if (!s || MACHINE.test(bare(names[i])) || MACHINE.test(s) || /^v?\d+$/i.test(s)) return /^v\d+$/i.test(s) ? `Version ${s.slice(1)}` : '';
-    return (s.charAt(0).toUpperCase() + s.slice(1)).slice(0, 40);
+    return cutAt(s.charAt(0).toUpperCase() + s.slice(1), 40);
   });
 }
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';

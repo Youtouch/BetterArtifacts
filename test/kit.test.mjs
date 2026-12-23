@@ -2135,7 +2135,7 @@ test('own versions of two reviewers with one id stay apart: on the page, in a me
   assert.deepEqual([m.options['mine-1'].tokens['hud-scale'][1], m.options['mine-1-lee'].tokens['hud-scale'][1]], [1.1, 0.8]);
   assert.equal(m.options['mine-1-lee'].marks[0].thread[0].text, 'too small');
   assert.ok(!m.options['mine-1'].marks[0].thread);
-  const s2 = nextRound({ review: m.review, round: 1, options: [{ id: 'today', label: 'Today' }, { id: 'a', label: 'A' }] }, m).spec;
+  const s2 = nextRound({ review: m.review, round: 1, tokens: { 'hud-scale': 1 }, options: [{ id: 'today', label: 'Today' }, { id: 'a', label: 'A' }] }, m).spec;
   assert.deepEqual(s2.options.slice(2).map((o) => [o.id, o.label, o.tokens['hud-scale']]), [['mine-1', 'My version 1 (Sam)', 1.1], ['mine-1-lee', 'My version 1 (Lee)', 0.8]]);
   // on the page: Sam's version is not mine
   const { w, d, errs } = await load(), S = w.ReviewKit.state;

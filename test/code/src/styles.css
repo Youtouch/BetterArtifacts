@@ -1,0 +1,20 @@
+/* Shop theme. Ask Dana before changing the brand color. */
+@import url("reset.css");
+
+:root {
+  --brand: #3b5bdb;             /* buttons, links */
+  --surface: hsl(220 20% 97%);
+  --radius: 0.5rem;
+  --gap: 12px;   --pad: 1.25rem !important;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+  --font: "Inter", system-ui, sans-serif;
+  --button-text: var(--surface);
+}
+
+[data-theme="dark"] {
+  --brand: oklch(70.4% 0.191 262);
+  --surface: #14171d;
+}
+
+.card { background: var(--surface); padding: var(--pad); border-radius: var(--radius); box-shadow: var(--shadow); display: grid; gap: var(--gap); font: 16px var(--font); max-width: 320px }
+.card button { background: var(--brand); color: var(--button-text); border: 0; border-radius: var(--radius); padding: .6em 1em; font: inherit }

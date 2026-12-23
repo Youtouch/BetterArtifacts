@@ -14,6 +14,7 @@ p{margin:0 0 10px}.lead{color:var(--mute);max-width:60ch;margin-bottom:22px}
 .drop{display:block;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);padding:26px 20px;text-align:center;cursor:pointer}
 .drop:hover,.drop.over{border-color:var(--acc)}.drop:focus-within{outline:2px solid var(--acc);outline-offset:2px}.drop input{position:absolute;opacity:0;pointer-events:none}
 .drop b{color:var(--acc)}.drop small{display:block;color:var(--mute);margin-top:4px}
+.drop.small{padding:14px 16px;background:var(--bg);margin:14px 0;font-size:15px}
 .files{list-style:none;margin:12px 0 0;padding:0}.files li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}.files span{color:var(--mute);flex:1;min-width:0;overflow-wrap:anywhere}.files button{border:0;background:none;color:var(--mute);font:inherit;cursor:pointer;padding:0 6px}.files button:hover{color:var(--ink)}
 .step{margin-top:30px}.group{display:flex;gap:8px 14px;align-items:baseline;margin:0 0 10px}.group>b{flex:0 0 84px;font-weight:400;color:var(--mute);font-size:14px}.apps{display:flex;flex-wrap:wrap;gap:8px}
 .apps button{border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;border-radius:8px;padding:7px 13px;cursor:pointer}.apps button:hover{border-color:var(--acc)}.apps [aria-pressed=true]{background:var(--soft);border-color:var(--acc);font-weight:600}
@@ -22,8 +23,9 @@ p{margin:0 0 10px}.lead{color:var(--mute);max-width:60ch;margin-bottom:22px}
 input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;max-width:100%}
 .go{border:0;border-radius:8px;background:var(--acc);color:var(--on);font:inherit;font-weight:600;padding:10px 18px;cursor:pointer}.go:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.also{border:0;background:none;color:var(--acc);font:inherit;cursor:pointer;padding:10px 14px}
 .how{margin:16px 0 0;padding-left:22px}.how li{margin:4px 0}.say{color:var(--mute);margin:12px 0 0}.bad{color:var(--bad);margin:12px 0 0}
-footer{margin-top:44px;color:var(--mute);font-size:14px}a{color:var(--acc)}
+.addons{margin:34px 0 0;max-width:68ch}footer{margin-top:18px;color:var(--mute);font-size:14px}a{color:var(--acc)}
 @media (max-width:560px){main{padding-top:24px}.group{display:block}.group>b{display:block;margin-bottom:6px}}
 [hidden]{display:none!important}
 </style></head><body><main>
@@ -31,39 +33,69 @@ footer{margin-top:44px;color:var(--mute);font-size:14px}a{color:var(--acc)}
 <p class="lead" id="lead"></p>
 <div class="ways" role="tablist" id="ways"></div>
 <div id="root"></div>
+<p class="addons" id="addons">From inside the app: an add-on for <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/blender.md">Blender</a>, <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/krita.md">Krita</a>, <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/aseprite.md">Aseprite</a> or <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/photoshop.md">Photoshop</a> makes the review page and, in Blender and Krita, brings the notes back. <a href="https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/README.md">Every app, with its guide</a>.</p>
 <footer>Runs in this browser: nothing is uploaded, and the page works offline. Part of <a href="https://github.com/Youtouch/BetterArtifacts">BetterArtifacts</a>.</footer>
 </main>
+<script type="application/json" id="empty-page">/*RK-TEMPLATE*/</script>
 <script type="module">
 /*CONNECT*/
-const { allNotes, timedNotes, timedOption, optionLabel, feedbackOf } = M['notes.mjs'];
+const { timedOption, optionLabel, feedbackOf, apartReview } = M['notes.mjs'], { exportNotes, gather, slug } = M['run.mjs'];
+const docsOf = (list) => apartReview(list).docs;
 const list = (way) => Object.entries(M).filter(([k]) => k.startsWith(way + '/')).map(([, m]) => m.default)
   .sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || a.name.localeCompare(b.name));
 const APPS = { to: list('to'), from: list('from') };
 const TEXT = {
-  to: ['Take your review notes to another app', 'Send on a review page saves a feedback file. Put it here and get your notes as markers, layers or tickets in the app you work in.', 'Drop the feedback file here', 'Several people reviewed? Add everyone\'s files.'],
+  to: ['Take your review notes to another app', 'Send on a review page saves a feedback file. Put it here and get your notes as markers, layers or tickets in the app you work in.', 'Drop the feedback file here', 'Several people reviewed? Add everyone\'s files. For CSS and design tokens, add the review.json too.'],
   from: ['Bring something into a review', 'Turn what another app wrote into files a review page opens.', 'Drop the files here', ''],
 };
-const S = { way: location.hash === '#in' && APPS.from.length ? 'from' : 'to', docs: [], files: [], app: null, opt: {}, option: '', err: '' };
+const S = { way: location.hash === '#in' && APPS.from.length ? 'from' : 'to', docs: [], files: [], app: null, opt: {}, extra: {}, option: '', err: '' };
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k in e && typeof v !== 'string' ? (e[k] = v) : v != null && e.setAttribute(k, v); e.append(...kids.filter((x) => x != null && x !== false)); return e; };
-const slug = (s) => String(s || 'review').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
 const save = (name, data) => { const a = el('a', { href: URL.createObjectURL(new Blob([data])), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+// review.json and its files as one finished page, the way connect/apps/review_page.py does it
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav' };
+const asUrl = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(new Blob([f.bytes ?? f.text], { type: TYPES[f.name.split('.').pop().toLowerCase()] || 'application/octet-stream' })); });
+async function reviewPage(files) {
+  const spec = JSON.parse(files.find((f) => f.name === 'review.json').text), inside = {}, put = (v) => JSON.stringify(v).replace(/<(?=\/|!--)/g, '\\u003c');
+  for (const f of files) if (f.name !== 'review.json') inside[f.name] = await asUrl(f);
+  return JSON.parse(document.getElementById('empty-page').textContent).replace('RK-TITLE', () => String(spec.title || spec.review).replace(/&/g, '&amp;').replace(/</g, '&lt;'))
+    .replace('/*RK-CONFIG*/', () => put(spec)).replace('/*RK-FILES*/', () => put(inside));
+}
 async function take(list) {
   S.err = '';
   for (const f of list) {
     const bytes = new Uint8Array(await f.arrayBuffer()), text = new TextDecoder().decode(bytes);
     if (S.way === 'from') { S.files = [...S.files.filter((x) => x.name !== f.name), { name: f.name, bytes, text }]; continue; }
-    try { const doc = feedbackOf(JSON.parse(text)); S.docs = [...S.docs.filter((x) => x.name !== f.name), { name: f.name, doc }]; }
+    try { const j = JSON.parse(text), doc = apartReview([j]).review || feedbackOf(j); S.docs = [...S.docs.filter((x) => x.name !== f.name), { name: f.name, doc }]; }
     catch (e) { S.err = `${f.name}: ${e instanceof SyntaxError ? 'not a feedback file from a review page' : e.message}`; }
   }
   S.option = ''; draw();
 }
-const values = () => Object.fromEntries(Object.entries(S.app.options || {}).map(([k, o]) => [k, S.opt[`${S.app.id}.${k}`] ?? o.value]));
-function make() {
-  const docs = S.docs.map((x) => x.doc), app = S.app, timed = app.takes === 'timed';
-  const option = timed ? S.option || timedOption(docs).option : '', notes = timed ? timedNotes(docs, option) : allNotes(docs, { all: false });
-  const label = timed ? optionLabel(docs, option) : '', d = docs[0];
-  const r = app.write({ docs, notes, option, label, title: `${d.title || d.review}${label ? ` ${label}` : ''}`, options: values() });
-  return { ...r, count: notes.length, file: r.file || `${slug(d.review)}-r${d.round}${timed ? `-${slug(option)}` : ''}.${app.id}.${app.ext}` };
+const chosen = () => Object.fromEntries(Object.entries(S.app.options || {}).map(([k, o]) => [k, S.opt[`${S.app.id}.${k}`] ?? o.value]));
+// Pictures as pixels, and words in the browser's own letters, for connections that draw (extra and prepare in connect/README.md)
+async function picture(bytes, name) {
+  let im;
+  try { im = await createImageBitmap(new Blob([bytes], /\.svg$/i.test(name) ? { type: 'image/svg+xml' } : {})); } catch { throw new Error(`${name} is not a picture this browser can read. Save it as a .png`); }
+  const c = el('canvas', { width: im.width, height: im.height }), g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(im, 0, 0);
+  try { return { width: im.width, height: im.height, data: g.getImageData(0, 0, im.width, im.height).data }; } catch { throw new Error(`${name} is too big for this browser (${im.width}×${im.height})`); }
+}
+const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), face = (size, bold) => `${bold ? 800 : 600} ${size}px system-ui,-apple-system,Segoe UI,sans-serif`;
+const font = {
+  can: () => true,
+  wide: (text, size) => { pen.font = face(size); return pen.measureText(text).width; },
+  paint(text, x, y, size, color, edge, bold) {
+    const pad = Math.ceil((edge?.r || 0) + size * 0.4), w = Math.ceil(font.wide(text, size) * (bold ? 1.1 : 1)) + pad * 2 + 1, h = Math.ceil(size * 1.5) + pad * 2, x0 = Math.floor(x) - pad, y0 = Math.floor(y - size * 1.1) - pad;
+    if (!text) return [];
+    pen.canvas.width = w; pen.canvas.height = h;
+    const mask = (draw) => { pen.clearRect(0, 0, w, h); pen.font = face(size, bold); pen.lineJoin = 'round'; draw(x - x0, y - y0); const d = pen.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3]; return m; };
+    return [...(edge ? [{ mask: mask((a, b) => { pen.lineWidth = edge.r * 2; pen.strokeText(text, a, b); pen.fillText(text, a, b); }), x: x0, y: y0, w, h, color: edge.color, a: edge.a }] : []), { mask: mask((a, b) => pen.fillText(text, a, b)), x: x0, y: y0, w, h, color }];
+  },
+};
+const extras = () => S.extra[S.app.id] || [];
+const given = () => S.docs.map((x) => x.doc); // the feedback, and the review.json if it was added
+async function make() {
+  const app = S.app, ready = app.prepare && await app.prepare({ docs: given(), files: extras(), picture, font });
+  return exportNotes(app, given(), { option: S.option, options: chosen(), ready });
 }
 function fields(extra) {
   return el('div', { class: 'fields' }, extra, ...Object.entries(S.app.options || {}).map(([k, o]) => {
@@ -76,16 +108,32 @@ function result() {
   const box = el('section', { class: 'out', 'aria-live': 'polite' }, el('h3', {}, S.app.name), el('p', {}, S.app.what)), msg = el('div');
   const tell = (say, bad) => msg.replaceChildren(...(Array.isArray(say) ? say : [say]).filter(Boolean).map((s) => el('p', { class: bad ? 'bad' : 'say' }, s)));
   if (S.way === 'to') {
-    const docs = S.docs.map((x) => x.doc), timed = S.app.takes === 'timed', { ids, option } = timed ? timedOption(docs) : { ids: [], option: '' };
-    if (timed && !ids.length) { box.append(el('p', { class: 'bad' }, 'No note here has a time, so there are no markers to make. Notes get a time on review pages with a play bar.')); return box; }
-    if (timed && !S.option) S.option = option || ids[0];
-    box.append(fields(timed && ids.length > 1 ? el('label', {}, 'Notes on', el('select', { onchange: (e) => { S.option = e.target.value; draw(); } }, ...ids.map((id) => el('option', { value: id, selected: id === S.option }, optionLabel(docs, id)))), el('small', {}, 'each is its own cut')) : null));
-    const n = timed ? timedNotes(docs, S.option).length : allNotes(docs, { all: false }).length;
-    box.append(el('button', { class: 'go', disabled: !n, onclick: () => { try { const r = make(); save(r.file, r.text ?? r.bytes); tell([`Saved ${r.file}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } } }, n ? `Save ${n} note${n > 1 ? 's' : ''} for ${S.app.name}` : 'Nothing here asks for a change'));
+    let g, n = 0;
+    const words = S.app.takes === 'values' ? 'value' : 'note', { ids } = S.app.takes === 'timed' ? timedOption(docsOf(given())) : { ids: [] };
+    if (S.app.takes === 'timed' && !ids.includes(S.option)) S.option = timedOption(docsOf(given())).option || ids[0] || '';
+    try { g = gather(S.app, given(), { option: S.option }); n = (g.values || g.notes).length; } catch (e) { box.append(el('p', { class: 'bad' }, `${e.message.charAt(0).toUpperCase()}${e.message.slice(1)}.`)); return box; }
+    box.append(fields(ids.length > 1 ? el('label', {}, 'Notes on', el('select', { onchange: (e) => { S.option = e.target.value; draw(); } }, ...ids.map((id) => el('option', { value: id, selected: id === S.option }, optionLabel(g.docs, id)))), el('small', {}, 'each is its own cut')) : null));
+    if (S.app.extra) {
+      const x = S.app.extra, put = async (list) => { S.extra[S.app.id] = await Promise.all([...list].map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))); draw(); };
+      const zone = el('label', { class: 'drop small', ondragover: (e) => { e.preventDefault(); zone.classList.add('over'); }, ondragleave: () => zone.classList.remove('over'), ondrop: (e) => { e.preventDefault(); e.stopPropagation(); put(e.dataTransfer.files); } }, el('input', { type: 'file', accept: x.accept, multiple: true, onchange: (e) => put(e.target.files) }),
+        el('span', {}, extras().length ? `${extras().map((f) => f.name).join(', ')}, or ` : `${x.label}: drop it here, or `, el('b', {}, extras().length ? 'choose another' : 'choose it')), el('small', {}, x.help));
+      box.append(zone);
+    }
+    box.append(el('button', { class: 'go', disabled: !n, onclick: async (e) => { const b = e.currentTarget; b.disabled = true; tell('Working on it…'); await new Promise((r) => setTimeout(r, 30)); try { const r = await make(); save(r.file, r.text ?? r.bytes); tell([`Saved ${r.file}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } b.disabled = false; } }, n ? `Save ${n} ${words}${n > 1 ? 's' : ''} for ${S.app.name}` : 'Nothing here asks for a change'));
   } else {
-    box.append(fields(null), el('button', { class: 'go', disabled: !S.files.length, onclick: async () => { try { const r = await S.app.read({ files: S.files, options: values() }); for (const f of r.files) save(f.name, f.text ?? f.bytes); tell([`Saved ${r.files.map((f) => f.name).join(', ')}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } } }, S.files.length ? 'Convert and save' : 'Add the files first'));
+    const go = (parts) => async (e) => {
+      const b = e.currentTarget; b.disabled = true; tell('Working on it…'); await new Promise((r) => setTimeout(r, 30));
+      try {
+        const r = await S.app.read({ files: S.files, options: chosen() }), spec = r.files.find((f) => f.name === 'review.json');
+        if (spec && !parts) { const name = `${slug(JSON.parse(spec.text).review)}.html`; save(name, await reviewPage(r.files)); tell([`Saved ${name}: the review page, one file. Open it, or send it to anyone.`, ...(r.say || [])]); }
+        else { for (const f of r.files) { save(f.name.replace(/[\\/]/g, '-'), f.text ?? f.bytes); await new Promise((r) => setTimeout(r, 150)); } tell([`Saved ${r.files.map((f) => f.name).join(', ')}.`, ...(r.say || [])]); }
+      } catch (e) { tell(e.message, true); }
+      b.disabled = false;
+    };
+    box.append(fields(null), el('button', { class: 'go', disabled: !S.files.length, onclick: go(false) }, S.files.length ? S.app.makes === 'review' ? 'Make the review page' : 'Convert and save' : 'Add the files first'));
+    if (S.app.makes === 'review' && S.files.length) box.append(el('button', { class: 'also', title: 'review.json and the pictures, for an agent or the command line', onclick: go(true) }, 'Save its parts instead'));
   }
-  box.append(msg, el('ol', { class: 'how' }, ...(S.app.how || []).map((s) => el('li', {}, s))));
+  box.append(msg, el('ol', { class: 'how' }, ...((S.app.makes === 'review' && S.app.then) || S.app.how || []).map((s) => el('li', {}, s))));
   return box;
 }
 function draw() {
@@ -95,7 +143,7 @@ function draw() {
   document.getElementById('ways').replaceChildren(...[['to', 'Notes out'], ['from', 'Into a review']].map(([w, t]) => el('button', { role: 'tab', 'aria-selected': String(S.way === w), onclick: () => { Object.assign(S, { way: w, app: null, err: '' }); draw(); } }, t)));
   const input = el('input', { type: 'file', multiple: true, onchange: (e) => take(e.target.files) });
   const zone = el('label', { class: 'drop', ondragover: (e) => { e.preventDefault(); zone.classList.add('over'); }, ondragleave: () => zone.classList.remove('over'), ondrop: (e) => { e.preventDefault(); take(e.dataTransfer.files); } }, input, el('span', {}, `${drop}, or `, el('b', {}, 'choose it')), hint ? el('small', {}, hint) : null);
-  const have = S.way === 'to' ? S.docs.map(({ name, doc }) => [name, `${doc.title || doc.review}, round ${doc.round}${doc.reviewer ? `, from ${doc.reviewer}` : doc.reviewers ? `, from ${doc.reviewers.join(', ')}` : ''}`]) : S.files.map((f) => [f.name, f.name]);
+  const have = S.way === 'to' ? S.docs.map(({ name, doc }) => [name, Array.isArray(doc.options) ? `${doc.title || doc.review}: the review itself` : `${doc.title || doc.review}, round ${doc.round}${doc.reviewer ? `, from ${doc.reviewer}` : doc.reviewers ? `, from ${doc.reviewers.join(', ')}` : ''}`]) : S.files.map((f) => [f.name, f.name]);
   const off = (name) => { S.docs = S.docs.filter((x) => x.name !== name); S.files = S.files.filter((x) => x.name !== name); draw(); };
   const files = have.length ? el('ul', { class: 'files' }, ...have.map(([name, about]) => el('li', {}, el('span', {}, about), el('button', { 'aria-label': `Take ${name} off`, onclick: () => off(name) }, 'Remove')))) : null;
   const pick = have.length || S.way === 'from' ? el('section', { class: 'step' }, el('h2', {}, S.way === 'to' ? 'Where should the notes go?' : 'Where are they from?'), ...[...new Set(apps.map((a) => a.group))].map((g) => el('div', { class: 'group' }, el('b', {}, g), el('div', { class: 'apps' }, ...apps.filter((a) => a.group === g).map((a) => el('button', { 'aria-pressed': String(S.app === a), onclick: () => { S.app = a; draw(); } }, a.name)))))) : null;

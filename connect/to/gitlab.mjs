@@ -7,8 +7,8 @@ const quoted = (s) => (/^[\w\-?.&@]+$/.test(s) ? s : `"${s.replace(/"/g, '')}"`)
 export default {
   id: 'gitlab', name: 'GitLab', group: 'Trackers', ext: 'csv', takes: 'notes',
   what: 'Issues with a title, a description and their labels, for GitLab\'s CSV import.',
-  how: ['In the project, make the labels you want to keep (Manage > Labels): GitLab only sets labels that exist.', 'On the project\'s Issues page: Actions (the three dots, top right) > Import CSV, pick the file, Import issues.', 'GitLab makes the issues in the background and mails you when it is done.'],
-  options: { people: { ...PEOPLE, help: 'their GitLab user name, like Mia=mia.dev' } },
+  how: ['In the project, make the labels you want to keep (Manage > Labels): GitLab only sets labels that exist.', 'On the project\'s Issues page: Actions (the three dots, top right) > Import CSV, pick the file, Import issues. With no issues yet, Import CSV is in the middle of that page.', 'GitLab makes the issues in the background and mails you when it is done.'],
+  options: { people: { ...PEOPLE, help: 'for assigned notes, their GitLab user name: Mia=mia.dev' } },
   notes: trackerNotes,
   write({ docs, notes, options }) {
     const at = accounts(options.people), all = [...new Set(notes.flatMap((x) => x.labels))];

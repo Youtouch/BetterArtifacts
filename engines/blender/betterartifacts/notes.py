@@ -437,7 +437,7 @@ class BA_OT_go(Operator):
 class BA_OT_write_replies(Operator):
     bl_idname = "betterartifacts.write_replies"
     bl_label = "Write replies"
-    bl_description = "Save your ticks and answers as reply files. A reviewer opens theirs on the page with Open file and sees them under their notes"
+    bl_description = "Save your ticks and answers as reply files. A reviewer drops theirs on the review page and sees them under their notes"
 
     def execute(self, context):
         scene = context.scene

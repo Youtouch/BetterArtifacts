@@ -7,7 +7,7 @@ export default {
   id: 'asana', name: 'Asana', group: 'Trackers', ext: 'csv', takes: 'notes',
   what: 'Tasks with name, description, assignee, priority and labels, for the CSV importer.',
   how: ['Open the project, the arrow beside its name, Import, CSV, and pick the file.', 'Check the columns in the preview: Priority and Labels become custom fields, or part of the description on a free plan.', 'Finish the import; the tasks are in the project.'],
-  options: { people: { ...PEOPLE, help: 'their e-mail in Asana, like Mia=mia@example.com' } },
+  options: { people: { ...PEOPLE, help: 'for assigned notes, their e-mail in Asana: Mia=mia@example.com' } },
   notes: trackerNotes,
   write({ docs, notes, options }) {
     const at = accounts(options.people), mail = (x) => [at(x.assignee), x.assignee].find((s) => /^\S+@\S+$/.test(s || '')) || '';

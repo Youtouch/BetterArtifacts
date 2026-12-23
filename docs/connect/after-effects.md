@@ -33,8 +33,8 @@ please [tell us](https://github.com/Youtouch/BetterArtifacts/issues) with your v
 1. **Bring notes in…** takes one or several `.feedback.json` files that reviewers sent you.
 2. Each note with a time becomes a marker on the composition its version came from, and what they drew a guide layer on that frame: you see it while you work, and it
    never renders.
-3. Click a note in the list to go to it. Tick **Done** or write an answer, then **Write replies**. Send each reviewer their `.reply.json`: they open it on their page
-   with **Open file**.
+3. Click a note in the list to go to it. Tick **Done** or write an answer, then **Write replies**. Send each reviewer their `.reply.json`: they drop it on their page
+   (or press **···** there and choose **Open a feedback file**).
 
 **Remove all notes** takes out the markers and layers it made, and none of yours.
 
@@ -54,11 +54,14 @@ Every note with a time becomes a composition marker, with a label color for what
 idea). A note on a stretch is as long as the stretch. After Effects imports no marker files, so what you get is a small script that adds
 them.
 
+On [the connections page](https://youtouch.github.io/BetterArtifacts/connect/), drop the feedback file (add everyone's),
+choose **After Effects**, and save. You get a `.jsx`, which is the script.
+
+Or with Node:
+
 ```
 npx github:Youtouch/BetterArtifacts export feedback.json --to after-effects --option b
 ```
-
-or drop the feedback file on [the connections page](https://youtouch.github.io/BetterArtifacts/connect/).
 
 1. Open the composition the review was made from, and click in its timeline.
 2. **File > Scripts > Run Script File**, and pick the `.jsx`.

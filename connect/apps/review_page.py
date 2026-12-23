@@ -13,20 +13,24 @@ import json
 import os
 import re
 import struct
+import unicodedata
 
 TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"}
 # The picture fills the whole stage, so a mark's place on the stage is its place on the picture (contain-fit).
 FILL_CSS = (".rk-panels{padding:0;gap:0}.rk-p{border-radius:0}.rk-p-body{padding:0}"
             ".rk-spr{position:absolute;inset:-4px;height:auto;min-height:0}.rk-spr-strip,.rk-spr .rk-seq-info{display:none}.rk-spr canvas{image-rendering:auto}")
 MOST_PICTURES = 300  # of one sequence, the same limit as tools/review.mjs
+NO_ACCENT = {"ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "ð": "d", "þ": "th", "đ": "d", "ħ": "h", "ı": "i", "ł": "l"}  # letters with no accent to take off
+# "maker" in the specs below: a person made the page in their app, so it tells reviewers to send the file to that person, not to an agent.
 
 
 def slug(text):
-    """A review's id from its title. The page keeps only plain letters in an id, so other scripts add a few characters that tell
-    their titles apart."""
+    """A review's id from its title. The page keeps only plain letters in an id: é becomes e, and other scripts add a few
+    characters that tell their titles apart."""
     text = text or ""
-    plain = re.sub(r"[^A-Za-z0-9_-]+", "-", text).strip("-").lower()
-    if any(ord(c) > 127 and c.isalnum() for c in text):
+    bare = "".join(NO_ACCENT.get(c, c) for c in unicodedata.normalize("NFD", text.lower()) if unicodedata.category(c) != "Mn")
+    plain = re.sub(r"[^a-z0-9_]+", "-", bare).strip("-")
+    if any(ord(c) > 127 and c.isalnum() for c in bare):
         plain += ("-" if plain else "review-") + hashlib.md5(text.encode("utf-8")).hexdigest()[:6]
     return plain or "review"
 
@@ -55,8 +59,8 @@ def image_review(review, title, pictures, question="", summaries=None, size=None
         # the picture fills the page's stage, so a note's place on the page is its place in the picture
         options.append({"id": oid, "label": label, "summary": (summaries or {}).get(label, ""), "media": {"type": "image", "src": name}})
     spec = {
-        "format": "betterartifacts.review/1.0", "review": slug(review), "round": round, "title": title,
-        "question": question or ("Which one, and why?" if len(options) > 1 else "What should change?"),
+        "format": "betterartifacts.review/1.3", "review": slug(review), "round": round, "title": title,
+        "question": question or ("Which one, and why?" if len(options) > 1 else "What should change?"), "maker": {},
         "view": "grid" if len(options) > 1 else "single",
         "panels": [{"image": next(iter(files)), "part": "picture"}],  # for readers of the format; the page shows each option's media
         "options": options,
@@ -91,8 +95,8 @@ def sequence_review(review, title, shots, size, question="", round=1):
             option["moments"] = [{"t": round_up(t, 4), "label": label} for t, label in shot["moments"]]
         options.append(option)
     spec = {
-        "format": "betterartifacts.review/1.1", "review": slug(review), "round": round, "title": title,
-        "question": question or ("Which one, and why?" if len(options) > 1 else "What should change?"),
+        "format": "betterartifacts.review/1.3", "review": slug(review), "round": round, "title": title,
+        "question": question or ("Which one, and why?" if len(options) > 1 else "What should change?"), "maker": {},
         "view": "grid" if len(options) > 1 else "single", "loop": round_up(loop, 4),
         "stage": {"width": int(size[0]), "height": int(size[1])}, "css": FILL_CSS,
         "tokens": {"shot": "sprite @Shot"}, "data": {"frames": frames},
@@ -111,8 +115,8 @@ def model_review(review, title, models, question="", summaries=None, size=(1280,
             data[oid] = "data:model/gltf-binary;base64," + base64.b64encode(slim_glb(f.read())).decode("ascii")
         options.append({"id": oid, "label": label, "summary": (summaries or {}).get(label, ""), "tokens": {"model-mesh": oid}})
     spec = {
-        "format": "betterartifacts.review/1.0", "review": slug(review), "round": round, "title": title,
-        "question": question or ("Which one, and why?" if len(options) > 1 else "What should change?"),
+        "format": "betterartifacts.review/1.3", "review": slug(review), "round": round, "title": title,
+        "question": question or ("Which one, and why?" if len(options) > 1 else "What should change?"), "maker": {},
         "view": "grid" if len(options) > 1 else "single", "loop": "auto",
         "stage": {"width": int(size[0]), "height": int(size[1])}, "css": FILL_CSS,
         "tokens": {"model": "model @Model"}, "data": {"models": data},

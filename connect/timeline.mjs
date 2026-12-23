@@ -6,11 +6,13 @@ export function cut(s, n) {
   return c.length > n ? `${c.slice(0, n - 1).join('').trimEnd()}…` : c.join('');
 }
 const by = (x) => (x.by ? `${x.by}: ` : '');
+/** The reference without the name in front ("Sam:b#1" as "b#1"), for a marker that already says who. */
+export const refOf = (x) => (x.by && x.ref.startsWith(`${x.by}:`) ? x.ref.slice(x.by.length + 1) : x.ref);
 /** One line: who, the words (at most n characters of them), and the reference the reply file uses. */
-export const markerLine = (x, n = Infinity) => `${by(x)}${cut(x.title, n)} (${x.ref})`;
+export const markerLine = (x, n = Infinity) => `${by(x)}${cut(x.title, n)} (${refOf(x)})`;
 /** A short name and everything else, for apps whose markers have both. */
 export const markerName = (x, n = 60) => cut(`${by(x)}${x.title}`, n);
-export const markerNote = (x, gap = '\n') => `${by(x)}${x.title}${gap}${(x.replies || []).map((r) => `${by(r)}${r.said}${gap}`).join('')}${[x.meaning, ...(x.priority ? [`${x.priority} priority`] : []), ...(x.labels || []), x.ref].join(', ')}`;
+export const markerNote = (x, gap = '\n') => `${by(x)}${x.title}${gap}${(x.replies || []).map((r) => `${by(r)}${r.said}${gap}`).join('')}${[x.meaning, ...(x.priority ? [`${x.priority} priority`] : []), ...(x.labels || []), refOf(x)].join(', ')}`;
 /** Each note's first frame and length in frames. No two start on the same frame: editors keep one marker there, so the second
  * goes one frame later. */
 export function onFrames(notes, fps) {

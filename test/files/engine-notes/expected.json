@@ -1912,11 +1912,12 @@
  },
  "page": {
   "spec": {
-   "format": "betterartifacts.review/1.0",
+   "format": "betterartifacts.review/1.3",
    "review": "bar-test-601c60",
    "round": 2,
    "title": "Bar <test> & 体力",
    "question": "Which one, and why?",
+   "maker": {},
    "view": "grid",
    "panels": [
     {
@@ -2026,9 +2027,10 @@
  "ids": {
   "Boss bar": "boss-bar",
   "体力": "review-fd5f39",
-  "Épée no 5": "p-e-no-5-a3b830",
+  "Épée no 5": "epee-no-5",
   "!!": "review",
-  "  A__b--c ": "a__b--c"
+  "  A__b--c ": "a__b-c",
+  "L'été : Straße, Œuf 猫の夏": "l-ete-strasse-oeuf-34a688"
  },
  "whys": {
   "": "x.json is not a feedback file from a review page. Send on the page saves one: its name ends in .feedback.json.",

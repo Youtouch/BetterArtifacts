@@ -17,6 +17,32 @@ const SPOKEN := "Spoken note: listen to it on the page"
 const WHOLE := ["picture", "model", "page"]
 ## The picture fills the whole stage, so a note's place on the page is its place in the picture.
 const FILL_CSS := ".rk-panels{padding:0;gap:0}.rk-p{border-radius:0}.rk-p-body{padding:0}"
+## The letters with an accent, by what's left without it.
+const PLAIN := {
+	"a": "àáâãäåāăąǎ",
+	"ae": "æ",
+	"c": "çćĉċč",
+	"d": "ďđð",
+	"e": "èéêëēĕėęěẽ",
+	"g": "ĝğġģ",
+	"h": "ĥħ",
+	"i": "ìíîïĩīĭįıǐ",
+	"j": "ĵ",
+	"k": "ķ",
+	"l": "ĺļľł",
+	"n": "ñńņňǹ",
+	"o": "òóôõöøōŏőǒ",
+	"oe": "œ",
+	"r": "ŕŗř",
+	"s": "śŝşšș",
+	"ss": "ß",
+	"t": "ţťț",
+	"th": "þ",
+	"u": "ùúûüũūŭůűųǔ",
+	"w": "ŵẁẃẅ",
+	"y": "ýÿŷỳ",
+	"z": "źżž"
+}
 const TYPES := {
 	"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"
 }
@@ -82,18 +108,25 @@ static func slug(text: String, lower := true) -> String:
 	return out.lstrip("-").rstrip("-")
 
 
-## A review's id from its title. The page keeps only plain letters in an id, so other scripts add a few characters that
-## tell their titles apart (the same ones as connect/apps/review_page.py).
+## A review's id from its title. The page keeps only plain letters in an id: é becomes e, and other scripts add a few
+## characters that tell their titles apart (the same ones as connect/apps/review_page.py).
 static func review_id(title: String) -> String:
 	var plain := ""
 	var other := false
-	for c: String in slug(title):
-		if c.unicode_at(0) < 128:
+	for c: String in title.to_lower():
+		var u := c.unicode_at(0)
+		if u >= 0x300 and u <= 0x36F:
+			continue  # an accent on its own, as macOS writes them
+		for bare: String in PLAIN:
+			if c in PLAIN[bare]:
+				c = bare
+				break
+		if c.unicode_at(0) < 128 and slug(c) == c and c != "-":
 			plain += c
-		else:
-			other = true
-			if not plain.ends_with("-"):
-				plain += "-"
+			continue
+		other = other or (c.unicode_at(0) > 127 and slug(c) != "")
+		if not plain.ends_with("-"):
+			plain += "-"
 	plain = plain.lstrip("-").rstrip("-")
 	if other:
 		plain += ("-" if plain != "" else "review-") + title.md5_text().left(6)
@@ -588,11 +621,12 @@ static func image_review(
 			}
 		)
 	var spec := {
-		"format": "betterartifacts.review/1.0",
+		"format": "betterartifacts.review/1.3",
 		"review": review_id(title),
 		"round": round_number,
 		"title": title,
 		"question": question if question != "" else ("Which one, and why?" if several else "What should change?"),
+		"maker": {},  # a person made it here: the page tells reviewers to send the file to that person, not to an agent
 		"view": "grid" if several else "single",
 		"panels": [{"image": files.keys()[0], "part": "picture"}],
 		"options": options,

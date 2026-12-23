@@ -6,10 +6,11 @@
 // https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, readdirSync, rmSync } from 'node:fs';
 import { join, dirname, resolve, relative, extname } from 'node:path';
-import { readFeedback, openReview, verdicts, plural } from './shots.mjs';
+import { readFeedback, openReview, reviewFor, verdicts, plural } from './shots.mjs';
 import { md } from './shots-ci.mjs';
 import { slash } from './runners.mjs';
-import { word, ran } from './say.mjs';
+import { ME, word, ran } from './say.mjs';
+import { withLast } from './last-round.mjs';
 import { mergeFeedback, resolvedValues, tokenParts } from './rounds.mjs';
 import { allNotes } from '../connect/notes.mjs';
 
@@ -52,7 +53,7 @@ export function prText(docs, { review = null, before = null, after = null, pictu
   else if (people.length) L.push(`By ${names(people)}.`, '');
   const verdictLine = APPROVAL[d.approval] ? `**${APPROVAL[d.approval]}${new Set(Object.values(d.approvals || {})).size > 1 ? ' (the strictest answer)' : ''}.** ` : '';
 
-  const set = verdicts(docs), items = spec?.set?.items || [];
+  const set = verdicts(docs), items = spec?.set?.items || [], listed = new Set(); // the ones with a line to tick off already
   if (d.set || set.size || items.length) {
     const ask = d.set?.ask || docs.find((x) => x.set)?.set.ask || spec?.set?.ask, all = items.length ? items.map((x) => ({ ...x, file: x.file || x.id || slash(String(x.image || x.after || '')).split('/').pop() })) : [...set.values()];
     const of = (x) => set.get(x.file) || [...set.values()].find((s) => s.id && s.id === x.id), rows = { reject: [], no: [], accept: [], keep: [], maybe: [], split: [], open: [] };
@@ -67,6 +68,7 @@ export function prText(docs, { review = null, before = null, after = null, pictu
       L.push(...(long ? [`<details><summary>${HEAD[k]} (${rows[k].length})</summary>`, ''] : [`### ${HEAD[k]}`, '']));
       const shown = []; // the pictures under the list, because a table can't stand inside a list item
       for (const [x, v] of rows[k]) {
+        if (k === 'reject' || k === 'split') listed.add(`picture#${v.id ?? x.id}`);
         const who = v ? Object.entries(v.by).map(([w, n]) => (k === 'split' ? `${HEAD[w]?.toLowerCase() || md(w)}: ${names(n) || 'someone'}` : '')).filter(Boolean).join('; ') : '';
         L.push(`- ${k === 'reject' || k === 'split' ? '[ ] ' : ''}${code(x.file)}${v?.notes.length ? `: ${v.notes.map((n) => `${said(n.text)}${n.by && docs.length > 1 ? ` (${md(n.by)})` : ''}`).join(', ')}` : ''}${who ? ` (${who})` : ''}`);
         if (left > 0 && k !== 'open' && review && (x.before || x.after || x.image)) { const n = pictures - left + 1, a = add(`${n}-before`, x.before), b = add(`${n}-after`, x.after || x.image); if (a || b) { left--; shown.push([x, a, b]); } }
@@ -96,13 +98,13 @@ export function prText(docs, { review = null, before = null, after = null, pictu
   // what asks for something, each with its reference, so an agent or a person can answer it by name
   const marks = new Map(Object.entries(d.options).flatMap(([id, f]) => (f.marks || []).map((m) => [`${id}#${m.n}`, m]))), byId = new Map(items.map((x) => [x.id, x.file]));
   for (const x of docs.flatMap((e) => e.set?.items || [])) byId.set(x.id, x.file);
-  const list = allNotes([d], { all: true }).filter((n) => n.ref !== 'overall' && !n.labels.includes('resolved') && !(n.ref === `${d.pick}:note` || n.ref.startsWith(`${d.pick}:note`))), todo = list.filter((n) => n.meaning !== 'like'), liked = list.filter((n) => n.meaning === 'like');
+  const list = allNotes([d], { all: true }).filter((n) => n.ref !== 'overall' && !n.labels.includes('resolved') && !listed.has(n.ref) && !(n.ref === `${d.pick}:note` || n.ref.startsWith(`${d.pick}:note`))), todo = list.filter((n) => n.meaning !== 'like'), liked = list.filter((n) => n.meaning === 'like');
   const one = (n) => {
     const m = marks.get(n.ref), on = m?.screen && byId.has(m.screen) ? `${code(byId.get(m.screen))}${m.px ? ` at ${m.px.map(Number).join(', ')} px` : ''}` : [n.option && md(label(n.option)), n.part && md(n.part)].filter(Boolean).join(', ');
-    const t = Number.isFinite(n.t) ? ` at ${n.t} s${n.end ? ` to ${n.end} s` : ''}` : '', whole = /:\n"([\s\S]*)"$/.exec(n.body)?.[1], text = n.said ? said(n.said) : !m && whole ? said(whole) : md(n.title.replace(` (${label(n.option)}`, '\0').split('\0')[0]);
+    const t = Number.isFinite(n.t) ? ` at ${n.t} s${n.end ? ` to ${n.end} s` : ''}` : '', whole = /:\n"([\s\S]*)"$/.exec(n.body)?.[1], text = n.said ? said(n.said) : !m && whole ? said(whole) : md(n.title.replace(/^Not settled yet: /, '').replace(` (${label(n.option)}`, '\0').split('\0')[0]);
     const extra = [n.where && `in ${code(n.where)}`, n.assignee && `for ${md(n.assignee)}`, n.priority && `${n.priority} priority`, n.by && people.length > 1 && `from ${md(n.by)}`].filter(Boolean).join(', ');
     const pics = (m?.images || []).map((p) => show(md(p.name || 'Like this'), add(`like-this-${files.length + 1}`, p.data))).filter(Boolean);
-    return `${text}${on || t ? ` (${on}${t})` : ''}${extra ? `, ${extra}` : ''} ${code(n.ref)}${(m?.thread || []).map((r) => `\n  - ${md(r.by || '')}: ${said(r.text)}`).join('')}${pics.map((p) => `\n\n  ${p}`).join('')}`;
+    return `${n.labels.includes('reopened') ? 'Not settled yet: ' : ''}${text}${on || t ? ` (${on}${t})` : ''}${extra ? `, ${extra}` : ''} ${code(n.ref)}${(m?.thread || []).map((r) => `\n  - ${md(r.by || '')}: ${said(r.text)}`).join('')}${pics.map((p) => `\n\n  ${p}`).join('')}`;
   };
   if (todo.length) L.push('### To do', '', ...todo.map((n) => `- [ ] ${one(n)}`), '');
   if (liked.length) L.push('### Keep as it is', '', ...liked.map((n) => `- ${one(n)}`), '');
@@ -120,12 +122,12 @@ export function prText(docs, { review = null, before = null, after = null, pictu
 }
 
 async function main(argv) {
-  const args = [...argv], usage = 'usage: betterartifacts pr <feedback.json... | review folder> [--review <folder | page.html>] [--out pr] [--before a.png --after b.png] [--pictures 10]';
+  const args = [...argv], usage = `usage: ${ME} pr <feedback.json... | review folder> [--review <folder | page.html>] [--out pr] [--before a.png --after b.png] [--pictures 10]`;
   const take = (f) => { const i = args.indexOf(f); if (i < 0) return undefined; const v = args.splice(i, 2)[1]; if (v === undefined || v.startsWith('--')) throw new Error(`${f} needs a value\n${usage}`); return v; };
   const at = take('--review'), out0 = take('--out'), b = take('--before'), a = take('--after'), max = Math.max(0, Math.min(25, +(take('--pictures') ?? 10) || 0));
   if (args.some((x) => x === '--help' || x === '-h')) return console.log(`${usage}
-  --review    the review the feedback is about, for its pictures, when it isn't beside it
-  --out       the folder for the text and the pictures (pr)
+  --review    the review the feedback is about, for its pictures, when it isn't beside it or in review/ here
+  --out       the folder for the text and the pictures (pr, beside the feedback)
   --before, --after   your own two pictures, for a page that draws its options itself
   --pictures  how many before and after pairs, 25 at most (10)
 It writes files and prints the gh command that posts them. It posts nothing.`);
@@ -139,9 +141,9 @@ It writes files and prints the gh command that posts them. It posts nothing.`);
     list = docs.filter(([, d]) => (+d.round || 1) === last).map(([f]) => f);
     if (!list.length) throw new Error(`no feedback file in ${folder}: press Send feedback on the page, and put the file it saves there`);
   }
-  const docs = readFeedback(list), near = at ? [at] : [home, dirname(resolve(home)), join('review', docs[0].review), join('reviews', docs[0].review)].filter((d) => existsSync(d) && statSync(d).isDirectory());
-  let review = null;
-  for (const d of near) { try { const r = openReview(d); if (r.spec.review === docs[0].review) { review = r; break; } if (at) throw new Error(`the feedback is about "${docs[0].review}", and that review is "${r.spec.review}"`); } catch (e) { if (at) throw e; } }
+  const docs = readFeedback(list).map((d, i) => (list[i] && !statSync(list[i]).isDirectory() ? withLast(d, list[i]) : d)), found = at || reviewFor(docs[0], list[0]);
+  let review = found ? openReview(found) : null;
+  if (review && review.spec.review !== docs[0].review) { if (at) throw new Error(`the feedback is about "${docs[0].review}", and that review is "${review.spec.review}"`); review = null; }
   const pic = (f) => { const ext = f ? extname(f).toLowerCase() : ''; if (f && !Object.values(TYPES).concat('.jpeg').includes(ext)) throw new Error(`${f}: GitHub shows .png, .jpg, .gif, .webp and .svg`); return f ? { ext, bytes: readFileSync(f) } : null; };
   const r = prText(docs, { review, before: pic(b), after: pic(a), pictures: max }), out = out0 || join(home, 'pr');
   if (existsSync(join(out, 'review.md'))) for (const n of readdirSync(out)) if (/^(\d+-)?(before|after|like-this)(-\d+)?\.\w+$/.test(n)) rmSync(join(out, n)); // last time's

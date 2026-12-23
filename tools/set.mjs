@@ -5,12 +5,12 @@
 //   node tools/set.mjs compare <before folder> <after folder> --out reviews/ui [--title "..."] [--all]
 //   node tools/set.mjs compare test-results --out reviews/ui          a Playwright run: every screenshot that failed
 //   node tools/set.mjs compare <before> <after> --out reviews/ui --next feedback.json     round 2: what is still open
-//   node tools/set.mjs pages <document> [<another version>...] --out reviews/brochure   each a .pdf or a folder of page pictures
+//   node tools/set.mjs document <v1> [<another version>...] --out reviews/brochure   each a .pdf or a folder of page pictures
 //   node tools/set.mjs accept reviews/ui/review.json feedback.json [--dry]   accepted pictures become the new ones
 //
 // `choose` is a proofing gallery: keep, maybe or no on each picture, up to a limit, and the file names come back.
 // `compare` pairs the pictures of two folders by name, leaves out the ones that are the same, and asks to accept or
-// reject each change. `pages` is a document: read it page by page, or one version beside another. All copy the pictures into the review's folder, write its review.json, and build index.html beside
+// reject each change. `document`: read one page by page, or one version beside another. All copy the pictures into the review's folder, write its review.json, and build index.html beside
 // it: one page, no server. In a review.json of your own, "set" takes the same things: { "folder": "shots", "limit": 15 }, { "before":
 // "old", "after": "new" }, or "items" one by one.
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, copyFileSync, existsSync, statSync, unlinkSync, readdirSync, openSync, readSync, closeSync } from 'node:fs';
@@ -273,7 +273,7 @@ function pagesOf(args, put, dpi) {
 }
 
 function usage() {
-  console.error('usage: node tools/set.mjs choose <folder | pictures...> --out <folder> [--limit 15] [--title t] [--question q]\n       node tools/set.mjs compare <before folder> <after folder> --out <folder> [--title t] [--question q] [--all] [--next feedback.json]\n       node tools/set.mjs compare <test-results of Playwright> --out <folder>\n       node tools/set.mjs pages <document.pdf | folder of page pictures> [<another version>...] --out <folder> [--title t] [--question q] [--dpi 150]\n       node tools/set.mjs accept <review.json> <feedback.json> [--dry] [--outside]\n       node tools/set.mjs accept <review.json> <feedback.json> --to <folder>   copies the pictures they kept');
+  console.error('usage: node tools/set.mjs choose <folder | pictures...> --out <folder> [--limit 15] [--title t] [--question q]\n       node tools/set.mjs compare <before folder> <after folder> --out <folder> [--title t] [--question q] [--all] [--next feedback.json]\n       node tools/set.mjs compare <test-results of Playwright> --out <folder>\n       node tools/set.mjs document <document.pdf | folder of page pictures> [<another version>...] --out <folder> [--title t] [--question q] [--dpi 150]\n       node tools/set.mjs accept <review.json> <feedback.json> [--dry] [--outside]\n       node tools/set.mjs accept <review.json> <feedback.json> --to <folder>   copies the pictures they kept');
   process.exit(2);
 }
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -312,13 +312,13 @@ function main(argv) {
   if (argv[0] === 'accept') return accept(argv.slice(1));
   const args = argv.slice(1), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : null; }, flag = (f) => { const i = args.indexOf(f); if (i >= 0) args.splice(i, 1); return i >= 0; };
   const out = take('--out'), limit = +take('--limit') || 0, title = take('--title'), question = take('--question'), all = flag('--all'), after = take('--next'), dpi = Math.min(600, Math.max(36, +take('--dpi') || 150));
-  if (!out || !['choose', 'compare', 'pages'].includes(argv[0]) || !args.length || (argv[0] === 'compare' && args.length > 2) || (after && argv[0] !== 'compare')) usage();
+  if (!out || !['choose', 'compare', 'document'].includes(argv[0]) || !args.length || (argv[0] === 'compare' && args.length > 2) || (after && argv[0] !== 'compare')) usage();
   const missing = args.find((a) => !existsSync(a));
   if (missing) { console.error(`error: no file or folder ${missing}`); process.exit(1); }
   const id = basename(resolve(out)).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'pictures', put = (from, to) => { mkdirSync(dirname(join(out, to)), { recursive: true }); copyFileSync(from, join(out, to)); };
   const say = (n) => `${n} picture${n === 1 ? '' : 's'}`;
   let spec;
-  if (argv[0] === 'pages') {
+  if (argv[0] === 'document') {
     let d;
     try { if (args.length > 9) throw new Error('nine versions at most'); d = pagesOf(args, put, dpi); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
     const last = d.vers[d.vers.length - 1].label, one = d.vers.length === 1;

@@ -8,7 +8,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added (read a document page by page)
-- `betterartifacts pages <v1.pdf> [<v2.pdf>] --out <folder>` makes a page of a document, from a `.pdf` or a folder of page pictures: every
+- `betterartifacts document <v1.pdf> [<v2.pdf>] --out <folder>` makes a page of a document, from a `.pdf` or a folder of page pictures: every
   page on a sheet, then one at a time to mark, and notes come back as "on page 3". Several versions sit side by side, page by page, with
   what changed outlined and a filter for the changed pages. PageProof, Ziflow, Filestage and Approval Studio compare
   the versions of a document this way.
@@ -23,6 +23,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   a verdict on the first (Percy's "snapshot grouping with matching diffs"). One undo takes it back.
 - Feedback says where a rejected picture differs, in its own pixels.
 
+### Added (working web pages)
+- Compare working web pages: mockups, prototypes, single-file web games. Each one runs in a sealed frame, at computer size,
+  phone size or both, and they scroll together. People can press things, then draw and pin notes on them; a note stays on its
+  spot while the page scrolls and says which element it points at (`web` in the feedback file, Review Format 1.3).
+- In the page maker, drop the `.html` files or their folders: styles, scripts and pictures beside them go in too, and it says
+  what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
+
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
   or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to
@@ -36,7 +43,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   itself, and *Pages you made* opens each one again. Nothing is sent anywhere, and you can take a page off the list.
 - Feedback shared from a phone as a `.txt` file is read too. `make/#clip` opens a starting point, `make/#clip-sample` its sample.
 - Options made of several files can say what each one shows, such as Computer and Phone.
-- Ten starting points, by what you want to show, each with a sample to try.
+- An iPhone or a mail app shows a saved page without running it. A page from the page maker still shows its question and a plain
+  picture of each option there, by number, so people can answer.
+- *Type in an answer*: someone told you in a message or on the phone, and it counts with the others.
+- Big clips: cut one to the part that matters and to a size that is enough, or make them all smaller in one press. It happens in the
+  browser, the sound stays, and your own file is not touched. MP4 and MOV, where the browser has WebCodecs.
+- Eleven starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.

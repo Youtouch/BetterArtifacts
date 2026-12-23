@@ -1,0 +1,61 @@
+// Web pages as options: packing a page with what is beside it, the command that compares some, and the page maker's side.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { beside, packPage } from '../tools/web-page.mjs';
+import * as P from '../maker/page.js';
+import { lastRoundOf } from '../tools/rounds.mjs';
+import { check } from '../tools/check.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url)), kit = readFileSync(join(root, 'kit/review-kit.js'), 'utf8');
+const site = (files) => (p) => (p in files ? { bytes: new TextEncoder().encode(files[p]) } : null);
+const inside = (html, re) => Buffer.from(re.exec(html)[1], 'base64').toString();
+
+test('a page is packed with its styles, scripts and pictures, and says what it could not find', () => {
+  const { html, missing, remote } = packPage('site/index.html', site({
+    'site/index.html': '<!doctype html><html><head><link rel="stylesheet" href="css/a.css" integrity="sha256-x" crossorigin><link href="https://fonts.example.com/f.css" rel="stylesheet"></head><body style="background:url(bg.svg)"><img src="./pic.png?v=2" srcset="pic.png 1x, big.png 2x" alt=""><script>const s = "<img src=no.png>";</script><script type="module" src="/js/app.js"></script><a href="other.html">x</a><!-- <img src="gone.png"> --></body></html>',
+    'site/css/a.css': '@import "b.css"; body { background: url("../bg.svg#top") }', 'site/css/b.css': 'p { color: red }', 'site/bg.svg': '<svg/>', 'site/pic.png': 'P', 'site/js/app.js': 'go()',
+  }));
+  const css = inside(html, /href="data:text\/css;base64,([^"]+)"/);
+  assert.match(css, /@import "data:text\/css;base64,/);
+  assert.match(css, /url\("data:image\/svg\+xml;base64,[^"]+#top"\)/);
+  assert.ok(!/integrity/.test(html), 'a changed file would not pass its own check');
+  assert.equal(inside(html, /src="data:text\/javascript;base64,([^"]+)"/), 'go()');
+  assert.equal(inside(html, /<img src="data:image\/png;base64,([^"]+)"/), 'P');
+  assert.match(html, /const s = "<img src=no\.png>"/, 'nothing inside a script is touched');
+  assert.deepEqual(missing, ['site/big.png']);
+  assert.deepEqual(remote, ['fonts.example.com']);
+  assert.equal(beside('a/b.html', '../c.css'), 'c.css');
+  assert.equal(beside('a/b.html', 'https://x.y/z'), null);
+});
+
+test('betterartifacts pages: files or folders in, a review page out that checks', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ba-pages-'));
+  mkdirSync(join(dir, 'calm')); writeFileSync(join(dir, 'calm/index.html'), '<title>Calm</title><link rel=stylesheet href=s.css><h1>Hi</h1>'); writeFileSync(join(dir, 'calm/s.css'), 'h1{color:teal}');
+  writeFileSync(join(dir, 'loud.html'), '<title>Loud</title><h1>HI</h1>');
+  for (const at of ['computer', 'phone', 'both']) {
+    execFileSync(process.execPath, [join(root, 'bin/betterartifacts.mjs'), 'pages', join(dir, 'loud.html'), join(dir, 'calm'), '--now', '--at', at, '--out', join(dir, at)]);
+    const html = readFileSync(join(dir, at, 'index.html'), 'utf8'), { spec, files } = P.readPage(html);
+    assert.deepEqual(spec.options.map((o) => [o.id, o.label, o.summary]), [['today', 'Loud', 'Loud'], ['a', 'Calm', 'Calm']]);
+    assert.equal(spec.panels.length, at === 'both' ? 2 : 1);
+    assert.match(inside(files['pages/calm.html'], /base64,(.*)$/), /data:text\/css;base64/);
+  }
+});
+
+test('page maker: web pages as options, at two sizes, and into the next round with the notes on them', () => {
+  const url = (s) => `data:text/html;base64,${Buffer.from(s).toString('base64')}`, files = { 'pages/r1-1.html': { type: 'text/html', url: url('<h1>One</h1>') }, 'pages/r1-2.html': { type: 'text/html', url: url('<h1>Two</h1>') } };
+  const st = { round: 1, at: 'both', options: [1, 2].map((n) => ({ label: `P${n}`, summary: '', items: [{ kind: 'page', file: `pages/r1-${n}.html` }] })) };
+  const html = P.pageHtml(st, files, { kit, generator: 'test' }), page = P.readPage(html);
+  assert.deepEqual(check(html).errors, []);
+  assert.deepEqual(page.spec.panels.map((p) => [p.part, p.width]), [['computer', 1280], ['phone', 390]]);
+  assert.equal(page.spec.question, 'Which page works best, and what would you change?');
+  const mark = { n: 1, kind: 'pin', at: [0.5, 0.5], meaning: 'change', label: 'Too small', web: { y: 640, panel: 'computer', selector: 'main > button', text: 'Buy now' } };
+  const r = P.startRound(page, [{ review: page.spec.review, round: 1, reviewer: 'Sam', sentAt: '2026-12-23T10:00:00Z', pick: 'b', options: { a: {}, b: { label: 'P2', marks: [mark] } } }]);
+  assert.equal(r.st.at, 'both');
+  assert.equal(r.st.options[1].items[0].file, 'pages/r1-2.html');
+  assert.match(JSON.stringify(lastRoundOf(r.st.last.fb)), /Buy now.*640 px down/);
+});

@@ -83,6 +83,15 @@ Skills: copy `skills/` where it reads `SKILL.md` files. MCP server: `npx -y gith
 issues or into a file for [another app](.) (`export_notes`). With `--write`: `build_review` and `reply_feedback`. A wait is 50 seconds
 unless the agent asks for more, since some agents stop a tool after a minute; then it asks again.
 
+### Keeping a review short in an agent's context
+
+- Start with `list_feedback` and `{"limit":5}`. Add `"offset":5` for the next five, or filter by `review` and `round`. A list returns up to 2,000 summaries, newest first.
+- Pass the returned `file` to `read_feedback` for the digest. For a session, pass its `page` number too. The server opens the named file directly. Use `"full":true` only when you need the underlying feedback fields.
+- Ask `review_format` for `{"doc":"feedback","section":"index"}`, then request one heading, such as `{"doc":"feedback","section":"Several reviewers"}`. Omit `section` for the whole guide.
+- To see one app's settings, call `export_notes` with just `{"to":"resolve"}`. Add a feedback file or review id to export. The server loads the selected adapter on demand.
+
+The server skips hidden paths, links below each root, and files larger than 5 MB. If feedback lives behind a folder link, add the target directory as another `--root`.
+
 **Checked** (December 2026, on Linux): Codex 0.180, Gemini CLI and opencode 1.19 list the server from the files setup writes, and
 Gemini and opencode connect to it and find the skills. Gemini installs the extension and Codex the plugin. Claude Code 2.1 installs the
 plugin, connects to the server, and the hook wakes an idle session (with a stand-in for the model). The server itself: with the

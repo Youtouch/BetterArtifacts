@@ -12,15 +12,14 @@
 //
 // The protocol: revision 2026-07-28 (no handshake; every request says its version in _meta) and, for clients that open
 // with "initialize", 2025-11-25 and earlier. https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning
-import { readFileSync, readdirSync, statSync, existsSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, lstatSync, existsSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { execFile } from 'node:child_process';
-import { join, relative, resolve, dirname, basename, isAbsolute } from 'node:path';
+import { join, relative, resolve, dirname, basename, isAbsolute, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { feedbackIssues, issuesText, mergeFeedback, nextSteps } from './review.mjs';
-import { connections, exportNotes } from './connect.mjs';
-import { isFeedback as sound } from '../connect/notes.mjs';
-import { check, formatId } from './format.mjs';
+import { mergeFeedback } from './rounds.mjs';
+import { feedbackIssues, issuesText, isFeedback as sound } from '../connect/notes.mjs';
+import { check, formatId, unwrap } from './format.mjs';
 import { inside } from './config-edit.mjs';
 import { ME, ran } from './say.mjs';
 import { askedIn, reviewFor } from './asked.mjs';
@@ -44,22 +43,26 @@ export function rootsFrom(args, warn = () => {}) {
   return out; // .project: the first one, where --write may write; missing when it was left out
 }
 
-/** Every .json file under the roots that is small enough to be feedback: visit(file, stat) returns false to stop. */
-function jsonFiles(roots, visit, depth = 6) {
+const DEPTH = 6, MAX_BYTES = 5e6;
+const visible = (name) => !name.startsWith('.') && !SKIP.has(name);
+/** Every regular .json file under the roots that is small enough to be feedback. Never follow links below a root. */
+function jsonFiles(roots, visit, depth = DEPTH) {
   const seen = new Set();
   let go = true;
   const walk = (dir, d) => {
     if (d > depth || !go) return;
     let names;
-    try { names = readdirSync(dir); } catch { return; }
-    for (const n of names) {
+    try { names = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of names) {
       if (!go) return;
-      if (n.startsWith('.')) continue;
+      const n = entry.name;
+      if (!visible(n)) continue;
       const p = join(dir, n);
+      if (entry.isDirectory()) { walk(p, d + 1); continue; }
+      if (!entry.isFile() || !n.endsWith('.json') || seen.has(p)) continue;
       let st;
-      try { st = statSync(p); } catch { continue; }
-      if (st.isDirectory()) { if (!SKIP.has(n)) walk(p, d + 1); continue; }
-      if (!n.endsWith('.json') || st.size > 5e6 || seen.has(p)) continue; // one root can hold another
+      try { st = lstatSync(p); } catch { continue; }
+      if (!st.isFile() || st.size > MAX_BYTES) continue;
       seen.add(p);
       if (visit(p, st) === false) go = false;
     }
@@ -69,19 +72,31 @@ function jsonFiles(roots, visit, depth = 6) {
 // The feedback documents in one file: itself, or each page's in a session file (several pages, one Send).
 function docsIn(file) {
   let doc;
-  try { doc = JSON.parse(readFileSync(file, 'utf8')); } catch { return []; } // not JSON, or still being written
+  try { doc = unwrap(JSON.parse(readText(file))); } catch { return []; } // not JSON, or still being written
   if (isFeedback(doc)) return [{ doc }];
   const pages = doc?.pages || doc?.data?.pages;
   return Array.isArray(pages) ? pages.map((d, i) => ({ doc: d, page: i + 1 })).filter((x) => isFeedback(x.doc)) : [];
 }
 
-export function feedbackDocs(roots, { depth = 6, max = 2000 } = {}) {
+const newest = (a, b) => b.mtime - a.mtime || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
+// Sort file metadata first. A short list or a single read can stop before opening older files.
+function* feedbackRows(roots, { depth = DEPTH, review, round } = {}) {
+  const files = [];
+  jsonFiles(roots, (file, st) => files.push({ file, mtime: st.mtimeMs }), depth);
+  for (const { file, mtime } of files.sort(newest)) {
+    for (const x of docsIn(file)) {
+      if ((review != null && x.doc.review !== review) || (round != null && +x.doc.round !== +round)) continue;
+      yield { file, mtime, ...x };
+    }
+  }
+}
+export function feedbackDocs(roots, { max = 2000, ...options } = {}) {
   const found = [];
-  jsonFiles(roots, (file, st) => {
-    for (const x of docsIn(file)) found.push({ file, mtime: st.mtimeMs, ...x });
-    return found.length < max;
-  }, depth);
-  return found.sort((a, b) => b.mtime - a.mtime || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+  for (const row of feedbackRows(roots, options)) {
+    found.push(row);
+    if (found.length >= max) break;
+  }
+  return found;
 }
 
 /**
@@ -130,15 +145,44 @@ export async function waitForSent(roots, { seconds = 50, signal, tick, every = 1
 }
 
 const summary = (x, roots) => {
-  const d = x.doc, rel = roots.map((r) => relative(resolve(r), x.file)).sort((a, b) => a.length - b.length)[0];
+  const d = x.doc, rel = roots.map((r) => relative(resolve(r), x.file)).filter((p) => !isAbsolute(p) && !p.startsWith('..' + sep)).sort((a, b) => a.length - b.length)[0];
   return { file: rel, ...(x.page ? { page: x.page } : {}), review: d.review, round: d.round, title: d.title || '', status: d.status || '', ...(d.reviewer ? { reviewer: d.reviewer } : {}), ...(d.reviewers ? { reviewers: d.reviewers } : {}), pick: d.pick || null, updatedAt: d.updatedAt || new Date(x.mtime).toISOString() };
 };
-// The newest document for a review (and round), or the one file asked for.
-function pick(roots, { review, round, file }) {
-  const all = feedbackDocs(roots).filter((x) => !file || !review || x.doc.review === review);
-  if (file) return all.find((x) => x.file === resolve(file) || roots.some((r) => resolve(r, file) === x.file)) || null;
-  return all.find((x) => x.doc.review === review && (round == null || +x.doc.round === +round) && x.doc.status !== 'merged')
-    || all.find((x) => x.doc.review === review && (round == null || +x.doc.round === +round)) || null;
+// Resolve only the named file, with the same visibility, depth and size rules as the walk.
+function namedFiles(roots, name) {
+  const found = new Map();
+  for (const root of roots) {
+    for (const file of [resolve(root, name), resolve(name)]) {
+      if (found.has(file) || !file.endsWith('.json')) continue;
+      const rel = relative(root, file), parts = rel.split(sep);
+      if (isAbsolute(rel) || parts.length > DEPTH + 1 || !parts.every(visible)) continue;
+      let p = root, st;
+      try {
+        for (const part of parts) {
+          p = join(p, part);
+          st = lstatSync(p);
+          if (st.isSymbolicLink()) break;
+        }
+      } catch { continue; }
+      if (st?.isFile() && st.size <= MAX_BYTES) found.set(file, { file, mtime: st.mtimeMs });
+    }
+  }
+  return [...found.values()].sort(newest);
+}
+function pick(roots, { review, round, file, page }) {
+  if (file) {
+    for (const row of namedFiles(roots, file)) {
+      const x = docsIn(row.file).find((x) => (page == null || x.page === page) && (!review || x.doc.review === review) && (round == null || +x.doc.round === +round));
+      if (x) return { ...row, ...x };
+    }
+    return null;
+  }
+  let merged = null;
+  for (const x of feedbackRows(roots, { review, round })) {
+    if (x.doc.status !== 'merged') return x;
+    merged ||= x;
+  }
+  return merged;
 }
 const forAgent = ({ state, ...d }) => d;
 const digestOf = (doc) => {
@@ -158,32 +202,35 @@ const headed = (x, roots) => `${flat(summary(x, roots).file)} (${bare(x.doc.stat
 const str = (description) => ({ type: 'string', ...(description ? { description } : {}) }), num = (description, more) => ({ type: 'number', ...(description ? { description } : {}), ...more });
 const reads = { readOnlyHint: true, openWorldHint: false }, writes = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const WAIT = 50, LONGEST = 1500; // Codex and others give a tool 60 s unless told otherwise; Claude Code 30 minutes
-const apps = await connections('to');
+// Connector filenames are their public ids. Only import an adapter selected from this directory.
+const adapters = join(here, '..', 'connect', 'to');
+const apps = readdirSync(adapters).filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)).sort();
+const source = { review: str(), round: num(), file: str('Path from list_feedback'), page: { type: 'integer', minimum: 1, description: 'Page in a session file' } };
 
 export const TOOLS = [
-  { name: 'list_feedback', title: 'List feedback', annotations: reads, description: 'List the review feedback documents on disk, newest first: review id, round, reviewer, status, pick and file. Use it to see what the developer has sent.',
-    inputSchema: { type: 'object', properties: { review: str('Only this review id') } } },
-  { name: 'read_feedback', title: 'Read feedback', annotations: reads, description: 'The newest feedback for a review: the digest (short text to act on) and the feedback document. Give review (and round), or file.',
-    inputSchema: { type: 'object', properties: { review: str(), round: num(), file: str('A path from list_feedback'), full: { type: 'boolean', description: 'Also the whole JSON document, not only the digest' } } } },
+  { name: 'list_feedback', title: 'List feedback', annotations: reads, description: 'Feedback summaries, newest first. Use limit and offset for short lists.',
+    inputSchema: { type: 'object', properties: { review: str(), round: num(), limit: { type: 'integer', minimum: 1 }, offset: { type: 'integer', minimum: 0 } } } },
+  { name: 'read_feedback', title: 'Read feedback', annotations: reads, description: 'Digest by file or latest for a review. Use full for JSON without page state.',
+    inputSchema: { type: 'object', properties: { ...source, full: { type: 'boolean' } } } },
   { name: 'merge_feedback', title: 'Merge reviewers', annotations: reads, description: "Several reviewers' files for one round, merged: votes, the pick with most votes, spots more than one person marked, values set differently. Returns the merged digest; writes nothing.",
     inputSchema: { type: 'object', properties: { review: str(), round: num() }, required: ['review'] } },
-  { name: 'feedback_issues', title: 'Feedback as issues', annotations: reads, description: 'The marks and notes that ask for something, as issues for a tracker (title, description, labels, reference). For the agent to show the developer before filing them with its own tools.',
-    inputSchema: { type: 'object', properties: { review: str(), round: num(), file: str(), format: { type: 'string', enum: ['md', 'csv', 'github'] }, all: { type: 'boolean', description: 'Include likes and the overall note' } } } },
-  { name: 'review_format', title: 'How to write a review', annotations: reads, description: 'How to write review.json, the one-file way to build a review page (docs/REVIEW-JSON.md), and how to read the feedback (docs/FEEDBACK.md with doc: "feedback").',
-    inputSchema: { type: 'object', properties: { doc: { type: 'string', enum: ['review-json', 'feedback'] } } } },
+  { name: 'feedback_issues', title: 'Feedback as issues', annotations: reads, description: 'Draft issues from feedback. Ask before filing.',
+    inputSchema: { type: 'object', properties: { ...source, format: { type: 'string', enum: ['md', 'csv', 'github'] }, all: { type: 'boolean', description: 'Include likes and overall note' } } } },
+  { name: 'review_format', title: 'How to write a review', annotations: reads, description: 'Read the review.json or feedback guide. Set section to index for headings or to one heading.',
+    inputSchema: { type: 'object', properties: { doc: { type: 'string', enum: ['review-json', 'feedback'] }, section: str() } } },
   { name: 'wait_for_feedback', title: 'Wait for Send', annotations: reads,
-    description: `Waits until somebody presses Send on a review page and returns the digest, so nothing has to be pasted. Call it right after you give the developer the page. With review and round, feedback that is already there comes back at once (give since to wait for something newer). If nothing arrives in time it says so: call it again to keep waiting, or carry on and call it later; a Send in between isn't missed.`,
+    description: 'Wait for Send after sharing a page. Review and round include earlier sends. Pass the returned since to resume.',
     inputSchema: { type: 'object', properties: { review: str('Only this review id'), round: num('Only this round'), seconds: num(`How long to wait (${WAIT} unless you say; ${LONGEST} at most). Stay under your client's own limit for one tool call.`, { minimum: 0, maximum: LONGEST }), since: str('Only what was sent after this time, as the last answer gave it') } } },
   { name: 'export_notes', title: 'Notes for another app', annotations: reads,
-    description: `The notes in a file another app imports. Returns the file's text and the steps in that app. ${apps.map((a) => `${a.id}: ${a.name}`).join('; ')}.`,
-    inputSchema: { type: 'object', properties: { to: { type: 'string', enum: apps.map((a) => a.id) }, review: str(), round: num(), file: str('A path from list_feedback'), option: str('Which option, for apps that take one cut at a time'), all: { type: 'boolean', description: 'Include likes and the overall note' }, options: { type: 'object', description: `Settings by name. ${apps.filter((a) => a.options).map((a) => `${a.id}: ${Object.entries(a.options).map(([k, o]) => `${k} (${o.label}, ${o.value})`).join(', ')}`).join('; ')}` }, save: { type: 'boolean', description: 'Save it in the project instead of returning the text (needs --write)' } }, required: ['to'] } },
+    description: 'Export feedback for another app. Give only to for its settings. Use midi for DAWs, psd for layered art.',
+    inputSchema: { type: 'object', properties: { to: { type: 'string', enum: apps }, ...source, option: str('One cut'), all: { type: 'boolean', description: 'Include likes and overall note' }, options: { type: 'object' }, save: { type: 'boolean', description: 'Save in project (needs --write)' } }, required: ['to'] } },
 ];
 /** Only there when the server was started with --write. */
 export const WRITE_TOOLS = [
   { name: 'build_review', title: 'Build a review page', annotations: { ...writes, idempotentHint: true }, description: 'Builds a review page from a review.json in the project and returns the path of the page to give the developer, with any errors and warnings to fix. review_format says how to write review.json.',
     inputSchema: { type: 'object', properties: { review_json: str('Path of the review.json, from the project folder'), out: str('Folder for the page (ReviewKit/pages/<review> unless you say)') }, required: ['review_json'] } },
   { name: 'reply_feedback', title: 'Answer on the page', annotations: { ...writes, idempotentHint: true }, description: 'Writes your answer to one round of feedback, which the page shows under each note. Start an answer with "done:" or "won\'t do:", or end it with "?" to ask. Keys are the references in the digest: b#2, b#note, overall. Answers add to what you already replied on that round.',
-    inputSchema: { type: 'object', properties: { review: str(), round: num(), file: str('A path from list_feedback, instead of review and round'), message: str('One or two sentences at the top: what was taken and what comes next'), replies: { type: 'object', description: 'One answer per mark or note, like {"b#1": "done: the name is 24 px now."}', additionalProperties: { type: 'string' } }, notes: { type: 'object', description: "A note shown on an option's feedback, by option id", additionalProperties: { type: 'string' } }, decision: str('What this round settled, for the decision log') } } },
+    inputSchema: { type: 'object', properties: { ...source, message: str('What was taken and what comes next'), replies: { type: 'object', description: 'One answer per mark or note', additionalProperties: { type: 'string' } }, notes: { type: 'object', description: 'Notes by option id', additionalProperties: { type: 'string' } }, decision: str('What this round settled') } } },
 ];
 
 const text = (t) => ({ content: [{ type: 'text', text: t }] });
@@ -258,26 +305,28 @@ function replyFeedback(args, roots, project) {
 async function waitTool(args, roots, { signal, progress, started, given }) {
   const seconds = Math.min(LONGEST, Math.max(0, Number.isFinite(+args.seconds) && args.seconds != null ? +args.seconds : WAIT));
   let since = started; // what was there before this server started is for list_feedback
-  if (args.since) { since = Date.parse(args.since); given = new Set(); if (!since) return fail(`"${args.since}" is not a time. Leave since out, or give it as the last answer did.`); }
+  if (args.since) { since = Date.parse(args.since); given = new Set(); if (!Number.isFinite(since)) return fail(`"${args.since}" is not a time. Leave since out, or give it as the last answer did.`); }
   else if (args.review && args.round != null) { since = 0; given = new Set(); }
   const now = new Date().toISOString(), who = args.review ? `${args.review}${args.round != null ? ` round ${args.round}` : ''}` : 'any review';
   const got = await waitForSent(roots, { review: args.review, round: args.round, seconds, since, given, signal, tick: (s) => progress?.(s, seconds, `Waiting for Send on ${who}`) });
   if (!got.length) return text(`Nothing sent yet for ${who} (waited ${Math.round(seconds)} s). Call wait_for_feedback again to keep waiting, or ask the developer. since: ${args.since || now}`);
+  const { nextSteps } = await import('./review.mjs');
   return text(`${got.map((x) => `FEEDBACK ${headed(x, roots)}\n\n${nextSteps({ file: x.file, doc: x.doc, db: join(roots[0], 'ReviewKit/db'), cwd: roots[0] }).join('\n')}`).join('\n\n---\n\n')}\n\nsince: ${new Date(Math.ceil(Math.max(...got.map((x) => x.mtime)))).toISOString()}`);
 }
 
 async function exportTool(args, roots, project) {
-  const app = apps.find((a) => a.id === args.to);
-  if (!app) return fail(`No connection "${args.to}". There is ${apps.map((a) => a.id).join(', ')}.`);
-  if (!args.review && !args.file) return fail('Give review (and round) or file.');
+  if (!apps.includes(args.to)) return fail(`No connection "${args.to}". There is ${apps.join(', ')}.`);
+  const { default: app } = await import(pathToFileURL(join(adapters, args.to + '.mjs')).href);
+  if (!args.review && !args.file) return text(JSON.stringify({ name: app.name, what: app.what, options: app.options || {} }));
   let docs;
   if (args.file) docs = [pick(roots, args)].filter(Boolean).map((x) => x.doc);
   else { // everybody's file for that round, the newest of each person
-    const all = feedbackDocs(roots).filter((x) => x.doc.review === args.review && x.doc.status !== 'merged').map((x) => x.doc);
+    const all = feedbackDocs(roots, { review: args.review, round: args.round }).filter((x) => x.doc.status !== 'merged').map((x) => x.doc);
     const round = args.round ?? Math.max(...all.map((d) => +d.round || 1)), who = new Set();
     docs = all.filter((d) => +d.round === +round && !who.has(d.reviewer || '') && who.add(d.reviewer || ''));
   }
   if (!docs.length) return fail(`No feedback for ${args.file || args.review}. list_feedback shows what there is.`);
+  const { exportNotes } = await import('../connect/run.mjs');
   const r = exportNotes(app, docs, { option: args.option, options: { ...args.options, ...(args.all ? { all: true } : {}) } });
   const steps = [`${r.count} note${r.count === 1 ? '' : 's'} for ${app.name}.`, ...r.say, ...app.how.map((s, i) => `${i + 1}. ${s}`)].join('\n');
   if (args.save && !project) return fail('This server only reads. Start it with --write to save files, or leave save out to get the text.');
@@ -293,9 +342,19 @@ async function exportTool(args, roots, project) {
 /** Runs one tool. The five that only read answer at once; the others give a promise. */
 export function callTool(name, args = {}, roots = [process.cwd()], { write = false, ...ctx } = {}) {
   const project = write ? resolve(roots[0]) : null;
+  if (args.page != null && !args.file) return fail('Give the session file with page.');
   if (name === 'list_feedback') {
-    const list = feedbackDocs(roots).filter((x) => !args.review || x.doc.review === args.review).map((x) => summary(x, roots));
-    return text(list.length ? JSON.stringify(list, null, 1) : `No feedback documents under ${roots.join(', ') || 'any folder'}. Saved files from the page usually go to Downloads: start the server with --root ~/Downloads too.`);
+    const { review, round, limit, offset = 0 } = args;
+    if (!Number.isSafeInteger(offset) || offset < 0 || (limit != null && (!Number.isSafeInteger(limit) || limit < 1))) return fail('Use a positive integer limit and a nonnegative integer offset.');
+    const list = [];
+    let seen = 0;
+    for (const row of feedbackRows(roots, { review, round })) {
+      if (seen++ < offset) continue;
+      list.push(summary(row, roots));
+      if (list.length >= Math.min(limit ?? 2000, 2000)) break;
+    }
+    if (!seen) return text(`No feedback documents under ${roots.join(', ') || 'any folder'}. Saved files from the page usually go to Downloads: start the server with --root ~/Downloads too.`);
+    return text(JSON.stringify(list));
   }
   if (name === 'read_feedback' || name === 'feedback_issues') {
     if (!args.review && !args.file) return fail('Give review (and round) or file.');
@@ -306,7 +365,8 @@ export function callTool(name, args = {}, roots = [process.cwd()], { write = fal
     return text(args.full ? `${head}\n\n${JSON.stringify(forAgent(x.doc), null, 1)}` : head);
   }
   if (name === 'merge_feedback') {
-    const docs = feedbackDocs(roots).filter((x) => x.doc.review === args.review && x.doc.status !== 'merged' && x.doc.reviewer && (args.round == null || +x.doc.round === +args.round));
+    if (!args.review) return fail('Give review.');
+    const docs = feedbackDocs(roots, { review: args.review, round: args.round }).filter((x) => x.doc.status !== 'merged' && x.doc.reviewer);
     if (!docs.length) return fail(`No feedback files with a reviewer name for ${args.review}.`);
     const round = args.round ?? Math.max(...docs.map((x) => +x.doc.round || 1));
     const these = docs.filter((x) => +x.doc.round === +round).sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
@@ -314,7 +374,16 @@ export function callTool(name, args = {}, roots = [process.cwd()], { write = fal
   }
   if (name === 'review_format') {
     const f = join(here, '..', 'docs', args.doc === 'feedback' ? 'FEEDBACK.md' : 'REVIEW-JSON.md');
-    return text(readFileSync(f, 'utf8'));
+    const guide = readFileSync(f, 'utf8');
+    if (!args.section) return text(guide);
+    const headings = [...guide.matchAll(/^(#{1,3}) (.+)$/gm)];
+    const index = headings.map((m) => m[0]).join('\n');
+    const key = String(args.section).trim().replace(/^#+\s*/, '').toLowerCase();
+    if (key === 'index') return text(index);
+    const i = headings.findIndex((m) => m[2].trim().toLowerCase() === key);
+    if (i < 0) return fail(`Choose a heading:\n${index}`);
+    const start = headings[i], end = headings.slice(i + 1).find((m) => m[1].length <= start[1].length);
+    return text(guide.slice(start.index, end?.index).trimEnd());
   }
   if (name === 'wait_for_feedback') return waitTool(args, roots, { started: Date.now(), given: new Set(), ...ctx });
   if (name === 'export_notes') return exportTool(args, roots, project);

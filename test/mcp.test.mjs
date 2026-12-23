@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, readdirSync, symli
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
-import { rootsFrom } from '../tools/mcp.mjs';
+import { rootsFrom, callTool, TOOLS } from '../tools/mcp.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -110,6 +110,66 @@ test('mcp.mjs: wait_for_feedback comes back at Send, not for drafts, and can be 
     s.call('tools/call', { name: 'wait_for_feedback', arguments: { seconds: 25 } });
     assert.equal(await s.end(), 0, 'it ends when the client closes, even while waiting');
   } finally { s.close(); }
+});
+
+test('mcp.mjs: direct reads respect the roots and find the requested session page and round', () => {
+  const p = project(), file = 'day.json', read = (args) => callTool('read_feedback', args, [p.root]);
+  const pages = [1, 2].map((round) => JSON.parse(sample({ round, digest: 'round ' + round })));
+  writeFileSync(join(p.root, file), '\uFEFF' + JSON.stringify({ pages }), 'utf16le');
+  writeFileSync(join(p.dl, file), sample({ digest: 'private' }));
+  assert.match(read({ file, round: 2 }).content[0].text, /round 2/);
+  assert.match(read({ file, page: 2 }).content[0].text, /round 2/);
+  assert.ok(read({ file, page: 2, round: 1 }).isError);
+  assert.ok(read({ file, round: 3 }).isError);
+  assert.ok(read({ review: 'boss-bar-team', page: 2 }).isError);
+  assert.ok(read({ file: join(p.dl, file) }).isError);
+  assert.ok(read({ file: join('..', 'Downloads', file) }).isError);
+  for (const name of ['.hidden', 'node_modules']) {
+    mkdirSync(join(p.root, name));
+    writeFileSync(join(p.root, name, file), sample({}));
+    assert.ok(read({ file: join(name, file) }).isError);
+  }
+  if (process.platform !== 'win32') {
+    symlinkSync(p.dl, join(p.root, 'link'));
+    assert.ok(read({ file: join('link', file) }).isError);
+  }
+  const list = (args) => JSON.parse(callTool('list_feedback', args, [p.root]).content[0].text);
+  assert.deepEqual(list({}).map((row) => row.page), [1, 2]);
+  assert.equal(list({ limit: 1, offset: 1 })[0].round, 2);
+  assert.deepEqual(list({ offset: 2 }), []);
+  assert.deepEqual(list({ round: 1 }).map((row) => row.page), [1]);
+  assert.ok(callTool('list_feedback', { limit: -1 }, [p.root]).isError);
+});
+
+test('mcp.mjs: feedback guide sections and adapter settings are available separately', async () => {
+  const guide = (section) => callTool('review_format', { doc: 'feedback', section });
+  const index = guide('index').content[0].text;
+  assert.match(index, /### Several reviewers/);
+  assert.ok(index.length < guide().content[0].text.length / 10);
+  const excerpt = guide('Several reviewers').content[0].text;
+  assert.ok(guide().content[0].text.includes(excerpt));
+  assert.match(excerpt, /^### Several reviewers/);
+  assert.doesNotMatch(excerpt, /### Issues for a tracker/);
+  assert.ok(guide('missing').isError);
+  const ids = TOOLS.find((t) => t.name === 'export_notes').inputSchema.properties.to.enum;
+  const { connections } = await import('../tools/connect.mjs');
+  assert.deepEqual(ids, (await connections('to')).map((app) => app.id).sort());
+  for (const to of ids) {
+    const result = await callTool('export_notes', { to });
+    const app = (await import('../connect/to/' + to + '.mjs')).default;
+    assert.equal(app.id, to);
+    assert.equal(JSON.parse(result.content[0].text).name, app.name);
+  }
+  assert.match((await callTool('export_notes', { to: 'resolve' })).content[0].text, /Frame rate/);
+  assert.ok((await callTool('export_notes', { to: '../notes' })).isError);
+});
+
+test('mcp.mjs: Windows feedback in a database wrapper reaches a wait and a direct read', async () => {
+  const p = project(), file = 'wrapped.json';
+  writeFileSync(join(p.root, file), '\uFEFF' + JSON.stringify({ data: JSON.parse(sample({ status: 'sent', digest: 'from Windows' })) }));
+  const sent = await callTool('wait_for_feedback', { seconds: 0, since: new Date(0).toISOString() }, [p.root]);
+  assert.match(sent.content[0].text, /from Windows/);
+  assert.match(callTool('read_feedback', { file }, [p.root]).content[0].text, /from Windows/);
 });
 
 test('mcp.mjs: a session file, and export_notes', { timeout: 20000 }, async () => {

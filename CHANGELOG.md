@@ -11,8 +11,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Compare working web pages: mockups, prototypes, single-file web games. Each one runs in a sealed frame, at computer size,
   phone size or both, and they scroll together. People can press things, then draw and pin notes on them; a note stays on its
   spot while the page scrolls and says which element it points at (`web` in the feedback file, Review Format 1.3).
-- In the page maker, drop the `.html` files or their folders: styles, scripts and pictures beside them go in too, and it says
-  what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
+- In the page maker, drop the `.html` files or their folders: styles, scripts, modules and pictures beside them go in too, with
+  what the scripts load by themselves, so two builds of a small web game can be played side by side. It says what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
 
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,

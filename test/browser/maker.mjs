@@ -146,6 +146,26 @@ await step('web pages', async (row) => {
   await p.close(); await close();
 });
 
+// a small game in a folder: modules, and a level, a picture and a worker its scripts load by themselves
+await step('a web game folder', async (row) => {
+  const { page, errors, close } = await open(maker), svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"/>';
+  const main = `import { size } from './lib/size.js'; const out = document.querySelector('#out'), say = (t) => { out.textContent += t + ' '; };
+    say(size); const l = await (await fetch('levels/one.json')).json(); say(l.name); const x = new XMLHttpRequest(); x.open('GET', './levels/one.json'); x.onload = () => { say('xhr' + JSON.parse(x.responseText).name); };  x.send();
+    const im = new Image(); im.onload = () => say('pic' + im.width); im.src = new URL('./art/a.svg', import.meta.url); const w = new Worker('work.js'); w.onmessage = (e) => say('work' + e.data);`;
+  const game = (n) => [[`g${n}/index.html`, `<!doctype html><title>g</title><h1 id="out"></h1><script type="module" src="main.js"></script>`], [`g${n}/main.js`, main], [`g${n}/lib/size.js`, `import { unit } from './unit.js'; export const size = 'size' + unit * ${n};`], [`g${n}/lib/unit.js`, 'export const unit = 2;'], [`g${n}/levels/one.json`, `{"name":"cave${n}"}`], [`g${n}/art/a.svg`, svg], [`g${n}/work.js`, 'postMessage(7)']];
+  await page.evaluate((list) => { // a folder chosen in the file window: each file knows its path
+    document.querySelectorAll('.start .go')[2].click(); const files = list.map(([p, t]) => { const f = new File([t], p.split('/').pop()); Object.defineProperty(f, 'webkitRelativePath', { value: p }); return f; }), input = document.querySelector('.add input[webkitdirectory]');
+    Object.defineProperty(input, 'files', { value: files, configurable: true }); input.dispatchEvent(new Event('change'));
+  }, [...game(1), ...game(2)].map(([p, t]) => [`builds/${p}`, t]));
+  await until(page, () => document.querySelectorAll('.opt').length === 2); await quiet(page);
+  const names = await page.evaluate(() => [[...document.querySelectorAll('.opt .name')].map((x) => x.value).join(), document.querySelector('.bad, .opt .note')?.textContent || '']); if (names[0] !== 'G1,G2' || names[1]) row.errors.push(`names and notes: ${names}`);
+  await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, `game-${file}`); writeFileSync(at, html);
+  const p = await open(at); await until(p.page, () => { const w = [...document.querySelectorAll('.rk-screen [data-block="page"]')].map((e) => e._w); return w.length === 2 && w.every((x) => x.ready); }); await wait(1500); await shot(p.page, '22-game');
+  const says = []; for (const f of p.page.frames()) { const t = await f.evaluate(() => document.querySelector('#out')?.textContent).catch(() => null); if (t != null) says.push(t); }
+  for (const n of [1, 2]) { const t = says.find((x) => x.includes(`size${n * 2} `)) || ''; for (const want of [`cave${n}`, `xhrcave${n}`, 'pic40', 'work7']) if (!t.includes(want)) row.errors.push(`game ${n} lacks ${want}: ${says.join(' | ')}`); }
+  row.errors.push(...p.errors, ...errors); await p.close(); await close();
+});
+
 // a big clip: cut to a part, at a smaller size, in the browser
 await step('a clip made smaller', async (row) => {
   const { page, errors, close } = await open(maker), kit = bundle('maker/video.js').replace(/\}\)\(\);\s*$/, 'return m0;\n})()');

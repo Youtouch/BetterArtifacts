@@ -317,6 +317,7 @@ function mergeSet(rs) {
     if (!x || x.id == null) continue;
     const it = items.get(x.id) || items.set(x.id, { id: x.id, file: x.file || String(x.id), by: {} }).get(x.id);
     if (x.verdict) (it.by[x.verdict] ||= []).push(r.name);
+    if (x.changed) it.changed ||= x.changed;
     if (x.note) it.note = [it.note, `${r.name}: ${x.note}`].filter(Boolean).join('\n');
   }
   const list = [...items.values()].map(({ by, ...x }) => { const said = Object.keys(by); return { ...x, ...(said.length === 1 && by[said[0]].length === docs.length ? { verdict: said[0] } : {}), ...(said.length ? { by } : {}) }; });

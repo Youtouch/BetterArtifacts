@@ -9,6 +9,8 @@ Cinzel: Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/
 Kanit: Copyright 2020 The Kanit Project Authors (https://github.com/cadsondemak/kanit)
 Jost: Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost)
 Cormorant: Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+Barlow Condensed: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+"Plat Round" in the jump, camera and slime examples: from Lilita One, Copyright (c) 2011 Juan Montoreano, with Reserved Font Name "Lilita"; this cut-down copy has another name
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

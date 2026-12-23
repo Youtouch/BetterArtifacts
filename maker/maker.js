@@ -356,6 +356,14 @@ const message = () => {
 /* ---------- the preview: the real page, in a frame ---------- */
 let pvTimer = 0, pvUrl = '', pvRun = 0;
 const coarse = () => matchMedia('(pointer:coarse)').matches;
+// Apps such as LinkedIn open links in a small browser of their own, which often can't keep or share a file.
+const INAPP = /LinkedInApp/i.test(navigator.userAgent) ? 'LinkedIn' : /FBAN|FBAV/.test(navigator.userAgent) ? 'Facebook' : /Instagram/i.test(navigator.userAgent) ? 'Instagram' : /; wv\)/.test(navigator.userAgent) ? 'an app' : '';
+function phoneNote() {
+  if (!coarse() || innerWidth > 700) return null;
+  const real = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'Safari' : 'Chrome';
+  return h('div.phone', INAPP ? [h('p', h('b', INAPP === 'an app' ? 'This is an app\'s own small browser. ' : `This is ${INAPP}'s own small browser. `), `The samples below work here. To make a page and keep it, open this one in ${real}.`), btn('copy', 'Copy the link', async (e) => { const b = e.currentTarget, u = location.href.split('#')[0]; try { await navigator.clipboard.writeText(u); $('span', b).textContent = 'Copied'; } catch { prompt('Copy this address:', u); } })]
+    : h('p', h('b', 'On a phone? '), 'Pictures, clips and sounds work well. For folders, web pages and 3D models, a computer is easier.'));
+}
 const wide = () => matchMedia('(min-width:1000px)').matches;
 function preview(now = false) { clearTimeout(pvTimer); pvTimer = setTimeout(showPreview, now ? 0 : 700); }
 async function showPreview() {
@@ -420,8 +428,8 @@ function startView() {
     h('h1', 'Show the options. Get a clear answer.'),
     h('p.lead', 'Drop your pictures, clips, sounds, 3D models or web pages. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
     saved,
-    dropZone('big', 'Drop your files here', 'or press to choose them. You can also paste a picture.'),
-    badFiles(),
+    coarse() ? dropZone('big', 'Choose your files', 'Two or more versions of the same thing') : dropZone('big', 'Drop your files here', 'or press to choose them. You can also paste a picture.'),
+    badFiles(), phoneNote(),
     h('p.safe', { html: `${ico('lock')}<span>Your files stay on this device. Nothing is uploaded, there is no account, and it works offline.</span>` })),
   h('section',
     h('h2', 'What do you want an answer on?'),
@@ -716,10 +724,10 @@ function done(blob, name) {
   const d = h('dialog.done', { onclose: () => d.remove(), onclick: (e) => { if (e.target === d) d.close(); } }, h('div',
     h('button.x', { type: 'button', 'aria-label': 'Close', html: ico('x'), onclick: () => d.close() }),
     h('span.ok', { html: ico('check') }), h('h2', st.last ? `Round ${st.round} is ready` : 'Your review page is ready'),
-    h('p', h('b', name), ` (${size(blob.size)}) is in your downloads.`),
+    share && coarse() ? [h('p', h('b', name), ` (${size(blob.size)}) is ready to send.`), btn('share', 'Send it with an app', () => navigator.share({ files: [file], text: msg.value }).catch(() => {}), 'main big')] : h('p', h('b', name), ` (${size(blob.size)}) is in your downloads.`),
     h('ol', h('li', h('b', 'Send the file'), ' by email, chat or a shared drive.'), h('li', h('b', 'They open it in a browser,'), ' mark what they notice and press Send feedback. That saves a small file for you.'), h('li', h('b', 'Drop that file here'), ' when you get it. This browser remembers the page, and you see every answer and can make the next round.')),
     pass ? h('div.msg.passm', h('span.lab', 'The passphrase'), h('code', pass), h('div.row', btn('copy', 'Copy the passphrase', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(pass); $('span', b).textContent = 'Copied'; } catch { toast('This browser blocked copying. Select it and copy it by hand.', true); } })), h('small', 'Send it another way than the page, by phone for example. Without it nobody can open the page, not even you.')) : null,
-    h('div.msg', h('span.lab', 'A message to go with it'), msg, h('div.row', btn('copy', 'Copy the message', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(msg.value); } catch { msg.select(); document.execCommand('copy'); } $('span', b).textContent = 'Copied'; }), share ? btn('share', 'Share the file', () => navigator.share({ files: [file], text: msg.value }).catch(() => {})) : null, btn('save', 'Download again', () => saveAs(blob, name), 'quiet'))),
+    h('div.msg', h('span.lab', 'A message to go with it'), msg, h('div.row', btn('copy', 'Copy the message', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(msg.value); } catch { msg.select(); document.execCommand('copy'); } $('span', b).textContent = 'Copied'; }), share && !coarse() ? btn('share', 'Share the file', () => navigator.share({ files: [file], text: msg.value }).catch(() => {})) : null, btn('save', 'Download again', () => saveAs(blob, name), 'quiet'))),
     h('p.hint', 'On an iPhone a page sent as a file can be looked at, but not drawn on. For phones, ', h('a', { href: 'https://github.com/Youtouch/BetterArtifacts/blob/main/docs/SHARE.md', target: '_blank', rel: 'noopener' }, 'put it on a link'), ' instead.')));
   document.body.append(d); d.showModal();
 }
@@ -750,3 +758,9 @@ $('.top .brand').onclick = (e) => { if (st || page) { e.preventDefault(); reset(
 // make/#clip opens that starting point, make/#clip-sample the same with its sample, make/#sample the first one's
 const [, at, trial] = /^#(.*?)(-?sample)?$/.exec(location.hash) || [], from = STARTS.find((x) => x.id === at) || (trial ? STARTS[0] : null);
 if (from && trial) sample(from); else if (from) { begin(from); changed(true); } else render();
+if (at === 'dropped') { // files dropped on the front page, handed over in this browser
+  history.replaceState(null, '', location.href.split('#')[0]);
+  const open = indexedDB.open('betterartifacts-front', 1); open.onupgradeneeded = () => open.result.createObjectStore('drop');
+  open.onsuccess = () => { try { const t = open.result.transaction('drop', 'readwrite').objectStore('drop'), got = t.get('files'); got.onsuccess = () => { t.delete('files'); if (got.result && Date.now() - got.result.at < 600000) addFiles(got.result.files); }; } catch {} };
+}
+if (at === 'folder') toast('Drop the folder here, on this page.');

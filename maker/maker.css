@@ -155,3 +155,5 @@ input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px;bord
 .form{padding:18px 14px 28px;gap:26px}.two,.sides{grid-template-columns:1fr}.th{width:92px;height:68px}.opt{gap:8px;padding:8px}.foot{padding:10px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom))}.foot .big{padding:10px 14px;font-size:15px;min-height:44px}.size{font-size:13px;line-height:1.35}.pv-top>span{display:none}.pv-top>b{flex:1}
 .done>div{padding:22px 18px}.toast{bottom:84px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.busy i{animation-duration:3s}}
+
+.phone{display:grid;gap:10px;justify-items:start;margin:14px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:left;font-size:15px}.phone p{margin:0}

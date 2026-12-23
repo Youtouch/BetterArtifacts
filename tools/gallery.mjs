@@ -6,6 +6,15 @@ export const DOORS = [
   { icon: 'team', who: 'Game studios', line: 'Everyone notes on the same picture, votes are counted, and every round keeps its decision. Nothing is uploaded.', go: ['examples/team-review/', 'See a team review'], guide: 'docs/GUIDE-STUDIOS.md', see: ['team-review', 'boss-bar-rounds', 'cutscene-timing'] },
   { icon: 'screen', who: 'App and web teams', line: 'Compare screens or working mockups before anyone writes the final code. Notes come back exact enough for a colleague or a coding agent.', go: ['examples/web-checkout/', 'See a checkout'], guide: 'docs/GUIDE-SOFTWARE-TEAMS.md', see: ['web-checkout', 'menu-flow', 'prompt-text'] },
 ];
+// The showpieces at the top of the front page, best first. Each can have share.jpg (1200 x 627) and show.mp4 (a silent loop)
+// beside its page; without them its preview is shown.
+export const SHOW = [
+  { d: 'jump-feel', title: 'Play four jumps', line: 'Run and jump in four versions at once, then keep the one that feels right.' },
+  { d: 'dash-clips', title: 'Stop on the exact frame', line: 'Four takes play in step. Freeze them, draw on the frame that feels wrong.' },
+  { d: 'color-grade', title: 'Slide between looks', line: 'Four moods for one picture. Drag the line, turn the strength up or down.' },
+  { d: 'hero-walk', title: 'Turn a character around', line: 'One walk at four speeds. Spin it, stop it, pin a note on a foot.' },
+  { d: 'pickup-sound', title: 'Hear them equally loud', line: 'Four sounds, one coin. The loudest no longer wins by being loud.' },
+];
 // SHORT is the one line on a card: what is in the picture and what you can do with it, in words anyone knows.
 export const GROUPS = {
   ui: ['Screens and interfaces', 'Menus, forms and what sits on top of a game', 'Screens'],

@@ -1,7 +1,7 @@
 // Written work as a page people can read, mark and compare: Word files, Markdown, plain text and tables (CSV). Nothing here
 // touches the browser's own parsers, so the tests run it in Node.
 import { unzip } from './zip.js';
-export const TEXT = ['docx', 'md', 'markdown', 'txt', 'csv', 'tsv'];
+export const TEXT = ['docx', 'xlsx', 'md', 'markdown', 'txt', 'csv', 'tsv'];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CSS = `:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#fff;color:#1b1e24;font:19px/1.62 Georgia,"Times New Roman",serif;padding:64px 72px 96px;overflow-wrap:break-word}
 h1,h2,h3,h4,th{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.25;letter-spacing:-.01em}h1{font-size:36px;margin:0 0 22px}h2{font-size:26px;margin:38px 0 12px}h3{font-size:21px;margin:30px 0 8px}h4{font-size:18px;margin:24px 0 6px}
@@ -50,7 +50,10 @@ function markdown(text) {
 function table(text, tab) {
   const s = text.replace(/\r\n?/g, '\n'), first = s.split('\n', 1)[0], sep = tab ? '\t' : [',', ';', '\t'].sort((a, b) => first.split(b).length - first.split(a).length)[0], rows = [[]]; let c = '', q = false;
   for (let i = 0; i < s.length; i++) { const x = s[i]; if (q) { if (x === '"') { if (s[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += x; } else if (x === '"' && !c) q = true; else if (x === sep) { rows.at(-1).push(c); c = ''; } else if (x === '\n') { rows.at(-1).push(c); c = ''; rows.push([]); } else c += x; }
-  rows.at(-1).push(c); const all = rows.filter((r) => r.some((x) => x.trim())), most = 2000, w = Math.max(...all.map((r) => r.length), 1);
+  rows.at(-1).push(c); return grid(rows);
+}
+function grid(rows, most = 2000) {
+  const all = rows.filter((r) => r.some((x) => x?.trim())); let w = 1; for (const r of all) w = Math.max(w, r.length);
   return { body: `<table>${all.slice(0, most).map((r, k) => `<tr>${Array.from({ length: w }, (_, i) => { const v = (r[i] || '').trim(); return k ? `<td${/^[-+]?[\d.,\s]+%?$/.test(v) && v ? ' class="n"' : ''}>${esc(v)}</td>` : `<th>${esc(v)}</th>`; }).join('')}</tr>`).join('\n')}</table>`, note: all.length > most ? `It has ${all.length.toLocaleString('en-US')} rows. The first ${most.toLocaleString('en-US')} are in.` : '' };
 }
 
@@ -123,9 +126,29 @@ async function word(bytes) {
   return { body: h, note: notes.size ? `Left out: ${[...notes].join(' and ')}.` : '' };
 }
 
+/* Excel: every sheet as its values, the way the sheet shows percents and dates. Charts and colors stay behind. */
+async function sheets(bytes) {
+  let files; try { files = new Map((await unzip(bytes)).map((f) => [f.path, f.bytes])); } catch { throw new Error('This Excel file can\'t be opened. Save it again as .xlsx, or as CSV.'); }
+  const read = (p) => (files.has(p) ? xml(new TextDecoder().decode(files.get(p))) : null), book = kid(read('xl/workbook.xml'), 'workbook'), list = kids(kid(book, 'sheets'), 'sheet'); if (!list.length) throw new Error('This is not an Excel file. Save it as .xlsx, or as CSV.');
+  const rels = new Map(kids(kid(read('xl/_rels/workbook.xml.rels'), 'Relationships'), 'Relationship').map((r) => [r.a.Id, r.a.Target])), all = (e) => (e?.k || []).map((x) => (typeof x === 'string' ? x : x.n === 'rPh' ? '' : all(x))).join(''), words = kids(kid(read('xl/sharedStrings.xml'), 'sst'), 'si').map(all);
+  const st = kid(read('xl/styles.xml'), 'styleSheet'), own = new Map(kids(kid(st, 'numFmts'), 'numFmt').map((f) => [f.a.numFmtId, f.a.formatCode || ''])), how = kids(kid(st, 'cellXfs'), 'xf').map((x) => { const id = x.a.numFmtId, f = (own.get(id) || '').replace(/"[^"]*"|\[[^\]]*\]|\\./g, ''); return id === '9' || id === '10' || /%/.test(f) ? '%' : (+id >= 14 && +id <= 17) || +id === 22 || /[yd]/i.test(f) ? 'day' : ''; });
+  const show = (c) => {
+    const v = all(kid(c, 'v')), t = c.a.t; if (t === 's') return words[+v] || ''; if (t === 'inlineStr') return all(kid(c, 'is')); if (t === 'b') return v === '1' ? 'TRUE' : 'FALSE'; if (t === 'str' || t === 'e' || v === '') return v;
+    const n = +v, h = how[+(c.a.s || 0)]; return h === '%' ? `${+(n * 100).toFixed(2)}%` : h === 'day' && n > 0 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 864e5).toISOString().slice(0, 10) : Number.isFinite(n) ? String(+n.toPrecision(12)) : v;
+  };
+  const out = [], notes = [];
+  for (const s of list) {
+    if (s.a.state && s.a.state !== 'visible') continue; const to = rels.get(s.a['r:id']) || '', sheet = kid(read(to.startsWith('/') ? to.slice(1) : `xl/${to}`), 'worksheet'), rows = [];
+    for (const r of kids(kid(sheet, 'sheetData'), 'row')) { const l = []; for (const c of kids(r, 'c')) { const col = /^[A-Z]+/.exec(c.a.r || ''), i = col ? [...col[0]].reduce((x, y) => x * 26 + y.charCodeAt(0) - 64, 0) - 1 : l.length; if (i < 200) l[i] = show(c); } rows.push(Array.from(l, (x) => x ?? '')); }
+    const g = grid(rows, 1000); if (!rows.some((r) => r.some((x) => x.trim()))) continue; out.push(`${list.length > 1 ? `<h2>${esc(s.a.name)}</h2>` : ''}${g.body}`); if (g.note) notes.push(g.note);
+  }
+  if (!out.length) throw new Error('This Excel file has nothing in it.'); return { body: out.join('\n'), note: notes.join(' ') };
+}
+
 /** A written file as { html, note }. */
 export async function readText(bytes, name) {
   const ext = /\.(\w+)$/.exec(name)[1].toLowerCase(), title = name.replace(/\.\w+$/, ''); if (ext === 'docx') { const { body, note } = await word(bytes); return { html: paper(title, body), note }; }
+  if (ext === 'xlsx') { const { body, note } = await sheets(bytes); return { html: paper(title, body), note }; }
   const wide = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8'; let text; try { text = new TextDecoder(wide, { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
   if (!text.trim()) throw new Error('This file has no text in it.');
   if (ext === 'csv' || ext === 'tsv') { const { body, note } = table(text, ext === 'tsv'); return { html: paper(title, body), note }; }

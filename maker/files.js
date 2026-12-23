@@ -191,7 +191,7 @@ export const readSprites = async (file, alone) => (/\.(ase|aseprite)$/i.test(fil
 export async function readItem(file, beside = [], sheet = '') {
   if (TEXT.includes(extOf(file.name))) { const { html, note } = await readText(new Uint8Array(await file.arrayBuffer()), file.name); return { kind: 'page', ext: 'html', paper: true, blob: new Blob([html], { type: 'text/html' }), thumb: '', ...(note ? { note } : {}) }; }
   const kind = kindOf(file.name, file.type), how = howToExport(file.name);
-  if (!kind || (how && kind !== 'picture')) throw new Error(how ? `A browser can't show .${extOf(file.name)} files. ${how}.` : `A review can't show .${extOf(file.name) || 'this kind of'} files. Pictures, clips, sounds, 3D models (GLB, glTF, FBX, OBJ, STL, PLY), texts (Word, Markdown, TXT, CSV) and web pages (HTML) work.`);
+  if (!kind || (how && kind !== 'picture')) throw new Error(how ? `A browser can't show .${extOf(file.name)} files. ${how}.` : `A review can't show .${extOf(file.name) || 'this kind of'} files. Pictures, clips, sounds, 3D models (GLB, glTF, FBX, OBJ, STL, PLY), texts (Word, Excel, Markdown, TXT, CSV) and web pages (HTML) work.`);
   const typed = file.type || !TYPES[extOf(file.name)] ? file : new Blob([file], { type: TYPES[extOf(file.name)] });
   if (kind === 'page') return { kind, ext: 'html', blob: typed, thumb: '' };
   return kind === 'picture' ? picture(typed, file.name, sheet) : kind === 'clip' ? clip(typed, file.name) : kind === 'sound' ? sound(typed, file.name) : model(file, file.name, beside);

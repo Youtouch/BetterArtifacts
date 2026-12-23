@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="BetterArtifacts 0.28.1 (https://github.com/Youtouch/BetterArtifacts)">
+<meta name="generator" content="BetterArtifacts 0.29.0 (https://github.com/Youtouch/BetterArtifacts)">
 <title>RK-TITLE</title>
 <meta name="claude:search" content="A review page made from inside another app.">
 </head>
@@ -35,7 +35,7 @@
  */
 (() => {
 'use strict';
-const VERSION = '0.28.1';
+const VERSION = '0.29.0';
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -1336,6 +1336,8 @@ const meshOf = (src) => {
    BS.1770 with its two gates), peak and the outline drawn as a waveform. */
 const sounds = new Map();
 let soundMatch = false; // play every option as loud as the quietest one
+// Monitor buttons follow the same stem across takes. They never change the submitted mix.
+const monitor = { mute: new Set(), solo: new Set() };
 function soundOf(name) {
   if (sounds.has(name)) return sounds.get(name);
   const src = cfg.data?.sounds?.[name], s = { name, buf: null, error: '' };
@@ -2455,6 +2457,29 @@ const BLOCKS = {
     const use = el.dataset.use, name = el.dataset.label || hum(use || 'sound'), tok = (k) => t[`${use}-${k}`];
     el.innerHTML = `<div class="rk-sound"><div class="rk-sound-head"><b>${esc(name)}</b><button type="button" class="rk-sound-match" data-control="match" title="Play every option as loud as the quietest one, since a louder sound tends to seem better">Match loudness</button></div><canvas data-control="wave" aria-label="Waveform: press to go there, drag to loop a stretch"></canvas><div class="rk-sound-info"></div></div>`;
     const box = el.firstChild, cv = $('canvas', el), out = $('.rk-sound-info', el), mb = $('.rk-sound-match', el);
+    const mixer = cfg.data?.mixer, buttons = [], lenKey = `${ctx.option}:${use}`;
+    if (mixer) {
+      const label = mixer[use] || name;
+      $('b', box).textContent = label;
+      for (const [action, active] of Object.entries(monitor)) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = action === 'mute' ? 'Mute' : 'Solo';
+        button.className = 'rk-sound-match';
+        button.dataset.control = action;
+        button.style.marginLeft = buttons.length ? '0' : 'auto';
+        button.setAttribute('aria-label', `${button.textContent} ${label}`);
+        button.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (active.has(use)) active.delete(use); else active.add(use);
+          poke();
+        });
+        buttons.push([button, active]);
+        mb.before(button);
+      }
+      // Per-stem normalization would change the balance between tracks.
+      mb.hidden = true;
+    }
     const mine = () => soundOf(String(tok('sound') ?? '')), speed = () => clamp(+tok('rate') || 1, 0.1, 8), secs = () => { const s = mine(); return s.buf ? s.len / speed() : 0; };
     const matchBy = (tk = t) => { if (!soundMatch) return 0; const all = S.opts.map((o) => soundLoud(o.tokens, use)).filter((x) => x != null && x > -70), me = soundLoud(tk, use); return all.length && me != null ? Math.min(0, Math.min(...all) - me) : 0; };
     // quiet sounds are drawn taller, every option by the same amount, so a louder one still looks louder
@@ -2462,8 +2487,8 @@ const BLOCKS = {
     const stop = () => { if (!src) return; try { const ac = RK.audio(); amp.gain.setTargetAtTime(0, ac.currentTime, 0.004); src.stop(ac.currentTime + 0.03); } catch {} src = null; };
     const build = () => {
       const s = mine();
-      if (s.buf) autoLen[ctx.option] = Math.max(0.5, secs() - 0.1); // the longest one and a breath before it starts again
-      else delete autoLen[ctx.option];
+      if (s.buf) autoLen[lenKey] = Math.max(0.5, secs() - 0.1); // the longest one and a breath before it starts again
+      else delete autoLen[lenKey];
       sig = '';
       if (!s.buf) { out.textContent = s.error || 'Reading the sound…'; return; }
       const base = ctx.option === ctx.baseline().id ? null : ctx.baseline().tokens, bs = base && soundOf(String(base[`${use}-sound`] ?? '')), bl = bs?.buf ? bs.len / clamp(+base[`${use}-rate`] || 1, 0.1, 8) : 0;
@@ -2504,7 +2529,12 @@ const BLOCKS = {
       if (mb.getAttribute('aria-pressed') !== String(soundMatch)) mb.setAttribute('aria-pressed', soundMatch);
       const s = mine(), now = ctx.time(), L = loopLen(), ac = s.buf && RK.audio();
       draw(now, L);
-      const want = ac && ac.state === 'running' && ctx.sound() && now < secs() - 0.005, sp = S.speed || 1, need2 = speed() * sp;
+      for (const [button, active] of buttons) {
+        const pressed = String(active.has(use));
+        if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+      }
+      const heard = !mixer || (!monitor.mute.has(use) && (!monitor.solo.size || monitor.solo.has(use)));
+      const want = heard && ac && ac.state === 'running' && ctx.sound() && now < secs() - 0.005, sp = S.speed || 1, need2 = speed() * sp;
       if (!want) return stop();
       const pos = now * speed(), is = src ? at0 + (ac.currentTime - from) * rate : -1;
       if (!src || src.buffer !== s.buf || rate !== need2 || Math.abs(is - pos) > 0.06 * Math.max(1, sp)) {
@@ -2535,7 +2565,7 @@ const BLOCKS = {
     box._s = { len: loopLen, box: (st) => { const r = cv.getBoundingClientRect(), b = st.getBoundingClientRect(), k = +st.dataset.scale || 1; return { x: (r.left - b.left) / k, y: (r.top - b.top) / k, w: r.width / k, h: r.height / k }; } };
     build();
     nextFrame(frame, el, true);
-    return { update(n) { t = n; build(); }, heard: build, destroy() { stopFrame(frame); stop(); delete autoLen[ctx.option]; } };
+    return { update(n) { t = n; build(); }, heard: build, destroy() { stopFrame(frame); stop(); delete autoLen[lenKey]; } };
   },
   // Page: a web page or a prototype (one .html file) as it is, in a sealed frame of its own width, made to fit the panel.
   page(el, tokens, ctx) {

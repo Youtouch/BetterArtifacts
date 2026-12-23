@@ -1,5 +1,6 @@
 // Reading the files someone drops, in their browser. Nothing here sends anything anywhere.
 import { packGltfBytes } from '../tools/gltf-pack.mjs';
+import { MESH, readMesh } from './mesh.js';
 import { ART, extOf, howToExport, kindOf } from './page.js';
 import { artFrames, artPicture } from './art.js';
 import { isPage, packPage } from '../tools/web-page.mjs';
@@ -101,6 +102,18 @@ async function sound(blob, name) {
   const e = extOf(name);
   return { kind: 'sound', blob: blob.type ? blob : new Blob([blob], { type: TYPES[e] || 'audio/mpeg' }), dur: Math.round(buf.duration * 100) / 100, thumb: c.toDataURL('image/png'), ...(['ogg', 'oga', 'opus', 'flac', 'webm'].includes(e) ? { note: 'Some iPhones and older Safari versions can\'t play this kind. MP3, WAV and M4A play everywhere.' } : {}) };
 }
+/* The picture a model wears: from inside its file or dropped with it, as PNG, JPEG or WebP and no larger than a page needs. */
+async function skin(name, inside, near, used) {
+  const stem = (n) => n.toLowerCase().replace(/\.[^.]+$/, ''), f = near.get(name.toLowerCase()) || [...near.values()].find((x) => stem(x.name) === stem(name) && kindOf(x.name, x.type) === 'picture');
+  if (!inside && !f) return null; if (f) used.add(f);
+  const b = inside || new Uint8Array(await f.arrayBuffer()), known = b[0] === 0x89 || (b[0] === 0xff && b[1] === 0xd8) || (b[8] === 87 && b[9] === 69), n = inside ? name : f.name;
+  if (known && b.length < 1.5 * MB) return b;
+  try {
+    const it = await picture(new Blob([b], known ? { type: b[0] === 0x89 ? 'image/png' : b[0] === 0xff ? 'image/jpeg' : 'image/webp' } : {}), n), im = new Image(); im.src = it.thumb; await once(im, 'load');
+    const k = Math.min(1, 2048 / Math.max(im.naturalWidth, im.naturalHeight)), c = canvas(im.naturalWidth * k, im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    return new Uint8Array(await (await toBlob(c, it.clear ? 'image/png' : 'image/jpeg', 0.9)).arrayBuffer());
+  } catch { return known ? b : null; }
+}
 async function model(blob, name, beside) {
   if (extOf(name) === 'obj') {
     const text = (await blob.text()).split('\n').filter((l) => /^(v|f|usemtl)\s/.test(l)).map((l) => l.trim().replace(/\s+/g, ' ')).join('\n');
@@ -112,9 +125,10 @@ async function model(blob, name, beside) {
   const bytes = new Uint8Array(await blob.arrayBuffer()), used = new Set(), read = new Map();
   // the files a .gltf names are read ahead, since packing doesn't wait
   if (extOf(name) === 'gltf') { let j = {}; try { j = JSON.parse(new TextDecoder().decode(bytes)); } catch {} for (const x of [...(j.buffers || []), ...(j.images || [])]) if (x.uri && !/^data:/.test(x.uri)) { const k = decodeURIComponent(x.uri).replace(/^.*\//, '').toLowerCase(), f = near.get(k); if (f) { used.add(f); read.set(k, new Uint8Array(await f.arrayBuffer())); } } }
-  let m;
-  try { m = packGltfBytes(bytes, (p) => { const b = read.get(p.replace(/^.*\//, '').toLowerCase()); if (!b) throw new Error(`it also needs ${p.replace(/^.*\//, '')}. Drop them together, or export one GLB file`); return b; }); } catch (e) { throw new Error(`This model can't be read: ${e.message}.`); }
-  return { kind: 'model', url: m.data, blob: new Blob([m.data]), triangles: m.triangles, used, thumb: '', ...(m.notes.length ? { note: `Left out: ${m.notes.join('; ')}.` } : m.triangles > 150000 ? { note: `${m.triangles.toLocaleString('en-US')} triangles: it may turn slowly on some computers.` } : {}) };
+  let m, body = bytes, left = [];
+  if (MESH.includes(extOf(name))) try { ({ glb: body, notes: left } = await readMesh(bytes, extOf(name), { picture: (n, inside) => skin(n, inside, near, used) })); } catch (e) { throw new Error(`This model can't be read: ${e.message}.`); }
+  try { m = packGltfBytes(body, (p) => { const b = read.get(p.replace(/^.*\//, '').toLowerCase()); if (!b) throw new Error(`it also needs ${p.replace(/^.*\//, '')}. Drop them together, or export one GLB file`); return b; }); } catch (e) { throw new Error(`This model can't be read: ${e.message}.`); }
+  return { kind: 'model', ...(MESH.includes(extOf(name)) ? { ext: 'glb' } : {}), url: m.data, blob: new Blob([m.data]), triangles: m.triangles, used, thumb: '', ...(left.length + m.notes.length ? { note: `Left out: ${[...left, ...m.notes].join('; ')}.` } : m.triangles > 150000 ? { note: `${m.triangles.toLocaleString('en-US')} triangles: it may turn slowly on some computers.` } : {}) };
 }
 /* Working pages: each .html file, or each folder with an index.html, with the styles, scripts and pictures dropped with it.
  * Gives [{ item, name }] and the files they used. */
@@ -142,7 +156,7 @@ export const readSprites = async (file, alone) => (/\.(ase|aseprite)$/i.test(fil
 /** One dropped file as an item, or an error in plain words. */
 export async function readItem(file, beside = [], sheet = '') {
   const kind = kindOf(file.name, file.type), how = howToExport(file.name);
-  if (!kind || (how && kind !== 'picture')) throw new Error(how ? `A browser can't show .${extOf(file.name)} files. ${how}.` : `A review can't show .${extOf(file.name) || 'this kind of'} files. Pictures, clips, sounds, 3D models (GLB, glTF, OBJ) and web pages (HTML) work.`);
+  if (!kind || (how && kind !== 'picture')) throw new Error(how ? `A browser can't show .${extOf(file.name)} files. ${how}.` : `A review can't show .${extOf(file.name) || 'this kind of'} files. Pictures, clips, sounds, 3D models (GLB, glTF, FBX, OBJ, STL, PLY) and web pages (HTML) work.`);
   const typed = file.type || !TYPES[extOf(file.name)] ? file : new Blob([file], { type: TYPES[extOf(file.name)] });
   if (kind === 'page') return { kind, ext: 'html', blob: typed, thumb: '' };
   return kind === 'picture' ? picture(typed, file.name, sheet) : kind === 'clip' ? clip(typed, file.name) : kind === 'sound' ? sound(typed, file.name) : model(file, file.name, beside);

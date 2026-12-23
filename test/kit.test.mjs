@@ -18,7 +18,8 @@ let nth = 0;
 const test = (...a) => (nth++ % parts === part ? run(...a) : undefined);
 
 const opened = [];
-after(() => { for (const w of opened) w.close(); });
+let closed = false; // the pages are gone: a message still on its way between two of them has nowhere to arrive
+after(() => { closed = true; for (const w of opened) w.close(); });
 async function load(html = example, beforeParse = () => {}, url = 'https://example.test/') {
   const errs = [];
   const virtualConsole = new VirtualConsole(); // what the page prints, without jsdom's note for every canvas it can't draw
@@ -129,7 +130,7 @@ test('layout audit runs, and #rk-audit puts its list on the page', { skip: !JSDO
   assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-tabs button>span\{[^}]*text-overflow:ellipsis/, 'a long option name shortens instead of running under its badge');
   assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-tabrow \.rk-tabs\{order:5;flex:1 1 100%\}/, 'tabs that do not fit beside the title get a row of their own');
   assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /@container \(max-width:700px\)\{[^@]*\.rk-v-grid\{grid-auto-rows:max-content\}/, 'in a narrow play area each option keeps its full picture');
-  assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-transport>\.rk-time\{flex:1 1 0;min-width:4\.5em;overflow:hidden;text-overflow:ellipsis\}/, 'in a narrow play bar the time readout shortens before the buttons take a third line');
+  assert.match([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /@container \(max-width:620px\)\{[^@]*\.rk-time i\{display:none\}/, 'a narrow play bar shows the time alone, so its buttons stay on one line');
   assert.doesNotMatch([...d.querySelectorAll('style')].map((x) => x.textContent).join(''), /\.rk-measure \.rk-tabs/, 'tab measuring does not borrow the off-screen measure box');
   await new Promise((r) => setTimeout(r, 700));
   assert.match(d.querySelector('.rk-audit')?.textContent || '', /Layout audit: nothing found/);
@@ -1030,7 +1031,8 @@ test('music: the loop plays from its tokens in step with the clock, on the optio
   const log = [];
   const { w, d, errs } = await load(html, (w) => fakeMedia(w, log));
   assert.deepEqual(errs, []);
-  await new Promise((r) => setTimeout(r, 700));
+  // A busy machine draws its frames late, so wait for the notes rather than for a fixed time.
+  for (let i = 0; i < 80 && log.filter((k) => k === 'osc').length <= 3; i++) await new Promise((r) => setTimeout(r, 100));
   assert.ok(log.filter((k) => k === 'osc').length > 3, 'the option in focus plays');
   const head = () => d.querySelector('.rk-frame .rk-music-head small').textContent;
   key(w, '1'); await new Promise((r) => setTimeout(r, 30));
@@ -4034,7 +4036,7 @@ test('guides: aspect masks, safe areas, thirds and a grid over every option; the
 function fakeRtc() {
   const all = new Map();
   let n = 0;
-  const later = (f) => setTimeout(f, 2);
+  const later = (f) => setTimeout(() => { if (!closed) f(); }, 2);
   class Channel extends EventTarget {
     constructor(label) { super(); this.label = label; this.readyState = 'connecting'; this.peer = null; }
     send(s) { const p = this.peer; later(() => { if (p && p.readyState === 'open') { const e = new Event('message'); e.data = s; p.dispatchEvent(e); } }); }
@@ -4332,4 +4334,63 @@ test('live review: hidden without WebRTC and when the page turns it off; a page 
   lb.querySelector('[data-live="invite"]').click();
   await until(() => PC2.made.length);
   assert.deepEqual(JSON.parse(JSON.stringify(PC2.made[0].iceServers)), []);
+});
+
+test('a page made by a person: it says their name, asks for something to send, and says what to do with the file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = { review: 'fox', title: 'Fox or owl', question: 'Which one?', from: 'Mia', tokens: { shot: 'image =a.png' }, panels: [{ image: '{shot}' }], options: [{ id: 'a', label: 'Fox' }, { id: 'b', label: 'Owl', tokens: { shot: 'b.png' } }] };
+  const saved = [], { w, d, errs } = await load(specToHtml(s, 'review-kit.js'), (w) => { w.URL.createObjectURL = (b) => { saved.push(b); return 'blob:x'; }; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = () => {}; });
+  d.querySelector('[data-act="send"]').click();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.match(d.querySelector('.rk-toast').textContent, /nothing to send yet/);
+  assert.equal(d.querySelector('.rk-sent').hidden, true);
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-out').textContent, /Give that file to Mia/);
+  d.querySelector('[data-pick="b"]').click();
+  d.querySelector('[data-act="send"]').click();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.match(d.querySelector('.rk-sent').textContent, /Now send the file to Mia/);
+  assert.match(d.querySelector('.rk-sent').textContent, /fox-r1\.feedback\.json/);
+  assert.equal(d.querySelector('[data-sentshare]'), null, 'no share button where the browser cannot share files');
+  assert.doesNotMatch(d.querySelector('.rk-side, .rk').textContent, /your agent/i);
+  assert.deepEqual(errs, []);
+  w.close();
+  // with no name, still not an agent
+  const p = await load(specToHtml({ ...s, from: undefined, maker: { v: 1 } }, 'review-kit.js'));
+  p.d.querySelector('[data-panel="feedback"]').click();
+  assert.match(p.d.querySelector('.rk-out').textContent, /Give that file to the person who sent you this/);
+});
+
+test('clips with sound: the one in front is heard once someone turns the sound on, and silent clips get no Sound button', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = (sound) => ({ review: 'cut', title: 'Cut', question: 'Which?', loop: 2, view: 'side', tokens: { clip: 'image =a.mp4' }, panels: [{ video: '{clip}', ...(sound ? { sound: true } : {}) }], options: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two', tokens: { clip: 'b.mp4' } }] });
+  const media = (w) => { w.HTMLMediaElement.prototype.play = () => Promise.resolve(); w.HTMLMediaElement.prototype.pause = () => {}; w.HTMLMediaElement.prototype.load = () => {}; };
+  const { w, d, errs } = await load(specToHtml(s(true), 'review-kit.js'), media);
+  const heard = () => [...d.querySelectorAll('.rk-stages video')].filter((v) => !v.muted).map((v) => v.closest('.rk-screen').dataset.option);
+  assert.deepEqual(heard(), [], 'silent to start with');
+  d.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
+  d.querySelector('[data-act="mute"]').click();
+  assert.deepEqual(heard(), [w.ReviewKit.state.cur]);
+  d.querySelector(`.rk-tabs [data-opt="${w.ReviewKit.state.cur === 'a' ? 'b' : 'a'}"]`).click();
+  assert.deepEqual(heard(), [w.ReviewKit.state.cur], 'only the one in front');
+  assert.deepEqual(errs, []);
+  w.close();
+  const q = await load(specToHtml(s(false), 'review-kit.js'), media);
+  assert.equal(q.d.querySelector('[data-act="mute"]').hidden, true);
+  q.w.close();
+});
+
+test('one picture with nothing to change: no Tweak, no comparing, and the first card says only what works', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = (n) => ({ review: 'one', title: 'One', question: 'What would you change?', from: 'Mia', tokens: { shot: 'image =a.png' }, panels: [{ image: '{shot}' }], options: ['a', 'b'].slice(0, n).map((id) => ({ id, label: `Picture ${id}`, tokens: { shot: `${id}.png` } })) });
+  const { w, d, errs } = await load(specToHtml(s(1), 'review-kit.js'));
+  assert.equal(d.querySelector('#rk-asleep'), null, 'the note for previews that run nothing is gone');
+  assert.equal(d.querySelector('[data-panel="tweak"]').hidden, true);
+  assert.ok([...d.querySelectorAll('[data-view]')].every((b) => b.hidden));
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-qhead').textContent, /How close is it/);
+  assert.deepEqual(errs, []);
+  w.close();
+  const two = await load(specToHtml(s(2), 'review-kit.js'));
+  assert.equal(two.d.querySelector('[data-view="side"]').hidden, false);
+  assert.equal(two.d.querySelector('[data-panel="tweak"]').hidden, true);
+  assert.match(two.d.querySelector('.rk-coach').textContent, /small file to give to Mia/);
+  two.w.close();
 });

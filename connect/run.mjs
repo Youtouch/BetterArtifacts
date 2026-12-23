@@ -1,5 +1,6 @@
 // Runs one connection on a person's feedback files: the command line and the web page both go through here.
 import { allNotes, timedNotes, timedOption, optionLabel, feedbackOf, apartReview, pickedValues, roundOf } from './notes.mjs';
+import { peopleSay } from './trackers.mjs';
 
 export const slug = (s) => String(s || '').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'review';
 /**
@@ -45,6 +46,7 @@ export function exportNotes(app, given, { option, options = {}, ready } = {}) {
   const rest = g.ids.filter((x) => x !== g.option);
   if (rest.length) say.push(`${rest.map((x) => optionLabel(g.docs, x)).join(', ')} ${rest.length > 1 ? 'have' : 'has'} notes with a time too: each option is a file of its own.`);
   if (app.takes !== 'values') say.push(...leftOut(g, app, !!options.all));
+  if (app.options?.people) say.push(...peopleSay(g.notes, options.people));
   const r = app.write({ ...g, ready, title: `${d.title || d.review}${g.label ? ` ${g.label}` : ''}`,
     options: Object.fromEntries(Object.entries(app.options || {}).map(([k, o]) => [k, options[k] ?? o.value])) });
   return { file: r.file || `${slug(d.review)}-r${d.round}${timed ? `-${slug(g.option)}` : ''}.${app.id}.${app.ext}`, text: r.text, bytes: r.bytes, count: (g.values || g.notes).length, say: [...(r.say || []), ...say] };

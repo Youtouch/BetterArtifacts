@@ -28,11 +28,16 @@ test('plain text keeps its lines; a table finds its own commas; odd encodings ar
   assert.match((await readText(Uint8Array.from([0x43, 0x61, 0x66, 0xe9]), 'a.txt')).html, /Café/); assert.match((await readText(Uint8Array.from([0xff, 0xfe, 0x48, 0, 0x69, 0]), 'a.txt')).html, />Hi</);
   await assert.rejects(readText(new TextEncoder().encode('  \n'), 'a.txt'), /no text/);
 });
+test('an Excel file shows every sheet as it reads there', async () => {
+  const { html, note } = await readText(bytes('text/weapons.xlsx'), 'weapons.xlsx'); assert.equal(note, '');
+  for (const s of ['<h2>Weapons</h2>', '<h2>Notes &amp; dates</h2>', '<th>Weapon</th><th>Damage</th><th>Crit</th><th></th><th>Since</th>', '<td>Sword</td><td class="n">12.5</td><td class="n">15%</td><td></td><td>2026-12-01</td>', '<th>TRUE</th>']) assert.ok(html.includes(s), `${s}\n${html.split('<body>')[1]}`);
+  assert.doesNotMatch(html, /hidden/); await assert.rejects(readText(bytes('text/scene.docx'), 'x.xlsx'), /not an Excel file/);
+});
 test('texts are reviewed on a sheet of their own width', () => {
   const item = (n) => ({ kind: 'page', paper: true, file: `pages/${n}.html` }), st = { title: '', question: '', from: '', options: [{ id: 'a', label: 'Draft 1', summary: '', items: [item(1)] }, { id: 'b', label: 'Draft 2', summary: '', items: [item(2)] }], behind: 'auto', view: 'auto', at: 'computer', slots: [], round: 1 };
   assert.ok(P.onPaper(st)); assert.equal(P.defaultTitle(st), '2 texts'); assert.match(P.defaultQuestion(st), /reads best/);
   const s = P.stageOf(st); assert.deepEqual([s.width, s.height], [820, 1060]);
-  for (const n of ['a.odt', 'a.pages', 'a.xlsx', 'a.doc']) assert.ok(P.howToExport(n), n);
+  for (const n of ['a.odt', 'a.pages', 'a.xls', 'a.doc']) assert.ok(P.howToExport(n), n);
 });
 test('an AIFF becomes the same sound as a WAV', () => {
   const make = (kind, bits, data) => { const c = kind ? 'AIFC' : 'AIFF', extra = kind ? 6 : 0, b = new Uint8Array(12 + 8 + 18 + extra + 8 + 8 + data.length), d = new DataView(b.buffer), put = (o, s) => [...s].forEach((x, i) => { b[o + i] = x.charCodeAt(0); }); put(0, 'FORM'); d.setUint32(4, b.length - 8); put(8, c); put(12, 'COMM'); d.setUint32(16, 18 + extra); d.setUint16(20, 1); d.setUint32(22, data.length / (bits / 8)); d.setUint16(26, bits); d.setUint16(28, 16383 + 15); d.setUint32(30, 44100 * 2 ** 16); if (kind) put(38, kind); const o = 38 + extra; put(o, 'SSND'); d.setUint32(o + 4, 8 + data.length); b.set(data, o + 16); return b; };

@@ -11,7 +11,7 @@ import { createInterface } from 'node:readline/promises';
 import { figmaLink, commentsFeedback, commentNodes, framesIn, framesReview, notesToPost, notPosted, postBody } from '../connect/figma-notes.mjs';
 import { feedbackOf } from '../connect/notes.mjs';
 import { compactJson } from './review.mjs';
-import { ME, word, ran } from './say.mjs';
+import { ME, guide, word, ran } from './say.mjs';
 
 const SCOPES = { comments: ['file_comments:read', 'file_content:read'], review: ['file_content:read', 'file_comments:read'], send: ['file_comments:read', 'file_comments:write'] };
 const needs = (what) => `a token with ${SCOPES[what].join(' and ')}`;
@@ -56,7 +56,7 @@ async function nodesAnswer(call, key, ids) {
 const getComments = async (call, key) => (await call(`/v1/files/${key}/comments`)).comments || [];
 
 async function comments(args, { call, log, out, flags }) {
-  if (args.length !== 1) throw new Error('usage: betterartifacts figma comments <file link> [--out folder] [--resolved]');
+  if (args.length !== 1) throw new Error(`usage: ${ME} figma comments <file link> [--out folder] [--resolved]`);
   const link = figmaLink(args[0]), c = await getComments(call, link.key);
   const ids = commentNodes(c, { resolved: flags.resolved });
   let nodes = null;
@@ -71,7 +71,7 @@ async function comments(args, { call, log, out, flags }) {
 }
 
 async function review(args, { call, log, out, flags, download }) {
-  const usage = 'usage: betterartifacts figma review <link to today\'s frame> <link to another...> [--out folder] [--title t] [--question q] [--scale 1|2|3|4]';
+  const usage = `usage: ${ME} figma review <link to today's frame> <link to another...> [--out folder] [--title t] [--question q] [--scale 1|2|3|4]`;
   if (!args.length) throw new Error(usage);
   let last = null;
   const links = args.map((a) => { // "12:34" after a link is another frame of the same file
@@ -124,7 +124,7 @@ async function review(args, { call, log, out, flags, download }) {
 }
 
 async function send(args, { call, log, flags, ask }) {
-  const usage = 'usage: betterartifacts figma send <feedback.json...> [file link] [--all] [--dry] [--yes] [--review review.json]';
+  const usage = `usage: ${ME} figma send <feedback.json...> [file link] [--all] [--dry] [--yes] [--review review.json]`;
   const link = args.filter((a) => /figma\.com\//i.test(a)), files = args.filter((a) => !link.includes(a));
   if (!files.length || link.length > 1) throw new Error(usage);
   const read = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${f}: ${e.code === 'ENOENT' ? 'no such file' : e.message}`); } };
@@ -139,7 +139,7 @@ async function send(args, { call, log, flags, ask }) {
   for (const f of near) if (existsSync(f)) { const s = read(f); if (s.review === docs[0].review) { spec = s; break; } if (f === flags.review) throw new Error(`${f} is the review "${s.review}", not "${docs[0].review}"`); } else if (f === flags.review) throw new Error(`${f}: no such file`);
   const { posts, lost } = notesToPost(docs, { spec, all: flags.all }), key = link.length ? figmaLink(link[0]).key : '';
   const home = posts.find((p) => p.key)?.key || spec?.options?.find((o) => o.figma)?.figma.key || key;
-  if (!posts.length) throw new Error(lost.length ? 'these notes name no Figma frame: this works for reviews made with "betterartifacts figma review". Point to that review with --review review.json' : 'nothing here asks for a change');
+  if (!posts.length) throw new Error(lost.length ? 'these notes name no Figma frame: this works for reviews made with "figma review". Point to that review with --review review.json' : 'nothing here asks for a change');
   if (!home) throw new Error('these notes don\'t say which Figma file they answer: add its link');
   for (const p of posts) p.key ||= home;
   if (key) { const other = [...new Set(posts.map((p) => p.key))].filter((k) => k !== key); if (other.length) { log(`note: ${posts.filter((p) => p.key !== key).length} of the notes are on frames of another file or branch, and left out`); posts.splice(0, posts.length, ...posts.filter((p) => p.key === key)); if (!posts.length) throw new Error('none of these notes is on a frame of that file'); } }
@@ -166,12 +166,15 @@ export async function figma(argv, { api, token = process.env.FIGMA_TOKEN, log = 
   const cmd = argv[0], args = argv.slice(1), flags = {}, rest = [];
   const COMMANDS = { comments, review, send }, TAKES = { comments: ['out', 'resolved'], review: ['out', 'title', 'question', 'scale'], send: ['all', 'dry', 'yes', 'review'] };
   const usage = `usage:
-  betterartifacts figma comments <file link> [--out folder] [--resolved]     open comments, for an agent or another app
-  betterartifacts figma review <frame link> <frame link...> [--out folder] [--title t] [--question q] [--scale 2]
-                                                                             a review page of the frames
-  betterartifacts figma send <feedback.json...> [file link] [--all] [--dry] [--yes] [--review review.json]
-                                                                             the notes as comments on the frames
-It reads your token from FIGMA_TOKEN. send shows the comments and asks before it posts; --dry only shows them.`;
+  ${ME} figma comments <file link> [--out folder] [--resolved]
+      open comments, as text for an agent and as a feedback file for another app; --resolved: the resolved ones too
+  ${ME} figma review <frame link> <frame link...> [--out folder] [--title t] [--question q] [--scale 2]
+      a review.json of the frames, the first one as today, with their pictures and open comments; build it with "build"
+  ${ME} figma send <feedback.json...> [file link] [--all] [--dry] [--yes] [--review review.json]
+      the notes as comments on the frames. It shows them and asks first; --dry only shows them, --yes doesn't ask,
+      --all takes likes too, --review is the review.json when it isn't beside the feedback
+It reads your token from FIGMA_TOKEN (${HOW}).
+Guide: ${guide('connect/figma.md')}`;
   if (argv.some((a) => a === '--help' || a === '-h') || cmd === 'help') return log(usage);
   if (!Object.hasOwn(COMMANDS, cmd ?? '')) throw new Error(usage);
   for (let i = 0; i < args.length; i++) {

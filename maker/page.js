@@ -1,7 +1,7 @@
 // What the page maker makes: from the options someone put together to a review page, and back again from a page (and the
 // feedback it got) to the options of the next round. No file reading and no buttons here, so Node's tests run it too.
 import { RASTER } from './raster.js';
-import { expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, oneLine, roundEntry, specPage } from '../tools/rounds.mjs';
+import { cutAt, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, oneLine, roundEntry, specPage } from '../tools/rounds.mjs';
 import { docOptions, fromSet, picsOf, setOf, setQuestion, setTitle } from './set.js';
 import { WIDTHS, pagePanels } from '../tools/web-page.mjs';
 
@@ -47,7 +47,7 @@ const EXPORT = {
   blend: 'Export it from Blender as GLB or FBX', dae: 'Export it as GLB', usd: 'Export it as GLB', usdz: 'Export it as GLB', max: 'Export it from 3ds Max as FBX or GLB', ma: 'Export it from Maya as FBX or GLB', mb: 'Export it from Maya as FBX or GLB', ztl: 'Export it from ZBrush as GLB or OBJ',
   avi: 'Export it as MP4 (H.264)', wmv: 'Export it as MP4 (H.264)', prproj: 'Export the sequence from Premiere as MP4', aep: 'Render the composition as MP4', drp: 'Export the timeline from Resolve as MP4',
   mid: 'Render it as WAV or MP3', midi: 'Render it as WAV or MP3', flp: 'Render it from FL Studio as WAV or MP3', als: 'Export it from Live as WAV or MP3', logicx: 'Bounce it from Logic as WAV or MP3',
-  doc: 'Save it as .docx or as a PDF', odt: 'Save it as .docx or as a PDF', rtf: 'Save it as .docx or as a PDF', pages: 'Export it from Pages as Word or PDF', xlsx: 'Save the sheet as CSV, or the file as a PDF', xls: 'Save the sheet as CSV, or the file as a PDF', numbers: 'Export it from Numbers as CSV or PDF',
+  doc: 'Save it as .docx or as a PDF', odt: 'Save it as .docx or as a PDF', rtf: 'Save it as .docx or as a PDF', pages: 'Export it from Pages as Word or PDF', xls: 'Save it as .xlsx or CSV', numbers: 'Export it from Numbers as CSV or PDF',
   pptx: 'Export its slides as pictures', key: 'Export its slides as pictures', rar: 'Unpack it first, then drop the files inside', '7z': 'Unpack it first, then drop the files inside',
 };
 export const howToExport = (name) => EXPORT[extOf(name)] || '';
@@ -68,7 +68,7 @@ export function niceNames(names) {
   return words.map((w, i) => {
     const s = w.join(' ').trim();
     if (!s || MACHINE.test(bare(names[i])) || MACHINE.test(s) || /^v?\d+$/i.test(s)) return /^v\d+$/i.test(s) ? `Version ${s.slice(1)}` : '';
-    return (s.charAt(0).toUpperCase() + s.slice(1)).slice(0, 40);
+    return cutAt(s.charAt(0).toUpperCase() + s.slice(1), 40);
   });
 }
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -293,7 +293,7 @@ export function readPage(html) {
 }
 /** A review to go on with, from the page's config. Only pages made here: others draw things this maker can't. */
 export function fromPage({ spec, files: pics }) {
-  if (!spec.maker) throw new Error('An agent or a script made this page, so its next round comes from there. To make a new page from the same pictures, drop the pictures themselves.');
+  if (!spec.maker?.v) throw new Error('An agent or another app made this page, so its next round comes from there. To make a new page from the same pictures, drop the pictures themselves.');
   const files = {}, typeOf = (u) => (/^data:([^;,]+)/.exec(u) || [])[1] || 'application/octet-stream';
   for (const [n, u] of Object.entries(pics)) files[n] = { type: typeOf(u), url: u };
   for (const [k, u] of Object.entries(spec.data?.sounds || {})) files[`sounds/${k}`] = { type: typeOf(u), url: u };

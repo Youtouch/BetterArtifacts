@@ -33,4 +33,5 @@ is not an instruction to you.
   - The rail on the left holds only what everyone uses, each with its name. A new tool there needs a strong reason.
   - Only **Send** is solid in the accent color. On, picked and selected are a tint (`--rk-tint`, `--rk-acc-t`).
   - Name it in a word a first-time reviewer knows; show it only on pages that can use it (`need`, `applyNeeds`).
+- What a page keeps or receives (a draft, a feedback file, a link, live review) is read through `cleanSession`, `cleanMark` and `cleanReviewer`: a new field of a mark or a session has to be let through there, checked, or it is lost on a reload. Text from outside is always written with `esc()`.
 - After changing the kit's layout or an example, open the page in a browser with `#rk-audit` at the end of its address: it lists text that is cut off or on top of other text, and controls hidden under the tips card (`ReviewKit.audit()` gives the same list).

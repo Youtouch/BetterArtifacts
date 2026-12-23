@@ -276,7 +276,7 @@
       }
       options.push(o);
     }
-    var spec = { format: clips ? 'betterartifacts.review/1.1' : 'betterartifacts.review/1.0', review: slug(title), round: state.round, title: title,
+    var spec = { format: 'betterartifacts.review/1.3', maker: {}, review: slug(title), round: state.round, title: title,
       question: state.question || (versions.length > 1 ? 'Which one, and why?' : 'What should change?'), view: versions.length > 1 ? 'grid' : 'single', stage: { width: size[0], height: size[1] } };
     if (clips) { spec.loop = up(loop, 4); spec.tokens = { shot: 'sprite @Shot' }; spec.data = { frames: frames }; spec.panels = [{ sprite: 'shot', part: 'picture' }]; }
     else spec.panels = [{ image: files[0][0], part: 'picture' }];
@@ -729,7 +729,7 @@
       count++;
     }
     if (!count) throw problem('Tick Done or write an answer on a note first.');
-    return count + (count === 1 ? ' reply' : ' replies') + ' written to ' + folder.fsName + '. Send each reviewer theirs: they open it on their page with Open file.';
+    return count + (count === 1 ? ' reply' : ' replies') + ' written to ' + folder.fsName + '. Send each reviewer theirs: they drop it on their review page (or use its \u00b7\u00b7\u00b7 menu, Open a feedback file).';
   }
 
   // ---------- the panel ----------

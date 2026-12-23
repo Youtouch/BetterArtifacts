@@ -34,7 +34,7 @@ version in place, so nobody has to remember what changed.
 | Animation, film, motion design | MP4 (H.264), WebM, an Aseprite file, or numbered pictures | Clips play in step. People stop on a frame and mark it |
 | Music, sound effects, voice | MP3, WAV, AIFF, M4A | One button makes them all equally loud, so the loudest doesn't win |
 | 3D models | FBX, GLB, glTF, OBJ, STL, PLY | They can be turned, and an animation in the file plays. A note stays on its spot |
-| Scripts, dialogue, copy, design documents, tables | Word (`.docx`), Markdown, TXT, CSV | People read it like a page and mark the words they mean. Drop two drafts to read them side by side |
+| Scripts, dialogue, copy, design documents, tables | Word (`.docx`), Excel (`.xlsx`), Markdown, TXT, CSV | People read it like a page and mark the words they mean. Drop two drafts to read them side by side |
 | Brochures, decks, comics, portfolios | PDF | People go through it page by page. Drop two PDFs to compare versions |
 | Web pages, prototypes, small web games | HTML files, their folders, or a `.zip` | They work on the page; notes stay on their spot |
 | Names, taglines, titles | Just type them | |
@@ -45,7 +45,7 @@ page maker says which kind. A `.zip` opens as it is.
 **Straight from your app:** add-ons for [Blender](connect/blender.md) and [Krita](connect/krita.md) make the page for you and bring the notes
 back, onto your timeline or as layers. There are new ones for [Nuke](connect/nuke.md), [Maya](connect/maya.md) and
 [After Effects](connect/after-effects.md), not yet tried in the apps themselves. Notes also come back as [layers in a .psd](connect/psd.md),
-or as markers in [Premiere](connect/premiere.md), [Final Cut](connect/final-cut.md), [Resolve](connect/resolve.md) and [sound programs](connect/sound.md).
+or as markers in [Premiere](connect/premiere.md), [Final Cut](connect/final-cut.md), [Resolve](connect/resolve.md), [Kdenlive](connect/kdenlive.md) and [sound programs](connect/sound.md).
 
 **A whole shoot or icon pack?** Drop the folder. People go through the pictures one by one and say keep, maybe or no, up to the
 number you agreed. The file names come back, ready to paste into Lightroom or your file browser.

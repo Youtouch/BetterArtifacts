@@ -269,8 +269,8 @@ async function openPage(html, name) {
   const shut = lockedIn(html);
   if (shut) { busy(''); html = await unlock(shut, name); if (html == null) return null; busy('Reading the review page'); }
   const p = readPage(html);
-  if (p.spec.maker) fromPage(p); // says why, when it can't be read
-  return { ...p, html, name, docs: [], foreign: !p.spec.maker }; // foreign: an agent or a script made it, so its next round comes from there
+  if (p.spec.maker?.v) fromPage(p); // says why, when it can't be read
+  return { ...p, html, name, docs: [], foreign: !p.spec.maker?.v }; // foreign: an agent or another app made it, so its next round comes from there
 }
 /** A page made here before, with the feedback it already got: null when it isn't here, false when they'd rather not. */
 async function shelved(key) {
@@ -470,7 +470,7 @@ function render() {
   foot(); fitPreview();
 }
 function dropZone(cls, title, line, { accept = '', option = null, slot = null, side = '', multiple = true, icon = 'drop', folder = false } = {}) {
-  const input = h('input', { type: 'file', multiple, accept: accept.replace('image/*', `image/*,${[...ART, ...RASTER].map((x) => `.${x}`).join()},.pdf,.ai,.zip`) || null, tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...input.files]; input.value = ''; addFiles(f, { option, slot, side }); } });
+  const input = h('input', { type: 'file', multiple, accept: accept.replace('image/*', `image/*,${[...ART, ...RASTER, 'heic', 'heif'].map((x) => `.${x}`).join()},.pdf,.ai,.zip`) || null, tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...input.files]; input.value = ''; addFiles(f, { option, slot, side }); } });
   const dir = folder && 'webkitdirectory' in HTMLInputElement.prototype ? h('input', { type: 'file', webkitdirectory: '', tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...dir.files].filter((x) => !x.name.startsWith('.')); dir.value = ''; addFiles(f, { side }); } }) : null;
   const z = h(`div.drop.${cls}`, { ondragover: (e) => { e.preventDefault(); z.classList.add('over'); }, ondragleave: () => z.classList.remove('over'), ondrop: (e) => { e.preventDefault(); e.stopPropagation(); lift(); z.classList.remove('over'); dropped(e.dataTransfer).then((f) => addFiles(f, { option, slot, side })); } },
     h('button.dropb', { type: 'button', onclick: () => input.click() }, h('span.dropi', { html: ico(icon) }), h('b', title), line ? h('span', line) : null), input, dir, dir && !coarse() ? btn('', 'Choose a folder', () => dir.click(), 'quiet pickdir') : null);
@@ -782,7 +782,7 @@ function readView() {
       text ? btn('copy', 'Copy it as text', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(text); $('span', b).textContent = 'Copied'; } catch { toast('This browser blocked copying. Save the file instead.', true); } }) : null,
       n > 1 ? btn('save', 'Save it as one file', () => saveAs(new Blob([JSON.stringify(fb, null, 1)], { type: 'application/json' }), `${slug(String(page.spec.review))}-r${page.spec.round || 1}.merged.json`)) : null,
       dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(page.spec)),
-    h('p.hint', `An agent or a script made this page, so its next round comes from there. Give it ${n > 1 ? 'the one file' : 'the feedback file'}, or paste the text.`)))];
+    h('p.hint', `An agent or another app made this page, so its next round comes from there. Give it ${n > 1 ? 'the one file' : 'the feedback file'}, or paste the text.`)))];
 }
 // The notes as markers, layers or tickets: the connections page opens beside this one and is handed the feedback in the browser
 const APPS = /\/make\/(index\.html)?$/.test(location.pathname) && /^http/.test(location.protocol) ? new URL('../connect/', location.href).href : 'https://youtouch.github.io/BetterArtifacts/connect/';

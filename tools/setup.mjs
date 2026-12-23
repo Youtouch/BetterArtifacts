@@ -36,7 +36,7 @@ import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { inside, jsonGet, jsonAdd, jsonRemove, jsonReplace, parseJsonc, blockAdd, blockAt, blockRemove, blockReplace, tomlHasServer, pretty } from './config-edit.mjs';
-import { ME, ran } from './say.mjs';
+import { ME, guide, ran } from './say.mjs';
 
 const KIT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = JSON.parse(readFileSync(join(KIT, 'package.json'), 'utf8')).version;
@@ -353,7 +353,7 @@ async function main(argv) {
   const has = (...f) => f.some((x) => flags.has(x)), list = Object.entries(AGENTS).map(([id, a]) => `  ${id.padEnd(10)}${a.name}`).join('\n');
   const known = ['--dry', '--dry-run', '--yes', '-y', '--remove', '--global', '--write', '--hook', '--agents-md', '--npx', '--help', '-h'], odd = [...flags].find((f) => !known.includes(f)), who = names.find((n) => n !== 'all' && !AGENTS[n]);
   const usage = `usage: betterartifacts setup [agent...] [--dry] [--yes] [--remove] [--global] [--write] [--hook] [--agents-md] [--npx]\n${list}`;
-  if (has('--help', '-h')) return console.log(`${usage}\n\nThe skills and the MCP server's entry, where each agent reads them. It shows what it will write and asks first.\n  --write      the server may build pages and write replies, inside the project only\n  --hook       Claude Code is told when somebody presses Send\n  --agents-md  a short paragraph in AGENTS.md\n  --npx        no path of this computer in the files\n  --global     for every project of yours, in your home folder\n  --remove     take out what setup added\nGuide: docs/connect/agents.md`);
+  if (has('--help', '-h')) return console.log(`${usage}\n\nThe skills and the MCP server's entry, where each agent reads them. It shows what it will write and asks first.\n  --write      the server may build pages and write replies, inside the project only\n  --hook       Claude Code is told when somebody presses Send\n  --agents-md  a short paragraph in AGENTS.md\n  --npx        no path of this computer in the files\n  --global     for every project of yours, in your home folder\n  --remove     take out what setup added\nGuide: ${guide('connect/agents.md')}`);
   if (odd || who) { console.error(`${odd ? `unknown option ${odd}` : `unknown agent "${who}"`}\n${usage}`); process.exit(2); }
   const remove = has('--remove'), everywhere = has('--global'), root = process.cwd();
   if (!everywhere && resolve(root) === resolve(homedir())) { console.error('This is your home folder, not a project. Go to the project\'s folder first, or use --global for every project.'); process.exit(2); }

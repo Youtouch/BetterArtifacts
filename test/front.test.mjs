@@ -21,6 +21,7 @@ test('a link to the page shows a title, a line and a picture of the size LinkedI
   assert.equal(tag('og:image'), `${SITE}share.jpg`);
   const b = readFileSync(at('tools/front/share.jpg')); let i = 2; while (![0xc0, 0xc2].includes(b[i + 1])) i += 2 + b.readUInt16BE(i + 2);
   assert.deepEqual([b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)], [1200, 627]);
+  assert.match(cardTags({ title: 'x', line: 'x', path: 'examples/a/' }), /apple-touch-icon" href="\.\.\/\.\.\/icon\.png"/); // from the page's own place, so a strict policy lets it in
   assert.match(cardTags({ title: 'A "b" <c>', line: 'x' }), /content="A &quot;b&quot; &lt;c&gt;"/);
 });
 test('the front page brings everything it needs, and its script parses', () => {

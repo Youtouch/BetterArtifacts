@@ -4,7 +4,20 @@
 // here may import a Node module.
 
 export const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// JSON inside a <script> tag: a text with </script> or <!-- in it stays a text
+export const scriptJson = (v, space) => JSON.stringify(v, null, space).replace(/<\//g, '<\\/').replace(/<!--/g, '\\u003c!--');
+const map = (entries = []) => Object.assign(Object.create(null), Object.fromEntries(entries)); // keys come from files: "constructor" is a name like any other
+const star = (v) => (+v >= 1 && +v <= 5 ? +v : 0);
 export const oneLine = (s) => String(s ?? '').replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); // no codes a terminal would obey either
+// The first n units of a text, never ending inside a letter (an emoji, a Thai or Hindi syllable).
+export function cutAt(s, n) {
+  s = String(s ?? '');
+  if (s.length <= n) return s;
+  const i = (cutAt.seg ||= new Intl.Segmenter()).segment(s.slice(0, n + 64)).containing(n)?.index;
+  return s.slice(0, i || n);
+}
+const eachLine = (name, text) => String(text).split(/\r?\n/).filter((l) => l.trim()).map((l) => `${name}: ${l}`).join('\n'); // a note of several lines is theirs on every line
+const slugOf = (s) => String(s).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, ''); // letters of any language, so 山田 and 李雷 stay two people
 
 // "sweep": "jump 10 12 14" (or {"token":"jump","values":[10,12,14]}) adds one option per value, Today with only
 // that value changed: a tuning sweep in one line instead of three options.
@@ -22,7 +35,7 @@ export function expandSweep(spec) {
     const id = 'abcdefghijklmnopqrstuvwxyz'.split('').find((c) => !used.has(c)) || `s${used.size}`;
     used.add(id);
     const shown = `${typeof v === 'string' ? v.replace(/_/g, ' ') : v}${unit}`;
-    opts.push({ id, label: `${label} ${shown}`.slice(0, 40), summary: `${opts[0]?.label || 'Today'} with ${label} at ${shown}.`, tokens: { [sw.token]: v } });
+    opts.push({ id, label: `${cutAt(label, Math.max(8, 39 - shown.length))} ${shown}`, summary: `${opts[0]?.label || 'Today'} with ${label} at ${shown}.`, tokens: { [sw.token]: v } });
   }
   return { ...rest, options: opts };
 }
@@ -48,7 +61,7 @@ export function specPage(spec, { kitTag, pictures = null, still = null, generato
   spec = expandSweep(spec);
   const { search = '', css = '', sweepError, ...cfg } = spec;
   if (sweepError) throw new Error(sweepError);
-  const json = JSON.stringify(cfg, null, 1).replace(/<\//g, '<\\/');
+  const json = scriptJson(cfg, 1);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -63,7 +76,7 @@ ${notRunning(still)}
 <script type="application/json" id="rk-config">
 ${json}
 </script>
-${pictures && Object.keys(pictures).length ? `<script type="application/json" id="rk-files">\n${JSON.stringify(pictures)}\n</script>\n` : ''}${kitTag}
+${pictures && Object.keys(pictures).length ? `<script type="application/json" id="rk-files">\n${scriptJson(pictures)}\n</script>\n` : ''}${kitTag}
 </body>
 </html>
 `;
@@ -160,11 +173,12 @@ export function replyStatus(v) {
  * each with the agent's answer from the reply file (status done, question, wontdo, answered or open).
  */
 export function lastRoundOf(fb, reply = {}, round) {
-  fb = feedbackDoc(fb);
+  [fb] = withTeam([feedbackDoc(fb)]);
   const rep = reply?.replies || {}, items = [];
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) {
-      const key = `${id}#${m.n}`, r = replyStatus(rep[key] ?? (m.id && rep[m.id]));
+      const key = `${id}#${m.n}`, said = replyStatus(rep[key] ?? (m.id && rep[m.id]));
+      const r = said.status === 'open' && m.resolved ? { status: 'answered', reply: `Settled by ${m.resolved.by} last round` } : said;
       items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...(m.web ? { web: m.web } : {}), ...r });
     }
     const rts = retimesOf(f);
@@ -209,7 +223,7 @@ export function roundEntry(k, { spec = {}, fb, reply = {}, after = {}, next = {}
 /** What a page shows of a colleague's feedback file: their pick, stars, notes, marks and what they said on notes. */
 export function colleague(d) {
   const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
-    label: f.label, ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
+    label: f.label, ...(f.from ? { from: f.from } : {}), ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
     ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, web, also }) => ({ n, ...(web ? { web } : {}), ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
   }]));
   // what they said about notes (replies, resolved), without anything else from their file
@@ -221,8 +235,27 @@ export function colleague(d) {
       ...(Array.isArray(e.reactions) && e.reactions.length ? { reactions: e.reactions.filter((y) => typeof y === 'string') } : {}),
       ...(typeof e.assigned?.to === 'string' ? { assigned: { to: e.assigned.to, at: String(e.assigned.at || '') } } : {}) }))
     .filter((e) => e.replies || e.resolved || e.pinned || e.reactions?.length || e.assigned);
-  return { reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}),
+  return { reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}), ...(Array.isArray(d.set?.items) ? { set: { ask: d.set.ask, items: d.set.items.map(({ id, file, verdict, note }) => ({ id, ...(file ? { file } : {}), ...(verdict ? { verdict } : {}), ...(note ? { note } : {}) })) } } : {}),
     ...(['approved', 'approved-with-changes', 'changes-required'].includes(d.approval) ? { approval: d.approval } : {}), ...(d.status ? { status: d.status } : {}), ...(d.sentAt ? { sentAt: d.sentAt } : {}) };
+}
+
+// Two reviewers' own versions both start as "mine-1" and are different things: the second one and on get their maker's name.
+function apart(rs) {
+  const taken = new Set();
+  return rs.map(({ name, doc }) => {
+    const ids = {};
+    for (const [id, f] of Object.entries(doc.options || {})) {
+      if (!f?.from) continue;
+      if (taken.has(id)) { const to = `${id}-${slugOf(name) || 'other'}`; let n = to; for (let i = 2; taken.has(n); i++) n = `${to}-${i}`; ids[id] = n; }
+      taken.add(ids[id] || id);
+    }
+    return { name, doc: Object.keys(ids).length ? renamed(doc, ids) : doc, ids };
+  });
+}
+function renamed(doc, ids) {
+  const at = (id) => ids[id] || id, marks = (l) => l.map((m) => (m.also?.options ? { ...m, also: { ...m.also, options: m.also.options.map(at) } } : m));
+  return { ...doc, pick: doc.pick && at(doc.pick), ...(doc.apply ? { apply: { ...doc.apply, option: at(doc.apply.option) } } : {}),
+    options: Object.fromEntries(Object.entries(doc.options).map(([id, f]) => [at(id), f?.marks ? { ...f, marks: marks(f.marks) } : f])) };
 }
 
 /**
@@ -240,17 +273,17 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   }
   const by = new Map(); // one file per reviewer: the newest wins
   docs.forEach((d, i) => {
-    const name = oneLine(d.reviewer) || `Reviewer ${i + 1}`, k = name.toLowerCase(), prev = by.get(k);
-    if (!prev || String(d.sentAt || d.updatedAt || '') >= String(prev.doc.sentAt || prev.doc.updatedAt || '')) by.set(k, { name, doc: d });
+    const name = oneLine(d.reviewer) || `Reviewer ${i + 1}`, k = name.toLowerCase(), prev = by.get(k), at = (x) => [x.sentAt, x.updatedAt].map((y) => String(y || '')).sort().pop(); // edited after sending: that is the newer one
+    if (!prev || at(d) >= at(prev.doc)) by.set(k, { name, doc: d });
   });
-  const rs = [...by.values()], names = rs.map((r) => r.name);
+  const rs = apart([...by.values()]), names = rs.map((r) => r.name);
   const ids = [...new Set(rs.flatMap((r) => Object.keys(r.doc.options || {})).concat(rs.map((r) => r.doc.pick).filter(Boolean)))].sort((a, b) => (a === 'today' ? -1 : b === 'today' ? 1 : a.localeCompare(b)));
   const labelOf = (id) => rs.map((r) => r.doc.options?.[id]?.label).find(Boolean) || id;
   const avg = (a) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 10) / 10 : null);
   const votes = {};
   for (const id of ids) {
     const picks = rs.filter((r) => r.doc.pick === id).map((r) => r.name);
-    const stars = Object.fromEntries(rs.filter((r) => +r.doc.options?.[id]?.rating).map((r) => [r.name, +r.doc.options[id].rating]));
+    const stars = Object.fromEntries(rs.filter((r) => star(r.doc.options?.[id]?.rating)).map((r) => [r.name, star(r.doc.options[id].rating)]));
     if (picks.length || Object.keys(stars).length) votes[id] = { label: labelOf(id), picks, stars, avg: avg(Object.values(stars)) };
   }
   const ranked = Object.entries(votes).sort(([, a], [, b]) => b.picks.length - a.picks.length || (b.avg || 0) - (a.avg || 0));
@@ -259,24 +292,25 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   const pick = top && top[1].picks.length && !tie ? top[0] : null;
   const options = {}, conflicts = [], spots = new Map(), byNote = new Map(); // "name|id:b#m3" and "name|ref:b#2" -> the merged mark
   for (const id of ids) {
-    const out = { label: labelOf(id) }, notes = [], marks = [], tokens = {}, seen = {};
+    const out = { label: labelOf(id) }, notes = [], marks = [], tokens = {}, seen = map();
     for (const r of rs) {
       const f = r.doc.options?.[id];
       if (!f) continue;
-      if (f.note) notes.push(`${r.name}: ${f.note}`);
+      if (f.note) notes.push(eachLine(r.name, f.note));
       if (f.retime?.edits?.length) (out.retimes ||= []).push({ by: r.name, ...f.retime });
       for (const m of f.marks || []) {
         const mm = { ...m, n: marks.length + 1, by: r.name };
         marks.push(mm);
         const who = r.name.toLowerCase();
-        byNote.set(`${who}|ref:${id}#${m.n}`, mm);
-        if (typeof m.id === 'string') byNote.set(`${who}|id:${id}#${m.id}`, mm);
+        const own = r.was?.[id] || id; // as their file and the replies to it call it
+        byNote.set(`${who}|ref:${own}#${m.n}`, mm);
+        if (typeof m.id === 'string') byNote.set(`${who}|id:${own}#${m.id}`, mm);
         for (const p of m.on || []) { const k = `${id}|${p}`; if (!spots.has(k)) spots.set(k, new Set()); spots.get(k).add(r.name); }
       }
       for (const [k, v] of Object.entries(f.tokens || {})) (seen[k] ||= []).push([r.name, v]);
       if (f.layout) out.layout = { ...(out.layout || {}), ...Object.fromEntries(Object.entries(f.layout).map(([p, e]) => [p, { ...e, by: r.name }])) };
       if (f.backToLastRound) out.backToLastRound = [...new Set([...(out.backToLastRound || []), ...f.backToLastRound])];
-      if (f.from) { out.from = f.from; out.by = r.name; }
+      if (f.from) { out.from = f.from; out.by = r.name; for (const k of ['values', 'accepted', 'rejected']) if (f[k]) out[k] = f[k]; }
     }
     for (const [k, list] of Object.entries(seen)) {
       if (new Set(list.map(([, v]) => JSON.stringify(v[1]))).size === 1) tokens[k] = list[0][1];
@@ -286,14 +320,12 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     if (marks.length) out.marks = marks;
     if (Object.keys(tokens).length) out.tokens = tokens;
     if (votes[id]?.avg) out.rating = Math.round(votes[id].avg);
-    // two reviewers' own versions of the same option stay apart
-    const key = out.from && options[id] ? `${id}-${out.by.toLowerCase().replace(/[^\w-]+/g, '-')}` : id;
     const where = Object.assign({}, ...rs.map((r) => r.doc.options?.[id]?.where)); // what their notes point to in the game
-    if (Object.keys(out).length > 1) options[key] = Object.keys(where).length ? { ...out, where } : out;
+    if (Object.keys(out).length > 1) options[id] = Object.keys(where).length ? { ...out, where } : out;
   }
   const set = mergeSet(rs);
-  const overall = rs.flatMap((r) => [r.doc.overall, r.doc.voice && `(a spoken note of ${Math.round(r.doc.voice.seconds) || 1} s, in their own file)`].filter(Boolean).map((x) => `${r.name}: ${x}`)).join('\n');
-  const lastRound = {};
+  const overall = rs.flatMap((r) => [r.doc.overall, r.doc.voice && `(a spoken note of ${Math.round(r.doc.voice.seconds) || 1} s, in their own file)`].filter(Boolean).map((x) => eachLine(r.name, x))).join('\n');
+  const lastRound = map();
   for (const r of rs) for (const [k, v] of Object.entries(r.doc.lastRound || {})) {
     const x = (lastRound[k] ||= { by: {} });
     x.by[r.name] = v;
@@ -303,6 +335,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     if (vs.some((v) => v.ok === false)) x.ok = false; else if (vs.every((v) => v.ok === true)) x.ok = true;
     const t = Object.entries(x.by).filter(([, v]) => v.text).map(([n, v]) => `${n}: ${v.text}`).join('; ');
     if (t) x.text = t;
+    if (vs.some((v) => v.retested)) x.retested = true;
   }
   const team = teamOnMarks(rs, byNote);
   const apply = pick ? rs.find((r) => r.doc.pick === pick && r.doc.apply?.option === pick)?.doc.apply : null;
@@ -325,12 +358,12 @@ function mergeSet(rs) {
   if (!docs.length) return null;
   for (const r of docs) for (const x of r.doc.set.items) {
     if (!x || x.id == null) continue;
-    const it = items.get(x.id) || items.set(x.id, { id: x.id, file: x.file || String(x.id), by: {} }).get(x.id);
-    if (x.verdict) (it.by[x.verdict] ||= []).push(r.name);
+    const it = items.get(x.id) || items.set(x.id, { id: x.id, file: x.file || String(x.id), by: map() }).get(x.id);
+    if (typeof x.verdict === 'string') (it.by[x.verdict] ||= []).push(r.name);
     if (x.changed) it.changed ||= x.changed;
-    if (x.note) it.note = [it.note, `${r.name}: ${x.note}`].filter(Boolean).join('\n');
+    if (x.note) it.note = [it.note, eachLine(r.name, x.note)].filter(Boolean).join('\n');
   }
-  const list = [...items.values()].map(({ by, ...x }) => { const said = Object.keys(by); return { ...x, ...(said.length === 1 && by[said[0]].length === docs.length ? { verdict: said[0] } : {}), ...(said.length ? { by } : {}) }; });
+  const list = [...items.values()].map(({ by: said0, ...x }) => { const by = { ...said0 }; const said = Object.keys(by); return { ...x, ...(said.length === 1 && by[said[0]].length === docs.length ? { verdict: said[0] } : {}), ...(said.length ? { by } : {}) }; });
   const s = docs[0].doc.set;
   return { ask: s.ask, total: s.total, ...(s.limit ? { limit: s.limit } : {}), items: list };
 }
@@ -348,7 +381,7 @@ function notYet(expect, names) {
   return left.length ? { notYet: left } : {};
 }
 function mergedDigest(d, tie) {
-  const L = [], q = (s) => `"${oneLine(s).slice(0, 600)}"`, fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
+  const L = [], q = (s) => { s = oneLine(s); return `"${s.length > 4000 ? cutAt(s, 4000) + '… (cut: the whole text is in the feedback file)' : s}"`; }, fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
   L.push(`REVIEW ${d.review} r${d.round}: ${d.title} (${d.reviewers.length} reviewers: ${d.reviewers.join(', ')})`);
   if (d.question) L.push(`Q: ${d.question}`);
   if (d.notYet?.length) L.push(`NOT YET ${d.notYet.join(', ')}: no feedback from them in these files. Ask the developer whether to wait before you build.`);
@@ -391,11 +424,15 @@ function teamOnMarks(rs, byNote) {
   for (const r of rs) for (const e of Array.isArray(r.doc.team) ? r.doc.team : []) {
     const m = /^(?:(.+):)?([^:#\s]+#\d+)$/.exec(String(e?.on || ''));
     if (!m) continue;
-    const who = (m[1] ?? r.name).toLowerCase(), mark = (typeof e.id === 'string' && byNote.get(`${who}|id:${m[2].split('#')[0]}#${e.id}`)) || byNote.get(`${who}|ref:${m[2]}`);
+    const maker = rs.find((x) => x.name.toLowerCase() === (m[1] ?? r.name).toLowerCase()), [oid, no] = m[2].split('#');
+    if (maker?.ids?.[oid]) m[2] = `${maker.ids[oid]}#${no}`;
+    const who = (m[1] ?? r.name).toLowerCase(), there = byNote.get(`${who}|ref:${m[2]}`);
+    // by its id; by its number only where one side has no id, since the numbers move when a note is taken off
+    const mark = (typeof e.id === 'string' && byNote.get(`${who}|id:${m[2].split('#')[0]}#${e.id}`)) || (typeof e.id === 'string' && typeof there?.id === 'string' ? null : there);
     const replies = (Array.isArray(e.replies) ? e.replies : []).filter((y) => y && typeof y.text === 'string' && y.text.trim());
     const res = e.resolved && typeof e.resolved.done === 'boolean' ? { by: r.name, done: e.resolved.done, at: String(e.resolved.at || '') } : null;
     const pin = e.pinned && typeof e.pinned.done === 'boolean' ? { by: r.name, done: e.pinned.done, at: String(e.pinned.at || '') } : null;
-    const rx = [...new Set((Array.isArray(e.reactions) ? e.reactions : []).filter((y) => REACTION_WORDS[y]))];
+    const rx = [...new Set((Array.isArray(e.reactions) ? e.reactions : []).filter((y) => Object.hasOwn(REACTION_WORDS, y)))];
     const asg = e.assigned && typeof e.assigned.to === 'string' ? { to: e.assigned.to.trim(), by: r.name, at: String(e.assigned.at || '') } : null;
     if (!mark) { if (replies.length || res || pin || rx.length || asg) left.push({ ...e, by: r.name }); continue; }
     if (pin && (!pins.has(mark) || pin.at >= pins.get(mark).at)) pins.set(mark, pin);
@@ -412,9 +449,9 @@ function teamOnMarks(rs, byNote) {
 }
 /** Files of one round with what their people said on notes (settled, replies, who takes it) put on the marks, as a merge does, each file still its own. */
 export function withTeam(docs) {
-  if (!docs.some((d) => d.status !== 'merged' && Array.isArray(d.team) && d.team.length)) return docs;
+  if (!docs.some((d) => d?.options && d.status !== 'merged' && Array.isArray(d.team) && d.team.length)) return docs;
   const byNote = new Map(), rs = docs.map((d, i) => ({ name: oneLine(d.reviewer) || `Reviewer${docs.length > 1 ? ` ${i + 1}` : ''}`, doc: d }));
-  const out = rs.map(({ name, doc }) => ({ ...doc, team: [], options: Object.fromEntries(Object.entries(doc.options).map(([id, f]) => [id, !f.marks ? f : { ...f, marks: f.marks.map((m) => {
+  const out = rs.map(({ name, doc }) => ({ ...doc, team: [], options: Object.fromEntries(Object.entries(doc.options || {}).map(([id, f]) => [id, !f?.marks ? f : { ...f, marks: f.marks.map((m) => {
     const mm = { ...m }, who = name.toLowerCase();
     byNote.set(`${who}|ref:${id}#${m.n}`, mm);
     if (typeof m.id === 'string') byNote.set(`${who}|id:${id}#${m.id}`, mm);
@@ -443,8 +480,7 @@ export const fileId = (s) => oneLine(s).replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').
 export function splitSession(s) {
   s = s?.data?.pages ? s.data : s;
   if (!s || !Array.isArray(s.pages)) throw new Error('not a session file: it has no "pages"');
-  const slug = (x) => String(x).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
-  return s.pages.filter((d) => d && d.review && d.options).map((d) => ({ name: `${fileId(d.review)}-r${+d.round || 1}${d.reviewer ? '-' + slug(d.reviewer) : ''}.feedback.json`, doc: d }));
+  return s.pages.filter((d) => d && d.review && d.options).map((d, i) => ({ name: `${fileId(d.review)}-r${+d.round || 1}${d.reviewer ? '-' + (slugOf(d.reviewer) || i + 1) : ''}.feedback.json`, doc: d }));
 }
 // A feedback file as the db or the local server returns it, or wrapped by a tool.
 export const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x.data : x?.value?.review ? x.value : x?.doc?.review ? x.doc : x);
@@ -465,7 +501,7 @@ function nextSet(next, fb) {
 // into the options they made them on, turns "my version" into an option, and (applied=true, once the pick was
 // written into the game) makes the pick the new Today. Returns the new spec, a reply skeleton and what's left to do.
 export function nextRound(spec, fb, applied = false) {
-  fb = feedbackDoc(fb);
+  [fb] = withTeam([feedbackDoc(fb)]);
   const round = (spec.round || 1) + 1;
   const next = JSON.parse(JSON.stringify(expandSweep(spec))); // round 2 lists the swept options, so tweaks land on them
   delete next.sweepError;
@@ -474,17 +510,24 @@ export function nextRound(spec, fb, applied = false) {
   next.options = (next.options || []).map(({ was, new: isNew, changes, ...o }) => o);
   const setTodo = nextSet(next, fb);
   const todo = [], changes = [];
-  const byId = () => Object.fromEntries(next.options.map((o) => [o.id, o]));
+  const byId = () => map(next.options.map((o) => [o.id, o]));
   const fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
+  const blocks = Object.keys(next.tokens || {}).filter((k) => BLOCKS.includes(tokenParts(next.tokens[k]?.block || next.tokens[k]).kind));
+  const known = (k) => (Object.hasOwn(next.tokens || {}, k) ? !/^(image|video|page)\b/.test(String(next.tokens[k]?.type ?? next.tokens[k])) : blocks.some((b) => k.startsWith(b + '-')));
   for (const [id, f] of Object.entries(fb.options || {})) {
-    const tweaks = Object.entries(f.tokens || {});
+    // only values this review has, and never where a picture comes from: the page can't change those either
+    const tweaks = Object.entries(f.tokens || {}).filter(([k, v]) => Array.isArray(v) && known(k));
     if (f.from) {
       // the developer's own version: keep it as an option of its own
-      const nid = byId()[id] ? id : id.replace(/[^\w-]/g, '') || 'mine';
+      let nid = byId()[id] ? id : id.replace(/[^\w-]/g, '') || 'mine';
+      if (nid !== id) { const base = nid.replace(/-+$/, '') || 'mine'; nid = base; for (let i = 2; byId()[nid]; i++) nid = `${base}-${i}`; } // two people's versions, whose names leave nothing in an id, both stay
       if (!byId()[nid]) {
-        next.options.push({ id: nid, label: f.label || 'Your version', summary: `Your version of ${byId()[f.from]?.label || f.from}, from round ${round - 1}.`,
-          extends: f.from, tokens: Object.fromEntries(tweaks.map(([k, [, b]]) => [k, b])) });
-        changes.push(`Your version of ${byId()[f.from]?.label || f.from} is an option now.`);
+        // gone through one by one, it is Today with what they accepted: built on the proposal, what they rejected would come back
+        const from = f.accepted ? next.options[0]?.id : f.from;
+        const whose = f.by ? `${f.by}'s` : 'Your'; // merged, there can be one from each reviewer
+        next.options.push({ id: nid, label: f.by && !(f.label || '').includes(f.by) ? `${f.label || 'My version'} (${f.by})` : f.label || 'Your version', summary: `${whose} version of ${byId()[f.from]?.label || f.from}, from round ${round - 1}.`,
+          ...(byId()[from] ? { extends: from } : {}), tokens: Object.fromEntries(tweaks.map(([k, [, b]]) => [k, b])) });
+        changes.push(`${whose} version of ${byId()[f.from]?.label || f.from} is an option now.`);
       }
     } else if (tweaks.length && byId()[id]) {
       const o = byId()[id];
@@ -492,9 +535,9 @@ export function nextRound(spec, fb, applied = false) {
       changes.push(`${o.label}: your tweaks kept (${tweaks.map(([k, [a, b]]) => `${k} ${fv(a)}→${fv(b)}`).join(', ')}).`);
     }
     const left = [];
-    if (f.note) left.push(`note: "${f.note}"`);
+    if (f.note) left.push(`note: "${oneLine(f.note)}"`);
     for (const x of f.retimes || (f.retime?.edits?.length ? [f.retime] : [])) left.push(`timing${x.by ? ` (${x.by})` : ''}: ${retimeWords(x)}`);
-    for (const m of f.marks || []) left.push(`${id}#${m.n} ${m.meaning || ''} ${m.kind || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}${m.label ? ` "${m.label}"` : ''}${m.by ? ` (${m.by})` : ''}`.replace(/\s+/g, ' '));
+    for (const m of (f.marks || []).filter((x) => !x.resolved)) left.push(`${id}#${m.n} ${m.meaning || ''} ${m.kind || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}${m.label ? ` "${m.label}"` : ''}${m.by ? ` (${m.by})` : ''}`.replace(/\s+/g, ' '));
     if (f.layout) left.push(`layout: ${Object.keys(f.layout).join(', ')} (moved, scaled or hidden on the page)`);
     if (left.length) todo.push(`[${id}] ${f.label || id}: ${left.join(' | ')}`);
   }
@@ -512,6 +555,7 @@ export function nextRound(spec, fb, applied = false) {
     const picked = byId()[fb.pick];
     first.summary = `${picked.label}, applied after round ${round - 1}.`;
     picked.tokens = Object.fromEntries(Object.entries(picked.tokens || {}).filter(([k]) => k === 'shot'));
+    if (picked !== first) delete picked.extends; // equal to Today, not to what it was built on
     changes.unshift(`Today is now ${picked.label} (written into the game).`);
     todo.unshift(`option ${picked.id} now equals Today: give it a new idea, or remove it`);
   }

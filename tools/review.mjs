@@ -14,11 +14,12 @@ import { packCube } from './lut.mjs';
 import { withChanged, withSet, setFiles } from './set.mjs';
 import { isPage, packPage, pageData } from './web-page.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, fileId, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
 import { check } from './check.mjs';
-import { parseFormat } from './format.mjs';
+import { check as checkFormat, parseFormat } from './format.mjs';
 import { feedbackIssues, markersEdl, issuesText } from '../connect/notes.mjs';
+import { idFrom, readText } from './text.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
 import { CODE, isTokens, codeTokens, codeBlocks, setCode, decField } from './code-values.mjs';
 import { inside, jsonReplace } from './config-edit.mjs';
@@ -50,7 +51,7 @@ export function picturesIn(files, base, { each = 3e6, all = 12e6, clips = false 
       continue;
     }
     const ext = f.split('.').pop().toLowerCase(), type = PICS[ext] || (clips ? MEDIA[ext] : ''), size = type ? statSync(join(base, f)).size : 0;
-    if (!type || size > each || sum + size > all) { beside.push(f); continue; }
+    if (!type || size > each || sum + size > all) { beside.push(f); if (/[#?%]/.test(f)) out[f] = f.split('/').map(encodeURIComponent).join('/'); continue; } // "IMG #12.jpg": a page's address ends at #
     sum += size;
     out[f] = `data:${type};base64,${readFileSync(join(base, f)).toString('base64')}`;
   }
@@ -64,27 +65,28 @@ export function specToHtml(spec, kit = 'inline', pictures = null) {
 }
 
 // Relative file paths named anywhere in the config: token values, panel images and videos, option media.
+const EXT = '\\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a)';
+// The files a string can name: a bare path, in any language and with spaces ("captures/体力バー (2).png"), an image token's
+// default with its group, label or hint after it ("image =a.png :Shot ?…"), or a named background ("Level=stills/wide.webp").
+const pathsIn = (v) => [new RegExp(`^(?:image\\s+)?=(\\S+${EXT})$`, 'i'), new RegExp(`^(?:image|video)\\b.*?(?:^|\\s)=(\\S+${EXT})(?:\\s|$)`, 'i'), new RegExp(`^([^\\n:*?"<>|{}]+${EXT})$`, 'i'), new RegExp(`^[^=\\n]+=([^\\n:*?"<>|{}]+${EXT})$`, 'i')]
+  .map((re) => re.exec(v)?.[1]).filter((f) => f && !f.startsWith('/') && !f.includes('..'));
+const isFile = (f) => existsSync(f) && statSync(f).isFile();
 export function filesOf(spec, base) {
   const out = new Set();
   const walk = (v) => {
-    if (typeof v === 'string') {
-      // a bare path, an image token's default with its group, label or hint after it ("image =a.png :Shot ?…"),
-      const m = v.match(/^(?:image\s+)?=?([\w./-]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|mov|webm|mp3|ogg|wav|m4a))$/i)
-        || v.match(/^(?:image|video)\b.*?(?:^|\s)=([\w./-]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|mov|webm|mp3|ogg|wav|m4a))(?:\s|$)/i)
-        // a named background in a panel's list: "Level=stills/wide.webp"
-        || v.match(/^[\w ]+=([\w./-]+\.(?:png|jpe?g|gif|webp|avif|svg))$/i);
-      if (m && !m[1].startsWith('/') && !m[1].includes('..')) {
-        const f = normalize(join(base, m[1]));
-        if (existsSync(f) && statSync(f).isFile()) out.add(m[1]);
-      }
-    } else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
+    if (typeof v === 'string') { const f = pathsIn(v).find((x) => isFile(normalize(join(base, x)))); if (f) out.add(f); }
+    else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
   };
   walk(spec);
   for (const f of pagesOf(spec)) { if (f.startsWith('/') || f.includes('..')) throw new Error(`${f}: keep the page beside the review.json`); if (!existsSync(join(base, f))) throw new Error(`no page ${f}`); out.add(f); }
   for (const f of setFiles(spec)) if (existsSync(join(base, f)) && statSync(join(base, f)).isFile()) out.add(f); // any name a camera or a person gave it
   return [...out];
 }
-
+// "captures\\a.png", as Windows writes it, named the way a page and every system reads it.
+export function slashed(v, base) {
+  if (typeof v === 'string') { const t = v.includes('\\') ? v.replace(/\\/g, '/') : v; return t !== v && pathsIn(t).some((x) => isFile(normalize(join(base, x)))) ? t : v; }
+  return Array.isArray(v) ? v.map((x) => slashed(x, base)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, slashed(x, base)])) : v;
+}
 /** What the person does on the page and how the answer comes back, so nobody has to read the kit to say it. */
 export function tellOf(spec, { alone = true } = {}) {
   const set = spec.set, text = JSON.stringify([spec.options, spec.panels, spec.parts, spec.templates]), clips = /\.(mp4|m4v|webm|mov)\b/i.test(text), sounds = !clips && /\.(mp3|wav|m4a|aac|ogg|opus|flac)\b/i.test(text);
@@ -248,7 +250,7 @@ export function historyOf(src, upTo) {
     try { after = k + 1 < upTo ? readJson(histFile(src, k + 1)) : readJson(src); } catch {}
     let next = {}; // round k+1's feedback: what the developer said about how round k's notes were closed
     try { if (k + 1 < upTo) next = feedbackDoc(readJson(roundFile(src, 'feedback', k + 1))); } catch {}
-    out.push(roundEntry(k, { spec, fb, reply, after, next }));
+    try { out.push(roundEntry(k, { spec, fb, reply, after, next })); } catch (e) { console.log(`warn: ${f}: left out of the decision log: ${e.message}`); }
   }
   return out;
 }
@@ -351,7 +353,7 @@ export function withOthers(spec, src) {
     let d = x;
     if (typeof x === 'string') try { d = feedbackDoc(readJson(join(base, x))); } catch (e) { console.log(`warn: ${x}: ${e.message}`); continue; }
     if (!d?.options || !d.reviewer) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: not a feedback file with a reviewer name`); continue; }
-    others.push(colleague(d));
+    try { others.push(colleague(d)); } catch (e) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: ${badFile(d, e)}`); }
   }
   return { ...spec, others };
 }
@@ -370,7 +372,9 @@ export function withRounds(spec, src) {
   if (!out.history) { const h = historyOf(src, round); if (h.length) out.history = h; }
   return out;
 }
-const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
+const readJson = (f) => JSON.parse(readText(f));
+/** What is wrong with a feedback file that couldn't be read, in the format's own words where it says. */
+const badFile = (doc, e) => { try { return `not a valid feedback file: ${checkFormat(doc, 'feedback').errors[0] || e.message}`; } catch { return e.message; } };
 
 // Waits until the developer presses Send on a page served by tools/serve.mjs, then prints the digest: an agent
 // runs it in the background and is told when it ends, instead of polling the folder itself.
@@ -423,7 +427,7 @@ export function nextSteps({ file, doc, db = 'ReviewKit/db', cwd = process.cwd() 
 export function applyList(fb) {
   fb = feedbackDoc(fb);
   if (fb?.apply?.set) return { option: fb.apply.option, set: fb.apply.set.filter((x) => x.src).map((x) => ({ src: x.src, value: String(x.value) })), loose: fb.apply.set.filter((x) => !x.src).map((x) => x.token) };
-  const line = String(fb?.digest ?? (typeof fb === 'string' ? fb : '')).split('\n').find((l) => l.startsWith('APPLY '));
+  const line = String(fb?.digest ?? (typeof fb === 'string' ? fb : '')).split(/\r?\n/).find((l) => l.startsWith('APPLY '));
   if (!line) return null;
   const m = /^APPLY ([\w-]+): (.*)$/.exec(line);
   if (!m) return null;
@@ -439,14 +443,15 @@ export function applyList(fb) {
 }
 
 // A feedback file can be anybody's: it never writes where a value may be a command (package.json's scripts, an editor's tasks, an agent's servers).
-const RUNS = /(^|\/)(\.(git|github|vscode|idea|zed|husky|devcontainer|claude|cursor|codex|gemini|devin|opencode)|node_modules)\/|(^|\/)(\.mcp|package|composer|deno|opencode)\.json$/i;
+const RUNS = /(^|\/)\.[^.\/][^\/]*(\/|$)|(^|\/)node_modules\/|(^|\/)(package(-lock)?|composer|deno|opencode)\.json$/i;
 /**
  * Writes the pick into files in the project (for web and other projects with no engine bridge): JSON (`path/file.json#a.b.0.c`),
  * Godot (godot.mjs), and CSS, SCSS, Less, theme scripts and design tokens (code-values.mjs), in place. Only fields that exist are changed, each to the type it has now.
  * Anything else (other file types, missing fields) is skipped with why, for the agent to do by hand.
  */
 export function applyToFiles(fb, { root = process.cwd(), dry = false, spec = null, skip = [] } = {}) {
-  const list = applyList(fb);
+  let list = null;
+  try { list = applyList(fb); } catch {}
   if (!list) return { ok: false, error: 'no pick with values in this feedback' };
   const applied = [], skipped = list.loose.map((t) => ({ token: t, why: 'no ~path: do it by hand' }));
   const files = new Map(), asked = spec && askedIn(spec), names = new Map((feedbackDoc(fb)?.apply?.set || []).map((x) => [x.src, x.token]));
@@ -493,8 +498,8 @@ export function applyToFiles(fb, { root = process.cwd(), dry = false, spec = nul
     if (f.error) { skipped.push({ src, why: f.error }); continue; }
     const keys = field.split('.'), last = keys.pop();
     let obj = f.doc;
-    for (const k of keys) obj = obj != null && typeof obj === 'object' ? obj[k] : undefined;
-    if (obj == null || typeof obj !== 'object' || !(last in obj)) { skipped.push({ src, why: 'no such field' }); continue; }
+    for (const k of keys) obj = obj != null && typeof obj === 'object' && Object.hasOwn(obj, k) ? obj[k] : undefined;
+    if (obj == null || typeof obj !== 'object' || !Object.hasOwn(obj, last) || (Array.isArray(obj) && last === 'length')) { skipped.push({ src, why: 'no such field' }); continue; }
     const was = obj[last];
     let now;
     if (typeof was === 'number') { now = Number(value); if (!Number.isFinite(now)) { skipped.push({ src, why: `"${value}" is not a number` }); continue; } }
@@ -564,7 +569,7 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   if (!what) { console.error(USAGE.ask); process.exit(2); }
   let cmd, name;
   if (/^\s*\{/.test(what)) cmd = JSON.parse(what);
-  else if (existsSync(what)) { cmd = JSON.parse(readFileSync(what, 'utf8')); name = basename(what); }
+  else if (existsSync(what)) { cmd = readJson(what); name = basename(what); }
   else cmd = { cmd: what };
   if (name && resolve(dirname(what)) === resolve('ReviewKit/inbox')) {
     // already in the inbox (review.mjs capture writes it there): take it back and send it again, so the answer is fresh
@@ -627,7 +632,9 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   if (fb.pasted) { console.error('error: this is only the text the page copies. The next round needs the file it saves (<review>-r<n>.feedback.json); without it, change review.json by hand: "round": 2, and "changes"'); process.exit(1); }
   const keep = histFile(src, spec.round || 1);
   if (existsSync(keep)) { console.error(`error: ${keep} exists: round ${spec.round || 1} was already moved on`); process.exit(1); }
-  const { spec: next, reply, todo } = nextRound(spec, fb, applied);
+  let made;
+  try { made = nextRound(spec, fb, applied); } catch (e) { console.error(`error: ${args.filter((a) => a !== '--applied').slice(1).join(', ')}: ${badFile(feedbackDoc(fb), e)}`); process.exit(1); }
+  const { spec: next, reply, todo } = made;
   copyFileSync(src, keep);
   writeFileSync(src, compactJson(next));
   // keep the feedback beside the round, for the next page's checklist and decision log
@@ -658,9 +665,14 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   if (!args.length) { console.error(USAGE.merge); process.exit(2); }
   const files = args.flatMap((a) => (existsSync(a) && statSync(a).isDirectory() ? readdirSync(a).filter((f) => /\.feedback\.json$/i.test(f)).sort().map((f) => join(a, f)) : [a]));
   let doc;
-  try { doc = mergeFeedback(files.map((f) => { try { return readJson(f); } catch (e) { throw new Error(`${f}: ${e.message}`); } }), { expect }); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+  const docs = files.map((f) => { try { return readJson(f); } catch (e) { console.error(`error: ${f}: ${e.message}`); return process.exit(1); } });
+  try { doc = mergeFeedback(docs, { expect }); } catch (e) {
+    const bad = docs.findIndex((d) => { try { mergeFeedback([d]); return false; } catch { return true; } }); // which file it is
+    console.error('error: ' + (bad >= 0 && docs.length > 1 ? `${files[bad]}: ${badFile(docs[bad], e)}. Leave it out to merge the others` : e.message)); process.exit(1);
+  }
   const dest = out || join(dirname(resolve(files[0])), `${fileId(doc.review)}-r${+doc.round || 1}.merged.json`);
   writeFileSync(dest, JSON.stringify(doc, null, 1));
+  if (doc.reviewers.length < files.length) console.log(`note: ${files.length} files, ${doc.reviewers.length} reviewers: of files with the same name only the newest counts. Two people called the same? Have one add a last name and send again.`);
   console.log(`merged ${files.length} file${files.length > 1 ? 's' : ''} (${doc.reviewers.join(', ')}) into ${relative(process.cwd(), dest)}\n${doc.digest}`);
   console.log(`Then: node tools/review.mjs next <review.json> ${relative(process.cwd(), dest)}  (the reply file gets one line per mark, numbered as above)`);
 } else if (ran(import.meta.url) && process.argv[2] === 'issues') {
@@ -694,7 +706,7 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   const [src, cmdFile, camera] = process.argv.slice(3);
   if (!src || !cmdFile) { console.error(USAGE.capture); process.exit(2); }
   let spec;
-  try { spec = JSON.parse(readFileSync(src, 'utf8')); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
+  try { spec = readJson(src); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   const outRel = relative(process.cwd(), join(dirname(resolve(src)), 'captures')).split('\\').join('/');
   const { cmd, spec: wiredSpec } = captureCommand(spec, outRel, camera);
   const empty = Object.entries(cmd.options).filter(([id, v]) => id !== spec.options?.[0]?.id && !Object.keys(v).length).map(([id]) => id);
@@ -714,13 +726,13 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   const file = join(dir, 'review.json');
   if (existsSync(file)) { console.error(`error: ${file} exists; edit it instead`); process.exit(1); }
   let tokens = {};
-  if (from) try { tokens = JSON.parse(readFileSync(from, 'utf8')); } catch (e) { console.error('error: ' + from + ': ' + e.message); process.exit(1); }
+  if (from) try { tokens = readJson(from); } catch (e) { console.error('error: ' + from + ': ' + e.message); process.exit(1); }
   tokens = { ...(tokens.tokens || tokens) };
   for (const c of configs) {
     const cut = c.indexOf('#'), path = cut < 0 ? c : c.slice(0, cut), section = cut < 0 ? '' : c.slice(cut + 1);
     const rel = relative(process.cwd(), resolve(path)).split('\\').join('/');
     try {
-      const text = readFileSync(path, 'utf8'), code = CODE.test(path) || (/\.json$/i.test(path) && isTokens(text)), read = code ? codeTokens : godotTokens;
+      const text = readText(path), code = CODE.test(path) || (/\.json$/i.test(path) && isTokens(text)), read = code ? codeTokens : godotTokens;
       const got = code || /\.(tres|tscn)$/i.test(path) ? read(text, rel, section) : jsonTokens(JSON.parse(text), rel, section);
       if (code) {
         const n = Object.keys(got).length, all = Object.keys(codeTokens(text, rel, section, Infinity)).length, other = codeBlocks(text, rel).filter((b) => !configs.some((x) => x.replace(/["']/g, '').endsWith(`#${b}`)));
@@ -734,7 +746,7 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   }
   const capDir = join(dir, 'captures');
   const captures = existsSync(capDir) ? ['today', 'a', 'b', 'c'].filter((o) => existsSync(join(capDir, o + '.png'))) : [];
-  const id = (dir.split(/[\\/]/).filter(Boolean).pop() || 'review').toLowerCase().replace(/[^\w-]+/g, '-');
+  const id = idFrom(dir.split(/[\\/]/).filter(Boolean).pop() || '', 'review');
   mkdirSync(dir, { recursive: true });
   writeFileSync(file, compactJson(starter(id, tokens, captures)));
   console.log(`wrote ${file}: ${Object.keys(starter(id, tokens, captures).tokens).length} tokens, ${captures.length} captures. Fill title, question, search, each summary and the values a, b and c change; then build.`);
@@ -744,7 +756,7 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   if (!src || !outDir) { console.error(USAGE.build); process.exit(2); }
   if (!existsSync(src)) { console.error(`error: no file ${src}`); process.exit(1); }
   let spec;
-  try { spec = expandSweep(JSON.parse(readFileSync(src, 'utf8'))); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
+  try { spec = expandSweep(slashed(readJson(src), dirname(resolve(src)))); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
   if (!spec || typeof spec !== 'object' || (spec.options !== undefined && !Array.isArray(spec.options))) { console.error(`error: ${src} is not a review.json${spec?.options ? ': it looks like the feedback on one' : ''}`); process.exit(1); }
   if (spec.sweepError) { console.log('error: ' + spec.sweepError); process.exit(1); }
   if (spec.format != null) {

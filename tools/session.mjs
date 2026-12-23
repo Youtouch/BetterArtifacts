@@ -87,7 +87,7 @@ const CLIENT = String.raw`(function () {
     var f = frames[n]; if (!f) return Promise.resolve(null);
     return f.ready.then(function () { return new Promise(function (ok) {
       if (!f.contentWindow) return ok(null);
-      var id = ++ask; waiting[id] = ok;
+      var id = ++ask; waiting[id] = ok; ok.page = +n;
       f.contentWindow.postMessage({ type: 'ba-session:feedback', id: id }, '*');
       setTimeout(function () { if (waiting[id]) { delete waiting[id]; ok(null); } }, 3000);
     }); });
@@ -97,7 +97,8 @@ const CLIENT = String.raw`(function () {
   addEventListener('message', function (e) {
     var d = e.data; if (!d || typeof d.type !== 'string') return;
     var from = 0; for (var k in frames) if (frames[k].contentWindow === e.source) from = +k;
-    if (d.type === 'ba-session:feedback-is' && waiting[d.id]) { var ok = waiting[d.id]; delete waiting[d.id]; return ok(d.doc ? { doc: d.doc, any: 'any' in d ? d.any : saidSomething(d.doc), said: d.said || '', plain: d.plain || '' } : null); }
+    if (d.type === 'ba-session:feedback-is' && typeof d.id === 'number' && waiting[d.id] && waiting[d.id].page === from) // only the page that was asked can answer
+      { var ok = waiting[d.id]; delete waiting[d.id]; return ok(d.doc ? { doc: d.doc, any: 'any' in d ? d.any : saidSomething(d.doc), said: d.said || '', plain: d.plain || '' } : null); }
     if (!from) return;
     if (d.type === 'ba-session:said') { var was = JSON.stringify(said[from] || 0), now = { any: !!d.any, said: String(d.said || ''), name: String(d.name || '') }; said[from] = now; if (handed && was !== '0' && was !== JSON.stringify(now)) stale = true; list(); }
     if (d.type === 'ba-session:next') open(Math.min(pages.length, from + 1));
@@ -158,7 +159,7 @@ const CLIENT = String.raw`(function () {
     var out = { format: 'betterartifacts.session/1.3', title: title, status: 'sent', sentAt: sentAt, pages: docs.filter(Boolean), digest: digestOf(docs) };
     if (who) out.reviewer = who;
     var plain = title + (who ? ', from ' + who : '') + '\n\n' + pages.map(function (p, i) { return got[i] ? got[i].plain : p.title + ': nothing said'; }).join('\n\n\n');
-    var text = JSON.stringify(out, null, 1), name = (title.toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'review') + (who ? '-' + who.toLowerCase().replace(/[^\w-]+/g, '-') : '') + '.session.json';
+    var text = JSON.stringify(out, null, 1), name = (title.toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'review') + (who ? '-' + who.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-') : '') + '.session.json';
     var copied = await copy(out.digest), saved = await save(name, text);
     if (copied || saved) { handed = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); stale = false; }
     var b = card('<header><h2 id="ba-h">' + TICK + (copied ? 'Copied. Now paste it in your chat' : 'Your feedback is ready to hand over') + '</h2><button class="x" data-close aria-label="Close" title="Close">×</button></header>'

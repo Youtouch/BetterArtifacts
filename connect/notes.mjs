@@ -1,7 +1,7 @@
 // The notes in a feedback document, as a plain list that every connection writes out in its own app's format.
 // Nothing here (or anywhere in connect/) reads a file or needs Node, so the same code runs on the command line and in
 // the one-file page that tools/connect.mjs builds.
-import { onModel, editWords, retimeWords, mergeFeedback, tokenParts, expandSweep, retimesOf, picturesSaid, withTeam, oneLine } from '../tools/rounds.mjs';
+import { onModel, editWords, retimeWords, mergeFeedback, tokenParts, expandSweep, retimesOf, picturesSaid, withTeam, oneLine, cutAt } from '../tools/rounds.mjs';
 const SPOKEN = 'Spoken note: listen to it on the review page';
 /* Issues for a tracker, from a feedback file or a merged one: one per mark that asks for something (dislike,
  * change, idea; likes only with all), one per option note line, one per last-round note marked "not yet".
@@ -10,7 +10,7 @@ const SPOKEN = 'Spoken note: listen to it on the review page';
 export function feedbackIssues(doc, { all = false } = {}) {
   if (!doc?.options || typeof doc.options !== 'object') throw new Error('not a feedback file: no "options"');
   [doc] = withTeam([doc]); // what they settled, assigned or answered on their own notes
-  const one = (s, n = 80) => { s = String(s).replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+  const one = (s, n = 80) => { s = String(s).replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); return s.length > n ? cutAt(s, n - 1).trimEnd() + '…' : s; };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note', box: 'box', text: 'text written' }, files = new Map((doc.set?.items || []).map((x) => [x.id, x.file || x.id]));
   const from = `From the review "${doc.title || doc.review}" (${doc.review}, round ${doc.round})`;
@@ -55,8 +55,9 @@ export function feedbackIssues(doc, { all = false } = {}) {
     const who = x.by.reject?.join(', ') || doc.reviewer || '', said = String(x.note).split('\n').map(oneLine).filter(Boolean).join(doc.reviewers ? ' / ' : ' ');
     out.push({ ref: x.ref, title: one(`${x.rejected ? 'Rejected' : ''}${said ? `${x.rejected ? ': ' : ''}${x.rejected ? said : cap(said)}` : ' change'} (${x.file})`), body: [`${from}, the pictures.`, said ? `"${said}"${doc.reviewer ? ` (${doc.reviewer})` : ''}` : '', `On the picture ${x.file}${x.rejected ? `: the change is rejected${who ? ` by ${who}` : ''}` : ''}.`].filter(Boolean).join('\n'), labels: ['review', x.rejected ? 'rejected' : 'note'], option: '', part: x.file, where: '', by: doc.reviewer || '', said });
   }
-  for (const [k, v] of Object.entries(doc.lastRound || {})) if (v?.ok === false) {
-    out.push({ ref: k, title: one(`Not settled yet: ${v.text || k}`), body: `${from}: the developer says your answer to last round's note ${k} didn't settle it${v.text ? `:\n"${v.text}"` : '.'}`, labels: ['review', 'reopened'], option: k.split('#')[0], part: '', where: '', by: doc.reviewer || '', said: v.text || '' });
+  for (const [k, x] of Object.entries(doc.lastRound || {})) if (x?.ok === false) {
+    const v = { ...Object.values(x.by || {}).find((o) => o?.said), ...x }, by = doc.reviewer || Object.entries(x.by || {}).filter(([, o]) => o?.ok === false).map(([n]) => n).join(', '), about = v.said ? oneLine(v.said) : ''; // `said` and `answer`: put in by tools/last-round.mjs
+    out.push({ ref: k, title: one(`Not settled yet: ${v.text || about || k}`), body: [`${from}: ${by || 'the reviewer'} says the answer to last round's note ${k} didn't settle it${v.text ? `:\n"${v.text}"` : '.'}`, about ? `The note: "${about}"` : '', v.answer ? `The answer was: ${oneLine(v.answer)}` : '', v.where ? `In the game: ${v.where}` : ''].filter(Boolean).join('\n'), labels: ['review', 'reopened'], option: k.split('#')[0], part: '', where: v.where || '', by, said: v.text || about });
   }
   const overall = doc.overall || (doc.voice ? SPOKEN : '');
   if (all && overall) out.push({ ref: 'overall', title: one(`Overall: ${overall}`), body: `${from}, overall:\n${overall}`, labels: ['review', 'note'], option: '', part: '', where: '', by: doc.reviewer || '', said: overall });
@@ -85,11 +86,11 @@ export function codeFrames(code, base) {
  * One option at a time, since each option is its own cut; `start` is where the timeline begins (Resolve: 01:00:00:00), with a
  * semicolon before the frames when the timeline counts drop-frame. */
 export function markersEdl(list, { fps = 30, rate = fps, start = '01:00:00:00', title = 'Review notes' } = {}) {
-  if (!Number.isInteger(+fps) || fps < 1 || fps > 240) throw new Error(`--fps ${fps}: a whole number of frames a second`);
+  if (!Number.isInteger(+fps) || fps < 1 || fps > 240) throw new Error(`frame rate ${fps}: a whole number of frames a second`);
   fps = +fps;
   const from = codeFrames(start, fps), COLOR = { dislike: 'Red', change: 'Yellow', like: 'Green', idea: 'Blue' };
-  if (!from) throw new Error(`--start ${start}: write it as 01:00:00:00`);
-  if (from.drop && rate === fps) throw new Error(`--start ${start}: only 29.97 and 59.94 count drop-frame; write it as 01:00:00:00`);
+  if (!from) throw new Error(`timeline start ${start}: write it as 01:00:00:00`);
+  if (from.drop && rate === fps) throw new Error(`timeline start ${start}: only 29.97 and 59.94 count drop-frame. Set the frame rate to the timeline's own, or write the start as 01:00:00:00`);
   // Emoji come out garbled in Resolve's reader (checked by hand in 20.3 by github.com/yusufipk/OpenFrame), so they stay out
   const text = (s) => String(s).replace(/[\u{10000}-\u{10ffff}][\u200d\ufe0f]*/gu, '').replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   const at = list.filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t), used = new Set(), code = (f) => frameCode(from.frame + f, fps, from.drop);
@@ -98,7 +99,7 @@ export function markersEdl(list, { fps = 30, rate = fps, start = '01:00:00:00', 
     let f = Math.round(x.t * rate);
     while (used.has(f)) f++; // one marker to a frame
     used.add(f);
-    const a = code(f), b = code(f + 1), len = x.end > x.t ? Math.max(1, Math.round((x.end - x.t) * rate)) : 1, n = String(i + 1).padStart(3, '0');
+    const a = code(f), b = code(f + 1), len = x.end > x.t ? Math.max(1, Math.round(x.end * rate) - f) : 1, n = String(i + 1).padStart(3, '0');
     L.push(`${n}  001      V     C        ${a} ${b} ${a} ${b}  `, ` |C:ResolveColor${COLOR[x.meaning] || 'Blue'} |M:${text(`${x.by ? `${x.by}: ` : ''}${x.said || x.meaning} (${x.ref})`)} |D:${len}`, '');
   });
   return { text: L.join('\r\n') + '\r\n', markers: at.length, timeless: list.length - at.length };
@@ -109,14 +110,17 @@ export function markersEdl(list, { fps = 30, rate = fps, start = '01:00:00:00', 
 export function jiraCsv(list) {
   const n = Math.max(1, ...list.map((x) => x.labels.length)), who = list.some((x) => x.account), PRI = { high: 'High', medium: 'Medium', low: 'Low' };
   const head = ['Summary', 'Issue Type', 'Priority', 'Description', ...(who ? ['Assignee'] : []), ...Array(n).fill('Labels')];
-  return `${head.join(',')}\r\n` + (list.length ? csvText(list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium',
-    x.assignee && !x.account ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...(who ? [x.account] : []), ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))])) : '');
+  const q = (s) => csvCell(s, /^[=@\t\r]|^[+-][^]*(\w\(|\|)/); // Jira takes a "-5 px" as it is
+  return [head.join(','), ...list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium',
+    x.assignee && !x.account ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...(who ? [x.account] : []), ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))].map(q).join(','))].join('\r\n') + '\r\n';
 }
+// A spreadsheet runs a cell that starts with = + - or @ as a formula; with a ' in front it is a text
+const csvCell = (s, risky = /^[=+\-@\t\r]/) => { s = String(s ?? ''); return `"${(risky.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
 export function issuesText(list, format = 'md', doc = {}) {
   if (format === 'jira') return jiraCsv(list);
   if (format === 'json' || format === 'github') return JSON.stringify(list.map(({ title, body, labels }) => ({ title, body, labels })), null, 1) + '\n';
   if (format === 'csv') {
-    const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+    const q = (s) => csvCell(s);
     return ['Title,Description,Labels,Reference,Option,Part,Where,Reviewer,Assignee', ...list.map((x) => [x.title, x.body, x.labels.join(' '), x.ref, x.option, x.part, x.where, x.by, x.assignee || ''].map(q).join(','))].join('\r\n') + '\r\n';
   }
   const L = [`# Issues from ${doc.title || doc.review || 'the review'}${doc.round ? `, round ${doc.round}` : ''}`, ''];
@@ -128,7 +132,7 @@ export function issuesText(list, format = 'md', doc = {}) {
 
 /** Frame rates as editors name them: 23.976, 29.97 and 59.94 are 24, 30 and 60 frames counted at 1000/1001 speed. */
 export function frameRate(fps) {
-  const v = +fps;
+  const v = +String(fps).trim().replace(',', '.'); // 23,976 is how much of the world writes it
   if (!Number.isFinite(v) || v < 1 || v > 240) throw new Error(`frame rate ${fps}: a number of frames a second, like 24, 29.97 or 60`);
   const base = Math.round(v), ntsc = Math.abs(v - (base * 1000) / 1001) < 0.02 && Math.abs(v - base) > 0.001;
   if (!ntsc && Math.abs(v - base) > 0.001) throw new Error(`frame rate ${fps}: use a whole number, or 23.976, 29.97, 47.952, 59.94`);
@@ -168,7 +172,7 @@ export function roundOf(docs) {
 }
 /** Several people's files as one list: with more than one, a reference says whose it is ("Sam:b#1"), as on the page. */
 export function allNotes(docs, { all = true } = {}) {
-  return docs.flatMap((d) => feedbackIssues(d, { all }).map((x) => ({ ...x, doc: d, ref: docs.length > 1 && d.reviewer ? `${d.reviewer}:${x.ref}` : x.ref })));
+  return withTeam(docs).flatMap((d) => feedbackIssues(d, { all }).map((x) => ({ ...x, doc: d, ref: docs.length > 1 && d.reviewer ? `${d.reviewer}:${x.ref}` : x.ref })));
 }
 /**
  * The notes with a time, oldest first, for one option (each option is its own cut): { t, end?, by, ref, meaning, said, title,

@@ -39,7 +39,8 @@ Reviewers press **Send feedback** and send you the `.feedback.json` file they ge
 1. On the **Notes** tab, **Bring notes in…** takes one or several of those files.
 2. The window lists them: frame, who, what. Click one to go to its frame and see the reviewer's drawing over the picture they saw.
 3. Each note with a time is also a bookmark on the time slider, in the color of what it asks for (red problem, amber change, green keep, blue idea).
-4. Tick **Done** or write an answer, then **Write replies**. Send each reviewer their `.reply.json`: they open it on their page with **Open file**.
+4. Tick **Done** or write an answer, then **Write replies**. Send each reviewer their `.reply.json`: they drop it on their page
+   (or press **···** there and choose **Open a feedback file**).
 
 **Remove all notes** takes out the bookmarks it made, and none of yours.
 

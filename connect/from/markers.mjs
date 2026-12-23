@@ -49,6 +49,7 @@ export default {
   id: 'markers', name: 'Markers from an editor', group: 'Video', accept: ['.csv', '.txt', '.edl'],
   what: "The markers on your timeline as the review page's key moments: names on its play bar, and in every note's time.",
   how: [
+    'This one needs review.json, the file the page is built from. Does somebody else, or an AI agent, make your pages? Send them the file you just saved: the next steps are theirs.',
     'Copy the "moments" list into review.json: beside "title" when every option has the same timing, or inside one option when only its cut has it.',
     'Build the page again.',
   ],

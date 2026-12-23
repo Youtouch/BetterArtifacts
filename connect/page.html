@@ -66,7 +66,7 @@ function make() {
     const r = app.write({ docs, notes: [], values, review, option, label, title: `${d.title || d.review} ${label}`, options: chosen() });
     return { ...r, count: values.length, file: r.file || `${slug(d.review)}-r${d.round}.${app.id}.${app.ext}` };
   }
-  const option = timed ? S.option || timedOption(docs).option : '', notes = timed ? timedNotes(docs, option) : allNotes(docs, { all: false });
+  const option = timed ? S.option || timedOption(docs).option : '', notes = timed ? timedNotes(docs, option) : (S.app.notes || allNotes)(docs, { all: false });
   const label = timed ? optionLabel(docs, option) : '', d = docs[0];
   const r = app.write({ docs, notes, option, label, title: `${d.title || d.review}${label ? ` ${label}` : ''}`, options: chosen() });
   return { ...r, count: notes.length, file: r.file || `${slug(d.review)}-r${d.round}${timed ? `-${slug(option)}` : ''}.${app.id}.${app.ext}` };
@@ -88,7 +88,7 @@ function result() {
     let n, word = 'note';
     try { if (!docs.length) throw new Error('This is the review itself: add the feedback file someone sent from it.'); if (vals) { n = pickedValues(docs, review).values.length; word = 'value'; } } catch (e) { box.append(el('p', { class: 'bad' }, e.message.charAt(0).toUpperCase() + e.message.slice(1))); return box; }
     box.append(fields(timed && ids.length > 1 ? el('label', {}, 'Notes on', el('select', { onchange: (e) => { S.option = e.target.value; draw(); } }, ...ids.map((id) => el('option', { value: id, selected: id === S.option }, optionLabel(docs, id)))), el('small', {}, 'each is its own cut')) : null));
-    n ??= timed ? timedNotes(docs, S.option).length : allNotes(docs, { all: false }).length;
+    n ??= timed ? timedNotes(docs, S.option).length : (S.app.notes || allNotes)(docs, { all: false }).length;
     box.append(el('button', { class: 'go', disabled: !n, onclick: () => { try { const r = make(); save(r.file, r.text ?? r.bytes); tell([`Saved ${r.file}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } } }, n ? `Save ${n} ${word}${n > 1 ? 's' : ''} for ${S.app.name}` : 'Nothing here asks for a change'));
   } else {
     box.append(fields(null), el('button', { class: 'go', disabled: !S.files.length, onclick: async () => { try { const r = await S.app.read({ files: S.files, options: chosen() }); for (const f of r.files) save(f.name, f.text ?? f.bytes); tell([`Saved ${r.files.map((f) => f.name).join(', ')}.`, ...(r.say || [])]); } catch (e) { tell(e.message, true); } } }, S.files.length ? 'Convert and save' : 'Add the files first'));

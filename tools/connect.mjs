@@ -46,7 +46,7 @@ export function exportNotes(app, docs, { option, options = {} } = {}) {
     const rest = ids.filter((x) => x !== option);
     if (rest.length) say.push(`Options ${rest.join(', ')} have notes with a time too: each is a file of its own.`);
   } else {
-    notes = allNotes(docs, { all: !!options.all });
+    notes = (app.notes || allNotes)(docs, { all: !!options.all });
     if (!notes.length) throw new Error('nothing here asks for a change');
   }
   const title = `${d.title || d.review}${label ? ` ${label}` : ''}`;
@@ -126,7 +126,11 @@ async function main(argv) {
         const files = args.map((f) => { const b = readFileSync(f); return { name: basename(f), bytes: new Uint8Array(b), text: b.toString('utf8') }; });
         const r = await app.read({ files, options: Object.fromEntries(Object.entries(app.options || {}).map(([k, o]) => [k, options[k] ?? o.value])) });
         const dest = out || '.';
-        for (const f of r.files) { const p = join(dest, f.name); mkdirSync(dirname(resolve(p)), { recursive: true }); writeFileSync(p, f.text ?? f.bytes); console.log(`wrote ${relative(process.cwd(), resolve(p))}`); }
+        for (const f of r.files) {
+          const p = join(dest, f.name);
+          if (f.fresh && existsSync(p) && !args.some((a) => resolve(a) === resolve(p))) fail(`error: ${relative(process.cwd(), resolve(p))} is already there. Give it with the other files, so its answers are kept, or name another folder with --out`);
+          mkdirSync(dirname(resolve(p)), { recursive: true }); writeFileSync(p, f.text ?? f.bytes); console.log(`wrote ${relative(process.cwd(), resolve(p))}`);
+        }
         for (const s of r.say || []) console.log(`note: ${s}`);
         (app.how || []).forEach((s, i) => console.log(`${i + 1}. ${s}`));
       }
@@ -141,6 +145,6 @@ async function main(argv) {
     for (const x of list) { if (x.group !== g) console.log(`  ${g = x.group}`); console.log(`    ${x.id.padEnd(14)}${x.name}: ${x.what}`); }
     console.log('');
   }
-  console.log('Without Node: https://youtouch.github.io/BetterArtifacts/connect.html does the same in a browser. Guides: docs/connect/');
+  console.log('Without Node: https://youtouch.github.io/BetterArtifacts/connect/ does the same in a browser. Guides: docs/connect/');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));

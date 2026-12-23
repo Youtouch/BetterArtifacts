@@ -2627,7 +2627,7 @@ function audit() {
   const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]') && (el.closest('summary') || !el.closest('details:not([open])'));
   const name = (el) => {
     const t = ((el.matches('input, select, textarea') ? el.value : el.textContent) ?? '').trim().replace(/\s+/g, ' ').slice(0, 50);
-    const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-bar') ? 'view bar' : el.closest('.rk-fly') ? 'menu' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
+    const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-vbar') ? 'view bar' : el.closest('.rk-fly') ? 'menu' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
     return { where, text: t };
   };
   const add = (kind, el, extra = '') => {
@@ -2636,7 +2636,7 @@ function audit() {
     seen.add(key);
     found.push({ kind, ...name(el), ...(extra ? { detail: extra } : {}), el });
   };
-  const chrome = $$('.rk-top, .rk-bar, .rk-fly, .rk-tools, .rk-media, .rk-panel, .rk-fhead, .rk-coach', els.root).filter(shown);
+  const chrome = $$('.rk-top, .rk-vbar, .rk-fly, .rk-tools, .rk-media, .rk-panel, .rk-fhead, .rk-coach', els.root).filter(shown);
   const textEls = [];
   for (const box of chrome) for (const el of $$('*', box)) {
     if (!shown(el) || el.closest('svg')) continue;
@@ -2941,7 +2941,7 @@ function menuFromView(html) {
 }
 // on a phone the layout of the options is in the View menu; elsewhere it sits above the pictures
 function placeViews() {
-  const views = $('.rk-views', els.root), cmp = els.cmpWrap, home = $('.rk-bar', els.root), fly = $('.rk-flyviews', els.root);
+  const views = $('.rk-views', els.root), cmp = els.cmpWrap, home = $('.rk-vbar', els.root), fly = $('.rk-flyviews', els.root);
   const to = narrow() ? fly : home;
   if (views.parentElement === to) return;
   if (to === fly) fly.append(views, cmp); else { home.insertBefore(cmp, $('.rk-viewb', home)); home.insertBefore(views, $('.rk-viewb', home)); }
@@ -2980,7 +2980,7 @@ function buildShell() {
       <button class="rk-railview" data-fly="view" aria-haspopup="true" aria-expanded="false" title="How the options are laid out, and aids like guides" aria-label="View">${ico('sliders')}<span>View</span></button>
     </div>
     <main class="rk-main">
-      <div class="rk-bar">
+      <div class="rk-vbar">
         <p class="rk-ask-q"></p>
         <div class="rk-marking" role="toolbar" aria-label="Marking" hidden>
           <div class="rk-shapes" role="group" aria-label="Shape">${TOOLS.filter(([t]) => DRAWS.includes(t)).map(toolButton).join('')}</div>
@@ -3109,7 +3109,7 @@ function buildShell() {
   els.title.textContent = cfg.title;
   els.q.textContent = cfg.question || '';
   els.q.title = cfg.question || '';
-  els.ask.textContent = els.ask.title = cfg.question || '';
+  els.ask.innerHTML = askHtml(); els.ask.title = cfg.question || '';
   placeViews(); themeApply();
   els.title.title = cfg.title || '';
   root.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; }, true);
@@ -3152,8 +3152,8 @@ function buildShell() {
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
-  window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
-  document.fonts?.ready?.then(() => { tabsRoom(); fitAll(); });
+  window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); askRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
+  document.fonts?.ready?.then(() => { tabsRoom(); askRoom(); fitAll(); });
   bindTransport();
   bindSheet();
   bindHold();
@@ -3203,19 +3203,32 @@ function renderTop() {
 }
 
 // Things pinned to the bottom of the window (coach card, toast) sit above the play bar, not on it.
+// The question first, in bold, and what to do about it after: "Which dash should the player get? Scrub to the press…"
+function askHtml() {
+  const q = (cfg.question || '').trim(), at = q.search(/[?.!](?=\s)/);
+  return at < 0 ? `<b>${esc(q)}</b>` : `<b>${esc(q.slice(0, at + 1))}</b> ${esc(q.slice(at + 1).trim())}`;
+}
+// A question too long for the space beside the views gets the line above them, so it is read whole.
+function askRoom() {
+  const c = els.root.classList;
+  c.remove('rk-longask');
+  if (els.ask.clientHeight && els.ask.scrollHeight > els.ask.clientHeight + 2) c.add('rk-longask');
+}
 // option tabs that don't fit beside the title move to a row of their own, so no name is cut to a stub
 function tabsRoom() {
   const top = els.tabs.parentElement;
   if (!top) return;
-  top.classList.remove('rk-tabrow');
+  top.classList.remove('rk-tabrow', 'rk-tabdots');
   if (innerWidth <= 760 || !top.clientWidth) return;
-  top.classList.add('rk-tabmeasure');
-  const need = els.tabs.scrollWidth;
-  top.classList.remove('rk-tabmeasure');
+  const width = () => { top.classList.add('rk-tabmeasure'); const x = els.tabs.scrollWidth; top.classList.remove('rk-tabmeasure'); return x; };
+  const need = width();
   const cs = getComputedStyle(top), gap = parseFloat(cs.columnGap) || 10;
   let room = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 170 - gap;
   for (const c of top.children) if (c !== els.tabs && !c.classList.contains('rk-title') && c.getClientRects().length) room -= c.getBoundingClientRect().width + gap;
-  top.classList.toggle('rk-tabrow', need > room);
+  if (need <= room) return;
+  // "changed" and "new" shrink to a dot before the tabs take a row of their own
+  top.classList.add('rk-tabdots');
+  if (width() > room) { top.classList.remove('rk-tabdots'); top.classList.add('rk-tabrow'); }
 }
 function transportRoom() {
   els.root.style.setProperty('--rk-tp', els.media.hidden ? '0px' : Math.round(els.media.getBoundingClientRect().height || 44) + 'px');
@@ -3278,6 +3291,17 @@ function gridFit() {
   el.style.setProperty('--picw', Math.floor(best.pic) + 'px');
 }
 
+/* Two at a time: next to each other, unless the pictures are wide and one above the other makes them clearly bigger. */
+function sideFit() {
+  const el = els.stages;
+  if (S.view !== 'side' || !el) return;
+  const cs = getComputedStyle(el), gap = parseFloat(cs.columnGap) || 10, head = 36;
+  const w = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0), h = el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+  if (!(w > 0 && h > 0)) return;
+  const beside = Math.min((w - gap) / 2, (h - head) * W / H), above = Math.min(w, ((h - gap) / 2 - head) * W / H);
+  el.classList.toggle('rk-above', above > beside * 1.25);
+}
+
 let ro;
 function renderStages() {
   const media = captureMedia();
@@ -3336,7 +3360,7 @@ function renderStages() {
   if (!need.stageSet) stageFromPage();
   const onionOk = forced('onion') ?? (hasClock() && $$('.rk-screen', els.stages).some((sc) => onionSources(sc).length > 0));
   if (onionOk !== need.onion) { need.onion = onionOk; if (!onionOk && S.onion) setOnion(false); applyNeeds(); }
-  requestAnimationFrame(() => fitAll());
+  requestAnimationFrame(() => { askRoom(); fitAll(); });
 }
 
 // A page drawn edge to edge in one solid color gets that color around it too, so letterboxing doesn't frame it in grey.
@@ -3754,7 +3778,7 @@ function styleLayout(el, v) {
 }
 const partEl = (sc, part) => sc.querySelector(`[data-part="${cssEsc(part)}"]`);
 
-function fitAll() { gridFit(); $$('.rk-vp', els.stages).forEach(fit); }
+function fitAll() { gridFit(); sideFit(); $$('.rk-vp', els.stages).forEach(fit); }
 const zoomable = () => S.view !== 'grid';
 function styleOverlay(vp) {
   const over = $(':scope > .rk-over', vp);
@@ -4665,10 +4689,10 @@ function renderSpans() {
   const ms = L && S.showMarks ? S.marks.filter((m) => m.opt === S.cur && Array.isArray(m.span) && (!m.screen || m.screen === S.screen)) : [];
   box.innerHTML = ms.map((m, i) => `<i style="left:${(clamp(m.span[0], 0, L) / L) * 100}%;width:${(Math.max(0, clamp(m.span[1], 0, L) - clamp(m.span[0], 0, L)) / L) * 100}%;--c:${esc(m.color)};--row:${i % 3}"></i>`).join('');
 }
-let spanSig = '';
-function spanTick() { // the clock moved: redraw only when a stretch note turns on or off
-  const sig = [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
-  if (sig !== spanSig) { spanSig = sig; redrawAll(); }
+const spansOn = () => [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
+function spanTick() { // the clock moved: redraw only when a stretch note turned on or off since its picture was drawn
+  const now = spansOn();
+  if ($$('.rk-marks', els.stages).some((svg) => (svg._spans || '') !== now)) redrawAll();
 }
 function nearestMark(optId, p0, tol, st) {
   let best = null, bd = tol;
@@ -4716,6 +4740,7 @@ const markNo = (m) => (m.private ? 'P' : sentMarks(m.opt).indexOf(m) + 1);
 function drawMarks(st, temp) {
   const svg = $('.rk-marks', st);
   if (!svg) return;
+  svg._spans = spansOn();
   const optId = $('.rk-screen', st).dataset.option;
   const s = +st.dataset.scale || 1, k = 1 / s;
   let out = '';
@@ -5049,7 +5074,7 @@ function foldApply() {
     b.title = on ? 'Show the panel again (F)' : 'Hide the panel so the pictures get the whole width (F)';
     b.setAttribute('aria-label', on ? 'Show the panel' : 'Hide the panel');
   }
-  requestAnimationFrame(() => { fitAll(); transportRoom(); });
+  requestAnimationFrame(() => { askRoom(); fitAll(); transportRoom(); });
 }
 /* On phones the panel is a bottom sheet: a peek strip with the tabs, half height to tweak while watching
    the stage above it, or full height to write. Drag the grip or tap it. */
@@ -5192,6 +5217,7 @@ function coach() {
   els.coach.hidden = false;
 }
 
+const growText = (t) => { t.style.height = ''; if (t.scrollHeight > t.offsetHeight) t.style.height = `${t.scrollHeight + 2}px`; };
 function renderPanel() {
   $$('[data-panel]', els.panel).forEach((b) => b.setAttribute('aria-selected', b.dataset.panel === S.panel));
   const o = opt(S.cur);
@@ -5205,6 +5231,7 @@ function renderPanel() {
     if (el && el.tagName !== 'SELECT' && el.type !== 'range' && el.type !== 'color') { el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch {} }
   }
   if (active?.dataset?.ck && !els.pbody.contains(active)) $(ckBtn(active.dataset.ck, active.dataset.v), els.pbody)?.focus({ preventScroll: true }); // a colleague's notes came in while you go through the checklist
+  $$('textarea[data-mlabel]', els.pbody).forEach(growText);
   const mix = $('.rk-mix', els.pbody);
   mix?.addEventListener('toggle', () => { S.mixOpen = mix.open; });
   applyFind();
@@ -5563,7 +5590,7 @@ const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 2
 function feedbackPanel(o) {
   const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" title="${n} of 5: how close it is" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
   const news = newsSection() + lastRoundSection();
-  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? esc(cfg.question) : S.opts.length > 1 ? 'Which one?' : 'How close is it?'}</h4><ul class="rk-rate">`;
+  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? askHtml() : S.opts.length > 1 ? 'Which one?' : 'How close is it?'}</h4><ul class="rk-rate">`;
   for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
   html += `</ul><p class="rk-hint">${S.opts.length > 1 ? 'Pick the one to build on. Stars say how close each one is.' : 'Five stars: it is there. Notes and marks say what to change.'}${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
   if (cfg.set) html = setSection() + (cfg.set.ask === 'pages' && S.opts.length > 1 ? html : '');
@@ -5575,7 +5602,7 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark" title="Take this mark off">×</button><textarea data-mlabel="${esc(m.id)}" rows="1" placeholder="Add a note" aria-label="Note ${esc(String(no ?? ''))}" maxlength="300">${esc(m.label)}</textarea>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += othersSection(o);
@@ -6176,7 +6203,7 @@ function onPanelInput(e) {
     changed();
   } else if (t.dataset.mlabel) {
     const m = S.marks.find((x) => x.id === t.dataset.mlabel);
-    if (m) { m.label = t.value; redrawAll(); changed(); }
+    if (m) { if (/\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' '); m.label = t.value; growText(t); redrawAll(); changed(); }
   } else if (t.dataset.actInput === 'rename') {
     o.label = t.value.trim() || o.label; renderTop(); changed();
   } else if (t.dataset.vtext) {
@@ -6305,6 +6332,7 @@ function onClick(e) {
   if (d.alsoopt) return setAlso(d.mark, (x) => { x.options = x.options.includes(d.alsoopt) ? x.options.filter((i) => i !== d.alsoopt) : [...x.options, d.alsoopt]; });
   if (d.alsonow) { if (S.playing) { setPlaying(false); renderTop(); } const t = r2(loopTime()); return setAlso(d.alsonow, (x, m) => { if (Math.abs((m.t ?? -9) - t) < 0.02 || x.times.some((y) => Math.abs(y - t) < 0.02)) toast('The note is at this moment already. Scrub to another one'); else x.times.push(t); }); }
   if (d.alsodrop) return setAlso(d.mark, (x) => { x.times = x.times.filter((t) => t !== +d.alsodrop); });
+  if (d.notemore) { S.moreOpen = S.moreOpen === d.notemore ? null : d.notemore; renderPanel(); $(`[data-notemore="${cssEsc(d.notemore)}"]`, els.pbody)?.focus(); return; }
   if (d.tagopen) { S.tagOpen = S.tagOpen === d.tagopen ? null : d.tagopen; renderPanel(); return; }
   if (d.pri && d.mark) return setPriority(d.mark, d.pri);
   if (d.tag && d.mark) return setTag(d.mark, d.tag);
@@ -7313,7 +7341,10 @@ function threadHtml(who, m) {
   const rx = Object.keys(REACTIONS).filter((x) => x === '👍' || x === '👎' || t.reactions[x] || S.reactOpen === k);
   const chip = (x) => { const by = t.reactions[x] || [], me = by.includes(''); return `<button class="rk-rx" data-react="${esc(k)}" data-rx="${esc(x)}" aria-pressed="${me}" aria-label="${esc(`${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}`)}" title="${esc(`${x} ${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}${me ? '. Tap to take yours back' : ''}`)}">${x}${by.length ? `<small>${by.length}</small>` : ''}</button>`; };
   h += `<p class="rk-tacts">${open ? '' : `<button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button>`}<button class="rk-link${t.assigned ? ' rk-for' : ''}" data-assignopen="${esc(k)}" aria-expanded="${S.assignOpen === k}" title="${esc(t.assigned ? `For ${t.assigned.to}${t.assigned.by ? `, set by ${t.assigned.by}` : ''}. Change who it is for` : 'Say who should take this note. It goes in your feedback; nobody is notified, they find it under For me')}">${t.assigned ? `For ${esc(isMe(t.assigned.to) ? 'you' : t.assigned.to)}` : 'Assign'}</button><button class="rk-link" data-pin="${esc(k)}" aria-pressed="${!!t.pinned}" title="${t.pinned ? 'Unpin it' : 'Keep it in sight for the whole team: everyone who opens your file sees it pinned'}">${t.pinned ? 'Unpin' : 'Pin'}</button><button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button>${canLink() ? `<button class="rk-link" data-notelink="${esc(k)}" title="Copy a link that opens this page at this note">Link</button>` : ''}<span class="rk-rxs">${rx.map(chip).join('')}${S.reactOpen === k ? '' : `<button class="rk-rx rk-rxmore" data-reactopen="${esc(k)}" aria-label="More reactions" title="More reactions: ${esc(Object.entries(REACTIONS).slice(2).map(([x, w]) => `${x} ${w}`).join(', '))}">+</button>`}</span></p>`;
-  return `<div class="rk-thread${t.resolved ? ' rk-isres' : ''}${S.flashNote === k ? ' rk-hl' : ''}">${h}</div>`;
+  // on a note of your own that nobody has seen yet there is nothing to answer or settle: it waits behind More
+  const quiet = !who && !others.length && !cfg.reviewers?.length && !noteMore(m) && !open && S.assignOpen !== k && S.reactOpen !== k && S.flashNote !== k
+    && !t.replies.length && !t.assigned && !t.pinned && !t.resolved && !Object.values(t.reactions).some((x) => x.length);
+  return `<div class="rk-thread${t.resolved ? ' rk-isres' : ''}${S.flashNote === k ? ' rk-hl' : ''}"${quiet ? ' hidden' : ''}>${h}</div>`;
 }
 
 /* ---------- record your play ---------- */
@@ -8024,7 +8055,7 @@ function browserOf() {
 }
 function setupInfo() {
   const { browser, os } = browserOf(), sc = window.screen || {}, mq = (q) => !!window.matchMedia?.(q).matches;
-  for (const g of (navigator.getGamepads?.() || [])) if (g?.id) setupSeen.pads.add(padName(g.id));
+  for (const g of tryLS(() => navigator.getGamepads?.()) || []) if (g?.id) setupSeen.pads.add(padName(g.id));
   const fps = setupSeen.fps.length ? [...setupSeen.fps].sort((a, b) => a - b)[Math.floor(setupSeen.fps.length / 2)] : 0;
   const out = { browser, ...(os ? { os } : {}), screen: [sc.width || 0, sc.height || 0], pixelRatio: Math.round((window.devicePixelRatio || 1) * 100) / 100, window: [innerWidth, innerHeight] };
   if (setupSeen.hz) out.refreshHz = setupSeen.hz;
@@ -8046,6 +8077,7 @@ function setupLine(x) {
   return parts.join('; ');
 }
 function setupRow() {
+  if (cfg.maker) return ''; // someone picking a drawing is not asked about their screen
   const on = S.sendSetup !== false;
   return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so ${esc(toWhom())} knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
 }
@@ -8075,9 +8107,16 @@ function voicePlayer(target) {
   const v = voiceOf(target);
   return v?.audio ? `<span class="rk-voice"><audio controls preload="metadata" src="${esc(v.audio)}" aria-label="Your voice note, ${voiceSecs(v)}"></audio><small>${voiceSecs(v)}</small><button class="rk-x" data-voicedel="${esc(target)}" aria-label="Delete the voice note" title="Delete the voice note">×</button></span>` : '';
 }
+/* Under a note: its sound and picture. The rest (private, a label, other places, and what a team does with a note)
+   waits behind More, and shows by itself as soon as the note uses it. */
+const noteMore = (m) => S.moreOpen === m.id;
 function markExtras(m) {
-  const parts = [`<button class="rk-chip rk-privbtn" data-private="${esc(m.id)}" aria-pressed="${!!m.private}" title="${m.private ? 'Share it again: it goes in what you send' : 'Keep this note to yourself: it stays on this page in this browser and is never sent'}">${ico('lock')}<span>${m.private ? 'Private' : 'Keep private'}</span></button>`, tagChips(m), alsoButton(m), voiceButton(m.id), voicePlayer(m.id), imageButton(m.id), imageThumbs(m.id)].filter(Boolean);
-  return (parts.length ? `<p class="rk-mextra" data-imgtarget="${esc(m.id)}">${parts.join('')}</p>` : '') + (S.tagOpen === m.id ? tagEditor(m) : '') + (S.alsoOpen === m.id ? alsoEditor(m) : '');
+  const more = noteMore(m), rest = (html, on) => (html && !on && !more ? html.replace('<button ', '<button hidden ') : html);
+  const parts = [voiceButton(m.id), voicePlayer(m.id), imageButton(m.id), imageThumbs(m.id),
+    rest(tagChips(m), !!(m.priority || m.tags?.length || S.tagOpen === m.id)), rest(alsoButton(m), !!(alsoSent(m) || S.alsoOpen === m.id)),
+    rest(`<button class="rk-chip rk-privbtn" data-private="${esc(m.id)}" aria-pressed="${!!m.private}" title="${m.private ? 'Share it again: it goes in what you send' : 'Keep this note to yourself: it stays on this page in this browser and is never sent'}">${ico('lock')}<span>${m.private ? 'Private' : 'Keep private'}</span></button>`, m.private),
+    `<button class="rk-chip" data-notemore="${esc(m.id)}" aria-expanded="${more}" title="${more ? 'Show less' : 'Label it, keep it private, reply, assign and more'}">${more ? 'Less' : 'More'}</button>`].filter(Boolean);
+  return `<p class="rk-mextra" data-imgtarget="${esc(m.id)}">${parts.join('')}</p>${S.tagOpen === m.id ? tagEditor(m) : ''}${S.alsoOpen === m.id ? alsoEditor(m) : ''}`;
 }
 /* ---------- labels and priority on notes ----------
    A team's own note labels (bug, polish, for audio...: review.json "labels", plus any the reviewer adds) and a
@@ -8509,7 +8548,7 @@ function feedback(status) {
   };
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
-  if (S.sendSetup !== false) doc.setup = setupInfo();
+  if (S.sendSetup !== false && !cfg.maker) doc.setup = setupInfo();
   if (guidesOn()) doc.guides = guidesDoc();
   if (S.voice?.audio) doc.voice = { ...S.voice };
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));
@@ -8966,8 +9005,10 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-title{display:grid;flex:1 1 200px;line-height:1.25}
 .rk-livepill{gap:7px;font-weight:600;min-height:36px}.rk-livepill i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:rk-pulse 1.6s ease-in-out infinite}.rk-livepill .rk-lcount{font-weight:600;color:var(--rk-mute)}@keyframes rk-pulse{50%{opacity:.35}}
 /* the bar above the pictures: the question, or while marking the shapes and meanings; then how the pictures are laid out */
-.rk-bar{display:flex;align-items:center;gap:8px;min-height:46px;padding:5px 10px;background:var(--rk-bg);flex:none}
+.rk-vbar{display:flex;align-items:center;gap:8px;min-height:46px;padding:5px 10px;background:var(--rk-bg);flex:none}
 .rk-ask-q{flex:1 1 0;margin:0 4px;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rk-ask-q b{font-weight:650}
+.rk-longask:not(.rk-ismarking) .rk-vbar{flex-wrap:wrap;row-gap:6px;padding-top:9px}.rk-longask .rk-ask-q{flex:1 1 100%;-webkit-line-clamp:3}
 .rk-ismarking .rk-ask-q{display:none}
 .rk-marking{flex:1 1 0;display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none}
 .rk-marking>div{display:flex;gap:2px;flex:none}.rk-marking>div+div{padding-left:7px;border-left:1px solid var(--rk-line)}
@@ -9005,6 +9046,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-top.rk-tabrow{flex-wrap:wrap}.rk-tabrow .rk-tabs{order:5;flex:1 1 100%}
 .rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
 .rk-tabs [aria-selected=true] .rk-badge{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit}
+.rk-tabdots .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
 .rk-tabs small{font-size:10px;letter-spacing:-1px;color:light-dark(#b97f00,#f5b400)}
 .rk-pickdot{width:8px;height:8px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px var(--rk-panel)}
@@ -9266,6 +9308,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-stages{display:grid;gap:10px;padding:0 10px 10px;min-height:0;overflow:auto;background:var(--rk-bg)}
 .rk-v-single{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .rk-v-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+.rk-v-side.rk-above{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
 .rk-v-grid{grid-template-columns:repeat(var(--cols,2),minmax(0,var(--picw,1fr)));justify-content:center;align-content:start;grid-auto-rows:max-content}
 .rk-frame{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;border-radius:12px;background:var(--rk-panel);border:1px solid var(--rk-line);overflow:hidden;overflow:clip}
 .rk-frame.rk-on{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
@@ -9322,7 +9365,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 @media (hover:hover) and (pointer:fine){.rk-tok .rk-spread,.rk-tok .rk-dropper{opacity:0;transition:opacity .12s}.rk-tok:hover :is(.rk-spread,.rk-dropper),.rk-tok:focus-within :is(.rk-spread,.rk-dropper),.rk-tok .rk-dropper.rk-on{opacity:1}}
 .rk-sec:last-child{border:0}
 .rk-sec h3{margin:4px 0;font-size:16px}.rk-sec h3 small{font-weight:400;color:var(--rk-mute);font-size:12px}
-.rk-sec h4{margin:0 0 8px;font-size:13px;color:var(--rk-ink);font-weight:650}.rk-sec h4.rk-qhead{font-size:15px;line-height:1.35}
+.rk-sec h4{margin:0 0 8px;font-size:13px;color:var(--rk-ink);font-weight:650}.rk-sec h4.rk-qhead{font-size:15px;line-height:1.35}.rk-qhead:has(b){font-weight:400;font-size:14px}.rk-qhead b{font-weight:650;font-size:15px}
 .rk-sec p{margin:4px 0}
 .rk-hint{color:var(--rk-mute);font-size:12px}
 .rk-row{display:grid;grid-template-columns:104px minmax(0,1fr) 18px;align-items:center;gap:6px;margin:4px 0}
@@ -9369,7 +9412,8 @@ label.rk-row{grid-template-columns:104px minmax(0,1fr) auto}
 .rk-mic{position:absolute;right:4px;top:4px;border:0;background:none;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:7px;color:var(--rk-mute)}
 .rk-mic.rk-live{color:#fff;background:#d93025}
 .rk-marklist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
-.rk-marklist li{display:grid;grid-template-columns:10px 16px 64px minmax(0,1fr) 22px;gap:6px;align-items:center;font-size:12px}
+.rk-marklist li{display:grid;grid-template-columns:10px 16px minmax(0,1fr) 22px;gap:4px 6px;align-items:center;font-size:12px}.rk-marklist li>span{color:var(--rk-mute)}.rk-marklist li>span::first-letter{text-transform:uppercase}
+.rk-marklist li+li{border-top:1px solid var(--rk-line);padding-top:8px;margin-top:4px}.rk-thread[hidden],.rk-mextra [hidden]{display:none}
 .rk-print{display:none}
 @media print{html,body{height:auto;overflow:visible;background:#fff}body>:not(.rk-print){display:none!important}.rk-print{display:block}}
 ${SUMMARY_CSS}
@@ -9379,14 +9423,14 @@ ${SUMMARY_CSS}
 .rk-voicepop{display:grid;place-items:center;width:34px;border:1px solid var(--rk-line);border-radius:7px;background:none;color:var(--rk-fg);cursor:pointer}.rk-voicepop[hidden]{display:none}.rk-voicepop.rk-live{background:#e0352b;color:#fff;border-color:#e0352b}.rk-voicepop svg{width:18px;height:18px}
 .rk-played{grid-column:2/-1;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--rk-mute);font-size:12px}
 .rk-marklist i{width:10px;height:10px;border-radius:50%}
-.rk-marklist input{font-size:13px!important;padding:4px 6px!important}
+.rk-marklist textarea[data-mlabel]{grid-column:2/-1;width:100%;min-height:34px;font-size:13px!important;line-height:1.4;padding:6px 8px!important;resize:none;overflow:hidden;field-sizing:content}
 .rk-x{border:0;background:none;cursor:pointer;font-size:18px;color:var(--rk-mute);line-height:1}
 .rk-out details{margin-top:10px}.rk-out summary{cursor:pointer;color:var(--rk-mute);font-size:12px}
 .rk-digest{white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;background:var(--rk-soft);padding:8px;border-radius:8px;max-height:320px;overflow:auto;user-select:text}
 .rk-ask{display:flex;gap:6px}.rk-ask input{flex:1}
-.rk-pop{position:fixed;z-index:50;display:flex;gap:6px;padding:8px;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:10px;box-shadow:0 8px 30px #0005;width:min(380px,90vw)}
+.rk-pop{position:fixed;z-index:50;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:10px;box-shadow:0 8px 30px #0005;width:min(380px,90vw)}
 .rk-pop[hidden]{display:none}
-.rk-pop input{flex:1;font-size:16px!important}
+.rk-pop input{flex:1 0 100%;font-size:16px!important}.rk-pop>:last-child{margin-left:auto}
 .rk-pop .rk-mic{position:static}
 .rk-toast{position:fixed;left:50%;bottom:calc(18px + var(--rk-tp,0px));transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:60;font-size:14px}
 .rk-toast.rk-show{opacity:1;transform:translate(-50%,0)}
@@ -9402,7 +9446,7 @@ ${SUMMARY_CSS}
 @container (max-width:1040px){.rk-ismarking .rk-views button span{display:none}}
 @container (max-width:800px){.rk-views button span{display:none}}
 @container (max-width:700px){
-  .rk-ismarking .rk-bar{flex-wrap:wrap}.rk-ismarking .rk-marking{flex:1 1 100%;order:-1}
+  .rk-ismarking .rk-vbar{flex-wrap:wrap}.rk-ismarking .rk-marking{flex:1 1 100%;order:-1}
   /* one option per row: each keeps its full picture and the column scrolls, instead of four slivers squeezed into the window */
   .rk-v-grid{grid-auto-rows:max-content}
 }
@@ -9503,7 +9547,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   claude-header.rk-top,.rk-top{gap:4px 6px;padding:5px 8px}
   .rk-title{flex:1 1 0}
   .rk-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rk-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+  .rk-title span{display:none} /* the question heads the Feedback tab */
+  .rk-top .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
   .rk-tabs{flex:1 1 100%;order:5;padding-bottom:2px}
   .rk-tabs button{padding:6px 11px;min-height:38px;flex:none}
   .rk-tabs kbd,.rk-kbd{display:none}
@@ -9512,7 +9557,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-fly{left:8px!important;right:8px;width:auto;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important}.rk-fly[data-name=more]{top:54px!important;bottom:auto!important}.rk-fly>button{min-height:44px}
   .rk-menu{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important;max-width:none}
   /* above the pictures there is no bar; the marking bar takes the place of the panel's tabs, right above the tools */
-  .rk-bar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
+  .rk-vbar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
   .rk-marking{position:fixed;z-index:34;left:0;right:0;bottom:var(--rk-bar);min-height:54px;display:grid;grid-template-columns:6fr 2fr;align-items:center;gap:4px 8px;padding:6px 8px;background:var(--rk-panel);border-top:1px solid var(--rk-line);box-shadow:0 -6px 20px #0002}
   .rk-marking button{min-width:40px;height:42px;flex:1 1 0;padding:0 4px}.rk-marking>div.rk-means{order:-1;grid-column:1/-1;padding:0;border:0}.rk-marking>div.rk-edits{padding-left:6px}.rk-marking .rk-sw i{width:15px;height:15px}
   .rk-marking[data-kind=pin]>div.rk-edits{grid-column:1/-1;display:none}
@@ -9541,7 +9586,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk input,.rk select,.rk textarea{font-size:16px!important}
   .rk-row{grid-template-columns:84px minmax(0,1fr) 22px}
   .rk-ctl input[type=range]{min-height:36px}
-  .rk-marklist li{grid-template-columns:10px 16px 56px minmax(0,1fr) 28px}
+  .rk-marklist li{grid-template-columns:10px 16px minmax(0,1fr) 28px}.rk-marklist textarea[data-mlabel]{font-size:16px!important}
   .rk-pop{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-kb,0px) + 8px);width:auto}
   .rk-toast{bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 10px)}
   .rk-banner{top:auto;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}

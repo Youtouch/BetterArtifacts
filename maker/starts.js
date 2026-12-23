@@ -15,6 +15,10 @@ export const STARTS = [
     sample: { title: 'Treasure chest', files: [['chest-model/models/chest_flat.obj', 'Flat lid', ''], ['chest-model/models/chest_arched.obj', 'Arched lid', 'Reads as a treasure chest from any side.'], ['chest-model/models/chest_lowpoly.obj', 'Low poly', 'For phones and for far away.']] } },
   { id: 'words', icon: 'text', title: 'Words', line: 'A name, a button, a tagline, a line of dialogue', drop: 'Type each version', words: true, question: 'Which one says it best? Change the words if you have a better idea.',
     sample: { title: 'Button on the shop page', words: [['Buy now', 'Short', ''], ['Add to basket', 'Calmer', 'Nothing is paid yet, and it says so.'], ['Get yours today', 'Livelier', '']] } },
+  { id: 'many', set: 'choose', icon: 'grid', title: 'Many pictures, keep some', line: 'A photo shoot, an icon pack, a folder of renders', drop: 'Drop the pictures or their folder here', accept: 'image/*',
+    sample: { title: 'Pictures for the store page', limit: '3', files: ['wide', 'hero', 'path', 'reveal', 'falling', 'handoff', 'title'].map((n) => [`cutscene-timing/stills/${n}.webp`, `${n}.webp`]) } },
+  { id: 'screens', set: 'changes', icon: 'screens', title: 'Every screen, before and after', line: 'Two folders: what changed, to accept or reject', accept: 'image/*',
+    sample: { title: 'New look', files: [['unity-inventory/captures/today.svg', 'inventory.svg', 'old'], ['unity-inventory/captures/a.svg', 'inventory.svg', 'now'], ['item-icons/icons/today.png', 'potion.png', 'old'], ['item-icons/icons/bold.png', 'potion.png', 'now'], ['color-grade/stills/wide.webp', 'level.webp', 'old'], ['maker/samples/wide-golden.webp', 'level.webp', 'now']] } },
   { id: 'one', icon: 'pin', title: 'Just one thing', line: 'One file, to get notes drawn on it', drop: 'Drop the file here', accept: 'image/*,video/*,audio/*,.glb,.gltf,.obj', question: 'What would you change?',
     sample: { title: 'Main menu', files: [['cutscene-timing/stills/title.webp', 'Title screen', '']] } },
 ];

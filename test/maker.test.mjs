@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as P from '../maker/page.js';
+import * as S from '../maker/set.js';
 import { check } from '../tools/check.mjs';
 import { bundle, makerHtml } from '../tools/maker.mjs';
 
@@ -95,4 +96,66 @@ test('the maker is one file with nothing from outside, and its script parses', a
   assert.doesNotThrow(() => new Function(bundle('maker/maker.js')));
   assert.doesNotMatch(html.replace(/<script type="[^"]+"[\s\S]*?<\/script>/g, ''), /<(?:script|link|img)[^>]+(?:src|href)="https?:/);
   assert.ok(readFileSync(new URL('../maker/maker.css', import.meta.url), 'utf8').includes('prefers-reduced-motion'));
+});
+
+test('many pictures: names, sides and pairs from the folders they were in', () => {
+  assert.deepEqual(S.withoutRoot(['shoot/day 1/a.jpg', 'shoot/day 2/b.jpg']), ['day 1/a.jpg', 'day 2/b.jpg']);
+  assert.deepEqual(S.withoutRoot(['shoot/a.jpg']), ['a.jpg']);
+  assert.deepEqual(S.sideOf('before/menu/start.png'), { side: 'old', name: 'menu/start.png' });
+  assert.deepEqual(S.sideOf('home-after.png'), { side: 'now', name: 'home.png' });
+  assert.deepEqual(S.sideOf('newsletter.png'), { side: '', name: 'newsletter.png' });
+  const p = (name, sum) => ({ name, file: `pictures/${name}-${sum}`, w: 800, h: 600, sum });
+  const set = { ask: 'changes', old: [p('home.png', 1), p('gone.png', 2), p('same.png', 3)], pics: [p('home.webp', 4), p('same.png', 3), p('fresh.png', 5)] };
+  assert.deepEqual(S.pairs(set).list.map((x) => [x.name, !!x.old, !!x.now]), [['fresh.png', false, true], ['gone.png', true, false], ['home.webp', true, true]]);
+  assert.equal(S.pairs(set).same, 1);
+  assert.equal(S.addPics([p('b10.png', 1), p('b2.png', 1)], [p('b2.png', 9)]).map((x) => x.name + x.sum).join(), 'b2.png9,b10.png1');
+});
+
+test('many pictures: a page to choose from, what people said, and the next round without what they turned down', () => {
+  const files = Object.fromEntries([1, 2, 3, 4].map((n) => [`pictures/r1-${n}.jpg`, u('image/jpeg')]));
+  const st = { round: 1, title: 'Lea and Tom', from: 'Mia', options: [], reviewers: ['Sam', 'Lee'], set: { ask: 'choose', limit: '2', old: [], pics: [1, 2, 3, 4].map((n) => ({ name: `day ${n % 2}/DSC_${n}.jpg`, file: `pictures/r1-${n}.jpg`, w: 1800, h: 1200 })) } };
+  const html = make(st, files), page = P.readPage(html), ids = page.spec.set.items.map((x) => x.id);
+  assert.deepEqual(errorsOf(html), []);
+  assert.equal(page.spec.question, 'Which 2 should we keep?');
+  assert.equal(new Set(ids).size, 4);
+  assert.equal(page.spec.set.items[0].group, 'day 1');
+  const fb = (reviewer, v) => ({ review: page.spec.review, round: 1, reviewer, sentAt: '2026-12-23T10:00:00Z', options: { set: { label: 'x', marks: [{ n: 1, kind: 'pin', at: [0.5, 0.5], meaning: 'change', label: `${reviewer} says crop`, screen: ids[1] }] } },
+    set: { ask: 'choose', total: 4, limit: 2, items: v.map((verdict, i) => ({ id: ids[i], file: page.spec.set.items[i].file, ...(verdict ? { verdict } : {}), ...(i ? {} : { note: 'Lovely' }) })).filter((x) => x.verdict || x.note) } });
+  const one = P.startRound(page, [fb('Sam', ['keep', 'keep', 'no', ''])]);
+  assert.equal(S.saidLine(S.saidOn(one.st.last.fb, page.spec), 'choose', ['Sam']), 'Sam kept 2 of 4, 1 not decided.');
+  assert.deepEqual(one.st.set.pics.map((x) => x.name), ['day 1/DSC_1.jpg', 'day 0/DSC_2.jpg', 'day 0/DSC_4.jpg']);
+  assert.match(one.st.changes[0], /1 picture you said no to/);
+  const two = P.startRound(page, [fb('Sam', ['keep', 'no', 'no', '']), fb('Lee', ['keep', 'keep', 'no', 'maybe'])]), said = S.saidOn(two.st.last.fb, page.spec);
+  assert.deepEqual(said.map((x) => [x.verdict, x.split]), [['keep', false], ['', true], ['no', false], ['maybe', false]]);
+  assert.deepEqual(said[0].notes.map((n) => n.who), ['Sam', 'Lee']);
+  assert.equal(said[1].marks.length, 2);
+  assert.equal(P.notesOf(two.st.last.fb).set.length, 0, 'notes on a picture are shown with that picture');
+  two.st.last.replies['set#1'] = 'done: cropped';
+  const next = make(two.st, two.files), p2 = P.readPage(next);
+  assert.deepEqual(errorsOf(next), []);
+  assert.equal(p2.spec.round, 2);
+  assert.equal(p2.spec.review, page.spec.review);
+  assert.equal(p2.spec.set.items.length, 3);
+  assert.ok(!('pictures/r1-3.jpg' in p2.files), 'what was turned down is not in the page any more');
+  assert.equal(p2.spec.lastRound.items.find((x) => x.key === 'set#1').status, 'done');
+});
+
+test('many pictures: before and after, accepted ones are not asked about again', () => {
+  const files = Object.fromEntries(['a1', 'a2', 'b1', 'c2'].map((n) => [`pictures/${n}.png`, u('image/png')])), p = (name, f, sum) => ({ name, file: `pictures/${f}.png`, w: 1280, h: 800, sum });
+  const st = { round: 1, options: [], set: { ask: 'changes', old: [p('home.png', 'a1', 1), p('old.png', 'b1', 2)], pics: [p('home.png', 'a2', 3), p('new.png', 'c2', 4)] } };
+  const html = make(st, files), page = P.readPage(html), it = page.spec.set.items;
+  assert.deepEqual(errorsOf(html), []);
+  assert.equal(page.spec.title, 'What changed');
+  assert.deepEqual(it.map((x) => x.note || ''), ['', 'New: only there after', 'Gone: only there before']);
+  const r = P.startRound(page, [{ review: page.spec.review, round: 1, reviewer: 'Sam', sentAt: 'x', options: { today: {}, a: {} }, set: { ask: 'changes', total: 3, items: [{ id: it[0].id, file: it[0].file, verdict: 'reject', note: 'Button gone' }, { id: it[1].id, file: it[1].file, verdict: 'accept' }] } }]);
+  assert.deepEqual(S.pairs(r.st.set).list.map((x) => x.name), ['home.png', 'old.png']);
+  assert.equal(S.saidLine(S.saidOn(r.st.last.fb, page.spec), 'changes', ['Sam']), 'Sam accepted 1 of 3, 1 not decided.');
+});
+
+test('options of several files: what each one shows is written over it, and comes back', () => {
+  const files = Object.fromEntries(['a1', 'a2', 'b1', 'b2'].map((n) => [`pictures/${n}.png`, u('image/png')]));
+  const html = make({ round: 1, slots: ['Computer', 'Phone'], options: ['a', 'b'].map((k) => ({ label: k, items: [pic(`pictures/${k}1.png`), pic(`pictures/${k}2.png`)] })) }, files), page = P.readPage(html);
+  assert.deepEqual(errorsOf(html), []);
+  assert.deepEqual(page.spec.panels.map((p) => [p.title, p.part]), [['Computer', 'computer'], ['Phone', 'phone']]);
+  assert.deepEqual(P.fromPage(page).st.slots, ['Computer', 'Phone']);
 });

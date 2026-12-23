@@ -1,0 +1,278 @@
+#!/usr/bin/env node
+// The page maker (maker/) in a real browser, the way a newcomer uses it: drop files, get a page, open it, send feedback,
+// drop both back, make round 2. Opened from disk, like someone who downloaded it. Also a picture of each view at desktop,
+// tablet and phone size, light and dark, with a check for text that runs out of its box.
+//   node test/browser/maker.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/maker-chrome
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join, basename } from 'node:path';
+import { tmpdir } from 'node:os';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { makerHtml } from '../../tools/maker.mjs';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
+const name = arg('browser', 'chrome'), exe = arg('exe', process.env.BROWSER_EXE), out = arg('out', join(root, 'shots', `maker-${name}`)), webkit = name === 'webkit';
+mkdirSync(out, { recursive: true });
+const dir = mkdtempSync(join(tmpdir(), 'ba-maker-')), maker = join(dir, 'review-maker.html');
+writeFileSync(maker, await makerHtml());
+const browser = webkit
+  ? await (await import('playwright-core')).webkit.launch({ headless: true })
+  : await (await import('puppeteer-core')).default.launch({ browser: name === 'firefox' ? 'firefox' : 'chrome', executablePath: exe, headless: true, args: name === 'firefox' ? [] : ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'] });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const report = [];
+const SIZES = { desktop: { width: 1366, height: 820 }, wide: { width: 1720, height: 1000 }, tablet: { width: 820, height: 1100, touch: true }, phone: { width: 390, height: 844, touch: true } };
+
+async function open(file, size = 'desktop', dark = false) {
+  const s = SIZES[size], errors = [];
+  const ctx = webkit ? await browser.newContext({ viewport: { width: s.width, height: s.height }, colorScheme: dark ? 'dark' : 'light', hasTouch: !!s.touch }) : await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push('script error: ' + (e?.message || e)));
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|AudioContext/i.test(m.text())) errors.push('console: ' + m.text()); });
+  page.on('dialog', (d) => d.accept().catch(() => {}));
+  if (!webkit) {
+    try { await page.setViewport({ ...s, deviceScaleFactor: 1, hasTouch: !!s.touch }); } catch { await page.setViewport({ width: s.width, height: s.height }); }
+    try { await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }]); } catch {}
+  }
+  await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 30000 });
+  // what the page saves, kept here instead of the browser's downloads folder
+  await page.evaluate(() => { window.__saved = []; const blobs = new Map(), make = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => { const u = make(b); blobs.set(u, b); return u; }; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download && /^(blob|data):/.test(this.href)) { const n = this.download; (blobs.has(this.href) ? blobs.get(this.href).text() : fetch(this.href).then((r) => r.text())).then((t) => window.__saved.push([n, t])); } else click.call(this); }; });
+  return { page, errors, close: () => ctx.close() };
+}
+const shot = (page, n) => page.screenshot({ path: join(out, n + '.jpg'), type: 'jpeg', quality: 82 });
+// Files dropped on an element, as real File objects.
+const MIME = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', wav: 'audio/wav', obj: '', glb: '', json: 'application/json', html: 'text/html', psd: '' };
+const drop = (page, sel, list) => page.evaluate(([s, fs]) => {
+  const dt = new DataTransfer();
+  for (const [n, type, b64] of fs) dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], n, { type }));
+  const el = s === 'window' ? document.body : document.querySelector(s);
+  el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+}, [sel, list.map((f) => (Array.isArray(f) ? [f[0], MIME[f[0].split('.').pop()] || '', Buffer.from(f[1]).toString('base64')] : [basename(f), MIME[f.split('.').pop()] || '', readFileSync(join(root, f)).toString('base64')]))]);
+const until = (page, fn, a, ms = 15000) => (webkit ? page.waitForFunction(fn, a, { timeout: ms }) : page.waitForFunction(fn, { timeout: ms }, a));
+const quiet = (page) => until(page, () => !document.querySelector('.busy.on'));
+const click = (page, sel, words) => page.evaluate(([s, w]) => { const el = [...document.querySelectorAll(s)].find((e) => !w || e.textContent.includes(w)); if (!el) throw new Error(`no ${s} ${w || ''}`); el.scrollIntoView({ block: 'center' }); el.click(); }, [sel, words || '']);
+const type = async (page, sel, t) => { await page.focus(sel); await page.keyboard.type(t); };
+const saved = async (page, n = 1) => { await until(page, (k) => window.__saved.length >= k, n, 20000).catch(async () => { throw new Error(`nothing was saved; the page says: ${await page.evaluate(() => (document.querySelector('.toast.on, .rk-toast')?.textContent || 'nothing'))}`); }); return page.evaluate(() => window.__saved[window.__saved.length - 1]); };
+// Text cut off or running out of its box, and things wider than the window.
+const cut = (page) => page.evaluate(() => {
+  const bad = [];
+  if (document.documentElement.scrollWidth > innerWidth + 1) bad.push(`the page is ${document.documentElement.scrollWidth} px wide in a ${innerWidth} px window`);
+  for (const el of document.querySelectorAll('button,h1,h2,b,span,p,summary,label,li,.chip')) {
+    if (el.closest('.th,.toast,.busy,.veil,dialog:not([open])') || !el.getClientRects().length || el.closest('details:not([open])') && !el.closest('summary')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width && el.scrollWidth > el.clientWidth + 2 && el.clientWidth && getComputedStyle(el).display !== 'inline' && getComputedStyle(el).overflow !== 'visible') bad.push(`cut: "${el.textContent.trim().slice(0, 50)}"`);
+    if (r.right > innerWidth + 1 && r.width && !el.closest('.pv')) bad.push(`off the side: "${el.textContent.trim().slice(0, 50)}"`);
+  }
+  return [...new Set(bad)];
+});
+async function step(title, fn) {
+  const row = { title, errors: [] };
+  try { await fn(row); } catch (e) { row.errors.push('stopped: ' + String(e?.message || e).split('\n')[0]); }
+  report.push(row);
+  console.log(`${row.errors.length ? 'FAIL' : 'ok'}  ${title}${row.errors.map((e) => `\n      ${e}`).join('')}`);
+}
+
+// 1. every view, every size
+for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', false], ['phone', false], ['phone', true]]) await step(`looks: ${size}${dark ? ' dark' : ''}`, async (row) => {
+  const { page, errors, close } = await open(maker, size, dark), tag = `${size}${dark ? '-dark' : ''}`;
+  await wait(300);
+  await shot(page, `1-start-${tag}`);
+  row.errors.push(...(await cut(page)).map((x) => 'start: ' + x));
+  await page.evaluate(() => scrollTo(0, 700)); await wait(150);
+  await shot(page, `2-starts-${tag}`);
+  await click(page, '.start .try');
+  await until(page, () => document.querySelectorAll('.opt').length === 3); await quiet(page);
+  if (size === 'desktop') await until(page, () => document.querySelector('.pv-frame iframe.on'));
+  await wait(1200);
+  const broken = () => page.evaluate(() => { const d = document.querySelector('.pv-frame iframe.on')?.contentDocument; return d ? [...d.querySelectorAll('.rk-screen img')].filter((x) => !x.naturalWidth).length : 0; });
+  if (await broken()) row.errors.push('the preview does not show its pictures');
+  await shot(page, `3-work-${tag}`);
+  row.errors.push(...(await cut(page)).map((x) => 'work: ' + x));
+  if (!(await page.evaluate(() => document.querySelector('.size').textContent))) row.errors.push('no size shown');
+  if (size !== 'desktop') { await click(page, '.pv-btn'); await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1200); await shot(page, `4-preview-${tag}`); await click(page, '.pv-close'); }
+  await click(page, '.foot .main'); await until(page, () => document.querySelector('dialog[open]')); await wait(300);
+  await shot(page, `5-done-${tag}`);
+  row.errors.push(...(await cut(page)).map((x) => 'done: ' + x), ...errors);
+  await close();
+});
+
+// 2. the samples: each makes a page that opens and says nothing went wrong
+for (const id of ['screen', 'change', 'clip', 'sound', 'model', 'words', 'one']) await step(`sample: ${id}`, async (row) => {
+  const { page, errors, close } = await open(maker);
+  const i = ['art', 'screen', 'change', 'clip', 'sound', 'model', 'words', 'one'].indexOf(id);
+  await page.evaluate((n) => document.querySelectorAll('.start .try')[n].click(), i);
+  await until(page, () => document.querySelector('.opt, .bad')); await quiet(page); await wait(400);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || '');
+  if (bad && !(name === 'firefox' && id === 'clip')) row.errors.push(bad);
+  if (bad) { row.skipped = bad; await close(); return; }
+  await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1200);
+  await shot(page, `6-sample-${id}`);
+  await click(page, '.foot .main');
+  const [file, html] = await saved(page), f = join(dir, file);
+  writeFileSync(f, html);
+  const p = await open(f);
+  await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(1500);
+  await shot(p.page, `7-page-${id}`);
+  const seen = await p.page.evaluate(() => ({ opts: window.ReviewKit.state.opts.length, pics: [...document.querySelectorAll('.rk-screen img')].every((x) => x.naturalWidth > 0), clips: [...document.querySelectorAll('.rk-screen video')].map((v) => v.readyState), audit: window.ReviewKit.audit().map((x) => (typeof x === 'string' ? x : JSON.stringify(x))) }));
+  if (!seen.pics) row.errors.push('a picture on the page did not load');
+  if (seen.clips.some((x) => x < 2)) row.errors.push(`a clip on the page did not load (${seen.clips})`);
+  row.audit = seen.audit;
+  row.errors.push(...errors, ...p.errors);
+  await p.close(); await close();
+});
+
+// 3. the whole way round: my own files, the page, two people's feedback, round 2 and its page
+await step('there and back', async (row) => {
+  const { page, errors, close } = await open(maker), icons = ['today', 'bold', 'big'].map((n) => `examples/item-icons/icons/${n}.png`);
+  await drop(page, 'window', [...icons, ['sketch.psd', '8BPS']]);
+  await until(page, () => document.querySelectorAll('.opt').length === 3); await quiet(page);
+  const names = await page.evaluate(() => [...document.querySelectorAll('.opt .name')].map((x) => x.value));
+  if (names.join() !== 'Big,Bold,Today') row.errors.push(`names: ${names}`);
+  if (!/Save it from Photoshop/.test(await page.evaluate(() => document.querySelector('.bad')?.textContent || ''))) row.errors.push('a .psd gets no advice');
+  await type(page, '.q', 'Which potion reads best when it is small?');
+  await type(page, '.two .field:nth-child(1) input', 'Potion icon');
+  await type(page, '.two .field:nth-child(2) input', 'Mia');
+  await click(page, '.opt:nth-child(3) .menu .btn', 'This is what we have now');
+  if ((await page.evaluate(() => document.querySelector('.opt .name').value)) !== 'Today') row.errors.push('what we have now does not come first');
+  await click(page, '.foot .main');
+  let [file, html] = await saved(page);
+  if (file !== 'potion-icon.html') row.errors.push(`file name ${file}`);
+  const first = join(dir, file); writeFileSync(first, html);
+  const said = [];
+  for (const [who, pick, note] of [['Sam', '3', 'Reads well, but the cork gets lost'], ['Lee', '3', 'This one']]) {
+    const p = await open(first);
+    await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(700);
+    for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) .rk-primary')?.click()); await wait(150); }
+    if (who === 'Sam') await shot(p.page, '8-page');
+    await p.page.keyboard.press(pick); await wait(200);
+    await p.page.evaluate(([w, t]) => {
+      const S = window.ReviewKit.state, id = S.cur, set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+      if (document.querySelector('[data-panel="feedback"]')) document.querySelector('[data-panel="feedback"]').click();
+      set(document.querySelector('[data-reviewer]'), w); set(document.querySelector(`textarea[data-note="${id}"]`), t);
+      document.querySelector(`[data-pick="${id}"]`).click(); document.querySelector(`[data-rate="${id}"][data-n="4"]`).click();
+    }, [who, note]);
+    if (who === 'Sam') { // and a pin on the picture
+      await p.page.keyboard.press('1'); await wait(150); await p.page.evaluate(() => document.activeElement?.blur()); await p.page.keyboard.press('p');
+      const b = await p.page.evaluate(() => { const r = document.querySelector('.rk-frame[data-opt="today"] .rk-stage, .rk-stage')?.getBoundingClientRect(); return { x: r.x + r.width * 0.5, y: r.y + r.height * 0.3 }; });
+      await p.page.mouse.click(b.x, b.y); await wait(300); await p.page.keyboard.type('thin here'); await p.page.keyboard.press('Enter'); await wait(200);
+    }
+    await p.page.evaluate(() => document.querySelector('[data-act="send"]').click());
+    const [n, t] = await saved(p.page); said.push([n, t]); row.errors.push(...p.errors); await p.close();
+  }
+  const d = JSON.parse(said[0][1]);
+  if (d.pick !== 'b' || d.reviewer !== 'Sam') row.errors.push(`feedback: pick ${d.pick} by ${d.reviewer}`);
+  await page.evaluate(() => { document.querySelector('dialog')?.close(); });
+  await click(page, '.top .again'); await wait(200);
+  await shot(page, '9-back-to-start');
+  await drop(page, '.back .drop', [[file, html], ...said]);
+  await until(page, () => document.body.dataset.at === 'round'); await quiet(page); await wait(1500);
+  await shot(page, '10-answers');
+  row.errors.push(...(await cut(page)).map((x) => 'answers: ' + x));
+  const lead = await page.evaluate(() => document.querySelector('.said h1').textContent);
+  if (!/Bold has the most votes: 2 of 2/.test(lead)) row.errors.push(`lead: ${lead}`);
+  const notes = await page.evaluate(() => [...document.querySelectorAll('.opt .notes p')].map((x) => x.textContent));
+  if (!notes.some((x) => /cork gets lost/.test(x)) || !notes.some((x) => /thin here/.test(x))) row.errors.push(`notes: ${notes.join(' | ')}`);
+  await click(page, '.opt .ans button', 'Done');
+  await drop(page, '.opt:nth-child(2)', ['examples/item-icons/icons/rim.png']);
+  await until(page, () => document.querySelector('.opt .chip.new')); await quiet(page);
+  await click(page, '.foot .main');
+  [file, html] = await saved(page, 2);
+  if (file !== 'potion-icon-round-2.html') row.errors.push(`round 2 file name ${file}`);
+  await wait(400); await shot(page, '11-round-2-ready');
+  const second = join(dir, file); writeFileSync(second, html);
+  const p = await open(second);
+  await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(900);
+  await shot(p.page, '12-page-round-2');
+  const cfg = await p.page.evaluate(() => JSON.parse(document.getElementById('rk-config').textContent));
+  if (cfg.round !== 2 || !cfg.lastRound?.items.some((x) => x.status === 'done') || !Object.values(cfg.options[1].was || {}).length) row.errors.push('round 2 has no checklist, or nothing to hold for last round');
+  row.errors.push(...p.errors, ...errors);
+  await p.close(); await close();
+});
+
+// 4. a closed tab loses nothing
+await step('the draft is kept', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', ['examples/item-icons/icons/bold.png', 'examples/item-icons/icons/big.png']);
+  await until(page, () => document.querySelectorAll('.opt').length === 2); await wait(2000);
+  if (webkit || name === 'chrome') await page.evaluate(() => { window.onbeforeunload = null; });
+  await page.reload({ waitUntil: 'load' }).catch(() => {}); await wait(800);
+  const kept = await page.evaluate(() => !document.querySelector('.saved')?.hidden);
+  if (!kept) row.errors.push('nothing offered after a reload');
+  else { await shot(page, '13-draft'); await click(page, '.saved .main'); await until(page, () => document.querySelectorAll('.opt').length === 2); await wait(800); if (!(await page.evaluate(() => [...document.querySelectorAll('.opt .th img')].every((x) => x.naturalWidth > 0)))) row.errors.push('its pictures are gone'); }
+  row.errors.push(...errors); await close();
+});
+
+// many pictures: one page to keep some, two people, and the next round; then two sides of a change, paired by name
+await step('many pictures', async (row) => {
+  const { page, errors, close } = await open(maker), stills = ['wide', 'hero', 'path', 'reveal', 'falling', 'handoff', 'title'].map((n) => `examples/cutscene-timing/stills/${n}.webp`), icons = ['today', 'bold', 'big'].map((n) => `examples/item-icons/icons/${n}.png`);
+  await drop(page, 'window', [...stills, ...icons]);
+  await until(page, () => document.querySelectorAll('.sheet li').length === 10); await quiet(page);
+  if (!/one by one/.test(await page.evaluate(() => document.querySelector('.lots')?.textContent || ''))) row.errors.push('nothing says why they are not side by side');
+  await page.evaluate(() => { const l = document.querySelector('.lim'); l.value = '3'; l.dispatchEvent(new Event('input', { bubbles: true })); });
+  await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1500); await shot(page, '14-many');
+  row.errors.push(...(await cut(page)).map((x) => 'many: ' + x));
+  await type(page, '.two .field:nth-child(1) input', 'Store page');
+  await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, file); writeFileSync(at, html);
+  const said = [];
+  for (const [who, keys] of [['Sam', 'yyny'], ['Lee', 'yjnn']]) {
+    const p = await open(at); await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(900);
+    if (who === 'Sam') await shot(p.page, '14-many-page');
+    for (let n = 0; n < 3; n++) { await p.page.evaluate(() => document.querySelector('.rk-coach:not([hidden]) .rk-primary')?.click()); await wait(120); }
+    await p.page.evaluate((w) => { document.querySelector('[data-panel="feedback"]')?.click(); const el = document.querySelector('[data-reviewer]'); if (el) { el.value = w; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); } document.querySelector('.rk-sheet [data-item], [data-item]')?.click(); }, who);
+    await wait(400);
+    for (const k of keys) { await p.page.keyboard.press(k); await wait(180); }
+    if (who === 'Sam') await shot(p.page, '14-many-one');
+    await p.page.evaluate(() => document.querySelector('[data-act="send"]').click());
+    const got = await saved(p.page); said.push(got); row.errors.push(...p.errors); await p.close();
+  }
+  const d = JSON.parse(said[0][1]);
+  if (d.set?.items?.filter((x) => x.verdict === 'keep').length !== 3) row.errors.push(`Sam's verdicts: ${JSON.stringify(d.set?.items?.map((x) => x.verdict))}`);
+  await page.evaluate(() => document.querySelector('dialog')?.close()); await click(page, '.top .again'); await wait(200);
+  await drop(page, 'window', [[file, html], ...said]);
+  await until(page, () => document.querySelector('.said h1')); await quiet(page); await wait(500); await shot(page, '14-many-answers');
+  const line = await page.evaluate(() => document.querySelector('.said h1').textContent);
+  if (!/not agreed/.test(line)) row.errors.push(`the answer reads: ${line}`);
+  if ((await page.evaluate(() => document.querySelectorAll('.grp .sheet li').length)) !== 9) row.errors.push('the one both said no to is still in round 2');
+  await page.evaluate(() => { window.__saved.length = 0; }); await click(page, '.foot .main'); const [f2] = await saved(page);
+  if (f2 !== 'store-page-round-2.html') row.errors.push(`round 2 is ${f2}`);
+  row.errors.push(...errors); await close();
+});
+await step('before and after', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await page.evaluate(() => [...document.querySelectorAll('.start')].find((x) => /before and after/.test(x.textContent) && /Two folders/.test(x.textContent)).querySelector('.try').click());
+  await until(page, () => document.querySelectorAll('.pair').length === 3); await quiet(page);
+  const again = (n) => [n, readFileSync(join(root, 'examples/item-icons/icons/rim.png'))];
+  await drop(page, 'window', [again('rim-before.png'), again('rim-after.png'), ['fresh-after.png', readFileSync(join(root, 'examples/item-icons/icons/big.png'))]]);
+  await until(page, () => document.querySelectorAll('.pair').length === 4); await quiet(page);
+  if (!/1 more picture is the same/.test(await page.evaluate(() => document.querySelector('.form').textContent))) row.errors.push('two files that are the same are not left out');
+  await wait(1800); await shot(page, '15-changes'); row.errors.push(...(await cut(page)).map((x) => 'changes: ' + x));
+  await click(page, '.foot .main'); const [file, html] = await saved(page), at = join(dir, file); writeFileSync(at, html);
+  const p = await open(at); await until(p.page, () => document.querySelector('.rk .rk-top')); await wait(900); await shot(p.page, '15-changes-page'); row.errors.push(...p.errors); await p.close();
+  row.errors.push(...errors); await close();
+});
+
+// the gallery's front page: every size, and finding an example with the search box and the chips
+const site = join(dir, 'site');
+execFileSync(process.execPath, [join(root, 'tools/site.mjs'), site], { stdio: 'ignore' });
+for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', false], ['phone', false]]) await step(`front page: ${size}${dark ? ' dark' : ''}`, async (row) => {
+  const { page, errors, close } = await open(join(site, 'index.html'), size, dark), n = `20-front-${size}${dark ? '-dark' : ''}`;
+  await wait(400); await shot(page, n); row.audit = await cut(page);
+  await page.evaluate(() => document.querySelector('.doors').scrollIntoView()); await wait(200); await shot(page, `${n}-doors`);
+  await page.evaluate(() => document.querySelector('#examples').scrollIntoView()); await wait(900); await shot(page, `${n}-examples`);
+  await page.evaluate(() => document.querySelector('.agent').scrollIntoView({ block: 'center' })); await wait(300); await shot(page, `${n}-agent`);
+  if (size === 'desktop' && !dark) {
+    await type(page, '.find input', 'sound');
+    const seen = () => page.evaluate(() => [...document.querySelectorAll('.card')].filter((c) => c.getClientRects().length).map((c) => c.querySelector('h3').textContent));
+    const found = await seen(); if (!found.length || found.length > 12) row.errors.push(`"sound" finds ${found.length} pages`);
+    await page.evaluate(() => { const q = document.querySelector('.find input'); q.value = ''; q.dispatchEvent(new Event('input')); });
+    await click(page, '.chips button', '3D models'); const three = await seen(); if (three.length !== 2) row.errors.push(`3D models shows ${three.length} pages`);
+    await shot(page, `${n}-3d`);
+  }
+  row.errors.push(...errors, ...row.audit.filter((x) => /px wide/.test(x))); await close();
+});
+
+await browser.close();
+const bad = report.filter((r) => r.errors.length);
+writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
+writeFileSync(join(out, 'report.md'), `## Page maker in ${name}\n\n${report.length - bad.length} of ${report.length} passed.\n\n${report.map((r) => `- ${r.errors.length ? '**FAIL**' : r.skipped ? 'skipped' : 'ok'} ${r.title}${r.errors.map((e) => `\n  - ${e}`).join('')}${r.audit?.length ? `\n  - on the page: ${r.audit.join('; ')}` : ''}`).join('\n')}\n`);
+process.exit(bad.length ? 1 : 0);

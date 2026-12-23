@@ -1,0 +1,124 @@
+# Making review pages with a coding agent
+
+You ask Claude Code, Codex, Cursor or any agent that can run Node and read files for something you can only judge by
+looking, hearing or playing. It builds a page that shows **what you have now** next to **a few ideas**, running live. You
+compare, change values, draw, and pick. Your answer comes back as a short text the agent acts on, and its next round
+answers each of your notes.
+
+```
+agent: builds the page from one small file  ─►  you: compare, tweak, move, draw, rate, pick
+                                            ◄─  agent: reads your answer, applies it, replies
+```
+
+To start, tell your agent:
+
+> Read https://github.com/Youtouch/BetterArtifacts and make me a review page: what we have now next to three ideas.
+
+## Start here
+
+| Your project | Read this | How values go in and out |
+|---|---|---|
+| Unity | [Quickstart for Unity](QUICKSTART-UNITY.md) | One editor file reads them from your assets and writes your pick back, in one undo step |
+| Unreal | [Quickstart for Unreal](QUICKSTART-UNREAL.md) | Editor Python, or the [plugin](../engines/unreal/BetterArtifacts/README.md) with a Tools > Review Kit menu |
+| Godot | [Quickstart for Godot](QUICKSTART-GODOT.md) | Straight from `.tscn` and `.tres` files. The [add-on](../engines/godot/README.md) is optional |
+| A website, an app, or anything with values in JSON files | [Quickstart for the web](QUICKSTART-WEB.md) | Straight from the config files |
+
+The page format is on one page: [REVIEW-JSON.md](REVIEW-JSON.md).
+
+## What the agent writes
+
+Only the proposals. Often that is one small JSON file (2-3 KB):
+
+```json
+{ "review": "unreal-campfire", "title": "Campfire effect", "question": "Which campfire should the camp use?",
+  "tokens": { "flame": "particles @Flame ~/Game/FX/Campfire/DA_Campfire.Flame", "night": "color =#0d1020" },
+  "panels": [ { "particles": ["flame"], "origin": "0.5,0.85", "title": "At the camp" } ],
+  "options": [ { "id": "today", "label": "Today", "tokens": { "flame-rate": 70 } },
+               { "id": "a", "label": "Crackling", "tokens": { "flame-rate": 110, "flame-shape": "spark" } } ] }
+```
+
+A value is one line (`"gap": "px 0..40 =12 @Layout"`), a particle layer, entrance animation or UI sound is one
+line, options say only what differs from Today, and `~path` says where a value lives in the game so the
+developer's pick can be written straight back. For custom screens, write `<template>`s with `data-part` names,
+and a small `ReviewKit.mount()` for anything the built-in blocks can't draw. Start from `kit/starter.html`.
+
+```bash
+node tools/review.mjs doctor                                      # from the game's root: what's missing, editor ping
+node tools/review.mjs capture review.json ReviewKit/inbox/capture.json   # the engine renders each option
+node tools/review.mjs review.json dist/my-review                  # JSON only: checks, builds, copies captures
+node tools/serve.mjs dist & node tools/review.mjs wait ReviewKit/db my-review   # optional, no pasting: ends on Send
+node tools/review.mjs next review.json feedback.json             # round 2: tweaks kept, was/new on build
+node tools/review.mjs apply feedback.json [--dry]               # no engine: write the pick into .json files
+node tools/set.mjs choose shots --out reviews/shoot --limit 15   # many pictures: keep, maybe or no on each
+node tools/set.mjs compare before after --out reviews/ui         # two folders: accept or reject what changed
+node tools/set.mjs accept reviews/ui/review.json feedback.json   # the accepted ones replace the old files
+node tools/check.mjs reviews/my-review/index.html              # validates, with "did you mean"
+node tools/build.mjs reviews/my-review/index.html dist/my-review  # inlines the kit, copies media
+```
+
+### From Unity or Unreal
+
+[docs/ENGINES.md](ENGINES.md): scripts for both engines export the values in question as token lines,
+capture Today and each proposal, and write the developer's pick back into the assets in one undo step
+(`engines/unity`, `engines/unreal`).
+
+Then show it through one of the [pipelines](PIPELINES.md). By default `dist/my-review/index.html` is
+opened as a file and Send copies the feedback and saves it as a file. Nothing is uploaded unless you choose to publish it.
+
+## What it costs an agent
+
+Measured on this repository (a token is about 4 bytes of English or JSON):
+
+| Step | Reads or writes | About |
+|---|---|---|
+| Start cold | the quickstart + [REVIEW-JSON.md](REVIEW-JSON.md): 12.7 to 12.9 KB for Unity or Unreal, 9.5 to 10 KB for Godot or a web project | 3,200 tokens (engines) or 2,500, once |
+| Check the setup | `review.mjs doctor`: one line per check, ends with "ready" | 60 to 120 tokens |
+| Write a review | one `review.json`, 2 to 4 KB (`music-loop` 2.1 KB, `level-layout` 3.9 KB); `review.mjs new` writes the tokens, panels and captures from the export, so the agent adds the ideas | 300 to 1,000 tokens |
+| Sweep one value | `"sweep": "height 10 14 18"` in review.json replaces three option objects | 15 tokens |
+| Build and check | `tools/review.mjs` prints one line, or the errors to fix | 40 tokens |
+| Read the feedback | the `digest`: 0.4 to 0.6 KB with a pick, notes and tweaks (APPLY names each asset once). The whole feedback document is 1.5 to 1.8 KB | 100 to 150 tokens |
+| Apply it | hand the digest or JSON to the engine bridge; it answers `applied` and `skipped` | 100 tokens |
+
+The page itself (about 190 to 300 KB with the kit inside) is never read by the agent: `review.mjs` writes it and
+the agent hands over the file.
+
+## For agents
+
+Skills, in the Agent Skills format, usable by any agent that reads `SKILL.md` files:
+
+- [`skills/game-review-page`](../skills/game-review-page/SKILL.md): build a review page and show it.
+  References: [format](../skills/game-review-page/references/format.md), [recipes](../skills/game-review-page/references/recipes.md) for UI, VFX, sound, video, images, gameplay.
+- [`skills/game-review-from-engine`](../skills/game-review-from-engine/SKILL.md): the same from inside a Unity or Unreal project, from exported values to applying the pick.
+- [`skills/game-review-feedback`](../skills/game-review-feedback/SKILL.md): read the feedback, decide, apply, reply.
+  References: [Unity mapping](../skills/game-review-feedback/references/unity.md), [comments, several reviewers, trackers](../skills/game-review-feedback/references/more.md).
+
+Feedback format: [docs/FEEDBACK.md](FEEDBACK.md). The format itself, versioned, for anyone writing a tool: [spec/](../spec/README.md).
+
+**Optional MCP server.** `tools/mcp.mjs` gives an agent five read-only tools over the feedback on disk:
+`list_feedback`, `read_feedback`, `merge_feedback`, `feedback_issues` and `review_format`. It is a separate process
+the agent's client starts; pages never talk to it, and nothing else needs it. Point it at the project and at the
+folder where saved files land:
+
+```
+claude mcp add betterartifacts -- node <kit>/tools/mcp.mjs --root . --root ~/Downloads
+```
+
+or in `.mcp.json`: `{ "mcpServers": { "betterartifacts": { "command": "node", "args": ["<kit>/tools/mcp.mjs", "--root", "."] } } }`.
+
+## An open format
+
+What goes back and forth is the [Review Format 1.0](../spec/README.md): three small JSON documents
+(`review.json`, the feedback, the reply) with [JSON Schemas](../schemas/) and a version field, so any agent, engine
+plugin or tracker can read and write them without this kit. `node tools/format.mjs validate <file>` checks one, and
+the [conformance suite](../conformance/README.md) checks a reader written in any language. A second reader, in plain
+Python, [passes it too](../readers/python/README.md).
+
+## Install it as a command
+
+Each version is a tag with a [GitHub release](https://github.com/Youtouch/BetterArtifacts/releases): the
+kit file, the examples, the schemas, an npm tarball, SHA256 checksums and a build provenance attestation
+([docs/RELEASING.md](RELEASING.md), changes in [CHANGELOG.md](../CHANGELOG.md)). The package carries one command,
+`betterartifacts` (`build`, `check`, `validate`, `conformance`, `doctor` and the rest; `betterartifacts help`); install
+it from a release tarball or with `npm install github:Youtouch/BetterArtifacts#v0.27.5`. Unity can install the bridge
+as a package from a git URL (see the Unity quickstart). Each release also carries the Godot add-on and the Unreal
+plugin as zips.

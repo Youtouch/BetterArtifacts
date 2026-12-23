@@ -110,6 +110,10 @@ Mark every piece the developer might talk about with `data-part="name"`:
 - The move tool composes with your own `translate`/`scale`, so `translate:-50% 0` centering is safe.
   It does not touch `transform`, which mounts may use for shake.
 
+In `html` panels and templates, keep the app's own class names, `data-testid`, and `data-component` or `data-source` attributes: a note then comes back with the
+element under it (`on <button.pay "Pay now"> 320×48, …`), so you find it in the code. Keep words as text in the markup (or a `text` token), not in
+a picture or drawn by a script: the developer can press them and type what they should say (`change words "…" → "…"`).
+
 ## Mounts
 
 ```js

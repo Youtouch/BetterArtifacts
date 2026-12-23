@@ -2807,6 +2807,8 @@ test('mix and match: a board of groups by proposals makes a new version and tell
   d.querySelector('[data-panel="tweak"]')?.click();
   const rows = () => [...d.querySelectorAll('.rk-mixt tbody tr')];
   const on = () => rows().map((r) => [...r.querySelectorAll('.rk-mixc')].map((b) => (b.classList.contains('rk-on') ? 'X' : '.')).join(''));
+  assert.equal(d.querySelector('.rk-mix'), null, 'it stays out of the panel until it is asked for');
+  d.querySelector('.rk-fly[data-name="ways"] [data-act="mix"]').click();
   assert.deepEqual(rows().map((r) => r.querySelector('th').textContent), ['Colors', 'Shape', 'Type'], 'one row for each group');
   assert.deepEqual(on(), ['.X..', '.X..', '.X..'], 'every group of the second proposal matches itself');
   assert.ok(rows()[0].querySelector('.rk-mixc i'), 'color groups show their colors in each cell');
@@ -2922,7 +2924,7 @@ test('three variations: I makes three versions near the option in focus, each mo
   assert.equal(st.opts.length, n + 3, 'three new versions');
   const made = st.opts.slice(n);
   for (const o of made) {
-    assert.ok(o.mine && o.from === src.id && /~[ABC]$/.test(o.label));
+    assert.ok(o.mine && o.from === src.id);
     const moved = Object.keys(o.tokens).filter((k) => String(o.tokens[k]) !== String(src.tokens[k]));
     assert.ok(moved.length >= 1 && moved.length < Object.keys(o.tokens).length, `${o.label} moves a few values (${moved.length})`);
     for (const k of moved) {
@@ -2937,8 +2939,20 @@ test('three variations: I makes three versions near the option in focus, each mo
   }
   assert.equal(String(src.tokens[Object.keys(src.tokens)[0]]), String(src.base[Object.keys(src.tokens)[0]]), 'the proposal stays as it was');
   assert.equal(new Set(made.map((o) => JSON.stringify(o.tokens))).size, 3, 'the three differ');
+  assert.deepEqual([...made.map((o) => o.label)], ['A', 'B', 'C'].map((c) => `${src.label} ${c}`));
+  assert.equal(st.cur, made[0].id, 'the first of them is in front, so something new is in sight');
   key(w, 'i');
   assert.equal(st.opts.length, n + 6, 'I makes three more');
+  assert.deepEqual([...st.opts.slice(-3).map((o) => o.label)], ['D', 'E', 'F'].map((c) => `${src.label} ${c}`), 'and their names go on');
+  // one press keeps the one you like and takes the rest of those three away; Undo brings them back
+  const like = st.opts.at(-2).id;
+  d.querySelector(`.rk-tabs [data-opt="${like}"]`).click();
+  d.querySelector('[data-act="keep-one"]').click();
+  assert.equal(st.opts.length, n + 4);
+  assert.ok(st.opts.some((o) => o.id === like) && st.cur === like && made.every((o) => st.opts.includes(o)), 'the three made before are not touched');
+  assert.equal(d.querySelector('[data-act="keep-one"]'), null);
+  key(w, 'z', { ctrlKey: true });
+  assert.equal(w.ReviewKit.state.opts.length, n + 6);
   // a search narrows what moves
   key(w, '1');
   const box = d.querySelector('[data-find]');
@@ -2952,6 +2966,44 @@ test('three variations: I makes three versions near the option in focus, each mo
       assert.ok([def.label, def.hint, def.group, k].join(' ').toLowerCase().includes(g.toLowerCase()), `${k} matches the search`);
     }
   }
+  assert.deepEqual(errs, []);
+});
+
+test('changing a value in Tweak redraws nothing: the control keeps the keyboard, its row and the bar below follow', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const st = w.ReviewKit.state;
+  key(w, '2');
+  d.querySelector('[data-panel="tweak"]').click();
+  const o = st.opts.find((x) => x.id === st.cur), bar = d.querySelector('.rk-edbar');
+  assert.equal(bar.hidden, true);
+  const set = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  const range = d.querySelector('.rk-pbody input[type=range][data-k="hud-scale"]'), row = range.closest('.rk-tok');
+  range.focus(); set(range, '1.2');
+  assert.equal(d.querySelector('.rk-pbody input[type=range][data-k="hud-scale"]'), range, 'the same slider is still there');
+  assert.equal(d.activeElement, range, 'and still has the keyboard');
+  assert.equal(row.querySelector('.rk-num-in').value, '1.2');
+  assert.ok(row.classList.contains('rk-changed') && !row.querySelector('[data-reset]').hidden);
+  assert.match(bar.textContent, /1 change/); assert.equal(bar.hidden, false);
+  // a color with an opacity: the box holds the color, the opacity has its own slider and is kept
+  const hex = d.querySelector('.rk-pbody [data-hex][data-k="panel"]'), alpha = d.querySelector('.rk-pbody [data-alpha][data-k="panel"]');
+  assert.match(hex.value, /^#[0-9a-f]{6}$/i);
+  const a0 = String(o.tokens.panel).slice(7);
+  set(hex, '3b5'); assert.equal(o.tokens.panel, '#33bb55' + a0, 'three digits and no # do too');
+  assert.equal(hex.value, '#33bb55');
+  set(alpha, '128'); assert.equal(o.tokens.panel, '#33bb5580');
+  assert.equal(alpha.parentElement.querySelector('output').textContent, '50%');
+  set(hex, 'not a color'); assert.equal(o.tokens.panel, '#33bb5580'); assert.equal(hex.value, '#33bb55', 'what is not a color goes back');
+  assert.match(bar.textContent, /2 changes/);
+  // the shortcuts of the page still work after a drag, and after Enter in a box; the slider keeps its arrows
+  const press = (el, k) => el.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  range.focus(); press(range, 's'); assert.equal(st.view, 'side'); press(range, 'ArrowRight'); assert.equal(st.cur, o.id);
+  const box = d.querySelector('.rk-pbody [data-hex][data-k="accent"]');
+  box.focus(); press(box, 'g'); assert.equal(st.view, 'side', 'a letter typed in a box is only a letter');
+  press(box, 'Enter'); assert.notEqual(d.activeElement, box);
+  row.querySelector('[data-reset]').click();
+  assert.match(bar.textContent, /1 change/);
+  bar.querySelector('[data-act="reset-opt"]').click();
+  assert.equal(bar.hidden, true); assert.deepEqual({ ...o.tokens }, { ...o.base });
   assert.deepEqual(errs, []);
 });
 

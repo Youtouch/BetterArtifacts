@@ -139,6 +139,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   don't agree. `set` in `review.json` and in feedback, Review Format 1.3; see [docs/PICTURES.md](docs/PICTURES.md).
 
 ### Changed (a quieter page)
+- How to review has every shortcut on a line of its own, grouped by what you are doing, and only those that work on this page.
+- On a phone, going back to Look after drawing brings the panel back.
 - The question is read whole: its first sentence in bold, and a line of its own above the pictures when it is long. On a phone
   it heads the Feedback tab only.
 - "New" and "changed" on the option tabs shrink to a dot before the tabs take a second row.

@@ -9,7 +9,7 @@ import { generator, generatorTag } from './version.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
-const MIME = { '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.obj': 'text/plain' };
+const MIME = { '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.obj': 'text/plain', '.html': 'text/html' };
 
 /* A small bundler for this project's own modules: each file runs once in a function of its own and hands out what it
  * exports. It knows "import { a, b as c } from './x.js'" and "export const/function/{ … }", which is all they use. */

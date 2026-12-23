@@ -15,6 +15,8 @@ that file back on the page maker to read it and make the next round.
 A clip is the quickest way to judge how something feels: record the same move with each setting and drop the takes.
 They play in step, down to a tenth of the speed, one frame at a time.
 
+Small web games work too: drop two or three single-file `.html` builds, and people play each one on the page.
+
 ## Way 2: with a coding agent, live and with your real values
 
 If you use Claude Code, Codex, Cursor or another agent, ask it:

@@ -22,6 +22,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Reviewers whose names are not in Latin letters (さくら, Борис, an emoji) shared one file name and one draft. Each has their own now.
 - Live review: a page with a lot of drawing stopped reaching the others, because a browser drops a message over 256 KB.
 
+### Added (working web pages)
+- Compare working web pages: mockups, prototypes, single-file web games. Each one runs in a sealed frame, at computer size,
+  phone size or both, and they scroll together. People can press things, then draw and pin notes on them; a note stays on its
+  spot while the page scrolls and says which element it points at (`web` in the feedback file, Review Format 1.3).
+- In the page maker, drop the `.html` files or their folders: styles, scripts and pictures beside them go in too, and it says
+  what is missing. From the command line: `betterartifacts pages a.html b.html --out review`. In `review.json`: the `page` panel.
+
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
   or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to
@@ -35,7 +42,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   itself, and *Pages you made* opens each one again. Nothing is sent anywhere, and you can take a page off the list.
 - Feedback shared from a phone as a `.txt` file is read too. `make/#clip` opens a starting point, `make/#clip-sample` its sample.
 - Options made of several files can say what each one shows, such as Computer and Phone.
-- Ten starting points, by what you want to show, each with a sample to try.
+- Eleven starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.

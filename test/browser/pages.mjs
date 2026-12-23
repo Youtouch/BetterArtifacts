@@ -66,5 +66,12 @@ export function testPages(dir) {
   const run = (...a) => execFileSync(process.execPath, [join(root, 'tools/set.mjs'), ...a], { stdio: 'pipe' });
   run('choose', join(src, 'shoot'), '--out', join(dir, 'set-choose'), '--limit', '4', '--title', 'Lea and Tom, by the lake');
   run('compare', join(src, 'before'), join(src, 'after'), '--out', join(dir, 'set-changes'), '--title', 'Screens after the theme change');
-  return { choose: join(dir, 'set-choose', 'index.html'), changes: join(dir, 'set-changes', 'index.html') };
+  // one new bar color on three screens, and a notice put in above everything else on a fourth
+  for (const when of ['before', 'after']) {
+    const bar = when === 'after' ? { bar: [11, 114, 133] } : {}, add = when === 'after' ? 64 : 0;
+    for (const [n, h] of [['account', 640], ['cart', 760], ['orders', 900]]) put(`theme/${when}/${n}.png`, screen(960, h, bar));
+    put(`theme/${when}/news.png`, png(960, 2600 + add, (x, y) => { const v = y < 48 ? y : y - add; return y >= 48 && y < 48 + add ? (y > 58 && y < 48 + add && x > 32 && x < 928 ? [255, 224, 102] : [255, 255, 255]) : v < 48 ? [29, 35, 48] : (v + ((x >> 6) & 7) * 3) % 90 < 9 && x > 40 && x < 500 + ((v * 7) % 300) ? [70, 80, 100] : [255, 255, 255]; }));
+  }
+  run('compare', join(src, 'theme/before'), join(src, 'theme/after'), '--out', join(dir, 'set-outlines'), '--title', 'A new header color');
+  return { outlines: join(dir, 'set-outlines', 'index.html'), choose: join(dir, 'set-choose', 'index.html'), changes: join(dir, 'set-changes', 'index.html') };
 }

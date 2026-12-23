@@ -3,19 +3,19 @@
 export const DOORS = [
   { icon: 'brush', who: 'Artists and designers', line: 'Drawings, logos, clips, sounds or models. Drop your versions and send one file; your client or your friends draw on it and pick.', go: ['make/', 'Make a page'], guide: 'docs/GUIDE-ARTISTS.md', see: ['item-icons', 'color-grade', 'pickup-sound'] },
   { icon: 'pad', who: 'Solo game developers', line: 'Stop guessing alone. Put today next to three ideas, playing live, and choose with your eyes, your ears or your hands.', go: ['examples/jump-feel/', 'Play one'], guide: 'docs/GUIDE-SOLO-DEVS.md', see: ['jump-feel', 'impact-fx', 'unity-hud'] },
-  { icon: 'team', who: 'Game studios', line: 'Everyone notes on the same picture, votes are counted, and every round keeps its decision. Nothing leaves your network.', go: ['examples/team-review/', 'See a team review'], guide: 'docs/GUIDE-STUDIOS.md', see: ['team-review', 'boss-bar-rounds', 'cutscene-timing'] },
+  { icon: 'team', who: 'Game studios', line: 'Everyone notes on the same picture, votes are counted, and every round keeps its decision. Nothing is uploaded.', go: ['examples/team-review/', 'See a team review'], guide: 'docs/GUIDE-STUDIOS.md', see: ['team-review', 'boss-bar-rounds', 'cutscene-timing'] },
   { icon: 'screen', who: 'App and web teams', line: 'Compare screens before anyone writes the final code. Notes come back exact enough for a colleague or a coding agent.', go: ['examples/web-checkout/', 'See a checkout'], guide: 'docs/GUIDE-SOFTWARE-TEAMS.md', see: ['web-checkout', 'menu-flow', 'prompt-text'] },
 ];
 // SHORT is the one line on a card: what is in the picture and what you can do with it, in words anyone knows.
 export const GROUPS = {
-  ui: ['Screens and interfaces', 'Menus, forms and what sits on top of a game'],
-  art: ['Pictures and color', 'Icons, text, palettes and looks'],
-  motion: ['Clips and animation', 'Takes, cuts and things that move'],
-  sound: ['Sound and music', 'Recordings and tunes'],
-  '3d': ['3D models', 'Turn them around, look at the mesh'],
-  play: ['How it feels to play', 'Try it, change it, try again'],
-  numbers: ['Words, numbers and maps', 'Dialogue, balance tables and level plans'],
-  team: ['Working together', 'Several people, several rounds, private pages'],
+  ui: ['Screens and interfaces', 'Menus, forms and what sits on top of a game', 'Screens'],
+  art: ['Pictures and color', 'Icons, text, palettes and looks', 'Pictures'],
+  motion: ['Clips and animation', 'Takes, cuts and things that move', 'Motion'],
+  sound: ['Sound and music', 'Recordings and tunes', 'Sound'],
+  '3d': ['3D models', 'Turn them around, look at the mesh', '3D'],
+  play: ['How it feels to play', 'Try it, change it, try again', 'Feel'],
+  numbers: ['Words, numbers and maps', 'Dialogue, balance tables and level plans', 'Words and numbers'],
+  team: ['Working together', 'Several people, several rounds, private pages', 'Teamwork'],
 };
 export const SHORT = {
   'team-review': ['team', 'Three people already reviewed this one. See their notes beside yours, and the votes counted.'],

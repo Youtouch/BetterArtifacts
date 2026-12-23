@@ -27,6 +27,11 @@ export function expandSweep(spec) {
   return { ...rest, options: opts };
 }
 
+/* Some places show a web page without running it: the file preview of an iPhone or iPad, a mail or chat app, a cloud
+   drive. There the page would be an empty white sheet, so it says what to do instead. Where it runs, it is gone at once. */
+export const NOT_RUNNING = `<div id="rk-asleep" style="max-width:34em;margin:12vh auto;padding:0 24px;font:17px/1.5 system-ui,sans-serif"><h1 style="font-size:22px">This page needs a web browser</h1><p>You are looking at a preview, which can't run it. On a computer, save the file and open it with Chrome, Edge, Firefox or Safari.</p><p>On an iPhone or iPad, a saved file always opens like this. Ask whoever sent it for a link instead, or open it on a computer.</p></div>
+<script>document.getElementById('rk-asleep').remove()</script>`;
+
 /** The page itself: the config, the pictures built into it, and the kit (its script tag comes from the caller). */
 export function specPage(spec, { kitTag, pictures = null, generator = 'BetterArtifacts' }) {
   spec = expandSweep(spec);
@@ -43,6 +48,7 @@ export function specPage(spec, { kitTag, pictures = null, generator = 'BetterArt
 <meta name="claude:search" content="${escHtml(search || cfg.question || cfg.title || '')}">
 ${css ? `<style>\n${css}\n</style>\n` : ''}</head>
 <body>
+${NOT_RUNNING}
 <script type="application/json" id="rk-config">
 ${json}
 </script>
@@ -105,7 +111,7 @@ export function withHistory(spec, prev) {
 
 // What a mark or note was, in a few words, for the next round's checklist and the decision log.
 // "leg-left (iron) of the model hero, turned 35°, tilted 18°": where a mark on a 3D model sits, for people
-const onModel = (a) => `${[a.part, a.material && a.material !== a.part ? (a.part ? `(${a.material})` : a.material) : ''].filter(Boolean).join(' ')}${a.part || a.material ? ' of ' : ''}the model ${a.mesh || ''}${a.view ? `, turned ${Math.round(a.view.yaw)}°, tilted ${Math.round(a.view.pitch)}°` : ''}`;
+export const onModel = (a) => `${[a.part, a.material && a.material !== a.part ? (a.part ? `(${a.material})` : a.material) : ''].filter(Boolean).join(' ')}${a.part || a.material ? ' of ' : ''}the model ${a.mesh || ''}${a.view ? `, turned ${Math.round(a.view.yaw)}°, tilted ${Math.round(a.view.pitch)}°` : ''}`;
 const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch', box: 'box around', text: 'text written on' };
 function markWhat(m) {
   const on = m.model ? `on ${onModel(m.model)}` : m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';

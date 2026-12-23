@@ -382,7 +382,7 @@ function startView() {
   });
   return [h('section.hero',
     h('h1', 'Show the options. Get a clear answer.'),
-    h('p.lead', 'Drop your pictures, clips, sounds or 3D models. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
+    h('p.lead', 'Drop your pictures, clips, sounds, 3D models or web pages. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
     saved,
     dropZone('big', 'Drop your files here', 'or press to choose them. You can also paste a picture.'),
     h('p.safe', { html: `${ico('lock')}<span>Your files stay on this device. Nothing is uploaded, there is no account, and it works offline.</span>` })),

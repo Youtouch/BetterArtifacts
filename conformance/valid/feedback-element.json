@@ -1,0 +1,64 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "checkout",
+ "round": 1,
+ "status": "sent",
+ "stage": [
+  1280,
+  880
+ ],
+ "pick": null,
+ "options": {
+  "b": {
+   "label": "Express first",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "pin",
+     "meaning": "change",
+     "on": [
+      "desktop"
+     ],
+     "region": "bottom-center",
+     "at": [
+      0.4,
+      0.7
+     ],
+     "label": "bigger",
+     "element": {
+      "selector": "button.pay",
+      "text": "Pay now",
+      "role": "button",
+      "size": [
+       320,
+       48
+      ],
+      "fontSize": 16,
+      "color": "#ffffff",
+      "background": "#1d6fd0",
+      "padding": [
+       12,
+       20
+      ],
+      "component": "PayButton",
+      "source": "src/checkout/PayButton.tsx:14"
+     }
+    },
+    {
+     "n": 2,
+     "kind": "pin",
+     "meaning": "like",
+     "on": [
+      "desktop"
+     ],
+     "region": "center",
+     "at": [
+      0.5,
+      0.5
+     ],
+     "label": "calm"
+    }
+   ]
+  }
+ }
+}

@@ -14,6 +14,8 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   you judge it. The accepted ones make a version of your own, your pick, so only they go into the game.
 - **Judge blind:** with `"blind": true` names and order stay hidden until the pick, for feel and sound.
 - **Move:** drag, scale, hide, reorder any named part of the screen; nudge buttons for touch.
+- **Point without naming:** on pages of real markup, every note carries the element under it (selector, words, size, colors, and its
+  component or file when the page says so), so the agent finds it in the code.
 - **Know where it lives:** each part can say where it is in the game (a prefab, a node, a source file). The page
   shows it under your marks and the selected part, and the agent gets a `WHERE` line, so it opens the right file.
 - **Hear back:** the agent's replies show under each mark and on each option, so the conversation stays on the picture.

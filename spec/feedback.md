@@ -85,6 +85,11 @@ A mark is something the person drew on an option. Each has:
 - `also` (since 1.3): other places the same note is about, `{ options: ["b", "c"], times: [1.2, 1.8] }`: options where it
   applies at the same spot, and other moments in seconds of the loop. It is one note with one number; act on it in every
   place it names, and answer it once.
+- `element` (since 1.3): on live markup, the element the mark is on (an arrow: the one it points at; a shape: the one it fits
+  best), as it was then: `selector` (**MUST**; finds only this one within the smallest named part that holds it), `text` (its first
+  words), `role`, `size` `[w, h]` in stage pixels, `fontSize`, `color`, `background`, `padding`, `gap`, and `component` and `source` when the
+  markup carries them in an attribute (`data-component`, `data-source` and those dev tools write). The author's own `where` comes
+  first; `element` helps where parts have no name or hold many things. Pages **MUST NOT** report their own controls.
 - `words` (since 1.3): what the person typed over text on the page, `{ from, to }`: the words as they read now and as they
   should read. An empty `to` means take them out. `everywhere: true` means every place on that option that says `from`,
   not only the one at `at`. `within` is the whole line when `from` is only a piece of it. It carries `kind: "words"`; `label` is the

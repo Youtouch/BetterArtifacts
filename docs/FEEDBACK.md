@@ -104,6 +104,10 @@ How to read it:
   - `@0.4-1.15s (Dash to Land +0.10s)`: the mark covers that whole stretch of the loop, not one moment (`span` in
     the JSON). `note on the stretch` is a note with no spot on the picture: it is about how that stretch feels or
     plays, like "the whole dash feels floaty". Look at every frame in it, not only the first.
+- `on <div.btn "Place order"> 753×42, 14px #ffffff on #3b5bdb, padding 12` under a mark: on pages of real markup, the element they
+  pointed at (`element` in the JSON): its selector within the named part, first words, size, text size, text and background color,
+  then the component or file when the markup says it. Search the code for the class, test id or words; the numbers are what
+  they saw, so you can tell which rule to change and check it afterwards.
 - `change words [desktop] "Pay now" → "Pay $24"`: they pressed that text on the page and typed what it should say (`words` in the
   JSON). Write the new words exactly as given, in the source the text comes from. `everywhere it says this`: every place on that
   option with those words. `(in "Press E to open")`: the line the piece is part of. `(take it out)`: remove the text.

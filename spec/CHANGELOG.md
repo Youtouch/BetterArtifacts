@@ -26,6 +26,8 @@
 - A page a person made: `review.json` `from` names who the feedback goes back to, and `maker` keeps what a page maker
   needs for the next round. Feedback is unchanged.
 - One note in several places: `also` on a mark names other options it applies to at the same spot, and other moments.
+- What a mark points at: `element: { selector, text, role, size, fontSize, color, background, padding, gap, component, source }` on a mark
+  made on live markup.
 - Other words, typed on the page: a mark of kind `words` with `words: { from, to, everywhere, within }`, the text as it reads and as
   it should read. A merged document lists two people's different words for the same text in `conflicts`.
 - Timing tried on the page: `retime` on an option, stretches the person cut, held or played at another speed while

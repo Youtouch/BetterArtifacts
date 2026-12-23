@@ -1,4 +1,4 @@
-// Changing words on the page, by hand: a small page of real text made for the check, and the flow that goes through it.
+// Changing words on the page and pointing at things, by hand: a small page of real text made for the check, and the flow that goes through it.
 // Used by check.mjs (page name: words) and by test/words.test.mjs, which boots the same page without a browser.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -87,6 +87,19 @@ export async function wordsReview(file, size, t) {
       await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control'); await t.wait(300);
       want(!!(await spot('Solo')), 'undo did not take the words back');
     } else await t.tap(page, '[data-tool="look"]', row);
+    // a note on the button: with a mouse, what is under it is outlined first; the agent gets the element
+    await t.tap(page, '[data-tool="pin"]', row); await t.wait(200);
+    const b = await spot('Pay $24');
+    if (!size.mobile) {
+      await page.mouse.move(b.x - 6, b.y); await page.mouse.move(b.x, b.y); await t.wait(150);
+      want(/Button\s+\d+ × \d+/.test(await S(() => document.querySelector('.rk-elhov')?.textContent || '')), 'nothing shows what the pointer is on');
+      await t.shot(page, `words-${size.name}-point`);
+    }
+    if (touch) await page.touchscreen.tap(b.x, b.y); else await page.mouse.click(b.x, b.y);
+    await page.waitForSelector('.rk-pop:not(.rk-reword):not([hidden]) input', { timeout: 3000 });
+    await t.wait(200); await t.shot(page, `words-${size.name}-note`);
+    await page.keyboard.type('bigger'); await page.keyboard.press('Enter'); await t.wait(200);
+    await t.tap(page, '[data-tool="look"]', row);
     await t.wait(300);
     await t.tap(page, '[data-panel="feedback"]', row); await t.wait(300);
     await S(() => document.querySelector('.rk-markssec')?.scrollIntoView({ block: 'start' })); await t.wait(200);
@@ -96,6 +109,7 @@ export async function wordsReview(file, size, t) {
     want(/1\. change words \[headline\] "Plans for evryone" → "Plans for everyone, and for every team"/.test(row.digest), `the headline is not in the digest:\n${row.digest}`);
     want(/2\. change words \[team\] "Learn more" → "See what is in it" everywhere it says this .*\[the same note also on a "Loud", b "Green"\]/.test(row.digest), 'the repeated words are not in the digest');
     want(/3\. change words \[plans\] "Try it" → "Give it a go" \(in "Start small\. Press Try it to see it work\."\)/.test(row.digest), 'the piece of a line does not say its line');
+    want(/4\. \w+ pin \[buy\] "bigger"\n     on <\[data-testid="buy-button"\] "Pay \$24"> \d+×\d+, 18px #ffffff on #3b5bdb, padding 12 26/.test(row.digest), `the note does not say its element:\n${row.digest}`);
     want(/cta Buy now→Pay \$24/.test(row.digest), 'the button is not a changed value');
     await page.reload({ waitUntil: 'load' }); await t.ready(page); await t.wait(600);
     want(!!(await spot('Plans for everyone, and for every team')), 'the words are gone after a reload');

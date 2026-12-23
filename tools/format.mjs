@@ -142,6 +142,7 @@ export function summary(raw) {
     out.tags = tags;
     out.team = teamSummary(doc);
     out.also = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.also && typeof m.also === 'object').map((m) => [`${id}#${m.n}`, { ...(m.also.options ? { options: [...m.also.options].sort() } : {}), ...(m.also.times ? { times: m.also.times } : {}) }])));
+    out.element = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.element && typeof m.element === 'object').map((m) => [`${id}#${m.n}`, m.element.selector])));
     out.words = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.words && typeof m.words === 'object').map((m) => [`${id}#${m.n}`, [m.words.from, m.words.to]])));
     out.retime = Object.fromEntries(Object.entries(doc.options).filter(([, f]) => f.retime?.edits?.length).map(([id, f]) => [id, f.retime.edits.map((e) => e.do)]));
     out.set = Object.fromEntries((doc.set?.items || []).map((x) => [x.id, x.verdict ?? null]));

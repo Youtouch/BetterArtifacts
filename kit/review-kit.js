@@ -4118,6 +4118,7 @@ function bindStage(st, o) {
     if (!drag) {
       if (S.tool === 'move' && e.pointerType === 'mouse') hoverPart(st, toStage(st, e));
       if (S.tool === 'words' && e.pointerType === 'mouse') hoverWords(st, toStage(st, e));
+      if (S.tool === 'pin' && e.pointerType === 'mouse') hoverElement(st, toStage(st, e));
       return;
     }
     const p = toStage(st, e);
@@ -4174,6 +4175,7 @@ function bindStage(st, o) {
     addMark(o, st, m, e);
   };
   svg.addEventListener('pointerup', end);
+  svg.addEventListener('pointerleave', () => { if (st._el) { st._el = null; drawMarks(st); } });
   svg.addEventListener('pointercancel', () => { st._cancel(); });
 }
 
@@ -4317,7 +4319,7 @@ function settleMarks(st, list) { // what is under a mark after it moved: the par
   for (const m of list) {
     const x = m.x ?? m.x1 ?? m.pts?.[0]?.[0], y = m.y ?? m.y1 ?? m.pts?.[0]?.[1], hit = partAt(parts, m.w ? x + m.w / 2 : x, m.h ? y + m.h / 2 : y);
     if (hit) m.part = hit.name; else delete m.part;
-    markOnModel(st, m); markOnSound(st, m);
+    markOnModel(st, m); markOnSound(st, m); markElement(st, m);
   }
 }
 function nudgeMarks(dx, dy) {
@@ -4642,6 +4644,7 @@ function addMark(o, st, m, e) {
   if (hit) m.part = hit.name;
   markOnModel(st, m);
   markOnSound(st, m);
+  markElement(st, m);
   S.marks.push(m);
   drawMarks(st);
   renderPanel();
@@ -4741,6 +4744,7 @@ function drawMarks(st, temp) {
     }
   }
   if (S.tool === 'words') out += wordsHint(st, optId, k);
+  if (st._el) out += hoverSvg(st, k);
   if (S.showMarks) {
     let row = 0;
     for (const m0 of S.marks) { const m = onWords(m0, st); if (m && m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(shown(m), k, markNo(m)); out += onModel(m, k, markNo(m), (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); } }
@@ -4971,6 +4975,114 @@ function popClose(discard) {
 }
 const redrawAll = () => { $$('.rk-stage', els.stages).forEach((st) => drawMarks(st)); renderSpans(); };
 
+/* ---------- what a mark points at, in live markup ----------
+   Agentation and Spikes are made for this alone, and Marker.io and BugHerd attach it to every report: the element under a note,
+   so an agent finds it in the code without anyone naming parts first. Only for the reviewed thing's own elements (html
+   panels and templates), never the kit's frames, blocks or pictures. Read when the mark is made or moved, as it was then. */
+const NOT_THEIRS = '[data-block]:not([data-block="motion"]) *,.rk-lbl *,.rk-ico *,.rk-p-sw *,.rk-p-row *,.rk-p > h3,.rk-missing,canvas,video,br,style,script';
+// Where dev tools write a component's name and file on its element: Sentry's plugin, TanStack Devtools, Astro, the React, Vue and code inspectors, and by hand.
+const SOURCE_HINTS = ['data-source', 'data-source-file', 'data-tsd-source', 'data-insp-path', 'data-v-inspector', 'data-inspector-relative-path', 'data-astro-source-file', 'data-sentry-source-file', 'data-loc'];
+const NAME_HINTS = ['data-component', 'data-sentry-component', 'data-component-name', 'data-sentry-element'];
+const theirs = (el, sc) => !!el && el !== sc && sc.contains(el) && el.nodeType === 1 && !el.matches(NOT_THEIRS) && ![...el.classList].some((c) => /^rk-(?!off$|here$|hide$)/.test(c));
+function elementAt(st, x, y) { // stage pixels; nothing where only an empty backdrop is
+  const sc = $('.rk-screen', st), r = sc.getBoundingClientRect(), s = +st.dataset.scale || 1;
+  let el = (document.elementsFromPoint?.(mirrored() ? r.right - x * s : r.left + x * s, r.top + y * s) || []).find((e) => sc.contains(e) && e !== sc);
+  if (el?.ownerSVGElement && !el.id && !el.dataset.part) el = el.ownerSVGElement; // a line inside an icon: the icon
+  if (!theirs(el, sc)) return null;
+  const b = el.getBoundingClientRect();
+  return b.width * b.height > r.width * r.height * 0.6 && !ownText(el) ? null : el;
+}
+const ownText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+function elementIn(st, m) { // a shape around something: the element that fills it best
+  const sc = $('.rk-screen', st), r = sc.getBoundingClientRect(), s = +st.dataset.scale || 1, a = [m.x, m.y, m.x + m.w, m.y + m.h];
+  let best = null, top = 0.3;
+  for (const el of [...sc.querySelectorAll('*')].slice(0, 3000)) {
+    if (!theirs(el, sc) || el.ownerSVGElement) continue;
+    const q = el.getBoundingClientRect(); if (q.width < 1 || q.height < 1) continue;
+    const x = (mirrored() ? r.right - q.right : q.left - r.left) / s, y = (q.top - r.top) / s, w = q.width / s, h = q.height / s;
+    const both = Math.max(0, Math.min(a[2], x + w) - Math.max(a[0], x)) * Math.max(0, Math.min(a[3], y + h) - Math.max(a[1], y)), fit = both / (m.w * m.h + w * h - both);
+    if (fit > top + 0.001) { best = el; top = fit; }
+  }
+  return best;
+}
+function elementOf(st, m) {
+  if (!$('.rk-screen', st) || m.kind === 'span' || m.model || cfg.set) return null;
+  if (m.kind === 'pin' || m.kind === 'text') return elementAt(st, m.x, m.y);
+  if (m.kind === 'arrow') return elementAt(st, m.x2, m.y2) || elementAt(st, m.x1, m.y1); // what it points at
+  const [x, y, x2, y2] = markBox(m, 1), q = { x, y, w: x2 - x, h: y2 - y };
+  return (q.w > 12 && q.h > 12 && elementIn(st, q)) || elementAt(st, x + q.w / 2, y + q.h / 2);
+}
+const madeUp = (c) => /^(rk|is)-|^(css|sc|jsx|emotion)-|[0-9a-f]{6,}|__[\w-]{5,}$|\d{4,}|[:[\]/%!]/i.test(c); // a class a build tool wrote, or one of a utility kit's: not a name to look for
+function elementName(el) { // "a.btn", "#total", "[data-testid=pay]"
+  const id = el.getAttribute('data-testid') || el.getAttribute('data-test-id') || el.getAttribute('data-test') || el.getAttribute('data-cy');
+  if (id) return `[${['data-testid', 'data-test-id', 'data-test', 'data-cy'].find((k) => el.getAttribute(k))}="${id.replace(/["\\]/g, '\\$&')}"]`;
+  if (el.id && !madeUp(el.id)) return '#' + cssEsc(el.id);
+  return el.tagName.toLowerCase() + [...el.classList].filter((c) => !madeUp(c)).slice(0, 2).map((c) => '.' + cssEsc(c)).join('');
+}
+function elementPath(el, stage) { // the shortest selector that finds only this one in the named part it is in (or in the option)
+  const sc = el.parentElement.closest('[data-part]') || stage;
+  const only = (q) => { try { const l = sc.querySelectorAll(q); return l.length === 1 && l[0] === el; } catch { return false; } };
+  let sel = elementName(el);
+  if (only(sel)) return sel;
+  const up = [];
+  for (let p = el.parentElement; p && p !== sc && theirs(p, sc); p = p.parentElement) up.push(p);
+  for (const p of up) { const q = `${elementName(p)} ${sel}`; if (only(q)) return q; }
+  const nth = (e) => { const same = [...e.parentElement.children].filter((c) => c.tagName === e.tagName); return same.length > 1 ? `:nth-of-type(${same.indexOf(e) + 1})` : ''; };
+  sel += nth(el);
+  if (only(sel)) return sel;
+  for (const p of up) {
+    sel = `${elementName(p)}${only(`${elementName(p)} > ${sel}`) ? '' : nth(p)} > ${sel}`;
+    if (only(sel) || sel.length > 160) break;
+  }
+  return sel.slice(0, 200);
+}
+const ROLES = { a: 'link', button: 'button', input: 'field', select: 'field', textarea: 'field', img: 'image', svg: 'icon', h1: 'heading', h2: 'heading', h3: 'heading', h4: 'heading', h5: 'heading', h6: 'heading', nav: 'navigation', ul: 'list', ol: 'list', li: 'list item', table: 'table', form: 'form', label: 'label', p: 'text' };
+const roleOf = (el) => (el.getAttribute('role') || ROLES[el.tagName.toLowerCase()] || '').slice(0, 30);
+const hintOf = (el, sc, names) => { for (let e = el, n = 0; e && e !== sc && n < 6; e = e.parentElement, n++) for (const k of names) { const v = e.getAttribute(k); if (v) { const line = k === 'data-inspector-relative-path' ? e.getAttribute('data-inspector-line') : k === 'data-astro-source-file' ? e.getAttribute('data-astro-source-loc') : ''; return `${v}${line ? `:${line}` : ''}`.slice(0, 200); } } return ''; };
+function behind(el, sc) { // the color its text sits on: its own, or what shows through; none over a picture or an unknown backdrop
+  const over = [];
+  for (let e = el; e && e !== sc.parentElement; e = e.parentElement) {
+    const g = getComputedStyle(e), m = /rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+))?\)/.exec(g.backgroundColor), a = m ? +(m[4] ?? 1) : 0;
+    if (a > 0.98) return toHex(...over.reduceRight((c, o) => c.map((v, n) => v * (1 - o[3]) + o[n] * o[3]), [+m[1], +m[2], +m[3]]));
+    if (g.backgroundImage !== 'none') return '';
+    if (a > 0.02) over.push([+m[1], +m[2], +m[3], a]);
+  }
+  return '';
+}
+function describe(st, el) {
+  const sc = $('.rk-screen', st), cs = getComputedStyle(el), b = el.getBoundingClientRect(), s = +st.dataset.scale || 1, px = (v) => Math.round(parseFloat(v) || 0);
+  const us = sc._txt || [], text = tidy(us.length ? us.filter((u) => el.contains(wordHost(u)) && !wordHost(u).closest('.rk-off')).map((u) => u.base).join(' ') : el.textContent) || tidy(el.getAttribute('aria-label') || el.getAttribute('alt') || '');
+  const out = { selector: elementPath(el, sc), size: [Math.round(b.width / s), Math.round(b.height / s)] }, role = roleOf(el), name = hintOf(el, sc, NAME_HINTS), src = hintOf(el, sc, SOURCE_HINTS);
+  if (role) out.role = role;
+  if (text) out.text = short(text, 40);
+  if (ownText(el) || (us.some((u) => u.el === el))) { out.fontSize = r2(parseFloat(cs.fontSize)); const c = cssColorHex(cs.color); if (c) out.color = c; }
+  const bg = behind(el, sc); if (bg) out.background = bg;
+  const pad = ['Top', 'Right', 'Bottom', 'Left'].map((k) => px(cs['padding' + k]));
+  if (pad.some(Boolean)) out.padding = pad[0] === pad[2] && pad[1] === pad[3] ? (pad[0] === pad[1] ? [pad[0]] : pad.slice(0, 2)) : pad;
+  if (/flex|grid/.test(cs.display) && el.children.length > 1 && px(cs.columnGap) + px(cs.rowGap)) out.gap = px(cs.columnGap) || px(cs.rowGap);
+  if (name) out.component = name;
+  if (src) out.source = src;
+  return out;
+}
+function markElement(st, m) { // on the mark, for as long as it stays there
+  delete m.el;
+  try { const el = elementOf(st, m); if (el) m.el = describe(st, el); } catch (e) { console.warn('review kit: could not read what is under the mark', e); }
+}
+const elementLine = (e) => `<${e.selector}${e.text ? ` "${oneLine(e.text)}"` : ''}>${e.component ? ` ${e.component}` : ''}${e.size ? ` ${e.size.join('×')}` : ''}${e.fontSize ? `, ${e.fontSize}px` : ''}${e.color ? ` ${e.color}` : ''}${e.background ? ` on ${e.background}` : ''}${e.padding ? `, padding ${e.padding.join(' ')}` : ''}${e.gap ? `, gap ${e.gap}` : ''}${e.source ? `, ${e.source}` : ''}`;
+// What the pointer is on while placing a note: a thin outline and what it is, in plain words. A mouse only: a finger covers it.
+function hoverElement(st, p) {
+  const el = elementAt(st, p.x, p.y);
+  if (st._el === el) return;
+  st._el = el; drawMarks(st);
+}
+function hoverSvg(st, k) {
+  const el = st._el, sc = $('.rk-screen', st);
+  if (S.tool !== 'pin' || !el?.isConnected || !sc.contains(el) || !els.pop.hidden) return '';
+  const r = sc.getBoundingClientRect(), b = el.getBoundingClientRect(), s = 1 / k, x = (b.left - r.left) / s, y = (b.top - r.top) / s, w = b.width / s, h = b.height / s;
+  const role = roleOf(el), words = `${hintOf(el, null, NAME_HINTS.filter((n) => el.hasAttribute(n))) || (role ? role[0].toUpperCase() + role.slice(1) : ownText(el) ? 'Text' : 'Box')}  ${Math.round(w)} × ${Math.round(h)}`, wide = inkW(words, 12 * k) + 12 * k, tx = clamp(x, 0, Math.max(0, W - wide)), ty = y > 20 * k ? y - 20 * k : Math.min(H - 18 * k, y + h + 2 * k);
+  return `<g class="rk-elhov"><rect x="${x}" y="${y}" width="${w}" height="${h}" stroke-width="${1.5 * k}"/><rect class="rk-elname" x="${tx}" y="${ty}" width="${wide}" height="${18 * k}" rx="${4 * k}"/><text x="${tx + 6 * k}" y="${ty + 13 * k}" font-size="${12 * k}">${esc(words)}</text></g>`;
+}
+
 /* ---------- other words, typed on the page ----------
    Where a page's words are real text (html panels, templates, text panels), the person presses them and types what they
    should say; the page shows the new words as they type, so length and fit can be judged, and the agent gets the old and
@@ -5182,6 +5294,8 @@ function wordsTyped() {
     const line = $('.rk-screen', st)._txt.filter((x) => box.contains(wordHost(x))).map((x) => x.base).join(' ');
     E.m = { kind: 'words', id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: WORDS_COLOR, label: '', x: Math.round(q.x), y: Math.round(q.y), w: Math.round(q.w), h: Math.round(q.h), words: { i: E.i, from: E.from, to: v, ...(line !== E.from && line.length <= 160 ? { within: line } : {}) } };
     if (hit) E.m.part = hit.name;
+    const host = wordHost(u);
+    if (theirs(host, $('.rk-screen', st))) { E.m.el = describe(st, host); delete E.m.el.text; } // the words are there already
     if (S.screens.length > 1) E.m.screen = S.screen;
     S.marks.push(E.m);
     if (!S.showMarks) { S.showMarks = true; renderTools(); }
@@ -8596,6 +8710,7 @@ function markMeaning(m, parts) {
   if (PRIORITY[m.priority]) out.priority = m.priority;
   const also = alsoSent(m);
   if (also) out.also = also;
+  if (m.el) out.element = { ...m.el };
   if (m.words) out.words = { from: m.words.from, to: m.words.to, ...(m.words.everywhere ? { everywhere: true } : {}), ...(m.words.within ? { within: m.words.within } : {}) };
   return out;
 }
@@ -8788,6 +8903,7 @@ function digest(doc) {
       const own = m.id && S.marks.find((x) => x.id === m.id), res = own && thread('', own).resolved, pin = own && thread('', own).pinned;
       if (pin) L[L.length - 1] += ` [pinned by ${pin.by || 'me'}: keep in sight]`;
       if (res) L[L.length - 1] += ` [resolved by ${res.by || 'me'}: settled, nothing to do]`;
+      if (m.element) L.push(`     on ${elementLine(m.element)}`);
       if (m.voice) L.push(`     voice: ${voiceLine(m.voice)}`);
       for (const x of m.images || []) L.push(`     image: ${imageLine(x)}`);
     }
@@ -9574,6 +9690,7 @@ ${SUMMARY_CSS}
 .rk-reword label input{flex:none}.rk-reword label{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}.rk-reword .rk-btns{justify-content:flex-end}.rk-reword .rk-btns .rk-chip{margin-right:auto}
 .rk-words{grid-column:2/-1;margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rk-wfrom{color:var(--rk-mute);text-decoration:line-through;overflow-wrap:anywhere}.rk-wto{font-weight:600;overflow-wrap:anywhere}
 .rk-wcan{fill:none;stroke:light-dark(#8a5a00,#8a5a00);stroke-opacity:.55}.rk-whov{fill:#ffb02033;stroke:#c27c00}
+.rk-elhov{pointer-events:none}.rk-elhov rect{fill:none;stroke:#2d9cff}.rk-elhov .rk-elname{fill:#1467c2;stroke:none}.rk-elhov text{fill:#fff;font-family:system-ui,sans-serif;font-weight:600}
 .rk-pop input{flex:1;font-size:16px!important}
 .rk-pop .rk-mic{position:static}
 .rk-toast{position:fixed;left:50%;bottom:calc(18px + var(--rk-tp,0px));transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:60;font-size:14px}

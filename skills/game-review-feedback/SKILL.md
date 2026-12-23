@@ -52,6 +52,8 @@ Work through it in this order, because it goes from most explicit to least:
    - `idea`: a suggestion to consider, not a requirement. Say what you did with it.
    - `@0.62s` on an animated option: the moment in the loop. Map it to your timeline
      (in `impact-fx`, contact is at 0.55 s, so 0.62 s is just after contact).
+   - `on <div.btn "Place order"> 753×42, 14px #fff on #3b5bdb` under a mark: the element they pointed at. `WHERE` paths come first;
+     without one, search the code for its class, test id, component or words.
    - `change words [part] "old" → "new"`: exact words they typed over the text on the page. Search the source for the old words and
      write the new ones as given, spelling and punctuation included; `(take it out)` removes them. Text that is a token comes
      back in `values` instead.

@@ -178,3 +178,36 @@ test('change words: the next round, a merge where two people want different word
   const next = nextRound({ review: 'plans', round: 1, options: [{ id: 'today', label: 'Today' }, { id: 'a', label: 'Loud' }], panels: [] }, fb);
   assert.match(next.todo.join('\n'), /a#1 change words \[buy\] "Buy now" → "Pay \$24"/);
 });
+
+test('what a note points at: the element under it, with its words, role and source, never the kit\'s own', { skip }, async () => {
+  const p = await page();
+  p.show('today');
+  const sc = p.d.querySelector('.rk-frame[data-opt="today"] .rk-screen');
+  let under = [];
+  p.d.elementsFromPoint = () => [p.d.querySelector('.rk-frame[data-opt="today"] .rk-marks'), ...under];
+  const pin = (el) => {
+    under = [el, sc]; p.d.querySelector('[data-tool="pin"]').click();
+    const svg = p.d.querySelector('.rk-frame[data-opt="today"] .rk-marks');
+    for (const t of ['pointerdown', 'pointerup']) svg.dispatchEvent(new p.w.MouseEvent(t, { clientX: 150, clientY: 5, button: 0, bubbles: true }));
+    p.d.querySelector('.rk-pop').dispatchEvent(new p.w.Event('submit', { bubbles: true, cancelable: true }));
+    return p.doc().options.today.marks.at(-1).element;
+  };
+  const b = pin(sc.querySelector('.btn'));
+  assert.deepEqual([b.selector, b.text, b.role], ['[data-testid="buy-button"]', 'Buy now', 'button']);
+  assert.deepEqual([pin(sc.querySelector('h1')).selector, pin(sc.querySelector('h1')).component], ['h1', 'Headline']);
+  assert.equal(pin(sc.querySelectorAll('.more')[1]).selector, 'span.more', 'one of its kind in the part that holds it');
+  sc.querySelector('.tag').setAttribute('data-tsd-source', 'src/Tag.tsx:4:2');
+  assert.equal(pin(sc.querySelector('.tag')).source, 'src/Tag.tsx:4:2');
+  assert.equal(pin(sc.querySelector('.rk-p > h3')), undefined, 'a panel title is not the page\'s');
+  const fb = p.doc();
+  assert.match(fb.digest, /\n     on <\[data-testid="buy-button"\] "Buy now">/);
+  assert.deepEqual(formatCheck(fb).errors, []);
+  assert.deepEqual(p.errs, []);
+});
+
+test('what a note points at: in issues and in a merge', () => {
+  const fb = JSON.parse(readFileSync(new URL('../conformance/valid/feedback-element.json', import.meta.url), 'utf8'));
+  const line = '<button.pay "Pay now"> PayButton 320×48, 16px #ffffff on #1d6fd0, padding 12 20, src/checkout/PayButton.tsx:14';
+  assert.ok(feedbackIssues(fb)[0].body.includes(`Element: \`${line}\``));
+  assert.ok(mergeFeedback([{ ...fb, reviewer: 'Sam' }]).digest.includes(`\n     on ${line}`));
+});

@@ -115,6 +115,8 @@ const onModel = (a) => `${[a.part, a.material && a.material !== a.part ? (a.part
 const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch', box: 'box around', text: 'text written on', words: 'words' };
 // Other words suggested for text on the page: '"Pay now" → "Pay $24"'.
 export const wordsWhat = (w) => (w && typeof w.from === 'string' ? `"${w.from}" → ${w.to ? `"${w.to}"` : '(take it out)'}${w.everywhere ? ' everywhere it says this' : ''}${w.within ? ` (in "${w.within}")` : ''}` : '');
+// The element under a mark on live markup: '<a.btn "Buy now"> 128×49, 18px #ffffff on #c2255c, padding 12 26, src/Buy.tsx:12'.
+export const elementWhat = (e) => (e && typeof e.selector === 'string' ? `<${e.selector}${e.text ? ` "${e.text}"` : ''}>${e.component ? ` ${e.component}` : ''}${Array.isArray(e.size) ? ` ${e.size.join('×')}` : ''}${e.fontSize ? `, ${e.fontSize}px` : ''}${e.color ? ` ${e.color}` : ''}${e.background ? ` on ${e.background}` : ''}${Array.isArray(e.padding) ? `, padding ${e.padding.join(' ')}` : ''}${e.gap ? `, gap ${e.gap}` : ''}${e.source ? `, ${e.source}` : ''}` : '');
 function markWhat(m) {
   const on = m.model ? `on ${onModel(m.model)}` : m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
   const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';
@@ -352,6 +354,7 @@ function mergedDigest(d, tie) {
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} (${e.by})`).join('; ')}`);
     for (const m of f.marks || []) {
       L.push(`  ${m.n}. ${markWhat(m)}${m.label ? ` ${q(m.label)}` : ''} (${m.by})`);
+      if (m.element) L.push(`     on ${elementWhat(m.element)}`);
       for (const x of m.thread || []) L.push(`     ↳ ${x.by}: ${q(x.text)}`);
       if (m.reactions) L.push(`     ${Object.entries(m.reactions).map(([y, ns]) => `${y} ${ns.join(', ')} (${REACTION_WORDS[y] || 'reacted'})`).join(' | ')}`);
       if (m.assigned) L.push(`     → for ${m.assigned.to}${m.assigned.by !== m.assigned.to ? ` (assigned by ${m.assigned.by})` : ''}`);

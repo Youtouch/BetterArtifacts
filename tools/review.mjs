@@ -14,7 +14,7 @@ import { packCube } from './lut.mjs';
 import { withSet, setFiles } from './set.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory, wordsWhat } from './rounds.mjs';
+import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory, wordsWhat, elementWhat } from './rounds.mjs';
 import { check } from './check.mjs';
 import { parseFormat } from './format.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
@@ -342,6 +342,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         m.words ? `Change the words: ${wordsWhat(m.words)}` : '',
         m.label ? `"${m.label}"${by ? ` (${by})` : ''}` : by ? `From ${by}.` : '',
         place ? `In the game: ${place}` : '',
+        m.element ? `Element: \`${elementWhat(m.element).replace(/`/g, "'")}\`` : '',
         Array.isArray(m.span) ? `From ${m.span[0]} s to ${m.span[1]} s${m.moment ? ` (from ${m.moment})` : ''}: the whole stretch, not one moment.` : m.t != null ? `At ${m.t} s${m.moment ? ` (${m.moment})` : ''}.` : '',
         m.play?.presses?.length ? `Input before the mark (last ${m.play.seconds} s): ${m.play.presses.map((p) => `${p.key} at ${p.at} s for ${p.held} s`).join(', ')}.` : '',
         m.clip ? `Video of those seconds: ${m.clip} (sent beside the feedback).` : '',

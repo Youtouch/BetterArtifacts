@@ -275,6 +275,21 @@
    "why": "1.3: a voice note on a mark and one on the whole round, the sound inside the document; a screen recording named as a file beside it"
   },
   {
+   "file": "valid/feedback-element.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": null,
+   "refs": [
+    "b#1",
+    "b#2"
+   ],
+   "element": {
+    "b#1": "button.pay"
+   },
+   "why": "1.3: a mark on live markup says which element it is on"
+  },
+  {
    "file": "valid/feedback-words.json",
    "kind": "feedback",
    "version": "1.3",
@@ -556,6 +571,13 @@
    "version": "1.3",
    "valid": false,
    "why": "1.3: a team entry names its note as a reference (b#2 or Sam:b#2), not in words"
+  },
+  {
+   "file": "invalid/feedback-element-no-selector.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": false,
+   "why": "1.3: an element needs its selector, the part an agent looks it up by"
   },
   {
    "file": "invalid/feedback-words-no-to.json",

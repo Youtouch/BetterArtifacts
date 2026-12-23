@@ -38,11 +38,11 @@ You need none of this to review: look, pick one, say why, press Send. This is th
 - **Close the loop:** from round 2, your notes from last round come back as a checklist, each closed by the agent
   (done, a question for you, won't do), shown where you made it; you agree or reopen each one. **Retest** walks
   through the fixes one at a time: each brings its option into focus at the moment it was made (or loops its
-  stretch), rings the spot, and asks Fixed or Still wrong (Y or N). The **History** tab is a decision log of every
+  stretch), rings the spot, and asks Fixed or Still wrong (Y or N). A settled note folds to one line. The **History** tab is a decision log of every
   round, with how each round's fixes held up when retested, carried inside the page.
 - **Compare any two rounds:** History's "Compare two rounds" puts any earlier round's pick (or its Today) beside
   another round or an option on this page, as pictures side by side, with the values that differ, to see how far
-  a feature has come since round 1.
+  a feature has come since round 1. *See it beside this round* on a round in the log does it in one press.
 - **Save pictures with the notes drawn in:** Pictures with notes (in Feedback) goes to every moment you marked and saves
   a picture of each, your marks on it and the words under it, in one zip for a ticket, a chat or a colleague.
 - **Print or share a summary:** Print summary (in Feedback, or the browser's own Print) gives one sheet: each

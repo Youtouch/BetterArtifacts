@@ -54,6 +54,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   shapes sit right above the tools and the panel steps aside.
 - Only Send is in solid color. "Send to agent" is "Send feedback", since a person may be the one reading it.
 
+- Coming back for a new round: what changed is one line once read, last round's notes start with the questions that wait for
+  you, each settled note folds to one line, and Your decision says what you haven't answered yet.
+- Retest shows your whole note and its answer, puts a ring around the spot instead of a badge on it, and shows one spot at
+  a time. A note about something to keep asks "Still good" or "Not any more".
+- History lists what each round changed once, under that round, and "See it beside this round" on each one opens the two side
+  by side. Compare two rounds folds away.
+- Colleagues: one line at the top goes to their new notes, option names in votes and new notes go to that option, who has
+  answered comes first, and filters fold behind Filter notes.
+- Review together live reads as two numbered steps, and lists who is here and who presents.
+
 - The panel opens on Feedback: which one, then the option in front with its note and marks, then the whole question,
   your decision and Send. Saving, copying, printing and opening files are in More (or "Other ways", beside Send).
 - Tweak starts with the option, Make my version and one "Ways to explore" menu (go through each change, every value side
@@ -78,6 +88,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
 ### Fixed (a quieter page)
+- The number of people in a live review sits in the Live button; it was in the corner of the window.
+- With all options shown, every option that changed can be held for the round before; only the last one had the button.
+- A second row of option tabs that is still too short keeps the names and shows "changed" as a dot, and three panel tabs
+  fit a narrow panel.
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.
 

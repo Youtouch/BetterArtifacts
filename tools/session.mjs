@@ -12,9 +12,10 @@
 // `node tools/review.mjs split session.json` writes each page's feedback file back out.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve, relative, basename, normalize, extname, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { specToHtml, withModels, withOthers, withRounds } from './review.mjs';
 import { generatorTag } from './version.mjs';
+import { ran } from './say.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const kitText = () => readFileSync(join(root, 'kit/review-kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
@@ -190,7 +191,7 @@ ${CLIENT.replace('__TITLE__', () => json(title))}</script>
 `);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (ran(import.meta.url)) {
   const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : null; };
   const out = take('--out') || 'session.html', title = take('--title') || 'Review session';
   if (args.length < 2) { console.error('usage: node tools/session.mjs <page.html | review.json> <page.html | review.json>... [--out session.html] [--title "..."]'); process.exit(2); }

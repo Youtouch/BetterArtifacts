@@ -1343,7 +1343,7 @@ test('review.mjs apply: writes the pick into JSON files, keeps types and indent,
   const doc = JSON.parse(text);
   assert.equal(doc.color.accent, '#2f9e44'); assert.equal(doc.radius.input, 8); assert.equal(doc.flags[0].on, true);
   assert.ok(text.startsWith('{\n    "color"') && text.endsWith('}\n'), 'same indent and final newline');
-  assert.deepEqual(r.skipped.map((x) => x.why), ['no such field', 'not a JSON or Godot file: change it by hand', 'outside the project']);
+  assert.deepEqual(r.skipped.map((x) => x.why), ['no such field', 'no such file', 'outside the project']);
   assert.equal(applyToFiles({ review: 'x', options: {}, digest: 'REVIEW x r1' }, { root }).ok, false);
   // the block in the feedback document wins over the digest
   const blk = applyList({ review: 'x', options: {}, apply: { option: 'b', set: [{ token: 'r', value: 6, src: 'a.json#r' }, { token: 'q', value: 'x' }] } });

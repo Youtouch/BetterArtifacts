@@ -2220,7 +2220,16 @@ test('printable summary: every option with its marks, the pick and notes, printe
   assert.equal(box.querySelectorAll('.pic .rk-stage .rk-screen').length, w.ReviewKit.state.opts.length, 'each with its picture');
   assert.ok(box.querySelector('.pic .rk-marks .rk-mark'), 'marks drawn on the picture');
   assert.match(box.textContent, /too thin/);
-  assert.match(box.querySelector('pre').textContent, /^REVIEW combat-hud r1/);
+  assert.match(box.querySelector('details pre').textContent, /^REVIEW combat-hud r1/, 'the text for an agent is folded away');
+  assert.equal(d.body.firstElementChild, box, 'first in the page while it prints, so drawings find their gradients by name');
+  assert.equal(box.querySelector('.rk-mlabel'), null, 'the words are in the list, not over the picture');
+  assert.equal(box.querySelector('ol li i').textContent, '1');
+  assert.match(box.querySelector('ol li small').textContent, /^Problem · /);
+  assert.equal(box.querySelectorAll('.rk-srest section').length, w.ReviewKit.state.opts.length - 1, 'the options nobody said anything about are small');
+  assert.equal(d.title, 'Combat HUD rework, round 1', 'the name a saved PDF gets');
+  w.dispatchEvent(new w.Event('afterprint'));
+  assert.notEqual(d.body.firstElementChild, box);
+  assert.ok([...d.querySelectorAll('style')].some((s) => s.textContent.includes('print-color-adjust:exact')), 'backgrounds are printed');
   assert.ok([...d.querySelectorAll('style')].some((s) => s.textContent.includes('@media print{html,body{height:auto;overflow:visible;background:#fff}body>:not(.rk-print){display:none!important}')));
   // Summary page: the same, as a page of its own
   let saved = null;
@@ -4193,6 +4202,33 @@ test('a page made by a person: it says their name, asks for something to send, a
   assert.match(p.d.querySelector('.rk-out').textContent, /Give that file to the person who sent you this/);
   assert.equal(p.d.querySelector('.rk-setup'), null, 'nor asked about their screen');
   assert.equal(p.w.ReviewKit.feedback().setup, undefined);
+});
+
+test('the sent card says what is in it, and copies it in plain words for a person', { skip: !JSDOM && 'jsdom not installed' }, async (t) => {
+  const s = { review: 'fox', title: 'Fox or owl', question: 'Which one?', tokens: { shot: 'image =a.png', tone: 'color =#112233 :Tone' }, panels: [{ image: '{shot}' }], options: [{ id: 'a', label: 'Fox' }, { id: 'b', label: 'Owl', tokens: { shot: 'b.png' } }] };
+  const copied = [], setup = (w) => { Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async (t) => { copied.push(t); } } }); w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = () => {}; };
+  const { w, d, errs } = await load(specToHtml(s, 'review-kit.js'), setup);
+  t.after(() => w.close());
+  const S = w.ReviewKit.state;
+  Object.assign(S, { pick: 'b', overall: 'Closest yet', approval: 'approved-with-changes' });
+  S.ratings.b = 4; S.notes.b = 'Warmer eyes'; S.opts[1].tokens.tone = '#445566'; S.opts[1].layout = { beak: { dx: 12, dy: -4 } };
+  S.marks.push({ id: 'm1', opt: 'b', kind: 'pin', x: 10, y: 10, color: '#ff3b30', label: 'Too dark' });
+  d.querySelector('[data-act="send"]').click();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.match(copied[0], /^REVIEW fox r1/, 'an agent gets the digest');
+  assert.deepEqual([...d.querySelectorAll('.rk-sent .rk-recap span')].map((x) => x.textContent), ['Picked Owl', 'Approved with changes', '3 notes', '1 rated', '1 option changed']);
+  d.querySelector('[data-sentplain]').click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(copied[1].replace(/\(Problem, [^)]*\)/, '(Problem, top left)'), ['Fox or owl: feedback (round 1)', 'Which one?', '', 'Pick: Owl', 'Decision: Approved with changes', 'Stars out of 5: Owl 4', 'Overall: "Closest yet"', '',
+    'Owl', '"Warmer eyes"', '1. "Too dark" (Problem, top left)', 'Changed: Tone from #112233 to #445566', 'Layout: beak moved 12 px right and 4 px up'].join('\n'));
+  assert.deepEqual(errs, []);
+  const p = await load(specToHtml({ ...s, from: 'Mia' }, 'review-kit.js'), setup);
+  t.after(() => p.w.close());
+  p.w.ReviewKit.state.pick = 'a';
+  p.d.querySelector('[data-act="send"]').click();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.match(copied[2], /^Fox or owl: feedback/, 'a person gets plain words');
+  assert.equal(p.d.querySelector('[data-sentplain]'), null);
 });
 
 test('clips with sound: the one in front is heard once someone turns the sound on, and silent clips get no Sound button', { skip: !JSDOM && 'jsdom not installed' }, async () => {

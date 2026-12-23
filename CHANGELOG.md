@@ -150,6 +150,14 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - The page can be set to light, dark, or as the system is, in More; the choice holds for every review page.
 - On a phone the title and the button row take one line instead of two, the layouts are in View, and while you draw the
   shapes sit right above the tools and the panel steps aside.
+- A review session has its pages in one bar at the top, each with what you said on it, so the pictures get the whole width. Send
+  all first says which pages have nothing from you, then shows a card with what was copied and saved. A page leaves
+  sending to the session, stops playing when you leave it, and comes back after a reload.
+- Fixed: in a session opened from a file in Chrome, the Feedback tab was empty and Send all did nothing.
+- The printed summary is made for someone who never opens the page: the pick, the decision and the overall note first, the
+  options that were talked about large with numbered notes under them, colleagues' notes, and the rest small. Fixed:
+  pictures printed white unless "Background graphics" was on, clips printed empty, and panels were cut.
+- The card after Send says what is in your feedback and what is missing, and copies it in plain words for a person.
 - Only Send is in solid color. "Send to agent" is "Send feedback", since a person may be the one reading it.
 
 - Coming back for a new round: what changed is one line once read, last round's notes start with the questions that wait for

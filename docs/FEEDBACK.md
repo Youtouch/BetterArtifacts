@@ -197,9 +197,10 @@ only when the token said where it lives.
 ## Several pages in one sitting
 
 `node tools/session.mjs a/review.json b/review.json c/index.html --out today.html --title "Thursday reviews"` puts
-several review pages in one file, the kit once. The reviewer goes through them with Next page and presses **Send
-all**: one `<title>.session.json` (Review Format 1.3, a feedback document per page they opened) and the same text
-copied to paste. Its digest starts `SESSION "Thursday reviews": 3 pages, 2 reviewed (from Sam)` and has each page's
+several review pages in one file, the kit once. The pages are in a bar at the top, each with what was said on it. The
+reviewer goes through them with Next page (or Alt and the arrow keys) and presses **Send all**: it first says which pages
+have nothing on them, then saves one `<title>.session.json` (Review Format 1.3, a feedback document per page they said
+something on) and copies the same text to paste. After a reload the pages and what was done on them come back. Its digest starts `SESSION "Thursday reviews": 3 pages, 2 reviewed (from Sam)` and has each page's
 digest under `=== 1 of 3:`. `node tools/review.mjs split today.session.json` writes each page's feedback file, to
 read or to start that page's next round as usual.
 

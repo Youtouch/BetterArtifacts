@@ -4,8 +4,8 @@
 import { feedbackIssues, feedbackOf } from './notes.mjs';
 import { mergeFeedback, oneLine } from '../tools/rounds.mjs';
 
-export const PEOPLE = { label: 'Who is who', value: '', help: 'their name there, like Mia=mia@studio.com, Ana=ana@studio.com' };
-/** "Mia=mia@studio.com, Ana=ana" as a lookup; '' for someone it doesn't name. */
+export const PEOPLE = { label: 'Who is who', value: '', help: 'their name there, like Mia=mia@example.com, Ana=ana@example.com' };
+/** "Mia=mia@example.com, Ana=ana" as a lookup; '' for someone it doesn't name. */
 export function accounts(text) {
   const by = new Map(String(text || '').split(/[,;\n]/).map((s) => s.split('=').map((x) => x.trim())).filter(([a, b]) => a && b).map(([a, b]) => [a.toLowerCase(), b]));
   return (name) => by.get(oneLine(name).toLowerCase()) || '';

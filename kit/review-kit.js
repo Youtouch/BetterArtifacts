@@ -9211,7 +9211,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 /* a person's words read in their own direction (Arabic, Hebrew), and a word longer than its line breaks instead of running over what is beside it */
 .rk :is(.rk-title,.rk-tabs,.rk-ask-q,.rk-fhead,.rk-panel,.rk-coach,.rk-banner,.rk-walk,.rk-vals,.rk-menu,.rk-pop,.rk-fly) :is(b,p,span,li,h3,h4,em,i,small,button,label,summary,option,textarea,input,th,td,q),.rk .rk-ask-q{unicode-bidi:plaintext}
 .rk :is(.rk-title,.rk-tabs,.rk-fhead,.rk-rate) *,.rk .rk-ask-q{text-align:left}
-.rk-panel,.rk-coach,.rk-banner,.rk-ask-q{overflow-wrap:break-word}.rk-fhead b,.rk-rate span,.rk-sec h3,.rk-pill{overflow-wrap:anywhere;min-width:0}
+.rk-panel,.rk-coach,.rk-banner,.rk-ask-q{overflow-wrap:break-word}.rk-panel button{overflow-wrap:normal}.rk-fhead b,.rk-rate span,.rk-sec h3,.rk-pill{overflow-wrap:anywhere;min-width:0}
 .rk-marks text{text-rendering:geometricPrecision}
 .rk-num{fill:#fff;font-weight:700;text-anchor:middle;font-family:system-ui,sans-serif}
 .rk-mlabel,.rk-slabel{fill:#fff;paint-order:stroke;stroke:#000c;font-weight:600;font-family:system-ui,sans-serif}

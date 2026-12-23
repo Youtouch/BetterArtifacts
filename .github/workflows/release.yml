@@ -1,6 +1,6 @@
 # Builds a release when a tag vX.Y.Z is pushed, or when "Run workflow" is pressed on main in the Actions tab
 # (then the tag is v + the kit's version, made on the commit it ran on): tests, the npm package, the kit file, the examples and the
-# format files as zips, the Godot add-on and the Unreal plugin as zips, SHA256SUMS, and a signed build provenance attestation
+# format files as zips, the Godot, Blender and Krita add-ons, the Unreal plugin, the Aseprite extension and the Photoshop script, SHA256SUMS, and a signed build provenance attestation
 # for each file. See docs/RELEASING.md.
 name: Release
 on:
@@ -41,7 +41,9 @@ jobs:
           (cd site && zip -qr "../dist/betterartifacts-examples-$V.zip" .)
           zip -qr "dist/betterartifacts-schemas-$V.zip" spec schemas conformance readers LICENSE NOTICE
           node tools/engines.mjs dist --unreal 5.6,5.7,5.8  # Fab takes one zip per engine version
-          rm -rf dist/engines
+          node tools/blender-addon.mjs dist
+          node tools/art-addons.mjs dist  # Krita, Aseprite, Photoshop
+          rm -rf dist/engines dist/blender
           (cd dist && sha256sum * > SHA256SUMS)
       - uses: actions/attest-build-provenance@v2
         with:

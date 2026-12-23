@@ -16,8 +16,9 @@
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, copyFileSync, existsSync, statSync, unlinkSync, readdirSync, openSync, readSync, closeSync } from 'node:fs';
 import { dirname, join, resolve, relative, basename, extname } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { ran } from './say.mjs';
 import { diffFiles } from './diff.mjs';
 
 const SHOWN = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
@@ -284,6 +285,7 @@ function accept(args) {
   try { [spec, fb] = args.map((f) => JSON.parse(readFileSync(f, 'utf8'))); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
   if (fb && !fb.review && fb.data) fb = fb.data;
   if (!spec.set || !fb.set) { console.error('error: accept is for a review of many pictures ("set") and the feedback on it'); process.exit(1); }
+  if (spec.shots) { console.error('error: this review was made with "shots", which says where the files are from the project\'s folder: use shots apply <feedback.json> --review <its folder>'); process.exit(1); }
   if (fb.review !== spec.review || (fb.round || 1) !== (spec.round || 1)) { console.error(`error: this feedback is on ${fb.review} round ${fb.round}, and the review.json is ${spec.review} round ${spec.round || 1}`); process.exit(1); }
   if (fb.status === 'draft') { console.error('error: this feedback is a draft: the reviewer has not pressed Send'); process.exit(1); }
   if (fb.set.ask === 'pages') { console.error('error: this review is of the pages of a document: there are no files to put in place'); process.exit(1); }
@@ -349,4 +351,4 @@ function main(argv) {
   const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'review.mjs'), file, out], { stdio: 'inherit' });
   process.exit(r.status ?? 1);
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));
+if (ran(import.meta.url)) main(process.argv.slice(2));

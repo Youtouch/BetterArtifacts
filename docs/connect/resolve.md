@@ -12,9 +12,13 @@ or drop the feedback file on [the connections page](https://youtouch.github.io/B
 1. In the Media Pool, right-click the timeline.
 2. **Timelines > Import > Timeline Markers from EDL**, and pick the file.
 
-- `--fps` is the timeline's frame rate; 23.976 and 29.97 work, counted non-drop. On a drop-frame timeline markers slip by up to
-  two frames a minute.
-- `--start` is the timeline's first timecode. Resolve starts at `01:00:00:00` unless you changed it.
+- `--fps` is the timeline's frame rate; 23.976, 29.97 and 59.94 work.
+- `--start` is the timeline's first timecode, as Resolve shows it: `01:00:00:00` unless you changed it. For a timeline that counts
+  drop-frame, write it with a semicolon: `01:00:00;00`.
+- Two notes on the same frame become two markers, one frame apart. Emoji are left out, because Resolve garbles them in an EDL.
 - Each option is its own cut, so each is its own file.
 
-**Checked:** the EDL's structure and timecodes with OpenTimelineIO's CMX 3600 reader. **Not checked:** in Resolve itself.
+To bring Resolve's markers into a review page, see [markers](markers.md).
+
+**Checked:** the EDL's structure and timecodes with OpenTimelineIO's CMX 3600 reader at seven frame rates, past one hour, and its lines against
+one that Resolve 17 is known to accept. **Not checked:** in Resolve itself.

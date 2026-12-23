@@ -14,6 +14,39 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   the versions of a document this way.
 - Facing pages, in the View menu, lays the pages out two by two as they face each other in print.
 
+### Added (your apps)
+- Reviews fit into the apps you already use: [the list](docs/connect/README.md), each with a guide that says what was tried in the
+  app itself. `betterartifacts export feedback.json --to <app>` and `betterartifacts import <app> <files>`, or
+  [the connections page](https://youtouch.github.io/BetterArtifacts/connect/), which does the same in a browser with nothing to
+  install. What came first was decided by what people ask review tools for.
+- Video and sound: notes as markers in Premiere Pro, Final Cut Pro, After Effects, Avid Media Composer, Unreal Sequencer, Pro
+  Tools, Logic Pro, Cubase, Studio One, Reaper, Adobe Audition and Audacity; Resolve at 23.976, 29.97 and 59.94 and on drop-frame
+  timelines. Markers from those editors become a review page's key moments.
+- Figma, with your own token: a file's open comments for your agent (`betterartifacts figma comments`), frames as a review,
+  and your notes back as comments at their spots.
+- Pull requests: `uses: Youtouch/BetterArtifacts@main` after your visual tests puts one page with every changed screen on the run.
+  `betterartifacts shots` does it on your computer, for Playwright, Storybook, Jest, Cypress, BackstopJS, Loki, reg-cli, Unity,
+  Unreal, two folders or a git branch, and `shots apply` puts the accepted pictures in the reference folder. `betterartifacts pr`
+  writes a review as a comment, with its pictures, and never posts it.
+- A Blender add-on (4.0 and newer): pictures, playblasts and models out as one page; notes back as timeline markers, drawings on
+  the camera view and spots on the model.
+- A Krita plugin that makes the page and brings notes back as layers. Notes as a layered `.psd` for Photoshop, Procreate, Clip
+  Studio and others. Photoshop and Aseprite files into a review page, in the browser. New and not yet tried in the apps
+  themselves: an Aseprite extension and a Photoshop script.
+- Trackers: files that Linear, Jira, GitLab, Azure DevOps, Trello, Codecks, Asana, ClickUp and Notion import;
+  `betterartifacts file-issues` files them on GitHub with your own `gh`, after asking and never twice. Closed issues come back as
+  the next round's answers.
+- Values: `new --from` and `apply` read and write CSS, SCSS, Less, Tailwind `@theme`, theme objects in `.ts` and `.js`, and design
+  tokens, and change nothing but the value. The pick also exports as CSS variables or design tokens.
+- Agents: `betterartifacts setup` puts the skills and the MCP server into Claude Code, Codex, Gemini CLI, Cursor, Copilot, Windsurf,
+  Zed and opencode, and `--remove` takes them out. A plugin for Claude Code and Codex, and a Gemini CLI extension. The MCP server
+  gains `wait_for_feedback` and `export_notes`, and with `--write` also `build_review` and `reply_feedback`.
+
+### Fixed (merged feedback)
+- In a merged file, the later lines of someone's note keep their author when they become issues.
+- Command line: files from other people can't write outside the project, run commands or pass for instructions; printed commands work through
+  npx.
+
 ### Added (see what changed on a picture)
 - On a page of changed pictures, a dashed line goes around each place that is not the same before and after, the bar says how many, and
   Shift and → goes to the next one, close enough to see. Argos and Percy do this; here the page

@@ -1128,6 +1128,47 @@ test('marks are drawn again only when they change; the line being drawn has a gr
   assert.deepEqual(errs, []);
 });
 
+test('a big draft is written once for a run of letters and at once when the page is left; pictures in the page stay out of it; undo keeps them', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(specToHtml(LIGHT, 'review-kit.js'), (w) => fakeMedia(w, []));
+  const S = w.ReviewKit.state, writes = [], put = w.Storage.prototype.setItem;
+  w.Storage.prototype.setItem = function (k, v) { if (k === 'rk:light:r1') writes.push(v); return put.call(this, k, v); };
+  d.querySelector('[data-panel="feedback"]').click();
+  const type = (t) => { const ta = d.querySelector('.rk-pbody textarea[data-note]'); ta.value = t; ta.dispatchEvent(new w.Event('input', { bubbles: true })); };
+  type('a'); type('ab');
+  assert.equal(writes.length, 2, 'a small draft is written with every change');
+  assert.ok(writes[1].length < 5000, `the pictures the page carries are not in it: ${writes[1].length}`);
+  S.marks.push({ id: 'v1', opt: S.cur, kind: 'pin', x: 100, y: 100, color: '#ff3b30', label: 'said', voice: { seconds: 3, type: 'audio/webm', data: 'data:audio/webm;base64,' + 'C'.repeat(250000) } });
+  type('abc');
+  const n = writes.length;
+  for (let i = 0; i < 12; i++) type('abcd' + i);
+  assert.equal(writes.length, n, 'a big one waits');
+  w.dispatchEvent(new w.Event('pagehide'));
+  assert.equal(writes.length, n + 1);
+  assert.equal(JSON.parse(writes[n]).notes[S.cur], 'abcd11', 'nothing is lost when the page is left');
+  await rest(1100);
+  assert.equal(writes.length, n + 1, 'and it is not written a second time');
+  type('later'); await until(() => writes.length > n + 1);
+  assert.equal(JSON.parse(writes[n + 1]).notes[S.cur], 'later', 'or a second later');
+  // undo and redo bring back marks and values, with their sound and pictures
+  key(w, 'e'); d.querySelector('[data-panel="tweak"]').click();
+  const o = S.opts.find((x) => x.id === S.cur), pic = o.tokens.shot, size = () => S.opts.find((x) => x.id === S.cur).tokens.size, was = size();
+  const slide = d.querySelector('.rk-pbody input[type=range][data-k="size"]'); slide.value = 77; slide.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(size(), 77);
+  key(w, 'z', { ctrlKey: true });
+  assert.equal(size(), was);
+  assert.equal(S.opts.find((x) => x.id === S.cur).tokens.shot, pic);
+  assert.equal(S.marks[0].voice.data.length, 250023);
+  key(w, 'z', { ctrlKey: true, shiftKey: true });
+  assert.equal(size(), 77);
+  // the draft opens again with the page's own pictures
+  w.dispatchEvent(new w.Event('pagehide'));
+  const saved = w.localStorage.getItem('rk:light:r1');
+  const again = await load(specToHtml(LIGHT, 'review-kit.js'), (x) => { fakeMedia(x, []); x.localStorage.setItem('rk:light:r1', saved); });
+  const T = again.w.ReviewKit.state.opts.find((x) => x.id === S.cur).tokens;
+  assert.equal(T.size, 77); assert.equal(T.shot, pic);
+  assert.deepEqual([errs, again.errs], [[], []]);
+});
+
 test('docs/REVIEW-JSON.md: its example builds clean, and the one-page reference stays small', () => {
   const md = readFileSync(new URL('../docs/REVIEW-JSON.md', import.meta.url), 'utf8');
   const spec = JSON.parse(md.split('```json')[1].split('```')[0]);

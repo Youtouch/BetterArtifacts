@@ -14,6 +14,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Reviews with hundreds of notes from several people switch options, open Feedback and take marks several times faster.
 - Drawing, moving a slider and panning no longer draw every mark again.
 - 3D models are read once for the page, not once for every option that shows them.
+- Typing stays quick with voice notes and pictures in the draft: a big draft is saved once a second, and at once when you leave
+  the page. Pictures written into the page itself are not copied into the draft, which could make it too big to save.
 
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones

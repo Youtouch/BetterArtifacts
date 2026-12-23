@@ -2838,10 +2838,14 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 function snapshot() {
   return {
     v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, screen: cfg.set ? S.screen : undefined, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
-    opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
+    opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, tokens: ownTokens(o), layout: o.layout })),
     at: Date.now(),
   };
 }
+// A picture written into the page itself stays out of the draft unless you changed it: the page has it, and a few of them
+// would be more than a browser keeps, so nothing at all would be saved.
+const inPage = (o, k, v) => typeof v === 'string' && v.length > 2000 && v === o.base[k];
+const ownTokens = (o) => (tokDefs().some(([k]) => inPage(o, k, o.tokens[k])) ? Object.fromEntries(Object.entries(o.tokens).filter(([k, v]) => !inPage(o, k, v))) : o.tokens);
 function hideNames(saved) {
   const own = S.opts.filter((o) => !o.mine), mine = S.opts.filter((o) => o.mine);
   let order = tryLS(() => JSON.parse(localStorage.getItem(KEY + ':order')));
@@ -2873,7 +2877,7 @@ function restore(s) {
   if (!s || s.v !== 1) return;
   for (const so of s.opts || []) {
     const o = opt(so.id);
-    if (o) { Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
+    if (o) { if (so.tokens) for (const [k] of tokDefs()) if (!(k in so.tokens) && inPage(o, k, o.base[k])) o.tokens[k] = o.base[k]; Object.assign(o.tokens, so.tokens || {}); o.layout = so.layout || {}; }
     else if (so.mine) S.opts.push({ ...so, tokens: { ...fullTokens(), ...so.tokens }, base: { ...fullTokens(), ...so.base } });
   }
   for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'retime', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
@@ -2889,9 +2893,19 @@ function restore(s) {
   if (opt(s.cur)) S.cur = s.cur;
   if (opt(s.cmp)) S.cmp = s.cmp;
 }
+// A draft with voice notes or pictures in it takes a while to write, so a big one is written once a second at most, and
+// at once when the page is hidden or left. A small one is written with every change.
+let draftTimer = 0, draftBig = false;
+function writeDraft() {
+  clearTimeout(draftTimer); draftTimer = 0;
+  tryLS(() => { const s = JSON.stringify(snapshot()); draftBig = s.length > 2e5; localStorage.setItem(draftKey(), s); });
+}
+const draftNow = () => { if (draftTimer) writeDraft(); };
+addEventListener('pagehide', draftNow);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') draftNow(); });
 function changed() {
   dirty = true;
-  tryLS(() => localStorage.setItem(draftKey(), JSON.stringify(snapshot())));
+  if (draftBig) draftTimer ||= setTimeout(writeDraft, 1000); else writeDraft();
   clearTimeout(dbTimer);
   dbTimer = setTimeout(() => saveDb('draft'), 4000);
   renderSendState();
@@ -6454,6 +6468,7 @@ async function connect() {
     if (snap?.exists) {
       const data = snap.data();
       const saved = st?.exists ? st.data() : data.state; // pages before 0.8 kept the session inside the feedback
+      draftNow();
       const local = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
       if (saved && (!local || (saved.at || 0) > (local.at || 0))) { restore(clone(saved)); renderAll(); }
       lastSent = data.status === 'sent' ? data.sentAt : null;

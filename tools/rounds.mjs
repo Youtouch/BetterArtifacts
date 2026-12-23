@@ -147,15 +147,21 @@ export function withHistory(spec, prev) {
 export const onModel = (a) => `${[a.part, a.material && a.material !== a.part ? (a.part ? `(${a.material})` : a.material) : ''].filter(Boolean).join(' ')}${a.part || a.material ? ' of ' : ''}the model ${a.mesh || ''}${a.view ? `, turned ${Math.round(a.view.yaw)}°, tilted ${Math.round(a.view.pitch)}°` : ''}`;
 // "“Buy now” (.hero > button), 640 px down": where a mark on a web page points, for people
 export const onWeb = (a) => [[a.text ? `“${a.text}”` : '', a.selector ? (a.text ? `(${a.selector})` : a.selector) : ''].filter(Boolean).join(' '), a.y ? `${a.y} px down` : 'at the top'].filter(Boolean).join(', ');
-const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch', box: 'box around', text: 'text written on' };
+const KIND_WORDS = { pin: 'pin', pen: 'stroke', stroke: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on a stretch', box: 'box around', text: 'text written on', measure: 'measurement', words: 'words' };
+export const measureWords = (x) => (typeof x?.text === 'string' ? `${x.text}${x.options && Object.keys(x.options).length ? `; ${Object.entries(x.options).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}` : '');
+// Other words suggested for text on the page: '"Pay now" → "Pay $24"'.
+export const wordsWhat = (w) => (w && typeof w.from === 'string' ? `"${w.from}" → ${w.to ? `"${w.to}"` : '(take it out)'}${w.everywhere ? ' everywhere it says this' : ''}${w.within ? ` (in "${w.within}")` : ''}` : '');
+// The element under a mark on live markup: '<a.btn "Buy now"> 128×49, 18px #ffffff on #c2255c, padding 12 26, src/Buy.tsx:12'.
+export const elementWhat = (e) => (e && typeof e.selector === 'string' ? `<${e.selector}${e.text ? ` "${e.text}"` : ''}>${e.component ? ` ${e.component}` : ''}${Array.isArray(e.size) ? ` ${e.size.join('×')}` : ''}${e.fontSize ? `, ${e.fontSize}px` : ''}${e.color ? ` ${e.color}` : ''}${e.background ? ` on ${e.background}` : ''}${Array.isArray(e.padding) ? `, padding ${e.padding.join(' ')}` : ''}${e.gap ? `, gap ${e.gap}` : ''}${e.source ? `, ${e.source}` : ''}` : '');
 function markWhat(m) {
   const on = m.model ? `on ${onModel(m.model)}` : m.web ? `on ${onWeb(m.web)}` : m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
   const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';
   const at = Array.isArray(m.span) ? ` @${m.span[0]}-${m.span[1]}s` : m.t != null ? ` @${m.t}s` : '';
   const tags = Array.isArray(m.tags) && m.tags.length ? ` [${m.tags.join(', ')}]` : '', pri = ['high', 'medium', 'low'].includes(m.priority) ? ` (priority ${m.priority})` : '';
   const also = m.also ? ` (the same note ${[m.also.options?.length ? `also on ${m.also.options.join(', ')}` : '', m.also.times?.length ? `also at ${m.also.times.map((t) => `${t}s`).join(', ')}` : ''].filter(Boolean).join('; ')})` : '';
+  const pr = Array.isArray(m.print?.at) ? ` at ${m.print.at.map((v) => `${v} ${m.print.unit}`).join(', ')}${m.print.size ? ` (${m.print.size.join(' × ')} ${m.print.unit})` : ''}` : '';
   const kind = KIND_WORDS[m.kind] || m.kind || 'mark', spot = / (on|around)$/.test(kind) ? on.replace(/^on /, '') : on; // "box around cut", not "around on cut"
-  return `${m.meaning || ''} ${kind} ${spot}${to}${at}${tags}${pri}${also}`.replace(/\s+/g, ' ').trim();
+  return `${m.meaning || ''} ${kind} ${spot}${pr}${to}${m.words ? ` ${wordsWhat(m.words)}` : ''}${at}${m.width ? ` at ${m.width} px wide` : ''}${measureWords(m.measure) ? ` [${measureWords(m.measure)}]` : ''}${tags}${pri}${also}`.replace(/\s+/g, ' ').trim();
 }
 // The timing the person tried on an option: "hold 0.10 s at 0.42 s; cut 0.60-0.72 s (2.10 s becomes 2.08 s)".
 const secs = (n) => (+n).toFixed(2);
@@ -188,7 +194,7 @@ export function lastRoundOf(fb, reply = {}, round) {
     for (const m of f.marks || []) {
       const key = `${id}#${m.n}`, said = replyStatus(rep[key] ?? (m.id && rep[m.id]));
       const r = said.status === 'open' && m.resolved ? { status: 'answered', reply: `Settled by ${m.resolved.by} last round` } : said;
-      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...(m.web ? { web: m.web } : {}), ...r });
+      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.width ? { width: m.width } : {}), ...(m.model ? { model: m.model } : {}), ...(m.web ? { web: m.web } : {}), ...r });
     }
     const rts = retimesOf(f);
     if (rts.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: rts.map((x) => `${x.by ? `${x.by}: ` : ''}${retimeWords(x)}`).join('\n'), t: rts[0].edits[0].at ?? rts[0].edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
@@ -233,7 +239,7 @@ export function roundEntry(k, { spec = {}, fb, reply = {}, after = {}, next = {}
 export function colleague(d) {
   const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
     label: f.label, ...(f.from ? { from: f.from } : {}), ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
-    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, web, also }) => ({ n, ...(web ? { web } : {}), ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
+    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, web, also, print, measure, width, px, words }) => ({ n, ...(print ? { print } : {}), ...(width ? { width, ...(px ? { px } : {}) } : {}), ...(measure ? { measure } : {}), ...(words ? { words } : {}), ...(web ? { web } : {}), ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
   }]));
   // what they said about notes (replies, resolved), without anything else from their file
   const team = (Array.isArray(d.team) ? d.team : []).filter((e) => e && typeof e.on === 'string')
@@ -244,7 +250,8 @@ export function colleague(d) {
       ...(Array.isArray(e.reactions) && e.reactions.length ? { reactions: e.reactions.filter((y) => typeof y === 'string') } : {}),
       ...(typeof e.assigned?.to === 'string' ? { assigned: { to: e.assigned.to, at: String(e.assigned.at || '') } } : {}) }))
     .filter((e) => e.replies || e.resolved || e.pinned || e.reactions?.length || e.assigned);
-  return { reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}), ...(Array.isArray(d.set?.items) ? { set: { ask: d.set.ask, items: d.set.items.map(({ id, file, verdict, note }) => ({ id, ...(file ? { file } : {}), ...(verdict ? { verdict } : {}), ...(note ? { note } : {}) })) } } : {}),
+  const checks = (Array.isArray(d.checklist?.items) ? d.checklist.items : []).filter((x) => x && (x.verdict || x.note));
+  return { reviewer: d.reviewer, round: d.round, pick: d.pick || null, overall: d.overall || '', options, ...(team.length ? { team } : {}), ...(Array.isArray(d.set?.items) ? { set: { ask: d.set.ask, items: d.set.items.map(({ id, file, verdict, note }) => ({ id, ...(file ? { file } : {}), ...(verdict ? { verdict } : {}), ...(note ? { note } : {}) })) } } : {}), ...(checks.length ? { checklist: { total: d.checklist.total, items: checks } } : {}),
     ...(['approved', 'approved-with-changes', 'changes-required'].includes(d.approval) ? { approval: d.approval } : {}), ...(d.status ? { status: d.status } : {}), ...(d.sentAt ? { sentAt: d.sentAt } : {}) };
 }
 
@@ -321,6 +328,9 @@ export function mergeFeedback(list, { expect = [] } = {}) {
       if (f.backToLastRound) out.backToLastRound = [...new Set([...(out.backToLastRound || []), ...f.backToLastRound])];
       if (f.from) { out.from = f.from; out.by = r.name; for (const k of ['values', 'accepted', 'rejected']) if (f[k]) out[k] = f[k]; }
     }
+    const said = new Map(); // two people who want other words for the same text
+    for (const m of marks) if (m.words) said.set(m.words.from, [...(said.get(m.words.from) || []), [m.by, m.words.to]]);
+    for (const [from, l] of said) if (new Set(l.map(([, to]) => to)).size > 1 && new Set(l.map(([n]) => n)).size > 1) conflicts.push({ option: id, words: from, values: Object.fromEntries(l) });
     for (const [k, list] of Object.entries(seen)) {
       if (new Set(list.map(([, v]) => JSON.stringify(v[1]))).size === 1) tokens[k] = list[0][1];
       else conflicts.push({ option: id, token: k, values: Object.fromEntries(list.map(([n, v]) => [n, v[1]])) });
@@ -332,7 +342,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     const where = Object.assign({}, ...rs.map((r) => r.doc.options?.[id]?.where)); // what their notes point to in the game
     if (Object.keys(out).length > 1) options[id] = Object.keys(where).length ? { ...out, where } : out;
   }
-  const set = mergeSet(rs);
+  const set = mergeSet(rs), checklist = mergeChecklist(rs);
   const overall = rs.flatMap((r) => [r.doc.overall, r.doc.voice && `(a spoken note of ${Math.round(r.doc.voice.seconds) || 1} s, in their own file)`].filter(Boolean).map((x) => eachLine(r.name, x))).join('\n');
   const lastRound = map();
   for (const r of rs) for (const [k, v] of Object.entries(r.doc.lastRound || {})) {
@@ -352,13 +362,35 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   const doc = {
     format: 'betterartifacts.feedback/1.3', kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
     status: 'merged', updatedAt: docs.map((d) => d.sentAt || d.updatedAt || '').sort().pop() || new Date().toISOString(),
-    reviewers: names, ...notYet(expect, names), pick, votes, ...(set ? { set } : {}), overall, options,
+    reviewers: names, ...notYet(expect, names), pick, votes, ...(checklist ? { checklist } : {}), ...(f0.print ? { print: f0.print } : {}), ...(set ? { set } : {}), overall, options,
     ...approvalsOf(rs),
     ...(rs.some((r) => r.doc.setup && typeof r.doc.setup === 'object') ? { setups: Object.fromEntries(rs.filter((r) => r.doc.setup && typeof r.doc.setup === 'object').map((r) => [r.name, r.doc.setup])) } : {}),
     ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(team.length ? { team } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),
   };
   doc.digest = mergedDigest(doc, tie && ranked.filter(([, v]) => v.picks.length === top[1].picks.length && (v.avg || 0) === (top[1].avg || 0)).map(([id]) => id));
   return doc;
+}
+// Everyone's checklist as one: who said what on each check. One "no" fails it, since somebody saw something wrong.
+function mergeChecklist(rs) {
+  const items = new Map();
+  for (const r of rs) for (const x of Array.isArray(r.doc.checklist?.items) ? r.doc.checklist.items : []) {
+    if (!x || x.id == null) continue;
+    const { verdict, note, by, ...own } = x, it = items.get(x.id) || items.set(x.id, { ...own, by: {} }).get(x.id);
+    if (CHECK_WORDS[verdict]) (it.by[verdict] ||= []).push(r.name);
+    if (note) it.note = [it.note, `${r.name}: ${note}`].filter(Boolean).join('\n');
+  }
+  const list = [...items.values()].map(({ by, ...x }) => { const v = Object.keys(CHECK_WORDS).find((k) => by[k]); return { ...x, ...(v ? { verdict: v, by } : {}) }; });
+  return list.length ? { total: list.length, items: list } : null;
+}
+const CHECK_WORDS = { fail: 'FAILED', pass: 'passed', na: "doesn't apply" };
+function mergedCheckLines(c) {
+  const said = (v) => c.items.filter((x) => (x.verdict || '') === v), q = (x) => `check#${x.id} "${oneLine(x.text || x.id)}"`, open = said(''), whose = (x) => `${x.required ? ' (required)' : ''}${x.for ? ` (for ${x.for.join(', ')})` : ''}`;
+  const L = [`CHECKLIST ${c.total} checks: ${[['fail', 'failed'], ['pass', 'passed'], ['na', "didn't apply"], ['', 'nobody answered']].filter(([v]) => said(v).length).map(([v, w]) => `${said(v).length} ${w}`).join(', ')}`];
+  const notes = (x) => String(x.note || '').split('\n').filter(Boolean).map((n) => n.replace(/^([^:]+): /, '$1: "') + '"').join('; ');
+  for (const x of said('fail')) L.push(`  FAILED ${q(x)}${whose(x)}: no from ${x.by.fail.join(', ')}${x.by.pass ? `, yes from ${x.by.pass.join(', ')}` : ''}${x.note ? `. ${notes(x)}` : ''}`);
+  for (const x of c.items) if (x.verdict !== 'fail' && x.note) L.push(`  note on ${q(x)}: ${notes(x)}`);
+  if (open.length) L.push(`  NOBODY ANSWERED ${open.map((x) => q(x) + whose(x)).join('; ')}`);
+  return L;
 }
 // What each reviewer said about the pictures of a set: every picture with who said what, and the verdict they agree on.
 const SET_VERDICTS = { choose: ['keep', 'maybe', 'no'], changes: ['accept', 'reject'] };
@@ -399,9 +431,12 @@ function mergedDigest(d, tie) {
   if (d.set) L.push(...mergedSetLines(d.set));
   if (d.pick || vs.length || !d.set) L.push(d.pick ? `PICK ${d.pick} ${q(d.votes[d.pick].label)} (most votes)` : tie?.length ? `PICK none: a tie between ${tie.join(' and ')}. Ask the developer.` : 'PICK none');
   if (d.approval) L.push(`${APPROVAL_LINE[d.approval]}${Object.keys(d.approvals || {}).length > 1 ? ` (the strictest: ${Object.entries(d.approvals).map(([n, a]) => `${n} ${a}`).join(', ')})` : ''}`);
+  if (d.print?.width) L.push(`PRINT ${d.print.width} × ${d.print.height} ${d.print.unit} once cut${d.print.bleed ? `, ${d.print.bleed} ${d.print.unit} bleed` : ''}; places on it are from the top left corner of the cut page`);
+  for (const x of d.print?.pictures || []) L.push(`  ${{ low: `LOW RESOLUTION ${x.dpi} dpi`, bleed: 'NO BLEED', shape: 'WRONG SHAPE' }[x.problem] || x.problem}: ${[x.file, x.option && `on ${x.option}`].filter(Boolean).join(' ')}`);
+  if (d.checklist) L.push(...mergedCheckLines(d.checklist));
   for (const [n, x] of Object.entries(d.setups || {})) L.push(`SETUP ${n}: ${[`${x.browser || '?'}${x.os ? ` on ${x.os}` : ''}`, x.refreshHz ? `${x.refreshHz} Hz` : '', x.fps && x.refreshHz && x.fps < x.refreshHz * 0.9 ? `ran at ${x.fps} fps` : '', Array.isArray(x.input) && x.input.length ? `input: ${x.input.join(', ')}` : ''].filter(Boolean).join('; ')}`);
   for (const s of d.sameSpot || []) L.push(`SAME SPOT [${s.part}] on ${s.option}: marked by ${s.by.join(', ')}`);
-  for (const c of d.conflicts || []) L.push(`DISAGREE ${c.option} ${c.token}: ${Object.entries(c.values).map(([n, v]) => `${n} ${fv(v)}`).join(', ')}`);
+  for (const c of d.conflicts || []) L.push(`DISAGREE ${c.option} ${c.words ? `words ${q(c.words)}` : c.token}: ${Object.entries(c.values).map(([n, v]) => `${n} ${c.words ? (v ? q(v) : '(take it out)') : fv(v)}`).join(', ')}`);
   for (const line of String(d.overall || '').split('\n').filter(Boolean)) L.push(`OVERALL ${line.replace(/^([^:]+): /, '$1: "')}"`);
   for (const [k, x] of Object.entries(d.lastRound || {})) L.push(`LAST ROUND ${k}: ${x.ok === true ? 'agreed' : x.ok === false ? 'not yet' : 'mixed'}${x.text ? ` "${oneLine(x.text)}"` : ''}`);
   for (const [id, f] of Object.entries(d.options)) {
@@ -413,6 +448,7 @@ function mergedDigest(d, tie) {
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} (${e.by})`).join('; ')}`);
     for (const m of f.marks || []) {
       L.push(`  ${m.n}. ${markWhat(m)}${m.label ? ` ${q(m.label)}` : ''} (${m.by})`);
+      if (m.element) L.push(`     on ${elementWhat(m.element)}`);
       for (const x of m.thread || []) L.push(`     ↳ ${x.by}: ${q(x.text)}`);
       if (m.reactions) L.push(`     ${Object.entries(m.reactions).map(([y, ns]) => `${y} ${ns.join(', ')} (${REACTION_WORDS[y] || 'reacted'})`).join(' | ')}`);
       if (m.assigned) L.push(`     → for ${m.assigned.to}${m.assigned.by !== m.assigned.to ? ` (assigned by ${m.assigned.by})` : ''}`);
@@ -506,6 +542,27 @@ function nextSet(next, fb) {
   if (!set.items.length) todo.unshift('every picture is settled: there is no next round to make');
   return { todo, changes: gone ? [`${gone} picture${gone === 1 ? '' : 's'} you ${done === 'no' ? 'said no to' : 'accepted'} ${gone === 1 ? 'is' : 'are'} not here again.`] : [] };
 }
+// The next round's checklist: what passed or didn't apply is not asked again; what failed comes back with what they said.
+function nextChecklist(next, fb, round) {
+  const spec = next.checklist, wrap = spec && !Array.isArray(spec) && typeof spec === 'object';
+  const said = new Map((Array.isArray(fb.checklist?.items) ? fb.checklist.items : []).map((x) => [oneLine(x.text), x])), list = wrap ? spec.items : spec, todo = [], changes = [];
+  if (!said.size || !Array.isArray(list)) return { todo, changes, failed: [] };
+  const failed = [], settled = [], left = [];
+  for (const x of list) {
+    const o = typeof x === 'string' ? { text: x } : x, s = said.get(oneLine(o?.text));
+    if (s?.verdict === 'pass' || s?.verdict === 'na') { settled.push(o); continue; }
+    if (s?.verdict !== 'fail') { left.push(x); continue; }
+    failed.push(s);
+    left.push({ ...o, id: s.id, was: { round, ...(s.note ? { note: s.note } : {}) } });
+    todo.push(`check#${s.id} "${oneLine(s.text)}" failed${s.note ? `: "${oneLine(s.note)}"` : ''}`);
+  }
+  if (!left.length) delete next.checklist; else if (wrap) spec.items = left; else next.checklist = left;
+  if (settled.length) {
+    changes.push(`${settled.length} check${settled.length === 1 ? '' : 's'} you settled ${settled.length === 1 ? 'is' : 'are'} not asked again.`);
+    todo.push(`checks they settled are out of the checklist; put back any that your changes could break: ${settled.map((o) => `"${oneLine(o.text)}"`).join(', ')}`);
+  }
+  return { todo, changes, failed };
+}
 // Starts round N+1 from round N's feedback: keeps round N as review.r<N>.json, folds the developer's own tweaks
 // into the options they made them on, turns "my version" into an option, and (applied=true, once the pick was
 // written into the game) makes the pick the new Today. Returns the new spec, a reply skeleton and what's left to do.
@@ -517,7 +574,7 @@ export function nextRound(spec, fb, applied = false) {
   next.round = round;
   delete next.changes;
   next.options = (next.options || []).map(({ was, new: isNew, changes, ...o }) => o);
-  const setTodo = nextSet(next, fb);
+  const setTodo = nextSet(next, fb), checks = nextChecklist(next, fb, round - 1);
   const todo = [], changes = [];
   const byId = () => map(next.options.map((o) => [o.id, o]));
   const fv = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
@@ -546,7 +603,7 @@ export function nextRound(spec, fb, applied = false) {
     const left = [];
     if (f.note) left.push(`note: "${oneLine(f.note)}"`);
     for (const x of f.retimes || (f.retime?.edits?.length ? [f.retime] : [])) left.push(`timing${x.by ? ` (${x.by})` : ''}: ${retimeWords(x)}`);
-    for (const m of (f.marks || []).filter((x) => !x.resolved)) left.push(`${id}#${m.n} ${m.meaning || ''} ${m.kind || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}${m.label ? ` "${m.label}"` : ''}${m.by ? ` (${m.by})` : ''}`.replace(/\s+/g, ' '));
+    for (const m of (f.marks || []).filter((x) => !x.resolved)) left.push(`${id}#${m.n} ${m.meaning || ''} ${m.kind || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}${m.words ? ` ${wordsWhat(m.words)}` : ''}${m.label ? ` "${m.label}"` : ''}${m.by ? ` (${m.by})` : ''}`.replace(/\s+/g, ' '));
     if (f.layout) left.push(`layout: ${Object.keys(f.layout).join(', ')} (moved, scaled or hidden on the page)`);
     if (left.length) todo.push(`[${id}] ${f.label || id}: ${left.join(' | ')}`);
   }
@@ -569,7 +626,7 @@ export function nextRound(spec, fb, applied = false) {
     todo.unshift(`option ${picked.id} now equals Today: give it a new idea, or remove it`);
   }
   next.changes = changes;
-  todo.push(...setTodo.todo); changes.push(...setTodo.changes);
+  todo.push(...setTodo.todo, ...checks.todo); changes.push(...setTodo.changes, ...checks.changes);
   if (!next.options.length) delete next.options; // a set says its own
   const reply = { format: 'betterartifacts.reply/1.0', review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
   for (const [id, f] of Object.entries(fb.options || {})) {
@@ -578,6 +635,7 @@ export function nextRound(spec, fb, applied = false) {
     if (f.note) reply.replies[`${id}#note`] = '';
   }
   for (const x of picturesSaid(fb)) reply.replies[x.ref] = '';
+  for (const x of checks.failed) reply.replies[`check#${x.id}`] = '';
   if (fb.overall) reply.replies.overall = '';
   reply.decision = '';
   return { spec: next, reply, todo };

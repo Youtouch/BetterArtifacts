@@ -2,6 +2,11 @@
   var $ = function (s, r) { return (r || document).querySelector(s); }, all = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* the headline is two lines, as large as fits: fonts differ from one phone to the next */
+  var head = $('.hero h1');
+  function fit() { head.style.fontSize = ''; head.classList.add('fit'); var w = Math.max.apply(null, all('span', head).map(function (e) { return e.getBoundingClientRect().width; })), have = head.parentNode.getBoundingClientRect().width, now = parseFloat(getComputedStyle(head).fontSize); if (w > 0) head.style.fontSize = Math.max(24, Math.min(innerWidth > 860 ? 56 : 60, now * have / w * 0.995)) + 'px'; }
+  if (head) { fit(); addEventListener('resize', fit); }
+
   /* a small review, right here: drag the line, tap to leave a note, pick one */
   // what is where in the picture, so a note knows what it is on, as it does on a real page
   var PARTS = [['the hero', 0.715, 0.68, 0.805, 0.84], ['the flag', 0.865, 0.34, 0.915, 0.45], ['the crates', 0.205, 0.22, 0.262, 0.315], ['the crates', 0.575, 0.325, 0.635, 0.42], ['the crates', 0.635, 0.51, 0.70, 0.62], ['the coins', 0.54, 0.41, 0.62, 0.5], ['a coin', 0.495, 0.69, 0.52, 0.735], ['a coin', 0.65, 0.625, 0.675, 0.67], ['a coin', 0.595, 0.235, 0.62, 0.28], ['a coin', 0.89, 0.295, 0.915, 0.345], ['the goal platform', 0.81, 0.375, 0.96, 0.53], ['the island', 0.165, 0.315, 0.315, 0.445], ['the island', 0.51, 0.42, 0.675, 0.58], ['the red platforms', 0.295, 0.535, 0.46, 0.685], ['a red platform', 0.445, 0.325, 0.53, 0.415], ['a platform', 0.425, 0.655, 0.59, 0.87], ['a platform', 0.585, 0.6, 0.74, 0.79], ['a platform', 0.705, 0.71, 0.82, 0.86], ['a platform', 0.24, 0.46, 0.33, 0.565], ['a platform', 0.32, 0.345, 0.435, 0.46], ['a platform', 0.29, 0.27, 0.36, 0.33], ['a platform', 0.325, 0.2, 0.39, 0.26], ['a platform', 0.68, 0.46, 0.78, 0.565], ['a platform', 0.72, 0.36, 0.82, 0.46], ['a cloud', 0.47, 0.135, 0.565, 0.315], ['a cloud', 0, 0.4, 0.135, 0.67], ['a cloud', 0, 0.67, 0.19, 0.84], ['a cloud', 0.85, 0.58, 1, 0.72]];

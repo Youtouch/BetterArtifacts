@@ -21,6 +21,8 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   you judge it. The accepted ones make a version of your own, your pick, so only they go into the game.
 - **Judge blind:** with `"blind": true` names and order stay hidden until the pick, for feel and sound.
 - **Move:** drag, scale, hide, reorder any named part of the screen; nudge buttons for touch.
+- **Point without naming:** on pages of real markup, every note carries the element under it (selector, words, size, colors, and its
+  component or file when the page says so), so the agent finds it in the code.
 - **Know where it lives:** each part can say where it is in the game (a prefab, a node, a source file). The page
   shows it under your marks and the selected part, and the agent gets a `WHERE` line, so it opens the right file.
 - **Hear back:** the agent's replies show under each mark and on each option, so the conversation stays on the picture.
@@ -36,6 +38,8 @@ You need none of this to review: look, pick one, say why, press Send. This is th
 - **Overlay and onion skin:** overlay puts one option over another, see-through with a slider, or shows only
   the differences (black where both match). Onion skin leaves a fading trail of the last frames on anything
   drawn in a canvas or a clip, to judge arcs, spacing and timing.
+- **Change the words:** on pages made of real text (web screens, menus, dialogs), press any words and type what they
+  should say. The page shows them in place, so you see whether they fit, and the agent gets the old and the new.
 - **Say it once:** a note can also be on other options and at other moments, and stays one note. Or copy marks from one
   option to another (Ctrl C, Ctrl V with the select tool).
 - **Try the timing:** cut a stretch, hold a moment, or play a stretch faster or slower while you watch (Y). The agent

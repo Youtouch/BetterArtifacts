@@ -14,7 +14,7 @@
 //   node test/browser/check.mjs --browser webkit --out shots/webkit
 // --only takes examples and set-choose, set-changes, set-outlines (pages of many pictures), checklist, print and print-flyer: made for the check (pages.mjs), and
 // measure-pictures, measure-layout, measure-beside: measuring lengths and colors (measure.mjs);
-// widths-shop, widths-checkout, widths-live: live pages at phone, tablet and desktop width (widths.mjs).
+// widths-shop, widths-checkout, widths-live: live pages at phone, tablet and desktop width (widths.mjs); words: typing over the text on the page (words.mjs).
 //
 // Chrome and Firefox go through puppeteer-core (a dev dependency; it downloads no browser) and the installed browser.
 // WebKit, the engine of Safari on iPhone and Mac, goes through playwright-core and the WebKit build that
@@ -29,6 +29,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { checklistPage, flyerPage, printPage, testPages } from './pages.mjs';
 import { measurePages, measureReview } from './measure.mjs';
 import { widthPages, widthReview } from './widths.mjs';
+import { wordsPage, wordsReview } from './words.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -752,6 +753,14 @@ for (const [group, build, review] of [['measure', measurePages, measureReview], 
     if (only.length && !only.includes(`${group}-${kind}`)) continue;
     const row = await review(tools, kind, url, size);
     report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} ${group}-${kind} ${size.name}${row.closed ? ' (pixels closed)' : ''}`);
+    for (const e of [...row.errors, ...row.covered, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
+  }
+}
+if (!only.length || only.includes('words')) {
+  const file = wordsPage(mkdtempSync(join(tmpdir(), 'ba-words-')));
+  for (const size of SIZES) {
+    const row = await wordsReview(file, size, { open, ready, tap, shot, audit, wait, isWebkit, firefox: browserName === 'firefox' });
+    report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} words ${size.name}`);
     for (const e of [...row.errors, ...row.covered, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
   }
 }

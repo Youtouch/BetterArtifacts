@@ -398,6 +398,24 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.
 
+### Added (what a note points at)
+- On pages of real markup, a mark tells the agent which element it is on, with nothing named beforehand: `on <div.btn "Place
+  order"> 753×42, 14px #ffffff on #3b5bdb, padding 12`. A component's name and file come along when the markup has them
+  (`data-component`, `data-source`, and what Sentry, TanStack, Astro and the React, Vue and code inspectors write). The author's own part paths
+  still come first. While placing a note with a mouse, a thin outline shows what is under it.
+- Agentation (first on Product Hunt in March 2026) and Spikes exist for this alone; Marker.io and BugHerd attach the selector to every
+  report. Review Format 1.3 (`element`); in issues and merged feedback too.
+
+### Added (other words, typed on the page)
+- Change words: with Draw open, press any text that is real text in the page and type what it should say, or double click it
+  while looking. The page shows the new words as you type, underlined, and says when they take another line or run out of their
+  box; the original is one press away. One place, everywhere the option says it, or the other options too.
+- It goes to the agent as `change words [desktop] "Pay now" → "Pay $24"`, with a reference a reply answers (`b#3`), and into the
+  printed summary, issues, the next round's checklist, live review and merged feedback, which lists two people who want
+  different words for the same text. Words that come from a text token change the token instead. BugHerd added Suggest text
+  edits this year and Ziflow has them for PDFs; content quality is the most voted request on Marker.io's board (61), with
+  spelling and grammar (20 each) behind it. Review Format 1.3 (`words`).
+
 ### Added (looking at it another way)
 - Mirrored: the checks (C) can turn every picture left to right, to see whether it is balanced. Marks you draw meanwhile
   land where they belong on the picture as it is. (Keyframe Pro's flip; asked for on Kitsu's board and by SyncSketch

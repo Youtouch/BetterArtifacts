@@ -346,6 +346,10 @@ def summary(raw):
         out["team"] = team
         out["also"] = {"%s#%s" % (oid, m["n"]): {**({"options": sorted(m["also"]["options"])} if m["also"].get("options") else {}), **({"times": m["also"]["times"]} if m["also"].get("times") else {})}
                        for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("also"), dict)}
+        out["element"] = {"%s#%s" % (oid, m["n"]): m["element"].get("selector")
+                          for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("element"), dict)}
+        out["words"] = {"%s#%s" % (oid, m["n"]): [m["words"].get("from"), m["words"].get("to")]
+                        for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("words"), dict)}
         out["retime"] = {oid: [e["do"] for e in f["retime"]["edits"]] for oid, f in doc["options"].items() if isinstance(f.get("retime"), dict) and f["retime"].get("edits")}
         out["set"] = {x["id"]: x.get("verdict") for x in (doc.get("set") or {}).get("items") or []}
         out["checklist"] = {x["id"]: x.get("verdict") for x in (doc.get("checklist") or {}).get("items") or []}

@@ -7,19 +7,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
-### Added (connections)
-- Take your notes to the app you work in: `betterartifacts export feedback.json --to <app>`, or the same on one web page
-  with nothing to install, [the connections page](https://youtouch.github.io/BetterArtifacts/connect/), which runs in the
-  browser and uploads nothing. `betterartifacts connect` lists the apps; each has a guide in `docs/connect/`. Several
-  people's files go in together, and a note also placed at other moments gets a marker at each.
-- DaVinci Resolve markers at 23.976, 29.97 and 59.94 frames a second.
-
 ### Added (make a page without an agent)
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,
   or type words, name them, ask your question, and get one HTML file to send. Drop the page back with the feedback files to
   read everyone's answers and make the next round. It runs in the browser, from a link or a saved file, and uploads nothing.
 - Drop a whole folder and people go through the pictures one by one, keeping up to the number you ask for. Drop a before and
   an after folder and they accept or reject each picture that changed. The file names come back, to copy or save as a list.
+- Lock a page with a passphrase from the page maker (*More choices*), in the browser; no command needed.
+- Feedback on a page an agent made can be dropped on the page maker too, to read everyone's votes and notes in one place and
+  save them as one file for the agent.
+- Options made of several files can say what each one shows, such as Computer and Phone.
 - Ten starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
@@ -82,9 +79,12 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   silent clips no longer show a Sound button that did nothing.
 - A page opened in a preview that can't run it (Files on an iPhone, a mail app) says so and what to do, instead of
   staying white.
+- Pages from the page maker don't ask to send the reviewer's browser and screen.
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
 ### Fixed (a quieter page)
+- A note on a stretch could stay unfolded after a jump to another moment.
+- Pages in a review session said "SecurityError" in the console where the browser keeps gamepads from framed pages.
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.
 

@@ -4665,10 +4665,10 @@ function renderSpans() {
   const ms = L && S.showMarks ? S.marks.filter((m) => m.opt === S.cur && Array.isArray(m.span) && (!m.screen || m.screen === S.screen)) : [];
   box.innerHTML = ms.map((m, i) => `<i style="left:${(clamp(m.span[0], 0, L) / L) * 100}%;width:${(Math.max(0, clamp(m.span[1], 0, L) - clamp(m.span[0], 0, L)) / L) * 100}%;--c:${esc(m.color)};--row:${i % 3}"></i>`).join('');
 }
-let spanSig = '';
-function spanTick() { // the clock moved: redraw only when a stretch note turns on or off
-  const sig = [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
-  if (sig !== spanSig) { spanSig = sig; redrawAll(); }
+const spansOn = () => [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
+function spanTick() { // the clock moved: redraw only when a stretch note turned on or off since its picture was drawn
+  const now = spansOn();
+  if ($$('.rk-marks', els.stages).some((svg) => (svg._spans || '') !== now)) redrawAll();
 }
 function nearestMark(optId, p0, tol, st) {
   let best = null, bd = tol;
@@ -4716,6 +4716,7 @@ const markNo = (m) => (m.private ? 'P' : sentMarks(m.opt).indexOf(m) + 1);
 function drawMarks(st, temp) {
   const svg = $('.rk-marks', st);
   if (!svg) return;
+  svg._spans = spansOn();
   const optId = $('.rk-screen', st).dataset.option;
   const s = +st.dataset.scale || 1, k = 1 / s;
   let out = '';
@@ -7885,7 +7886,7 @@ function browserOf() {
 }
 function setupInfo() {
   const { browser, os } = browserOf(), sc = window.screen || {}, mq = (q) => !!window.matchMedia?.(q).matches;
-  for (const g of (navigator.getGamepads?.() || [])) if (g?.id) setupSeen.pads.add(padName(g.id));
+  for (const g of tryLS(() => navigator.getGamepads?.()) || []) if (g?.id) setupSeen.pads.add(padName(g.id));
   const fps = setupSeen.fps.length ? [...setupSeen.fps].sort((a, b) => a - b)[Math.floor(setupSeen.fps.length / 2)] : 0;
   const out = { browser, ...(os ? { os } : {}), screen: [sc.width || 0, sc.height || 0], pixelRatio: Math.round((window.devicePixelRatio || 1) * 100) / 100, window: [innerWidth, innerHeight] };
   if (setupSeen.hz) out.refreshHz = setupSeen.hz;
@@ -7907,6 +7908,7 @@ function setupLine(x) {
   return parts.join('; ');
 }
 function setupRow() {
+  if (cfg.maker) return ''; // someone picking a drawing is not asked about their screen
   const on = S.sendSetup !== false;
   return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so ${esc(toWhom())} knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
 }
@@ -8370,7 +8372,7 @@ function feedback(status) {
   };
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
-  if (S.sendSetup !== false) doc.setup = setupInfo();
+  if (S.sendSetup !== false && !cfg.maker) doc.setup = setupInfo();
   if (guidesOn()) doc.guides = guidesDoc();
   if (S.voice?.audio) doc.voice = { ...S.voice };
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));

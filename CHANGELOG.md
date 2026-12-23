@@ -95,8 +95,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ### Added (make a page without an agent)
 - iPhone photos (HEIC) in every browser, upright and in their own colors.
-- Written work: Word files with their headings, lists, tables and pictures, Excel sheets, Markdown, plain text and CSV tables, one draft beside
-  another, with notes on the words. AIFF sounds. A 3D model's card shows the model.
+- Written work: Word files with their headings, lists, tables and pictures, Excel sheets, Markdown, plain text and CSV tables, one
+  draft beside another, with notes on the words. AIFF sounds. A 3D model's card shows the model.
 - 3D files as they are: FBX, as bytes or as text, with its materials, pictures, bones and animations; STL and PLY. A picture dropped
   with a model goes on it, Targa, TIFF and Photoshop files too.
 - The [page maker](https://youtouch.github.io/BetterArtifacts/make/): drop pictures, clips, sounds, 3D models or numbered frames,

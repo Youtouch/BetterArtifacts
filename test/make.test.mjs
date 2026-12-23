@@ -79,6 +79,7 @@ test('docs/HTML-PANEL.md: its example builds clean', () => {
 test('look: reads what the page says of itself, and finds browsers where they are kept', () => {
   assert.deepEqual(reading('<div class="rk-audit" role="region"><b>Layout audit: 1 problem</b> <button class="rk-x">×</button><ol><li>cut off · Tweak · “Dash &amp; run”</li></ol></div>'), { ran: true, stopped: '', found: ['cut off · Tweak · “Dash & run”'] });
   assert.equal(reading('<pre style="color:#b00;padding:16px">Review kit: no options</pre>').stopped, 'Review kit: no options');
+  assert.equal(reading('<script>`<pre style="color:#b00">Review kit: ${x}</pre>`</script><div class="rk-audit"><button>×</button></div>').stopped, '', 'the kit has the words in its source');
   const h = temp(), exe = join(h, '.cache/ms-playwright/chromium-1200/chrome-linux/chrome'); mkdirSync(join(exe, '..'), { recursive: true }); writeFileSync(exe, '');
   assert.deepEqual(browsers({ env: {}, platform: 'linux', home: h }), [exe]);
 });

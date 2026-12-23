@@ -26,7 +26,9 @@ For a dialog, a form, a HUD, a card: your own markup in a `review.json`, with ev
 
 - **Space.** `stage` is the picture area in pixels; draw as in the real thing, at its real size. Panels come with room around them (20 px around all, 16 between, 10 to 14 inside)
   and a dark background: the first three rules of `css` above take that away. `css` holds for the whole page, so use class names of your own.
-  The page sets `box-sizing: border-box` on everything: a size your CSS gives without the padding needs `.rk .card{box-sizing:content-box}` to stay true.
+  What else of the page reaches your markup, all of it: text starts at `16px system-ui` in light gray, `#e9ecf1` (set your own font and color on your outermost element), `button`
+  takes the font and color around it, and everything has `min-width:0` and `box-sizing:border-box`. A size your CSS gives without the padding needs
+  `.rk .card{box-sizing:content-box}` to stay true. Headings, paragraphs and lists keep the browser's own margins.
 - **A token is a CSS variable.** `px` and `%` tokens come with their unit; a plain number has none (`calc(var(--lift)*1px)`); a color is its `#rrggbb`;
   a choice is its word. A `bool` that is on puts a class on the option: `.is-bar`.
 - **`data-text="{done}% explored"`** fills in values. **`data-show="bar && done > 0"`** hides when false. **`data-style="width: {done}%; color: {accent}"`** sets CSS, `;` between.

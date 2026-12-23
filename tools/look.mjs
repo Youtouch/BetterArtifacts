@@ -35,6 +35,7 @@ export function browsers({ env = process.env, platform = process.platform, home 
 const text = (h) => h.replace(/<[^>]*>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 /** What the page says of itself once it has run: { ran, stopped, found: [line] }. */
 export function reading(dom) {
+  dom = dom.replace(/<script\b[\s\S]*?<\/script>/gi, ''); // the kit's own source is in the page, and it holds the same words
   const box = /<div class="rk-audit"[\s\S]*?<\/button>([\s\S]*?)<\/div>/.exec(dom), stopped = /<pre style="color:#b00[^>]*>([\s\S]*?)<\/pre>/.exec(dom);
   return { ran: !!box, stopped: stopped ? text(stopped[1]) : '', found: box ? [...box[1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => text(m[1])) : [] };
 }

@@ -7,6 +7,18 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (many pictures in one review)
+- `betterartifacts choose <folder> --out <folder> --limit 15` makes one page of a whole folder of pictures: a sheet of all of them,
+  or one at a time, with Keep (Y), Maybe (J) and No (N) on each, a count against the limit, filters, and a note and
+  marks per picture. The file names come back (`KEPT DSC_0412.NEF, …`), and Copy the file names gives them to
+  anything else. Photographers' proofing galleries (Pixieset, Pic-Time, Lightfolio) are built around this.
+- `betterartifacts compare <before> <after> --out <folder>` pairs two folders by name, leaves out what is the same, and asks to
+  Accept (Y) or Reject (N) each change, side by side, wiped or overlaid. Chromatic, Percy and Argos sell this for web
+  screens; here it is a file, with no account.
+- Pictures of any size and shape in one page: long web pages open at their top, as wide as fits, and scroll. Marks
+  give the spot in the picture's own pixels. Several people's verdicts merge: what everyone keeps, and where they
+  don't agree. `set` in `review.json` and in feedback, Review Format 1.3; see [docs/PICTURES.md](docs/PICTURES.md).
+
 ### Changed (a quieter page)
 - The 22 unnamed icons on the left are now a few tools with their names: Look, Note, Draw, Move, Undo, Redo. The shapes
   and what a mark means (Problem, Change, Keep, Idea) show above the pictures while you mark, by name.

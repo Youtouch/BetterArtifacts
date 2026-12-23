@@ -117,7 +117,7 @@ test('on the page: answered by key and by press, a note on No, what is left, und
   const dg = w.ReviewKit.digest();
   assert.match(dg, /CHECKLIST 6 checks: 1 failed, 1 passed, 4 not answered\n {2}FAILED check#logo-2026-one "The logo is the 2026 one" \(required\): "Still the old one"\n {2}NOT ANSWERED check#dates/);
   assert.deepEqual(valid(plain(w.ReviewKit.feedback())).errors, []);
-  assert.match(w.ReviewKit.summary(), /<h3>Checklist<\/h3>[^]*✕ No[^]*Still the old one[^]*Not answered/);
+  assert.match(w.ReviewKit.summary(), /<b>1 failed<\/b>[^]*<h3>Checklist<\/h3>[^]*✕<[^]*Still the old one[^]*Not answered/);
   d.querySelector('.rk-top [data-act="send"]').click();
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(d.querySelector('.rk-ckask'), null, 'asked once');

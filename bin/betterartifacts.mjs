@@ -8,12 +8,15 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tool = (f) => join(root, f);
-const [cmd, ...args] = process.argv.slice(2);
+let [cmd, ...args] = process.argv.slice(2);
+if (cmd === 'help' && args.length) { cmd = args[0]; args = ['--help']; } // help compare
 const REVIEW = ['read', 'new', 'capture', 'next', 'merge', 'split', 'issues', 'apply', 'wait', 'doctor', 'ask'];
 const FORMAT = ['validate', 'migrate', 'summary'];
 const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'utf8')).version}: review pages for game work made with an AI agent
 
+  show <files...> --out <folder>                 2 to 9 clips, pictures, sounds or models side by side
   build <review.json | page.html> <out-folder>   build one review page (one HTML file)
+  look <page.html | folder>                      a picture of a built page, and any text that is cut off
   check <page.html>                              check a page before building
   lock <page.html> [out.html]                    encrypt a page; it opens with a passphrase
   shots [folder] [--git main]                    what a visual test runner or a branch changed, to accept or reject
@@ -44,6 +47,7 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   setup [agent...] [--dry] [--remove]            make it work in Claude Code, Cursor, Codex, Gemini, Copilot…
   serve | site | mcp                             local server, examples gallery, optional MCP server
   where                                          the folder this copy is in
+  help <command>                                 every option of one command
 
 https://github.com/Youtouch/BetterArtifacts`;
 
@@ -54,6 +58,7 @@ else if (cmd === 'build') argv = [tool(/\.html?$/i.test(args[0] || '') ? 'tools/
 else if (cmd === 'check') argv = [tool('tools/check.mjs'), ...args];
 else if (cmd === 'lock') argv = [tool('tools/lock.mjs'), ...args];
 else if (['choose', 'compare', 'accept'].includes(cmd)) argv = [tool('tools/set.mjs'), cmd, ...args];
+else if (cmd === 'show' || cmd === 'look') argv = [tool(`tools/${cmd}.mjs`), ...args];
 else if (cmd === 'pages') argv = [tool('tools/pages.mjs'), ...args];
 else if (cmd === 'session') argv = [tool('tools/session.mjs'), ...args];
 else if (cmd === 'shots' || cmd === 'pr') argv = [tool(`tools/${cmd}.mjs`), ...args];

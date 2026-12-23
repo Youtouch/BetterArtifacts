@@ -448,13 +448,22 @@ test('round 2: what changed is marked, old values show on hold, putting one back
   const coach = d.querySelector('.rk-coach');
   assert.equal(coach.hidden, false);
   assert.match(coach.textContent, /Round 2: here's what changed/);
-  assert.match(coach.textContent, /Snappy \(changed\).*Snappy, heavy landing \(new\)/);
+  assert.match(coach.textContent, /New: Snappy, heavy landing.*Changed: Snappy\./);
   coach.querySelector('[data-act="news-ok"]').click();
   assert.equal(coach.hidden, true);
   assert.equal(w.localStorage.getItem('rk:news:jump-feel-sample:r2'), '1');
+  // from then on Feedback keeps the list as one line, which stays open once opened
+  d.querySelector('[data-panel="feedback"]').click();
+  const fold = () => d.querySelector('[data-foldbox="since"]');
+  assert.equal(fold().open, false);
+  assert.match(fold().textContent, /What changed for round 2\s*3/);
+  fold().querySelector('summary').click();
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.equal(fold().open, true);
   // tabs
   const tabs = [...d.querySelectorAll('.rk-tabs button')].map((b) => b.querySelector('.rk-badge')?.textContent || '');
   assert.deepEqual(tabs, ['', 'changed', 'new', 'new']);
+  assert.deepEqual([...d.querySelectorAll('.rk-frame [data-holdwas]')].map((x) => x.dataset.holdwas), ['a'], 'with all options shown, the one that changed can be held for round 1');
   // the Tweak panel of the changed option lists the changes and the old values
   key(w, '2');
   d.querySelector('[data-view="single"]').click();
@@ -1611,6 +1620,24 @@ test('ask: sends one command through the inbox and returns the answer, or takes 
   assert.ok(existsSync(join(root, 'ReviewKit/outbox/export.json')));
 });
 
+test('inside LinkedIn\'s own browser: Send copies the text and says how to get a file; copying works with no clipboard', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const saved = [], copied = [];
+  const { w, d, errs } = await load(example, (w) => {
+    Object.defineProperty(w.navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [LinkedInApp]/9.30' });
+    w.HTMLAnchorElement.prototype.click = function () { if (this.download) saved.push(this.download); };
+    w.document.execCommand = (c) => { if (c === 'copy') copied.push(w.document.activeElement.value); return true; };
+  });
+  assert.deepEqual(errs, []);
+  w.ReviewKit.state.pick = 'b';
+  d.querySelector('.rk-send').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(saved, [], 'no download: it would do nothing, or take the page away');
+  assert.match(copied[0], /^REVIEW combat-hud r1/);
+  assert.match(d.querySelector('.rk-sent').textContent, /Copied.*LinkedIn's own browser can't save one\. Open this page in Safari/s);
+  d.querySelector('[data-act="save-file"]').click();
+  assert.match(d.querySelector('.rk-toast').textContent, /LinkedIn's own browser can't save files/);
+});
+
 test('feedback as a file: Send with no server copies and saves a file; Open restores it and shows the agent\'s reply', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const saved = [];
   const { w, d, errs } = await load(example, (w) => {
@@ -1672,12 +1699,16 @@ test('round 3: last round\'s notes come back as a checklist the agent closed, an
   const items = d.querySelectorAll('.rk-lastlist li');
   assert.equal(items.length, 4);
   assert.match(d.querySelector('.rk-last .rk-hint').textContent, /closed 4 of 4: 2 done, 1 asks you, 1 answered/);
-  assert.ok(items[2].querySelector('[data-vtext="b#1"]'), 'a question gets an answer box');
+  assert.ok(items[0].querySelector('[data-vtext="b#1"]'), 'a question comes first, with an answer box');
+  assert.match(items[0].textContent, /“only on bosses with phases\?”\s*Idea · Phases, on phase/, 'in the words the page uses for marks');
+  assert.match(d.querySelector('.rk-last h4').textContent, /4 to settle/);
+  assert.match(d.querySelector('.rk-approval').textContent, /Not answered yet: 4 notes from round 2/);
   assert.ok(d.querySelector('.rk-lastmark'), 'last round\'s spots show on the picture');
   d.querySelector('[data-verdict="a#2"][data-v="no"]').click();
   const why = d.querySelector('[data-vtext="a#2"]');
   why.value = 'still slow'; why.dispatchEvent(new w.Event('input', { bubbles: true }));
   d.querySelector('[data-verdict="a#1"][data-v="ok"]').click();
+  assert.equal(d.querySelectorAll('.rk-lastlist .rk-settled').length, 1, 'a settled note folds to one line');
   const ans = d.querySelector('[data-vtext="b#1"]');
   ans.value = 'yes, off by default'; ans.dispatchEvent(new w.Event('input', { bubbles: true }));
   const fb = w.ReviewKit.feedback();
@@ -1692,6 +1723,11 @@ test('round 3: last round\'s notes come back as a checklist the agent closed, an
   assert.ok(log.findIndex((t) => t.startsWith('Round 2')) < log.findIndex((t) => t.startsWith('Round 1')), 'newest first');
   assert.match(text, /Picked: Chunky/);
   assert.match(text, /Decided: Gold damage trail/);
+  const r2 = [...d.querySelectorAll('.rk-hist')].find((x) => /^Round 2/.test(x.querySelector('h4').textContent));
+  assert.match(r2.querySelector('[data-foldbox]').textContent, /Boss name is 24 px, as you asked/, 'each round lists what it changed');
+  assert.equal(text.split('a slimmer bar for minibosses').length, 2, 'and nothing is listed twice');
+  r2.querySelector('[data-rcmpwith="r2"]').click();
+  assert.match(d.querySelector('.rk-frame[data-opt="@a"] .rk-fhead').textContent, /Round 2: Trail/, 'one press shows a round beside this one');
 });
 
 test('several reviewers: colleagues\' files sit beside yours, and merge turns them into one feedback file with votes', { skip: !JSDOM && 'jsdom not installed' }, async () => {
@@ -2003,12 +2039,13 @@ test('unread: colleagues\' notes and replies carry New until seen a moment; Show
   w.ReviewKit.state.cur = 'c';
   d.querySelector('[data-panel="feedback"]').click();
   const line = () => d.querySelector('.rk-newline')?.textContent || '';
-  assert.match(line(), /6 notes have something you haven't seen: Wide \(1\), Chunky \(4\), Minimal \(1\)/);
+  assert.match(line(), /6 notes you haven't seen: Wide \(1\), Chunky \(4\), Minimal \(1\)/);
+  assert.match(d.querySelector('[data-act="toteam"]').textContent, /6 new notes from Sam, Lee and Ana/, 'and a line at the top goes there');
   assert.ok(d.querySelector('.rk-omarks .rk-new'), 'a New tag on the colleague\'s note');
   // seen after a moment on screen: c's note is read, the others still new
   await new Promise((r) => setTimeout(r, 3200));
   d.querySelector('[data-panel="feedback"]').click();
-  assert.match(line(), /5 notes have something you haven't seen: Wide \(1\), Chunky \(4\)/);
+  assert.match(line(), /5 notes you haven't seen: Wide \(1\), Chunky \(4\)/);
   // only new: Chunky's four
   d.querySelector('[data-act="unread"]').click();
   w.ReviewKit.state.cur = 'b';
@@ -2020,7 +2057,7 @@ test('unread: colleagues\' notes and replies carry New until seen a moment; Show
   const ana = JSON.parse(readFileSync(new URL('../examples/team-review/feedback/boss-bar-team-r1-ana.feedback.json', import.meta.url), 'utf8'));
   w.ReviewKit.open({ ...ana, team: [...ana.team, { on: 'Sam:b#2', id: 'm2', replies: [{ text: 'agree, keep it', at: '2026-12-14T10:00:00Z' }] }] });
   d.querySelector('[data-panel="feedback"]').click();
-  assert.match(line(), /One note has something you haven't seen: Chunky \(1\)/);
+  assert.match(line(), /One note you haven't seen: Chunky \(1\)/);
   assert.match(d.querySelector('.rk-treply .rk-new').closest('.rk-treply').textContent, /agree, keep it/);
   // the page remembers what you have seen
   assert.ok(JSON.parse(w.localStorage.getItem('rk:boss-bar-team:r1:seen')).length >= 9, 'six notes and three replies');
@@ -2201,7 +2238,16 @@ test('printable summary: every option with its marks, the pick and notes, printe
   assert.equal(box.querySelectorAll('.pic .rk-stage .rk-screen').length, w.ReviewKit.state.opts.length, 'each with its picture');
   assert.ok(box.querySelector('.pic .rk-marks .rk-mark'), 'marks drawn on the picture');
   assert.match(box.textContent, /too thin/);
-  assert.match(box.querySelector('pre').textContent, /^REVIEW combat-hud r1/);
+  assert.match(box.querySelector('details pre').textContent, /^REVIEW combat-hud r1/, 'the text for an agent is folded away');
+  assert.equal(d.body.firstElementChild, box, 'first in the page while it prints, so drawings find their gradients by name');
+  assert.equal(box.querySelector('.rk-mlabel'), null, 'the words are in the list, not over the picture');
+  assert.equal(box.querySelector('ol li i').textContent, '1');
+  assert.match(box.querySelector('ol li small').textContent, /^Problem · /);
+  assert.equal(box.querySelectorAll('.rk-srest section').length, w.ReviewKit.state.opts.length - 1, 'the options nobody said anything about are small');
+  assert.equal(d.title, 'Combat HUD rework, round 1', 'the name a saved PDF gets');
+  w.dispatchEvent(new w.Event('afterprint'));
+  assert.notEqual(d.body.firstElementChild, box);
+  assert.ok([...d.querySelectorAll('style')].some((s) => s.textContent.includes('print-color-adjust:exact')), 'backgrounds are printed');
   assert.ok([...d.querySelectorAll('style')].some((s) => s.textContent.includes('@media print{html,body{height:auto;overflow:visible;background:#fff}body>:not(.rk-print){display:none!important}')));
   // Summary page: the same, as a page of its own
   let saved = null;
@@ -2788,6 +2834,8 @@ test('mix and match: a board of groups by proposals makes a new version and tell
   d.querySelector('[data-panel="tweak"]')?.click();
   const rows = () => [...d.querySelectorAll('.rk-mixt tbody tr')];
   const on = () => rows().map((r) => [...r.querySelectorAll('.rk-mixc')].map((b) => (b.classList.contains('rk-on') ? 'X' : '.')).join(''));
+  assert.equal(d.querySelector('.rk-mix'), null, 'it stays out of the panel until it is asked for');
+  d.querySelector('.rk-fly[data-name="ways"] [data-act="mix"]').click();
   assert.deepEqual(rows().map((r) => r.querySelector('th').textContent), ['Colors', 'Shape', 'Type'], 'one row for each group');
   assert.deepEqual(on(), ['.X..', '.X..', '.X..'], 'every group of the second proposal matches itself');
   assert.ok(rows()[0].querySelector('.rk-mixc i'), 'color groups show their colors in each cell');
@@ -2903,7 +2951,7 @@ test('three variations: I makes three versions near the option in focus, each mo
   assert.equal(st.opts.length, n + 3, 'three new versions');
   const made = st.opts.slice(n);
   for (const o of made) {
-    assert.ok(o.mine && o.from === src.id && /~[ABC]$/.test(o.label));
+    assert.ok(o.mine && o.from === src.id);
     const moved = Object.keys(o.tokens).filter((k) => String(o.tokens[k]) !== String(src.tokens[k]));
     assert.ok(moved.length >= 1 && moved.length < Object.keys(o.tokens).length, `${o.label} moves a few values (${moved.length})`);
     for (const k of moved) {
@@ -2918,8 +2966,20 @@ test('three variations: I makes three versions near the option in focus, each mo
   }
   assert.equal(String(src.tokens[Object.keys(src.tokens)[0]]), String(src.base[Object.keys(src.tokens)[0]]), 'the proposal stays as it was');
   assert.equal(new Set(made.map((o) => JSON.stringify(o.tokens))).size, 3, 'the three differ');
+  assert.deepEqual([...made.map((o) => o.label)], ['A', 'B', 'C'].map((c) => `${src.label} ${c}`));
+  assert.equal(st.cur, made[0].id, 'the first of them is in front, so something new is in sight');
   key(w, 'i');
   assert.equal(st.opts.length, n + 6, 'I makes three more');
+  assert.deepEqual([...st.opts.slice(-3).map((o) => o.label)], ['D', 'E', 'F'].map((c) => `${src.label} ${c}`), 'and their names go on');
+  // one press keeps the one you like and takes the rest of those three away; Undo brings them back
+  const like = st.opts.at(-2).id;
+  d.querySelector(`.rk-tabs [data-opt="${like}"]`).click();
+  d.querySelector('[data-act="keep-one"]').click();
+  assert.equal(st.opts.length, n + 4);
+  assert.ok(st.opts.some((o) => o.id === like) && st.cur === like && made.every((o) => st.opts.includes(o)), 'the three made before are not touched');
+  assert.equal(d.querySelector('[data-act="keep-one"]'), null);
+  key(w, 'z', { ctrlKey: true });
+  assert.equal(w.ReviewKit.state.opts.length, n + 6);
   // a search narrows what moves
   key(w, '1');
   const box = d.querySelector('[data-find]');
@@ -2933,6 +2993,44 @@ test('three variations: I makes three versions near the option in focus, each mo
       assert.ok([def.label, def.hint, def.group, k].join(' ').toLowerCase().includes(g.toLowerCase()), `${k} matches the search`);
     }
   }
+  assert.deepEqual(errs, []);
+});
+
+test('changing a value in Tweak redraws nothing: the control keeps the keyboard, its row and the bar below follow', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const st = w.ReviewKit.state;
+  key(w, '2');
+  d.querySelector('[data-panel="tweak"]').click();
+  const o = st.opts.find((x) => x.id === st.cur), bar = d.querySelector('.rk-edbar');
+  assert.equal(bar.hidden, true);
+  const set = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  const range = d.querySelector('.rk-pbody input[type=range][data-k="hud-scale"]'), row = range.closest('.rk-tok');
+  range.focus(); set(range, '1.2');
+  assert.equal(d.querySelector('.rk-pbody input[type=range][data-k="hud-scale"]'), range, 'the same slider is still there');
+  assert.equal(d.activeElement, range, 'and still has the keyboard');
+  assert.equal(row.querySelector('.rk-num-in').value, '1.2');
+  assert.ok(row.classList.contains('rk-changed') && !row.querySelector('[data-reset]').hidden);
+  assert.match(bar.textContent, /1 change/); assert.equal(bar.hidden, false);
+  // a color with an opacity: the box holds the color, the opacity has its own slider and is kept
+  const hex = d.querySelector('.rk-pbody [data-hex][data-k="panel"]'), alpha = d.querySelector('.rk-pbody [data-alpha][data-k="panel"]');
+  assert.match(hex.value, /^#[0-9a-f]{6}$/i);
+  const a0 = String(o.tokens.panel).slice(7);
+  set(hex, '3b5'); assert.equal(o.tokens.panel, '#33bb55' + a0, 'three digits and no # do too');
+  assert.equal(hex.value, '#33bb55');
+  set(alpha, '128'); assert.equal(o.tokens.panel, '#33bb5580');
+  assert.equal(alpha.parentElement.querySelector('output').textContent, '50%');
+  set(hex, 'not a color'); assert.equal(o.tokens.panel, '#33bb5580'); assert.equal(hex.value, '#33bb55', 'what is not a color goes back');
+  assert.match(bar.textContent, /2 changes/);
+  // the shortcuts of the page still work after a drag, and after Enter in a box; the slider keeps its arrows
+  const press = (el, k) => el.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  range.focus(); press(range, 's'); assert.equal(st.view, 'side'); press(range, 'ArrowRight'); assert.equal(st.cur, o.id);
+  const box = d.querySelector('.rk-pbody [data-hex][data-k="accent"]');
+  box.focus(); press(box, 'g'); assert.equal(st.view, 'side', 'a letter typed in a box is only a letter');
+  press(box, 'Enter'); assert.notEqual(d.activeElement, box);
+  row.querySelector('[data-reset]').click();
+  assert.match(bar.textContent, /1 change/);
+  bar.querySelector('[data-act="reset-opt"]').click();
+  assert.equal(bar.hidden, true); assert.deepEqual({ ...o.tokens }, { ...o.base });
   assert.deepEqual(errs, []);
 });
 
@@ -3106,7 +3204,8 @@ test('retest: last round\'s fixes one at a time, at the spot in this build, fixe
   const st = w.ReviewKit.state;
   d.querySelector('[data-panel="feedback"]').click();
   const chips = [...d.querySelectorAll('[data-verdict="a#1"]')].map((b) => b.textContent);
-  assert.deepEqual(chips, ['Fixed', 'Still wrong'], 'a fix asks fixed or still wrong');
+  assert.deepEqual(chips, ['Still good', 'Not any more'], 'something to keep asks whether it is still good');
+  assert.deepEqual([...d.querySelectorAll('[data-verdict="a#2"]')].map((b) => b.textContent), ['Fixed', 'Still wrong'], 'a fix asks fixed or still wrong');
   assert.deepEqual([...d.querySelectorAll('[data-verdict="b#1"]')].map((b) => b.textContent), ['Agreed', 'Not yet'], 'a question keeps agreed or not yet');
   const btn = d.querySelector('[data-act="retest"]');
   assert.match(btn.textContent, /Retest the 2 fixes/);
@@ -3117,6 +3216,7 @@ test('retest: last round\'s fixes one at a time, at the spot in this build, fixe
   assert.equal(st.cur, 'a', 'the fix\'s option is in focus');
   assert.equal(st.view, 'single');
   assert.ok(d.querySelector('.rk-retestnow'), 'its spot is ringed on the picture');
+  assert.equal(d.querySelectorAll('.rk-lastmark').length, 1, 'and only its spot');
   key(w, 'y');
   assert.match(bar.textContent, /Retest 2 of 2/);
   key(w, 'n');
@@ -3135,7 +3235,7 @@ test('retest: last round\'s fixes one at a time, at the spot in this build, fixe
   assert.equal(st.cur, 'b');
   key(w, 'Escape');
   d.querySelector('[data-panel="history"]').click();
-  assert.match(d.querySelector('.rk-retestlog').textContent, /Retest in round 2: 3 settled, 1 still not right \(c#note\)\. 3 checked at the spot in the build/);
+  assert.match(d.querySelector('.rk-retestlog').textContent, /Retest in round 2: 3 settled, 1 still not right \(the note on C\)\. 3 checked at the spot in the build/);
   assert.deepEqual(errs, []);
 });
 
@@ -4120,6 +4220,33 @@ test('a page made by a person: it says their name, asks for something to send, a
   assert.match(p.d.querySelector('.rk-out').textContent, /Give that file to the person who sent you this/);
   assert.equal(p.d.querySelector('.rk-setup'), null, 'nor asked about their screen');
   assert.equal(p.w.ReviewKit.feedback().setup, undefined);
+});
+
+test('the sent card says what is in it, and copies it in plain words for a person', { skip: !JSDOM && 'jsdom not installed' }, async (t) => {
+  const s = { review: 'fox', title: 'Fox or owl', question: 'Which one?', tokens: { shot: 'image =a.png', tone: 'color =#112233 :Tone' }, panels: [{ image: '{shot}' }], options: [{ id: 'a', label: 'Fox' }, { id: 'b', label: 'Owl', tokens: { shot: 'b.png' } }] };
+  const copied = [], setup = (w) => { Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async (t) => { copied.push(t); } } }); w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = () => {}; };
+  const { w, d, errs } = await load(specToHtml(s, 'review-kit.js'), setup);
+  t.after(() => w.close());
+  const S = w.ReviewKit.state;
+  Object.assign(S, { pick: 'b', overall: 'Closest yet', approval: 'approved-with-changes' });
+  S.ratings.b = 4; S.notes.b = 'Warmer eyes'; S.opts[1].tokens.tone = '#445566'; S.opts[1].layout = { beak: { dx: 12, dy: -4 } };
+  S.marks.push({ id: 'm1', opt: 'b', kind: 'pin', x: 10, y: 10, color: '#ff3b30', label: 'Too dark' });
+  d.querySelector('[data-act="send"]').click();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.match(copied[0], /^REVIEW fox r1/, 'an agent gets the digest');
+  assert.deepEqual([...d.querySelectorAll('.rk-sent .rk-recap span')].map((x) => x.textContent), ['Picked Owl', 'Approved with changes', '3 notes', '1 rated', '1 option changed']);
+  d.querySelector('[data-sentplain]').click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(copied[1].replace(/\(Problem, [^)]*\)/, '(Problem, top left)'), ['Fox or owl: feedback (round 1)', 'Which one?', '', 'Pick: Owl', 'Decision: Approved with changes', 'Stars out of 5: Owl 4', 'Overall: "Closest yet"', '',
+    'Owl', '"Warmer eyes"', '1. "Too dark" (Problem, top left)', 'Changed: Tone from #112233 to #445566', 'Layout: beak moved 12 px right and 4 px up'].join('\n'));
+  assert.deepEqual(errs, []);
+  const p = await load(specToHtml({ ...s, from: 'Mia' }, 'review-kit.js'), setup);
+  t.after(() => p.w.close());
+  p.w.ReviewKit.state.pick = 'a';
+  p.d.querySelector('[data-act="send"]').click();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.match(copied[2], /^Fox or owl: feedback/, 'a person gets plain words');
+  assert.equal(p.d.querySelector('[data-sentplain]'), null);
 });
 
 test('clips with sound: the one in front is heard once someone turns the sound on, and silent clips get no Sound button', { skip: !JSDOM && 'jsdom not installed' }, async () => {

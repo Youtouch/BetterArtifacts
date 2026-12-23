@@ -25,51 +25,86 @@ const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4' };
 // The session page's own script. String.raw keeps its backslashes as written.
 const CLIENT = String.raw`(function () {
-  var pages = JSON.parse(document.getElementById('ba-pages').textContent), frames = {}, said = {}, cur = 0, ask = 0, waiting = {};
+  var pages = JSON.parse(document.getElementById('ba-pages').textContent), frames = {}, said = {}, cur = 0, ask = 0, waiting = {}, handed = '', stale = false, box = null;
   var title = __TITLE__;
   var $ = function (id) { return document.getElementById(id); };
-  function list() {
-    $('ba-list').innerHTML = pages.map(function (p, i) {
-      var st = said[p.n] ? 'said' : frames[p.n] ? 'open' : 'new';
-      return '<li data-state="' + st + '"><button data-n="' + p.n + '" aria-current="' + (cur === p.n) + '" title="' + esc(p.question || p.title) + '"><i>' + (st === 'said' ? '✓' : p.n) + '</i><b>' + esc(p.title) + '</b><small>' + esc(st === 'said' ? 'You said something here' : st === 'open' ? 'Opened' : p.question || 'Not opened yet') + '</small></button></li>';
-    }).join('');
-    $('ba-next').disabled = cur >= pages.length;
-  }
+  var TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // Which pages were opened and where you were, so a reload brings the session back and Send all leaves none out.
+  var KEY = 'ba-session:' + title + '|' + pages.map(function (p) { return p.review + '-r' + p.round; }).join('|');
+  function keep() { try { localStorage.setItem(KEY, JSON.stringify({ cur: cur, seen: Object.keys(frames).map(Number) })); } catch (e) {} }
+  function kept() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function theme() { var v = ''; try { v = localStorage.getItem('rk:theme'); } catch (e) {} if (v === 'light' || v === 'dark') document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; }
+  function has(n) { return !!(said[n] && said[n].any); }
+  function words(p) { return has(p.n) ? said[p.n].said || 'Feedback in' : frames[p.n] ? (cur === p.n ? 'You are here' : 'Nothing said yet') : 'Not opened yet'; }
+  function list() {
+    $('ba-list').innerHTML = pages.map(function (p) {
+      var st = has(p.n) ? 'said' : frames[p.n] ? 'open' : 'new', w = words(p);
+      return '<li data-state="' + st + '"><button data-n="' + p.n + '" aria-current="' + (cur === p.n) + '" title="' + esc(p.title + ': ' + w + (p.question ? '. ' + p.question : '')) + '"><i>' + (st === 'said' ? TICK : p.n) + '</i><b>' + esc(p.title) + '</b><small>' + esc(w) + '</small></button></li>';
+    }).join('');
+    var last = cur >= pages.length, p = pages[cur - 1];
+    $('ba-next').disabled = last; $('ba-next').hidden = last;
+    $('ba-send').classList.toggle('ready', pages.some(function (x) { return has(x.n); }));
+    $('ba-at').innerHTML = p ? '<b>' + esc(p.title) + '</b><small>Page ' + cur + ' of ' + pages.length + '</small>' : '';
+    $('ba-say').classList.toggle('hint', !handed);
+    $('ba-say').textContent = handed ? (stale ? 'Changed since: send all again' : 'Copied and saved, ' + handed) : 'Go through them, then send all at once';
+    var on = $('ba-list').querySelector('[aria-current=true]'), box0 = $('ba-list');
+    if (on && box0.scrollWidth > box0.clientWidth) box0.scrollLeft = on.offsetLeft - box0.offsetLeft - (box0.clientWidth - on.offsetWidth) / 2;
+  }
+  function make(n) {
+    var p = pages[n - 1], html = JSON.parse($('ba-page-' + n).textContent), kit = $('ba-kit');
+    if (kit) html = html.replace('<script data-ba-kit><\/script>', function () { return '<script>window.BA_PAGE={n:' + n + ',of:' + pages.length + '}<\/script><script>\n' + JSON.parse(kit.textContent) + '\n</' + 'script>'; });
+    var f = document.createElement('iframe'), all = location.protocol === 'file:' ? ' *' : ''; // from a file, a frame is no "same site" to the browser
+    f.title = p.title; f.dataset.n = n; f.setAttribute('allow', ['microphone', 'display-capture', 'clipboard-write', 'fullscreen', 'gamepad'].map(function (x) { return x + all; }).join('; '));
+    f.ready = new Promise(function (ok) { f.addEventListener('load', function () { setTimeout(ok, 50); }); setTimeout(ok, 10000); });
+    f.srcdoc = html;
+    $('ba-main').appendChild(f); frames[n] = f;
+    return f;
+  }
+  function tell(n, type, more) { try { frames[n].contentWindow.postMessage(Object.assign({ type: 'ba-session:' + type }, more), '*'); } catch (e) {} }
   function open(n) {
-    var p = pages[n - 1]; if (!p) return;
-    cur = n;
-    var main = $('ba-main'), empty = main.querySelector('.empty'); if (empty) empty.remove();
-    for (var k in frames) frames[k].hidden = +k !== n;
-    if (!frames[n]) {
-      var html = JSON.parse($('ba-page-' + n).textContent), kit = $('ba-kit');
-      if (kit) html = html.replace('<script data-ba-kit><\/script>', function () { return '<script>\n' + JSON.parse(kit.textContent) + '\n</' + 'script>'; });
-      var f = document.createElement('iframe');
-      f.title = p.title; f.dataset.n = n; f.setAttribute('allow', 'microphone; display-capture; clipboard-write; fullscreen; gamepad');
-      f.srcdoc = html;
-      main.appendChild(f); frames[n] = f;
-    }
+    if (!pages[n - 1]) return;
+    var was = cur; cur = n;
+    if (was && was !== n && frames[was]) tell(was, 'away');
+    var fresh = !frames[n]; if (fresh) make(n);
+    for (var k in frames) { frames[k].hidden = +k !== n; frames[k].classList.remove('back'); }
+    if (!fresh && was !== n) tell(n, 'here');
     try { frames[n].focus(); } catch (e) {}
-    list();
+    menu(false); keep(); list();
+  }
+  // After a reload: the pages you had opened come back too, one after another, out of sight but at their full size.
+  async function bringBack(ns) {
+    for (var i = 0; i < ns.length; i++) {
+      var n = ns[i]; if (frames[n] || !pages[n - 1]) continue;
+      var f = make(n); f.classList.add('back'); await f.ready;
+      await new Promise(function (ok) { setTimeout(ok, 400); });
+      if (cur !== n) { f.hidden = true; f.classList.remove('back'); tell(n, 'away'); }
+    }
+    keep(); list();
   }
   // Each page answers with its feedback when asked (the kit does this only inside a session's frame).
-  function feedbackOf(n) {
-    return new Promise(function (ok) {
-      var f = frames[n]; if (!f || !f.contentWindow) return ok(null);
+  function answerOf(n) {
+    var f = frames[n]; if (!f) return Promise.resolve(null);
+    return f.ready.then(function () { return new Promise(function (ok) {
+      if (!f.contentWindow) return ok(null);
       var id = ++ask; waiting[id] = ok;
       f.contentWindow.postMessage({ type: 'ba-session:feedback', id: id }, '*');
       setTimeout(function () { if (waiting[id]) { delete waiting[id]; ok(null); } }, 3000);
-    });
+    }); });
   }
-  addEventListener('message', function (e) {
-    var d = e.data; if (!d || d.type !== 'ba-session:feedback-is' || !waiting[d.id]) return;
-    var ok = waiting[d.id]; delete waiting[d.id]; ok(d.doc || null);
-  });
+  function feedbackOf(n) { return answerOf(n).then(function (a) { return a && a.doc; }); }
   function saidSomething(doc) { return !!(doc && (doc.pick || doc.overall || doc.approval || (doc.checklist && doc.checklist.items.some(function (x) { return x.verdict || x.note; })) || Object.keys(doc.options || {}).length)); }
-  setInterval(function () { // which pages have feedback yet, for the list
-    Object.keys(frames).forEach(function (n) { feedbackOf(+n).then(function (doc) { var s = saidSomething(doc); if (s !== !!said[n]) { said[n] = s; list(); } }); });
-  }, 2500);
-  function digestOf(docs, sentAt) {
+  addEventListener('message', function (e) {
+    var d = e.data; if (!d || typeof d.type !== 'string') return;
+    var from = 0; for (var k in frames) if (frames[k].contentWindow === e.source) from = +k;
+    if (d.type === 'ba-session:feedback-is' && waiting[d.id]) { var ok = waiting[d.id]; delete waiting[d.id]; return ok(d.doc ? { doc: d.doc, any: 'any' in d ? d.any : saidSomething(d.doc), said: d.said || '', plain: d.plain || '' } : null); }
+    if (!from) return;
+    if (d.type === 'ba-session:said') { var was = JSON.stringify(said[from] || 0), now = { any: !!d.any, said: String(d.said || ''), name: String(d.name || '') }; said[from] = now; if (handed && was !== '0' && was !== JSON.stringify(now)) stale = true; list(); }
+    if (d.type === 'ba-session:next') open(Math.min(pages.length, from + 1));
+    if (d.type === 'ba-session:go') open(Math.max(1, Math.min(pages.length, from + (d.by > 0 ? 1 : -1))));
+    if (d.type === 'ba-session:send') sendAll();
+  });
+  function digestOf(docs) {
     var who = (docs.filter(Boolean).map(function (d) { return d.reviewer; }).filter(Boolean)[0]) || '';
     var L = ['SESSION "' + title + '": ' + pages.length + ' pages, ' + docs.filter(Boolean).length + ' reviewed' + (who ? ' (from ' + who + ')' : '')];
     pages.forEach(function (p, i) {
@@ -79,25 +114,77 @@ const CLIENT = String.raw`(function () {
     });
     return L.join('\n');
   }
+  function menu(on) { $('ba-list').classList.toggle('open', on); $('ba-at').setAttribute('aria-expanded', on); }
+  $('ba-at').addEventListener('click', function () { menu(!$('ba-list').classList.contains('open')); });
   $('ba-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-n]'); if (b) open(+b.dataset.n); });
   $('ba-next').addEventListener('click', function () { open(Math.min(pages.length, cur + 1)); });
-  addEventListener('keydown', function (e) { if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); open(Math.min(pages.length, cur + 1)); } if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); open(Math.max(1, cur - 1)); } });
-  $('ba-send').addEventListener('click', async function () {
-    var say = $('ba-say');
-    var docs = await Promise.all(pages.map(function (p) { return feedbackOf(p.n); }));
-    var sentAt = new Date().toISOString();
-    docs = docs.map(function (d) { if (!d) return null; d.status = 'sent'; d.sentAt = sentAt; delete d.state; return d; });
-    if (!docs.some(Boolean)) { say.textContent = 'Open a page and say something first: nothing to send yet.'; return; }
-    var who = docs.filter(Boolean).map(function (d) { return d.reviewer; }).filter(Boolean)[0];
-    var out = { format: 'betterartifacts.session/1.3', title: title, status: 'sent', sentAt: sentAt, pages: docs.filter(Boolean), digest: digestOf(docs, sentAt) };
-    if (who) out.reviewer = who;
-    var text = JSON.stringify(out, null, 1), name = (title.toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'review') + (who ? '-' + who.toLowerCase().replace(/[^\w-]+/g, '-') : '') + '.session.json';
-    var copied = false;
-    try { await navigator.clipboard.writeText(out.digest); copied = true; } catch (e) {}
-    save(name, text).then(function (ok) {
-      say.textContent = (ok ? 'Saved ' + name + '. ' : '') + (copied ? 'The feedback is copied too: paste it in your chat.' : ok ? '' : 'This page can\u2019t save or copy here.');
-    });
+  addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { if (box) close(); menu(false); }
+    if (box) return;
+    if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); open(Math.min(pages.length, cur + 1)); }
+    if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); open(Math.max(1, cur - 1)); }
   });
+
+  /* The card over the page: first, once, what is missing; then what was handed over and what to do with it. */
+  function card(html, focus) {
+    if (box) box.remove();
+    box = document.createElement('div'); box.className = 'veil';
+    box.innerHTML = '<div class="card" role="dialog" aria-modal="true" aria-labelledby="ba-h">' + html + '</div>';
+    box.addEventListener('click', function (e) { if (e.target === box || e.target.closest('[data-close]')) close(); });
+    document.body.appendChild(box);
+    var f = box.querySelector(focus || '.primary'); if (f) f.focus();
+    return box;
+  }
+  function close() { if (box) box.remove(); box = null; $('ba-send').focus(); }
+  function rows(got) {
+    return '<ul class="pages">' + pages.map(function (p, i) {
+      return '<li' + (got[i] ? ' class="in"' : '') + '><i>' + (got[i] ? TICK : p.n) + '</i><span><b>' + esc(p.title) + '</b><small>' + esc(got[i] ? got[i].said || 'Feedback in' : frames[p.n] ? 'Opened, nothing said' : 'Not opened') + '</small></span>' + (got[i] ? '' : '<button class="btn" data-go="' + p.n + '" title="Go to ' + esc(p.title) + '">Open</button>') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function goes(b) { b.addEventListener('click', function (e) { var g = e.target.closest('[data-go]'); if (g) { close(); open(+g.dataset.go); } }); }
+  async function sendAll(sure) {
+    if (sure && sure.type) sure = false;
+    var got = await Promise.all(pages.map(function (p) { return answerOf(p.n); }));
+    got = got.map(function (a) { return a && a.any ? a : null; });
+    var n = got.filter(Boolean).length;
+    if (!n) return goes(card('<header><h2 id="ba-h">Nothing to send yet</h2><button class="x" data-close aria-label="Close" title="Close">×</button></header><p>Pick one, rate it or leave a note on a page first.</p>' + rows(got) + '<div class="btns"><button class="btn primary" data-close>Back to the page</button></div>'));
+    if (n < pages.length && sure !== true) {
+      var left = pages.length - n, c = card('<header><h2 id="ba-h">' + (left === 1 ? 'One page has nothing from you' : left + ' pages have nothing from you') + '</h2><button class="x" data-close aria-label="Close" title="Close">×</button></header><p>You can open ' + (left === 1 ? 'it' : 'them') + ' first, or send what you have.</p>' + rows(got) + '<div class="btns"><button class="btn primary" data-sure>Send ' + (n === 1 ? 'the one page' : 'the ' + n + ' pages') + '</button><button class="btn" data-close>Keep reviewing</button></div>');
+      goes(c); c.querySelector('[data-sure]').addEventListener('click', function () { sendAll(true); });
+      return;
+    }
+    var sentAt = new Date().toISOString(), docs = got.map(function (a) { if (!a) return null; var d = a.doc; d.status = 'sent'; d.sentAt = sentAt; delete d.state; return d; });
+    var who = docs.filter(Boolean).map(function (d) { return d.reviewer; }).filter(Boolean)[0];
+    var out = { format: 'betterartifacts.session/1.3', title: title, status: 'sent', sentAt: sentAt, pages: docs.filter(Boolean), digest: digestOf(docs) };
+    if (who) out.reviewer = who;
+    var plain = title + (who ? ', from ' + who : '') + '\n\n' + pages.map(function (p, i) { return got[i] ? got[i].plain : p.title + ': nothing said'; }).join('\n\n\n');
+    var text = JSON.stringify(out, null, 1), name = (title.toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'review') + (who ? '-' + who.toLowerCase().replace(/[^\w-]+/g, '-') : '') + '.session.json';
+    var copied = await copy(out.digest), saved = await save(name, text);
+    if (copied || saved) { handed = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); stale = false; }
+    var b = card('<header><h2 id="ba-h">' + TICK + (copied ? 'Copied. Now paste it in your chat' : 'Your feedback is ready to hand over') + '</h2><button class="x" data-close aria-label="Close" title="Close">×</button></header>'
+      + '<p>This file has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.</p>'
+      + '<section><div><b>' + (copied ? 'Copied as text' : 'As text') + '</b><p>' + (copied ? (n === 1 ? 'Paste it' : n === 2 ? 'Both pages in one: paste it' : 'All ' + n + ' pages in one: paste it') + ' in the chat with your agent.' : 'This browser blocked copying. Press Copy, or select the text below.') + '</p><p>For a person, <button class="link" data-plain title="The same feedback in full sentences, with no codes or file paths">copy it in plain words</button> instead.</p></div><button class="btn' + (copied ? '' : ' primary') + '" data-copy>' + (copied ? 'Copy again' : 'Copy') + '</button></section>'
+      + '<section><div><b>' + (saved ? 'Saved as one file' : 'As one file') + '</b><p>' + (saved ? '<code>' + esc(name) + '</code> is in your downloads, with every page in it.' : 'This page can\u2019t save files here.') + '</p></div><button class="btn" data-save>' + (saved ? 'Save again' : 'Save') + '</button></section>'
+      + (who ? '' : '<label class="who"><span>Your name</span><input maxlength="40" placeholder="So they know whose it is" title="Add it, and the text is copied and the file saved again with your name"></label>')
+      + rows(got)
+      + '<details' + (copied ? '' : ' open') + '><summary>See the text</summary><pre>' + esc(out.digest) + '</pre></details>'
+      + '<p class="did" role="status"></p><div class="btns"><button class="btn primary" data-close>Done</button></div>', copied ? '.btns .primary' : '[data-copy]');
+    goes(b); list();
+    var did = b.querySelector('.did'), pre = b.querySelector('pre');
+    async function again(t, ok) { pre.textContent = t; if (await copy(t)) did.textContent = ok; else { pre.parentElement.open = true; getSelection().selectAllChildren(pre); did.textContent = 'Copy was blocked. The text is selected: press Ctrl+C or Cmd+C.'; } }
+    b.querySelector('[data-copy]').addEventListener('click', function () { again(out.digest, 'Copied.'); });
+    b.querySelector('[data-plain]').addEventListener('click', function () { again(plain, 'Copied in plain words. Paste it in a mail, a message or a ticket.'); });
+    b.querySelector('[data-save]').addEventListener('click', async function () { did.textContent = (await save(name, text)) ? 'Saved again.' : 'This page can\u2019t save files here.'; });
+    var nm = b.querySelector('.who input');
+    if (nm) nm.addEventListener('change', function () {
+      var v = nm.value.trim(); if (!v) return;
+      try { localStorage.setItem('rk:reviewer', v); } catch (e) {}
+      Object.keys(frames).forEach(function (k) { tell(k, 'name', { name: v }); });
+      setTimeout(function () { sendAll(true); }, 100);
+    });
+  }
+  $('ba-send').addEventListener('click', sendAll);
+  async function copy(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } }
   async function save(name, text) {
     if (window.claude && window.claude.use) {
       try { var dl = await window.claude.use('downloads'); await dl.save({ filename: name, data: text }); return true; } catch (e) { return false; }
@@ -110,8 +197,11 @@ const CLIENT = String.raw`(function () {
     } catch (e) { return false; }
   }
   window.BA_SESSION = { open: open, feedbackOf: feedbackOf, pages: pages, digestOf: digestOf };
-  list();
-  open(1);
+  addEventListener('storage', theme); addEventListener('resize', list);
+  theme();
+  var k0 = kept();
+  open(pages[k0.cur - 1] ? k0.cur : 1);
+  if (Array.isArray(k0.seen) && k0.seen.length > 1) frames[cur].ready.then(function () { bringBack(k0.seen); });
 })();
 `;
 
@@ -156,31 +246,52 @@ export function sessionHtml(pages, { title = 'Review session' } = {}) {
 <title>${escHtml(title)}</title>
 <meta name="claude:search" content="${escHtml(`${title}: ${items.length} review pages in one sitting`)}">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#101216);--panel:light-dark(#fff,#1a1d23);--fg:light-dark(#14171c,#e9ecf1);--mute:light-dark(#5d6573,#9aa3b2);--line:light-dark(#dde1e7,#2b3039);--acc:#5b5bf0}
-*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template-columns:280px 1fr;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
-aside{display:flex;flex-direction:column;gap:10px;padding:14px;border-right:1px solid var(--line);background:var(--panel);overflow:auto}
-h1{font-size:16px;margin:0}.lead{margin:0;color:var(--mute);font-size:12px}
-ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:22px 1fr;gap:2px 8px;width:100%;padding:8px;border-radius:9px;cursor:pointer}
-li button:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}li button[aria-current=true]{background:color-mix(in srgb,var(--acc) 16%,transparent)}li button:focus-visible{outline:2px solid var(--acc)}
-li i{grid-row:span 2;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;border:2px solid var(--line);color:var(--mute)}
-li[data-state=open] i{border-color:var(--acc);color:var(--acc)}li[data-state=said] i{background:var(--acc);border-color:var(--acc);color:#fff}
-li b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li small{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.btn{font:inherit;font-weight:600;padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}.btn:disabled{opacity:.5;cursor:default}
-.row{display:flex;gap:6px;flex-wrap:wrap}.say{min-height:18px;margin:0;font-size:12px;color:var(--mute)}
-main{position:relative;min-width:0}main iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}main iframe[hidden]{display:none}
-.empty{display:grid;place-items:center;height:100%;color:var(--mute)}
-@media (max-width:760px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{border-right:0;border-bottom:1px solid var(--line);max-height:42vh}}
+:root{color-scheme:light dark;--bg:light-dark(#eef0f3,#111317);--panel:light-dark(#fff,#1a1d23);--fg:light-dark(#14171c,#e9ecf1);--mute:light-dark(#5d6573,#9aa3b2);--line:light-dark(#d9dde4,#2b3039);--soft:light-dark(#f2f4f7,#22262e);--acc:#5b5bf0;--acc-t:color-mix(in srgb,var(--acc) 72%,var(--fg));--tint:color-mix(in srgb,var(--acc) 13%,transparent);--hover:color-mix(in srgb,var(--fg) 7%,transparent)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}[hidden]{display:none!important}
+body{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input{font:inherit;color:inherit}:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.bar{position:relative;z-index:2;display:flex;align-items:center;gap:12px;min-width:0;padding:6px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+h1{font-size:14px;font-weight:650;line-height:1.3;margin:0;flex:0 1 auto;min-width:64px;max-width:200px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+nav{flex:1 1 0;min-width:0}
+ol,.pages{list-style:none;margin:0;padding:0}#ba-list{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:2px}
+#ba-list li{flex:0 1 250px;min-width:128px}
+#ba-list button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 8px;align-items:center;width:100%;padding:4px 10px 4px 6px;border-radius:9px;cursor:pointer}
+#ba-list button:hover{background:var(--hover)}#ba-list button[aria-current=true]{background:var(--panel);box-shadow:0 0 0 1px var(--line)}#ba-list button:focus-visible{outline:2px solid var(--acc)}
+li i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:650;background:var(--hover);color:var(--mute)}#ba-list i{grid-row:span 2}
+li svg,h2 svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#ba-list button[aria-current=true] i{background:var(--tint);color:var(--acc-t)}li[data-state=said] i,#ba-list li[data-state=said] button i,.pages .in i{background:light-dark(#d9f3e0,#173d25);color:light-dark(#17713a,#6fdc92)}
+#ba-list b,#ba-list small,#ba-at b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ba-list b{font-size:13px;font-weight:600;line-height:1.35}#ba-list small{font-size:12px;line-height:1.3;color:var(--mute)}
+.acts{display:flex;align-items:center;gap:8px;flex:none}#ba-say{margin:0;max-width:150px;font-size:12px;line-height:1.3;color:var(--mute);text-align:right}
+.btn{font-weight:600;min-height:36px;padding:7px 14px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;white-space:nowrap}.btn:hover{border-color:color-mix(in srgb,var(--fg) 28%,var(--line))}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}.btn.primary:hover{filter:brightness(1.08)}#ba-send:not(.ready){background:var(--tint);border-color:transparent;color:var(--acc-t)}
+#ba-at{display:none;flex:1 1 0;min-width:0;border:0;background:none;padding:2px 20px 2px 4px;min-height:40px;text-align:left;cursor:pointer;border-radius:9px;position:relative}#ba-at b,#ba-at small{display:block}#ba-at b{font-size:14px;line-height:1.3}#ba-at small{font-size:12px;color:var(--mute);line-height:1.3}
+#ba-at::after{content:"";position:absolute;right:6px;top:50%;width:7px;height:7px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg)}
+main{position:relative;min-width:0;min-height:0}main iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}main iframe.back{visibility:hidden}
+.veil{position:fixed;inset:0;z-index:9;background:#0008;display:grid;place-items:center;padding:16px}
+.card{width:100%;max-width:560px;max-height:calc(100dvh - 32px);overflow:auto;padding:18px 20px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 20px 60px #0006}
+.card header{display:flex;align-items:flex-start;gap:8px}.card h2{flex:1;margin:0;font-size:17px;line-height:1.35;display:flex;gap:8px;align-items:center}.card h2 svg{flex:none;width:18px;height:18px;color:#34a853}.card p{margin:6px 0 0;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.x{flex:none;width:32px;height:32px;margin:-4px -6px 0 0;border:0;border-radius:8px;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--mute)}.x:hover{background:var(--hover)}
+.card section{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:11px}.card section p{margin:2px 0 0}
+.link{border:0;background:none;padding:0;color:var(--acc-t);cursor:pointer;text-decoration:underline;text-underline-offset:2px}code{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--fg)}
+.pages{margin:14px 0;display:grid;gap:10px}.pages li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center}.pages b{display:block;font-weight:600;line-height:1.35}.pages small{display:block;font-size:12px;color:var(--mute)}.pages .btn{min-height:32px;padding:4px 12px;font-weight:500}
+.who{display:flex;gap:12px;align-items:center;margin-top:12px}.who span{flex:none}.who input{flex:1;min-width:0;min-height:36px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--soft)}
+details{margin:10px 0}summary{cursor:pointer;font-size:13px;color:var(--mute)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:10px;border-radius:9px;max-height:280px;overflow:auto;margin:8px 0 0}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.card .did{color:var(--fg)}.did:empty{display:none}
+@media (max-width:1100px){#ba-say{display:none}}@media (max-width:1500px){#ba-say.hint{display:none}}@media (max-width:900px){h1{max-width:130px}}
+@media (pointer:coarse){.btn{min-height:40px}.x{width:40px;height:40px}.pages .btn{min-height:40px}}
+@media (max-width:760px){h1{display:none}.bar{gap:6px;padding:4px 8px}nav{display:contents}#ba-at{display:block}.btn{padding:7px 12px}
+#ba-list{display:none;position:absolute;left:8px;right:8px;top:calc(100% + 4px);max-height:70dvh;overflow:auto;flex-direction:column;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 12px 36px #0004}#ba-list.open{display:flex}#ba-list li{flex:none}#ba-list button{padding:7px 8px}#ba-list button[aria-current=true]{background:var(--tint);box-shadow:none}
+.card section{grid-template-columns:minmax(0,1fr)}.card section .btn{justify-self:start}}
 </style>
 </head>
 <body>
-<aside>
-<h1>${escHtml(title)}</h1>
-<p class="lead">${items.length} review pages. Go through them in order, then send all your feedback at once.</p>
-<ol id="ba-list"></ol>
-<div class="row"><button class="btn" id="ba-next" title="The next page (Alt + →)">Next page →</button><button class="btn primary" id="ba-send" title="Save one file with your feedback on every page you opened, and copy it as text to paste">Send all</button></div>
-<p class="say" id="ba-say" role="status"></p>
-</aside>
-<main id="ba-main"><div class="empty">Pick a page on the left, or press Next page.</div></main>
+<div class="bar">
+<h1 title="${escHtml(title)}">${escHtml(title)}</h1>
+<nav aria-label="Pages in this session"><button id="ba-at" aria-expanded="false" title="All pages in this session"></button><ol id="ba-list"></ol></nav>
+<div class="acts"><p id="ba-say" role="status"></p><button class="btn" id="ba-next" title="The next page (Alt + →)">Next page</button><button class="btn primary" id="ba-send" title="Save one file with your feedback on every page, and copy it as text to paste">Send all</button></div>
+</div>
+<main id="ba-main"></main>
 <script type="application/json" id="ba-pages">${json(items.map(({ html, ...rest }) => rest))}</script>
 ${items.map((p, i) => `<script type="application/json" id="ba-page-${i + 1}">${json(p.html)}</script>`).join('\n')}
 ${kitUsed ? `<script type="application/json" id="ba-kit">${json(kitText())}</script>` : ''}

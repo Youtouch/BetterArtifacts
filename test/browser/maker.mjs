@@ -228,6 +228,22 @@ await step('a clip made smaller', async (row) => {
   row.errors.push(...errors); await close();
 });
 
+await step('Word and Markdown', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', ['test/files/text/scene.docx', ['draft two.md', '# The Lighthouse Keeper\n\nThe door **bursts** open.\n\n- A lamp\n- A key\n']]);
+  await until(page, () => document.querySelectorAll('.opt').length === 2 || document.querySelector('.bad')); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || ''); if (bad) row.errors.push(bad);
+  await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1500); await shot(page, '29-texts');
+  row.errors.push(...errors); await close();
+});
+await step('FBX models', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', ['test/files/models/parts.fbx', 'test/files/models/arm.fbx']);
+  await until(page, () => document.querySelectorAll('.opt').length === 2 || document.querySelector('.bad')); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || ''); if (bad) row.errors.push(bad);
+  await until(page, () => document.querySelector('.pv-frame iframe.on')); await wait(1500); await shot(page, '28-fbx');
+  row.errors.push(...errors); await close();
+});
 // OBS's own files
 await step('TIFF, EXR and a zip', async (row) => {
   const { page, errors, close } = await open(maker);

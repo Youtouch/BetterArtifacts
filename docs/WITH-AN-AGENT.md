@@ -43,18 +43,20 @@ developer's pick can be written straight back. For custom screens, write `<templ
 and a small `ReviewKit.mount()` for anything the built-in blocks can't draw. Start from `kit/starter.html`.
 
 ```bash
-node tools/review.mjs doctor                                      # from the game's root: what's missing, editor ping
-node tools/review.mjs capture review.json ReviewKit/inbox/capture.json   # the engine renders each option
-node tools/review.mjs review.json dist/my-review                  # JSON only: checks, builds, copies captures
-node tools/serve.mjs dist & node tools/review.mjs wait ReviewKit/db my-review   # optional, no pasting: ends on Send
-node tools/review.mjs next review.json feedback.json             # round 2: tweaks kept, was/new on build
-node tools/review.mjs apply feedback.json [--dry]               # no engine: write the pick into .json files
+node tools/show.mjs a.mp4 b.mp4 --out reviews/dash --now a.mp4    # clips, pictures, sounds or models next to each other
 node tools/set.mjs choose shots --out reviews/shoot --limit 15   # many pictures: keep, maybe or no on each
 node tools/set.mjs compare before after --out reviews/ui         # two folders: accept or reject what changed
-node tools/set.mjs accept reviews/ui/review.json feedback.json   # the accepted ones replace the old files
-node tools/check.mjs reviews/my-review/index.html              # validates, with "did you mean"
-node tools/build.mjs reviews/my-review/index.html dist/my-review  # inlines the kit, copies media
+node tools/pages.mjs a.html b.html --out reviews/menu            # working web pages, live
+node tools/review.mjs reviews/x/review.json reviews/x/page       # a page from review.json: checks, then builds
+node tools/look.mjs reviews/x/page                               # a picture of it, and any text that is cut off
+node tools/review.mjs read ~/Downloads/dash-feedback.json        # what came back, and the next command
+node tools/review.mjs apply feedback.json --dry                  # the pick as a list of writes; without --dry, into .json files
+node tools/review.mjs next review.json feedback.json             # round 2: tweaks kept, was/new on build
+node tools/review.mjs doctor                                     # Unity, Unreal, Godot: what's missing, editor ping
+node tools/serve.mjs dist & node tools/review.mjs wait ReviewKit/db my-review   # optional, no pasting: ends on Send
 ```
+
+Every command lists its options with `--help`, so an agent has no reason to read their source.
 
 ### From Unity or Unreal
 

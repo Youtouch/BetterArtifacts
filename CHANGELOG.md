@@ -13,10 +13,20 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - `apply` and `next` take several people's files or their folder too. `apply --skip shake` leaves out a value their words rule out,
   `--root` names the project, and it lists the notes no value covers.
 - A feedback file can come from anybody, so values the review never had are left out and named, by `read`, `apply`, `next` and the MCP server.
+- `betterartifacts show <files>`: 2 to 9 clips, pictures, drawing files, sounds or 3D models next to each other in one command, clips
+  in step, with `--now` for the one in use, `--as "file=Name: line"`, `--moment "0.4 Dash starts"` and `--from` for who asks.
+- `betterartifacts look <page>`: a picture of the page and the texts that are cut off or on top of each other, taken by a browser the
+  computer already has. `--option` and `--phone` for the other views.
+- Every command has a `--help` that names all its options, and `betterartifacts help <command>`. `set` takes `--from` and `--note "file=text"`.
+- `--one-file` puts the pictures in the page, so it can be sent by itself, and the build says whether it can.
+- [docs/HTML-PANEL.md](docs/HTML-PANEL.md): a dialog, HUD or any screen from your own HTML as a panel, in one tested example. The page
+  skill is a third of its length and starts from the job; AGENTS.md is the way in.
 - Seven jobs that agents are measured on, with their projects: `test/agents/`.
 
 ### Fixed (for the agents)
 - `apply` run from the wrong folder says so and ends with an error; it used to end well with nothing written.
+- A build with a picture that isn't there, or that lies outside the review's folder, says which and where a near one is. It used to
+  build a page with a gap in it.
 
 ### Added (your apps)
 - Reviews fit into the apps you already use: [the list](docs/connect/README.md), each with a guide that says what was tried in the

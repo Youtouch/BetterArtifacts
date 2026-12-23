@@ -36,7 +36,7 @@ const root = dirname(fileURLToPath(import.meta.url));
 
 /* Small pictures go in the page as well as beside it, so index.html sent on by itself still shows them, and the page can
  * copy its own pictures when it is opened from disk. Clips stay beside it. The kit looks them up by name (#rk-files). */
-const PICS = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
+const PICS = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml' };
 const MEDIA = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
 export function picturesIn(files, base, { each = 3e6, all = 12e6, clips = false } = {}) {
   const out = {}, beside = [];
@@ -69,10 +69,10 @@ export function filesOf(spec, base) {
   const walk = (v) => {
     if (typeof v === 'string') {
       // a bare path, an image token's default with its group, label or hint after it ("image =a.png :Shot ?…"),
-      const m = v.match(/^(?:image\s+)?=?([\w./-]+\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a))$/i)
-        || v.match(/^(?:image|video)\b.*?(?:^|\s)=([\w./-]+\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a))(?:\s|$)/i)
+      const m = v.match(/^(?:image\s+)?=?([\w./-]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|mov|webm|mp3|ogg|wav|m4a))$/i)
+        || v.match(/^(?:image|video)\b.*?(?:^|\s)=([\w./-]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|mov|webm|mp3|ogg|wav|m4a))(?:\s|$)/i)
         // a named background in a panel's list: "Level=stills/wide.webp"
-        || v.match(/^[\w ]+=([\w./-]+\.(?:png|jpe?g|gif|webp|svg))$/i);
+        || v.match(/^[\w ]+=([\w./-]+\.(?:png|jpe?g|gif|webp|avif|svg))$/i);
       if (m && !m[1].startsWith('/') && !m[1].includes('..')) {
         const f = normalize(join(base, m[1]));
         if (existsSync(f) && statSync(f).isFile()) out.add(m[1]);
@@ -90,7 +90,7 @@ export function lostFiles(spec, base) {
   const outside = new Set(), missing = new Map(), have = (d) => { try { return readdirSync(join(base, d)); } catch { return []; } };
   const walk = (v) => {
     if (v && typeof v === 'object') return Object.values(v).forEach(walk);
-    const m = typeof v === 'string' && v.length < 400 && !/[\n<>{}#]|^(?:data|https?|blob):/i.test(v) && /^((?:image|video)\b.*?(?:^|\s)=|=)?((?:[\w. -]+[\\/]|[\\/]|[a-z]:[\\/])*[\w. -]+\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mov|mp3|ogg|wav|m4a))(?:\s[@:?~].*)?$/i.exec(v);
+    const m = typeof v === 'string' && v.length < 400 && !/[\n<>{}#]|^(?:data|https?|blob):/i.test(v) && /^((?:image|video)\b.*?(?:^|\s)=|=)?((?:[\w. -]+[\\/]|[\\/]|[a-z]:[\\/])*[\w. -]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|webm|mov|mp3|ogg|wav|m4a))(?:\s[@:?~].*)?$/i.exec(v);
     if (!m || (!m[1] && !/[\\/]/.test(m[2]) && / /.test(m[2]))) return; // a sentence that ends in a file's name is not a path
     const f = m[2];
     if (/^([\\/]|[a-z]:)/i.test(f) || f.split(/[\\/]/).includes('..')) { outside.add(f); return; }

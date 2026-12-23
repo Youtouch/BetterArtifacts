@@ -5,7 +5,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSyn
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { byName, extOf, howToExport, kindOf, niceNames, slug, specOf } from '../maker/page.js';
+import { artPicture } from '../maker/art.js';
+import { ART, byName, extOf, howToExport, kindOf, niceNames, slug, specOf } from '../maker/page.js';
 import { readClip } from '../maker/video.js';
 import { imageSize } from './set.mjs';
 import { isPng, readPng } from './png.mjs';
@@ -13,7 +14,7 @@ import { compactJson } from './review.mjs';
 import { ran } from './say.mjs';
 
 export const USAGE = `usage: node tools/show.mjs <file | folder>... --out <folder> [options]
-  2 to 9 clips (.mp4 .webm .mov), pictures, sounds or 3D models (.glb .obj): one page, side by side; clips play in step.
+  2 to 9 clips (.mp4 .webm .mov), pictures (also .psd .kra .aseprite .tga), sounds or 3D models (.glb .obj): one page, side by side; clips play in step.
   --now <file>                 the one that is in use today: first, and what the others are compared with
   --as "<file>=<Name>: <what is different>"   its name and one line under it (repeat). Without it, names come from the file names
   --moment "<seconds> <name>"  a moment to jump to on the play bar, in every clip (repeat): --moment "0.4 Dash starts"
@@ -24,9 +25,12 @@ export const USAGE = `usage: node tools/show.mjs <file | folder>... --out <folde
   It writes <folder>/review.json and <folder>/index.html. For more, change review.json and build it again with review.mjs.`;
 
 const bad = (m) => { throw new Error(m); };
+// What every browser shows as it is. The page maker reads more (camera files, TIFF, .mkv), with the browser's own help.
+const PLAIN = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'm4v', 'mov', 'webm', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'flac', 'glb', 'obj', ...ART]);
+const TRY = { mkv: 'Make an .mp4 of it (ffmpeg -i in.mkv -c copy out.mp4)', gltf: 'Export .glb, which is one file' };
 /** Reads what a file is and how big: { kind, w, h, dur, audio, clear }. */
-export async function itemOf(file) {
-  const kind = kindOf(file), b = readFileSync(file);
+export async function itemOf(file, b = readFileSync(file)) {
+  const kind = kindOf(file);
   if (kind === 'picture') {
     const z = imageSize(b) || [];
     let clear = false;
@@ -43,7 +47,7 @@ export async function itemOf(file) {
 export async function showSpec(list, { id, now = '', as = {}, moments = [], title = '', question = '', from = '', blind = false, behind = '' } = {}) {
   const nice = niceNames(list.map((x) => basename(x.path))), options = [];
   for (const [i, x] of list.entries()) {
-    const said = as[x.path] || {}, it = await itemOf(x.path);
+    const said = as[x.path] || {}, it = await itemOf(x.path, x.bytes);
     options.push({ label: said.label || nice[i] || `Option ${String.fromCharCode(65 + i)}`, summary: said.text || basename(x.path), items: [{ ...it, file: x.file }], ...(x.path === now ? { now: true } : {}) });
   }
   const spec = specOf({ id, round: 1, title, question, from, blind, behind, options });
@@ -55,7 +59,8 @@ export async function showSpec(list, { id, now = '', as = {}, moments = [], titl
 async function main(args) {
   const take = (f) => { const i = args.indexOf(f); if (i < 0) return null; const [, v] = args.splice(i, 2); return v === undefined ? bad(`${f} needs a value after it`) : v; }, all = (f) => { const out = []; for (let v = take(f); v !== null; v = take(f)) out.push(v); return out; };
   const flag = (f) => { const i = args.indexOf(f); if (i >= 0) args.splice(i, 1); return i >= 0; };
-  if (flag('--help') || !args.length) { console.log(USAGE); return args.length ? 0 : 2; }
+  if (flag('--help')) { console.log(USAGE); return 0; }
+  if (!args.length) { console.error(USAGE); return 2; }
   const out = take('--out'), nowSaid = take('--now'), asSaid = all('--as'), momentSaid = all('--moment'), title = take('--title') || '', question = take('--question') || '', from = take('--from') || '', behind = take('--behind') || '', blind = flag('--blind');
   const odd = args.find((a) => a.startsWith('--'));
   if (odd) bad(`no option ${odd}\n${USAGE}`);
@@ -64,19 +69,19 @@ async function main(args) {
   const files = args.flatMap((a) => { const s = statSync(a, { throwIfNoEntry: false }); return !s ? bad(`no file or folder ${a}`) : s.isDirectory() ? readdirSync(a).filter((f) => f[0] !== '.' && kindOf(f)).map((name) => ({ name })).sort(byName).map((f) => join(a, f.name)) : [a]; });
   const which = (said, what) => { const hit = files.filter((f) => resolve(f) === resolve(said) || basename(f) === basename(said) || basename(f).replace(/\.\w+$/, '') === said); return hit.length === 1 ? hit[0] : bad(`${what} ${said}: ${hit.length ? 'more than one file is called that' : `not one of the files (${files.map((f) => basename(f)).join(', ')})`}`); };
   const now = nowSaid ? which(nowSaid, '--now') : '', kinds = new Set(files.map((f) => kindOf(f)));
-  for (const f of files) if (!kindOf(f)) bad(`${f}: a page can't show this. ${howToExport(f) || 'Export it as a picture, an .mp4 clip, a .wav or .mp3 sound, or a .glb model'}.`);
+  for (const f of files) if (kindOf(f) !== 'page' && !PLAIN.has(extOf(f))) bad(`${f}: a page can't show this. ${TRY[extOf(f)] || howToExport(f) || (kindOf(f) === 'picture' ? 'Export it as .jpg or .png' : 'Export it as a picture, an .mp4 clip, a .wav or .mp3 sound, or a .glb model')}.`);
   if (kinds.has('page')) bad('web pages have their own command: node tools/pages.mjs <a.html> <b.html> --out <folder>');
-  if (files.some((f) => extOf(f) === 'gltf')) bad('.gltf files need others beside them: export .glb, which is one file');
   if (files.length < 2) bad(files.length ? 'one file is nothing to compare: give at least two' : 'no pictures, clips, sounds or models there');
   if (files.length > 9) bad(`${files.length} files are too many to compare next to each other.${kinds.has('picture') && kinds.size === 1 ? ' For many pictures: node tools/set.mjs choose <folder> --out <folder> --limit <how many to keep>' : ' Give the best 9 or fewer.'}`);
   const as = {};
   for (const s of asSaid) { const m = /^([^=]+)=([^:]*)(?::\s*(.*))?$/s.exec(s) || bad(`--as "${s}": write "<file>=<Name>: <what is different>"`); as[which(m[1].trim(), '--as')] = { label: m[2].trim(), text: (m[3] || '').trim() }; }
   const moments = momentSaid.map((s) => { const m = /^\s*([\d.]+)\s*s?\s+(.+)$/.exec(s) || bad(`--moment "${s}": write the seconds, then the name, like "0.4 Dash starts"`); return { t: +m[1], label: m[2].trim() }; }).sort((a, b) => a.t - b.t);
   const order = now ? [now, ...files.filter((f) => f !== now)] : files, used = new Set();
-  const list = order.map((path) => { const e = extOf(path), stem = slug(basename(path).replace(/\.\w+$/, '')) || 'file'; let n = stem; for (let i = 2; used.has(n); i++) n = `${stem}-${i}`; used.add(n); return { path, file: `media/${n}.${e}` }; });
+  const list = order.map((path) => { const e = extOf(path), stem = slug(basename(path).replace(/\.\w+$/, '')) || 'file'; let n = stem; for (let i = 2; used.has(n); i++) n = `${stem}-${i}`; used.add(n); return { path, file: `media/${n}.${ART.includes(e) ? 'png' : e}` }; });
+  for (const x of list) if (ART.includes(extOf(x.path))) { const a = await artPicture(new Uint8Array(readFileSync(x.path)), extOf(x.path)); x.bytes = Buffer.from(await a.blob.arrayBuffer()); if (a.note) console.log(`note: ${basename(x.path)}: ${a.note}`); }
   const { spec, options } = await showSpec(list, { id: slug(basename(resolve(out))) || 'review', now, as, moments, title, question, from, blind, behind });
   mkdirSync(join(out, 'media'), { recursive: true });
-  for (const x of list) copyFileSync(x.path, join(out, x.file));
+  for (const x of list) if (x.bytes) writeFileSync(join(out, x.file), x.bytes); else copyFileSync(x.path, join(out, x.file));
   const file = join(out, 'review.json');
   writeFileSync(file, compactJson(spec));
   console.log(options.map((o, i) => { const x = o.items[0]; return `${spec.options[i].id}: ${o.label} (${basename(list[i].path)}${x.w ? `, ${x.w}x${x.h}` : ''}${x.dur ? `, ${x.dur} s` : ''}${x.audio ? ', with sound' : ''})`; }).join('\n'));

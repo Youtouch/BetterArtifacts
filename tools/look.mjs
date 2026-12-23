@@ -52,7 +52,8 @@ export async function look(page, { out, option = '', width = 1440, height = 900,
 
 async function main(args) {
   const take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] || '' : ''; }, flag = (f) => { const i = args.indexOf(f); if (i >= 0) args.splice(i, 1); return i >= 0; };
-  if (flag('--help') || !args.length) { console.log(USAGE); return args.length ? 0 : 2; }
+  if (flag('--help')) { console.log(USAGE); return 0; }
+  if (!args.length) { console.error(USAGE); return 2; }
   const outSaid = take('--out'), option = take('--option'), phone = flag('--phone'), size = /^(\d+)x(\d+)$/.exec(take('--size') || (phone ? '500x900' : '1440x900')), odd = args.find((a) => a.startsWith('--'));
   if (odd || !size || args.length !== 1) { console.error(`${odd ? `no option ${odd}\n` : ''}${USAGE}`); return 2; }
   const page = statSync(args[0], { throwIfNoEntry: false })?.isDirectory() ? join(args[0], 'index.html') : args[0];

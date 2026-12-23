@@ -29,6 +29,7 @@ and the rest is the same content as structured fields.
 | `images` | `[{ name, type, width, height, data }]` | | Since 1.3: reference pictures on the whole round. `data` is the picture as a `data:` URL. |
 | `team` | `[{ on, id, replies }]` | | Since 1.3: what the person said about notes on the page, their own or a colleague's (below). |
 | `recordings` | `[{ file, seconds }]` | | Since 1.3: videos of their screen with their voice, saved by them as files beside the document. Only the names are here. |
+| `set` | `{ ask, total, limit, items: [{ id, file, verdict, note }] }` | | Since 1.3: what they said about the pictures of a set (`review.json` `set`), only the ones they said something about. `verdict` is `keep`, `maybe` or `no` when choosing, `accept` or `reject` for changes; an item without one has only a note. |
 | `lastRound` | `{ ref: { ok, text, retested } }` | | Round 2+: their verdict on how each of last round's notes was closed. `ok: false` means not settled (for a fix: still wrong). `retested: true` (since 1.2) when they checked it again in this round's build, at the spot, before saying so. |
 | `blind` | `{ revealed, pickedBlind }` | | On blind reviews: whether the pick was made before names were shown. |
 | `apply` | `{ option, set: [{ token, value, src }] }` | | The picked option's values that differ from Today, ready to write into the game. `value` is always text. `src` is the token's `~path`. |
@@ -40,6 +41,7 @@ A merged document (several reviewers, `status: "merged"`) adds `reviewers` (name
 `approval` is the strictest of them, so one `changes-required` means another round), `setups` (since 1.3,
 `{ name: setup }`), `conflicts` (values two people set differently) and
 `sameSpot` (parts marked by more than one person). In it, notes are `Name: text` and every mark has `by`.
+Its `set` items (since 1.3) carry `by: { verdict: [names] }`, and `verdict` only when everyone who gave one agrees.
 Since 1.3 it also carries `notYet`: the people on the team (`review.json` `reviewers`) who sent nothing in the
 merged files. Since 1.3 a merged mark carries `thread`: the replies to it from everyone's `team`, `[{ by, text, at }]`, oldest
 first, `resolved: { by, at }` when the newest resolve or reopen resolved it, `pinned: { by, at }` when the newest pin or unpin
@@ -94,6 +96,7 @@ A mark is something the person drew on an option. Each has:
   Only `view` is always there: a mark beside the model has no spot. Agents **SHOULD** go by `part`, `material` and `point`, not by `at`.
 - `clip` (since 1.2): the file name of a short video of those seconds that the person saved beside the feedback
   document. The video itself is never inside the document.
+- `px` (since 1.3): on a picture of a set, `at` in that picture's own pixels, `[x, y]` from its top left. `screen` is then the item's id.
 - `screen`, `seenAs`: the screen it was drawn on, the readability check it was drawn in (or `matched loudness`: the
   options were played equally loud). A mark on a waveform has the `t`, or the `span`, of the spot it was drawn on.
 

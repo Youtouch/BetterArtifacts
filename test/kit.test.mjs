@@ -1553,6 +1553,25 @@ test('blind: names and order hidden until the pick, then shown; the digest says 
   w.close();
 });
 
+test('blind: nothing read on the page names an option before the pick, and undo does not hide the names again', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = { ...spec('web-checkout'), blind: true }, { w, d, errs } = await load(specToHtml(s, 'review-kit.js'), (w) => fakeMedia(w, []));
+  const S = w.ReviewKit.state, real = s.options.map((o) => o.label), named = (t) => real.filter((x) => t.includes(x));
+  key(w, 'i'); // three variations: something to undo
+  d.querySelector('[data-panel="feedback"]').click();
+  await until(() => d.querySelector('.rk-out details')?.ontoggle !== undefined, 30);
+  const det = d.querySelector('.rk-out details'); det.open = true; det.dispatchEvent(new w.Event('toggle'));
+  assert.deepEqual(named(d.querySelector('.rk-digest').textContent), [], 'the text to send');
+  assert.deepEqual(named(w.ReviewKit.summary()), [], 'the printed summary');
+  key(w, 't');
+  assert.ok(!d.querySelector('.rk-vdiff') && !/differ from/.test(d.querySelector('.rk-valscard').textContent), 'the table does not point at Today');
+  key(w, 't');
+  const pick = d.querySelector('[data-pick]'); pick.checked = true; pick.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(named(w.ReviewKit.summary()).length, real.length);
+  key(w, 'z', { ctrlKey: true });
+  assert.deepEqual([...S.opts].map((o) => o.label), real, 'names and order as shown');
+  assert.deepEqual(errs, []);
+});
+
 test('blind example: the music loop builds clean and opens with names hidden', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const html = specToHtml(spec('music-loop'), 'review-kit.js');
   assert.deepEqual(check(html).warns, []);
@@ -2099,6 +2118,63 @@ test('a link with odd values opens the page all the same, and carries no address
   for (const v of ['https://evil.example/x', '//evil.example/x', 'ht\ntps://evil.example', 'url(//evil.example)', 'u\\72l(//evil.example)']) assert.equal(await said(v), 'Hello', v);
 });
 
+test('own versions of two reviewers with one id stay apart: on the page, in a merge and in what they said on them', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { mergeFeedback, nextRound } = await import('../tools/review.mjs');
+  const file = async (name, scale, note) => {
+    const { w, d } = await load(example, (x) => x.localStorage.setItem('rk:reviewer', name)), S = w.ReviewKit.state;
+    key(w, '2'); d.querySelector('[data-act="dup"]').click();
+    S.opts.at(-1).tokens['hud-scale'] = scale; S.pick = 'mine-1'; S.ratings['mine-1'] = 5;
+    S.marks.push({ id: `m-${name}`, opt: 'mine-1', kind: 'pin', x: 50, y: 50, color: '#e0352b', label: note, t: null });
+    return JSON.parse(JSON.stringify(w.ReviewKit.feedback('sent')));
+  };
+  const sam = { ...await file('Sam', 1.1, 'sam says'), team: [{ on: 'Lee:mine-1#1', id: 'm-Lee', replies: [{ text: 'too small', at: '2026-12-13T10:00:00Z' }] }] }, lee = await file('Lee', 0.8, 'lee says');
+  const m = mergeFeedback([sam, lee]);
+  assert.deepEqual(Object.values(m.votes).map((v) => v.picks), [['Sam'], ['Lee']], 'two versions, a vote each');
+  assert.equal(m.pick, null);
+  assert.deepEqual([m.options['mine-1'].by, m.options['mine-1-lee'].by], ['Sam', 'Lee']);
+  assert.deepEqual([m.options['mine-1'].tokens['hud-scale'][1], m.options['mine-1-lee'].tokens['hud-scale'][1]], [1.1, 0.8]);
+  assert.equal(m.options['mine-1-lee'].marks[0].thread[0].text, 'too small');
+  assert.ok(!m.options['mine-1'].marks[0].thread);
+  const s2 = nextRound({ review: m.review, round: 1, options: [{ id: 'today', label: 'Today' }, { id: 'a', label: 'A' }] }, m).spec;
+  assert.deepEqual(s2.options.slice(2).map((o) => [o.id, o.label, o.tokens['hud-scale']]), [['mine-1', 'My version 1 (Sam)', 1.1], ['mine-1-lee', 'My version 1 (Lee)', 0.8]]);
+  // on the page: Sam's version is not mine
+  const { w, d, errs } = await load(), S = w.ReviewKit.state;
+  key(w, '3'); d.querySelector('[data-act="dup"]').click(); S.pick = 'mine-1';
+  w.ReviewKit.open(sam);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.ReviewKit.votes())).map((v) => [v.label, v.by, v.stars]), [['Sam: My version 1', ['Sam'], 5], ['My version 1', ['You'], null]]);
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-ohead').textContent, /picked My version 1, their own version/);
+  assert.equal(d.querySelectorAll('.rk-othermark').length, 0, 'his note is not drawn on mine');
+  assert.equal(w.ReviewKit.thread('Sam', 'mine-1#1').replies.length, 0);
+  assert.deepEqual(errs, []);
+});
+
+test('a reviewer sends again with a note taken off: replies stay with the note they were about', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { mergeFeedback } = await import('../tools/review.mjs');
+  const { w, d, errs } = await load(example, (x) => x.localStorage.setItem('rk:reviewer', 'Kim')), S = w.ReviewKit.state;
+  const sam = (labels, at) => ({ format: 'betterartifacts.feedback/1.3', review: 'combat-hud', round: 1, title: 'x', reviewer: 'Sam', status: 'sent', sentAt: at, pick: 'b', overall: '', options: { b: { label: 'B', marks: labels.map((l, i) => ({ n: i + 1, id: 'id-' + l, kind: 'pin', on: [], region: 'center', at: [0.5, 0.5], meaning: 'change', label: l, t: null })) } } });
+  const one = sam(['first', 'second', 'third'], '2026-12-13T10:00:00Z'), two = sam(['second', 'third'], '2026-12-13T11:00:00Z');
+  one.review = two.review = w.ReviewKit.config.review;
+  w.ReviewKit.open(one); S.cur = 'b'; d.querySelector('[data-panel="feedback"]').click();
+  const reply = (label) => {
+    [...d.querySelectorAll('.rk-omarks li')].find((li) => li.textContent.includes(label)).querySelector('[data-replyopen]').click();
+    const inp = d.querySelector('[data-replyin]'); inp.value = 're ' + label; inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  };
+  reply('first'); reply('third');
+  w.ReviewKit.open(two);
+  assert.equal(w.ReviewKit.thread('Sam', 'b#2').replies[0].text, 're third');
+  assert.equal(w.ReviewKit.thread('Sam', 'b#1').replies.length, 0);
+  const fb = JSON.parse(JSON.stringify(w.ReviewKit.feedback('sent')));
+  assert.match(fb.digest, /ON Sam:b#2 "third": replied "re third"/, 'by its number in the file they have now');
+  const m = mergeFeedback([two, fb]);
+  assert.deepEqual(m.options.b.marks.map((x) => [x.label, (x.thread || []).map((y) => y.text)]), [['second', []], ['third', ['re third']]]);
+  assert.deepEqual(m.team.map((x) => x.replies[0].text), ['re first'], 'about a note that is gone: kept apart');
+  // edited after it was sent, the edited one is the newer
+  const old = { ...two, reviewer: 'Lee', updatedAt: two.sentAt }, edited = { ...sam(['only'], two.sentAt), review: one.review, reviewer: 'Lee', status: 'sent-then-edited', updatedAt: '2026-12-13T12:00:00Z' };
+  assert.equal(mergeFeedback([edited, old]).options.b.marks.length, 1);
+  assert.deepEqual(errs, []);
+});
+
 test('replies: anyone answers a note, theirs or a colleague\'s; threads come from everyone\'s files, and merge puts them on the marks', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
   const format = await import('../tools/format.mjs');
@@ -2435,6 +2511,35 @@ test('private notes: kept on the page, never sent, not in the file, the summary 
   d.querySelector('[data-panel="feedback"]').click();
   d.querySelector('[data-private="p1"]').click();
   assert.equal(plain().options[o].marks.length, 2);
+  assert.deepEqual(errs, []);
+});
+
+test('private notes: a session read back from a database keeps them, and an old file cannot make them public', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w: w0 } = await load();
+  const doc0 = JSON.parse(JSON.stringify(w0.ReviewKit.feedback())), o = w0.ReviewKit.state.cur, store = `rk:${doc0.review}:r${doc0.round}`;
+  const mark = (id, label, more = {}) => ({ id, opt: o, kind: 'pin', x: 100, y: 100, color: '#e0352b', label, t: null, ...more });
+  const mine = { ...doc0.state, marks: [mark('p1', 'only for me', { private: true }), mark('p2', 'for all')], team: { '|p1': { replies: [{ text: 'secret aside', at: '2026-12-13T00:00:00Z' }] } }, at: 1000 };
+  const saved = { ...doc0.state, marks: [mark('p2', 'for all'), mark('p3', 'newer')], at: 2000 };
+  const sets = {};
+  const db = { doc: (p) => ({ get: async () => (p.startsWith('feedback/') ? { exists: true, data: () => ({ ...doc0, state: undefined, status: 'draft' }) } : p.startsWith('state/') ? { exists: true, data: () => saved } : { exists: false }), set: async (d) => { sets[p] = JSON.stringify(d); }, onSnapshot() {} }) };
+  const { w, d, errs } = await load(example, (x) => { x.localStorage.setItem(store, JSON.stringify(mine)); x.claude = { use: async (n) => { if (n === 'db') return db; throw new Error('no'); } }; });
+  const S = w.ReviewKit.state;
+  await until(() => S.marks.some((m) => m.id === 'p3'));
+  assert.deepEqual([...S.marks].map((m) => m.id).sort(), ['p1', 'p2', 'p3'], 'the newer session, and the private note that was never in it');
+  assert.equal(w.ReviewKit.thread('', 'p1').replies[0].text, 'secret aside');
+  // private after it was sent: opening the file it went out in leaves it private
+  const sent = JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
+  S.marks.find((m) => m.id === 'p2').private = true;
+  w.ReviewKit.open(sent);
+  assert.equal(S.marks.filter((m) => m.id === 'p2').length, 1);
+  assert.equal(S.marks.find((m) => m.id === 'p2').private, true);
+  // deleted: what was said under it goes nowhere either
+  d.querySelector('[data-panel="feedback"]').click();
+  for (const id of ['p1', 'p2']) d.querySelector(`[data-mdel="${id}"]`).click();
+  assert.ok(!/secret aside|only for me|for all/.test(JSON.stringify(w.ReviewKit.feedback())));
+  await w.document.querySelector('[data-act="send"]').click();
+  await until(() => Object.keys(sets).length >= 2);
+  assert.ok(!/secret aside|only for me/.test(JSON.stringify(sets)), 'nor into the database');
   assert.deepEqual(errs, []);
 });
 
@@ -3252,6 +3357,22 @@ test('a section of the timeline loops on its own; key moments are buttons, and S
   assert.deepEqual(errs, []);
 });
 
+test('pausing while a stretch loops stops on the frame that was showing, forwards and backwards', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(specToHtml(spec('cutscene-timing'), 'review-kit.js'), (w) => fakeMedia(w, []));
+  const S = w.ReviewKit.state, act = (a) => d.querySelector(`[data-act="${a}"]`).click(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  S.sect = { a: 1, b: 1.2 }; act('restart');
+  for (const back of [false, true]) {
+    if (back) while (S.speed > 0) act('speed');
+    await wait(550); // round it a few times
+    act('play');
+    assert.equal(S.playing, false);
+    const t = w.ReviewKit.time();
+    assert.ok(t >= 0.99 && t <= 1.21, `${back ? 'backwards' : 'forwards'}: ${t}`);
+    act('play');
+  }
+  assert.deepEqual(errs, []);
+});
+
 test('find a value: words typed in Tweak keep only the values that match; / goes to the box', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load();
   const box = () => d.querySelector('[data-find]');
@@ -3573,6 +3694,23 @@ test('accept or reject each change: a proposal\'s changes one at a time; the acc
   assert.deepEqual(errs, []);
 });
 
+test('next round after going through the changes: what was rejected does not come back, and the pick written in is Today', async () => {
+  const { nextRound, resolvedValues, mergeFeedback, feedbackIssues, lastRoundOf } = await import('../tools/review.mjs');
+  const src = { review: 'x', round: 1, tokens: { fill: 'number 0..9 =1', trail: 'number 0..9 =1' }, options: [{ id: 'today', label: 'Today' }, { id: 'c', label: 'C', tokens: { fill: 5, trail: 7 } }] };
+  const fb = { review: 'x', round: 1, reviewer: 'Sam', status: 'sent', pick: 'mine-1', overall: '', options: {
+    'mine-1': { label: 'C, reviewed', from: 'c', accepted: ['fill'], rejected: ['trail'], tokens: { fill: [1, 5] }, values: { fill: 5, trail: 1 } },
+    c: { label: 'C', marks: [{ n: 1, id: 'k1', kind: 'pin', meaning: 'change', on: [], region: 'center', at: [0.5, 0.5], label: 'done already' }, { n: 2, id: 'k2', kind: 'pin', meaning: 'change', on: [], region: 'center', at: [0.5, 0.5], label: 'still open' }] } },
+    team: [{ on: 'c#1', id: 'k1', resolved: { done: true, at: '2026-12-13T10:00:00Z' } }] };
+  for (const doc of [fb, mergeFeedback([fb])]) {
+    const v = resolvedValues(nextRound(src, doc).spec)['mine-1'];
+    assert.deepEqual([v.fill, v.trail], [5, 1], 'the rejected one stays as Today has it');
+    const a = resolvedValues(nextRound(src, doc, true).spec);
+    assert.deepEqual([a.today, a['mine-1']], [{ fill: 5, trail: 1 }, { fill: 5, trail: 1 }]);
+    assert.deepEqual(feedbackIssues(doc).map((x) => x.ref), ['c#2'], 'a note the reviewer settled is not filed');
+    assert.deepEqual(lastRoundOf(doc, {}, 1).items.map((x) => x.status), ['answered', 'open']);
+  }
+});
+
 test('save clip: a mark made after playing keeps the last seconds on screen, in memory only, and saves them as a video file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const saved = [], recs = [];
   const { w, d, errs } = await load(jump, (win) => {
@@ -3663,6 +3801,7 @@ test('compare any two rounds: an earlier round\'s pick beside another round or t
   const svg = frames[0].querySelector('.rk-marks');
   ptr(w, svg, 'pointerdown', 300, 200); ptr(w, svg, 'pointerup', 300, 200);
   assert.equal(st.marks.length, 0);
+  assert.ok(st.opts.some((o) => o.id === st.cur), 'and pressing there does not take the focus off this round');
   const sb2 = d.querySelector('[data-rcmp="b"]');
   sb2.value = 'r2'; sb2.dispatchEvent(new w.Event('change', { bubbles: true }));
   assert.match(d.querySelector('.rk-frame[data-opt="@b"] .rk-fhead').textContent, /Round 2: Trail/);
@@ -4010,6 +4149,78 @@ test('adjust your marks: move, resize, turn, recolor, nudge and delete; the note
   assert.deepEqual(errs, []);
 });
 
+test('undo with everything else: a version you picked, words still being typed, elimination and changes one by one', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load();
+  const S = w.ReviewKit.state, act = (a) => d.querySelector(`[data-act="${a}"]`).click(), undo = () => key(w, 'z', { ctrlKey: true }), redo = () => key(w, 'y', { ctrlKey: true });
+  act('dup'); const id = S.cur; S.pick = id;
+  act('del-opt');
+  assert.equal(S.pick, null);
+  undo(); assert.equal(S.pick, id, 'the pick comes back with the version');
+  undo(); assert.equal(S.pick, null, 'no pick of a version that is not there'); assert.ok(!/PICK/.test(w.ReviewKit.digest()));
+  redo(); assert.equal(S.pick, id);
+  // elimination, with a version undone in the middle
+  key(w, 'u'); assert.ok(S.duel);
+  undo(); assert.equal(S.duel, null, 'the comparison stops: one of its options is gone');
+  // changes one by one, undone
+  key(w, '3'); act('accept'); assert.ok(S.accept);
+  undo(); assert.equal(S.accept, null); assert.equal(d.querySelector('.rk-walk').hidden, true);
+  // a reference picture on the whole round, taken off by mistake
+  S.images = [{ name: 'glow.png', width: 1, height: 1, data: 'data:image/png;base64,AA==' }];
+  d.querySelector('[data-panel="feedback"]').click(); d.querySelector('[data-imgdel="*"]').click();
+  assert.equal(S.images.length, 0); undo(); assert.equal(S.images[0].name, 'glow.png');
+  // a note's words still in the box
+  key(w, 'p');
+  const svg = d.querySelector('.rk-marks'), input = d.querySelector('.rk-pop input');
+  ptr(w, svg, 'pointerdown', 50, 50); ptr(w, svg, 'pointerup', 50, 50);
+  input.value = 'half written';
+  d.querySelector('[data-act="undo"]').click();
+  assert.equal(S.marks.length, 0); assert.equal(d.querySelector('.rk-pop').hidden, true);
+  redo(); assert.equal(S.marks[0].label, 'half written');
+  assert.deepEqual(errs, []);
+});
+
+test('marks on another screen: the eraser leaves what is not shown, and paste goes to the screen in front', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(readFileSync(new URL('../examples/menu-flow/index.html', import.meta.url), 'utf8'));
+  const S = w.ReviewKit.state, [one, two] = S.screens, cur = S.cur;
+  const box = (id, screen, more = {}) => ({ id, opt: cur, kind: 'box', x: 100, y: 100, w: 80, h: 60, color: '#e0352b', label: id, t: null, screen, ...more });
+  S.marks.push(box('a', one), box('b', two, { tags: ['bug'] }));
+  d.querySelector(`[data-screenpick="${two}"]`).click();
+  const st = d.querySelector(`.rk-frame[data-opt="${cur}"] .rk-stage:not(.rk-under)`), k = +st.dataset.scale || 1, svg = st.querySelector('.rk-marks');
+  const click = () => { ptr(w, svg, 'pointerdown', 100 * k, 130 * k); ptr(w, svg, 'pointerup', 100 * k, 130 * k); };
+  d.querySelector('[data-tool="erase"]').click();
+  click(); assert.deepEqual([...S.marks].map((m) => m.id), ['a'], 'the one in front goes');
+  click(); assert.deepEqual([...S.marks].map((m) => m.id), ['a'], 'the one on the other screen stays');
+  S.mf = { tag: 'bug' }; d.querySelector(`[data-screenpick="${one}"]`).click();
+  click(); assert.equal(S.marks.length, 1, 'nor one the filter hides'); S.mf = null;
+  d.querySelector('[data-tool="select"]').click(); S.msel = ['a'];
+  key(w, 'c', { ctrlKey: true });
+  d.querySelector(`[data-screenpick="${two}"]`).click();
+  key(w, 'v', { ctrlKey: true });
+  assert.deepEqual([S.marks[1].screen, S.marks[1].x], [two, 100], 'pasted on the screen in front, at the same spot');
+  assert.deepEqual(errs, []);
+});
+
+test('shortcuts on other keyboards, and with a slider or a pick in focus', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, errs } = await load(specToHtml(spec('cutscene-timing'), 'review-kit.js'), (w) => fakeMedia(w, []));
+  const S = w.ReviewKit.state;
+  key(w, 'ы', { code: 'KeyS' }); assert.equal(S.view, 'side', 'Russian: the key where S is');
+  key(w, '"', { code: 'Digit3' }); assert.equal(S.cur, S.opts[2].id, 'French: the number row without Shift');
+  key(w, '[', { code: 'Digit8', ctrlKey: true, altKey: true }); assert.ok(S.sect, 'German: [ with AltGr'); S.sect = null;
+  key(w, '[', { code: 'BracketLeft', metaKey: true }); assert.equal(S.sect, null, 'Cmd [ is the browser going back');
+  const t0 = w.ReviewKit.time(); key(w, '.', { code: 'Comma', shiftKey: true });
+  assert.ok(Math.abs(w.ReviewKit.time() - t0 - 1 / 30) < 0.02, 'French: . needs Shift and is still one frame');
+  const on = (el, k, o = {}) => el.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+  const range = d.querySelector('.rk-pbody input[type="range"][data-k]'), kk = range.dataset.k, o = S.opts[2], was = o.tokens[kk];
+  range.value = range.max === String(was) ? range.min : range.max; range.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.notEqual(S.opts[2].tokens[kk], was);
+  on(range, 'z', { ctrlKey: true }); assert.equal(S.opts[2].tokens[kk], was, 'Ctrl Z with the slider still in focus');
+  d.querySelector('[data-panel="feedback"]').click();
+  const pick = d.querySelector('[data-pick]');
+  on(pick, 's'); assert.equal(S.view, 'single', 'S after a pick');
+  on(d.querySelector('.rk-pbody textarea'), 's'); assert.equal(S.view, 'single', 'words stay words');
+  assert.deepEqual(errs, []);
+});
+
 test('the eraser rubs out part of a pen line, and it stays one note', () => {
   const src = kit.slice(kit.indexOf('const penRuns ='), kit.indexOf('const selected =')) + kit.slice(kit.indexOf('function rubPen('), kit.indexOf('function rubMove('));
   const { rubPen, penPath } = vm.runInNewContext(`${src}; ({ rubPen, penPath })`);
@@ -4083,6 +4294,17 @@ test('timing in the next round\'s checklist, a merge and issues', async () => {
   const t = items.find((x) => x.key === 'b#timing');
   assert.equal(t.said, 'hold 0.10 s at 0.40 s; cut 0.60-0.72 s; 0.80-1.20 s at 1.5× (2.00 s becomes 1.85 s)');
   assert.equal(t.status, 'done');
+});
+
+test('per-option moments: a note names the moments of the option it is on, whichever option is in focus', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, errs } = await load(specToHtml(spec('dash-clips'), 'review-kit.js'), (w) => fakeMedia(w, [])), S = w.ReviewKit.state;
+  S.marks.push({ id: 'x', opt: 'c', kind: 'span', color: '#ffb020', label: 'settles late', t: 0.63, span: [0.63, 0.72] });
+  for (const cur of ['today', 'c']) {
+    S.cur = cur;
+    assert.equal(w.ReviewKit.feedback().options.c.marks[0].moment, 'Furthest', `with ${cur} in focus`);
+    assert.match(w.ReviewKit.digest(), /@0\.63-0\.72s \(Furthest to Settles\)/);
+  }
+  assert.deepEqual(errs, []);
 });
 
 test('one note in several places: on other options and at other moments, still one note; copy and paste makes new ones', { skip: !JSDOM && 'jsdom not installed' }, async () => {
@@ -4440,6 +4662,30 @@ test('live review: a presenter’s own version is lent to followers while they f
   assert.ok(b.w.ReviewKit.state.opts.some((o) => o.id === his.id));
   assert.deepEqual(a.errs, []);
   assert.deepEqual(b.errs, []);
+});
+
+test('live review: a follower’s own version of the same id stays theirs, and the presenter’s is shown beside it', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { a, b, live } = await liveJoined();
+  live(a).querySelector('[data-livein]').value = live(b).querySelector('[data-livecode]').value;
+  live(a).querySelector('[data-live="accept"]').click();
+  await until(() => a.w.ReviewKit.live().on && b.w.ReviewKit.live().on);
+  const make = (x, n, k) => { key(x.w, n); x.d.querySelector('[data-panel="tweak"]').click(); x.d.querySelector('[data-act="dup"]').click(); x.w.ReviewKit.state.opts.at(-1).tokens['hud-scale'] = k; };
+  make(b, '3', 0.8); make(a, '2', 1.3);
+  const A = a.w.ReviewKit.state, B = b.w.ReviewKit.state;
+  assert.equal(A.cur, B.cur, 'the same id on both pages');
+  A.marks.push({ id: 'an1', opt: A.cur, kind: 'pin', x: 60, y: 60, color: '#e0352b', label: 'on my own', t: null });
+  live(a).querySelector('[data-live="present"]').click();
+  const guest = () => B.opts.find((o) => o.guest === 'Ana');
+  await until(() => guest() && B.cur === guest().id, 4000);
+  assert.equal(B.cur, guest()?.id, 'Ben is taken to her version, not to his own');
+  assert.equal(guest().tokens['hud-scale'], 1.3);
+  key(b.w, 'm'); key(b.w, 'm'); // drawn again: no layout here
+  assert.ok(b.d.querySelector(`.rk-frame[data-opt="${guest().id}"] .rk-othermark`), 'with her note on it');
+  b.w.ReviewKit.state.view = 'single'; key(b.w, String(B.opts.findIndex((o) => o.id === 'mine-1') + 1));
+  assert.equal(b.d.querySelector('.rk-frame[data-opt="mine-1"] .rk-screen').style.getPropertyValue('--hud-scale'), '0.8', 'his picture has his values');
+  const n = B.marks.length; key(b.w, String(B.opts.indexOf(guest()) + 1)); key(b.w, 'j');
+  assert.equal(B.marks.length, n, 'no note of his on hers');
+  assert.deepEqual([...a.errs, ...b.errs], []);
 });
 
 test('a window with a name of its own keeps it, and its own draft, across a reload', { skip: !JSDOM && 'jsdom not installed' }, async () => {

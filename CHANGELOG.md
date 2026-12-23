@@ -215,6 +215,30 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Pages from the page maker don't ask to send the reviewer's browser and screen.
 - A page with nothing to change shows no Tweak tab, and a page with one picture offers nothing to compare it with.
 
+### Fixed (features used together)
+- Private notes could vanish on a reload where feedback is saved to a database (a Claude artifact, `serve.mjs`), and a
+  note made private after sending turned public again when you opened your own file. What you wrote under a private note
+  you then deleted no longer stays in the file you send.
+- The eraser could take a mark off another picture or screen, out of sight, or one the filter hid. Pasted marks go on
+  the picture or screen in front.
+- Undo: with a note's words still being typed it lost them; undoing a version you had picked left a pick of nothing, and
+  during elimination or accept and reject it broke the page. Your pick, the round's pictures and its voice note come back
+  too, and in a set the page goes to the picture that changed.
+- Two reviewers' own versions, both "My version 1", were counted, marked and merged as one. They stay apart now, on the
+  page, in a live review and in `review.mjs merge`.
+- A reply to a note its author later took off no longer lands on the note that took its number.
+- `review.mjs next` after accept and reject: rejected changes came back in the next round. Timing from several reviewers
+  reaches the checklist, and notes the reviewer resolved are not listed as open or filed as issues.
+- Blind compare: the text to send, the printed summary, saved pictures, the values table and a shared link no longer give
+  the names or the pick away, and Undo after the pick doesn't hide the names again.
+- A note on an option names that option's key moments, whichever option is in focus. Pausing while a stretch loops stops
+  on the frame you saw, not somewhere else on the timeline.
+- Shortcuts work on Russian, Greek and other alphabets, on a French number row and with AltGr for `[` and `]`, and after a
+  click on a pick or a tick box. Ctrl Z works with a slider in focus.
+- Moving a mark on a web page that had scrolled made it jump by as much as the page had scrolled.
+- Drawing on an earlier round, while comparing two, no longer breaks the page.
+- Live review: followers go to the presenter's screen in a flow, and a pointer shows only on the screen it is on.
+
 ### Fixed (a quieter page)
 - In a frame that may not use gamepads (a session, some hosts), new Chrome versions stopped the page while it read the reviewer's setup.
 

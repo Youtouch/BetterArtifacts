@@ -54,7 +54,7 @@ const autoLen = {};
 let autoMoments = [];
 const loopLen = () => (cfg && +cfg.loop) || mediaDuration() || (Object.keys(autoLen).length ? r2(Math.max(...Object.values(autoLen)) + 0.5) : 0);
 // An option can list its own moments (its dash ends sooner); they show while it is the option in focus.
-const moments = () => (S.opts && opt(S.cur)?.moments) || (Array.isArray(cfg.moments) ? cfg.moments : autoMoments);
+const moments = (id = S.cur) => (S.opts && opt(id)?.moments) || (Array.isArray(cfg.moments) ? cfg.moments : autoMoments);
 function loopTime() {
   const L = loopLen(), r = rtNow();
   if (!L) return clockNow();
@@ -2823,6 +2823,7 @@ const baseline = () => opt(S.baseId) || S.opts[0];
 // Blind compare: names, summaries and what changed stay hidden, in a shuffled order, until the developer picks.
 const blinded = () => !!cfg.blind && !S.revealed;
 const realLabel = (o) => (o ? o.real?.label ?? o.label : '');
+const seenLabel = (o) => (blinded() ? o?.label || '' : realLabel(o)); // for what the reviewer reads, not the agent
 const prevRound = () => Math.max(1, (+cfg.round || 1) - 1);
 const hasChanges = (o) => !!(o.was || o.changes?.length);
 const tokDefs = () => Object.entries(cfg.tokens);
@@ -3188,9 +3189,7 @@ function hideNames(saved) {
 function showNames() {
   if (!blinded()) return;
   const names = S.opts.filter((o) => o.real).map((o) => `${o.label} is ${o.real.label}`);
-  for (const o of S.opts) if (o.real) { Object.assign(o, o.real); delete o.real; }
-  const own = cfg.options.map((c) => opt(String(c.id))).filter(Boolean);
-  S.opts = [...own, ...S.opts.filter((o) => !own.includes(o))];
+  realNames();
   S.revealed = true;
   renderAll(); changed();
   toast(names.join(' · '), 8000);
@@ -3284,18 +3283,35 @@ function cleanSession(s, here) {
   for (const [k, f] of Object.entries(fields)) if (s[k] !== undefined) { const v = f(s[k]); if (v !== undefined) out[k] = v; }
   return out;
 }
+function realNames() {
+  if (!S.opts.some((o) => o.real)) return;
+  for (const o of S.opts) if (o.real) { Object.assign(o, o.real); delete o.real; }
+  const own = cfg.options.map((c) => opt(String(c.id))).filter(Boolean);
+  S.opts = [...own, ...S.opts.filter((o) => !own.includes(o))];
+}
+// Your own session back, from a file or a database: private notes and what you said on them never leave this page, so they
+// are not in it. They stay, and a note that is private here stays private.
+function restoreOwn(s, here = false) {
+  const priv = S.marks.filter((m) => m.private), ids = new Set(priv.map((m) => m.id)), said = Object.entries(S.team).filter(([k]) => k[0] === '|' && ids.has(k.slice(1)));
+  restore(s, here);
+  if (!priv.length || !isObj(s) || s.v !== 1) return;
+  S.marks = [...S.marks.filter((m) => !ids.has(m.id)), ...priv.filter((m) => opt(m.opt))];
+  for (const [k, e] of said) S.team[k] = e;
+}
 function restore(s, here = false) {
   if (!isObj(s) || s.v !== 1) return;
   for (const so of listOf(s.opts).slice(0, 500)) {
     if (!isObj(so)) continue;
     const o = opt(so.id);
-    if (o) {
+    if (o && so.mine) Object.assign(o, cleanMine(so, here)); // all of it: here the same id may be another version
+    else if (o) {
       if (isObj(so.tokens)) for (const [k] of tokDefs()) if (!own(so.tokens, k) && inPage(o, k, o.base[k])) o.tokens[k] = o.base[k]; // left out of a draft: the page's own picture
       Object.assign(o.tokens, cleanTokens(so.tokens, here)); o.layout = cleanLayoutIn(so.layout);
     }
     else if (so.mine && cleanText(so.id)) S.opts.push(cleanMine(so, here));
   }
   Object.assign(S, cleanSession(s, here));
+  if (!blinded()) realNames(); // picked elsewhere: the names show here too
   S.seq = Math.max(S.seq || 0, ...S.opts.map((o) => +/^mine-(\d{1,9})$/.exec(o.id)?.[1] || 0));
   if (cfg.set) {
     S.setv = cleanSetv(s.setv);
@@ -3327,20 +3343,38 @@ function pushUndo() {
   if (undoStack.length > 80) undoStack.shift();
   redoStack.length = 0;
 }
-const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime, setv: S.setv });
+const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime, setv: S.setv, pick: S.pick, images: S.images, voice: S.voice });
 // A copy for undo. Text is shared with the original, so 80 steps back don't hold 80 copies of every picture and voice note;
 // so are the points of pen lines, which are never changed in place, only replaced.
 const copyOf = (x, k) => (Array.isArray(x) ? (k === 'pts' ? x : x.map((y) => copyOf(y))) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined).map(([q, v]) => [q, copyOf(v, q)])) : x);
 function applyEditable(e) { // a presenter's version lent to you stays as it is
-  S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {}; S.setv = e.setv || {};
+  const back = e.pick && !opt(e.pick) ? e.pick : null; // your pick comes back with the version it was on
+  S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {}; S.setv = e.setv || {}; S.images = e.images; S.voice = e.voice;
+  if (!blinded()) realNames(); // from before the names were shown
+  if (back && !S.pick) S.pick = back;
+  optsGone();
+}
+// A version went (deleted, or undone): nothing on the page may still point at it.
+function optsGone() {
+  if (S.pick && !opt(S.pick)) S.pick = null;
   if (!opt(S.cur)) S.cur = S.opts[0].id;
   if (!opt(S.cmp)) S.cmp = S.opts[0].id;
+  if (S.sel && !opt(S.sel.opt)) S.sel = null;
+  if (S.duel && [S.duel.champ, ...S.duel.queue].some((id) => !opt(id))) duelEnd(false);
+  if (S.accept && !opt(S.accept.id)) acceptEnd();
 }
 function undo(redo) {
+  popClose(); // words being typed on a mark go with it, and come back with it
   const from = redo ? redoStack : undoStack, to = redo ? undoStack : redoStack;
   if (!from.length) return toast(redo ? 'Nothing to redo' : 'Nothing to undo');
   to.push(copyOf(editable()));
+  const setv = S.setv, marks = S.marks;
   applyEditable(from.pop());
+  if (cfg.set && S.view !== 'grid') { // show the picture it changed
+    const lone = (a, b) => a.filter((m) => !b.some((x) => x.id === m.id)).map((m) => m.screen);
+    const ids = [...new Set([...S.screens.filter((id) => setv[id] !== S.setv[id]), ...lone(marks, S.marks), ...lone(S.marks, marks)])];
+    if (ids.length === 1 && S.screens.includes(ids[0])) S.screen = ids[0];
+  }
   renderAll(); changed();
 }
 
@@ -4445,8 +4479,10 @@ function destroyMounts() {
 const SPEEDS = [1, 0.5, 0.25, 0.1, -1, -0.5]; // below zero: backwards
 const pace = () => Math.abs(S.speed || 1);
 function setPlaying(on) {
+  const at = !on && S.playing && S.sect && !S.timing && loopLen() ? loopTime() : null; // looping a stretch, the clock runs on past its end
   S.playing = on; poke();
   on ? clockPlay() : clockPause();
+  if (at != null) { const r = rtNow(); clockSet(r ? r.play(at) : at); } // stop on the frame that was showing
   for (const m of $$('video,audio', els.stages)) on && S.speed > 0 ? m.play().catch(() => {}) : m.pause();
   for (const l of live) try { on ? l.inst.play?.() : l.inst.pause?.(); } catch {}
   if (!on) syncMedia(loopTime());
@@ -4644,8 +4680,8 @@ function fitMoments() {
   }
 }
 // "Contact +0.07s": where a time sits relative to the nearest earlier key moment
-function momentOf(t) {
-  const ms = moments();
+function momentOf(t, id) {
+  const ms = moments(id);
   if (t == null || !ms.length) return '';
   const before = ms.filter((m) => m.t <= t + 0.005).sort((a, b) => b.t - a.t)[0];
   if (!before) return `${(ms[0].t - t).toFixed(2)}s before ${ms[0].label}`;
@@ -4691,6 +4727,8 @@ function partAt(parts, x, y) {
   return best;
 }
 
+const guestSay = (o) => `This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`;
+const GHOST_SAY = 'This is an earlier round, shown to compare. Marks go on this round\'s options: Back to this round in History';
 function bindStage(st, o) {
   const svg = $('.rk-marks', st);
   let drag = null;
@@ -4704,7 +4742,7 @@ function bindStage(st, o) {
     if (e.button !== 0 || S.tool === 'look' || G.pinch || G.pts.size > 1) return;
     if (e.pointerType === 'pen' && !G.pen) { G.pen = true; if (coarse()) toast('Your pen draws. Fingers and the palm of your hand only move the picture', 3500); }
     if (G.pen && e.pointerType === 'touch') return; // a hand resting on the screen while the pen draws
-    if (o.guest) { toast(`This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`, 5000); return; }
+    if (o.guest || o.ghost) { toast(o.ghost ? GHOST_SAY : guestSay(o), 5000); return; }
     e.preventDefault();
     popClose();
     if (o.id !== S.cur) { S.cur = o.id; renderTop(); renderPanel(); $$('.rk-frame', els.stages).forEach((f) => f.classList.toggle('rk-on', f.dataset.opt === o.id)); }
@@ -4994,7 +5032,7 @@ function adjustMove(st, d, p, shift) {
     return drawMarks(st);
   }
   if (!d.items.length) return;
-  if (!d.moved) { d.moved = true; pushUndo(); for (const { m } of d.items) { delete m.model; delete m.spot; } }
+  if (!d.moved) { d.moved = true; pushUndo(); for (const { m } of d.items) { delete m.model; delete m.spot; delete m.web; } }
   let f, by = 1;
   if (d.how === 'move') { if (shift) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0); f = (x, y) => [x + dx, y + dy]; }
   else if (d.how === 'p1' || d.how === 'p2') {
@@ -5034,7 +5072,7 @@ function settleMarks(st, list) { // what is under a mark after it moved: the par
   for (const m of list) {
     const x = m.x ?? m.x1 ?? m.pts?.[0]?.[0], y = m.y ?? m.y1 ?? m.pts?.[0]?.[1], hit = partAt(parts, m.w ? x + m.w / 2 : x, m.h ? y + m.h / 2 : y);
     if (hit) m.part = hit.name; else delete m.part;
-    markOnModel(st, m); markOnSound(st, m);
+    markOnModel(st, m); markOnSound(st, m); markOnWeb(st, m);
   }
 }
 function nudgeMarks(dx, dy) {
@@ -5042,7 +5080,7 @@ function nudgeMarks(dx, dy) {
   if (!st || !list.length) return;
   if (tokEditing !== 'nudge') { pushUndo(); tokEditing = 'nudge'; }
   const items = adjustItems(list, st);
-  for (const it of items) { delete it.m.model; delete it.m.spot; adjustTo(it, (x, y) => [x + dx, y + dy]); }
+  for (const it of items) { delete it.m.model; delete it.m.spot; delete it.m.web; adjustTo(it, (x, y) => [x + dx, y + dy]); }
   settleMarks(st, list); redrawAll(); changed();
 }
 // Ctrl C and Ctrl V with the select tool: the marks as new notes of their own, at the same spot on the option in focus.
@@ -5054,12 +5092,13 @@ function pasteMarks(aside) {
   const o = opt(S.cur), st = $(`.rk-frame[data-opt="${cssEsc(o.id)}"] .rk-stage:not(.rk-under)`, els.stages);
   if (!st || o.guest || o.ghost) return toast('Marks go on this round\'s options of your own');
   pushUndo();
-  const off = aside || S.markClip.some((m) => m.from === o.id) ? Math.round(24 / (+st.dataset.scale || 1)) : 0;
+  const off = aside || S.markClip.some((m) => m.from === o.id && (!m.screen || m.screen === S.screen)) ? Math.round(24 / (+st.dataset.scale || 1)) : 0;
   const made = S.markClip.map(({ from, ...m }, i) => {
     const n = { ...clone(m), id: 'm' + Date.now().toString(36) + i + Math.random().toString(36).slice(2, 5), opt: o.id };
     for (const q of ['also', 'play', 'clipFile', 'voice']) delete n[q]; // what belongs to the first one
     if (off) for (const it of adjustItems([n], st)) adjustTo(it, (x, y) => [x + off, y + off]);
-    delete n.model; delete n.spot;
+    delete n.model; delete n.spot; delete n.web;
+    if (n.screen) n.screen = S.screen; // on the screen or picture they are looking at
     return n;
   });
   S.marks.push(...made); settleMarks(st, made);
@@ -5342,7 +5381,6 @@ function hoverPart(st, p) {
 }
 
 function addMark(o, st, m, e) {
-  if (o.ghost) { toast('This is an earlier round, shown to compare. Marks go on this round\'s options: Back to this round in History'); drawMarks(st); return; }
   pushUndo();
   for (const k of ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2']) if (m[k] != null) m[k] = Math.round(m[k]);
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
@@ -5370,6 +5408,7 @@ function addMark(o, st, m, e) {
 function addSpanNote() {
   const L = loopLen(), o = opt(S.cur);
   if (!L || !o || o.ghost) return;
+  if (o.guest) return toast(guestSay(o), 5000);
   pushUndo();
   if (!S.sect) S.sect = sectAround(loopTime());
   const sc = S.sect;
@@ -5400,7 +5439,7 @@ function spanTick() { // the clock moved: redraw only when a stretch note turned
 function nearestMark(optId, p0, tol, st) {
   let best = null, bd = tol;
   for (const m of S.marks) {
-    if (m.opt !== optId || m.kind === 'span') continue;
+    if (m.opt !== optId || m.kind === 'span' || (m.screen && m.screen !== S.screen) || !markShown(m)) continue; // only what can be seen can be hit
     const g = (m.model || m.web) && st && $(`.rk-m3 [data-id="${cssEsc(m.id)}"], .rk-onweb [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3, .rk-onweb'), [dx, dy] = g?._d || [0, 0], p = { x: p0.x - dx, y: p0.y - dy };
     const d = g?.classList.contains('rk-away') ? Math.hypot(p.x - (mirrored() ? W - g.dataset.x : g.dataset.x), p.y - g.dataset.y) : markDist(m, p);
     if (d < bd) { bd = d; best = m; }
@@ -6059,9 +6098,9 @@ function vary(src = opt(S.cur)) {
 
 /* Pick by elimination: two options side by side, keep the better one, the next comes in, until one is left. It becomes the pick. */
 function duelStart() {
-  if (S.opts.length < 3) return toast('Two options: just pick one');
+  if (S.opts.filter((o) => !o.guest).length < 3) return toast('Two options: just pick one');
   timingEnd();
-  const order = S.opts.map((o) => o.id);
+  const order = S.opts.filter((o) => !o.guest).map((o) => o.id);
   const first = S.pick && order.includes(S.pick) ? S.pick : order[0];
   S.duel = { was: { view: S.view, cur: S.cur, cmp: S.cmp }, champ: first, queue: order.filter((x) => x !== first), beat: [], ties: 0, tied: {}, n: order.length };
   duelShow();
@@ -6098,9 +6137,8 @@ function duelEnd(done) {
   const D = S.duel; if (!D) return;
   const had = els.duel.contains(document.activeElement);
   S.duel = null; els.duel.hidden = true; els.duel.innerHTML = ''; els.root.classList.remove('rk-dueling');
-  Object.assign(S, { view: D.was.view, cmp: D.was.cmp });
+  Object.assign(S, { view: D.was.view, cmp: opt(D.was.cmp) ? D.was.cmp : S.opts[0].id });
   if (done) {
-    pushUndo();
     S.pick = D.champ; S.cur = D.champ;
     S.duelLog = { win: D.champ, beat: [...new Set(D.beat)], ties: D.ties };
     if (blinded()) { S.blindPick = S.pick; showNames(); }
@@ -6241,7 +6279,7 @@ function valsTable() {
     const v = x.tokens[k], txt = tokVal(k, v), unit = d.unit && d.type !== 'select' ? unitText(d.unit) : '';
     const sw = d.type === 'color' ? `<i style="background:${esc(String(v).slice(0, 7))}"></i>` : '';
     const mine = x.id === o.id, eq = same(v, o.tokens[k]);
-    return `<td class="${mine ? 'rk-vcur' : ''}${same(v, base.tokens[k]) ? '' : ' rk-vdiff'}"><button data-take="${esc(x.id)}" data-tk="${esc(k)}"${mine || eq ? ' disabled' : ''} title="${mine ? `${esc(d.label)} in ${esc(x.label)}` : eq ? `Same as ${esc(o.label)}` : `Use ${esc(x.label)}'s ${esc(d.label.toLowerCase())} in ${esc(o.label)}`}">${sw}${esc(d.type === 'bool' ? (v ? 'on' : 'off') : txt)}${unit ? ` <small>${esc(unit)}</small>` : ''}</button></td>`;
+    return `<td class="${mine ? 'rk-vcur' : ''}${same(v, base.tokens[k]) || blinded() ? '' : ' rk-vdiff'}"><button data-take="${esc(x.id)}" data-tk="${esc(k)}"${mine || eq ? ' disabled' : ''} title="${mine ? `${esc(d.label)} in ${esc(x.label)}` : eq ? `Same as ${esc(o.label)}` : `Use ${esc(x.label)}'s ${esc(d.label.toLowerCase())} in ${esc(o.label)}`}">${sw}${esc(d.type === 'bool' ? (v ? 'on' : 'off') : txt)}${unit ? ` <small>${esc(unit)}</small>` : ''}</button></td>`;
   };
   let rows = '', hidden = 0;
   for (const [g, list] of Object.entries(groups)) {
@@ -6252,7 +6290,7 @@ function valsTable() {
     for (const [k, d] of shown) rows += `<tr><th title="${esc(d.hint || d.label)}">${esc(d.label)}</th>${cols.map((x) => cell(x, k, d)).join('')}</tr>`;
   }
   return `<div class="rk-helpcard rk-valscard"><header><b>Every value side by side</b><button class="rk-x" data-act="vals" aria-label="Close" title="Close">×</button></header>
-    <p class="rk-hint">Tinted values differ from ${esc(base.label)}. Tap one to use it in ${esc(o.label)}${o.mine ? '' : ', as a version of your own'}.</p>
+    <p class="rk-hint">${blinded() ? '' : `Tinted values differ from ${esc(base.label)}. `}Tap one to use it in ${esc(o.label)}${o.mine ? '' : ', as a version of your own'}.</p>
     <div class="rk-vscroll"><table class="rk-valt"><thead><tr><th aria-label="Value"></th>${cols.map((x, i) => `<th class="${x.id === o.id ? 'rk-vcur' : ''}"><button data-opt-vals="${esc(x.id)}" title="Look at ${esc(x.label)}">${i + 1} ${esc(x.label)}</button></th>`).join('')}</tr></thead>
     <tbody>${rows || `<tr><td colspan="${cols.length + 1}" class="rk-hint">Every option has the same values.</td></tr>`}</tbody></table></div>
     ${hidden || all ? `<button class="rk-btn" data-act="vals-all" title="${all ? 'Only show the values that differ between options' : 'Also show the values every option shares'}">${all ? 'Only what differs' : `Show all (${hidden} more the same everywhere)`}</button>` : ''}</div>`;
@@ -6352,7 +6390,7 @@ function feedbackPanel(o) {
   queueMicrotask(() => {
     const det = $('.rk-out details', els.pbody);
     if (!det) return;
-    const fill = () => { S.digestOpen = det.open; if (det.open) $('.rk-digest', det).textContent = digest(); };
+    const fill = () => { S.digestOpen = det.open; if (det.open) $('.rk-digest', det).textContent = blinded() ? 'It names the options, so it shows here once you pick.' : digest(); };
     det.open = !!S.digestOpen; fill();
     det.addEventListener('toggle', fill);
   });
@@ -6428,7 +6466,7 @@ function lastSvg(optId, k) {
 /* Accept or reject each change: a proposal's values that differ from the baseline, one at a time. A new version of
    yours starts as the baseline; each change shows in it while you judge it, stays if you accept it and goes back if
    you reject it. At the end that version is your pick, so APPLY carries only what you accepted. */
-const proposalChanges = (o) => (!o || o.mine || o.id === baseline().id || blinded() ? []
+const proposalChanges = (o) => (!o || o.mine || o.guest || o.id === baseline().id || blinded() ? []
   : tokDefs().filter(([k, d]) => d.type !== 'image' && !same(o.tokens[k], baseline().tokens[k])).map(([k]) => k));
 /* ---------- try the timing ---------- */
 const s2 = (n) => (+n).toFixed(2);
@@ -6437,7 +6475,7 @@ function cleanEdits(list) { // edits from a file or an older page: only ones tha
   return (Array.isArray(list) ? list : []).slice(0, 40).filter((e) => e && (e.do === 'hold' ? n(e.at) && n(e.seconds) && e.seconds > 0 && e.seconds <= 10 : ['cut', 'speed'].includes(e.do) && n(e.from) && Number.isFinite(e.to) && e.to > e.from && (e.do === 'cut' || (n(e.rate) && e.rate >= 0.05 && e.rate <= 20))))
     .map((e) => (e.do === 'hold' ? { do: 'hold', at: r2(e.at), seconds: r2(e.seconds) } : { do: e.do, from: r2(e.from), to: r2(e.to), ...(e.do === 'speed' ? { rate: r2(e.rate) } : {}) }));
 }
-const editWords = (e, near = true) => { const mo = near && momentOf(e.do === 'hold' ? e.at : e.from), at = mo ? ` (${mo})` : ''; return e.do === 'hold' ? `hold ${s2(e.seconds)} s at ${s2(e.at)} s${at}` : e.do === 'cut' ? `cut ${s2(e.from)}-${s2(e.to)} s${at}` : `${s2(e.from)}-${s2(e.to)} s at ${e.rate}×${at}`; };
+const editWords = (e, near = true, id) => { const mo = near && momentOf(e.do === 'hold' ? e.at : e.from, id), at = mo ? ` (${mo})` : ''; return e.do === 'hold' ? `hold ${s2(e.seconds)} s at ${s2(e.at)} s${at}` : e.do === 'cut' ? `cut ${s2(e.from)}-${s2(e.to)} s${at}` : `${s2(e.from)}-${s2(e.to)} s at ${e.rate}×${at}`; };
 const editStart = (e) => (e.do === 'hold' ? e.at : e.from);
 function retimeDoc(id) { // what goes in the feedback: the edits, in order, and the loop's length before and after
   const e = retimeOf(id), L = loopLen(), m = e && L ? retimeMap(e, L) : null;
@@ -6520,11 +6558,11 @@ function renderTiming() { // the edits as bands on the bar
 }
 function timingRow(o) { // in Feedback: the timing you tried on this option
   const d = retimeDoc(o.id);
-  return d ? `<div class="rk-sec rk-rtsec"><h4>Your timing for ${esc(o.label)}</h4><p>${esc(d.edits.map((e) => editWords(e)).join('; '))}. <small>${s2(d.length[0])} s becomes ${s2(d.length[1])} s.</small></p><button class="rk-btn" data-act="timing">${S.timing ? 'Done' : 'Change it'}</button></div>` : '';
+  return d ? `<div class="rk-sec rk-rtsec"><h4>Your timing for ${esc(o.label)}</h4><p>${esc(d.edits.map((e) => editWords(e, true, o.id)).join('; '))}. <small>${s2(d.length[0])} s becomes ${s2(d.length[1])} s.</small></p><button class="rk-btn" data-act="timing">${S.timing ? 'Done' : 'Change it'}</button></div>` : '';
 }
 function timingTry(name, id) { // a colleague's timing, on your page
   const r = others.find((x) => x.name === name), e = r?.retime?.[id];
-  if (!e?.length || !opt(id)) return;
+  if (!e?.length || !opt(id) || opt(id).guest) return;
   pushUndo(); S.retime[id] = e.map((x) => ({ ...x }));
   if (id !== S.cur) selectOpt(id);
   if (!S.timing) timingStart();
@@ -6634,7 +6672,6 @@ function retestShow() {
 function retestSay(ok) {
   const R = S.retest; if (!R) return;
   const key = R.keys[R.i], v = (S.verdicts[key] ||= {});
-  pushUndo();
   v.ok = ok; v.seen = true;
   if (ok) delete v.text;
   R.done++;
@@ -7033,7 +7070,7 @@ function onClick(e) {
   if (act === 'save-summary') { const n = saveSummary(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); }
   if (act === 'dup') return duplicate(o);
   if (act === 'reset-opt') { pushUndo(); o.tokens = { ...o.base }; o.layout = {}; renderAll(); changed(); return; }
-  if (act === 'del-opt') { pushUndo(); S.opts = S.opts.filter((x) => x !== o); S.marks = S.marks.filter((m) => m.opt !== o.id); if (S.pick === o.id) S.pick = null; S.cur = S.opts[0].id; renderAll(); changed(); }
+  if (act === 'del-opt') { pushUndo(); S.opts = S.opts.filter((x) => x !== o); S.marks = S.marks.filter((m) => m.opt !== o.id); optsGone(); renderAll(); changed(); }
 }
 
 function rate(id, n) {
@@ -7203,6 +7240,14 @@ function bindKeys() {
   const typing = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   addEventListener('pointerdown', () => { byKey = false; }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Tab') byKey = true; }, true);
+  // The key as an English keyboard has it: other alphabets by where the key is, the number row of a French one without Shift.
+  const PUNCT = { Comma: ',<', Period: '.>', Slash: '/?', BracketLeft: '[{', BracketRight: ']}', Backslash: '\\|', Equal: '=+' };
+  const keyOf = (e) => {
+    const c = e.code || '', one = e.key.length === 1, far = one && e.key >= '\u0370'; // Greek, Cyrillic, Hebrew, Arabic, Thai...
+    if (far && /^Key[A-Z]$/.test(c)) return c[3].toLowerCase();
+    if (one && /^Digit\d$/.test(c) && !e.shiftKey && !e.ctrlKey && !e.altKey && !/\d/.test(e.key)) return c[5];
+    return far && PUNCT[c] ? PUNCT[c][e.shiftKey ? 1 : 0] : e.key;
+  };
   // record your play: keys and on-screen controls of the playable option that has the keyboard
   addEventListener('keydown', (e) => { if (S.keysTaken && !e.repeat && !typing(e.target) && e.key !== 'Escape') recDown(keyName(e)); }, true);
   addEventListener('keyup', (e) => recUp(keyName(e)), true);
@@ -7234,7 +7279,8 @@ function bindKeys() {
     if (e.key === 'Escape' && t.closest('.rk-fly,.rk-menu')) { e.preventDefault(); return els.menu.hidden ? flyClose(true) : menuClose(true); }
     if (writes(t) || t.tagName === 'SELECT') return;
     if (S.keysTaken && S.keysTaken === S.cur) return; // a playable option has the keyboard
-    const k = e.key.toLowerCase(), press = e.key === 'Enter' || (e.key === ' ' && byKey);
+    const key = keyOf(e), k = key.toLowerCase(), altGr = e.altKey && /^[[\]\\]$/.test(key); // [ ] and \ need AltGr or Option on many keyboards
+    const press = e.key === 'Enter' || (e.key === ' ' && byKey);
     if (!e.ctrlKey && !e.metaKey && !e.altKey) {
       if (press && holdKey(t, e)) return;
       if (press && t.closest('button,a[href],summary,input,audio,video')) return; // the control in hand is pressed, not a shortcut
@@ -7250,8 +7296,8 @@ function bindKeys() {
       if (k === 'c' && selected(S.cur).length) { e.preventDefault(); return copyMarks(); }
       if (k === 'v' && S.markClip?.length) { e.preventDefault(); return pasteMarks(); }
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^[1-9]$/.test(e.key) && S.opts[+e.key - 1]) return selectOpt(S.opts[+e.key - 1].id);
+    if ((e.ctrlKey || e.metaKey || e.altKey) && !altGr) return;
+    if (/^[1-9]$/.test(key) && S.opts[+key - 1]) return selectOpt(S.opts[+key - 1].id);
     if (e.key === ' ' && e.shiftKey && isEdited(opt(S.cur))) { e.preventDefault(); if (!e.repeat && !S.ownHold) ownHold(S.cur); return; }
     if (e.key === ' ' && !blinded() && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
       e.preventDefault();
@@ -7283,8 +7329,8 @@ function bindKeys() {
       if (k === 'n') return retestSay(false);
       if (e.key === 'ArrowRight') { e.preventDefault(); return retestNext(); }
     }
-    if (S.duel && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === '=')) { e.preventDefault(); return duelChoose(e.key === 'ArrowLeft' ? 'l' : e.key === 'ArrowRight' ? 'r' : 'tie'); }
-    if (e.key === '/') { e.preventDefault(); return focusFind(); }
+    if (S.duel && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || key === '=')) { e.preventDefault(); return duelChoose(e.key === 'ArrowLeft' ? 'l' : e.key === 'ArrowRight' ? 'r' : 'tie'); }
+    if (key === '/') { e.preventDefault(); return focusFind(); }
     if (k === 'm') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
     if (k === 'f' && !narrow()) return setFold(!S.fold);
     if (k === 'r') return mediaAct('restart');
@@ -7292,14 +7338,14 @@ function bindKeys() {
     if (k === 'l' && !need.audioOnly) { S.view = S.view === 'overlay' ? 'single' : 'overlay'; renderTop(); renderStages(); return; }
     if (k === 'n' && need.onion) return setOnion(!S.onion);
     if (k === 'k') return mediaAct('play');
-    if (e.key === '<' || e.key === '>' || (e.shiftKey && (e.key === ',' || e.key === '.'))) return jumpMoment(e.key === '>' || e.key === '.' ? 1 : -1);
-    if (e.key === ',' || e.key === '.') return mediaAct(e.key === '.' ? 'step+' : 'step-');
-    if ((e.key === '[' || e.key === ']') && loopLen()) return setSectEnd(e.key === '[' ? 'a' : 'b', loopTime());
-    if (e.key === '\\' && S.sect) return toggleSect();
+    if (key === '<' || key === '>' || (e.shiftKey && ((key === ',' && (e.code || 'Comma') === 'Comma') || (key === '.' && (e.code || 'Period') === 'Period')))) return jumpMoment(key === '>' || key === '.' ? 1 : -1);
+    if (key === ',' || key === '.') return mediaAct(key === '.' ? 'step+' : 'step-'); // a French . needs Shift, on another key
+    if ((key === '[' || key === ']') && loopLen()) return setSectEnd(key === '[' ? 'a' : 'b', loopTime());
+    if (key === '\\' && S.sect) return toggleSect();
     if (k === 'j' && loopLen()) return addSpanNote();
     if (k === 'y' && loopLen() && !need.audioOnly) return S.timing ? timingEnd() : timingStart();
-    if (e.key === '?') return toggleHelp();
-    if (e.key === '0') return resetZoom();
+    if (key === '?') return toggleHelp();
+    if (key === '0') return resetZoom();
     if (k === 'escape') { if (!els.menu.hidden) return menuClose(true); if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); if (cfg.set && S.view !== 'grid' && !S.sel) return setAll(); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
@@ -7349,7 +7395,7 @@ async function connect() {
       const saved = st?.exists ? st.data() : data.state; // pages before 0.8 kept the session inside the feedback
       draftNow();
       const local = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
-      if (saved && (!local || (saved.at || 0) > (local.at || 0))) { restore(saved, true); renderAll(); }
+      if (saved && (!local || (saved.at || 0) > (local.at || 0))) { restoreOwn(saved, true); renderAll(); }
       lastSent = data.status === 'sent' ? data.sentAt : null;
     }
   } catch (e) { console.warn('review kit: could not read saved feedback', e); }
@@ -7562,7 +7608,7 @@ function openLink() {
   const map = (id) => (typeof id === 'string' && ids[id]) || (opt(id) ? id : null);
   if (map(L.c)) S.cur = map(L.c);
   if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(L.w) && !(narrow() && L.w === 'grid')) S.view = L.w;
-  if (L.p && map(L.p)) S.pick = map(L.p);
+  if (L.p && map(L.p) && !blinded()) S.pick = map(L.p); // names hidden: their pick would lead yours
   try { history.replaceState(null, '', location.href.split('#')[0]); } catch {}
   return n ? `Opened from a link: ${n} version${n > 1 ? 's' : ''} or change${n > 1 ? 's' : ''} came with it.` : 'Opened from a link.';
 }
@@ -7655,9 +7701,7 @@ function openDoc(doc, name = 'file') {
       if (cleanNum(doc.round) !== +cfg.round) return otherRound(doc, name);
       if (!isObj(doc.state) || doc.state.v !== 1) return `${name} has no session to restore`;
       pushUndo();
-      const priv = S.marks.filter((m) => m.private); // never in a file: they stay as they are
-      restore(doc.state);
-      S.marks.push(...priv.filter((p) => !S.marks.some((m) => m.id === p.id)));
+      restoreOwn(doc.state);
       if (theirs) { const i = others.findIndex((r) => r.name.toLowerCase() === theirs.toLowerCase()); if (i >= 0) { others.splice(i, 1); saveOthers(); } }
       changed();
       return `Your feedback from ${name} is back on the page`;
@@ -7677,20 +7721,21 @@ const others = [];
 // A colleague as this page keeps them: from their file, or kept in this browser since an earlier visit. null without a name.
 function cleanReviewer(r) {
   if (!isObj(r) || !cleanText(r.name).trim()) return null;
-  const cnt = Object.create(null), marks = [];
+  const cnt = Object.create(null), marks = [], theirs = cleanMap(r.own, cleanNote); // their own versions, by the id they have here
   for (const x of listOf(r.marks).slice(0, MAX_THEIRS)) {
     if (!isObj(x) || typeof x.opt !== 'string') continue;
     const n = (cnt[x.opt] = (cnt[x.opt] || 0) + 1), m = cleanMark(x); // one that can't be drawn still counts: the others keep their numbers
     if (!m) continue;
     for (const k of ['voice', 'images', 'play', 'clipFile', 'check', 'part', 'private']) delete m[k];
     // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
-    m.docId = cleanText(x.docId, 80) || undefined; m.ref = `${m.opt}#${n}`; m.uid = m.docId ? `${m.opt}/${m.docId}` : m.ref; // ids in hand-written files can repeat across options
+    const id = (own(theirs, m.opt) && cleanText(x.ref, 200).split('#')[0]) || m.opt;
+    m.docId = cleanText(x.docId, 80) || undefined; m.ref = `${id}#${n}`; m.uid = m.docId ? `${id}/${m.docId}` : m.ref; // ids in hand-written files can repeat across options
     marks.push(m);
   }
   return {
     name: cleanText(r.name).trim().slice(0, 40), pick: cleanText(r.pick, 200) || null, overall: cleanText(r.overall), approval: oneOf(APPROVAL, r.approval) ? r.approval : null,
     status: ['sent', 'sent-then-edited', 'draft'].includes(r.status) ? r.status : null, at: cleanText(r.at, 40), ratings: cleanMap(r.ratings, cleanStars), notes: cleanMap(r.notes, cleanNote),
-    team: teamFrom(r.team), ...(cfg.set && isObj(r.setv) ? { setv: cleanSetv(r.setv) } : {}), retime: cleanMap(r.retime, (e) => { const x = cleanEdits(e); return x.length ? x : undefined; }), marks,
+    team: teamFrom(r.team), ...(cfg.set && isObj(r.setv) ? { setv: cleanSetv(r.setv) } : {}), retime: cleanMap(r.retime, (e) => { const x = cleanEdits(e); return x.length ? x : undefined; }), marks, ...(Object.keys(theirs).length ? { own: theirs } : {}),
   };
 }
 const meaningColor = (w) => MARK_COLORS.find((m) => m.word === w)?.c || '#8e8e93';
@@ -7712,6 +7757,13 @@ function addReviewer(doc, name, baked = false) {
     retime: Object.fromEntries(Object.entries(fo).map(([id, f]) => [id, f?.retime?.edits])),
   });
   if (!r) return `${name} doesn't say whose feedback it is`;
+  // a version of their own ("mine-1") is not yours of the same id: here it goes by the id it has when they present it
+  const theirs = cleanMap(Object.fromEntries([...Object.entries(fo).filter(([, f]) => f?.from), ...listOf(st.opts).filter((o) => o?.mine).map((o) => [o.id, o])].map(([id, f]) => [guestId(r.name, id), cleanText(f.label, 200) || String(id)])), (v) => v);
+  const at = (id) => (theirs[guestId(r.name, id)] ? guestId(r.name, id) : id), keyed = (x) => cleanMap(Object.fromEntries(Object.entries(x).map(([id, v]) => [at(id), v])), (v) => v);
+  if (Object.keys(theirs).length) {
+    Object.assign(r, { own: theirs, pick: r.pick && at(r.pick), ratings: keyed(r.ratings), notes: keyed(r.notes), retime: keyed(r.retime) });
+    for (const m of r.marks) { m.opt = at(m.opt); if (m.also?.options) m.also.options = m.also.options.map(at); }
+  }
   const i = others.findIndex((x) => x.name.toLowerCase() === r.name.toLowerCase());
   if (i >= 0) others[i] = r; else others.push(r);
   if (!baked) saveOthers();
@@ -7720,9 +7772,11 @@ function addReviewer(doc, name, baked = false) {
 }
 const saveOthers = () => tryLS(() => localStorage.setItem(draftKey() + ':others', JSON.stringify(others)));
 // Who picked what, you included: [{ id, label, by: [names], stars: average or null }], most picks first.
+const pickedLabel = (r) => opt(r.pick)?.label || (r.own?.[r.pick] ? `${r.own[r.pick]}, their own version` : r.pick);
 function votes() {
   const all = [{ name: reviewerName() || 'You', pick: S.pick, ratings: S.ratings }, ...others];
-  return S.opts.map((o) => {
+  const theirs = others.filter((r) => r.own?.[r.pick] && !opt(r.pick)).map((r) => ({ id: r.pick, label: `${r.name}: ${r.own[r.pick]}` }));
+  return [...S.opts, ...theirs].map((o) => {
     const st = all.map((r) => +r.ratings?.[o.id] || 0).filter(Boolean);
     return { id: o.id, label: o.label, by: all.filter((r) => r.pick === o.id).map((r) => r.name), stars: st.length ? Math.round((st.reduce((a, b) => a + b, 0) / st.length) * 10) / 10 : null };
   }).filter((v) => v.by.length || v.stars).sort((a, b) => b.by.length - a.by.length || (b.stars || 0) - (a.stars || 0));
@@ -7737,7 +7791,7 @@ function answeredSection() {
     seenNames.add(name.toLowerCase());
     const a = r && APPROVAL[r.approval], sent = you ? !!lastSent : !!r;
     const pill = !sent ? `<span class="rk-apill rk-wait">${you ? 'Not sent yet' : 'Not yet'}</span>` : a && !hide ? `<span class="rk-apill rk-apr-${esc(r.approval)}">${esc(a[0])}</span>` : `<span class="rk-apill">${r?.status === 'draft' ? 'Draft' : 'Answered'}</span>`;
-    const pick = !hide && r?.pick ? `picked ${esc(opt(r.pick)?.label || r.pick)}` : '';
+    const pick = !hide && r?.pick ? `picked ${esc(pickedLabel(r))}` : '';
     rows.push({ sent, h: `<li><i>${esc(initial(name))}</i><b>${esc(you ? `${name} (you)` : name)}</b>${pill}<small>${[pick, r?.live ? 'live now' : ''].filter(Boolean).join(' · ')}</small></li>` });
   };
   const me = reviewerName();
@@ -7752,7 +7806,6 @@ function answeredSection() {
 function othersSection(o) {
   if (!others.length) return '';
   if (blinded()) return `<div class="rk-sec rk-others"><p class="rk-hint">${others.length} other reviewer${others.length > 1 ? 's' : ''} opened. You see theirs once you pick.</p></div>`;
-  const lab = (id) => opt(id)?.label || id;
   let h = `<div class="rk-sec rk-others"><h4>Other reviewers (${others.length})</h4>`;
   h += newLine();
   const mine = forMeCount();
@@ -7762,7 +7815,7 @@ function othersSection(o) {
   h += `<label class="rk-row rk-showlast" title="Show the other reviewers' marks on the picture"><span>Show their marks</span><input type="checkbox" data-showothers ${S.showOthers ? 'checked' : ''}></label><ul class="rk-olist">`;
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === o.id), note = r.notes?.[o.id];
-    h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
+    h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(pickedLabel(r))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
     if (r.retime?.[o.id]?.length) h += `<p class="rk-onote">Timing: ${esc(r.retime[o.id].map((e) => editWords(e)).join('; '))} <button class="rk-link" data-rttry="${esc(r.name)}" data-v="${esc(o.id)}" title="Play ${esc(o.label)} with ${esc(r.name)}'s timing">Try it</button></p>`;
     if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : m.web ? ` ${webLink(r.name, m)}` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
@@ -7826,7 +7879,7 @@ function noteTarget(e, writer) { // whose note an entry is about ('' for yours) 
 function aboutNote(e, writer, who, m) {
   const [a, ref] = noteTarget(e, writer);
   if (!sameName(a, who)) return false;
-  if (!ref || ref.split('#')[0] !== m.opt) return false;
+  if (!ref || ref.split('#')[0] !== (who ? m.ref.split('#')[0] : m.opt)) return false;
   if (e.id && (who ? m.docId : m.id)) return e.id === (who ? m.docId : m.id);
   return ref === (who ? m.ref : myRef(m));
 }
@@ -7948,6 +8001,7 @@ function noteFromLink() {
 }
 function goLinked(who, ref) {
   const m = findNote(who, ref), w = isMe(who) ? '' : who;
+  if (m && !opt(m.opt)) return `${w}'s note ${ref} is on a version of their own, which isn't on this page.`;
   if (m) { S.pendingNote = null; goNote(w, m); return `${w ? `${w}'s` : 'Your'} note ${ref}${m.label ? `: “${oneLine(m.label).slice(0, 60)}”` : ''}`; }
   S.pendingNote = { who, ref };
   return w ? `This link is to ${w}'s note ${ref}. Open ${w}'s feedback file (Open file) and the page goes there.` : `This link is to your note ${ref}, which isn't on this page. Open your feedback file to see it.`;
@@ -7965,7 +8019,7 @@ const unseen = (who, m) => noteItems(who, m).filter((x) => !seen().has(x));
 const noteNew = (who, m) => !blinded() && unseen(who, m).length > 0;
 function newNotes() { // [{ who, m }] with something new, everywhere on the page
   const out = S.marks.filter((m) => noteNew('', m)).map((m) => ({ who: '', m }));
-  for (const r of others) if (!isMe(r.name)) for (const m of r.marks) if (noteNew(r.name, m)) out.push({ who: r.name, m });
+  for (const r of others) if (!isMe(r.name)) for (const m of r.marks) if (opt(m.opt) && noteNew(r.name, m)) out.push({ who: r.name, m });
   return out;
 }
 function markSeen(list) {
@@ -8070,7 +8124,7 @@ function teamDoc() {
   const out = [];
   for (const [k, e] of Object.entries(S.team || {})) {
     const i = k.lastIndexOf('|'), who = k.slice(0, i), x = {};
-    if (who) { if (!e.on) continue; x.on = e.on; if (e.id) x.id = e.id; }
+    if (who) { if (!e.on) continue; const t = e.id && keyNote(k); x.on = t ? `${who}:${t.m.ref}` : e.on; if (e.id) x.id = e.id; } // by its number in the newest file from them
     else { const m = S.marks.find((y) => y.id === k.slice(i + 1)); if (!m || m.private) continue; x.on = myRef(m); x.id = m.id; }
     if (e.replies?.length) x.replies = e.replies.map((y) => ({ text: y.text, at: y.at }));
     if (e.resolved) x.resolved = { done: e.resolved.done, at: e.resolved.at };
@@ -8539,6 +8593,8 @@ function liveFb(name, doc) {
    lent to your page as a tab named for them. It is never in your feedback, your saved page or your link, you can't draw
    on it or pick it, and it goes when they move on, stop presenting or you stop following. */
 const guestId = (name, id) => `live-${slug(name)}-${String(id).slice(0, 40)}`;
+// An option id as someone else's page has it, on this page: a shared option, a version of theirs, or yours that they have as a guest.
+const theirOpt = (name, id) => S.opts.find((o) => o.mine && guestId(liveMe(), o.id) === id)?.id || (opt(id) && !opt(id).mine && !opt(id).guest ? id : guestId(name, id));
 function liveGuests() {
   const name = LV.follow && LV.presenter && LV.presenter !== liveMe() && liveOn() ? LV.presenter : null;
   const st = name ? LV.docs[name]?.state : null;
@@ -8556,7 +8612,7 @@ function liveGuests() {
   return changed;
 }
 function presenterTokens(id) {
-  if (!liveOn() || !LV.follow || !LV.presenter || LV.presenter === liveMe()) return null;
+  if (!liveOn() || !LV.follow || !LV.presenter || LV.presenter === liveMe() || opt(id)?.mine) return null; // a version of yours is not theirs of the same id
   const st = LV.docs[LV.presenter]?.state, so = listOf(st?.opts).find((x) => isObj(x) && x.id === id);
   if (!so || !isObj(so.tokens)) return null;
   return { tokens: cleanTokens(so.tokens), layout: cleanLayoutIn(so.layout) };
@@ -8629,7 +8685,7 @@ const liveModel = () => { // the angle the presenter turned a model to, while it
   const M = (!S.playing || modelHeld()) && modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0], v = M && M.view();
   return v ? { m3: [r2(deg(v.yaw)), r2(v.pitch), r2(v.zoom)] } : {};
 };
-const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set ? { screen: S.screen } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
+const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set || S.screens.length > 1 ? { screen: S.screen } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
 function liveTick() {
   if (!liveOn() || LV.presenter !== liveMe()) return;
   const v = liveViewNow(), k = JSON.stringify({ ...v, time: v.playing ? null : v.time }), now = Date.now();
@@ -8648,11 +8704,12 @@ function liveFollow(m) {
   if (typeof m.cur === 'string') LV.presCur = m.cur;
   LV.presOff = !!m.asBuilt;
   if (typeof m.cur === 'string') {
-    const id = opt(m.cur) && !opt(m.cur).guest ? m.cur : guestId(LV.presenter, m.cur);
+    const id = theirOpt(LV.presenter, m.cur);
     LV.wantCur = opt(id) ? '' : m.cur; // their version comes with their next feedback
     if (opt(id) && id !== S.cur) selectOpt(id);
   }
   if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(m.view) && m.view !== S.view) { S.view = m.view; renderTop(); renderStages(); }
+  if (!cfg.set && S.screens.includes(m.screen) && m.screen !== S.screen) goScreen(m.screen);
   if (cfg.set && S.screens.includes(m.screen) && (m.screen !== S.screen || m.view === 'grid')) { S.screen = m.screen; renderScreens(); renderStages(); renderPanel(); }
   if (hasClock() && Number.isFinite(m.time)) {
     if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
@@ -8677,11 +8734,12 @@ function livePtrSend(e) {
   if (!st) { if (LV.ptrOn) { LV.ptrOn = false; liveCast({ t: 'ptr', x: null }); } return; }
   const p = toStage(st, e), k = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
   LV.ptrOn = true;
-  liveCast({ t: 'ptr', opt: f.dataset.opt, x: k(p.x / W), y: k(p.y / H) });
+  liveCast({ t: 'ptr', opt: f.dataset.opt, ...(S.screens.length > 1 ? { screen: S.screen } : {}), x: k(p.x / W), y: k(p.y / H) });
 }
 function livePtr(name, m) {
   let el = LV.ptrs[name];
-  const f = m.x != null && $$('.rk-frame', els.stages).find((x) => x.dataset.opt === m.opt), st = f && $('.rk-stage:not(.rk-under)', f);
+  const at = m.x != null && (typeof m.screen !== 'string' || m.screen === S.screen) ? theirOpt(name, m.opt) : null; // they may be on another screen or picture
+  const f = at && $$('.rk-frame', els.stages).find((x) => x.dataset.opt === at), st = f && $('.rk-stage:not(.rk-under)', f);
   if (!st || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) { el?.remove(); delete LV.ptrs[name]; return; }
   if (!el || el.parentElement !== st) {
     el?.remove();
@@ -9220,7 +9278,7 @@ function markMeaning(m, parts) {
 function markWhere(m, parts) {
   if (m.kind === 'span') { // no spot on the picture: only the stretch
     const out = { kind: 'span', on: [], meaning: colorWord(m.color), label: m.label || '', t: m.t, span: [...m.span] };
-    const mo = momentOf(m.t);
+    const mo = momentOf(m.t, m.opt);
     if (mo) out.moment = mo;
     if (m.screen) out.screen = m.screen;
     return out;
@@ -9249,7 +9307,7 @@ function markWhere(m, parts) {
     at = [cx, cy];
   }
   const out = { kind: m.loop ? 'loop' : m.kind, on: minimalParts(on, parts), region: region(at[0], at[1]), at: pos(at[0], at[1]), to, meaning: colorWord(m.color), label: m.label || '', t: m.t };
-  const mo = m.t != null ? momentOf(m.t) : '';
+  const mo = m.t != null ? momentOf(m.t, m.opt) : '';
   if (mo) out.moment = mo;
   if (m.check) out.seenAs = checkName(m.check);
   if (m.screen) out.screen = m.screen;
@@ -9341,10 +9399,9 @@ function feedback(status) {
   }
   doc.digest = digest(doc);
   doc.state = snapshot();
-  if (S.marks.some((m) => m.private)) { // private notes stay on this page: not in the session a colleague restores
-    const priv = new Set(S.marks.filter((m) => m.private).map((m) => m.id));
-    doc.state = { ...doc.state, marks: doc.state.marks.filter((m) => !m.private), team: Object.fromEntries(Object.entries(doc.state.team || {}).filter(([k]) => !priv.has(k.slice(k.indexOf('|') + 1)) || k.indexOf('|') > 0)) };
-  }
+  // private notes stay on this page: not in the session a colleague restores, nor what you said under one, even one you deleted since
+  const out = new Set(S.marks.filter((m) => !m.private).map((m) => m.id));
+  doc.state = { ...doc.state, marks: doc.state.marks.filter((m) => !m.private), team: Object.fromEntries(Object.entries(doc.state.team || {}).filter(([k]) => k[0] !== '|' || out.has(k.slice(1)))) };
   return doc;
 }
 
@@ -9389,7 +9446,7 @@ function digest(doc) {
     }
     if (f.note) L.push(`  note: "${oneLine(f.note)}"`);
     if (same1.length) L.push(`  here too: ${same1.join('; ')}`);
-    if (f.retime) L.push(`  timing they tried and want: ${f.retime.edits.map((e) => editWords(e)).join('; ')}; the loop goes from ${s2(f.retime.length[0])} to ${s2(f.retime.length[1])} s`);
+    if (f.retime) L.push(`  timing they tried and want: ${f.retime.edits.map((e) => editWords(e, true, id)).join('; ')}; the loop goes from ${s2(f.retime.length[0])} to ${s2(f.retime.length[1])} s`);
     if (f.tokens) L.push(`  values: ${Object.entries(f.tokens).map(([k, [a, b]]) => `${k} ${fmtVal(a)}→${fmtVal(b)}`).join('; ')}`);
     if (f.backToLastRound) L.push(`  put back to round ${prevRound()}: ${f.backToLastRound.join(', ')}`);
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
@@ -9397,7 +9454,7 @@ function digest(doc) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on' }[m.kind] || m.kind;
       const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}${m.web ? ` [${[m.web.selector, m.web.text && `"${oneLine(m.web.text)}"`, `${m.web.y} px down the page`].filter(Boolean).join(', ')}]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0], id) ? ` (${momentOf(m.span[0], id)} to ${momentOf(m.span[1], id)})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}${m.web ? ` [${[m.web.selector, m.web.text && `"${oneLine(m.web.text)}"`, `${m.web.y} px down the page`].filter(Boolean).join(', ')}]` : ''}`);
       if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
@@ -9505,27 +9562,27 @@ function summaryHTML() {
   const tl = Object.fromEntries(tokDefs().map(([k, d]) => [k, d.label || k]));
   const stars = (n) => `<span class="stars" title="${n} of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
   let h = `<header><h1>${esc(cfg.title)}</h1>${cfg.question ? `<p class="q">${esc(cfg.question)}</p>` : ''}<p class="meta">${esc(cfg.review)}, round ${esc(cfg.round)}${doc.reviewer ? `, from ${esc(doc.reviewer)}` : ''}, ${esc(new Date().toLocaleString())}</p></header>`;
-  h += `<p class="pick">${cfg.set && !doc.pick ? '' : doc.pick ? `Pick: <b>${esc(realLabel(opt(doc.pick)))}</b>` : 'No pick yet'}${APPROVAL[doc.approval] ? ` · <b>${esc(APPROVAL[doc.approval][0])}</b>` : ''}</p>`;
+  h += `<p class="pick">${cfg.set && !doc.pick ? '' : doc.pick ? `Pick: <b>${esc(seenLabel(opt(doc.pick)))}</b>` : 'No pick yet'}${APPROVAL[doc.approval] ? ` · <b>${esc(APPROVAL[doc.approval][0])}</b>` : ''}</p>`;
   if (doc.overall) h += `<p class="overall">"${esc(doc.overall)}"</p>`;
-  if (others.length) {
-    h += `<p><b>${esc(others.length + 1)} reviewers:</b> ${votes().map((v) => `${esc(realLabel(opt(v.id)) || v.label)}${v.by.length ? `, picked by ${esc(v.by.join(', '))}` : ''}${v.stars ? `, ${v.stars}★ average` : ''}`).join('; ') || 'no picks yet'}.</p>`;
+  if (others.length && !blinded()) {
+    h += `<p><b>${esc(others.length + 1)} reviewers:</b> ${votes().map((v) => `${esc(seenLabel(opt(v.id)) || v.label)}${v.by.length ? `, picked by ${esc(v.by.join(', '))}` : ''}${v.stars ? `, ${v.stars}★ average` : ''}`).join('; ') || 'no picks yet'}.</p>`;
   }
   if (doc.set) h += setSummary(doc.set);
   for (const o of S.opts) {
     if (cfg.set) { h += setMarked(o, doc.options[o.id] || {}); continue; }
     const f = doc.options[o.id] || {}, n = S.ratings[o.id];
-    h += `<section${doc.pick === o.id ? ' class="picked"' : ''}><h2>${esc(realLabel(o))}${n ? ' ' + stars(n) : ''}${doc.pick === o.id ? ' <span class="tag">Picked</span>' : ''}</h2>`;
+    h += `<section${doc.pick === o.id ? ' class="picked"' : ''}><h2>${esc(seenLabel(o))}${n ? ' ' + stars(n) : ''}${doc.pick === o.id ? ' <span class="tag">Picked</span>' : ''}</h2>`;
     if (o.summary) h += `<p class="meta">${esc(o.summary)}</p>`;
     h += printPicture(o);
     if (f.note) h += `<p>"${esc(f.note)}"</p>`;
-    if (f.retime) h += `<p><b>Timing:</b> ${esc(f.retime.edits.map((e) => editWords(e)).join('; '))} (${s2(f.retime.length[0])} s becomes ${s2(f.retime.length[1])} s)</p>`;
+    if (f.retime) h += `<p><b>Timing:</b> ${esc(f.retime.edits.map((e) => editWords(e, true, o.id)).join('; '))} (${s2(f.retime.length[0])} s becomes ${s2(f.retime.length[1])} s)</p>`;
     if (f.tokens) h += `<p><b>Changed:</b> ${Object.entries(f.tokens).map(([k, [a, b]]) => `${esc(tl[k] || k)} ${esc(fmtVal(a))} → ${esc(fmtVal(b))}`).join('; ')}</p>`;
     if (f.layout) h += `<p><b>Layout:</b> ${Object.entries(f.layout).map(([p, e]) => `${esc(p)} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}`).join('; ')}</p>`;
     const ms = sentMarks(o.id);
     if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
     h += `</section>`;
   }
-  h += `<h3>${byPerson() ? 'The same as text' : 'What the agent gets'}</h3><pre>${esc(doc.digest)}</pre>`;
+  h += blinded() ? '<p class="meta">Names are hidden until a pick is made.</p>' : `<h3>${byPerson() ? 'The same as text' : 'What the agent gets'}</h3><pre>${esc(doc.digest)}</pre>`;
   return h;
 }
 function fillPrint() {
@@ -9632,7 +9689,7 @@ async function noteShot(gr) {
   const probe = pic.c.getContext('2d'), o = opt(gr.opt), pad = 18, big = '700 19px system-ui,sans-serif', small = '16px system-ui,sans-serif';
   const wrap = (text, font, room) => { probe.font = font; const lines = ['']; for (const word of String(text).split(/\s+/)) { const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word; if (probe.measureText(next).width <= room || !lines.at(-1)) lines[lines.length - 1] = next; else lines.push(word); } return lines; };
   const said = gr.notes.map(({ who, m, n }) => ({ color: m.color, n: String(n), lines: wrap(`${who ? `${who}: ` : ''}${m.label || (m.voice ? 'voice note' : colorWord(m.color))}${PRIORITY[m.priority] ? ` (${PRIORITY[m.priority][0].toLowerCase()} priority)` : ''}`, small, w - pad * 2 - 40) }));
-  const at = [realLabel(o), gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t) ? ` (${momentOf(gr.t)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
+  const at = [seenLabel(o), gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t, gr.opt) ? ` (${momentOf(gr.t, gr.opt)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
   const out = document.createElement('canvas');
   out.width = w; out.height = h + pad * 2 + 26 + said.reduce((a, x) => a + x.lines.length * 22 + 6, 0) + 22;
   const g = out.getContext('2d');
@@ -9699,7 +9756,7 @@ async function notePictures(groups = shotGroups()) { // [{ name, blob }], leavin
         const { blob, lost: n } = await noteShot(gr);
         lost += n ? 1 : 0;
         const refs = gr.notes.map((x) => (x.who ? `${slug(x.who)}-` : '') + x.n).join('-');
-        files.push({ name: `${String(i + 1).padStart(2, '0')}-${slug(realLabel(opt(gr.opt)))}${gr.t != null ? `-${gr.t}s` : ''}-note-${refs}.png`.slice(0, 120), blob });
+        files.push({ name: `${String(i + 1).padStart(2, '0')}-${slug(seenLabel(opt(gr.opt)))}${gr.t != null ? `-${gr.t}s` : ''}-note-${refs}.png`.slice(0, 120), blob });
       } catch (e) { console.warn('review kit: picture failed', e); failed++; }
     }
   } finally {
@@ -9724,7 +9781,7 @@ async function savePictures() {
   if (files.length === 1) download(`${base}-${files[0].name.slice(3)}`, files[0].blob, 'image/png');
   else {
     const list = await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) })));
-    list.push({ name: 'feedback.txt', data: Uint8Array.from(unescape(encodeURIComponent(digest())), (c) => c.charCodeAt(0)) });
+    if (!blinded()) list.push({ name: 'feedback.txt', data: Uint8Array.from(unescape(encodeURIComponent(digest())), (c) => c.charCodeAt(0)) });
     download(`${base}-pictures.zip`, zipOf(list), 'application/zip');
   }
   const n = `${files.length} picture${files.length > 1 ? 's' : ''}`;

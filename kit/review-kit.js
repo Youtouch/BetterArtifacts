@@ -3297,7 +3297,7 @@ function buildShell() {
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
-  window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
+  window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); fitAll(); besideFit(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
   document.fonts?.ready?.then(() => { tabsRoom(); fitAll(); });
   bindTransport();
   bindSheet();
@@ -3676,6 +3676,7 @@ const inFilter = (id, f = S.setf) => !f || (f === 'diff' ? pageDiffers(id) !== f
 const setShown = () => cfg.set.items.filter((x) => inFilter(x.id));
 function goItem(id) {
   if (!S.screens.includes(id)) return;
+  S.beside = S.picks = null;
   popClose();
   S.screen = id;
   S.msel = [];
@@ -3685,6 +3686,7 @@ function goItem(id) {
   if (next) for (const o of S.opts) { const u = itemSrc(next, o); if (u) new Image().src = fileOf(u); }
 }
 function stepItem(d) {
+  if (S.beside && S.view === 'grid') { const n = S.beside.length; return focusCell(S.beside[(S.beside.indexOf(S.screen) + d + n) % n]); }
   const all = cfg.set.items, i = S.screens.indexOf(S.screen);
   for (let j = i + d; j >= 0 && j < all.length; j += d) if (inFilter(all[j].id)) return S.view === 'grid' ? focusCell(all[j].id) : goItem(all[j].id);
   toast(d > 0 ? `That was the last one${S.setf ? ' this filter shows' : ''}. G shows them all` : 'This is the first one', 2200);
@@ -3703,7 +3705,7 @@ function setSay(id, v, on = true) { // a verdict; pressing the same one again ta
   refreshCell(id); renderScreens(); renderPanel(); changed();
   const n = setCount('keep'), lim = cfg.set.limit;
   if (!off && v === 'keep' && lim && n > lim) toast(`${n} kept, and ${lim} are asked for: take ${n - lim} back. Keep, in the row above, shows only those`, 4500);
-  if (off || !on) return;
+  if (off || !on || (S.beside && S.view === 'grid')) return;
   setOn(id);
   offerSame(id, v);
 }
@@ -3728,18 +3730,20 @@ function cellHtml(it) {
   const v = setWords().find((w) => w[0] === S.setv[it.id]), last = (cfg.set.ask === 'pages' && opt(S.cur)) || S.opts[S.opts.length - 1], src = itemSrc(it, last) || S.opts.map((o) => itemSrc(it, o)).find(Boolean);
   const n = S.marks.filter((m) => m.screen === it.id).length + (setNote(it.id) ? 1 : 0), z = itemSize(it), said = blinded() ? [] : othersSaid(it.id);
   const only = S.opts.length > 1 && S.opts.filter((o) => itemSrc(it, o)).length === 1 ? S.opts.find((o) => itemSrc(it, o)) : null;
-  return `<button class="rk-cpic" data-item="${esc(it.id)}" title="Look at ${esc(it.label)}${it.note ? `: ${esc(it.note)}` : ''}"><img loading="lazy" decoding="async" alt="" src="${esc(fileOf(src || ''))}"${z && z[1] / z[0] > 1.6 ? ' data-long' : ''}>${v ? `<i class="rk-cv" style="--c:${v[3]}">${v[4]}</i>` : ''}${n ? `<b class="rk-cn" title="Your notes on it">${n}</b>` : ''}</button>
+  const picked = S.picks ? S.picks.indexOf(it.id) + 1 : 0;
+  return `<button class="rk-cpic" data-item="${esc(it.id)}"${S.picks ? ` aria-pressed="${!!picked}"` : ''} title="${S.picks ? 'Compare' : 'Look at'} ${esc(it.label)}${it.note ? `: ${esc(it.note)}` : ''}"><img loading="lazy" decoding="async" alt="" src="${esc(fileOf(src || ''))}"${z && z[1] / z[0] > 1.6 ? ' data-long' : ''}>${v ? `<i class="rk-cv" style="--c:${v[3]}">${v[4]}</i>` : ''}${n ? `<b class="rk-cn" title="Your notes on it">${n}</b>` : ''}${picked ? `<b class="rk-cpicked">${picked}</b>` : ''}</button>
     <div class="rk-cname"><span title="${esc(it.file)}">${esc(it.label)}</span>${only ? `<small>only in ${esc(only.label)}</small>` : pageDiffers(it.id) === false ? '<small>no change</small>' : ''}${said.map(([who, w]) => `<i class="rk-csaid" style="--c:${w[3]}" title="${esc(who)}: ${esc(w[1])}">${esc(initial(who))}</i>`).join('')}</div>${setWords().length ? `<div class="rk-cbar">${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}</button>`).join('')}</div>` : ''}`;
 }
 function refreshCell(id) {
   const c = $(`.rk-cell[data-cell="${cssEsc(id)}"]`, els.stages);
   if (!c) return;
   const img = $('img', c); // the picture stays: only what is said about it is drawn again
-  c.innerHTML = cellHtml(setItem(id));
+  c.innerHTML = S.beside ? besideHtml(setItem(id)) : cellHtml(setItem(id));
   if (img) $('img', c).replaceWith(img);
 }
 function renderSheet() {
-  els.stages.className = 'rk-stages rk-sheet';
+  if (S.beside) return renderBeside();
+  els.stages.className = `rk-stages rk-sheet${S.picks ? ' rk-picks' : ''}`;
   const list = setShown(), groups = [...new Set(list.map((x) => x.group))], top = els.stages.scrollTop;
   const spreads = S.spreads && cfg.set.ask === 'pages' && !S.setf;
   els.stages.classList.toggle('rk-facings', !!spreads);
@@ -3769,7 +3773,8 @@ function renderSetBar() {
   el.classList.add('rk-setbar');
   els.main?.classList.add('rk-with-screens');
   if (S.view === 'grid') {
-    el.innerHTML = SET_FILTERS().filter(([k, , c]) => !k || c || k === S.setf).map(([k, word, c]) => `<button data-setf="${k}" aria-pressed="${S.setf === k}" title="Show ${k === 'open' ? 'what you have not decided on' : k === 'notes' ? 'the ones with notes' : k === 'diff' ? 'the pages that are not the same in both' : k ? `only ${word}` : `every ${setNoun()}`}">${esc(word)} ${c}</button>`).join('') + setTally();
+    if (S.beside || S.picks) return void (el.innerHTML = besideBar());
+    el.innerHTML = SET_FILTERS().filter(([k, , c]) => !k || c || k === S.setf).map(([k, word, c]) => `<button data-setf="${k}" aria-pressed="${S.setf === k}" title="Show ${k === 'open' ? 'what you have not decided on' : k === 'notes' ? 'the ones with notes' : k === 'diff' ? 'the pages that are not the same in both' : k ? `only ${word}` : `every ${setNoun()}`}">${esc(word)} ${c}</button>`).join('') + (canBeside() ? `<button data-act="beside" title="Look at 2 to 4 pictures beside each other before you decide (S)">${ico('side')}Compare</button>` : '') + setTally();
     return;
   }
   const v = S.setv[it.id];
@@ -3803,6 +3808,8 @@ function setKeys(e, k) { // true when the key was for the set
   const w = setWords().find((x) => x[2] === k);
   if (w && !S.retest && !S.accept) { setSay(id, w[0]); if (e.shiftKey && S.setv[id] === w[0]) saySame(id); return true; }
   if (k === 'b' && diffVers()) { diffToggle(); return true; }
+  if (sheet && (S.beside || S.picks) && (k === 'g' || k === 's' || (k === 'escape' && els.menu.hidden && els.help.hidden && !$('.rk-fly:not([hidden])', els.root)))) { if (k === 's' && S.picks?.length > 1) besideGo(); else setAll(); return true; }
+  if (k === 's' && cfg.set.ask === 'choose' && S.opts.length < 2) { if (canBeside()) besideStart(); return true; }
   if (k === 'g') { if (sheet) goItem(id); else setAll(); return true; }
   if (S.duel || (S.tool === 'select' && S.msel?.length)) return false;
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); if (e.shiftKey && !sheet && diffVers()) diffGo(e.key === 'ArrowRight' ? 1 : -1); else stepItem(e.key === 'ArrowRight' ? 1 : -1); return true; }
@@ -3817,8 +3824,12 @@ function setKeys(e, k) { // true when the key was for the set
   if (sheet && e.key === 'Enter' && !cell) { goItem(id); return true; }
   return false;
 }
-function setAll() { S.view = 'grid'; renderTop(); renderScreens(); renderStages(); renderPanel(); $(`.rk-cell[data-cell="${cssEsc(S.screen)}"]`, els.stages)?.scrollIntoView?.({ block: 'nearest' }); changed(); }
-function setClick(d) { // true when the press was for the set
+function setAll() { S.beside = S.picks = null; S.view = 'grid'; renderTop(); renderScreens(); renderStages(); renderPanel(); $(`.rk-cell[data-cell="${cssEsc(S.screen)}"]`, els.stages)?.scrollIntoView?.({ block: 'nearest' }); changed(); }
+function setClick(d, e) { // true when the press was for the set
+  if (d.item && S.view === 'grid' && (S.picks || ((e?.shiftKey || e?.ctrlKey || e?.metaKey) && canBeside()))) { besidePick(d.item); return true; }
+  if (d.act === 'beside') { besideStart(); return true; }
+  if (d.act === 'beside-go') { besideGo(); return true; }
+  if (d.cmpout) { besideOut(d.cmpout); return true; }
   if (d.setv) { setSay(d.it, d.setv, S.view !== 'grid'); return true; }
   if (d.item) { goItem(d.item); return true; }
   if (d.setgo) { stepItem(+d.setgo); return true; }
@@ -3848,6 +3859,101 @@ function setDigest(x) {
   for (const l of [...alike.values()].slice(0, 12)) L.push(`  what changed on ${l.map((i) => i.file).join(', ')}: ${changedLine(l[0].changed)}`);
   for (const i of x.items) if (i.note) L.push(`  note on ${i.file}: "${oneLine(i.note)}"`);
   return L;
+}
+
+/* ---------- a few pictures beside each other ----------
+   Lightroom's Survey and Compare, and Pixpa's "Compare images" in a client's gallery: two to four shots that are nearly the same, as large as
+   they fit, with the verdict under each. Looking closer at one looks closer at the same spot of all. */
+const canBeside = () => cfg.set.ask === 'choose' && S.opts.length < 2 && cfg.set.items.length > 1 && !S.rounds;
+function besideStart() {
+  const list = setShown().map((x) => x.id);
+  if (S.view !== 'grid') S.view = 'grid';
+  if (list.length > 1 && list.length < 5) return besideGo(list); // the filter shows as many as can be compared: those
+  S.picks = [];
+  renderTop(); renderScreens(); renderStages();
+}
+function besidePick(id) {
+  S.picks ||= [];
+  if (S.picks.includes(id)) S.picks = S.picks.filter((x) => x !== id);
+  else if (S.picks.length > 3) return toast('Four at most: press one again to take it out', 2500);
+  else S.picks.push(id);
+  S.screen = id;
+  for (const x of setShown()) refreshCell(x.id);
+  renderScreens();
+}
+function besideGo(ids = S.picks) {
+  if (!ids || ids.length < 2) return;
+  S.beside = [...ids]; S.picks = null; S.bz = { k: 1, x: 0, y: 0 };
+  S.screen = S.beside[0];
+  renderScreens(); renderStages(); renderPanel();
+}
+function besideOut(id) {
+  S.beside = S.beside.filter((x) => x !== id);
+  S.screen = S.beside[0];
+  if (S.beside.length < 2) return setAll();
+  renderScreens(); renderStages(); renderPanel();
+}
+function besideBar() {
+  const n = S.picks?.length || 0;
+  return S.beside ? `<button data-act="set-all" title="Back to every picture (G)">${ico('grid')}All ${cfg.set.items.length}</button><span class="rk-setname"><b>${S.beside.length} beside each other</b> <small>${coarse() ? 'Tap' : 'Click'} a picture to look closer at all of them</small></span>${setTally()}`
+    : `<button data-act="set-all" title="Back, and compare nothing (Escape)">${ico('back')}Cancel</button><span class="rk-setname"><b>${n < 2 ? `${coarse() ? 'Tap' : 'Click'} the pictures to compare` : `${n} chosen`}</b> <small>${n < 2 ? '2 to 4' : 'up to 4'}</small></span>${n > 1 ? `<button data-act="beside-go" aria-pressed="true" title="Show them beside each other (S)">${ico('side')}Compare ${n}</button>` : ''}`;
+}
+function besideHtml(it) {
+  const v = S.setv[it.id];
+  return `<div class="rk-cpic" tabindex="0" role="group" aria-label="${esc(it.label)}" title="${coarse() ? 'Tap' : 'Click'} to look closer, drag to move: all of them follow"><img alt="${esc(it.label)}" draggable="false" src="${esc(fileOf(itemSrc(it, S.opts[0])))}"></div>
+    <div class="rk-bbar"><span title="${esc(it.file)}">${esc(it.label)}</span>${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w[0]}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}<em> ${w[1]}</em></button>`).join('')}</div><button class="rk-bout" data-cmpout="${esc(it.id)}" title="Take it out of the comparison" aria-label="Take ${esc(it.label)} out of the comparison">×</button>`;
+}
+function renderBeside() {
+  els.stages.className = 'rk-stages rk-beside';
+  els.stages.innerHTML = S.beside.map((id) => `<div class="rk-cell" data-cell="${esc(id)}"${id === S.screen ? ' data-on' : ''}>${besideHtml(setItem(id))}</div>`).join('');
+  besideFit(); besideZoom();
+  for (const p of $$('.rk-cpic', els.stages)) besideBind(p);
+}
+function besideFit() { // as many columns as make the pictures largest
+  if (!S.beside || S.view !== 'grid' || !els.stages.classList.contains('rk-beside')) return;
+  const n = S.beside.length, w = els.stages.clientWidth - 20, h = els.stages.clientHeight - 12, of = S.beside.map((id) => { const z = itemSize(setItem(id)); return z ? z[0] / z[1] : 1.5; });
+  let best = 1, most = 0;
+  for (let c = 1; c <= n; c++) { const cw = w / c, ch = h / Math.ceil(n / c) - (cw < 330 ? 68 : 46), a = of.reduce((s, r) => s + Math.min(cw, ch * r) ** 2 / r, 0); if (ch > 40 && a > most * 1.02) { most = a; best = c; } }
+  els.stages.style.setProperty('--bc', best);
+  els.stages.style.setProperty('--br', Math.ceil(n / best));
+}
+function besideZoom() { // where all of them are looked at: how much larger, and moved by so many percent
+  const z = S.bz, m = (z.k - 1) * 50;
+  z.x = clamp(z.x, -m, m); z.y = clamp(z.y, -m, m);
+  els.stages.style.setProperty('--bz', `translate(${z.x}%,${z.y}%) scale(${z.k})`);
+  els.stages.toggleAttribute('data-close', z.k > 1.01);
+}
+function besideBind(p) {
+  const at = new Map(); let from = null, moved = false;
+  const spot = (e) => { const r = p.getBoundingClientRect(); return [(e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5]; };
+  const to = (k, [u, v]) => { const z = S.bz, q = k / z.k; z.x = (z.x - u * 100) * q + u * 100; z.y = (z.y - v * 100) * q + v * 100; z.k = k; besideZoom(); }; // what is under the pointer stays there
+  const start = () => { const l = [...at.values()]; from = { z: { ...S.bz }, l, d: l.length > 1 ? Math.hypot(l[0][0] - l[1][0], l[0][1] - l[1][1]) || 0.01 : 0 }; };
+  p.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    const id = p.closest('.rk-cell').dataset.cell;
+    if (!at.size) moved = false;
+    at.set(e.pointerId, spot(e)); try { p.setPointerCapture(e.pointerId); } catch {}
+    start();
+    if (id !== S.screen) { S.screen = id; for (const c of $$('.rk-cell', els.stages)) c.toggleAttribute('data-on', c.dataset.cell === id); renderPanel(); } // the note is about this one
+  });
+  p.addEventListener('pointermove', (e) => {
+    if (!at.has(e.pointerId) || !from) return;
+    at.set(e.pointerId, spot(e));
+    const l = [...at.values()], r = p.getBoundingClientRect(), dx = l[0][0] - from.l[0][0], dy = l[0][1] - from.l[0][1];
+    if (Math.hypot(dx * r.width, dy * r.height) > 5) moved = true;
+    if (l.length > 1) { S.bz = { ...from.z }; to(clamp((from.z.k * Math.hypot(l[0][0] - l[1][0], l[0][1] - l[1][1])) / from.d, 1, 8), [(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2]); moved = true; }
+    else if (moved && S.bz.k > 1.01) { S.bz.x = from.z.x + dx * 100; S.bz.y = from.z.y + dy * 100; besideZoom(); }
+  });
+  const up = (e) => {
+    if (!at.delete(e.pointerId)) return;
+    if (at.size) return start();
+    if (!moved && e.type === 'pointerup') { if (S.bz.k > 1.01) { S.bz = { k: 1, x: 0, y: 0 }; besideZoom(); } else to(3, spot(e)); }
+  };
+  p.addEventListener('pointerup', up); p.addEventListener('pointercancel', up);
+  p.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); to(clamp(S.bz.k * Math.exp(-e.deltaY * 0.01), 1, 8), spot(e)); }
+    else if (S.bz.k > 1.01) { e.preventDefault(); const r = p.getBoundingClientRect(); S.bz.x -= (e.deltaX / r.width) * 100; S.bz.y -= (e.deltaY / r.height) * 100; besideZoom(); }
+  }, { passive: false });
 }
 
 /* ---------- what changed on a picture of a set ----------
@@ -5440,7 +5546,7 @@ function toggleHelp(force) {
             : `<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li>${need.audioOnly ? '' : '<li>Drag the line in wipe view</li>'}${need.move ? '<li>Shift while moving a part keeps it straight</li>' : ''}<li>Shift while drawing: straight lines, arrows at 45°, square boxes and round circles</li>`}
         </ul></section>
         <section><h4>Keys</h4><ul class="rk-kbd">
-          ${cfg.set ? `<li><kbd>←</kbd> <kbd>→</kbd> the ${setNoun()} before or after <kbd>G</kbd> every ${setNoun()}${setWords().map((w) => ` <kbd>${w[2].toUpperCase()}</kbd> ${w[1].toLowerCase()}`).join('')}</li>` : ''}
+          ${cfg.set ? `<li><kbd>←</kbd> <kbd>→</kbd> the ${setNoun()} before or after <kbd>G</kbd> every ${setNoun()}${canBeside() ? ' <kbd>S</kbd> a few beside each other' : ''}${setWords().map((w) => ` <kbd>${w[2].toUpperCase()}</kbd> ${w[1].toLowerCase()}`).join('')}</li>` : ''}
           ${diffVers() ? `<li><kbd>Shift</kbd> <kbd>→</kbd> the next place that changed <kbd>B</kbd> outlines on or off${setWords().length ? ' <kbd>Shift</kbd> with a verdict: also every picture with the same change' : ''}</li>` : ''}
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>Z</kbd> adjust your marks <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>Q</kbd> box <kbd>E</kbd> erase</li>
@@ -6430,7 +6536,7 @@ function onClick(e) {
   if (b.dataset.speed) return mediaAct('speed', +b.dataset.speed);
   const d = b.dataset, o = opt(S.cur);
   if ('check' in d && b.closest('.rk-menu')) { els.menu.hidden = true; return setCheck(d.check); }
-  if (cfg.set && setClick(d)) return;
+  if (cfg.set && setClick(d, e)) return;
   if (d.guide && b.closest('.rk-menu')) return setGuide(d.guide, d.v);
   if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
   if (d.view) { S.view = d.view; if (cfg.set) renderScreens(); renderTop(); renderStages(); changed(); return; }
@@ -9340,6 +9446,9 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-cn{position:absolute;right:8px;top:8px;min-width:22px;padding:2px 6px;border-radius:11px;background:#111c;color:#fff;font-size:12px}
 .rk-stages.rk-sheet.rk-facings{grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:18px}.rk-facing{display:grid;grid-template-columns:1fr 1fr}.rk-facing .rk-cell{border-radius:0;content-visibility:visible}.rk-facing .rk-cell+.rk-cell{border-left:0}
 .rk-cname{display:flex;align-items:center;gap:6px;padding:7px 9px 5px;font-size:12px;min-height:30px}.rk-cname span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-cname small{color:var(--rk-mute);flex:none}
+.rk-cpicked{position:absolute;left:8px;top:8px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--rk-acc);color:var(--rk-acc-ink);font-size:13px}.rk-cpic[aria-pressed=true]{outline:3px solid var(--rk-acc);outline-offset:-3px}
+.rk-stages.rk-beside{grid-template-columns:repeat(var(--bc,2),minmax(0,1fr));grid-template-rows:repeat(var(--br,1),minmax(0,1fr));overflow:hidden;padding-top:4px}.rk-beside .rk-cell{grid-template-rows:minmax(0,1fr) auto;content-visibility:visible}.rk-beside .rk-cpic{aspect-ratio:auto;height:100%;touch-action:none;cursor:zoom-in}.rk-beside[data-close] .rk-cpic{cursor:grab}.rk-beside .rk-cpic img{transform:var(--bz);user-select:none;-webkit-user-drag:none}
+.rk-bbar{display:flex;align-items:center;gap:5px;padding:5px 6px 5px 10px;font-size:12px}.rk-bbar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-bbar button{height:34px;min-width:34px;border-radius:8px;border:1px solid var(--rk-line);background:none;cursor:pointer;font-weight:600;padding:0 9px;flex:none;white-space:nowrap}.rk-bbar em{font-style:normal}.rk-bbar button:hover{border-color:var(--c)}.rk-bbar button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,var(--rk-panel));border-color:var(--c)}.rk-bout{position:absolute;right:8px;top:8px;width:32px;height:32px;border:0;border-radius:50%;background:#111b;color:#fff;font-size:18px;line-height:1;cursor:pointer}.rk-bout:hover{background:#111}.rk-beside .rk-cell{container-type:inline-size;position:relative}.rk-picks .rk-cell[data-on]{border-color:var(--rk-line);box-shadow:none}@container (max-width:240px){.rk-bbar em{display:none}}@container (max-width:330px){.rk-bbar{flex-wrap:wrap;padding:4px 6px 6px}.rk-bbar span{flex:1 0 100%;padding-left:3px}.rk-bbar button{flex:1}}
 .rk-cbar{display:flex;gap:5px;padding:0 8px 8px}
 .rk-cbar button{flex:1;height:30px;border-radius:8px;border:1px solid var(--rk-line);background:none;cursor:pointer;font-weight:700;padding:0}.rk-cbar button:hover{border-color:var(--c)}.rk-cbar button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,var(--rk-panel));border-color:var(--c)}
 .rk-csaid{font-style:normal;font-weight:700;font-size:11px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--c);flex:none}

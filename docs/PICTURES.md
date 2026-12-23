@@ -17,6 +17,10 @@ The page opens on a sheet of every picture. Press one to see it large; the arrow
 says when there are more than you asked for, but never stops anyone. The tools draw on a picture as on any other page, and
 each picture has its own note. Subfolders become headings.
 
+Not sure between a few that are nearly the same? **Compare** (S) puts two to four beside each other, as large as they fit, with the same three
+answers under each. Click one to look closer: all of them show the same spot. When a filter shows two to four, like **Maybe**, it
+compares those.
+
 The file names come back:
 
 ```

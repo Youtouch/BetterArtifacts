@@ -266,6 +266,40 @@ test('choose: a sheet of pictures, a verdict on each, up to a limit, and the fil
   assert.match(w.ReviewKit.summary(), /Keep \(2\)/);
 });
 
+test('choose: two to four beside each other before deciding between them', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const dir = folder(Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`${n}.png`, flat(60, 40, [n, n, n])]))), out = join(dir, 'page');
+  assert.equal(tool('choose', dir, '--out', out).status, 0);
+  const { w, d, S, errs, key } = await open(join(out, 'index.html')), press = (n) => d.querySelector(`.rk-sheet .rk-cell[data-cell="${n}"] .rk-cpic`).click(), cells = () => [...d.querySelectorAll('.rk-beside .rk-cell')].map((c) => c.dataset.cell);
+  assert.deepEqual(errs, []);
+  d.querySelector('[data-act="beside"]').click();
+  assert.match(d.querySelector('.rk-screens').textContent, /the pictures to compare/);
+  assert.equal(d.querySelector('[data-act="beside-go"]'), null, 'nothing to compare yet');
+  for (const n of [5, 2, 3, 2]) press(n); // the last press takes 2 out again
+  assert.equal(S.view, 'grid', 'pressing a picture chooses it, and does not open it');
+  assert.match(d.querySelector('[data-act="beside-go"]').textContent, /Compare 2/);
+  press(1); press(6); press(4);
+  assert.match(d.querySelector('.rk-toast').textContent, /Four at most/);
+  d.querySelector('[data-act="beside-go"]').click();
+  assert.deepEqual(cells(), ['5', '3', '1', '6'], 'in the order they were chosen');
+  key('y');
+  assert.deepEqual([S.setv['5'], S.screen], ['keep', '5'], 'a verdict stays here');
+  key('ArrowRight'); key('n');
+  assert.equal(S.setv['3'], 'no');
+  d.querySelector('[data-cmpout="3"]').click();
+  assert.deepEqual(cells(), ['5', '1', '6']);
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+  assert.equal(S.setv['3'], undefined, 'undo works here too');
+  key('Escape');
+  assert.equal(d.querySelectorAll('.rk-sheet .rk-cell').length, 6, 'back to all of them');
+  S.setv['1'] = S.setv['2'] = 'maybe';
+  d.querySelector('[data-act="set-all"]')?.click(); key('g'); key('g');
+  d.querySelector('[data-setf="maybe"]').click();
+  key('s');
+  assert.deepEqual(cells(), ['1', '2'], 'the filter shows two: those');
+  d.querySelector('[data-cmpout="2"]').click();
+  assert.equal(S.beside, null, 'one alone is no comparison');
+});
+
 test('changes: before and after, accept and reject, a mark in the picture\'s own pixels, sizes per picture', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const dir = folder({ 'old/login.png': flat(400, 300), 'new/login.png': flat(400, 300, [1, 2, 3]), 'old/home.png': flat(1000, 4000), 'new/home.png': flat(1000, 4400, [1, 2, 3]), 'new/list.png': flat(500, 500) }), out = join(dir, 'page');
   assert.equal(tool('compare', join(dir, 'old'), join(dir, 'new'), '--out', out).status, 0);

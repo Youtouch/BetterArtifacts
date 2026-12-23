@@ -7,6 +7,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (a few pictures beside each other)
+- On a sheet to choose from, Compare (S) shows two to four pictures beside each other, as large as they fit, with Keep, Maybe and No under
+  each. Looking closer at one looks closer at the same spot of all. Shift and click starts it from a picture, and a filter that
+  shows two to four, like Maybe, compares those. Lightroom has Survey and Compare for the photographer, and Pixpa gives clients the
+  same in their gallery; one photographer asks Adobe for it because clients take screenshots to compare
+  frames that aren't final.
+
 ### Added (read a document page by page)
 - `betterartifacts pages <v1.pdf> [<v2.pdf>] --out <folder>` makes a page of a document, from a `.pdf` or a folder of page pictures: every
   page on a sheet, then one at a time to mark, and notes come back as "on page 3". Several versions sit side by side, page by page, with

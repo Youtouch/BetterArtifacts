@@ -5,7 +5,7 @@ You need none of this to review: look, pick one, say why, press Send. This is th
 - **Compare:** tabs (1–9, or swipe), single, side by side with "vs", wipe (one over the other with a draggable
   line), or grid. Hold Space or the Hold button to flash Today. Shift + Space flashes the option as it was before your changes. Pinch or Ctrl+wheel to zoom into details. Not sure which? Pick by elimination (U): two at a time, keep the better one, until one is left.
 - **Go through many pictures:** a shoot, an icon pack or a folder of renders on one sheet, with keep, maybe or no on
-  each, up to the number you ask for; or the screens a change touched, before and after, to accept or reject one by
+  each, up to the number you ask for, and two to four beside each other when they are nearly the same; or the screens a change touched, before and after, to accept or reject one by
   one, with a line around each place that changed (Shift and → goes to the next) and one press for the same change on many. Each has its own
   note and marks, given in its own pixels, and the file names come back ([how](PICTURES.md)).
 - **Read a document:** a `.pdf` or a folder of pages, page by page or one version beside another, with only the changed pages if you like, and

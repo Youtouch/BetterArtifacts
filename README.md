@@ -29,7 +29,8 @@ nothing to install, free and open source.
 
 1. **Put the options on a page.** Drop files on the [page maker](https://youtouch.github.io/BetterArtifacts/make/), which runs in
    your browser and uploads nothing. Or let a coding agent build the page from your project.
-2. **Send it.** It is one file, for email, chat or your own web server ([on phones, send a link](docs/SHARE.md)).
+2. **Send it.** It is one file, for email, chat or your own web server ([on phones, send a link](docs/SHARE.md)), and its
+   buttons can be [in the reader's language](docs/LANGUAGES.md).
 3. **Get the answer.** A pick, stars, and notes drawn at the exact spot and moment. Several people's answers are counted
    together.
 4. **Go again.** The next round answers each note, and shows what changed.

@@ -76,7 +76,7 @@ zh 移动
 Undo
 fr Annuler
 es Deshacer
-de Rückgängig
+de Zurück
 pt Desfazer
 ja 元に戻す
 zh 撤销
@@ -84,7 +84,7 @@ zh 撤销
 Redo
 fr Rétablir
 es Rehacer
-de Wiederholen
+de Erneut
 pt Refazer
 ja やり直す
 zh 重做
@@ -2880,3 +2880,155 @@ de Buchstaben und Zahlen sind Tastenkürzel
 pt Letras e números funcionam como atalhos
 ja 文字キーと数字キーをショートカットに使う
 zh 字母和数字键作为快捷键
+
+New versions, each a small step away from {0}
+fr De nouvelles versions, chacune à un petit pas de {0}
+es Versiones nuevas, cada una a un pequeño paso de {0}
+de Neue Versionen, jede einen kleinen Schritt von {0} entfernt
+pt Novas versões, cada uma a um pequeno passo de {0}
+ja {0}から少しずつ変えた新しい版
+zh 与 {0} 略有不同的新版本
+
+Say yes or no to what {0} changes from {1}, one value at a time
+fr Dites oui ou non à ce que {0} change par rapport à {1}, une valeur à la fois
+es Di sí o no a lo que {0} cambia respecto a {1}, valor por valor
+de Sagen Sie zu jedem Wert, den {0} gegenüber {1} ändert, ja oder nein
+pt Diga sim ou não ao que {0} muda em relação a {1}, um valor por vez
+ja {1}から{0}への変更を、値ごとに「はい・いいえ」で決める
+zh 逐项决定是否接受 {0} 相对 {1} 的修改
+
+Press one to use it in {0}, as a version of your own.
+fr Appuyez sur une valeur pour l'utiliser dans {0}, comme votre propre version.
+es Pulsa una para usarla en {0}, como versión propia.
+de Drücken Sie auf einen Wert, um ihn in {0} als eigene Version zu verwenden.
+pt Aperte um para usar em {0}, como versão sua.
+ja 値を押すと、{0}に使って自分の版にできます。
+zh 点一个数值，用到 {0} 上，成为您自己的版本。
+
+Press one to use it in {0}.
+fr Appuyez sur une valeur pour l'utiliser dans {0}.
+es Pulsa una para usarla en {0}.
+de Drücken Sie auf einen Wert, um ihn in {0} zu verwenden.
+pt Aperte um para usar em {0}.
+ja 値を押すと、{0}に使えます。
+zh 点一个数值，用到 {0} 上。
+
+Tinted values differ from {0}.
+fr Les valeurs colorées diffèrent de {0}.
+es Los valores con color son distintos de {0}.
+de Farbige Werte weichen von {0} ab.
+pt Os valores coloridos diferem de {0}.
+ja 色付きの値は{0}と違うところです。
+zh 有底色的数值与 {0} 不同。
+
+A table of all the options. Press a value to use it here
+fr Un tableau de toutes les options. Appuyez sur une valeur pour l'utiliser ici
+es Una tabla con todas las opciones. Pulsa un valor para usarlo aquí
+de Eine Tabelle aller Optionen. Drücken Sie auf einen Wert, um ihn hier zu verwenden
+pt Uma tabela com todas as opções. Aperte um valor para usar aqui
+ja すべての候補の一覧表。値を押すとここで使えます
+zh 所有方案的表格，点一个数值即可在此使用
+
+Your own backdrop…
+fr Votre propre fond…
+es Tu propio fondo…
+de Eigener Hintergrund…
+pt Seu próprio fundo…
+ja 自分の背景…
+zh 自己的背景…
+
+Show them all
+fr Tout montrer
+es Mostrar todas
+de Alle zeigen
+pt Mostrar todas
+ja すべて表示
+zh 全部显示
+
+Nothing to undo
+fr Rien à annuler
+es Nada que deshacer
+de Es gibt nichts zurückzunehmen
+pt Nada para desfazer
+ja 元に戻す操作はありません
+zh 没有可撤销的操作
+
+Nothing to redo
+fr Rien à rétablir
+es Nada que rehacer
+de Es gibt nichts zu wiederholen
+pt Nada para refazer
+ja やり直す操作はありません
+zh 没有可重做的操作
+
+Could you check this change?
+fr Pourriez-vous vérifier cette modification ?
+es ¿Podrías revisar este cambio?
+de Könnten Sie diese Änderung prüfen?
+pt Você pode conferir esta mudança?
+ja この変更を確認していただけますか？
+zh 能请您检查一下这处修改吗？
+
+Could you go through this page?
+fr Pourriez-vous relire cette page ?
+es ¿Podrías repasar esta página?
+de Könnten Sie diese Seite durchsehen?
+pt Você pode ver esta página?
+ja このページを見ていただけますか？
+zh 能请您看一下这一页吗？
+
+Which one reads best, and what would you change?
+fr Laquelle se lit le mieux, et que changeriez-vous ?
+es ¿Cuál se lee mejor y qué cambiarías?
+de Welche liest sich am besten, und was würden Sie ändern?
+pt Qual se lê melhor, e o que você mudaria?
+ja どれが一番読みやすいですか？ 変えるとしたらどこですか？
+zh 哪个读起来最好？您会改什么？
+
+Which take works best, and why?
+fr Quelle prise fonctionne le mieux, et pourquoi ?
+es ¿Qué toma funciona mejor y por qué?
+de Welche Aufnahme funktioniert am besten, und warum?
+pt Qual tomada funciona melhor, e por quê?
+ja どのテイクが一番良いですか？ その理由は？
+zh 哪个版本最好？为什么？
+
+Which one moves best?
+fr Laquelle bouge le mieux ?
+es ¿Cuál se mueve mejor?
+de Welche bewegt sich am besten?
+pt Qual se move melhor?
+ja 動きが一番良いのはどれですか？
+zh 哪个动得最好？
+
+Which words work best?
+fr Quels mots fonctionnent le mieux ?
+es ¿Qué palabras funcionan mejor?
+de Welche Worte funktionieren am besten?
+pt Quais palavras funcionam melhor?
+ja どの言葉が一番良いですか？
+zh 哪种措辞最好？
+
+Which page works best, and what would you change?
+fr Quelle page fonctionne le mieux, et que changeriez-vous ?
+es ¿Qué página funciona mejor y qué cambiarías?
+de Welche Seite funktioniert am besten, und was würden Sie ändern?
+pt Qual página funciona melhor, e o que você mudaria?
+ja どのページが一番良いですか？ 変えるとしたらどこですか？
+zh 哪个页面最好？您会改什么？
+
+What would you change on each page?
+fr Que changeriez-vous sur chaque page ?
+es ¿Qué cambiarías en cada página?
+de Was würden Sie auf jeder Seite ändern?
+pt O que você mudaria em cada página?
+ja 各ページで変えるとしたらどこですか？
+zh 每一页您会改什么？
+
+Which ones should we keep?
+fr Lesquelles garder ?
+es ¿Cuáles conservamos?
+de Welche sollen wir behalten?
+pt Quais devemos manter?
+ja どれを残しますか？
+zh 我们该保留哪些？

@@ -31,7 +31,12 @@ export function makeSay(lines) {
     if (kept.has(s)) return kept.get(s);
     let out = one(s);
     if (out === null && /[.!?:?] ./.test(s)) { // several sentences in one: each by itself
-      const parts = s.split(/(?<=[.!?:]) (?=\S)/), done = parts.map((p) => one(p) ?? (p.endsWith(':') && one(p.slice(0, -1)) ? `${one(p.slice(0, -1))}:` : null));
+      const each = (p) => { // a sentence as it is, else the two sides of its colon
+        const t = one(p); if (t !== null || !p.includes(':')) return t;
+        const halves = p.split(/(?<=:) (?=\S)/), got = halves.map((x) => one(x) ?? (x.endsWith(':') && one(x.slice(0, -1)) ? `${one(x.slice(0, -1))}:` : null));
+        return got.some((x) => x !== null) ? got.map((x, i) => x ?? halves[i]).join(' ') : null;
+      };
+      const parts = s.split(/(?<=[.!?]) (?=\S)/), done = parts.map(each);
       if (done.some((d) => d !== null)) out = done.map((d, i) => d ?? parts[i]).reduce((a, b) => a + (/[。？！]$/.test(a) ? '' : ' ') + b);
     }
     if (kept.size > 4000) kept.clear();

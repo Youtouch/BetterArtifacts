@@ -20,7 +20,12 @@ test('a line, a line with names in it, several sentences', () => {
   assert.equal(say('Look at Red door'), 'Voir Red door');
   assert.equal(say('Stars say how close each one is. Names are hidden until you pick.'), "Les étoiles disent à quel point chacune s'en approche. Les noms sont cachés jusqu'à votre choix.");
   assert.equal(say('Keep 3'), 'Garder 3'); assert.equal(say('Keep the sparks'), 'Keep the sparks', 'a note is not a button');
+  assert.equal(say('Round 2 is ready: your notes are in. Which 3 should we keep?'), 'Le tour 2 est prêt : vos notes sont prises en compte. Quelles 3 garder ?'.replace(/^.*\. /, say('Round 2 is ready: your notes are in.') + ' '));
   assert.equal(say('constructor'), 'constructor');
+});
+test('the questions the page maker writes are in every language', () => {
+  const qs = [...readFileSync(new URL('../maker/page.js', import.meta.url), 'utf8').match(/const DEFAULT_Q = \{[\s\S]*?\};/)[0].matchAll(/'([^']+\?)'/g)].map((m) => m[1]); assert.ok(qs.length > 5);
+  for (const l of Object.keys(names)) assert.deepEqual(qs.filter((q) => makeSay(lines[l])(q) === q), [], l);
 });
 test('a page asks for one language, a few or all, and carries only those', () => {
   assert.deepEqual(langsOf('fr', ['fr', 'es']), ['fr']); assert.deepEqual(langsOf(['en', 'fr']), ['fr']); assert.deepEqual(langsOf('all', ['fr', 'es']), ['fr', 'es']); assert.deepEqual(langsOf(), []);

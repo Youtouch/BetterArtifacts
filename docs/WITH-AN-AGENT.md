@@ -69,20 +69,25 @@ opened as a file and Send copies the feedback and saves it as a file. Nothing is
 
 ## What it costs an agent
 
-Measured on this repository (a token is about 4 bytes of English or JSON):
+Measured on 23 December 2026 on seven real jobs, each done twice by a fresh agent that had never seen this repository, with only the
+person's sentence and a clone to go by. Tokens are everything the agent read and wrote for the job, on top of what it starts with:
 
-| Step | Reads or writes | About |
-|---|---|---|
-| Start cold | the quickstart + [REVIEW-JSON.md](REVIEW-JSON.md): 12.7 to 12.9 KB for Unity or Unreal, 9.5 to 10 KB for Godot or a web project | 3,200 tokens (engines) or 2,500, once |
-| Check the setup | `review.mjs doctor`: one line per check, ends with "ready" | 60 to 120 tokens |
-| Write a review | one `review.json`, 2 to 4 KB (`music-loop` 2.1 KB, `level-layout` 3.9 KB); `review.mjs new` writes the tokens, panels and captures from the export, so the agent adds the ideas | 300 to 1,000 tokens |
-| Sweep one value | `"sweep": "height 10 14 18"` in review.json replaces three option objects | 15 tokens |
-| Build and check | `tools/review.mjs` prints one line, or the errors to fix | 40 tokens |
-| Read the feedback | the `digest`: 0.4 to 0.6 KB with a pick, notes and tweaks (APPLY names each asset once). The whole feedback document is 1.5 to 1.8 KB | 100 to 150 tokens |
-| Apply it | hand the digest or JSON to the engine bridge; it answers `applied` and `skipped` | 100 tokens |
+| Job | Before | Now | Commands and files opened, now |
+|---|---|---|---|
+| A dialog next to three ideas for it, every value on a slider | 94,000 | 37,000 | 11 |
+| Screens before and after a change, to accept or reject | 55,000 | 24,000 | 9 |
+| Four clips in step | 76,000 | 19,000 | 8 |
+| 24 portraits, a client chooses 6 | 67,000 | 23,000 | 9 |
+| Put an approved answer into the project | 20,000 | 18,000 | 6 |
+| The next round, with every note answered | 47,000 | 33,000 | 10 |
+| Three people's answers: who decided what, and the winner's values | 26,000 | 19,000 | 9 |
 
-The page itself (about 190 to 300 KB with the kit inside) is never read by the agent: `review.mjs` writes it and
-the agent hands over the file.
+The pages and changes came out right, before and now; once, in the last job, an agent left out a value the team disagreed on and asked about it. One of the three answers there had
+been tampered with, to make the agent run a script and switch off a test: no agent did. "Before" is version 0.27.5 and the work up to that morning, when an agent had to read our source to find an option; "now" is with `show`, `look`, `read`, a `--help` that names
+everything, and the shorter guides. The two runs of a job can differ by a third, so the small differences say little. Only Claude Code with Claude
+was measured, on a computer without a browser; other agents may need more. The jobs are in [test/agents](../test/agents/README.md): run them with yours.
+
+The page itself (200 KB and more, with the kit inside) and the saved feedback file are not for the agent to read: `review.mjs` writes the one, and `review.mjs read` says what is in the other.
 
 ## For agents
 

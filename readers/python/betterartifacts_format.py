@@ -274,7 +274,7 @@ def summary(raw):
     elif r["kind"] == "feedback":
         out["pick"] = doc.get("pick")
         out["approval"] = doc.get("approval") if doc.get("approval") in APPROVALS else None
-        refs, spans, voice, images, priority, tags = [], {}, [], {}, {}, {}
+        refs, spans, voice, images, priority, tags, measured = [], {}, [], {}, {}, {}, {}
         for oid, f in doc["options"].items():
             for m in f.get("marks") or []:
                 refs.append("%s#%s" % (oid, m["n"]))
@@ -284,6 +284,8 @@ def summary(raw):
                     voice.append("%s#%s" % (oid, m["n"]))
                 if isinstance(m.get("images"), list) and m["images"]:
                     images["%s#%s" % (oid, m["n"])] = len(m["images"])
+                if isinstance((m.get("measure") or {}).get("text"), str):
+                    measured["%s#%s" % (oid, m["n"])] = m["measure"]["text"]
                 if m.get("priority") in ("high", "medium", "low"):
                     priority["%s#%s" % (oid, m["n"])] = m["priority"]
                 if isinstance(m.get("tags"), list) and m["tags"]:
@@ -305,6 +307,7 @@ def summary(raw):
         out["priority"] = priority
         out["setup"] = isinstance(doc.get("setup"), dict)
         out["tags"] = tags
+        out["measured"] = measured
         team = {}
         for e in doc.get("team") or []:
             if not isinstance(e, dict) or not isinstance(e.get("on"), str):

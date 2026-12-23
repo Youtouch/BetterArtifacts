@@ -71,7 +71,7 @@ A mark is something the person drew on an option. Each has:
 
 - `n` (**MUST**): its number on that option, from 1, in the order drawn.
 - `kind` (**MUST**): `pin`, `pen`, `loop`, `circle`, `cross`, `arrow`, since 1.2 `span`, or since 1.3 `box` (a
-  rectangle, read like a circle) and `text` (words written on the picture at `at`; the words are its `label`). Readers **MUST** accept other kinds and show them as a mark.
+  rectangle, read like a circle), `text` (words written on the picture at `at`; the words are its `label`) and `measure` (a measured line). Readers **MUST** accept other kinds and show them as a mark.
 - `meaning`: `dislike`, `change`, `like` or `idea`.
 - `on`: the named parts it is on; or `region` (a cell of a 3×3 grid, `top-left` … `bottom-right`) and `at` (`[x, y]` as fractions of the stage).
 - `label`: what they typed. `to`: where an arrow points (`{ part }` or `{ region, at }`).
@@ -90,6 +90,11 @@ A mark is something the person drew on an option. Each has:
   doesn't say enough.
 - `images` (since 1.3): reference pictures the person attached to the mark ("make it like this"), each
   `{ name, type, width, height, data }` with `data` a `data:` URL.
+- `measure` (since 1.3): what they measured there and kept as this note. `text` (**MUST**) says it in words, like `measured 23 px wide` or
+  `contrast 2.9:1 (#8a8f98 on #ffffff), too low for 14 px text: needs 4.5:1`; the same as numbers in `px` (a length, along `axis`), `size`
+  (`[w, h]`), `inside` (`[top, right, bottom, left]`, the room around `of` inside `to`), `color`, `on`, `contrast` and `textPx`. `of` and `to` name the
+  elements on live markup. `options` has the same measure on the other options on screen, `{ "today": "16 px" }`. Lengths are in the
+  picture's own pixels, and in stage pixels on live markup. The `label` says what they want it to be.
 - `model` (since 1.3): the mark was made on a 3D model. `{ mesh, part, material, clip, point, tri, view }`: the model's name,
   the glTF node and the material under the spot, the animation that was playing, the spot in the model's own units,
   the triangle it is on (`[index, v, w]`), and `view: { yaw, pitch, zoom }`, the angle it was seen from in degrees.

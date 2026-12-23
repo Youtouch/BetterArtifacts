@@ -7,6 +7,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (measuring)
+- Measure and colors, in View (or `-`): drag from edge to edge for a length, and the ends catch on the edges in the picture;
+  press a flat area for the room around it. On live markup, click an element for its size, padding and text size, and a
+  second one for the distance between them. The same measure shows on every option on screen: 24 px here, 40 px there.
+- Color reads a pixel, two give their contrast with a plain verdict (WCAG 2.2 AA and AAA), and text in live markup is
+  read with what is behind it. A picture the browser won't let the page read still takes lengths, and the bar says why not colors.
+- Keep as a note makes it a mark with its numbers: `"make this 24" [measured 40 px wide; today 24 px]`. Otherwise it leaves
+  nothing behind. PageProof's ruler makes a comment this way, and Ziflow measures too; Figma users ask for spacing,
+  padding and color checks of the built page against the design. `measure` on a mark, Review Format 1.3.
+
 ### Added (accepted pictures go into place)
 - `betterartifacts accept <review.json> <feedback.json>` copies each accepted picture over the old one, removes the ones
   accepted as gone, and lists the rest with their notes. It never writes over a file that changed after the review was made;

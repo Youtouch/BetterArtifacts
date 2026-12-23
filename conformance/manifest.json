@@ -312,6 +312,22 @@
    "why": "1.3: notes with the team's labels and a priority each"
   },
   {
+   "file": "valid/feedback-measure.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": "a",
+   "refs": [
+    "a#1",
+    "a#2"
+   ],
+   "measured": {
+    "a#1": "measured 23 px between div.f \"Email\" and div.btn \"Pay\"",
+    "a#2": "contrast 2.9:1 (#8a8f98 on #ffffff), too low for 14 px text: needs 4.5:1"
+   },
+   "why": "1.3: a distance with the value on another option, and a contrast, kept as notes"
+  },
+  {
    "file": "valid/feedback-team.json",
    "kind": "feedback",
    "version": "1.3",
@@ -512,6 +528,13 @@
    "kind": "feedback",
    "valid": false,
    "why": "a hold says how many seconds"
+  },
+  {
+   "file": "invalid/feedback-measure-no-text.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": false,
+   "why": "a measurement says what it is in words (measure.text)"
   },
   {
    "file": "invalid/feedback-priority-urgent.json",

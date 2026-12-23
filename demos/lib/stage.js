@@ -8,13 +8,16 @@ let gpu = null;
 function shared() {
   if (gpu) return gpu;
   const canvas = document.createElement('canvas');
-  const how = { alpha: false, antialias: false, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' };
+  // a computer without a working graphics chip can still draw this, in software, at a frame every second or so, and the page
+  // would hang with it: the stills are better there. #3d at the end of the address asks for the scene all the same.
+  const slowOk = /[#&]3d\b/.test(location.hash);
+  const how = { failIfMajorPerformanceCaveat: !slowOk, alpha: false, antialias: false, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' };
   let renderer; try { // asked for here first, so a browser without it gets the stills and no complaint
     const gl = canvas.getContext('webgl2', how); if (!gl?.getShaderPrecisionFormat?.(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)?.precision) return (gpu = { failed: true });
     renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false, alpha: false });
   } catch { return (gpu = { failed: true }); }
   renderer.setPixelRatio(1);
-  const g = (gpu = { canvas, renderer, pipe: new Pipeline(renderer), views: new Set(), quality: small() ? .8 : 1, slow: 0, fast: 0, world: null, lost: false });
+  const g = (gpu = { canvas, renderer, pipe: new Pipeline(renderer), views: new Set(), quality: small() ? .8 : 1, slow: 0, fast: 0, world: null, lost: false, crawl: 0, slowOk });
   // a phone may take the graphics chip away (another app, low memory): the stills show, and the scene comes back with it
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); g.lost = true; for (const v of g.views) v.still(true); });
   canvas.addEventListener('webglcontextrestored', () => { g.lost = false; for (const v of g.views) v.still(false); });
@@ -24,11 +27,16 @@ let raf = 0, last = 0, turn = 0;
 function loop(now) {
   raf = requestAnimationFrame(loop);
   const g = gpu, dt = Math.min(.1, (now - last) / 1000); last = now; turn++; let drew = 0, n = 0;
-  if (document.hidden || g.lost) return;
+  if (document.hidden || g.lost || g.gaveUp) return;
   // at its coarsest and still slow: the option in focus keeps every frame, the others take turns
   for (const v of g.views) if (!g.turns || v.active() || (n++ + turn) % 3 === 0) drew += v.draw(dt) ? 1 : 0;
+  // as coarse as it gets and still under 8 pictures a second for a while: stop, show the stills, and leave the page quick to use
+  const gap = now - g.was; g.was = now;
+  if (drew && !g.slowOk) { g.crawl = Math.max(0, g.crawl + (gap > 700 ? 5 : gap > 125 && g.quality <= .4 ? 1 : -1)); if (g.crawl > 24) { g.gaveUp = true; for (const v of g.views) { v.still(true); v.say('Still picture: 3D is slow on this device'); } } }
   if (drew) { // the picture gets coarser when the machine can't keep up, and finer again when it can
     if (dt > .03) { g.slow++; g.fast = 0; } else if (dt < .019) { g.fast++; g.slow = Math.max(0, g.slow - .5); }
+    if (dt >= .1) g.slow += 3; // far too slow: get coarser four times as fast
+    if (gap > 400) g.quality = Math.min(g.quality, .5);
     if (g.slow > 14) { if (g.quality <= .4) g.turns = true; g.quality = Math.max(.4, g.quality * .8); g.slow = 0; }
     if (g.fast > 420) { g.quality = Math.min(1, g.quality * 1.12); g.fast = 0; }
   }
@@ -44,17 +52,18 @@ export function stage(name, make, extra, { maxWidth = 1600, minRatio = 1, stills
     const g = shared();
     const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;background:#0a0c12 center/cover no-repeat'; el.prepend(cv);
     const pic = stills[ctx.option]; if (pic) cv.style.backgroundImage = `url(${pic})`;
-    if (g.failed && pic) return {}; // the still says it all but the movement
+    const say = (words) => { el.classList.add('is-still'); const s = document.createElement('small'); s.textContent = words; s.style.cssText = 'position:absolute;right:16px;top:16px;padding:6px 14px;border-radius:99px;background:#000a;color:#fff;font:500 22px system-ui;pointer-events:none'; el.append(s); };
+    if (g.failed && pic) { say('Still picture: no 3D in this browser'); return {}; } // the still says it all but the movement
     if (g.failed) { el.insertAdjacentHTML('beforeend', '<p style="position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#cfd6e4;font:500 28px system-ui">This picture needs WebGL, which this browser has turned off.</p>'); return {}; }
-    if (!g.world) g.world = make({ THREE, renderer: g.renderer, pipe: g.pipe });
     const c2 = cv.getContext('2d'); // see-through, so the still shows until the first frame
     let t = tokens, key = '', dirty = true;
     const more = extra ? extra(el, ctx, { tokens: () => t, redraw: () => { dirty = true; } }) : {};
-    const view = { active: () => ctx.active(), still(on) { if (on) { cv.width = cv.width; } key = ''; dirty = true; }, draw(dt) {
+    const view = { say, active: () => ctx.active(), still(on) { if (on) { cv.width = cv.width; } key = ''; dirty = true; }, draw(dt) {
       if (!el.isConnected) return false;
       const b = el.getBoundingClientRect(); // as shown: the stage is scaled to its card
       if (b.width < 8 || b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) return false;
       const time = ctx.time(); more.frame?.(time, dt);
+      if (!g.world) { g.world = make({ THREE, renderer: g.renderer, pipe: g.pipe }); last = performance.now(); } // here and not when the page is built: the page and the stills are on the screen first
       const scale = Math.min(maxWidth, b.width * Math.max(minRatio, Math.min(2, devicePixelRatio || 1))) * g.quality, w = Math.max(64, Math.round(scale / 8) * 8), h = Math.max(36, Math.round(w * ctx.stage.height / ctx.stage.width * (el.offsetHeight / ctx.stage.height) / (el.offsetWidth / ctx.stage.width)));
       const k = `${time}|${w}|${h}`; if (k === key && !dirty && !more.busy?.()) return false;
       key = k; dirty = false;
@@ -63,7 +72,7 @@ export function stage(name, make, extra, { maxWidth = 1600, minRatio = 1, stills
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       c2.drawImage(g.canvas, 0, 0); return true;
     } };
-    g.views.add(view); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
+    g.views.add(view); if (!raf) raf = requestAnimationFrame(() => { raf = requestAnimationFrame((n) => { last = n; loop(n); }); });
     return { ...more, update(tk) { t = tk; dirty = true; more.update?.(tk); }, destroy() { g.views.delete(view); more.destroy?.(); if (!g.views.size) { cancelAnimationFrame(raf); raf = 0; } } };
   });
 }

@@ -246,7 +246,7 @@ function apart(rs) {
     const ids = {};
     for (const [id, f] of Object.entries(doc.options || {})) {
       if (!f?.from) continue;
-      if (taken.has(id)) { const to = `${id}-${name.toLowerCase().replace(/[^\w-]+/g, '-')}`; let n = to; for (let i = 2; taken.has(n); i++) n = `${to}-${i}`; ids[id] = n; }
+      if (taken.has(id)) { const to = `${id}-${slugOf(name) || 'other'}`; let n = to; for (let i = 2; taken.has(n); i++) n = `${to}-${i}`; ids[id] = n; }
       taken.add(ids[id] || id);
     }
     return { name, doc: Object.keys(ids).length ? renamed(doc, ids) : doc, ids };

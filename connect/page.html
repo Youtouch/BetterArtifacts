@@ -150,5 +150,9 @@ function draw() {
   root.replaceChildren(...[zone, S.err ? el('p', { class: 'bad' }, S.err) : null, files, pick, S.app && (have.length || S.way === 'from') ? result() : null].filter(Boolean));
 }
 addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => e.preventDefault());
+if (window.opener) { // opened from the page maker, which hands the feedback over inside the browser
+  addEventListener('message', (e) => { if (e.source === window.opener && Array.isArray(e.data?.feedback)) take(e.data.feedback.map((d, i) => new File([JSON.stringify(d)], `${d.reviewer || 'feedback'}-${i + 1}.json`))); });
+  window.opener.postMessage('connect: ready', '*');
+}
 draw();
 </script></body></html>

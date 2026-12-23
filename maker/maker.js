@@ -567,7 +567,7 @@ function setAnswers() {
     noted.length ? [h('h2', ask === 'pages' ? 'Notes, page by page' : `Notes on ${plural(noted.length, 'picture')}`), h('ul.notes.on-pics', noted.map((x) => h('li', h('div.on', thumbs[x.id] ? h('img', { src: thumbs[x.id], alt: '' }) : null, h('b', sayName(x.name))), x.notes.map((n) => h('p', who.length > 1 && n.who ? h('b', `${n.who}: `) : null, n.text)), x.marks.length ? h('ul.notes', x.marks.map(noteRow)) : null)))] : null,
     ...(ask === 'pages' ? (L.spec.options || []).filter((o) => all[o.id]?.length).map((o) => [h('h2', votes.length > 1 ? `On ${o.label}` : 'On the whole document'), h('ul.notes', all[o.id].map(noteRow))]) : []),
     over.length ? h('ul.notes', over.map(noteRow)) : null,
-    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(L.spec)),
+    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), toApps(L.fbs), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(L.spec)),
     countOf(st.set) ? [h('h2', 'Make the next round'), h('p.hint', ask === 'pages' ? 'Drop the corrected PDF below, say what you did about each note, and send it again.' : ask === 'changes' ? 'Only what was not accepted by everyone is asked about again.' : 'What everyone said no to stays behind. Take out more, or ask for fewer.')] : h('p.hint', ask === 'changes' ? 'Everything is accepted. There is nothing left to ask.' : 'Nothing is left to choose from.'));
 }
 function workView() {
@@ -734,7 +734,7 @@ function answersView() {
     h('p.eyebrow', `Round ${L.spec.round || 1}, ${n === 1 ? (fb.reviewer || 'one person') : `${n} people`}`), h('h1', leadOf(fb, votes, n)),
     votesList(votes),
     over.length ? h('ul.notes', over.map(noteRow)) : null,
-    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(L.spec)),
+    h('div.row', btn('eye', 'See it all on the page', () => seeAnswers(L.source, L.fbs)), toApps(L.fbs), dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(L.spec)),
     h('h2', 'Make the next round'), h('p.hint', 'Put in the new versions, say what you did about each note, and send it again. Notes you answer come back as a checklist.'),
     field('A word to go with it (optional)', m));
 }
@@ -758,12 +758,19 @@ function readView() {
     ...(docs ? notedPages(said, page.spec) : said.filter((x) => x.notes.length || x.marks.length)).map((x) => h('div.on-opt', h('h2', x.name), h('ul.notes', x.notes.map((p) => line({ parts: [p] })), x.marks.map(line)))),
     ...Object.entries(all).filter(([id, l]) => id && l.length).map(([id, l]) => h('div.on-opt', h('h2', label(id)), h('ul.notes', l.map(line)))),
     all['']?.length ? h('div.on-opt', h('h2', 'Overall'), h('ul.notes', all[''].map(line))) : null,
-    h('div.row.acts', btn('eye', 'See it all on the page', () => seeAnswers(page, fbs), 'main'),
+    h('div.row.acts', btn('eye', 'See it all on the page', () => seeAnswers(page, fbs), 'main'), toApps(fbs),
       text ? btn('copy', 'Copy it as text', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(text); $('span', b).textContent = 'Copied'; } catch { toast('This browser blocked copying. Save the file instead.', true); } }) : null,
       n > 1 ? btn('save', 'Save it as one file', () => saveAs(new Blob([JSON.stringify(fb, null, 1)], { type: 'application/json' }), `${slug(String(page.spec.review))}-r${page.spec.round || 1}.merged.json`)) : null,
       dropZone('tiny', 'Add more feedback', '', { accept: '.json,.txt', icon: 'plus' }), typeBtn(page.spec)),
     h('p.hint', `An agent or a script made this page, so its next round comes from there. Give it ${n > 1 ? 'the one file' : 'the feedback file'}, or paste the text.`)))];
 }
+// The notes as markers, layers or tickets: the connections page opens beside this one and is handed the feedback in the browser
+const APPS = /\/make\/(index\.html)?$/.test(location.pathname) && /^http/.test(location.protocol) ? new URL('../connect/', location.href).href : 'https://youtouch.github.io/BetterArtifacts/connect/';
+const toApps = (fbs) => btn('out', 'Take the notes to your app', () => {
+  const w = window.open(APPS, '_blank'); if (!w) return toast('This browser blocked the new tab. Allow it, then press again.', true);
+  const on = (e) => { if (e.source === w && e.data === 'connect: ready') { removeEventListener('message', on); w.postMessage({ feedback: JSON.parse(JSON.stringify(fbs)) }, new URL(APPS).origin); } };
+  addEventListener('message', on);
+}, '', 'Premiere, Photoshop, Jira, GitHub and others, as markers, layers or tickets');
 function choice(label, key, list) {
   const g = h('div.seg', { role: 'group', 'aria-label': label }, list.map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(st[key] === k), onclick: (e) => { st[key] = k; $$('button', g).forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); changed(); } }, t)));
   return h('div.field', h('span.lab', label), g);

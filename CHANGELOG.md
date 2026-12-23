@@ -87,6 +87,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   PDFs are versions of one document, page against page. The PDF is read in the browser and not sent; the reader (Mozilla's
   pdf.js) is fetched the first time you use one.
 - Twelve starting points, by what you want to show, each with a sample to try.
+- Drop files from drawing apps as they are: Photoshop (`.psd`), Krita (`.kra`), Aseprite (`.aseprite`, playing with its own
+  timing, each tag an option), OpenRaster and Targa. No export first.
+- *Take the notes to your app*, beside the answers, opens the connections page with the feedback already in it.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.

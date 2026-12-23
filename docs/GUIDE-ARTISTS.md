@@ -28,21 +28,21 @@ version in place, so nobody has to remember what changed.
 
 | You make | Use | Worth knowing |
 |---|---|---|
-| Drawings, logos, icons | PNG, JPEG, WebP, SVG, GIF, TIFF, Illustrator | Pick white, grey, dark or a checker behind them |
+| Drawings, logos, icons | PNG, JPEG, WebP, SVG, GIF, TIFF, or the Photoshop, Krita, Aseprite, Targa or Illustrator file itself | Pick white, grey, dark or a checker behind them |
 | Photos | JPEG, TIFF, or the camera's raw files | A raw file shows the picture the camera made of it, not your edits |
 | Renders | PNG, OpenEXR, Radiance HDR | Bright parts end at white, as on a normal screen |
-| Animation, film, motion design | MP4 (H.264), WebM, or numbered pictures | Clips play in step. People stop on a frame and mark it |
+| Animation, film, motion design | MP4 (H.264), WebM, an Aseprite file, or numbered pictures | Clips play in step. People stop on a frame and mark it |
 | Music, sound effects, voice | MP3, WAV, M4A | One button makes them all equally loud, so the loudest doesn't win |
 | 3D models | GLB, glTF, OBJ | They can be turned. A note stays on its spot |
 | Brochures, decks, comics, portfolios | PDF | People go through it page by page. Drop two PDFs to compare versions |
+| Web pages, prototypes, small web games | HTML files, their folders, or a `.zip` | They work on the page; notes stay on their spot |
 | Names, taglines, titles | Just type them | |
 
-From InDesign, export a PDF. Photoshop, Blender and After Effects files don't open in a browser: export a copy first, and the
+From InDesign, export a PDF. Blender and After Effects files don't open in a browser: export a copy first, and the
 page maker says which kind. A `.zip` opens as it is.
 
 **Straight from your app:** add-ons for [Blender](connect/blender.md) and [Krita](connect/krita.md) make the page for you and bring the notes
-back, onto your timeline or as layers. [Photoshop](connect/photoshop.md) and [Aseprite](connect/aseprite.md) files turn into a page in the
-browser. Notes also come back as [layers in a .psd](connect/psd.md), or as markers in [Premiere](connect/premiere.md),
+back, onto your timeline or as layers. Notes also come back as [layers in a .psd](connect/psd.md), or as markers in [Premiere](connect/premiere.md),
 [Final Cut](connect/final-cut.md), [Resolve](connect/resolve.md), [After Effects](connect/after-effects.md) and [sound programs](connect/sound.md).
 
 **A whole shoot or icon pack?** Drop the folder. People go through the pictures one by one and say keep, maybe or no, up to the

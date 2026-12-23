@@ -27,6 +27,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   itself, and *Pages you made* opens each one again. Nothing is sent anywhere, and you can take a page off the list.
 - Feedback shared from a phone as a `.txt` file is read too. `make/#clip` opens a starting point, `make/#clip-sample` its sample.
 - Options made of several files can say what each one shows, such as Computer and Phone.
+- An iPhone or a mail app shows a saved page without running it. A page from the page maker still shows its question and a plain
+  picture of each option there, by number, so people can answer.
 - Eleven starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.

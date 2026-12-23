@@ -163,6 +163,14 @@ await step('there and back', async (row) => {
   let [file, html] = await saved(page);
   if (file !== 'potion-icon.html') row.errors.push(`file name ${file}`);
   const first = join(dir, file); writeFileSync(first, html);
+  { // where nothing runs, like an iPhone's file preview: the question and the options as plain pictures
+    const ctx = webkit ? await browser.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false }) : await browser.createBrowserContext(), p = await ctx.newPage();
+    if (!webkit) { await p.setViewport({ width: 390, height: 844 }); await p.setJavaScriptEnabled(false); }
+    await p.goto(pathToFileURL(first).href, { waitUntil: 'load' }); await wait(300); await shot(p, '8-asleep');
+    const seen = (webkit ? await p.content() : await (await p.$('#rk-asleep')).evaluate((e) => e.outerHTML)).split('<img src="data:image/jpeg').length - 1;
+    if (seen !== 3) row.errors.push(`a preview that can't run the page shows ${seen} of 3 options`);
+    await ctx.close();
+  }
   const said = [];
   for (const [who, pick, note] of [['Sam', '3', 'Reads well, but the cork gets lost'], ['Lee', '3', 'This one']]) {
     const p = await open(first);

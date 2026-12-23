@@ -35,6 +35,7 @@ public class ReviewNotesWindow : EditorWindow
     List<Note> notes = new List<Note>();
     List<ReviewNotes.PickLine> picks = new List<ReviewNotes.PickLine>();
     List<string> fresh = new List<string>(); // feedback in ReviewKit/ that isn't open yet
+    readonly Dictionary<string, (DateTime when, string key)> read = new Dictionary<string, (DateTime, string)>(); // the round of each file, read once: they can be big
     int at = -1, tab, view;
     bool hideDone;
     string status = "", sendStatus = "", madePage = "", waitingFor;
@@ -140,17 +141,26 @@ public class ReviewNotesWindow : EditorWindow
         {
             var inDb = Path.GetDirectoryName(path).Replace('\\', '/').EndsWith("/db/feedback"); // what tools/serve.mjs saves has shorter names
             if (files.Contains(path) || !(path.EndsWith(FeedbackEnd) || inDb)) continue;
-            Map doc;
-            try { doc = ReviewNotes.FeedbackOf(File.ReadAllText(path), path); } catch (Exception e) when (e is ReviewProblem || e is IOException) { continue; }
-            if (ReviewNotes.Str(ReviewNotes.Get(doc, "status")) == "draft") continue;
-            var key = ReviewNotes.RoundKey(doc);
+            var when = File.GetLastWriteTimeUtc(path);
+            if (!read.TryGetValue(path, out var r) || r.when != when) read[path] = r = (when, KeyOf(path));
+            var key = r.key;
+            if (key == null) continue;
             if (!byRound.TryGetValue(key, out var list)) byRound[key] = list = new List<string>();
             list.Add(path);
-            var when = File.GetLastWriteTimeUtc(path);
             if (when < latest) continue;
             latest = when; newest = key;
         }
         fresh = newest == null ? new List<string>() : byRound[newest];
+    }
+
+    static string KeyOf(string path)
+    {
+        try
+        {
+            var doc = ReviewNotes.FeedbackOf(File.ReadAllText(path), path);
+            return ReviewNotes.Str(ReviewNotes.Get(doc, "status")) == "draft" ? null : ReviewNotes.RoundKey(doc);
+        }
+        catch (Exception e) when (e is ReviewProblem || e is IOException) { return null; }
     }
 
     void Browse()
@@ -164,8 +174,7 @@ public class ReviewNotesWindow : EditorWindow
     void OpenFiles(IEnumerable<string> paths)
     {
         var more = paths.Select(Path.GetFullPath).ToList();
-        var read = ReviewNotes.ReadFiles(more);
-        var all = docs.Count > 0 && ReviewNotes.RoundKey(docs[0]) == ReviewNotes.RoundKey(read[0]) ? files.Where(File.Exists).Union(more).ToList() : more;
+        var all = docs.Count > 0 && ReviewNotes.RoundKey(docs[0]) == ReviewNotes.RoundKey(ReviewNotes.ReadFiles(more)[0]) ? files.Where(File.Exists).Union(more).ToList() : more;
         Take(ReviewNotes.ReadFiles(all));
         files = all;
         status = "";
@@ -175,13 +184,13 @@ public class ReviewNotesWindow : EditorWindow
         Look();
     }
 
-    void Take(List<Map> read)
+    void Take(List<Map> these)
     {
-        docs = read; notes = ReviewNotes.NotesOf(read); picks = ReviewNotes.PicksOf(read); at = -1; applying = null;
-        if (!(ReviewNotes.Get(pages, ReviewNotes.RoundKey(read[0])) is Map page)) return;
+        docs = these; notes = ReviewNotes.NotesOf(docs); picks = ReviewNotes.PicksOf(docs); at = -1; applying = null;
+        if (!(ReviewNotes.Get(pages, ReviewNotes.RoundKey(docs[0])) is Map page)) return;
         foreach (var n in notes.Where(n => n.place == "" && n.option != "")) // a picture this window took: it kept where each thing was
         {
-            var from = ReviewNotes.Str(ReviewNotes.Get(ReviewNotes.MapOf(ReviewNotes.Get(ReviewNotes.MapOf(ReviewNotes.Get(read[n.doc], "options")), n.option)), "from"));
+            var from = ReviewNotes.Str(ReviewNotes.Get(ReviewNotes.MapOf(ReviewNotes.Get(ReviewNotes.MapOf(ReviewNotes.Get(docs[n.doc], "options")), n.option)), "from"));
             n.place = ReviewNotes.ThingAt(page, from != "" ? from : n.option, n.at);
         }
     }

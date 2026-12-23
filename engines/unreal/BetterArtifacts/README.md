@@ -17,6 +17,18 @@ It needs the **Python Editor Script Plugin** (Unreal turns it on with this plugi
 
 Then check it is on: **Edit > Plugins**, search "BetterArtifacts".
 
+## The Review menu
+
+**Review** in the menu bar, no agent needed:
+
+- **Open feedback** lists the feedback files in the project's `ReviewKit` folder and, when you ask, in your Downloads folder.
+- **Notes**, by the version they're on: show what a note is about in the Content Browser or the level, mark it done, answer
+  it, and write the reply files reviewers open to see your answers. **Apply** lists what a pick would change, then writes it.
+- **Send to review:** pictures of the viewport as versions, made into one web page to send.
+
+Steps: [the guide](https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/engines.md). The plugin also comes without
+the C++ menu below (`betterartifacts-unreal-python`), for projects with no compiler.
+
 ## Use it from the menu
 
 **Tools > Review Kit**
@@ -52,7 +64,9 @@ From Python: `import review_kit_bridge as rk`, then `rk.apply_feedback(...)`, `r
 
 - `Source/BetterArtifactsEditor`: the editor module (C++) that adds the Tools menu.
 - `Content/Python/review_kit_bridge.py`: the bridge itself, the same file the repository's guides use.
-- `Content/Python/init_unreal.py`: starts the inbox when the editor opens.
+- `Content/Python/review_kit_panel`: the Review menu. It is put in when the plugin is packaged (`node tools/engines.mjs`), or by
+  `review.mjs doctor --fix`; a plain copy of this folder from the repository doesn't have it.
+- `Content/Python/init_unreal.py`: starts the inbox and the Review menu when the editor opens.
 
 ## License
 

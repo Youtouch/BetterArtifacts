@@ -18,7 +18,8 @@ var _docs: Array = []
 var _notes: Array = []
 var _picks: Array = []
 var _state := {"files": [], "answers": {}, "versions": [], "title": "", "question": "", "round": 1, "pages": {}}
-var _fresh: Array = []
+var _fresh: Array = []  # feedback in ReviewKit/ that isn't open yet
+var _read := {}  # path -> [when it was saved, its review and round, or "" for a file that is none]
 var _at := -1
 var _filling := false
 var _next_look := 0.0
@@ -303,11 +304,14 @@ func look_for_new() -> void:
 	for path: String in found:
 		if known.has(path):
 			continue
-		var r := Notes.feedback_of(FileAccess.get_file_as_string(path), path.get_file())
-		if r.has("why") or r.doc.get("status") == "draft":
-			continue
-		var key := "%s r%d" % [r.doc.review, Notes.round_of(r.doc)]
 		var when := FileAccess.get_modified_time(path)
+		if _read.get(path, [0, ""])[0] != when:  # once: they can be big, and this runs often
+			var r := Notes.feedback_of(FileAccess.get_file_as_string(path), path.get_file())
+			var skip: bool = r.has("why") or r.doc.get("status") == "draft"
+			_read[path] = [when, "" if skip else "%s r%d" % [r.doc.review, Notes.round_of(r.doc)]]
+		var key: String = _read[path][1]
+		if key == "":
+			continue
 		if not by_round.has(key):
 			by_round[key] = {"files": [], "when": 0}
 		by_round[key].files.append(path)
@@ -315,14 +319,8 @@ func look_for_new() -> void:
 		if newest.is_empty() or by_round[key].when >= newest.when:
 			newest = by_round[key]
 	_fresh = newest.get("files", [])
-	if not _fresh.is_empty() and not _docs.is_empty():
-		# another person's file of the round in the list: open it with the others
-		var first := Notes.feedback_of(FileAccess.get_file_as_string(_fresh[0]), "")
-		if first.doc.review == _docs[0].review and Notes.round_of(first.doc) == Notes.round_of(_docs[0]):
-			_fresh = _state.files + _fresh
 	_new_button.visible = not _fresh.is_empty()
-	var n: int = _fresh.size() - (_state.files.size() if not _fresh.is_empty() and _fresh[0] in _state.files else 0)
-	_new_button.text = "Open the new feedback (%d file%s)" % [n, "" if n == 1 else "s"]
+	_new_button.text = "Open the new feedback (%d file%s)" % [_fresh.size(), "" if _fresh.size() == 1 else "s"]
 
 
 func _find_feedback(dir: String, depth: int, out: Array) -> void:
@@ -337,12 +335,22 @@ func _find_feedback(dir: String, depth: int, out: Array) -> void:
 			_find_feedback(dir.path_join(d), depth - 1, out)
 
 
+## Files of the round that is open join it, so one reviewer after another can be added; another round takes its place.
 func open_files(paths: Array) -> void:
+	paths = paths.duplicate()
 	var r := Notes.read_files(paths)
+	if r.has("docs") and not _docs.is_empty():
+		var now: Dictionary = _docs[0]
+		if r.docs[0].review == now.review and Notes.round_of(r.docs[0]) == Notes.round_of(now):
+			var before: Array = _state.files.filter(
+				func(f: String) -> bool: return not (f in paths) and FileAccess.file_exists(f)
+			)
+			paths = before + paths
+			r = Notes.read_files(paths)
 	if r.has("why"):
 		_status.text = r.why
 		return
-	_state.files = paths.duplicate()
+	_state.files = paths
 	_status.text = ""
 	_take_docs(r.docs)
 	# the next page you make is the round after the one these notes are about
@@ -697,9 +705,9 @@ func _fill_versions() -> void:
 		)
 		row.add_child(edit)
 		if i > 0:
-			var up := _button(row, "Up", "Moves it up. The first one is Today", _move_up.bind(i))
+			var up := _button(row, "↑", "Moves it up. The first one is Today", _move_up.bind(i))
 			up.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var off := _button(row, "Remove", "Takes it off the list. The picture stays in its folder", _remove.bind(i))
+		var off := _button(row, "×", "Takes it off the list. The picture stays in its folder", _remove.bind(i))
 		off.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_make_button.disabled = _state.versions.is_empty()
 

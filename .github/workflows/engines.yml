@@ -1,6 +1,7 @@
 # Checks the Godot add-on in real Godot editors (the oldest version it supports and the newest stable one), headless:
 # lint, the editor-free halves (tests/bridge_test.gd, tests/notes_test.gd), then the add-on in a running editor through
-# its inbox (tests/inbox_check.mjs) and its Review dock (tests/panel_check.mjs). Godot is downloaded from the official godotengine/godot releases on GitHub.
+# its inbox (tests/inbox_check.mjs) and its Review dock (tests/panel_check.mjs). Godot is downloaded from the official
+# godotengine/godot releases on GitHub.
 # The Unity bridge is compiled as C# 9 against a stand-in for Unity's API and its logic run (test/unity), since
 # Unity itself can't run here without a license. The Unreal plugin can't be built here; npm test checks its files.
 # Only reads the repository, so it is safe on pull requests from forks. Not a required check.

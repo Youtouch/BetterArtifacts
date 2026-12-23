@@ -7,6 +7,10 @@
 //   betterartifacts-unreal-X.Y.Z-UE5.8.zip  one per engine version (Fab takes one plugin per zip, one zip per engine
 //                                    version): BetterArtifacts.uplugin at the root, Source, Content, Config, Resources,
 //                                    no Binaries or Intermediate
+//   betterartifacts-unity-X.Y.Z.tgz   the Unity package with the empty review page in it, for the Package Manager's
+//                                    "Install package from tarball"
+//   betterartifacts-unreal-python-X.Y.Z.zip  the Unreal plugin without its C++ menu: Python only, so it needs no compiler and
+//                                    fits every Unreal 5. BetterArtifacts/ at the root, to unzip into Plugins
 // Usage: node tools/engines.mjs [out=dist] [--unreal 5.6,5.7,5.8] [--no-zip]
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative, basename, resolve } from 'node:path';
@@ -17,6 +21,7 @@ import { pageTemplate } from './connect.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const GODOT_ADDON = join(root, 'engines/godot/addons/betterartifacts');
+export const UNITY_PACKAGE = join(root, 'engines/unity');
 export const UNREAL_PLUGIN = join(root, 'engines/unreal/BetterArtifacts');
 // Files an engine makes on its own, and clutter the stores reject.
 const SKIP = /(^|[\\/])(__pycache__|\.DS_Store|Thumbs\.db|Binaries|Intermediate|Saved|DerivedDataCache|\.godot|\.import)([\\/]|$)/;
@@ -57,10 +62,50 @@ export function stageGodot(out) {
   return dir;
 }
 
+/** The Unity package as npm packs one (what Unity's "Install package from tarball" reads): everything under package/. */
+export function stageUnity(out) {
+  const dir = join(out, 'unity'), to = join(dir, 'package');
+  rmSync(dir, { recursive: true, force: true });
+  copy(UNITY_PACKAGE, to);
+  const meta = (guid, importer) => `fileFormatVersion: 2\nguid: ${guid}\n${importer}:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n`;
+  // Unity ignores a file without a .meta in an installed package
+  for (const [name, text, guid] of [['Editor/template.html', pageTemplate(), 'b2f1c6a94d0e4f7c8a53d9e07c41b6f2'], ['LICENSE.md', licenseText(), '5d0c7be1f3a24986b0e27a9d64c8f135'], ['NOTICE.md', readFileSync(join(root, 'NOTICE'), 'utf8'), 'c93e5a10b7d84e2f96f1408b3ad27e6c']]) {
+    writeFileSync(join(to, name), text);
+    writeFileSync(join(to, `${name}.meta`), meta(guid, 'TextScriptImporter'));
+  }
+  return dir;
+}
+
+/** The Review menu's folder for Unreal's Content/Python: the menu, the notes reader, the page maker and the empty page. */
+export function addUnrealPanel(python) {
+  const dir = join(python, 'review_kit_panel');
+  copy(join(root, 'engines/unreal/review_kit_panel'), dir);
+  for (const f of ['review_notes.py', 'review_page.py']) writeFileSync(join(dir, f), readFileSync(join(root, 'connect/apps', f), 'utf8'));
+  writeFileSync(join(dir, 'template.html'), pageTemplate());
+  return dir;
+}
+
+/** The plugin with no Source: Unreal loads a plugin that has only content, and runs its Content/Python/init_unreal.py. */
+export function stageUnrealPython(out) {
+  const top = join(out, 'unreal-python'), dir = join(top, 'BetterArtifacts');
+  rmSync(top, { recursive: true, force: true });
+  copy(UNREAL_PLUGIN, dir);
+  rmSync(join(dir, 'Source'), { recursive: true });
+  addUnrealPanel(join(dir, 'Content/Python'));
+  const file = join(dir, 'BetterArtifacts.uplugin'), p = JSON.parse(readFileSync(file, 'utf8'));
+  delete p.Modules;
+  delete p.EngineVersion; // it fits them all: with one, other versions would ask about it
+  writeFileSync(file, JSON.stringify(p, null, '\t') + '\n');
+  writeFileSync(join(dir, 'LICENSE.txt'), licenseText());
+  writeFileSync(join(dir, 'NOTICE.txt'), readFileSync(join(root, 'NOTICE'), 'utf8'));
+  return top;
+}
+
 export function stageUnreal(out, engineVersion) {
   const dir = join(out, `unreal-${engineVersion}/BetterArtifacts`);
   rmSync(dirname(dir), { recursive: true, force: true });
   copy(UNREAL_PLUGIN, dir);
+  addUnrealPanel(join(dir, 'Content/Python'));
   const file = join(dir, 'BetterArtifacts.uplugin');
   writeFileSync(file, readFileSync(file, 'utf8').replace(/("EngineVersion":\s*")[^"]*(")/, `$1${fullEngineVersion(engineVersion)}$2`));
   writeFileSync(join(dir, 'LICENSE.txt'), licenseText());
@@ -96,12 +141,25 @@ export function buildEngines({ out = join(root, 'dist'), unreal = [pluginEngineV
   return made;
 }
 
+/** The downloads for people without an agent or Node: the Unity package and the Unreal plugin that needs no compiler. */
+export function buildEditorAddons({ out = join(root, 'dist'), zips = true } = {}) {
+  const v = kitVersion(), work = join(out, 'engines');
+  mkdirSync(out, { recursive: true });
+  const unity = stageUnity(work), unreal = stageUnrealPython(work);
+  if (!zips) return [unity, unreal];
+  const tgz = join(out, `betterartifacts-unity-${v}.tgz`);
+  rmSync(tgz, { force: true });
+  execFileSync('tar', ['-czf', resolve(tgz), 'package'], { cwd: unity });
+  return [tgz, zip(unreal, resolve(out, `betterartifacts-unreal-python-${v}.zip`))];
+}
+
 const main = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (main) {
   const args = process.argv.slice(2), flag = (f) => args.indexOf(f);
   const u = flag('--unreal'), unreal = u >= 0 ? args[u + 1].split(',').map((s) => s.trim()).filter(Boolean) : undefined;
   const out = args.find((a, i) => !a.startsWith('--') && !(u >= 0 && i === u + 1));
-  for (const p of buildEngines({ out: out ? resolve(out) : undefined, unreal, zips: flag('--no-zip') < 0 })) {
+  const to = { out: out ? resolve(out) : undefined, zips: flag('--no-zip') < 0 };
+  for (const p of [...buildEngines({ ...to, unreal }), ...buildEditorAddons(to)]) {
     console.log(relative(process.cwd(), p) || basename(p));
   }
 }

@@ -239,6 +239,25 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - `compare … --next <feedback.json>` makes round 2 of a comparison: what was accepted and still looks the same is not asked
   about again, and rejected ones come back with your notes.
 
+### Added (for print)
+- `print` in `review.json` gives a flyer's, poster's or brochure's size once cut, in mm or inches, with bleed, safe margin and folds.
+  Print marks draws them where they belong and can dim what is cut off; Real size shows the piece as large as it will be, once
+  you have matched the screen to a bank card or a ruler.
+- Marks say where they are on the paper (`at 12 mm, 40 mm`), and when they are in the bleed or too close to the trim. A picture
+  with too few pixels for its printed size, or with no bleed, is named on the page, in the feedback and when the page is built.
+- PageProof and Approval Studio measure proofs in mm, Ziflow measures the bleed, and Acrobat shows a PDF's trim and bleed. Colors
+  stay the screen's: no CMYK, no ink.
+
+### Added (a checklist before the decision)
+- `checklist` in `review.json` puts the things to check above Your decision: Yes, No or Doesn't apply on each, a note when
+  something is wrong, what is left, and Show me, which goes to the option, picture, moment or part it is about. Shift C
+  goes there, Y, N and X answer and move on. Headings, required ones, and checks for one reviewer or role.
+- Failed checks come first in the digest, with their note; the ones nobody answered are named. They are in the merge (who said
+  no), the printed summary, the issues and a live review, and come back in the next round with your answer.
+- Ziflow, PageProof and GoProof ship checklists; Workfront's users have asked for one since 2019 (17 votes, "we desperately
+  need this feature"). Theirs is one list that everyone ticks and that can hold back an approval; here everyone answers their
+  own, side by side, and Send asks once about a required one that is open.
+
 ### Added (many pictures in one review)
 - `betterartifacts choose <folder> --out <folder> --limit 15` makes one page of a whole folder of pictures: a sheet of all of them,
   or one at a time, with Keep (Y), Maybe (J) and No (N) on each, a count against the limit, filters, and a note and

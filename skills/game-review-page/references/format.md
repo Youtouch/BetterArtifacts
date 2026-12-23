@@ -28,6 +28,9 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 | `options` | Today first, then proposals. See below. |
 | `set` | Many pictures in one review, in place of `options` and templates: `{ "folder": "shots", "limit": 15 }` to choose from, `{ "before": "old", "after": "new" }` to accept or reject each change, or `items`. See [docs/PICTURES.md](../../../docs/PICTURES.md). |
 
+- `print`: a printed piece: `{ "width": 210, "height": 297, "unit": "mm", "bleed": 3, "safe": 5, "fold": [105] }`, the size once cut. Trim, bleed, margin
+  and folds are drawn, marks come back in mm, and pictures with too few pixels for that size are named. Leave `stage` out. See [For print](../../../docs/PICTURES.md#for-print).
+- `checklist`: what to go through before the decision, see Checklist below.
 - `theme`: the page in the game's look. `{ "accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif" }`.
 - `from`: `"Mia"`: the person the feedback goes back to, when a person sends the page rather than an agent. The page then says "Send the file to Mia" where it would speak of the agent.
 - `onion`: `{ "frames": 6, "every": 0.06 }`: the onion skin's trail length and the game time between its frames. The developer turns it on (N); it trails canvases and clips.
@@ -38,6 +41,34 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 - `sweep`: `"height 10 14 18"` (or `{"token": "height", "values": [10, 14, 18]}`) adds one option per value, Today with only that token changed, labelled from the token ("Jump height 14px"). For tuning one feel value; the developer's ×3 button does the same on the page.
   `accent` colors the kit's buttons and selection (text on it turns dark or light by itself), `mode` fixes light or
   dark, `stage` is the color behind the options, `font` the kit's own text.
+
+### Checklist
+
+```json
+"checklist": [ "No spelling mistakes",
+  { "text": "The logo is the 2026 one", "required": true, "part": "logo", "help": "Two leaves, not three.", "group": "Brand" },
+  { "text": "The offer says who it is for", "for": "Legal", "screen": "page-3.png" } ]
+```
+
+Feedback shows it above the decision, on every kind of page: Yes, No or Doesn't apply on each, a note (opened on No), how many
+are left, and Show me, which goes to the `option`, `screen` (a picture of a set), `t` (seconds) and `part` you give. Word each as
+a statement, so Yes means it is fine; ten that matter get read, forty don't. `for` is a reviewer's name or a role: with a name
+typed in, other people's checks fold away. `required` ones still open are asked about once on Send, and then it goes: a page
+can't hold anyone back, and a reviewer who can't answer has to be able to say so (PageProof does refuse the approval until
+every item is ticked). For all of them: `{ "required": true, "items": [...] }`. `next` leaves out what passed and brings
+back what failed, with their note and your answer to `check#<id>`.
+
+Starting points, to cut down to what this review shows:
+
+- **App store release** (from Apple's list of common rejections): Every link opens · The privacy policy says what is collected and
+  how to have it deleted · No placeholder text or pictures left · The screenshots show the app as it is · Each permission says
+  why it is asked for · The test account in the review notes works
+- **Accessibility basics** (from W3C's Easy Checks): Every picture that says something has a text alternative · Text stands out from
+  what is behind it · Everything can be reached and seen with the Tab key alone · It still works at 200% zoom · Every field has a
+  visible label · Videos have captions
+- **Print** (from printers' own preflight lists): Names, dates, prices and phone numbers are right · The QR code opens the right page ·
+  Backgrounds run out to the bleed · Nothing important sits near the trim or on a fold · Pages are in order · Pictures are
+  sharp at the printed size
 
 ### Tokens
 

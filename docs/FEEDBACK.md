@@ -69,6 +69,14 @@ How to read it:
 - `[bug, polish] (priority high)` after a mark: the labels and priority the developer gave that note. `PRIORITY
   high: b#1; low: b#2` near the top lists them: do the high ones first. `review.mjs issues` turns them into tracker
   labels (`bug`, `priority-high`).
+- `CHECKLIST 6 checks: 1 failed, 4 passed, 1 not answered`: the checks you put in `checklist`. Fix the `FAILED` ones first
+  and answer each as `check#<id>` in the reply file: round 2 shows your answer under that check. Don't read `NOT ANSWERED`
+  as yes, above all when it says `(required)`: ask. In a merged file one no fails a check, and the line says who said yes;
+  `NOBODY ANSWERED` names what nobody looked at.
+- `PRINT 210 × 297 mm once cut, 3 mm bleed, 5 mm safe margin`: the piece is printed. A mark then says where it is on the
+  paper, `at 12 mm, 40 mm (24 × 10 mm)`, from the top left corner of the cut page: use those numbers in the layout program.
+  `in the bleed: cut off` and `2 mm from the trim` say what is wrong with the place. `LOW RESOLUTION` and `NO BLEED` list pictures a
+  printer would send back: export them again, larger or with bleed, whatever the notes say.
 - `SETUP Chrome 140 on Windows; screen 2560×1440 at 1.5×; 144 Hz display (the page ran at 52 fps); input:
   keyboard, gamepad: Xbox Wireless Controller`: what they reviewed on. Read feel notes in its light: "floaty" on a
   page that ran at 52 fps may be the frame rate, and a note from a gamepad is about the pad's feel.

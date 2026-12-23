@@ -29,6 +29,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         `${from}, ${opt}.`,
         `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}${m.px ? ` at ${m.px.join(', ')} px` : m.at ? ` at (${m.at.join(', ')}) of the screen` : ''}${m.to ? `, pointing to ${m.to.part || m.to.region}` : ''}.`,
         m.label ? `"${m.label}"${by ? ` (${by})` : ''}` : by ? `From ${by}.` : '',
+        Array.isArray(m.print?.at) ? `On paper: ${m.print.at.map((v) => `${v} ${m.print.unit}`).join(', ')} from the top left corner of the cut page${m.print.size ? `, ${m.print.size.join(' × ')} ${m.print.unit}` : ''}.` : '',
         m.voice ? `With a spoken note of ${Math.round(m.voice.seconds) || 1} s: listen to it on the review page.` : '', m.images?.length ? `With ${m.images.length === 1 ? 'a reference picture' : `${m.images.length} reference pictures`} (${m.images.map((x) => x.name || 'picture').join(', ')}): in the feedback file.` : '',
         place ? `In the game: ${place}` : '',
         also ? `The same note: ${also}.` : '',
@@ -49,6 +50,10 @@ export function feedbackIssues(doc, { all = false } = {}) {
       const name = (doc.reviewers || []).find((r) => line.startsWith(`${r}: `)), by = (last = name || last), text = name ? line.slice(name.length + 2) : line;
       out.push({ ref: `${id}:note${i ? i + 1 : ''}`, title: one(`${cap(text)} (${f.label || id})`), body: `${from}, note on ${opt}${by ? ` from ${by}` : ''}:\n"${text}"`, labels: ['review', 'note'], option: id, part: '', where: '', by, said: text });
     });
+  }
+  for (const x of doc.checklist?.items || []) if (x?.verdict === 'fail') {
+    const by = x.by?.fail?.join(', ') || doc.reviewer || '';
+    out.push({ ref: `check#${x.id}`, title: one(`Check failed: ${x.text || x.id}`), body: [`${from}, checklist${x.group ? `, ${x.group}` : ''}${x.required ? ' (required)' : ''}.`, `"${x.text || x.id}": no${by ? ` (${by})` : ''}.`, x.note ? `"${x.note}"` : '', x.by?.pass ? `Passed for ${x.by.pass.join(', ')}.` : '', `Reference: check#${x.id} (answer it as check#${x.id} in the reply file).`].filter(Boolean).join('\n'), labels: ['review', 'change', 'checklist'], option: '', part: '', where: '', by, meaning: 'change', said: x.note || x.text || '', priority: '' });
   }
   for (const x of picturesSaid(doc)) {
     if (x.settled && !all) continue; // their words on a change they took, or on a picture that is out

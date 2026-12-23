@@ -553,6 +553,133 @@
           }
         }
       }
+    },
+    "checklist": {
+      "type": "object",
+      "description": "Since 1.3: the review's checklist (review.json checklist) with the person's answers. Every check is listed; one with no verdict was not answered.",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "verdict": {
+                "enum": [
+                  "pass",
+                  "fail",
+                  "na"
+                ],
+                "description": "In a merged document: fail when anyone failed it, else pass when anyone passed it, else na."
+              },
+              "note": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "for": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "group": {
+                "type": "string"
+              },
+              "by": {
+                "type": "object",
+                "description": "Merged documents: who gave each verdict.",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "print": {
+      "type": "object",
+      "description": "Since 1.3: the printed size of the piece, and the pictures a printer would send back.",
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "enum": [
+            "mm",
+            "in"
+          ]
+        },
+        "bleed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "safe": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pictures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "problem"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "option": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "px": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "dpi": {
+                "type": "number",
+                "minimum": 0
+              },
+              "problem": {
+                "type": "string",
+                "description": "low: too few pixels for the printed size. bleed: the picture has none. shape: not the shape of the page."
+              }
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -1166,6 +1293,38 @@
           "minItems": 2,
           "maxItems": 2,
           "description": "Since 1.3, on a picture of a set: the same spot as at, in the picture's own pixels."
+        },
+        "print": {
+          "type": "object",
+          "description": "Since 1.3: on a printed page, where the mark is from the top left corner of the cut page (below zero is in the bleed), and a box's or circle's size.",
+          "required": [
+            "at",
+            "unit"
+          ],
+          "properties": {
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "size": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "unit": {
+              "enum": [
+                "mm",
+                "in"
+              ]
+            }
+          }
         }
       }
     },

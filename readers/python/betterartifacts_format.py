@@ -271,9 +271,15 @@ def summary(raw):
         items = items if isinstance(items, list) else items.get("items") or []
         out["set"] = [x if isinstance(x, str) else next((x[k] for k in ("file", "id", "label", "after", "before", "image") if x.get(k)), None) for x in items]
         out["tokens"] = sorted(doc.get("tokens") or {})
+        p = doc.get("print")
+        out["print"] = [p.get("width"), p.get("height"), p.get("unit") or "mm", p.get("bleed") or 0] if p else None
+        checks = doc.get("checklist") or []
+        checks = checks if isinstance(checks, list) else checks.get("items") or []
+        out["checklist"] = [x if isinstance(x, str) else x.get("text") for x in checks]
     elif r["kind"] == "feedback":
         out["pick"] = doc.get("pick")
         out["approval"] = doc.get("approval") if doc.get("approval") in APPROVALS else None
+        out["print"] = {"%s#%s" % (oid, m["n"]): m["print"]["at"] for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance((m.get("print") or {}).get("at"), list)}
         refs, spans, voice, images, priority, tags = [], {}, [], {}, {}, {}
         for oid, f in doc["options"].items():
             for m in f.get("marks") or []:
@@ -336,6 +342,7 @@ def summary(raw):
                        for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("also"), dict)}
         out["retime"] = {oid: [e["do"] for e in f["retime"]["edits"]] for oid, f in doc["options"].items() if isinstance(f.get("retime"), dict) and f["retime"].get("edits")}
         out["set"] = {x["id"]: x.get("verdict") for x in (doc.get("set") or {}).get("items") or []}
+        out["checklist"] = {x["id"]: x.get("verdict") for x in (doc.get("checklist") or {}).get("items") or []}
         out["accepted"] = {oid: sorted(f["accepted"]) for oid, f in doc["options"].items() if isinstance(f.get("accepted"), list)}
         a = doc.get("apply")
         out["apply"] = {"option": a["option"], "set": {x["token"]: x["value"] for x in a["set"]}} if a else None

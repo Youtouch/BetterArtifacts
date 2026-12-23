@@ -31,6 +31,59 @@ const screen = (w, h, { accent = [59, 91, 219], bar = [29, 35, 48], gap = 0 } = 
   return [255, 255, 255];
 });
 
+// A poster with a checklist to go through before the decision: groups, required checks, one for someone else, and where each one is.
+export function checklistPage(dir) {
+  const src = join(dir, 'checklist-src'), out = join(dir, 'checklist');
+  mkdirSync(src, { recursive: true });
+  const poster = `<div style="position:absolute;inset:0;background:var(--paper);color:var(--ink);font:400 30px system-ui">
+    <div data-part="logo" style="position:absolute;left:70px;top:60px;font-weight:800;font-size:38px;letter-spacing:.08em">LAKESIDE</div>
+    <div data-part="headline" style="position:absolute;left:70px;top:170px;font-weight:800;font-size:112px;line-height:1">Summer<br>swim week</div>
+    <div data-part="date" style="position:absolute;left:70px;top:440px;font-size:44px">Saturday 12 to Sunday 20 July</div>
+    <div data-part="offer" style="position:absolute;right:60px;top:50px;width:190px;height:190px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-weight:800;font-size:40px;text-align:center">2 for 1</div>
+    <div data-part="small-print" style="position:absolute;left:70px;bottom:50px;right:70px;font-size:20px">One free ticket with each ticket bought. Children under 8 swim with an adult.</div></div>`;
+  writeFileSync(join(src, 'review.json'), JSON.stringify({ format: 'betterartifacts.review/1.3', review: 'swim-poster', round: 1, title: 'Swim week poster', question: 'Is the poster ready to go out?', view: 'single',
+    stage: { width: 1000, height: 720 }, tokens: { paper: 'color =#e7f3f1 @Colors ?The paper', ink: 'color =#0b4f6c @Colors ?Text and shapes' }, panels: [{ html: poster, part: 'poster' }],
+    options: [{ id: 'today', label: 'Last year', summary: 'The colors of last year.' }, { id: 'a', label: 'Sun', summary: 'Warm paper, dark red ink.', tokens: { paper: '#ffe8b8', ink: '#8c2f1b' } }],
+    checklist: [{ text: 'The logo is the 2026 one', group: 'Brand', required: true, part: 'logo' }, { text: 'Colors are from the summer palette', group: 'Brand' },
+      { text: 'Dates and weekdays match the calendar', group: 'Words', required: true, part: 'date', help: '12 July is a Saturday this year.' }, { text: 'No spelling mistakes', group: 'Words' },
+      { text: 'The offer says who it is for', group: 'Words', for: 'Legal', part: 'offer' }, { text: 'The small print can be read from one metre', group: 'Words', for: 'Legal', required: true, part: 'small-print' }] }));
+  execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(src, 'review.json'), out], { stdio: 'pipe' });
+  return join(out, 'index.html');
+}
+
+// A leaflet folded in three and a card, as a printer gets them: with bleed, one page with too few pixels, one with no bleed.
+export function printPage(dir) {
+  const src = join(dir, 'print-src'), out = join(dir, 'print');
+  mkdirSync(src, { recursive: true });
+  // a sheet of w by h mm with b mm bleed around it, at so many pixels per mm: a band along the top, three columns, lines of text
+  const sheet = (w, h, b, k, c) => png(Math.round((w + 2 * b) * k), Math.round((h + 2 * b) * k), (px, py) => {
+    const x = px / k - b, y = py / k - b, col = w / 3, i = Math.floor(x / col), cx = x - i * col;
+    if (y < h * 0.3) return Math.hypot(x - w * 0.8, y - h * 0.16) < h * 0.1 ? [255, 221, 128] : c.map((v) => v - Math.round(y * 0.4));
+    if (cx > 10 && cx < col - 10 && y < h - 14 && y > h * 0.36) { const r = (y - h * 0.36) % 9; if (r < 2.6 && cx < col - 12 - ((Math.floor(y / 9) * 7 + i * 5) % 17)) return Math.floor((y - h * 0.36) / 9) ? [120, 128, 140] : [40, 46, 60]; }
+    return [250, 248, 243];
+  });
+  writeFileSync(join(src, 'outside.png'), sheet(297, 210, 3, 5, [38, 120, 128]));
+  writeFileSync(join(src, 'inside.png'), sheet(297, 210, 3, 3, [150, 82, 60]));
+  writeFileSync(join(src, 'card.png'), sheet(85, 55, 0, 12, [70, 70, 130]));
+  writeFileSync(join(src, 'review.json'), JSON.stringify({ format: 'betterartifacts.review/1.3', review: 'lake-leaflet', round: 1, title: 'Lake leaflet', question: 'Can it go to the printer?',
+    print: { width: 297, height: 210, unit: 'mm', bleed: 3, safe: 5, fold: [99, 198], dpi: 120 },
+    set: { ask: 'pages', items: ['outside.png', 'inside.png', { image: 'card.png', label: 'Card', print: { width: 85, height: 55, fold: [], dpi: 300 } }] } }));
+  execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(src, 'review.json'), out], { stdio: 'pipe' });
+  return join(out, 'index.html');
+}
+
+// One flyer in two versions, each a single picture with its bleed, standing up.
+export function flyerPage(dir) {
+  const src = join(dir, 'flyer-src'), out = join(dir, 'flyer');
+  mkdirSync(src, { recursive: true });
+  const flyer = (c) => png(1080, 1515, (px, py) => { const x = px / 5 - 3, y = py / 5 - 3, r = (y - 200) % 14; return Math.hypot(x - 105, y - 90) < 50 ? [255, 220, 130] : y > 200 && y < 280 && r < 5 && x > 20 && x < 185 - ((Math.floor(y / 14) * 23) % 40) ? [250, 250, 250] : c; });
+  writeFileSync(join(src, 'blue.png'), flyer([38, 90, 128])); writeFileSync(join(src, 'red.png'), flyer([150, 60, 60]));
+  writeFileSync(join(src, 'review.json'), JSON.stringify({ format: 'betterartifacts.review/1.3', review: 'lake-flyer', title: 'Lake flyer', question: 'Which one goes to print?', print: { width: 210, height: 297, bleed: 3, safe: 8, fold: [{ y: 148.5 }] },
+    tokens: { shot: 'image =blue.png' }, panels: [{ image: '{shot}', part: 'flyer' }], options: [{ id: 'today', label: 'Blue', summary: 'Calm.' }, { id: 'a', label: 'Red', summary: 'Louder.', tokens: { shot: 'red.png' } }] }));
+  execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(src, 'review.json'), out], { stdio: 'pipe' });
+  return join(out, 'index.html');
+}
+
 export function testPages(dir) {
   const src = join(dir, 'src'), put = (p, b) => { mkdirSync(dirname(join(src, p)), { recursive: true }); writeFileSync(join(src, p), b); };
   for (let n = 1; n <= 14; n++) put(`shoot/${n > 9 ? 'evening/' : ''}DSC_${String(n).padStart(4, '0')} (web).png`, n % 3 ? photo(n, 480, 320) : photo(n, 320, 480));

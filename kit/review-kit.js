@@ -414,7 +414,7 @@ function panelsHtml(c) {
     else body = String(p.html || '');
     return `<section class="rk-p rk-p-${kind}" data-part="${part}"${st ? ` style="${pAttr(st)}"` : ''}${p.show ? ` data-show="${pAttr(p.show)}"` : ''}>${p.title ? `<h3>${pAttr(p.title)}</h3>` : ''}<div class="rk-p-body">${body}</div></section>`;
   });
-  return `<div class="rk-panels" data-part="page" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${cells.join('')}</div>`;
+  return `<div class="rk-panels${c.print && c.panels.length === 1 ? ' rk-prpage' : ''}" data-part="page" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${cells.join('')}</div>`;
 }
 /* A set: many pictures in one review (review.json "set"), gone through one by one. Each item is one picture, or one per
    option (before and after a change, or a page in several versions). Read the same way by the page and by check.mjs. */
@@ -429,13 +429,40 @@ function setOf(c) {
     let id = String(it.id || file.replace(/\.\w+$/, '')).replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'picture';
     for (let n = 2, base = id; used.has(id); n++) id = `${base}-${n}`;
     used.add(id);
-    return { id, file, label: String(it.label || file.replace(/\.\w+$/, '')), group: it.group ? String(it.group) : '', note: it.note ? String(it.note) : '', image: it.image || '', images, size: it.size, sizes: it.sizes || {}, ...(Array.isArray(it.changed?.places) ? { changed: { ...it.changed, share: +it.changed.share || 0, moved: it.changed.moved ? { from: +it.changed.moved.from, by: +it.changed.moved.by } : null } } : {}) };
+    return { id, file, label: String(it.label || file.replace(/\.\w+$/, '')), group: it.group ? String(it.group) : '', note: it.note ? String(it.note) : '', image: it.image || '', images, size: it.size, sizes: it.sizes || {}, ...(Array.isArray(it.changed?.places) ? { changed: { ...it.changed, share: +it.changed.share || 0, moved: it.changed.moved ? { from: +it.changed.moved.from, by: +it.changed.moved.by } : null } } : {}), ...(it.print ? { print: it.print } : {}) };
   });
   const paired = items.some((x) => x.images.today || x.images.a);
   const options = Array.isArray(c.options) && c.options.length ? c.options
     : paired ? [{ id: 'today', label: 'Before', summary: 'As it was.' }, { id: 'a', label: 'After', summary: 'As it is now.' }] : [{ id: 'set', label: String(s.label || 'The pictures') }];
   const ask = SET_ASKS.includes(s.ask) ? s.ask : options.length < 2 ? 'choose' : paired && !(c.options || []).length ? 'changes' : 'pages';
   return { set: { items, ask, limit: Number.isInteger(s.limit) && s.limit > 0 ? s.limit : 0, same: Number.isInteger(s.same) && s.same > 0 ? s.same : 0 }, options };
+}
+/* A printed piece (review.json "print"): its size once cut, and what a picture of it is at that size. The page and check.mjs
+   read it the same way. A picture normally holds the bleed too; one in the shape of the cut page has none. */
+const PRINT_UNITS = { mm: 25.4, in: 1 }; // how many to an inch
+function printOf(c, it) {
+  const p = { ...(c.print || {}), ...(it?.print || {}) }, n = (v) => (Number.isFinite(+v) && +v > 0 ? +v : 0), width = n(p.width), height = n(p.height);
+  if (!width || !height) return null;
+  const unit = PRINT_UNITS[p.unit] ? p.unit : 'mm', fold = (Array.isArray(p.fold) ? p.fold : p.fold != null ? [p.fold] : []).map((f) => (f && typeof f === 'object' ? { y: n(f.y) } : { x: n(f) })).filter((f) => (f.x ? f.x < width : f.y && f.y < height));
+  // 300 dpi is what printers ask for; a poster from A2 up is looked at from further away, and they take 150 there
+  return { width, height, unit, bleed: n(p.bleed), safe: n(p.safe), fold, dpi: n(p.dpi) || (Math.max(width, height) / PRINT_UNITS[unit] >= 23 ? 150 : 300) };
+}
+function printFit(p, px) { // px: the picture's own pixels
+  const full = [p.width + 2 * p.bleed, p.height + 2 * p.bleed], cut = [p.width, p.height], off = (a) => Math.abs(px[0] / px[1] / (a[0] / a[1]) - 1);
+  const noBleed = !!p.bleed && off(cut) < off(full) - 1e-4, size = noBleed ? cut : full;
+  return { size, bleed: noBleed ? 0 : p.bleed, noBleed, fits: off(size) < 0.015, dpi: Math.round(Math.min(px[0] / size[0], px[1] / size[1]) * PRINT_UNITS[p.unit]) };
+}
+const printSize = (p) => `${p.width} × ${p.height} ${p.unit}`;
+/* Checks to go through before the decision (review.json "checklist"). Read the same way by the page and by check.mjs. */
+function checklistOf(c) {
+  const l = c.checklist, s = Array.isArray(l) ? { items: l } : l && typeof l === 'object' ? l : {}, used = new Set(), str = (v) => (v == null ? '' : String(v).trim());
+  return (Array.isArray(s.items) ? s.items : []).map((x) => (typeof x === 'string' ? { text: x } : x || {})).filter((x) => str(x.text)).map((x) => {
+    let id = str(x.id) || str(x.text).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !/^(the|a|an|is|are|has|have|in|on|of|to|and|it|with)$/.test(w)).slice(0, 4).join('-').slice(0, 40) || 'check';
+    for (let n = 2, base = id; used.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    return { id, text: str(x.text), help: str(x.help), group: str(x.group), for: (Array.isArray(x.for) ? x.for : [x.for]).map(str).filter(Boolean), required: !!(x.required ?? s.required),
+      option: str(x.option), screen: str(x.screen), part: str(x.part), ...(Number.isFinite(x.t) ? { t: x.t } : {}), ...(x.was && typeof x.was === 'object' ? { was: x.was } : {}) };
+  });
 }
 const exprCache = new Map();
 function compileExpr(src, names) {
@@ -2714,6 +2741,7 @@ const ICONS = {
   arrow: 'M5 19 19 5M19 5h-8M19 5v8',
   cross: 'M6 6l12 12M18 6 6 18',
   box: 'M4 6h16v12H4z',
+  ruler: 'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v3',
   guides: 'M3 5h18v14H3zM9 5v14M15 5v14M3 10h18M3 14h18',
   text: 'M5 7V4h14v3M12 4v16M9 20h6',
   erase: 'M15 4l5 5-10 10H6l-3-3zM9 10l5 5',
@@ -2813,7 +2841,7 @@ let cfg, W, H, KEY;
 const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: Object.create(null), pick: null, notes: Object.create(null), overall: '', sel: null, panel: 'feedback',
-  retime: Object.create(null), setv: {}, setf: '', showMarks: true, showDiff: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
+  retime: Object.create(null), setv: {}, checks: {}, setf: '', showMarks: true, showDiff: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
   wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'fit', fold: false, speed: 1, verdicts: {}, team: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
 };
 // On a page with a set, the screen is the picture being looked at, and the stage takes that picture's own size.
@@ -2878,6 +2906,7 @@ function applyNeeds() {
   hide('[data-act="backdrop"]', !need.backdrop);
   hide('[data-act="check"]', need.audioOnly);
   hide('[data-act="guides"]', need.audioOnly);
+  hide('[data-act="real"]', !hasPrint());
   hide('[data-act="timing"]', need.audioOnly);
   hide('[data-view="wipe"], [data-view="overlay"]', need.audioOnly);
   hide('[data-act="onion"]', !need.onion);
@@ -2940,6 +2969,7 @@ function boot() {
   others.push(...listOf(ot).map(cleanReviewer).filter(Boolean));
   for (const d of listOf(cfg.others)) if (isObj(d) && !others.some((r) => sameName(r.name, cleanText(d.reviewer).trim().slice(0, 40)))) addReviewer(d, 'page', true);
   if (others.length) renderAll();
+  printScan();
   const toNote = noteFromLink();
   bindKeeping();
   bringDraft();
@@ -3082,7 +3112,8 @@ function loadConfig() {
   c.review = String(c.review || 'review').replace(/[^\w-]/g, /[a-z\d]/i.test(c.review || 'review') ? '-' : (x) => x.codePointAt(0).toString(36)); // a name with no such letter still gets an id of its own
   c.round = c.round || 1;
   c.title = c.title || document.title || 'Review';
-  c.stage = Object.assign(Array.isArray(c.panels) && c.panels.length ? { width: 1280, height: 720 } : { width: 1920, height: 1080 }, c.stage);
+  const pr = !c.set && !c.stage && printOf(c), prk = pr && 1600 / (Math.max(pr.width, pr.height) + 2 * pr.bleed); // a printed page is its own stage, bleed and all
+  c.stage = Object.assign(pr ? { width: Math.round((pr.width + 2 * pr.bleed) * prk), height: Math.round((pr.height + 2 * pr.bleed) * prk) } : Array.isArray(c.panels) && c.panels.length ? { width: 1280, height: 720 } : { width: 1920, height: 1080 }, c.stage);
   const nt = normalizeTokens(c.tokens || {});
   c.tokens = nt.tokens; c.uses = nt.uses;
   const models = Object.keys(c.data?.models || {});
@@ -3148,6 +3179,7 @@ function loadConfig() {
     if (!c.set.items.length) throw new Error('"set" has no pictures in it');
   }
   if (!Array.isArray(c.options) || !c.options.length) throw new Error('rk-config needs an options array');
+  c.checklist = checklistOf(c);
   // Options inherit: each starts from the option named in "extends", else from the first option, and lists only what differs.
   const resolved = {};
   c.options.forEach((o, i) => {
@@ -3179,7 +3211,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, id: DR.id, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, screen: cfg.set ? S.screen : undefined, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick, away: S.away,
+    v: 1, id: DR.id, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, checks: S.checks, screen: cfg.set ? S.screen : undefined, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick, away: S.away,
     opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, ...optTokens(o), layout: o.layout })),
     at: Date.now(),
   };
@@ -3338,6 +3370,7 @@ function restore(s, here = false) {
     else if (cleanText(so.id) && (listOf(so.own).length || (isObj(so.layout) && Object.keys(so.layout).length))) away.opts.push(so);
   }
   Object.assign(S, cleanSession(s, here));
+  S.checks = cleanChecks(s.checks);
   if (!blinded()) realNames(); // picked elsewhere: the names show here too
   S.seq = Math.max(S.seq || 0, ...S.opts.map((o) => +/^mine-(\d{1,9})$/.exec(o.id)?.[1] || 0));
   if (cfg.set) {
@@ -3626,7 +3659,7 @@ function pushUndo(all) { // all: the whole session, for a step that replaces it
   if (undoStack.length > 80) undoStack.shift();
   redoStack.length = 0;
 }
-const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime, setv: S.setv, pick: S.pick, images: S.images, voice: S.voice });
+const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime, setv: S.setv, pick: S.pick, images: S.images, voice: S.voice, checks: S.checks });
 // A copy for undo. Text is shared with the original, so 80 steps back don't hold 80 copies of every picture and voice note;
 // so are the points of pen lines, which are never changed in place, only replaced.
 const copyOf = (x, k) => (Array.isArray(x) ? (k === 'pts' ? x : x.map((y) => copyOf(y))) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined).map(([q, v]) => [q, copyOf(v, q)])) : x);
@@ -3636,7 +3669,7 @@ function applyEditable(e) { // a presenter's version lent to you stays as it is
   S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {}; S.setv = e.setv || {}; S.images = e.images; S.voice = e.voice;
   if (!blinded()) realNames(); // from before the names were shown
   if (back && !S.pick) S.pick = back;
-  optsGone();
+  optsGone(); S.checks = e.checks || {};
 }
 // A version went (deleted, or undone): nothing on the page may still point at it.
 function optsGone() {
@@ -3792,6 +3825,7 @@ function buildShell() {
     <div class="rk-flyviews"></div>
     ${flyRow('data-act="marks"', 'eye', 'Notes and marks', 'M', 'Show or hide marks (M)')}
     ${flyRow('data-act="diffs"', 'box', 'Outline what changed', 'B', 'A dashed line around each place that is not the same in both versions (B). Shift and → goes to the next one')}
+    ${flyRow('data-act="real"', 'ruler', 'Real size', '', 'Show it as large as it will be on paper, on this screen')}
     ${flyRow('data-act="guides"', 'guides', 'Guides…', '', 'Guides: aspect masks, safe areas, thirds and a grid over every option')}
     ${flyRow('data-act="check"', 'check', 'Readability checks…', 'C', 'Check readability: values, blur, color blindness (C)')}
     ${flyRow('data-act="onion"', 'onion', 'Onion skin', 'N', 'Onion skin: a fading trail of the last frames, for anything that moves (N)')}
@@ -4031,7 +4065,7 @@ function renderTools() {
 }
 
 function renderSendState() {
-  const n = S.marks.length + Object.values(S.notes).filter(Boolean).length + (S.overall ? 1 : 0) + Object.keys(S.ratings).length + (S.pick ? 1 : 0) + Object.keys(S.verdicts || {}).length + Object.keys(S.setv).length;
+  const n = S.marks.length + Object.values(S.notes).filter(Boolean).length + (S.overall ? 1 : 0) + Object.keys(S.ratings).length + (S.pick ? 1 : 0) + Object.keys(S.verdicts || {}).length + Object.keys(S.setv).length + Object.values(S.checks).filter((x) => x.v || x.note).length;
   const c = $('.rk-count', els.root);
   if (c) c.textContent = n ? ` ${n}` : '';
   els.send.classList.toggle('rk-ready', n > 0 || S.opts.some(isEdited));
@@ -4199,7 +4233,7 @@ function buildStage(o, measuring) {
     gd.setAttribute('class', 'rk-guides');
     gd.setAttribute('viewBox', `0 0 ${W} ${H}`);
     gd.setAttribute('aria-hidden', 'true');
-    gd.innerHTML = guidesSvg();
+    gd.innerHTML = guidesSvg(o.id);
     st.append(gd, svg);
     if (diffVers()) { const df = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); df.setAttribute('class', 'rk-diffs'); df.setAttribute('viewBox', `0 0 ${W} ${H}`); df.setAttribute('aria-hidden', 'true'); gd.after(df); }
     bindStage(st, o);
@@ -4386,7 +4420,7 @@ function cellHtml(it) {
   const n = S.marks.filter((m) => m.screen === it.id).length + (setNote(it.id) ? 1 : 0), z = itemSize(it), said = blinded() ? [] : othersSaid(it.id);
   const only = S.opts.length > 1 && S.opts.filter((o) => itemSrc(it, o)).length === 1 ? S.opts.find((o) => itemSrc(it, o)) : null;
   return `<button class="rk-cpic" data-item="${esc(it.id)}" title="Look at ${esc(it.label)}${it.note ? `: ${esc(it.note)}` : ''}"><img loading="lazy" decoding="async" alt="" src="${esc(fileOf(src || ''))}"${z && z[1] / z[0] > 1.6 ? ' data-long' : ''}>${v ? `<i class="rk-cv" style="--c:${v[3]}">${v[4]}</i>` : ''}${n ? `<b class="rk-cn" title="Your notes on it">${n}</b>` : ''}</button>
-    <div class="rk-cname"><span title="${esc(it.file)}">${esc(it.label)}</span>${only ? `<small>only in ${esc(only.label)}</small>` : ''}${said.map(([who, w]) => `<i class="rk-csaid" style="--c:${w[3]}" title="${esc(who)}: ${esc(w[1])}">${esc(initial(who))}</i>`).join('')}</div>${setWords().length ? `<div class="rk-cbar">${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}</button>`).join('')}</div>` : ''}`;
+    <div class="rk-cname"><span title="${esc(it.file)}">${esc(it.label)}</span>${only ? `<small>only in ${esc(only.label)}</small>` : ''}${cellPrint(it)}${said.map(([who, w]) => `<i class="rk-csaid" style="--c:${w[3]}" title="${esc(who)}: ${esc(w[1])}">${esc(initial(who))}</i>`).join('')}</div>${setWords().length ? `<div class="rk-cbar">${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}</button>`).join('')}</div>` : ''}`;
 }
 function refreshCell(id) {
   const c = $(`.rk-cell[data-cell="${cssEsc(id)}"]`, els.stages);
@@ -4591,6 +4625,7 @@ function diffGo(step) { // the next place that changed, in the middle and large 
   S.dnow = { id: it.id, i, at: performance.now() };
   if (!S.showDiff) { S.showDiff = true; renderTools(); }
   const vw = vp.clientWidth, vh = vp.clientHeight, s0 = +vp.dataset.fit || 1, most = Math.min((vw * 0.85) / w, (vh * 0.8) / h), s = Math.max(s0, Math.min(Math.max(s0 * S.z.k, 48 / Math.max(w, h)), Math.max(most, longPicture() ? (vw * 0.95) / w : 0), s0 * 8));
+  realOff();
   if (s > s0 * S.z.k + 0.001) S.zAuto = true;
   S.z = s <= s0 * 1.001 && !longPicture() ? { k: 1, x: 0, y: 0 } : { k: s / s0, x: (W / 2 - x - w / 2) * s, y: h * s > vh * 0.8 ? 40 - vh / 2 + (H / 2 - y) * s : (H / 2 - y - h / 2) * s };
   clampPan(vp); fitAll(); renderScreens();
@@ -4731,12 +4766,14 @@ function fit(vp) {
   if (+vp.dataset.fit !== s0) poke();
   vp.dataset.fit = s0;
   if (S.z.y > 1e8) clampPan(vp); // the top of a long picture
+  if (S.real && zoomable()) S.z.k = (realScale() || s0) / s0;
   const z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
   const x = (w - W * s) / 2 + z.x, y = (h - H * s) / 2 + z.y;
   for (const st of sts) {
     st.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
     st.dataset.scale = s;
     st.dataset.ox = x; st.dataset.oy = y;
+    if (hasPrint()) st.style.setProperty('--rk-k', 1 / s);
   }
   const over = $(':scope > .rk-over', vp);
   if (over && S.view !== 'overlay') {
@@ -5547,7 +5584,7 @@ function bindVp(vp) {
 function zoomAround(vp, k, m0, m, P) {
   const s0 = +vp.dataset.fit || 1, w = vp.clientWidth, h = vp.clientHeight;
   const u = (m0.x - w / 2 - P.x0) / (s0 * P.k0), v = (m0.y - h / 2 - P.y0) / (s0 * P.k0);
-  S.z.k = k;
+  S.z.k = k; realOff();
   S.z.x = m.x - w / 2 - u * s0 * k;
   S.z.y = m.y - h / 2 - v * s0 * k;
   if (k <= 1.001 && !longPicture()) S.z = { k: 1, x: 0, y: 0 };
@@ -5559,7 +5596,7 @@ function clampPan(vp) {
   S.z.x = clamp(S.z.x, -mx, mx); S.z.y = clamp(S.z.y, -my, my);
 }
 const homeZoom = () => ({ k: 1, x: 0, y: longPicture() ? 1e9 : 0 }); // the whole picture, or the top of a long one
-function resetZoom() { S.z = homeZoom(); S.zAuto = false; fitAll(); }
+function resetZoom() { realOff(); S.z = homeZoom(); S.zAuto = false; fitAll(); }
 
 function bindOverlay(vp) {
   const box = $('.rk-olay', vp);
@@ -5806,6 +5843,7 @@ function drawMarks(st, temp) {
   }
   if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m)) out += copySvg(m, k, markNo(m), '');
   out += lastSvg(optId, k);
+  out += checkRing(optId, st, k);
   out += othersSvg(optId, k);
   // the marks are drawn again only when they differ from what is there; the line being drawn, the selection's handles, the
   // keyboard's crosshair and the eraser's ring change with every move of the pointer and have a group of their own
@@ -6258,6 +6296,7 @@ function keyGroups() {
     ['Compare', [[`1 to ${Math.min(9, S.opts.length)}`, 'go to an option'], base, S.opts.some((o) => o.was) && ['B', `hold: see round ${prevRound()}`], ['Shift + Space', 'hold: before your changes'],
       ['S', 'side by side'], pic && ['W', 'wipe'], pic && ['L', 'overlay'], !cfg.set && ['G', 'all options'], S.opts.length > 2 && ['U', 'pick by elimination'], ['0', 'zoom back out'], ['F', 'hide the panel']]],
     ['Mark', [['P', 'note'], ['D', 'pen'], ['O', 'circle'], ['A', 'arrow'], ['X', 'cross'], ['Q', 'box'], ['Z', 'adjust your marks'], ['E', 'eraser'], ['H', 'back to looking'], ['M', 'show or hide marks'], ['Ctrl + Z', 'undo']]],
+    cfg.checklist.length > 0 && ['The checklist', [['Shift + C', 'the first one still open'], ['Y', 'yes'], ['N', 'no'], ['X', 'doesn’t apply']]],
     hasClock() && ['Play', [['K', 'play or pause'], ['R', 'start again'], [', .', 'one frame back or on'], ['Shift + , .', 'key moments'], ['[ ]', 'loop one stretch'], ['J', 'note on a stretch'], ['Y', 'try another timing'], need.onion && ['N', 'onion skin']]],
     ['Try values', [need.move && ['V', 'move parts'], ['/', 'find a value'], ['T', 'every value side by side'], ['I', 'three variations']]],
   ].filter(Boolean);
@@ -6314,7 +6353,8 @@ function renderPanel() {
   keepPlace(els.pbody, () => {
     els.pbody.innerHTML = S.panel === 'tweak' ? tweakPanel(o) : S.panel === 'history' ? historyPanel() : feedbackPanel(o);
     for (const x of $$('h3,h4', els.pbody)) x.setAttribute('aria-level', 2); // right under the page's title
-    $$('textarea[data-mlabel]', els.pbody).forEach(growText);
+    if (active?.dataset?.ck && !els.pbody.contains(active)) $(ckBtn(active.dataset.ck, active.dataset.v), els.pbody)?.focus({ preventScroll: true }); // a colleague's notes came in while you go through the checklist
+  $$('textarea[data-mlabel]', els.pbody).forEach(growText);
   });
   edBar(o);
   applyFind();
@@ -6763,6 +6803,7 @@ function feedbackPanel(o) {
   html = keptNote() + news + html;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
   if (!cfg.set || (cfg.set.ask === 'pages' && S.opts.length > 1)) html += `<div class="rk-sec rk-about"><h3>${esc(o.label)}</h3>${o.summary ? `<p>${esc(o.summary)}</p>` : ''}${!blinded() && agentMsg.notes[o.id] ? `<p class="rk-reply rk-onote">${ico('reply')}<span><b>The answer on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p>` : ''}<div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" aria-label="Notes on ${esc(o.label)}" title="Notes on ${esc(o.label)}" placeholder="What works on ${esc(o.label)}, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
+  html += printSection(o);
   html += timingRow(o);
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
@@ -6773,6 +6814,7 @@ function feedbackPanel(o) {
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" aria-label="Notes on the whole question" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += answeredSection();
   html += othersSection(o);
+  html += checkSection();
   if (cfg.set?.ask !== 'choose') html += approvalSection(); // keep, maybe and no are the decision there
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So they know whose it is'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
     <div class="rk-btns">${sessionAt() ? `<button class="rk-btn ${lastPage() ? 'rk-primary' : 'rk-nextp'}" data-act="send" title="${lastPage() ? 'Send your feedback on every page' : 'What you did here is kept. Go to the next page'}">${lastPage() ? ico('send') + 'Send all pages' : 'Next page →'}</button>` : `<button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks">${ico('send')}Send feedback</button>`}<button class="rk-btn" data-fly="more" aria-haspopup="true" aria-expanded="false" title="Save it as a file, copy it, print a summary, open a colleague's file">Other ways${ico('down')}</button></div>
@@ -6820,6 +6862,124 @@ function approvalSection() {
     `<label class="rk-apr-${k}" title="${esc(hint)}"><input type="radio" name="rk-approval" data-approval="${k}" ${a === k ? 'checked' : ''}><span>${esc(word)}</span></label>`).join('')}</div>
     <p class="rk-hint">${a ? esc(APPROVAL[a][1]) : `Tell ${esc(toWhom())} whether this is done or needs another round.`}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p>${blinded() || !lastOpen().length ? '' : `<p class="rk-hint">Not answered yet: ${lastOpen().length === 1 ? 'one note' : `${lastOpen().length} notes`} from round ${esc(cfg.lastRound.round || prevRound())}. <button class="rk-link" data-act="tolast">Go to ${lastOpen().length === 1 ? 'it' : 'them'}</button></p>`}</div>`;
 }
+/* ---------- checklist ----------
+   What Ziflow, PageProof and GoProof put beside a proof: each check passes, fails or doesn't apply, with a note, before
+   the decision. Those tools keep one list that everyone ticks; here each reviewer answers their own copy, shown beside
+   the others', since there is no server to keep one. S.checks = { id: { v: 'pass' | 'fail' | 'na', note } } */
+const CK = { pass: ['Yes', 'passed', '✓', '#1f9d4c', 'Y'], fail: ['No', 'failed', '✕', '#e0352b', 'N'], na: ["Doesn't apply", 'does not apply', '–', '#8e8e93', 'X'] };
+const cleanChecks = (l) => Object.fromEntries(Object.entries(l && typeof l === 'object' && !Array.isArray(l) ? l : {}).filter(([id, x]) => x && cfg.checklist.some((c) => c.id === id) && (CK[x.v] || x.note))
+  .map(([id, x]) => [id, { ...(CK[x.v] ? { v: x.v } : {}), ...(x.note ? { note: cleanText(x.note, 600) } : {}) }]));
+const ckSaid = (id) => CK[S.checks[id]?.v];
+// A check for someone else ("for": a name or a role) is theirs: yours are the ones for nobody, for you, and those of a
+// role you started on. With no name given, everything is shown.
+const ckKey = (c) => c.for.join(', ');
+const ckMine = (c) => !c.for.length || !reviewerName() || c.for.some((n) => sameName(n, reviewerName())) || cfg.checklist.some((x) => ckKey(x) === ckKey(c) && ckSaid(x.id));
+const ckOpen = (l = cfg.checklist.filter(ckMine)) => l.filter((c) => !ckSaid(c.id));
+function checkRow(c) {
+  const a = S.checks[c.id] || {}, w = c.was, r = w?.reply ? w.reply : null, theirs = blinded() ? [] : others.filter((x) => CK[x.checks?.[c.id]?.v]);
+  const show = a.v === 'fail' || a.note || S.ckNote === c.id;
+  return `<li data-ckrow="${esc(c.id)}"${a.v ? ` data-said="${a.v}"` : ''}><p>${esc(c.text)}${c.required ? ' <span class="rk-ckneed" title="You are asked about this one if it is still open when you send">required</span>' : ''}${c.for.length ? ` <small>for ${esc(ckKey(c))}</small>` : ''}${ckPlace(c) ? ` <button class="rk-link" data-ckshow="${esc(c.id)}" title="Go to ${esc(ckPlace(c))}">Show me</button>` : ''}</p>${c.help ? `<p class="rk-hint">${esc(c.help)}</p>` : ''}
+    ${w ? `<p class="rk-hint">Round ${esc(w.round || prevRound())}: No${w.note ? `, “${esc(w.note)}”` : ''}</p>${r ? `<p class="rk-reply">${ico('reply')}<span><b>${esc((STATUS[r.status] || STATUS.answered)[0])}:</b> ${esc(r.text)}</span></p>` : ''}` : ''}
+    <div class="rk-ckb" role="group" aria-label="${esc(c.text)}">${Object.entries(CK).map(([v, x]) => `<button data-ck="${esc(c.id)}" data-v="${v}" aria-pressed="${a.v === v}" style="--c:${x[3]}" title="${esc(x[0])} (${x[4]})${a.v === v ? '. Press again to take it back' : ''}">${x[2]} ${esc(x[0])}</button>`).join('')}${show ? '' : `<button class="rk-link" data-cknoteopen="${esc(c.id)}" title="Write a note on this check">Note</button>`}${theirs.map((x) => { const o = x.checks[c.id], q = CK[o.v]; return `<i class="rk-csaid" style="--c:${q[3]}" title="${esc(x.name)}: ${esc(q[0])}${o.note ? `, “${esc(o.note)}”` : ''}">${esc(initial(x.name))}</i>`; }).join('')}</div>
+    ${theirs.filter((x) => x.checks[c.id].v === 'fail').map((x) => `<p class="rk-hint">${esc(x.name)}: No${x.checks[c.id].note ? `, “${esc(x.checks[c.id].note)}”` : ''}</p>`).join('')}${show ? `<input data-cknote="${esc(c.id)}" data-note="check:${esc(c.id)}" value="${esc(a.note || '')}" maxlength="600" title="Note on this check" placeholder="${a.v === 'fail' ? 'What is wrong?' : 'A note on this check'}">` : ''}</li>`;
+}
+function checkSection() {
+  const all = cfg.checklist, was = els.pbody && $('.rk-checks', els.pbody);
+  if (!all.length) return '';
+  if (was) S.ckRest = $$('[data-ckrest]', was).filter((d) => d.open).map((d) => d.dataset.ckrest);
+  const mine = all.filter(ckMine), left = ckOpen(mine), need = left.filter((c) => c.required), list = (l) => `<ul class="rk-cklist">${l.map((c, i) => `${c.group && c.group !== l[i - 1]?.group ? `<li class="rk-ckgroup">${esc(c.group)}</li>` : ''}${checkRow(c)}`).join('')}</ul>`;
+  const rest = [...new Set(all.filter((c) => !ckMine(c)).map(ckKey))];
+  return `<div class="rk-sec rk-checks"><h4>Checklist <small>${left.length === mine.length ? `${mine.length} to go through` : left.length ? `${left.length} left` : 'all answered'}</small></h4>
+    <div class="rk-ckbar" aria-hidden="true">${mine.map((c) => `<i${ckSaid(c.id) ? ` style="background:${ckSaid(c.id)[3]}"` : ''}></i>`).join('')}</div>
+    ${S.ckAsk && need.length ? `<div class="rk-ckask" role="alert"><p><b>${need.length === 1 ? 'One required check is' : `${need.length} required checks are`} still open.</b> You can send without ${need.length === 1 ? 'it' : 'them'}: your feedback will say so.</p><div class="rk-btns"><button class="rk-btn" data-act="check-go" title="Go to the first one that is open">Answer ${need.length === 1 ? 'it' : 'them'}</button><button class="rk-btn" data-act="send" title="Send your feedback as it is">Send anyway</button></div></div>` : ''}
+    ${mine.length ? list(mine) : ''}${rest.map((k) => { const l = all.filter((c) => ckKey(c) === k); return `<details class="rk-ckrest"${S.ckRest?.includes(k) ? ' open' : ''} data-ckrest="${esc(k)}"><summary>For ${esc(k)} (${l.length})</summary>${list(l)}</details>`; }).join('')}
+    ${coarse() ? '' : '<p class="rk-hint rk-ckkeys"><kbd>Y</kbd> yes <kbd>N</kbd> no <kbd>X</kbd> doesn\'t apply <kbd>↑</kbd> <kbd>↓</kbd> move</p>'}</div>`;
+}
+function checkDraw(focus) { // only this section is drawn again, so the rest of the panel stays where it is
+  const sec = $('.rk-checks', els.pbody);
+  if (!sec) return;
+  sec.outerHTML = checkSection();
+  if (focus) ckFocus($(focus, els.pbody));
+}
+function ckFocus(el, to = el?.closest('li') || el) { // in sight inside the panel: scrollIntoView would move the whole page too
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  const b = els.pbody.getBoundingClientRect(), r = to.getBoundingClientRect();
+  if (r.top < b.top + 8 || r.bottom > b.bottom - 8) els.pbody.scrollTop += r.top - b.top - Math.max(8, (b.height - r.height) / 2);
+}
+const ckRows = () => $$('[data-ckrow]', els.pbody).filter((x) => !x.closest('details:not([open])')); // the ones in sight, not those folded away
+const ckNext = (id) => { const l = ckRows().map((x) => x.dataset.ckrow), i = l.indexOf(id); return [...l.slice(i + 1), ...l.slice(0, i)].find((x) => !ckSaid(x)); };
+const ckBtn = (id, v) => `[data-ck="${cssEsc(id)}"][data-v="${v || S.checks[id]?.v || 'pass'}"]`;
+function checkSay(id, v, on) { // on: from the keyboard, so go to the next open one
+  pushUndo();
+  const a = (S.checks[id] ||= {});
+  if (a.v === v) delete a.v; else a.v = v;
+  if (!a.v && !a.note) delete S.checks[id];
+  const next = on && a.v ? ckNext(id) : null;
+  checkDraw(a.v === 'fail' && !coarse() ? `[data-cknote="${cssEsc(id)}"]` : ckBtn(next || id, next ? '' : v));
+  changed();
+}
+function checkKey(e, k) { // true when the key was for the checklist: the focus is on one of its rows
+  if (e.shiftKey && k === 'c' && cfg.checklist.length) { checkGo((ckOpen()[0] || cfg.checklist[0]).id); return true; }
+  const row = document.activeElement?.closest?.('[data-ckrow]');
+  if (!row) return false;
+  const v = Object.keys(CK).find((x) => CK[x][4].toLowerCase() === k), rows = ckRows();
+  if (v) { e.preventDefault(); checkSay(row.dataset.ckrow, v, true); return true; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const to = rows[rows.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)]; if (to) ckFocus($(ckBtn(to.dataset.ckrow), to)); return true; }
+  return e.key === ' ' || e.key === 'Enter'; // the button in hand
+}
+function checkGo(id) {
+  S.panel = 'feedback';
+  if (S.fold && !narrow()) setFold(false);
+  if (narrow() && els.root.dataset.sheet !== 'full') setSheet('full');
+  renderPanel();
+  const b = $(ckBtn(id), els.pbody);
+  b?.closest('details')?.setAttribute('open', '');
+  ckFocus(b);
+}
+// Send with required checks open asks once, in the page, and then sends: a page can't hold anyone back, and a reviewer who
+// can't answer a check must still be able to say so. (PageProof refuses the approval until every item is ticked.)
+function checkAsk() {
+  const need = ckOpen().filter((c) => c.required);
+  if (!need.length || S.ckAsked) { S.ckAsk = false; return false; }
+  S.ckAsked = S.ckAsk = true;
+  checkGo(need[0].id);
+  const box = $('.rk-ckask', els.pbody);
+  ckFocus($('button', box), box);
+  return true;
+}
+// Where a check is about: an option, a picture of the set (or a screen), a moment, a part.
+const ckScreen = (c) => (cfg.set ? cfg.set.items.find((x) => x.id === c.screen || x.file === c.screen)?.id : S.screens?.find((x) => x === c.screen)) || '';
+const ckPlace = (c) => [opt(c.option)?.label, ckScreen(c) && (cfg.set ? setItem(ckScreen(c)).label : ckScreen(c)), c.part, c.t != null && hasClock() ? `${r2(c.t)} s` : ''].filter(Boolean).join(', ');
+function checkShow(id) {
+  const c = cfg.checklist.find((x) => x.id === id), was = S.showLast;
+  goToNote({ option: c.option, screen: ckScreen(c), t: c.t });
+  S.showLast = was;
+  if ((ckScreen(c) || c.part) && S.view === 'grid') { S.view = 'single'; renderAll(); }
+  if (narrow()) setSheet('peek');
+  S.ckRing = c.part;
+  redrawAll();
+  clearTimeout(checkShow.t);
+  checkShow.t = setTimeout(() => { S.ckRing = ''; redrawAll(); }, 6000);
+}
+function checkRing(optId, st, k) { // a frame that pulses around the part a check is about, for a few seconds
+  const p = S.ckRing && optId === S.cur && partsIn($('.rk-screen', st)).find((x) => x.name === S.ckRing), g = 6 * k;
+  return p ? `<g><rect class="rk-ckring" x="${p.x - g}" y="${p.y - g}" width="${p.w + 2 * g}" height="${p.h + 2 * g}" rx="${g}" fill="none" stroke="#2d9cff" stroke-width="${3 * k}"/></g>` : '';
+}
+function checkDoc() {
+  const items = cfg.checklist.map((c) => { const a = S.checks[c.id] || {}; return { id: c.id, text: c.text, ...(a.v ? { verdict: a.v } : {}), ...(a.note ? { note: a.note } : {}), ...(c.required ? { required: true } : {}), ...(c.for.length ? { for: c.for } : {}), ...(c.group ? { group: c.group } : {}) }; });
+  return { total: items.length, items };
+}
+// What failed first, with its note; then the ones nobody answered, by name.
+function checkDigest(x) {
+  const by = (v) => x.items.filter((i) => (i.verdict || '') === v), open = by(''), q = (i) => `check#${i.id} "${oneLine(i.text)}"`, tag = (i) => `${i.required ? ' (required)' : ''}${i.for ? ` (for ${i.for.join(', ')})` : ''}`;
+  if (open.length === x.total && !x.items.some((i) => i.note)) return [`CHECKLIST not answered: ${x.total} check${x.total === 1 ? '' : 's'}${open.some((i) => i.required) ? `, ${open.filter((i) => i.required).length} required` : ''}`];
+  return [`CHECKLIST ${x.total} checks: ${[['fail', 'failed'], ['pass', 'passed'], ['na', "didn't apply"], ['', 'not answered']].filter(([v]) => by(v).length).map(([v, w]) => `${by(v).length} ${w}`).join(', ')}`,
+    ...by('fail').map((i) => `  FAILED ${q(i)}${tag(i)}${i.note ? `: "${oneLine(i.note)}"` : ''}`),
+    ...x.items.filter((i) => i.verdict !== 'fail' && i.note).map((i) => `  note on ${q(i)}${i.verdict ? ` (${CK[i.verdict][1]})` : ''}: "${oneLine(i.note)}"`),
+    ...(open.length ? [`  NOT ANSWERED ${open.map((i) => q(i) + tag(i)).join('; ')}`] : [])];
+}
+const checkSummary = (x) => `<h3>Checklist</h3><ul class="cks">${x.items.map((i) => { const w = CK[i.verdict]; return `<li><b style="color:${w ? w[3] : '#555'}">${w ? `${w[2]} ${esc(w[0])}` : 'Not answered'}</b> ${esc(i.text)}${i.for ? ` <small>(for ${esc(i.for.join(', '))})</small>` : ''}${i.note ? `: "${esc(i.note)}"` : ''}</li>`; }).join('')}</ul>`;
 const STATUS = {
   __proto__: null,
   done: ['Done', '#34c759', '✓'], question: ['Asks you', '#ffb020', '?'], wontdo: ["Won't do", '#8e8e93', '×'],
@@ -7279,6 +7439,11 @@ function onPanelInput(e) {
     if (t.nextElementSibling?.tagName === 'OUTPUT') { t.nextElementSibling.textContent = `${r2(+t.value)}×`; t.style.setProperty('--p', fillOf(t.value, +t.min, +t.max, 0).slice(4).split(';')[0]); }
     for (const sc of $$(`.rk-screen[data-option="${cssEsc(o.id)}"]`, els.stages)) { const el = partEl(sc, sel.part); if (el) styleLayout(el, L); }
     redrawAll(); changed();
+  } else if (t.dataset.cknote) {
+    const a = (S.checks[t.dataset.cknote] ||= {});
+    a.note = t.value;
+    if (!t.value) { delete a.note; if (!a.v) delete S.checks[t.dataset.cknote]; }
+    changed();
   } else if (t.dataset.note != null) {
     if (t.dataset.note === '*') S.overall = t.value; else S.notes[t.dataset.note] = t.value;
     changed();
@@ -7302,6 +7467,10 @@ function onPanelKey(e) {
   const t = e.target;
   // Enter in a value's box is "done": the box lets go, so the next key is a shortcut again and Tab goes on from here
   if (t.dataset?.k && e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); if (/^(range|checkbox)$/.test(t.type)) return; return t.blur(); }
+  if (t.dataset?.cknote && (e.key === 'Enter' || e.key === 'Escape')) { // on to the next open one, or back to the buttons
+    e.preventDefault(); e.stopPropagation();
+    return ckFocus($(ckBtn((e.key === 'Enter' && ckNext(t.dataset.cknote)) || t.dataset.cknote), els.pbody));
+  }
   if (t.dataset?.replyin != null && e.key === 'Enter') { e.preventDefault(); return replyAdd(t.dataset.replyin, t.value); }
   if (t.dataset?.assignin != null && e.key === 'Enter') { e.preventDefault(); if (t.value.trim()) assignSet(t.dataset.assignin, t.value); return; }
   if (t.dataset?.replyin != null && e.key === 'Escape') { e.preventDefault(); S.replyOpen = null; return renderPanel(); }
@@ -7317,6 +7486,7 @@ function onPanelChange(e) {
   if (t.dataset.mfpin != null) { (S.mf ||= {}).pin = t.checked; renderPanel(); redrawAll(); return; }
   if (t.dataset.mfunread != null) { (S.mf ||= {}).unread = t.checked; renderPanel(); redrawAll(); return; }
   if (t.dataset.sendsetup != null) { S.sendSetup = t.checked; changed(); renderPanel(); return; }
+  if (t.dataset.reviewer != null && cfg.checklist.some((c) => c.for.length)) checkDraw(); // whose checks are whose goes by the name
   if (t.dataset.approval) { S.approval = APPROVAL[t.dataset.approval] ? t.dataset.approval : null; renderPanel(); changed(); }
   if (t.dataset.pick) { S.pick = t.dataset.pick; if (blinded()) { S.blindPick = S.pick; showNames(); } else { renderTop(); changed(); } }
   if (t.dataset.k) {
@@ -7391,6 +7561,10 @@ function onClick(e) {
   if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
   if (d.rate) return rate(d.rate, S.ratings[d.rate] === +d.n ? +d.n - 1 : +d.n);
   if (d.retestone) return retestStart(d.retestone);
+  if (d.ck) return checkSay(d.ck, d.v);
+  if (d.cknoteopen) { S.ckNote = d.cknoteopen; return checkDraw(`[data-cknote="${cssEsc(d.cknoteopen)}"]`); }
+  if (d.ckshow) return checkShow(d.ckshow);
+  if (d.act === 'check-go') { S.ckAsk = false; return checkGo(ckOpen().find((c) => c.required)?.id || cfg.checklist[0].id); }
   if (d.act === 'retest') { timingEnd(); return retestStart(); }
   if (d.seeopt) { selectOpt(d.seeopt); return toPart('.rk-others'); }
   if (d.act === 'toteam') return toPart('.rk-others');
@@ -7485,6 +7659,10 @@ function onClick(e) {
   if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(els.root.dataset.sheet === 'peek' ? 'half' : 'peek'); }
   if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
   if (act === 'onion') return setOnion(!S.onion);
+  if (act === 'real') return realSize();
+  if (act === 'real-set') return realSet();
+  if (act === 'real-close') { els.cal.hidden = true; return; }
+  if (act === 'real-ok') { tryLS(() => localStorage.setItem('rk:pxmm', S.calmm * (window.devicePixelRatio || 1))); els.cal.hidden = true; return realSize(true); }
   if (act === 'check') { if (els.menu.hidden) openChecks(); else els.menu.hidden = true; return; }
   if (act === 'live' || act === 'live-now') return liveToggle();
   if (act === 'guides') { if (els.menu.hidden || els.menu.dataset.kind !== 'guides') openGuides(); else els.menu.hidden = true; return; }
@@ -7742,6 +7920,7 @@ function bindKeys() {
       if (k === 'v' && S.markClip?.length) { e.preventDefault(); return pasteMarks(); }
     }
     if ((e.ctrlKey || e.metaKey || e.altKey) && !altGr) return;
+    if (checkKey(e, k)) return;
     if (/^[1-9]$/.test(key) && S.opts[+key - 1]) return selectOpt(S.opts[+key - 1].id);
     if (e.key === ' ' && e.shiftKey && isEdited(opt(S.cur))) { e.preventDefault(); if (!e.repeat && !S.ownHold) ownHold(S.cur); return; }
     if (e.key === ' ' && !blinded() && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
@@ -8032,11 +8211,12 @@ function sentCard(name, copied, text, doc) {
   });
   if (copied) $('.rk-btns .rk-primary', els.sent)?.focus();
 }
-const saidAnything = () => Object.keys(S.setv || {}).length > 0 || S.marks.some((m) => !m.private) || Object.values(S.notes).some(Boolean) || !!S.overall || !!S.voice || S.images?.length > 0 || Object.keys(S.ratings).length > 0 || !!S.pick || !!S.approval || Object.keys(S.verdicts || {}).length > 0 || Object.keys(S.retime || {}).length > 0 || Object.keys(S.team || {}).length > 0 || S.opts.some((o) => o.mine || isEdited(o));
+const saidAnything = () => Object.keys(S.setv || {}).length > 0 || Object.keys(S.checks).length > 0 || S.marks.some((m) => !m.private) || Object.values(S.notes).some(Boolean) || !!S.overall || !!S.voice || S.images?.length > 0 || Object.keys(S.ratings).length > 0 || !!S.pick || !!S.approval || Object.keys(S.verdicts || {}).length > 0 || Object.keys(S.retime || {}).length > 0 || Object.keys(S.team || {}).length > 0 || S.opts.some((o) => o.mine || isEdited(o));
 let emptyAsked = 0;
 async function send() {
   flushNote();
   if (sessionAt()) return tellSession(sessionAt().n < sessionAt().of ? 'next' : 'send'); // the session sends every page at once
+  if (checkAsk()) { emptyAsked = Infinity; return; } // one question, not two
   if (!saidAnything() && !inSession() && Date.now() - emptyAsked > 15000) { // the first press on an untouched page says what is missing
     emptyAsked = Date.now();
     S.panel = 'feedback'; if (S.fold && !narrow()) setFold(false); if (narrow() && els.root.dataset.sheet === 'peek') setSheet('half'); renderPanel();
@@ -8250,7 +8430,7 @@ function cleanReviewer(r) {
   return {
     name: cutAt(cleanText(r.name).trim(), 40), pick: cleanText(r.pick, 200) || null, overall: cleanText(r.overall), approval: oneOf(APPROVAL, r.approval) ? r.approval : null,
     status: ['sent', 'sent-then-edited', 'draft'].includes(r.status) ? r.status : null, at: cleanText(r.at, 40), ratings: cleanMap(r.ratings, cleanStars), notes: cleanMap(r.notes, cleanNote),
-    team: teamFrom(r.team), ...(cfg.set && isObj(r.setv) ? { setv: cleanSetv(r.setv) } : {}), retime: cleanMap(r.retime, (e) => { const x = cleanEdits(e); return x.length ? x : undefined; }), marks, ...(Object.keys(theirs).length ? { own: theirs } : {}),
+    team: teamFrom(r.team), checks: cleanChecks(r.checks), ...(cfg.set && isObj(r.setv) ? { setv: cleanSetv(r.setv) } : {}), retime: cleanMap(r.retime, (e) => { const x = cleanEdits(e); return x.length ? x : undefined; }), marks, ...(Object.keys(theirs).length ? { own: theirs } : {}),
   };
 }
 const meaningColor = (w) => MARK_COLORS.find((m) => m.word === w)?.c || '#8e8e93';
@@ -8269,6 +8449,7 @@ function addReviewer(doc, name, baked = false) {
     name: doc.reviewer, pick: doc.pick, overall: doc.overall, approval: doc.approval, status: doc.status, at: doc.sentAt || doc.updatedAt,
     ratings: isObj(st.ratings) ? st.ratings : per('rating'), notes: isObj(st.notes) ? st.notes : per('note'), team: doc.team, marks,
     ...(cfg.set && Array.isArray(doc.set?.items) ? { setv: Object.fromEntries(doc.set.items.filter((x) => typeof x?.id === 'string').map((x) => [x.id, x.verdict])) } : {}),
+    checks: cleanChecks(Object.fromEntries((Array.isArray(doc.checklist?.items) ? doc.checklist.items : []).map((x) => [x?.id, { v: x?.verdict, note: x?.note }]))),
     retime: Object.fromEntries(Object.entries(fo).map(([id, f]) => [id, f?.retime?.edits])),
   });
   if (!r) return `${name} doesn't say whose feedback it is`;
@@ -8849,7 +9030,8 @@ const ASPECTS = ['16:9', '2.39:1', '1.85:1', '21:9', '4:3', '1:1', '4:5', '9:16'
 const SAFES = [[0, 'Off'], [93, 'Action 93%, title 90% (TV)'], [90, 'Action 90%, title 80% (older TVs)'], [95, 'Action 95%, title 90% (phones)']];
 const cleanGuides = (g) => ({
   aspect: ASPECTS.includes(g.aspect) ? g.aspect : '', safe: g.safe === true ? 93 : SAFES.some(([v]) => v === cleanNum(g.safe)) ? +g.safe : 0,
-  thirds: !!g.thirds, grid: [0, 4, 8, 12, 16].includes(cleanNum(g.grid)) ? +g.grid : 0, center: !!g.center });
+  thirds: !!g.thirds, grid: [0, 4, 8, 12, 16].includes(cleanNum(g.grid)) ? +g.grid : 0, center: !!g.center,
+  ...(hasPrint() ? { trim: g.trim !== false, bleed: !!g.bleed, margin: !!g.margin, folds: g.folds !== false, cut: !!g.cut } : {}) });
 const guideState = () => (S.guides ||= cleanGuides(isObj(cfg.guides) ? cfg.guides : {}));
 const guidesOn = () => { const g = guideState(); return !!(g.aspect || g.safe || g.thirds || g.grid || g.center); };
 const ratioOf = (a) => { const [x, y] = String(a).split(':').map(Number); return x / y; };
@@ -8859,8 +9041,9 @@ function guideFrame() { // the part of the stage the mask leaves: the whole stag
   const r = ratioOf(g.aspect);
   return W / H > r ? { x: (W - H * r) / 2, y: 0, w: H * r, h: H } : { x: 0, y: (H - W / r) / 2, w: W, h: W / r };
 }
-function guidesSvg() {
-  if (!guidesOn()) return '';
+function guidesSvg(optId) {
+  const marks = hasPrint() ? printSvg(optId) : '';
+  if (!guidesOn()) return marks;
   const g = guideState(), f = guideFrame(), sw = Math.max(1, W / 900), line = `stroke="#fff" stroke-opacity=".7" stroke-width="${sw}" fill="none" vector-effect="non-scaling-stroke"`;
   let out = '';
   if (g.aspect) out += `<path d="M0 0H${W}V${H}H0zM${f.x} ${f.y}v${f.h}h${f.w}v${-f.h}z" fill="#000" fill-opacity=".62" fill-rule="evenodd"/><text x="${f.x + 8}" y="${f.y + 18}" class="rk-glabel">${esc(g.aspect)}</text>`;
@@ -8880,28 +9063,173 @@ function guidesSvg() {
     out += `<path d="${d}" stroke="#fff" stroke-opacity=".35" stroke-width="${sw}" fill="none" vector-effect="non-scaling-stroke"/>`;
   }
   if (g.center) { const cx = f.x + f.w / 2, cy = f.y + f.h / 2, r = Math.min(f.w, f.h) / 30; out += `<path d="M${cx - r} ${cy}h${2 * r}M${cx} ${cy - r}v${2 * r}" ${line}/>`; }
-  return out;
+  return out + marks;
 }
 function openGuides() {
   const g = guideState(), item = (k, v, label, on) => `<button role="menuitemcheckbox" data-guide="${k}" data-v="${esc(v)}" aria-checked="${on}">${esc(label)}</button>`;
   els.menu.dataset.kind = 'guides';
-  menuFromView(`<p>Aspect mask</p><div class="rk-gchips">${['', ...ASPECTS].map((a) => item('aspect', a, a || 'None', g.aspect === a)).join('')}</div>`
-    + `<p>Safe areas</p>${SAFES.map(([v, l]) => item('safe', v, l, g.safe === v)).join('')}`
+  const pg = hasPrint() && (printPage(S.cur)?.p || printOf(cfg));
+  menuFromView((pg ? `<p>Print</p>${item('trim', '', `Trim: ${printSize(pg)}`, g.trim)}${pg.bleed ? item('bleed', '', `Bleed: ${pg.bleed} ${pg.unit}`, g.bleed) : ''}${pg.safe ? item('margin', '', `Safe margin: ${pg.safe} ${pg.unit}`, g.margin) : ''}${pg.fold.length ? item('folds', '', pg.fold.length > 1 ? `Folds (${pg.fold.length})` : 'Fold', g.folds) : ''}${pg.bleed ? item('cut', '', 'Dim what is cut off', g.cut) : ''}`
+    : `<p>Aspect mask</p><div class="rk-gchips">${['', ...ASPECTS].map((a) => item('aspect', a, a || 'None', g.aspect === a)).join('')}</div>`
+    + `<p>Safe areas</p>${SAFES.map(([v, l]) => item('safe', v, l, g.safe === v)).join('')}`)
     + `<p>Composition</p><div class="rk-gchips">${item('thirds', '', 'Thirds', g.thirds)}${item('center', '', 'Center', g.center)}${[0, 4, 8, 16].map((n) => item('grid', n, n ? `Grid ${n}` : 'No grid', g.grid === n)).join('')}</div>`, 'Guides');
 }
+const drawGuides = () => $$('.rk-guides', els.root).forEach((x) => { x.innerHTML = guidesSvg($('.rk-screen', x.parentElement)?.dataset.option); });
 function setGuide(k, v) {
   const g = guideState();
   if (k === 'aspect') g.aspect = ASPECTS.includes(v) ? v : '';
   else if (k === 'safe') g.safe = +v || 0;
   else if (k === 'grid') g.grid = +v || 0;
   else g[k] = !g[k];
-  const svg = guidesSvg();
-  $$('.rk-guides', els.root).forEach((x) => { x.innerHTML = svg; });
+  drawGuides();
   renderTools(); changed();
   openGuides(); // the menu stays open to try another
 }
 const guidesDoc = () => { const g = guideState(), o = {}; if (g.aspect) o.aspect = g.aspect; if (g.safe) o.safe = [g.safe, { 93: 90, 90: 80, 95: 90 }[g.safe]]; if (g.thirds) o.thirds = true; if (g.grid) o.grid = g.grid; if (g.center) o.center = true; return o; };
 const guidesLine = (x) => [x.aspect && `${x.aspect} mask`, Array.isArray(x.safe) && `action safe ${x.safe[0]}%, title safe ${x.safe[1]}%`, x.thirds && 'thirds', x.grid && `grid of ${x.grid}`, x.center && 'center'].filter(Boolean).join(', ');
+
+/* ---------- print ----------
+   A flyer, a poster, the pages of a brochure: "print": { "width": 210, "height": 297, "unit": "mm", "bleed": 3, "safe": 5,
+   "fold": [105] } (Acrobat shows a PDF's trim and bleed boxes, PageProof and Approval Studio measure in mm, Ziflow the bleed).
+   The marks sit where the numbers say, places read in mm from the corner of the cut page, pictures too small for the size
+   say so, and Real size shows the piece as large as it will be. Colors are the screen's: nothing here knows ink. */
+const hasPrint = () => !!(printOf(cfg) || (cfg.set && cfg.set.items.some((x) => x.print)));
+const pnum = (v, unit) => String(+v.toFixed(unit === 'in' ? 2 : 1)); // 12.5 mm, 0.13 in
+const prTo = (a, unit) => `${pnum(a[0], unit)} ${unit}, ${pnum(a[1], unit)} ${unit}`;
+// The printed page on the stage: where it is cut (x, y, w, h, in stage pixels) and how many stage pixels one mm (or inch) is.
+function printPage(optId, screen = S.screen) {
+  const it = cfg.set ? setItem(screen) : null, p = printOf(cfg, it);
+  if (!p) return null;
+  const all = it && itemSize(it), px = it ? [it.sizes[optId], it.sizes[opt(optId)?.from], it.size].find(okSize) : PR.whole[optId] || PR.whole[opt(optId)?.from] || [cfg.stage.width, cfg.stage.height];
+  if (!px) return null;
+  return onItem(screen, () => {
+    const f = printFit(p, px), s = it ? 0 : Math.min(W / px[0], H / px[1]), bw = it ? (px[0] / all[0]) * W : px[0] * s, bh = it ? (px[1] / all[1]) * H : px[1] * s, kx = bw / f.size[0], ky = bh / f.size[1], ox = it ? 0 : (W - bw) / 2, oy = it ? 0 : (H - bh) / 2;
+    return { p, ...f, px, kx, ky, ox, oy, bw, bh, x: ox + f.bleed * kx, y: oy + f.bleed * ky, w: p.width * kx, h: p.height * ky };
+  });
+}
+function printSvg(optId) {
+  const g = guideState(), pg = printPage(optId);
+  if (!pg || !pg.fits) return '';
+  const { p, x, y, w, h, ox, oy, bw, bh, kx, ky } = pg, path = (d, cls) => `<path d="${d}" class="rk-prw"/><path d="${d}" class="rk-prl ${cls}"/>`, rect = (a, b, c, d, cls) => path(`M${a} ${b}h${c}v${d}h${-c}z`, cls);
+  // words keep their size on screen, however far the picture is zoomed (--rk-k, set by fit)
+  const word = (a, b, dx, dy, t, cls, how = 'start') => `<g style="transform:translate(${a}px,${b}px) scale(var(--rk-k,1))"><text x="${dx}" y="${dy}" text-anchor="${how}" class="rk-prt ${cls}">${esc(t)}</text></g>`;
+  let out = '';
+  if (g.cut && pg.bleed) out += `<path d="M${ox} ${oy}h${bw}v${bh}h${-bw}zM${x} ${y}v${h}h${w}v${-h}z" class="rk-prcut" fill-rule="evenodd"/>`;
+  if (g.bleed && p.bleed) out += pg.bleed ? rect(ox, oy, bw, bh, 'rk-prb') + word(x + w, y, -6, 16, `Bleed ${p.bleed} ${p.unit}`, 'rk-prb', 'end') : word(x + w, y, -6, 16, 'No bleed in this picture', 'rk-prb', 'end');
+  if (g.margin && p.safe) out += rect(x + p.safe * kx, y + p.safe * ky, w - 2 * p.safe * kx, h - 2 * p.safe * ky, 'rk-prs') + word(x + p.safe * kx, y + h - p.safe * ky, 6, -6, `Safe, ${p.safe} ${p.unit} in`, 'rk-prs');
+  if (g.trim) out += rect(x, y, w, h, 'rk-prc') + word(x, y, 6, 16, `Trim ${printSize(p)}`, 'rk-prc');
+  if (g.folds) for (const f of p.fold) out += f.x ? path(`M${x + f.x * kx} ${y}v${h}`, 'rk-prf') + word(x + f.x * kx, y + h / 2, 6, 0, `Fold ${f.x} ${p.unit}`, 'rk-prf') : path(`M${x} ${y + f.y * ky}h${w}`, 'rk-prf') + word(x + w / 2, y + f.y * ky, 0, -6, `Fold ${f.y} ${p.unit}`, 'rk-prf');
+  return out;
+}
+// A spot (or a box) in the piece's own units, from the top left corner of the cut page; below zero is in the bleed.
+function printMark(m, at, size) {
+  const pg = hasPrint() && printPage(m.opt, m.screen || S.screen);
+  if (!pg || !pg.fits) return null;
+  const n = (v) => +pnum(v, pg.p.unit);
+  return { at: [n((at[0] - pg.x) / pg.kx), n((at[1] - pg.y) / pg.ky)], ...(size ? { size: [n(size[0] / pg.kx), n(size[1] / pg.ky)] } : {}), unit: pg.p.unit };
+}
+function printEdge(m, p) { // what matters about where it is: cut off, or closer to the cut than the safe margin
+  const [x, y] = m.print.at, d = Math.min(x, y, p.width - x, p.height - y);
+  return d < 0 ? ', in the bleed: cut off' : p.safe && d < p.safe ? `, ${pnum(d, p.unit)} ${p.unit} from the trim (the safe margin is ${p.safe})` : '';
+}
+const markPrint = (m) => (m.print ? ` at ${prTo(m.print.at, m.print.unit)}${m.print.size ? ` (${pnum(m.print.size[0], m.print.unit)} × ${pnum(m.print.size[1], m.print.unit)} ${m.print.unit})` : ''}${m.px ? `, ${m.px.join(',')} px` : ''}${printEdge(m, printOf(cfg, cfg.set && m.screen ? setItem(m.screen) : null))}` : '');
+// Pictures placed on a page that isn't a set: how many of their pixels go to an inch, as InDesign's effective ppi. Read once,
+// from a copy of each option off screen, when its pictures have loaded.
+const PR = { pics: {}, whole: {} }; // whole: the size of a picture that is the page, from edge to edge
+async function printScan() {
+  if (!hasPrint() || cfg.set) return;
+  const box = document.createElement('div');
+  box.className = 'rk-measure';
+  els.root.append(box);
+  for (const o of S.opts.filter((x) => !x.guest && !x.mine)) {
+    box.innerHTML = '';
+    const st = buildStage(o, true), pg = printPage(o.id);
+    box.append(st);
+    const imgs = $$('img', $('.rk-screen', st)).filter((i) => !/^data:image\/svg|\.svg(\?|$)/i.test(i.src)), b = st.getBoundingClientRect();
+    await Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 8000); }))));
+    PR.pics[o.id] = imgs.filter((i) => i.naturalWidth).map((i) => {
+      const r = i.getBoundingClientRect(), by = [(i.naturalWidth / r.width) * pg.kx, (i.naturalHeight / r.height) * pg.ky], fit = getComputedStyle(i).objectFit;
+      const file = i.dataset.src ? fillText(i.dataset.src, o.tokens) : o.media?.src || i.getAttribute('src') || '';
+      return { file: /^data:/.test(file) ? '' : file.split('/').pop(), px: [i.naturalWidth, i.naturalHeight], dpi: Math.round(Math[fit === 'contain' ? 'max' : 'min'](...by) * PRINT_UNITS[pg.p.unit]) };
+    }).filter((x) => Number.isFinite(x.dpi) && x.dpi > 0);
+    if (imgs.length === 1 && imgs[0].naturalWidth && (o.media?.type === 'image' || $('.rk-prpage', st)) && getComputedStyle(imgs[0]).objectFit !== 'cover') PR.whole[o.id] = [imgs[0].naturalWidth, imgs[0].naturalHeight];
+  }
+  box.remove();
+  drawGuides();
+  if (S.panel === 'feedback') livePanel(); // not while they are typing in it
+}
+// What a printer would send back: too few pixels for the size, no bleed, or another shape than the page.
+function printIssues(items = cfg.set?.items) {
+  const out = [], few = (dpi, p) => dpi < p.dpi * 0.97;
+  if (!cfg.set) for (const o of S.opts) {
+    const p = printOf(cfg), px = PR.whole[o.id], f = px && printFit(p, px), base = { option: o.id, file: PR.pics[o.id]?.[0]?.file || '', px };
+    for (const x of PR.pics[o.id] || []) if (few(x.dpi, p)) out.push({ option: o.id, ...x, want: p.dpi, why: 'low' });
+    if (f && !f.fits) out.push({ ...base, why: 'shape', want: printSize(p) });
+    else if (f?.noBleed) out.push({ ...base, why: 'bleed', want: `${p.bleed} ${p.unit}` });
+  }
+  else for (const it of items) for (const o of S.opts) {
+    const src = itemSrc(it, o), pg = src && !o.mine && !o.guest ? printPage(o.id, it.id) : null, base = { id: it.id, file: it.file, ...(S.opts.length > 1 ? { option: o.id } : {}), px: pg?.px };
+    if (!pg) continue;
+    if (!pg.fits) { out.push({ ...base, why: 'shape', want: printSize(pg.p) }); continue; }
+    if (few(pg.dpi, pg.p) && !/\.svg$/i.test(src)) out.push({ ...base, dpi: pg.dpi, want: pg.p.dpi, why: 'low' });
+    if (pg.noBleed) out.push({ ...base, why: 'bleed', want: `${pg.p.bleed} ${pg.p.unit}` });
+  }
+  return out;
+}
+const cellPrint = (it) => { const x = hasPrint() && printIssues([it])[0]; return x ? `<small class="rk-cpr" title="${esc(issueWords(x))}">${x.why === 'low' ? `${x.dpi} dpi` : x.why === 'bleed' ? 'no bleed' : 'wrong shape'}</small>` : ''; };
+const issueWords = (x) => (x.why === 'low' ? `${x.px.join(' × ')} px is ${x.dpi} dpi at this size; ${x.want} is asked for` : x.why === 'bleed' ? `no bleed in the picture: ${x.want} is asked for on each side` : `${x.px.join(' × ')} px is not the shape of a ${x.want} page`);
+function printDoc() {
+  const p = printOf(cfg), bad = printIssues();
+  return { ...(p ? { width: p.width, height: p.height, unit: p.unit, ...(p.bleed ? { bleed: p.bleed } : {}), ...(p.safe ? { safe: p.safe } : {}) } : {}), ...(bad.length ? { pictures: bad.map(({ id, option, file, px, dpi, why }) => ({ ...(id ? { id } : {}), ...(option ? { option } : {}), ...(file ? { file } : {}), px, ...(dpi ? { dpi } : {}), problem: why })) } : {}) };
+}
+function printDigest() {
+  const p = printOf(cfg), bad = printIssues(), which = (x) => [x.file, x.option && (cfg.set ? `(${x.option})` : `on ${x.option}`)].filter(Boolean).join(' ');
+  return [...(p ? [`PRINT ${printSize(p)} once cut${p.bleed ? `, ${p.bleed} ${p.unit} bleed` : ''}${p.safe ? `, ${p.safe} ${p.unit} safe margin` : ''}; places on it are from the top left corner of the cut page`] : []),
+    ...['low', 'bleed', 'shape'].flatMap((w) => { const l = bad.filter((x) => x.why === w); return l.length ? [`  ${{ low: 'LOW RESOLUTION', bleed: 'NO BLEED', shape: 'WRONG SHAPE' }[w]} ${l.slice(0, 12).map((x) => `${which(x)}${w === 'bleed' ? ` (${x.want} is asked for)` : `: ${issueWords(x)}`}`).join('; ')}${l.length > 12 ? `; and ${l.length - 12} more` : ''}`] : []; })];
+}
+function printSection(o) {
+  const pg = hasPrint() && !o.guest && printPage(o.id);
+  if (!pg) return '';
+  const { p } = pg, mine = printIssues().filter((x) => (cfg.set ? x.id === S.screen : true) && (!x.option || x.option === o.id)), dpi = cfg.set ? (/\.svg$/i.test(itemSrc(setItem(S.screen), o)) || !pg.fits ? 0 : pg.dpi) : Math.min(...(PR.pics[o.id] || []).map((x) => x.dpi));
+  return `<div class="rk-sec rk-prsec"><h4>In print</h4><p>${esc(printSize(p))} once cut${p.bleed ? `, ${p.bleed} ${p.unit} bleed` : ''}${Number.isFinite(dpi) && dpi && !mine.some((x) => x.why === 'low') ? `, ${dpi} dpi` : ''}</p>
+    ${mine.map((x) => `<p class="rk-prwarn">${x.why === 'low' ? `<b>${x.dpi < x.want * 0.6 ? 'Will look blurred' : 'May look soft'}.</b> ` : ''}${esc(!cfg.set && x.file ? `${x.file}: ` : '')}${esc(issueWords(x)).replace(/^./, (c) => (cfg.set || !x.file ? c.toUpperCase() : c))}.</p>`).join('')}
+    <div class="rk-btns"><button class="rk-btn" data-act="real" aria-pressed="${!!S.real}" title="Show it as large as it will be on paper, on this screen">${ico('ruler')}Real size</button><button class="rk-btn" data-act="guides" title="Lines for the trim, the bleed, the safe margin and the folds">${ico('guides')}Print marks</button></div>${pxPerMm() ? '<p class="rk-hint">Real size goes by the screen you set. <button class="rk-link" data-act="real-set" title="Match a bank card or a ruler again">Set it again</button></p>' : ''}</div>`;
+}
+/* Real size: a browser can't tell how large a screen is, so the person sets it once with a bank card (ISO 7810: 85.6 × 53.98 mm)
+   or a ruler. It is kept in this browser in the screen's own pixels, so zooming the browser doesn't change it. */
+const CARD = [85.6, 53.98];
+const pxPerMm = () => { const v = +tryLS(() => localStorage.getItem('rk:pxmm')); return v > 0 ? v / (window.devicePixelRatio || 1) : 0; };
+const realScale = () => { const pg = printPage(S.cur), v = pxPerMm(); return pg && v ? (v * 25.4) / PRINT_UNITS[pg.p.unit] / pg.kx : 0; };
+function realOff() { if (!S.real) return; S.real = false; realShow(); }
+function realShow() { $$('[data-act="real"]', els.root).forEach((b) => b.setAttribute('aria-pressed', !!S.real)); }
+function realSize(on = !S.real) {
+  if (!on) return resetZoom();
+  if (!pxPerMm()) return realSet();
+  S.z = { k: 1, x: 0, y: 0 };
+  S.real = true;
+  if (S.view === 'grid') { if (cfg.set) goItem(S.screen); else { S.view = 'single'; renderAll(); } }
+  if (narrow()) setSheet('peek');
+  fitAll(); realShow();
+  if (S.panel === 'feedback') renderPanel();
+  toast(`This is its printed size on this screen. Press Real size again${coarse() ? '' : ', or 0,'} to go back`, 5000);
+}
+function realSet() {
+  const v0 = pxPerMm() || (narrow() ? 6.2 : 96 / 25.4), up = narrow(), inch = printPage(S.cur)?.p.unit === 'in', len = inch ? '2 inches' : '5 cm', [w, h] = up ? [CARD[1], 26] : CARD; // on a phone only the card's short side fits: its top end is drawn
+  els.cal ||= els.root.appendChild(Object.assign(document.createElement('div'), { className: 'rk-help rk-cal' }));
+  els.cal.setAttribute('role', 'dialog'); els.cal.setAttribute('aria-label', 'Set the size of this screen');
+  els.cal.innerHTML = `<div class="rk-helpcard"><header><b>How large is this screen?</b><button class="rk-x" data-act="real-close" aria-label="Close" title="Close">×</button></header>
+    <p>A browser can't tell, so set it once. Hold ${up ? 'the short side of a bank card' : 'a bank card'} against the screen and move the slider until the outline is as ${up ? 'wide' : 'large'} as the card.</p>
+    <div class="rk-calpic"><div class="rk-calcard"${up ? ' data-up' : ''}><span>Bank card</span></div><div class="rk-calrule"><span>${len}</span></div></div>
+    <input type="range" min="0" max="1000" step="1" aria-label="Size of the outline" title="Drag, or press ← and → for small steps">
+    <p class="rk-hint">No card at hand? Make the line ${len} long with a ruler. It is kept in this browser, for this screen: do it again when you move to another one.</p>
+    <div class="rk-btns"><button class="rk-btn rk-primary" data-act="real-ok" title="Keep this and show the printed size">It matches</button><button class="rk-btn" data-act="real-close" title="Leave it as it was">Cancel</button></div></div>`;
+  els.cal.hidden = false;
+  // even steps in ratio, from a wall screen (1 px to a mm) to a small phone (14)
+  const r = $('input', els.cal), of = () => 14 ** (r.value / 1000), draw = () => { S.calmm = of(); Object.assign($('.rk-calcard', els.cal).style, { width: `${w * S.calmm}px`, height: `${h * S.calmm}px`, borderRadius: `${3.18 * S.calmm}px ${3.18 * S.calmm}px ${up ? '0 0' : ''}` }); $('.rk-calrule', els.cal).style.width = `${(inch ? 50.8 : 50) * S.calmm}px`; };
+  r.value = Math.round((Math.log(clamp(v0, 1, 14)) / Math.log(14)) * 1000);
+  r.addEventListener('input', draw);
+  draw(); r.focus();
+}
 
 /* ---------- watermark with the reviewer's name ----------
    "watermark": true in review.json draws the reviewer's name and the date across every picture, the printed summary
@@ -9881,7 +10209,8 @@ function markWhere(m, parts) {
     if (!on.length) on = names([partAt(parts, cx, cy)]);
     at = [cx, cy];
   }
-  const out = { kind: m.loop ? 'loop' : m.kind, on: minimalParts(on, parts), region: region(at[0], at[1]), at: pos(at[0], at[1]), to, meaning: colorWord(m.color), label: m.label || '', t: m.t };
+  const pr = printMark(m, at, m.kind === 'box' || m.kind === 'circle' ? [m.w, m.h] : null);
+  const out = { kind: m.loop ? 'loop' : m.kind, on: minimalParts(on, parts), region: region(at[0], at[1]), at: pos(at[0], at[1]), ...(pr ? { print: pr } : {}), to, meaning: colorWord(m.color), label: m.label || '', t: m.t };
   const mo = m.t != null ? momentOf(m.t, m.opt) : '';
   if (mo) out.moment = mo;
   if (m.check) out.seenAs = checkName(m.check);
@@ -9959,6 +10288,8 @@ function feedback(status) {
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));
   if (S.recordings?.length) doc.recordings = S.recordings.map((r) => ({ ...r }));
   if (cfg.set) { const x = setDoc(); if (x.items.length) doc.set = x; }
+  if (cfg.checklist.length) doc.checklist = checkDoc();
+  if (hasPrint()) doc.print = printDoc();
   const team = teamDoc();
   if (team.length) doc.team = team;
   const verd = Object.fromEntries(Object.entries(S.verdicts || {}).filter(([k, v]) => lastItems().some((x) => x.key === k) && (v.ok != null || v.text))
@@ -9987,10 +10318,12 @@ function digest(doc) {
   if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);
   if (APPROVAL[doc.approval]) L.push(APPROVAL[doc.approval][2].replace('the pick', doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'the work'));
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
+  if (doc.checklist?.items.some((i) => i.verdict || i.note)) L.push(...checkDigest(doc.checklist));
   if (doc.set) L.push(...setDigest(doc.set));
   const pri = Object.keys(PRIORITY).map((k) => [k, Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.priority === k).map((m) => `${id}#${m.n}`))]).filter(([, l]) => l.length);
   if (pri.length) L.push(`PRIORITY ${pri.map(([k, l]) => `${k}: ${l.join(', ')}`).join('; ')}`);
   if (doc.setup) L.push(`SETUP ${setupLine(doc.setup)}`);
+  if (doc.print && (L.length > 2 || Object.keys(doc.options).length)) L.push(...printDigest());
   if (doc.guides) L.push(`GUIDES ${guidesLine(doc.guides)}: the framing they had on while reviewing`);
   if (doc.voice) L.push(`OVERALL VOICE ${voiceLine(doc.voice)}`);
   for (const x of doc.images || []) L.push(`OVERALL IMAGE ${imageLine(x)}`);
@@ -10024,9 +10357,9 @@ function digest(doc) {
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
     for (const m of f.marks || []) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on' }[m.kind] || m.kind;
-      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
+      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.print ? `${m.region},` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0], id) ? ` (${momentOf(m.span[0], id)} to ${momentOf(m.span[1], id)})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}${m.web ? ` [${[m.web.selector, m.web.text && `"${oneLine(m.web.text)}"`, `${m.web.y} px down the page`].filter(Boolean).join(', ')}]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${markPrint(m)}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0], id) ? ` (${momentOf(m.span[0], id)} to ${momentOf(m.span[1], id)})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}${m.web ? ` [${[m.web.selector, m.web.text && `"${oneLine(m.web.text)}"`, `${m.web.y} px down the page`].filter(Boolean).join(', ')}]` : ''}`);
       if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
@@ -10050,6 +10383,7 @@ function digest(doc) {
   for (const f of Object.values(doc.options)) Object.assign(where, f.where || {});
   if (Object.keys(where).length) L.push(`WHERE ${Object.entries(where).map(([p, s]) => `${p}=${s}`).join('; ')}`);
   if (doc.apply?.set.length) L.push(`APPLY ${doc.apply.option}: ${applyLine(doc.apply.set)}`);
+  if (L.length > 2 && doc.checklist && !doc.checklist.items.some((i) => i.verdict || i.note)) L.push(...checkDigest(doc.checklist));
   if (L.length <= 2) L.push('(no feedback yet)');
   return L.map((l) => l.replace(/[\n\v\f\r\x85\u2028\u2029]+/g, ' ')).join('\n'); // a name or a value with a line break in it starts no line of its own
 }
@@ -10083,7 +10417,7 @@ function markPlace(m) {
   const at = m.kind === 'span' ? '' : (m.on?.length ? m.on.map(wordsOf).join(', ') : m.region ? regionWords(m.region) : '') + to;
   return [m.screen && cfg.set ? setItem(m.screen).label : '', at, m.span ? `from ${m.span[0]} to ${m.span[1]} s` : m.t != null ? `at ${m.t} s` : ''].filter(Boolean).join(', ');
 }
-const markFacts = (m, c) => [markName(c), markPlace(m), PRIORITY[m.priority] ? `${PRIORITY[m.priority][0]} priority` : '', ...(m.tags || []), m.voice ? 'with a voice note' : ''].filter(Boolean);
+const markFacts = (m, c) => [markName(c), markPlace(m), markPrint(m).trim(), PRIORITY[m.priority] ? `${PRIORITY[m.priority][0]} priority` : '', ...(m.tags || []), m.voice ? 'with a voice note' : ''].filter(Boolean);
 const layoutSays = (l) => Object.entries(l).map(([p, e]) => `${wordsOf(p)} ${[e.moved && 'moved ' + [e.moved[0] && `${Math.abs(e.moved[0])} px ${e.moved[0] > 0 ? 'right' : 'left'}`, e.moved[1] && `${Math.abs(e.moved[1])} px ${e.moved[1] > 0 ? 'down' : 'up'}`].filter(Boolean).join(' and '), e.scale && `at ${Math.round(e.scale * 100)}% size`, e.hidden && 'taken off', e.order && `put at place ${e.order}`].filter(Boolean).join(', ')}`);
 const valueWords = (t) => Object.entries(t).map(([k, [a, b]]) => [cfg.tokens[k]?.label || wordsOf(k), tokVal(k, a), tokVal(k, b)]);
 const timingWords = (r) => `${r.edits.map((e) => editWords(e)).join('; ')} (${s2(r.length[0])} s becomes ${s2(r.length[1])} s)`;
@@ -10140,7 +10474,7 @@ const SUMMARY_CSS = `.rk-print{font:13px/1.5 system-ui,-apple-system,"Segoe UI",
 ~.stars{color:#b7791f;letter-spacing:1px;font-size:14px;white-space:nowrap}~.tag{background:#e3f6e8;color:#14692c;border-radius:99px;padding:1px 10px;font-size:12px;font-weight:600}
 ~.rk-sum{display:flex;border:1px solid #d9dde4;border-radius:10px;break-inside:avoid;overflow:hidden}~.rk-sum div{flex:1 1 0;min-width:0;padding:10px 14px;border-left:1px solid #d9dde4}~.rk-sum div:first-child{border-left:0}
 ~.rk-sum small{display:block;font-size:12px;color:#5d6573}~.rk-sum b{font-size:17px;line-height:1.3;overflow-wrap:anywhere}~.rk-sum .stars{margin-left:8px}
-~.overall{margin:14px 0 0;padding:2px 0 2px 14px;border-left:3px solid #5b5bf0;font-size:15px;white-space:pre-line}~.rk-ssaid{white-space:pre-line;font-size:14px}
+~.cks{margin:4px 0;padding-left:18px}~.overall{margin:14px 0 0;padding:2px 0 2px 14px;border-left:3px solid #5b5bf0;font-size:15px;white-space:pre-line}~.rk-ssaid{white-space:pre-line;font-size:14px}
 ~table{width:100%;border-collapse:collapse;margin:6px 0;break-inside:avoid}~th,~td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid #e4e7ec;vertical-align:top}~th{font-size:12px;font-weight:400;color:#5d6573}
 ~section{break-inside:avoid;margin:26px 0 0}~.rk-srest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;break-inside:avoid;margin-bottom:18px}~.rk-srest h3{grid-column:1/-1}~.rk-srest section{margin:0}~.rk-srest h2{font-size:14px}~.rk-srest .meta{font-size:12px}
 ~ol,~ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px}~li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;break-inside:avoid}
@@ -10226,6 +10560,8 @@ function summaryHTML() {
     const said = team.filter((r) => r.overall);
     if (said.length) h += `<ul>${said.map((r) => whoLi(r.name, r.overall, 'Overall')).join('')}</ul>`;
   }
+  if (doc.print) h += printDigest().map((l) => `<p class="meta">${esc(l.trim().replace(/^(PRINT|LOW RESOLUTION|NO BLEED|WRONG SHAPE)/, (w) => w[0] + w.slice(1).toLowerCase() + ':'))}</p>`).join('');
+  if (doc.checklist) h += checkSummary(doc.checklist);
   if (doc.set) h += setSummary(doc.set);
   if (cfg.set) for (const o of S.opts) h += setMarked(o, doc.options[o.id] || {});
   else {
@@ -10647,6 +10983,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-who input{width:100%}.rk-row.rk-setup{display:flex;flex-wrap:wrap;align-items:flex-start;gap:2px 8px;margin-bottom:8px}.rk-setup input{flex:none;width:auto;margin:0}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
 .rk-off{display:none!important}
 .rk-panels{position:absolute;inset:0;display:grid;gap:min(16px,8%);padding:min(20px,10%);grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
+.rk-prpage{padding:0;gap:0}.rk-prpage>.rk-p{border-radius:0}
 .rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:min(12px,6%);background:#ffffff0a;overflow:hidden}
 .rk-p h3{margin:0;padding:10px 14px 0;font-size:14px;font-weight:600;opacity:.75}
 .rk-p-body{position:relative;flex:1;min-height:0;padding:10px 14px}
@@ -10795,6 +11132,14 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-cbar button{flex:1;height:30px;border-radius:8px;border:1px solid var(--rk-line);background:none;cursor:pointer;font-weight:700;padding:0}.rk-cbar button:hover{border-color:var(--c)}.rk-cbar button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,var(--rk-panel));border-color:var(--c)}
 .rk-csaid{font-style:normal;font-weight:700;font-size:11px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--c);flex:none}
 .rk-setpic{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:top left;display:block}.rk-setnone{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:28px;color:#888;background:repeating-linear-gradient(45deg,#8881 0 12px,#0000 12px 24px)}
+.rk-checks h4 small{font-weight:400;color:var(--rk-mute);margin-left:4px}.rk-ckbar{display:flex;gap:2px;margin:0 0 10px}.rk-ckbar i{flex:1;height:4px;border-radius:2px;background:var(--rk-line)}
+.rk-cklist{list-style:none;margin:0;padding:0;display:grid;gap:12px}.rk-cklist li{min-width:0;overflow-wrap:anywhere}.rk-cklist p{margin:0 0 5px;line-height:1.35}.rk-cklist .rk-ckgroup{font-weight:650;font-size:13px;margin-top:4px;padding-bottom:3px;border-bottom:1px solid var(--rk-line)}
+.rk-ckneed{font-size:11px;font-weight:600;padding:0 6px;border-radius:8px;background:var(--rk-soft);border:1px solid var(--rk-line);white-space:nowrap}.rk-cklist p small{color:var(--rk-mute)}.rk-cklist p .rk-link{white-space:nowrap}
+.rk-ckb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rk-ckb button:not(.rk-link){border:1px solid var(--rk-line);background:var(--rk-soft);border-radius:8px;padding:3px 10px;min-height:28px;cursor:pointer;font-size:12.5px;white-space:nowrap}.rk-ckb button:not(.rk-link):hover{border-color:var(--c)}.rk-ckb button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 20%,var(--rk-panel));border-color:var(--c);font-weight:600}.rk-ckb .rk-link{font-size:12.5px;padding:4px 2px}
+.rk-cklist input{width:100%;margin-top:6px;padding:6px 8px;border:1px solid var(--rk-line);border-radius:8px;background:var(--rk-soft);color:inherit;font:inherit}.rk-cklist .rk-reply{margin-bottom:6px}
+.rk-ckask{border:1px solid var(--rk-acc);background:var(--rk-tint);border-radius:10px;padding:10px 12px;margin:0 0 12px}.rk-ckask p{margin:0 0 8px}.rk-ckrest{margin-top:12px}.rk-ckrest summary{cursor:pointer;font-size:13px}.rk-ckrest .rk-cklist{margin-top:10px}
+.rk-ckring{animation:rk-ckring .9s ease-in-out infinite alternate}@keyframes rk-ckring{to{opacity:.3}}
+.rk-ckkeys{visibility:hidden;margin:10px 0 0!important}.rk-checks:focus-within .rk-ckkeys{visibility:visible}
 .rk-setsum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px}.rk-setsum i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}.rk-setlist{margin:0 0 8px;padding-left:18px;max-height:180px;overflow:auto;font-size:13px}
 .rk-screens span{color:var(--rk-mute);margin-right:4px}
 .rk-screens button{border:1px solid var(--rk-line);background:none;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;white-space:nowrap}
@@ -10887,6 +11232,10 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-v-grid .rk-fhead{cursor:pointer}
 .rk-vp{position:relative;overflow:hidden;background:var(--rk-stage);min-height:120px}
 .rk-guides{filter:drop-shadow(0 0 1px #000c) drop-shadow(0 0 1px #0009);position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-guides:empty{display:none}
+.rk-guides:has(.rk-prl){filter:none}.rk-prw{fill:none;stroke:#fff;stroke-opacity:.75;stroke-width:3.5;vector-effect:non-scaling-stroke}.rk-prl{fill:none;stroke-width:1.5;vector-effect:non-scaling-stroke}.rk-prt{font:600 11px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.rk-prc{stroke:#d6006c}.rk-prb{stroke:#c4320a;stroke-dasharray:6 4}.rk-prs{stroke:#0077b6;stroke-dasharray:3 3}.rk-prf{stroke:#6741d9;stroke-dasharray:10 4 2 4}.rk-prt.rk-prc{fill:#d6006c}.rk-prt.rk-prb{fill:#c4320a}.rk-prt.rk-prs{fill:#0077b6}.rk-prt.rk-prf{fill:#6741d9}text.rk-prt{stroke:#fff;stroke-dasharray:none}.rk-prcut{fill:#000;fill-opacity:.72}
+.rk-cname small.rk-cpr{color:#c27c00;font-weight:600}.rk-prwarn{border-left:3px solid #c27c00;padding:2px 0 2px 9px}.rk-prsec .rk-btn[aria-pressed=true]{background:var(--rk-tint);border-color:var(--rk-acc);color:var(--rk-acc-t)}.rk-prsec .rk-btns{margin-top:8px}
+.rk-cal .rk-helpcard{max-width:min(560px,96vw)}.rk-cal input[type=range]{width:100%;min-height:36px}.rk-calpic{display:grid;justify-items:start;gap:14px;margin:12px 0;min-height:230px;align-content:center;overflow:hidden}.rk-calcard{border:2px solid var(--rk-acc);background:var(--rk-tint);display:grid;place-items:center;box-sizing:border-box;color:var(--rk-acc-t);font-size:13px}.rk-calcard[data-up]{border-bottom-style:dashed}.rk-calrule{border:solid var(--rk-ink);border-width:0 1.5px;height:16px;box-sizing:border-box;position:relative;font-size:11px;text-align:center;line-height:26px}.rk-calrule::before{content:'';position:absolute;left:0;right:0;top:7px;border-top:1.5px solid var(--rk-ink)}.rk-calrule span{background:var(--rk-panel);padding:0 5px;position:relative;line-height:16px;display:inline-block;vertical-align:top}
 .rk-diffs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-under .rk-diffs{display:none}.rk-diffs rect{fill:none}.rk-diffs .rk-dh{stroke:#fffc}.rk-diffs .rk-dl{stroke:#e0218a}.rk-diffs .rk-dflash{fill:#e0218a;fill-opacity:0;animation:rk-dflash .45s ease-in-out 2}@keyframes rk-dflash{50%{fill-opacity:.3}}
 .rk-setbar .rk-setdiff{border-color:color-mix(in srgb,#e0218a 45%,var(--rk-line));gap:5px}.rk-setbar .rk-setdiff .rk-i{width:13px;height:13px}.rk-setbar span.rk-setdiff{border:0;margin:0;font-size:12px;white-space:nowrap;flex:none}.rk-glabel{fill:#fff;fill-opacity:.85;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:#000;stroke-opacity:.6;stroke-width:3px}.rk-gchips{display:flex;flex-wrap:wrap;gap:2px}.rk-gchips button{padding:6px 8px!important}.rk-menu [aria-checked=true]{background:var(--rk-soft);font-weight:600}
 .rk-wm{position:absolute;inset:0;z-index:6;pointer-events:none;background-repeat:repeat;user-select:none}
@@ -11205,6 +11554,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-handover section{grid-template-columns:20px minmax(0,1fr)}.rk-handover .rk-btn{grid-column:2;justify-self:start}
   .rk-wtag{font-size:11px}
   .rk-stages.rk-sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rk-cbar button{height:38px}
+  .rk-cal{padding:4px}.rk-cal .rk-helpcard{max-width:none;width:100%;padding:14px 8px}
+  .rk-ckb button:not(.rk-link){min-height:40px;padding:6px 12px;font-size:14px}.rk-ckb .rk-link{min-height:40px;padding:6px}
   .rk-setbar .rk-setname small{display:none}.rk-setbar .rk-setv{order:-2}.rk-setbar .rk-setdiff{order:-1}
 }
 /* A window with little height too (a page zoomed in to 300 or 400%, a small phone on its side): there is no room for a picture between

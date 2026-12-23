@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 const jobs = JSON.parse(readFileSync('demos/tools/lab.json', 'utf8')), OUT = 'out', built = {};
 mkdirSync(OUT, { recursive: true });
-const pageOf = (p) => (built[p] ||= (() => { const d = join('/tmp/lab', p); const json = p.endsWith('.json'); execFileSync(process.execPath, [json ? 'tools/review.mjs' : 'tools/build.mjs', json ? p : `examples/${p}/index.html`, d], { stdio: 'inherit' }); return pathToFileURL(join(d, 'index.html')).href; })());
+const pageOf = (p) => /^https:/.test(p) ? p : (built[p] ||= (() => { const d = join('/tmp/lab', p); const json = p.endsWith('.json'); execFileSync(process.execPath, [json ? 'tools/review.mjs' : 'tools/build.mjs', json ? p : `examples/${p}/index.html`, d], { stdio: 'inherit' }); return pathToFileURL(join(d, 'index.html')).href; })());
 const exe = execFileSync('bash', ['-c', 'command -v google-chrome || command -v chromium']).toString().trim();
 const b = await chromium.launch({ headless: true, executablePath: exe, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 // our own clock: performance.now, Date.now, timers of requestAnimationFrame all follow __tick(ms)

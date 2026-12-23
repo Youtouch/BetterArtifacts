@@ -7,6 +7,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Fixed (page maker)
+- Files dropped on the front page reach the page maker in Safari's private windows too. Where a browser keeps nothing at all, the page
+  maker says to choose them once more; they used to be gone without a word.
+
 ### Fixed (with the keyboard, a screen reader, or a page zoomed in)
 - A whole review works without a mouse. With Note or a drawing tool the arrow keys move a crosshair over the picture and Enter puts
   the mark there; Adjust and Move go from mark to mark and part to part with Enter; + and - zoom the picture in hand.

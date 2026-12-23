@@ -864,6 +864,7 @@ if (from && trial) sample(from); else if (from) { begin(from); changed(true); } 
 if (at === 'dropped') { // files dropped on the front page, handed over in this browser
   history.replaceState(null, '', location.href.split('#')[0]);
   const open = indexedDB.open('betterartifacts-front', 1); open.onupgradeneeded = () => open.result.createObjectStore('drop');
-  open.onsuccess = () => { try { const t = open.result.transaction('drop', 'readwrite').objectStore('drop'), got = t.get('files'); got.onsuccess = () => { t.delete('files'); if (got.result && Date.now() - got.result.at < 600000) addFiles(got.result.files); }; } catch {} };
+  open.onsuccess = () => { try { const t = open.result.transaction('drop', 'readwrite').objectStore('drop'), got = t.get('files'); got.onsuccess = () => { t.delete('files'); if (got.result && Date.now() - got.result.at < 600000) addFiles(got.result.files.map((f) => (f.bytes ? new File([f.bytes], f.name, { type: f.type }) : f))); }; } catch {} };
 }
+if (at === 'again') { history.replaceState(null, '', location.href.split('#')[0]); toast('This browser could not carry your files over. Choose them once more, here.'); }
 if (at === 'folder') toast('Drop the folder here, on this page.');

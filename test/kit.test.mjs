@@ -4,6 +4,7 @@ import { test as run, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { check } from '../tools/check.mjs';
 
@@ -61,7 +62,7 @@ test('check.mjs reads a built page, with the kit inside it, as the page alone', 
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const dir = mkdtempSync(join(tmpdir(), 'ba-built-'));
-  const root = new URL('..', import.meta.url).pathname;
+  const root = fileURLToPath(new URL('..', import.meta.url));
   execFileSync(process.execPath, [join(root, 'tools/build.mjs'), join(root, 'examples/unity-hud/index.html'), join(dir, 'hud')], { stdio: 'pipe' });
   execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(root, 'examples/health-bar/review.json'), join(dir, 'bar')], { stdio: 'pipe' });
   for (const d of ['hud', 'bar']) {
@@ -775,7 +776,7 @@ test('a page from one JSON file: panels, image captures per option, values bound
   const s = spec('unity-inventory');
   const html = specToHtml(s, 'review-kit.js');
   assert.deepEqual(check(html).errors, []);
-  assert.deepEqual(JSON.stringify(filesOf(s, new URL('../examples/unity-inventory/', import.meta.url).pathname).sort()),
+  assert.deepEqual(JSON.stringify(filesOf(s, fileURLToPath(new URL('../examples/unity-inventory/', import.meta.url))).sort()),
     JSON.stringify(['captures/a.svg', 'captures/b.svg', 'captures/c.svg', 'captures/today.svg']));
   const { w, d, errs } = await load(html);
   assert.deepEqual(errs, []);
@@ -806,9 +807,9 @@ test('recorded clips: a video per option in sync with the timeline, the dash val
   const html = specToHtml(s, 'review-kit.js');
   assert.deepEqual(check(html).errors, []);
   assert.deepEqual(check(html).warns, []);
-  assert.deepEqual(filesOf(s, new URL('../examples/dash-clips/', import.meta.url).pathname).sort(), ['clips/a.mp4', 'clips/b.mp4', 'clips/c.mp4', 'clips/today.mp4']);
+  assert.deepEqual(filesOf(s, fileURLToPath(new URL('../examples/dash-clips/', import.meta.url))).sort(), ['clips/a.mp4', 'clips/b.mp4', 'clips/c.mp4', 'clips/today.mp4']);
   // an image token with a group, label and hint after its default still takes its file along
-  assert.deepEqual(filesOf({ tokens: { shot: 'image =stills/wide.webp @Picture :Shot ?The still' } }, new URL('../examples/post-look/', import.meta.url).pathname), ['stills/wide.webp']);
+  assert.deepEqual(filesOf({ tokens: { shot: 'image =stills/wide.webp @Picture :Shot ?The still' } }, fileURLToPath(new URL('../examples/post-look/', import.meta.url))), ['stills/wide.webp']);
   const { w, d, errs } = await load(html, (w) => fakeMedia(w, []));
   assert.deepEqual(errs, []);
   const video = (id) => d.querySelector(`.rk-frame[data-opt="${id}"] .rk-panels video`);
@@ -907,12 +908,12 @@ test('particle panels from JSON: block sets carry their asset path to every valu
 });
 
 test('the Unreal bridge turns a pick into typed property writes (stand-in for the editor)', { skip: (() => { try { execFileSync('python3', ['--version']); return false; } catch { return 'python3 not installed'; } })() }, () => {
-  const out = execFileSync('python3', [new URL('./py/test_unreal_bridge.py', import.meta.url).pathname], { encoding: 'utf8' });
+  const out = execFileSync('python3', [fileURLToPath(new URL('./py/test_unreal_bridge.py', import.meta.url))], { encoding: 'utf8' });
   assert.match(out, /unreal bridge logic ok/);
 });
 
 test('the Unreal inbox answers ping, export, capture and apply, and the digest APPLY line parses (stand-in)', { skip: (() => { try { execFileSync('python3', ['--version']); return false; } catch { return 'python3 not installed'; } })() }, () => {
-  const out = execFileSync('python3', [new URL('./py/test_unreal_inbox.py', import.meta.url).pathname], { encoding: 'utf8' });
+  const out = execFileSync('python3', [fileURLToPath(new URL('./py/test_unreal_inbox.py', import.meta.url))], { encoding: 'utf8' });
   assert.match(out, /unreal inbox ok/);
 });
 
@@ -923,7 +924,7 @@ import { join as pjoin, dirname as pdirname } from 'node:path';
 
 test('local server: the page saves feedback to files and shows the agent\'s reply from a file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const db = mkdtempSync(pjoin(tmpdir(), 'rk-db-'));
-  const server = await startServer({ root: new URL('../examples', import.meta.url).pathname, db, port: 0, log: () => {} });
+  const server = await startServer({ root: fileURLToPath(new URL('../examples', import.meta.url)), db, port: 0, log: () => {} });
   const base = `http://localhost:${server.address().port}/`;
   try {
     // the server refuses other sites and paths outside its two collections
@@ -949,12 +950,12 @@ test('local server: the page saves feedback to files and shows the agent\'s repl
     assert.equal(st.pick, 'b');
     // a reload picks up where the developer left off
     const again = await load(specToHtml(s, 'review-kit.js'), (w) => { w.fetch = (u, o) => fetch(new URL(u, base), o); }, base + 'unity-inventory/');
-    await new Promise((r) => setTimeout(r, 400));
+    await until(() => again.w.ReviewKit.state.pick === 'b');
     assert.equal(again.w.ReviewKit.state.pick, 'b');
     again.w.close();
     // the agent answers by writing a file; the page polls it
     await fetch(base + '__review/doc?path=agent/unity-inventory', { method: 'PUT', body: JSON.stringify({ round: 1, message: 'Going with the details pane.' }) });
-    await new Promise((r) => setTimeout(r, 2600));
+    await until(() => d.body.textContent.includes('Going with the details pane'), 6000);
     assert.match(d.querySelector('.rk-banner')?.textContent || d.body.textContent, /Going with the details pane/);
   } finally { server.close(); }
 });
@@ -1443,7 +1444,7 @@ test('review.mjs wait: returns when the developer presses Send, not on drafts or
 test('the Unity quickstart end to end with the tools: new, capture, build, serve, wait, next, build', async () => {
   const { spawn } = await import('node:child_process');
   const fs = await import('node:fs');
-  const tool = (f) => new URL(`../tools/${f}`, import.meta.url).pathname;
+  const tool = (f) => fileURLToPath(new URL(`../tools/${f}`, import.meta.url));
   const proj = mkdtempSync(pjoin(tmpdir(), 'rk-unity-'));
   const run = (...a) => execFileSync('node', [tool('review.mjs'), ...a], { cwd: proj, encoding: 'utf8' });
   const inv = JSON.parse(readFileSync(new URL('../examples/unity-inventory/review.json', import.meta.url), 'utf8'));
@@ -1477,7 +1478,8 @@ test('the Unity quickstart end to end with the tools: new, capture, build, serve
   const waiter = spawn('node', [tool('review.mjs'), 'wait', 'ReviewKit/db', 'inventory', '--timeout', '20'], { cwd: proj });
   let out = '';
   waiter.stdout.on('data', (d) => { out += d; });
-  await new Promise((r) => setTimeout(r, 300));
+  // An earlier send is intentionally ignored by the CLI. Wait for startup even under load.
+  await until(() => out.includes('waiting for inventory feedback'), 10000);
   const fb = { review: 'inventory', round: 1, status: 'sent', pick: 'b', options: { b: { label: 'B', tokens: { slot: [56, 64] }, marks: [{ n: 1, kind: 'pin', meaning: 'change', on: ['accent'], label: 'softer' }] } },
     digest: 'REVIEW inventory r1: Inventory\nPICK b "B"\nAPPLY b: Assets/UI/InventoryTheme.asset#grid.columns=6; #grid.slotSize=64' };
   const res = await fetch(`http://localhost:${port}/__review/doc?path=feedback/inventory-r1-local`, { method: 'PUT', body: JSON.stringify(fb) });
@@ -1984,7 +1986,7 @@ test('round 3: last round\'s notes come back as a checklist the agent closed, an
   assert.equal(replyStatus('Per boss?').status, 'question');
   assert.equal(replyStatus({ status: 'question', text: 'Which one?' }).status, 'question');
   assert.equal(replyStatus('').status, 'open');
-  const src = new URL('../examples/boss-bar-rounds/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/boss-bar-rounds/review.json', import.meta.url));
   const spec = withRounds(JSON.parse(readFileSync(src, 'utf8')), src);
   assert.deepEqual(spec.lastRound.items.map((x) => `${x.key}:${x.status}`), ['a#1:done', 'a#2:done', 'b#1:question', 'overall:answered']);
   assert.deepEqual(spec.history.map((x) => [x.round, x.pickLabel]), [[1, 'Chunky'], [2, 'Trail']]);
@@ -2031,7 +2033,7 @@ test('round 3: last round\'s notes come back as a checklist the agent closed, an
 
 test('several reviewers: colleagues\' files sit beside yours, and merge turns them into one feedback file with votes', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, mergeFeedback, nextRound, specToHtml } = await import('../tools/review.mjs');
-  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/team-review/review.json', import.meta.url));
   const files = ['sam', 'lee', 'ana'].map((n) => JSON.parse(readFileSync(new URL(`../examples/team-review/feedback/boss-bar-team-r1-${n}.feedback.json`, import.meta.url), 'utf8')));
   // merge: votes, the pick, conflicts, the same spot marked twice, marks numbered once
   const m = mergeFeedback(files);
@@ -2220,7 +2222,7 @@ test('a reviewer sends again with a note taken off: replies stay with the note t
 test('replies: anyone answers a note, theirs or a colleague\'s; threads come from everyone\'s files, and merge puts them on the marks', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
   const format = await import('../tools/format.mjs');
-  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/team-review/review.json', import.meta.url));
   const spec = withOthers(JSON.parse(readFileSync(src, 'utf8')), src);
   const { w, d, errs } = await load(specToHtml(spec, '../../kit/review-kit.js'));
   assert.deepEqual(errs, []);
@@ -2277,7 +2279,7 @@ test('replies: anyone answers a note, theirs or a colleague\'s; threads come fro
 
 test('resolve: a note anyone settles fades, hides with the filter, reopens, and merge and issues follow the newest', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
-  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/team-review/review.json', import.meta.url));
   const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'));
   w.localStorage.setItem('rk:reviewer', 'Kim');
   const plain = () => JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
@@ -2322,7 +2324,7 @@ test('resolve: a note anyone settles fades, hides with the filter, reopens, and 
 
 test('pin: a note the team keeps in sight, from anyone; Pinned shows only those; merge and the digest say who', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
-  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/team-review/review.json', import.meta.url));
   const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'));
   w.localStorage.setItem('rk:reviewer', 'Kim');
   const plain = () => JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
@@ -2359,7 +2361,7 @@ test('pin: a note the team keeps in sight, from anyone; Pinned shows only those;
 
 test('reactions: agree or disagree with a note in one tap; counts and names from everyone, merged on the marks', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
-  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/team-review/review.json', import.meta.url));
   const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'));
   const plain = () => JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
   assert.deepEqual(JSON.parse(JSON.stringify(w.ReviewKit.thread('Sam', 'b#1').reactions)), { '👍': ['Lee'] });
@@ -2396,7 +2398,7 @@ test('reactions: agree or disagree with a note in one tap; counts and names from
 
 test('assign and mention: say who a note is for, @names light up, For me finds them; merge and issues carry the assignee', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
-  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/team-review/review.json', import.meta.url));
   const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'), (win) => win.localStorage.setItem('rk:reviewer', 'Mia'));
   const plain = () => JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
   // Ana gave her circle on b to Mia, and @mentioned her under Lee's note
@@ -2445,7 +2447,7 @@ test('assign and mention: say who a note is for, @names light up, For me finds t
 
 test('link to one note: Link copies an address that opens the page at that note; a colleague\'s waits for their file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, specToHtml } = await import('../tools/review.mjs');
-  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/team-review/review.json', import.meta.url));
   const html = specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js');
   const a = await load(html, (win) => win.localStorage.setItem('rk:reviewer', 'Kim'));
   assert.equal(a.w.ReviewKit.noteLink('Sam', 'b#1'), 'https://example.test/#rk-note=Sam%3Ab%231');
@@ -2477,7 +2479,7 @@ test('link to one note: Link copies an address that opens the page at that note;
 
 test('unread: colleagues\' notes and replies carry New until seen a moment; Show only new and Mark all read', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, specToHtml } = await import('../tools/review.mjs');
-  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/team-review/review.json', import.meta.url));
   const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'), (win) => win.localStorage.setItem('rk:reviewer', 'Kim'));
   w.ReviewKit.state.cur = 'c';
   d.querySelector('[data-panel="feedback"]').click();
@@ -2509,7 +2511,7 @@ test('unread: colleagues\' notes and replies carry New until seen a moment; Show
 
 test('who has answered: the team from review.json with each decision, Not yet for the rest; merge lists who is missing', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, mergeFeedback, specToHtml } = await import('../tools/review.mjs');
-  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/team-review/review.json', import.meta.url));
   const { w, d, errs } = await load(specToHtml(withOthers(JSON.parse(readFileSync(src, 'utf8')), src), '../../kit/review-kit.js'), (win) => win.localStorage.setItem('rk:reviewer', 'Mia'));
   d.querySelector('[data-panel="feedback"]').click();
   assert.match(d.querySelector('.rk-answered h4').textContent, /Who has answered \(3 of 4\)/);
@@ -2789,7 +2791,7 @@ test('issues: marks and notes become issues for a tracker, each with the referen
 });
 
 test('3D model panel: the models are read into the page, each option turns its mesh, counts are told against Today', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const src = new URL('../examples/chest-model/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/chest-model/review.json', import.meta.url));
   const s = withModels(spec('chest-model'), src);
   assert.match(s.data.models.heavy, /^v /m, 'the .obj file is inlined');
   assert.doesNotMatch(s.data.models.heavy, /^(#|vn|vt|o) /m, 'only v, f and usemtl lines are kept');
@@ -2888,7 +2890,7 @@ test('glTF models: packed small, posed by bones, and refused with the way out wh
 });
 
 test('glTF models on the page: its animations are choices, its colors are its own, its loop is told against Today', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const src = new URL('../examples/hero-walk/review.json', import.meta.url).pathname, s = withModels(spec('hero-walk'), src);
+  const src = fileURLToPath(new URL('../examples/hero-walk/review.json', import.meta.url)), s = withModels(spec('hero-walk'), src);
   assert.match(s.data.models.hero, /^data:model\/gltf-binary;base64,/);
   const html = specToHtml(s, 'review-kit.js');
   assert.deepEqual(check(html).errors, []);
@@ -2911,7 +2913,7 @@ test('glTF models on the page: its animations are choices, its colors are its ow
 });
 
 test('a mark on a 3D model keeps its spot on the surface and the angle it was seen from', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const src = new URL('../examples/hero-walk/review.json', import.meta.url).pathname, s = withModels(spec('hero-walk'), src);
+  const src = fileURLToPath(new URL('../examples/hero-walk/review.json', import.meta.url)), s = withModels(spec('hero-walk'), src);
   s.view = 'single'; s.options[0].tokens['hero-spin'] = 0; s.options[0].tokens['hero-tilt'] = 0;
   const sam = { round: 1, reviewer: 'Sam', review: 'hero-walk', options: { today: { label: 'Today', marks: [{ n: 1, kind: 'pin', at: [0.5, 0.5], meaning: 'change', label: 'too big', model: { mesh: 'hero', part: 'antenna', point: [0, 1, 0], view: { yaw: 90, pitch: 0, zoom: 1 } } }] } } };
   const { w, d, errs } = await load(specToHtml({ ...s, others: [sam] }, 'review-kit.js'), (win) => {
@@ -2950,7 +2952,7 @@ test('a mark on a 3D model keeps its spot on the surface and the angle it was se
 });
 
 test('image sequences: numbered pictures become the frames, in number order', () => {
-  const src = new URL('../examples/coin-spin/review.json', import.meta.url).pathname, s = withModels(spec('coin-spin'), src);
+  const src = fileURLToPath(new URL('../examples/coin-spin/review.json', import.meta.url)), s = withModels(spec('coin-spin'), src);
   assert.equal(s.data.frames['frames/coin_##.webp'].length, 24);
   assert.equal(s.data.frames['frames/coin_##.webp'][10], 'frames/coin_10.webp');
   assert.equal(filesOf(s, pdirname(src)).length, 24, 'every picture goes with the page');
@@ -2978,7 +2980,7 @@ test('color tables: .cube files are packed, wrong ones say why, and the picture 
   assert.deepEqual([...fn(px, { n: 5, t }, 1)], [0, 0, 255, 255, 200, 20, 10, 255, 255, 255, 255, 255, 77, 77, 77, 128]);
   assert.deepEqual([...fn(px, { n: 5, t }, 0)], [...px], 'strength 0 changes nothing');
   // built from the review.json, and checked
-  const src = new URL('../examples/color-grade/review.json', import.meta.url).pathname, s = withModels(spec('color-grade'), src);
+  const src = fileURLToPath(new URL('../examples/color-grade/review.json', import.meta.url)), s = withModels(spec('color-grade'), src);
   assert.match(s.data.luts.golden, /^data:application\/x-lut;size=17;/);
   assert.equal(s.data.luts.night, 'luts/night.png');
   assert.throws(() => withModels({ data: { luts: { x: 'luts/none.cube' } } }, src), /data\.luts\.x: no file/);
@@ -2988,7 +2990,7 @@ test('color tables: .cube files are packed, wrong ones say why, and the picture 
 });
 
 test('recorded sounds: loudness as meters measure it, compared with Today, and notes on the waveform', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const src = new URL('../examples/pickup-sound/review.json', import.meta.url).pathname, s = withModels(spec('pickup-sound'), src);
+  const src = fileURLToPath(new URL('../examples/pickup-sound/review.json', import.meta.url)), s = withModels(spec('pickup-sound'), src);
   assert.match(s.data.sounds.soft, /^data:audio\/wav;base64,/);
   assert.throws(() => withModels({ data: { sounds: { x: 'sounds/none.wav' } } }, src), /data\.sounds\.x: no file/);
   assert.throws(() => withModels({ data: { sounds: { x: '../secret.wav' } } }, src), /keep the file beside/);
@@ -3056,7 +3058,7 @@ test('the zip the page writes opens elsewhere', async () => {
   const blob = zipOf([{ name: '01-héro-note-1.png', data: Uint8Array.of(1, 2, 3) }, { name: 'feedback.txt', data: new TextEncoder().encode('REVIEW hero r1') }]);
   const file = pjoin(mkdtempSync(pjoin(tmpdir(), 'zip-')), 'a.zip');
   writeFileSync(file, Buffer.from(await blob.arrayBuffer()));
-  const out = execFileSync('python3', ['-I', '-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip()); [print(n, z.read(n)) for n in z.namelist()]', file], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf8' } });
+  const out = execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-I', '-X', 'utf8', '-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip()); [print(n, z.read(n)) for n in z.namelist()]', file], { encoding: 'utf8' }).replaceAll('\r\n', '\n');
   assert.match(out, /^None\n01-héro-note-1\.png b'\\x01\\x02\\x03'\nfeedback\.txt b'REVIEW hero r1'/);
 });
 
@@ -3080,7 +3082,7 @@ test('notes as timeline markers (EDL) and as a CSV for Jira', async () => {
 test('a built page carries its pictures, and its values still name the files', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { picturesIn, filesOf } = await import('../tools/review.mjs');
   const { pageHtml } = await import('../tools/session.mjs');
-  const src = new URL('../examples/health-bar/review.json', import.meta.url).pathname, base = pjoin(src, '..'), s = spec('health-bar'), files = filesOf(s, base);
+  const src = fileURLToPath(new URL('../examples/health-bar/review.json', import.meta.url)), base = pjoin(src, '..'), s = spec('health-bar'), files = filesOf(s, base);
   assert.ok(files.length > 0);
   const { pictures, beside } = picturesIn(files, base);
   assert.deepEqual([Object.keys(pictures), beside], [files, []]);
@@ -3099,7 +3101,7 @@ test('a built page carries its pictures, and its values still name the files', {
 
 test('notes of marks close together do not print over each other or over a pin', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withOthers, specToHtml } = await import('../tools/review.mjs');
-  const src = new URL('../examples/team-review/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/team-review/review.json', import.meta.url));
   const spec = withOthers(JSON.parse(readFileSync(src, 'utf8')), src);
   // jsdom has no layout: give text and pins boxes the way a browser lays them out (text 0.56 em per letter).
   const bbox = (el) => {
@@ -3137,7 +3139,7 @@ test('notes of marks close together do not print over each other or over a pin',
 });
 
 test('3D model panel: the models stop turning while you drag or zoom, and carry on from there a few seconds after', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const src = new URL('../examples/chest-model/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/chest-model/review.json', import.meta.url));
   const html = specToHtml(withModels(spec('chest-model'), src), 'review-kit.js');
   let shift = 0; // moves the page's clock forward without waiting
   const { w, d, errs } = await load(html, (win) => { const now = win.performance.now.bind(win.performance); win.performance.now = () => now() + shift; });
@@ -3168,7 +3170,7 @@ test('3D model panel: the models stop turning while you drag or zoom, and carry 
 });
 
 test('All options view: dragging a model turns it and does not open or pick that option', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const src = new URL('../examples/chest-model/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/chest-model/review.json', import.meta.url));
   const html = specToHtml(withModels(spec('chest-model'), src), 'review-kit.js');
   const { w, d, errs } = await load(html);
   assert.deepEqual(errs, []);
@@ -3718,7 +3720,7 @@ test('notes on a stretch of time: J notes the looped section, marks drawn while 
 
 test('retest: last round\'s fixes one at a time, at the spot in this build, fixed or still wrong; the log says how they held up', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withRounds, specToHtml } = await import('../tools/review.mjs');
-  const src = new URL('../examples/boss-bar-rounds/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/boss-bar-rounds/review.json', import.meta.url));
   const spec = withRounds(JSON.parse(readFileSync(src, 'utf8')), src);
   assert.deepEqual(JSON.parse(JSON.stringify(spec.history[0].retest)), { settled: ['b#1', 'b#2', 'overall'], still: ['c#note'], retested: ['b#1', 'b#2', 'c#note'] }, 'round 2 said how round 1\'s fixes held up');
   const { w, d, errs } = await load(specToHtml(spec, '../../kit/review-kit.js'));
@@ -3891,7 +3893,7 @@ test('save clip: no button where the browser can\'t record video', { skip: !JSDO
 
 test('compare any two rounds: an earlier round\'s pick beside another round or this page\'s option, with what differs', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { withRounds, specToHtml } = await import('../tools/review.mjs');
-  const src = new URL('../examples/boss-bar-rounds/review.json', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../examples/boss-bar-rounds/review.json', import.meta.url));
   const spec = withRounds(JSON.parse(readFileSync(src, 'utf8')), src);
   assert.ok(spec.history[0].values && spec.history[0].todayValues, 'each round carries what was picked and its Today');
   assert.equal(spec.history[0].values['bar-height'], 22, 'round 1 picked Chunky, with its 22 px bar');
@@ -4366,7 +4368,7 @@ test('try the timing: cuts, holds and speeds turn the time you watch into the ga
 test('try the timing on the page: cut, hold and speed a stretch, switch back, send it; a colleague\'s can be tried', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { check: formatCheck } = await import('../tools/format.mjs');
   const dir = mkdtempSync(pjoin(tmpdir(), 'ba-rt-'));
-  execFileSync(process.execPath, [new URL('../tools/review.mjs', import.meta.url).pathname, new URL('../examples/health-bar/review.json', import.meta.url).pathname, dir], { stdio: 'pipe' });
+  execFileSync(process.execPath, [fileURLToPath(new URL('../tools/review.mjs', import.meta.url)), fileURLToPath(new URL('../examples/health-bar/review.json', import.meta.url)), dir], { stdio: 'pipe' });
   const { w, d, errs } = await load(readFileSync(pjoin(dir, 'index.html'), 'utf8'));
   const S = w.ReviewKit.state;
   key(w, '2');
@@ -4476,7 +4478,7 @@ test('mirrored: the picture turns around, a mark lands where it belongs, and is 
 
 test('backwards: after slow motion the clock runs from the end to the start, in a section too, and sounds stay off', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const dir = mkdtempSync(pjoin(tmpdir(), 'ba-back-'));
-  execFileSync(process.execPath, [new URL('../tools/review.mjs', import.meta.url).pathname, new URL('../examples/health-bar/review.json', import.meta.url).pathname, dir], { stdio: 'pipe' });
+  execFileSync(process.execPath, [fileURLToPath(new URL('../tools/review.mjs', import.meta.url)), fileURLToPath(new URL('../examples/health-bar/review.json', import.meta.url)), dir], { stdio: 'pipe' });
   const { w, d, errs } = await load(readFileSync(pjoin(dir, 'index.html'), 'utf8'));
   const K = w.ReviewKit, wait = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 4; i++) d.querySelector('[data-act="speed"]').click();

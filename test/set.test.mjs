@@ -89,7 +89,7 @@ test('choose: a sheet of pictures, a verdict on each, up to a limit, and the fil
   assert.equal(d.querySelectorAll('.rk-cell').length, 4, 'every picture on the sheet');
   assert.match(d.querySelector('.rk-sheet h3').textContent, /late/, 'a subfolder is a group');
   assert.ok(d.querySelector('.rk-cell img').src.startsWith('data:image/png'), 'a name with a space is in the page');
-  assert.ok(d.querySelector('.rk-tabs').hidden && d.querySelector('[data-view="wipe"]').hidden && d.querySelector('[data-panel="tweak"]').hidden, 'nothing to compare, nothing to tweak: those controls are away');
+  assert.ok(d.querySelector('.rk-tabs').hidden && d.querySelector('.rk-views').hidden && d.querySelector('[data-panel="tweak"]').hidden, 'nothing to compare, nothing to tweak: those controls are away');
   key('y');
   assert.equal(S.setv[S.screens[0]], 'keep');
   assert.equal(S.screen, S.screens[1], 'on to the next one');

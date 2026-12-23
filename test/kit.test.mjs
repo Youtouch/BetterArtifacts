@@ -449,7 +449,14 @@ test('phone layout: one option at a time, swipe to change, bottom sheet opens fr
   touch('pointerdown', 300); touch('pointermove', 200); touch('pointerup', 150);
   assert.notEqual(d.querySelector('.rk-frame').dataset.opt, first, 'swipe moved to the next option');
   void P;
-  assert.match(d.querySelector('.rk-coach').textContent, /Swipe/);
+  const tips = d.querySelector('.rk-coach');
+  assert.match(tips.textContent, /Swipe/); assert.equal(tips.hidden, false);
+  assert.match(d.querySelector('.rk-peekq').textContent, /\w+.*\?/, 'the closed panel says the question');
+  d.querySelector('.rk-peekq').click(); assert.equal(root.dataset.sheet, 'half');
+  // a note on the picture: they have found their way, the tips go for good
+  d.querySelector('[data-tool="pin"]').click();
+  const svg = d.querySelector('.rk-marks'); ptr(w, svg, 'pointerdown', 200, 150); ptr(w, svg, 'pointerup', 200, 150);
+  assert.equal(w.ReviewKit.state.marks.length, 1); assert.equal(tips.hidden, true); assert.equal(w.localStorage.getItem('rk:coach:1'), '1');
   assert.deepEqual(errs, []);
 });
 

@@ -5709,7 +5709,7 @@ function addMark(o, st, m, e) {
   markOnModel(st, m);
   markOnWeb(st, m);
   markOnSound(st, m);
-  S.marks.push(m);
+  S.marks.push(m); tipsDone();
   drawMarks(st);
   renderPanel();
   changed();
@@ -5728,7 +5728,7 @@ function addSpanNote() {
   const sc = S.sect;
   const m = { kind: 'span', id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: sc.a, span: [sc.a, sc.b] };
   if (S.screens.length > 1) m.screen = S.screen;
-  S.marks.push(m);
+  S.marks.push(m); tipsDone();
   if (!S.showMarks) { S.showMarks = true; renderTools(); }
   renderTop(); redrawAll(); renderPanel(); changed();
   const r = ($(`.rk-frame[data-opt="${cssEsc(o.id)}"] .rk-vp`, els.stages) || els.stages).getBoundingClientRect();
@@ -6305,6 +6305,13 @@ function news() {
   renderPanel(); // the panel leaves out what the card says
   return true;
 }
+// On a phone the tips are two or three lines, so the question and its answers are in sight under them.
+const shortTips = (words) => `<p class="rk-tips">${words} <button class="rk-link" data-act="help" title="Every tool and gesture">All tools</button></p><button class="rk-x" data-act="coach-ok" title="Close this and start" aria-label="Close the tips">×</button>`;
+// Someone who put a note on a picture, or sends, has found their way: the tips go. A pick or a star leaves them, since the row under the finger would move.
+function tipsDone() {
+  if (els.coach.hidden || els.coach.dataset.news || !$('[data-act="coach-ok"]', els.coach)) return;
+  els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1'));
+}
 function coach() {
   if (blinded() && !tryLS(() => localStorage.getItem(KEY + ':blind-ok'))) {
     els.coach.innerHTML = `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one is used today. Pick one in Feedback and the names show.</p>
@@ -6316,7 +6323,7 @@ function coach() {
   const touch = coarse();
   if (cfg.set) {
     const n = cfg.set.items.length, w = setWords(), one = cfg.set.ask === 'pages' ? 'page' : 'picture';
-    els.coach.innerHTML = `<header><b>${n} ${one}${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+    els.coach.innerHTML = narrow() ? shortTips(`<b>First time here?</b> Tap a ${one} to look at it and swipe for the next.${w.length ? ` Say ${w.map((x) => x[1]).join(' or ')} on each.` : ''} Then Send.`) : `<header><b>${n} ${one}${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       <li>${ico('grid')}<span><b>Look.</b> ${touch ? 'Tap one to look at it, swipe for the next.' : 'Click one to look at it. <kbd>←</kbd> <kbd>→</kbd> go on, <kbd>G</kbd> shows them all.'}</span></li>
       ${w.length ? `<li>${ico('tick')}<span><b>Say it on each.</b> ${w.map((x) => `${x[1]}${touch ? '' : ` <kbd>${x[2].toUpperCase()}</kbd>`}`).join(', ')}${cfg.set.limit ? `, up to ${cfg.set.limit} to keep` : ''}.</span></li>` : ''}
       <li>${ico('send')}<span><b>Point at things, then send.</b> Note pins a comment on a ${one}, Draw circles it.</span></li>
@@ -6325,7 +6332,7 @@ function coach() {
     return;
   }
   const n = Math.min(9, S.opts.length), base = esc(baseline().label);
-  els.coach.innerHTML = `<header><b>First time here?</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+  els.coach.innerHTML = narrow() ? shortTips(`<b>First time here?</b> ${S.opts.length < 2 ? 'Tap Note to point at something,' : 'Swipe to compare, tap Note to point at something,'} ${S.opts.length < 2 ? 'say what you think' : 'pick one'}, then Send.`) : `<header><b>First time here?</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       ${S.opts.length < 2 ? '' : `<li>${ico('grid')}<span><b>Compare.</b> ${touch ? `Swipe the picture or tap the names above it. Press and hold to see ${base}.` : `Press <kbd>1</kbd> to <kbd>${n}</kbd>, or click a picture. Hold <kbd>Space</kbd> to see ${base}.`}</span></li>`}
       <li>${ico('pin')}<span><b>Point at things.</b> Note pins a comment on the picture, Draw circles it.</span></li>
       <li>${ico('send')}<span><b>${S.opts.length < 2 ? 'Say what you think, send.' : 'Pick one, say why, send.'}</b> ${caps.db ? 'It goes back to whoever made this page.' : byPerson() ? `Nothing is uploaded: you get a small file to give to ${esc(toWhom())}.` : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
@@ -8078,6 +8085,7 @@ async function send() {
     S.panel = 'feedback'; if (S.fold && !narrow()) setFold(false); if (narrow() && els.root.dataset.sheet === 'peek') setSheet('half'); renderPanel();
     return toast('There is nothing to send yet. Pick one, rate it or leave a note first. To send it empty, press Send again.', 6000);
   }
+  tipsDone();
   if (!caps.db) {
     // No database here (a file, a static host, a pod): the feedback leaves as text to paste and as a file.
     const doc = feedback('sent');
@@ -11182,7 +11190,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
 .rk-audit ol{margin:6px 0 0;padding-left:18px}.rk-audit .rk-x{float:right}
 .rk-coach{flex:0 1 auto;overflow:auto;margin:0 12px 6px;padding:12px 14px;border-radius:12px;background:var(--rk-tint);font-size:13.5px}
 .rk-alone .rk-rate label{pointer-events:none}.rk-alone .rk-rate input[type=radio]{display:none}
-.rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 8px}
+.rk-coach[hidden]{display:none}.rk-coach:has(>.rk-tips){display:flex;gap:4px;align-items:flex-start;padding:10px 4px 10px 14px;flex:none}.rk-coach .rk-tips{flex:1;margin:0;line-height:1.45}.rk-coach .rk-tips .rk-link{display:inline;padding:0;min-height:0}.rk-coach>.rk-x{flex:none;width:40px;height:40px;margin:-8px 0 0}.rk-coach p{margin:0 0 8px}
 .rk-coach header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px}.rk-coach header .rk-btn{min-height:32px;padding:4px 14px;flex:none}.rk-coach .rk-changes{margin-bottom:0}.rk-coach .rk-changes+p{margin:8px 0 0}
 .rk-first{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}.rk-first li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:9px;line-height:1.4}.rk-first .rk-i{margin-top:1px;color:var(--rk-acc-t)}
 .rk-inses .rk-send{display:none}.rk-nextp{font-weight:600;background:var(--rk-tint);border-color:transparent;color:var(--rk-acc-t)}

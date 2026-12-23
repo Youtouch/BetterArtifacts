@@ -6,7 +6,8 @@ const PARTS = [
   ['legacy/build/pdf.min.mjs', 'sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe'],
   ['legacy/build/pdf.worker.min.mjs', 'sha384-h2OX4gf3I6e1sZFfB/7wpAKzqaygzUba1e7GWT5x1gZqWrNDRIrSERQHlEFPSfu+'],
 ];
-export const isPdf = (f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+// Illustrator puts a PDF inside its own files.
+export const isPdf = (f) => /\.(pdf|ai)$/i.test(f.name) || f.type === 'application/pdf';
 export const MOST_PAGES = 200;
 let lib = null;
 async function reader() {
@@ -23,7 +24,7 @@ export const drawScale = (w, h) => Math.min(3, 1600 / Math.min(w, h), 2800 / Mat
 export async function pdfPages(file, { most = MOST_PAGES, onStep = () => {} } = {}) {
   const pdfjs = await reader(), job = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), cMapUrl: `${AT}cmaps/`, cMapPacked: true, standardFontDataUrl: `${AT}standard_fonts/`, wasmUrl: `${AT}wasm/`, iccUrl: `${AT}iccs/` });
   let doc;
-  try { doc = await job.promise; } catch (e) { throw new Error(e?.name === 'PasswordException' ? 'This PDF needs a password. Save a copy without one, then drop that.' : 'This PDF could not be read. Export its pages as PNG.'); }
+  try { doc = await job.promise; } catch (e) { throw new Error(/\.ai$/i.test(file.name) ? 'There is no picture in this Illustrator file. Save it with "Create PDF Compatible File" on, or export it as SVG.' : e?.name === 'PasswordException' ? 'This PDF needs a password. Save a copy without one, then drop that.' : 'This PDF could not be read. Export its pages as PNG.'); }
   const n = Math.min(doc.numPages, most), files = [], wide = String(doc.numPages).length;
   try {
     for (let i = 1; i <= n; i++) {

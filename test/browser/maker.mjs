@@ -229,6 +229,18 @@ await step('a clip made smaller', async (row) => {
 });
 
 // OBS's own files
+await step('TIFF, EXR and a zip', async (row) => {
+  const { page, errors, close } = await open(maker);
+  await drop(page, 'window', ['test/files/raster/deep.tif', 'test/files/raster/render.exr', 'test/files/raster/print.tif']);
+  await until(page, () => document.querySelectorAll('.opt').length === 3 || document.querySelector('.bad')); await quiet(page);
+  const bad = await page.evaluate(() => document.querySelector('.bad')?.textContent || ''); if (bad) row.errors.push(bad);
+  const wide = await page.evaluate(() => [...document.querySelectorAll('.opt .th img')].map((x) => x.naturalWidth).join()); if (wide !== '48,48,48') row.errors.push(`they read as ${wide}`);
+  if (!/CMYK/.test(await page.evaluate(() => document.querySelector('.form').textContent))) row.errors.push('nothing says print colors are only close');
+  await shot(page, '26-raster'); await click(page, '.top .again'); await wait(200); await page.evaluate(() => document.querySelector('dialog')?.close());
+  await drop(page, 'window', ['test/files/web-build.zip']); await until(page, () => document.querySelector('.opt, .bad')); await quiet(page);
+  if ((await page.evaluate(() => document.querySelector('.opt .tag')?.textContent)) !== 'Live') row.errors.push('the page in the zip did not open');
+  row.errors.push(...errors); await close();
+});
 await step('nothing usable was dropped', async (row) => {
   const { page, errors, close } = await open(maker);
   await drop(page, 'window', [['menu.sketch', 'x']]); await until(page, () => document.querySelector('.bad')); await shot(page, '23-nothing');

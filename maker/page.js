@@ -1,5 +1,6 @@
 // What the page maker makes: from the options someone put together to a review page, and back again from a page (and the
 // feedback it got) to the options of the next round. No file reading and no buttons here, so Node's tests run it too.
+import { RASTER } from './raster.js';
 import { expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, oneLine, roundEntry, specPage } from '../tools/rounds.mjs';
 import { docOptions, fromSet, picsOf, setOf, setQuestion, setTitle } from './set.js';
 import { WIDTHS, pagePanels } from '../tools/web-page.mjs';
@@ -20,7 +21,7 @@ export const KINDS = {
   page: { one: 'web page', many: 'web pages', token: 'page' },
 };
 const EXT = {
-  picture: ['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg', 'avif', 'bmp', 'heic', 'heif', 'tif', 'tiff', 'ico'],
+  picture: ['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg', 'avif', 'bmp', 'heic', 'heif', 'ico', ...RASTER],
   clip: ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv'],
   sound: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac'],
   model: ['glb', 'gltf', 'obj'],
@@ -38,14 +39,14 @@ export function kindOf(name, type = '') {
 // Files people have that a browser can't show, and how to get one it can.
 const EXPORT = {
   psd: 'Save it from Photoshop as PNG or JPEG', psb: 'Save it from Photoshop as PNG or JPEG', kra: 'Export it from Krita as PNG', xcf: 'Export it from GIMP as PNG', procreate: 'Share it from Procreate as PNG',
-  clip: 'Export it from Clip Studio as PNG', ase: 'Export it from Aseprite as PNG or GIF', aseprite: 'Export it from Aseprite as PNG or GIF', ai: 'Export it from Illustrator as SVG or PNG', eps: 'Export it as SVG or PNG',
+  clip: 'Export it from Clip Studio as PNG', ase: 'Export it from Aseprite as PNG or GIF', aseprite: 'Export it from Aseprite as PNG or GIF', eps: 'Export it as SVG or PNG',
   indd: 'Export its pages from InDesign as PNG', fig: 'Export the frames from Figma as PNG or SVG', sketch: 'Export the artboards from Sketch as PNG or SVG', xd: 'Export the artboards as PNG',
-  exr: 'Export it as PNG', hdr: 'Export it as PNG', tga: 'Export it as PNG', dds: 'Export it as PNG',
+  tga: 'Export it as PNG', dds: 'Export it as PNG',
   fbx: 'Export it as GLB (Blender, Maya, Unity and Godot can)', blend: 'Export it from Blender as GLB', dae: 'Export it as GLB', usd: 'Export it as GLB', usdz: 'Export it as GLB', stl: 'Open it in Blender and export it as GLB', max: 'Export it from 3ds Max as GLB', ma: 'Export it from Maya as GLB', mb: 'Export it from Maya as GLB', ztl: 'Export it from ZBrush as GLB or OBJ',
   avi: 'Export it as MP4 (H.264)', wmv: 'Export it as MP4 (H.264)', prproj: 'Export the sequence from Premiere as MP4', aep: 'Render the composition as MP4', drp: 'Export the timeline from Resolve as MP4',
   aif: 'Export it as WAV or MP3', aiff: 'Export it as WAV or MP3', mid: 'Render it as WAV or MP3', midi: 'Render it as WAV or MP3', flp: 'Render it from FL Studio as WAV or MP3', als: 'Export it from Live as WAV or MP3', logicx: 'Bounce it from Logic as WAV or MP3',
   doc: 'Copy its text and use "Type some words"', docx: 'Copy its text and use "Type some words"', txt: 'Copy its text and use "Type some words"', md: 'Copy its text and use "Type some words"',
-  pptx: 'Export its slides as pictures', key: 'Export its slides as pictures', zip: 'Unpack it first, then drop the files inside', rar: 'Unpack it first, then drop the files inside', '7z': 'Unpack it first, then drop the files inside',
+  pptx: 'Export its slides as pictures', key: 'Export its slides as pictures', rar: 'Unpack it first, then drop the files inside', '7z': 'Unpack it first, then drop the files inside',
 };
 export const howToExport = (name) => EXPORT[extOf(name)] || '';
 

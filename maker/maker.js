@@ -3,7 +3,8 @@
 import { STARTS } from './starts.js';
 import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gather, kindsIn, kindOf, letterName, niceNames, notesOf, numbered, numbersIn, pageHtml, pageName, readPage, reviewId, slug, specOf, startRound, typedAnswer, votesOf } from './page.js';
 import { VERDICTS, notedPages, addDoc, addPics, countOf, pairs, picsOf, saidLine, saidOn, sayName, sideOf, withoutRoot } from './set.js';
-import { dataUrl, draft, dropped, isPage, madeKey, pathOf, readItem, readPages, shelf, size, sumOf } from './files.js';
+import { dataUrl, draft, dropped, isPage, madeKey, pathOf, readItem, readPages, shelf, size, sumOf, onePerPhoto, opened } from './files.js';
+import { RASTER } from './raster.js';
 import { isPdf, pdfPages } from './pdf.js';
 import { fitSaid, readSaid } from './said.js';
 import { bitsFor, canShrink, fit, shrinkClip } from './video.js';
@@ -81,6 +82,8 @@ async function take(list) {
 const loose = (list) => list.length >= 9 && list.every((f) => kindOf(f.name, f.type) === 'picture') && !numbered(list).some((s) => s.list.length > list.length / 2 && !CAMERA.test(s.name));
 const CAMERA = /^(img|dsc|dscn|dscf|pxl|image|photo|picture|screenshot|scan)$/i;
 async function addFiles(list, { option = null, slot = null, side = '' } = {}) {
+  if ([...list].some((f) => /\.zip$/i.test(f.name))) { busy('Opening the .zip'); const r = await opened(list); busy(''); list = r.files; later.push(...r.no); if (!list.length) { errors.length = 0; errors.push(...later.splice(0)); return st ? changed(true) : render(); } }
+  list = onePerPhoto([...list]);
   const htmls = [...list].filter((f) => isPage(f.name)), pages = []; // a review page made before, or a page to look at
   for (const f of htmls) { const t = await f.text(); if (/id="rk-config"/.test(t) || lockedIn(t)) pages.push(f); }
   const webs = htmls.filter((f) => !pages.includes(f)), said = webs.length ? [] : [...list].filter((f) => /\.(json|txt)$/i.test(f.name)); // a phone's share sheet sends the feedback as .txt
@@ -115,7 +118,7 @@ async function documents(list, beside, side) {
   for (const f of pdfs) try {
     busy('Getting the PDF reader');
     const { files: pages, left } = await pdfPages(f, { onStep: (i, n) => busy(`Reading page ${i} of ${n}`) });
-    docs.push({ f, name: f.name.replace(/\.pdf$/i, ''), pages }); if (left) no.push({ name: f.name, why: `has ${left + pages.length} pages. The first ${pages.length} went in.` });
+    docs.push({ f, name: f.name.replace(/\.(pdf|ai)$/i, ''), pages }); if (left) no.push({ name: f.name, why: `has ${left + pages.length} pages. The first ${pages.length} went in.` });
   } catch (e) { no.push({ name: f.name, why: e.message }); }
   busy('');
   const inPages = st?.set?.ask === 'pages', alone = !beside && !st?.last && !rest.length && !st?.options.length && (!st?.set || !has()) && start?.id !== 'one' && docs.some((d) => d.pages.length > 1);
@@ -445,7 +448,7 @@ function render() {
   foot(); fitPreview();
 }
 function dropZone(cls, title, line, { accept = '', option = null, slot = null, side = '', multiple = true, icon = 'drop', folder = false } = {}) {
-  const input = h('input', { type: 'file', multiple, accept: accept || null, tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...input.files]; input.value = ''; addFiles(f, { option, slot, side }); } });
+  const input = h('input', { type: 'file', multiple, accept: accept.replace('image/*', `image/*,${RASTER.map((x) => `.${x}`).join()},.pdf,.ai,.zip`) || null, tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...input.files]; input.value = ''; addFiles(f, { option, slot, side }); } });
   const dir = folder && 'webkitdirectory' in HTMLInputElement.prototype ? h('input', { type: 'file', webkitdirectory: '', tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const f = [...dir.files].filter((x) => !x.name.startsWith('.')); dir.value = ''; addFiles(f, { side }); } }) : null;
   const z = h(`div.drop.${cls}`, { ondragover: (e) => { e.preventDefault(); z.classList.add('over'); }, ondragleave: () => z.classList.remove('over'), ondrop: (e) => { e.preventDefault(); e.stopPropagation(); lift(); z.classList.remove('over'); dropped(e.dataTransfer).then((f) => addFiles(f, { option, slot, side })); } },
     h('button.dropb', { type: 'button', onclick: () => input.click() }, h('span.dropi', { html: ico(icon) }), h('b', title), line ? h('span', line) : null), input, dir, dir && !coarse() ? btn('', 'Choose a folder', () => dir.click(), 'quiet pickdir') : null);

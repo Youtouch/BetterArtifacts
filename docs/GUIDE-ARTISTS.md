@@ -28,15 +28,17 @@ version in place, so nobody has to remember what changed.
 
 | You make | Use | Worth knowing |
 |---|---|---|
-| Drawings, logos, icons, photos | PNG, JPEG, WebP, SVG, GIF | Pick white, grey, dark or a checker behind them |
+| Drawings, logos, icons | PNG, JPEG, WebP, SVG, GIF, TIFF, Illustrator | Pick white, grey, dark or a checker behind them |
+| Photos | JPEG, TIFF, or the camera's raw files | A raw file shows the picture the camera made of it, not your edits |
+| Renders | PNG, OpenEXR, Radiance HDR | Bright parts end at white, as on a normal screen |
 | Animation, film, motion design | MP4 (H.264), WebM, or numbered pictures | Clips play in step. People stop on a frame and mark it |
 | Music, sound effects, voice | MP3, WAV, M4A | One button makes them all equally loud, so the loudest doesn't win |
 | 3D models | GLB, glTF, OBJ | They can be turned. A note stays on its spot |
 | Brochures, decks, comics, portfolios | PDF | People go through it page by page. Drop two PDFs to compare versions |
 | Names, taglines, titles | Just type them | |
 
-From Illustrator or InDesign, a PDF works. Photoshop, Blender, After Effects and camera raw files don't open in a browser. Export a copy first; the
-page maker says which kind.
+From InDesign, export a PDF. Photoshop, Blender and After Effects files don't open in a browser: export a copy first, and the
+page maker says which kind. A `.zip` opens as it is.
 
 **A whole shoot or icon pack?** Drop the folder. People go through the pictures one by one and say keep, maybe or no, up to the
 number you agreed. The file names come back, ready to paste into Lightroom or your file browser.

@@ -37,6 +37,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - `.mkv` captures from OBS work as they are: the same pictures and sound go into an MP4, untouched. A clip in a format that only
   some browsers play (HEVC, AV1) says so, with a button that makes it play everywhere.
 - *Record the screen* in the page maker makes a take without a capture tool, then lets you cut it to the part that matters.
+- Camera raw files (CR2, CR3, NEF, ARW, RAF, RW2, ORF, DNG and more) work as they are: people see the picture the camera made, and
+  the names that come back are your raw files'. A photo that is there twice, raw and JPEG, goes in once.
+- TIFF (16 bits and print colors too), OpenEXR and Radiance HDR renders open in the page maker, in every browser.
+- Drop a `.zip`: a web build or a client's folder opens in place. Illustrator's `.ai` files open like a PDF.
 - Drop a PDF (a brochure, a deck, a comic, a portfolio) and people go through it page by page, with notes drawn on each. Several
   PDFs are versions of one document, page against page. The PDF is read in the browser and not sent; the reader (Mozilla's
   pdf.js) is fetched the first time you use one.

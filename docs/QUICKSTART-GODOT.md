@@ -117,6 +117,11 @@ Change the options, build, show it again, and send `reply.r1.json` filled in as 
 `next` needs the feedback as a file (serve.mjs, or the claude database saved to a file). With a pasted digest,
 edit `review.json` by hand: `"round": 2`, `changes`, and per option `was` or `"new": true`.
 
+## Without an agent
+
+The add-on has a **Review** dock for the developer: open feedback files, click a note to select its node, answer it,
+apply the pick, and make a page from pictures of the scene. Guide to send them: [connect/engines.md](connect/engines.md).
+
 ## Rules
 
 - Values come from the project, never invented. A proposal that needs a new field says so.

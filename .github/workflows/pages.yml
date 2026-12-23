@@ -11,7 +11,7 @@ permissions:
   contents: write
 concurrency:
   group: examples-site
-  cancel-in-progress: true
+  cancel-in-progress: false # a build that has started finishes, so a busy day of merges still gets published
 jobs:
   site:
     runs-on: ubuntu-latest

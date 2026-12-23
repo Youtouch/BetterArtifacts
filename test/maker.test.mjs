@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as P from '../maker/page.js';
 import * as S from '../maker/set.js';
+import { fitSaid, readSaid } from '../maker/said.js';
 import { check } from '../tools/check.mjs';
 import { bundle, makerHtml } from '../tools/maker.mjs';
 
@@ -28,8 +29,8 @@ test('numbered pictures are one animation; six or more, evenly numbered', () => 
 });
 
 test('files a browser cannot show say how to export them', () => {
-  for (const n of ['a.psd', 'b.fbx', 'c.blend', 'd.pdf', 'e.avi']) assert.ok(P.howToExport(n), n);
-  assert.equal(P.kindOf('x.GLB'), 'model');
+  for (const n of ['a.psb', 'a.xcf', 'b.max', 'c.blend', 'e.avi']) assert.ok(P.howToExport(n), n);
+  for (const n of ['x.GLB', 'x.fbx', 'x.stl', 'x.ply']) { assert.equal(P.kindOf(n), 'model'); assert.equal(P.howToExport(n), ''); }
   assert.equal(P.kindOf('noname', 'image/png'), 'picture');
 });
 
@@ -176,4 +177,73 @@ test('an answer someone gave in a message counts like a file', () => {
   const r = P.startRound(page, [sam, any]);
   assert.deepEqual(P.votesOf(r.st.last.fb, page.spec.options).map((v) => [v.id, v.picks]).sort(), [[a, []], [b, ['Sam']]].sort());
   assert.match(JSON.stringify(P.notesOf(r.st.last.fb)), /Bigger please.*Neither, sorry|Neither, sorry.*Bigger please/);
+});
+
+test('a document in two versions: one question per page, a pick, and the next round with the corrected file', () => {
+  const pages = (v, n) => Array.from({ length: n }, (_, i) => ({ name: `Page ${i + 1}`, file: `pictures/${v}-${i + 1}.png`, w: 1000, h: 1414 }));
+  const files = Object.fromEntries([...pages('q', 2), ...pages('b', 3), ...pages('n', 3)].map((p) => [p.file, u('image/png')])), set = { ask: 'pages', limit: '', old: [], pics: [], docs: [] };
+  S.addDoc(set, 'Quiet', pages('q', 2)); S.addDoc(set, 'Bright', pages('b', 3));
+  const html = make({ round: 1, title: 'Leaflet', from: 'Mia', options: [], set }, files), page = P.readPage(html);
+  assert.deepEqual(errorsOf(html), []);
+  assert.deepEqual(page.spec.options.map((o) => [o.id, o.label]), [['a', 'Quiet'], ['b', 'Bright']]);
+  assert.equal(page.spec.question, 'Which version works best, and what would you change?');
+  assert.deepEqual(page.spec.set.items.map((x) => Object.keys(x.images).join()), ['a,b', 'a,b', 'b']);
+  assert.match(P.pageHtml({ round: 1, title: 'Leaflet', options: [], set }, files, { kit: 'KIT', generator: 'test', shown: { 'pictures/q-2.png': 'data:image/webp;base64,AA==' } }), /Quiet, page 2/, 'where a page cannot run, the pages are shown with their names');
+  const mark = (id, label, screen) => ({ [id]: { label: id, marks: [{ n: 1, kind: 'pin', at: [0.5, 0.5], meaning: 'change', label, screen }] } });
+  const fb = (reviewer, pick, options) => ({ review: page.spec.review, round: 1, reviewer, pick, sentAt: '2026-12-23T10:00:00Z', options, set: { ask: 'pages', total: 3, items: [] } });
+  const r = P.startRound(page, [fb('Sam', 'b', mark('b', 'Bigger map', 'page-3')), fb('Lee', 'b', {})]);
+  assert.deepEqual(r.st.set.docs.map((d) => [d.id, d.label, d.pages.length]), [['a', 'Quiet', 2], ['b', 'Bright', 3]]);
+  assert.equal(P.votesOf(r.st.last.fb, page.spec.options)[0].label, 'Bright');
+  const said = S.saidOn(r.st.last.fb, page.spec);
+  assert.deepEqual(said.map((x) => x.marks.length), [0, 0, 1]);
+  assert.deepEqual(S.notedPages(said, page.spec).map((x) => [x.name, x.file, x.marks.length]), [['Page 3, Bright', 'pictures/b-3.png', 1]]);
+  assert.equal(S.saidLine(said, 'pages', ['Sam', 'Lee']), '2 people left one note on 1 of 3 pages.');
+  r.st.set.docs = r.st.set.docs.filter((d) => d.id === 'b'); S.addDoc(r.st.set, 'Bright', pages('n', 3)); r.st.last.replies['b#1'] = 'done: bigger';
+  const next = make(r.st, r.files = { ...r.files, ...files }), p2 = P.readPage(next);
+  assert.deepEqual(errorsOf(next), []);
+  assert.equal(p2.spec.round, 2);
+  assert.deepEqual(p2.spec.options.map((o) => o.id), ['b'], 'a version keeps its letter');
+  assert.equal(p2.spec.set.items[2].images.b, 'pictures/n-3.png');
+  assert.equal(p2.spec.lastRound.items.find((x) => x.key === 'b#1').status, 'done');
+  const said2 = P.typedAnswer(page.spec, { who: 'Ana', pick: 'a', text: 'Too loud' });
+  assert.equal(said2.pick, 'a');
+});
+
+test('feedback copied as text and pasted from a chat is read like the file', () => {
+  const text = `Sam, 14:02
+> REVIEW fox-or-owl-ab12 r1: Fox or owl (final) (from Sam)
+> Q: Which one?
+> PICK a "Owl" | stars today=2 a=4/5
+> APPROVED WITH CHANGES: build a "Owl" with the notes below taken in; no new round
+> OVERALL "Close. Nearly "there"."
+> [today] "Fox"
+>   note: "Too angry"
+> [a] "Owl"
+>   1. change circle top-left, at 200,150 px \u201cRounder eyes\u201d
+>   2. like pin [beak] "Nice" @1.5s (priority high)
+See you tomorrow!
+
+REVIEW fox-or-owl-ab12 r1: Fox or owl (final) (from Lee)
+PICK today "Fox"`;
+  const [sam, lee, more] = readSaid(text);
+  assert.equal(more, undefined);
+  assert.deepEqual([sam.review, sam.round, sam.title, sam.reviewer, sam.pick, sam.approval], ['fox-or-owl-ab12', 1, 'Fox or owl (final)', 'Sam', 'a', 'approved-with-changes']);
+  assert.deepEqual([sam.options.today.rating, sam.options.a.rating, sam.options.today.note, sam.overall], [2, 4, 'Too angry', 'Close. Nearly "there".']);
+  assert.deepEqual(sam.options.a.marks.map((m) => [m.n, m.kind, m.meaning, m.label, m.t]), [[1, 'circle', 'change', 'Rounder eyes', undefined], [2, 'pin', 'like', 'Nice', 1.5]]);
+  assert.doesNotMatch(sam.digest, /tomorrow/);
+  assert.equal(lee.pick, 'today');
+  const spec = { review: 'fox-or-owl-ab12', round: 1, options: [{ id: 'today', label: 'Fox' }, { id: 'a', label: 'Owl' }] };
+  assert.equal(P.votesOf(P.gather(spec, [sam, lee].map((d) => fitSaid(d, spec))).fb, spec.options).reduce((n, v) => n + v.picks.length, 0), 2);
+  assert.deepEqual(readSaid('Can you review this? I like the REVIEW page.'), []);
+  // many pictures: the kept ones are named, and with none left open the others are a no
+  const set = { review: 'shoot-1', round: 1, options: [{ id: 'set', label: 'The pictures' }], set: { ask: 'choose', items: ['a.jpg', 'b.jpg', 'c.jpg'].map((file, i) => ({ id: `p${i}`, file, image: file, size: [100, 200] })) } };
+  const [ana] = readSaid('REVIEW shoot-1 r1: Shoot (from Ana)\nSET 3 pictures: 1 kept, 1 maybe, 1 no, 0 not decided\n  KEPT a.jpg\n  MAYBE b.jpg\n  note on b.jpg: "Dark"\n[set] "The pictures"\n  1. change pin center, at 50,50 px "Crop" [on b.jpg]');
+  fitSaid(ana, set);
+  assert.deepEqual(S.saidOn(ana, set).map((x) => [x.verdict, x.notes.length, x.marks.map((m) => m.at.join()).join()]), [['keep', 0, ''], ['maybe', 1, '0.5,0.25'], ['no', 0, '']]);
+});
+
+test('a corrected document takes the place of the version it is named after', () => {
+  const set = { ask: 'pages', docs: [] }, p = (n) => [{ file: n }];
+  S.addDoc(set, 'Calm', p(1)); S.addDoc(set, 'Loud', p(2)); S.addDoc(set, 'leaflet calm v2', p(3)); S.addDoc(set, 'Third', p(4));
+  assert.deepEqual(set.docs.map((d) => [d.id, d.label, d.pages[0].file]), [['a', 'Calm', 3], ['b', 'Loud', 2], ['c', 'Third', 4]]);
 });

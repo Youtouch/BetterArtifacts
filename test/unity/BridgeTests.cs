@@ -90,6 +90,7 @@ public static class BridgeTests
             ReviewKitBridge.RunFromCommandLine();
             return EditorApplication.exitCode ?? 99;
         }
+        int notes;
         try
         {
             JsonReaderAndWriter();
@@ -99,14 +100,16 @@ public static class BridgeTests
             Capture();
             Inbox();
             Batch();
+            notes = NotesTests.Run();
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine(e.Message);
+            Console.Error.WriteLine((e.InnerException ?? e).Message);
             Console.Error.WriteLine(string.Join("\n", Debug.Logged.TakeLast(8)));
             return 1;
         }
         Console.WriteLine($"bridge ok: {checks} checks");
+        Console.WriteLine($"notes ok: {notes} checks");
         return 0;
     }
 

@@ -134,3 +134,166 @@ def log(m):
 
 def log_warning(m):
     LOG.append("WARN " + m)
+
+
+# ---------- what review_kit_panel uses. Names and signatures from Epic's Python API reference
+# (dev.epicgames.com/documentation/en-us/unreal-engine/python-api): ToolMenus, ToolMenu, ToolMenuEntry, EditorDialog, ... ----------
+
+class Object:
+    """A class made in Python, with its uproperties."""
+
+    def get_editor_property(self, name):
+        return self.__dict__.get(name, "")
+
+    def set_editor_property(self, name, value):
+        assert isinstance(getattr(type(self), name), uproperty), name
+        self.__dict__[name] = value
+
+
+class uproperty:
+    def __init__(self, type, meta=None, getter=None, setter=None):
+        self.type, self.meta = type, meta
+
+
+def uclass():
+    return lambda cls: cls
+
+
+def new_object(type, outer=None, name="None"):
+    return type()
+
+
+class EditorDialogLibraryObjectDetailsViewOptions:
+    def __init__(self, show_object_name=False, allow_search=False, allow_resizing=False, min_width=0, min_height=0, value_column_width_ratio=0.0):
+        pass
+
+
+FORMS = []  # what the next forms get filled in with: {property: text}, or None for Cancel
+
+
+def _show_object_details_view(title, out_object, options=None):
+    DIALOG["asked"].append(title)
+    put = FORMS.pop(0)
+    for k, v in (put or {}).items():
+        out_object.set_editor_property(k, v)
+    return put is not None
+
+
+EditorDialog.show_object_details_view = staticmethod(_show_object_details_view)
+
+
+class MultiBlockType:
+    MENU_ENTRY = "MENU_ENTRY"
+
+
+class ToolMenuStringCommandType:
+    COMMAND, PYTHON, CUSTOM = "COMMAND", "PYTHON", "CUSTOM"
+
+
+class ToolMenuEntry:
+    def __init__(self, name="None", type=None):
+        self.name, self.type, self.label, self.tip, self.command = name, type, "", "", None
+
+    def set_label(self, label):
+        self.label = label
+
+    def set_tool_tip(self, tool_tip):
+        self.tip = tool_tip
+
+    def set_string_command(self, type, custom_type, string):
+        assert type == ToolMenuStringCommandType.PYTHON
+        self.command = string
+
+
+class ToolMenu:
+    def __init__(self, name):
+        self.menu_name, self.sections = name, {}  # {section: [label, [entries and (label, tip, ToolMenu)]]}
+
+    def add_section(self, section_name, label="", insert_name="None", insert_type=None, alignment=None):
+        self.sections.setdefault(section_name, ["", []])[0] = label
+
+    def add_menu_entry(self, section_name, args):
+        self.sections.setdefault(section_name, ["", []])[1].append(args)
+
+    def add_sub_menu(self, owner, section_name, name, label, tool_tip=""):
+        menu = ToolMenus.get().extend_menu(f"{self.menu_name}.{name}")
+        self.sections.setdefault(section_name, ["", []])[1].append((label, tool_tip, menu))
+        return menu
+
+
+class ToolMenus:
+    one = None
+
+    def __init__(self):
+        self.menus = {}
+
+    @classmethod
+    def get(cls):
+        cls.one = cls.one or cls()
+        return cls.one
+
+    def extend_menu(self, name):
+        return self.menus.setdefault(name, ToolMenu(name))
+
+    def remove_section(self, menu_name, section):
+        self.menus[menu_name].sections.pop(section, None)
+
+    def refresh_all_widgets(self):
+        pass
+
+
+class UnrealEditorSubsystem:
+    level = "/Game/Maps/Town"
+
+    def get_editor_world(self):
+        name = self.level
+
+        class World:
+            def get_path_name(self):
+                return f"{name}.{name.rsplit('/', 1)[-1]}"
+        return World()
+
+
+class LevelEditorSubsystem:
+    def load_level(self, asset_path):
+        UnrealEditorSubsystem.level = asset_path
+        return True
+
+
+class Actor:
+    def __init__(self, name, label):
+        self.name, self.label = name, label
+
+    def get_name(self):
+        return self.name
+
+    def get_actor_label(self):
+        return self.label
+
+
+class EditorActorSubsystem:
+    actors, selected = [], []
+
+    def get_all_level_actors(self):
+        return self.actors
+
+    def set_selected_level_actors(self, actors_to_select):
+        EditorActorSubsystem.selected = [a.name for a in actors_to_select]
+
+
+def get_editor_subsystem(subsystem):
+    return subsystem()
+
+
+class EditorLoadingAndSavingUtils:
+    saved = True  # False when they press Cancel
+
+    @classmethod
+    def save_dirty_packages_with_dialog(cls, save_map_packages, save_content_packages):
+        return cls.saved
+
+
+BROWSED, OPENED = [], []
+EditorAssetLibrary.does_asset_exist = staticmethod(lambda asset_path: asset_path in ASSETS)
+EditorAssetLibrary.sync_browser_to_objects = staticmethod(lambda asset_paths: BROWSED.extend(asset_paths))
+SystemLibrary.launch_url = staticmethod(lambda url: OPENED.append(url))

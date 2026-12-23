@@ -1,0 +1,189 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "kit": "betterartifacts/review.mjs merge",
+ "review": "door",
+ "round": 2,
+ "title": "How the door opens",
+ "question": "",
+ "status": "merged",
+ "updatedAt": "2026-12-21T11:00:00Z",
+ "reviewers": [
+  "Ana",
+  "Kim: lead"
+ ],
+ "pick": "b",
+ "votes": {
+  "b": {
+   "label": "Fast",
+   "picks": [
+    "Ana",
+    "Kim: lead"
+   ],
+   "stars": {},
+   "avg": null
+  }
+ },
+ "overall": "Ana: Nearly there\nthe sound: later",
+ "options": {
+  "a": {
+   "label": "Slow",
+   "note": "Ana: Too heavy",
+   "marks": [
+    {
+     "n": 1,
+     "id": "m1",
+     "kind": "pin",
+     "on": [
+      "lamp"
+     ],
+     "at": [
+      0.2,
+      0.3
+     ],
+     "meaning": "change",
+     "label": "warmer",
+     "t": 0.4,
+     "also": {
+      "options": [
+       "b"
+      ],
+      "times": [
+       1.25
+      ]
+     },
+     "by": "Ana",
+     "resolved": {
+      "by": "Kim: lead",
+      "at": "2026-12-21T10:47:00Z"
+     }
+    }
+   ]
+  },
+  "b": {
+   "label": "Fast",
+   "retimes": [
+    {
+     "by": "Kim: lead",
+     "edits": [
+      {
+       "do": "cut",
+       "from": 0.5,
+       "to": 0.8
+      }
+     ]
+    }
+   ],
+   "note": "Ana: Better:\nKim: see the hinge\nKim: lead: Ship it",
+   "marks": [
+    {
+     "n": 1,
+     "id": "m1",
+     "kind": "circle",
+     "on": [
+      "hinge"
+     ],
+     "at": [
+      0.5,
+      0.5
+     ],
+     "meaning": "dislike",
+     "label": "It clips",
+     "by": "Ana",
+     "thread": [
+      {
+       "by": "Kim: lead",
+       "text": "first",
+       "at": "2026-12-21T10:40:00Z"
+      },
+      {
+       "by": "Kim: lead",
+       "text": "second",
+       "at": "2026-12-21T10:45:00Z"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "id": "m2",
+     "kind": "pin",
+     "on": [
+      "hinge"
+     ],
+     "at": [
+      0.6,
+      0.5
+     ],
+     "meaning": "idea",
+     "label": "",
+     "voice": {
+      "audio": "data:audio/webm;base64,AAAA",
+      "seconds": 4
+     },
+     "by": "Ana"
+    },
+    {
+     "n": 3,
+     "id": "m3",
+     "kind": "pin",
+     "on": [],
+     "at": [
+      0.7,
+      0.7
+     ],
+     "meaning": "change",
+     "label": "never mind",
+     "by": "Ana",
+     "resolved": {
+      "by": "Ana",
+      "at": "2026-12-21T09:58:00Z"
+     }
+    },
+    {
+     "n": 4,
+     "id": "m1",
+     "kind": "arrow",
+     "on": [],
+     "at": [
+      0.1,
+      0.9
+     ],
+     "to": {
+      "part": "lamp",
+      "at": [
+       0.4,
+       0.4
+      ]
+     },
+     "meaning": "idea",
+     "label": "Swing the lamp too",
+     "span": [
+      0.5,
+      1
+     ],
+     "by": "Kim: lead",
+     "thread": [
+      {
+       "by": "Ana",
+       "text": "After the hinge",
+       "at": "2026-12-21T09:59:00Z"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "team": [
+  {
+   "on": "b#2",
+   "id": "gone",
+   "replies": [
+    {
+     "text": "on a note I took off",
+     "at": "2026-12-21T10:48:00Z"
+    }
+   ],
+   "by": "Kim: lead"
+  }
+ ],
+ "digest": "REVIEW door r2: How the door opens (2 reviewers: Ana, Kim: lead)\nVOTES b \"Fast\" 2 (Ana, Kim: lead)\nPICK b \"Fast\" (most votes)\nOVERALL Ana: \"Nearly there\"\nOVERALL the sound: \"later\"\n[a] \"Slow\"\n  note Ana: \"Too heavy\"\n  1. change pin on lamp @0.4s (the same note also on b; also at 1.25s) \"warmer\" (Ana)\n     ✓ resolved by Kim: lead: settled, nothing to do\n[b] \"Fast\"\n  note Ana: \"Better:\"\n  note Kim: \"see the hinge\"\n  note Kim: \"lead: Ship it\"\n  timing Kim: lead tried and wants: cut 0.50-0.80 s\n  1. dislike circle on hinge \"It clips\" (Ana)\n     ↳ Kim: lead: \"first\"\n     ↳ Kim: lead: \"second\"\n  2. idea pin on hinge (Ana)\n  3. change pin \"never mind\" (Ana)\n     ✓ resolved by Ana: settled, nothing to do\n  4. idea arrow → lamp @0.5-1s \"Swing the lamp too\" (Kim: lead)\n     ↳ Ana: \"After the hinge\"\nON b#2 (not in these files) Kim: lead: \"on a note I took off\""
+}

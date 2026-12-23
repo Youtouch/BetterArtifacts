@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "betterartifacts",
+  "version": "0.27.5",
+  "description": "Review pages: Today beside your proposals, live and side by side. People tweak, draw, pick and press Send; the agent reads the exact feedback.",
+  "author": { "name": "BetterArtifacts authors", "url": "https://github.com/Youtouch/BetterArtifacts" },
+  "homepage": "https://youtouch.github.io/BetterArtifacts/",
+  "repository": "https://github.com/Youtouch/BetterArtifacts",
+  "license": "Apache-2.0",
+  "keywords": ["review", "feedback", "design-review", "game-dev"]
+}

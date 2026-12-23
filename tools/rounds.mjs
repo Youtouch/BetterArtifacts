@@ -4,7 +4,7 @@
 // here may import a Node module.
 
 export const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-export const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+export const oneLine = (s) => String(s ?? '').replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); // no codes a terminal would obey either
 
 // "sweep": "jump 10 12 14" (or {"token":"jump","values":[10,12,14]}) adds one option per value, Today with only
 // that value changed: a tuning sweep in one line instead of three options.
@@ -35,7 +35,7 @@ export function notRunning(still = null) {
   const wrap = (s) => `<div id="rk-asleep" style="max-width:${still ? 44 : 34}em;margin:${still ? '28px' : '12vh'} auto;padding:0 20px;font:17px/1.5 system-ui,sans-serif">${s}</div>\n<script>${ASLEEP}</script>`;
   if (!still?.items?.length) return wrap(`<h1 style="font-size:22px">This page needs a web browser</h1><p>You are looking at a preview, which can't run it. On a computer, save the file and open it with Chrome, Edge, Firefox or Safari.</p><p>On an iPhone or iPad, a saved file always opens like this. Ask whoever sent it for a link instead, or open it on a computer.</p>`);
   const n = still.items.length, pic = (x) => (x.picture ? `<img src="${escHtml(x.picture)}" alt="" style="display:block;max-width:100%;margin:6px auto 0;border-radius:8px">` : '');
-  const ask = still.many === 'changes' ? 'reply with the numbers that look wrong' : still.many ? 'reply with the numbers you would keep' : n > 1 ? 'reply with the number you would pick, and why' : 'reply with what you would change';
+  const ask = still.many === 'pages' ? 'reply with the page and what you would change' : still.many === 'changes' ? 'reply with the numbers that look wrong' : still.many ? 'reply with the numbers you would keep' : n > 1 ? 'reply with the number you would pick, and why' : 'reply with what you would change';
   return wrap(`<h1 style="font-size:24px;line-height:1.25;margin:0 0 6px">${escHtml(still.title)}</h1><p style="margin:0 0 12px">${escHtml(still.question)}</p>
 <p style="margin:0 0 20px;padding:12px 14px;border-radius:10px;background:#ecebff;color:#14171c">This is a preview, so you can look but not draw. For now, ${ask}. To compare them up close and draw on them, open the file in a browser on a computer, or ask for a link.</p>
 <ol style="list-style:none;margin:0;padding:0${still.many ? ';display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px' : ''}">
@@ -132,12 +132,18 @@ function markWhat(m) {
   const at = Array.isArray(m.span) ? ` @${m.span[0]}-${m.span[1]}s` : m.t != null ? ` @${m.t}s` : '';
   const tags = Array.isArray(m.tags) && m.tags.length ? ` [${m.tags.join(', ')}]` : '', pri = ['high', 'medium', 'low'].includes(m.priority) ? ` (priority ${m.priority})` : '';
   const also = m.also ? ` (the same note ${[m.also.options?.length ? `also on ${m.also.options.join(', ')}` : '', m.also.times?.length ? `also at ${m.also.times.map((t) => `${t}s`).join(', ')}` : ''].filter(Boolean).join('; ')})` : '';
-  return `${m.meaning || ''} ${KIND_WORDS[m.kind] || m.kind || 'mark'} ${on}${to}${at}${tags}${pri}${also}`.replace(/\s+/g, ' ').trim();
+  const kind = KIND_WORDS[m.kind] || m.kind || 'mark', spot = / (on|around)$/.test(kind) ? on.replace(/^on /, '') : on; // "box around cut", not "around on cut"
+  return `${m.meaning || ''} ${kind} ${spot}${to}${at}${tags}${pri}${also}`.replace(/\s+/g, ' ').trim();
 }
 // The timing the person tried on an option: "hold 0.10 s at 0.42 s; cut 0.60-0.72 s (2.10 s becomes 2.08 s)".
 const secs = (n) => (+n).toFixed(2);
 export const editWords = (e) => (e.do === 'hold' ? `hold ${secs(e.seconds)} s at ${secs(e.at)} s` : e.do === 'cut' ? `cut ${secs(e.from)}-${secs(e.to)} s` : `${secs(e.from)}-${secs(e.to)} s at ${e.rate}×`);
 export const retimeWords = (rt) => `${(rt.edits || []).map(editWords).join('; ')}${Array.isArray(rt.length) ? ` (${secs(rt.length[0])} s becomes ${secs(rt.length[1])} s)` : ''}`;
+/** The timings people tried on an option, one a person: a merged file has several. */
+export const retimesOf = (f) => (f.retimes || [f.retime]).filter((x) => x?.edits?.length);
+/** What a set's pictures were given to act on: a note, or a rejected change. `ref` (picture#cart) is the key its answer has in a reply file. */
+export const picturesSaid = (fb) => (Array.isArray(fb.set?.items) ? fb.set.items : []).filter((x) => x?.id != null && (x.note || x.verdict === 'reject' || x.by?.reject?.length))
+  .map((x) => ({ id: String(x.id), ref: `picture#${x.id}`, file: x.file || String(x.id), note: x.note || '', rejected: x.verdict === 'reject' || !!x.by?.reject?.length, settled: x.verdict === (fb.set.ask === 'changes' ? 'accept' : 'no'), by: x.by || {} }));
 // A reply is text or { status, text }. From text alone: "done: …", "won't do: …", a question mark at the end.
 export function replyStatus(v) {
   if (v && typeof v === 'object') return { status: ['done', 'question', 'wontdo', 'answered'].includes(v.status) ? v.status : v.text ? 'answered' : 'open', reply: String(v.text || '') };
@@ -161,9 +167,12 @@ export function lastRoundOf(fb, reply = {}, round) {
       const key = `${id}#${m.n}`, r = replyStatus(rep[key] ?? (m.id && rep[m.id]));
       items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...(m.web ? { web: m.web } : {}), ...r });
     }
-    if (f.retime?.edits?.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: retimeWords(f.retime), t: f.retime.edits[0].at ?? f.retime.edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
+    const rts = retimesOf(f);
+    if (rts.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: rts.map((x) => `${x.by ? `${x.by}: ` : ''}${retimeWords(x)}`).join('\n'), t: rts[0].edits[0].at ?? rts[0].edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
     if (f.note) items.push({ key: `${id}#note`, option: id, label: f.label || id, what: 'note', said: f.note, ...replyStatus(rep[`${id}#note`] ?? reply?.notes?.[id]) });
   }
+  const on = { choose: 'set', changes: 'a' }[fb.set?.ask] || fb.pick || Object.keys(fb.options || {})[0] || '';
+  for (const x of picturesSaid(fb)) items.push({ key: x.ref, option: on, label: x.file, what: x.rejected ? 'rejected' : 'note', said: x.note, screen: x.id, ...replyStatus(rep[x.ref]) });
   if (fb.overall) items.push({ key: 'overall', option: '', label: 'Overall', what: '', said: fb.overall, ...replyStatus(rep.overall ?? reply?.message) });
   return { round: fb.round || round, items };
 }
@@ -279,10 +288,11 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     if (votes[id]?.avg) out.rating = Math.round(votes[id].avg);
     // two reviewers' own versions of the same option stay apart
     const key = out.from && options[id] ? `${id}-${out.by.toLowerCase().replace(/[^\w-]+/g, '-')}` : id;
-    if (Object.keys(out).length > 1) options[key] = out;
+    const where = Object.assign({}, ...rs.map((r) => r.doc.options?.[id]?.where)); // what their notes point to in the game
+    if (Object.keys(out).length > 1) options[key] = Object.keys(where).length ? { ...out, where } : out;
   }
   const set = mergeSet(rs);
-  const overall = rs.filter((r) => r.doc.overall).map((r) => `${r.name}: ${r.doc.overall}`).join('\n');
+  const overall = rs.flatMap((r) => [r.doc.overall, r.doc.voice && `(a spoken note of ${Math.round(r.doc.voice.seconds) || 1} s, in their own file)`].filter(Boolean).map((x) => `${r.name}: ${x}`)).join('\n');
   const lastRound = {};
   for (const r of rs) for (const [k, v] of Object.entries(r.doc.lastRound || {})) {
     const x = (lastRound[k] ||= { by: {} });
@@ -370,7 +380,7 @@ function mergedDigest(d, tie) {
   }
   for (const x of d.team || []) { for (const y of x.replies || []) L.push(`ON ${x.on} (not in these files) ${x.by}: ${q(y.text)}`); if (x.resolved?.done) L.push(`ON ${x.on} (not in these files) resolved by ${x.by}`); if (x.pinned?.done) L.push(`ON ${x.on} (not in these files) pinned by ${x.by}`); if (x.assigned?.to) L.push(`ON ${x.on} (not in these files) assigned to ${x.assigned.to} by ${x.by}`); }
   if (d.apply?.set?.length) L.push(`APPLY ${d.apply.option}: ${d.apply.set.map((x) => `${x.src || x.token}=${x.value}`).join('; ')}`);
-  return L.join('\n');
+  return L.map((l) => l.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g, ' ')).join('\n'); // a title or a value with a new line in it must not look like a line of ours
 }
 // What reviewers said on notes (Review Format 1.3 `team`), put on the merged marks they are about: each reply goes in
 // the mark's `thread` with who wrote it, oldest first; the newest resolve or reopen from anyone decides `resolved`. What is about a note that none of these files has stays in
@@ -400,6 +410,19 @@ function teamOnMarks(rs, byNote) {
   for (const [mark, a] of asgs) if (a.to) mark.assigned = { to: a.to, by: a.by, ...(a.at ? { at: a.at } : {}) };
   return left;
 }
+/** Files of one round with what their people said on notes (settled, replies, who takes it) put on the marks, as a merge does, each file still its own. */
+export function withTeam(docs) {
+  if (!docs.some((d) => d.status !== 'merged' && Array.isArray(d.team) && d.team.length)) return docs;
+  const byNote = new Map(), rs = docs.map((d, i) => ({ name: oneLine(d.reviewer) || `Reviewer${docs.length > 1 ? ` ${i + 1}` : ''}`, doc: d }));
+  const out = rs.map(({ name, doc }) => ({ ...doc, team: [], options: Object.fromEntries(Object.entries(doc.options).map(([id, f]) => [id, !f.marks ? f : { ...f, marks: f.marks.map((m) => {
+    const mm = { ...m }, who = name.toLowerCase();
+    byNote.set(`${who}|ref:${id}#${m.n}`, mm);
+    if (typeof m.id === 'string') byNote.set(`${who}|id:${id}#${m.id}`, mm);
+    return mm;
+  }) }])) }));
+  teamOnMarks(rs, byNote);
+  return out;
+}
 // The reviewer's decision (Review Format 1.3). Merged, the strictest one counts: one "changes required" means
 // another round; "approved with changes" beats "approved".
 export const APPROVALS = ['approved', 'approved-with-changes', 'changes-required'];
@@ -414,12 +437,14 @@ function approvalsOf(rs) {
   if (!vals.length) return {};
   return { approval: APPROVALS[Math.max(...vals.map((a) => APPROVALS.indexOf(a)))], approvals };
 }
+/** A review's id as the start of a file name: whatever a file says its review is called, it stays in its folder. */
+export const fileId = (s) => oneLine(s).replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').replace(/^[.-]+/, '') || 'review';
 /** A session file (tools/session.mjs, Review Format 1.3): [{ name, doc }], one feedback document per page. */
 export function splitSession(s) {
   s = s?.data?.pages ? s.data : s;
   if (!s || !Array.isArray(s.pages)) throw new Error('not a session file: it has no "pages"');
   const slug = (x) => String(x).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
-  return s.pages.filter((d) => d && d.review && d.options).map((d) => ({ name: `${d.review}-r${d.round || 1}${d.reviewer ? '-' + slug(d.reviewer) : ''}.feedback.json`, doc: d }));
+  return s.pages.filter((d) => d && d.review && d.options).map((d) => ({ name: `${fileId(d.review)}-r${+d.round || 1}${d.reviewer ? '-' + slug(d.reviewer) : ''}.feedback.json`, doc: d }));
 }
 // A feedback file as the db or the local server returns it, or wrapped by a tool.
 export const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x.data : x?.value?.review ? x.value : x?.doc?.review ? x.doc : x);
@@ -496,9 +521,10 @@ export function nextRound(spec, fb, applied = false) {
   const reply = { format: 'betterartifacts.reply/1.0', review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) reply.replies[`${id}#${m.n}`] = '';
-    if (f.retime?.edits?.length) reply.replies[`${id}#timing`] = '';
+    if (retimesOf(f).length) reply.replies[`${id}#timing`] = '';
     if (f.note) reply.replies[`${id}#note`] = '';
   }
+  for (const x of picturesSaid(fb)) reply.replies[x.ref] = '';
   if (fb.overall) reply.replies.overall = '';
   reply.decision = '';
   return { spec: next, reply, todo };

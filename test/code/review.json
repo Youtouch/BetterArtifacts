@@ -1,0 +1,59 @@
+{
+ "format": "betterartifacts.review/1.0",
+ "review": "card",
+ "round": 1,
+ "title": "Product card",
+ "question": "Which card?",
+ "search": "A product card.",
+ "view": "grid",
+ "columns": 3,
+ "tokens": {
+  "brand": "color =#3b5bdb ~src/styles.css#:root/--brand",
+  "surface": "color =#f6f7f9 ~src/styles.css#:root/--surface",
+  "radius": "0..1.5/0.01 =0.5 ~src/styles.css#:root/--radius ?In rem",
+  "gap": "px 0..36/1 =12 ~src/styles.css#:root/--gap",
+  "pad": "0..3.75/0.01 =1.25 ~src/styles.css#:root/--pad ?In rem",
+  "shadow": "text =0_1px_2px_rgb(0_0_0_/_0.1) ~src/styles.css#:root/--shadow",
+  "font": "text =\"Inter\",_system-ui,_sans-serif ~src/styles.css#:root/--font",
+  "brand-2": "color =#5a9aff ~src/styles.css#[data-theme%3Ddark]/--brand",
+  "surface-2": "color =#14171d ~src/styles.css#[data-theme%3Ddark]/--surface",
+  "columns": "0..10/1 =3 ~src/layout.config.ts#layout.columns",
+  "show-badge": "bool =false ~src/layout.config.ts#layout.showBadge",
+  "cta": "text =Add_to_basket ~src/layout.config.ts#layout.cta"
+ },
+ "panels": [
+  {
+   "title": "Card",
+   "part": "panel",
+   "html": "<div class=\"c\" data-part=\"card\"><b>Linen shirt</b><span>Soft, light.</span><button data-part=\"button\" data-text=\"{cta}\"></button></div>"
+  },
+  {
+   "swatches": [
+    "brand",
+    "surface",
+    "brand-2"
+   ]
+  }
+ ],
+ "options": [
+  {
+   "id": "today",
+   "label": "Today",
+   "summary": "Now."
+  },
+  {
+   "id": "a",
+   "label": "Round",
+   "summary": "Rounder, warmer.",
+   "tokens": {
+    "radius": 1.25,
+    "brand": "#ff8800",
+    "brand-2": "#ffb454",
+    "show-badge": true,
+    "cta": "Get it, it's yours",
+    "font": "Georgia, serif"
+   }
+  }
+ ],
+ "css": ".c{background:var(--surface);padding:calc(var(--pad)*16px);border-radius:calc(var(--radius)*16px);display:grid;gap:var(--gap);color:#111}.c button{background:var(--brand);border:0;border-radius:calc(var(--radius)*16px);padding:.6em 1em;color:#fff}"
+}

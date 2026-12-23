@@ -29,6 +29,8 @@ the only logic in it is the expressions described below, a closed little languag
 | `guides` | `{ aspect, safe, thirds, grid, center }` | | Since 1.3: guides on from the start: an aspect mask (`16:9`, `2.39:1`, `9:16`…), safe areas (`true`, or the action-safe percent `93`, `90`, `95`), thirds, a grid of `4` to `16` columns, a center cross. |
 | `live` | `false` or `{ ice }` | | Since 1.3: live review together, browser to browser. `false` hides it. `ice` lists the STUN or TURN servers (WebRTC `RTCIceServer` objects) the browsers use to find each other, in place of the default public STUN server; a TURN server there also relays for networks that block direct connections. Nothing about it is written in feedback. |
 | `labels` | array of strings or `{ name }` | | Since 1.3: the team's own labels for notes (`bug`, `polish`, `for audio`). The person picks from them and can add more. |
+| `from` | string | | Since 1.3: the person who made the page and gets the feedback back, by name, when it was not an agent. Pages say the name where they would say the agent. |
+| `maker` | object | | Since 1.3: what a page maker for people keeps to make the next round. Readers and tools leave it as it is. |
 | `reviewers` | array of strings or `{ name }` | | Since 1.3: the people on the team for this review. Pages offer their names when someone says who a note is for, and show who has answered. |
 | `theme` | `{ accent, mode, stage, font }` | | The page in the game's look. |
 | `blind` | boolean | | Hide names and order until the pick. |

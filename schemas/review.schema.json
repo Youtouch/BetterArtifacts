@@ -142,6 +142,15 @@
         ]
       }
     },
+    "from": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "Since 1.3: the person who made the page and gets the feedback back, by name. The page then says their name where it would say the agent."
+    },
+    "maker": {
+      "type": "object",
+      "description": "Since 1.3: what a page maker for people keeps about a page to make its next round. Readers leave it alone."
+    },
     "reviewers": {
       "type": "array",
       "description": "Since 1.3: the people on the team for this review. The page offers their names when someone says who a note is for.",

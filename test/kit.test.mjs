@@ -4081,3 +4081,45 @@ test('live review: hidden without WebRTC and when the page turns it off; a page 
   await until(() => PC2.made.length);
   assert.deepEqual(JSON.parse(JSON.stringify(PC2.made[0].iceServers)), []);
 });
+
+test('a page made by a person: it says their name, asks for something to send, and says what to do with the file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = { review: 'fox', title: 'Fox or owl', question: 'Which one?', from: 'Mia', tokens: { shot: 'image =a.png' }, panels: [{ image: '{shot}' }], options: [{ id: 'a', label: 'Fox' }, { id: 'b', label: 'Owl', tokens: { shot: 'b.png' } }] };
+  const saved = [], { w, d, errs } = await load(specToHtml(s, 'review-kit.js'), (w) => { w.URL.createObjectURL = (b) => { saved.push(b); return 'blob:x'; }; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = () => {}; });
+  d.querySelector('[data-act="send"]').click();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.match(d.querySelector('.rk-toast').textContent, /Nothing to send yet/);
+  assert.equal(d.querySelector('.rk-sent'), null);
+  d.querySelector('[data-panel="feedback"]').click();
+  assert.match(d.querySelector('.rk-out').textContent, /Give that file to Mia/);
+  d.querySelector('[data-pick="b"]').click();
+  d.querySelector('[data-act="send"]').click();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.match(d.querySelector('.rk-sent').textContent, /Now send the file to Mia/);
+  assert.match(d.querySelector('.rk-sent').textContent, /fox-r1\.feedback\.json/);
+  assert.equal(d.querySelector('[data-sent="share"]'), null, 'no share button where the browser cannot share files');
+  assert.doesNotMatch(d.querySelector('.rk-side, .rk').textContent, /your agent/i);
+  assert.deepEqual(errs, []);
+  w.close();
+  // with no name, still not an agent
+  const p = await load(specToHtml({ ...s, from: undefined, maker: { v: 1 } }, 'review-kit.js'));
+  p.d.querySelector('[data-panel="feedback"]').click();
+  assert.match(p.d.querySelector('.rk-out').textContent, /Give that file to the person who sent you this/);
+});
+
+test('clips with sound: the one in front is heard once someone turns the sound on, and silent clips get no Sound button', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const s = (sound) => ({ review: 'cut', title: 'Cut', question: 'Which?', loop: 2, view: 'side', tokens: { clip: 'image =a.mp4' }, panels: [{ video: '{clip}', ...(sound ? { sound: true } : {}) }], options: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two', tokens: { clip: 'b.mp4' } }] });
+  const media = (w) => { w.HTMLMediaElement.prototype.play = () => Promise.resolve(); w.HTMLMediaElement.prototype.pause = () => {}; w.HTMLMediaElement.prototype.load = () => {}; };
+  const { w, d, errs } = await load(specToHtml(s(true), 'review-kit.js'), media);
+  const heard = () => [...d.querySelectorAll('.rk-stages video')].filter((v) => !v.muted).map((v) => v.closest('.rk-screen').dataset.option);
+  assert.deepEqual(heard(), [], 'silent to start with');
+  d.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
+  d.querySelector('[data-act="mute"]').click();
+  assert.deepEqual(heard(), [w.ReviewKit.state.cur]);
+  d.querySelector(`.rk-tabs [data-opt="${w.ReviewKit.state.cur === 'a' ? 'b' : 'a'}"]`).click();
+  assert.deepEqual(heard(), [w.ReviewKit.state.cur], 'only the one in front');
+  assert.deepEqual(errs, []);
+  w.close();
+  const q = await load(specToHtml(s(false), 'review-kit.js'), media);
+  assert.equal(q.d.querySelector('[data-act="mute"]').hidden, true);
+  q.w.close();
+});

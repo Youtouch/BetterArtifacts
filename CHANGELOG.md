@@ -23,6 +23,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Tweak starts with the option, Make my version and one "Ways to explore" menu (go through each change, every value side
   by side, three variations). Mix and match folds away, and ×3 and the color dropper show on the row in hand.
 
+### Added (pages people make for people)
+- `"from": "Mia"` in a page says who the feedback goes back to. The page then says Mia where it spoke of the agent, Send
+  asks for something to send first, and once the file is saved a card says what to do with it, with the phone's or
+  computer's own share sheet where it takes files.
+- `"sound": true` on a `video` panel: the clip in front is heard, once the reviewer turns the sound on. Pages with
+  silent clips no longer show a Sound button that did nothing.
+
 ### Fixed (a quieter page)
 - Links inside the panel looked like plain text, because every button took the text's color.
 - Stars not given yet were drawn as dark as given ones, so every option looked like five stars.

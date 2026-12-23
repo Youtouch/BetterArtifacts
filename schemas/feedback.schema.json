@@ -866,6 +866,11 @@
             }
           }
         },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Since 1.3: on a page reviewed at several widths (review.json widths), the width in pixels the page was laid out at when the mark was made. at and px are positions at that width."
+        },
         "priority": {
           "type": "string",
           "enum": [
@@ -1159,7 +1164,7 @@
           },
           "minItems": 2,
           "maxItems": 2,
-          "description": "Since 1.3, on a picture of a set: the same spot as at, in the picture's own pixels."
+          "description": "Since 1.3: at in pixels, [x, y] from the top left: the picture's own on a picture of a set, the page's on a mark with a width."
         }
       }
     },

@@ -26,6 +26,7 @@ the only logic in it is the expressions described below, a closed little languag
 | `columns` | integer | | Panel grid columns. |
 | `loop` | number > 0, or `"auto"` | | Seconds in one loop of the shared clock; turns on the timeline. |
 | `moments` | `[{ t, label }]` | | Key beats on the timeline; marks name the nearest one. |
+| `widths` | array of integers or `{ name, width, height }` | | Since 1.3: on a page of live markup, the widths in pixels it is looked at. Pages **MUST** lay the markup out at the width shown, so that rules on the page's width take effect, and **SHOULD** let the person try others. A mark says its `width`. `height` is how much of the page such a screen shows at once (`100vh`). Not with `set`. |
 | `watermark` | boolean, string or `{ text, opacity }` | | Since 1.3: draw the reviewer's name and the date (and `text`) across the pictures, the printed summary and saved clips. A deterrent, not protection. |
 | `guides` | `{ aspect, safe, thirds, grid, center }` | | Since 1.3: guides on from the start: an aspect mask (`16:9`, `2.39:1`, `9:16`…), safe areas (`true`, or the action-safe percent `93`, `90`, `95`), thirds, a grid of `4` to `16` columns, a center cross. |
 | `live` | `false` or `{ ice }` | | Since 1.3: live review together, browser to browser. `false` hides it. `ice` lists the STUN or TURN servers (WebRTC `RTCIceServer` objects) the browsers use to find each other, in place of the default public STUN server; a TURN server there also relays for networks that block direct connections. Nothing about it is written in feedback. |

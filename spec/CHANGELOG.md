@@ -39,6 +39,8 @@
 - Measurements: `measure` on a mark says what the person measured on the picture and kept as that note: a length, a size, a
   distance between two elements, a color or a contrast, in words (`text`) and as numbers, with the same measure on the other options.
   A new mark kind, `measure`, is the measured line.
+- Responsive pages: `review.json` `widths` lists the widths a page of live markup is looked at, and a mark carries the `width` it was made at,
+  with its spot in the page's pixels in `px`.
 - Many pictures in one review: `review.json` `set` lists pictures to choose from (`keep`, `maybe`, `no`, with a
   `limit`), changes to accept or reject one by one, or the pages of a document in several versions. It takes the place
   of `panels`, and `options` can be left out. Feedback answers in `set.items`, a verdict and a note per picture, and

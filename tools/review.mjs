@@ -345,6 +345,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         Array.isArray(m.span) ? `From ${m.span[0]} s to ${m.span[1]} s${m.moment ? ` (from ${m.moment})` : ''}: the whole stretch, not one moment.` : m.t != null ? `At ${m.t} s${m.moment ? ` (${m.moment})` : ''}.` : '',
         m.play?.presses?.length ? `Input before the mark (last ${m.play.seconds} s): ${m.play.presses.map((p) => `${p.key} at ${p.at} s for ${p.held} s`).join(', ')}.` : '',
         m.clip ? `Video of those seconds: ${m.clip} (sent beside the feedback).` : '',
+        m.width ? `On the page laid out ${m.width} px wide${m.px ? `, ${m.px[1]} px down` : ''}.` : '',
         m.screen ? `On the ${m.screen} screen.` : '', m.seenAs ? `Seen in the ${m.seenAs} check.` : '',
         m.thread?.length ? `Replies: ${m.thread.map((x) => `${x.by}: "${x.text}"`).join(' / ')}` : '',
         m.assigned?.to ? `For ${m.assigned.to}${m.assigned.by && m.assigned.by !== m.assigned.to ? ` (assigned by ${m.assigned.by})` : ''}.` : '',

@@ -120,7 +120,7 @@ function markWhat(m) {
   const at = Array.isArray(m.span) ? ` @${m.span[0]}-${m.span[1]}s` : m.t != null ? ` @${m.t}s` : '';
   const tags = Array.isArray(m.tags) && m.tags.length ? ` [${m.tags.join(', ')}]` : '', pri = ['high', 'medium', 'low'].includes(m.priority) ? ` (priority ${m.priority})` : '';
   const also = m.also ? ` (the same note ${[m.also.options?.length ? `also on ${m.also.options.join(', ')}` : '', m.also.times?.length ? `also at ${m.also.times.map((t) => `${t}s`).join(', ')}` : ''].filter(Boolean).join('; ')})` : '';
-  return `${m.meaning || ''} ${KIND_WORDS[m.kind] || m.kind || 'mark'} ${on}${to}${at}${measureWords(m.measure) ? ` [${measureWords(m.measure)}]` : ''}${tags}${pri}${also}`.replace(/\s+/g, ' ').trim();
+  return `${m.meaning || ''} ${KIND_WORDS[m.kind] || m.kind || 'mark'} ${on}${to}${at}${m.width ? ` at ${m.width} px wide` : ''}${measureWords(m.measure) ? ` [${measureWords(m.measure)}]` : ''}${tags}${pri}${also}`.replace(/\s+/g, ' ').trim();
 }
 // The timing the person tried on an option: "hold 0.10 s at 0.42 s; cut 0.60-0.72 s (2.10 s becomes 2.08 s)".
 const secs = (n) => (+n).toFixed(2);
@@ -147,7 +147,7 @@ export function lastRoundOf(fb, reply = {}, round) {
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) {
       const key = `${id}#${m.n}`, r = replyStatus(rep[key] ?? (m.id && rep[m.id]));
-      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...r });
+      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.width ? { width: m.width } : {}), ...(m.model ? { model: m.model } : {}), ...r });
     }
     if (f.retime?.edits?.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: retimeWords(f.retime), t: f.retime.edits[0].at ?? f.retime.edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
     if (f.note) items.push({ key: `${id}#note`, option: id, label: f.label || id, what: 'note', said: f.note, ...replyStatus(rep[`${id}#note`] ?? reply?.notes?.[id]) });
@@ -189,7 +189,7 @@ export function roundEntry(k, { spec = {}, fb, reply = {}, after = {}, next = {}
 export function colleague(d) {
   const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
     label: f.label, ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
-    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, also, measure }) => ({ n, ...(also ? { also } : {}), ...(measure ? { measure } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
+    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, also, measure, width, px }) => ({ n, ...(width ? { width, ...(px ? { px } : {}) } : {}), ...(also ? { also } : {}), ...(measure ? { measure } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
   }]));
   // what they said about notes (replies, resolved), without anything else from their file
   const team = (Array.isArray(d.team) ? d.team : []).filter((e) => e && typeof e.on === 'string')

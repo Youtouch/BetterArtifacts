@@ -13,7 +13,8 @@
 //   node test/browser/check.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/chrome [--only a,b]
 //   node test/browser/check.mjs --browser webkit --out shots/webkit
 // --only takes examples and set-choose, set-changes: pages of many pictures made for the check (pages.mjs), and
-// measure-pictures, measure-layout, measure-beside: measuring lengths and colors (measure.mjs).
+// measure-pictures, measure-layout, measure-beside: measuring lengths and colors (measure.mjs);
+// widths-shop, widths-checkout: live pages at phone, tablet and desktop width (widths.mjs).
 //
 // Chrome and Firefox go through puppeteer-core (a dev dependency; it downloads no browser) and the installed browser.
 // WebKit, the engine of Safari on iPhone and Mac, goes through playwright-core and the WebKit build that
@@ -27,6 +28,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { testPages } from './pages.mjs';
 import { measurePages, measureReview } from './measure.mjs';
+import { widthPages, widthReview } from './widths.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -538,12 +540,13 @@ if (!only.length || only.some((x) => x.startsWith('set-'))) {
     for (const e of [...row.errors, ...row.covered, ...row.audit, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
   }
 }
-if (!only.length || only.some((x) => x.startsWith('measure-'))) {
-  const made = measurePages(mkdtempSync(join(tmpdir(), 'ba-measure-'))), tools = { open, ready, wait, tap, shot, audit, browserName, isWebkit };
+for (const [group, build, review] of [['measure', measurePages, measureReview], ['widths', widthPages, widthReview]]) {
+  if (only.length && !only.some((x) => x.startsWith(group + '-'))) continue;
+  const made = build(mkdtempSync(join(tmpdir(), `ba-${group}-`))), tools = { open, ready, wait, tap, shot, audit, browserName, isWebkit };
   for (const [kind, url] of Object.entries(made)) for (const size of SIZES) {
-    if (only.length && !only.includes(`measure-${kind}`)) continue;
-    const row = await measureReview(tools, kind, url, size);
-    report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} measure-${kind} ${size.name}${row.closed ? ' (pixels closed)' : ''}`);
+    if (only.length && !only.includes(`${group}-${kind}`)) continue;
+    const row = await review(tools, kind, url, size);
+    report.pages.push(row); console.log(`${row.errors.length ? 'FAIL' : 'ok  '} ${group}-${kind} ${size.name}${row.closed ? ' (pixels closed)' : ''}`);
     for (const e of [...row.errors, ...row.covered, ...row.auditAfterTips].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e);
   }
 }

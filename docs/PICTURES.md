@@ -89,6 +89,8 @@ Playwright has to write that one itself. BackstopJS and anything else that keeps
 ```
 
 - `"set": { "folder": "thumbs" }` lists a folder; `"set": { "before": "old", "after": "new" }` pairs two.
+- Screenshots of one page at several widths go in as items of their own (`"group": "Phone"`). Live markup can be looked at in
+  every width instead: `widths` in [the format reference](../skills/game-review-page/references/format.md).
 - `ask` says what to ask: `choose`, `changes`, or `pages`: the same pages in several versions
   (`"images": { "today": "v1/p1.png", "a": "v2/p1.png" }`), where the person picks a version, not each page.
 - Every field: [spec/review.md](../spec/review.md), Sets.

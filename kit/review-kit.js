@@ -2558,6 +2558,7 @@ function boot() {
   if (cfg.set && !cfg.view) S.view = 'grid'; // a set opens on its sheet: every picture, small
   else if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
   const saved = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
+  if (cfg.widths) { widthStyles(); S.width = (narrow() ? cfg.widths.reduce((a, b) => (b.width < a.width ? b : a)) : cfg.widths[0]).width; W = S.width; H = widthHigh(W); S.z = { k: 1, x: 0, y: 1e9 }; }
   if (saved) restore(saved);
   const linked = openLink();
   if (blinded()) hideNames(saved);
@@ -2774,6 +2775,7 @@ function loadConfig() {
     d.label = d.label || humanize(k);
     d.group = d.group || ({ color: 'Colors', px: 'Sizes', number: 'Values' }[d.type] || 'Other');
   }
+  c.widths = c.set ? null : widthsOf(c.widths);
   if (c.set) {
     Object.assign(c, setOf(c));
     if (!c.set.items.length) throw new Error('"set" has no pictures in it');
@@ -2810,7 +2812,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, screen: cfg.set ? S.screen : undefined, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, screen: cfg.set ? S.screen : undefined, width: S.width, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2851,6 +2853,8 @@ function restore(s) {
   }
   for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'retime', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
+  if (cfg.widths && s.width >= 200 && s.width <= 4000) S.width = Math.round(s.width);
+  if (S.view === 'widths' && !cfg.widths) S.view = 'single';
   if (cfg.set) {
     S.setv = cleanSetv(s.setv);
     if (S.screens.includes(s.screen)) S.screen = s.screen;
@@ -2994,6 +2998,7 @@ function buildShell() {
         <button class="rk-icon rk-viewb" data-fly="view" aria-haspopup="true" aria-expanded="false" title="View aids: marks, guides, readability checks, your own backdrop" aria-label="View aids">${ico('sliders')}</button>
       </div>
       <nav class="rk-screens" hidden></nav>
+      <nav class="rk-screens rk-widths" aria-label="Width of the layout" hidden></nav>
       <div class="rk-stages"></div>
       <div class="rk-duel" role="group" aria-label="Pick by elimination" hidden></div>
       <div class="rk-duel rk-walk" role="group" aria-label="One at a time" hidden></div>
@@ -3075,9 +3080,11 @@ function buildShell() {
     pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
     scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals):not(.rk-sent)', root), sent: $('.rk-sent', root), vals: $('.rk-vals', root),
-    coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
+    coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root), widths: $('.rk-widths', root),
     jsonfile: $('.rk-jsonfile', root), live: $('.rk-livebox', root),
   });
+  root.classList.toggle('rk-atwidths', !!cfg.widths);
+  els.widths.addEventListener('change', (e) => { if (e.target.matches('[data-widthpx]')) setWidth(+e.target.value); });
   els.jsonfile.addEventListener('change', () => { openFiles([...els.jsonfile.files]); els.jsonfile.value = ''; });
   S.fold = tryLS(() => localStorage.getItem('rk:fold')) === '1';
   foldApply();
@@ -3289,15 +3296,175 @@ function gridFit() {
   el.style.setProperty('--picw', Math.floor(best.pic) + 'px');
 }
 
+/* ---------- widths: a live layout at phone, tablet and desktop size ----------
+   Pastel's responsive view, BugHerd and Chromatic's modes: the same markup laid out at each width, and a note that keeps
+   the width it was made at. review.json "widths": [390, 768, 1280], or { name, width, height } each. The stage takes the
+   width, so the markup is really laid out in that many pixels. A page's @media rules look at the browser window, which stays
+   as it is, so its width rules are turned into container rules on the stage (widthCss), and vw and vh into the stage's own. */
+const widthName = (w) => (w <= 600 ? 'Phone' : w <= 1024 ? 'Tablet' : 'Desktop');
+const windowHigh = (w) => (w <= 600 ? 844 : w <= 1024 ? 1024 : 800); // how much of the page such a screen shows at once: what 100vh is
+function widthsOf(list) {
+  const out = [], all = (Array.isArray(list) ? list : []).map((x) => (typeof x === 'number' ? { width: x } : x && typeof x === 'object' ? x : {}));
+  for (const x of all) {
+    const width = Math.round(+x.width), height = Math.round(+x.height) || 0;
+    if (!(width >= 200 && width <= 4000) || out.some((y) => y.width === width)) continue;
+    const name = String(x.name || '').trim().slice(0, 24) || widthName(width);
+    out.push({ width, height: height >= 200 ? height : 0, name });
+  }
+  for (const x of out) if (out.filter((y) => y.name === x.name).length > 1) x.name = `${x.name} ${x.width}`;
+  return out.length ? out : null;
+}
+// The nearest named width tells how high the window is; the stage is at least that, and as high as the page is at that width.
+const widthNear = (w) => cfg.widths.reduce((a, b) => (Math.abs(b.width - w) < Math.abs(a.width - w) ? b : a));
+const widthHigh = (w) => { const x = widthNear(w); return x.height && widthName(x.width) === widthName(w) ? x.height : windowHigh(w); };
+const widthLabel = (w) => { const x = cfg.widths?.find((y) => y.width === w); return `${w} px${x && x.name !== `${w} px` ? `, ${x.name}` : ''}`; };
+let highs = { key: '' };
+function heightAt(w) {
+  const key = JSON.stringify([S.opts.map((o) => [o.id, o.tokens, o.layout]), S.screen]);
+  if (highs.key !== key) highs = { key };
+  if (highs[w]) return highs[w];
+  const was = [W, H], min = widthHigh(w);
+  let h = min;
+  [W, H] = [w, min];
+  try {
+    for (const o of S.opts) {
+      const st = buildStage(o, true);
+      st.classList.add('rk-tall'); st.style.height = 'auto'; st.style.minHeight = min + 'px';
+      els.measure.append(st);
+      h = Math.max(h, Math.min(20000, Math.ceil(st.scrollHeight || 0)));
+      st.remove();
+    }
+  } finally { [W, H] = was; }
+  return (highs[w] = h);
+}
+function onWidth(w, f) { // what is worked out in stage pixels, at another width than the one shown
+  if (!cfg.widths || !w || w === S.width) return f();
+  const was = [W, H, S.width];
+  S.width = w; [W, H] = [w, heightAt(w)];
+  try { return f(); } finally { [W, H, S.width] = was; }
+}
+const onMark = (m, f) => onItem(m.screen, () => onWidth(m.width, f));
+// Whether a mark belongs on what is shown: its screen (or picture of a set) and its width.
+const onShow = (m) => (!m.screen || m.screen === S.screen) && (!m.width || !cfg.widths || m.width === S.width);
+function setWidth(w, more = {}) {
+  if (!cfg.widths) return;
+  w = clamp(Math.round(w) || S.width, 200, 4000);
+  if (S.view === 'widths') S.view = S.widthsWas || 'single';
+  if (w !== S.width) S.z = { k: 1, x: 0, y: 1e9 };
+  S.width = w; S.meas = S.mhov = null; popClose();
+  if (!more.quiet) { renderTop(); renderStages(); renderPanel(); changed(); }
+}
+function allWidths() {
+  S.widthsWas = S.view === 'widths' ? S.widthsWas : S.view;
+  S.view = S.view === 'widths' ? S.widthsWas || 'single' : 'widths';
+  renderTop(); renderStages(); changed();
+}
+function sizeStage() { // before anything is drawn: the height of the page at this width
+  if (!cfg.widths) return;
+  H = heightAt(W = S.width);
+}
+function renderWidthBar() {
+  const el = els.widths; if (!el) return;
+  el.hidden = !cfg.widths; if (!cfg.widths) return;
+  if (el.contains(document.activeElement) && document.activeElement.matches('input') && S.edge) return;
+  const n = (w) => S.marks.filter((m) => m.width === w).length;
+  el.innerHTML = `<span>Width</span>${cfg.widths.map((x) => `<button data-width="${x.width}" aria-pressed="${S.view !== 'widths' && x.width === S.width}" title="Lay it out ${x.width} px wide${n(x.width) ? `. ${n(x.width)} of your notes ${n(x.width) > 1 ? 'are' : 'is'} at this width` : ''}">${esc(x.name)}${/\d/.test(x.name) ? '' : ` <small>${x.width}</small>`}${n(x.width) ? `<em>${n(x.width)}</em>` : ''}</button>`).join('')}${cfg.widths.length > 1 ? `<button data-act="all-widths" aria-pressed="${S.view === 'widths'}" title="${esc(opt(S.cur)?.label || 'This option')} at every width, beside each other">All widths</button>` : ''}<label title="Any width: type it, or drag the edge of the picture"><input type="number" data-widthpx min="200" max="4000" value="${S.width}" aria-label="Width in pixels"><span>px</span></label>`;
+}
+/* The edge: drag it and the page lays itself out again as it goes. The picture keeps its scale while it is held, so the
+   edge stays under the pointer. */
+function bindEdge(vp) {
+  const e0 = $('.rk-edge', vp); if (!e0) return;
+  const to = (w) => {
+    S.width = clamp(Math.round(w), 200, 4000); sizeStage(); S.meas = null; S.z = { k: 1, x: 0, y: 1e9 };
+    for (const st of $$('.rk-stage', els.stages)) sizeOf(st);
+    fitAll(); renderWidthBar(); $$('.rk-edge', els.stages).forEach((x) => { x.setAttribute('aria-valuenow', S.width); $('span', x).textContent = `${S.width} px`; });
+  };
+  e0.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation(); popClose();
+    const r = vp.getBoundingClientRect(), s = +$('.rk-stage', vp).dataset.scale || 1, off = e.clientX - (r.left + r.width / 2 + (S.width * s) / 2);
+    S.z = { k: 1, x: 0, y: 1e9 };
+    S.edge = { s }; els.root.classList.add('rk-edging'); e0.setPointerCapture(e.pointerId);
+    let raf = 0, x = 0;
+    const move = (ev) => { x = ev.clientX; raf ||= requestAnimationFrame(() => { raf = 0; if (S.edge) to(Math.min((2 * (x - off - r.left - r.width / 2)) / s, (r.width - 24) / s)); }); };
+    const up = () => { cancelAnimationFrame(raf); e0.removeEventListener('pointermove', move); S.edge = null; els.root.classList.remove('rk-edging'); renderTop(); renderStages(); renderPanel(); changed(); };
+    e0.addEventListener('pointermove', move);
+    e0.addEventListener('pointerup', up, { once: true }); e0.addEventListener('pointercancel', up, { once: true });
+  });
+  e0.addEventListener('keydown', (e) => {
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return;
+    e.preventDefault(); e.stopPropagation();
+    setWidth(S.width + d * (e.shiftKey ? 50 : 10)); $('.rk-edge', els.stages)?.focus();
+  });
+}
+function sizeOf(st) { // a stage takes the width and height in force
+  st.style.width = W + 'px'; st.style.height = H + 'px';
+  if (cfg.widths) { st.style.setProperty('--rk-vw', W / 100 + 'px'); st.style.setProperty('--rk-vh', widthHigh(W) / 100 + 'px'); }
+  for (const g of $$(':scope > .rk-marks, :scope > .rk-guides', st)) g.setAttribute('viewBox', `0 0 ${W} ${H}`);
+}
+function renderAllWidths() { // one option at every width, all at one scale; press one to go there
+  const o = opt(S.cur) || S.opts[0];
+  els.stages.style.gridTemplateColumns = narrow() ? '' : cfg.widths.map((x) => `minmax(0,${x.width}fr)`).join(' ');
+  for (const x of cfg.widths) onWidth(x.width, () => {
+    const f = document.createElement('section');
+    f.className = 'rk-frame'; f.dataset.opt = o.id; f.dataset.width = x.width;
+    f.innerHTML = `<header class="rk-fhead"><b>${esc(x.name)}</b><span>${x.width} px</span></header><div class="rk-vp"></div>`;
+    const vp = $('.rk-vp', f), st = buildStage(o, false);
+    st._w = x.width; vp.style.aspectRatio = `${W}/${H}`; vp.append(st);
+    if (watermarkOn()) vp.insertAdjacentHTML('beforeend', watermarkHtml());
+    els.stages.append(f); ro.observe(vp);
+  });
+}
+/* A page's own rules for the width of the screen, made to look at the stage. @media (max-width: 600px) becomes
+   @container rk-page (max-width: 600px); parts of a query that aren't about width stay in @media; em are the browser's 16 px.
+   A query mixing width with "or" or "not" and something else is left as it is, and so is height. */
+function widthCss(css) {
+  let out = '', i = 0;
+  const parts = (t, re) => { const l = ['']; let d = 0; for (const x of t.split(re)) { if (d === 0 && re.test(x) && x) { l.push(''); re.lastIndex = 0; continue; } d += (x.match(/\(/g) || []).length - (x.match(/\)/g) || []).length; l[l.length - 1] += x; } return l.map((x) => x.trim()).filter(Boolean); };
+  const isWidth = (x) => /^\(.*\bwidth\b/i.test(x) && !/device-width|height|ratio/i.test(x), px = (x) => x.replace(/(\d*\.?\d+)r?em\b/gi, (a, n) => `${+n * 16}px`);
+  const wrap = (q, body) => {
+    const qs = parts(q, /(,)/), bits = qs.map((x) => parts(x, /(\sand\s)/i));
+    if (/\b(or|not)\b/i.test(q)) return /\bwidth\b/i.test(q) && !/height|ratio|device|prefers|hover|pointer|orientation|resolution|screen|print|all\b/i.test(q) && qs.length === 1 ? `@container rk-page ${px(q)}{${body}}` : `@media ${q}{${body}}`;
+    if (bits.every((b) => b.length && b.every(isWidth))) return `@container rk-page ${bits.length > 1 ? bits.map((b) => `(${px(b.join(' and '))})`).join(' or ') : px(bits[0].join(' and '))}{${body}}`;
+    return bits.map((b, k) => { const own = b.filter(isWidth), rest = b.filter((x) => !isWidth(x)); return own.length ? `${rest.length ? `@media ${rest.join(' and ')}{` : ''}@container rk-page ${px(own.join(' and '))}{${body}}${rest.length ? '}' : ''}` : `@media ${qs[k]}{${body}}`; }).join('\n');
+  };
+  const skip = (k) => { // past a comment or a quoted text
+    if (css.startsWith('/*', k)) { const e = css.indexOf('*/', k + 2); return e < 0 ? css.length : e + 2; }
+    if (css[k] === '"' || css[k] === "'") { let e = k + 1; while (e < css.length && css[e] !== css[k]) e += css[e] === '\\' ? 2 : 1; return e + 1; }
+    return k;
+  };
+  while (i < css.length) {
+    const j = skip(i);
+    if (j > i) { out += css.slice(i, j); i = j; continue; }
+    if (/^@media\b/i.test(css.slice(i, i + 7))) {
+      const a = css.indexOf('{', i); if (a < 0) break;
+      let d = 1, e = a + 1;
+      while (e < css.length && d) { const n = skip(e); if (n > e) { e = n; continue; } if (css[e] === '{') d++; else if (css[e] === '}') d--; e++; }
+      out += wrap(css.slice(i + 6, a).trim(), widthCss(css.slice(a + 1, d ? e : e - 1))); i = e; continue;
+    }
+    out += css[i++];
+  }
+  return out + css.slice(i);
+}
+const widthUnits = (t) => t.replace(/(url\([^)]*\)|"[^"]*"|'[^']*')|(^|[\s:,(+*/])(-?\d*\.?\d+)[dsl]?v(w|h|min|max)\b/gi, (all, q, pre, n, u) => (q ? all : `${pre}calc(${n}*${{ w: 'var(--rk-vw)', h: 'var(--rk-vh)', min: 'min(var(--rk-vw),var(--rk-vh))', max: 'max(var(--rk-vw),var(--rk-vh))' }[u.toLowerCase()]})`));
+function widthStyles() { // once, as the page starts: its own styles, and the ones written on its markup
+  const tpls = $$('template');
+  for (const el of [...$$('style'), ...tpls.flatMap((t) => $$('style', t.content))]) if (el.id !== 'rk-css') { const t = widthUnits(widthCss(el.textContent)); if (t !== el.textContent) el.textContent = t; }
+  for (const el of tpls.flatMap((t) => $$('[style],[data-style]', t.content))) for (const a of ['style', 'data-style']) { const v = el.getAttribute(a); if (v && /\dv(w|h|min|max)\b/i.test(v)) el.setAttribute(a, widthUnits(v)); }
+}
+
 let ro;
 function renderStages() {
   const media = captureMedia();
   destroyMounts();
+  sizeStage(); renderWidthBar();
+  els.stages.style.gridTemplateColumns = '';
   els.stages.className = `rk-stages rk-v-${S.view}`;
   if (S.sheet === 'fit' && els.root.dataset.sheet) requestAnimationFrame(() => sheetApply()); // a stacked view takes the room back
   els.stages.dataset.check = S.check || '';
   els.stages.style.setProperty('--rk-squint', `${Math.max(2, W / 240)}px`);
   els.stages.style.setProperty('--n', S.opts.length);
+  if (cfg.widths) els.stages.style.setProperty('--ar', `${W}/${H}`);
   els.stages.innerHTML = '';
   ro?.disconnect();
   if (cfg.set) {
@@ -3308,6 +3475,7 @@ function renderStages() {
     S.zFor = S.screen; S.zShape = `${W}x${H}`;
   }
   ro = new ResizeObserver((ents) => ents.forEach((e) => fit(e.target)));
+  if (S.view === 'widths' && !S.rounds) { renderAllWidths(); restoreMedia(media); return requestAnimationFrame(() => fitAll()); }
   const ids = shownIds();
   for (const [i, id] of ids.entries()) {
     const o = opt(id) || ghostOf(id);
@@ -3339,6 +3507,7 @@ function renderStages() {
       }
     } else vp.append(buildStage(o, false));
     if (watermarkOn()) vp.insertAdjacentHTML('beforeend', watermarkHtml());
+    if (cfg.widths && i === ids.length - 1 && zoomable()) { vp.insertAdjacentHTML('beforeend', `<div class="rk-edge" role="slider" tabindex="0" aria-label="Width of the layout" aria-valuemin="200" aria-valuemax="4000" aria-valuenow="${S.width}" title="Drag to lay it out narrower or wider"><i></i><span>${S.width} px</span></div>`); bindEdge(vp); }
     bindVp(vp);
     els.stages.append(f);
     ro.observe(vp);
@@ -3370,8 +3539,7 @@ function buildStage(o, measuring) {
   if (pt) o = { ...o, tokens: { ...o.tokens, ...pt.tokens }, layout: pt.layout };
   const st = document.createElement('div');
   st.className = 'rk-stage';
-  st.style.width = W + 'px';
-  st.style.height = H + 'px';
+  sizeOf(st);
   const bd = document.createElement('div');
   bd.className = 'rk-backdrop';
   if (S.backdrop && !measuring) {
@@ -3512,7 +3680,7 @@ function onItem(id, f) { // what is worked out in stage pixels, for a mark on an
   try { return f(); } finally { [W, H] = was; }
 }
 const itemPx = (id, at) => { const z = itemSize(setItem(id)); return z && Array.isArray(at) ? [Math.round(at[0] * z[0]), Math.round(at[1] * z[1])] : null; };
-const longPicture = () => !!cfg.set && H / W > 2.3; // a whole web page: fit its width and scroll it, rather than a sliver
+const longPicture = () => (!!cfg.set && H / W > 2.3) || (!!cfg.widths && S.view !== 'grid' && S.view !== 'widths'); // a whole web page: fit its width and scroll it, rather than a sliver
 const itemSrc = (it, o) => it.images[o.id] || (o.from && it.images[o.from]) || it.image || '';
 function setPicture(o) {
   const it = setItem(S.screen), src = itemSrc(it, o), all = itemSize(it), own = okSize(it.sizes[o.id]) ? it.sizes[o.id] : okSize(it.size) ? it.size : null;
@@ -3766,7 +3934,7 @@ function styleLayout(el, v) {
 const partEl = (sc, part) => sc.querySelector(`[data-part="${cssEsc(part)}"]`);
 
 function fitAll() { gridFit(); $$('.rk-vp', els.stages).forEach(fit); }
-const zoomable = () => S.view !== 'grid';
+const zoomable = () => S.view !== 'grid' && S.view !== 'widths';
 function styleOverlay(vp) {
   const over = $(':scope > .rk-over', vp);
   if (!over || S.view !== 'overlay') return;
@@ -3777,12 +3945,17 @@ function styleOverlay(vp) {
   }
 }
 function fit(vp) {
+  const one = $(':scope > .rk-stage', vp);
+  if (one?._w) return onWidth(one._w, () => fitAt(vp));
+  return fitAt(vp);
+}
+function fitAt(vp) {
   styleOverlay(vp);
   const sts = $$(':scope > .rk-stage', vp);
   if (!sts.length) return;
   const w = vp.clientWidth, h = vp.clientHeight;
   if (!w || !h) return;
-  const s0 = longPicture() ? Math.min(1, w / W) : Math.min(w / W, h / H);
+  const s0 = S.edge ? Math.min(S.edge.s, (w - 20) / W) : longPicture() ? Math.min(1, (w - (cfg.widths ? 28 : 0)) / W) : Math.min(w / W, h / H);
   vp.dataset.fit = s0;
   if (S.z.y > 1e8) clampPan(vp); // the top of a long picture
   const z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
@@ -3800,6 +3973,8 @@ function fit(vp) {
     line.style.left = `${x + W * s * S.wipe}px`;
     line.setAttribute('aria-valuenow', Math.round(S.wipe * 100));
   }
+  const edge = $(':scope > .rk-edge', vp);
+  if (edge) edge.style.left = `${Math.min(w - 14, x + W * s)}px`;
   vp.classList.toggle('rk-zoomed', z.k > 1.001);
   for (const st of sts) if (!st.classList.contains('rk-under')) drawMarks(st);
 }
@@ -4089,6 +4264,7 @@ function bindStage(st, o) {
     if (e.button !== 0 || S.tool === 'look' || G.pinch || G.pts.size > 1) return;
     if (e.pointerType === 'pen' && !G.pen) { G.pen = true; if (coarse()) toast('Your pen draws. Fingers and the palm of your hand only move the picture', 3500); }
     if (G.pen && e.pointerType === 'touch') return; // a hand resting on the screen while the pen draws
+    if (st._w) { e.preventDefault(); return setWidth(st._w); } // drawing starts on the width itself
     if (measuring()) { e.preventDefault(); popClose(); measDown(st, toStage(st, e), e); return svg.setPointerCapture(e.pointerId); }
     if (o.guest) { toast(`This is ${o.guest}’s version, shown while you follow. Draw on an option of your own, or press Make my version from it in Tweak.`, 5000); return; }
     e.preventDefault();
@@ -4193,7 +4369,7 @@ function bindStage(st, o) {
    mark stays the same note: its words, replies and labels go with it. */
 const penRuns = (m) => { const c = [0, ...(m.cuts || []), m.pts.length]; return c.slice(1).map((b, i) => m.pts.slice(c[i], b)).filter((r) => r.length); };
 const penPath = (m) => penRuns(m).map((r) => 'M' + r.map((p) => p.join(' ')).join('L')).join('');
-const selected = (optId) => (S.msel || []).map((id) => S.marks.find((m) => m.id === id)).filter((m) => m && m.opt === optId && m.kind !== 'span' && (!m.screen || m.screen === S.screen) && markShown(m));
+const selected = (optId) => (S.msel || []).map((id) => S.marks.find((m) => m.id === id)).filter((m) => m && m.opt === optId && m.kind !== 'span' && onShow(m) && markShown(m));
 const followed = (m, st) => (m.model && $(`.rk-m3 [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3')?._d) || [0, 0]; // how far a mark on a model has moved with it
 function markBox(m, k) { // [left, top, right, bottom] of what is drawn, in stage pixels
   if (m.kind === 'pin') { const r = 13 * k, up = m.y > r * 2.8; return [m.x - r * 0.7, up ? m.y - r * 2.6 : m.y, m.x + r * 0.7, up ? m.y : m.y + r * 2.6]; }
@@ -4207,7 +4383,7 @@ function markHit(optId, p, st) { // the mark under the pointer: its line, or els
   if (near) return near;
   let best = null, size = Infinity;
   for (const m of S.marks) {
-    if (m.opt !== optId || m.kind === 'span' || (m.screen && m.screen !== S.screen) || !markShown(m)) continue;
+    if (m.opt !== optId || m.kind === 'span' || !onShow(m) || !markShown(m)) continue;
     const b = boxOf([m], st, k), a = (b[2] - b[0]) * (b[3] - b[1]);
     if (p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] && a < size) { best = m; size = a; }
   }
@@ -4281,7 +4457,7 @@ function adjustMove(st, d, p, shift) {
   if (d.how === 'lasso') {
     d.moved = true;
     const q = st._lasso = [Math.min(p.x, d.p0.x), Math.min(p.y, d.p0.y), Math.max(p.x, d.p0.x), Math.max(p.y, d.p0.y)], optId = $('.rk-screen', st).dataset.option;
-    const inside = S.marks.filter((m) => { if (m.opt !== optId || m.kind === 'span' || (m.screen && m.screen !== S.screen) || !markShown(m)) return false; const b = boxOf([m], st, k); return b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]; });
+    const inside = S.marks.filter((m) => { if (m.opt !== optId || m.kind === 'span' || !onShow(m) || !markShown(m)) return false; const b = boxOf([m], st, k); return b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]; });
     S.msel = [...new Set([...d.keep, ...inside.map((m) => m.id)])];
     return drawMarks(st);
   }
@@ -4404,7 +4580,7 @@ function rubMove(st, o, d, p) {
   if (!d.moved && Math.hypot(p.x - d.p0.x, p.y - d.p0.y) < 4 * k) return;
   d.moved = true;
   const from = d.p1, n = Math.max(1, Math.ceil(Math.hypot(p.x - from.x, p.y - from.y) / (r * 0.8)));
-  for (const m of S.marks.filter((x) => x.opt === o.id && x.kind === 'pen' && (!x.screen || x.screen === S.screen) && markShown(x))) {
+  for (const m of S.marks.filter((x) => x.opt === o.id && x.kind === 'pen' && onShow(x) && markShown(x))) {
     const [dx, dy] = followed(m, st);
     for (let i = 0; i <= n; i++) {
       const left = rubPen(m, { x: from.x + ((p.x - from.x) * i) / n - dx, y: from.y + ((p.y - from.y) * i) / n - dy }, r);
@@ -4506,7 +4682,7 @@ function zoomAround(vp, k, m0, m, P) {
   fitAll();
 }
 function clampPan(vp) {
-  const s = (+vp.dataset.fit || 1) * S.z.k, mx = Math.max(0, (W * s - vp.clientWidth) / 2) + 40, my = Math.max(0, (H * s - vp.clientHeight) / 2) + 40;
+  const s = (+vp.dataset.fit || 1) * S.z.k, edge = cfg.widths ? 10 : 40, mx = Math.max(0, (W * s - vp.clientWidth) / 2) + edge, my = Math.max(0, (H * s - vp.clientHeight) / 2) + edge;
   S.z.x = clamp(S.z.x, -mx, mx); S.z.y = clamp(S.z.y, -my, my);
 }
 const homeZoom = () => ({ k: 1, x: 0, y: longPicture() ? 1e9 : 0 }); // the whole picture, or the top of a long one
@@ -4637,6 +4813,7 @@ function addMark(o, st, m, e) {
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
   if (S.check) m.check = S.check;
   if (S.screens.length > 1 || cfg.set) m.screen = S.screen;
+  if (cfg.widths) m.width = S.width;
   if (S.sect && !S.timing && m.t != null && loopLen()) m.span = [S.sect.a, S.sect.b]; // drawn while a section loops: it covers that stretch
   const play = recFor(o.id);
   if (play) { m.play = play; clipKeep(m); }
@@ -4677,7 +4854,7 @@ const inSpan = (sp, t = loopTime()) => t >= sp[0] - 0.005 && t <= sp[1] + 0.005;
 function renderSpans() {
   const box = $('.rk-spans', els.media), L = loopLen();
   if (!box) return;
-  const ms = L && S.showMarks ? S.marks.filter((m) => m.opt === S.cur && Array.isArray(m.span) && (!m.screen || m.screen === S.screen)) : [];
+  const ms = L && S.showMarks ? S.marks.filter((m) => m.opt === S.cur && Array.isArray(m.span) && onShow(m)) : [];
   box.innerHTML = ms.map((m, i) => `<i style="left:${(clamp(m.span[0], 0, L) / L) * 100}%;width:${(Math.max(0, clamp(m.span[1], 0, L) - clamp(m.span[0], 0, L)) / L) * 100}%;--c:${esc(m.color)};--row:${i % 3}"></i>`).join('');
 }
 let spanSig = '';
@@ -4729,6 +4906,7 @@ function simplify(pts, tol) { // Ramer-Douglas-Peucker
 const sentMarks = (optId) => S.marks.filter((x) => x.opt === optId && !x.private);
 const markNo = (m) => (m.private ? 'P' : sentMarks(m.opt).indexOf(m) + 1);
 function drawMarks(st, temp) {
+  if (st._w && st._w !== S.width) return onWidth(st._w, () => drawMarks(st, temp));
   const svg = $('.rk-marks', st);
   if (!svg) return;
   const optId = $('.rk-screen', st).dataset.option;
@@ -4744,9 +4922,9 @@ function drawMarks(st, temp) {
   }
   if (S.showMarks) {
     let row = 0;
-    for (const m of S.marks) if (m.opt === optId && (!m.screen || m.screen === S.screen) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(shown(m), k, markNo(m)); out += onModel(m, k, markNo(m), (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); }
+    for (const m of S.marks) if (m.opt === optId && onShow(m) && markShown(m)) { const sv = m.kind === 'span' ? spanSvg(m, k, markNo(m), row++) : markSvg(shown(m), k, markNo(m)); out += onModel(m, k, markNo(m), (noteResolved('', m) ? `<g class="rk-resolved">${sv}</g>` : sv) + noteRing('', shown(m), k)); }
   }
-  if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m)) out += copySvg(m, k, markNo(m), '');
+  if (S.showMarks) for (const m of S.marks) if (alsoOn(m, optId) && onShow(m) && markShown(m)) out += copySvg(m, k, markNo(m), '');
   out += lastSvg(optId, k);
   out += othersSvg(optId, k);
   if (temp) out += markSvg({ ...shown(tempMark(temp)), color: S.color }, k, 0);
@@ -5197,7 +5375,7 @@ function contrastSays(r, size, bold) {
 /* ---- one measure on one option ---- */
 // { short: for the picture, more: for the bar, doc: for the feedback, lines, boxes, dots: to draw } or null where it can't be taken
 function measOn(st, m) {
-  if (!m || (m.screen && m.screen !== S.screen)) return null;
+  if (!m || !onShow(m)) return null;
   const own = $('.rk-screen', st).dataset.option === m.opt;
   if (m.kind === 'line') {
     const len = Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y), a = own ? m.a : endOn(st, m.a, len), b = own ? m.b : endOn(st, m.b, len);
@@ -5985,7 +6163,7 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : m.measure ? esc(measShort(m.measure)) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.measure ? `<p class="rk-where rk-measured">${ico('measure')}<span>${esc(measWords({ ...m.measure, options: Object.fromEntries(Object.entries(m.measure.options || {}).map(([k, v]) => [opt(k)?.label || k, v])) }))}</span></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : m.width && cfg.widths && m.width !== S.width ? `<button class="rk-link" data-width="${m.width}" data-go="${esc(m.id)}" title="Made at ${esc(widthLabel(m.width))}: lay it out that wide">${m.width} px</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : m.measure ? esc(measShort(m.measure)) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.measure ? `<p class="rk-where rk-measured">${ico('measure')}<span>${esc(measWords({ ...m.measure, options: Object.fromEntries(Object.entries(m.measure.options || {}).map(([k, v]) => [opt(k)?.label || k, v])) }))}</span></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += othersSection(o);
@@ -6063,7 +6241,7 @@ function lastRoundSection() {
 // Round markers from last round, on the option they were made on, at the spot they were made.
 function lastSvg(optId, k) {
   if (!S.showLast || (S.panel !== 'feedback' && !S.retest) || blinded()) return '';
-  return lastItems().filter((x) => x.option === optId && Array.isArray(x.at) && (!x.screen || !S.screens.includes(x.screen) || x.screen === S.screen)).map((x) => {
+  return lastItems().filter((x) => x.option === optId && Array.isArray(x.at) && (!x.screen || !S.screens.includes(x.screen) || x.screen === S.screen) && (!x.width || !cfg.widths || x.width === S.width)).map((x) => {
     const [, c, g] = STATUS[lastStatus(x)], cx = x.at[0] * W, cy = x.at[1] * H, r = 14 * k;
     const now = S.retest && S.retest.keys[S.retest.i] === x.key;
     const lm = x.model && cleanModel(x.model), wrap = (g) => (lm ? onModel({ kind: 'pin', x: cx, y: cy, color: c, model: { ...lm, tri: undefined } }, k, g[1] || '', g[0]) : g[0]);
@@ -6240,6 +6418,7 @@ const retestItems = () => lastItems().filter((x) => lastStatus(x) === 'done');
 function goToNote(x) {
   if (x.option && opt(x.option)) { S.cur = x.option; if (S.view !== 'single') S.view = 'single'; }
   if (x.screen && S.screens.includes?.(x.screen)) S.screen = x.screen;
+  if (x.width) setWidth(x.width, { quiet: true });
   S.showLast = true;
   renderAll();
   if (x.model) setTimeout(() => modelGo({ opt: S.cur, model: cleanModel(x.model) }), 60); // turned to the angle it was made from
@@ -6427,6 +6606,7 @@ function setToken(o, k, v) {
 function updateTokensLive(o) {
   for (const sc of $$(`.rk-screen[data-option="${cssEsc(o.id)}"]`, els.stages)) applyTokens(sc, o);
   for (const l of live) if (l.opt === o.id) try { l.inst.update?.({ ...o.tokens }); } catch (e) { console.error(e); }
+  if (cfg.widths) { const h = H; sizeStage(); if (H !== h) { S.z.y += ((H - h) * (+$('.rk-stage', els.stages)?.dataset.scale || 1)) / 2; $$('.rk-stage', els.stages).forEach((st) => { if (!st._w) sizeOf(st); }); fitAll(); } }
   requestAnimationFrame(redrawAll);
 }
 function onPanelInput(e) {
@@ -6515,7 +6695,7 @@ function setCheck(c) {
 let downAt = null; // where the last press started, so a drag that ends on an option does not count as a click on it
 function onClick(e) {
   const fh = e.target.closest('.rk-fhead');
-  if (fh && !e.target.closest('button')) return selectOpt(fh.parentElement.dataset.opt);
+  if (fh && !e.target.closest('button') && !fh.parentElement.dataset.width) return selectOpt(fh.parentElement.dataset.opt);
   const snd = S.tool === 'look' && e.target.closest('.rk-screen [data-sfx]');
   if (snd) playSfx(snd, snd.dataset.sfx);
   const go = S.tool === 'look' && e.target.closest('.rk-screen [data-go]');
@@ -6523,6 +6703,8 @@ function onClick(e) {
   const sp = e.target.closest('[data-screenpick]');
   if (sp) return goScreen(sp.dataset.screenpick);
   if (e.target.closest('[data-control]')) return; // buttons that belong to a playable option
+  const wv = S.view === 'widths' && !S.rounds && e.target.closest('.rk-frame');
+  if (wv) return setWidth(+wv.dataset.width);
   const gv = S.view === 'grid' && S.tool === 'look' && e.target.closest('.rk-vp');
   if (gv) {
     if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) return; // a drag (turning a model), not a pick
@@ -6546,6 +6728,8 @@ function onClick(e) {
   if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
   if (d.view) { S.view = d.view; if (cfg.set) renderScreens(); renderTop(); renderStages(); changed(); return; }
   if (d.tool) return setTool(d.tool === 'measure' && measuring() ? 'look' : d.tool);
+  if (d.width) { if (d.go) { const m = S.marks.find((x) => x.id === d.go); if (m) S.flashNote = noteKey('', m); setTimeout(() => { S.flashNote = null; redrawAll(); }, 2500); } return setWidth(+d.width); }
+  if (d.act === 'all-widths') return allWidths();
   if (d.measmode) return measMode(d.measmode);
   if (d.act === 'meas-keep') return measKeep();
   if (d.act === 'meas-dropper') { measDropper(); return; }
@@ -7049,7 +7233,7 @@ const b64u = { enc: (str) => btoa(unescape(encodeURIComponent(str))).replace(/\+
   dec: (b) => decodeURIComponent(escape(atob(b.replace(/-/g, '+').replace(/_/g, '/')))) }; // UTF-8 safe, and works where TextEncoder is missing
 function linkState() {
   const diff = (o, from) => Object.fromEntries(Object.entries(o.tokens).filter(([k, v]) => cfg.tokens[k]?.type !== 'image' && !same(v, from[k])));
-  const L = { v: 1, c: S.cur, w: S.view, p: S.pick || undefined, e: {}, m: [] };
+  const L = { v: 1, c: S.cur, w: S.view, ...(cfg.widths ? { x: S.width } : {}), p: S.pick || undefined, e: {}, m: [] };
   for (const o of S.opts) {
     if (o.mine) L.m.push([o.id, o.label, o.from || '', diff(o, (opt(o.from) || S.opts[0]).base || {})]);
     else { const d = diff(o, o.base); if (Object.keys(d).length) L.e[o.id] = d; }
@@ -7083,6 +7267,7 @@ function openLink() {
   const map = (id) => ids[id] || (opt(id) ? id : null);
   if (map(L.c)) S.cur = map(L.c);
   if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(L.w) && !(narrow() && L.w === 'grid')) S.view = L.w;
+  if (cfg.widths && L.x >= 200 && L.x <= 4000) S.width = Math.round(L.x);
   if (L.p && map(L.p)) S.pick = map(L.p);
   try { history.replaceState(null, '', location.href.split('#')[0]); } catch {}
   return n ? `Opened from a link: ${n} version${n > 1 ? 's' : ''} or change${n > 1 ? 's' : ''} came with it.` : 'Opened from a link.';
@@ -7204,7 +7389,7 @@ function addReviewer(doc, name, baked = false) {
       const sp = Array.isArray(m.span) && m.span.length === 2 && m.span.every(Number.isFinite) ? { span: [...m.span], t: m.span[0] } : {};
       const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}), ...(m.model ? { model: m.model } : {}), ...(m.also ? { also: m.also } : {}), ...(m.measure ? { measure: m.measure } : {}) };
       if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
-      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * onItem(m.screen, () => W), y: m.at[1] * onItem(m.screen, () => H), color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
+      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: Array.isArray(m.px) && m.width ? m.px[0] : m.at[0] * onMark(m, () => W), y: Array.isArray(m.px) && m.width ? m.px[1] : m.at[1] * onMark(m, () => H), width: m.width, color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
     }
   const r = {
     name: String(doc.reviewer).trim().slice(0, 40), pick: doc.pick || null, overall: String(doc.overall || ''),
@@ -7213,7 +7398,7 @@ function addReviewer(doc, name, baked = false) {
     team: teamFrom(doc.team),
     ...(cfg.set && Array.isArray(doc.set?.items) ? { setv: cleanSetv(Object.fromEntries(doc.set.items.map((x) => [x?.id, x?.verdict]))) } : {}),
     retime: Object.fromEntries(Object.entries(fo).map(([id, f]) => [id, cleanEdits(f?.retime?.edits)]).filter(([, e]) => e.length)),
-    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot, also, measure: ms }) => ({ also: cleanAlso(also), measure: cleanMeasure(ms), id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
+    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot, also, measure: ms, width }) => ({ width: Number.isInteger(width) && width >= 200 && width <= 4000 ? width : undefined, also: cleanAlso(also), measure: cleanMeasure(ms), id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
   const cnt = {}; // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
   for (const m of r.marks) { m.ref = `${m.opt}#${(cnt[m.opt] = (cnt[m.opt] || 0) + 1)}`; m.uid = m.docId ? `${m.opt}/${m.docId}` : m.ref; } // ids in hand-written files can repeat across options
@@ -7270,7 +7455,7 @@ function othersSection(o) {
     h += `<li><div class="rk-ohead"><i>${esc(initial(r.name))}</i><b>${esc(r.name)}</b>${r.live ? '<em class="rk-olive" title="In the live review now">live</em>' : ''}<span>${r.pick ? `picked ${esc(lab(r.pick))}` : 'no pick'}${r.ratings?.[o.id] ? ` · ${'★'.repeat(+r.ratings[o.id])} on ${esc(o.label)}` : ''}</span><button class="rk-x" data-oremove="${esc(r.name)}" aria-label="Take ${esc(r.name)}'s feedback off" title="Take ${esc(r.name)}'s feedback off">×</button></div>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
     if (r.retime?.[o.id]?.length) h += `<p class="rk-onote">Timing: ${esc(r.retime[o.id].map((e) => editWords(e)).join('; '))} <button class="rk-link" data-rttry="${esc(r.name)}" data-v="${esc(o.id)}" title="Play ${esc(o.label)} with ${esc(r.name)}'s timing">Try it</button></p>`;
-    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : ''}${m.measure ? ` <small title="${esc(m.measure.text)}">${esc(measShort(m.measure))}</small>` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : ''}${m.width && cfg.widths ? ` <button class="rk-link" data-width="${m.width}" title="Lay it out as wide as when it was made">${m.width} px</button>` : ''}${m.measure ? ` <small title="${esc(m.measure.text)}">${esc(measShort(m.measure))}</small>` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
     h += `</li>`;
   }
@@ -7279,11 +7464,11 @@ function othersSection(o) {
 const initial = (n) => (String(n).trim()[0] || '?').toUpperCase();
 function othersSvg(optId, k) {
   if (!others.length || !S.showOthers || !S.showMarks || blinded()) return '';
-  let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && (!m.screen || m.screen === S.screen)).length; // their notes on a stretch go under yours
+  let out = '', row = S.marks.filter((m) => m.opt === optId && m.kind === 'span' && onShow(m)).length; // their notes on a stretch go under yours
   for (const r of others) {
     const ms = r.marks.filter((m) => m.opt === optId);
-    ms.forEach((m, i) => { if ((!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += onModel(m, k, initial(r.name) + (i + 1), `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(shown(m), k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, shown(m), k)}`); });
-    for (const m of r.marks) if (alsoOn(m, optId) && (!m.screen || m.screen === S.screen) && markShown(m, r.name)) out += copySvg(m, k, initial(r.name) + m.ref.split('#')[1], 'rk-othermark');
+    ms.forEach((m, i) => { if (onShow(m) && markShown(m, r.name)) out += onModel(m, k, initial(r.name) + (i + 1), `<g class="rk-othermark${noteResolved(r.name, m) ? ' rk-resolved' : ''}">${m.kind === 'span' ? (m.span ? spanSvg(m, k, initial(r.name) + (i + 1), row++) : '') : markSvg(shown(m), k, initial(r.name) + (i + 1))}</g>${noteRing(r.name, shown(m), k)}`); });
+    for (const m of r.marks) if (alsoOn(m, optId) && onShow(m) && markShown(m, r.name)) out += copySvg(m, k, initial(r.name) + m.ref.split('#')[1], 'rk-othermark');
   }
   return out;
 }
@@ -7404,7 +7589,7 @@ async function copyNoteLink(k) {
   try { history.replaceState(null, '', url); } catch {}
   toast('Copy was blocked. The link is in the address bar now.', 6000);
 }
-const markCenter = (m) => m.kind === 'pin' || m.kind === 'text' ? [m.x, m.y] : m.kind === 'arrow' ? [m.x1, m.y1] : m.pts?.length ? [m.pts.reduce((a, p) => a + p[0], 0) / m.pts.length, m.pts.reduce((a, p) => a + p[1], 0) / m.pts.length] : Number.isFinite(m.w) ? [m.x + m.w / 2, m.y + m.h / 2] : null;
+const markCenter = (m) => m.kind === 'pin' || m.kind === 'text' ? [m.x, m.y] : m.kind === 'arrow' ? [m.x1, m.y1] : m.x1 != null ? [(m.x1 + m.x2) / 2, (m.y1 + m.y2) / 2] : m.pts?.length ? [m.pts.reduce((a, p) => a + p[0], 0) / m.pts.length, m.pts.reduce((a, p) => a + p[1], 0) / m.pts.length] : Number.isFinite(m.w) ? [m.x + m.w / 2, m.y + m.h / 2] : null;
 function noteRing(who, m, k) { // a ring that pulses on the note a link opened, for a few seconds
   if (S.flashNote !== noteKey(who, m)) return '';
   const c = markCenter(m);
@@ -7412,6 +7597,7 @@ function noteRing(who, m, k) { // a ring that pulses on the note a link opened, 
 }
 function goNote(who, m) {
   if (m.screen && m.screen !== S.screen && S.screens?.includes(m.screen)) goScreen(m.screen);
+  if (m.width && cfg.widths) setWidth(m.width, { quiet: true });
   if (m.opt !== S.cur) selectOpt(m.opt);
   if (S.view === 'grid') S.view = 'single';
   if (Array.isArray(m.span) && m.span.every(Number.isFinite) && hasClock()) { S.sect = { a: m.span[0], b: m.span[1] }; seek(m.span[0]); }
@@ -8112,7 +8298,7 @@ const liveModel = () => { // the angle the presenter turned a model to, while it
   const M = (!S.playing || modelHeld()) && modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0], v = M && M.view();
   return v ? { m3: [r2(deg(v.yaw)), r2(v.pitch), r2(v.zoom)] } : {};
 };
-const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set ? { screen: S.screen } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
+const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set ? { screen: S.screen } : {}), ...(cfg.widths ? { width: S.width } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
 function liveTick() {
   if (!liveOn() || LV.presenter !== liveMe()) return;
   const v = liveViewNow(), k = JSON.stringify({ ...v, time: v.playing ? null : v.time }), now = Date.now();
@@ -8135,7 +8321,8 @@ function liveFollow(m) {
     LV.wantCur = opt(id) ? '' : m.cur; // their version comes with their next feedback
     if (opt(id) && id !== S.cur) selectOpt(id);
   }
-  if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(m.view) && m.view !== S.view) { S.view = m.view; renderTop(); renderStages(); }
+  if (['single', 'side', 'wipe', 'overlay', 'grid', ...(cfg.widths ? ['widths'] : [])].includes(m.view) && m.view !== S.view) { S.view = m.view; renderTop(); renderStages(); }
+  if (cfg.widths && m.width >= 200 && m.width !== S.width) setWidth(m.width);
   if (cfg.set && S.screens.includes(m.screen) && (m.screen !== S.screen || m.view === 'grid')) { S.screen = m.screen; renderScreens(); renderStages(); renderPanel(); }
   if (hasClock() && Number.isFinite(m.time)) {
     if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
@@ -8676,6 +8863,7 @@ function region(x, y) {
   return v === 'middle' && h === 'center' ? 'center' : `${v}-${h}`;
 }
 const pos = (x, y) => [r2(x / W), r2(y / H)];
+const markPx = (m) => { const c = m.x1 != null && m.kind === 'arrow' ? [m.x1, m.y1] : markCenter(m); return c && c.map(Math.round); };
 function markMeaning(m, parts) {
   const out = markWhere(m, parts);
   if (m.model) out.model = cleanModel(m.model);
@@ -8758,7 +8946,11 @@ function optionFeedback(o) {
     if (r && !v.hide) { e.now = region(r.x + r.w / 2, r.y + r.h / 2); e.at = pos(r.x + r.w / 2, r.y + r.h / 2); e.box = [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)]; }
     layout[p] = e;
   }
-  const marks = sentMarks(o.id).map((m, i) => { const x = { n: i + 1, id: m.id, ...onItem(m.screen, () => markMeaning(m, parts)) }, px = cfg.set && itemPx(m.screen, x.at); return px ? { ...x, px } : x; });
+  const at = { [S.width || 0]: parts }; // where the parts are, at each width that has a mark
+  const marks = sentMarks(o.id).map((m, i) => onMark(m, () => {
+    const x = { n: i + 1, id: m.id, ...markMeaning(m, m.width && cfg.widths ? (at[m.width] ||= measure(o)) : parts) }, px = cfg.set ? itemPx(m.screen, x.at) : m.width && Array.isArray(x.at) ? markPx(m) : null;
+    return { ...x, ...(px ? { px } : {}), ...(m.width ? { width: m.width } : {}) };
+  }));
   const f = { label: realLabel(o) };
   if (o.mine) f.from = o.from;
   if (o.byClaude) f.askedClaude = o.byClaude;
@@ -8867,9 +9059,10 @@ function digest(doc) {
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
     for (const m of f.marks || []) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on', measure: 'measurement on' }[m.kind] || m.kind;
-      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
+      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.px && cfg.set ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
       L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
+      if (m.width) L[L.length - 1] += ` [at ${widthLabel(m.width)}${m.px ? `, ${m.px[1]} px down` : ''}]`;
       if (m.measure) L[L.length - 1] += ` [${measWords(m.measure)}]`;
       if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
@@ -8949,7 +9142,7 @@ function setMarked(o, f) {
   return h;
 }
 function printPicture(o) {
-  const st = buildStage(o, true), s = PRINT_W / W, k = 1 / s;
+  const st = buildStage(o, true), wide = cfg.widths ? Math.min(PRINT_W, W) : PRINT_W, s = wide / W, k = 1 / s;
   // drawings in a canvas are copied from the option on screen, when it is there
   const live = els.stages && $(`.rk-frame[data-opt="${cssEsc(o.id)}"] .rk-screen`, els.stages);
   if (live) {
@@ -8968,10 +9161,10 @@ function printPicture(o) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'rk-marks');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = sentMarks(o.id).filter((m) => !cfg.set || m.screen === S.screen).map((m) => markSvg(m, k, markNo(m))).join('');
+  svg.innerHTML = sentMarks(o.id).filter((m) => (!cfg.set || m.screen === S.screen) && (!m.width || !cfg.widths || m.width === S.width)).map((m) => markSvg(m, k, markNo(m))).join('');
   st.append(svg);
   st.style.transform = `scale(${s})`;
-  return `<div class="pic" style="width:${PRINT_W}px;height:${Math.round(H * s)}px;position:relative">${st.outerHTML}${watermarkOn() ? watermarkHtml() : ''}</div>`;
+  return `<div class="pic" style="width:${wide}px;height:${Math.round(H * s)}px;position:relative">${st.outerHTML}${watermarkOn() ? watermarkHtml() : ''}</div>`;
 }
 function summaryHTML() {
   const doc = feedback(lastSent ? 'sent' : 'draft');
@@ -8989,13 +9182,14 @@ function summaryHTML() {
     const f = doc.options[o.id] || {}, n = S.ratings[o.id];
     h += `<section${doc.pick === o.id ? ' class="picked"' : ''}><h2>${esc(realLabel(o))}${n ? ' ' + stars(n) : ''}${doc.pick === o.id ? ' <span class="tag">Picked</span>' : ''}</h2>`;
     if (o.summary) h += `<p class="meta">${esc(o.summary)}</p>`;
-    h += printPicture(o);
+    if (cfg.widths) for (const w of [...new Set(sentMarks(o.id).map((m) => m.width).filter(Boolean))].concat(sentMarks(o.id).some((m) => m.width) ? [] : [S.width])) h += onWidth(w, () => `<p class="meta">${esc(widthLabel(w))}</p>${printPicture(o)}`);
+    else h += printPicture(o);
     if (f.note) h += `<p>"${esc(f.note)}"</p>`;
     if (f.retime) h += `<p><b>Timing:</b> ${esc(f.retime.edits.map((e) => editWords(e)).join('; '))} (${s2(f.retime.length[0])} s becomes ${s2(f.retime.length[1])} s)</p>`;
     if (f.tokens) h += `<p><b>Changed:</b> ${Object.entries(f.tokens).map(([k, [a, b]]) => `${esc(tl[k] || k)} ${esc(fmtVal(a))} → ${esc(fmtVal(b))}`).join('; ')}</p>`;
     if (f.layout) h += `<p><b>Layout:</b> ${Object.entries(f.layout).map(([p, e]) => `${esc(p)} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}`).join('; ')}</p>`;
     const ms = sentMarks(o.id);
-    if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${m.measure ? ` (${esc(measWords(m.measure))})` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${m.width ? ` at ${esc(widthLabel(m.width))}` : ''}${m.measure ? ` (${esc(measWords(m.measure))})` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
     h += `</section>`;
   }
   h += `<h3>${byPerson() ? 'The same as text' : 'What the agent gets'}</h3><pre>${esc(doc.digest)}</pre>`;
@@ -9026,14 +9220,14 @@ function saveSummary() {
 function shotGroups() {
   const groups = new Map(), add = (who, m, n) => {
     if (m.screen && !S.screens.includes(m.screen)) return;
-    const t = hasClock() && m.t != null ? r2(m.t) : null, v = m.model?.view, key = [m.opt, m.screen || '', t, v ? [v.yaw, v.pitch, v.zoom].map((x) => Math.round(x * 10)) : ''].join('|');
-    (groups.get(key) || groups.set(key, { opt: m.opt, screen: m.screen, t, model: m.model, notes: [] }).get(key)).notes.push({ who, m, n });
+    const t = hasClock() && m.t != null ? r2(m.t) : null, v = m.model?.view, key = [m.opt, m.screen || '', m.width || '', t, v ? [v.yaw, v.pitch, v.zoom].map((x) => Math.round(x * 10)) : ''].join('|');
+    (groups.get(key) || groups.set(key, { opt: m.opt, screen: m.screen, width: m.width, t, model: m.model, notes: [] }).get(key)).notes.push({ who, m, n });
   };
   for (const o of S.opts) {
     sentMarks(o.id).filter((m) => markShown(m)).forEach((m) => add('', m, markNo(m)));
     if (S.showOthers && !blinded()) for (const r of others) r.marks.filter((m) => m.opt === o.id).forEach((m, i) => { if (markShown(m, r.name)) add(r.name, m, initial(r.name) + (i + 1)); });
   }
-  return [...groups.values()].sort((a, b) => S.opts.findIndex((o) => o.id === a.opt) - S.opts.findIndex((o) => o.id === b.opt) || (a.t ?? 0) - (b.t ?? 0));
+  return [...groups.values()].sort((a, b) => S.opts.findIndex((o) => o.id === a.opt) - S.opts.findIndex((o) => o.id === b.opt) || (a.width || 0) - (b.width || 0) || (a.t ?? 0) - (b.t ?? 0));
 }
 const loadImage = (src) => new Promise((ok, no) => { const i = new Image(), late = setTimeout(() => no(new Error('picture took too long')), 8000); i.onload = () => { clearTimeout(late); ok(i); }; i.onerror = () => { clearTimeout(late); no(new Error('picture')); }; i.src = src; });
 // a copy of what a picture, clip or canvas shows now, as a data: URL; throws where the browser won't let a page read it
@@ -9095,7 +9289,7 @@ function stageCanvases(st, w, h) { // the way Save clip copies: canvases, clips 
 const MARK_CSS = '.rk-num{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:system-ui,sans-serif}.rk-mlabel,.rk-slabel,.rk-mreply,.rk-mtext{font-family:system-ui,sans-serif;font-weight:600}.rk-mlabel,.rk-slabel,.rk-mreply{fill:#fff;paint-order:stroke;stroke:#000c}';
 async function noteShot(gr) {
   const st = $(`.rk-frame[data-opt="${cssEsc(gr.opt)}"] .rk-stage:not(.rk-under)`, els.stages) || $('.rk-stage:not(.rk-under)', els.stages);
-  const w = Math.round(clamp(W, 960, 1600)), s = w / W, h = Math.round(H * s), k = 1 / Math.max(0.5, s);
+  const w = Math.round(cfg.widths ? clamp(W, 640, 1600) : clamp(W, 960, 1600)), s = w / W, h = Math.round(H * s), k = 1 / Math.max(0.5, s);
   let pic;
   try { pic = await stagePixels(st, w, h); } catch (e) { console.warn('review kit: picture copied the simpler way', e); pic = stageCanvases(st, w, h); }
   // the notes, over the picture; a note on a stretch says so at the top
@@ -9105,7 +9299,7 @@ async function noteShot(gr) {
   const probe = pic.c.getContext('2d'), o = opt(gr.opt), pad = 18, big = '700 19px system-ui,sans-serif', small = '16px system-ui,sans-serif';
   const wrap = (text, font, room) => { probe.font = font; const lines = ['']; for (const word of String(text).split(/\s+/)) { const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word; if (probe.measureText(next).width <= room || !lines.at(-1)) lines[lines.length - 1] = next; else lines.push(word); } return lines; };
   const said = gr.notes.map(({ who, m, n }) => ({ color: m.color, n: String(n), lines: wrap(`${who ? `${who}: ` : ''}${m.label || (m.voice ? 'voice note' : colorWord(m.color))}${m.measure ? ` [${measWords(m.measure)}]` : ''}${PRIORITY[m.priority] ? ` (${PRIORITY[m.priority][0].toLowerCase()} priority)` : ''}`, small, w - pad * 2 - 40) }));
-  const at = [realLabel(o), gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t) ? ` (${momentOf(gr.t)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
+  const at = [realLabel(o), gr.width && cfg.widths ? widthLabel(gr.width) : '', gr.screen, gr.t != null ? `${gr.t} s${momentOf(gr.t) ? ` (${momentOf(gr.t)})` : ''}` : '', gr.model ? viewWords(gr.model.view) : ''].filter(Boolean).join(' · ');
   const out = document.createElement('canvas');
   out.width = w; out.height = h + pad * 2 + 26 + said.reduce((a, x) => a + x.lines.length * 22 + 6, 0) + 22;
   const g = out.getContext('2d');
@@ -9155,12 +9349,12 @@ function zipOf(files) {
 let shotsBusy = false;
 async function notePictures(groups = shotGroups()) { // [{ name, blob }], leaving the page as it was
   shotsBusy = true;
-  const was = { cur: S.cur, view: S.view, screen: S.screen, playing: S.playing, time: hasClock() ? loopTime() : null, sect: S.sect, z: S.z, view3: { ...MODEL_VIEW }, tool: S.tool }, files = [];
+  const was = { cur: S.cur, view: S.view, screen: S.screen, width: S.width, playing: S.playing, time: hasClock() ? loopTime() : null, sect: S.sect, z: S.z, view3: { ...MODEL_VIEW }, tool: S.tool }, files = [];
   let lost = 0, failed = 0;
   try {
     setPlaying(false); S.view = 'single'; S.sect = null; S.z = { k: 1, x: 0, y: 0 }; S.tool = 'look';
     for (const [i, gr] of groups.entries()) {
-      S.cur = gr.opt; if (gr.screen) S.screen = gr.screen;
+      S.cur = gr.opt; if (gr.screen) S.screen = gr.screen; if (gr.width && cfg.widths) { S.width = gr.width; sizeStage(); }
       renderAll();
       if (gr.t != null) seek(gr.t);
       await sleep(90); // the stage takes its size, mounts draw their first frame
@@ -9176,7 +9370,7 @@ async function notePictures(groups = shotGroups()) { // [{ name, blob }], leavin
       } catch (e) { console.warn('review kit: picture failed', e); failed++; }
     }
   } finally {
-    Object.assign(S, { cur: was.cur, view: was.view, screen: was.screen, sect: was.sect, z: was.z, tool: was.tool });
+    Object.assign(S, { cur: was.cur, view: was.view, screen: was.screen, ...(cfg.widths ? { width: was.width } : {}), sect: was.sect, z: was.z, tool: was.tool });
     Object.assign(MODEL_VIEW, was.view3); MODEL_SPIN.until = 0;
     renderAll();
     if (was.time != null) seek(was.time);
@@ -9474,6 +9668,17 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-setpic{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:top left;display:block}.rk-setnone{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:28px;color:#888;background:repeating-linear-gradient(45deg,#8881 0 12px,#0000 12px 24px)}
 .rk-setsum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px}.rk-setsum i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}.rk-setlist{margin:0 0 8px;padding-left:18px;max-height:180px;overflow:auto;font-size:13px}
 .rk-screens span{color:var(--rk-mute);margin-right:4px}
+.rk-widths>*{flex:none}.rk-widths button small{opacity:.7;font-size:11px}.rk-widths em{font-style:normal;font-size:11px;font-weight:600;background:var(--rk-tint);color:var(--rk-acc-t);border-radius:99px;padding:1px 6px;margin-left:5px}
+.rk-widths label{display:flex;align-items:center;gap:5px;margin-left:auto;flex:none}.rk-widths input{width:72px;padding:4px 6px;text-align:right}.rk-widths label span{margin:0}
+.rk-atwidths .rk-stages{padding-top:10px}
+.rk-atwidths .rk-screen{container:rk-page/inline-size}
+.rk-atwidths .rk-panels{padding:0;gap:0;grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:auto}.rk-atwidths .rk-p{border-radius:0;background:none;grid-area:auto!important}
+.rk-atwidths .rk-p-html>.rk-p-body{padding:0}.rk-atwidths .rk-p:only-child>h3{display:none}.rk-atwidths .rk-p:not(.rk-p-html,.rk-p-text,.rk-p-table,.rk-p-swatches){min-height:260px}
+.rk-tall,.rk-tall .rk-screen,.rk-tall .rk-panels{position:relative;inset:auto}.rk-tall .rk-screen,.rk-tall .rk-panels{height:auto}
+.rk-edge{position:absolute;z-index:16;top:0;bottom:0;width:14px;cursor:ew-resize;touch-action:none;display:grid;place-items:center}.rk-edge i{width:5px;height:54px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px #0006,0 2px 8px #0006}
+.rk-edge:hover i,.rk-edging .rk-edge i{background:var(--rk-acc)}.rk-edge span{position:absolute;top:8px;right:18px;padding:3px 8px;border-radius:7px;background:#14171c;color:#fff;font:600 12px system-ui,sans-serif;white-space:nowrap;display:none}.rk-edging .rk-edge span,.rk-edge:focus-visible span{display:block}
+.rk-edging .rk-marks{opacity:0}
+.rk-v-widths{align-content:start;align-items:start;grid-auto-rows:max-content}.rk-v-widths .rk-frame{cursor:pointer;grid-template-rows:auto auto}.rk-v-widths .rk-vp{min-height:0}.rk-v-widths .rk-fhead span{display:inline!important}
 .rk-screens button{border:1px solid var(--rk-line);background:none;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;white-space:nowrap}
 .rk-screens button[aria-pressed=true]{background:var(--rk-tint);border-color:var(--rk-acc);color:var(--rk-acc-t);font-weight:600}
 .rk-screen [data-go]{cursor:pointer}
@@ -9560,7 +9765,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-guides{filter:drop-shadow(0 0 1px #000c) drop-shadow(0 0 1px #0009);position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-guides:empty{display:none}.rk-glabel{fill:#fff;fill-opacity:.85;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:#000;stroke-opacity:.6;stroke-width:3px}.rk-gchips{display:flex;flex-wrap:wrap;gap:2px}.rk-gchips button{padding:6px 8px!important}.rk-menu [aria-checked=true]{background:var(--rk-soft);font-weight:600}
 .rk-wm{position:absolute;inset:0;z-index:6;pointer-events:none;background-repeat:repeat;user-select:none}
 /* a row takes the picture's shape while there is room; with less, each picture is drawn smaller, whole, down to a size that still reads */
-.rk-v-grid .rk-vp{aspect-ratio:${W}/${H};align-self:stretch;justify-self:stretch}
+.rk-v-grid .rk-vp{aspect-ratio:var(--ar,${W}/${H});align-self:stretch;justify-self:stretch}
 .rk-stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;isolation:isolate}
 .rk-backdrop{position:absolute;inset:0;background-size:cover;background-position:center}
 .rk-backdrop>video{width:100%;height:100%;object-fit:cover}
@@ -9815,7 +10020,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-grip i{width:44px;height:5px;border-radius:3px;background:var(--rk-line)}
   .rk-phead{margin:0 8px 6px}.rk-fold{display:none}
   .rk[data-sheet=peek] .rk-pbody{visibility:hidden}
-  .rk-stages{padding:6px;gap:6px}
+  .rk-stages{padding:6px;gap:6px}.rk-widths>span{display:none}.rk-widths input{width:64px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
   .rk-v-grid{grid-template-columns:minmax(0,1fr)}
   .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span{display:none}

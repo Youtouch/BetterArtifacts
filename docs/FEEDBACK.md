@@ -70,6 +70,8 @@ How to read it:
   the note says what it should be. After the `;` is the same measure on the other options on screen. `[contrast 2.9:1 (#8a8f98
   on #ffffff), too low for 14 px text: needs 4.5:1]` is a color check of theirs, read from the real colors. The numbers
   are in `measure` on the mark.
+- `[at 390 px, Phone, 506 px down]` after a mark: the page was laid out 390 px wide when they made it (`widths` in
+  `review.json`), and the spot is that far from its top. Fix it for that width, then check the others.
 - `[bug, polish] (priority high)` after a mark: the labels and priority the developer gave that note. `PRIORITY
   high: b#1; low: b#2` near the top lists them: do the high ones first. `review.mjs issues` turns them into tracker
   labels (`bug`, `priority-high`).

@@ -21,6 +21,8 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   for anything animated, the moment in the loop.
 - **Rate and say:** stars, a pick, notes per option and overall, with dictation.
 - **Play it:** gameplay options can be played with the keyboard or on-screen buttons, not only watched.
+- **Every width of a page:** a live web page, form or menu laid out at phone, tablet and desktop width, or any width between by
+  dragging its edge, or all of them beside each other. A note keeps the width it was made at (`widths` in `review.json`).
 - **Measure and colors** (View, or `-`): drag from edge to edge for a length, click an element for its size and a second one
   for the distance, read a color, or check the contrast of two. The same number shows on every option on screen, and one
   can be kept as a note for the agent (`"make this 16" [measured 23 px; today 16 px]`).

@@ -29,6 +29,7 @@ The runner calls your reader once per case as `<command> <file>`. It prints one 
 | `approval` | feedback | since 1.3: `approved`, `approved-with-changes`, `changes-required`, or `null` when the document has none |
 | `voice` | feedback | since 1.3: the references that carry a voice note (`a#1`, `overall`), sorted, `[]` when none |
 | `images` | feedback | since 1.3: `{ ref: count }` of reference pictures per mark (and `overall`), `{}` when none |
+| `widths` | feedback | since 1.3: `{ ref: pixels }`, the width a page of live markup had when the mark was made, `{}` when none |
 | `measured` | feedback | since 1.3: `{ ref: text }`, what was measured on the marks that carry `measure`, in its words, `{}` when none |
 | `priority`, `tags` | feedback | since 1.3: `{ ref: level }` and `{ ref: [label, ...] }` (sorted) for marks that have them, `{}` when none |
 | `setup` | feedback | since 1.3: `true` when the document says what the person reviewed on, else `false` |

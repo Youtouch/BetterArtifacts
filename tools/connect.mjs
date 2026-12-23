@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync, statSync, mkdirSync } from 'node:fs';
 import { join, dirname, relative, resolve, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { exportNotes } from '../connect/run.mjs';
+import { exportNotes, gather } from '../connect/run.mjs';
 import { generatorTag } from './version.mjs';
 import { specToHtml } from './review.mjs';
 import { decodePng, isPng } from '../connect/png.mjs';
@@ -97,7 +97,7 @@ async function main(argv) {
       if (cmd === 'export') {
         const docs = args.flatMap((f) => (statSync(f).isDirectory() ? readdirSync(f).filter((n) => /\.feedback\.json$/i.test(n)).sort().map((n) => join(f, n)) : [f]))
           .map((f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${f}: ${e.message}`); } });
-        const ready = app.prepare && await app.prepare({ docs: docs.map(feedbackOf), files: extras.map((f) => ({ name: basename(f), bytes: new Uint8Array(readFileSync(f)) })), picture: pixels });
+        const ready = app.prepare && await app.prepare({ docs: gather(app, docs, { option, all: options.all }).docs, files: extras.map((f) => ({ name: basename(f), bytes: new Uint8Array(readFileSync(f)) })), picture: pixels });
         const r = exportNotes(app, docs, { option, options, ready }), dest = out || r.file;
         if (dest === '-') return process.stdout.write(r.text ?? Buffer.from(r.bytes));
         mkdirSync(dirname(resolve(dest)), { recursive: true });

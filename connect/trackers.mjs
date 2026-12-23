@@ -1,7 +1,7 @@
 // What every issue tracker has in common: the notes as issues with a reference that survives the tracker, and the way back,
 // from an export of those issues to the reply file for the next round (spec/reply.md). connect/to/ and connect/from/
 // hold one small file per tracker; tools/issues-github.mjs files the same issues straight into a repository.
-import { feedbackIssues, feedbackOf } from './notes.mjs';
+import { feedbackIssues, feedbackOf, mergedOf } from './notes.mjs';
 import { mergeFeedback, oneLine } from '../tools/rounds.mjs';
 
 export const PEOPLE = { label: 'Who is who', value: '', help: 'their name there, like Mia=mia@studio.com, Ana=ana@studio.com' };
@@ -18,15 +18,10 @@ function reviewsOf(docs) {
   for (const d of docs.map(feedbackOf)) { const k = `${d.review}\n${d.round}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
   return [...groups.values()].map((g) => {
     if (g.length === 1) return g[0];
-    const merged = g.filter((d) => d.status === 'merged'), own = g.filter((d) => d.status !== 'merged');
-    if (merged.length > 1) throw new Error(`${g[0].review} round ${g[0].round}: two merged files. Give only the newest one`);
-    if (merged.length) {
-      const has = (merged[0].reviewers || []).map((n) => n.toLowerCase()), left = own.find((d) => !has.includes(oneLine(d.reviewer).toLowerCase()));
-      if (left) throw new Error(`${g[0].review} round ${g[0].round}: the merged file doesn't have ${left.reviewer || 'everyone'}'s notes. Give everyone's own files and leave the merged one out`);
-      return merged[0];
-    }
+    const merged = mergedOf(g);
+    if (merged) return merged;
     // in the order of their file names, so the numbers are the same however the files were given
-    return mergeFeedback(own.map((d, i) => [slugName(d.reviewer) || '\uffff', i, d]).sort(([a, i], [b, j]) => (a < b ? -1 : a > b ? 1 : i - j)).map((x) => x[2]));
+    return mergeFeedback(g.map((d, i) => [slugName(d.reviewer) || '\uffff', i, d]).sort(([a, i], [b, j]) => (a < b ? -1 : a > b ? 1 : i - j)).map((x) => x[2]));
   });
 }
 /**
@@ -42,7 +37,7 @@ export function trackerNotes(docs, { all = false } = {}) {
       while (used.has(ref)) ref = `${ref.replace(/(timing)\d+$/, '$1')}${n++}`; // two people's timing on one option
       used.add(ref);
       const lines = x.body.replace(/\nReference: .*$/, '').split('\n').map((s) => s.trim()).filter(Boolean);
-      return { ...x, ref, review: doc.review, round: doc.round, lines, label: doc.options?.[x.option]?.label || x.option };
+      return { ...x, ref, review: doc.review, round: doc.round, lines, label: x.option === 'set' && doc.set ? '' : doc.options?.[x.option]?.label || x.option };
     });
   });
 }
@@ -199,7 +194,7 @@ export function repliesFrom(issues, { given = [], review = '' } = {}) {
       const best = ['done', 'question', 'open', 'wontdo'].map((s) => list.find((x) => x.state === s)).find(Boolean); // the same note filed twice: a duplicate closed doesn't close it
       if (best.state in n) n[best.state]++; else open.push(best.id);
       if (ref.startsWith('again/')) { if (best.state !== 'open') again.push(`${ref.slice(6)} (${best.text})`); continue; }
-      const key = ref.replace(/#(note|timing)\d+$/, '#$1');
+      const key = ref.startsWith('picture#') ? ref : ref.replace(/#(note|timing)\d+$/, '#$1');
       if (!byKey.has(key)) byKey.set(key, []);
       byKey.get(key).push(best);
     }

@@ -125,6 +125,11 @@ function markWhat(m) {
 const secs = (n) => (+n).toFixed(2);
 export const editWords = (e) => (e.do === 'hold' ? `hold ${secs(e.seconds)} s at ${secs(e.at)} s` : e.do === 'cut' ? `cut ${secs(e.from)}-${secs(e.to)} s` : `${secs(e.from)}-${secs(e.to)} s at ${e.rate}×`);
 export const retimeWords = (rt) => `${(rt.edits || []).map(editWords).join('; ')}${Array.isArray(rt.length) ? ` (${secs(rt.length[0])} s becomes ${secs(rt.length[1])} s)` : ''}`;
+/** The timings people tried on an option, one a person: a merged file has several. */
+export const retimesOf = (f) => (f.retimes || [f.retime]).filter((x) => x?.edits?.length);
+/** What a set's pictures were given to act on: a note, or a rejected change. `ref` (picture#cart) is the key its answer has in a reply file. */
+export const picturesSaid = (fb) => (Array.isArray(fb.set?.items) ? fb.set.items : []).filter((x) => x?.id != null && (x.note || x.verdict === 'reject' || x.by?.reject?.length))
+  .map((x) => ({ id: String(x.id), ref: `picture#${x.id}`, file: x.file || String(x.id), note: x.note || '', rejected: x.verdict === 'reject' || !!x.by?.reject?.length, settled: x.verdict === (fb.set.ask === 'changes' ? 'accept' : 'no'), by: x.by || {} }));
 // A reply is text or { status, text }. From text alone: "done: …", "won't do: …", a question mark at the end.
 export function replyStatus(v) {
   if (v && typeof v === 'object') return { status: ['done', 'question', 'wontdo', 'answered'].includes(v.status) ? v.status : v.text ? 'answered' : 'open', reply: String(v.text || '') };
@@ -148,9 +153,12 @@ export function lastRoundOf(fb, reply = {}, round) {
       const key = `${id}#${m.n}`, r = replyStatus(rep[key] ?? (m.id && rep[m.id]));
       items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.model ? { model: m.model } : {}), ...r });
     }
-    if (f.retime?.edits?.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: retimeWords(f.retime), t: f.retime.edits[0].at ?? f.retime.edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
+    const rts = retimesOf(f);
+    if (rts.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: rts.map((x) => `${x.by ? `${x.by}: ` : ''}${retimeWords(x)}`).join('\n'), t: rts[0].edits[0].at ?? rts[0].edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
     if (f.note) items.push({ key: `${id}#note`, option: id, label: f.label || id, what: 'note', said: f.note, ...replyStatus(rep[`${id}#note`] ?? reply?.notes?.[id]) });
   }
+  const on = Object.keys(fb.options || {})[0] || '';
+  for (const x of picturesSaid(fb)) items.push({ key: x.ref, option: on, label: x.file, what: x.rejected ? 'rejected' : 'note', said: x.note, screen: x.id, ...replyStatus(rep[x.ref]) });
   if (fb.overall) items.push({ key: 'overall', option: '', label: 'Overall', what: '', said: fb.overall, ...replyStatus(rep.overall ?? reply?.message) });
   return { round: fb.round || round, items };
 }
@@ -386,6 +394,19 @@ function teamOnMarks(rs, byNote) {
   for (const [mark, a] of asgs) if (a.to) mark.assigned = { to: a.to, by: a.by, ...(a.at ? { at: a.at } : {}) };
   return left;
 }
+/** Files of one round with what their people said on notes (settled, replies, who takes it) put on the marks, as a merge does, each file still its own. */
+export function withTeam(docs) {
+  if (!docs.some((d) => d.status !== 'merged' && Array.isArray(d.team) && d.team.length)) return docs;
+  const byNote = new Map(), rs = docs.map((d, i) => ({ name: oneLine(d.reviewer) || `Reviewer${docs.length > 1 ? ` ${i + 1}` : ''}`, doc: d }));
+  const out = rs.map(({ name, doc }) => ({ ...doc, team: [], options: Object.fromEntries(Object.entries(doc.options).map(([id, f]) => [id, !f.marks ? f : { ...f, marks: f.marks.map((m) => {
+    const mm = { ...m }, who = name.toLowerCase();
+    byNote.set(`${who}|ref:${id}#${m.n}`, mm);
+    if (typeof m.id === 'string') byNote.set(`${who}|id:${id}#${m.id}`, mm);
+    return mm;
+  }) }])) }));
+  teamOnMarks(rs, byNote);
+  return out;
+}
 // The reviewer's decision (Review Format 1.3). Merged, the strictest one counts: one "changes required" means
 // another round; "approved with changes" beats "approved".
 export const APPROVALS = ['approved', 'approved-with-changes', 'changes-required'];
@@ -482,9 +503,10 @@ export function nextRound(spec, fb, applied = false) {
   const reply = { format: 'betterartifacts.reply/1.0', review: spec.review, round: round - 1, message: '', replies: {}, notes: {} };
   for (const [id, f] of Object.entries(fb.options || {})) {
     for (const m of f.marks || []) reply.replies[`${id}#${m.n}`] = '';
-    if (f.retime?.edits?.length) reply.replies[`${id}#timing`] = '';
+    if (retimesOf(f).length) reply.replies[`${id}#timing`] = '';
     if (f.note) reply.replies[`${id}#note`] = '';
   }
+  for (const x of picturesSaid(fb)) reply.replies[x.ref] = '';
   if (fb.overall) reply.replies.overall = '';
   reply.decision = '';
   return { spec: next, reply, todo };

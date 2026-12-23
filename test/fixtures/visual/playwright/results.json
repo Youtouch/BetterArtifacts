@@ -1,0 +1,1072 @@
+{
+  "config": {
+    "argv": [
+      "/opt/node22/bin/node",
+      "/home/runner/work/shop/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/runner/work/shop/shop/playwright.config.js",
+    "rootDir": "/home/runner/work/shop/shop/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/runner/work/shop/shop/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "desktop",
+        "name": "desktop",
+        "testDir": "/home/runner/work/shop/shop/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      },
+      {
+        "outputDir": "/home/runner/work/shop/shop/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "phone",
+        "name": "phone",
+        "testDir": "/home/runner/work/shop/shop/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/home/runner/work/shop/shop/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "desktop",
+        "testDir": "/home/runner/work/shop/shop/tests",
+        "snapshotDir": "/home/runner/work/shop/shop/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {},
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "webServer": [],
+        "__projectId": "desktop"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/home/runner/work/shop/shop/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "phone",
+        "testDir": "/home/runner/work/shop/shop/tests",
+        "snapshotDir": "/home/runner/work/shop/shop/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {},
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "webServer": [],
+        "__projectId": "phone"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json",
+        {
+          "outputFile": "results.json"
+        }
+      ],
+      [
+        "html",
+        {
+          "open": "never"
+        }
+      ],
+      [
+        "blob",
+        null
+      ],
+      [
+        "line",
+        null
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.66.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "home.spec.js",
+      "file": "home.spec.js",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Home page",
+          "file": "home.spec.js",
+          "line": 3,
+          "column": 6,
+          "specs": [
+            {
+              "title": "looks right",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 36,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  140 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: hero.png\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  140 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: hero.png\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:6:114",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 114,
+                          "line": 6
+                        },
+                        "snippet": " \u001b[90m 4 |\u001b[39m   test(\u001b[32m'looks right'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m {\n \u001b[90m 5 |\u001b[39m     \u001b[36mconst\u001b[39m w \u001b[33m=\u001b[39m info\u001b[33m.\u001b[39mproject\u001b[33m.\u001b[39mname \u001b[33m===\u001b[39m \u001b[32m'phone'\u001b[39m \u001b[33m?\u001b[39m \u001b[35m30\u001b[39m \u001b[33m:\u001b[39m \u001b[35m80\u001b[39m\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 6 |\u001b[39m     expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m \u001b[35m40\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m240\u001b[39m\u001b[33m,\u001b[39m \u001b[35m240\u001b[39m\u001b[33m,\u001b[39m \u001b[35m240\u001b[39m]\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m4\u001b[39m\u001b[33m,\u001b[39m \u001b[35m6\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m5\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m30\u001b[39m\u001b[33m,\u001b[39m \u001b[35m30\u001b[39m]] \u001b[33m:\u001b[39m [\u001b[35m4\u001b[39m\u001b[33m,\u001b[39m \u001b[35m4\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m5\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m30\u001b[39m\u001b[33m,\u001b[39m \u001b[35m30\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m]]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'hero.png'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m   |\u001b[39m                                                                                                                  \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 7 |\u001b[39m     expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m \u001b[35m50\u001b[39m \u001b[33m:\u001b[39m \u001b[35m40\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m250\u001b[39m\u001b[33m,\u001b[39m \u001b[35m250\u001b[39m\u001b[33m,\u001b[39m \u001b[35m240\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot([\u001b[32m'menu'\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'open.png'\u001b[39m])\u001b[33m;\u001b[39m\n \u001b[90m 8 |\u001b[39m     expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m \u001b[35m10\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m1\u001b[39m\u001b[33m,\u001b[39m \u001b[35m2\u001b[39m\u001b[33m,\u001b[39m \u001b[35m3\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'same.png'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 9 |\u001b[39m     \u001b[36mif\u001b[39m (now) expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m \u001b[35m12\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m120\u001b[39m\u001b[33m,\u001b[39m \u001b[35m60\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'new banner.png'\u001b[39m)\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 114,
+                            "line": 6
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  140 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: hero.png\n\n\n  4 |   test('looks right', async ({}, info) => {\n  5 |     const w = info.project.name === 'phone' ? 30 : 80;\n> 6 |     expect.soft(draw(w, 40, [240, 240, 240], now ? [4, 6, 20, 5, [200, 30, 30]] : [4, 4, 20, 5, [30, 30, 200]])).toMatchSnapshot('hero.png');\n    |                                                                                                                  ^\n  7 |     expect.soft(draw(w, now ? 50 : 40, [250, 250, 240])).toMatchSnapshot(['menu', 'open.png']);\n  8 |     expect.soft(draw(w, 10, [1, 2, 3])).toMatchSnapshot('same.png');\n  9 |     if (now) expect.soft(draw(w, 12, [20, 120, 60])).toMatchSnapshot('new banner.png');\n    at /home/runner/work/shop/shop/tests/home.spec.js:6:114"
+                        },
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 58,
+                            "line": 7
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  Expected an image 80px by 40px, received 80px by 50px. \n\n  Snapshot: menu/open.png\n\n\n   5 |     const w = info.project.name === 'phone' ? 30 : 80;\n   6 |     expect.soft(draw(w, 40, [240, 240, 240], now ? [4, 6, 20, 5, [200, 30, 30]] : [4, 4, 20, 5, [30, 30, 200]])).toMatchSnapshot('hero.png');\n>  7 |     expect.soft(draw(w, now ? 50 : 40, [250, 250, 240])).toMatchSnapshot(['menu', 'open.png']);\n     |                                                          ^\n   8 |     expect.soft(draw(w, 10, [1, 2, 3])).toMatchSnapshot('same.png');\n   9 |     if (now) expect.soft(draw(w, 12, [20, 120, 60])).toMatchSnapshot('new banner.png');\n  10 |   });\n    at /home/runner/work/shop/shop/tests/home.spec.js:7:58"
+                        },
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 54,
+                            "line": 9
+                          },
+                          "message": "Error: A snapshot doesn't exist at /home/runner/work/shop/shop/tests/home.spec.js-snapshots/new-banner-desktop-linux.png, writing actual.\n\n   7 |     expect.soft(draw(w, now ? 50 : 40, [250, 250, 240])).toMatchSnapshot(['menu', 'open.png']);\n   8 |     expect.soft(draw(w, 10, [1, 2, 3])).toMatchSnapshot('same.png');\n>  9 |     if (now) expect.soft(draw(w, 12, [20, 120, 60])).toMatchSnapshot('new banner.png');\n     |                                                      ^\n  10 |   });\n  11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n  12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n    at /home/runner/work/shop/shop/tests/home.spec.js:9:54"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T03:16:41.110Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "hero-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/hero-desktop-linux.png"
+                        },
+                        {
+                          "name": "hero-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-desktop/hero-actual.png"
+                        },
+                        {
+                          "name": "hero-diff.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-desktop/hero-diff.png"
+                        },
+                        {
+                          "name": "menu/open-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/menu/open-desktop-linux.png"
+                        },
+                        {
+                          "name": "menu/open-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-desktop/menu/open-actual.png"
+                        },
+                        {
+                          "name": "menu/open-diff.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-desktop/menu/open-diff.png"
+                        },
+                        {
+                          "name": "new-banner-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/new-banner-desktop-linux.png"
+                        },
+                        {
+                          "name": "new-banner-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-desktop/new-banner-actual.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-desktop/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 114,
+                        "line": 6
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                },
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 6,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 38,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  140 pixels (ratio 0.12 of all image pixels) are different.\n\n  Snapshot: hero.png\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  140 pixels (ratio 0.12 of all image pixels) are different.\n\n  Snapshot: hero.png\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:6:114",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 114,
+                          "line": 6
+                        },
+                        "snippet": " \u001b[90m 4 |\u001b[39m   test(\u001b[32m'looks right'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m {\n \u001b[90m 5 |\u001b[39m     \u001b[36mconst\u001b[39m w \u001b[33m=\u001b[39m info\u001b[33m.\u001b[39mproject\u001b[33m.\u001b[39mname \u001b[33m===\u001b[39m \u001b[32m'phone'\u001b[39m \u001b[33m?\u001b[39m \u001b[35m30\u001b[39m \u001b[33m:\u001b[39m \u001b[35m80\u001b[39m\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 6 |\u001b[39m     expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m \u001b[35m40\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m240\u001b[39m\u001b[33m,\u001b[39m \u001b[35m240\u001b[39m\u001b[33m,\u001b[39m \u001b[35m240\u001b[39m]\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m4\u001b[39m\u001b[33m,\u001b[39m \u001b[35m6\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m5\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m30\u001b[39m\u001b[33m,\u001b[39m \u001b[35m30\u001b[39m]] \u001b[33m:\u001b[39m [\u001b[35m4\u001b[39m\u001b[33m,\u001b[39m \u001b[35m4\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m5\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m30\u001b[39m\u001b[33m,\u001b[39m \u001b[35m30\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m]]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'hero.png'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m   |\u001b[39m                                                                                                                  \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 7 |\u001b[39m     expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m \u001b[35m50\u001b[39m \u001b[33m:\u001b[39m \u001b[35m40\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m250\u001b[39m\u001b[33m,\u001b[39m \u001b[35m250\u001b[39m\u001b[33m,\u001b[39m \u001b[35m240\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot([\u001b[32m'menu'\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'open.png'\u001b[39m])\u001b[33m;\u001b[39m\n \u001b[90m 8 |\u001b[39m     expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m \u001b[35m10\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m1\u001b[39m\u001b[33m,\u001b[39m \u001b[35m2\u001b[39m\u001b[33m,\u001b[39m \u001b[35m3\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'same.png'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 9 |\u001b[39m     \u001b[36mif\u001b[39m (now) expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m \u001b[35m12\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m120\u001b[39m\u001b[33m,\u001b[39m \u001b[35m60\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'new banner.png'\u001b[39m)\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 114,
+                            "line": 6
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  140 pixels (ratio 0.12 of all image pixels) are different.\n\n  Snapshot: hero.png\n\n\n  4 |   test('looks right', async ({}, info) => {\n  5 |     const w = info.project.name === 'phone' ? 30 : 80;\n> 6 |     expect.soft(draw(w, 40, [240, 240, 240], now ? [4, 6, 20, 5, [200, 30, 30]] : [4, 4, 20, 5, [30, 30, 200]])).toMatchSnapshot('hero.png');\n    |                                                                                                                  ^\n  7 |     expect.soft(draw(w, now ? 50 : 40, [250, 250, 240])).toMatchSnapshot(['menu', 'open.png']);\n  8 |     expect.soft(draw(w, 10, [1, 2, 3])).toMatchSnapshot('same.png');\n  9 |     if (now) expect.soft(draw(w, 12, [20, 120, 60])).toMatchSnapshot('new banner.png');\n    at /home/runner/work/shop/shop/tests/home.spec.js:6:114"
+                        },
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 58,
+                            "line": 7
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  Expected an image 30px by 40px, received 30px by 50px. \n\n  Snapshot: menu/open.png\n\n\n   5 |     const w = info.project.name === 'phone' ? 30 : 80;\n   6 |     expect.soft(draw(w, 40, [240, 240, 240], now ? [4, 6, 20, 5, [200, 30, 30]] : [4, 4, 20, 5, [30, 30, 200]])).toMatchSnapshot('hero.png');\n>  7 |     expect.soft(draw(w, now ? 50 : 40, [250, 250, 240])).toMatchSnapshot(['menu', 'open.png']);\n     |                                                          ^\n   8 |     expect.soft(draw(w, 10, [1, 2, 3])).toMatchSnapshot('same.png');\n   9 |     if (now) expect.soft(draw(w, 12, [20, 120, 60])).toMatchSnapshot('new banner.png');\n  10 |   });\n    at /home/runner/work/shop/shop/tests/home.spec.js:7:58"
+                        },
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 54,
+                            "line": 9
+                          },
+                          "message": "Error: A snapshot doesn't exist at /home/runner/work/shop/shop/tests/home.spec.js-snapshots/new-banner-phone-linux.png, writing actual.\n\n   7 |     expect.soft(draw(w, now ? 50 : 40, [250, 250, 240])).toMatchSnapshot(['menu', 'open.png']);\n   8 |     expect.soft(draw(w, 10, [1, 2, 3])).toMatchSnapshot('same.png');\n>  9 |     if (now) expect.soft(draw(w, 12, [20, 120, 60])).toMatchSnapshot('new banner.png');\n     |                                                      ^\n  10 |   });\n  11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n  12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n    at /home/runner/work/shop/shop/tests/home.spec.js:9:54"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T03:16:44.273Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "hero-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/hero-phone-linux.png"
+                        },
+                        {
+                          "name": "hero-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-phone/hero-actual.png"
+                        },
+                        {
+                          "name": "hero-diff.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-phone/hero-diff.png"
+                        },
+                        {
+                          "name": "menu/open-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/menu/open-phone-linux.png"
+                        },
+                        {
+                          "name": "menu/open-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-phone/menu/open-actual.png"
+                        },
+                        {
+                          "name": "menu/open-diff.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-phone/menu/open-diff.png"
+                        },
+                        {
+                          "name": "new-banner-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/new-banner-phone-linux.png"
+                        },
+                        {
+                          "name": "new-banner-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-phone/new-banner-actual.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-looks-right-phone/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 114,
+                        "line": 6
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "379953442ddfc3019abd-87dcc671c014adf59a12",
+              "file": "home.spec.js",
+              "line": 4,
+              "column": 3
+            },
+            {
+              "title": "no name: \"quotes\" & <b>",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 16,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:11:103",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 103,
+                          "line": 11
+                        },
+                        "snippet": " \u001b[90m  9 |\u001b[39m     \u001b[36mif\u001b[39m (now) expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m \u001b[35m12\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m120\u001b[39m\u001b[33m,\u001b[39m \u001b[35m60\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'new banner.png'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 10 |\u001b[39m   })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 11 |\u001b[39m   test(\u001b[32m'no name: \"quotes\" & <b>'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot()\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 12 |\u001b[39m   test(\u001b[32m'matches on the second try'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m22\u001b[39m\u001b[33m,\u001b[39m \u001b[35m22\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m&&\u001b[39m \u001b[33m!\u001b[39minfo\u001b[33m.\u001b[39mretry \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'late.png'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 13 |\u001b[39m   test(\u001b[32m'text'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(now \u001b[33m?\u001b[39m \u001b[32m'b'\u001b[39m \u001b[33m:\u001b[39m \u001b[32m'a'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m't.txt'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 14 |\u001b[39m })\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 103,
+                            "line": 11
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n\n\n   9 |     if (now) expect.soft(draw(w, 12, [20, 120, 60])).toMatchSnapshot('new banner.png');\n  10 |   });\n> 11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n     |                                                                                                       ^\n  12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n  13 |   test('text', async () => { expect(now ? 'b' : 'a').toMatchSnapshot('t.txt'); });\n  14 | });\n    at /home/runner/work/shop/shop/tests/home.spec.js:11:103"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T03:16:41.642Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/Home-page-no-name-quotes-b-1-desktop-linux.png"
+                        },
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--desktop/Home-page-no-name-quotes-b-1-actual.png"
+                        },
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-diff.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--desktop/Home-page-no-name-quotes-b-1-diff.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--desktop/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 103,
+                        "line": 11
+                      }
+                    },
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 16,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:11:103",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 103,
+                          "line": 11
+                        },
+                        "snippet": " \u001b[90m  9 |\u001b[39m     \u001b[36mif\u001b[39m (now) expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m \u001b[35m12\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m120\u001b[39m\u001b[33m,\u001b[39m \u001b[35m60\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'new banner.png'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 10 |\u001b[39m   })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 11 |\u001b[39m   test(\u001b[32m'no name: \"quotes\" & <b>'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot()\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 12 |\u001b[39m   test(\u001b[32m'matches on the second try'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m22\u001b[39m\u001b[33m,\u001b[39m \u001b[35m22\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m&&\u001b[39m \u001b[33m!\u001b[39minfo\u001b[33m.\u001b[39mretry \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'late.png'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 13 |\u001b[39m   test(\u001b[32m'text'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(now \u001b[33m?\u001b[39m \u001b[32m'b'\u001b[39m \u001b[33m:\u001b[39m \u001b[32m'a'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m't.txt'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 14 |\u001b[39m })\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 103,
+                            "line": 11
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n\n\n   9 |     if (now) expect.soft(draw(w, 12, [20, 120, 60])).toMatchSnapshot('new banner.png');\n  10 |   });\n> 11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n     |                                                                                                       ^\n  12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n  13 |   test('text', async () => { expect(now ? 'b' : 'a').toMatchSnapshot('t.txt'); });\n  14 | });\n    at /home/runner/work/shop/shop/tests/home.spec.js:11:103"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-23T03:16:42.169Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/Home-page-no-name-quotes-b-1-desktop-linux.png"
+                        },
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--desktop-retry1/Home-page-no-name-quotes-b-1-actual.png"
+                        },
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-diff.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--desktop-retry1/Home-page-no-name-quotes-b-1-diff.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--desktop-retry1/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 103,
+                        "line": 11
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                },
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 16,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:11:103",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 103,
+                          "line": 11
+                        },
+                        "snippet": " \u001b[90m  9 |\u001b[39m     \u001b[36mif\u001b[39m (now) expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m \u001b[35m12\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m120\u001b[39m\u001b[33m,\u001b[39m \u001b[35m60\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'new banner.png'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 10 |\u001b[39m   })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 11 |\u001b[39m   test(\u001b[32m'no name: \"quotes\" & <b>'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot()\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 12 |\u001b[39m   test(\u001b[32m'matches on the second try'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m22\u001b[39m\u001b[33m,\u001b[39m \u001b[35m22\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m&&\u001b[39m \u001b[33m!\u001b[39minfo\u001b[33m.\u001b[39mretry \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'late.png'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 13 |\u001b[39m   test(\u001b[32m'text'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(now \u001b[33m?\u001b[39m \u001b[32m'b'\u001b[39m \u001b[33m:\u001b[39m \u001b[32m'a'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m't.txt'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 14 |\u001b[39m })\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 103,
+                            "line": 11
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n\n\n   9 |     if (now) expect.soft(draw(w, 12, [20, 120, 60])).toMatchSnapshot('new banner.png');\n  10 |   });\n> 11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n     |                                                                                                       ^\n  12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n  13 |   test('text', async () => { expect(now ? 'b' : 'a').toMatchSnapshot('t.txt'); });\n  14 | });\n    at /home/runner/work/shop/shop/tests/home.spec.js:11:103"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T03:16:44.837Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/Home-page-no-name-quotes-b-1-phone-linux.png"
+                        },
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--phone/Home-page-no-name-quotes-b-1-actual.png"
+                        },
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-diff.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--phone/Home-page-no-name-quotes-b-1-diff.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--phone/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 103,
+                        "line": 11
+                      }
+                    },
+                    {
+                      "workerIndex": 8,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 15,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:11:103",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 103,
+                          "line": 11
+                        },
+                        "snippet": " \u001b[90m  9 |\u001b[39m     \u001b[36mif\u001b[39m (now) expect\u001b[33m.\u001b[39msoft(draw(w\u001b[33m,\u001b[39m \u001b[35m12\u001b[39m\u001b[33m,\u001b[39m [\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m120\u001b[39m\u001b[33m,\u001b[39m \u001b[35m60\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'new banner.png'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 10 |\u001b[39m   })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 11 |\u001b[39m   test(\u001b[32m'no name: \"quotes\" & <b>'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot()\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 12 |\u001b[39m   test(\u001b[32m'matches on the second try'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m22\u001b[39m\u001b[33m,\u001b[39m \u001b[35m22\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m&&\u001b[39m \u001b[33m!\u001b[39minfo\u001b[33m.\u001b[39mretry \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'late.png'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 13 |\u001b[39m   test(\u001b[32m'text'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(now \u001b[33m?\u001b[39m \u001b[32m'b'\u001b[39m \u001b[33m:\u001b[39m \u001b[32m'a'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m't.txt'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 14 |\u001b[39m })\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 103,
+                            "line": 11
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  400 pixels (ratio 1.00 of all image pixels) are different.\n\n\n   9 |     if (now) expect.soft(draw(w, 12, [20, 120, 60])).toMatchSnapshot('new banner.png');\n  10 |   });\n> 11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n     |                                                                                                       ^\n  12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n  13 |   test('text', async () => { expect(now ? 'b' : 'a').toMatchSnapshot('t.txt'); });\n  14 | });\n    at /home/runner/work/shop/shop/tests/home.spec.js:11:103"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-23T03:16:45.392Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/Home-page-no-name-quotes-b-1-phone-linux.png"
+                        },
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--phone-retry1/Home-page-no-name-quotes-b-1-actual.png"
+                        },
+                        {
+                          "name": "Home-page-no-name-quotes-b-1-diff.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--phone-retry1/Home-page-no-name-quotes-b-1-diff.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-no-name-quotes-b--phone-retry1/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 103,
+                        "line": 11
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "379953442ddfc3019abd-faf4773f331df155ef3e",
+              "file": "home.spec.js",
+              "line": 11,
+              "column": 3
+            },
+            {
+              "title": "matches on the second try",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 15,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  484 pixels (ratio 1.00 of all image pixels) are different.\n\n  Snapshot: late.png\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  484 pixels (ratio 1.00 of all image pixels) are different.\n\n  Snapshot: late.png\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:12:130",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 130,
+                          "line": 12
+                        },
+                        "snippet": " \u001b[90m 10 |\u001b[39m   })\u001b[33m;\u001b[39m\n \u001b[90m 11 |\u001b[39m   test(\u001b[32m'no name: \"quotes\" & <b>'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot()\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 12 |\u001b[39m   test(\u001b[32m'matches on the second try'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m22\u001b[39m\u001b[33m,\u001b[39m \u001b[35m22\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m&&\u001b[39m \u001b[33m!\u001b[39minfo\u001b[33m.\u001b[39mretry \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'late.png'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                                                  \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 13 |\u001b[39m   test(\u001b[32m'text'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(now \u001b[33m?\u001b[39m \u001b[32m'b'\u001b[39m \u001b[33m:\u001b[39m \u001b[32m'a'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m't.txt'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 14 |\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 15 |\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 130,
+                            "line": 12
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  484 pixels (ratio 1.00 of all image pixels) are different.\n\n  Snapshot: late.png\n\n\n  10 |   });\n  11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n> 12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n     |                                                                                                                                  ^\n  13 |   test('text', async () => { expect(now ? 'b' : 'a').toMatchSnapshot('t.txt'); });\n  14 | });\n  15 |\n    at /home/runner/work/shop/shop/tests/home.spec.js:12:130"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T03:16:42.650Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "late-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/late-desktop-linux.png"
+                        },
+                        {
+                          "name": "late-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-matches-on-the-second-try-desktop/late-actual.png"
+                        },
+                        {
+                          "name": "late-diff.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-matches-on-the-second-try-desktop/late-diff.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-matches-on-the-second-try-desktop/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 130,
+                        "line": 12
+                      }
+                    },
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 10,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-23T03:16:43.184Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "flaky"
+                },
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 18,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  484 pixels (ratio 1.00 of all image pixels) are different.\n\n  Snapshot: late.png\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  484 pixels (ratio 1.00 of all image pixels) are different.\n\n  Snapshot: late.png\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:12:130",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 130,
+                          "line": 12
+                        },
+                        "snippet": " \u001b[90m 10 |\u001b[39m   })\u001b[33m;\u001b[39m\n \u001b[90m 11 |\u001b[39m   test(\u001b[32m'no name: \"quotes\" & <b>'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot()\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 12 |\u001b[39m   test(\u001b[32m'matches on the second try'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m22\u001b[39m\u001b[33m,\u001b[39m \u001b[35m22\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m&&\u001b[39m \u001b[33m!\u001b[39minfo\u001b[33m.\u001b[39mretry \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'late.png'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                                                  \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 13 |\u001b[39m   test(\u001b[32m'text'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(now \u001b[33m?\u001b[39m \u001b[32m'b'\u001b[39m \u001b[33m:\u001b[39m \u001b[32m'a'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m't.txt'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 14 |\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 15 |\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 130,
+                            "line": 12
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mBuffer\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  484 pixels (ratio 1.00 of all image pixels) are different.\n\n  Snapshot: late.png\n\n\n  10 |   });\n  11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n> 12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n     |                                                                                                                                  ^\n  13 |   test('text', async () => { expect(now ? 'b' : 'a').toMatchSnapshot('t.txt'); });\n  14 | });\n  15 |\n    at /home/runner/work/shop/shop/tests/home.spec.js:12:130"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T03:16:45.910Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "late-expected.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/late-phone-linux.png"
+                        },
+                        {
+                          "name": "late-actual.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-matches-on-the-second-try-phone/late-actual.png"
+                        },
+                        {
+                          "name": "late-diff.png",
+                          "contentType": "image/png",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-matches-on-the-second-try-phone/late-diff.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-matches-on-the-second-try-phone/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 130,
+                        "line": 12
+                      }
+                    },
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 11,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-23T03:16:46.468Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "flaky"
+                }
+              ],
+              "id": "379953442ddfc3019abd-2afb77ab6d52439501d1",
+              "file": "home.spec.js",
+              "line": 12,
+              "column": 3
+            },
+            {
+              "title": "text",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 6,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:13:54",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 54,
+                          "line": 13
+                        },
+                        "snippet": " \u001b[90m 11 |\u001b[39m   test(\u001b[32m'no name: \"quotes\" & <b>'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot()\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 12 |\u001b[39m   test(\u001b[32m'matches on the second try'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m22\u001b[39m\u001b[33m,\u001b[39m \u001b[35m22\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m&&\u001b[39m \u001b[33m!\u001b[39minfo\u001b[33m.\u001b[39mretry \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'late.png'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 13 |\u001b[39m   test(\u001b[32m'text'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(now \u001b[33m?\u001b[39m \u001b[32m'b'\u001b[39m \u001b[33m:\u001b[39m \u001b[32m'a'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m't.txt'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                      \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 14 |\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 15 |\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 54,
+                            "line": 13
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n\n\n  11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n  12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n> 13 |   test('text', async () => { expect(now ? 'b' : 'a').toMatchSnapshot('t.txt'); });\n     |                                                      ^\n  14 | });\n  15 |\n    at /home/runner/work/shop/shop/tests/home.spec.js:13:54"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T03:16:43.223Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "t-expected.txt",
+                          "contentType": "text/plain",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/t-desktop-linux.txt"
+                        },
+                        {
+                          "name": "t-actual.txt",
+                          "contentType": "text/plain",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-text-desktop/t-actual.txt"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-text-desktop/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 54,
+                        "line": 13
+                      }
+                    },
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 11,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:13:54",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 54,
+                          "line": 13
+                        },
+                        "snippet": " \u001b[90m 11 |\u001b[39m   test(\u001b[32m'no name: \"quotes\" & <b>'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot()\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 12 |\u001b[39m   test(\u001b[32m'matches on the second try'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m22\u001b[39m\u001b[33m,\u001b[39m \u001b[35m22\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m&&\u001b[39m \u001b[33m!\u001b[39minfo\u001b[33m.\u001b[39mretry \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'late.png'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 13 |\u001b[39m   test(\u001b[32m'text'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(now \u001b[33m?\u001b[39m \u001b[32m'b'\u001b[39m \u001b[33m:\u001b[39m \u001b[32m'a'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m't.txt'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                      \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 14 |\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 15 |\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 54,
+                            "line": 13
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n\n\n  11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n  12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n> 13 |   test('text', async () => { expect(now ? 'b' : 'a').toMatchSnapshot('t.txt'); });\n     |                                                      ^\n  14 | });\n  15 |\n    at /home/runner/work/shop/shop/tests/home.spec.js:13:54"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-23T03:16:43.731Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "t-expected.txt",
+                          "contentType": "text/plain",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/t-desktop-linux.txt"
+                        },
+                        {
+                          "name": "t-actual.txt",
+                          "contentType": "text/plain",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-text-desktop-retry1/t-actual.txt"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-text-desktop-retry1/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 54,
+                        "line": 13
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                },
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 5,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:13:54",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 54,
+                          "line": 13
+                        },
+                        "snippet": " \u001b[90m 11 |\u001b[39m   test(\u001b[32m'no name: \"quotes\" & <b>'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot()\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 12 |\u001b[39m   test(\u001b[32m'matches on the second try'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m22\u001b[39m\u001b[33m,\u001b[39m \u001b[35m22\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m&&\u001b[39m \u001b[33m!\u001b[39minfo\u001b[33m.\u001b[39mretry \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'late.png'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 13 |\u001b[39m   test(\u001b[32m'text'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(now \u001b[33m?\u001b[39m \u001b[32m'b'\u001b[39m \u001b[33m:\u001b[39m \u001b[32m'a'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m't.txt'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                      \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 14 |\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 15 |\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 54,
+                            "line": 13
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n\n\n  11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n  12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n> 13 |   test('text', async () => { expect(now ? 'b' : 'a').toMatchSnapshot('t.txt'); });\n     |                                                      ^\n  14 | });\n  15 |\n    at /home/runner/work/shop/shop/tests/home.spec.js:13:54"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T03:16:46.517Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "t-expected.txt",
+                          "contentType": "text/plain",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/t-phone-linux.txt"
+                        },
+                        {
+                          "name": "t-actual.txt",
+                          "contentType": "text/plain",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-text-phone/t-actual.txt"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-text-phone/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 54,
+                        "line": 13
+                      }
+                    },
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 10,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n\n    at /home/runner/work/shop/shop/tests/home.spec.js:13:54",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                          "column": 54,
+                          "line": 13
+                        },
+                        "snippet": " \u001b[90m 11 |\u001b[39m   test(\u001b[32m'no name: \"quotes\" & <b>'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m20\u001b[39m\u001b[33m,\u001b[39m \u001b[35m20\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot()\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 12 |\u001b[39m   test(\u001b[32m'matches on the second try'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m { expect(draw(\u001b[35m22\u001b[39m\u001b[33m,\u001b[39m \u001b[35m22\u001b[39m\u001b[33m,\u001b[39m now \u001b[33m&&\u001b[39m \u001b[33m!\u001b[39minfo\u001b[33m.\u001b[39mretry \u001b[33m?\u001b[39m [\u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m\u001b[33m,\u001b[39m \u001b[35m9\u001b[39m] \u001b[33m:\u001b[39m [\u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m\u001b[33m,\u001b[39m \u001b[35m230\u001b[39m]))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'late.png'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 13 |\u001b[39m   test(\u001b[32m'text'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m () \u001b[33m=>\u001b[39m { expect(now \u001b[33m?\u001b[39m \u001b[32m'b'\u001b[39m \u001b[33m:\u001b[39m \u001b[32m'a'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m't.txt'\u001b[39m)\u001b[33m;\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                      \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 14 |\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 15 |\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                            "column": 54,
+                            "line": 13
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,1 +1,1 @@\u001b[22m\n  \u001b[32m-a\u001b[39m\n  \u001b[31m+b\u001b[39m\n\n\n  Snapshot: t.txt\n\n\n  11 |   test('no name: \"quotes\" & <b>', async () => { expect(draw(20, 20, now ? [9, 9, 9] : [200, 200, 9])).toMatchSnapshot(); });\n  12 |   test('matches on the second try', async ({}, info) => { expect(draw(22, 22, now && !info.retry ? [9, 9, 9] : [230, 230, 230])).toMatchSnapshot('late.png'); });\n> 13 |   test('text', async () => { expect(now ? 'b' : 'a').toMatchSnapshot('t.txt'); });\n     |                                                      ^\n  14 | });\n  15 |\n    at /home/runner/work/shop/shop/tests/home.spec.js:13:54"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-23T03:16:46.983Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "t-expected.txt",
+                          "contentType": "text/plain",
+                          "path": "/home/runner/work/shop/shop/tests/home.spec.js-snapshots/t-phone-linux.txt"
+                        },
+                        {
+                          "name": "t-actual.txt",
+                          "contentType": "text/plain",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-text-phone-retry1/t-actual.txt"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/home-Home-page-text-phone-retry1/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/home.spec.js",
+                        "column": 54,
+                        "line": 13
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "379953442ddfc3019abd-74230341a5b44b71550a",
+              "file": "home.spec.js",
+              "line": 13,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-23T03:16:40.607Z",
+    "duration": 6441.4580000000005,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 6,
+    "flaky": 2
+  }
+}

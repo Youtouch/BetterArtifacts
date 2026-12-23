@@ -4,7 +4,7 @@
 // here may import a Node module.
 
 export const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-export const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+export const oneLine = (s) => String(s ?? '').replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); // no codes a terminal would obey either
 
 // "sweep": "jump 10 12 14" (or {"token":"jump","values":[10,12,14]}) adds one option per value, Today with only
 // that value changed: a tuning sweep in one line instead of three options.
@@ -322,6 +322,7 @@ function mergeSet(rs) {
     if (!x || x.id == null) continue;
     const it = items.get(x.id) || items.set(x.id, { id: x.id, file: x.file || String(x.id), by: {} }).get(x.id);
     if (x.verdict) (it.by[x.verdict] ||= []).push(r.name);
+    if (x.changed) it.changed ||= x.changed;
     if (x.note) it.note = [it.note, `${r.name}: ${x.note}`].filter(Boolean).join('\n');
   }
   const list = [...items.values()].map(({ by, ...x }) => { const said = Object.keys(by); return { ...x, ...(said.length === 1 && by[said[0]].length === docs.length ? { verdict: said[0] } : {}), ...(said.length ? { by } : {}) }; });
@@ -374,7 +375,7 @@ function mergedDigest(d, tie) {
   }
   for (const x of d.team || []) { for (const y of x.replies || []) L.push(`ON ${x.on} (not in these files) ${x.by}: ${q(y.text)}`); if (x.resolved?.done) L.push(`ON ${x.on} (not in these files) resolved by ${x.by}`); if (x.pinned?.done) L.push(`ON ${x.on} (not in these files) pinned by ${x.by}`); if (x.assigned?.to) L.push(`ON ${x.on} (not in these files) assigned to ${x.assigned.to} by ${x.by}`); }
   if (d.apply?.set?.length) L.push(`APPLY ${d.apply.option}: ${d.apply.set.map((x) => `${x.src || x.token}=${x.value}`).join('; ')}`);
-  return L.join('\n');
+  return L.map((l) => l.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g, ' ')).join('\n'); // a title or a value with a new line in it must not look like a line of ours
 }
 // What reviewers said on notes (Review Format 1.3 `team`), put on the merged marks they are about: each reply goes in
 // the mark's `thread` with who wrote it, oldest first; the newest resolve or reopen from anyone decides `resolved`. What is about a note that none of these files has stays in
@@ -418,12 +419,14 @@ function approvalsOf(rs) {
   if (!vals.length) return {};
   return { approval: APPROVALS[Math.max(...vals.map((a) => APPROVALS.indexOf(a)))], approvals };
 }
+/** A review's id as the start of a file name: whatever a file says its review is called, it stays in its folder. */
+export const fileId = (s) => oneLine(s).replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').replace(/^[.-]+/, '') || 'review';
 /** A session file (tools/session.mjs, Review Format 1.3): [{ name, doc }], one feedback document per page. */
 export function splitSession(s) {
   s = s?.data?.pages ? s.data : s;
   if (!s || !Array.isArray(s.pages)) throw new Error('not a session file: it has no "pages"');
   const slug = (x) => String(x).toLowerCase().replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
-  return s.pages.filter((d) => d && d.review && d.options).map((d) => ({ name: `${d.review}-r${d.round || 1}${d.reviewer ? '-' + slug(d.reviewer) : ''}.feedback.json`, doc: d }));
+  return s.pages.filter((d) => d && d.review && d.options).map((d) => ({ name: `${fileId(d.review)}-r${+d.round || 1}${d.reviewer ? '-' + slug(d.reviewer) : ''}.feedback.json`, doc: d }));
 }
 // A feedback file as the db or the local server returns it, or wrapped by a tool.
 export const feedbackDoc = (x) => (x && x.review && x.options ? x : x?.data?.review ? x.data : x?.value?.review ? x.value : x?.doc?.review ? x.doc : x);

@@ -18,19 +18,21 @@ Run everything from the project root. Node 18+. Add `ReviewKit/` to `.gitignore`
 
 ```bash
 node ../BetterArtifacts/tools/review.mjs new ReviewKit/checkout --from src/styles/theme.json --from config/app.json#checkout
+node ../BetterArtifacts/tools/review.mjs new ReviewKit/card --from src/styles.css --from 'src/styles.css#[data-theme="dark"]' --from src/theme.ts#colors
 ```
 
 Every number, true/false, `#color` and short text in those files (or under `#section`) becomes a token with its
-`~path`, so the pick can go back by itself. Delete the ones that don't matter (keep 8 to 30). Values that live in
-code (`.ts`, `.css`) can be tokens too: write their `~path` by hand; the developer's pick names them and you
-change them yourself.
+`~path`, so the pick can go back by itself. It reads JSON, CSS custom properties (and Tailwind's `@theme`), SCSS and Less
+variables, plain values in `.ts` and `.js` objects, and design token files; what comes after `#` names the block, the
+object or the group ([connect/css.md](connect/css.md), [connect/design-tokens.md](connect/design-tokens.md)). Delete
+the ones that don't matter (keep 8 to 30). A value your code works out can't be read: change that one yourself.
 
 ## 2. Draw it, then write the proposals
 
 The starter shows colors and values. To show the thing itself, replace its panels with an `html` panel: the
 real markup, simplified, styled by `css` at the top of review.json. Every token is a CSS variable on the panel
 (`var(--color-accent)`); put `px` in front of a number token that means pixels (`"px 0..12 =4 ..."`) so
-`var(--radius-input)` works. `data-show="motion-reduced"`, `data-style="font-family: {font-family}"` and
+`var(--radius-input)` works. A size in rem is a plain number on the page: `calc(var(--radius) * 1rem)`. `data-show="motion-reduced"`, `data-style="font-family: {font-family}"` and
 `data-text="{font-body} px"` bind the rest. Copy the shape from `examples/web-checkout/review.json` (a checkout form at desktop and phone size).
 
 Fill `title`, `question`, `search`, each `summary`, and the values a, b and c change: three proposals that differ
@@ -68,8 +70,8 @@ node ../BetterArtifacts/tools/review.mjs apply ReviewKit/db/feedback/checkout-r1
 node ../BetterArtifacts/tools/review.mjs apply ReviewKit/db/feedback/checkout-r1-local.json         # write it
 ```
 
-It changes only fields that exist, keeps their types and the file's indent, and lists what it skipped (code
-files, missing fields) for you to do by hand, with layout moves, marks and notes. Tell the developer what changed.
+It changes only values that exist, keeps their types and units and the rest of the file, and lists what it skipped with why
+(a missing field, a value that follows another) for you to do by hand, with layout moves, marks and notes. Tell the developer what changed.
 
 ## 5. Next round
 
@@ -98,5 +100,7 @@ node tools/pages.mjs now.html idea-a.html idea-b/ --now --at both --out reviews/
 ```
 
 Each page (a file, or a folder with an `index.html`) is packed with the styles, scripts and pictures beside it and runs in a
-sealed frame. It has no storage shared with other pages and links that leave are off. A page that needs a server of its own, or
+sealed frame. A folder goes in whole, up to 90 MB, so what its
+scripts load by themselves is there too: modules, data, pictures, sounds, workers. It has no storage shared with other pages, and
+links that leave are off. A page that needs a server of its own, or
 a build step, has to be built first; frameworks that write one static folder work once their paths are relative.

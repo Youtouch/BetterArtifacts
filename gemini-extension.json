@@ -1,0 +1,11 @@
+{
+  "name": "betterartifacts",
+  "version": "0.27.5",
+  "description": "Review pages: Today beside your proposals, live and side by side. People tweak, draw, pick and press Send; the agent reads the exact feedback.",
+  "mcpServers": {
+    "betterartifacts": {
+      "command": "node",
+      "args": ["${extensionPath}/tools/mcp.mjs", "--root", "${workspacePath}", "--root", "~/Downloads"]
+    }
+  }
+}

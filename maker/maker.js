@@ -137,7 +137,7 @@ function asOptions() {
   delete st.set; delete st.lots; changed(true);
 }
 function nameBlanks() { st.options.forEach((o, i) => { if (!o.label) o.label = start?.now && i < 2 && st.options.length === 2 ? ['Before', 'After'][i] : letterName(i); }); }
-function begin(s = null) {
+function begin(s = null) { errors.length = 0;
   start = s; st = fresh(); files = {}; seq = 0; page = null; pass = '';
   if (s) Object.assign(st, { question: s.question || '', view: s.view || 'auto', blind: !!s.blind });
   if (s?.set) st.set = { ask: s.set, limit: '', pics: [], old: [] };
@@ -399,6 +399,7 @@ function dropZone(cls, title, line, { accept = '', option = null, slot = null, s
     h('button.dropb', { type: 'button', onclick: () => input.click() }, h('span.dropi', { html: ico(icon) }), h('b', title), line ? h('span', line) : null), input, dir, dir && !coarse() ? btn('', 'Choose a folder', () => dir.click(), 'quiet pickdir') : null);
   return z;
 }
+const badFiles = () => (errors.length ? h('div.bad', { role: 'alert' }, h('span', { html: ico('warn') }), h('ul', errors.map((e) => h('li', h('b', e.name), ' ', e.why))), h('button.x', { type: 'button', 'aria-label': 'Hide', html: ico('x'), onclick: () => { errors.length = 0; render(); } })) : null);
 function startView() {
   const saved = h('div.saved', { hidden: true });
   draft.load().then((d) => {
@@ -420,6 +421,7 @@ function startView() {
     h('p.lead', 'Drop your pictures, clips, sounds, 3D models or web pages. You get one file to send. People open it in their browser, draw on it, pick one and send you their notes.'),
     saved,
     dropZone('big', 'Drop your files here', 'or press to choose them. You can also paste a picture.'),
+    badFiles(),
     h('p.safe', { html: `${ico('lock')}<span>Your files stay on this device. Nothing is uploaded, there is no account, and it works offline.</span>` })),
   h('section',
     h('h2', 'What do you want an answer on?'),
@@ -497,7 +499,7 @@ function workView() {
     st.last ? answersView() : null,
     h('div.step', field(st.last ? `The question for round ${st.round}` : 'Your question', q)),
     h('div.step', h('h2', st.options.length ? (st.last ? `Round ${st.round}` : `The options (${st.options.length})`) : 'The options'),
-      errors.length ? h('div.bad', { role: 'alert' }, h('span', { html: ico('warn') }), h('ul', errors.map((e) => h('li', h('b', e.name), ' ', e.why))), h('button.x', { type: 'button', 'aria-label': 'Hide', html: ico('x'), onclick: () => { errors.length = 0; render(); } })) : null,
+      badFiles(),
       h('ol.opts', st.options.map(optionCard)),
       h('div.add', dropZone(st.options.length ? 'more' : 'mid', st.options.length ? (start?.words ? 'Add a file' : 'Add more') : start?.drop || 'Drop your files here', st.options.length ? '' : 'or press to choose them. You can also paste a picture.', { accept: st.options.length ? '' : start?.accept, icon: st.options.length ? 'plus' : 'drop', folder: start?.id === 'page' }),
         canRecord() && (!start || ['clip', 'change', 'one'].includes(start.id) || clipsIn().length) ? btn('rec', 'Record the screen', recordTake, 'quiet') : null,

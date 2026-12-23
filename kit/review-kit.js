@@ -408,7 +408,7 @@ function setOf(c) {
     let id = String(it.id || file.replace(/\.\w+$/, '')).replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'picture';
     for (let n = 2, base = id; used.has(id); n++) id = `${base}-${n}`;
     used.add(id);
-    return { id, file, label: String(it.label || file.replace(/\.\w+$/, '')), group: it.group ? String(it.group) : '', note: it.note ? String(it.note) : '', image: it.image || '', images, size: it.size, sizes: it.sizes || {} };
+    return { id, file, label: String(it.label || file.replace(/\.\w+$/, '')), group: it.group ? String(it.group) : '', note: it.note ? String(it.note) : '', image: it.image || '', images, size: it.size, sizes: it.sizes || {}, ...(Array.isArray(it.changed?.places) ? { changed: { ...it.changed, share: +it.changed.share || 0, moved: it.changed.moved ? { from: +it.changed.moved.from, by: +it.changed.moved.by } : null } } : {}) };
   });
   const paired = items.some((x) => x.images.today || x.images.a);
   const options = Array.isArray(c.options) && c.options.length ? c.options
@@ -658,6 +658,157 @@ function mapInfo(rows, legend = {}, near = 2) {
   return { grid, W, H, legend: L, start: S, goal: E, route, steps: route ? route.length - 1 : null, counts, onRoute };
 }
 /*</normalize>*/
+/*<diff>*/
+/* What changed between two pictures, the way Argos and Percy outline it. tools/diff.mjs runs this same code.
+   rows(0 before | 1 after, y, n) gives n fresh rows of RGBA, w wide, transparent where that picture has none. A generator: it
+   stops between strips, so a page stays quick. exact: false for .jpg and the like, whose noise is no change. */
+function* diffPictures({ w, ha, hb, rows, exact = true }) {
+  const C = 8, N = Math.max(64, Math.round(1e6 / w / C) * C), row = w * 4, tol = exact ? 10 : 28, H = [ha, hb];
+  /* Something put in near the top pushes the rest down, and what only moved is no change (Argos: "outlined instead"). So the rows
+     are lined up first: line[0][v] and line[1][v] are the rows before and after that belong together, -1 where one side has none. */
+  const line = [[], []], both = (p, q, n) => { for (let i = 0; i < n; i++) { line[0].push(p + i); line[1].push(q + i); } }, one = (k, y, n) => { for (let i = 0; i < n; i++) { line[k].push(y + i); line[1 - k].push(-1); } };
+  const gap = (p0, p1, q0, q1) => { const n = Math.min(p1 - p0, q1 - q0); both(p0, q0, n); one(0, p0 + n, p1 - p0 - n); one(1, q0 + n, q1 - q0 - n); };
+  let moved = null;
+  if (exact) {
+    const sum = [new Uint32Array(ha), new Uint32Array(hb)], flat = [new Uint8Array(ha), new Uint8Array(hb)], seen = new Map(); // a number for every row; how often each comes up on each side
+    for (const k of [0, 1]) for (let y0 = 0; y0 < H[k]; y0 += N, yield) {
+      const n = Math.min(N, H[k] - y0), d = rows(k, y0, n), px = new Uint32Array(d.buffer, d.byteOffset, n * w);
+      for (let y = 0; y < n; y++) {
+        let s = 2166136261, plain = true;
+        for (let i = y * w, e = i + w; i < e; i++) { s = Math.imul(s ^ px[i], 16777619); s ^= s >>> 15; if (px[i] !== px[y * w]) plain = false; }
+        sum[k][y0 + y] = s;
+        if (plain) { flat[k][y0 + y] = 1; continue; } // an empty row fits anywhere
+        const x = seen.get(s >>> 0) || seen.set(s >>> 0, [0, 0, 0, 0]).get(s >>> 0);
+        x[k]++; x[2 + k] = y0 + y;
+      }
+    }
+    const [A, B] = sum;
+    let top = 0, end = 0;
+    while (top < Math.min(ha, hb) && A[top] === B[top]) top++;
+    while (end < Math.min(ha, hb) - top && A[ha - 1 - end] === B[hb - 1 - end]) end++;
+    // rows found once on each side, in the same order on both: the longest such list (patience diff), each grown to its neighbors
+    const pins = [...seen.values()].filter((x) => x[0] === 1 && x[1] === 1 && x[2] >= top && x[2] < ha - end && x[3] >= top && x[3] < hb - end).sort((x, y) => x[2] - y[2]), piles = [], from = [];
+    pins.forEach((x, i) => { let lo = 0, hi = piles.length; while (lo < hi) { const m = (lo + hi) >> 1; if (pins[piles[m]][3] < x[3]) lo = m + 1; else hi = m; } from[i] = lo ? piles[lo - 1] : -1; piles[lo] = i; });
+    const runs = [];
+    for (let i = piles.length ? piles[piles.length - 1] : -1; i >= 0; i = from[i]) runs.unshift([pins[i][2], pins[i][3]]);
+    both(0, 0, top);
+    let p = top, q = top;
+    for (const [a, b] of runs) {
+      if (a < p || b < q) continue; // inside the last run
+      let up = 0, dn = 1;
+      while (a - up > p && b - up > q && A[a - up - 1] === B[b - up - 1]) up++;
+      while (a + dn < ha - end && b + dn < hb - end && A[a + dn] === B[b + dn]) dn++;
+      if (up + dn < 6) continue;
+      gap(p, a - up, q, b - up); both(a - up, b - up, up + dn);
+      p = a + dn; q = b + dn;
+    }
+    gap(p, ha - end, q, hb - end); both(ha - end, hb - end, end);
+    const by = new Map();
+    line[0].forEach((y, v) => { const z = line[1][v], d = z - y; if (y >= 0 && z >= 0 && d && A[y] === B[z]) { const m = by.get(d) || by.set(d, { from: y, by: d, n: 0 }).get(d); m.n++; } });
+    moved = [...by.values()].sort((x, y) => y.n - x.n)[0];
+    if (moved && moved.n < 24) moved = null;
+    // no change either: what was pushed out of a picture that is one screen high, and empty rows more or less at the end
+    for (let v = line[0].length - 1; v >= 0; v = line[0].length - 1) {
+      const k = line[0][v] < 0 ? 1 : 0;
+      if (!flat[k][line[k][v]] && (line[1 - k][v] >= 0 || !moved || ha !== hb)) break;
+      line[0].pop(); line[1].pop();
+    }
+  } else gap(0, ha, 0, hb);
+  const end = line[0].length, gw = Math.ceil(w / C), gh = Math.ceil(end / C) || 1, cell = new Int32Array(gw * gh * 4).fill(-1); // a cell: left, top, right, bottom of what changed in it
+  const get = (k, v0, n) => { // rows v0 to v0 + n, lined up
+    const out = new Uint8ClampedArray(n * row), L = line[k];
+    for (let v = v0; v < v0 + n;) {
+      let m = 1;
+      if (L[v] < 0) { v++; continue; }
+      while (v + m < v0 + n && L[v + m] === L[v] + m) m++;
+      out.set(rows(k, L[v], m), (v - v0) * row);
+      v += m;
+    }
+    return out;
+  };
+  const off = (a, b, i) => { const p = a[i + 3] / 255, q = b[i + 3] / 255; return Math.max(Math.abs(a[i] * p - b[i] * q), Math.abs(a[i + 1] * p - b[i + 1] * q), Math.abs(a[i + 2] * p - b[i + 2] * q), Math.abs(a[i + 3] - b[i + 3])); };
+  // The softened edge of a letter or a curve, between a darker and a lighter neighbour: drawn a little differently each time.
+  const lum = (d, i) => ((d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10) * (d[i + 3] / 255);
+  const soft = (d, x, y, m) => {
+    const i = (y * w + x) * 4, c = lum(d, i);
+    let lo = false, hi = false, same = 0;
+    for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if ((u || v) && x + u >= 0 && x + u < w && y + v >= 0 && y + v < m) { const e = lum(d, i + v * row + u * 4) - c; if (e > tol) hi = true; else if (e < -tol) lo = true; else if (++same > 2) return false; }
+    return lo && hi;
+  };
+  let changed = 0, tiny = 0;
+  for (let y0 = 0; y0 < end; y0 += N, yield) {
+    const up = y0 ? 1 : 0, m = Math.min(end, y0 + N + 1) - y0 + up, a = get(0, y0 - up, m), b = get(1, y0 - up, m), last = Math.min(end, y0 + N) - y0 + up;
+    for (let y = up; y < last; y++) for (let x = 0, i = y * row; x < w; x++, i += 4) {
+      if (a[i] === b[i] && a[i + 1] === b[i + 1] && a[i + 2] === b[i + 2] && a[i + 3] === b[i + 3]) continue;
+      if (off(a, b, i) <= tol) { tiny++; continue; }
+      const py = y0 + y - up, c = (Math.floor(py / C) * gw + (x >> 3)) * 4;
+      if (cell[c] < 0 && (soft(a, x, y, m) || soft(b, x, y, m))) { tiny++; continue; }
+      changed++;
+      if (cell[c] < 0) { cell[c] = cell[c + 2] = x; cell[c + 1] = cell[c + 3] = py; } else { cell[c] = Math.min(cell[c], x); cell[c + 2] = Math.max(cell[c + 2], x); cell[c + 3] = py; }
+    }
+  }
+  // Cells that touch are one place; when that leaves too many to look at, a coarser grid joins what is near.
+  let boxes = [];
+  for (let g = 2; ; g *= 2) {
+    const W2 = Math.ceil(gw / g), H2 = Math.ceil(gh / g), big = new Int32Array(W2 * H2 * 4).fill(-1), seen = new Uint8Array(W2 * H2);
+    for (let c = 0; c < cell.length; c += 4) if (cell[c] >= 0) {
+      const q = c / 4, d = (Math.floor(Math.floor(q / gw) / g) * W2 + Math.floor((q % gw) / g)) * 4;
+      if (big[d] < 0) for (let k = 0; k < 4; k++) big[d + k] = cell[c + k];
+      else { big[d] = Math.min(big[d], cell[c]); big[d + 1] = Math.min(big[d + 1], cell[c + 1]); big[d + 2] = Math.max(big[d + 2], cell[c + 2]); big[d + 3] = Math.max(big[d + 3], cell[c + 3]); }
+    }
+    boxes = [];
+    for (let s = 0; s < seen.length; s++) if (!seen[s] && big[s * 4] >= 0) {
+      const b = [Infinity, Infinity, -1, -1], todo = [s];
+      seen[s] = 1;
+      while (todo.length) {
+        const q = todo.pop(), x = q % W2, y = Math.floor(q / W2), i = q * 4;
+        b[0] = Math.min(b[0], big[i]); b[1] = Math.min(b[1], big[i + 1]); b[2] = Math.max(b[2], big[i + 2]); b[3] = Math.max(b[3], big[i + 3]);
+        for (let v = Math.max(0, y - 1); v <= Math.min(H2 - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(W2 - 1, x + 1); u++) { const z = v * W2 + u; if (!seen[z] && big[z * 4] >= 0) { seen[z] = 1; todo.push(z); } }
+      }
+      boxes.push(b);
+    }
+    if (boxes.length <= 60) { // near ones, and ones inside each other, are one
+      const near = Math.max(12, 8 * g);
+      for (let again = true; again;) {
+        again = false;
+        for (let i = 0; i < boxes.length; i++) for (let j = boxes.length - 1; j > i; j--) {
+          const p = boxes[i], q = boxes[j];
+          if (p[0] - near > q[2] || q[0] - near > p[2] || p[1] - near > q[3] || q[1] - near > p[3]) continue;
+          boxes[i] = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])]; boxes.splice(j, 1); again = true;
+        }
+      }
+      if (boxes.length <= 24) break;
+    }
+  }
+  boxes = boxes.map(([x, y, r, b]) => [x, y, r - x + 1, b - y + 1]).sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+  /* The same change on other pictures (Percy: "same size, regardless of coordinates", "identical underlying pixels"): each
+     place says its size and either the one color that became another, or a sum of every pixel that differs. */
+  let same = '';
+  if (exact && boxes.length) {
+    const says = [];
+    for (const [x, y, bw, bh] of boxes) {
+      const pairs = new Map(); let sum = 2166136261, count = 0;
+      for (let y0 = y; y0 < y + bh; y0 += N, yield) {
+        const m = Math.min(N, y + bh - y0), a = get(0, y0, m), b = get(1, y0, m);
+        for (let v = 0; v < m; v++) for (let u = 0, i = v * row + x * 4; u < bw; u++, i += 4) {
+          if (a[i] === b[i] && a[i + 1] === b[i + 1] && a[i + 2] === b[i + 2] && a[i + 3] === b[i + 3]) continue;
+          const p = (a[i] << 16) | (a[i + 1] << 8) | a[i + 2], q = (b[i] << 16) | (b[i + 1] << 8) | b[i + 2], key = p * 16777216 + q;
+          count++;
+          sum = Math.imul(sum ^ (y0 - y + v), 16777619); sum = Math.imul(sum ^ u, 16777619); sum = Math.imul(sum ^ p, 16777619); sum = Math.imul(sum ^ q ^ ((a[i + 3] ^ b[i + 3]) << 24), 16777619);
+          if (pairs.size < 4096 || pairs.has(key)) pairs.set(key, (pairs.get(key) || 0) + 1);
+        }
+      }
+      let top = 0, most = 0;
+      for (const [k, c] of pairs) if (c > most) { most = c; top = k; }
+      says.push(`${bw}x${bh}${most >= count * 0.8 ? `:${top.toString(36)}` : `#${(sum >>> 0).toString(36)}`}`);
+    }
+    same = says.sort().join(' ');
+  }
+  const side = (k, [x, y, bw, bh]) => { const l = line[k].slice(y, y + bh).filter((v) => v >= 0); return l.length ? [x, l[0], bw, l[l.length - 1] - l[0] + 1] : null; };
+  const places = boxes.map((b) => { const before = side(0, b), after = side(1, b); return { ...(before ? { before } : {}), ...(after ? { after } : {}) }; });
+  return { places, share: Math.min(1, changed / (w * Math.max(ha, hb))), ...(moved ? { moved: { from: moved.from, by: moved.by } } : {}), ...(same ? { same } : {}), ...(!boxes.length && tiny ? { tiny: true } : {}) };
+}
+/*</diff>*/
 
 /* ---------- built-in blocks: canvas particles, motion timing, easing curves, synth sounds, balance tables ---------- */
 // A block is a mount that ships with the kit: <div data-block="particles" data-use="spark"></div> reads spark-rate, spark-speed...
@@ -969,6 +1120,26 @@ function webInside() {
   const say = (m) => parent.postMessage({ rk: 1, ...m }, '*'), mem = () => { const o = new Map(); return { getItem: (k) => (o.has(String(k)) ? o.get(String(k)) : null), setItem: (k, v) => { o.set(String(k), String(v)); }, removeItem: (k) => { o.delete(String(k)); }, clear: () => o.clear(), key: (i) => [...o.keys()][i] ?? null, get length() { return o.size; } }; };
   for (const k of ['localStorage', 'sessionStorage']) try { window[k].length; } catch { try { Object.defineProperty(window, k, { value: mem(), configurable: true }); } catch {} }
   for (const k of ['pushState', 'replaceState']) { const was = history[k]; history[k] = function (...a) { try { return was.apply(history, a); } catch { return undefined; } }; }
+  // files packed with the page, for what its scripts load by themselves: a game's levels, pictures and sounds
+  let files; const made = {};
+  const here = (u) => {
+    if (u == null || (typeof u !== 'string' && !(u instanceof URL))) return null;
+    if (!files) { const el = document.getElementById('rk-beside'); if (!el) return null; files = JSON.parse(el.textContent); }
+    let p = String(u).replace(/[?#].*$/, '');
+    for (const b of ['https://beside.invalid/', document.baseURI.replace(/[^/]*$/, '')]) if (b && p.startsWith(b)) { p = p.slice(b.length); break; }
+    if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(p)) return null;
+    const out = []; try { p = decodeURIComponent(p); } catch {} for (const x of p.split('/')) { if (x === '..') out.pop(); else if (x && x !== '.') out.push(x); }
+    p = out.join('/'); if (!Object.hasOwn(files, p)) return null;
+    if (!made[p]) { const m = /^data:([^;,]*);base64,(.*)$/s.exec(files[p]), b = atob(m[2]), n = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) n[i] = b.charCodeAt(i); made[p] = URL.createObjectURL(new Blob([n], { type: m[1] })); files[p] = ''; }
+    return made[p];
+  };
+  const get = window.fetch; if (get) window.fetch = function (u, o) { const h = here(u instanceof Request ? u.url : u); return h ? get.call(window, h) : get.call(window, u, o); };
+  const xhr = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (how, u, ...a) { return xhr.call(this, how, here(u) || u, ...a); };
+  for (const [C, k] of [['HTMLImageElement', 'src'], ['HTMLMediaElement', 'src'], ['HTMLScriptElement', 'src'], ['HTMLSourceElement', 'src'], ['HTMLLinkElement', 'href']]) try { const at = window[C].prototype, d = Object.getOwnPropertyDescriptor(at, k); Object.defineProperty(at, k, { ...d, set(v) { d.set.call(this, here(v) || v); } }); } catch {}
+  const attr = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { return attr.call(this, k, (/^(src|href)$/i.test(k) && !/^(a|area|base)$/i.test(this.localName) && here(v)) || v); };
+  for (const k of ['Worker', 'FontFace']) if (window[k]) { const Was = window[k]; window[k] = class extends Was { constructor(a, b, c) { if (k === 'Worker') super(here(a) || a, b); else super(a, typeof b === 'string' ? b.replace(/url\((["']?)([^"')]+)\1\)/g, (all, q, u) => { const h = here(u); return h ? `url(${h})` : all; }) : b, c); } }; }
+  if (window.Audio) { const A = window.Audio; window.Audio = function (u) { const a = new A(); if (u != null) a.src = u; return a; }; window.Audio.prototype = A.prototype; }
+  if (window.AudioWorklet) { const add = AudioWorklet.prototype.addModule; AudioWorklet.prototype.addModule = function (u, o) { return add.call(this, here(u) || u, o); }; }
   let told = null, wait = 0, inner = null;
   const doc = () => document.scrollingElement || document.documentElement;
   const root = () => { // what scrolls: the page, or the biggest box in it that does
@@ -2582,7 +2753,7 @@ let cfg, W, H, KEY;
 const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'feedback',
-  retime: {}, setv: {}, setf: '', showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
+  retime: {}, setv: {}, setf: '', showMarks: true, showDiff: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
   wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'fit', fold: false, speed: 1, verdicts: {}, team: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
 };
 // On a page with a set, the screen is the picture being looked at, and the stage takes that picture's own size.
@@ -2656,6 +2827,7 @@ function applyNeeds() {
   hide('[data-act="onion"]', !need.onion);
   hide('[data-tool="words"], .rk-wordsg', !need.words);
   els.marking.classList.toggle('rk-haswords', need.words);
+  hide('[data-act="diffs"]', !diffVers());
   if (cfg.set) {
     hide('.rk-tabs, .rk-views', S.opts.length < 2); // one version of each: the bar over the pictures goes between one and all
     els.root.classList.toggle('rk-lone', S.opts.length < 2);
@@ -2700,6 +2872,7 @@ function boot() {
     const bg = S.opts[0].tokens['page-bg'];
     document.documentElement.style.setProperty('--rk-stage', typeof bg === 'string' && /^#[0-9a-f]{6}$/i.test(bg) ? bg : '#14171d');
   }
+  for (const x of cfg.set?.items || []) if (x.changed) diffs.set(x.id, x.changed); // worked out when the page was built
   buildShell();
   applyNeeds();
   renderAll();
@@ -2716,6 +2889,7 @@ function boot() {
   setupWatch();
   sessionAnswer();
   liveBind();
+  if (cfg.set?.ask === 'changes') setTimeout(diffWork, 1200); // while they look at the sheet
   if (linked || toNote) toast([linked, toNote].filter(Boolean).join(' '), 7000);
   RK.state = S;
   RK.link = () => linkUrl();
@@ -2737,6 +2911,7 @@ function boot() {
   RK.thread = (who, ref) => { const m = findNote(who || '', ref); return m ? JSON.parse(JSON.stringify(thread(who || '', m))) : null; };
   RK.pictures = () => notePictures(); // { files: [{ name, blob }], lost, failed }: a picture of each marked moment, notes drawn in
   RK.modelSpin = () => ({ at: modelSpinTime(), held: modelHeld() }); // where the models' own turning is, in seconds
+  RK.changed = (id = S.screen) => diffOf(id); // what differs on a picture of a set: { places, share, moved, same }
   RK.audit = () => audit();
   if (/(^|[#&])rk-audit\b/.test(location.hash)) setTimeout(showAudit, 600);
 }
@@ -3146,6 +3321,7 @@ function buildShell() {
   <div class="rk-fly" data-name="view" role="group" aria-label="View" hidden>
     <div class="rk-flyviews"></div>
     ${flyRow('data-act="marks"', 'eye', 'Notes and marks', 'M', 'Show or hide marks (M)')}
+    ${flyRow('data-act="diffs"', 'box', 'Outline what changed', 'B', 'A dashed line around each place that is not the same in both versions (B). Shift and → goes to the next one')}
     ${flyRow('data-act="guides"', 'guides', 'Guides…', '', 'Guides: aspect masks, safe areas, thirds and a grid over every option')}
     ${flyRow('data-act="check"', 'check', 'Readability checks…', 'C', 'Check readability: values, blur, color blindness (C)')}
     ${flyRow('data-act="onion"', 'onion', 'Onion skin', 'N', 'Onion skin: a fading trail of the last frames, for anything that moves (N)')}
@@ -3371,6 +3547,7 @@ function renderTools() {
   press('[data-act="check"]', S.check);
   press('[data-act="guides"]', guidesOn());
   press('[data-act="onion"]', S.onion);
+  press('[data-act="diffs"]', S.showDiff);
   // something that changes the pictures is on: the button to its menu says so, or it would be easy to forget
   els.root.classList.toggle('rk-aided', !S.showMarks || !!S.backdrop || !!S.check || !!S.onion || guidesOn());
 }
@@ -3440,7 +3617,8 @@ function renderStages() {
     if (S.view === 'grid' && !S.rounds) return renderSheet();
     S.itemView = S.view;
     // another picture starts whole (a long one at its top), unless they are zoomed in: then the same spot of the next one
-    if (S.zFor !== S.screen && (S.z.k <= 1.001 || S.zShape !== `${W}x${H}`)) S.z = homeZoom();
+    if (S.zFor !== S.screen && (S.zAuto || S.z.k <= 1.001 || S.zShape !== `${W}x${H}`)) { S.z = homeZoom(); S.zAuto = false; }
+    diffWork();
     S.zFor = S.screen; S.zShape = `${W}x${H}`;
   }
   ro = new ResizeObserver((ents) => ents.forEach((e) => fit(e.target)));
@@ -3542,6 +3720,7 @@ function buildStage(o, measuring) {
     gd.setAttribute('aria-hidden', 'true');
     gd.innerHTML = guidesSvg();
     st.append(gd, svg);
+    if (diffVers()) { const df = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); df.setAttribute('class', 'rk-diffs'); df.setAttribute('viewBox', `0 0 ${W} ${H}`); df.setAttribute('aria-hidden', 'true'); gd.after(df); }
     bindStage(st, o);
     for (const m of $$('[data-mount],[data-block]', sc)) {
       const name = m.dataset.mount || m.dataset.block, fn = m.dataset.mount ? mounts[name] : BLOCKS[name];
@@ -3700,6 +3879,10 @@ function setSay(id, v, on = true) { // a verdict; pressing the same one again ta
   const n = setCount('keep'), lim = cfg.set.limit;
   if (!off && v === 'keep' && lim && n > lim) toast(`${n} kept, and ${lim} are asked for: take ${n - lim} back. Keep, in the row above, shows only those`, 4500);
   if (off || !on) return;
+  setOn(id);
+  offerSame(id, v);
+}
+function setOn(id) { // on to the next one not decided
   const all = cfg.set.items, i = S.screens.indexOf(id), next = [...all.slice(i + 1), ...all.slice(0, i)].find((x) => !S.setv[x.id]);
   if (next && (!S.setf || S.setf === 'open')) return S.view === 'grid' ? focusCell(next.id) : goItem(next.id);
   if (S.view === 'grid') return;
@@ -3757,7 +3940,7 @@ function renderSetBar() {
   const v = S.setv[it.id];
   el.innerHTML = `<button data-act="set-all" title="Back to every picture (G)">${ico('grid')}All ${n}</button><button data-setgo="-1" title="The one before (←)" aria-label="The one before" ${i ? '' : 'disabled'}>‹</button><button data-setgo="1" title="The next one (→)" aria-label="The next one" ${i < n - 1 ? '' : 'disabled'}>›</button>
     <span class="rk-setname" title="${esc(it.file)}${itemSize(it) ? `, ${itemSize(it).join(' × ')} px` : ''}"><b>${esc(it.label)}</b> <small>${i + 1} of ${n}${it.group ? ` · ${esc(it.group)}` : ''}${setSizes(it)}</small></span>
-    ${setWords().map((w) => `<button class="rk-setv" data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w[0]}" title="${w[1]} (${w[2].toUpperCase()})" style="--c:${w[3]}">${w[4]} ${w[1]}</button>`).join('')}${setTally()}`;
+    ${diffChip(it)}${setWords().map((w) => `<button class="rk-setv" data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w[0]}" title="${w[1]} (${w[2].toUpperCase()})" style="--c:${w[3]}">${w[4]} ${w[1]}</button>`).join('')}${setTally()}`;
 }
 const setSizes = (it) => { const a = it.sizes[S.opts[0].id], b = it.sizes[S.opts[1]?.id]; return okSize(a) && okSize(b) && String(a) !== String(b) ? ` · ${a.join('×')} → ${b.join('×')} px` : ''; };
 // In Feedback: what is chosen so far, the note on the picture in front, and the file names to take away.
@@ -3775,7 +3958,7 @@ function setSection() {
     h += `</div>`;
   }
   const said = othersSaid(it.id);
-  h += `<div class="rk-sec"><h4>Note on ${esc(it.label)}</h4>${it.note ? `<p class="rk-hint">${esc(it.note)}</p>` : ''}${said.length && !blinded() ? `<p class="rk-hint">${said.map(([who, x]) => `${esc(who)}: ${esc(x[1])}`).join(' · ')}</p>` : ''}<div class="rk-ta"><textarea data-note="item:${esc(it.id)}" rows="2" title="Note on ${esc(it.label)}" placeholder="About this one picture">${esc(S.notes[`item:${it.id}`] || '')}</textarea></div></div>`;
+  h += `<div class="rk-sec"><h4>Note on ${esc(it.label)}</h4>${it.note ? `<p class="rk-hint">${esc(it.note)}</p>` : ''}${diffHint(it)}${said.length && !blinded() ? `<p class="rk-hint">${said.map(([who, x]) => `${esc(who)}: ${esc(x[1])}`).join(' · ')}</p>` : ''}<div class="rk-ta"><textarea data-note="item:${esc(it.id)}" rows="2" title="Note on ${esc(it.label)}" placeholder="About this one picture">${esc(S.notes[`item:${it.id}`] || '')}</textarea></div></div>`;
   return h;
 }
 const setNames = () => cfg.set.items.filter((x) => S.setv[x.id] === setWords()[0]?.[0]).map((x) => x.file);
@@ -3783,10 +3966,11 @@ function setKeys(e, k) { // true when the key was for the set
   const sheet = S.view === 'grid', cell = sheet && document.activeElement?.closest?.('.rk-cell')?.dataset.cell, id = cell || S.screen;
   if (cell && cell !== S.screen) S.screen = cell;
   const w = setWords().find((x) => x[2] === k);
-  if (w && !S.retest && !S.accept) { setSay(id, w[0]); return true; }
+  if (w && !S.retest && !S.accept) { setSay(id, w[0]); if (e.shiftKey && S.setv[id] === w[0]) saySame(id); return true; }
+  if (k === 'b' && diffVers()) { diffToggle(); return true; }
   if (k === 'g') { if (sheet) goItem(id); else setAll(); return true; }
   if (S.duel || (S.tool === 'select' && S.msel?.length)) return false;
-  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); stepItem(e.key === 'ArrowRight' ? 1 : -1); return true; }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); if (e.shiftKey && !sheet && diffVers()) diffGo(e.key === 'ArrowRight' ? 1 : -1); else stepItem(e.key === 'ArrowRight' ? 1 : -1); return true; }
   if (sheet && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
     e.preventDefault();
     const cells = $$('.rk-cell', els.stages), at = cells.findIndex((c) => c.dataset.cell === S.screen), r = cells[at]?.getBoundingClientRect(), dir = e.key === 'ArrowDown' ? 1 : -1;
@@ -3803,6 +3987,9 @@ function setClick(d) { // true when the press was for the set
   if (d.setv) { setSay(d.it, d.setv, S.view !== 'grid'); return true; }
   if (d.item) { goItem(d.item); return true; }
   if (d.setgo) { stepItem(+d.setgo); return true; }
+  if (d.setdiff) { diffGo(+d.setdiff); return true; }
+  if (d.setsame) { saySame(d.setsame); return true; }
+  if (d.act === 'diffs') { diffToggle(); return true; }
   if (d.setf != null) { S.setf = d.setf; renderScreens(); renderStages(); return true; }
   if (d.act === 'set-all') { setAll(); return true; }
   if (d.act === 'set-rest') { setRest('accept'); return true; }
@@ -3810,7 +3997,7 @@ function setClick(d) { // true when the press was for the set
   return false;
 }
 function setDoc() { // what goes in the feedback: only pictures something was said about
-  const items = cfg.set.items.map((x) => ({ id: x.id, file: x.file, ...(S.setv[x.id] ? { verdict: S.setv[x.id] } : {}), ...(setNote(x.id) ? { note: setNote(x.id) } : {}) })).filter((x) => x.verdict || x.note);
+  const items = cfg.set.items.map((x) => ({ id: x.id, file: x.file, ...(S.setv[x.id] ? { verdict: S.setv[x.id] } : {}), ...(setNote(x.id) ? { note: setNote(x.id) } : {}), ...(S.setv[x.id] === 'reject' ? changedDoc(x.id) : {}) })).filter((x) => x.verdict || x.note);
   return { ask: cfg.set.ask, total: cfg.set.items.length, ...(cfg.set.limit ? { limit: cfg.set.limit } : {}), items };
 }
 function setDigest(x) {
@@ -3820,8 +4007,135 @@ function setDigest(x) {
     for (const y of w) if (by(y[0]).length && y[0] !== 'no') L.push(`  ${y[5].toUpperCase()} ${by(y[0]).map((i) => i.file).join(', ')}`);
     if (x.ask === 'changes' && said < x.total) L.push(`  NOT DECIDED ${cfg.set.items.filter((i) => !S.setv[i.id]).map((i) => i.file).join(', ')}`);
   }
+  const alike = new Map(); // one line for all that changed in the same places
+  for (const i of x.items) if (i.changed) { const k = JSON.stringify([i.changed.places, i.changed.moved]); (alike.get(k) || alike.set(k, []).get(k)).push(i); }
+  for (const l of [...alike.values()].slice(0, 12)) L.push(`  what changed on ${l.map((i) => i.file).join(', ')}: ${changedLine(l[0].changed)}`);
   for (const i of x.items) if (i.note) L.push(`  note on ${i.file}: "${oneLine(i.note)}"`);
   return L;
+}
+
+/* ---------- what changed on a picture of a set ----------
+   Argos outlines the places that differ and goes from one to the next; Percy does too, and puts pictures whose change is the
+   same together, to accept in one go. Worked out here, picture by picture while nothing else is going on, by
+   diffPictures; pictures the browser won't let the page read (opened from disk, too large to be in the page) come with it from the build. */
+const diffs = new Map(); // item id: { places, share, moved, same, tiny }, or { no } when it can't be told
+let diffBusy = false;
+const diffVers = () => (cfg.set && cfg.options.length === 2 ? cfg.options.map((o) => String(o.id)) : null); // before and after, or two versions
+const diffSrc = (it) => { const v = diffVers(), u = v && v.map((id) => it.images[id]); return u && u[0] && u[1] && u[0] !== u[1] ? u.map(fileOf) : null; };
+const diffOf = (id) => diffs.get(id) || null;
+async function diffWork() {
+  if (diffBusy || !diffVers()) return;
+  diffBusy = true;
+  let late = null;
+  const panel = () => { if (!els.pbody.contains(document.activeElement)) renderPanel(); }; // not under their fingers
+  const open = (it) => it && !diffs.has(it.id), here = () => (S.view !== 'grid' && open(setItem(S.screen)) ? setItem(S.screen) : null);
+  const next = () => here() || (cfg.set.ask === 'changes' ? cfg.set.items.find(open) : null); // for changes all of them, to know which are the same
+  const rest = () => new Promise((ok) => (here() || !window.requestIdleCallback ? setTimeout(ok) : requestIdleCallback(ok, { timeout: 400 })));
+  try {
+    for (let it = next(); it; it = next()) {
+      const src = diffSrc(it);
+      let d = { no: 'one' };
+      if (src) try { d = await diffItem(it, src, rest); } catch (e) {
+        d = { no: e?.name === 'SecurityError' ? 'read' : 'load' };
+        if (d.no === 'read') for (const x of cfg.set.items) if (open(x) && diffSrc(x)?.some((u) => !/^data:/.test(u))) diffs.set(x.id, d); // the others beside the page can't be read either
+      }
+      diffs.set(it.id, d); late = S.lastSay;
+      if (it.id === S.screen && S.view !== 'grid') { redrawAll(); renderScreens(); panel(); }
+      else if (S.view !== 'grid' && d.same && d.same === diffOf(S.screen)?.same) panel(); // one more with the same change
+      await rest();
+    }
+    if (late && S.setv[late[0]] === late[1]) offerSame(...late); // decided before all were looked at
+  } finally { diffBusy = false; }
+}
+async function diffItem(it, src, rest) {
+  const im = await Promise.all(src.map(loadImage)), own = im.map((x, i) => [it.sizes[diffVers()[i]], [x.naturalWidth, x.naturalHeight]].find(okSize) || [1, 1]);
+  const w0 = Math.max(own[0][0], own[1][0]), h0 = Math.max(own[0][1], own[1][1]), k = Math.min(1, Math.sqrt((coarse() ? 4e6 : 12e6) / (w0 * h0))), px = (n) => Math.max(1, Math.round(n * k));
+  const w = px(w0), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  const rows = (i, y, n) => {
+    if (c.width !== w || c.height !== n) { c.width = w; c.height = n; } else g.clearRect(0, 0, w, n);
+    g.drawImage(im[i], 0, -y, px(own[i][0]), px(own[i][1]));
+    return g.getImageData(0, 0, w, n).data;
+  };
+  const run = diffPictures({ w, ha: px(own[0][1]), hb: px(own[1][1]), rows, exact: !src.some((u) => /^data:image\/(?!png|gif|svg)/i.test(u) || /^(?!data:).*\.(jpe?g|webp|avif)$/i.test(u)) });
+  let s = run.next();
+  while (!s.done) { await rest(); s = run.next(); }
+  const d = s.value, big = (b) => b && b.map((n) => Math.round(n / k));
+  if (k < 1) { d.places = d.places.map((p) => Object.fromEntries(Object.entries(p).map(([a, b]) => [a, big(b)]))); if (d.moved) d.moved = { from: Math.round(d.moved.from / k), by: Math.round(d.moved.by / k) }; }
+  return d;
+}
+const pct = (x) => (x < 0.01 ? 'under 1%' : `${Math.round(x * 100)}%`);
+const diffAll = (it, d) => { const z = itemSize(it); return !!z && d.places.some((p) => { const b = p.after || p.before; return b[2] * b[3] > z[0] * z[1] * 0.85; }); }; // an outline around everything says nothing
+const diffSay = (it, d) => (!d.places.length ? (setSizes(it) ? 'Only the size changed' : d.tiny ? 'Only tiny differences' : 'No difference to see') : diffAll(it, d) ? 'Most of it changed' : `${d.places.length} place${d.places.length === 1 ? '' : 's'} changed`);
+const movedSay = (d) => (d.moved ? `What is below ${d.moved.from} px moved ${d.moved.by > 0 ? 'down' : 'up'} by ${Math.abs(d.moved.by)} px` : '');
+function diffChip(it) {
+  const d = diffOf(it.id);
+  if (!d || d.no) return '';
+  if (!d.places.length || diffAll(it, d)) return `<span class="rk-setdiff">${diffSay(it, d)}</span>`;
+  const n = d.places.length, at = S.dnow?.id === it.id ? S.dnow.i + 1 : 0;
+  return `<button class="rk-setdiff" data-setdiff="1" title="${n > 1 ? 'Go to the next place that changed (Shift and →)' : 'Go to the place that changed (Shift and →)'}">${at && n > 1 ? `Change ${at} of ${n}` : diffSay(it, d)}${ico('down')}</button>`;
+}
+function diffHint(it) { // in the panel: the same in full, and the pictures with the same change
+  const d = diffOf(it.id), v = S.setv[it.id], like = sameAs(it.id), left = like.filter((x) => !S.setv[x.id]), w = setWords().find((x) => x[0] === v);
+  if (!d || d.no) return '';
+  return `<p class="rk-hint">${diffSay(it, d)}${d.places.length ? `, ${pct(d.share)} of the picture` : ''}.${d.moved ? ` ${movedSay(d)}.` : ''}${like.length ? ` The same change is on ${like.length} more.` : ''}</p>`
+    + (w && left.length ? `<button class="rk-btn" data-setsame="${esc(it.id)}" title="${esc(left.map((x) => x.label).join(', '))}">${ico(v === 'accept' ? 'tick' : 'cross')}${w[1]} ${left.length === 1 ? 'the other one' : `the other ${left.length}`} with this change</button>` : '');
+}
+function drawDiffs(st, optId, k) {
+  const svg = $('.rk-diffs', st), v = diffVers();
+  if (!svg) return;
+  const it = setItem(S.screen), d = S.showDiff ? diffOf(it.id) : null, z = itemSize(it), i = v.indexOf(optId), now = S.dnow?.id === it.id ? S.dnow : null;
+  const list = d && !d.no && z && i >= 0 && !diffAll(it, d) ? d.places : [], key = `${it.id}|${list.length}|${k}|${now?.at || ''}`;
+  if (svg._key === key) return; // moving the picture about doesn't draw them again
+  svg._key = key;
+  svg.innerHTML = list.map((p, j) => {
+    const b = i ? p.after : p.before;
+    if (!b) return '';
+    const m = W / z[0], pad = 5 * k, on = now?.i === j, x = Math.max(2 * k, b[0] * m - pad), y = Math.max(2 * k, b[1] * m - pad); // at the edge of the picture, inside it
+    const at = `x="${x}" y="${y}" width="${Math.max(2 * k, Math.min(W - 2 * k, (b[0] + b[2]) * m + pad) - x)}" height="${Math.max(2 * k, Math.min(H - 2 * k, (b[1] + b[3]) * m + pad) - y)}" rx="${5 * k}"`;
+    return `${on && performance.now() - now.at < 1200 ? `<rect class="rk-dflash" ${at}/>` : ''}<rect class="rk-dh" ${at} stroke-width="${(on ? 5 : 4) * k}"/><rect class="rk-dl" ${at} stroke-width="${(on ? 3 : 2) * k}"${on ? '' : ` stroke-dasharray="${6 * k} ${4 * k}"`}/>`;
+  }).join('');
+}
+function diffToggle() {
+  S.showDiff = !S.showDiff;
+  renderTools(); redrawAll();
+  const d = S.view !== 'grid' && diffOf(S.screen);
+  if (S.showDiff && d?.no) toast(d.no === 'read' ? 'This browser doesn’t let a page opened from disk read the pictures beside it, so what changed can’t be outlined here' : 'There is nothing to compare this one with', 5000);
+}
+function diffGo(step) { // the next place that changed, in the middle and large enough to see
+  const it = setItem(S.screen), d = diffOf(it.id), vp = $('.rk-vp', els.stages), z = itemSize(it);
+  if (!d || d.no || !d.places.length || diffAll(it, d) || !vp || !z) return toast(d && !d.no ? diffSay(it, d) : d?.no === 'one' ? 'There is nothing to compare this one with' : 'What changed on this one can’t be told here', 2500);
+  const n = d.places.length, i = S.dnow?.id === it.id ? (S.dnow.i + step + n) % n : step > 0 ? 0 : n - 1, m = W / z[0], [x, y, w, h] = (d.places[i].after || d.places[i].before).map((v) => v * m);
+  S.dnow = { id: it.id, i, at: performance.now() };
+  if (!S.showDiff) { S.showDiff = true; renderTools(); }
+  const vw = vp.clientWidth, vh = vp.clientHeight, s0 = +vp.dataset.fit || 1, most = Math.min((vw * 0.85) / w, (vh * 0.8) / h), s = Math.max(s0, Math.min(Math.max(s0 * S.z.k, 48 / Math.max(w, h)), Math.max(most, longPicture() ? (vw * 0.95) / w : 0), s0 * 8));
+  if (s > s0 * S.z.k + 0.001) S.zAuto = true;
+  S.z = s <= s0 * 1.001 && !longPicture() ? { k: 1, x: 0, y: 0 } : { k: s / s0, x: (W / 2 - x - w / 2) * s, y: h * s > vh * 0.8 ? 40 - vh / 2 + (H / 2 - y) * s : (H / 2 - y - h / 2) * s };
+  clampPan(vp); fitAll(); renderScreens();
+}
+// The pictures whose change is the same as on this one, and saying the same about all of them in one go.
+const sameAs = (id) => { const s = cfg.set?.ask === 'changes' && diffOf(id)?.same; return s ? cfg.set.items.filter((x) => x.id !== id && diffOf(x.id)?.same === s) : []; };
+function offerSame(id, v) {
+  const n = sameAs(id).filter((x) => !S.setv[x.id]).length, w = setWords().find((x) => x[0] === v);
+  S.lastSay = [id, v];
+  if (n) toast(`The change on ${setItem(id).label.slice(0, 30)} is also on ${n} more`, 15000, [n === 1 ? `${w[1]} it too` : `${w[1]} them too`, () => saySame(id)]);
+}
+function saySame(id) {
+  const v = S.setv[id], list = sameAs(id).filter((x) => !S.setv[x.id]), w = setWords().find((x) => x[0] === v);
+  if (!w || !list.length) return;
+  pushUndo();
+  for (const x of list) S.setv[x.id] = v;
+  renderScreens(); if (S.view === 'grid') renderStages(); renderPanel(); changed();
+  if (S.setv[S.screen]) setOn(S.screen);
+  toast(`${list.length} more ${w[5]}: ${list.slice(0, 3).map((x) => x.label).join(', ')}${list.length > 3 ? ' …' : ''}. Undo takes it back`, 4000);
+}
+// For the agent, on the ones turned down: where the picture differs, in its own pixels.
+function changedDoc(id) {
+  const d = diffOf(id);
+  return d?.places?.length ? { changed: { places: d.places.slice(0, 24), share: Math.round(d.share * 1e4) / 1e4, ...(d.moved ? { moved: d.moved } : {}) } } : {};
+}
+function changedLine(c) {
+  const at = (b) => `${b[0]},${b[1]} ${b[2]}x${b[3]}`, say = ({ before: p, after: q }) => (!p ? `new ${at(q)}` : !q ? `gone ${at(p)}` : String(p) === String(q) ? at(q) : `${at(q)} (was ${at(p)})`), n = c.places.length;
+  return `${n} place${n === 1 ? '' : 's'}, ${pct(c.share)} of the picture, in px: ${c.places.slice(0, 5).map(say).join('; ')}${n > 5 ? `; and ${n - 5} more` : ''}${c.moved ? `; ${movedSay(c).replace(/^What/, 'what')}` : ''}`;
 }
 
 function mediaEl(m, measuring) {
@@ -4658,7 +4972,7 @@ function clampPan(vp) {
   S.z.x = clamp(S.z.x, -mx, mx); S.z.y = clamp(S.z.y, -my, my);
 }
 const homeZoom = () => ({ k: 1, x: 0, y: longPicture() ? 1e9 : 0 }); // the whole picture, or the top of a long one
-function resetZoom() { S.z = homeZoom(); fitAll(); }
+function resetZoom() { S.z = homeZoom(); S.zAuto = false; fitAll(); }
 
 function bindOverlay(vp) {
   const box = $('.rk-olay', vp);
@@ -4905,6 +5219,7 @@ function drawMarks(st, temp) {
   out += selectionSvg(optId, st, k);
   if (st._rub) out += `<circle class="rk-selbox" cx="${mirrored() ? W - st._rub[0] : st._rub[0]}" cy="${st._rub[1]}" r="${st._rub[2]}" stroke-width="${1.5 * k}"/>`;
   svg.innerHTML = out;
+  drawDiffs(st, optId, k);
   unstackLabels(svg, k);
   modelMarks(st);
   webMarks(st);
@@ -5619,6 +5934,7 @@ function toggleHelp(force) {
         </ul></section>
         <section><h4>Keys</h4><ul class="rk-kbd">
           ${cfg.set ? `<li><kbd>←</kbd> <kbd>→</kbd> the picture before or after <kbd>G</kbd> every picture${setWords().map((w) => ` <kbd>${w[2].toUpperCase()}</kbd> ${w[1].toLowerCase()}`).join('')}</li>` : ''}
+          ${diffVers() ? `<li><kbd>Shift</kbd> <kbd>→</kbd> the next place that changed <kbd>B</kbd> outlines on or off${setWords().length ? ' <kbd>Shift</kbd> with a verdict: also every picture with the same change' : ''}</li>` : ''}
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>Z</kbd> adjust your marks <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>Q</kbd> box <kbd>E</kbd> erase</li>
           ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section <kbd>J</kbd> note on a stretch <kbd>Y</kbd> try the timing: cut, hold, faster or slower</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>Shift</kbd>+<kbd>Space</kbd> hold: before your changes <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
@@ -6606,7 +6922,7 @@ function onClick(e) {
   if (b.dataset.fly) return flyToggle(b.dataset.fly, b, e.detail === 0);
   if ('theme' in b.dataset) return setTheme(b.dataset.theme);
   // rows that switch something stay open, so the picture can be seen changing; the others are done once pressed
-  if (b.closest('.rk-fly') && !['marks', 'onion', 'loop', 'sect', 'restart', 'step-', 'step+'].includes(b.dataset.act) && !b.dataset.view && !b.dataset.speed) flyClose();
+  if (b.closest('.rk-fly') && !['marks', 'onion', 'diffs', 'loop', 'sect', 'restart', 'step-', 'step+'].includes(b.dataset.act) && !b.dataset.view && !b.dataset.speed) flyClose();
   if (b.dataset.speed) return mediaAct('speed', +b.dataset.speed);
   const d = b.dataset, o = opt(S.cur);
   if ('check' in d && b.closest('.rk-menu')) { els.menu.hidden = true; return setCheck(d.check); }
@@ -9146,7 +9462,7 @@ async function stagePixels(st, w, h) {
     if (!m || !twins[i]) return;
     try { const im = await loadImage(m[1]); twins[i].style.backgroundImage = bg.replace(m[0], `url("${pixels(im, im.naturalWidth, im.naturalHeight)}")`); } catch { lost.n++; }
   }));
-  $$('.rk-marks,.rk-guides,.rk-onion,script', copy).forEach((x) => x.remove());
+  $$('.rk-marks,.rk-guides,.rk-diffs,.rk-onion,script', copy).forEach((x) => x.remove());
   copy.style.transform = 'none'; copy.style.left = copy.style.top = '0';
   const css = $$('style', document).map((s) => s.textContent).join('\n'), box = document.createElement('div');
   box.className = els.root.className;
@@ -9289,8 +9605,9 @@ async function savePictures() {
 
 /* ---------- toast ---------- */
 let toastT = 0;
-function toast(msg, ms = 3000) {
+function toast(msg, ms = 3000, act) { // act: [what a button in it says, what it does]
   els.toast.textContent = msg;
+  if (act) { const b = document.createElement('button'); b.textContent = act[0]; b.onclick = (e) => { e.stopPropagation(); els.toast.classList.remove('rk-show'); act[1](); }; els.toast.append(b); }
   els.toast.classList.add('rk-show');
   clearTimeout(toastT);
   toastT = setTimeout(() => els.toast.classList.remove('rk-show'), ms);
@@ -9596,7 +9913,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-stages[data-check="protan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-protan)}
 .rk-stages[data-check="deutan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-deutan)}
 .rk-stages[data-check="tritan"] .rk-stage>:is(.rk-backdrop,.rk-screen){filter:url(#rk-tritan)}
-.rk-stages[data-check="mirror"] .rk-stage>:is(.rk-backdrop,.rk-screen){transform:scaleX(-1)}
+.rk-stages[data-check="mirror"] .rk-stage>:is(.rk-backdrop,.rk-screen,.rk-diffs){transform:scaleX(-1)}
 .rk-stages[data-check="silhouette"] [data-silhouette]{filter:brightness(0)}
 .rk-seg{display:flex;flex:none;border:1px solid var(--rk-line);border-radius:9px;overflow:hidden;background:var(--rk-soft)}
 .rk-seg button{border:0;background:none;padding:7px 10px;cursor:pointer;min-height:34px;display:flex;align-items:center;gap:6px}
@@ -9633,7 +9950,9 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-fhead .rk-flash{color:var(--rk-acc)}
 .rk-v-grid .rk-fhead{cursor:pointer}
 .rk-vp{position:relative;overflow:hidden;background:var(--rk-stage);min-height:120px}
-.rk-guides{filter:drop-shadow(0 0 1px #000c) drop-shadow(0 0 1px #0009);position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-guides:empty{display:none}.rk-glabel{fill:#fff;fill-opacity:.85;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:#000;stroke-opacity:.6;stroke-width:3px}.rk-gchips{display:flex;flex-wrap:wrap;gap:2px}.rk-gchips button{padding:6px 8px!important}.rk-menu [aria-checked=true]{background:var(--rk-soft);font-weight:600}
+.rk-guides{filter:drop-shadow(0 0 1px #000c) drop-shadow(0 0 1px #0009);position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-guides:empty{display:none}
+.rk-diffs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-under .rk-diffs{display:none}.rk-diffs rect{fill:none}.rk-diffs .rk-dh{stroke:#fffc}.rk-diffs .rk-dl{stroke:#e0218a}.rk-diffs .rk-dflash{fill:#e0218a;fill-opacity:0;animation:rk-dflash .45s ease-in-out 2}@keyframes rk-dflash{50%{fill-opacity:.3}}
+.rk-setbar .rk-setdiff{border-color:color-mix(in srgb,#e0218a 45%,var(--rk-line));gap:5px}.rk-setbar .rk-setdiff .rk-i{width:13px;height:13px}.rk-setbar span.rk-setdiff{border:0;margin:0;font-size:12px;white-space:nowrap;flex:none}.rk-glabel{fill:#fff;fill-opacity:.85;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:#000;stroke-opacity:.6;stroke-width:3px}.rk-gchips{display:flex;flex-wrap:wrap;gap:2px}.rk-gchips button{padding:6px 8px!important}.rk-menu [aria-checked=true]{background:var(--rk-soft);font-weight:600}
 .rk-wm{position:absolute;inset:0;z-index:6;pointer-events:none;background-repeat:repeat;user-select:none}
 /* a row takes the picture's shape while there is room; with less, each picture is drawn smaller, whole, down to a size that still reads */
 .rk-v-grid .rk-vp{aspect-ratio:${W}/${H};align-self:stretch;justify-self:stretch}
@@ -9755,7 +10074,7 @@ ${SUMMARY_CSS}
 .rk-wcan{fill:none;stroke:light-dark(#8a5a00,#8a5a00);stroke-opacity:.55}.rk-whov{fill:#ffb02033;stroke:#c27c00}
 .rk-pop>.rk-btn{margin-left:auto}
 .rk-toast{position:fixed;left:50%;bottom:calc(18px + var(--rk-tp,0px));transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:60;font-size:14px}
-.rk-toast.rk-show{opacity:1;transform:translate(-50%,0)}
+.rk-toast.rk-show{opacity:1;transform:translate(-50%,0)}.rk-toast:has(button){display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;width:max-content}.rk-toast button{border:0;border-radius:7px;background:#ffffff24;color:#fff;font-weight:600;padding:8px 14px;min-height:36px;cursor:pointer;white-space:nowrap;flex:none}.rk-toast button:hover{background:#ffffff3a}.rk-toast.rk-show button{pointer-events:auto}
 .rk-banner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:40;background:var(--rk-acc);color:#fff;padding:8px 12px;border-radius:10px;display:flex;gap:8px;align-items:center;max-width:min(640px,92vw)}
 .rk-banner[hidden]{display:none}.rk-banner .rk-x{color:#fff}
 .rk-measure{position:fixed;left:-200000px;top:0;visibility:hidden;pointer-events:none}
@@ -9916,9 +10235,9 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-handover section{grid-template-columns:20px minmax(0,1fr)}.rk-handover .rk-btn{grid-column:2;justify-self:start}
   .rk-wtag{font-size:11px}
   .rk-stages.rk-sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rk-cbar button{height:38px}
-  .rk-setbar .rk-setname small{display:none}.rk-setbar .rk-setv{order:-1}
+  .rk-setbar .rk-setname small{display:none}.rk-setbar .rk-setv{order:-2}.rk-setbar .rk-setdiff{order:-1}
 }
-@media (prefers-reduced-motion:reduce){.rk-toast{transition:none}}
+@media (prefers-reduced-motion:reduce){.rk-toast{transition:none}.rk-diffs .rk-dflash{animation:none}}
 /* hidden always wins, and comes last, over a kit class that sets display (an empty menu once showed as a pill at the top left) */
 [class^="rk-"][hidden],[class*=" rk-"][hidden]{display:none!important}
 `;

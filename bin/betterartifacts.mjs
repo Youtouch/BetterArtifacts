@@ -18,6 +18,7 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   lock <page.html> [out.html]                    encrypt a page; it opens with a passphrase
   choose <folder> --out <folder> [--limit 15]    many pictures to choose from: keep, maybe or no on each
   compare <before> <after> --out <folder>        two folders of pictures, or a Playwright test-results folder: accept or reject what changed
+  pages <a.html> <b.html>... --out <folder>      working web pages or prototypes side by side, with notes on them
   accept <review.json> <feedback.json> [--dry]   accepted pictures replace the old files
   session <pages...> [--out f] [--title t]       several pages in one file, one send for all
   split <name.session.json> [folder]             a session file back into one feedback file per page
@@ -45,6 +46,7 @@ else if (cmd === 'build') argv = [tool(/\.html?$/i.test(args[0] || '') ? 'tools/
 else if (cmd === 'check') argv = [tool('tools/check.mjs'), ...args];
 else if (cmd === 'lock') argv = [tool('tools/lock.mjs'), ...args];
 else if (['choose', 'compare', 'accept'].includes(cmd)) argv = [tool('tools/set.mjs'), cmd, ...args];
+else if (cmd === 'pages') argv = [tool('tools/pages.mjs'), ...args];
 else if (cmd === 'session') argv = [tool('tools/session.mjs'), ...args];
 else if (cmd === 'connect') argv = [tool('tools/connect.mjs'), ...args];
 else if (cmd === 'export' || cmd === 'import') argv = [tool('tools/connect.mjs'), cmd, ...args];

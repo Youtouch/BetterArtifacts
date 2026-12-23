@@ -315,7 +315,8 @@ function near(k, list) {
 
 if (ran(import.meta.url)) {
   const file = process.argv[2];
-  if (!file) { console.error('usage: node tools/check.mjs page.html'); process.exit(2); }
+  if (!file || file === '--help') { console[file ? 'log' : 'error']('usage: node tools/check.mjs <page.html>\n  For a page written by hand: errors and warnings, with what to change. review.mjs, show.mjs, set.mjs and pages.mjs check by themselves.'); process.exit(file ? 0 : 2); }
+  if (/\.json$/i.test(file)) { console.error(`error: ${file} is a review.json: building it checks it (node tools/review.mjs ${file} <out folder>)`); process.exit(2); }
   const { errors, warns, info } = check(readFileSync(file, 'utf8'));
   for (const e of errors) console.log('error: ' + e);
   for (const w of warns) console.log('warn: ' + w);

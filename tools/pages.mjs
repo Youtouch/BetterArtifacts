@@ -31,9 +31,15 @@ export function pagesSpec(pages, { id, title, question, at = 'computer', now = f
 function main(args) {
   const take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : null; }, flag = (f) => { const i = args.indexOf(f); if (i >= 0) args.splice(i, 1); return i >= 0; };
   const out = take('--out'), at = take('--at') || 'computer', title = take('--title'), question = take('--question'), now = flag('--now');
-  if (!out || args.length < 2 || args.some((a) => a.startsWith('--')) || !['computer', 'phone', 'both'].includes(at)) {
-    console.error('usage: node tools/pages.mjs <page.html | folder> <page.html | folder>... --out <folder> [--at computer|phone|both] [--title t] [--question q] [--now]\n  --now: the first page is what you have today');
-    process.exit(2);
+  const help = flag('--help');
+  if (help || !out || args.length < 2 || args.some((a) => a.startsWith('--')) || !['computer', 'phone', 'both'].includes(at)) {
+    console[help ? 'log' : 'error'](`usage: node tools/pages.mjs <page.html | folder> <page.html | folder>... --out <folder> [options]
+  Working web pages next to each other, with notes that name the element. Each is packed with the styles, scripts and pictures beside it.
+  --now                        the first page is what you have today
+  --at computer|phone|both     the size they show at (computer unless you say)
+  --title "…" --question "…"   what it is called, and what they answer
+  It writes <folder>/review.json, with a name and a line for each page to fill in, and <folder>/index.html.`);
+    process.exit(help ? 0 : 2);
   }
   const used = new Set(), pages = [];
   try {

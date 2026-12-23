@@ -319,7 +319,11 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 let filesIn = null;
 const fileOf = (u) => {
   if (!filesIn) { filesIn = {}; try { filesIn = JSON.parse(document.getElementById('rk-files')?.textContent || '{}') || {}; } catch {} }
-  return Object.prototype.hasOwnProperty.call(filesIn, u) ? filesIn[u] : u;
+  if (!Object.prototype.hasOwnProperty.call(filesIn, u)) return u;
+  // a clip inside the page plays from memory: Safari does not play one straight from a data: address
+  const f = filesIn[u];
+  if (typeof f === 'string' && /^data:(video|audio)\//.test(f)) try { const b = atob(f.slice(f.indexOf(',') + 1)), n = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) n[i] = b.charCodeAt(i); filesIn[u] = URL.createObjectURL(new Blob([n], { type: /^data:([^;,]+)/.exec(f)[1] })); } catch {}
+  return filesIn[u];
 };
 const filesInCss = (css) => String(css).replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (all, q, u) => { const f = fileOf(u.trim()); return f === u.trim() ? all : `url("${f}")`; });
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');

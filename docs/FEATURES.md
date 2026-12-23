@@ -8,6 +8,8 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   each, up to the number you ask for; or the screens a change touched, before and after, to accept or reject one by
   one. Each has its own note and marks, given in its own pixels, and the file names come back
   ([how](PICTURES.md)).
+- **Compare working web pages:** mockups or prototypes as they are, at computer or phone size, scrolled together. Press things,
+  then pin a note: it stays on its spot and names the element ([how](QUICKSTART-WEB.md#whole-pages-instead-of-one-part)).
 - **Tweak:** a control for every token, grouped; a find box (/) that keeps only the values whose name, group or hint match what you type; a dropper to take any color from the picture; mix and match: a small board with a row for each group and a column for each proposal, where one tap takes that group from that proposal into your own version; every value side by side (T): a table with a row for each value and a column for each option, where a tap takes one value; three variations (I): three versions near the one you look at, each moving a few values a small step, made on the page; "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant" when the page is published as a Claude artifact.
 - **Accept or reject each change:** a proposal that changes five values doesn't have to be taken or left whole.
   Tweak's "Accept or reject each change" goes through them one at a time (Y or N), each shown on the picture while

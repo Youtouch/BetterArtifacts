@@ -144,7 +144,7 @@ const tryLS = (f) => { try { return f(); } catch { return null; } };
 //   "rate": "0..400 =40 ~Assets/FX/Torch.asset#flame.rate"   ~ says where the value lives in the game, for writing it back
 const UNIT_WORDS = { px: 'px', ms: 'ms', s: 's', deg: 'deg', 'deg/s': '°/s', '%': '%', hz: 'Hz', x: '×', db: 'dB', bpm: 'BPM', m: 'm' };
 const unitText = (u) => (u === 'deg' ? '°' : u || ''); // how a unit reads beside a value
-const TYPE_WORDS = ['color', 'bool', 'text', 'number', 'select', 'image'];
+const TYPE_WORDS = ['color', 'bool', 'text', 'number', 'select', 'image', 'page']; // page: an .html file, kept like a picture
 const BLOCK_TOKENS = {
   particles: {
     rate: '0..400 =40 :Per second ?New particles each second while it emits', burst: '0..400 =0 :Burst at start ?Particles all at once when it starts',
@@ -264,7 +264,7 @@ function parseSpec(spec) {
       const [range, step] = w.split('/'); const [a, b] = range.split('..');
       d.min = +a; d.max = +b; if (step) d.step = +step;
     } else if (w.includes('|')) { d.type = 'select'; d.options = w.split('|').map((x) => { const i = x.indexOf('='); return i > 0 ? { value: x.slice(0, i), label: x.slice(i + 1).replace(/_/g, ' ') } : x; }); }
-    else if (TYPE_WORDS.includes(lw)) d.type = lw;
+    else if (TYPE_WORDS.includes(lw)) d.type = lw === 'page' ? 'image' : lw;
     else if (lw in UNIT_WORDS) { d.type = lw === 'px' ? 'px' : 'number'; if (lw !== 'px') d.unit = UNIT_WORDS[lw]; }
   }
   if (label) d.label = label.replace(/_/g, ' '); // ':Corner_radius' and ':Corner radius' read the same
@@ -330,7 +330,7 @@ const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot
 const pList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 function panelsHtml(c) {
   // these take "image" for the picture they work on, so they are looked for first
-  const kinds = ['shake', 'lut', 'popup', 'meter', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'sound', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'text', 'swatches', 'html'];
+  const kinds = ['shake', 'lut', 'popup', 'meter', 'transition', 'camera', 'controls', 'icons', 'label', 'image', 'video', 'particles', 'motion', 'curve', 'sfx', 'sound', 'table', 'sequence', 'map', 'music', 'model', 'dialogue', 'sprite', 'page', 'text', 'swatches', 'html'];
   const cols = c.columns || Math.min(3, Math.ceil(Math.sqrt(c.panels.length)));
   const used = new Set();
   const cells = c.panels.map((p, i) => {
@@ -342,6 +342,7 @@ function panelsHtml(c) {
     let body = '';
     if (kind === 'image') body = `<img class="rk-p-img" data-src="${pAttr(p.image)}" alt="" style="object-fit:${p.fit === 'cover' ? 'cover' : 'contain'}">`;
     else if (kind === 'video') body = `<video class="rk-p-img" data-src="${pAttr(p.video)}"${p.rate ? ` data-rk-rate="${pAttr(p.rate)}"` : ''} ${p.sound ? ' data-rk-sound' : ''} muted playsinline loop autoplay></video>`;
+    else if (kind === 'page') body = `<div class="rk-p-fill" data-block="page" data-page="${pAttr(p.page)}" data-width="${Math.max(200, Math.min(4000, +p.width || 1280))}"></div>`;
     else if (kind === 'particles') body = pList(p.particles).map((u) => `<div class="rk-p-fill" data-block="particles" data-use="${pAttr(u)}" data-origin="${pAttr(p.origin || '0.5,0.5')}"></div>`).join('');
     else if (kind === 'motion') body = `<div class="rk-p-list" data-block="motion" data-use="${pAttr(p.motion)}">${pList(p.items || ['One', 'Two', 'Three']).map((t) => `<div class="rk-p-item" data-motion>${pAttr(t)}</div>`).join('')}</div>`;
     else if (kind === 'curve') body = `<div class="rk-p-fill" data-block="curve" data-use="${pAttr(p.curve)}"></div>`;
@@ -926,6 +927,7 @@ const cleanModel = (x) => {
 };
 // a mark's drawing, wrapped so it can follow the model: its number on the spot, shown while the drawing isn't
 function onModel(m, k, n, svg) {
+  if (m.web) return onWeb(m, svg);
   if (!m.model) return svg;
   const c = markCenter(m) || [0, 0], [x0, y] = m.spot || (m.kind === 'arrow' ? [m.x2, m.y2] : c), x = mirrored() ? W - x0 : x0;
   return `<g class="rk-m3" data-x="${x}" data-y="${y}" data-flat="${m.kind === 'pin' || m.kind === 'text' ? 1 : ''}" data-m3="${esc(JSON.stringify(m.model))}"><g class="rk-m3dot"><title>${esc(m.label || 'Drawn from another angle')}</title><circle cx="${x}" cy="${y}" r="${11 * k}" fill="${esc(m.color)}" stroke="#fff" stroke-width="${1.5 * k}"/><text x="${x}" y="${y}" font-size="${12 * k}" class="rk-num">${esc(n)}</text></g>${svg}</g>`;
@@ -959,6 +961,82 @@ function modelGo(m, el) {
   const st = $(`.rk-frame[data-opt="${cssEsc(m.opt)}"] .rk-stage:not(.rk-under)`, els.stages) || $('.rk-stage:not(.rk-under)', els.stages), M = st && (modelEls(st).find((x) => x.what().mesh === m.model.mesh) || modelEls(st)[0]);
   M?.turnTo(m.model.view);
 }
+/* ---------- web pages as options ----------
+   A mockup or a prototype runs in a frame that can't reach the review: no shared storage, no way out by a link. A few
+   lines go in first, so notes stay on the spot they were made at while the page scrolls, the options scroll together,
+   and a note says which element it points at. */
+function webInside() {
+  const say = (m) => parent.postMessage({ rk: 1, ...m }, '*'), mem = () => { const o = new Map(); return { getItem: (k) => (o.has(String(k)) ? o.get(String(k)) : null), setItem: (k, v) => { o.set(String(k), String(v)); }, removeItem: (k) => { o.delete(String(k)); }, clear: () => o.clear(), key: (i) => [...o.keys()][i] ?? null, get length() { return o.size; } }; };
+  for (const k of ['localStorage', 'sessionStorage']) try { window[k].length; } catch { try { Object.defineProperty(window, k, { value: mem(), configurable: true }); } catch {} }
+  for (const k of ['pushState', 'replaceState']) { const was = history[k]; history[k] = function (...a) { try { return was.apply(history, a); } catch { return undefined; } }; }
+  let told = null, wait = 0, inner = null;
+  const doc = () => document.scrollingElement || document.documentElement;
+  const root = () => { // what scrolls: the page, or the biggest box in it that does
+    const d = doc(); if (d.scrollHeight > innerHeight + 2) return d;
+    if (inner?.isConnected && inner.scrollHeight > inner.clientHeight + 2) return inner;
+    inner = null; let most = innerWidth * innerHeight * 0.2;
+    for (const el of document.querySelectorAll('body *')) if (el.scrollHeight > el.clientHeight + 2 && el.clientWidth * el.clientHeight > most && /auto|scroll/.test(getComputedStyle(el).overflowY)) { inner = el; most = el.clientWidth * el.clientHeight; }
+    return inner || d;
+  };
+  const tell = () => { wait = 0; const r = root(), y = r.scrollTop; say({ is: 'scroll', y, h: r.scrollHeight, told: told != null && Math.abs(y - told) < 2 }); };
+  addEventListener('scroll', (e) => { const r = root(); if (e.target === document || e.target === r) wait ||= requestAnimationFrame(tell); }, true);
+  const name = (el) => {
+    const one = (e) => { if (e.id && !/\d{3,}|[:.]/.test(e.id)) return '#' + CSS.escape(e.id); const t = e.dataset?.testid; if (t) return `[data-testid="${t}"]`; const tag = e.localName, c = [...e.classList].filter((x) => /^[a-z][a-z]+([-_][a-z]+)*$/i.test(x)).slice(0, 2).map((x) => '.' + x).join(''), same = e.parentElement ? [...e.parentElement.children].filter((x) => x.localName === tag) : [e]; return tag + c + (same.length > 1 ? `:nth-of-type(${same.indexOf(e) + 1})` : ''); };
+    const out = []; for (let e = el; e && e !== document.body && e !== document.documentElement && out.length < 4; e = e.parentElement) { out.unshift(one(e)); if (/^[#[]/.test(out[0])) break; }
+    return out.join(' > ') || 'body';
+  };
+  addEventListener('message', (e) => {
+    const d = e.data; if (e.source !== parent || !d || d.rk !== 1) return;
+    if (Number.isFinite(d.to)) { const r = root(); told = Math.min(d.to, r.scrollHeight - r.clientHeight); r.scrollTo({ top: d.to, behavior: 'instant' }); }
+    if (Number.isFinite(d.by)) { told = null; root().scrollBy({ top: d.by, behavior: 'instant' }); }
+    if (Array.isArray(d.at)) { const el = document.elementFromPoint(d.at[0], d.at[1]), text = (el?.innerText || el?.getAttribute?.('aria-label') || el?.alt || el?.placeholder || '').trim().replace(/\s+/g, ' '); say({ is: 'at', n: d.n, selector: el ? name(el) : '', text: text.length > 80 ? text.slice(0, 77) + '…' : text }); }
+  });
+  for (const k of ['wheel', 'pointerdown', 'keydown', 'touchstart']) addEventListener(k, () => { told = null; }, { capture: true, passive: true });
+  addEventListener('click', (e) => {
+    const a = !e.defaultPrevented && e.target?.closest?.('a[href], area[href]'); if (!a) return;
+    const h = a.getAttribute('href') || '';
+    if (/^javascript:/i.test(h)) return;
+    e.preventDefault();
+    if (h[0] === '#') { try { location.hash = h; } catch {} const el = h.length > 1 && document.getElementById(decodeURIComponent(h.slice(1))); if (el) el.scrollIntoView(); else if (h === '#') doc().scrollTo({ top: 0 }); } else say({ is: 'link', href: h });
+  });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) say({ is: 'esc' }); });
+  addEventListener('submit', (e) => { if (!e.defaultPrevented) e.preventDefault(); });
+  addEventListener('error', (e) => { if (e.message) say({ is: 'error', text: e.message }); });
+  addEventListener('load', () => { const r = root(); say({ is: 'ready', h: r.scrollHeight }); });
+}
+const webDoc = (html) => { const at = /^(?:\s|<!-{2}[\s\S]*?-{2}>)*(?:<!doctype[^>]*>)?\s*(?:<html[^>]*>)?\s*(?:<head[^>]*>)?/i.exec(html)[0].length; return `${html.slice(0, at)}<${'script'}>(${webInside})()</${'script'}>${html.slice(at)}`; };
+const webAt = new Map(); // how far down each panel's page is, kept while the options are drawn again
+const webEls = (st) => $$('.rk-screen [data-block="page"]', st || els.stages).map((el) => el._w).filter(Boolean);
+const webOf = (st, part) => { const l = webEls(st); return l.find((w) => w.part === part) || l[0]; };
+function markOnWeb(st, m) { // the page under a new mark: how far down it was, and the element there
+  const c = m.kind === 'arrow' ? [m.x2, m.y2] : markCenter(m);
+  if (!c || m.kind === 'span') return;
+  for (const w of webEls(st)) {
+    const b = w.box(st);
+    if (!(c[0] >= b.x && c[1] >= b.y && c[0] <= b.x + b.w && c[1] <= b.y + b.h)) continue;
+    const web = m.web = { y: Math.round(w.y), ...(w.part ? { panel: w.part } : {}) };
+    w.ask((c[0] - b.x) / w.f, (c[1] - b.y) / w.f).then((x) => { if (!x || m.web !== web) return; Object.assign(web, x.selector ? { selector: x.selector } : {}, x.text ? { text: x.text } : {}); changed(); if (S.panel === 'feedback' && !els.pbody.contains(document.activeElement)) renderPanel(); });
+    return;
+  }
+}
+const cleanWeb = (x) => (x && typeof x === 'object' && Number.isFinite(x.y) ? { y: Math.max(0, Math.round(x.y)), ...Object.fromEntries(['panel', 'selector', 'text'].filter((k) => typeof x[k] === 'string' && x[k]).map((k) => [k, x[k].slice(0, 200)])) } : undefined);
+const webWords = (w) => [w.text ? `“${w.text}”` : w.selector, w.y ? `${w.y} px down` : 'at the top'].filter(Boolean).join(', ');
+const onWeb = (m, svg) => `<g class="rk-onweb" data-y="${m.web.y}" data-panel="${esc(m.web.panel || '')}">${svg}</g>`;
+function webMarks(st) { // the marks move with the page they are on, and wait out of sight when their spot is scrolled away
+  for (const g of $$('.rk-marks .rk-onweb', st)) {
+    const w = webOf(st, g.dataset.panel); if (!w) continue;
+    const dy = (g.dataset.y - w.y) * w.f, b = w.box(st), q = tryLS(() => g.firstElementChild.getBBox());
+    g._d = [0, dy];
+    g.setAttribute('transform', `translate(0 ${dy.toFixed(1)})`);
+    g.style.display = q && dy && (q.y + q.height + dy < b.y || q.y + dy > b.y + b.h) ? 'none' : '';
+  }
+}
+function webGo(m) { // to where on the page a note was made
+  if (!m?.web) return;
+  webAt.set(m.web.panel || '', m.web.y);
+  for (const w of webEls()) if (w.part === (m.web.panel || '') || webEls().length === 1) w.to(m.web.y);
+}
+const webLink = (who, m) => `<button class="rk-link rk-weblink" data-webgo="${esc(noteKey(who, m))}" title="${esc(`Go to it on the page: ${m.web.selector || webWords(m.web)}`)}">${esc(m.web.text ? `“${m.web.text.slice(0, 28)}${m.web.text.length > 28 ? '…' : ''}”` : `${m.web.y} px down`)}</button>`;
 // The same shape of mesh as objMesh gives, for a glTF model: pose(clip name, seconds) moves it.
 function glbMesh(src, shared = { mats: [], r: 0 }) {
   const g = glbOf(src);
@@ -2177,6 +2255,53 @@ const BLOCKS = {
     build();
     raf = requestAnimationFrame(frame);
     return { update(n) { t = n; build(); }, heard: build, destroy() { cancelAnimationFrame(raf); stop(); delete autoLen[ctx.option]; } };
+  },
+  // Page: a web page or a prototype (one .html file) as it is, in a sealed frame of its own width, made to fit the panel.
+  page(el, tokens, ctx) {
+    let t = tokens, src = null, dead = false, f = 1, y = 0, high = 0, ready = false, n = 0;
+    const width = +el.dataset.width || 1280, part = el.closest('[data-part]')?.dataset.part || '', asks = new Map();
+    el.innerHTML = '<div class="rk-web"><iframe sandbox="allow-scripts allow-forms allow-pointer-lock" referrerpolicy="no-referrer" title=""></iframe><p class="rk-web-info" hidden></p></div>';
+    const box = $('.rk-web', el), fr = $('iframe', el), info = $('.rk-web-info', el);
+    fr.title = `${ctx.label}, live`;
+    const tell = (m) => { try { fr.contentWindow?.postMessage({ rk: 1, ...m }, '*'); } catch {} };
+    const load = () => {
+      const now = fillText(el.dataset.page || '', t).trim();
+      if (now === src) return;
+      src = now; ready = false; info.hidden = !!now;
+      if (!now) { fr.removeAttribute('srcdoc'); info.textContent = 'This panel needs "page": the .html file to show'; return; }
+      const data = fileOf(now), m = /^data:text\/html[^,]*;base64,(.*)$/s.exec(data);
+      if (!m) { fr.removeAttribute('srcdoc'); fr.src = data; return; } // beside the page: shown, but notes on it can't follow its scrolling
+      let html = ''; try { html = new TextDecoder().decode(Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0))); } catch {}
+      fr.srcdoc = webDoc(html);
+    };
+    const size = () => {
+      const w = el.clientWidth, h = el.clientHeight;
+      if (!w || !h) return;
+      f = Math.min(1, w / width);
+      box.style.width = `${Math.round(width * f)}px`;
+      Object.assign(fr.style, { width: `${width}px`, height: `${h / f}px`, transform: `scale(${f})` });
+    };
+    const heard = (e) => {
+      if (dead || e.source !== fr.contentWindow || !e.data || e.data.rk !== 1) return;
+      const d = e.data;
+      if (d.is === 'ready') { ready = true; high = +d.h || 0; const at = webAt.get(part); if (at) { y = at; tell({ to: at }); } moved(); }
+      else if (d.is === 'scroll' && Number.isFinite(d.y)) { y = Math.max(0, d.y); high = +d.h || high; if (!d.told) { webAt.set(part, y); for (const w of webEls()) if (w !== me && w.part === part) w.to(y); } moved(); }
+      else if (d.is === 'at' && asks.has(d.n)) { asks.get(d.n)({ selector: String(d.selector || '').slice(0, 200), text: String(d.text || '').slice(0, 80) }); asks.delete(d.n); }
+      else if (d.is === 'esc') { fr.blur(); window.focus(); } // back to the review's own keys
+      else if (d.is === 'link') toast(`That link goes to ${String(d.href || '').slice(0, 80)}. Links that leave are off on a review page`, 3000);
+      else if (d.is === 'error') el.dataset.webError = String(d.text || '').slice(0, 200);
+    };
+    const moved = () => { const st = el.closest('.rk-stage'); if (st) webMarks(st); };
+    const me = el._w = {
+      part, el, get y() { return y; }, get f() { return f; }, get ready() { return ready; },
+      box: (st) => { const a = box.getBoundingClientRect(), b = $('.rk-screen', st).getBoundingClientRect(), k = +st.dataset.scale || 1; return { x: (mirrored() ? b.right - a.right : a.left - b.left) / k, y: (a.top - b.top) / k, w: a.width / k, h: a.height / k }; },
+      to: (v) => { y = Math.max(0, v); tell({ to: y }); moved(); }, by: (v) => tell({ by: v }),
+      ask: (x, yy) => new Promise((ok) => { if (!ready) return ok(null); const k = ++n; asks.set(k, ok); tell({ at: [x, yy], n: k }); setTimeout(() => { if (asks.delete(k)) ok(null); }, 1500); }),
+    };
+    addEventListener('message', heard);
+    const ro2 = window.ResizeObserver ? new ResizeObserver(size) : null; ro2?.observe(el);
+    size(); load(); requestAnimationFrame(size);
+    return { update(nt) { t = nt; load(); }, destroy() { dead = true; removeEventListener('message', heard); ro2?.disconnect(); } };
   },
   // Lut: a still with a color look-up table over it, the file the engine's color grading takes.
   lut(el, tokens, ctx) {
@@ -4191,7 +4316,7 @@ function bindStage(st, o) {
 const penRuns = (m) => { const c = [0, ...(m.cuts || []), m.pts.length]; return c.slice(1).map((b, i) => m.pts.slice(c[i], b)).filter((r) => r.length); };
 const penPath = (m) => penRuns(m).map((r) => 'M' + r.map((p) => p.join(' ')).join('L')).join('');
 const selected = (optId) => (S.msel || []).map((id) => S.marks.find((m) => m.id === id)).filter((m) => m && m.opt === optId && m.kind !== 'span' && (!m.screen || m.screen === S.screen) && markShown(m));
-const followed = (m, st) => (m.model && $(`.rk-m3 [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3')?._d) || [0, 0]; // how far a mark on a model has moved with it
+const followed = (m, st) => ((m.model || m.web) && $(`.rk-m3 [data-id="${cssEsc(m.id)}"], .rk-onweb [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3, .rk-onweb')?._d) || [0, 0]; // how far a mark on a model has moved with it
 function markBox(m, k) { // [left, top, right, bottom] of what is drawn, in stage pixels
   if (m.kind === 'pin') { const r = 13 * k, up = m.y > r * 2.8; return [m.x - r * 0.7, up ? m.y - r * 2.6 : m.y, m.x + r * 0.7, up ? m.y : m.y + r * 2.6]; }
   if (m.kind === 'text') { const z = 22 * k * (m.size || 1); return [m.x, m.y - z, m.x + inkW(m.label || '…', z), m.y + z * 0.25]; }
@@ -4479,6 +4604,8 @@ function bindVp(vp) {
   vp.addEventListener('pointercancel', up, true);
   vp.addEventListener('lostpointercapture', (e) => G.pts.delete(e.pointerId), true);
   vp.addEventListener('wheel', (e) => {
+    const web = !(e.ctrlKey || e.metaKey) && $('.rk-stage', vp) && webEls($('.rk-stage', vp)).find((w) => { const b = w.el.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; });
+    if (web) { e.preventDefault(); return web.by(e.deltaY * (e.deltaMode ? 16 : 1)); } // a tool is out, so the page under it doesn't get the wheel itself
     if (!zoomable()) return;
     const r = vp.getBoundingClientRect(), m = { x: e.clientX - r.left, y: e.clientY - r.top };
     if (e.ctrlKey || e.metaKey) {
@@ -4641,6 +4768,7 @@ function addMark(o, st, m, e) {
   const hit = sc && ax != null ? partAt(partsIn(sc), m.w ? ax + m.w / 2 : ax, m.h ? ay + m.h / 2 : ay) : null;
   if (hit) m.part = hit.name;
   markOnModel(st, m);
+  markOnWeb(st, m);
   markOnSound(st, m);
   S.marks.push(m);
   drawMarks(st);
@@ -4686,7 +4814,7 @@ function nearestMark(optId, p0, tol, st) {
   let best = null, bd = tol;
   for (const m of S.marks) {
     if (m.opt !== optId || m.kind === 'span') continue;
-    const g = m.model && st && $(`.rk-m3 [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3'), [dx, dy] = g?._d || [0, 0], p = { x: p0.x - dx, y: p0.y - dy };
+    const g = (m.model || m.web) && st && $(`.rk-m3 [data-id="${cssEsc(m.id)}"], .rk-onweb [data-id="${cssEsc(m.id)}"]`, st)?.closest('.rk-m3, .rk-onweb'), [dx, dy] = g?._d || [0, 0], p = { x: p0.x - dx, y: p0.y - dy };
     const d = g?.classList.contains('rk-away') ? Math.hypot(p.x - (mirrored() ? W - g.dataset.x : g.dataset.x), p.y - g.dataset.y) : markDist(m, p);
     if (d < bd) { bd = d; best = m; }
   }
@@ -4753,6 +4881,7 @@ function drawMarks(st, temp) {
   svg.innerHTML = out;
   unstackLabels(svg, k);
   modelMarks(st);
+  webMarks(st);
 }
 // Notes of marks close together would print over each other. A note that would sits on the other side of its own
 // mark if that side is free, and otherwise steps down below the last, with a thin line back to its mark.
@@ -5593,7 +5722,7 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark" title="Take this mark off">×</button><textarea data-mlabel="${esc(m.id)}" rows="1" placeholder="Add a note" aria-label="Note ${esc(String(no ?? ''))}" maxlength="300">${esc(m.label)}</textarea>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : m.web ? webLink('', m) : esc(m.kind)}</span><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark" title="Take this mark off">×</button><textarea data-mlabel="${esc(m.id)}" rows="1" placeholder="Add a note" aria-label="Note ${esc(String(no ?? ''))}" maxlength="300">${esc(m.label)}</textarea>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += answeredSection();
@@ -5696,7 +5825,7 @@ function lastSvg(optId, k) {
   const only = S.retest && S.retest.keys[S.retest.i];
   return lastItems().filter((x) => x.option === optId && Array.isArray(x.at) && (!only || only === x.key) && (!x.screen || !S.screens.includes(x.screen) || x.screen === S.screen)).map((x) => {
     const [, c, g] = STATUS[lastStatus(x)], cx = x.at[0] * W, cy = x.at[1] * H, r = 11 * k, now = !!only, R = r * 3, bx = cx + (now ? R * 0.71 : 0), by = cy + (now ? R * 0.71 : 0); // while you judge a fix, its badge sits on a ring around the spot, not on top of it
-    const lm = x.model && cleanModel(x.model), wrap = (g) => (lm ? onModel({ kind: 'pin', x: cx, y: cy, color: c, model: { ...lm, tri: undefined } }, k, g[1] || '', g[0]) : g[0]);
+    const lm = x.model && cleanModel(x.model), lw = cleanWeb(x.web), wrap = (g) => (lw ? onWeb({ web: lw }, g[0]) : lm ? onModel({ kind: 'pin', x: cx, y: cy, color: c, model: { ...lm, tri: undefined } }, k, g[1] || '', g[0]) : g[0]);
     return wrap([`<g class="rk-lastmark${now ? ' rk-retestnow' : ''}">${now ? `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="${4 * k}"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${c}" stroke-width="${2 * k}"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${c}" stroke-width="${3 * k}" class="rk-ring"/>` : ''}<circle cx="${bx}" cy="${by}" r="${r}" fill="${c}" fill-opacity=".9" stroke="#fff" stroke-width="${2 * k}"/><text x="${bx}" y="${by}" font-size="${12 * k}" class="rk-num">${esc(g)}</text></g>`, g]);
   }).join('');
 }
@@ -5873,6 +6002,7 @@ function goToNote(x) {
   if (x.screen && S.screens.includes?.(x.screen)) S.screen = x.screen;
   S.showLast = true;
   renderAll();
+  if (x.web) setTimeout(() => webGo({ web: cleanWeb(x.web) }), 60);
   if (x.model) setTimeout(() => modelGo({ opt: S.cur, model: cleanModel(x.model) }), 60); // turned to the angle it was made from
   const L = loopLen();
   if (L && Array.isArray(x.span)) { S.sect = { a: x.span[0], b: x.span[1] }; seek(x.span[0]); if (!S.playing) setPlaying(true); }
@@ -6268,6 +6398,7 @@ function onClick(e) {
   if (d.pickcolor) return startPick(d.pickcolor);
   if (d.spread) return spread(o, d.spread);
   if (d.nudge || d.nscale) return nudge(d.nudge, d.nscale);
+  if (d.webgo) { const t = keyNote(d.webgo); if (!t) return; if (t.m.opt !== S.cur) selectOpt(t.m.opt); webGo(t.m); redrawAll(); return; }
   if (d.m3go) { const t = keyNote(d.m3go); if (!t) return; if (t.m.opt !== S.cur) selectOpt(t.m.opt); if (t.m.t != null) { setPlaying(false); seek(+t.m.t); renderTop(); tick(true); } modelGo(t.m); return; }
   if (d.seek != null && d.seek !== '') { setPlaying(false); seek(+d.seek); renderTop(); tick(true); return; }
   if (d.loopspan || d.loop) { const m = d.loop ? { span: d.loop.split('-').map(Number) } : S.marks.find((x) => x.id === d.loopspan); if (m?.span && m.span.every(Number.isFinite)) { S.sect = { a: m.span[0], b: m.span[1] }; seek(m.span[0]); if (!S.playing) setPlaying(true); renderTop(); tick(true); toast(`Looping ${spanText(m.span)}`, 1500); } return; }
@@ -6841,7 +6972,7 @@ function addReviewer(doc, name, baked = false) {
   if (!marks.length) // a file with no session: its marks become pins where they were made
     for (const [id, f] of Object.entries(fo)) for (const m of f?.marks || []) {
       const sp = Array.isArray(m.span) && m.span.length === 2 && m.span.every(Number.isFinite) ? { span: [...m.span], t: m.span[0] } : {};
-      const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}), ...(m.model ? { model: m.model } : {}), ...(m.also ? { also: m.also } : {}) };
+      const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}), ...(m.model ? { model: m.model } : {}), ...(m.web ? { web: m.web } : {}), ...(m.also ? { also: m.also } : {}) };
       if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
       else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * onItem(m.screen, () => W), y: m.at[1] * onItem(m.screen, () => H), color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
     }
@@ -6852,7 +6983,7 @@ function addReviewer(doc, name, baked = false) {
     team: teamFrom(doc.team),
     ...(cfg.set && Array.isArray(doc.set?.items) ? { setv: cleanSetv(Object.fromEntries(doc.set.items.map((x) => [x?.id, x?.verdict]))) } : {}),
     retime: Object.fromEntries(Object.entries(fo).map(([id, f]) => [id, cleanEdits(f?.retime?.edits)]).filter(([, e]) => e.length)),
-    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot, also }) => ({ also: cleanAlso(also), id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
+    marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, web, spot, also }) => ({ web: cleanWeb(web), also: cleanAlso(also), id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
   const cnt = {}; // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
   for (const m of r.marks) { m.ref = `${m.opt}#${(cnt[m.opt] = (cnt[m.opt] || 0) + 1)}`; m.uid = m.docId ? `${m.opt}/${m.docId}` : m.ref; } // ids in hand-written files can repeat across options
@@ -6912,7 +7043,7 @@ function othersSection(o) {
     if (!listed && APPROVAL[r.approval]) h += `<p><span class="rk-apill rk-apr-${esc(r.approval)}">${esc(APPROVAL[r.approval][0])}</span></p>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
     if (r.retime?.[o.id]?.length) h += `<p class="rk-onote">Timing: ${esc(r.retime[o.id].map((e) => editWords(e)).join('; '))} <button class="rk-link" data-rttry="${esc(r.name)}" data-v="${esc(o.id)}" title="Play ${esc(o.label)} with ${esc(r.name)}'s timing">Try it</button></p>`;
-    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : m.web ? ` ${webLink(r.name, m)}` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
     if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
     if (away.length) h += `<p class="rk-hint rk-oaway">${ms.length || note ? 'Also on' : `Nothing on ${esc(o.label)}. Notes on`} ${away.map(([x, c]) => `<button class="rk-link" data-seeopt="${esc(x.id)}" title="See ${esc(x.label)} with ${c === 1 ? 'that note' : `those ${c} notes`}">${esc(x.label)} (${c})</button>`).join('<span>, </span>')}</p>`;
     h += `</li>`;
@@ -7064,7 +7195,7 @@ function goNote(who, m) {
   S.panel = 'feedback';
   S.flashNote = noteKey(who, m);
   renderAll();
-  setTimeout(() => { modelGo(m); redrawAll(); $('.rk-thread.rk-hl', els.pbody)?.closest('li')?.scrollIntoView?.({ block: 'center' }); }, 30); // once the stage has its size
+  setTimeout(() => { modelGo(m); webGo(m); redrawAll(); $('.rk-thread.rk-hl', els.pbody)?.closest('li')?.scrollIntoView?.({ block: 'center' }); }, 30); // once the stage has its size
   clearTimeout(goNote.t);
   goNote.t = setTimeout(() => { S.flashNote = null; redrawAll(); renderPanel(); }, 6000);
 }
@@ -8346,6 +8477,7 @@ const pos = (x, y) => [r2(x / W), r2(y / H)];
 function markMeaning(m, parts) {
   const out = markWhere(m, parts);
   if (m.model) out.model = cleanModel(m.model);
+  if (m.web) out.web = cleanWeb(m.web);
   if (m.voice?.audio) out.voice = { ...m.voice };
   if (m.images?.length) out.images = m.images.map((x) => ({ ...x }));
   if (m.tags?.length) out.tags = [...m.tags];
@@ -8534,7 +8666,7 @@ function digest(doc) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on' }[m.kind] || m.kind;
       const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}${m.web ? ` [${[m.web.selector, m.web.text && `"${oneLine(m.web.text)}"`, `${m.web.y} px down the page`].filter(Boolean).join(', ')}]` : ''}`);
       if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
@@ -9342,6 +9474,7 @@ ${SUMMARY_CSS}
 .rk-ask{display:flex;gap:6px}.rk-ask input{flex:1}
 .rk-pop{position:fixed;z-index:50;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:10px;box-shadow:0 8px 30px #0005;width:min(380px,90vw)}
 .rk-pop[hidden]{display:none}
+.rk-p-page .rk-p-body{padding:0}.rk-web{position:relative;height:100%;margin:0 auto;overflow:hidden;background:#fff}.rk-web iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:#fff;color-scheme:normal}.rk-web-info{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:#333;padding:16px;text-align:center}.rk-web-info[hidden]{display:none}
 .rk-pop input{flex:1 0 100%;font-size:16px!important}.rk-pop>:last-child{margin-left:auto}
 .rk-pop .rk-mic{position:static}
 .rk-toast{position:fixed;left:50%;bottom:calc(18px + var(--rk-tp,0px));transform:translate(-50%,20px);background:#14171c;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:min(560px,92vw);z-index:60;font-size:14px}

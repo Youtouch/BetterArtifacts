@@ -3782,7 +3782,7 @@ function setSection() {
     h += `</div>`;
   }
   const said = othersSaid(it.id);
-  h += `<div class="rk-sec"><h4>Note on ${esc(it.label)}</h4>${it.note ? `<p class="rk-hint">${esc(it.note)}</p>` : ''}${said.length && !blinded() ? `<p class="rk-hint">${said.map(([who, x]) => `${esc(who)}: ${esc(x[1])}`).join(' · ')}</p>` : ''}<div class="rk-ta"><textarea data-note="item:${esc(it.id)}" rows="2" title="Note on ${esc(it.label)}" placeholder="About this one picture">${esc(S.notes[`item:${it.id}`] || '')}</textarea></div></div>`;
+  h += `<div class="rk-sec"><h4>Note on ${esc(it.label)}</h4>${it.note ? `<p class="rk-hint">${esc(it.note)}</p>` : ''}${said.length && !blinded() ? `<p class="rk-hint">${said.map(([who, x]) => `${esc(who)}: ${esc(x[1])}`).join(' · ')}</p>` : ''}<div class="rk-ta"><textarea data-note="item:${esc(it.id)}" rows="2" title="Note on ${esc(it.label)}" placeholder="About this one ${s.ask === 'pages' ? 'page' : 'picture'}">${esc(S.notes[`item:${it.id}`] || '')}</textarea></div></div>`;
   return h;
 }
 const setNames = () => cfg.set.items.filter((x) => S.setv[x.id] === setWords()[0]?.[0]).map((x) => x.file);
@@ -5333,11 +5333,11 @@ function coach() {
   if (tryLS(() => localStorage.getItem('rk:coach:1'))) return news();
   const touch = coarse();
   if (cfg.set) {
-    const n = cfg.set.items.length, w = setWords();
-    els.coach.innerHTML = `<header><b>${n} picture${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+    const n = cfg.set.items.length, w = setWords(), one = cfg.set.ask === 'pages' ? 'page' : 'picture';
+    els.coach.innerHTML = `<header><b>${n} ${one}${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       <li>${ico('grid')}<span><b>Look.</b> ${touch ? 'Tap one to look at it, swipe for the next.' : 'Click one to look at it. <kbd>←</kbd> <kbd>→</kbd> go on, <kbd>G</kbd> shows them all.'}</span></li>
       ${w.length ? `<li>${ico('tick')}<span><b>Say it on each.</b> ${w.map((x) => `${x[1]}${touch ? '' : ` <kbd>${x[2].toUpperCase()}</kbd>`}`).join(', ')}${cfg.set.limit ? `, up to ${cfg.set.limit} to keep` : ''}.</span></li>` : ''}
-      <li>${ico('send')}<span><b>Point at things, then send.</b> Note pins a comment on a picture, Draw circles it.</span></li>
+      <li>${ico('send')}<span><b>Point at things, then send.</b> Note pins a comment on a ${one}, Draw circles it.</span></li>
     </ol><button class="rk-link" data-act="help" title="Every tool, gesture and shortcut">All tools and shortcuts</button>`;
     els.coach.hidden = false;
     return;

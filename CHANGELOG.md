@@ -35,7 +35,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - `.mkv` captures from OBS work as they are: the same pictures and sound go into an MP4, untouched. A clip in a format that only
   some browsers play (HEVC, AV1) says so, with a button that makes it play everywhere.
 - *Record the screen* in the page maker makes a take without a capture tool, then lets you cut it to the part that matters.
-- Eleven starting points, by what you want to show, each with a sample to try.
+- Drop a PDF (a brochure, a deck, a comic, a portfolio) and people go through it page by page, with notes drawn on each. Several
+  PDFs are versions of one document, page against page. The PDF is read in the browser and not sent; the reader (Mozilla's
+  pdf.js) is fetched the first time you use one.
+- Twelve starting points, by what you want to show, each with a sample to try.
 - Guides for artists, solo developers, studios and software teams, one on how to send a page (`docs/SHARE.md`), and a README
   that fits on two screens. The long lists moved to `docs/FEATURES.md`, `docs/EXAMPLES.md` and `docs/WITH-AN-AGENT.md`.
 - The gallery's front page has a way in for each kind of person, groups, and a search box.

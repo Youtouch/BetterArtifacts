@@ -28,7 +28,7 @@ test('numbered pictures are one animation; six or more, evenly numbered', () => 
 });
 
 test('files a browser cannot show say how to export them', () => {
-  for (const n of ['a.psd', 'b.fbx', 'c.blend', 'd.pdf', 'e.avi']) assert.ok(P.howToExport(n), n);
+  for (const n of ['a.psd', 'b.fbx', 'c.blend', 'e.avi']) assert.ok(P.howToExport(n), n);
   assert.equal(P.kindOf('x.GLB'), 'model');
   assert.equal(P.kindOf('noname', 'image/png'), 'picture');
 });
@@ -176,4 +176,34 @@ test('an answer someone gave in a message counts like a file', () => {
   const r = P.startRound(page, [sam, any]);
   assert.deepEqual(P.votesOf(r.st.last.fb, page.spec.options).map((v) => [v.id, v.picks]).sort(), [[a, []], [b, ['Sam']]].sort());
   assert.match(JSON.stringify(P.notesOf(r.st.last.fb)), /Bigger please.*Neither, sorry|Neither, sorry.*Bigger please/);
+});
+
+test('a document in two versions: one question per page, a pick, and the next round with the corrected file', () => {
+  const pages = (v, n) => Array.from({ length: n }, (_, i) => ({ name: `Page ${i + 1}`, file: `pictures/${v}-${i + 1}.png`, w: 1000, h: 1414 }));
+  const files = Object.fromEntries([...pages('q', 2), ...pages('b', 3), ...pages('n', 3)].map((p) => [p.file, u('image/png')])), set = { ask: 'pages', limit: '', old: [], pics: [], docs: [] };
+  S.addDoc(set, 'Quiet', pages('q', 2)); S.addDoc(set, 'Bright', pages('b', 3));
+  const html = make({ round: 1, title: 'Leaflet', from: 'Mia', options: [], set }, files), page = P.readPage(html);
+  assert.deepEqual(errorsOf(html), []);
+  assert.deepEqual(page.spec.options.map((o) => [o.id, o.label]), [['a', 'Quiet'], ['b', 'Bright']]);
+  assert.equal(page.spec.question, 'Which version works best, and what would you change?');
+  assert.deepEqual(page.spec.set.items.map((x) => Object.keys(x.images).join()), ['a,b', 'a,b', 'b']);
+  assert.match(P.pageHtml({ round: 1, title: 'Leaflet', options: [], set }, files, { kit: 'KIT', generator: 'test', shown: { 'pictures/q-2.png': 'data:image/webp;base64,AA==' } }), /Quiet, page 2/, 'where a page cannot run, the pages are shown with their names');
+  const mark = (id, label, screen) => ({ [id]: { label: id, marks: [{ n: 1, kind: 'pin', at: [0.5, 0.5], meaning: 'change', label, screen }] } });
+  const fb = (reviewer, pick, options) => ({ review: page.spec.review, round: 1, reviewer, pick, sentAt: '2026-12-23T10:00:00Z', options, set: { ask: 'pages', total: 3, items: [] } });
+  const r = P.startRound(page, [fb('Sam', 'b', mark('b', 'Bigger map', 'page-3')), fb('Lee', 'b', {})]);
+  assert.deepEqual(r.st.set.docs.map((d) => [d.id, d.label, d.pages.length]), [['a', 'Quiet', 2], ['b', 'Bright', 3]]);
+  assert.equal(P.votesOf(r.st.last.fb, page.spec.options)[0].label, 'Bright');
+  const said = S.saidOn(r.st.last.fb, page.spec);
+  assert.deepEqual(said.map((x) => x.marks.length), [0, 0, 1]);
+  assert.deepEqual(S.notedPages(said, page.spec).map((x) => [x.name, x.file, x.marks.length]), [['Page 3, Bright', 'pictures/b-3.png', 1]]);
+  assert.equal(S.saidLine(said, 'pages', ['Sam', 'Lee']), '2 people left one note on 1 of 3 pages.');
+  r.st.set.docs = r.st.set.docs.filter((d) => d.id === 'b'); S.addDoc(r.st.set, 'Bright', pages('n', 3)); r.st.last.replies['b#1'] = 'done: bigger';
+  const next = make(r.st, r.files = { ...r.files, ...files }), p2 = P.readPage(next);
+  assert.deepEqual(errorsOf(next), []);
+  assert.equal(p2.spec.round, 2);
+  assert.deepEqual(p2.spec.options.map((o) => o.id), ['b'], 'a version keeps its letter');
+  assert.equal(p2.spec.set.items[2].images.b, 'pictures/n-3.png');
+  assert.equal(p2.spec.lastRound.items.find((x) => x.key === 'b#1').status, 'done');
+  const said2 = P.typedAnswer(page.spec, { who: 'Ana', pick: 'a', text: 'Too loud' });
+  assert.equal(said2.pick, 'a');
 });

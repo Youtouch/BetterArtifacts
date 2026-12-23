@@ -1,7 +1,7 @@
 // Starting points, by what someone wants an answer on. Each sets the question, how the page opens and what the drop
 // area asks for. "sample" names files from examples/ that tools/maker.mjs puts in the page, to try it with nothing at hand.
 export const STARTS = [
-  { id: 'art', icon: 'brush', title: 'A drawing, logo or design', line: 'Two or more versions of the same thing', drop: 'Drop the versions here', accept: 'image/*', question: 'Which one should we go with, and what would you change?',
+  { id: 'art', icon: 'brush', title: 'A drawing, logo or design', line: 'Two or more versions of the same thing', drop: 'Drop the versions here', accept: 'image/*,.pdf', question: 'Which one should we go with, and what would you change?',
     sample: { title: 'Potion icon', behind: 'grey', files: [['item-icons/icons/today.png', 'Thin line', ''], ['item-icons/icons/bold.png', 'Bold outline', 'Holds its shape when it is small.'], ['item-icons/icons/big.png', 'Fewer details', 'One bubble and a bigger bottle.']] } },
   { id: 'screen', icon: 'screen', title: 'A screen or a page', line: 'Screenshots of an app, a website or a game menu', drop: 'Drop the screenshots here', accept: 'image/*', question: 'Which screen is easier to use? Mark what gets in the way.', view: 'side',
     sample: { title: 'Inventory screen', files: [['unity-inventory/captures/today.svg', 'Small slots', 'Everything on one screen.'], ['unity-inventory/captures/a.svg', 'Bigger slots and tabs', 'Fewer items at once, easier to read.'], ['unity-inventory/captures/b.svg', 'Grid and details', 'A pane that describes the selected item.']] } },
@@ -21,6 +21,8 @@ export const STARTS = [
     sample: { title: 'Pictures for the store page', limit: '3', files: ['wide', 'hero', 'path', 'reveal', 'falling', 'handoff', 'title'].map((n) => [`cutscene-timing/stills/${n}.webp`, `${n}.webp`]) } },
   { id: 'screens', set: 'changes', icon: 'screens', title: 'Every screen, before and after', line: 'Two folders: what changed, to accept or reject', accept: 'image/*',
     sample: { title: 'New look', files: [['unity-inventory/captures/today.svg', 'inventory.svg', 'old'], ['unity-inventory/captures/a.svg', 'inventory.svg', 'now'], ['item-icons/icons/today.png', 'potion.png', 'old'], ['item-icons/icons/bold.png', 'potion.png', 'now'], ['color-grade/stills/wide.webp', 'level.webp', 'old'], ['maker/samples/wide-golden.webp', 'level.webp', 'now']] } },
-  { id: 'one', icon: 'pin', title: 'Just one thing', line: 'One file, to get notes drawn on it', drop: 'Drop the file here', accept: 'image/*,video/*,.mkv,audio/*,.glb,.gltf,.obj', question: 'What would you change?',
+  { id: 'doc', set: 'pages', icon: 'doc', title: 'A document', line: 'A PDF: a brochure, a deck, a comic. One version or several', drop: 'Drop the PDF here, or each version', accept: '.pdf,application/pdf,image/*',
+    sample: { title: 'Leaflet for the plant shop', files: ['quiet', 'bright'].flatMap((v) => [1, 2, 3].map((n) => [`maker/samples/leaflet/${v}-${n}.svg`, `page ${n}.svg`, { quiet: 'Quiet', bright: 'Bright' }[v]])) } },
+  { id: 'one', icon: 'pin', title: 'Just one thing', line: 'One file, to get notes drawn on it', drop: 'Drop the file here', accept: 'image/*,.pdf,video/*,.mkv,audio/*,.glb,.gltf,.obj', question: 'What would you change?',
     sample: { title: 'Main menu', files: [['cutscene-timing/stills/title.webp', 'Title screen', '']] } },
 ];

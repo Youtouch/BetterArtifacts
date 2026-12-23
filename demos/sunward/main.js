@@ -69,7 +69,10 @@ stage('sunward', make, (el, ctx, api) => {
     api.redraw();
   }
   function restart() { sim = fresh(); step(sim, api.tokens(), {}); sim.events.length = 0; told = false; card.classList.remove('on'); out.state = sim; }
-  playBtn.addEventListener('click', (e) => { e.stopPropagation(); if (mode !== 'demo') return setMode('demo'); if (ctx.focus('play')) setMode('play'); });
+  playBtn.addEventListener('click', (e) => { e.stopPropagation(); if (mode !== 'demo') return setMode('demo');
+    const solo = el.getBoundingClientRect().width < innerWidth * .5 && document.querySelector('[data-view="single"]'); // a small card: fly it on the whole stage
+    if (solo && solo.getClientRects().length && e.isTrusted !== false) { ctx.focus(); solo.click(); return void setTimeout(() => document.querySelector(`[data-option="${ctx.option}"] [data-control="play"]`)?.click(), 80); }
+    if (ctx.focus('play')) setMode('play'); });
   $('[data-control="again"]').addEventListener('click', (e) => { e.stopPropagation(); if (mode === 'play') restart(); });
   for (const b of pad.querySelectorAll('button')) { const k = b.dataset.control, on = (v) => (e) => { e.preventDefault(); e.stopPropagation(); if (v) try { b.setPointerCapture(e.pointerId); } catch { /* older browsers */ } keys[k] = v; b.classList.toggle('down', v); };
     b.addEventListener('pointerdown', on(true)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, on(false)); b.addEventListener('contextmenu', (e) => e.preventDefault()); }

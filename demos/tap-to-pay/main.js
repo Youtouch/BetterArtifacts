@@ -11,7 +11,7 @@ import still_c from './stills/c.webp';
 const stills = { today: still_today, a: still_a, b: still_b, c: still_c };
 
 let world = null; const views = new Set();
-Promise.all([[500, w5], [600, w6], [700, w7]].map(([weight, src]) => new FontFace('Figtree', `url(${src})`, { weight: String(weight) }).load().then((f) => document.fonts.add(f)))).then(() => { world?.redrawText(); for (const v of views) v.redraw(); }).catch(() => {});
+if (typeof FontFace !== 'undefined') Promise.all([[500, w5], [600, w6], [700, w7]].map(([weight, src]) => new FontFace('Figtree', `url(${src})`, { weight: String(weight) }).load().then((f) => document.fonts.add(f)))).then(() => { world?.redrawText(); for (const v of views) v.redraw(); }).catch(() => {});
 
 /* ---- sound: struck glass and wood, paper, air ---- */
 let room = null;

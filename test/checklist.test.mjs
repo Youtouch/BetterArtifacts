@@ -110,7 +110,7 @@ test('on the page: answered by key and by press, a note on No, what is left, und
   assert.match(sec().querySelector('details summary').textContent, /For Legal \(2\)/);
   d.querySelector('[data-act="send"]').click();
   assert.match(d.querySelector('.rk-ckask').textContent, /One required check is still open/);
-  assert.doesNotMatch(d.querySelector('.rk-toast').textContent, /copied|saved/i, 'nothing sent yet');
+  assert.equal(d.querySelector('.rk-sentcard'), null, 'nothing sent yet');
   d.querySelector('[data-act="check-go"]').click();
   assert.equal(d.querySelector('.rk-ckask'), null);
   assert.equal(d.activeElement.dataset.ck, 'dates-weekdays-match-calendar');
@@ -121,7 +121,7 @@ test('on the page: answered by key and by press, a note on No, what is left, und
   d.querySelector('.rk-top [data-act="send"]').click();
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(d.querySelector('.rk-ckask'), null, 'asked once');
-  assert.match(d.querySelector('.rk-toast').textContent, /saved/i, 'and then it goes');
+  assert.ok(d.querySelector('.rk-sentcard'), 'and then it goes');
   // the draft survives a reload, and a colleague's answers sit beside yours
   assert.match(Object.values({ ...w.localStorage }).join(), /"checks":\{"logo-2026-one"/);
   w.ReviewKit.open({ review: 'swim-poster', round: 1, reviewer: 'Sam', options: {}, checklist: { total: 6, items: [{ id: 'colors-from-summer-palette', verdict: 'fail', note: 'Too red' }] } });

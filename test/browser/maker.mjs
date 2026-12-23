@@ -4,6 +4,7 @@
 // tablet and phone size, light and dark, with a check for text that runs out of its box.
 //   node test/browser/maker.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/maker-chrome
 import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, basename } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -199,6 +200,26 @@ await step('the draft is kept', async (row) => {
   if (!kept) row.errors.push('nothing offered after a reload');
   else { await shot(page, '13-draft'); await click(page, '.saved .main'); await until(page, () => document.querySelectorAll('.opt').length === 2); await wait(800); if (!(await page.evaluate(() => [...document.querySelectorAll('.opt .th img')].every((x) => x.naturalWidth > 0)))) row.errors.push('its pictures are gone'); }
   row.errors.push(...errors); await close();
+});
+
+// the gallery's front page: every size, and finding an example with the search box and the chips
+const site = join(dir, 'site');
+execFileSync(process.execPath, [join(root, 'tools/site.mjs'), site], { stdio: 'ignore' });
+for (const [size, dark] of [['desktop', false], ['desktop', true], ['tablet', false], ['phone', false]]) await step(`front page: ${size}${dark ? ' dark' : ''}`, async (row) => {
+  const { page, errors, close } = await open(join(site, 'index.html'), size, dark), n = `20-front-${size}${dark ? '-dark' : ''}`;
+  await wait(400); await shot(page, n); row.audit = await cut(page);
+  await page.evaluate(() => document.querySelector('.doors').scrollIntoView()); await wait(200); await shot(page, `${n}-doors`);
+  await page.evaluate(() => document.querySelector('#examples').scrollIntoView()); await wait(900); await shot(page, `${n}-examples`);
+  await page.evaluate(() => document.querySelector('.agent').scrollIntoView({ block: 'center' })); await wait(300); await shot(page, `${n}-agent`);
+  if (size === 'desktop' && !dark) {
+    await type(page, '.find input', 'sound');
+    const seen = () => page.evaluate(() => [...document.querySelectorAll('.card')].filter((c) => c.getClientRects().length).map((c) => c.querySelector('h3').textContent));
+    const found = await seen(); if (!found.length || found.length > 12) row.errors.push(`"sound" finds ${found.length} pages`);
+    await page.evaluate(() => { const q = document.querySelector('.find input'); q.value = ''; q.dispatchEvent(new Event('input')); });
+    await click(page, '.chips button', '3D models'); const three = await seen(); if (three.length !== 2) row.errors.push(`3D models shows ${three.length} pages`);
+    await shot(page, `${n}-3d`);
+  }
+  row.errors.push(...errors, ...row.audit.filter((x) => /px wide/.test(x))); await close();
 });
 
 await browser.close();

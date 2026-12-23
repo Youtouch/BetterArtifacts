@@ -1,0 +1,48 @@
+# For artists and designers
+
+You have two or three versions of something, and someone has to choose: a client, a band, an art director, your friends.
+Instead of "I like the second one, but maybe bluer?", you get their pick, their notes **drawn on the picture**, and how
+close each version is.
+
+## Send your first page
+
+1. Open the **[page maker](https://youtouch.github.io/BetterArtifacts/make/)** and press what you want to show, such as *A drawing, logo or design*.
+2. Drop your files. Each one becomes an option, named after the file. Rename them, and say the idea in a few words.
+3. Write your question. *What would you change?* gets better answers than *Do you like it?*
+4. Put your name, press **Get the review page**, and send the file by email or chat.
+
+They open it in a browser on their computer. No account, nothing to install. They look at the options next to each
+other, draw on them, pick one and press **Send feedback**, which saves a small file they send back to you.
+
+**For someone on a phone, send a link instead of the file:** [how to put a page on a link](SHARE.md).
+
+## Read the answer, make round two
+
+Open the page maker again and drop **the page and their file** (or several people's files) on it. You see who picked
+what, and every note at its place on the picture. Put in the new versions, answer each note with *Done*, *Not doing it*
+or a question, and get the page for round two. Their notes come back to them as a checklist, and one key shows the last
+version in place, so nobody has to remember what changed.
+
+## What you can put on a page
+
+| You make | Use | Worth knowing |
+|---|---|---|
+| Drawings, logos, icons, photos | PNG, JPEG, WebP, SVG, GIF | Pick white, grey, dark or a checker behind them |
+| Animation, film, motion design | MP4 (H.264), WebM, or numbered pictures | Clips play in step. People stop on a frame and mark it |
+| Music, sound effects, voice | MP3, WAV, M4A | One button makes them all equally loud, so the loudest doesn't win |
+| 3D models | GLB, glTF, OBJ | They can be turned. A note stays on its spot |
+| Names, taglines, titles | Just type them | |
+
+Photoshop, Illustrator, Blender, After Effects and camera raw files don't open in a browser. Export a copy first; the
+page maker says which kind.
+
+**A whole shoot or icon pack?** One sheet where your client keeps, doubts or drops each picture, up to the number you
+agreed: [many pictures in one review](PICTURES.md). It takes one command for now.
+
+## Good to know
+
+- **Your files stay with you.** The page maker works inside your browser and uploads nothing. The page you send is an
+  ordinary file: whoever has it can see it, and can pass it on.
+- **Not swayed by names.** *More choices > Hide the names until they pick* keeps everyone honest.
+- **Try one first:** [an icon at every size](https://youtouch.github.io/BetterArtifacts/examples/item-icons/), [color looks](https://youtouch.github.io/BetterArtifacts/examples/color-grade/),
+  [four recordings of one sound](https://youtouch.github.io/BetterArtifacts/examples/pickup-sound/).

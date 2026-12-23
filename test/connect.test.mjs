@@ -15,6 +15,8 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
 const sam = read('examples/cutscene-timing/feedback/cutscene-timing-r1-sam.feedback.json');
 const team = readdirSync(join(root, 'examples/team-review/feedback')).map((f) => read(`examples/team-review/feedback/${f}`));
+const card = [read('test/code/card-r1.feedback.json'), read('test/code/review.json')]; // a pick with values, and the review it was made on
+const DOCS = { timed: [sam], notes: team, values: card };
 const plain = (r) => r.text ?? Buffer.from(r.bytes).toString('base64');
 
 test('every connection says what it is, how to use the file, and has a guide', async () => {
@@ -24,7 +26,7 @@ test('every connection says what it is, how to use the file, and has a guide', a
     assert.ok(Array.isArray(c.how) && c.how.length, `${c.id}: how`);
     assert.ok(existsSync(join(root, 'docs/connect', `${c.guide || c.id}.md`)), `docs/connect/${c.guide || c.id}.md`);
     for (const [k, o] of Object.entries(c.options || {})) assert.ok(o.label && o.value !== undefined, `${c.id}.${k}`);
-    if (way === 'to') { assert.ok(['timed', 'notes'].includes(c.takes), c.id); assert.ok(c.ext, c.id); assert.equal(typeof c.write, 'function'); }
+    if (way === 'to') { assert.ok(['timed', 'notes', 'values'].includes(c.takes), c.id); assert.ok(c.ext, c.id); assert.equal(typeof c.write, 'function'); }
     else { assert.ok(Array.isArray(c.accept), c.id); assert.equal(typeof c.read, 'function'); }
   }
 });
@@ -34,7 +36,7 @@ test('every app gets a file from a real review, the same from the page as from t
   const modules = js.slice(0, js.indexOf('const ORDER')).replace(/<\\\/script/g, '</script').replace(/<\\!--/g, '<!--');
   const M = vm.runInNewContext(`${modules}\nM`, { TextEncoder, TextDecoder, Uint8Array, URL, Buffer: undefined, atob, btoa });
   for (const c of await connections('to')) {
-    const docs = c.takes === 'timed' ? [sam] : team, opt = c.takes === 'timed' ? { option: 'a' } : {};
+    const docs = DOCS[c.takes], opt = c.takes === 'timed' ? { option: 'a' } : {};
     const r = exportNotes(c, docs, opt);
     assert.ok(r.count > 0 && plain(r).length > 20, c.id);
     assert.match(r.file, new RegExp(`${c.ext}$`));
@@ -52,6 +54,19 @@ test('timed notes: stretches, other moments of the same note, tried timing, seve
   assert.deepEqual(frameRate(24), { fps: 24, base: 24, ntsc: false });
   assert.equal(frameRate('23.976').ntsc, true); assert.equal(frameRate(29.97).base, 30);
   assert.throws(() => frameRate(12.5), /whole number/);
+});
+
+test('values: what the pick changes, with units from the review.json, or why there is nothing to write', async () => {
+  const [fb, review] = card, css = (await connections('to')).find((x) => x.id === 'css'), say = (docs) => { try { return exportNotes(css, docs); } catch (e) { return e.message; } };
+  assert.equal(exportNotes(css, card).count, 7);
+  assert.match(say([fb]).say.join(), /add the review\.json/);
+  assert.match(say([{ ...fb, pick: null, apply: undefined }]), /no option is picked/);
+  assert.match(say([{ ...fb, apply: undefined }, review]), /"Round", has the same values as today/);
+  assert.match(say([review]), /this is the review itself/);
+  assert.match(say([fb, { ...review, review: 'other' }]), /the review\.json is for "other"/);
+  assert.match(say([{ ...fb, reviewer: 'Sam' }, { ...fb, reviewer: 'Lee', pick: 'today' }]), /picked different options/);
+  assert.match(say([{ ...fb, reviewer: 'Sam' }, { ...fb, reviewer: 'Lee' }]).text, /reviewed by Sam, Lee/);
+  assert.equal(exportNotes((await connections('to')).find((x) => x.id === 'resolve'), [sam, review], { option: 'a' }).count > 0, true, 'a review.json among the files is no feedback');
 });
 
 test('the command: lists the apps, writes the file, and says what went wrong in words', async () => {

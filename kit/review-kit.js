@@ -319,7 +319,11 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 let filesIn = null;
 const fileOf = (u) => {
   if (!filesIn) { filesIn = {}; try { filesIn = JSON.parse(document.getElementById('rk-files')?.textContent || '{}') || {}; } catch {} }
-  return Object.prototype.hasOwnProperty.call(filesIn, u) ? filesIn[u] : u;
+  if (!Object.prototype.hasOwnProperty.call(filesIn, u)) return u;
+  // a clip inside the page plays from memory: Safari does not play one straight from a data: address
+  const f = filesIn[u];
+  if (typeof f === 'string' && /^data:(video|audio)\//.test(f)) try { const b = atob(f.slice(f.indexOf(',') + 1)), n = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) n[i] = b.charCodeAt(i); filesIn[u] = URL.createObjectURL(new Blob([n], { type: /^data:([^;,]+)/.exec(f)[1] })); } catch {}
+  return filesIn[u];
 };
 const filesInCss = (css) => String(css).replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (all, q, u) => { const f = fileOf(u.trim()); return f === u.trim() ? all : `url("${f}")`; });
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -337,7 +341,7 @@ function panelsHtml(c) {
     const st = [p.span && `grid-column:span ${p.span}`, p.rows && `grid-row:span ${p.rows}`, p.bg && `background:${p.bg}`, p.color && `color:${p.color}`, p.size && `font-size:${p.size}px`].filter(Boolean).join(';');
     let body = '';
     if (kind === 'image') body = `<img class="rk-p-img" data-src="${pAttr(p.image)}" alt="" style="object-fit:${p.fit === 'cover' ? 'cover' : 'contain'}">`;
-    else if (kind === 'video') body = `<video class="rk-p-img" data-src="${pAttr(p.video)}"${p.rate ? ` data-rk-rate="${pAttr(p.rate)}"` : ''} muted playsinline loop autoplay></video>`;
+    else if (kind === 'video') body = `<video class="rk-p-img" data-src="${pAttr(p.video)}"${p.rate ? ` data-rk-rate="${pAttr(p.rate)}"` : ''} ${p.sound ? ' data-rk-sound' : ''} muted playsinline loop autoplay></video>`;
     else if (kind === 'particles') body = pList(p.particles).map((u) => `<div class="rk-p-fill" data-block="particles" data-use="${pAttr(u)}" data-origin="${pAttr(p.origin || '0.5,0.5')}"></div>`).join('');
     else if (kind === 'motion') body = `<div class="rk-p-list" data-block="motion" data-use="${pAttr(p.motion)}">${pList(p.items || ['One', 'Two', 'Three']).map((t) => `<div class="rk-p-item" data-motion>${pAttr(t)}</div>`).join('')}</div>`;
     else if (kind === 'curve') body = `<div class="rk-p-fill" data-block="curve" data-use="${pAttr(p.curve)}"></div>`;
@@ -389,6 +393,27 @@ function panelsHtml(c) {
     return `<section class="rk-p rk-p-${kind}" data-part="${part}"${st ? ` style="${pAttr(st)}"` : ''}${p.show ? ` data-show="${pAttr(p.show)}"` : ''}>${p.title ? `<h3>${pAttr(p.title)}</h3>` : ''}<div class="rk-p-body">${body}</div></section>`;
   });
   return `<div class="rk-panels" data-part="page" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${cells.join('')}</div>`;
+}
+/* A set: many pictures in one review (review.json "set"), gone through one by one. Each item is one picture, or one per
+   option (before and after a change, or a page in several versions). Read the same way by the page and by check.mjs. */
+const SET_ASKS = ['choose', 'changes', 'pages'];
+function setOf(c) {
+  const s = Array.isArray(c.set) ? { items: c.set } : c.set && typeof c.set === 'object' ? c.set : {}, used = new Set();
+  const items = (Array.isArray(s.items) ? s.items : []).map((x) => {
+    const it = typeof x === 'string' ? { image: x } : { ...x }, images = { ...(it.images || {}) };
+    if (it.before) images.today = it.before;
+    if (it.after) images.a = it.after;
+    const main = it.image || images.a || Object.values(images)[0] || '', file = String(it.file || (/^data:/.test(main) ? '' : main).split(/[\\/]/).pop() || it.id || 'picture');
+    let id = String(it.id || file.replace(/\.\w+$/, '')).replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'picture';
+    for (let n = 2, base = id; used.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    return { id, file, label: String(it.label || file.replace(/\.\w+$/, '')), group: it.group ? String(it.group) : '', note: it.note ? String(it.note) : '', image: it.image || '', images, size: it.size, sizes: it.sizes || {} };
+  });
+  const paired = items.some((x) => x.images.today || x.images.a);
+  const options = Array.isArray(c.options) && c.options.length ? c.options
+    : paired ? [{ id: 'today', label: 'Before', summary: 'As it was.' }, { id: 'a', label: 'After', summary: 'As it is now.' }] : [{ id: 'set', label: String(s.label || 'The pictures') }];
+  const ask = SET_ASKS.includes(s.ask) ? s.ask : options.length < 2 ? 'choose' : paired && !(c.options || []).length ? 'changes' : 'pages';
+  return { set: { items, ask, limit: Number.isInteger(s.limit) && s.limit > 0 ? s.limit : 0, same: Number.isInteger(s.same) && s.same > 0 ? s.same : 0 }, options };
 }
 const exprCache = new Map();
 function compileExpr(src, names) {
@@ -2431,9 +2456,12 @@ let cfg, W, H, KEY;
 const S = {
   nstep: 1, opts: [], cur: null, cmp: null, view: 'single', tool: 'look', color: MARK_COLORS[0].c,
   marks: [], ratings: {}, pick: null, notes: {}, overall: '', sel: null, panel: 'feedback',
-  retime: {}, showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
+  retime: {}, setv: {}, setf: '', showMarks: true, flash: false, loop: true, playing: true, muted: false, backdrop: null, seq: 0,
   wipe: 0.5, z: { k: 1, x: 0, y: 0 }, sheet: 'fit', fold: false, speed: 1, verdicts: {}, team: {}, showLast: true, showOthers: true, blend: 0.5, diff: false, onion: false,
 };
+// On a page with a set, the screen is the picture being looked at, and the stage takes that picture's own size.
+let screenNow = '';
+Object.defineProperty(S, 'screen', { enumerable: true, get: () => screenNow, set(v) { screenNow = v; if (cfg?.set) [W, H] = itemStage(setItem(v)); } });
 const undoStack = [], redoStack = [];
 const live = []; // mounted instances {opt, inst}
 const els = {};
@@ -2470,12 +2498,16 @@ function pageNeeds() {
   const kinds = [...html.matchAll(/\brk-p rk-p-(\w+)/g)].map((m) => m[1]);
   const media = S.opts.map((o) => o.media?.type).filter(Boolean);
   const scripts = $$('script').map((x) => x.textContent).filter((t) => !t.includes('function buildShell(')).join('\n');
-  const soundRe = /data-block="(?:sfx|music|sound)"|data-sfx|<audio|<video|rk-p-(?:sfx|music|video)\b|ReviewKit\.audio\(|\bRK\.audio\(|AudioContext|new Audio\(/;
+  const soundRe = /data-block="(?:sfx|music|sound)"|data-sfx|<audio|rk-p-(?:sfx|music)\b|ReviewKit\.audio\(|\bRK\.audio\(|AudioContext|new Audio\(/;
   need.move = tpls.flatMap((t) => $$('[data-part]', t.content)).some((el) => !el.matches('.rk-panels, .rk-p') && !el.closest('.rk-p:not(.rk-p-html)'));
-  need.sound = media.some((m) => m === 'video' || m === 'audio') || soundRe.test(html) || soundRe.test(scripts) || Object.values(cfg.tokens).some((d) => d.type === 'sfx');
+  const clips = /<video[^>]* data-rk-sound/.test(html), other = media.includes('audio') || soundRe.test(html) || soundRe.test(scripts) || Object.values(cfg.tokens).some((d) => d.type === 'sfx');
+  need.sound = clips || other;
+  // clips start silent, as people expect of a page that plays by itself; the page says there is something to hear
+  if (clips && !other && !need.told) { need.told = S.muted = true; setTimeout(() => toast(`These clips have sound. Press ${coarse() ? 'the speaker' : 'M'} to hear the one in front.`, 6000), 900); }
   need.audioOnly = kinds.length > 0 && kinds.every((k) => k === 'music' || k === 'sfx' || k === 'sound') && !media.some((m) => m !== 'audio');
   need.backdrop = !panelPage && !need.audioOnly;
   need.panels = panelPage;
+  if (cfg.set) { need.backdrop = need.move = need.sound = false; if (!tokDefs().length) S.panel = 'feedback'; }
   for (const k of ['move', 'sound', 'backdrop']) if (forced(k) !== null) need[k] = forced(k);
   if (!need.move && S.tool === 'move') S.tool = 'look';
   if (need.audioOnly && (S.view === 'wipe' || S.view === 'overlay')) S.view = 'single';
@@ -2491,7 +2523,16 @@ function applyNeeds() {
   hide('[data-act="timing"]', need.audioOnly);
   hide('[data-view="wipe"], [data-view="overlay"]', need.audioOnly);
   hide('[data-act="onion"]', !need.onion);
+  if (cfg.set) {
+    hide('.rk-tabs, .rk-views', S.opts.length < 2); // one version of each: the bar over the pictures goes between one and all
+    els.root.classList.toggle('rk-lone', S.opts.length < 2);
+  }
+  hide('[data-panel="tweak"]', !tweakable());
+  if (S.opts.length < 2 && !cfg.set) hide('[data-view]', true);
+  els.root.classList.toggle('rk-alone', S.opts.length < 2 && !cfg.set);
 }
+// Something to change on this page: a value, or a part to move. Pictures alone have neither, so there is no Tweak.
+const tweakable = () => need.move || tokDefs().some(([, d]) => d.type !== 'image');
 
 function boot() {
   try { cfg = loadConfig(); } catch (e) { return fatal(e.message); }
@@ -2507,12 +2548,13 @@ function boot() {
   }));
   for (const o of S.opts) if (o.was && !Object.keys(o.was).length) o.was = null;
   S.baseId = S.opts[0].id;
-  S.screens = screensOf(); S.screenHist = [];
+  S.screens = cfg.set ? cfg.set.items.map((x) => x.id) : screensOf(); S.screenHist = [];
   S.screen = S.screens[0] || '';
   S.cur = S.opts[Math.min(1, S.opts.length - 1)].id;
   S.cmp = S.opts[0].id;
   S.view = ['single', 'side', 'wipe', 'overlay', 'grid'].includes(cfg.view) ? cfg.view : S.opts.length <= 4 && !narrow() ? 'grid' : 'single';
-  if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
+  if (cfg.set && !cfg.view) S.view = 'grid'; // a set opens on its sheet: every picture, small
+  else if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
   const saved = tryLS(() => JSON.parse(localStorage.getItem(draftKey())));
   if (saved) restore(saved);
   const linked = openLink();
@@ -2574,7 +2616,7 @@ function audit() {
   const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]') && (el.closest('summary') || !el.closest('details:not([open])'));
   const name = (el) => {
     const t = ((el.matches('input, select, textarea') ? el.value : el.textContent) ?? '').trim().replace(/\s+/g, ' ').slice(0, 50);
-    const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-bar') ? 'view bar' : el.closest('.rk-fly') ? 'menu' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
+    const where = el.closest('.rk-top') ? 'header' : el.closest('.rk-tools') ? 'tools' : el.closest('.rk-vbar') ? 'view bar' : el.closest('.rk-fly') ? 'menu' : el.closest('.rk-media') ? 'play bar' : el.closest('.rk-panel') ? 'side panel' : el.closest('.rk-fhead') ? 'option name' : el.closest('.rk-p') ? 'panel ' + (el.closest('.rk-p').dataset.part || '') : 'page';
     return { where, text: t };
   };
   const add = (kind, el, extra = '') => {
@@ -2583,7 +2625,7 @@ function audit() {
     seen.add(key);
     found.push({ kind, ...name(el), ...(extra ? { detail: extra } : {}), el });
   };
-  const chrome = $$('.rk-top, .rk-bar, .rk-fly, .rk-tools, .rk-media, .rk-panel, .rk-fhead, .rk-coach', els.root).filter(shown);
+  const chrome = $$('.rk-top, .rk-vbar, .rk-fly, .rk-tools, .rk-media, .rk-panel, .rk-fhead, .rk-coach', els.root).filter(shown);
   const textEls = [];
   for (const box of chrome) for (const el of $$('*', box)) {
     if (!shown(el) || el.closest('svg')) continue;
@@ -2628,11 +2670,11 @@ function audit() {
     if (w > 2 && h > 2 && !a.el.closest('.rk-fly') === !b.el.closest('.rk-fly')) add('overlaps', a.el, `with “${name(b.el).text}”`);
   }
   // the coach card or a message covering a control
-  for (const cover of $$('.rk-coach, .rk-banner', els.root).filter(shown)) {
+  for (const cover of $$('.rk-banner', els.root).filter(shown)) {
     const c = cover.getBoundingClientRect();
     for (const btn of $$('button, input, select', els.root).filter((x) => shown(x) && !cover.contains(x))) {
       const r = btn.getBoundingClientRect();
-      if (r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom) { add('covered', btn, 'under the ' + (cover.classList.contains('rk-coach') ? 'tips card' : 'message')); }
+      if (r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom) { add('covered', btn, 'under the message'); }
     }
   }
   // an option's picture taller than its frame: its bottom is hidden, and nothing says so
@@ -2730,6 +2772,10 @@ function loadConfig() {
     d.label = d.label || humanize(k);
     d.group = d.group || ({ color: 'Colors', px: 'Sizes', number: 'Values' }[d.type] || 'Other');
   }
+  if (c.set) {
+    Object.assign(c, setOf(c));
+    if (!c.set.items.length) throw new Error('"set" has no pictures in it');
+  }
   if (!Array.isArray(c.options) || !c.options.length) throw new Error('rk-config needs an options array');
   // Options inherit: each starts from the option named in "extends", else from the first option, and lists only what differs.
   const resolved = {};
@@ -2762,7 +2808,7 @@ const tokDefsOf = () => Object.entries(cfg.tokens);
 /* ---------- persistence ---------- */
 function snapshot() {
   return {
-    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
+    v: 1, cur: S.cur, cmp: S.cmp, view: S.view, marks: S.marks, verdicts: S.verdicts, ratings: S.ratings, pick: S.pick, approval: S.approval, voice: S.voice, recordings: S.recordings, images: S.images, labels: S.labels, sendSetup: S.sendSetup, guides: S.guides, duelLog: S.duelLog, retime: S.retime, setv: S.setv, screen: cfg.set ? S.screen : undefined, team: S.team, notes: S.notes, overall: S.overall, seq: S.seq, revealed: S.revealed, blindPick: S.blindPick,
     opts: S.opts.filter((o) => !o.guest).map((o) => (o.mine ? { ...o } : { id: o.id, tokens: o.tokens, layout: o.layout })),
     at: Date.now(),
   };
@@ -2803,6 +2849,10 @@ function restore(s) {
   }
   for (const k of ['marks', 'ratings', 'pick', 'approval', 'voice', 'recordings', 'images', 'labels', 'sendSetup', 'guides', 'duelLog', 'retime', 'team', 'notes', 'overall', 'view', 'seq', 'revealed', 'blindPick', 'verdicts']) if (s[k] !== undefined) S[k] = s[k];
   S.verdicts ||= {};
+  if (cfg.set) {
+    S.setv = cleanSetv(s.setv);
+    if (S.screens.includes(s.screen)) S.screen = s.screen;
+  }
   if (!S.retime || typeof S.retime !== 'object') S.retime = {};
   for (const [id, e] of Object.entries(S.retime)) S.retime[id] = cleanEdits(e);
   if (!S.team || typeof S.team !== 'object' || Array.isArray(S.team)) S.team = {};
@@ -2823,10 +2873,10 @@ function pushUndo() {
   if (undoStack.length > 80) undoStack.shift();
   redoStack.length = 0;
 }
-const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime });
+const editable = () => ({ opts: S.opts.filter((o) => !o.guest).map((o) => ({ ...o })), marks: S.marks, retime: S.retime, setv: S.setv });
 function applyEditable(json) { // a presenter's version lent to you stays as it is
   const e = JSON.parse(json);
-  S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {};
+  S.opts = [...e.opts, ...S.opts.filter((o) => o.guest)]; S.marks = e.marks; S.retime = e.retime || {}; S.setv = e.setv || {};
   if (!opt(S.cur)) S.cur = S.opts[0].id;
   if (!opt(S.cmp)) S.cmp = S.opts[0].id;
 }
@@ -2878,7 +2928,7 @@ function menuFromView(html) {
 }
 // on a phone the layout of the options is in the View menu; elsewhere it sits above the pictures
 function placeViews() {
-  const views = $('.rk-views', els.root), cmp = els.cmpWrap, home = $('.rk-bar', els.root), fly = $('.rk-flyviews', els.root);
+  const views = $('.rk-views', els.root), cmp = els.cmpWrap, home = $('.rk-vbar', els.root), fly = $('.rk-flyviews', els.root);
   const to = narrow() ? fly : home;
   if (views.parentElement === to) return;
   if (to === fly) fly.append(views, cmp); else { home.insertBefore(cmp, $('.rk-viewb', home)); home.insertBefore(views, $('.rk-viewb', home)); }
@@ -2917,7 +2967,7 @@ function buildShell() {
       <button class="rk-railview" data-fly="view" aria-haspopup="true" aria-expanded="false" title="How the options are laid out, and aids like guides" aria-label="View">${ico('sliders')}<span>View</span></button>
     </div>
     <main class="rk-main">
-      <div class="rk-bar">
+      <div class="rk-vbar">
         <p class="rk-ask-q"></p>
         <div class="rk-marking" role="toolbar" aria-label="Marking" hidden>
           <div class="rk-shapes" role="group" aria-label="Shape">${TOOLS.filter(([t]) => DRAWS.includes(t)).map(toolButton).join('')}</div>
@@ -2930,7 +2980,7 @@ function buildShell() {
           <button data-view="side" title="Side by side (S)" aria-label="Side by side">${ico('side')}<span>Side by side</span></button>
           <button data-view="wipe" title="Wipe: one over the other, drag the line (W)" aria-label="Wipe compare">${ico('wipe')}<span>Wipe</span></button>
           <button data-view="overlay" title="Overlay: one on top of the other, see-through, or only the differences (L)" aria-label="Overlay compare">${ico('overlay')}<span>Overlay</span></button>
-          <button data-view="grid" title="All options (G)" aria-label="All options">${ico('grid')}<span>All</span></button>
+          <button data-view="grid" title="${cfg.set ? 'Every picture (G)' : 'All options (G)'}" aria-label="${cfg.set ? 'Every picture' : 'All options'}">${ico('grid')}<span>All</span></button>
         </div>
         <button class="rk-icon rk-viewb" data-fly="view" aria-haspopup="true" aria-expanded="false" title="View aids: marks, guides, readability checks, your own backdrop" aria-label="View aids">${ico('sliders')}</button>
       </div>
@@ -2939,22 +2989,13 @@ function buildShell() {
       <div class="rk-duel" role="group" aria-label="Pick by elimination" hidden></div>
       <div class="rk-duel rk-walk" role="group" aria-label="One at a time" hidden></div>
       <div class="rk-transport rk-media" hidden>
-        <div class="rk-seg">
-          <button data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
-          <button data-act="restart" title="Restart everything together (R)" aria-label="Restart">${ico('restart')}</button>
-        </div>
-        <button class="rk-icon" data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button>
+        <button class="rk-icon rk-playb" data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
+        <div class="rk-seg rk-frames"><button data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button><button data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button></div>
         <div class="rk-scrub"><div class="rk-rt" aria-hidden="true"></div><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
-        <button class="rk-icon" data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button>
         <output class="rk-time">0.00 s</output>
-        <div class="rk-seg">
-          <button data-act="speed" class="rk-speed" title="Playback speed: slow motion, then backwards" aria-label="Playback speed">1×</button>
-          <button data-act="loop" title="Loop" aria-label="Loop">${ico('loop')}</button>
-          <button data-act="sect" title="Loop one section: the stretch between the key moments around now. [ and ] set its ends here, and you can drag them" aria-label="Loop a section">${ico('sect')}</button>
-          <button data-act="timing" title="Try the timing: cut a stretch, hold a moment, or play a stretch faster or slower, and send that as your note (Y)" aria-label="Try the timing">${ico('timing')}</button>
-          <button data-act="spannote" title="A note on a stretch of time, like &quot;the whole dash feels floaty&quot;: it covers the looped section, or the stretch between the key moments around now (J). Marks you draw while a section loops cover it too" aria-label="Note on a stretch of time">${ico('spannote')}</button>
-          <button data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
-        </div>
+        <button class="rk-icon rk-speed" data-act="speed" title="Playback speed: slow motion, then backwards" aria-label="Playback speed">1×</button>
+        <button class="rk-icon" data-act="mute" title="Sound on or off (only the option in focus plays sound)" aria-label="Sound">${ico('sound')}</button>
+        <button class="rk-btn rk-timeb" data-fly="time" aria-haspopup="true" aria-expanded="false" title="Speed, loop, one stretch, notes on a stretch, and trying another timing" aria-label="Timing">${ico('timing')}<span>Timing</span></button>
       </div>
     </main>
     <aside class="rk-panel">
@@ -2962,6 +3003,7 @@ function buildShell() {
       <div class="rk-phead"><div class="rk-seg rk-ptabs" role="tablist">
         <button data-panel="feedback" title="Pick an option, rate them and write notes">Feedback<span class="rk-count"></span></button><button data-panel="tweak" title="Change the values of the option you see">Tweak</button><button data-panel="history" title="Earlier rounds and what came of each note" hidden>History</button>
       </div><button class="rk-icon rk-fold" data-act="fold" aria-pressed="false" title="Hide the panel so the pictures get the whole width (F)" aria-label="Hide the panel">${ico('fold')}</button></div>
+      <div class="rk-coach" hidden></div>
       <div class="rk-pbody"></div>
     </aside>
   </div>
@@ -2974,6 +3016,17 @@ function buildShell() {
     ${flyRow('data-act="check"', 'check', 'Readability checks…', 'C', 'Check readability: values, blur, color blindness (C)')}
     ${flyRow('data-act="onion"', 'onion', 'Onion skin', 'N', 'Onion skin: a fading trail of the last frames, for anything that moves (N)')}
     ${flyRow('data-act="backdrop"', 'image', 'Your own backdrop…', '', 'Put your own screenshot behind the options')}
+  </div>
+  <div class="rk-fly" data-name="time" role="group" aria-label="Timing" hidden>
+    <p>Speed</p><div class="rk-speeds">${SPEEDS.map((v) => `<button data-speed="${v}" title="${v === 1 ? 'Normal speed' : v < 0 ? `Backwards at ${-v}×, without sound` : `Slow motion at ${v}×`}">${v < 0 ? '◀ ' : ''}${Math.abs(v)}×</button>`).join('')}</div>
+    <div class="rk-speeds rk-frames2"><button data-act="step-" title="Back one frame">${ico('stepb')}Back a frame</button><button data-act="step+" title="Forward one frame">Next frame${ico('stepf')}</button></div>
+    <hr>
+    ${flyRow('data-act="restart"', 'restart', 'Start again', 'R', 'Restart everything together (R)')}
+    ${flyRow('data-act="loop"', 'loop', 'Loop', '', 'Play over and over')}
+    ${flyRow('data-act="sect"', 'sect', 'Loop one stretch', '[ ]', 'Loop one section: the stretch between the key moments around now. [ and ] set its ends here, and you can drag them')}
+    <hr>
+    ${flyRow('data-act="spannote"', 'spannote', 'Note on this stretch…', 'J', 'A note on a stretch of time, like "the whole dash feels floaty": it covers the looped section, or the stretch between the key moments around now (J). Marks you draw while a section loops cover it too')}
+    ${flyRow('data-act="timing"', 'timing', 'Try another timing…', 'Y', 'Cut a stretch, hold a moment, or play a stretch faster or slower, and send that as your note (Y)')}
   </div>
   <div class="rk-fly" data-name="ways" role="group" aria-label="Ways to explore" hidden></div>
   <div class="rk-fly" data-name="more" role="group" aria-label="More" hidden>
@@ -2997,7 +3050,7 @@ function buildShell() {
   <div class="rk-measure" aria-hidden="true"></div>
   <div class="rk-help" role="dialog" aria-label="How to review" hidden></div>
   <div class="rk-help rk-vals" role="dialog" aria-label="Every value side by side" hidden></div>
-  <div class="rk-coach" hidden></div>
+  <div class="rk-help rk-sent" role="dialog" aria-label="Your feedback" hidden></div>
   <div class="rk-menu" role="menu" hidden></div>
   <div class="rk-livebox" role="dialog" aria-label="Review together live" hidden></div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -3011,7 +3064,7 @@ function buildShell() {
     cmpWrap: $('.rk-cmp', root), media: $('.rk-media', root), stages: $('.rk-stages', root), duel: $('.rk-duel:not(.rk-walk)', root), walk: $('.rk-walk', root), tools: $('.rk-tools', root),
     pbody: $('.rk-pbody', root), panel: $('.rk-panel', root), toast: $('.rk-toast', root), pop: $('.rk-pop', root),
     measure: $('.rk-measure', root), banner: $('.rk-banner', root), send: $('.rk-send', root), file: $('.rk-file', root),
-    scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals)', root), vals: $('.rk-vals', root),
+    scrub: $('.rk-scrub input', root), time: $('.rk-time', root), moments: $('.rk-moments', root), help: $('.rk-help:not(.rk-vals):not(.rk-sent)', root), sent: $('.rk-sent', root), vals: $('.rk-vals', root),
     coach: $('.rk-coach', root), main: $('.rk-main', root), menu: $('.rk-menu', root), screens: $('.rk-screens', root),
     jsonfile: $('.rk-jsonfile', root), live: $('.rk-livebox', root),
   });
@@ -3043,7 +3096,7 @@ function buildShell() {
   els.title.textContent = cfg.title;
   els.q.textContent = cfg.question || '';
   els.q.title = cfg.question || '';
-  els.ask.textContent = els.ask.title = cfg.question || '';
+  els.ask.innerHTML = askHtml(); els.ask.title = cfg.question || '';
   placeViews(); themeApply();
   els.title.title = cfg.title || '';
   root.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; }, true);
@@ -3057,7 +3110,7 @@ function buildShell() {
     attachImages(t, imgs);
   });
   root.addEventListener('click', onClick);
-  root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); if (e.target === els.vals) toggleVals(false); });
+  root.addEventListener('click', (e) => { if (e.target === els.help) toggleHelp(false); if (e.target === els.vals) toggleVals(false); if (e.target === els.sent) els.sent.hidden = true; });
   els.cmp.addEventListener('change', () => { S.cmp = els.cmp.value; renderStages(); changed(); });
   els.pbody.addEventListener('input', onPanelInput);
   els.walk.addEventListener('input', (e) => { // Retest: what is still wrong
@@ -3086,8 +3139,8 @@ function buildShell() {
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
   els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } });
-  window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
-  document.fonts?.ready?.then(() => { tabsRoom(); fitAll(); });
+  window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); askRoom(); fitAll(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
+  document.fonts?.ready?.then(() => { tabsRoom(); askRoom(); fitAll(); });
   bindTransport();
   bindSheet();
   bindHold();
@@ -3123,30 +3176,46 @@ function renderTop() {
   transportRoom();
   const sp = $('[data-act="speed"]', els.media);
   if (sp) { sp.textContent = S.speed < 0 ? `◀ ${pace()}×` : S.speed + '×'; sp.setAttribute('aria-pressed', S.speed !== 1); }
+  $$('[data-speed]', els.root).forEach((b) => b.setAttribute('aria-pressed', +b.dataset.speed === S.speed));
   renderMoments();
   const play = $('[data-act="play"]', els.media);
   if (play) play.innerHTML = ico(S.playing ? 'pause' : 'play');
-  $('[data-act="loop"]', els.media)?.setAttribute('aria-pressed', S.loop);
-  $('[data-act="sect"]', els.media)?.setAttribute('aria-pressed', !!S.sect);
+  $('[data-act="loop"]', els.root)?.setAttribute('aria-pressed', S.loop);
+  $('[data-act="sect"]', els.root)?.setAttribute('aria-pressed', !!S.sect);
+  $('.rk-timeb', els.media)?.classList.toggle('rk-on', !!S.sect || !!S.timing || !S.loop); // one stretch loops, or a timing is being tried
   renderSect(); renderTiming();
   const mute = $('[data-act="mute"]', els.media);
   if (mute) { mute.innerHTML = ico(S.muted ? 'mute' : 'sound'); mute.setAttribute('aria-pressed', !S.muted); }
+  clipSound();
 }
 
 // Things pinned to the bottom of the window (coach card, toast) sit above the play bar, not on it.
+// The question first, in bold, and what to do about it after: "Which dash should the player get? Scrub to the press…"
+function askHtml() {
+  const q = (cfg.question || '').trim(), at = q.search(/[?.!](?=\s)/);
+  return at < 0 ? `<b>${esc(q)}</b>` : `<b>${esc(q.slice(0, at + 1))}</b> ${esc(q.slice(at + 1).trim())}`;
+}
+// A question too long for the space beside the views gets the line above them, so it is read whole.
+function askRoom() {
+  const c = els.root.classList;
+  c.remove('rk-longask');
+  if (els.ask.clientHeight && els.ask.scrollHeight > els.ask.clientHeight + 2) c.add('rk-longask');
+}
 // option tabs that don't fit beside the title move to a row of their own, so no name is cut to a stub
 function tabsRoom() {
   const top = els.tabs.parentElement;
   if (!top) return;
-  top.classList.remove('rk-tabrow');
+  top.classList.remove('rk-tabrow', 'rk-tabdots');
   if (innerWidth <= 760 || !top.clientWidth) return;
-  top.classList.add('rk-tabmeasure');
-  const need = els.tabs.scrollWidth;
-  top.classList.remove('rk-tabmeasure');
+  const width = () => { top.classList.add('rk-tabmeasure'); const x = els.tabs.scrollWidth; top.classList.remove('rk-tabmeasure'); return x; };
+  const need = width();
   const cs = getComputedStyle(top), gap = parseFloat(cs.columnGap) || 10;
   let room = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 170 - gap;
   for (const c of top.children) if (c !== els.tabs && !c.classList.contains('rk-title') && c.getClientRects().length) room -= c.getBoundingClientRect().width + gap;
-  top.classList.toggle('rk-tabrow', need > room);
+  if (need <= room) return;
+  // "changed" and "new" shrink to a dot before the tabs take a row of their own
+  top.classList.add('rk-tabdots');
+  if (width() > room) { top.classList.remove('rk-tabdots'); top.classList.add('rk-tabrow'); }
 }
 function transportRoom() {
   els.root.style.setProperty('--rk-tp', els.media.hidden ? '0px' : Math.round(els.media.getBoundingClientRect().height || 44) + 'px');
@@ -3171,7 +3240,7 @@ function renderTools() {
 }
 
 function renderSendState() {
-  const n = S.marks.length + Object.values(S.notes).filter(Boolean).length + (S.overall ? 1 : 0) + Object.keys(S.ratings).length + (S.pick ? 1 : 0) + Object.keys(S.verdicts || {}).length;
+  const n = S.marks.length + Object.values(S.notes).filter(Boolean).length + (S.overall ? 1 : 0) + Object.keys(S.ratings).length + (S.pick ? 1 : 0) + Object.keys(S.verdicts || {}).length + Object.keys(S.setv).length;
   const c = $('.rk-count', els.root);
   if (c) c.textContent = n ? ` ${n}` : '';
   els.send.classList.toggle('rk-ready', n > 0 || S.opts.some(isEdited));
@@ -3189,6 +3258,26 @@ function shownIds() {
   return S.opts.map((o) => o.id);
 }
 
+/* All options: as many columns as makes each picture largest with all of them in sight, so four options are two by two
+   and not three and one. When that would make them too small to read, they go to a readable size and the area scrolls. */
+function gridFit() {
+  const el = els.stages;
+  if (S.view !== 'grid' || S.rounds || !el || !$(':scope > .rk-frame', el)) return;
+  const cs = getComputedStyle(el), gap = parseFloat(cs.columnGap) || 10, n = el.children.length;
+  const w = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0), h = el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+  if (!(w > 0 && h > 0) || !n) return;
+  const head = 36, least = Math.min(w, narrow() ? w : 300);
+  let best = null;
+  for (let c = 1; c <= n; c++) {
+    const rows = Math.ceil(n / c), cw = (w - gap * (c - 1)) / c, ch = (h - gap * (rows - 1)) / rows - head;
+    const pic = Math.min(cw, ch * W / H);
+    if (!best || pic > best.pic + 1) best = { c, pic, cw };
+  }
+  if (best.pic < least) { const c = Math.max(1, Math.min(n, Math.floor((w + gap) / (least + gap)))); best = { c, pic: (w - gap * (c - 1)) / c }; }
+  el.style.setProperty('--cols', best.c);
+  el.style.setProperty('--picw', Math.floor(best.pic) + 'px');
+}
+
 let ro;
 function renderStages() {
   const media = captureMedia();
@@ -3200,6 +3289,13 @@ function renderStages() {
   els.stages.style.setProperty('--n', S.opts.length);
   els.stages.innerHTML = '';
   ro?.disconnect();
+  if (cfg.set) {
+    if (S.view === 'grid' && !S.rounds) return renderSheet();
+    S.itemView = S.view;
+    // another picture starts whole (a long one at its top), unless they are zoomed in: then the same spot of the next one
+    if (S.zFor !== S.screen && (S.z.k <= 1.001 || S.zShape !== `${W}x${H}`)) S.z = homeZoom();
+    S.zFor = S.screen; S.zShape = `${W}x${H}`;
+  }
   ro = new ResizeObserver((ents) => ents.forEach((e) => fit(e.target)));
   const ids = shownIds();
   for (const [i, id] of ids.entries()) {
@@ -3240,7 +3336,7 @@ function renderStages() {
   if (!need.stageSet) stageFromPage();
   const onionOk = forced('onion') ?? (hasClock() && $$('.rk-screen', els.stages).some((sc) => onionSources(sc).length > 0));
   if (onionOk !== need.onion) { need.onion = onionOk; if (!onionOk && S.onion) setOnion(false); applyNeeds(); }
-  requestAnimationFrame(() => fitAll());
+  requestAnimationFrame(() => { askRoom(); fitAll(); });
 }
 
 // A page drawn edge to edge in one solid color gets that color around it too, so letterboxing doesn't frame it in grey.
@@ -3282,6 +3378,7 @@ function buildStage(o, measuring) {
   const t = findTemplate(o.template);
   if (o.media) sc.append(mediaEl(o.media, measuring)); // a template, if any, sits on top of the media
   if (t) sc.append(t.content.cloneNode(true));
+  else if (cfg.set) sc.append(setPicture(o));
   else if (!o.media) sc.innerHTML = `<p class="rk-missing">No template "${esc(o.template)}" for option ${esc(o.id)}</p>`;
   applyTokens(sc, o);
   applyLayout(sc, o);
@@ -3346,6 +3443,7 @@ function showScreen(sc) {
   for (const el of $$('[data-go]', sc)) el.classList.toggle('rk-here', el.dataset.go === S.screen);
 }
 function goScreen(name) {
+  if (cfg.set) return goItem(name);
   if (name === 'back') name = S.screenHist.pop() || S.screens[0];
   else if (name !== S.screen) S.screenHist.push(S.screen);
   if (!S.screens.includes(name)) return;
@@ -3363,8 +3461,218 @@ function playSfx(el, name) {
 }
 function renderScreens() {
   if (!els.screens) return;
+  if (cfg.set) return renderSetBar();
   els.screens.hidden = S.screens.length < 2;
   els.screens.innerHTML = `<span>Screen</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" title="Show the ${esc(humanize(n).toLowerCase())} screen" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join('');
+}
+
+/* ---------- a set: many pictures in one review ----------
+   Photographers' proofing galleries (Pixieset, PhotoShelter, Pixpa: pick your favorites, up to so many), and the pages
+   web teams go through after a change (Chromatic, Percy, Argos, Sauce Labs: accept or reject each screen that differs).
+   A sheet of every picture, then one at a time with a verdict on each. The picture being looked at is the "screen", so a
+   mark belongs to its picture the way it belongs to a screen of a menu. */
+const SET_WORDS = {
+  choose: [['keep', 'Keep', 'y', '#34c759', '✓', 'kept'], ['maybe', 'Maybe', 'j', '#ffb020', '?', 'maybe'], ['no', 'No', 'n', '#ff3b30', '×', 'no']],
+  changes: [['accept', 'Accept', 'y', '#34c759', '✓', 'accepted'], ['reject', 'Reject', 'n', '#ff3b30', '×', 'rejected']],
+  pages: [],
+};
+const setWords = () => SET_WORDS[cfg.set.ask];
+const setItem = (id) => cfg.set.items.find((x) => x.id === id) || cfg.set.items[0];
+const cleanSetv = (v) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([k, x]) => cfg.set?.items.some((i) => i.id === k) && setWords().some((w) => w[0] === x)));
+const setNote = (id) => String(S.notes[`item:${id}`] || '').trim();
+const setCount = (v) => cfg.set.items.filter((x) => (v ? S.setv[x.id] === v : !S.setv[x.id])).length;
+const okSize = (z) => Array.isArray(z) && z.length === 2 && z.every((n) => Number.isFinite(n) && n > 0);
+// The picture's own size, over all its versions; the stage it is drawn on is that shape, 800 to 1600 wide, so marks and
+// their words are the same size on a 64 px icon and a 6000 px photo.
+function itemSize(it) {
+  const all = [it?.size, ...Object.values(it?.sizes || {})].filter(okSize);
+  return all.length ? [Math.max(...all.map((z) => z[0])), Math.max(...all.map((z) => z[1]))] : null;
+}
+function itemStage(it) {
+  const z = itemSize(it);
+  if (!z) return [cfg.stage.width, cfg.stage.height];
+  const w = clamp(z[0], 800, 1600);
+  return [Math.round(w), Math.max(1, Math.round((z[1] * w) / z[0]))];
+}
+function onItem(id, f) { // what is worked out in stage pixels, for a mark on another picture than the one shown
+  if (!cfg.set || !id) return f();
+  const was = [W, H];
+  [W, H] = itemStage(setItem(id));
+  try { return f(); } finally { [W, H] = was; }
+}
+const itemPx = (id, at) => { const z = itemSize(setItem(id)); return z && Array.isArray(at) ? [Math.round(at[0] * z[0]), Math.round(at[1] * z[1])] : null; };
+const longPicture = () => !!cfg.set && H / W > 2.3; // a whole web page: fit its width and scroll it, rather than a sliver
+const itemSrc = (it, o) => it.images[o.id] || (o.from && it.images[o.from]) || it.image || '';
+function setPicture(o) {
+  const it = setItem(S.screen), src = itemSrc(it, o), all = itemSize(it), own = okSize(it.sizes[o.id]) ? it.sizes[o.id] : okSize(it.size) ? it.size : null;
+  if (!src) { const p = document.createElement('p'); p.className = 'rk-setnone'; p.textContent = `${it.label} is not in ${o.label}`; return p; }
+  const img = document.createElement('img');
+  img.className = 'rk-setpic';
+  img.alt = it.label;
+  if (all && all[0] <= 160) img.style.imageRendering = 'pixelated';
+  if (all && own) { img.style.width = `${(own[0] / all[0]) * 100}%`; img.style.height = `${(own[1] / all[1]) * 100}%`; } // versions of different sizes line up at the top left
+  else if (!all) img.addEventListener('load', () => { if (!img.naturalWidth || itemSize(it)) return; it.size = [img.naturalWidth, img.naturalHeight]; if (setItem(S.screen) === it) { S.screen = it.id; if (S.view !== 'grid') renderStages(); } }, { once: true });
+  img.src = fileOf(src);
+  return img;
+}
+// Which pictures a filter shows; the one being looked at stays in, so going on from it works.
+const SET_FILTERS = () => [['', 'All', cfg.set.items.length], ...setWords().map((w) => [w[0], w[1], setCount(w[0])]), ...(setWords().length ? [['open', 'Not decided', setCount('')]] : []),
+  ['notes', 'With notes', cfg.set.items.filter((x) => setHasNote(x.id)).length]];
+const setHasNote = (id) => !!setNote(id) || S.marks.some((m) => m.screen === id) || others.some((r) => r.marks.some((m) => m.screen === id));
+const inFilter = (id, f = S.setf) => !f || (f === 'open' ? !S.setv[id] : f === 'notes' ? setHasNote(id) : S.setv[id] === f);
+const setShown = () => cfg.set.items.filter((x) => inFilter(x.id));
+function goItem(id) {
+  if (!S.screens.includes(id)) return;
+  popClose();
+  S.screen = id;
+  S.msel = [];
+  if (S.view === 'grid') { const v = S.itemView; S.view = S.opts.length < 2 ? 'single' : v || (cfg.set.ask === 'changes' && !narrow() ? 'side' : 'single'); }
+  renderTop(); renderScreens(); renderStages(); renderPanel(); changed();
+  const next = cfg.set.items[S.screens.indexOf(id) + 1]; // ready before they press the arrow
+  if (next) for (const o of S.opts) { const u = itemSrc(next, o); if (u) new Image().src = fileOf(u); }
+}
+function stepItem(d) {
+  const all = cfg.set.items, i = S.screens.indexOf(S.screen);
+  for (let j = i + d; j >= 0 && j < all.length; j += d) if (inFilter(all[j].id)) return S.view === 'grid' ? focusCell(all[j].id) : goItem(all[j].id);
+  toast(d > 0 ? `That was the last one${S.setf ? ' this filter shows' : ''}. G shows them all` : 'This is the first one', 2200);
+}
+function focusCell(id) {
+  S.screen = id;
+  for (const c of $$('.rk-cell', els.stages)) { const on = c.dataset.cell === id; c.toggleAttribute('data-on', on); if (on) { c.scrollIntoView?.({ block: 'nearest' }); $('.rk-cpic', c)?.focus({ preventScroll: true }); } }
+  renderPanel();
+}
+function setSay(id, v, on = true) { // a verdict; pressing the same one again takes it back
+  const w = setWords().find((x) => x[0] === v);
+  if (!w) return;
+  pushUndo();
+  const off = S.setv[id] === v;
+  if (off) delete S.setv[id]; else S.setv[id] = v;
+  refreshCell(id); renderScreens(); renderPanel(); changed();
+  const n = setCount('keep'), lim = cfg.set.limit;
+  if (!off && v === 'keep' && lim && n > lim) toast(`${n} kept, and ${lim} are asked for: take ${n - lim} back. Keep, in the row above, shows only those`, 4500);
+  if (off || !on) return;
+  const all = cfg.set.items, i = S.screens.indexOf(id), next = [...all.slice(i + 1), ...all.slice(0, i)].find((x) => !S.setv[x.id]);
+  if (next && (!S.setf || S.setf === 'open')) return S.view === 'grid' ? focusCell(next.id) : goItem(next.id);
+  if (S.view === 'grid') return;
+  if (S.setf) return stepItem(1);
+  S.view = 'grid'; renderTop(); renderScreens(); renderStages();
+  toast(`All ${all.length} decided. Send, when you are ready`, 4000);
+}
+function setRest(v) { // Accept the rest (Sauce Labs' and Percy's Accept all)
+  const open = cfg.set.items.filter((x) => !S.setv[x.id]);
+  if (!open.length) return;
+  pushUndo();
+  for (const x of open) S.setv[x.id] = v;
+  renderAll(); changed();
+  toast(`${open.length} accepted. Undo takes it back`, 3000);
+}
+const othersSaid = (id) => others.filter((r) => r.setv?.[id]).map((r) => [r.name, setWords().find((w) => w[0] === r.setv[id])]).filter(([, w]) => w);
+function cellHtml(it) {
+  const v = setWords().find((w) => w[0] === S.setv[it.id]), last = S.opts[S.opts.length - 1], src = itemSrc(it, last) || S.opts.map((o) => itemSrc(it, o)).find(Boolean);
+  const n = S.marks.filter((m) => m.screen === it.id).length + (setNote(it.id) ? 1 : 0), z = itemSize(it), said = blinded() ? [] : othersSaid(it.id);
+  const only = S.opts.length > 1 && S.opts.filter((o) => itemSrc(it, o)).length === 1 ? S.opts.find((o) => itemSrc(it, o)) : null;
+  return `<button class="rk-cpic" data-item="${esc(it.id)}" title="Look at ${esc(it.label)}${it.note ? `: ${esc(it.note)}` : ''}"><img loading="lazy" decoding="async" alt="" src="${esc(fileOf(src || ''))}"${z && z[1] / z[0] > 1.6 ? ' data-long' : ''}>${v ? `<i class="rk-cv" style="--c:${v[3]}">${v[4]}</i>` : ''}${n ? `<b class="rk-cn" title="Your notes on it">${n}</b>` : ''}</button>
+    <div class="rk-cname"><span title="${esc(it.file)}">${esc(it.label)}</span>${only ? `<small>only in ${esc(only.label)}</small>` : ''}${said.map(([who, w]) => `<i class="rk-csaid" style="--c:${w[3]}" title="${esc(who)}: ${esc(w[1])}">${esc(initial(who))}</i>`).join('')}</div>${setWords().length ? `<div class="rk-cbar">${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}</button>`).join('')}</div>` : ''}`;
+}
+function refreshCell(id) {
+  const c = $(`.rk-cell[data-cell="${cssEsc(id)}"]`, els.stages);
+  if (!c) return;
+  const img = $('img', c); // the picture stays: only what is said about it is drawn again
+  c.innerHTML = cellHtml(setItem(id));
+  if (img) $('img', c).replaceWith(img);
+}
+function renderSheet() {
+  els.stages.className = 'rk-stages rk-sheet';
+  const list = setShown(), groups = [...new Set(list.map((x) => x.group))], top = els.stages.scrollTop;
+  els.stages.innerHTML = (list.length ? groups.map((g) => `${g ? `<h3>${esc(g)}</h3>` : ''}${list.filter((x) => x.group === g).map((it) => `<div class="rk-cell" data-cell="${esc(it.id)}"${it.id === S.screen ? ' data-on' : ''}>${cellHtml(it)}</div>`).join('')}`).join('')
+    : `<p class="rk-setempty">None here. <button class="rk-link" data-setf="">Show them all</button></p>`)
+    + (cfg.set.same && !S.setf ? `<p class="rk-setempty">${cfg.set.same} more ${cfg.set.same === 1 ? 'is' : 'are'} the same before and after, so ${cfg.set.same === 1 ? 'it is' : 'they are'} not here.</p>` : '');
+  els.stages.scrollTop = top;
+}
+function setTally() { // "12 of 15 kept"
+  const w = setWords();
+  if (!w.length) return '';
+  if (cfg.set.limit) { const n = setCount('keep'); return `<b class="rk-setn"${n > cfg.set.limit ? ' data-over' : ''}>${n} of ${cfg.set.limit} kept</b>`; }
+  const n = cfg.set.items.length - setCount('');
+  return `<b class="rk-setn">${n} of ${cfg.set.items.length} decided</b>`;
+}
+function renderSetBar() {
+  const el = els.screens, it = setItem(S.screen), n = cfg.set.items.length, i = S.screens.indexOf(S.screen);
+  el.hidden = false;
+  el.classList.add('rk-setbar');
+  els.main?.classList.add('rk-with-screens');
+  if (S.view === 'grid') {
+    el.innerHTML = SET_FILTERS().filter(([k, , c]) => !k || c || k === S.setf).map(([k, word, c]) => `<button data-setf="${k}" aria-pressed="${S.setf === k}" title="Show ${k === 'open' ? 'what you have not decided on' : k === 'notes' ? 'the ones with notes' : k ? `only ${word}` : 'every picture'}">${esc(word)} ${c}</button>`).join('') + setTally();
+    return;
+  }
+  const v = S.setv[it.id];
+  el.innerHTML = `<button data-act="set-all" title="Back to every picture (G)">${ico('grid')}All ${n}</button><button data-setgo="-1" title="The one before (←)" aria-label="The one before" ${i ? '' : 'disabled'}>‹</button><button data-setgo="1" title="The next one (→)" aria-label="The next one" ${i < n - 1 ? '' : 'disabled'}>›</button>
+    <span class="rk-setname" title="${esc(it.file)}${itemSize(it) ? `, ${itemSize(it).join(' × ')} px` : ''}"><b>${esc(it.label)}</b> <small>${i + 1} of ${n}${it.group ? ` · ${esc(it.group)}` : ''}${setSizes(it)}</small></span>
+    ${setWords().map((w) => `<button class="rk-setv" data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w[0]}" title="${w[1]} (${w[2].toUpperCase()})" style="--c:${w[3]}">${w[4]} ${w[1]}</button>`).join('')}${setTally()}`;
+}
+const setSizes = (it) => { const a = it.sizes[S.opts[0].id], b = it.sizes[S.opts[1]?.id]; return okSize(a) && okSize(b) && String(a) !== String(b) ? ` · ${a.join('×')} → ${b.join('×')} px` : ''; };
+// In Feedback: what is chosen so far, the note on the picture in front, and the file names to take away.
+function setSection() {
+  const s = cfg.set, w = setWords(), it = setItem(S.screen), names = (v) => s.items.filter((x) => S.setv[x.id] === v);
+  let h = '';
+  if (w.length) {
+    const open = setCount(''), main = names(w[0][0]), over = s.limit && main.length > s.limit;
+    h += `<div class="rk-sec rk-setsec"><h4>${s.ask === 'choose' ? 'Which ones do you keep?' : 'Which changes are right?'}</h4><p class="rk-setsum">${w.map((x) => `<span style="--c:${x[3]}"><i></i>${names(x[0]).length} ${x[5]}</span>`).join('')}<span>${open} not decided</span></p>`;
+    if (s.limit) h += `<p class="rk-hint"${over ? ' data-over' : ''}>${over ? `${s.limit} are asked for: ${main.length - s.limit} too many.` : main.length === s.limit ? `That is the ${s.limit} asked for.` : `Up to ${s.limit} are asked for.`}</p>`;
+    if (main.length && s.ask === 'choose') h += `<ul class="rk-setlist">${main.map((x) => `<li><button class="rk-link" data-item="${esc(x.id)}" title="Look at it">${esc(x.label)}</button></li>`).join('')}</ul><button class="rk-btn" data-act="set-copy" title="Copy the file names of the ones you keep, one on each line, to find them in Lightroom, a folder or a chat">${ico('copy')}${main.length > 1 ? `Copy the ${main.length} file names` : 'Copy the file name'}</button>`;
+    const no = names('reject');
+    if (no.length) h += `<ul class="rk-setlist">${no.map((x) => `<li><button class="rk-link" data-item="${esc(x.id)}" title="Look at it">${esc(x.label)}</button> rejected</li>`).join('')}</ul>`;
+    if (s.ask === 'changes' && open) h += `<button class="rk-btn" data-act="set-rest" title="Accept every change you have not decided on">${ico('tick')}${open === s.items.length ? `Accept all ${open}` : open === 1 ? 'Accept the other one' : `Accept the other ${open}`}</button>`;
+    h += `</div>`;
+  }
+  const said = othersSaid(it.id);
+  h += `<div class="rk-sec"><h4>Note on ${esc(it.label)}</h4>${it.note ? `<p class="rk-hint">${esc(it.note)}</p>` : ''}${said.length && !blinded() ? `<p class="rk-hint">${said.map(([who, x]) => `${esc(who)}: ${esc(x[1])}`).join(' · ')}</p>` : ''}<div class="rk-ta"><textarea data-note="item:${esc(it.id)}" rows="2" title="Note on ${esc(it.label)}" placeholder="About this one picture">${esc(S.notes[`item:${it.id}`] || '')}</textarea></div></div>`;
+  return h;
+}
+const setNames = () => cfg.set.items.filter((x) => S.setv[x.id] === setWords()[0]?.[0]).map((x) => x.file);
+function setKeys(e, k) { // true when the key was for the set
+  const sheet = S.view === 'grid', cell = sheet && document.activeElement?.closest?.('.rk-cell')?.dataset.cell, id = cell || S.screen;
+  if (cell && cell !== S.screen) S.screen = cell;
+  const w = setWords().find((x) => x[2] === k);
+  if (w && !S.retest && !S.accept) { setSay(id, w[0]); return true; }
+  if (k === 'g') { if (sheet) goItem(id); else setAll(); return true; }
+  if (S.duel || (S.tool === 'select' && S.msel?.length)) return false;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); stepItem(e.key === 'ArrowRight' ? 1 : -1); return true; }
+  if (sheet && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    e.preventDefault();
+    const cells = $$('.rk-cell', els.stages), at = cells.findIndex((c) => c.dataset.cell === S.screen), r = cells[at]?.getBoundingClientRect(), dir = e.key === 'ArrowDown' ? 1 : -1;
+    if (!r) return true;
+    const far = cells.map((c) => [c, c.getBoundingClientRect()]).filter(([, q]) => (q.top - r.top) * dir > 4).sort((a, b) => Math.abs(a[1].top - r.top) - Math.abs(b[1].top - r.top) || Math.abs(a[1].left - r.left) - Math.abs(b[1].left - r.left))[0];
+    if (far) focusCell(far[0].dataset.cell);
+    return true;
+  }
+  if (sheet && e.key === 'Enter' && !cell) { goItem(id); return true; }
+  return false;
+}
+function setAll() { S.view = 'grid'; renderTop(); renderScreens(); renderStages(); renderPanel(); $(`.rk-cell[data-cell="${cssEsc(S.screen)}"]`, els.stages)?.scrollIntoView?.({ block: 'nearest' }); changed(); }
+function setClick(d) { // true when the press was for the set
+  if (d.setv) { setSay(d.it, d.setv, S.view !== 'grid'); return true; }
+  if (d.item) { goItem(d.item); return true; }
+  if (d.setgo) { stepItem(+d.setgo); return true; }
+  if (d.setf != null) { S.setf = d.setf; renderScreens(); renderStages(); return true; }
+  if (d.act === 'set-all') { setAll(); return true; }
+  if (d.act === 'set-rest') { setRest('accept'); return true; }
+  if (d.act === 'set-copy') { const l = setNames(); copyText(l.join('\n')).then((ok) => (ok ? toast(`${l.length} file name${l.length > 1 ? 's' : ''} copied`, 2000) : showDigestSelected(l.join('\n')))); return true; }
+  return false;
+}
+function setDoc() { // what goes in the feedback: only pictures something was said about
+  const items = cfg.set.items.map((x) => ({ id: x.id, file: x.file, ...(S.setv[x.id] ? { verdict: S.setv[x.id] } : {}), ...(setNote(x.id) ? { note: setNote(x.id) } : {}) })).filter((x) => x.verdict || x.note);
+  return { ask: cfg.set.ask, total: cfg.set.items.length, ...(cfg.set.limit ? { limit: cfg.set.limit } : {}), items };
+}
+function setDigest(x) {
+  const by = (v) => x.items.filter((i) => i.verdict === v), said = x.items.filter((i) => i.verdict).length, w = SET_WORDS[x.ask] || [], L = [];
+  if (w.length && said) {
+    L.push(`SET ${x.total} ${x.ask === 'changes' ? 'changed pictures' : 'pictures'}: ${w.map((y) => `${by(y[0]).length} ${y[5]}`).join(', ')}, ${x.total - said} not decided${x.limit ? `; up to ${x.limit} asked for${by('keep').length > x.limit ? ' (they kept more: ask which to drop)' : ''}` : ''}`);
+    for (const y of w) if (by(y[0]).length && y[0] !== 'no') L.push(`  ${y[5].toUpperCase()} ${by(y[0]).map((i) => i.file).join(', ')}`);
+    if (x.ask === 'changes' && said < x.total) L.push(`  NOT DECIDED ${cfg.set.items.filter((i) => !S.setv[i.id]).map((i) => i.file).join(', ')}`);
+  }
+  for (const i of x.items) if (i.note) L.push(`  note on ${i.file}: "${oneLine(i.note)}"`);
+  return L;
 }
 
 function mediaEl(m, measuring) {
@@ -3446,7 +3754,7 @@ function styleLayout(el, v) {
 }
 const partEl = (sc, part) => sc.querySelector(`[data-part="${cssEsc(part)}"]`);
 
-function fitAll() { $$('.rk-vp', els.stages).forEach(fit); }
+function fitAll() { gridFit(); $$('.rk-vp', els.stages).forEach(fit); }
 const zoomable = () => S.view !== 'grid';
 function styleOverlay(vp) {
   const over = $(':scope > .rk-over', vp);
@@ -3463,9 +3771,11 @@ function fit(vp) {
   if (!sts.length) return;
   const w = vp.clientWidth, h = vp.clientHeight;
   if (!w || !h) return;
-  const s0 = Math.min(w / W, h / H), z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
-  const x = (w - W * s) / 2 + z.x, y = (h - H * s) / 2 + z.y;
+  const s0 = longPicture() ? Math.min(1, w / W) : Math.min(w / W, h / H);
   vp.dataset.fit = s0;
+  if (S.z.y > 1e8) clampPan(vp); // the top of a long picture
+  const z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
+  const x = (w - W * s) / 2 + z.x, y = (h - H * s) / 2 + z.y;
   for (const st of sts) {
     st.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
     st.dataset.scale = s;
@@ -3488,10 +3798,16 @@ function captureMedia() {
   const m = $('video,audio', els.stages);
   return m ? { t: m.currentTime, playing: !m.paused } : null;
 }
+/* A clip panel with "sound": true plays its own sound, only on the option in front, so two takes never talk over each
+   other. Browsers let a page make sound after the first click or key, so until then the clips play silent. */
+let handled = false;
+const clipHeard = (m) => handled && !S.muted && S.speed > 0 && m.hasAttribute('data-rk-sound') && m.closest('.rk-screen')?.dataset.option === S.cur && !m.closest('.rk-under');
+const clipSound = () => { for (const m of $$('video[data-rk-sound]', els.stages)) { const quiet = !clipHeard(m); if (m.muted !== quiet) { m.muted = quiet; if (S.playing && m.paused) m.play().catch(() => { m.muted = true; m.play().catch(() => {}); }); } } };
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (!handled) { handled = true; if (els.stages) clipSound(); } }, true);
 function restoreMedia(state) {
   for (const m of $$('video,audio', els.stages)) {
     m.loop = S.loop;
-    m.muted = m.tagName === 'VIDEO' || S.muted;
+    m.muted = m.tagName === 'VIDEO' ? !clipHeard(m) : S.muted;
     const go = () => {
       if (state) try { m.currentTime = Math.min(state.t, (m.duration || state.t + 1) - 0.01); } catch {}
       if (state ? state.playing : S.playing) m.play().catch(() => {});
@@ -3524,7 +3840,7 @@ function seekPlay(p, t = p) { // p: the time you watch; t: the game's time there
   for (const l of live) try { l.inst.seek?.(t); } catch {}
   tick(true);
 }
-function mediaAct(act) {
+function mediaAct(act, to) {
   const ms = $$('video,audio', els.stages);
   if (act === 'play') {
     setPlaying(!S.playing);
@@ -3540,7 +3856,7 @@ function mediaAct(act) {
     else seek(loopTime() + by);
   } else if (act === 'speed') {
     const at = playPos();
-    S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length];
+    S.speed = SPEEDS.includes(to) ? to : SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length];
     clockRate(S.speed); clockSet(at);
     for (const m of ms) m.playbackRate = clamp((+m.dataset.rkBase || 1) * pace(), 0.0625, 16);
     for (const l of live) try { l.inst.rate?.(pace()); } catch {}
@@ -3638,7 +3954,8 @@ function tick(force) {
   if (L) { els.scrub.max = String(r2(L)); if (!scrubbing || force) els.scrub.value = String(t); }
   els.scrub.disabled = !L;
   const m = momentOf(t);
-  els.time.textContent = `${t.toFixed(2)} s${m ? ` · ${m}` : ''}`;
+  const [a, b] = (els.time._p ||= (() => { els.time.innerHTML = '<b></b><i></i>'; return [...els.time.children]; })());
+  a.textContent = `${t.toFixed(2)} s`; b.textContent = m ? ` · ${m}` : ''; // a narrow bar shows the time alone
   els.time.title = els.time.textContent;
   syncMedia(t);
   spanTick();
@@ -4127,7 +4444,7 @@ function bindVp(vp) {
     if (!o) return;
     const dx = e.clientX - o.x, dy = e.clientY - o.y;
     if (Math.hypot(dx, dy) > 6) o.moved = true;
-    if (S.z.k > 1.001) { S.z.x = o.zx + dx; S.z.y = o.zy + dy; clampPan(o.vp); fitAll(); }
+    if (S.z.k > 1.001 || longPicture()) { S.z.x = o.zx + dx; S.z.y = o.zy + dy; clampPan(o.vp); fitAll(); }
   }, true);
   const up = (e) => {
     G.pts.delete(e.pointerId);
@@ -4136,6 +4453,7 @@ function bindVp(vp) {
     if (!o || e.type === 'pointercancel') return;
     const dx = e.clientX - o.x, dy = e.clientY - o.y, dt = performance.now() - o.t;
     if (S.z.k <= 1.001 && o.type !== 'mouse' && S.view === 'single' && Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && dt < 800) {
+      if (cfg.set) return stepItem(dx < 0 ? 1 : -1);
       const i = S.opts.findIndex((x) => x.id === S.cur), n = S.opts.length;
       return selectOpt(S.opts[(i + (dx < 0 ? 1 : -1) + n) % n].id);
     }
@@ -4154,7 +4472,7 @@ function bindVp(vp) {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
       zoomAround(vp, clamp(S.z.k * Math.exp(-e.deltaY * 0.01), 1, 8), m, m, { k0: S.z.k, x0: S.z.x, y0: S.z.y });
-    } else if (S.z.k > 1.001) {
+    } else if (S.z.k > 1.001 || longPicture()) {
       e.preventDefault();
       S.z.x -= e.deltaX; S.z.y -= e.deltaY; clampPan(vp); fitAll();
     }
@@ -4168,7 +4486,7 @@ function zoomAround(vp, k, m0, m, P) {
   S.z.k = k;
   S.z.x = m.x - w / 2 - u * s0 * k;
   S.z.y = m.y - h / 2 - v * s0 * k;
-  if (k <= 1.001) S.z = { k: 1, x: 0, y: 0 };
+  if (k <= 1.001 && !longPicture()) S.z = { k: 1, x: 0, y: 0 };
   clampPan(vp);
   fitAll();
 }
@@ -4176,7 +4494,8 @@ function clampPan(vp) {
   const s = (+vp.dataset.fit || 1) * S.z.k, mx = Math.max(0, (W * s - vp.clientWidth) / 2) + 40, my = Math.max(0, (H * s - vp.clientHeight) / 2) + 40;
   S.z.x = clamp(S.z.x, -mx, mx); S.z.y = clamp(S.z.y, -my, my);
 }
-function resetZoom() { S.z = { k: 1, x: 0, y: 0 }; fitAll(); }
+const homeZoom = () => ({ k: 1, x: 0, y: longPicture() ? 1e9 : 0 }); // the whole picture, or the top of a long one
+function resetZoom() { S.z = homeZoom(); fitAll(); }
 
 function bindOverlay(vp) {
   const box = $('.rk-olay', vp);
@@ -4302,7 +4621,7 @@ function addMark(o, st, m, e) {
   for (const k of ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2']) if (m[k] != null) m[k] = Math.round(m[k]);
   Object.assign(m, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: mediaTime(st) });
   if (S.check) m.check = S.check;
-  if (S.screens.length > 1) m.screen = S.screen;
+  if (S.screens.length > 1 || cfg.set) m.screen = S.screen;
   if (S.sect && !S.timing && m.t != null && loopLen()) m.span = [S.sect.a, S.sect.b]; // drawn while a section loops: it covers that stretch
   const play = recFor(o.id);
   if (play) { m.play = play; clipKeep(m); }
@@ -4346,10 +4665,10 @@ function renderSpans() {
   const ms = L && S.showMarks ? S.marks.filter((m) => m.opt === S.cur && Array.isArray(m.span) && (!m.screen || m.screen === S.screen)) : [];
   box.innerHTML = ms.map((m, i) => `<i style="left:${(clamp(m.span[0], 0, L) / L) * 100}%;width:${(Math.max(0, clamp(m.span[1], 0, L) - clamp(m.span[0], 0, L)) / L) * 100}%;--c:${esc(m.color)};--row:${i % 3}"></i>`).join('');
 }
-let spanSig = '';
-function spanTick() { // the clock moved: redraw only when a stretch note turns on or off
-  const sig = [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
-  if (sig !== spanSig) { spanSig = sig; redrawAll(); }
+const spansOn = () => [...S.marks, ...others.flatMap((r) => r.marks)].filter((m) => m.kind === 'span' && m.span && inSpan(m.span)).map((m) => m.id).join();
+function spanTick() { // the clock moved: redraw only when a stretch note turned on or off since its picture was drawn
+  const now = spansOn();
+  if ($$('.rk-marks', els.stages).some((svg) => (svg._spans || '') !== now)) redrawAll();
 }
 function nearestMark(optId, p0, tol, st) {
   let best = null, bd = tol;
@@ -4397,6 +4716,7 @@ const markNo = (m) => (m.private ? 'P' : sentMarks(m.opt).indexOf(m) + 1);
 function drawMarks(st, temp) {
   const svg = $('.rk-marks', st);
   if (!svg) return;
+  svg._spans = spansOn();
   const optId = $('.rk-screen', st).dataset.option;
   const s = +st.dataset.scale || 1, k = 1 / s;
   let out = '';
@@ -4607,7 +4927,7 @@ function popOpen(m, x, y) {
   inp.value = m.label || '';
   const vb = $('[data-voicepop]', f);
   if (vb) { vb.hidden = !canVoice(); vb.classList.toggle('rk-live', voiceRec?.target === m.id); }
-  inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for the agent, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : (MARK_COLORS.find((x) => x.c === m.color)?.ask || 'What do you mean?') + ' Enter to save';
+  inp.placeholder = m.kind === 'text' ? 'Words to write, then Enter' : m.voice && !m.label ? `Voice note kept (${Math.round(m.voice.seconds)} s). A line for ${toWhom()}, Enter to save` : m.kind === 'span' ? 'What do you notice over this stretch? Enter to save' : (MARK_COLORS.find((x) => x.c === m.color)?.ask || 'What do you mean?') + ' Enter to save';
   f.hidden = false;
   const r = f.getBoundingClientRect();
   f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
@@ -4729,7 +5049,7 @@ function foldApply() {
     b.title = on ? 'Show the panel again (F)' : 'Hide the panel so the pictures get the whole width (F)';
     b.setAttribute('aria-label', on ? 'Show the panel' : 'Hide the panel');
   }
-  requestAnimationFrame(() => { fitAll(); transportRoom(); });
+  requestAnimationFrame(() => { askRoom(); fitAll(); transportRoom(); });
 }
 /* On phones the panel is a bottom sheet: a peek strip with the tabs, half height to tweak while watching
    the stage above it, or full height to write. Drag the grip or tap it. */
@@ -4812,7 +5132,7 @@ function toggleHelp(force) {
         <li><b>Compare.</b> ${touch ? 'Tap the tabs or swipe the picture.' + (blinded() ? '' : ' Press and hold') : 'Press 1 to ' + Math.min(9, S.opts.length) + ' or click the tabs.' + (blinded() ? '' : ' Hold Space or')}${blinded() ? ' Names are hidden until you pick.' : ` <i>Hold for ${esc(baseline().label)}</i> to see it in place.`} ${need.audioOnly ? 'Side by side and all options are above them.' : 'Side by side, wipe, overlay and all options are above the pictures. Overlay shows one through the other, or only what differs.'}</li>${+cfg.round > 1 ? `<li><b>What changed.</b> Options the agent changed since round ${prevRound()} are marked on the tabs. Tweak lists the changes, shows each old value, and <i>Hold for round ${prevRound()}</i> shows the old values in place.</li>` : ''}
         <li><b>Try changes.</b> Open <i>Tweak</i>: every value has a control, the dropper takes a color straight from the picture, <b>×3</b> beside a number shows three versions of it side by side, <b>Mix and match</b> takes each group from any proposal, <b>Every value side by side</b> (T) lays out all the values in one table, <b>Three variations</b> (I) makes three versions near the one you look at, and you can make your own version.</li>
         <li><b>Point at things.</b> <i>Note</i> pins a comment; <i>Draw</i> has a pen, shapes and text. Say what a mark means: a problem, a change, something to keep, or an idea. Type a word or two when asked. <i>Adjust your marks</i> moves, resizes and turns what you drew${touch ? '' : ' (Z)'}, and the eraser rubs out part of a pen line.</li>
-        <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. Your agent's answers appear under your marks.</li>
+        <li><b>Send.</b> Rate, pick a favorite and add a note in <i>Feedback</i>, then press Send. ${byPerson() ? `That saves a file to give back to ${esc(toWhom())}.` : 'Your agent\'s answers appear under your marks.'}</li>
       </ol>
       <div class="rk-keys">
         <section><h4>${touch ? 'Touch' : 'Mouse and trackpad'}</h4><ul>
@@ -4820,6 +5140,7 @@ function toggleHelp(force) {
             : `<li>Ctrl + wheel or pinch to zoom, wheel to move around, double click to reset</li>${need.audioOnly ? '' : '<li>Drag the line in wipe view</li>'}${need.move ? '<li>Shift while moving a part keeps it straight</li>' : ''}<li>Shift while drawing: straight lines, arrows at 45°, square boxes and round circles</li>`}
         </ul></section>
         <section><h4>Keys</h4><ul class="rk-kbd">
+          ${cfg.set ? `<li><kbd>←</kbd> <kbd>→</kbd> the picture before or after <kbd>G</kbd> every picture${setWords().map((w) => ` <kbd>${w[2].toUpperCase()}</kbd> ${w[1].toLowerCase()}`).join('')}</li>` : ''}
           <li><kbd>1</kbd>–<kbd>9</kbd> options</li>${blinded() ? '' : `<li><kbd>Space</kbd> hold for ${esc(baseline().label)}</li>`}${S.opts.some((o) => o.was) ? `<li><kbd>B</kbd> hold for round ${prevRound()}</li>` : ''}<li><kbd>S</kbd> side${need.audioOnly ? '' : ' <kbd>W</kbd> wipe <kbd>L</kbd> overlay'} <kbd>G</kbd> grid</li>${need.onion ? '<li><kbd>N</kbd> onion skin</li>' : ''}
           <li><kbd>H</kbd> look ${need.move ? '<kbd>V</kbd> move ' : ''}<kbd>Z</kbd> adjust your marks <kbd>P</kbd> pin <kbd>D</kbd> pen <kbd>O</kbd> circle <kbd>A</kbd> arrow <kbd>X</kbd> cross <kbd>Q</kbd> box <kbd>E</kbd> erase</li>
           ${hasClock() ? '<li><kbd>K</kbd> play <kbd>R</kbd> restart <kbd>,</kbd> <kbd>.</kbd> frame step <kbd>Shift</kbd> + <kbd>,</kbd> <kbd>.</kbd> key moments <kbd>[</kbd> <kbd>]</kbd> loop a section <kbd>J</kbd> note on a stretch <kbd>Y</kbd> try the timing: cut, hold, faster or slower</li>' : ''}<li><kbd>Ctrl Z</kbd> undo <kbd>M</kbd> marks <kbd>T</kbd> every value <kbd>/</kbd> find a value <kbd>I</kbd> three variations <kbd>U</kbd> pick by elimination (← → choose) <kbd>Shift</kbd>+<kbd>Space</kbd> hold: before your changes <kbd>0</kbd> reset zoom <kbd>F</kbd> hide the panel</li>
@@ -4839,19 +5160,34 @@ function news() {
     + `<div class="rk-btns"><button class="rk-btn rk-primary" data-act="news-ok" title="Close this">Got it</button></div>`;
   els.coach.dataset.news = nk;
   els.coach.hidden = false;
+  renderPanel(); // the panel leaves out what the card says
   return true;
 }
 function coach() {
   if (blinded() && !tryLS(() => localStorage.getItem(KEY + ':blind-ok'))) {
-    els.coach.innerHTML = `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one ships today. Pick one in Feedback and the names show.</p>
+    els.coach.innerHTML = `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one is used today. Pick one in Feedback and the names show.</p>
     <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="blind-ok" title="Close this and start">Got it</button></div>`;
     els.coach.hidden = false;
     return;
   }
   if (tryLS(() => localStorage.getItem('rk:coach:1'))) return news();
   const touch = coarse();
-  els.coach.innerHTML = `<p><b>${esc(cfg.options.length - 1)} proposals and ${esc(baseline().label)}.</b> ${touch ? 'Swipe or tap the tabs to compare, try values in Tweak, point at things with Note and Draw, then Send.' : 'Press 1 to ' + Math.min(9, S.opts.length) + ' to compare, hold Space for ' + esc(baseline().label) + ', open Tweak to try values, mark things with Note and Draw on the left, then Send.'}</p>
-    <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></div>`;
+  if (cfg.set) {
+    const n = cfg.set.items.length, w = setWords();
+    els.coach.innerHTML = `<header><b>${n} picture${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+      <li>${ico('grid')}<span><b>Look.</b> ${touch ? 'Tap one to look at it, swipe for the next.' : 'Click one to look at it. <kbd>←</kbd> <kbd>→</kbd> go on, <kbd>G</kbd> shows them all.'}</span></li>
+      ${w.length ? `<li>${ico('tick')}<span><b>Say it on each.</b> ${w.map((x) => `${x[1]}${touch ? '' : ` <kbd>${x[2].toUpperCase()}</kbd>`}`).join(', ')}${cfg.set.limit ? `, up to ${cfg.set.limit} to keep` : ''}.</span></li>` : ''}
+      <li>${ico('send')}<span><b>Point at things, then send.</b> Note pins a comment on a picture, Draw circles it.</span></li>
+    </ol><button class="rk-link" data-act="help" title="Every tool, gesture and shortcut">All tools and shortcuts</button>`;
+    els.coach.hidden = false;
+    return;
+  }
+  const n = Math.min(9, S.opts.length), base = esc(baseline().label);
+  els.coach.innerHTML = `<header><b>First time here?</b><button class="rk-btn rk-primary" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+      ${S.opts.length < 2 ? '' : `<li>${ico('grid')}<span><b>Compare.</b> ${touch ? `Swipe the picture or tap the names above it. Press and hold to see ${base}.` : `Press <kbd>1</kbd> to <kbd>${n}</kbd>, or click a picture. Hold <kbd>Space</kbd> to see ${base}.`}</span></li>`}
+      <li>${ico('pin')}<span><b>Point at things.</b> Note pins a comment on the picture, Draw circles it.</span></li>
+      <li>${ico('send')}<span><b>${S.opts.length < 2 ? 'Say what you think, send.' : 'Pick one, say why, send.'}</b> ${caps.db ? 'It goes back to whoever made this page.' : byPerson() ? `Nothing is uploaded: you get a small file to give to ${esc(toWhom())}.` : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
+    </ol><button class="rk-link" data-act="help" title="Every tool, gesture and shortcut">All tools and shortcuts</button>`;
   els.coach.hidden = false;
 }
 
@@ -5224,27 +5560,28 @@ const alphaOf = (v) => (/^#[0-9a-f]{8}$/i.test(v) ? parseInt(v.slice(7), 16) : 2
 
 function feedbackPanel(o) {
   const stars = (id) => [1, 2, 3, 4, 5].map((n) => `<button class="rk-star" data-rate="${esc(id)}" data-n="${n}" aria-label="${n} stars" title="${n} of 5: how close it is" aria-pressed="${(S.ratings[id] || 0) >= n}">★</button>`).join('');
-  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? esc(cfg.question) : 'Which one?'}</h4><ul class="rk-rate">`;
+  const news = newsSection() + lastRoundSection();
+  let html = `<div class="rk-sec"><h4 class="rk-qhead">${cfg.question && narrow() ? askHtml() : S.opts.length > 1 ? 'Which one?' : 'How close is it?'}</h4><ul class="rk-rate">`;
   for (const x of S.opts) if (!x.guest) html += `<li${x.id === S.cur ? ' class="rk-cur"' : ''}><label title="Pick ${esc(x.label)} as the one to build on"><input type="radio" name="rk-pick" data-pick="${esc(x.id)}" ${S.pick === x.id ? 'checked' : ''}><span>${esc(x.label)}</span></label><span class="rk-stars">${stars(x.id)}</span></li>`;
-  html += `</ul><p class="rk-hint">Pick the one to build on. Stars say how close each one is.${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
+  html += `</ul><p class="rk-hint">${S.opts.length > 1 ? 'Pick the one to build on. Stars say how close each one is.' : 'Five stars: it is there. Notes and marks say what to change.'}${blinded() ? ' Names are hidden until you pick.' : ''}${S.opts.length > 2 ? ` <button class="rk-link" data-act="duel" title="Two at a time, keep the better one until one is left (U)">Not sure? Pick by elimination</button>` : ''}</p>${blinded() ? '<button class="rk-btn" data-act="reveal" title="Show which option is which">Show the names</button>' : ''}</div>`;
+  if (cfg.set) html = setSection() + (cfg.set.ask === 'pages' && S.opts.length > 1 ? html : '');
+  html = news + html;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
-  html += newsSection();
-  html += lastRoundSection();
-  html += `<div class="rk-sec rk-about"><h3>${esc(o.label)}</h3>${o.summary ? `<p>${esc(o.summary)}</p>` : ''}${!blinded() && agentMsg.notes[o.id] ? `<p class="rk-reply rk-onote">${ico('reply')}<span><b>The answer on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p>` : ''}<div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works on ${esc(o.label)}, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
+  if (!cfg.set || (cfg.set.ask === 'pages' && S.opts.length > 1)) html += `<div class="rk-sec rk-about"><h3>${esc(o.label)}</h3>${o.summary ? `<p>${esc(o.summary)}</p>` : ''}${!blinded() && agentMsg.notes[o.id] ? `<p class="rk-reply rk-onote">${ico('reply')}<span><b>The answer on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p>` : ''}<div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works on ${esc(o.label)}, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
   html += timingRow(o);
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : esc(m.kind)}</span><input data-mlabel="${esc(m.id)}" value="${esc(m.label)}" placeholder="Add a note" maxlength="300"><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete mark">×</button>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint"><b>Note</b> pins a comment on the picture. <b>Draw</b> circles, points or writes on it.</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += othersSection(o);
   html += answeredSection();
-  html += approvalSection();
+  if (cfg.set?.ask !== 'choose') html += approvalSection(); // keep, maybe and no are the decision there
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So they know whose it is'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
     <div class="rk-btns"><button class="rk-btn rk-primary" data-act="send" title="Send your pick, stars, notes and marks">${ico('send')}Send feedback</button><button class="rk-btn" data-fly="more" aria-haspopup="true" aria-expanded="false" title="Save it as a file, copy it, print a summary, open a colleague's file">Other ways${ico('down')}</button></div>
-    <p class="rk-hint">${inSession() ? 'This page is part of a review session: Send all, beside the list of pages, sends every page at once. ' : ''}${caps.db ? 'Send saves it where your agent can read it.' : 'Send copies a short text to paste in a chat and saves the same feedback as a file.'}</p>
+    <p class="rk-hint">${inSession() ? 'This page is part of a review session: Send all, beside the list of pages, sends every page at once. ' : ''}${caps.db ? `Send saves it where ${esc(toWhom())} can read it.` : byPerson() ? `Send saves a small file. Give that file to ${esc(toWhom())}.` : 'Send copies a short text to paste in a chat and saves the same feedback as a file.'}</p>
     <details><summary title="See the text that will be sent">See the text that is sent</summary><pre class="rk-digest"></pre></details></div>`;
   queueMicrotask(seenSoon);
   queueMicrotask(() => {
@@ -5259,9 +5596,9 @@ function feedbackPanel(o) {
 
 function newsSection() {
   if (blinded()) return '';
-  const items = Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
+  const items = els.coach?.dataset.news && !els.coach.hidden ? [] : Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
   if (!items.length && !agentMsg.message) return '';
-  let h = `<div class="rk-sec rk-since"><h4>From your agent${+cfg.round > 1 ? ` for round ${esc(cfg.round)}` : ''}</h4>`;
+  let h = `<div class="rk-sec rk-since"><h4>${agentMsg.message ? `From ${esc(toWhom())}` : 'What changed'}${+cfg.round > 1 ? ` for round ${esc(cfg.round)}` : ''}</h4>`;
   if (agentMsg.message) h += `<p class="rk-reply">${ico('reply')}<span>${esc(agentMsg.message)}</span></p>`;
   if (items.length) h += `<ul class="rk-changes">${items.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
   return h + `</div>`;
@@ -5281,7 +5618,7 @@ function approvalSection() {
   const a = S.approval;
   return `<div class="rk-sec rk-approval"><h4>Your decision</h4><div class="rk-appr" role="radiogroup" aria-label="Your decision">${Object.entries(APPROVAL).map(([k, [word, hint]]) =>
     `<label class="rk-apr-${k}" title="${esc(hint)}"><input type="radio" name="rk-approval" data-approval="${k}" ${a === k ? 'checked' : ''}><span>${esc(word)}</span></label>`).join('')}</div>
-    <p class="rk-hint">${a ? esc(APPROVAL[a][1]) : 'Tell your agent whether this is done or needs another round.'}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p></div>`;
+    <p class="rk-hint">${a ? esc(APPROVAL[a][1]) : `Tell ${esc(toWhom())} whether this is done or needs another round.`}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p></div>`;
 }
 const STATUS = {
   done: ['Done', '#34c759', '✓'], question: ['Asks you', '#ffb020', '?'], wontdo: ["Won't do", '#8e8e93', '×'],
@@ -5296,7 +5633,7 @@ function lastRoundSection() {
   const closed = items.length - n('open'), agreed = items.filter((x) => S.verdicts[x.key]?.ok === true).length;
   const fixes = retestItems(), seen = fixes.filter((x) => S.verdicts[x.key]?.seen).length;
   let h = `<div class="rk-sec rk-last"><h4>Your notes from round ${esc(r)}</h4>
-    <p class="rk-hint">Your agent closed ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}. ${agreed ? `You agreed with ${agreed}.` : 'Say whether each one is settled.'}</p>
+    <p class="rk-hint">${byPerson() ? esc(upper(toWhom())) + ' answered' : 'Your agent closed'} ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}. ${agreed ? `You agreed with ${agreed}.` : 'Say whether each one is settled.'}</p>
     ${fixes.length ? `<button class="rk-btn${seen < fixes.length ? ' rk-primary' : ''} rk-retestbtn" data-act="retest" title="Go to each fix where you made the note, in this round's build, and say whether it is fixed (Y) or still wrong (N)">${ico('look')}${seen >= fixes.length ? 'Retest again' : `Retest ${fixes.length === 1 ? 'the fix' : `the ${fixes.length} fixes`}${seen ? `: ${seen} done` : ' one by one'}`}</button>` : ''}
     <label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>Show them on the picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label><ol class="rk-lastlist">`;
   for (const x of items) {
@@ -5314,7 +5651,7 @@ function lastRoundSection() {
 // Round markers from last round, on the option they were made on, at the spot they were made.
 function lastSvg(optId, k) {
   if (!S.showLast || (S.panel !== 'feedback' && !S.retest) || blinded()) return '';
-  return lastItems().filter((x) => x.option === optId && Array.isArray(x.at)).map((x) => {
+  return lastItems().filter((x) => x.option === optId && Array.isArray(x.at) && (!x.screen || !S.screens.includes(x.screen) || x.screen === S.screen)).map((x) => {
     const [, c, g] = STATUS[lastStatus(x)], cx = x.at[0] * W, cy = x.at[1] * H, r = 14 * k;
     const now = S.retest && S.retest.keys[S.retest.i] === x.key;
     const lm = x.model && cleanModel(x.model), wrap = (g) => (lm ? onModel({ kind: 'pin', x: cx, y: cy, color: c, model: { ...lm, tri: undefined } }, k, g[1] || '', g[0]) : g[0]);
@@ -5403,7 +5740,7 @@ function timingAct(act, v) {
 }
 function renderTiming() { // the edits as bands on the bar
   const box = $('.rk-rt', els.media), L = loopLen(), e = L && !S.rtOff ? retimeOf(S.cur) || [] : [];
-  $('[data-act="timing"]', els.media)?.setAttribute('aria-pressed', !!S.timing || e.length > 0);
+  $('[data-act="timing"]', els.root)?.setAttribute('aria-pressed', !!S.timing || e.length > 0);
   if (S.timing) { if (opt(S.cur)?.guest) return timingEnd(); timingShow(); }
   if (box) box.innerHTML = e.map((x) => { const a = clamp(editStart(x), 0, L), b = x.do === 'hold' ? a : clamp(x.to, 0, L); return `<i class="rk-rt-${x.do}" style="left:${(a / L) * 100}%;width:${((b - a) / L) * 100}%"></i>`; }).join('');
 }
@@ -5788,12 +6125,14 @@ function onClick(e) {
   if (b.dataset.fly) return flyToggle(b.dataset.fly, b, e.detail === 0);
   if ('theme' in b.dataset) return setTheme(b.dataset.theme);
   // rows that switch something stay open, so the picture can be seen changing; the others are done once pressed
-  if (b.closest('.rk-fly') && !['marks', 'onion'].includes(b.dataset.act) && !b.dataset.view) flyClose();
+  if (b.closest('.rk-fly') && !['marks', 'onion', 'loop', 'sect', 'restart', 'step-', 'step+'].includes(b.dataset.act) && !b.dataset.view && !b.dataset.speed) flyClose();
+  if (b.dataset.speed) return mediaAct('speed', +b.dataset.speed);
   const d = b.dataset, o = opt(S.cur);
   if ('check' in d && b.closest('.rk-menu')) { els.menu.hidden = true; return setCheck(d.check); }
+  if (cfg.set && setClick(d)) return;
   if (d.guide && b.closest('.rk-menu')) return setGuide(d.guide, d.v);
   if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
-  if (d.view) { S.view = d.view; renderTop(); renderStages(); changed(); return; }
+  if (d.view) { S.view = d.view; if (cfg.set) renderScreens(); renderTop(); renderStages(); changed(); return; }
   if (d.tool) return setTool(d.tool);
   if (d.color && S.tool === 'select' && selected(S.cur).length) { pushUndo(); for (const m of selected(S.cur)) m.color = d.color; S.color = d.color; renderTools(); redrawAll(); renderPanel(); changed(); return; }
   if (d.color) { S.color = d.color; if (['look', 'select', 'move', 'erase'].includes(S.tool)) S.tool = S.drawn || 'pen'; renderTools(); redrawAll(); return; }
@@ -5890,7 +6229,7 @@ function onClick(e) {
   if (act === 'vals-all') { S.valsAll = !S.valsAll; els.vals.innerHTML = valsTable(); return; }
   if (act === 'help') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); return toggleHelp(); }
   if (act === 'coach-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1')); news(); return; }
-  if (act === 'news-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(els.coach.dataset.news, '1')); return; }
+  if (act === 'news-ok') { els.coach.hidden = true; tryLS(() => localStorage.setItem(els.coach.dataset.news, '1')); delete els.coach.dataset.news; return renderPanel(); }
   if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(els.root.dataset.sheet === 'peek' ? 'half' : 'peek'); }
   if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
   if (act === 'onion') return setOnion(!S.onion);
@@ -5905,6 +6244,7 @@ function onClick(e) {
   if (act === 'spannote') return addSpanNote();
   if (act === 'sect') return toggleSect();
   if (act === 'send') return send();
+  if (act === 'sent-close') { els.sent.hidden = true; els.send.focus(); return; }
   if (act === 'copy') return copyDigest();
   if (act === 'copy-link') return copyLink();
   if (act === 'save-file') { const n = saveFile(); return window.claude?.use ? undefined : toast(`Saved as ${n}`); } // in an artifact frame the save says how it went
@@ -6031,6 +6371,7 @@ function bindKeys() {
       if (e.key === 'Escape') { S.msel = []; return redrawAll(); }
       if (e.key.startsWith('Arrow')) { e.preventDefault(); const n = e.shiftKey ? 10 : 1; return nudgeMarks(e.key === 'ArrowLeft' ? -n : e.key === 'ArrowRight' ? n : 0, e.key === 'ArrowUp' ? -n : e.key === 'ArrowDown' ? n : 0); }
     }
+    if (cfg.set && setKeys(e, k)) return;
     const tool = TOOLS.find((t) => t[2] && t[2] === k);
     if (tool) return tool[0] === 'move' && !need.move ? undefined : setTool(tool[0]);
     if (k === 'g') { S.view = S.view === 'grid' ? 'single' : 'grid'; renderTop(); renderStages(); return; }
@@ -6066,7 +6407,7 @@ function bindKeys() {
     if (k === 'y' && loopLen() && !need.audioOnly) return S.timing ? timingEnd() : timingStart();
     if (e.key === '?') return toggleHelp();
     if (e.key === '0') return resetZoom();
-    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); S.sel = null; redrawAll(); renderPanel(); return; }
+    if (k === 'escape') { if (!els.menu.hidden) { els.menu.hidden = true; return; } if ($('.rk-fly:not([hidden])', els.root)) return flyClose(true); if (picking) return stopPick(); if (!els.sent.hidden) { els.sent.hidden = true; return; } if (!els.help.hidden) return toggleHelp(false); if (!els.vals.hidden) return toggleVals(false); if (S.timing) return timingEnd(); if (S.retest) return retestEnd(); if (S.accept) return acceptEnd(); if (S.rounds) return roundsStop(); if (S.duel) return duelEnd(false); if (cfg.set && S.view !== 'grid' && !S.sel) return setAll(); S.sel = null; redrawAll(); renderPanel(); return; }
     if (S.tool === 'move' && S.sel && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const o = opt(S.sel.opt), L = (o.layout[S.sel.part] ||= {}), n = e.shiftKey ? 10 : 1;
@@ -6131,7 +6472,7 @@ function showBanner(m) {
   if (!m.message) return;
   els.banner.hidden = false;
   els.banner.textContent = '';
-  const b = document.createElement('b'); b.textContent = 'From your agent: ';
+  const b = document.createElement('b'); b.textContent = `From ${toWhom()}: `;
   const sp = document.createElement('span'); sp.textContent = String(m.message);
   const x = document.createElement('button'); x.textContent = '×'; x.className = 'rk-x'; x.setAttribute('aria-label', 'Hide'); x.title = 'Hide';
   x.onclick = () => { els.banner.hidden = true; };
@@ -6220,16 +6561,45 @@ async function saveDb(status) {
   }
 }
 
+/* What happened after Send, and what to do with it. It stays until closed: a message that fades after a few seconds
+   left people with a file in their downloads and no idea who it was for. */
+let sentText = '';
+// The saved file for the device's share sheet, where it takes files; some take only text files, so .txt is the second try.
+function sentFiles(name, doc) {
+  const json = JSON.stringify({ ...forAgent(doc), state: doc.state }, null, 1);
+  return [[name, 'application/json'], [name.replace(/\.json$/, '.txt'), 'text/plain']].map(([n, type]) => tryLS(() => [new File([json], n, { type })])).filter(Boolean).find((f) => tryLS(() => navigator.canShare?.({ files: f })));
+}
+function sentCard(name, copied, text, doc) {
+  sentText = text;
+  const share = doc && byPerson() ? sentFiles(name, doc) : null, who = esc(toWhom());
+  const asText = `<section>${ico('copy')}<div><b>${byPerson() ? 'Or as text' : copied ? 'Copied as text' : 'As text'}</b><p>${copied ? byPerson() ? 'It is copied: paste it in a message. The file is better, since it also holds what you drew.' : 'Paste it in your chat, a ticket or an email.' : 'This browser blocked copying. Press Copy, or select the text below.'}</p></div><button class="rk-btn${copied || byPerson() ? '' : ' rk-primary'}" data-act="copy" title="Copy the feedback as text to paste anywhere">${copied ? 'Copy again' : 'Copy'}</button></section>`;
+  const asFile = `<section>${ico('save')}<div><b>${byPerson() ? 'The file' : 'Saved as a file'}</b><p><code>${esc(name)}</code> is in your downloads. ${byPerson() ? 'Everything you picked, wrote and drew is in it.' : 'It also holds your marks, so a colleague can open it on this page.'}</p></div>${share ? `<button class="rk-btn rk-primary" data-sentshare title="Send the file with an app on this device">Send it</button>` : `<button class="rk-btn" data-act="save-file" title="Download your feedback as a file">Save again</button>`}</section>`;
+  els.sent.innerHTML = `<div class="rk-helpcard rk-sentcard"><header><b>${ico('tick')}${byPerson() ? `Now send the file to ${who}` : 'Your feedback is ready to hand over'}</b><button class="rk-x" data-act="sent-close" aria-label="Close" title="Close">×</button></header>
+    <p class="rk-hint">${byPerson() ? 'Nothing was uploaded, so they don\'t have it yet.' : 'This page has no server, so nothing was uploaded. Give it to whoever asked you, either way:'}</p>
+    <div class="rk-handover">${byPerson() ? asFile + asText : asText + asFile}</div>
+    ${reviewerName() ? '' : `<label class="rk-row rk-who"><span>Your name</span><input data-sentname maxlength="40" placeholder="So they know whose it is" title="Add it and the text is copied and the file saved again, with your name"></label>`}
+    <details><summary title="See the text that was sent">See the text</summary><pre class="rk-digest">${esc(text)}</pre></details>
+    <div class="rk-btns"><button class="rk-btn rk-primary" data-act="sent-close" title="Back to the page">Done</button><button class="rk-btn" data-act="print" title="Print one summary: every option's picture with your marks, the pick, stars and notes">${ico('print')}Print a summary</button></div></div>`;
+  els.sent.hidden = false;
+  $('[data-sentname]', els.sent)?.addEventListener('change', (e) => { if (!e.target.value.trim()) return; setReviewer(e.target.value); changed(); renderPanel(); if (watermarkOn()) refreshWatermark(); send(); });
+  $('[data-sentshare]', els.sent)?.addEventListener('click', () => navigator.share({ files: share, title: cfg.title }).catch(() => {}));
+  if (copied) $('.rk-btns .rk-primary', els.sent)?.focus();
+}
+const saidAnything = () => Object.keys(S.setv || {}).length > 0 || S.marks.some((m) => !m.private) || Object.values(S.notes).some(Boolean) || !!S.overall || !!S.voice || S.images?.length > 0 || Object.keys(S.ratings).length > 0 || !!S.pick || !!S.approval || Object.keys(S.verdicts || {}).length > 0 || Object.keys(S.retime || {}).length > 0 || Object.keys(S.team || {}).length > 0 || S.opts.some((o) => o.mine || isEdited(o));
+let emptyAsked = 0;
 async function send() {
+  if (!saidAnything() && !inSession() && Date.now() - emptyAsked > 15000) { // the first press on an untouched page says what is missing
+    emptyAsked = Date.now();
+    S.panel = 'feedback'; if (S.fold && !narrow()) setFold(false); if (narrow() && els.root.dataset.sheet === 'peek') setSheet('half'); renderPanel();
+    return toast('There is nothing to send yet. Pick one, rate it or leave a note first. To send it empty, press Send again.', 6000);
+  }
   if (!caps.db) {
     // No database here (a file, a static host, a pod): the feedback leaves as text to paste and as a file.
     const doc = feedback('sent');
     doc.sentAt = new Date().toISOString();
     const name = saveFile(doc);
     const copied = await copyText(doc.digest);
-    if (copied) toast(`Feedback copied and saved as ${name}. Paste it in your chat, or give your agent the file.`, 7000);
-    else { showDigestSelected(doc.digest); toast(`Saved as ${name}. Copy was blocked: the text is selected below, press Ctrl+C or Cmd+C.`, 7000); }
-    return;
+    return sentCard(name, copied, doc.digest, doc);
   }
   els.send.disabled = true;
   toast('Sending…');
@@ -6238,8 +6608,8 @@ async function send() {
   lastSent = null;
   const ok = await saveDbSent(sentAt);
   els.send.disabled = false;
-  if (ok) { lastSent = sentAt; toast(`Sent. Tell your agent "feedback is in" (review ${cfg.review}, round ${cfg.round}).`, 6000); }
-  else { toast('Could not save it for the agent. Use Copy feedback and paste it in your chat instead.', 7000); }
+  if (ok) { lastSent = sentAt; toast(byPerson() ? `Sent. ${upper(toWhom())} can read it now.` : `Sent. Tell your agent "feedback is in" (review ${cfg.review}, round ${cfg.round}).`, 6000); }
+  else { toast('Could not save it. Use Copy feedback and paste it in your chat instead.', 7000); }
 }
 async function saveDbSent(sentAt) {
   try {
@@ -6317,6 +6687,11 @@ function showDigestSelected(text) {
 }
 
 /* ---------- feedback as a file: works with no server at all ---------- */
+/* Who gets the feedback: "from" names the person who made the page ("Mia"), and "maker" says a person made it with the
+   page maker. With neither, an agent did. The page's words follow. */
+const byPerson = () => !!(cfg.from || cfg.maker);
+const toWhom = () => (cfg.from ? String(cfg.from).trim().slice(0, 40) : cfg.maker ? 'the person who sent you this' : 'your agent');
+const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // The reviewer's name, shared by every review page in this browser, so several reviewers' files can be told apart.
 let reviewer = null;
 /* The name: kept for this browser, and for this window too, so a reload keeps it. A window given a name of its own (a
@@ -6392,7 +6767,7 @@ function openDoc(doc, name = 'file') {
   if (doc.replies || doc.message || doc.notes) {
     tryLS(() => localStorage.setItem(KEY + ':agent', JSON.stringify(doc)));
     showAgent(doc); showBanner(doc);
-    return `Your agent's reply is on the page`;
+    return byPerson() ? 'The reply is on the page' : `Your agent's reply is on the page`;
   }
   return `${name}: not a feedback or reply file`;
 }
@@ -6410,13 +6785,14 @@ function addReviewer(doc, name, baked = false) {
       const sp = Array.isArray(m.span) && m.span.length === 2 && m.span.every(Number.isFinite) ? { span: [...m.span], t: m.span[0] } : {};
       const tp = { ...(Array.isArray(m.tags) ? { tags: m.tags.map(labelName).filter(Boolean) } : {}), ...(PRIORITY[m.priority] ? { priority: m.priority } : {}), ...(m.model ? { model: m.model } : {}), ...(m.also ? { also: m.also } : {}) };
       if (m.kind === 'span' && sp.span) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'span', color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
-      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * W, y: m.at[1] * H, color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
+      else if (Array.isArray(m.at)) marks.push({ id: `${id}#${m.n}`, docId: typeof m.id === 'string' ? m.id : undefined, opt: id, kind: 'pin', x: m.at[0] * onItem(m.screen, () => W), y: m.at[1] * onItem(m.screen, () => H), color: meaningColor(m.meaning), label: m.label || '', ...sp, ...tp, ...(m.screen ? { screen: m.screen } : {}) });
     }
   const r = {
     name: String(doc.reviewer).trim().slice(0, 40), pick: doc.pick || null, overall: String(doc.overall || ''),
     approval: APPROVAL[doc.approval] ? doc.approval : null, status: ['sent', 'sent-then-edited', 'draft'].includes(doc.status) ? doc.status : null, at: String(doc.sentAt || doc.updatedAt || '').slice(0, 40),
     ratings: st.ratings && typeof st.ratings === 'object' ? st.ratings : per('rating'), notes: st.notes && typeof st.notes === 'object' ? st.notes : per('note'),
     team: teamFrom(doc.team),
+    ...(cfg.set && Array.isArray(doc.set?.items) ? { setv: cleanSetv(Object.fromEntries(doc.set.items.map((x) => [x?.id, x?.verdict]))) } : {}),
     retime: Object.fromEntries(Object.entries(fo).map(([id, f]) => [id, cleanEdits(f?.retime?.edits)]).filter(([, e]) => e.length)),
     marks: marks.map(({ id, docId, opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts, size, color, label, screen, t, span, tags, priority, model, spot, also }) => ({ also: cleanAlso(also), id, docId: docId || (doc.state ? id : undefined), opt: o, kind, x, y, w, h, x1, y1, x2, y2, pts, cuts: Array.isArray(cuts) && cuts.every(Number.isInteger) ? cuts : undefined, size: Number.isFinite(size) ? clamp(size, 0.5, 6) : undefined, color, label: label || '', screen, t, span: Array.isArray(span) ? span : undefined, model: cleanModel(model), spot: Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite) ? spot : undefined, tags: Array.isArray(tags) ? tags.map(labelName).filter(Boolean) : undefined, priority: PRIORITY[priority] ? priority : undefined })),
   };
@@ -7317,7 +7693,7 @@ const liveModel = () => { // the angle the presenter turned a model to, while it
   const M = (!S.playing || modelHeld()) && modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0], v = M && M.view();
   return v ? { m3: [r2(deg(v.yaw)), r2(v.pitch), r2(v.zoom)] } : {};
 };
-const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
+const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set ? { screen: S.screen } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
 function liveTick() {
   if (!liveOn() || LV.presenter !== liveMe()) return;
   const v = liveViewNow(), k = JSON.stringify({ ...v, time: v.playing ? null : v.time }), now = Date.now();
@@ -7341,6 +7717,7 @@ function liveFollow(m) {
     if (opt(id) && id !== S.cur) selectOpt(id);
   }
   if (['single', 'side', 'wipe', 'overlay', 'grid'].includes(m.view) && m.view !== S.view) { S.view = m.view; renderTop(); renderStages(); }
+  if (cfg.set && S.screens.includes(m.screen) && (m.screen !== S.screen || m.view === 'grid')) { S.screen = m.screen; renderScreens(); renderStages(); renderPanel(); }
   if (hasClock() && Number.isFinite(m.time)) {
     if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
     if (Math.abs(loopTime() - m.time) > (m.playing ? 0.3 : 0.02)) seek(m.time);
@@ -7509,7 +7886,7 @@ function browserOf() {
 }
 function setupInfo() {
   const { browser, os } = browserOf(), sc = window.screen || {}, mq = (q) => !!window.matchMedia?.(q).matches;
-  for (const g of (navigator.getGamepads?.() || [])) if (g?.id) setupSeen.pads.add(padName(g.id));
+  for (const g of tryLS(() => navigator.getGamepads?.()) || []) if (g?.id) setupSeen.pads.add(padName(g.id));
   const fps = setupSeen.fps.length ? [...setupSeen.fps].sort((a, b) => a - b)[Math.floor(setupSeen.fps.length / 2)] : 0;
   const out = { browser, ...(os ? { os } : {}), screen: [sc.width || 0, sc.height || 0], pixelRatio: Math.round((window.devicePixelRatio || 1) * 100) / 100, window: [innerWidth, innerHeight] };
   if (setupSeen.hz) out.refreshHz = setupSeen.hz;
@@ -7531,8 +7908,9 @@ function setupLine(x) {
   return parts.join('; ');
 }
 function setupRow() {
+  if (cfg.maker) return ''; // someone picking a drawing is not asked about their screen
   const on = S.sendSetup !== false;
-  return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so your agent knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
+  return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so ${esc(toWhom())} knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
 }
 
 /* ---------- voice notes ----------
@@ -7684,7 +8062,7 @@ function voiceKeep(r) {
     pushUndo();
     if (r.target === '*') S.voice = v; else S.marks.find((m) => m.id === r.target).voice = v;
     changed(); refreshVoiceUi();
-    toast(`Voice note kept (${voiceSecs(v)}). A typed line helps your agent too: it can't listen`, 4000);
+    toast(`Voice note kept (${voiceSecs(v)}). ${byPerson() ? 'A typed line helps too: it can be searched and copied' : 'A typed line helps your agent too: it can\'t listen'}`, 4000);
   };
   fr.readAsDataURL(blob);
 }
@@ -7960,7 +8338,7 @@ function optionFeedback(o) {
     if (r && !v.hide) { e.now = region(r.x + r.w / 2, r.y + r.h / 2); e.at = pos(r.x + r.w / 2, r.y + r.h / 2); e.box = [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)]; }
     layout[p] = e;
   }
-  const marks = sentMarks(o.id).map((m, i) => ({ n: i + 1, id: m.id, ...markMeaning(m, parts) }));
+  const marks = sentMarks(o.id).map((m, i) => { const x = { n: i + 1, id: m.id, ...onItem(m.screen, () => markMeaning(m, parts)) }, px = cfg.set && itemPx(m.screen, x.at); return px ? { ...x, px } : x; });
   const f = { label: realLabel(o) };
   if (o.mine) f.from = o.from;
   if (o.byClaude) f.askedClaude = o.byClaude;
@@ -7990,15 +8368,16 @@ function feedback(status) {
   }
   const doc = {
     format: 'betterartifacts.feedback/' + FORMAT, kit: 'betterartifacts/review-kit@' + VERSION, review: cfg.review, round: cfg.round, title: cfg.title, question: cfg.question || '',
-    status, updatedAt: new Date().toISOString(), stage: [W, H], pick: S.pick, overall: S.overall, options,
+    status, updatedAt: new Date().toISOString(), stage: cfg.set ? [cfg.stage.width, cfg.stage.height] : [W, H], pick: S.pick, overall: S.overall, options,
   };
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
-  if (S.sendSetup !== false) doc.setup = setupInfo();
+  if (S.sendSetup !== false && !cfg.maker) doc.setup = setupInfo();
   if (guidesOn()) doc.guides = guidesDoc();
   if (S.voice?.audio) doc.voice = { ...S.voice };
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));
   if (S.recordings?.length) doc.recordings = S.recordings.map((r) => ({ ...r }));
+  if (cfg.set) { const x = setDoc(); if (x.items.length) doc.set = x; }
   const team = teamDoc();
   if (team.length) doc.team = team;
   const verd = Object.fromEntries(Object.entries(S.verdicts || {}).filter(([k, v]) => lastItems().some((x) => x.key === k) && (v.ok != null || v.text))
@@ -8031,6 +8410,7 @@ function digest(doc) {
   if (doc.pick || rates) L.push(`PICK ${doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'none'}${rates ? ` | stars ${rates}/5` : ''}${doc.blind?.pickedBlind ? ' | picked blind (names hidden)' : doc.blind && !doc.blind.revealed ? ' | names still hidden' : ''}`);
   if (APPROVAL[doc.approval]) L.push(APPROVAL[doc.approval][2].replace('the pick', doc.pick ? `${doc.pick} "${lab(doc.pick)}"` : 'the work'));
   if (doc.overall) L.push(`OVERALL "${oneLine(doc.overall)}"`);
+  if (doc.set) L.push(...setDigest(doc.set));
   const pri = Object.keys(PRIORITY).map((k) => [k, Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.priority === k).map((m) => `${id}#${m.n}`))]).filter(([, l]) => l.length);
   if (pri.length) L.push(`PRIORITY ${pri.map(([k, l]) => `${k}: ${l.join(', ')}`).join('; ')}`);
   if (doc.setup) L.push(`SETUP ${setupLine(doc.setup)}`);
@@ -8067,9 +8447,9 @@ function digest(doc) {
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
     for (const m of f.marks || []) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on' }[m.kind] || m.kind;
-      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : `${m.region} (${m.at})`;
+      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? ` [on the ${m.screen} screen]` : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
       if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
@@ -8131,6 +8511,22 @@ const SUMMARY_CSS = `.rk-print{font:13px/1.45 system-ui,-apple-system,"Segoe UI"
 .rk-print code{font:12px ui-monospace,Menlo,Consolas,monospace;color:#444}.rk-print p{margin:4px 0}
 .rk-print pre{white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;background:#f4f4f4;padding:10px;border-radius:4px}
 .rk-print h3{font-size:14px;margin:18px 0 4px}`;
+// A set's summary: the list of what was kept or accepted, then each picture that has marks, with them on it.
+function setSummary(x) {
+  return (SET_WORDS[x.ask] || []).map((w) => { const l = x.items.filter((i) => i.verdict === w[0]); return l.length ? `<h3>${esc(w[1])} (${l.length})</h3><p>${l.map((i) => esc(i.file)).join(', ')}</p>` : ''; }).join('')
+    + x.items.filter((i) => i.note).map((i) => `<p><b>${esc(i.file)}:</b> "${esc(i.note)}"</p>`).join('');
+}
+function setMarked(o, f) {
+  const was = S.screen, ms = sentMarks(o.id);
+  let h = '';
+  try {
+    for (const id of S.screens.filter((x) => ms.some((m) => m.screen === x))) {
+      S.screen = id;
+      h += `<section><h2>${esc(setItem(id).label)}${S.opts.length > 1 ? ` <small>${esc(o.label)}</small>` : ''}</h2>${printPicture(o)}<ol>${ms.map((m, i) => (m.screen === id ? `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i>${esc(colorWord(m.color))}, ${esc(f.marks?.[i]?.region || '')}${m.label ? `: "${esc(m.label)}"` : ''}</li>` : '')).join('')}</ol></section>`;
+    }
+  } finally { S.screen = was; }
+  return h;
+}
 function printPicture(o) {
   const st = buildStage(o, true), s = PRINT_W / W, k = 1 / s;
   // drawings in a canvas are copied from the option on screen, when it is there
@@ -8151,7 +8547,7 @@ function printPicture(o) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'rk-marks');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = sentMarks(o.id).map((m) => markSvg(m, k, markNo(m))).join('');
+  svg.innerHTML = sentMarks(o.id).filter((m) => !cfg.set || m.screen === S.screen).map((m) => markSvg(m, k, markNo(m))).join('');
   st.append(svg);
   st.style.transform = `scale(${s})`;
   return `<div class="pic" style="width:${PRINT_W}px;height:${Math.round(H * s)}px;position:relative">${st.outerHTML}${watermarkOn() ? watermarkHtml() : ''}</div>`;
@@ -8161,12 +8557,14 @@ function summaryHTML() {
   const tl = Object.fromEntries(tokDefs().map(([k, d]) => [k, d.label || k]));
   const stars = (n) => `<span class="stars" title="${n} of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
   let h = `<header><h1>${esc(cfg.title)}</h1>${cfg.question ? `<p class="q">${esc(cfg.question)}</p>` : ''}<p class="meta">${esc(cfg.review)}, round ${esc(cfg.round)}${doc.reviewer ? `, from ${esc(doc.reviewer)}` : ''}, ${esc(new Date().toLocaleString())}</p></header>`;
-  h += `<p class="pick">${doc.pick ? `Pick: <b>${esc(realLabel(opt(doc.pick)))}</b>` : 'No pick yet'}${APPROVAL[doc.approval] ? ` · <b>${esc(APPROVAL[doc.approval][0])}</b>` : ''}</p>`;
+  h += `<p class="pick">${cfg.set && !doc.pick ? '' : doc.pick ? `Pick: <b>${esc(realLabel(opt(doc.pick)))}</b>` : 'No pick yet'}${APPROVAL[doc.approval] ? ` · <b>${esc(APPROVAL[doc.approval][0])}</b>` : ''}</p>`;
   if (doc.overall) h += `<p class="overall">"${esc(doc.overall)}"</p>`;
   if (others.length) {
     h += `<p><b>${esc(others.length + 1)} reviewers:</b> ${votes().map((v) => `${esc(realLabel(opt(v.id)) || v.label)}${v.by.length ? `, picked by ${esc(v.by.join(', '))}` : ''}${v.stars ? `, ${v.stars}★ average` : ''}`).join('; ') || 'no picks yet'}.</p>`;
   }
+  if (doc.set) h += setSummary(doc.set);
   for (const o of S.opts) {
+    if (cfg.set) { h += setMarked(o, doc.options[o.id] || {}); continue; }
     const f = doc.options[o.id] || {}, n = S.ratings[o.id];
     h += `<section${doc.pick === o.id ? ' class="picked"' : ''}><h2>${esc(realLabel(o))}${n ? ' ' + stars(n) : ''}${doc.pick === o.id ? ' <span class="tag">Picked</span>' : ''}</h2>`;
     if (o.summary) h += `<p class="meta">${esc(o.summary)}</p>`;
@@ -8179,7 +8577,7 @@ function summaryHTML() {
     if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
     h += `</section>`;
   }
-  h += `<h3>What the agent gets</h3><pre>${esc(doc.digest)}</pre>`;
+  h += `<h3>${byPerson() ? 'The same as text' : 'What the agent gets'}</h3><pre>${esc(doc.digest)}</pre>`;
   return h;
 }
 function fillPrint() {
@@ -8427,8 +8825,10 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-title{display:grid;flex:1 1 200px;line-height:1.25}
 .rk-livepill{gap:7px;font-weight:600;min-height:36px}.rk-livepill i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:rk-pulse 1.6s ease-in-out infinite}.rk-livepill .rk-lcount{font-weight:600;color:var(--rk-mute)}@keyframes rk-pulse{50%{opacity:.35}}
 /* the bar above the pictures: the question, or while marking the shapes and meanings; then how the pictures are laid out */
-.rk-bar{display:flex;align-items:center;gap:8px;min-height:46px;padding:5px 10px;background:var(--rk-bg);flex:none}
+.rk-vbar{display:flex;align-items:center;gap:8px;min-height:46px;padding:5px 10px;background:var(--rk-bg);flex:none}
 .rk-ask-q{flex:1 1 0;margin:0 4px;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rk-ask-q b{font-weight:650}
+.rk-longask:not(.rk-ismarking) .rk-vbar{flex-wrap:wrap;row-gap:6px;padding-top:9px}.rk-longask .rk-ask-q{flex:1 1 100%;-webkit-line-clamp:3}
 .rk-ismarking .rk-ask-q{display:none}
 .rk-marking{flex:1 1 0;display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none}
 .rk-marking>div{display:flex;gap:2px;flex:none}.rk-marking>div+div{padding-left:7px;border-left:1px solid var(--rk-line)}
@@ -8466,6 +8866,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-top.rk-tabrow{flex-wrap:wrap}.rk-tabrow .rk-tabs{order:5;flex:1 1 100%}
 .rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
 .rk-tabs [aria-selected=true] .rk-badge{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit}
+.rk-tabdots .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
 .rk-tabs small{font-size:10px;letter-spacing:-1px;color:light-dark(#b97f00,#f5b400)}
 .rk-pickdot{width:8px;height:8px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px var(--rk-panel)}
@@ -8491,7 +8892,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-st{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-style:normal;font-weight:700;font-size:13px}
 .rk-verdict{display:flex;gap:6px;flex-wrap:wrap}
 .rk-verdict .rk-chip[aria-pressed=true]{background:var(--rk-acc);color:var(--rk-acc-ink);border-color:var(--rk-acc)}
-.rk-showlast{margin:4px 0}
+label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:8px;margin:4px 0 10px}
 .rk-lastmark text{fill:#fff}
 .rk-hist p{margin:4px 0}.rk-hist h4 small{font-weight:400;color:var(--rk-mute)}
 .rk-who input{width:100%}.rk-row.rk-setup{display:flex;flex-wrap:wrap;align-items:flex-start;gap:2px 8px;margin-bottom:8px}.rk-setup input{flex:none;width:auto;margin:0}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
@@ -8626,9 +9027,28 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 
 .rk-screens{display:flex;gap:4px;align-items:center;padding:6px 10px;overflow-x:auto;border-bottom:1px solid var(--rk-line);background:var(--rk-panel);font-size:13px}
 .rk-screens[hidden]{display:none}
+.rk-setbar{gap:6px}.rk-setbar button{display:inline-flex;align-items:center;gap:6px;min-height:32px;flex:none}.rk-setbar button:disabled{opacity:.35;cursor:default}.rk-setbar .rk-i{width:15px;height:15px}
+.rk-setbar .rk-setname{color:inherit;margin:0 auto 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:90px}.rk-setname small,.rk-setn{color:var(--rk-mute);font-size:12px}
+.rk-setn{white-space:nowrap;font-weight:600;margin-left:auto;padding-left:6px;flex:none}.rk-setv+.rk-setn{margin-left:0}.rk-setn[data-over],.rk-setsec [data-over]{color:#e0352b}
+.rk-setbar .rk-setv[aria-pressed=true]{background:color-mix(in srgb,var(--c) 22%,var(--rk-panel));border-color:var(--c);color:inherit;font-weight:600}
+.rk-stages.rk-sheet{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));grid-auto-rows:max-content;align-content:start;gap:12px;padding-top:4px}
+.rk-sheet h3{grid-column:1/-1;margin:6px 0 -4px;font-size:14px}.rk-setempty{grid-column:1/-1;color:var(--rk-mute);margin:8px 2px}
+.rk-lone .rk-fhead{display:none}.rk-lone .rk-frame{grid-template-rows:minmax(0,1fr)}
+.rk-cell{display:grid;border:1px solid var(--rk-line);border-radius:10px;background:var(--rk-panel);overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 200px auto 190px}
+.rk-cell[data-on]{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
+.rk-cpic{position:relative;border:0;padding:0;background:var(--rk-stage);aspect-ratio:4/3;cursor:pointer;display:block;width:100%;overflow:hidden}.rk-cpic:focus-visible{outline:3px solid var(--rk-acc);outline-offset:-3px}
+.rk-cpic img{width:100%;height:100%;object-fit:contain;display:block}.rk-cpic img[data-long]{object-fit:cover;object-position:top}
+.rk-cv{position:absolute;left:8px;top:8px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:16px;line-height:1;background:var(--c);color:#111;box-shadow:0 0 0 2px #fff}
+.rk-cn{position:absolute;right:8px;top:8px;min-width:22px;padding:2px 6px;border-radius:11px;background:#111c;color:#fff;font-size:12px}
+.rk-cname{display:flex;align-items:center;gap:6px;padding:7px 9px 5px;font-size:12px;min-height:30px}.rk-cname span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-cname small{color:var(--rk-mute);flex:none}
+.rk-cbar{display:flex;gap:5px;padding:0 8px 8px}
+.rk-cbar button{flex:1;height:30px;border-radius:8px;border:1px solid var(--rk-line);background:none;cursor:pointer;font-weight:700;padding:0}.rk-cbar button:hover{border-color:var(--c)}.rk-cbar button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,var(--rk-panel));border-color:var(--c)}
+.rk-csaid{font-style:normal;font-weight:700;font-size:11px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--c);flex:none}
+.rk-setpic{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:top left;display:block}.rk-setnone{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:28px;color:#888;background:repeating-linear-gradient(45deg,#8881 0 12px,#0000 12px 24px)}
+.rk-setsum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px}.rk-setsum i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}.rk-setlist{margin:0 0 8px;padding-left:18px;max-height:180px;overflow:auto;font-size:13px}
 .rk-screens span{color:var(--rk-mute);margin-right:4px}
 .rk-screens button{border:1px solid var(--rk-line);background:none;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;white-space:nowrap}
-.rk-screens button[aria-pressed=true]{background:var(--rk-acc);border-color:var(--rk-acc);color:var(--rk-acc-ink)}
+.rk-screens button[aria-pressed=true]{background:var(--rk-tint);border-color:var(--rk-acc);color:var(--rk-acc-t);font-weight:600}
 .rk-screen [data-go]{cursor:pointer}
 .rk-unit{color:var(--rk-mute);font-size:11px;min-width:14px;flex:none}
 .rk-block-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -8700,7 +9120,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-stages{display:grid;gap:10px;padding:0 10px 10px;min-height:0;overflow:auto;background:var(--rk-bg)}
 .rk-v-single{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .rk-v-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
-.rk-v-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-content:start;grid-auto-rows:minmax(${Math.round(clamp(340 * H / W, 90, 240)) + 40}px,max-content)}
+.rk-v-grid{grid-template-columns:repeat(var(--cols,2),minmax(0,var(--picw,1fr)));justify-content:center;align-content:start;grid-auto-rows:max-content}
 .rk-frame{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;border-radius:12px;background:var(--rk-panel);border:1px solid var(--rk-line);overflow:hidden;overflow:clip}
 .rk-frame.rk-on{border-color:var(--rk-acc);box-shadow:0 0 0 1px var(--rk-acc)}
 .rk-fhead{display:flex;gap:8px;align-items:center;padding:3px 10px;font-size:13px;min-height:34px}
@@ -8737,7 +9157,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-plabel{fill:#fff;paint-order:stroke;stroke:#5b5bf0;stroke-width:4px;font-weight:600;font-family:system-ui,sans-serif}
 .rk-hide{visibility:hidden}
 .rk[data-tool=move] .rk-hide{visibility:visible;opacity:.25}
-.rk-panel{display:grid;grid-template-rows:auto 1fr;background:var(--rk-panel);border-left:1px solid var(--rk-line);min-height:0}
+.rk-panel{display:flex;flex-direction:column;background:var(--rk-panel);border-left:1px solid var(--rk-line);min-height:0}
 .rk-phead{display:flex;align-items:center;gap:6px;margin:8px}.rk-ptabs{flex:1;min-width:0;border-radius:9px}.rk-ptabs button{flex:1;justify-content:center}
 .rk-fold{flex:none}
 .rk[data-fold] .rk-body{grid-template-columns:auto minmax(0,1fr) 46px}
@@ -8746,9 +9166,9 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk[data-fold] .rk-ptabs button{writing-mode:vertical-rl;padding:10px 0;flex:none}
 .rk[data-fold] .rk-fold .rk-i{transform:scaleX(-1)}
 .rk[data-fold] .rk-pbody{display:none}
-.rk[data-fold] .rk-coach{right:62px}
+.rk[data-fold] .rk-coach{display:none}
 .rk-count{color:var(--rk-acc);font-weight:700}
-.rk-pbody{overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
+.rk-pbody{flex:1 1 0;overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
 .rk-sec{padding:14px 0;border-bottom:1px solid var(--rk-line)}.rk-sec:first-child{padding-top:6px}
 .rk-mix summary{cursor:pointer;font-weight:600;font-size:13px}.rk-mix summary small{margin-left:6px;font-weight:400;color:var(--rk-mute)}.rk-mix[open] summary{margin-bottom:8px}
 .rk-vers{margin-top:10px}.rk-btn .rk-i:last-child:not(:first-child){width:15px;height:15px;margin-right:-3px}
@@ -8756,7 +9176,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 @media (hover:hover) and (pointer:fine){.rk-tok .rk-spread,.rk-tok .rk-dropper{opacity:0;transition:opacity .12s}.rk-tok:hover :is(.rk-spread,.rk-dropper),.rk-tok:focus-within :is(.rk-spread,.rk-dropper),.rk-tok .rk-dropper.rk-on{opacity:1}}
 .rk-sec:last-child{border:0}
 .rk-sec h3{margin:4px 0;font-size:16px}.rk-sec h3 small{font-weight:400;color:var(--rk-mute);font-size:12px}
-.rk-sec h4{margin:0 0 8px;font-size:13px;color:var(--rk-ink);font-weight:650}.rk-sec h4.rk-qhead{font-size:15px;line-height:1.35}
+.rk-sec h4{margin:0 0 8px;font-size:13px;color:var(--rk-ink);font-weight:650}.rk-sec h4.rk-qhead{font-size:15px;line-height:1.35}.rk-qhead:has(b){font-weight:400;font-size:14px}.rk-qhead b{font-weight:650;font-size:15px}
 .rk-sec p{margin:4px 0}
 .rk-hint{color:var(--rk-mute);font-size:12px}
 .rk-row{display:grid;grid-template-columns:104px minmax(0,1fr) 18px;align-items:center;gap:6px;margin:4px 0}
@@ -8832,13 +9252,11 @@ ${SUMMARY_CSS}
 /* the play area answers to its own width, not the window's: the side panel and the tool bar take room too */
 .rk-main{container-type:inline-size}
 .rk-transport>*{flex:none}.rk-transport>.rk-scrub{flex:1 1 160px;min-width:80px}
+@container (max-width:620px){.rk-timeb span,.rk-time i{display:none}.rk-timeb{padding:8px 10px}.rk-transport>.rk-time{width:auto!important;min-width:4.2em}}
 @container (max-width:1040px){.rk-ismarking .rk-views button span{display:none}}
 @container (max-width:800px){.rk-views button span{display:none}}
 @container (max-width:700px){
-  .rk-ismarking .rk-bar{flex-wrap:wrap}.rk-ismarking .rk-marking{flex:1 1 100%;order:-1}
-  .rk-transport{flex-wrap:wrap;row-gap:2px}
-  .rk-transport>.rk-scrub{order:-1;flex:1 1 100%}
-  .rk-transport>.rk-time{flex:1 1 0;min-width:4.5em;overflow:hidden;text-overflow:ellipsis}
+  .rk-ismarking .rk-vbar{flex-wrap:wrap}.rk-ismarking .rk-marking{flex:1 1 100%;order:-1}
   /* one option per row: each keeps its full picture and the column scrolls, instead of four slivers squeezed into the window */
   .rk-v-grid{grid-auto-rows:max-content}
 }
@@ -8858,8 +9276,13 @@ ${SUMMARY_CSS}
 .rk-sect{position:absolute;top:7px;bottom:7px;background:color-mix(in srgb,var(--rk-acc) 22%,transparent);border-radius:4px;pointer-events:none}.rk-sect[hidden]{display:none}.rk-sect b{position:absolute;top:-5px;bottom:-5px;width:12px;margin-left:-6px;pointer-events:auto;cursor:ew-resize;touch-action:none;z-index:2}.rk-sect b::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:4px;border-radius:2px;background:var(--rk-acc)}.rk-sect b[data-sect="a"]{left:0}.rk-sect b[data-sect="b"]{left:100%}
 .rk-moments i{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;background:#f5b400;border-radius:1px}
 .rk-moments span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:600 10px/1 system-ui,sans-serif;font-style:normal;color:#b98500;white-space:nowrap;padding-bottom:1px}
-.rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;flex:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.rk-speed{font-variant-numeric:tabular-nums;min-width:44px;justify-content:center}
+.rk-time :is(b,i){font:inherit}.rk-time{font:12px/1 ui-monospace,monospace;color:var(--rk-mute);min-width:5.5em;flex:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rk-speed{font-variant-numeric:tabular-nums;width:auto;min-width:44px;padding:0 8px;font-size:13px}.rk-icon[aria-pressed=true].rk-speed,.rk-timeb.rk-on{background:var(--rk-tint);color:var(--rk-acc-t);border-color:transparent}
+.rk-playb{background:var(--rk-ink);color:var(--rk-panel);border-color:transparent}.rk-playb:hover{opacity:.85}.rk-playb .rk-i{fill:currentColor}
+.rk-frames button{padding:7px 8px}.rk-timeb .rk-i:first-child{width:16px;height:16px}
+.rk-fly>p{margin:4px 10px 6px;font-size:12px;color:var(--rk-mute)}
+.rk-speeds{display:flex;gap:3px;padding:0 6px 4px}.rk-speeds button{flex:1 1 auto;border:0;border-radius:8px;background:none;padding:7px 8px;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}.rk-speeds button:hover{background:var(--rk-hover)}.rk-speeds button[aria-pressed=true]{background:var(--rk-tint);color:var(--rk-acc-t);font-weight:600}
+.rk-frames2{display:none}.rk-frames2 button{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--rk-soft)}
 .rk-vp{touch-action:none}
 .rk[data-tool=look] .rk-v-grid .rk-vp{touch-action:pan-y}
 .rk-v-wipe,.rk-v-overlay{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
@@ -8915,16 +9338,18 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
 .rk [hidden]{display:none!important}
 .rk-audit{position:fixed;z-index:90;left:12px;top:64px;max-width:min(520px,90vw);max-height:60vh;overflow:auto;background:#1b1f27;color:#f2f4f7;border:2px solid #e5534b;border-radius:10px;padding:10px 12px;font-size:12px;box-shadow:0 12px 40px #0007}
 .rk-audit ol{margin:6px 0 0;padding-left:18px}.rk-audit .rk-x{float:right}
-.rk-coach{position:fixed;z-index:45;right:352px;bottom:calc(16px + var(--rk-tp,0px));max-width:380px;background:var(--rk-panel);border:1px solid var(--rk-acc);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px #0005}
-.rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 10px}
+.rk-coach{flex:0 1 auto;overflow:auto;margin:0 12px 6px;padding:12px 14px;border-radius:12px;background:var(--rk-tint);font-size:13.5px}
+.rk-alone .rk-rate label{pointer-events:none}.rk-alone .rk-rate input[type=radio]{display:none}
+.rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 8px}
+.rk-coach header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px}.rk-coach header .rk-btn{min-height:32px;padding:4px 14px}
+.rk-first{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}.rk-first li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:9px;line-height:1.4}.rk-first .rk-i{margin-top:1px;color:var(--rk-acc-t)}
+.rk-sentcard{max-width:520px}.rk-sentcard header b{display:flex;align-items:center;gap:8px}.rk-sentcard header .rk-i{color:#34a853}.rk-handover{display:grid;gap:8px;margin:12px 0}.rk-handover section{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--rk-line);border-radius:11px}.rk-handover p{margin:2px 0 0;font-size:13px;color:var(--rk-mute);overflow-wrap:anywhere}.rk-handover code{font:12px ui-monospace,monospace;color:var(--rk-ink)}.rk-sentcard details{margin:10px 0 14px}.rk-sentcard summary{cursor:pointer;font-size:13px;color:var(--rk-mute)}
 @media (min-width:1280px){
   .rk-body{grid-template-columns:auto minmax(0,1fr) 360px}
-  .rk-coach{right:376px}
 }
 @media (max-width:1340px) and (min-width:761px){.rk-marking .rk-sw:not([aria-pressed=true]) span{display:none}}
 @media (max-width:1100px) and (min-width:761px){
   .rk-body{grid-template-columns:auto minmax(0,1fr) 280px}
-  .rk-coach{right:296px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:760px){
@@ -8932,7 +9357,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   claude-header.rk-top,.rk-top{gap:4px 6px;padding:5px 8px}
   .rk-title{flex:1 1 0}
   .rk-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rk-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+  .rk-title span{display:none} /* the question heads the Feedback tab */
+  .rk-top .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
   .rk-tabs{flex:1 1 100%;order:5;padding-bottom:2px}
   .rk-tabs button{padding:6px 11px;min-height:38px;flex:none}
   .rk-tabs kbd,.rk-kbd{display:none}
@@ -8941,7 +9367,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-fly{left:8px!important;right:8px;width:auto;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important}.rk-fly[data-name=more]{top:54px!important;bottom:auto!important}.rk-fly>button{min-height:44px}
   .rk-menu{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important;max-width:none}
   /* above the pictures there is no bar; the marking bar takes the place of the panel's tabs, right above the tools */
-  .rk-bar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
+  .rk-vbar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
   .rk-marking{position:fixed;z-index:34;left:0;right:0;bottom:var(--rk-bar);min-height:54px;display:grid;grid-template-columns:6fr 2fr;align-items:center;gap:4px 8px;padding:6px 8px;background:var(--rk-panel);border-top:1px solid var(--rk-line);box-shadow:0 -6px 20px #0002}
   .rk-marking button{min-width:40px;height:42px;flex:1 1 0;padding:0 4px}.rk-marking>div.rk-means{order:-1;grid-column:1/-1;padding:0;border:0}.rk-marking>div.rk-edits{padding-left:6px}.rk-marking .rk-sw i{width:15px;height:15px}
   .rk-marking[data-kind=pin]>div.rk-edits{grid-column:1/-1;display:none}
@@ -8955,9 +9381,9 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-tools button{flex:1 1 0;min-height:48px}.rk-railview{display:flex!important}.rk-tools [data-act="redo"]{display:none}
   .rk-rtdo{gap:4px}.rk-rtdo .rk-btn{padding:6px 9px}
   .rk-tools hr{display:none}
-  .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;grid-template-rows:auto auto minmax(0,1fr);box-shadow:0 -8px 30px #0003;transition:height .22s ease}
+  .rk-panel{position:fixed;z-index:30;left:0;right:0;bottom:var(--rk-bar);height:var(--rk-sheet,54px);border:1px solid var(--rk-line);border-bottom:0;border-radius:16px 16px 0 0;overflow:hidden;box-shadow:0 -8px 30px #0003;transition:height .22s ease}
   .rk[data-sheet=drag] .rk-panel{transition:none}
-  .rk-grip{display:grid;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}
+  .rk-grip{display:grid;flex:none;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}
   .rk-grip i{width:44px;height:5px;border-radius:3px;background:var(--rk-line)}
   .rk-phead{margin:0 8px 6px}.rk-fold{display:none}
   .rk[data-sheet=peek] .rk-pbody{visibility:hidden}
@@ -8965,9 +9391,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
   .rk-v-grid{grid-template-columns:minmax(0,1fr)}
   .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span{display:none}
-  .rk-transport{flex-wrap:wrap;gap:6px;padding:6px 8px}
-  .rk-scrub{order:-1;flex:1 1 100%}
-  .rk-time{margin-left:auto}
+  .rk-transport{gap:6px;padding:12px 8px 4px;border-top:0}.rk-transport .rk-frames{display:none}.rk-frames2{display:flex;margin-top:2px}.rk-frames2 button{min-height:42px}
+  .rk-speeds button{min-height:40px;padding:7px 4px}
   .rk input,.rk select,.rk textarea{font-size:16px!important}
   .rk-row{grid-template-columns:84px minmax(0,1fr) 22px}
   .rk-ctl input[type=range]{min-height:36px}
@@ -8975,9 +9400,10 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-pop{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-kb,0px) + 8px);width:auto}
   .rk-toast{bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 10px)}
   .rk-banner{top:auto;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + 10px)}
-  .rk-coach{left:8px;right:8px;bottom:calc(var(--rk-sheet,54px) + var(--rk-bar) + var(--rk-tp,0px) + 8px);max-width:none}
-  .rk:is([data-sheet=fit],[data-sheet=half],[data-sheet=full]) .rk-coach{bottom:calc(var(--rk-bar) + 8px)} /* over the open panel, not the picture */
+  .rk-handover section{grid-template-columns:20px minmax(0,1fr)}.rk-handover .rk-btn{grid-column:2;justify-self:start}
   .rk-wtag{font-size:11px}
+  .rk-stages.rk-sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rk-cbar button{height:38px}
+  .rk-setbar .rk-setname small{display:none}.rk-setbar .rk-setv{order:-1}
 }
 @media (prefers-reduced-motion:reduce){.rk-toast{transition:none}}
 /* hidden always wins, and comes last, over a kit class that sets display (an empty menu once showed as a pill at the top left) */

@@ -6306,11 +6306,27 @@ function bindKeys() {
     const c = e.target.closest?.('[data-control]');
     if (c && S.keysTaken && c.dataset.control !== 'play' && c.closest('.rk-screen')?.dataset.option === S.keysTaken) recDown('control:' + c.dataset.control);
   }, true);
+  // The key as an English keyboard has it: other alphabets by where the key is, the number row of a French one without Shift.
+  const PUNCT = { Comma: ',<', Period: '.>', Slash: '/?', BracketLeft: '[{', BracketRight: ']}', Backslash: '\\|', Equal: '=+' };
+  const keyOf = (e) => {
+    const c = e.code || '', one = e.key.length === 1, far = one && e.key >= '\u0370'; // Greek, Cyrillic, Hebrew, Arabic, Thai...
+    if (far && /^Key[A-Z]$/.test(c)) return c[3].toLowerCase();
+    if (one && /^Digit\d$/.test(c) && !e.shiftKey && !e.ctrlKey && !e.altKey && !/\d/.test(e.key)) return c[5];
+    return far && PUNCT[c] ? PUNCT[c][e.shiftKey ? 1 : 0] : e.key;
+  };
+  // A slider, tick box or list keeps the keys it uses itself (arrows, Space, letters in a list). Ctrl Z is the page's, and so are the letters on a slider or tick box.
+  const fieldKey = (e) => {
+    const t = e.target;
+    if (!typing(t)) return false;
+    const box = t.tagName === 'INPUT' && /^(range|checkbox|radio|color)$/.test(t.type);
+    if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(keyOf(e))) return !box && t.tagName !== 'SELECT';
+    return !box || !/^([a-z0-9?]|Escape)$/i.test(keyOf(e));
+  };
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { for (const k of Object.keys(rec?.down || {})) if (k.startsWith('control:')) recUp(k); }, true);
   addEventListener('keydown', (e) => {
-    if (typing(e.target)) return;
+    if (fieldKey(e)) return;
     if (S.keysTaken && S.keysTaken === S.cur) return; // a playable option has the keyboard
-    const k = e.key.toLowerCase();
+    const key = keyOf(e), k = key.toLowerCase(), altGr = e.altKey && /^[[\]\\]$/.test(key); // [ ] and \ need AltGr or Option on many keyboards
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); return undo(e.shiftKey); }
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return undo(true); }
     if ((e.ctrlKey || e.metaKey) && S.tool === 'select' && (k === 'c' || k === 'v' || k === 'd')) {
@@ -6318,8 +6334,8 @@ function bindKeys() {
       if (k === 'c' && selected(S.cur).length) { e.preventDefault(); return copyMarks(); }
       if (k === 'v' && S.markClip?.length) { e.preventDefault(); return pasteMarks(); }
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^[1-9]$/.test(e.key) && S.opts[+e.key - 1]) return selectOpt(S.opts[+e.key - 1].id);
+    if ((e.ctrlKey || e.metaKey || e.altKey) && !altGr) return;
+    if (/^[1-9]$/.test(key) && S.opts[+key - 1]) return selectOpt(S.opts[+key - 1].id);
     if (e.key === ' ' && e.shiftKey && isEdited(opt(S.cur))) { e.preventDefault(); if (!e.repeat && !S.ownHold) ownHold(S.cur); return; }
     if (e.key === ' ' && !blinded() && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
       e.preventDefault();

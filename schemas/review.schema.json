@@ -241,6 +241,26 @@
               "type": "number"
             }
           ]
+        },
+        "trim": {
+          "type": "boolean",
+          "description": "On a printed page: the line it is cut at. On unless false."
+        },
+        "bleed": {
+          "type": "boolean",
+          "description": "On a printed page: the edge of the bleed."
+        },
+        "margin": {
+          "type": "boolean",
+          "description": "On a printed page: the safe margin."
+        },
+        "folds": {
+          "type": "boolean",
+          "description": "On a printed page: the folds. On unless false."
+        },
+        "cut": {
+          "type": "boolean",
+          "description": "On a printed page: dim what is cut off."
         }
       },
       "description": "Since 1.3: guides on from the start, over every picture."
@@ -457,6 +477,66 @@
                       "minItems": 2,
                       "maxItems": 2
                     }
+                  },
+                  "print": {
+                    "type": "object",
+                    "description": "This picture's own printed size, over the review's.",
+                    "properties": {
+                      "width": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "height": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "unit": {
+                        "enum": [
+                          "mm",
+                          "in"
+                        ],
+                        "description": "mm when left out."
+                      },
+                      "bleed": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "How much the picture runs out past the cut, on each side."
+                      },
+                      "safe": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "How far in from the cut nothing important should sit."
+                      },
+                      "fold": {
+                        "type": "array",
+                        "description": "Folds: how far each is from the left edge of the cut page, or { y } from its top.",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "y"
+                              ],
+                              "properties": {
+                                "y": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "dpi": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "description": "The resolution asked for: 300 when left out, 150 from A2 up."
+                      }
+                    }
                   }
                 }
               }
@@ -535,6 +615,66 @@
                           },
                           "minItems": 2,
                           "maxItems": 2
+                        }
+                      },
+                      "print": {
+                        "type": "object",
+                        "description": "This picture's own printed size, over the review's.",
+                        "properties": {
+                          "width": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "height": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "unit": {
+                            "enum": [
+                              "mm",
+                              "in"
+                            ],
+                            "description": "mm when left out."
+                          },
+                          "bleed": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "How much the picture runs out past the cut, on each side."
+                          },
+                          "safe": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "How far in from the cut nothing important should sit."
+                          },
+                          "fold": {
+                            "type": "array",
+                            "description": "Folds: how far each is from the left edge of the cut page, or { y } from its top.",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "y"
+                                  ],
+                                  "properties": {
+                                    "y": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "dpi": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "The resolution asked for: 300 when left out, 150 from A2 up."
+                          }
                         }
                       }
                     }
@@ -809,6 +949,70 @@
           }
         }
       ]
+    },
+    "print": {
+      "type": "object",
+      "description": "Since 1.3: the piece is printed: its size once cut, with bleed, safe margin and folds.",
+      "required": [
+        "width",
+        "height"
+      ],
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "enum": [
+            "mm",
+            "in"
+          ],
+          "description": "mm when left out."
+        },
+        "bleed": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How much the picture runs out past the cut, on each side."
+        },
+        "safe": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far in from the cut nothing important should sit."
+        },
+        "fold": {
+          "type": "array",
+          "description": "Folds: how far each is from the left edge of the cut page, or { y } from its top.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "object",
+                "required": [
+                  "y"
+                ],
+                "properties": {
+                  "y": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "dpi": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The resolution asked for: 300 when left out, 150 from A2 up."
+        }
+      }
     }
   },
   "$defs": {

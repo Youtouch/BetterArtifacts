@@ -346,6 +346,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         `${from}, ${opt}.`,
         `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}${m.at ? ` at (${m.at.join(', ')}) of the screen` : ''}${m.to ? `, pointing to ${m.to.part || m.to.region}` : ''}.`,
         m.label ? `"${m.label}"${by ? ` (${by})` : ''}` : by ? `From ${by}.` : '',
+        Array.isArray(m.print?.at) ? `On paper: ${m.print.at.map((v) => `${v} ${m.print.unit}`).join(', ')} from the top left corner of the cut page${m.print.size ? `, ${m.print.size.join(' × ')} ${m.print.unit}` : ''}.` : '',
         place ? `In the game: ${place}` : '',
         Array.isArray(m.span) ? `From ${m.span[0]} s to ${m.span[1]} s${m.moment ? ` (from ${m.moment})` : ''}: the whole stretch, not one moment.` : m.t != null ? `At ${m.t} s${m.moment ? ` (${m.moment})` : ''}.` : '',
         m.play?.presses?.length ? `Input before the mark (last ${m.play.seconds} s): ${m.play.presses.map((p) => `${p.key} at ${p.at} s for ${p.held} s`).join(', ')}.` : '',

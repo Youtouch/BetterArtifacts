@@ -86,6 +86,8 @@ Playwright has to write that one itself. BackstopJS and anything else that keeps
 ```
 
 - `"set": { "folder": "thumbs" }` lists a folder; `"set": { "before": "old", "after": "new" }` pairs two.
+- `print` beside `set` is the printed size of every page, and an item can have its own (a cover, a card): see
+  [For print](#for-print).
 - A `checklist` beside `set` is one list for the whole review; `"screen": "castle-02.psd"` on a check points at a picture
   ([format](../skills/game-review-page/references/format.md#checklist)).
 - `ask` says what to ask: `choose`, `changes`, or `pages`: the same pages in several versions
@@ -93,6 +95,30 @@ Playwright has to write that one itself. BackstopJS and anything else that keeps
 - Every field: [spec/review.md](../spec/review.md), Sets.
 
 Build it with `node tools/review.mjs review.json <out>` as usual.
+
+## For print
+
+```json
+"print": { "width": 210, "height": 297, "unit": "mm", "bleed": 3, "safe": 5, "fold": [105] }
+```
+
+`width` and `height` are the size once cut; `unit` can be `in`. It works for a set (the pages of a brochure) and for a page that
+compares versions of one flyer, where each option's picture is a `media` or a single `image` panel. The pictures hold the
+bleed too: export the page with its bleed and without crop marks. One in the shape of the cut page is read as having no
+bleed, and the page says so.
+
+- **Print marks** (View, Guides) draws the trim, the bleed, the safe margin and the folds where the numbers put them, and can dim
+  what is cut off.
+- **Real size** shows the piece as large as it will be. A browser can't tell how large a screen is, so the first time it asks you to
+  match a bank card or a ruler; it keeps that in the browser. Do it again on another screen.
+- **Resolution**: each picture's pixels against its printed size. Under 300 dpi, or 150 from A2 up (a poster is looked at from
+  further away), the page and the feedback say so; `"dpi": 200` sets another limit. On a page of placed pictures, each is
+  worked out at the size it is drawn. SVG has no pixels to count.
+- **Marks in mm**: `change box around top-left, at 12 mm, 40 mm (24 × 10 mm) "too close to the fold"`, from the top left corner of
+  the cut page, with a word when it is in the bleed or inside the safe margin.
+
+What it can't tell: anything about ink. A browser shows RGB on whatever screen is in front of you, so colors, blacks, overprint and
+ink limits need a proof from the printer. PDFs have to be exported as pictures first.
 
 ## Size
 

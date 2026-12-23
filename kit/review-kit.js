@@ -392,7 +392,7 @@ function panelsHtml(c) {
     else body = String(p.html || '');
     return `<section class="rk-p rk-p-${kind}" data-part="${part}"${st ? ` style="${pAttr(st)}"` : ''}${p.show ? ` data-show="${pAttr(p.show)}"` : ''}>${p.title ? `<h3>${pAttr(p.title)}</h3>` : ''}<div class="rk-p-body">${body}</div></section>`;
   });
-  return `<div class="rk-panels" data-part="page" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${cells.join('')}</div>`;
+  return `<div class="rk-panels${c.print && c.panels.length === 1 ? ' rk-prpage' : ''}" data-part="page" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${cells.join('')}</div>`;
 }
 /* A set: many pictures in one review (review.json "set"), gone through one by one. Each item is one picture, or one per
    option (before and after a change, or a page in several versions). Read the same way by the page and by check.mjs. */
@@ -407,7 +407,7 @@ function setOf(c) {
     let id = String(it.id || file.replace(/\.\w+$/, '')).replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'picture';
     for (let n = 2, base = id; used.has(id); n++) id = `${base}-${n}`;
     used.add(id);
-    return { id, file, label: String(it.label || file.replace(/\.\w+$/, '')), group: it.group ? String(it.group) : '', note: it.note ? String(it.note) : '', image: it.image || '', images, size: it.size, sizes: it.sizes || {} };
+    return { id, file, label: String(it.label || file.replace(/\.\w+$/, '')), group: it.group ? String(it.group) : '', note: it.note ? String(it.note) : '', image: it.image || '', images, size: it.size, sizes: it.sizes || {}, ...(it.print ? { print: it.print } : {}) };
   });
   const paired = items.some((x) => x.images.today || x.images.a);
   const options = Array.isArray(c.options) && c.options.length ? c.options
@@ -415,6 +415,22 @@ function setOf(c) {
   const ask = SET_ASKS.includes(s.ask) ? s.ask : options.length < 2 ? 'choose' : paired && !(c.options || []).length ? 'changes' : 'pages';
   return { set: { items, ask, limit: Number.isInteger(s.limit) && s.limit > 0 ? s.limit : 0, same: Number.isInteger(s.same) && s.same > 0 ? s.same : 0 }, options };
 }
+/* A printed piece (review.json "print"): its size once cut, and what a picture of it is at that size. The page and check.mjs
+   read it the same way. A picture normally holds the bleed too; one in the shape of the cut page has none. */
+const PRINT_UNITS = { mm: 25.4, in: 1 }; // how many to an inch
+function printOf(c, it) {
+  const p = { ...(c.print || {}), ...(it?.print || {}) }, n = (v) => (Number.isFinite(+v) && +v > 0 ? +v : 0), width = n(p.width), height = n(p.height);
+  if (!width || !height) return null;
+  const unit = PRINT_UNITS[p.unit] ? p.unit : 'mm', fold = (Array.isArray(p.fold) ? p.fold : p.fold != null ? [p.fold] : []).map((f) => (f && typeof f === 'object' ? { y: n(f.y) } : { x: n(f) })).filter((f) => (f.x ? f.x < width : f.y && f.y < height));
+  // 300 dpi is what printers ask for; a poster from A2 up is looked at from further away, and they take 150 there
+  return { width, height, unit, bleed: n(p.bleed), safe: n(p.safe), fold, dpi: n(p.dpi) || (Math.max(width, height) / PRINT_UNITS[unit] >= 23 ? 150 : 300) };
+}
+function printFit(p, px) { // px: the picture's own pixels
+  const full = [p.width + 2 * p.bleed, p.height + 2 * p.bleed], cut = [p.width, p.height], off = (a) => Math.abs(px[0] / px[1] / (a[0] / a[1]) - 1);
+  const noBleed = !!p.bleed && off(cut) < off(full) - 1e-4, size = noBleed ? cut : full;
+  return { size, bleed: noBleed ? 0 : p.bleed, noBleed, fits: off(size) < 0.015, dpi: Math.round(Math.min(px[0] / size[0], px[1] / size[1]) * PRINT_UNITS[p.unit]) };
+}
+const printSize = (p) => `${p.width} × ${p.height} ${p.unit}`;
 /* Checks to go through before the decision (review.json "checklist"). Read the same way by the page and by check.mjs. */
 function checklistOf(c) {
   const l = c.checklist, s = Array.isArray(l) ? { items: l } : l && typeof l === 'object' ? l : {}, used = new Set(), str = (v) => (v == null ? '' : String(v).trim());
@@ -2368,6 +2384,7 @@ const ICONS = {
   arrow: 'M5 19 19 5M19 5h-8M19 5v8',
   cross: 'M6 6l12 12M18 6 6 18',
   box: 'M4 6h16v12H4z',
+  ruler: 'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v3',
   guides: 'M3 5h18v14H3zM9 5v14M15 5v14M3 10h18M3 14h18',
   text: 'M5 7V4h14v3M12 4v16M9 20h6',
   erase: 'M15 4l5 5-10 10H6l-3-3zM9 10l5 5',
@@ -2531,6 +2548,7 @@ function applyNeeds() {
   hide('[data-act="backdrop"]', !need.backdrop);
   hide('[data-act="check"]', need.audioOnly);
   hide('[data-act="guides"]', need.audioOnly);
+  hide('[data-act="real"]', !hasPrint());
   hide('[data-act="timing"]', need.audioOnly);
   hide('[data-view="wipe"], [data-view="overlay"]', need.audioOnly);
   hide('[data-act="onion"]', !need.onion);
@@ -2589,6 +2607,7 @@ function boot() {
   if (Array.isArray(ot)) others.push(...ot.filter((r) => r && r.name));
   for (const d of Array.isArray(cfg.others) ? cfg.others : []) if (d && d.reviewer && !others.some((r) => r.name.toLowerCase() === String(d.reviewer).toLowerCase())) addReviewer(d, 'page', true);
   if (others.length) renderAll();
+  printScan();
   const toNote = noteFromLink();
   connect();
   setupWatch();
@@ -2722,7 +2741,8 @@ function loadConfig() {
   c.review = String(c.review || 'review').replace(/[^\w-]/g, '-');
   c.round = c.round || 1;
   c.title = c.title || document.title || 'Review';
-  c.stage = Object.assign(Array.isArray(c.panels) && c.panels.length ? { width: 1280, height: 720 } : { width: 1920, height: 1080 }, c.stage);
+  const pr = !c.set && !c.stage && printOf(c), prk = pr && 1600 / (Math.max(pr.width, pr.height) + 2 * pr.bleed); // a printed page is its own stage, bleed and all
+  c.stage = Object.assign(pr ? { width: Math.round((pr.width + 2 * pr.bleed) * prk), height: Math.round((pr.height + 2 * pr.bleed) * prk) } : Array.isArray(c.panels) && c.panels.length ? { width: 1280, height: 720 } : { width: 1920, height: 1080 }, c.stage);
   const nt = normalizeTokens(c.tokens || {});
   c.tokens = nt.tokens; c.uses = nt.uses;
   const models = Object.keys(c.data?.models || {});
@@ -3025,6 +3045,7 @@ function buildShell() {
   <div class="rk-fly" data-name="view" role="group" aria-label="View" hidden>
     <div class="rk-flyviews"></div>
     ${flyRow('data-act="marks"', 'eye', 'Notes and marks', 'M', 'Show or hide marks (M)')}
+    ${flyRow('data-act="real"', 'ruler', 'Real size', '', 'Show it as large as it will be on paper, on this screen')}
     ${flyRow('data-act="guides"', 'guides', 'Guides…', '', 'Guides: aspect masks, safe areas, thirds and a grid over every option')}
     ${flyRow('data-act="check"', 'check', 'Readability checks…', 'C', 'Check readability: values, blur, color blindness (C)')}
     ${flyRow('data-act="onion"', 'onion', 'Onion skin', 'N', 'Onion skin: a fading trail of the last frames, for anything that moves (N)')}
@@ -3391,7 +3412,7 @@ function buildStage(o, measuring) {
     gd.setAttribute('class', 'rk-guides');
     gd.setAttribute('viewBox', `0 0 ${W} ${H}`);
     gd.setAttribute('aria-hidden', 'true');
-    gd.innerHTML = guidesSvg();
+    gd.innerHTML = guidesSvg(o.id);
     st.append(gd, svg);
     bindStage(st, o);
     for (const m of $$('[data-mount],[data-block]', sc)) {
@@ -3572,7 +3593,7 @@ function cellHtml(it) {
   const n = S.marks.filter((m) => m.screen === it.id).length + (setNote(it.id) ? 1 : 0), z = itemSize(it), said = blinded() ? [] : othersSaid(it.id);
   const only = S.opts.length > 1 && S.opts.filter((o) => itemSrc(it, o)).length === 1 ? S.opts.find((o) => itemSrc(it, o)) : null;
   return `<button class="rk-cpic" data-item="${esc(it.id)}" title="Look at ${esc(it.label)}${it.note ? `: ${esc(it.note)}` : ''}"><img loading="lazy" decoding="async" alt="" src="${esc(fileOf(src || ''))}"${z && z[1] / z[0] > 1.6 ? ' data-long' : ''}>${v ? `<i class="rk-cv" style="--c:${v[3]}">${v[4]}</i>` : ''}${n ? `<b class="rk-cn" title="Your notes on it">${n}</b>` : ''}</button>
-    <div class="rk-cname"><span title="${esc(it.file)}">${esc(it.label)}</span>${only ? `<small>only in ${esc(only.label)}</small>` : ''}${said.map(([who, w]) => `<i class="rk-csaid" style="--c:${w[3]}" title="${esc(who)}: ${esc(w[1])}">${esc(initial(who))}</i>`).join('')}</div>${setWords().length ? `<div class="rk-cbar">${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}</button>`).join('')}</div>` : ''}`;
+    <div class="rk-cname"><span title="${esc(it.file)}">${esc(it.label)}</span>${only ? `<small>only in ${esc(only.label)}</small>` : ''}${cellPrint(it)}${said.map(([who, w]) => `<i class="rk-csaid" style="--c:${w[3]}" title="${esc(who)}: ${esc(w[1])}">${esc(initial(who))}</i>`).join('')}</div>${setWords().length ? `<div class="rk-cbar">${setWords().map((w) => `<button data-setv="${w[0]}" data-it="${esc(it.id)}" aria-pressed="${v === w}" title="${w[1]} (${w[2].toUpperCase()})" aria-label="${w[1]} ${esc(it.label)}" style="--c:${w[3]}">${w[4]}</button>`).join('')}</div>` : ''}`;
 }
 function refreshCell(id) {
   const c = $(`.rk-cell[data-cell="${cssEsc(id)}"]`, els.stages);
@@ -3774,12 +3795,14 @@ function fit(vp) {
   const s0 = longPicture() ? Math.min(1, w / W) : Math.min(w / W, h / H);
   vp.dataset.fit = s0;
   if (S.z.y > 1e8) clampPan(vp); // the top of a long picture
+  if (S.real && zoomable()) S.z.k = (realScale() || s0) / s0;
   const z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
   const x = (w - W * s) / 2 + z.x, y = (h - H * s) / 2 + z.y;
   for (const st of sts) {
     st.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
     st.dataset.scale = s;
     st.dataset.ox = x; st.dataset.oy = y;
+    if (hasPrint()) st.style.setProperty('--rk-k', 1 / s);
   }
   const over = $(':scope > .rk-over', vp);
   if (over && S.view !== 'overlay') {
@@ -4483,7 +4506,7 @@ function bindVp(vp) {
 function zoomAround(vp, k, m0, m, P) {
   const s0 = +vp.dataset.fit || 1, w = vp.clientWidth, h = vp.clientHeight;
   const u = (m0.x - w / 2 - P.x0) / (s0 * P.k0), v = (m0.y - h / 2 - P.y0) / (s0 * P.k0);
-  S.z.k = k;
+  S.z.k = k; realOff();
   S.z.x = m.x - w / 2 - u * s0 * k;
   S.z.y = m.y - h / 2 - v * s0 * k;
   if (k <= 1.001 && !longPicture()) S.z = { k: 1, x: 0, y: 0 };
@@ -4495,7 +4518,7 @@ function clampPan(vp) {
   S.z.x = clamp(S.z.x, -mx, mx); S.z.y = clamp(S.z.y, -my, my);
 }
 const homeZoom = () => ({ k: 1, x: 0, y: longPicture() ? 1e9 : 0 }); // the whole picture, or the top of a long one
-function resetZoom() { S.z = homeZoom(); fitAll(); }
+function resetZoom() { realOff(); S.z = homeZoom(); fitAll(); }
 
 function bindOverlay(vp) {
   const box = $('.rk-olay', vp);
@@ -5570,6 +5593,7 @@ function feedbackPanel(o) {
   html = news + html;
   const micBtn = (t) => (caps.dictation ? `<button class="rk-mic" data-mic="${t}" title="Dictate" aria-label="Dictate">${ico('mic')}</button>` : '');
   if (!cfg.set || (cfg.set.ask === 'pages' && S.opts.length > 1)) html += `<div class="rk-sec rk-about"><h3>${esc(o.label)}</h3>${o.summary ? `<p>${esc(o.summary)}</p>` : ''}${!blinded() && agentMsg.notes[o.id] ? `<p class="rk-reply rk-onote">${ico('reply')}<span><b>The answer on ${esc(o.label)}:</b> ${esc(replyText(agentMsg.notes[o.id]))}</span></p>` : ''}<div class="rk-ta"><textarea data-note="${esc(o.id)}" rows="3" title="Notes on ${esc(o.label)}" placeholder="What works on ${esc(o.label)}, what doesn't, what to try">${esc(S.notes[o.id] || '')}</textarea>${micBtn(o.id)}</div></div>`;
+  html += printSection(o);
   html += timingRow(o);
   const ms = S.marks.filter((m) => m.opt === o.id);
   html += `<div class="rk-sec rk-markssec"><h4>On the picture</h4>${markFilters(o)}`;
@@ -6368,6 +6392,10 @@ function onClick(e) {
   if (act === 'sheet') { if (b._moved) { b._moved = false; return; } return setSheet(els.root.dataset.sheet === 'peek' ? 'half' : 'peek'); }
   if (act === 'marks') { S.showMarks = !S.showMarks; renderTools(); redrawAll(); return; }
   if (act === 'onion') return setOnion(!S.onion);
+  if (act === 'real') return realSize();
+  if (act === 'real-set') return realSet();
+  if (act === 'real-close') { els.cal.hidden = true; return; }
+  if (act === 'real-ok') { tryLS(() => localStorage.setItem('rk:pxmm', S.calmm * (window.devicePixelRatio || 1))); els.cal.hidden = true; return realSize(true); }
   if (act === 'check') { if (els.menu.hidden) openChecks(); else els.menu.hidden = true; return; }
   if (act === 'live' || act === 'live-now') return liveToggle();
   if (act === 'guides') { if (els.menu.hidden || els.menu.dataset.kind !== 'guides') openGuides(); else els.menu.hidden = true; return; }
@@ -7473,7 +7501,8 @@ const ASPECTS = ['16:9', '2.39:1', '1.85:1', '21:9', '4:3', '1:1', '4:5', '9:16'
 const SAFES = [[0, 'Off'], [93, 'Action 93%, title 90% (TV)'], [90, 'Action 90%, title 80% (older TVs)'], [95, 'Action 95%, title 90% (phones)']];
 const guideState = () => (S.guides ||= (() => { const g = cfg.guides && typeof cfg.guides === 'object' ? cfg.guides : {}; return {
   aspect: ASPECTS.includes(String(g.aspect)) ? String(g.aspect) : '', safe: g.safe === true ? 93 : SAFES.some(([v]) => v === +g.safe) ? +g.safe : 0,
-  thirds: !!g.thirds, grid: [0, 4, 8, 12, 16].includes(+g.grid) ? +g.grid : 0, center: !!g.center }; })());
+  thirds: !!g.thirds, grid: [0, 4, 8, 12, 16].includes(+g.grid) ? +g.grid : 0, center: !!g.center,
+  ...(hasPrint() ? { trim: g.trim !== false, bleed: !!g.bleed, margin: !!g.margin, folds: g.folds !== false, cut: !!g.cut } : {}) }; })());
 const guidesOn = () => { const g = guideState(); return !!(g.aspect || g.safe || g.thirds || g.grid || g.center); };
 const ratioOf = (a) => { const [x, y] = String(a).split(':').map(Number); return x / y; };
 function guideFrame() { // the part of the stage the mask leaves: the whole stage with no mask
@@ -7482,8 +7511,9 @@ function guideFrame() { // the part of the stage the mask leaves: the whole stag
   const r = ratioOf(g.aspect);
   return W / H > r ? { x: (W - H * r) / 2, y: 0, w: H * r, h: H } : { x: 0, y: (H - W / r) / 2, w: W, h: W / r };
 }
-function guidesSvg() {
-  if (!guidesOn()) return '';
+function guidesSvg(optId) {
+  const marks = hasPrint() ? printSvg(optId) : '';
+  if (!guidesOn()) return marks;
   const g = guideState(), f = guideFrame(), sw = Math.max(1, W / 900), line = `stroke="#fff" stroke-opacity=".7" stroke-width="${sw}" fill="none" vector-effect="non-scaling-stroke"`;
   let out = '';
   if (g.aspect) out += `<path d="M0 0H${W}V${H}H0zM${f.x} ${f.y}v${f.h}h${f.w}v${-f.h}z" fill="#000" fill-opacity=".62" fill-rule="evenodd"/><text x="${f.x + 8}" y="${f.y + 18}" class="rk-glabel">${esc(g.aspect)}</text>`;
@@ -7503,13 +7533,15 @@ function guidesSvg() {
     out += `<path d="${d}" stroke="#fff" stroke-opacity=".35" stroke-width="${sw}" fill="none" vector-effect="non-scaling-stroke"/>`;
   }
   if (g.center) { const cx = f.x + f.w / 2, cy = f.y + f.h / 2, r = Math.min(f.w, f.h) / 30; out += `<path d="M${cx - r} ${cy}h${2 * r}M${cx} ${cy - r}v${2 * r}" ${line}/>`; }
-  return out;
+  return out + marks;
 }
 function openGuides() {
   const g = guideState(), item = (k, v, label, on) => `<button role="menuitemcheckbox" data-guide="${k}" data-v="${esc(v)}" aria-checked="${on}">${esc(label)}</button>`;
   els.menu.dataset.kind = 'guides';
-  menuFromView(`<p>Aspect mask</p><div class="rk-gchips">${['', ...ASPECTS].map((a) => item('aspect', a, a || 'None', g.aspect === a)).join('')}</div>`
-    + `<p>Safe areas</p>${SAFES.map(([v, l]) => item('safe', v, l, g.safe === v)).join('')}`
+  const pg = hasPrint() && (printPage(S.cur)?.p || printOf(cfg));
+  menuFromView((pg ? `<p>Print</p>${item('trim', '', `Trim: ${printSize(pg)}`, g.trim)}${pg.bleed ? item('bleed', '', `Bleed: ${pg.bleed} ${pg.unit}`, g.bleed) : ''}${pg.safe ? item('margin', '', `Safe margin: ${pg.safe} ${pg.unit}`, g.margin) : ''}${pg.fold.length ? item('folds', '', pg.fold.length > 1 ? `Folds (${pg.fold.length})` : 'Fold', g.folds) : ''}${pg.bleed ? item('cut', '', 'Dim what is cut off', g.cut) : ''}`
+    : `<p>Aspect mask</p><div class="rk-gchips">${['', ...ASPECTS].map((a) => item('aspect', a, a || 'None', g.aspect === a)).join('')}</div>`
+    + `<p>Safe areas</p>${SAFES.map(([v, l]) => item('safe', v, l, g.safe === v)).join('')}`)
     + `<p>Composition</p><div class="rk-gchips">${item('thirds', '', 'Thirds', g.thirds)}${item('center', '', 'Center', g.center)}${[0, 4, 8, 16].map((n) => item('grid', n, n ? `Grid ${n}` : 'No grid', g.grid === n)).join('')}</div>`);
 }
 function setGuide(k, v) {
@@ -7518,13 +7550,148 @@ function setGuide(k, v) {
   else if (k === 'safe') g.safe = +v || 0;
   else if (k === 'grid') g.grid = +v || 0;
   else g[k] = !g[k];
-  const svg = guidesSvg();
-  $$('.rk-guides', els.root).forEach((x) => { x.innerHTML = svg; });
+  $$('.rk-guides', els.root).forEach((x) => { x.innerHTML = guidesSvg($('.rk-screen', x.parentElement)?.dataset.option); });
   renderTools(); changed();
   openGuides(); // the menu stays open to try another
 }
 const guidesDoc = () => { const g = guideState(), o = {}; if (g.aspect) o.aspect = g.aspect; if (g.safe) o.safe = [g.safe, { 93: 90, 90: 80, 95: 90 }[g.safe]]; if (g.thirds) o.thirds = true; if (g.grid) o.grid = g.grid; if (g.center) o.center = true; return o; };
 const guidesLine = (x) => [x.aspect && `${x.aspect} mask`, Array.isArray(x.safe) && `action safe ${x.safe[0]}%, title safe ${x.safe[1]}%`, x.thirds && 'thirds', x.grid && `grid of ${x.grid}`, x.center && 'center'].filter(Boolean).join(', ');
+
+/* ---------- print ----------
+   A flyer, a poster, the pages of a brochure: "print": { "width": 210, "height": 297, "unit": "mm", "bleed": 3, "safe": 5,
+   "fold": [105] } (Acrobat shows a PDF's trim and bleed boxes, PageProof and Approval Studio measure in mm, Ziflow the bleed).
+   The marks sit where the numbers say, places read in mm from the corner of the cut page, pictures too small for the size
+   say so, and Real size shows the piece as large as it will be. Colors are the screen's: nothing here knows ink. */
+const hasPrint = () => !!(printOf(cfg) || (cfg.set && cfg.set.items.some((x) => x.print)));
+const pnum = (v, unit) => String(+v.toFixed(unit === 'in' ? 2 : 1)); // 12.5 mm, 0.13 in
+const prTo = (a, unit) => `${pnum(a[0], unit)} ${unit}, ${pnum(a[1], unit)} ${unit}`;
+// The printed page on the stage: where it is cut (x, y, w, h, in stage pixels) and how many stage pixels one mm (or inch) is.
+function printPage(optId, screen = S.screen) {
+  const it = cfg.set ? setItem(screen) : null, p = printOf(cfg, it);
+  if (!p) return null;
+  const all = it && itemSize(it), px = it ? (okSize(it.sizes[optId]) ? it.sizes[optId] : okSize(it.size) ? it.size : null) : [cfg.stage.width, cfg.stage.height];
+  if (!px) return null;
+  return onItem(screen, () => {
+    const f = printFit(p, px), bw = it ? (px[0] / all[0]) * W : W, bh = it ? (px[1] / all[1]) * H : H, kx = bw / f.size[0], ky = bh / f.size[1];
+    return { p, ...f, px, kx, ky, bw, bh, x: f.bleed * kx, y: f.bleed * ky, w: p.width * kx, h: p.height * ky };
+  });
+}
+function printSvg(optId) {
+  const g = guideState(), pg = printPage(optId);
+  if (!pg || !pg.fits) return '';
+  const { p, x, y, w, h, bw, bh, kx, ky } = pg, path = (d, cls) => `<path d="${d}" class="rk-prw"/><path d="${d}" class="rk-prl ${cls}"/>`, rect = (a, b, c, d, cls) => path(`M${a} ${b}h${c}v${d}h${-c}z`, cls);
+  // words keep their size on screen, however far the picture is zoomed (--rk-k, set by fit)
+  const word = (a, b, dx, dy, t, cls, how = 'start') => `<g style="transform:translate(${a}px,${b}px) scale(var(--rk-k,1))"><text x="${dx}" y="${dy}" text-anchor="${how}" class="rk-prt ${cls}">${esc(t)}</text></g>`;
+  let out = '';
+  if (g.cut && pg.bleed) out += `<path d="M0 0H${bw}V${bh}H0zM${x} ${y}v${h}h${w}v${-h}z" class="rk-prcut" fill-rule="evenodd"/>`;
+  if (g.bleed && p.bleed) out += pg.bleed ? rect(0, 0, bw, bh, 'rk-prb') + word(x + w, y, -6, 16, `Bleed ${p.bleed} ${p.unit}`, 'rk-prb', 'end') : word(x + w, y, -6, 16, 'No bleed in this picture', 'rk-prb', 'end');
+  if (g.margin && p.safe) out += rect(x + p.safe * kx, y + p.safe * ky, w - 2 * p.safe * kx, h - 2 * p.safe * ky, 'rk-prs') + word(x + p.safe * kx, y + h - p.safe * ky, 6, -6, `Safe, ${p.safe} ${p.unit} in`, 'rk-prs');
+  if (g.trim) out += rect(x, y, w, h, 'rk-prc') + word(x, y, 6, 16, `Trim ${printSize(p)}`, 'rk-prc');
+  if (g.folds) for (const f of p.fold) out += f.x ? path(`M${x + f.x * kx} ${y}v${h}`, 'rk-prf') + word(x + f.x * kx, y + h / 2, 6, 0, `Fold ${f.x} ${p.unit}`, 'rk-prf') : path(`M${x} ${y + f.y * ky}h${w}`, 'rk-prf') + word(x + w / 2, y + f.y * ky, 0, -6, `Fold ${f.y} ${p.unit}`, 'rk-prf');
+  return out;
+}
+// A spot (or a box) in the piece's own units, from the top left corner of the cut page; below zero is in the bleed.
+function printMark(m, at, size) {
+  const pg = hasPrint() && printPage(m.opt, m.screen || S.screen);
+  if (!pg || !pg.fits) return null;
+  const n = (v) => +pnum(v, pg.p.unit);
+  return { at: [n((at[0] - pg.x) / pg.kx), n((at[1] - pg.y) / pg.ky)], ...(size ? { size: [n(size[0] / pg.kx), n(size[1] / pg.ky)] } : {}), unit: pg.p.unit };
+}
+function printEdge(m, p) { // what matters about where it is: cut off, or closer to the cut than the safe margin
+  const [x, y] = m.print.at, d = Math.min(x, y, p.width - x, p.height - y);
+  return d < 0 ? ', in the bleed: cut off' : p.safe && d < p.safe ? `, ${pnum(d, p.unit)} ${p.unit} from the trim (the safe margin is ${p.safe})` : '';
+}
+const markPrint = (m) => (m.print ? ` at ${prTo(m.print.at, m.print.unit)}${m.print.size ? ` (${pnum(m.print.size[0], m.print.unit)} × ${pnum(m.print.size[1], m.print.unit)} ${m.print.unit})` : ''}${m.px ? `, ${m.px.join(',')} px` : ''}${printEdge(m, printOf(cfg, cfg.set && m.screen ? setItem(m.screen) : null))}` : '');
+// Pictures placed on a page that isn't a set: how many of their pixels go to an inch, as InDesign's effective ppi. Read once,
+// from a copy of each option off screen, when its pictures have loaded.
+const PR = { pics: {} };
+async function printScan() {
+  if (!hasPrint() || cfg.set) return;
+  const box = document.createElement('div');
+  box.className = 'rk-measure';
+  els.root.append(box);
+  for (const o of S.opts.filter((x) => !x.guest && !x.mine)) {
+    box.innerHTML = '';
+    const st = buildStage(o, true), pg = printPage(o.id);
+    box.append(st);
+    const imgs = $$('img', $('.rk-screen', st)).filter((i) => !/^data:image\/svg|\.svg(\?|$)/i.test(i.src)), b = st.getBoundingClientRect();
+    await Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 8000); }))));
+    PR.pics[o.id] = imgs.filter((i) => i.naturalWidth).map((i) => {
+      const r = i.getBoundingClientRect(), by = [(i.naturalWidth / r.width) * pg.kx, (i.naturalHeight / r.height) * pg.ky], fit = getComputedStyle(i).objectFit;
+      const file = i.dataset.src ? fillText(i.dataset.src, o.tokens) : o.media?.src || i.getAttribute('src') || '';
+      return { file: /^data:/.test(file) ? '' : file.split('/').pop(), px: [i.naturalWidth, i.naturalHeight], dpi: Math.round(Math[fit === 'contain' ? 'max' : 'min'](...by) * PRINT_UNITS[pg.p.unit]) };
+    }).filter((x) => Number.isFinite(x.dpi) && x.dpi > 0);
+  }
+  box.remove();
+  if (S.panel === 'feedback') renderPanel();
+}
+// What a printer would send back: too few pixels for the size, no bleed, or another shape than the page.
+function printIssues() {
+  const out = [], few = (dpi, p) => dpi < p.dpi * 0.97;
+  if (!cfg.set) for (const o of S.opts) { const p = printOf(cfg); for (const x of PR.pics[o.id] || []) if (few(x.dpi, p)) out.push({ option: o.id, ...x, want: p.dpi, why: 'low' }); }
+  else for (const it of cfg.set.items) for (const o of S.opts) {
+    const src = itemSrc(it, o), pg = src && !o.mine && !o.guest ? printPage(o.id, it.id) : null, base = { id: it.id, file: it.file, ...(S.opts.length > 1 ? { option: o.id } : {}), px: pg?.px };
+    if (!pg) continue;
+    if (!pg.fits) { out.push({ ...base, why: 'shape', want: printSize(pg.p) }); continue; }
+    if (few(pg.dpi, pg.p) && !/\.svg$/i.test(src)) out.push({ ...base, dpi: pg.dpi, want: pg.p.dpi, why: 'low' });
+    if (pg.noBleed) out.push({ ...base, why: 'bleed', want: `${pg.p.bleed} ${pg.p.unit}` });
+  }
+  return out;
+}
+const cellPrint = (it) => { const x = hasPrint() && printIssues().find((y) => y.id === it.id); return x ? `<small class="rk-cpr" title="${esc(issueWords(x))}">${x.why === 'low' ? `${x.dpi} dpi` : x.why === 'bleed' ? 'no bleed' : 'wrong shape'}</small>` : ''; };
+const issueWords = (x) => (x.why === 'low' ? `${x.px.join(' × ')} px is ${x.dpi} dpi at this size; ${x.want} is asked for` : x.why === 'bleed' ? `no bleed in the picture: ${x.want} is asked for on each side` : `${x.px.join(' × ')} px is not the shape of a ${x.want} page`);
+function printDoc() {
+  const p = printOf(cfg), bad = printIssues();
+  return { ...(p ? { width: p.width, height: p.height, unit: p.unit, ...(p.bleed ? { bleed: p.bleed } : {}), ...(p.safe ? { safe: p.safe } : {}) } : {}), ...(bad.length ? { pictures: bad.map(({ id, option, file, px, dpi, why }) => ({ ...(id ? { id } : {}), ...(option ? { option } : {}), ...(file ? { file } : {}), px, ...(dpi ? { dpi } : {}), problem: why })) } : {}) };
+}
+function printDigest() {
+  const p = printOf(cfg), bad = printIssues(), which = (x) => [x.file, x.option && (cfg.set ? `(${x.option})` : `on ${x.option}`)].filter(Boolean).join(' ');
+  return [...(p ? [`PRINT ${printSize(p)} once cut${p.bleed ? `, ${p.bleed} ${p.unit} bleed` : ''}${p.safe ? `, ${p.safe} ${p.unit} safe margin` : ''}; places on it are from the top left corner of the cut page`] : []),
+    ...['low', 'bleed', 'shape'].flatMap((w) => { const l = bad.filter((x) => x.why === w); return l.length ? [`  ${{ low: 'LOW RESOLUTION', bleed: 'NO BLEED', shape: 'WRONG SHAPE' }[w]} ${l.slice(0, 12).map((x) => `${which(x)}: ${issueWords(x)}`).join('; ')}${l.length > 12 ? `; and ${l.length - 12} more` : ''}`] : []; })];
+}
+function printSection(o) {
+  const pg = hasPrint() && !o.guest && printPage(o.id);
+  if (!pg) return '';
+  const { p } = pg, mine = printIssues().filter((x) => (cfg.set ? x.id === S.screen : true) && (!x.option || x.option === o.id)), dpi = cfg.set ? (/\.svg$/i.test(itemSrc(setItem(S.screen), o)) || !pg.fits ? 0 : pg.dpi) : Math.min(...(PR.pics[o.id] || []).map((x) => x.dpi));
+  return `<div class="rk-sec rk-prsec"><h4>In print</h4><p>${esc(printSize(p))} once cut${p.bleed ? `, ${p.bleed} ${p.unit} bleed` : ''}${Number.isFinite(dpi) && dpi && !mine.some((x) => x.why === 'low') ? `, ${dpi} dpi` : ''}</p>
+    ${mine.map((x) => `<p class="rk-prwarn">${x.why === 'low' ? `<b>${x.dpi < x.want * 0.6 ? 'Will look blurred' : 'May look soft'}.</b> ` : ''}${esc(!cfg.set && x.file ? `${x.file}: ` : '')}${esc(issueWords(x)).replace(/^./, (c) => (cfg.set || !x.file ? c.toUpperCase() : c))}.</p>`).join('')}
+    <div class="rk-btns"><button class="rk-btn" data-act="real" aria-pressed="${!!S.real}" title="Show it as large as it will be on paper, on this screen">${ico('ruler')}Real size</button><button class="rk-btn" data-act="guides" title="Lines for the trim, the bleed, the safe margin and the folds">${ico('guides')}Print marks</button></div>${pxPerMm() ? '<p class="rk-hint">Real size goes by the screen you set. <button class="rk-link" data-act="real-set" title="Match a bank card or a ruler again">Set it again</button></p>' : ''}</div>`;
+}
+/* Real size: a browser can't tell how large a screen is, so the person sets it once with a bank card (ISO 7810: 85.6 × 53.98 mm)
+   or a ruler. It is kept in this browser in the screen's own pixels, so zooming the browser doesn't change it. */
+const CARD = [85.6, 53.98];
+const pxPerMm = () => { const v = +tryLS(() => localStorage.getItem('rk:pxmm')); return v > 0 ? v / (window.devicePixelRatio || 1) : 0; };
+const realScale = () => { const pg = printPage(S.cur), v = pxPerMm(); return pg && v ? (v * 25.4) / PRINT_UNITS[pg.p.unit] / pg.kx : 0; };
+function realOff() { if (!S.real) return; S.real = false; realShow(); }
+function realShow() { $$('[data-act="real"]', els.root).forEach((b) => b.setAttribute('aria-pressed', !!S.real)); }
+function realSize(on = !S.real) {
+  if (!on) return resetZoom();
+  if (!pxPerMm()) return realSet();
+  S.z = { k: 1, x: 0, y: 0 };
+  S.real = true;
+  if (S.view === 'grid') { if (cfg.set) goItem(S.screen); else { S.view = 'single'; renderAll(); } }
+  if (narrow()) setSheet('peek');
+  fitAll(); realShow();
+  if (S.panel === 'feedback') renderPanel();
+  toast(`This is its printed size on this screen. Press Real size again${coarse() ? '' : ', or 0,'} to go back`, 5000);
+}
+function realSet() {
+  const v0 = pxPerMm() || (narrow() ? 6.2 : 96 / 25.4), up = narrow(), [w, h] = up ? [CARD[1], 26] : CARD; // on a phone only the card's short side fits: its top end is drawn
+  els.cal ||= els.root.appendChild(Object.assign(document.createElement('div'), { className: 'rk-help rk-cal' }));
+  els.cal.setAttribute('role', 'dialog'); els.cal.setAttribute('aria-label', 'Set the size of this screen');
+  els.cal.innerHTML = `<div class="rk-helpcard"><header><b>How large is this screen?</b><button class="rk-x" data-act="real-close" aria-label="Close" title="Close">×</button></header>
+    <p>A browser can't tell, so set it once. Hold ${up ? 'the short side of a bank card' : 'a bank card'} against the screen and move the slider until the outline is as ${up ? 'wide' : 'large'} as the card.</p>
+    <div class="rk-calpic"><div class="rk-calcard"${up ? ' data-up' : ''}><span>Bank card</span></div><div class="rk-calrule"><span>5 cm</span></div></div>
+    <input type="range" min="0" max="1000" step="1" aria-label="Size of the outline" title="Drag, or press ← and → for small steps">
+    <p class="rk-hint">No card at hand? Make the line 5 cm long with a ruler. It is kept in this browser, for this screen: do it again when you move to another one.</p>
+    <div class="rk-btns"><button class="rk-btn rk-primary" data-act="real-ok" title="Keep this and show the printed size">It matches</button><button class="rk-btn" data-act="real-close" title="Leave it as it was">Cancel</button></div></div>`;
+  els.cal.hidden = false;
+  // even steps in ratio, from a wall screen (1 px to a mm) to a small phone (14)
+  const r = $('input', els.cal), of = () => 14 ** (r.value / 1000), draw = () => { S.calmm = of(); Object.assign($('.rk-calcard', els.cal).style, { width: `${w * S.calmm}px`, height: `${h * S.calmm}px`, borderRadius: `${3.18 * S.calmm}px ${3.18 * S.calmm}px ${up ? '0 0' : ''}` }); $('.rk-calrule', els.cal).style.width = `${50 * S.calmm}px`; };
+  r.value = Math.round((Math.log(clamp(v0, 1, 14)) / Math.log(14)) * 1000);
+  r.addEventListener('input', draw);
+  draw(); r.focus();
+}
 
 /* ---------- watermark with the reviewer's name ----------
    "watermark": true in review.json draws the reviewer's name and the date across every picture, the printed summary
@@ -8437,7 +8604,8 @@ function markWhere(m, parts) {
     if (!on.length) on = names([partAt(parts, cx, cy)]);
     at = [cx, cy];
   }
-  const out = { kind: m.loop ? 'loop' : m.kind, on: minimalParts(on, parts), region: region(at[0], at[1]), at: pos(at[0], at[1]), to, meaning: colorWord(m.color), label: m.label || '', t: m.t };
+  const pr = printMark(m, at, m.kind === 'box' || m.kind === 'circle' ? [m.w, m.h] : null);
+  const out = { kind: m.loop ? 'loop' : m.kind, on: minimalParts(on, parts), region: region(at[0], at[1]), at: pos(at[0], at[1]), ...(pr ? { print: pr } : {}), to, meaning: colorWord(m.color), label: m.label || '', t: m.t };
   const mo = m.t != null ? momentOf(m.t) : '';
   if (mo) out.moment = mo;
   if (m.check) out.seenAs = checkName(m.check);
@@ -8516,6 +8684,7 @@ function feedback(status) {
   if (S.recordings?.length) doc.recordings = S.recordings.map((r) => ({ ...r }));
   if (cfg.set) { const x = setDoc(); if (x.items.length) doc.set = x; }
   if (cfg.checklist.length) doc.checklist = checkDoc();
+  if (hasPrint()) doc.print = printDoc();
   const team = teamDoc();
   if (team.length) doc.team = team;
   const verd = Object.fromEntries(Object.entries(S.verdicts || {}).filter(([k, v]) => lastItems().some((x) => x.key === k) && (v.ok != null || v.text))
@@ -8553,6 +8722,7 @@ function digest(doc) {
   const pri = Object.keys(PRIORITY).map((k) => [k, Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.priority === k).map((m) => `${id}#${m.n}`))]).filter(([, l]) => l.length);
   if (pri.length) L.push(`PRIORITY ${pri.map(([k, l]) => `${k}: ${l.join(', ')}`).join('; ')}`);
   if (doc.setup) L.push(`SETUP ${setupLine(doc.setup)}`);
+  if (doc.print && (L.length > 2 || Object.keys(doc.options).length)) L.push(...printDigest());
   if (doc.guides) L.push(`GUIDES ${guidesLine(doc.guides)}: the framing they had on while reviewing`);
   if (doc.voice) L.push(`OVERALL VOICE ${voiceLine(doc.voice)}`);
   for (const x of doc.images || []) L.push(`OVERALL IMAGE ${imageLine(x)}`);
@@ -8586,9 +8756,9 @@ function digest(doc) {
     if (f.layout) L.push(`  layout: ${Object.entries(f.layout).map(([p, e]) => `${p} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}${e.now ? ` → ${e.now} (${e.at})` : ''}`).join('; ')}`);
     for (const m of f.marks || []) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on' }[m.kind] || m.kind;
-      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
+      const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.print ? `${m.region},` : m.px ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${markPrint(m)}${to}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0]) ? ` (${momentOf(m.span[0])} to ${momentOf(m.span[1])})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}`);
       if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;
       if (m.play) L.push(`     play: ${playLine(m.play)}`);
       if (m.clip) L.push(`     clip: ${m.clip} (a video of those seconds with the keys held, saved beside this feedback)`);
@@ -8662,7 +8832,7 @@ function setMarked(o, f) {
   try {
     for (const id of S.screens.filter((x) => ms.some((m) => m.screen === x))) {
       S.screen = id;
-      h += `<section><h2>${esc(setItem(id).label)}${S.opts.length > 1 ? ` <small>${esc(o.label)}</small>` : ''}</h2>${printPicture(o)}<ol>${ms.map((m, i) => (m.screen === id ? `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i>${esc(colorWord(m.color))}, ${esc(f.marks?.[i]?.region || '')}${m.label ? `: "${esc(m.label)}"` : ''}</li>` : '')).join('')}</ol></section>`;
+      h += `<section><h2>${esc(setItem(id).label)}${S.opts.length > 1 ? ` <small>${esc(o.label)}</small>` : ''}</h2>${printPicture(o)}<ol>${ms.map((m, i) => (m.screen === id ? `<li value="${i + 1}"><i style="background:${esc(m.color)}"></i>${esc(colorWord(m.color))}, ${esc(f.marks?.[i]?.region || '')}${esc(markPrint(f.marks?.[i] || {}))}${m.label ? `: "${esc(m.label)}"` : ''}</li>` : '')).join('')}</ol></section>`;
     }
   } finally { S.screen = was; }
   return h;
@@ -8702,6 +8872,7 @@ function summaryHTML() {
   if (others.length) {
     h += `<p><b>${esc(others.length + 1)} reviewers:</b> ${votes().map((v) => `${esc(realLabel(opt(v.id)) || v.label)}${v.by.length ? `, picked by ${esc(v.by.join(', '))}` : ''}${v.stars ? `, ${v.stars}★ average` : ''}`).join('; ') || 'no picks yet'}.</p>`;
   }
+  if (doc.print) h += printDigest().map((l) => `<p class="meta">${esc(l.trim().replace(/^(PRINT|LOW RESOLUTION|NO BLEED|WRONG SHAPE)/, (w) => w[0] + w.slice(1).toLowerCase() + ':'))}</p>`).join('');
   if (doc.checklist) h += checkSummary(doc.checklist);
   if (doc.set) h += setSummary(doc.set);
   for (const o of S.opts) {
@@ -8715,7 +8886,7 @@ function summaryHTML() {
     if (f.tokens) h += `<p><b>Changed:</b> ${Object.entries(f.tokens).map(([k, [a, b]]) => `${esc(tl[k] || k)} ${esc(fmtVal(a))} → ${esc(fmtVal(b))}`).join('; ')}</p>`;
     if (f.layout) h += `<p><b>Layout:</b> ${Object.entries(f.layout).map(([p, e]) => `${esc(p)} ${[e.moved && `moved ${sgn(e.moved[0])},${sgn(e.moved[1])}px`, e.scale && `scale ${e.scale}`, e.hidden && 'hidden', e.order && `order ${e.order}`].filter(Boolean).join(' ')}`).join('; ')}</p>`;
     const ms = sentMarks(o.id);
-    if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
+    if (ms.length) h += `<ol>${(f.marks || []).map((m, i) => `<li><i style="background:${esc(ms[i]?.color || '#888')}"></i>${esc(m.meaning)}, ${esc(m.kind === 'span' ? 'over the stretch' : m.on.length ? m.on.join(', ') : m.region)}${esc(markPrint(m))}${m.label ? `: "${esc(m.label)}"` : ''}${m.span ? ` from ${esc(m.span[0])} to ${esc(m.span[1])} s` : m.t != null ? ` at ${esc(m.t)} s` : ''}${f.where?.[m.on[0]] ? ` <code>${esc(f.where[m.on[0]])}</code>` : ''}</li>`).join('')}</ol>`;
     h += `</section>`;
   }
   h += `<h3>${byPerson() ? 'The same as text' : 'What the agent gets'}</h3><pre>${esc(doc.digest)}</pre>`;
@@ -9036,6 +9207,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-who input{width:100%}.rk-row.rk-setup{display:flex;flex-wrap:wrap;align-items:flex-start;gap:2px 8px;margin-bottom:8px}.rk-setup input{flex:none;width:auto;margin:0}.rk-setup span{display:flex;align-items:center;gap:6px;white-space:nowrap}.rk-setup small{flex:1 1 200px;min-width:0;color:var(--rk-mute);font-size:11px;line-height:1.35}
 .rk-off{display:none!important}
 .rk-panels{position:absolute;inset:0;display:grid;gap:16px;padding:20px;grid-auto-rows:minmax(0,1fr);background:var(--page-bg,#14171d);color:var(--page-ink,#e9ecf1);font:16px system-ui,sans-serif}
+.rk-prpage{padding:0;gap:0}.rk-prpage>.rk-p{border-radius:0}
 .rk-p{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:12px;background:#ffffff0a;overflow:hidden}
 .rk-p h3{margin:0;padding:10px 14px 0;font-size:14px;font-weight:600;opacity:.75}
 .rk-p-body{position:relative;flex:1;min-height:0;padding:10px 14px}
@@ -9276,7 +9448,11 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-fhead .rk-flash{color:var(--rk-acc)}
 .rk-v-grid .rk-fhead{cursor:pointer}
 .rk-vp{position:relative;overflow:hidden;background:var(--rk-stage);min-height:120px}
-.rk-guides{filter:drop-shadow(0 0 1px #000c) drop-shadow(0 0 1px #0009);position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-guides:empty{display:none}.rk-glabel{fill:#fff;fill-opacity:.85;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:#000;stroke-opacity:.6;stroke-width:3px}.rk-gchips{display:flex;flex-wrap:wrap;gap:2px}.rk-gchips button{padding:6px 8px!important}.rk-menu [aria-checked=true]{background:var(--rk-soft);font-weight:600}
+.rk-guides{filter:drop-shadow(0 0 1px #000c) drop-shadow(0 0 1px #0009);position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9}.rk-guides:empty{display:none}
+.rk-guides:has(.rk-prl){filter:none}.rk-prw{fill:none;stroke:#fff;stroke-opacity:.75;stroke-width:3.5;vector-effect:non-scaling-stroke}.rk-prl{fill:none;stroke-width:1.5;vector-effect:non-scaling-stroke}.rk-prt{font:600 11px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.rk-prc{stroke:#d6006c}.rk-prb{stroke:#c4320a;stroke-dasharray:6 4}.rk-prs{stroke:#0077b6;stroke-dasharray:3 3}.rk-prf{stroke:#6741d9;stroke-dasharray:10 4 2 4}.rk-prt.rk-prc{fill:#d6006c}.rk-prt.rk-prb{fill:#c4320a}.rk-prt.rk-prs{fill:#0077b6}.rk-prt.rk-prf{fill:#6741d9}text.rk-prt{stroke:#fff;stroke-dasharray:none}.rk-prcut{fill:#000;fill-opacity:.72}
+.rk-cname small.rk-cpr{color:#c27c00;font-weight:600}.rk-prwarn{border-left:3px solid #c27c00;padding:2px 0 2px 9px}.rk-prsec .rk-btn[aria-pressed=true]{background:var(--rk-tint);border-color:var(--rk-acc);color:var(--rk-acc-t)}.rk-prsec .rk-btns{margin-top:8px}
+.rk-cal .rk-helpcard{max-width:min(560px,96vw)}.rk-cal input[type=range]{width:100%;min-height:36px}.rk-calpic{display:grid;justify-items:start;gap:14px;margin:12px 0;min-height:230px;align-content:center;overflow:hidden}.rk-calcard{border:2px solid var(--rk-acc);background:var(--rk-tint);display:grid;place-items:center;box-sizing:border-box;color:var(--rk-acc-t);font-size:13px}.rk-calcard[data-up]{border-bottom-style:dashed}.rk-calrule{border:solid var(--rk-ink);border-width:0 1.5px;height:16px;box-sizing:border-box;position:relative;font-size:11px;text-align:center;line-height:26px}.rk-calrule::before{content:'';position:absolute;left:0;right:0;top:7px;border-top:1.5px solid var(--rk-ink)}.rk-calrule span{background:var(--rk-panel);padding:0 5px;position:relative;line-height:16px;display:inline-block;vertical-align:top}.rk-glabel{fill:#fff;fill-opacity:.85;font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:#000;stroke-opacity:.6;stroke-width:3px}.rk-gchips{display:flex;flex-wrap:wrap;gap:2px}.rk-gchips button{padding:6px 8px!important}.rk-menu [aria-checked=true]{background:var(--rk-soft);font-weight:600}
 .rk-wm{position:absolute;inset:0;z-index:6;pointer-events:none;background-repeat:repeat;user-select:none}
 /* a row takes the picture's shape while there is room; with less, each picture is drawn smaller, whole, down to a size that still reads */
 .rk-v-grid .rk-vp{aspect-ratio:${W}/${H};align-self:stretch;justify-self:stretch}
@@ -9548,6 +9724,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-handover section{grid-template-columns:20px minmax(0,1fr)}.rk-handover .rk-btn{grid-column:2;justify-self:start}
   .rk-wtag{font-size:11px}
   .rk-stages.rk-sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rk-cbar button{height:38px}
+  .rk-cal{padding:4px}.rk-cal .rk-helpcard{max-width:none;width:100%;padding:14px 8px}
   .rk-ckb button:not(.rk-link){min-height:40px;padding:6px 12px;font-size:14px}.rk-ckb .rk-link{min-height:40px;padding:6px}
   .rk-setbar .rk-setname small{display:none}.rk-setbar .rk-setv{order:-1}
 }

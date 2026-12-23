@@ -121,10 +121,12 @@ export function summary(raw) {
     const items = Array.isArray(doc.set) ? doc.set : doc.set?.items || [];
     out.set = items.map((x) => (typeof x === 'string' ? x : x.file || x.id || x.label || x.after || x.before || x.image));
     out.tokens = Object.keys(doc.tokens || {}).sort();
+    out.print = doc.print ? [doc.print.width, doc.print.height, doc.print.unit || 'mm', doc.print.bleed || 0] : null;
     out.checklist = ((Array.isArray(doc.checklist) ? doc.checklist : doc.checklist?.items) || []).map((x) => (typeof x === 'string' ? x : x.text));
   } else if (r.kind === 'feedback') {
     out.pick = doc.pick ?? null;
     out.approval = ['approved', 'approved-with-changes', 'changes-required'].includes(doc.approval) ? doc.approval : null;
+    out.print = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => Array.isArray(m.print?.at)).map((m) => [`${id}#${m.n}`, m.print.at])));
     const refs = [], spans = {}, voice = [], images = {}, priority = {}, tags = {};
     for (const [id, f] of Object.entries(doc.options)) {
       for (const m of f.marks || []) { refs.push(`${id}#${m.n}`); if (Array.isArray(m.span)) spans[`${id}#${m.n}`] = m.span; if (typeof m.voice?.audio === 'string') voice.push(`${id}#${m.n}`); if (Array.isArray(m.images) && m.images.length) images[`${id}#${m.n}`] = m.images.length; if (['high', 'medium', 'low'].includes(m.priority)) priority[`${id}#${m.n}`] = m.priority; if (Array.isArray(m.tags) && m.tags.length) tags[`${id}#${m.n}`] = [...m.tags].map(String).sort(); }

@@ -8,6 +8,8 @@
   one in `approval`.
 - A checklist: `checklist` in `review.json` lists what to check before the decision, and in feedback the answer to each, `pass`,
   `fail` or `na`, with a note. Replies and issues call a failed one `check#<id>`.
+- Printed pieces: `print` in `review.json` gives the size once cut, bleed, safe margin and folds; in feedback, the pictures with too few
+  pixels or no bleed, and on a mark `print: { at, size, unit }`, its place on the paper.
 - Marks on a 3D model: `model: { mesh, part, material, clip, point, tri, view }` on a mark, the spot on the surface and the
   angle it was seen from.
 - Voice notes: `voice: { audio, seconds }` on a mark or on the whole document, the sound inside the document as a

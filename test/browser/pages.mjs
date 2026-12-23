@@ -51,6 +51,27 @@ export function checklistPage(dir) {
   return join(out, 'index.html');
 }
 
+// A leaflet folded in three and a card, as a printer gets them: with bleed, one page with too few pixels, one with no bleed.
+export function printPage(dir) {
+  const src = join(dir, 'print-src'), out = join(dir, 'print');
+  mkdirSync(src, { recursive: true });
+  // a sheet of w by h mm with b mm bleed around it, at so many pixels per mm: a band along the top, three columns, lines of text
+  const sheet = (w, h, b, k, c) => png(Math.round((w + 2 * b) * k), Math.round((h + 2 * b) * k), (px, py) => {
+    const x = px / k - b, y = py / k - b, col = w / 3, i = Math.floor(x / col), cx = x - i * col;
+    if (y < h * 0.3) return Math.hypot(x - w * 0.8, y - h * 0.16) < h * 0.1 ? [255, 221, 128] : c.map((v) => v - Math.round(y * 0.4));
+    if (cx > 10 && cx < col - 10 && y < h - 14 && y > h * 0.36) { const r = (y - h * 0.36) % 9; if (r < 2.6 && cx < col - 12 - ((Math.floor(y / 9) * 7 + i * 5) % 17)) return Math.floor((y - h * 0.36) / 9) ? [120, 128, 140] : [40, 46, 60]; }
+    return [250, 248, 243];
+  });
+  writeFileSync(join(src, 'outside.png'), sheet(297, 210, 3, 5, [38, 120, 128]));
+  writeFileSync(join(src, 'inside.png'), sheet(297, 210, 3, 3, [150, 82, 60]));
+  writeFileSync(join(src, 'card.png'), sheet(85, 55, 0, 12, [70, 70, 130]));
+  writeFileSync(join(src, 'review.json'), JSON.stringify({ format: 'betterartifacts.review/1.3', review: 'lake-leaflet', round: 1, title: 'Lake leaflet', question: 'Can it go to the printer?',
+    print: { width: 297, height: 210, unit: 'mm', bleed: 3, safe: 5, fold: [99, 198], dpi: 120 },
+    set: { ask: 'pages', items: ['outside.png', 'inside.png', { image: 'card.png', label: 'Card', print: { width: 85, height: 55, fold: [], dpi: 300 } }] } }));
+  execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(src, 'review.json'), out], { stdio: 'pipe' });
+  return join(out, 'index.html');
+}
+
 export function testPages(dir) {
   const src = join(dir, 'src'), put = (p, b) => { mkdirSync(dirname(join(src, p)), { recursive: true }); writeFileSync(join(src, p), b); };
   for (let n = 1; n <= 14; n++) put(`shoot/${n > 9 ? 'evening/' : ''}DSC_${String(n).padStart(4, '0')} (web).png`, n % 3 ? photo(n, 480, 320) : photo(n, 320, 480));

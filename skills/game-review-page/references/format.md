@@ -28,6 +28,8 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 | `options` | Today first, then proposals. See below. |
 | `set` | Many pictures in one review, in place of `options` and templates: `{ "folder": "shots", "limit": 15 }` to choose from, `{ "before": "old", "after": "new" }` to accept or reject each change, or `items`. See [docs/PICTURES.md](../../../docs/PICTURES.md). |
 
+- `print`: a printed piece: `{ "width": 210, "height": 297, "unit": "mm", "bleed": 3, "safe": 5, "fold": [105] }`, the size once cut. Trim, bleed, margin
+  and folds are drawn, marks come back in mm, and pictures with too few pixels for that size are named. Leave `stage` out. See [For print](../../../docs/PICTURES.md#for-print).
 - `checklist`: what to go through before the decision, see Checklist below.
 - `theme`: the page in the game's look. `{ "accent": "#e8b64c", "mode": "dark", "stage": "#000000", "font": "Inter, sans-serif" }`.
 - `from`: `"Mia"`: the person the feedback goes back to, when a person sends the page rather than an agent. The page then says "Send the file to Mia" where it would speak of the agent.

@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 // The kit's own short-token and expression code, so the check and the page read a config the same way.
 const kitSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'kit', 'review-kit.js'), 'utf8');
 const region = kitSrc.slice(kitSrc.indexOf('/*<normalize>*/'), kitSrc.indexOf('/*</normalize>*/'));
-const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS, checklistOf } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS, checklistOf };')();
+const { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS, checklistOf, printOf, printFit, printSize } = new Function(region + '\nreturn { normalizeTokens, evalExpr, fillText, seqBeats, mapInfo, dlgScript, BLOCK_TOKENS, panelsHtml, setOf, SET_ASKS, checklistOf, printOf, printFit, printSize };')();
 const isGlb = (s) => typeof s === 'string' && s.startsWith('data:model/gltf-binary;base64,');
 // the names of the animations in a packed glTF model
 const glbClips = (s) => { try { const b = Buffer.from(s.slice(s.indexOf(',') + 1), 'base64'); return (JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')).animations || []).map((a, i) => a.name || `clip ${i + 1}`); } catch { return []; } };
@@ -128,6 +128,25 @@ export function check(html) {
       if (c.part && !cfg.set && parts.length && !parts.includes(c.part)) warns.push(`checklist "${c.id}": no part "${c.part}" on the page${near(c.part, parts)}`);
     }
     if (list.length > 40) warns.push(`a checklist of ${list.length} is long: people stop reading. Give each reviewer theirs with "for", or keep the ones that matter`);
+  }
+  const printed = [['print', cfg.print], ...(cfg.set ? setOf(cfg).set.items.filter((x) => x.print).map((x) => [`print of "${x.id}"`, x.print]) : [])].filter(([, p]) => p != null);
+  for (const [name, p] of printed) {
+    const known = ['width', 'height', 'unit', 'bleed', 'safe', 'fold', 'dpi'], own = name === 'print' ? printOf(cfg) : printOf(cfg, { print: p });
+    if (typeof p !== 'object' || Array.isArray(p)) { errors.push(`${name}: give the size once cut, like { "width": 210, "height": 297, "unit": "mm", "bleed": 3 }`); continue; }
+    for (const k of Object.keys(p)) if (!known.includes(k)) warns.push(`${name}: "${k}" is not used${near(k, known)}`);
+    if (p.unit != null && !['mm', 'in'].includes(p.unit)) errors.push(`${name}.unit should be mm or in`);
+    if (!own) errors.push(`${name}: "width" and "height" are the size once cut, in mm (or "unit": "in")`);
+    else if (own.safe * 2 >= Math.min(own.width, own.height)) errors.push(`${name}.safe: ${own.safe} ${own.unit} leaves nothing of a ${printSize(own)} page`);
+    else if (Array.isArray(p.fold) && p.fold.length !== own.fold.length) errors.push(`${name}.fold: each fold is how far it is from the left edge of the cut page, less than ${own.width} (or { "y": from the top })`);
+  }
+  if (cfg.set && printed.length) for (const it of setOf(cfg).set.items) for (const [src, px] of [[it.image, it.size], ...Object.entries(it.sizes).map(([k, z]) => [it.images[k], z])]) {
+    const p = printOf(cfg, it), f = p && src && !/\.svg$/i.test(src) && Array.isArray(px) ? printFit(p, px) : null;
+    if (f && !f.fits) warns.push(`"${it.file}": ${px.join(' × ')} px is not the shape of a ${printSize(p)} page${p.bleed ? ` with ${p.bleed} ${p.unit} bleed` : ''}, so no print marks are drawn on it`);
+    else if (f && f.dpi < p.dpi * 0.97) warns.push(`"${it.file}": ${px.join(' × ')} px is ${f.dpi} dpi at ${printSize(p)}; ${p.dpi} is asked for. The page says so too: a larger export keeps that from being the note you get`);
+  }
+  if (cfg.print && cfg.stage?.width && !cfg.set && printOf(cfg)) {
+    const p = printOf(cfg), f = printFit(p, [cfg.stage.width, cfg.stage.height]);
+    if (!f.fits) errors.push(`stage: ${cfg.stage.width} × ${cfg.stage.height} is not the shape of a ${printSize(p)} page${p.bleed ? ` with ${p.bleed} ${p.unit} bleed` : ''}: leave "stage" out and it is made from "print"`);
   }
   if (cfg.set != null) {
     const said = Array.isArray(cfg.set) ? { items: cfg.set } : cfg.set || {}, { set, options } = setOf(cfg);

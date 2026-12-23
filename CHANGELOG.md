@@ -7,6 +7,15 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added (for print)
+- `print` in `review.json` gives a flyer's, poster's or brochure's size once cut, in mm or inches, with bleed, safe margin and folds.
+  Print marks draws them where they belong and can dim what is cut off; Real size shows the piece as large as it will be, once
+  you have matched the screen to a bank card or a ruler.
+- Marks say where they are on the paper (`at 12 mm, 40 mm`), and when they are in the bleed or too close to the trim. A picture
+  with too few pixels for its printed size, or with no bleed, is named on the page, in the feedback and when the page is built.
+- PageProof and Approval Studio measure proofs in mm, Ziflow measures the bleed, and Acrobat shows a PDF's trim and bleed. Colors
+  stay the screen's: no CMYK, no ink.
+
 ### Added (a checklist before the decision)
 - `checklist` in `review.json` puts the things to check above Your decision: Yes, No or Doesn't apply on each, a note when
   something is wrong, what is left, and Show me, which goes to the option, picture, moment or part it is about. Shift C

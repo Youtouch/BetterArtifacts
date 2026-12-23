@@ -8,6 +8,11 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   each, up to the number you ask for; or the screens a change touched, before and after, to accept or reject one by
   one. Each has its own note and marks, given in its own pixels, and the file names come back
   ([how](PICTURES.md)).
+- **Go through a checklist:** what has to be right before you decide, each Yes, No or Doesn't apply, with a note, and a button that
+  shows where to look. The agent gets what failed first, and it comes back in the next round
+  ([how](../skills/game-review-page/references/format.md#checklist)).
+- **Check it for print:** trim, bleed, safe margin and folds drawn in mm or inches, the piece at its real size on your screen, a
+  warning for pictures with too few pixels, and marks that say where they are on the paper ([how](PICTURES.md#for-print)).
 - **Tweak:** a control for every token, grouped; a find box (/) that keeps only the values whose name, group or hint match what you type; a dropper to take any color from the picture; mix and match: a small board with a row for each group and a column for each proposal, where one tap takes that group from that proposal into your own version; every value side by side (T): a table with a row for each value and a column for each option, where a tap takes one value; three variations (I): three versions near the one you look at, each moving a few values a small step, made on the page; "Make my version"; ×3 on any number for three versions a round step apart, side by side; "Ask Claude for a variant" when the page is published as a Claude artifact.
 - **Accept or reject each change:** a proposal that changes five values doesn't have to be taken or left whole.
   Tweak's "Accept or reject each change" goes through them one at a time (Y or N), each shown on the picture while

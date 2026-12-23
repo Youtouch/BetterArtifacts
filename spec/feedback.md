@@ -30,6 +30,7 @@ and the rest is the same content as structured fields.
 | `team` | `[{ on, id, replies }]` | | Since 1.3: what the person said about notes on the page, their own or a colleague's (below). |
 | `recordings` | `[{ file, seconds }]` | | Since 1.3: videos of their screen with their voice, saved by them as files beside the document. Only the names are here. |
 | `set` | `{ ask, total, limit, items: [{ id, file, verdict, note }] }` | | Since 1.3: what they said about the pictures of a set (`review.json` `set`), only the ones they said something about. `verdict` is `keep`, `maybe` or `no` when choosing, `accept` or `reject` for changes; an item without one has only a note. |
+| `print` | `{ width, height, unit, bleed, safe, pictures }` | | Since 1.3: the printed size, and in `pictures` the ones a printer would send back: `{ id, option, file, px, dpi, problem }`, `problem` being `low` (too few pixels for the size), `bleed` (it has none) or `shape` (not that of the page). |
 | `checklist` | `{ total, items: [{ id, text, verdict, note, required, for, group }] }` | | Since 1.3: the review's checklist with their answers. `verdict` is `pass`, `fail` or `na` (doesn't apply). Every check is listed; one without a verdict was not answered, and agents **SHOULD** say so rather than take it as passed. |
 | `lastRound` | `{ ref: { ok, text, retested } }` | | Round 2+: their verdict on how each of last round's notes was closed. `ok: false` means not settled (for a fix: still wrong). `retested: true` (since 1.2) when they checked it again in this round's build, at the spot, before saying so. |
 | `blind` | `{ revealed, pickedBlind }` | | On blind reviews: whether the pick was made before names were shown. |
@@ -99,6 +100,8 @@ A mark is something the person drew on an option. Each has:
 - `clip` (since 1.2): the file name of a short video of those seconds that the person saved beside the feedback
   document. The video itself is never inside the document.
 - `px` (since 1.3): on a picture of a set, `at` in that picture's own pixels, `[x, y]` from its top left. `screen` is then the item's id.
+- `print` (since 1.3): `{ at: [x, y], size: [w, h], unit }`, on a printed page: where it is in `mm` or `in` from the top left corner of
+  the cut page (below zero is in the bleed), and how large a box or circle is.
 - `screen`, `seenAs`: the screen it was drawn on, the readability check it was drawn in (or `matched loudness`: the
   options were played equally loud). A mark on a waveform has the `t`, or the `span`, of the spot it was drawn on.
 

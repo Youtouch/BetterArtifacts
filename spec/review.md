@@ -26,6 +26,7 @@ the only logic in it is the expressions described below, a closed little languag
 | `columns` | integer | | Panel grid columns. |
 | `loop` | number > 0, or `"auto"` | | Seconds in one loop of the shared clock; turns on the timeline. |
 | `moments` | `[{ t, label }]` | | Key beats on the timeline; marks name the nearest one. |
+| `print` | `{ width, height, unit, bleed, safe, fold, dpi }` | | Since 1.3: the piece is printed. See Print. |
 | `checklist` | array, or `{ required, items }` | | Since 1.3: checks to go through before the decision. See Checklist. |
 | `watermark` | boolean, string or `{ text, opacity }` | | Since 1.3: draw the reviewer's name and the date (and `text`) across the pictures, the printed summary and saved clips. A deterrent, not protection. |
 | `guides` | `{ aspect, safe, thirds, grid, center }` | | Since 1.3: guides on from the start: an aspect mask (`16:9`, `2.39:1`, `9:16`…), safe areas (`true`, or the action-safe percent `93`, `90`, `95`), thirds, a grid of `4` to `16` columns, a center cross. |
@@ -131,11 +132,23 @@ An item is a picture's path or `data:` URL, or an object:
 | `file` | The name that comes back in feedback. Without it, the picture's own file name. |
 | `id` | What verdicts, notes and marks refer to (a mark's `screen`). Made from `file` when left out. |
 | `label`, `group`, `note` | The name shown; a heading to show it under; a line about it. |
+| `print` | This picture's own printed size, over the review's. |
 | `size`, `sizes` | `[width, height]` in pixels, or per option id. Pages use it before the picture is loaded and to give marks in its own pixels. |
 | `replaces` | The file an accepted picture is to be copied over, as a path from the `review.json`, for tools. |
 
 Without `options`, a set of before and after has two: `today` (Before) and `a` (After). A set of single pictures has
 one, `set`.
+
+## Print (since 1.3)
+
+`print` says how large the piece is once cut. `width` and `height` **MUST** be there; `unit` is `mm` (the default) or `in`,
+for every number. `bleed` is how much the picture runs out past the cut on each side; `safe` how far in nothing important
+should sit; `fold` a list of folds, each a distance from the left edge of the cut page, or `{ "y": distance }` from its top.
+`dpi` is the resolution asked for: 300 when left out, 150 when the longer side is 23 in (584 mm) or more.
+
+A picture holds the bleed too. One whose shape is that of the cut page and not of the page with its bleed is read as having none.
+On a page that isn't a set, the stage is the printed page with its bleed, and pages make it from `print` when `stage` is left out.
+`guides` can start with `trim`, `bleed`, `margin`, `folds` or `cut` (dim what is cut off) on; `trim` and `folds` are on unless `false`.
 
 ## Checklist (since 1.3)
 

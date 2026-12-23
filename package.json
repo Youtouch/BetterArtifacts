@@ -1,7 +1,7 @@
 {
   "name": "betterartifacts",
   "version": "0.27.5",
-  "description": "Review pages for game work made with an AI agent: Today next to proposals, live and side by side. Tweak, draw, pick and send exact feedback back. One HTML file, no server.",
+  "description": "Review pages for games, apps, art, video and sound: the options side by side in one HTML file. People compare, draw on them, pick one and send exact notes back. No server.",
   "keywords": [
     "game-dev",
     "review",
@@ -35,6 +35,7 @@
     "./check": "./tools/check.mjs",
     "./lock": "./tools/lock.mjs",
     "./session": "./tools/session.mjs",
+    "./connect": "./tools/connect.mjs",
     "./kit": "./kit/review-kit.js",
     "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
@@ -42,7 +43,9 @@
   "files": [
     "bin/",
     "kit/",
+    "maker/",
     "tools/",
+    "connect/",
     "schemas/",
     "spec/",
     "conformance/",

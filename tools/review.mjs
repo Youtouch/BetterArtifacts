@@ -17,9 +17,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, fileSafe, lastRoundOf, mergeFeedback, nextRound, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
 import { check } from './check.mjs';
 import { check as checkFormat, parseFormat } from './format.mjs';
+import { feedbackIssues, markersEdl, issuesText } from '../connect/notes.mjs';
 import { godotTokens, setGodot, encPath, decPath } from './godot.mjs';
 
 // the parts that touch no files live in rounds.mjs, so the page maker runs the same code in the browser
+export { feedbackIssues, markersEdl, issuesText };
 export { APPROVALS, colleague, editWords, expandSweep, lastRoundOf, mergeFeedback, nextRound, replyStatus, resolvedValues, retimeWords, roundEntry, specPage, splitSession, withHistory } from './rounds.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -318,97 +320,6 @@ export function withRounds(spec, src) {
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 /** What is wrong with a feedback file that couldn't be read, in the format's own words where it says. */
 const badFile = (doc, e) => { try { return `not a valid feedback file: ${checkFormat(doc, 'feedback').errors[0] || e.message}`; } catch { return e.message; } };
-/* Issues for a tracker, from a feedback file or a merged one: one per mark that asks for something (dislike,
- * change, idea; likes only with all), one per option note line, one per last-round note marked "not yet".
- * The page never talks to a tracker: the agent turns these into issues with its own tools, after the developer
- * says yes. Each keeps its reference (b#2), the one the reply file uses, so the agent can close the loop. */
-export function feedbackIssues(doc, { all = false } = {}) {
-  if (!doc || typeof doc.options !== 'object') throw new Error('not a feedback file: no "options"');
-  const one = (s, n = 80) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
-  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note' };
-  const from = `From the review "${doc.title || doc.review}" (${doc.review}, round ${doc.round})`;
-  const out = [];
-  for (const [id, f] of Object.entries(doc.options)) {
-    const where = f.where || {}, opt = `option ${id} "${f.label || id}"`;
-    for (const m of f.marks || []) {
-      if (m.meaning === 'like' && !all) continue;
-      if (m.resolved && !all) continue; // someone on the team settled it
-      const on = m.kind === 'span' ? 'a stretch of the timeline' : m.model ? onModel(m.model) : m.on?.length ? m.on.join(', ') : m.region || 'the picture';
-      const place = (m.on || []).map((p) => where[p]).find(Boolean) || '';
-      const what = m.label ? cap(m.label) : `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}`;
-      const by = m.by || doc.reviewer || '';
-      const body = [
-        `${from}, ${opt}.`,
-        `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}${m.at ? ` at (${m.at.join(', ')}) of the screen` : ''}${m.to ? `, pointing to ${m.to.part || m.to.region}` : ''}.`,
-        m.label ? `"${m.label}"${by ? ` (${by})` : ''}` : by ? `From ${by}.` : '',
-        place ? `In the game: ${place}` : '',
-        Array.isArray(m.span) ? `From ${m.span[0]} s to ${m.span[1]} s${m.moment ? ` (from ${m.moment})` : ''}: the whole stretch, not one moment.` : m.t != null ? `At ${m.t} s${m.moment ? ` (${m.moment})` : ''}.` : '',
-        m.play?.presses?.length ? `Input before the mark (last ${m.play.seconds} s): ${m.play.presses.map((p) => `${p.key} at ${p.at} s for ${p.held} s`).join(', ')}.` : '',
-        m.clip ? `Video of those seconds: ${m.clip} (sent beside the feedback).` : '',
-        m.screen ? `On the ${m.screen} screen.` : '', m.seenAs ? `Seen in the ${m.seenAs} check.` : '',
-        m.thread?.length ? `Replies: ${m.thread.map((x) => `${x.by}: "${x.text}"`).join(' / ')}` : '',
-        m.assigned?.to ? `For ${m.assigned.to}${m.assigned.by && m.assigned.by !== m.assigned.to ? ` (assigned by ${m.assigned.by})` : ''}.` : '',
-        m.reactions?.['👍']?.length ? `Agreed by ${m.reactions['👍'].join(', ')}.` : '', m.reactions?.['👎']?.length ? `Disagreed: ${m.reactions['👎'].join(', ')}.` : '',
-        `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
-      ].filter(Boolean).join('\n');
-      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${f.label || id}, ${on})`), body, assignee: m.assigned?.to || '', labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(m.pinned ? ['pinned'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by, ...(Array.isArray(m.span) ? { t: m.span[0], end: m.span[1] } : Number.isFinite(m.t) ? { t: m.t } : {}), meaning: m.meaning || 'note', said: m.label || '', priority: m.priority || '' });
-    }
-    for (const x of f.retimes || (f.retime?.edits?.length ? [{ by: doc.reviewer || '', ...f.retime }] : [])) out.push({ ref: `${id}#timing`, title: one(`Timing: ${x.edits.map(editWords).join('; ')} (${f.label || id})`), body: `${from}, the timing ${x.by || 'they'} tried on ${opt} and want${x.by ? 's' : ''}:\n${retimeWords(x)}`, labels: ['review', 'change', 'timing'], option: id, part: '', where: '', by: x.by });
-    if (f.note) String(f.note).split('\n').filter((s) => s.trim()).forEach((line, i) => {
-      const mm = doc.reviewers && /^([^:]{1,40}): (.*)$/.exec(line), by = mm ? mm[1] : doc.reviewer || '', text = mm ? mm[2] : line;
-      out.push({ ref: `${id}:note${i ? i + 1 : ''}`, title: one(`${cap(text)} (${f.label || id})`), body: `${from}, note on ${opt}${by ? ` from ${by}` : ''}:\n"${text}"`, labels: ['review', 'note'], option: id, part: '', where: '', by });
-    });
-  }
-  for (const [k, v] of Object.entries(doc.lastRound || {})) if (v?.ok === false) {
-    out.push({ ref: k, title: one(`Not settled yet: ${v.text || k}`), body: `${from}: the developer says your answer to last round's note ${k} didn't settle it${v.text ? `:\n"${v.text}"` : '.'}`, labels: ['review', 'reopened'], option: k.split('#')[0], part: '', where: '', by: doc.reviewer || '' });
-  }
-  if (all && doc.overall) out.push({ ref: 'overall', title: one(`Overall: ${doc.overall}`), body: `${from}, overall:\n${doc.overall}`, labels: ['review', 'note'], option: '', part: '', where: '', by: doc.reviewer || '' });
-  return out;
-}
-// Seconds as timecode (non-drop) at a whole frame rate: 01:00:01:12
-function timecode(s, fps) {
-  const f = Math.max(0, Math.round(s * fps)), p = (n) => String(n).padStart(2, '0');
-  return [Math.floor(f / fps / 3600), Math.floor(f / fps / 60) % 60, Math.floor(f / fps) % 60, f % fps].map(p).join(':');
-}
-/** The notes with a time as a marker EDL, the file DaVinci Resolve reads with Timelines > Import > Timeline Markers from EDL.
- * One option at a time, since each option is its own cut; `start` is where the timeline begins (Resolve: 01:00:00:00). */
-export function markersEdl(list, { fps = 30, start = '01:00:00:00', title = 'Review notes' } = {}) {
-  const m = /^(\d+):(\d+):(\d+)[:;](\d+)$/.exec(start);
-  if (!m) throw new Error(`--start ${start}: write it as 01:00:00:00`);
-  if (!Number.isInteger(+fps) || fps < 1 || fps > 240) throw new Error(`--fps ${fps}: a whole number of frames a second`);
-  const from = +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / fps, COLOR = { dislike: 'Red', change: 'Yellow', like: 'Green', idea: 'Blue' };
-  const text = (s) => String(s).replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const at = list.filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t), used = new Set();
-  const L = [`TITLE: ${text(title)}`, 'FCM: NON-DROP FRAME', ''];
-  at.forEach((x, i) => {
-    let f = Math.round(x.t * fps);
-    while (used.has(f)) f++; // one marker to a frame
-    used.add(f);
-    const a = timecode(from + f / fps, fps), b = timecode(from + (f + 1) / fps, fps), len = x.end > x.t ? Math.max(1, Math.round((x.end - x.t) * fps)) : 1, n = String(i + 1).padStart(3, '0');
-    L.push(`${n}  001      V     C        ${a} ${b} ${a} ${b}  `, ` |C:ResolveColor${COLOR[x.meaning] || 'Blue'} |M:${text(`${x.by ? `${x.by}: ` : ''}${x.said || x.meaning} (${x.ref})`)} |D:${len}`, '');
-  });
-  return { text: L.join('\r\n') + '\r\n', markers: at.length, timeless: list.length - at.length };
-}
-// A spreadsheet runs a cell that starts with = + - or @ as a formula; with a ' in front it is a text
-const csvCell = (s, risky = /^[=+\-@\t\r]/) => { s = String(s ?? ''); return `"${(risky.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
-export function issuesText(list, format = 'md', doc = {}) {
-  if (format === 'jira') { // Jira's importer: Summary is the one field it needs, and each label sits in its own Labels column
-    const q = (s) => csvCell(s, /^[=@\t\r]|^[+-][^]*(\w\(|\|)/), n = Math.max(1, ...list.map((x) => x.labels.length)); // Jira takes a "-5 px" as it is
-    const PRI = { high: 'High', medium: 'Medium', low: 'Low' };
-    return [['Summary', 'Issue Type', 'Priority', 'Description', ...Array(n).fill('Labels')].join(','),
-      ...list.map((x) => [x.title, x.labels.includes('bug') ? 'Bug' : 'Task', PRI[x.priority] || 'Medium', x.assignee ? `${x.body}\nAssign to: ${x.assignee}` : x.body, ...Array.from({ length: n }, (_, i) => (x.labels[i] || '').replace(/\s+/g, '-'))].map(q).join(','))].join('\r\n') + '\r\n';
-  }
-  if (format === 'json' || format === 'github') return JSON.stringify(list.map(({ title, body, labels }) => ({ title, body, labels })), null, 1) + '\n';
-  if (format === 'csv') {
-    const q = (s) => csvCell(s);
-    return ['Title,Description,Labels,Reference,Option,Part,Where,Reviewer,Assignee', ...list.map((x) => [x.title, x.body, x.labels.join(' '), x.ref, x.option, x.part, x.where, x.by, x.assignee || ''].map(q).join(','))].join('\r\n') + '\r\n';
-  }
-  const L = [`# Issues from ${doc.title || doc.review || 'the review'}${doc.round ? `, round ${doc.round}` : ''}`, ''];
-  for (const x of list) L.push(`- [ ] **${x.title}** \`${x.ref}\` ${x.labels.filter((l) => l !== 'review').map((l) => `#${l}`).join(' ')}${x.assignee ? ` → ${x.assignee}` : ''}`, ...x.body.split('\n').map((s) => `  ${s}`), '');
-  if (!list.length) L.push('Nothing to file: no notes or marks that ask for a change.');
-  return L.join('\n');
-}
 
 // Waits until the developer presses Send on a page served by tools/serve.mjs, then prints the digest: an agent
 // runs it in the background and is told when it ends, instead of polling the folder itself.

@@ -1,0 +1,99 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "kit": "betterartifacts/review-kit@0.13.0",
+ "review": "boss-bar",
+ "round": 2,
+ "status": "sent",
+ "sentAt": "2026-12-12T15:05:00Z",
+ "reviewer": "Sam",
+ "pick": "a",
+ "approval": "changes-required",
+ "overall": "The trail is great. Phase marks maybe only for the last boss.",
+ "lastRound": {
+  "b#1": {
+   "ok": true,
+   "retested": true
+  },
+  "b#2": {
+   "ok": true,
+   "retested": true
+  },
+  "c#note": {
+   "ok": false,
+   "text": "still too quiet next to the music",
+   "retested": true
+  },
+  "overall": {
+   "ok": true
+  }
+ },
+ "title": "Boss health bar",
+ "question": "Which addition makes hits on the boss feel better?",
+ "stage": [
+  1024,
+  576
+ ],
+ "options": {
+  "a": {
+   "label": "Trail",
+   "rating": 5,
+   "marks": [
+    {
+     "n": 1,
+     "id": "m1",
+     "kind": "circle",
+     "on": [
+      "bar"
+     ],
+     "region": "top-center",
+     "at": [
+      0.5,
+      0.12
+     ],
+     "meaning": "like",
+     "label": "the trail sells the hit"
+    },
+    {
+     "n": 2,
+     "id": "m2",
+     "kind": "pin",
+     "on": [
+      "bar"
+     ],
+     "region": "top-center",
+     "at": [
+      0.6,
+      0.12
+     ],
+     "meaning": "change",
+     "label": "trail drains a bit slowly"
+    }
+   ]
+  },
+  "b": {
+   "label": "Phases",
+   "rating": 3,
+   "marks": [
+    {
+     "n": 1,
+     "id": "m1",
+     "kind": "pin",
+     "on": [
+      "phase"
+     ],
+     "region": "top-center",
+     "at": [
+      0.5,
+      0.21
+     ],
+     "meaning": "idea",
+     "label": "only on bosses with phases?"
+    }
+   ]
+  },
+  "c": {
+   "label": "Gold frame",
+   "rating": 2
+  }
+ }
+}

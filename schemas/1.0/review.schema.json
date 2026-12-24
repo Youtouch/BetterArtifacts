@@ -1,0 +1,1312 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://youtouch.github.io/BetterArtifacts/schemas/1.0/review.schema.json",
+  "title": "BetterArtifacts review.json (Review Format 1.0)",
+  "description": "The config an agent writes for one review page: the question, the values that can change (tokens), what each panel shows, and the options to compare. Readers ignore fields they do not know.",
+  "type": "object",
+  "required": [
+    "review"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "panels",
+        "options"
+      ]
+    },
+    {
+      "required": [
+        "set"
+      ]
+    }
+  ],
+  "properties": {
+    "format": {
+      "type": "string",
+      "pattern": "^betterartifacts\\.review/1\\.[0-9]+$",
+      "description": "The format and its version. Missing means 1.0."
+    },
+    "review": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable id of the question, the same in every round. Names the feedback."
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "question": {
+      "type": "string"
+    },
+    "search": {
+      "type": "string"
+    },
+    "css": {
+      "type": "string"
+    },
+    "view": {
+      "enum": [
+        "single",
+        "side",
+        "wipe",
+        "overlay",
+        "grid"
+      ]
+    },
+    "loop": {
+      "anyOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "const": "auto"
+        }
+      ]
+    },
+    "columns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "stage": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "backdrop": {
+          "type": "string"
+        }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "stage": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "mode": {
+          "enum": [
+            "light",
+            "dark"
+          ]
+        },
+        "font": {
+          "type": "string"
+        }
+      }
+    },
+    "lang": {
+      "type": [
+        "string",
+        "array"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "blind": {
+      "type": "boolean"
+    },
+    "moments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "t",
+          "label"
+        ],
+        "properties": {
+          "t": {
+            "type": "number"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "labels": {
+      "type": "array",
+      "description": "Since 1.3: the team's own labels for notes (bug, polish, for audio...). The person can add more on the page.",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        ]
+      }
+    },
+    "from": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "Since 1.3: the person who made the page and gets the feedback back, by name. The page then says their name where it would say the agent."
+    },
+    "maker": {
+      "type": "object",
+      "description": "Since 1.3: what a page maker for people keeps about a page to make its next round. Readers leave it alone."
+    },
+    "reviewers": {
+      "type": "array",
+      "description": "Since 1.3: the people on the team for this review. The page offers their names when someone says who a note is for.",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        ]
+      }
+    },
+    "widths": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Since 1.3: the widths a page of live markup is looked at, in pixels: 390, or { name, width, height }. The person switches between them or drags the edge, the markup is laid out at each, and a note keeps the width it was made at. height is how much of the page such a screen shows at once.",
+      "items": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 4000
+          },
+          {
+            "type": "object",
+            "required": [
+              "width"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 200,
+                "maximum": 4000
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 200
+              }
+            }
+          }
+        ]
+      }
+    },
+    "watermark": {
+      "description": "Since 1.3: draw the reviewer's name and the date (and the text given) across the pictures, the printed summary and saved clips. A deterrent: the page can be edited.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      ]
+    },
+    "guides": {
+      "type": "object",
+      "properties": {
+        "aspect": {
+          "type": "string",
+          "description": "16:9, 2.39:1, 1.85:1, 21:9, 4:3, 1:1, 4:5 or 9:16"
+        },
+        "thirds": {
+          "type": "boolean"
+        },
+        "grid": {
+          "type": "integer",
+          "enum": [
+            0,
+            4,
+            8,
+            12,
+            16
+          ]
+        },
+        "center": {
+          "type": "boolean"
+        },
+        "safe": {
+          "description": "true (action 93%, title 90%) or the action-safe percent: 93, 90 or 95",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "trim": {
+          "type": "boolean",
+          "description": "On a printed page: the line it is cut at. On unless false."
+        },
+        "bleed": {
+          "type": "boolean",
+          "description": "On a printed page: the edge of the bleed."
+        },
+        "margin": {
+          "type": "boolean",
+          "description": "On a printed page: the safe margin."
+        },
+        "folds": {
+          "type": "boolean",
+          "description": "On a printed page: the folds. On unless false."
+        },
+        "cut": {
+          "type": "boolean",
+          "description": "On a printed page: dim what is cut off."
+        }
+      },
+      "description": "Since 1.3: guides on from the start, over every picture."
+    },
+    "live": {
+      "description": "Since 1.3: live review together (peer to peer, codes swapped by hand). false hides it; ice names the STUN or TURN servers to use instead of the default public STUN server.",
+      "anyOf": [
+        {
+          "type": "boolean",
+          "const": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ice": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "urls"
+                ],
+                "properties": {
+                  "urls": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "credential": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/token"
+      },
+      "propertyNames": {
+        "pattern": "^[A-Za-z][\\w-]*$"
+      }
+    },
+    "panels": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object"
+      },
+      "description": "What the page shows, one object per panel. See spec/review.md."
+    },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "$ref": "#/$defs/option"
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "where": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "data": {
+      "type": "object"
+    },
+    "controls": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "onion": {
+      "type": "object",
+      "properties": {
+        "frames": {
+          "type": "number"
+        },
+        "every": {
+          "type": "number"
+        }
+      }
+    },
+    "record": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "sweep": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "required": [
+            "token",
+            "values"
+          ],
+          "properties": {
+            "token": {
+              "type": "string"
+            },
+            "values": {
+              "type": "array"
+            }
+          }
+        }
+      ]
+    },
+    "others": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "set": {
+      "description": "Since 1.3: many pictures in one review, gone through one by one, in place of panels. A list of items, or an object.",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string",
+                    "description": "The name that comes back in feedback; the picture's own file name when left out."
+                  },
+                  "group": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "image": {
+                    "type": "string",
+                    "description": "A picture: a path beside the review.json, or a data: URL."
+                  },
+                  "before": {
+                    "type": "string",
+                    "description": "A picture: a path beside the review.json, or a data: URL."
+                  },
+                  "after": {
+                    "type": "string",
+                    "description": "A picture: a path beside the review.json, or a data: URL."
+                  },
+                  "images": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "One picture per option id."
+                  },
+                  "replaces": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "sizes": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  },
+                  "print": {
+                    "type": "object",
+                    "description": "This picture's own printed size, over the review's.",
+                    "properties": {
+                      "width": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "height": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "unit": {
+                        "enum": [
+                          "mm",
+                          "in"
+                        ],
+                        "description": "mm when left out."
+                      },
+                      "bleed": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "How much the picture runs out past the cut, on each side."
+                      },
+                      "safe": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "How far in from the cut nothing important should sit."
+                      },
+                      "fold": {
+                        "type": "array",
+                        "description": "Folds: how far each is from the left edge of the cut page, or { y } from its top.",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "y"
+                              ],
+                              "properties": {
+                                "y": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "dpi": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "description": "The resolution asked for: 300 when left out, 150 from A2 up."
+                      }
+                    }
+                  },
+                  "changed": {
+                    "type": "object",
+                    "description": "Since 1.3: what differs between two versions of a picture, in its own pixels.",
+                    "required": [
+                      "places"
+                    ],
+                    "properties": {
+                      "places": {
+                        "type": "array",
+                        "description": "Each place as [left, top, width, height] in the picture before and after; one side alone where the other has nothing there.",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "before": {
+                              "type": "array",
+                              "minItems": 4,
+                              "maxItems": 4,
+                              "items": {
+                                "type": "number"
+                              }
+                            },
+                            "after": {
+                              "type": "array",
+                              "minItems": 4,
+                              "maxItems": 4,
+                              "items": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "share": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "How much of the picture differs, 0 to 1."
+                      },
+                      "moved": {
+                        "type": "object",
+                        "description": "What only moved, up or down: the part below `from` (before), by so many pixels.",
+                        "required": [
+                          "from",
+                          "by"
+                        ],
+                        "properties": {
+                          "from": {
+                            "type": "number"
+                          },
+                          "by": {
+                            "type": "number"
+                          }
+                        }
+                      },
+                      "same": {
+                        "type": "string",
+                        "description": "The same text on the pictures whose change is the same."
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 1
+        },
+        {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "file": {
+                        "type": "string",
+                        "description": "The name that comes back in feedback; the picture's own file name when left out."
+                      },
+                      "group": {
+                        "type": "string"
+                      },
+                      "note": {
+                        "type": "string"
+                      },
+                      "image": {
+                        "type": "string",
+                        "description": "A picture: a path beside the review.json, or a data: URL."
+                      },
+                      "before": {
+                        "type": "string",
+                        "description": "A picture: a path beside the review.json, or a data: URL."
+                      },
+                      "after": {
+                        "type": "string",
+                        "description": "A picture: a path beside the review.json, or a data: URL."
+                      },
+                      "images": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "One picture per option id."
+                      },
+                      "replaces": {
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "sizes": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      },
+                      "print": {
+                        "type": "object",
+                        "description": "This picture's own printed size, over the review's.",
+                        "properties": {
+                          "width": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "height": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "unit": {
+                            "enum": [
+                              "mm",
+                              "in"
+                            ],
+                            "description": "mm when left out."
+                          },
+                          "bleed": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "How much the picture runs out past the cut, on each side."
+                          },
+                          "safe": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "How far in from the cut nothing important should sit."
+                          },
+                          "fold": {
+                            "type": "array",
+                            "description": "Folds: how far each is from the left edge of the cut page, or { y } from its top.",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "y"
+                                  ],
+                                  "properties": {
+                                    "y": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "dpi": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "The resolution asked for: 300 when left out, 150 from A2 up."
+                          }
+                        }
+                      },
+                      "changed": {
+                        "type": "object",
+                        "description": "Since 1.3: what differs between two versions of a picture, in its own pixels.",
+                        "required": [
+                          "places"
+                        ],
+                        "properties": {
+                          "places": {
+                            "type": "array",
+                            "description": "Each place as [left, top, width, height] in the picture before and after; one side alone where the other has nothing there.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "before": {
+                                  "type": "array",
+                                  "minItems": 4,
+                                  "maxItems": 4,
+                                  "items": {
+                                    "type": "number"
+                                  }
+                                },
+                                "after": {
+                                  "type": "array",
+                                  "minItems": 4,
+                                  "maxItems": 4,
+                                  "items": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "share": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "How much of the picture differs, 0 to 1."
+                          },
+                          "moved": {
+                            "type": "object",
+                            "description": "What only moved, up or down: the part below `from` (before), by so many pixels.",
+                            "required": [
+                              "from",
+                              "by"
+                            ],
+                            "properties": {
+                              "from": {
+                                "type": "number"
+                              },
+                              "by": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "same": {
+                            "type": "string",
+                            "description": "The same text on the pictures whose change is the same."
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "minItems": 1
+            },
+            "ask": {
+              "enum": [
+                "choose",
+                "changes",
+                "pages"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "same": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "folder": {
+              "type": "string"
+            },
+            "before": {
+              "type": "string"
+            },
+            "after": {
+              "type": "string"
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "items"
+              ]
+            },
+            {
+              "required": [
+                "folder"
+              ]
+            },
+            {
+              "required": [
+                "before",
+                "after"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "checklist": {
+      "description": "Since 1.3: checks to go through before the decision, each answered yes, no or doesn't apply. A list, or an object when all of them are required.",
+      "anyOf": [
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "What feedback and replies call it (check#<id>). Made from the text when left out."
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "What to check, as a statement that is true when all is well: \"The logo is the 2026 one\"."
+                  },
+                  "help": {
+                    "type": "string",
+                    "description": "A line on how to check it."
+                  },
+                  "group": {
+                    "type": "string",
+                    "description": "A heading to show it under."
+                  },
+                  "for": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ],
+                    "description": "Whose check it is: a reviewer's name, or a role. Everyone's when left out."
+                  },
+                  "required": {
+                    "type": "boolean",
+                    "description": "Ask once about it when it is still open on Send."
+                  },
+                  "option": {
+                    "type": "string",
+                    "description": "Where it is: an option's id."
+                  },
+                  "screen": {
+                    "type": "string",
+                    "description": "Where it is: a picture of the set (id or file), or a screen."
+                  },
+                  "part": {
+                    "type": "string",
+                    "description": "Where it is: a named part."
+                  },
+                  "t": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Where it is: a moment, in seconds of the loop."
+                  },
+                  "was": {
+                    "type": "object",
+                    "description": "Round 2+: it failed last round, what they said, and the answer to it.",
+                    "properties": {
+                      "round": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "note": {
+                        "type": "string"
+                      },
+                      "reply": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "enum": [
+                              "done",
+                              "question",
+                              "wontdo",
+                              "answered"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "items"
+          ],
+          "properties": {
+            "required": {
+              "type": "boolean",
+              "description": "Every check is required unless it says false."
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "text"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "What feedback and replies call it (check#<id>). Made from the text when left out."
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "What to check, as a statement that is true when all is well: \"The logo is the 2026 one\"."
+                      },
+                      "help": {
+                        "type": "string",
+                        "description": "A line on how to check it."
+                      },
+                      "group": {
+                        "type": "string",
+                        "description": "A heading to show it under."
+                      },
+                      "for": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ],
+                        "description": "Whose check it is: a reviewer's name, or a role. Everyone's when left out."
+                      },
+                      "required": {
+                        "type": "boolean",
+                        "description": "Ask once about it when it is still open on Send."
+                      },
+                      "option": {
+                        "type": "string",
+                        "description": "Where it is: an option's id."
+                      },
+                      "screen": {
+                        "type": "string",
+                        "description": "Where it is: a picture of the set (id or file), or a screen."
+                      },
+                      "part": {
+                        "type": "string",
+                        "description": "Where it is: a named part."
+                      },
+                      "t": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Where it is: a moment, in seconds of the loop."
+                      },
+                      "was": {
+                        "type": "object",
+                        "description": "Round 2+: it failed last round, what they said, and the answer to it.",
+                        "properties": {
+                          "round": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "reply": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "enum": [
+                                  "done",
+                                  "question",
+                                  "wontdo",
+                                  "answered"
+                                ]
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "print": {
+      "type": "object",
+      "description": "Since 1.3: the piece is printed: its size once cut, with bleed, safe margin and folds.",
+      "required": [
+        "width",
+        "height"
+      ],
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "enum": [
+            "mm",
+            "in"
+          ],
+          "description": "mm when left out."
+        },
+        "bleed": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How much the picture runs out past the cut, on each side."
+        },
+        "safe": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far in from the cut nothing important should sit."
+        },
+        "fold": {
+          "type": "array",
+          "description": "Folds: how far each is from the left edge of the cut page, or { y } from its top.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "object",
+                "required": [
+                  "y"
+                ],
+                "properties": {
+                  "y": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "dpi": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The resolution asked for: 300 when left out, 150 from A2 up."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "token": {
+      "description": "A token: a short line (\"4..12 =6 @Grid :Columns ~Assets/UI/Inv.asset#grid.columns\") or an object with a type.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "color",
+                "number",
+                "px",
+                "select",
+                "bool",
+                "text",
+                "image",
+                "particles",
+                "motion",
+                "sfx",
+                "music",
+                "curve",
+                "video"
+              ]
+            },
+            "label": {
+              "type": "string"
+            },
+            "group": {
+              "type": "string"
+            },
+            "hint": {
+              "type": "string"
+            },
+            "src": {
+              "type": "string"
+            },
+            "options": {
+              "type": "array"
+            }
+          }
+        }
+      ]
+    },
+    "option": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A short id: letters, digits, - and _ are safest."
+        },
+        "label": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "extends": {
+          "type": "string"
+        },
+        "tokens": {
+          "type": "object"
+        },
+        "media": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "image",
+                "video",
+                "audio"
+              ]
+            },
+            "src": {
+              "type": "string"
+            },
+            "rate": {
+              "type": "string"
+            },
+            "volume": {
+              "type": "string"
+            }
+          }
+        },
+        "was": {
+          "type": "object"
+        },
+        "new": {
+          "type": "boolean"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "moments": {
+          "type": "array",
+          "description": "Since 1.1: this option's own key moments, shown in place of the page's while it is in focus.",
+          "items": {
+            "type": "object",
+            "required": [
+              "t",
+              "label"
+            ],
+            "properties": {
+              "t": {
+                "type": "number"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

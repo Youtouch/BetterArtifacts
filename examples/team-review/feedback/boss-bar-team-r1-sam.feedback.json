@@ -1,0 +1,70 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "kit": "betterartifacts/review-kit@0.15.0",
+ "review": "boss-bar-team",
+ "round": 1,
+ "status": "sent",
+ "sentAt": "2026-12-13T15:10:00Z",
+ "updatedAt": "2026-12-13T15:10:00Z",
+ "reviewer": "Sam",
+ "pick": "b",
+ "approval": "approved-with-changes",
+ "overall": "Chunky reads best from the couch. The name needs to be bigger.",
+ "title": "Boss health bar (team review)",
+ "question": "How should the boss health bar look?",
+ "stage": [
+  1024,
+  576
+ ],
+ "options": {
+  "a": {
+   "label": "Wide",
+   "rating": 3
+  },
+  "b": {
+   "label": "Chunky",
+   "rating": 5,
+   "marks": [
+    {
+     "n": 1,
+     "id": "m1",
+     "kind": "circle",
+     "on": [
+      "boss-name"
+     ],
+     "region": "top-center",
+     "at": [
+      0.5,
+      0.07
+     ],
+     "meaning": "change",
+     "label": "name still too small",
+     "tags": [
+      "polish"
+     ],
+     "priority": "medium"
+    },
+    {
+     "n": 2,
+     "id": "m2",
+     "kind": "pin",
+     "on": [
+      "bar"
+     ],
+     "region": "top-center",
+     "at": [
+      0.56,
+      0.12
+     ],
+     "meaning": "like",
+     "label": "this thickness is right"
+    }
+   ]
+  },
+  "c": {
+   "label": "Minimal",
+   "rating": 2,
+   "note": "Too thin to read in a fight."
+  }
+ }
+}

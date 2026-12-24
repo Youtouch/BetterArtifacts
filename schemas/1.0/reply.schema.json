@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://youtouch.github.io/BetterArtifacts/schemas/1.0/reply.schema.json",
+  "title": "BetterArtifacts reply file (Review Format 1.0)",
+  "description": "The agent's answer to one round of feedback: a message, an answer per mark or note, notes per option and the decision for the log. Readers ignore fields they do not know.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string",
+      "pattern": "^betterartifacts\\.reply/1\\.[0-9]+$",
+      "description": "The format and its version. Missing means 1.0."
+    },
+    "review": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A short id: letters, digits, - and _ are safest."
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "message": {
+      "type": "string"
+    },
+    "replies": {
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "status": {
+                "enum": [
+                  "done",
+                  "question",
+                  "wontdo",
+                  "answered"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "description": "Keys are <option>#<n> for marks, <option>#note for notes, check#<id> for checks that failed, overall, or a mark's id."
+    },
+    "notes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "decision": {
+      "type": "string"
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "replies"
+      ]
+    },
+    {
+      "required": [
+        "message"
+      ]
+    },
+    {
+      "required": [
+        "notes"
+      ]
+    },
+    {
+      "required": [
+        "decision"
+      ]
+    }
+  ]
+}

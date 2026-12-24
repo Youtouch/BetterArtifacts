@@ -1,0 +1,1586 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://youtouch.github.io/BetterArtifacts/schemas/1.0/feedback.schema.json",
+  "title": "BetterArtifacts feedback document (Review Format 1.0)",
+  "description": "What a review page sends back: the pick, stars, notes, marks, changed values and what to apply, plus a plain-text digest for agents. A merged document (several reviewers) is a feedback document too. Readers ignore fields they do not know.",
+  "type": "object",
+  "required": [
+    "review",
+    "round",
+    "options"
+  ],
+  "properties": {
+    "format": {
+      "type": "string",
+      "pattern": "^betterartifacts\\.feedback/1\\.[0-9]+$",
+      "description": "The format and its version. Missing means 1.0."
+    },
+    "kit": {
+      "type": "string",
+      "description": "What wrote it, like betterartifacts/review-kit@0.24.0."
+    },
+    "review": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A short id: letters, digits, - and _ are safest."
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "question": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "sent",
+        "sent-then-edited",
+        "merged"
+      ]
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "sentAt": {
+      "type": "string"
+    },
+    "reviewer": {
+      "type": "string"
+    },
+    "setup": {
+      "type": "object",
+      "description": "Since 1.3: what the person reviewed on, as the browser reports it to any page, sent only if they left \"Send my setup\" ticked.",
+      "properties": {
+        "browser": {
+          "type": "string"
+        },
+        "os": {
+          "type": "string"
+        },
+        "screen": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "window": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "pixelRatio": {
+          "type": "number"
+        },
+        "refreshHz": {
+          "type": "number",
+          "description": "The display's refresh rate, measured from the page's frames."
+        },
+        "fps": {
+          "type": "number",
+          "description": "The frame rate the page actually ran at (median of each second)."
+        },
+        "color": {
+          "type": "string",
+          "enum": [
+            "srgb",
+            "p3",
+            "rec2020"
+          ]
+        },
+        "hdr": {
+          "type": "boolean"
+        },
+        "input": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "keyboard, mouse, touch, pen, or gamepad: <name>."
+        }
+      }
+    },
+    "guides": {
+      "type": "object",
+      "properties": {
+        "aspect": {
+          "type": "string",
+          "description": "16:9, 2.39:1, 1.85:1, 21:9, 4:3, 1:1, 4:5 or 9:16"
+        },
+        "thirds": {
+          "type": "boolean"
+        },
+        "grid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "center": {
+          "type": "boolean"
+        },
+        "safe": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "description": "Since 1.3: the guides the person had on over the pictures: an aspect mask, the action and title safe areas in percent of the frame ([action, title]), thirds, a grid, the center."
+    },
+    "stage": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "pick": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "approval": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "approved-with-changes",
+        "changes-required"
+      ],
+      "description": "Since 1.3: the reviewer's decision. approved: build the pick as it is, no new round. approved-with-changes: build the pick with the notes taken in, no new round. changes-required: make another round. In a merged document, the strictest of the reviewers' decisions."
+    },
+    "overall": {
+      "type": "string"
+    },
+    "voice": {
+      "type": "object",
+      "required": [
+        "audio",
+        "seconds"
+      ],
+      "properties": {
+        "audio": {
+          "type": "string",
+          "description": "The sound as a data: URL (audio/webm, audio/ogg or audio/mp4), at most a minute."
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "description": "Since 1.3: a spoken note on the whole round. The sound is inside the document, so it travels with it."
+    },
+    "recordings": {
+      "type": "array",
+      "description": "Since 1.3: videos of the person's screen with their voice, saved by them as files beside this document. Only the file names are here.",
+      "items": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number",
+            "minimum": 0
+          },
+          "height": {
+            "type": "number",
+            "minimum": 0
+          },
+          "data": {
+            "type": "string",
+            "description": "The picture as a data: URL."
+          }
+        }
+      },
+      "description": "Since 1.3: reference pictures on the whole round, inside the document."
+    },
+    "team": {
+      "type": "array",
+      "description": "Since 1.3: what the person said about notes on the page, their own or a colleague's: replies, reactions, who it is for, and whether they resolved it. Each entry names one note.",
+      "items": {
+        "$ref": "#/$defs/teamEntry"
+      }
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/optionFeedback"
+      }
+    },
+    "lastRound": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "retested": {
+            "type": "boolean",
+            "description": "Since 1.2: true when the person checked this note again in this round's build, at the spot it was made (the page's Retest), before saying ok."
+          }
+        }
+      }
+    },
+    "blind": {
+      "type": "object",
+      "properties": {
+        "revealed": {
+          "type": "boolean"
+        },
+        "pickedBlind": {
+          "type": "boolean"
+        }
+      }
+    },
+    "apply": {
+      "type": "object",
+      "required": [
+        "option",
+        "set"
+      ],
+      "properties": {
+        "option": {
+          "type": "string"
+        },
+        "set": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "token",
+              "value"
+            ],
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string",
+                "description": "Always text; convert it to the field's type."
+              },
+              "src": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "digest": {
+      "type": "string"
+    },
+    "state": {
+      "type": "object",
+      "description": "The page's own session, to restore it. Agents and other readers can ignore it."
+    },
+    "reviewers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "notYet": {
+      "type": "array",
+      "description": "Since 1.3, in a merged document: the people on the team (review.json reviewers) who sent nothing in the merged files.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "votes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "picks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stars": {
+            "type": "object"
+          },
+          "avg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "approvals": {
+      "type": "object",
+      "description": "Since 1.3, merged documents: each reviewer's decision, by name.",
+      "additionalProperties": {
+        "type": "string",
+        "enum": [
+          "approved",
+          "approved-with-changes",
+          "changes-required"
+        ]
+      }
+    },
+    "setups": {
+      "type": "object",
+      "description": "Since 1.3, merged documents: each reviewer's setup, by name.",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Since 1.3: what the person reviewed on, as the browser reports it to any page, sent only if they left \"Send my setup\" ticked.",
+        "properties": {
+          "browser": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "screen": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "window": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "pixelRatio": {
+            "type": "number"
+          },
+          "refreshHz": {
+            "type": "number",
+            "description": "The display's refresh rate, measured from the page's frames."
+          },
+          "fps": {
+            "type": "number",
+            "description": "The frame rate the page actually ran at (median of each second)."
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "srgb",
+              "p3",
+              "rec2020"
+            ]
+          },
+          "hdr": {
+            "type": "boolean"
+          },
+          "input": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "keyboard, mouse, touch, pen, or gamepad: <name>."
+          }
+        }
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "sameSpot": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "set": {
+      "type": "object",
+      "description": "Since 1.3: what the person said about the pictures of a set (review.json set): only the ones they said something about.",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "ask": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "verdict": {
+                "type": "string",
+                "description": "keep, maybe or no when choosing; accept or reject for changes. In a merged document, only when everyone says the same."
+              },
+              "note": {
+                "type": "string"
+              },
+              "changed": {
+                "type": "object",
+                "description": "Since 1.3: what differs between two versions of a picture, in its own pixels.",
+                "required": [
+                  "places"
+                ],
+                "properties": {
+                  "places": {
+                    "type": "array",
+                    "description": "Each place as [left, top, width, height] in the picture before and after; one side alone where the other has nothing there.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "before": {
+                          "type": "array",
+                          "minItems": 4,
+                          "maxItems": 4,
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        "after": {
+                          "type": "array",
+                          "minItems": 4,
+                          "maxItems": 4,
+                          "items": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "share": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "How much of the picture differs, 0 to 1."
+                  },
+                  "moved": {
+                    "type": "object",
+                    "description": "What only moved, up or down: the part below `from` (before), by so many pixels.",
+                    "required": [
+                      "from",
+                      "by"
+                    ],
+                    "properties": {
+                      "from": {
+                        "type": "number"
+                      },
+                      "by": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              },
+              "by": {
+                "type": "object",
+                "description": "Merged documents: who gave each verdict.",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "checklist": {
+      "type": "object",
+      "description": "Since 1.3: the review's checklist (review.json checklist) with the person's answers. Every check is listed; one with no verdict was not answered.",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "verdict": {
+                "enum": [
+                  "pass",
+                  "fail",
+                  "na"
+                ],
+                "description": "In a merged document: fail when anyone failed it, else pass when anyone passed it, else na."
+              },
+              "note": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "for": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "group": {
+                "type": "string"
+              },
+              "by": {
+                "type": "object",
+                "description": "Merged documents: who gave each verdict.",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "print": {
+      "type": "object",
+      "description": "Since 1.3: the printed size of the piece, and the pictures a printer would send back.",
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "enum": [
+            "mm",
+            "in"
+          ]
+        },
+        "bleed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "safe": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pictures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "problem"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "option": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "px": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "dpi": {
+                "type": "number",
+                "minimum": 0
+              },
+              "problem": {
+                "type": "string",
+                "description": "low: too few pixels for the printed size. bleed: the picture has none. shape: not the shape of the page."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "optionFeedback": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "rating": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "note": {
+          "type": "string"
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "Values the developer changed: [before, after]."
+        },
+        "layout": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "moved": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "scale": {
+                "type": "number"
+              },
+              "hidden": {
+                "type": "boolean"
+              },
+              "order": {
+                "type": "integer"
+              },
+              "now": {
+                "type": "string"
+              },
+              "at": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "box": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            }
+          }
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mark"
+          }
+        },
+        "where": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "from": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object"
+        },
+        "askedClaude": {
+          "type": "string"
+        },
+        "backToLastRound": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "retime": {
+          "type": "object",
+          "description": "Since 1.3: the timing the person tried on this option and wants: parts of the loop cut, held or played at another speed. All times are in seconds of the loop as the option plays it.",
+          "required": [
+            "edits"
+          ],
+          "properties": {
+            "edits": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "do"
+                ],
+                "oneOf": [
+                  {
+                    "properties": {
+                      "do": {
+                        "const": "cut"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "do": {
+                        "const": "hold"
+                      }
+                    },
+                    "required": [
+                      "at",
+                      "seconds"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "do": {
+                        "const": "speed"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to",
+                      "rate"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "do": {
+                    "enum": [
+                      "cut",
+                      "hold",
+                      "speed"
+                    ],
+                    "description": "cut: leave out from..to. hold: stay on the frame at `at` for `seconds` more. speed: play from..to at `rate` times its speed."
+                  },
+                  "from": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "to": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "at": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "seconds": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "rate": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                }
+              }
+            },
+            "length": {
+              "type": "array",
+              "description": "The loop's length in seconds before and after the edits.",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "accepted": {
+          "type": "array",
+          "description": "Since 1.2: on a version made by going through option `from`'s changes one at a time, the tokens whose change the person accepted. `values` holds the baseline with only these changed.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rejected": {
+          "type": "array",
+          "description": "Since 1.2: the tokens whose change from option `from` the person rejected (kept as the baseline has them).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "by": {
+          "type": "string"
+        }
+      }
+    },
+    "mark": {
+      "type": "object",
+      "required": [
+        "n",
+        "kind"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of the mark on its option, in the order drawn. The reply key is <option>#<n>."
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "pin, pen, loop, circle, cross, arrow; since 1.2 span (a note on a stretch of time, with no spot on the picture); since 1.3 box (a rectangle) and text (words written on the picture at `at`; the words are `label`), and measure (a line measured on the picture) and words (other words typed for text on the page, in `words`). Readers show unknown kinds as a mark."
+        },
+        "meaning": {
+          "type": "string",
+          "description": "dislike, change, like or idea."
+        },
+        "on": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "region": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "label": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Since 1.3: the note's labels, from the page's own list (review.json labels) or typed by the person."
+        },
+        "also": {
+          "type": "object",
+          "description": "Since 1.3: other places the same note is about: options where it applies at the same spot, and other moments, in seconds of the loop. It is one note, answered once.",
+          "properties": {
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "times": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "measure": {
+          "type": "object",
+          "description": "Since 1.3: what the person measured or read on the picture and kept as this note. `text` says it in words; the rest is the same as numbers, in the picture's own pixels (on live markup, stage pixels).",
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "The measurement in words: \"measured 23 px wide\", \"contrast 2.9:1 (#8a8f98 on #ffffff), too low for 14 px text: needs 4.5:1\"."
+            },
+            "px": {
+              "type": "number",
+              "minimum": 0,
+              "description": "A length."
+            },
+            "axis": {
+              "enum": [
+                "x",
+                "y"
+              ],
+              "description": "Which way the length runs, when it is straight."
+            },
+            "size": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Width and height: of an element, a flat area, a slanted line, or the gap across and down."
+            },
+            "inside": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 4,
+              "maxItems": 4,
+              "description": "The room around element `of` inside element `to`: top, right, bottom, left."
+            },
+            "of": {
+              "type": "string",
+              "description": "The element measured, on live markup."
+            },
+            "to": {
+              "type": "string",
+              "description": "The second element, for a distance."
+            },
+            "color": {
+              "type": "string",
+              "description": "The color read, as #rrggbb; the text's color for a contrast."
+            },
+            "on": {
+              "type": "string",
+              "description": "The color behind it, for a contrast."
+            },
+            "contrast": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 21,
+              "description": "WCAG contrast ratio of `color` on `on`, not rounded up."
+            },
+            "textPx": {
+              "type": "number",
+              "description": "The size of the text it was read from."
+            },
+            "options": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "The same measure on the other options that were on screen, by option id, in short words."
+            }
+          }
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Since 1.3: on a page reviewed at several widths (review.json widths), the width in pixels the page was laid out at when the mark was made. at and px are positions at that width."
+        },
+        "element": {
+          "type": "object",
+          "description": "Since 1.3: the element under the mark, on live markup (html panels and templates), as it was when the mark was made. Sizes are stage pixels.",
+          "required": [
+            "selector"
+          ],
+          "properties": {
+            "selector": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A CSS selector that finds only this element within the smallest named part that holds it, or the option."
+            },
+            "text": {
+              "type": "string",
+              "description": "Its first words."
+            },
+            "role": {
+              "type": "string",
+              "description": "button, link, heading, field, image..."
+            },
+            "component": {
+              "type": "string",
+              "description": "The component's name, from a data-component or data-sentry-component attribute on it or around it."
+            },
+            "source": {
+              "type": "string",
+              "description": "Where it is in the code, from an attribute a dev tool or the author wrote (data-source, data-tsd-source, data-inspector-relative-path...)."
+            },
+            "size": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "fontSize": {
+              "type": "number"
+            },
+            "color": {
+              "type": "string"
+            },
+            "background": {
+              "type": "string",
+              "description": "The solid color its text sits on, its own or what shows through."
+            },
+            "padding": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "As in CSS: one number, two (top and bottom, left and right) or four."
+            },
+            "gap": {
+              "type": "number"
+            }
+          }
+        },
+        "words": {
+          "type": "object",
+          "description": "Since 1.3: other words the person typed for text on the page (kind words). from: as it reads now, to: what it should read (empty: take it out). everywhere: every place on the option that says it. within: the whole line it is part of.",
+          "required": [
+            "from",
+            "to"
+          ],
+          "properties": {
+            "from": {
+              "type": "string",
+              "minLength": 1
+            },
+            "to": {
+              "type": "string"
+            },
+            "everywhere": {
+              "type": "boolean"
+            },
+            "within": {
+              "type": "string"
+            }
+          }
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "description": "Since 1.3: how much it matters to the person. Agents SHOULD do high first."
+        },
+        "t": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "moment": {
+          "type": "string"
+        },
+        "to": {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string"
+            },
+            "region": {
+              "type": "string"
+            },
+            "at": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "play": {
+          "type": "object",
+          "properties": {
+            "seconds": {
+              "type": "number"
+            },
+            "speed": {
+              "type": "number"
+            },
+            "presses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "key",
+                  "at"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "number"
+                  },
+                  "held": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "clip": {
+          "type": "string",
+          "description": "Since 1.2: file name of a video of the seconds of play before the mark, saved by the person beside this document."
+        },
+        "web": {
+          "type": "object",
+          "description": "Since 1.3: the mark was made on a web page shown live. How far the page was scrolled, and the element under the mark.",
+          "required": [
+            "y"
+          ],
+          "properties": {
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far down the page was scrolled, in the page's own pixels. The mark's at is where it sat in the panel then."
+            },
+            "panel": {
+              "type": "string",
+              "description": "The panel the page is in (its part), when there are several."
+            },
+            "selector": {
+              "type": "string",
+              "description": "A CSS selector for the element under the mark, on the page as it was."
+            },
+            "text": {
+              "type": "string",
+              "description": "What that element says, shortened."
+            }
+          }
+        },
+        "model": {
+          "type": "object",
+          "description": "Since 1.3: the mark was made on a 3D model. The spot under it, and the angle it was seen from.",
+          "required": [
+            "view"
+          ],
+          "properties": {
+            "mesh": {
+              "type": "string",
+              "description": "The model's name in review.json data.models."
+            },
+            "part": {
+              "type": "string",
+              "description": "The node of a glTF model the spot is on."
+            },
+            "material": {
+              "type": "string"
+            },
+            "clip": {
+              "type": "string",
+              "description": "The animation that was playing; the mark's t is the page's time."
+            },
+            "point": {
+              "type": "array",
+              "description": "The spot in the model's own units, posed as it was then.",
+              "items": {
+                "type": "number"
+              }
+            },
+            "tri": {
+              "type": "array",
+              "description": "The triangle and two of its barycentric weights, so a page can follow the spot.",
+              "items": {
+                "type": "number"
+              }
+            },
+            "view": {
+              "type": "object",
+              "required": [
+                "yaw",
+                "pitch",
+                "zoom"
+              ],
+              "properties": {
+                "yaw": {
+                  "type": "number"
+                },
+                "pitch": {
+                  "type": "number"
+                },
+                "zoom": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        },
+        "voice": {
+          "type": "object",
+          "required": [
+            "audio",
+            "seconds"
+          ],
+          "properties": {
+            "audio": {
+              "type": "string",
+              "description": "The sound as a data: URL (audio/webm, audio/ogg or audio/mp4), at most a minute."
+            },
+            "seconds": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "description": "Since 1.3: a spoken note on this mark. The sound is inside the document."
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0
+              },
+              "data": {
+                "type": "string",
+                "description": "The picture as a data: URL."
+              }
+            }
+          },
+          "description": "Since 1.3: reference pictures the person attached to this mark (\"make it like this\"), inside the document."
+        },
+        "span": {
+          "type": "array",
+          "description": "Since 1.2: the stretch of time the mark covers, [from, to] in seconds of the loop, from <= to. t is the start.",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "seenAs": {
+          "type": "string"
+        },
+        "screen": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "thread": {
+          "type": "array",
+          "description": "Since 1.3, in a merged document: the replies to this mark, oldest first.",
+          "items": {
+            "type": "object",
+            "required": [
+              "by",
+              "text"
+            ],
+            "properties": {
+              "by": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "resolved": {
+          "type": "object",
+          "required": [
+            "by"
+          ],
+          "description": "Since 1.3, in a merged document: who resolved this mark (the newest resolve or reopen counts). Agents SHOULD NOT act on a resolved mark.",
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            }
+          }
+        },
+        "pinned": {
+          "type": "object",
+          "required": [
+            "by"
+          ],
+          "description": "Since 1.3, in a merged document: who pinned this mark (the newest pin or unpin counts). Pinned notes are ones the team keeps in sight; agents SHOULD read them first.",
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            }
+          }
+        },
+        "reactions": {
+          "type": "object",
+          "description": "Since 1.3, in a merged document: who reacted to this mark, by reaction: { \"👍\": [names] }.",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "assigned": {
+          "type": "object",
+          "required": [
+            "to"
+          ],
+          "description": "Since 1.3, in a merged document: who this mark is for, and who said so.",
+          "properties": {
+            "to": {
+              "type": "string"
+            },
+            "by": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            }
+          }
+        },
+        "px": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Since 1.3: at in pixels, [x, y] from the top left: the picture's own on a picture of a set, the page's on a mark with a width."
+        },
+        "print": {
+          "type": "object",
+          "description": "Since 1.3: on a printed page, where the mark is from the top left corner of the cut page (below zero is in the bleed), and a box's or circle's size.",
+          "required": [
+            "at",
+            "unit"
+          ],
+          "properties": {
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "size": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "unit": {
+              "enum": [
+                "mm",
+                "in"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "teamEntry": {
+      "type": "object",
+      "required": [
+        "on"
+      ],
+      "description": "What one person said about one note.",
+      "properties": {
+        "on": {
+          "type": "string",
+          "pattern": "^(?:.+:)?[^:#\\s]+#[0-9]+$",
+          "description": "The note: \"Sam:b#2\" for a colleague's mark (their name, then the reference in their file), \"b#2\" for the writer's own."
+        },
+        "id": {
+          "type": "string",
+          "description": "The mark's id in its author's file, which stays the same if they renumber."
+        },
+        "replies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string",
+                "description": "ISO 8601 time"
+              }
+            }
+          }
+        },
+        "by": {
+          "type": "string",
+          "description": "In a merged document: who said it."
+        },
+        "resolved": {
+          "type": "object",
+          "required": [
+            "done"
+          ],
+          "description": "Since 1.3: they resolved the note (done: true: settled, nothing more to do) or opened it again (done: false). The newest one, from anyone, counts.",
+          "properties": {
+            "done": {
+              "type": "boolean"
+            },
+            "at": {
+              "type": "string"
+            }
+          }
+        },
+        "pinned": {
+          "type": "object",
+          "required": [
+            "done"
+          ],
+          "description": "Since 1.3: they pinned the note (done: true: keep it in sight for the whole team) or unpinned it (done: false). The newest one, from anyone, counts.",
+          "properties": {
+            "done": {
+              "type": "boolean"
+            },
+            "at": {
+              "type": "string"
+            }
+          }
+        },
+        "reactions": {
+          "type": "array",
+          "description": "Since 1.3: their reactions to the note: 👍 agree, 👎 disagree, ❤️ love it, 👀 looking into it, ❓ unclear. Readers MUST accept others and MAY ignore them.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assigned": {
+          "type": "object",
+          "required": [
+            "to"
+          ],
+          "description": "Since 1.3: who they say should take the note (a name; \"\" takes it off). The newest one, from anyone, counts. Nobody is notified by the document itself.",
+          "properties": {
+            "to": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

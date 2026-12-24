@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="BetterArtifacts 0.30.1 (https://github.com/Youtouch/BetterArtifacts)">
+<meta name="generator" content="BetterArtifacts 0.31.0 (https://github.com/Youtouch/BetterArtifacts)">
 <title>RK-TITLE</title>
 <meta name="claude:search" content="A review page made from inside another app.">
 </head>
@@ -33,9 +33,11 @@
  * the agent through the artifact database and as a copyable text digest.
  * Works with mouse, keyboard and touch. See skills/game-review-page for the format.
  */
-(() => {
+(function reviewKit() {
 'use strict';
-const VERSION = '0.30.1';
+const VERSION = '0.31.0';
+let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
+const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
 const mounts = {};
 const RK = (window.ReviewKit = {
@@ -358,13 +360,18 @@ const EXPR_FNS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.
 // Pictures built into the page (review.mjs writes them as { "stills/a.webp": "data:…" } in #rk-files), so index.html
 // sent on by itself still shows them. The config, the values and the feedback keep the file's own name.
 let filesIn = null;
-const fileOf = (u) => {
+const clipUrls = new Map(); // Keep the original data available to other frames.
+const pageFiles = () => {
   if (!filesIn) { filesIn = {}; try { filesIn = JSON.parse(document.getElementById('rk-files')?.textContent || '{}') || {}; } catch {} }
-  if (!Object.prototype.hasOwnProperty.call(filesIn, u)) return u;
+  return filesIn;
+};
+const fileOf = (u) => {
+  if (!Object.prototype.hasOwnProperty.call(pageFiles(), u)) return u;
   // a clip inside the page plays from memory: Safari does not play one straight from a data: address
+  if (clipUrls.has(u)) return clipUrls.get(u);
   const f = filesIn[u];
-  if (typeof f === 'string' && /^data:(video|audio)\//.test(f)) try { const b = atob(f.slice(f.indexOf(',') + 1)), n = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) n[i] = b.charCodeAt(i); filesIn[u] = URL.createObjectURL(new Blob([n], { type: /^data:([^;,]+)/.exec(f)[1] })); } catch {}
-  return filesIn[u];
+  if (typeof f === 'string' && /^data:(video|audio)\//.test(f)) try { const b = atob(f.slice(f.indexOf(',') + 1)), n = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) n[i] = b.charCodeAt(i); clipUrls.set(u, URL.createObjectURL(new Blob([n], { type: /^data:([^;,]+)/.exec(f)[1] }))); } catch {}
+  return clipUrls.get(u) || f;
 };
 const filesInCss = (css) => String(css).replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (all, q, u) => { const f = fileOf(u.trim()); return f === u.trim() ? all : `url("${f}")`; });
 const pAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -2583,7 +2590,8 @@ const BLOCKS = {
       const data = fileOf(now), m = /^data:text\/html[^,]*;base64,(.*)$/s.exec(data);
       if (!m) { fr.removeAttribute('srcdoc'); fr.src = data; return; } // beside the page: shown, but notes on it can't follow its scrolling
       let html = ''; try { html = new TextDecoder().decode(Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0))); } catch {}
-      fr.srcdoc = webDoc(html);
+      const page = webDoc(html);
+      fr.srcdoc = archived && scriptNonce ? page.replace(/<script(?=[\s>])/gi, '<script nonce="' + scriptNonce + '"') : page;
     };
     const size = () => {
       const w = el.clientWidth, h = el.clientHeight;
@@ -2985,8 +2993,16 @@ function applyNeeds() {
 // Something to change on this page: a value, or a part to move. Pictures alone have neither, so there is no Tweak.
 const tweakable = () => need.move || tokDefs().some(([, d]) => d.type !== 'image');
 
+function respectMotion() {
+  if (S.playing && hasClock() && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+    setPlaying(false); renderTop(); tick(true);
+    toast('Paused, since your system asks for less motion. Press Play below the pictures to watch', 6000);
+  }
+}
+
 function boot() {
   try { cfg = loadConfig(); } catch (e) { return fatal(e.message); }
+  archived = parse(document.getElementById('rk-record')?.textContent || '');
   W = cfg.stage.width; H = cfg.stage.height;
   KEY = `rk:${cfg.review}:r${cfg.round}`;
   S.opts = cfg.options.map((o) => ({
@@ -3006,10 +3022,11 @@ function boot() {
   S.view = ['single', 'side', 'wipe', 'overlay', 'grid'].includes(cfg.view) ? cfg.view : S.opts.length <= 4 && !narrow() ? 'grid' : 'single';
   if (cfg.set && !cfg.view) S.view = 'grid'; // a set opens on its sheet: every picture, small
   else if (narrow() && S.view === 'grid') S.view = 'single'; // on a phone one big option at a time, swipe to change
-  DR.key = draftKey(); DR.text = tryLS(() => localStorage.getItem(DR.key)) || '';
+  DR.key = draftKey(); DR.text = archived ? '' : tryLS(() => localStorage.getItem(DR.key)) || '';
   const saved = parse(DR.text);
   if (cfg.widths) { widthStyles(); S.width = (narrow() ? cfg.widths.reduce((a, b) => (b.width < a.width ? b : a)) : cfg.widths[0]).width; W = S.width; H = widthHigh(W); S.z = { k: 1, x: 0, y: 1e9 }; }
   if (saved) { try { restore(saved, true); } catch (e) { console.warn('review kit: the draft could not be read', e); } DR.base = parse(DR.text); DR.id = DR.saw = DR.base?.id; }
+  if (archived) restoreRevision();
   const gone = S.away?.marks.length;
   const linked = openLink();
   if (blinded()) hideNames(saved);
@@ -3024,6 +3041,18 @@ function boot() {
   for (const x of cfg.set?.items || []) if (x.changed) diffs.set(x.id, x.changed); // worked out when the page was built
   buildShell();
   applyNeeds();
+  if (archived) {
+    els.root.classList.add('rk-past');
+    for (const kind of ['drop', 'paste', 'contextmenu']) els.root.addEventListener(kind, (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
+    els.panel.setAttribute('aria-label', 'Saved feedback');
+    els.pbody.setAttribute('data-verbatim', '');
+    els.tools.inert = true;
+    renderAll();
+    respectMotion();
+    RK.state = S;
+    RK.audit = () => audit();
+    return;
+  }
   renderAll();
   bindKeys();
   coach();
@@ -3043,10 +3072,7 @@ function boot() {
   liveBind();
   if (cfg.set) setTimeout(diffWork, 1200); // while they look at the sheet
   if (linked || toNote || gone) toast([linked, toNote, gone && `${gone === 1 ? 'One of your notes is' : `${gone} of your notes are`} on an option this page no longer has. Kept here, and back when it is.`].filter(Boolean).join(' '), 7000);
-  if (S.playing && hasClock() && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
-    setPlaying(false); renderTop(); tick(true);
-    toast('Paused, since your system asks for less motion. Press Play below the pictures to watch', 6000);
-  }
+  respectMotion();
   RK.state = S;
   RK.link = () => linkUrl();
   RK.config = cfg; // the parsed tokens and options, read-only by convention
@@ -3713,6 +3739,7 @@ function writeDraft() {
 }
 const draftNow = () => { if (draftTimer) writeDraft(); };
 function changed() {
+  if (archived) return;
   rev++;
   if (draftBig) draftTimer ||= setTimeout(writeDraft, 1000); else writeDraft();
   clearTimeout(dbTimer);
@@ -3808,7 +3835,7 @@ function menuClose(focus) { if (els.menu.hidden) return; els.menu.hidden = true;
 // on a phone the layout of the options is in the View menu; elsewhere it sits above the pictures
 function placeViews() {
   const views = $('.rk-views', els.root), cmp = els.cmpWrap, home = $('.rk-vbar', els.root), fly = $('.rk-flyviews', els.root);
-  const to = narrow() ? fly : home;
+  const to = narrow() && !archived ? fly : home;
   if (views.parentElement === to) return;
   if (to === fly) fly.append(views, cmp); else { home.insertBefore(cmp, $('.rk-viewb', home)); home.insertBefore(views, $('.rk-viewb', home)); }
 }
@@ -4463,8 +4490,9 @@ function buildStage(o, measuring) {
   sc.dataset.option = o.id;
   sc.dataset.template = o.template;
   const t = findTemplate(o.template);
-  if (o.media) sc.append(mediaEl(o.media, measuring, [o.label, o.summary].filter(Boolean).join(': '))); // a template, if any, sits on top of the media
-  if (t) sc.append(t.content.cloneNode(true));
+  if (o.media && !o.missingPicture) sc.append(mediaEl(o.media, measuring, [o.label, o.summary].filter(Boolean).join(': '))); // a template, if any, sits on top of the media
+  if (o.missingPicture) sc.innerHTML = '<p class="rk-missing">This picture was not saved with the review.</p>';
+  else if (t) sc.append(t.content.cloneNode(true));
   else if (cfg.set) sc.append(setPicture(o));
   else if (!o.media) sc.innerHTML = `<p class="rk-missing">No template "${esc(o.template)}" for option ${esc(o.id)}</p>`;
   for (const im of $$('img.rk-p-img[alt=""]', sc)) im.alt = [o.label, o.summary].filter(Boolean).join(': '); // the picture under review, in the maker's words
@@ -4640,6 +4668,7 @@ function focusCell(id) {
   renderPanel();
 }
 function setSay(id, v, on = true) { // a verdict; pressing the same one again takes it back
+  if (archived) return;
   const w = setWords().find((x) => x[0] === v);
   if (!w) return;
   pushUndo();
@@ -4771,7 +4800,7 @@ function setKeys(e, k) { // true when the key was for the set
 }
 function setAll() { S.beside = S.picks = null; S.view = 'grid'; renderTop(); renderScreens(); renderStages(); renderPanel(); $(`.rk-cell[data-cell="${cssEsc(S.screen)}"]`, els.stages)?.scrollIntoView?.({ block: 'nearest' }); changed(); }
 function setClick(d, e) { // true when the press was for the set
-  if (d.item && S.view === 'grid' && (S.picks || ((e?.shiftKey || e?.ctrlKey || e?.metaKey) && canBeside()))) { besidePick(d.item); return true; }
+  if (!archived && d.item && S.view === 'grid' && (S.picks || ((e?.shiftKey || e?.ctrlKey || e?.metaKey) && canBeside()))) { besidePick(d.item); return true; }
   if (d.act === 'beside') { besideStart(); return true; }
   if (d.act === 'beside-go') { besideGo(); return true; }
   if (d.cmpout) { besideOut(d.cmpout); return true; }
@@ -5034,8 +5063,8 @@ function mediaEl(m, measuring, label) {
   const wrap = document.createElement('div');
   wrap.className = 'rk-media-wrap rk-media-' + m.type;
   if (m.type === 'image') wrap.innerHTML = `<img src="${esc(fileOf(m.src))}" alt="${esc(m.alt || label || '')}">`;
-  else if (m.type === 'video') wrap.innerHTML = measuring ? '' : `<video src="${esc(m.src)}" playsinline muted ${S.loop ? 'loop' : ''} preload="auto"></video>`;
-  else if (m.type === 'audio') wrap.innerHTML = `<div class="rk-audio"><b>${esc(m.title || '')}</b>${measuring ? '' : `<audio src="${esc(m.src)}" controls preload="auto" ${S.loop ? 'loop' : ''}></audio>`}</div>`;
+  else if (m.type === 'video') wrap.innerHTML = measuring ? '' : `<video src="${esc(fileOf(m.src))}" playsinline muted ${S.loop ? 'loop' : ''} preload="auto"></video>`;
+  else if (m.type === 'audio') wrap.innerHTML = `<div class="rk-audio"><b>${esc(m.title || '')}</b>${measuring ? '' : `<audio src="${esc(fileOf(m.src))}" controls preload="auto" ${S.loop ? 'loop' : ''}></audio>`}</div>`;
   return wrap;
 }
 
@@ -5269,6 +5298,7 @@ function toggleSect() {
   if (S.sect) { S.sect = null; toast('Looping the whole timeline', 1500); }
   else { S.sect = sectAround(loopTime()); seek(S.sect.a); toast(`Looping ${S.sect.a.toFixed(2)} to ${S.sect.b.toFixed(2)} s. \\ or the button loops everything again`, 2500); }
   renderTop(); tick(true);
+  if (archived) renderPanel();
 }
 function setSectEnd(end, t) {
   const L = loopLen(); if (!L) return;
@@ -6475,6 +6505,7 @@ const replyText = (v) => String((v && typeof v === 'object' ? v.text : v) || '')
 /* ---------- label popover ---------- */
 let popMark = null;
 function popOpen(m, x, y) {
+  if (archived) return;
   popMark = m;
   const f = els.pop, inp = $('input', f);
   inp.value = m.label || '';
@@ -6766,6 +6797,7 @@ function wordsFollow() { // text that moves with the clock (a menu sliding in) t
   }
 }
 function pressWords(st, o, p) {
+  if (archived) return;
   if (!o || o.ghost) return toast('This is an earlier round, shown to compare. Suggest words on this round\'s options');
   if (o.guest) return toast(`This is ${o.guest}’s version, shown while you follow. Change words on an option of your own.`, 5000);
   const u = wordsAt(st, p), k = u && wordKind(u, o);
@@ -7444,8 +7476,10 @@ function fitSheet(vh) {
   if (!w || !W || !H) return null;
   const top = $('.rk-top', els.root)?.offsetHeight || 0;
   const tr = $('.rk-transport', els.root), trh = tr && !tr.hidden ? tr.offsetHeight : 0;
-  const bar = $('.rk-tools', els.root)?.offsetHeight || 56;
-  const h = Math.round(vh - top - trh - bar - ((w - 12) * H / W + 44));
+  const bar = archived ? els.stages.getBoundingClientRect().top - top : $('.rk-tools', els.root)?.offsetHeight || 56;
+  // The saved viewer keeps layout controls above the picture and has no bottom toolbar.
+  const picture = Math.max(archived ? 132 : 0, (w - 12) * H / W);
+  const h = Math.round(vh - top - trh - bar - (picture + 44));
   return h < 170 ? null : Math.min(h, Math.round(vh * 0.55));
 }
 function sheetApply(px) {
@@ -7594,6 +7628,12 @@ function coach() {
 const growText = (t) => { t.style.height = ''; if (t.scrollHeight > t.offsetHeight) t.style.height = `${t.scrollHeight + 2}px`; };
 function renderPanel() {
   const o = opt(S.cur);
+  if (archived) {
+    $('[data-panel="feedback"]', els.panel).setAttribute('aria-selected', 'true');
+    els.pbody.setAttribute('aria-labelledby', 'rk-t-feedback');
+    keepPlace(els.pbody, () => { els.pbody.innerHTML = revisionPanel(o); });
+    return;
+  }
   $('[data-panel="history"]', els.panel).hidden = !historyList().length;
   if (S.panel === 'history' && !historyList().length) S.panel = 'feedback';
   $$('[data-panel]', els.panel).forEach((b) => { b.setAttribute('aria-selected', b.dataset.panel === S.panel); b.tabIndex = b.dataset.panel === S.panel ? 0 : -1; });
@@ -8540,8 +8580,9 @@ function retestEnd(done) {
 function roundChoices() {
   const out = [];
   for (const x of historyList()) {
-    if (x.values && typeof x.values === 'object') out.push({ id: `r${x.round}`, label: `Round ${x.round}: ${x.pickLabel || x.pick || 'the pick'}`, values: x.values, opt: x.pick });
-    if (x.todayValues && typeof x.todayValues === 'object') out.push({ id: `r${x.round}-today`, label: `Round ${x.round}: ${x.todayLabel || 'Today'} (before)`, values: x.todayValues, opt: null });
+    if (x.openOnly) continue;
+    if (x.values && typeof x.values === 'object') out.push({ round: x.round, id: `r${x.round}`, label: `Round ${x.round}: ${x.pickLabel || x.pick || 'the pick'}`, values: x.values, opt: x.pick });
+    if (x.todayValues && typeof x.todayValues === 'object') out.push({ round: x.round, id: `r${x.round}-today`, label: `Round ${x.round}: ${x.todayLabel || 'Today'} (before)`, values: x.todayValues, opt: null });
   }
   if (!out.length) return out;
   for (const o of S.opts) out.push({ id: `now-${o.id}`, label: `Round ${cfg.round} (this page): ${o.label}`, values: o.tokens, opt: o.id, now: true });
@@ -8551,9 +8592,8 @@ function ghostOf(id) {
   if (!S.rounds || (id !== '@a' && id !== '@b')) return null;
   const c = roundChoices().find((x) => x.id === S.rounds[id === '@a' ? 'a' : 'b']);
   if (!c) return null;
-  const src = (c.opt && opt(c.opt)) || baseline(), tokens = { ...src.tokens };
-  if (!c.now) for (const [k, v] of Object.entries(c.values)) { const f = fitToken(k, v); if (f !== undefined) tokens[k] = f; }
-  return { ...src, id, label: c.label, ghost: true, tokens, base: { ...tokens }, layout: c.now ? src.layout : {}, was: undefined, isNew: false, changes: [], summary: '', from: undefined };
+  const { src, tokens, missingPicture } = ghostFor(c);
+  return { ...src, id, label: c.label, ghost: true, tokens, missingPicture, base: { ...tokens }, layout: c.now ? src.layout : {}, was: undefined, isNew: false, changes: [], summary: '', from: undefined };
 }
 function roundsDefault() {
   const cs = roundChoices(), past = cs.filter((c) => !c.now && !c.id.endsWith('-today'));
@@ -8583,20 +8623,213 @@ function roundsSection() {
     <label class="rk-row"><span>Left</span>${pick('a')}</label><label class="rk-row"><span>Right</span>${pick('b')}</label>
     ${S.rounds ? `<button class="rk-btn rk-tinted" data-act="rcmp-stop" title="Show this round's options again (Esc)">${ico('back')}Back to this round</button>` : `<button class="rk-btn" data-act="rcmp" title="Show the two side by side as pictures">${ico('side')}Show side by side</button>`}`;
   if (A && B) {
-    const ga = ghostFor(A), gb = ghostFor(B), rows = tokDefs().filter(([k, d]) => d.type !== 'image' && k in ga && k in gb && !same(ga[k], gb[k]));
+    const ga = ghostFor(A).tokens, gb = ghostFor(B).tokens, rows = tokDefs().filter(([k, d]) => d.type !== 'image' && k in ga && k in gb && !same(ga[k], gb[k]));
     const val = (k, d, v) => colorDot(d, v) + esc(d.type === 'bool' ? (v ? 'on' : 'off') : tokVal(k, v) + (d.unit && d.type !== 'select' ? ` ${unitText(d.unit)}` : ''));
     const head = (c) => (c.now ? 'This round' : esc(c.label.replace(/^Round (\d+).*$/, 'Round $1')));
     h += rows.length ? `<table class="rk-rdiff"><thead><tr><th>What differs</th><th>${head(A)}</th><th>${head(B)}</th></tr></thead><tbody>${rows.map(([k, d]) => `<tr><th>${esc(d.label)}</th><td>${val(k, d, ga[k])}</td><td>${val(k, d, gb[k])}</td></tr>`).join('')}</tbody></table>`
+      : A.id !== B.id && tokDefs().some(([k, d]) => d.type === 'image' && ga[k] !== gb[k]) ? ''
       : `<p class="rk-hint">${A.id === B.id ? 'Pick two different ones.' : 'They have the same values.'}</p>`;
   }
   return `<div class="rk-sec rk-rcmp">${foldBox('rcmp', 'Compare two rounds', '', h, !!S.rounds)}</div>`;
 }
 const colorDot = (d, v) => (d?.type === 'color' ? `<i class="rk-cdot" style="background:${esc(String(v))}"></i>` : '');
 const ghostFor = (c) => { // a choice's values, filled in from its option as the page knows it
-  const src = (c.opt && opt(c.opt)) || baseline(), out = { ...src.tokens };
-  if (!c.now) for (const [k, v] of Object.entries(c.values)) { const f = fitToken(k, v); if (f !== undefined) out[k] = f; }
-  return out;
+  const src = (c.opt && opt(c.opt)) || baseline();
+  // A saved round has all its overrides. Only older decision logs may need today's option as a fallback.
+  const tokens = !c.now && savedRound(c.round) ? fullTokens() : { ...src.tokens };
+  let missingPicture = false;
+  if (!c.now) for (const [k, v] of Object.entries(c.values)) {
+    if (own(cfg.tokens, k) && cfg.tokens[k].type === 'image') {
+      // History can include feedback. Only the page itself may supply a file or a panel switch.
+      const file = typeof v === 'string' && revisionFile(c.round, v);
+      if (file) tokens[k] = file;
+      else if (typeof v === 'string' && (own(pageFiles(), v) || S.opts.some((o) => !o.guest && o.base[k] === v))) tokens[k] = v;
+      else { missingPicture = true; delete tokens[k]; }
+    } else {
+      const f = fitToken(k, v);
+      if (f !== undefined) tokens[k] = f;
+    }
+  }
+  return { src, tokens, missingPicture };
 };
+// A saved round runs in its own origin. Only this kit runs, with the round's config, styles and files.
+const savedRound = (n) => document.getElementById('rk-round-' + Number(n));
+let revisionPool;
+const revisionFiles = new Map();
+function revisionFile(n, path) {
+  if (!savedRound(n)) return;
+  if (!revisionFiles.has(n)) {
+    try { revisionFiles.set(n, readRevision(n).files || {}); } catch { return; }
+  }
+  const value = revisionFiles.get(n)[path];
+  if (typeof value !== 'string' || !/^data:(image|video)\//.test(value)) return;
+  if (pageFiles()[path] === value) return path;
+  const key = '@round-' + Number(n) + '/' + path;
+  if (!own(pageFiles(), key)) pageFiles()[key] = value;
+  return key;
+}
+function readRevision(n) {
+  revisionPool ||= JSON.parse(document.getElementById('rk-assets').textContent);
+  const r = JSON.parse(savedRound(n).textContent, (_, v) => {
+    if (typeof v !== 'string' || !v.startsWith('\0rk:')) return v;
+    const key = JSON.parse(v.slice(4)), value = typeof key === 'number' ? revisionPool[key] :
+      Array.isArray(key) ? cfg.data?.[key[0]]?.[key[1]] : own(pageFiles(), key) && pageFiles()[key];
+    if (typeof value !== 'string') throw new Error('Missing asset');
+    return value;
+  });
+  if (!r?.spec || +(r.spec.round || 1) !== +n || !Array.isArray(r.feedback)) throw new Error('Invalid round');
+  // Colleagues included by the author may only have a summary in the original page.
+  r.submissions = r.feedback.length;
+  for (const d of listOf(r.spec.others)) {
+    if (!isObj(d) || !d.reviewer || +(d.round || 1) !== +n || (d.review && d.review !== r.spec.review)) continue;
+    if (d.status === 'draft' || d.status === 'sent-then-edited' || r.feedback.some((x) => sameName(x.reviewer, d.reviewer))) continue;
+    r.feedback.push(d);
+  }
+  return r;
+}
+function revisionHTML(r, index) {
+  const nonce = Array.from(crypto.getRandomValues(new Uint32Array(4)), (x) => x.toString(16).padStart(8, '0')).join('');
+  const tag = (id, value) => '<script type="application/json" id="' + id + '">' + JSON.stringify(value).replace(/</g, '\\u003c') + '<\/script>';
+  const { css, ...spec } = r.spec;
+  const words = document.getElementById('rk-words');
+  const translations = words?.translatePage ? tag('rk-words', JSON.parse(words.textContent))
+    + '<script nonce="' + nonce + '">' + words.translatePage.replace(/<\/script/gi, '<\\/script') + '<\/script>' : '';
+  // The kit's expression evaluator compiles bindings such as {shot}. The frame has no same-origin permission.
+  const policy = "default-src 'none'; script-src 'nonce-" + nonce + "' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; frame-src data: blob: about:; base-uri 'none'; form-action 'none'";
+  return '<!doctype html><html lang="' + esc(document.documentElement.lang || 'en') + '"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + esc(policy) + '"><title>' + esc(spec.title) + '</title><style>' + String(css || '').replace(/</g, '\\3c ') + '</style></head><body>'
+    + tag('rk-config', spec) + tag('rk-files', r.files || {}) + tag('rk-record', { doc: r.feedback[index] || null, reply: r.reply }) + translations
+    + '<script nonce="' + nonce + '">(' + reviewKit.toString().replace(/<\/script/gi, '<\\/script') + ')();<\/script></body></html>';
+}
+function openRevision(n, trigger) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'rk-revisions';
+  dialog.setAttribute('aria-label', 'Review history');
+  const rounds = historyList().filter((x) => savedRound(x.round)).reverse();
+  dialog.innerHTML = '<header><label>Round<select data-round autofocus>' + rounds.map((x) => '<option value="' + esc(x.round) + '">' + esc(x.round) + '</option>').join('') +
+    '</select></label><label>View<select data-person></select></label><small>Read only</small><button type="button" data-download>Save feedback</button><button type="button" data-back>Back to round ' + esc(cfg.round) + '</button></header><p role="alert" hidden></p><iframe sandbox="allow-scripts" title="Saved round"></iframe>';
+  const round = $('[data-round]', dialog), person = $('[data-person]', dialog), frame = $('iframe', dialog), error = $('p', dialog);
+  let record;
+  const show = () => {
+    $('[data-download]', dialog).hidden = !record.feedback[person.value] || +person.value >= record.submissions;
+    frame.title = 'Round ' + round.value + ' · ' + person.selectedOptions[0].textContent;
+    frame.srcdoc = revisionHTML(record, Number(person.value));
+  };
+  const load = () => {
+    try {
+      record = readRevision(round.value);
+      // Keep every submission, putting the one used in the decision first for each name.
+      const groups = new Map();
+      record.feedback.forEach((d, i) => {
+        const name = String(d.reviewer || (d.status === 'merged' ? 'Team feedback' : 'Reviewer ' + (i + 1))).trim();
+        const key = name.toLowerCase();
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push({ name, i, time: [d.updatedAt || '', d.sentAt || ''].sort().pop() });
+      });
+      person.innerHTML = '<option value="-1">Original</option>' + [...groups.values()].map((group) => {
+        group.sort((a, b) => b.time.localeCompare(a.time) || b.i - a.i);
+        return group.map(({ name, i }, j) => '<option value="' + i + '">' + esc(name + (group.length > 1 ? ' · submission ' + (group.length - j) : '')) + '</option>').join('');
+      }).join('');
+      person.selectedIndex = record.feedback.length ? 1 : 0;
+      frame.hidden = person.disabled = false; error.hidden = true;
+      show();
+    } catch {
+      frame.removeAttribute('srcdoc'); frame.hidden = person.disabled = $('[data-download]', dialog).hidden = true;
+      error.textContent = 'This saved round could not be opened. Try another round.'; error.hidden = false;
+    }
+  };
+  round.value = n;
+  round.onchange = load; person.onchange = show;
+  $('[data-back]', dialog).onclick = () => dialog.close();
+  $('[data-download]', dialog).onclick = () => {
+    const doc = record.feedback[person.value];
+    if (doc) download(`${cfg.review}-r${round.value}${doc.reviewer ? '-' + slug(doc.reviewer) : ''}.feedback.json`, JSON.stringify(doc, null, 1));
+  };
+  dialog.onkeydown = (e) => e.stopPropagation();
+  const playing = S.playing && hasClock();
+  if (playing) setPlaying(false);
+  const closeFrame = (e) => { if (e.source === frame.contentWindow && e.data === 'rk-close-revision') dialog.close(); };
+  addEventListener('message', closeFrame);
+  dialog.onclose = () => {
+    removeEventListener('message', closeFrame);
+    dialog.remove();
+    if (playing) setPlaying(true);
+    (trigger.isConnected ? trigger : $('[data-panel="history"]', els.root)).focus();
+  };
+  document.body.append(dialog); dialog.showModal(); load();
+}
+function restoreRevision() {
+  const d = archived.doc;
+  cfg.blind = false;
+  if (d) {
+    // The server and merged files may carry only the public edits. Restore them through
+    // the same checks as an imported session, using the exact session when available.
+    const opts = Object.entries(d.options || {}).filter(([, f]) => isObj(f)).map(([id, f]) => {
+      const layout = cleanMap(f.layout, (l) => isObj(l) ? { dx: l.moved?.[0], dy: l.moved?.[1], s: l.scale, hide: l.hidden, idx: l.order - 1 } : undefined);
+      const tokens = { ...f.values, ...cleanMap(f.tokens, (v) => Array.isArray(v) ? v[1] : undefined) };
+      return { id, layout, tokens, mine: !!f.from, from: f.from, label: f.label };
+    });
+    const state = d.state?.v === 1 ? d.state : {};
+    restore({ v: 1, opts, overall: d.overall, pick: d.pick, approval: d.approval, voice: d.voice, images: d.images,
+      ratings: cleanMap(d.options, (x) => x?.rating), notes: cleanMap(d.options, (x) => x?.note),
+      setv: Object.fromEntries(listOf(d.set?.items).filter(isObj).map((x) => [x.id, x.verdict])),
+      retime: cleanMap(d.options, (x) => x?.retime?.edits), cur: d.pick, ...state,
+      marks: submissionMarks(d, state, d.options || {}).filter((m) => !m.private) });
+  }
+  S.tool = 'look'; S.panel = 'feedback';
+  addEventListener('keyup', (e) => {
+    if (heldBy && e.key === heldBy) { e.preventDefault(); heldEnd(); }
+  });
+  addEventListener('blur', () => { if (heldBy) heldEnd(); });
+  addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.closest && holdKey(e.target, e)) return;
+    if (e.key === 'Escape') { e.preventDefault(); parent.postMessage('rk-close-revision', '*'); return; }
+    if (e.key === '\\' && S.sect) { e.preventDefault(); toggleSect(); return; }
+    if (e.target.closest?.('.rk-tabs') && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      const i = S.opts.indexOf(opt(S.cur)) + (e.key === 'ArrowLeft' ? -1 : 1);
+      selectOpt(S.opts[(i + S.opts.length) % S.opts.length].id);
+      $('[aria-selected=true]', els.tabs)?.focus();
+    }
+  });
+}
+function revisionPanel(o) {
+  const { doc: d, reply } = archived;
+  const line = (v) => v ? '<p>' + esc(v) + '</p>' : '';
+  const media = (x) => (x?.voice?.audio ? '<audio controls preload="none" src="' + esc(x.voice.audio) + '"></audio>' : '') +
+    listOf(x?.images).map((im) => '<img src="' + esc(im.data) + '" alt="' + esc(im.name || 'Attached picture') + '">').join('');
+  let h = '<section class="rk-sec"><h3>' + esc(d ? d.reviewer || 'Submitted feedback' : 'Original options') + '</h3>';
+  if (d) {
+    if (d.pick) h += line('Picked ' + (opt(d.pick)?.label || d.options?.[d.pick]?.label || d.pick));
+    h += line(APPROVAL[d.approval]?.[0]) + line(d.overall) + media(S);
+    if (S.sect) h += '<button class="rk-btn" data-act="sect">Loop the whole timeline</button>';
+  } else h += line(cfg.question);
+  h += '</section>';
+  for (const x of S.opts) {
+    const f = d?.options?.[x.id], marks = S.marks.filter((m) => m.opt === x.id);
+    h += '<section class="rk-sec"><button class="rk-link" data-saved-option="' + esc(x.id) + '"' + (x === o ? ' aria-current="true"' : '') + '>' + esc(x.label) + '</button>';
+    if (f?.rating) h += ' <span>' + esc(f.rating) + ' / 5</span>';
+    h += line(f?.note || (!d && x.summary));
+    for (const [i, m] of marks.entries()) {
+      h += '<button class="rk-link" data-saved-mark="' + esc(m.id) + '">Mark ' + (i + 1) + ' · ' + esc(m.label || m.kind) + '</button>' + media(m);
+    }
+    h += '</section>';
+  }
+  for (const item of listOf(d?.set?.items).filter(isObj)) h += '<button class="rk-link" data-item="' + esc(item.id) + '">' + esc([item.file || item.id, item.verdict, item.note].filter(Boolean).join(' · ')) + '</button>';
+  for (const item of listOf(d?.checklist?.items).filter(isObj)) h += line([item.text || item.label || item.id, item.verdict, item.note].filter(Boolean).join(' · '));
+  const replies = Object.entries(reply?.replies || {}).filter(([, v]) => v);
+  const answered = listOf(reply?.answered).filter(isObj);
+  if (reply?.message || reply?.decision || replies.length || answered.length) {
+    h += '<section class="rk-sec"><h3>Replies for this round</h3>' + line(reply.message) + line(reply.decision);
+    for (const x of answered) {
+      if (x.key === 'overall' && x.reply === reply.message) continue;
+      h += line([x.label, x.what, x.said].filter(Boolean).join(' · ')) + line('Reply — ' + x.reply);
+    }
+    for (const [ref, answer] of replies) if (!answered.some((x) => x.key === ref)) h += line(ref + ' · ' + (answer.text || answer));
+    h += '</section>';
+  }
+  if (d?.digest) h += '<details class="rk-sec"><summary>Full feedback</summary>' + line(d.digest) + '</details>';
+  return h;
+}
 // The decision log: one entry per earlier round, oldest first, carried inside the page.
 // cfg.history = [{ round, date, pick, pickLabel, stars, overall, reviewers, message, decision, changes }]
 const historyList = () => (Array.isArray(cfg.history) ? cfg.history.filter((x) => x && x.round != null) : []);
@@ -8618,7 +8851,8 @@ function historyPanel() {
     const rt = x.retest && typeof x.retest === 'object' ? x.retest : null, ks = (a) => (Array.isArray(a) ? a.map(String) : []);
     if (rt && (ks(rt.settled).length || ks(rt.still).length)) h += `<p class="rk-lans rk-retestlog"><b>Retest in round ${esc(+x.round + 1)}:</b> ${ks(rt.settled).length} settled${ks(rt.still).length ? `, ${ks(rt.still).length} still not right (${esc(ks(rt.still).map(keyWords).join(', '))})` : ''}${ks(rt.retested).length ? `. ${ks(rt.retested).length} checked at the spot in the build` : ''}.</p>`;
     if (made.length) h += foldBox(`h${x.round}`, 'What changed', made.length, chg(made), false);
-    if (x.values && typeof x.values === 'object') h += `<button class="rk-link rk-hsee" data-rcmpwith="r${esc(x.round)}" title="Show ${esc(x.pickLabel || 'its pick')} from round ${esc(x.round)} and this round's option side by side, with the values that differ">${ico('side')}See it beside this round</button>`;
+    if (savedRound(x.round)) h += `<button class="rk-btn rk-open-round" data-revision="${esc(x.round)}" aria-haspopup="dialog">Open round ${esc(x.round)}</button>`;
+    if (!x.openOnly && x.values && typeof x.values === 'object') h += `<button class="rk-link rk-hsee" data-rcmpwith="r${esc(x.round)}" title="Show ${esc(x.pickLabel || 'its pick')} from round ${esc(x.round)} and this round's option side by side, with the values that differ">${ico('side')}See it beside this round</button>`;
     h += `</div>`;
   }
   return h;
@@ -8789,6 +9023,7 @@ function onClick(e) {
     return selectOpt(id);
   }
   const b = e.target.closest('button');
+  if (archived && b && !b.matches('[data-opt],[data-view],[data-panel="feedback"],[data-saved-option],[data-saved-mark],[data-act="sect"],[data-width],[data-act="all-widths"],[data-item],[data-setgo],[data-setdiff],[data-setf],[data-act="fold"],[data-act="sheet"],[data-act="set-all"],[data-act="step+"],[data-act="step-"],[data-act="play"],[data-act="mute"],[data-act="speed"],[data-hold],[data-holdwas]')) return;
   if (!els.menu.hidden && !e.target.closest('.rk-menu, [data-act="check"], [data-act="guides"]')) els.menu.hidden = true;
   if (!e.target.closest('.rk-fly, [data-fly]')) flyClose();
   if (!b || !els.root.contains(b)) return;
@@ -8798,6 +9033,22 @@ function onClick(e) {
   if (b.closest('.rk-fly') && !['marks', 'onion', 'diffs', 'loop', 'sect', 'restart', 'step-', 'step+'].includes(b.dataset.act) && !b.dataset.view && !b.dataset.speed) flyClose(byKey);
   if (b.dataset.speed) return mediaAct('speed', +b.dataset.speed);
   const d = b.dataset, o = opt(S.cur);
+  if (d.revision) return openRevision(d.revision, b);
+  if (archived && d.savedMark) {
+    const m = S.marks.find((x) => x.id === d.savedMark);
+    if (m) {
+      if (narrow()) S.view = 'single';
+      S.sect = null;
+      goNote('', m);
+    }
+    return;
+  }
+  if (archived && d.savedOption) {
+    S.view = 'single';
+    selectOpt(d.savedOption);
+    if (cfg.set) renderScreens();
+    return;
+  }
   if ('check' in d && b.closest('.rk-menu')) { menuClose(byKey); return setCheck(d.check); }
   if (cfg.set && setClick(d, e)) return;
   if (d.guide && b.closest('.rk-menu')) return setGuide(d.guide, d.v);
@@ -9710,17 +9961,21 @@ function cleanReviewer(r) {
   };
 }
 const meaningColor = (w) => MARK_COLORS.find((m) => m.word === w)?.c || '#8e8e93';
+function submissionMarks(doc, st, fo) {
+  let marks = listOf(st.marks).filter((m) => m && m.opt && m.kind).map((m) => ({ ...m, docId: m.docId || (doc.state ? m.id : undefined) }));
+  if (!marks.length) // a file with no session: its marks become pins where they were made
+    for (const [id, f] of Object.entries(fo)) for (const m of listOf(f?.marks).filter(isObj)) {
+      const span = cleanSpan(m.span), at = { ...m, id: `${id}#${cleanNum(m.n) ?? '?'}`, docId: m.id, opt: id, width: cleanWidth(m.width), el: m.element, color: meaningColor(m.meaning), size: undefined, t: span ? span[0] : m.t, span }, w = cleanWords(m.words);
+      if (m.kind === 'span' && span) marks.push(at);
+      else if (Array.isArray(m.at)) marks.push({ ...at, ...(w ? { kind: 'words', words: w, w: 0, h: 0 } : { kind: 'pin' }), ...(Array.isArray(m.px) && cleanWidth(m.width) ? { x: cleanNum(m.px[0]), y: cleanNum(m.px[1]) } : { x: cleanNum(m.at[0]) * onMark(at, () => W), y: cleanNum(m.at[1]) * onMark(at, () => H) }) });
+    }
+  return marks;
+}
 function addReviewer(doc, name, baked = false) {
   if (cleanNum(doc.round) !== +cfg.round) return otherRound(doc, name);
   const st = isObj(doc.state) ? doc.state : {}, fo = isObj(doc.options) ? doc.options : {};
   const per = (k) => Object.fromEntries(Object.entries(fo).filter(([, f]) => f && f[k]).map(([id, f]) => [id, f[k]]));
-  let marks = listOf(st.marks).filter((m) => m && m.opt && m.kind).map((m) => ({ ...m, docId: m.docId || (doc.state ? m.id : undefined) }));
-  if (!marks.length) // a file with no session: its marks become pins where they were made
-    for (const [id, f] of Object.entries(fo)) for (const m of listOf(f?.marks).filter(isObj)) {
-      const span = cleanSpan(m.span), at = { ...m, id: `${id}#${cleanNum(m.n) ?? '?'}`, docId: m.id, opt: id, width: cleanWidth(m.width), el: m.element, color: meaningColor(m.meaning), size: undefined, t: span ? span[0] : undefined, span }, w = cleanWords(m.words);
-      if (m.kind === 'span' && span) marks.push(at);
-      else if (Array.isArray(m.at)) marks.push({ ...at, ...(w ? { kind: 'words', words: w, w: 0, h: 0 } : { kind: 'pin' }), ...(Array.isArray(m.px) && cleanWidth(m.width) ? { x: cleanNum(m.px[0]), y: cleanNum(m.px[1]) } : { x: cleanNum(m.at[0]) * onMark(at, () => W), y: cleanNum(m.at[1]) * onMark(at, () => H) }) });
-    }
+  const marks = submissionMarks(doc, st, fo);
   const r = cleanReviewer({
     name: doc.reviewer, pick: doc.pick, overall: doc.overall, approval: doc.approval, status: doc.status, at: doc.sentAt || doc.updatedAt,
     ratings: isObj(st.ratings) ? st.ratings : per('rating'), notes: isObj(st.notes) ? st.notes : per('note'), team: doc.team, marks,
@@ -12602,6 +12857,22 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk-count{color:var(--rk-acc-t);font-weight:700}.rk-ptabs button{flex:1 1 auto;min-width:0;padding-left:4px;padding-right:4px;gap:4px}.rk-ptabs:has([data-panel=history]:not([hidden])) button{font-size:13px}
 .rk-pbody{flex:1 1 0;overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
 .rk-sec{padding:14px 0;border-bottom:1px solid var(--rk-line)}.rk-sec:first-child{padding-top:6px}
+.rk-open-round{margin:6px 10px 0 0}
+.rk-revisions{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;margin:0;border:0;background:var(--rk-bg);color:var(--rk-ink)}
+.rk-revisions[open]{display:flex;flex-direction:column}
+.rk-revisions header,.rk-revisions label{display:flex;align-items:center;gap:8px}
+.rk-revisions header{padding:9px 14px;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--rk-line);font-weight:600}
+.rk-revisions label{min-width:0}.rk-revisions select,.rk-revisions button{min-height:36px;min-width:0;padding:5px 10px;background:var(--rk-panel);border-radius:8px;border:1px solid var(--rk-line);font:inherit;color:inherit;cursor:pointer}
+.rk-revisions select{max-width:40vw}.rk-revisions button{color:var(--rk-acc-t)}.rk-revisions button:hover{background:var(--rk-tint)}.rk-revisions small{margin-right:auto}
+.rk-revisions small{font-size:13px;color:var(--rk-mute)}.rk-revisions iframe{flex:1;width:100%;border:0;min-height:0}.rk-revisions p{margin:16px}
+.rk-revisions :focus-visible{outline:3px solid var(--rk-acc);outline-offset:2px}
+.rk-past .rk-tools{width:0!important;padding:0!important;overflow:hidden;visibility:hidden}
+.rk-past .rk-vp{min-height:0}
+.rk-past :is(.rk-send,.rk-moreb,.rk-viewb,.rk-timeb,.rk-edbar,.rk-coach,[data-setv],[data-setsame],[data-act="set-rest"],[data-act="beside"],[data-act="set-copy"],[data-panel="tweak"]){display:none!important}
+.rk-past .rk-pbody{overflow-wrap:anywhere}.rk-past .rk-pbody p{white-space:pre-wrap;margin:5px 0}
+.rk-past .rk-pbody .rk-link{min-height:32px;max-width:100%;font-size:14px}.rk-past [data-saved-option]{font-weight:650}.rk-past [data-saved-mark],.rk-past .rk-pbody [data-item]{display:block}
+.rk-past .rk-pbody :is(img,audio){display:block;max-width:100%}
+@media(max-width:600px){.rk-revisions header{gap:6px;padding:6px 8px}.rk-revisions label{flex:1 1 auto}.rk-revisions select{flex:1}.rk-revisions small{order:-1;flex:0 0 100%}.rk-revisions button{flex:auto;padding:4px}}
 .rk-vers{margin-top:10px}.rk-btn .rk-i:last-child:not(:first-child){width:15px;height:15px;margin-right:-3px}
 .rk-about .rk-btn,.rk-movesec .rk-btn,.rk-edbar .rk-btn{min-height:32px;padding:5px 10px;font-size:13px}.rk-about .rk-btn .rk-i,.rk-movesec .rk-btn .rk-i,.rk-edbar .rk-btn .rk-i{width:15px;height:15px}
 .rk-nameline{display:flex;align-items:baseline;gap:8px;margin:0 0 4px!important}.rk-nameline .rk-i{flex:none;width:13px;height:13px;align-self:center;margin-left:-6px;color:var(--rk-mute);pointer-events:none}.rk-nameline small{margin-left:auto}.rk-nameline input{field-sizing:content;flex:0 0 auto;min-width:40px;max-width:80%;font-size:16px!important;font-weight:650;margin-left:-7px;padding:3px 6px;background:none;border-color:transparent;text-overflow:ellipsis}.rk-nameline input:hover{border-color:var(--rk-line)}.rk-nameline input:focus{background:var(--rk-soft);border-color:var(--rk-line)}.rk-nameline small{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -12834,6 +13105,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-fly{left:8px!important;right:8px;width:auto;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important}.rk-fly[data-name=ways]{max-width:none}.rk-fly[data-name=more]{top:54px!important;bottom:auto!important}.rk-fly>button{min-height:44px}
   .rk-menu{left:8px!important;right:8px;top:auto!important;bottom:calc(var(--rk-bar) + 6px)!important;max-width:none}
   /* above the pictures there is no bar; the marking bar takes the place of the panel's tabs, right above the tools */
+  .rk-past{--rk-bar:0px}.rk-past .rk-views{flex:none;grid-template-columns:repeat(auto-fit,minmax(46px,1fr))}.rk-past .rk-views button span{display:none}
   .rk-vbar{display:contents}.rk-ask-q,.rk-viewb{display:none!important}
   .rk-marking{position:fixed;z-index:34;left:0;right:0;bottom:var(--rk-bar);min-height:54px;display:grid;grid-template-columns:6fr 2fr;align-items:center;gap:4px 8px;padding:6px 8px;background:var(--rk-panel);border-top:1px solid var(--rk-line);box-shadow:0 -6px 20px #0002}
   .rk-marking button{min-width:40px;height:42px;flex:1 1 0;padding:0 4px}.rk-marking>div.rk-means{order:-1;grid-column:1/-1;padding:0;border:0}.rk-marking>div.rk-edits{padding-left:6px}.rk-marking .rk-sw i{width:15px;height:15px}
@@ -12858,6 +13130,8 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk[data-sheet=peek] .rk-pbody{visibility:hidden}
   .rk-stages{padding:6px;gap:6px}.rk-widths>span{display:none}.rk-widths input{width:64px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+  .rk-past .rk-v-side{grid-template-rows:repeat(2,minmax(112px,1fr));overflow:auto}
+  .rk-past .rk-v-side .rk-vp{touch-action:pan-y}
   .rk-v-grid{grid-template-columns:minmax(0,1fr)}
   .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span,.rk-fhead>em:not([class]){display:none}
   .rk-transport{gap:6px;padding:12px 8px 4px;border-top:0}.rk-transport .rk-frames{display:none}.rk-frames2{display:flex;margin-top:2px}.rk-frames2 button{min-height:42px}

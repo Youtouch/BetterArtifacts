@@ -44,7 +44,7 @@ export function gathered(docs, { review = '', cwd = process.cwd() } = {}) {
     return { ...x, doc: { ...x.doc, apply: { ...x.doc.apply, set: keep } } };
   });
   const doc = clean.length > 1 ? mergeFeedback(clean.map((x) => x.doc), { expect: Array.isArray(spec?.spec.reviewers) ? spec.spec.reviewers : [] }) : clean[0].doc;
-  return { doc, files: now.map((x) => x.file), spec, odd, older: docs.length - now.length };
+  return { doc, submissions: clean.map((x) => x.doc), files: now.map((x) => x.file), spec, odd, older: docs.length - now.length };
 }
 
 const FINAL = { approved: 'APPROVED: build it as picked, no new round', 'approved-with-changes': 'APPROVED WITH CHANGES: build it with their notes taken in, no new round', 'changes-required': 'CHANGES REQUIRED: another round, nothing goes in yet' };

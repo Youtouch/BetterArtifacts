@@ -7,6 +7,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## Unreleased
 
+### Added
+- Open earlier rounds from **History** in one review file. Switch between the original options and each
+  submitted review, inspect marks and layouts, or save that person's feedback. The current draft stays in place.
+- The page maker and `review.mjs next` keep earlier media even when a file is replaced or an option is removed.
+  Everyone with the new page can see the archived material.
+
+### Fixed (review history)
+- Picture reviews keep both the pick and the starting picture from earlier rounds. Comparing rounds shows the saved
+  pictures and tells you if an older picture is missing.
+
 ### Review shortcuts and AI agents
 - Saving a mark's label in WebKit releases keyboard focus so **Z** can select and move the mark.
 - The MCP server loads export adapters on demand. Agents can request a short list of feedback, one session page, one guide section or a single app's settings. [Examples](docs/connect/agents.md#keeping-a-review-short-in-an-agents-context).

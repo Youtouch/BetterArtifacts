@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { bundle, makerHtml } from '../../tools/maker.mjs';
 import { deskHtml, vaultHtml } from '../../tools/audio.mjs';
+import { readPage } from '../../maker/page.js';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -443,8 +444,39 @@ await step('there and back', async (row) => {
   await shot(p.page, '12-page-round-2');
   const cfg = await p.page.evaluate(() => JSON.parse(document.getElementById('rk-config').textContent));
   if (cfg.round !== 2 || !cfg.lastRound?.items.some((x) => x.status === 'done') || !Object.values(cfg.options[1].was || {}).length) row.errors.push('round 2 has no checklist, or nothing to hold for last round');
+  await p.page.evaluate(() => {
+    document.querySelector('[data-panel="history"]').click();
+    document.querySelector('[data-revision="1"]').click();
+    const view = document.querySelector('.rk-revisions [data-person]');
+    view.selectedIndex = [...view.options].findIndex((o) => o.text === 'Sam');
+    view.dispatchEvent(new Event('change'));
+  });
+  const frame = await (await p.page.$('.rk-revisions iframe')).contentFrame();
+  await until(frame, () => document.querySelector('.rk-past .rk-pbody')?.textContent.includes('thin here'));
+  if (!await frame.evaluate(() => ReviewKit.state.opts.length === 3 && ReviewKit.state.pick === 'b' && ReviewKit.state.marks.length === 1)) row.errors.push('the saved options, pick or drawing changed');
+  await shot(p.page, '13-round-1-feedback');
+  await p.page.evaluate(() => document.querySelector('.rk-revisions [data-download]').click());
+  if (JSON.stringify(JSON.parse((await saved(p.page))[1])) !== JSON.stringify(d)) row.errors.push('the saved submission changed');
+  await frame.click('.rk-tabs button');
+  await p.page.keyboard.press('Escape');
+  await until(p.page, () => !document.querySelector('.rk-revisions') && document.activeElement.matches('[data-revision="1"]'));
   row.errors.push(...p.errors, ...errors);
   await p.close(); await close();
+
+  // Editing the current round can add a new picture without reusing an older option's filename.
+  const edit = await open(maker);
+  await drop(edit.page, '.back .drop', [[file, html]]);
+  await until(edit.page, () => document.querySelector('main').textContent.includes('Change the page instead'));
+  await click(edit.page, 'main button', 'Change the page instead');
+  await until(edit.page, () => document.querySelectorAll('.opt').length === 3);
+  await drop(edit.page, 'window', [icons[0]]);
+  await until(edit.page, () => document.querySelectorAll('.opt').length === 4);
+  await click(edit.page, '.foot .main');
+  const before = readPage(html), after = readPage((await saved(edit.page))[1]);
+  if (!after.revisions.length || Object.keys(after.files).length <= Object.keys(before.files).length ||
+      Object.entries(before.files).some(([k, v]) => after.files[k] !== v)) row.errors.push('editing round 2 replaced an old picture or dropped its history');
+  row.errors.push(...edit.errors);
+  await edit.close();
 });
 
 // 4. a closed tab loses nothing

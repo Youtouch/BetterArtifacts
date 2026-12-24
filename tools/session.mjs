@@ -13,7 +13,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve, relative, basename, normalize, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { specToHtml, withModels, withOthers, withRounds } from './review.mjs';
+import { filesOf, picturesIn, slashed, specToHtml, withModels, withOthers, withRounds, revisionsOf } from './review.mjs';
 import { generatorTag } from './version.mjs';
 import { ran } from './say.mjs';
 
@@ -211,7 +211,15 @@ const CLIENT = String.raw`(function () {
 export function pageHtml(file) {
   const src = resolve(file), base = dirname(src), text = readFileSync(src, 'utf8');
   let html;
-  if (/\.json$/i.test(file)) html = specToHtml(withRounds(withOthers(withModels(JSON.parse(text), src), src), src));
+  if (/\.json$/i.test(file)) {
+    const spec = withRounds(withOthers(withModels(slashed(JSON.parse(text), base), src), src), src);
+    const revisions = revisionsOf(src, spec);
+    if (revisions.length) {
+      const { pictures } = picturesIn(filesOf(spec, base), base, { each: Infinity, all: Infinity, clips: true });
+      return specToHtml(spec, 'inline', pictures, revisions);
+    }
+    html = specToHtml(spec);
+  }
   else html = text.replace(/<script\s+src=["'][^"']*review-kit(?:\.min)?\.js["'][^>]*>\s*<\/script>/i, () => `<script>\n${kitText()}\n</script>`);
   const own = new Set(Object.keys(JSON.parse(/<script type="application\/json" id="rk-files">\s*([\s\S]*?)\s*<\/script>/.exec(html)?.[1] || '{}')));
   const seen = new Map(), kit = `<script>\n${kitText()}\n</script>`;
@@ -224,7 +232,9 @@ export function pageHtml(file) {
     seen.set(rel, out);
     return out;
   });
-  return html.split(kit).map(inline).join(kit); // the kit itself is left as it is
+  // Archived filenames are keys into their own saved files, never paths to today's files.
+  const content = (s) => s.split(/(<script type="application\/json" id="rk-(?:round-\d+|assets)">[\s\S]*?<\/script>)/g).map((x, i) => i % 2 ? x : inline(x)).join('');
+  return html.split(kit).map(content).join(kit);
 }
 
 /** The session page for [{ html }] pages. */

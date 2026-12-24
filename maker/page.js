@@ -1,7 +1,7 @@
 // What the page maker makes: from the options someone put together to a review page, and back again from a page (and the
 // feedback it got) to the options of the next round. No file reading and no buttons here, so Node's tests run it too.
 import { RASTER } from './raster.js';
-import { cutAt, expandSweep, feedbackDoc, lastRoundOf, mergeFeedback, nextRound, oneLine, roundEntry, specPage } from '../tools/rounds.mjs';
+import { cutAt, expandSweep, feedbackDoc, lastRoundOf, latestSubmissions, mergeFeedback, nextRound, oneLine, revision, roundEntry, specPage, submissionProblem } from '../tools/rounds.mjs';
 import { docOptions, fromSet, picsOf, setOf, setQuestion, setTitle } from './set.js';
 import { WIDTHS, pagePanels } from '../tools/web-page.mjs';
 
@@ -241,10 +241,8 @@ export function specOf(st) {
     ...(st.changes?.length ? { changes: st.changes } : {}),
   };
 }
-/** Everything the page is made of: its config with the sounds and models read in, and the pictures and clips beside it. */
-export function pageParts(st, files) {
-  let spec = specOf(st);
-  const url = (n) => { if (!files[n]) throw new Error(`the file ${n} is missing`); return files[n].url; }, pictures = {}, need = new Set();
+function reviewSpec(st) {
+  let spec = { ...specOf(st), ...st.carried };
   if (st.last) {
     const { fbs, spec: prev, replies = {}, message = '', decision = '' } = st.last, reply = { round: prev.round || 1, message, decision, replies }, merged = st.last.fb;
     const list = lastRoundOf(merged, reply, prev.round || 1), lr = Object.entries(merged.lastRound || {});
@@ -254,17 +252,36 @@ export function pageParts(st, files) {
     spec = { ...spec, ...(list.items.length ? { lastRound: list } : {}), history: [...past, entry] };
     if (fbs?.length > 1 || !merged.sentAt) entry.date ||= merged.updatedAt || '';
   }
-  if (st.set) picsOf(st.set).forEach((p) => need.add(p.file));
+  return spec;
+}
+// The browser prepares only these files before building. The pick and Today often use the same token name.
+function pictureFiles(st, files, spec) {
+  const need = new Set(st.set ? picsOf(st.set).map((p) => p.file) : []);
   for (const o of st.options) for (const x of [...o.items, ...(o.was || [])]) {
     if (['picture', 'clip', 'page'].includes(x.kind)) need.add(x.file);
     if (x.kind === 'frames') x.list.forEach((f) => need.add(f));
   }
   // an earlier round's pick, to look at again in History
   for (const h of spec.history || []) for (const vals of [h.values, h.todayValues]) for (const v of Object.values(vals || {})) if (typeof v === 'string' && files[v] && /^image\//.test(files[v].type)) need.add(v);
-  for (const n of need) pictures[n] = url(n);
+  return [...need];
+}
+export function filesNeeded(st, files) {
+  const spec = reviewSpec(st);
+  return [...pictureFiles(st, files, spec), ...Object.values(spec.data?.sounds || {}), ...Object.values(spec.data?.models || {})].filter((n) => files[n]);
+}
+/** Everything the page is made of: its config with the sounds and models read in, and the pictures and clips beside it. */
+export function pageParts(st, files) {
+  const spec = reviewSpec(st), pictures = {};
+  const url = (n) => { if (!files[n]) throw new Error(`the file ${n} is missing`); return files[n].url; };
+  for (const n of pictureFiles(st, files, spec)) pictures[n] = url(n);
   if (spec.data?.sounds) spec.data.sounds = Object.fromEntries(Object.entries(spec.data.sounds).map(([k, f]) => [k, url(f)]));
   if (spec.data?.models) spec.data.models = Object.fromEntries(Object.entries(spec.data.models).map(([k, f]) => [k, files[f].text ?? url(f)]));
-  return { spec, pictures };
+  const revisions = [...(st.revisions || [])];
+  if (st.last) {
+    const { spec: prev, pictures: old, fbs, message, decision, replies } = st.last;
+    revisions.push(revision(prev, old, st.last.submissions || fbs, { round: prev.round || 1, message, decision, replies }));
+  }
+  return { spec, pictures, revisions };
 }
 /** What a preview that can't run the page shows instead: the options as plain pictures (`shown`: file to a small data: URL). */
 export function stillOf(st, shown = {}) {
@@ -277,39 +294,67 @@ export function stillOf(st, shown = {}) {
   }) };
 }
 export function pageHtml(st, files, { kit, generator, shown, words }) {
-  const { spec, pictures } = pageParts(st, files);
-  return specPage(spec, { kitTag: `<script>\n${kit}\n</script>`, pictures, still: shown ? stillOf(st, shown) : null, generator, words });
+  const { spec, pictures, revisions } = pageParts(st, files);
+  return specPage(spec, { kitTag: `<script>\n${kit}\n</script>`, pictures, revisions, still: shown ? stillOf(st, shown) : null, generator, words });
 }
 export const pageName = (st) => `${slug(st.title || defaultTitle(st)) || 'review'}${(st.round || 1) > 1 ? `-round-${st.round}` : ''}.html`;
 
 /* ---------- back from a page ---------- */
 /** What a review page holds, from its text: { spec, files }. Throws in plain words when it is not one. */
 export function readPage(html) {
-  const grab = (id) => { const m = new RegExp(`<script type="application/json" id="${id}">([\\s\\S]*?)</script>`).exec(html); return m ? JSON.parse(m[1]) : null; };
+  const grab = (id, revive) => { const m = new RegExp(`<script type="application/json" id="${id}">([\\s\\S]*?)</script>`).exec(html); return m ? JSON.parse(m[1], revive) : null; };
   let spec, pics;
   try { spec = grab('rk-config'); pics = grab('rk-files') || {}; } catch { throw new Error('This review page is damaged and can\'t be read.'); }
   if (!spec) throw new Error(/ba-lock|Locked review page/.test(html) ? 'This page is locked. Open it with its passphrase, then use the page it was made from.' : 'This is not a review page.');
-  return { spec: expandSweep(spec), files: pics };
+  const pool = grab('rk-assets') || [], revisions = [];
+  const revive = (_, v) => {
+    if (typeof v !== 'string' || !v.startsWith('\0rk:')) return v;
+    const key = JSON.parse(v.slice(4)), value = typeof key === 'number' ? pool[key] :
+      Array.isArray(key) ? spec.data?.[key[0]]?.[key[1]] : Object.hasOwn(pics, key) && pics[key];
+    if (typeof value !== 'string') throw new Error('A file in the review history is missing.');
+    return value;
+  };
+  for (const entry of spec.history || []) {
+    const raw = grab('rk-round-' + Number(entry.round), revive);
+    if (raw) revisions.push(raw);
+  }
+  const css = /<style>\s*([\s\S]*?)<\/style>\s*<\/head>/i.exec(html)?.[1]?.trim();
+  return { spec: expandSweep(spec), files: pics, revisions, css };
 }
+// A reopened page may still have high, nonconsecutive file numbers after options were removed.
+// Reopened sounds and models use their name without the file extension.
+export function lastFileNumber(round, files) {
+  let n = 0;
+  for (const key of Object.keys(files)) {
+    const m = /\/r(\d+)-(\d{1,9})(?:[._]|$)/.exec(key);
+    if (m && +m[1] === +round) n = Math.max(n, +m[2]);
+  }
+  return n;
+}
+
 /** A review to go on with, from the page's config. Only pages made here: others draw things this maker can't. */
-export function fromPage({ spec, files: pics }) {
+export function fromPage({ spec, files: pics, revisions = [] }) {
   if (!spec.maker?.v) throw new Error('An agent or another app made this page, so its next round comes from there. To make a new page from the same pictures, drop the pictures themselves.');
   const files = {}, typeOf = (u) => (/^data:([^;,]+)/.exec(u) || [])[1] || 'application/octet-stream';
   for (const [n, u] of Object.entries(pics)) files[n] = { type: typeOf(u), url: u };
   for (const [k, u] of Object.entries(spec.data?.sounds || {})) files[`sounds/${k}`] = { type: typeOf(u), url: u };
   for (const [k, u] of Object.entries(spec.data?.models || {})) files[`models/${k}`] = /^data:/.test(u) ? { type: 'model/gltf-binary', url: u } : { type: 'text/plain', url: '', text: u };
+  const itemsOf = (id, v) => (spec.maker.items?.[id] || []).map((x, i) => {
+    const t = tokenOf(x.kind, i);
+    if (x.kind === 'words') return { ...x, text: v[t] || '' };
+    if (x.kind === 'sound') return { ...x, file: `sounds/${v[`${t}-sound`]}` };
+    if (x.kind === 'model') return { ...x, file: `models/${v[`${t}-mesh`]}` };
+    if (x.kind === 'frames') return { ...x, file: v[`${t}-sheet`], fps: v[`${t}-fps`], list: spec.data?.frames?.[v[`${t}-sheet`]] || [] };
+    return { ...x, file: v[t] };
+  });
   const options = (spec.set ? [] : spec.options || []).map((o) => ({
     id: String(o.id), label: o.label || '', summary: o.summary || '', ...(o.id === 'today' ? { now: true } : {}),
-    items: (spec.maker.items?.[o.id] || []).map((x, i) => {
-      const t = tokenOf(x.kind, i), v = o.tokens || {};
-      if (x.kind === 'words') return { ...x, text: v[t] || '' };
-      if (x.kind === 'sound') return { ...x, file: `sounds/${v[`${t}-sound`]}` };
-      if (x.kind === 'model') return { ...x, file: `models/${v[`${t}-mesh`]}` };
-      if (x.kind === 'frames') return { ...x, file: v[`${t}-sheet`], fps: v[`${t}-fps`], list: spec.data?.frames?.[v[`${t}-sheet`]] || [] };
-      return { ...x, file: v[t] };
-    }),
+    items: itemsOf(o.id, o.tokens || {}),
+    ...(o.was ? { was: itemsOf(o.id, { ...o.tokens, ...o.was }) } : {}),
   }));
   const st = { lang: spec.lang || '', id: spec.review, round: spec.round || 1, title: spec.title || '', question: spec.question || '', from: spec.from || '', reviewers: spec.reviewers || [], blind: !!spec.blind, behind: spec.maker.behind || 'auto', at: spec.maker.at || 'computer', view: spec.maker.view || 'auto', slots: (spec.maker.slots || []).map(String), options, ...(spec.set ? { set: fromSet(spec.set, spec.options) } : {}) };
+  st.revisions = revisions;
+  if (spec.history) st.carried = { history: spec.history, lastRound: spec.lastRound, changes: spec.changes };
   return { st, files };
 }
 /** "1, 4 and 7-9" as [1, 4, 7, 8, 9], up to `max`. */
@@ -333,14 +378,17 @@ export function gather(spec, docs) {
   const fbs = docs.map(feedbackDoc).filter((d) => d && d.options);
   if (!fbs.length) throw new Error('That is not a feedback file. It ends in .feedback.json and comes from Send feedback on the review page.');
   for (const d of fbs) {
-    if (String(d.review) !== String(spec.review)) throw new Error(`This feedback is for another page: "${d.title || d.review}".`);
-    if (+(d.round || 1) !== +(spec.round || 1)) throw new Error(`This feedback is for round ${d.round || 1}, and the page is round ${spec.round || 1}.`);
+    const problem = submissionProblem(spec, d);
+    if (problem) throw new Error(problem);
   }
-  return { fbs, fb: fbs.length > 1 ? mergeFeedback(fbs) : fbs[0] };
+  const newest = latestSubmissions(fbs).map((x) => x.doc);
+  return { submissions: fbs, fbs: newest, fb: newest.length > 1 ? mergeFeedback(newest) : newest[0] };
 }
 /** The next round: the options as they were (with the words someone changed), each one's notes, and what is left to answer. */
-export function startRound({ spec, files: pics }, docs) {
-  const { fb, fbs } = gather(spec, docs), { st, files } = fromPage({ spec, files: pics });
+export function startRound(page, docs) {
+  const { spec, files: pics, css } = page;
+  const { fb, fbs, submissions } = gather(spec, docs), { st, files } = fromPage(page);
+  delete st.carried;
   const { spec: next, reply } = nextRound({ ...spec, lastRound: undefined, history: undefined }, fb);
   if (st.set) { // the pictures that are settled stay behind
     st.set = fromSet(next.set, next.options || spec.options); delete st.set.same0;
@@ -352,7 +400,7 @@ export function startRound({ spec, files: pics }, docs) {
     if (from) st.options.push({ id: String(o.id), label: o.label, summary: o.summary || '', isNew: true, items: from.items.map((x, i) => (x.kind === 'words' ? { ...x, text: o.tokens?.[tokenOf('words', i)] ?? x.text } : { ...x })) });
   }
   st.round = (spec.round || 1) + 1;
-  st.last = { fb, fbs, spec, replies: Object.fromEntries(Object.keys(reply.replies).map((k) => [k, ''])), message: '', decision: '' };
+  st.last = { fb, fbs, submissions, spec: { ...spec, css }, pictures: pics, replies: Object.fromEntries(Object.keys(reply.replies).map((k) => [k, ''])), message: '', decision: '' };
   return { st, files };
 }
 /** Every note of last round, by option, to show and to answer: { b: [{ key, text, who, at, t, kind }], '': [overall…] }. */

@@ -40,6 +40,10 @@ file, not as a link.
 other page, `betterartifacts lock page.html`. Only people with the passphrase can open it. Send the passphrase another way than
 the page. [What that protects, and what it doesn't](TRUST.md).
 
+**Check the history before sharing.** Anyone who can open the page can also see saved rounds,
+including discarded options, names, attachments and submitted feedback. To share only the current
+options with a new audience, start a fresh review with those options.
+
 ## What comes back
 
 They press **Send feedback**. That saves a small file whose name ends in `.feedback.json`, and copies the same as text. They send you

@@ -64,11 +64,88 @@ export function waiting() {
 <script>(function(w){w.querySelector('b').textContent=document.title;w.hidden=false;addEventListener('DOMContentLoaded',function(){w.remove()})})(document.getElementById('rk-wait'))</script>`;
 }
 
+// A local server can keep working drafts in the same folder as sent feedback.
+export const unsent = (d) => d?.status === 'draft' || d?.status === 'sent-then-edited';
+export const includedReviewer = (spec, d) => d && !unsent(d) && (!d.review || d.review === spec.review) && +(d.round || 1) === +(spec.round || 1);
+export function submissionProblem(spec, d) {
+  if (unsent(d)) return 'This feedback includes unsent edits. Ask the reviewer to press Send.';
+  if (String(d.review) !== String(spec.review)) return 'This feedback is for another page: "' + (d.title || d.review) + '".';
+  if (+(d.round || 1) !== +(spec.round || 1)) return 'This feedback is for round ' + (d.round || 1) + ', and the page is round ' + (spec.round || 1) + '.';
+  return '';
+}
+
+// Save the original inputs, never a copy of the HTML or an archive inside another archive.
+export function revision(spec, files, feedback, reply) {
+  const { history, revisions, ...original } = spec;
+  if (Array.isArray(original.others)) original.others = original.others.filter((d) => d?.reviewer && includedReviewer(spec, d));
+  return { spec: original, files, feedback, reply };
+}
+
+// Side by side reuses today's renderer. Only offer it when that renderer still fits.
+function comparable(record, b, pictures, pick) {
+  const a = record.spec;
+  // A comparison shares the current stage. A moved or hidden part needs its saved stage.
+  if (pick && record.feedback?.some((d) => Object.keys(d.options?.[pick]?.layout || {}).length ||
+    (Array.isArray(d.state?.opts) && d.state.opts.some((o) => o?.id === pick && Object.keys(o.layout || {}).length)))) return false;
+  if ([a, b].some((s) => s.set || s.data || s.options?.some((o) => o.media || o.template))) return false;
+  if (Object.values(record.files || {}).some((value) => !/^data:(image|video)\//.test(value))) return false;
+  const initial = (v) => v?.default ?? tokenParts(v).def;
+  if (Object.entries(a.tokens || {}).some(([k, v]) => {
+    if (['page', 'video', 'sprite'].includes(tokenKind(v))) return true;
+    // The shared stage only resolves old pictures through the saved file table.
+    if (tokenKind(v) === 'image' && [initial(v), ...(a.options || []).map((o) => o.tokens?.[k])].some((x) => /^data:/i.test(x))) return true;
+    // Implicit defaults are filled in by the kit. A new explicit default would change the old option.
+    return initial(v) == null && initial(b.tokens?.[k]) != null;
+  })) return false;
+  const layout = (s) => JSON.stringify([s.stage, s.columns, s.panels, s.parts, s.templates, s.widths, s.theme, s.css?.trim(),
+    Object.entries(s.tokens || {}).map(([k, v]) => {
+      if (typeof v === 'string') return [k, v.replace(/(?:^|\s)=\S+/, '')];
+      const { default: initial, ...shape } = v || {};
+      return [k, shape];
+    })]);
+  const before = layout(a);
+  return before === layout(b) && !Object.entries(record.files || {}).some(([name, value]) =>
+    before.includes(name) && pictures?.[name] !== value);
+}
+
+function withAnswers(r) {
+  if (!r.reply || !r.feedback?.length) return r;
+  const fb = r.feedback.length === 1 ? r.feedback[0] : mergeFeedback(r.feedback);
+  const answered = lastRoundOf(fb, r.reply).items.filter((x) => x.reply);
+  return { ...r, reply: { ...r.reply, answered } };
+}
+
+// Each round has its own namespace, so replacing a file with the same name is safe.
+// Large strings (including attachments) live once, even across many rounds.
+function revisionTags(rounds, pictures, data) {
+  if (!rounds.length) return '';
+  const pool = [], refs = new Map();
+  for (const [name, value] of Object.entries(pictures || {})) if (typeof value === 'string' && value.startsWith('data:')) refs.set(value, name);
+  // A string points to rk-files, an array to a named asset in the current config, a number to the archive pool.
+  for (const kind of ['sounds', 'models']) for (const [name, value] of Object.entries(data?.[kind] || {})) {
+    if (typeof value === 'string' && (value.length >= 512 || value.startsWith('data:'))) refs.set(value, [kind, name]);
+  }
+  const pack = (_, v) => {
+    if (typeof v !== 'string' || (v.length < 512 && !v.startsWith('data:') && !v.startsWith('\0rk:'))) return v;
+    if (!refs.has(v)) refs.set(v, pool.push(v) - 1);
+    return '\0rk:' + JSON.stringify(refs.get(v));
+  };
+  const pages = rounds.map((r) => `<script type="application/json" id="rk-round-${Number(r.spec.round || 1)}">${JSON.stringify(withAnswers(r), pack).replace(/</g, '\\u003c')}</script>\n`);
+  return pages.join('') + `<script type="application/json" id="rk-assets">${scriptJson(pool)}</script>\n`;
+}
+
 /** The page itself: the config, the pictures built into it, and the kit (its script tag comes from the caller). */
-export function specPage(spec, { kitTag, pictures = null, still = null, generator = 'BetterArtifacts', words = {} }) {
+export function specPage(spec, { kitTag, pictures = null, still = null, generator = 'BetterArtifacts', words = {}, revisions = [] }) {
   spec = expandSweep(spec);
   const { search = '', css = '', sweepError, ...cfg } = spec;
   if (sweepError) throw new Error(sweepError);
+  if (revisions.length && cfg.history) {
+    const byRound = new Map(revisions.map((r) => [+(r.spec.round || 1), r]));
+    cfg.history = cfg.history.map(({ openOnly, ...entry }) => {
+      const earlier = byRound.get(+entry.round);
+      return earlier && !comparable(earlier, spec, pictures, entry.pick) ? { ...entry, openOnly: true } : entry;
+    });
+  }
   const json = scriptJson(cfg, 1), only = Object.keys(words).length === 1 ? Object.keys(words)[0] : '';
   return `<!DOCTYPE html>
 <html lang="${only || 'en'}">
@@ -85,7 +162,7 @@ ${waiting()}
 <script type="application/json" id="rk-config">
 ${json}
 </script>
-${pictures && Object.keys(pictures).length ? `<script type="application/json" id="rk-files">\n${scriptJson(pictures)}\n</script>\n` : ''}${wordsTag(words)}${kitTag}
+${pictures && Object.keys(pictures).length ? `<script type="application/json" id="rk-files">\n${scriptJson(pictures)}\n</script>\n` : ''}${revisionTags(revisions, pictures, cfg.data)}${wordsTag(words)}${kitTag}
 </body>
 </html>
 `;
@@ -100,10 +177,15 @@ export const tokenParts = (v) => {
 
 // ---------- rounds ----------
 // Every value an option shows: Today's token defaults, then what it inherits, then its own tokens.
-export function resolvedValues(spec) {
+export function resolvedValues(spec, forHistory = false) {
   const defs = {};
   for (const [k, v] of Object.entries(spec.tokens || {})) {
     const t = tokenParts(v);
+    if (forHistory && (t.kind === 'image' || typeof v === 'object')) {
+      const value = v?.default ?? t.def;
+      if (['number', 'boolean', 'string'].includes(typeof value)) defs[k] = value;
+      continue;
+    }
     if (BLOCKS.includes(t.kind) || t.def === undefined) continue;
     defs[k] = t.text ? t.def.replace(/_/g, ' ') : /^-?\d+(\.\d+)?$/.test(t.def) ? Number(t.def) : t.def === 'true' || t.def === 'false' ? t.def === 'true' : t.def;
   }
@@ -123,18 +205,31 @@ export function resolvedValues(spec) {
   return out;
 }
 
+const tokenKind = (v) => v?.block || v?.type || tokenParts(v).kind;
+// A sprite expands to several controls, including the image or numbered sequence in its sheet.
+export function mediaKeysOf(spec) {
+  const keys = new Set();
+  for (const [k, v] of Object.entries(spec.tokens || {})) {
+    const kind = tokenKind(v);
+    if (kind === 'sprite') keys.add(k + '-sheet');
+    if (['image', 'video', 'page'].includes(kind)) keys.add(k);
+  }
+  return keys;
+}
+
 // Round N+1 marks what changed since round N by itself: "was" holds last round's value of each value that moved,
 // options that weren't there get "new". Options that already say was/new keep what they say.
 export function withHistory(spec, prev) {
   if (!prev || !(spec.round > 1)) return spec;
   const now = resolvedValues(spec), then = resolvedValues(prev);
-  const media = (k) => /^(image|video|page)\b/.test(String(spec.tokens?.[k] ?? prev.tokens?.[k] ?? '')) || k === 'shot';
+  // Files belong to their own snapshot. Do not add a reference to yesterday's path to today's options.
+  const media = new Set(['shot', ...mediaKeysOf(spec), ...mediaKeysOf(prev)]);
   const options = (spec.options || []).map((o) => {
     if (o.was || o.new) return o;
     if (!then[o.id]) return { ...o, new: true };
     const was = {};
     for (const k of new Set([...Object.keys(now[o.id]), ...Object.keys(then[o.id])])) {
-      if (media(k) || !(k in now[o.id]) || !(k in then[o.id])) continue;
+      if (media.has(k) || !(k in now[o.id]) || !(k in then[o.id])) continue;
       if (String(now[o.id][k]).toLowerCase() !== String(then[o.id][k]).toLowerCase()) was[k] = then[o.id][k];
     }
     return Object.keys(was).length ? { ...o, was } : o;
@@ -216,8 +311,8 @@ export function roundEntry(k, { spec = {}, fb, reply = {}, after = {}, next = {}
   // show either one again beside another round
   let values = null, today = null, todayLabel = '';
   try {
-    const all = resolvedValues(expandSweep(spec)), f = fb.pick ? fb.options?.[fb.pick] : null, first = (spec.options || [])[0];
-    if (f?.values && typeof f.values === 'object') values = { ...f.values };
+    const all = resolvedValues(expandSweep(spec), true), f = fb.pick ? fb.options?.[fb.pick] : null, first = (spec.options || [])[0];
+    if (f?.values && typeof f.values === 'object') values = { ...all[fb.pick], ...f.values };
     else if (fb.pick && all[fb.pick]) { values = { ...all[fb.pick] }; for (const [t, ba] of Object.entries(f?.tokens || {})) if (Array.isArray(ba)) values[t] = ba[1]; }
     if (first && all[first.id]) { today = all[first.id]; todayLabel = first.label || first.id; }
   } catch {}
@@ -274,6 +369,15 @@ function renamed(doc, ids) {
     options: Object.fromEntries(Object.entries(doc.options).map(([id, f]) => [at(id), f?.marks ? { ...f, marks: marks(f.marks) } : f])) };
 }
 
+export function latestSubmissions(docs) {
+  const by = new Map(); // one file per reviewer: the newest wins
+  docs.forEach((d, i) => {
+    const name = oneLine(d.reviewer) || `Reviewer ${i + 1}`, k = name.toLowerCase(), prev = by.get(k), at = (x) => [x.sentAt, x.updatedAt].map((y) => String(y || '')).sort().pop(); // edited after sending: that is the newer one
+    if (!prev || at(d) >= at(prev.doc)) by.set(k, { name, doc: d });
+  });
+  return [...by.values()];
+}
+
 /**
  * Several reviewers' feedback files for one round, as one feedback file: votes (who picked what, average stars), every
  * note and mark with who made it (marks numbered again, so the reply file has one key per mark), values two reviewers
@@ -287,12 +391,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     if (String(d.review) !== String(f0.review)) throw new Error(`files are for different reviews: ${f0.review} and ${d.review}`);
     if (+d.round !== +f0.round) throw new Error(`files are from different rounds: ${f0.round} and ${d.round}`);
   }
-  const by = new Map(); // one file per reviewer: the newest wins
-  docs.forEach((d, i) => {
-    const name = oneLine(d.reviewer) || `Reviewer ${i + 1}`, k = name.toLowerCase(), prev = by.get(k), at = (x) => [x.sentAt, x.updatedAt].map((y) => String(y || '')).sort().pop(); // edited after sending: that is the newer one
-    if (!prev || at(d) >= at(prev.doc)) by.set(k, { name, doc: d });
-  });
-  const rs = apart([...by.values()]), names = rs.map((r) => r.name);
+  const rs = apart(latestSubmissions(docs)), names = rs.map((r) => r.name);
   const ids = [...new Set(rs.flatMap((r) => Object.keys(r.doc.options || {})).concat(rs.map((r) => r.doc.pick).filter(Boolean)))].sort((a, b) => (a === 'today' ? -1 : b === 'today' ? 1 : a.localeCompare(b)));
   const labelOf = (id) => rs.map((r) => r.doc.options?.[id]?.label).find(Boolean) || id;
   const avg = (a) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 10) / 10 : null);

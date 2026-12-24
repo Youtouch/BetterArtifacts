@@ -257,6 +257,28 @@ from round n**, each with how you closed it (done, asks you, won't do), where th
 overall note, your decision and message, what changed next). Nothing is fetched: it is all inside the one HTML file.
 See `examples/boss-bar-rounds`.
 
+### Keeping every round
+
+In the page maker, open the latest review page, add the feedback files and use **Make the next round**.
+The new page contains the previous rounds. You can replace pictures and remove options without losing
+the originals. Use **History → Open round** to revisit one. The viewer is read-only.
+
+On the command line, run `node tools/review.mjs next review.json feedback/` **before** changing the assets or
+the layout. Keep the numbered JSON files beside `review.json` for later builds. The new `snapshot.r<n>.json`
+holds that round's page data, media and individual submissions. Build the next page as usual and share
+the latest HTML. Check the build output for any large files that must travel with it.
+
+Pass each person's feedback file to keep their individual view. If you supply only a merged file, the
+viewer has only that merged submission. The page maker and `next` exclude unsent drafts. If someone
+edited a server submission after sending, ask them to press **Send** again. A feedback file without
+a saved session can show public changes and pin locations, but may lack the original drawing strokes.
+Screen recordings saved separately still need to travel with the review.
+
+The page maker has a 400 MB limit. If the history grows too large, keep the latest complete review
+before starting a fresh one. For reviews made before this feature,
+the command line can use older source files and any media still at the original paths. Replaced or missing
+files can't be recovered. Older page maker rounds with only a decision log keep that log.
+
 ### Several reviewers
 
 Each reviewer types their name on the Feedback tab (kept for every review page in that browser), so their file is

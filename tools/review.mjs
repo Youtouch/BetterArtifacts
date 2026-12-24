@@ -15,7 +15,7 @@ import { withChanged, withSet, setFiles } from './set.mjs';
 import { isPage, packPage, pageData } from './web-page.mjs';
 import { dirname, join, resolve, normalize, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, fileId, lastRoundOf, mergeFeedback, nextRound, replyStatus, retimeWords, roundEntry, specPage, splitSession, tokenParts, withHistory } from './rounds.mjs';
+import { BLOCKS, colleague, escHtml, expandSweep, feedbackDoc, fileId, includedReviewer, lastRoundOf, mediaKeysOf, mergeFeedback, nextRound, replyStatus, retimeWords, revision, roundEntry, specPage, splitSession, submissionProblem, tokenParts, unsent, withHistory } from './rounds.mjs';
 import { check } from './check.mjs';
 import { check as checkFormat, parseFormat } from './format.mjs';
 import { feedbackIssues, markersEdl, issuesText } from '../connect/notes.mjs';
@@ -39,7 +39,7 @@ const root = dirname(fileURLToPath(import.meta.url));
 /* Small pictures go in the page as well as beside it, so index.html sent on by itself still shows them, and the page can
  * copy its own pictures when it is opened from disk. Clips stay beside it. The kit looks them up by name (#rk-files). */
 const PICS = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml' };
-const MEDIA = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+const MEDIA = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', aac: 'audio/aac', m4a: 'audio/mp4' };
 export function picturesIn(files, base, { each = 3e6, all = 12e6, clips = false } = {}) {
   const out = {}, beside = [];
   let sum = 0;
@@ -63,27 +63,39 @@ export function wordsFor(lang) {
   const { lines } = readWords(readFileSync(join(root, '../kit/words.txt'), 'utf8'));
   return Object.fromEntries(langsOf(lang, Object.keys(lines)).filter((l) => lines[l]).map((l) => [l, lines[l]]));
 }
-export function specToHtml(spec, kit = 'inline', pictures = null) {
+export function specToHtml(spec, kit = 'inline', pictures = null, revisions = []) {
   const kitTag = kit === 'inline'
     ? `<script>\n${readFileSync(join(root, '../kit/review-kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script')}\n</script>`
     : `<script src="${escHtml(kit)}"></script>`;
-  return specPage(spec, { kitTag, pictures, generator: generator(), words: spec.lang ? wordsFor(spec.lang) : {} });
+  return specPage(spec, { kitTag, pictures, revisions, generator: generator(), words: spec.lang ? wordsFor(spec.lang) : {} });
 }
 
 // Relative file paths named anywhere in the config: token values, panel images and videos, option media.
-const EXT = '\\.(?:png|jpe?g|gif|webp|svg|mp4|webm|mp3|ogg|wav|m4a)';
+const EXT = '\\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|mov|webm|mp3|ogg|wav|aac|m4a)';
 // The files a string can name: a bare path, in any language and with spaces ("captures/体力バー (2).png"), an image token's
 // default with its group, label or hint after it ("image =a.png :Shot ?…"), or a named background ("Level=stills/wide.webp").
 const pathsIn = (v) => [new RegExp(`^(?:image\\s+)?=(\\S+${EXT})$`, 'i'), new RegExp(`^(?:image|video)\\b.*?(?:^|\\s)=(\\S+${EXT})(?:\\s|$)`, 'i'), new RegExp(`^([^\\n:*?"<>|{}]+${EXT})$`, 'i'), new RegExp(`^[^=\\n]+=([^\\n:*?"<>|{}]+${EXT})$`, 'i')]
   .map((re) => re.exec(v)?.[1]).filter((f) => f && !f.startsWith('/') && !f.includes('..'));
 const isFile = (f) => existsSync(f) && statSync(f).isFile();
-export function filesOf(spec, base) {
+export function filesOf(spec, base, { requireMedia = false } = {}) {
   const out = new Set();
-  const walk = (v) => {
-    if (typeof v === 'string') { const f = pathsIn(v).find((x) => isFile(normalize(join(base, x)))); if (f) out.add(f); }
-    else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
+  const mediaKeys = mediaKeysOf(spec);
+  const spriteDefaults = new Set(Object.values(spec.tokens || {}).filter((v) => v?.block === 'sprite').map((v) => v.defaults));
+  const walk = (v, key, parent) => {
+    if (typeof v === 'string') {
+      const names = pathsIn(v), f = names.find((x) => isFile(normalize(join(base, x))));
+      if (f) out.add(f);
+      else if (requireMedia && names.length && !names.some((name) => spec.data?.frames?.[name])) {
+        const required = mediaKeys.has(key) || ['image', 'video', 'src', 'background', 'backdrop'].includes(key) ||
+          (key === 'sheet' && spriteDefaults.has(parent)) || (key === 'default' && ['image', 'video'].includes(parent.type));
+        if (required) throw new Error('Cannot save missing media: ' + names[0]);
+      }
+    }
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k, v);
   };
-  walk(spec);
+  // Names in feedback or replies must never pull local files into the review.
+  const { history, lastRound, others, changes, ...content } = spec;
+  walk(content);
   for (const f of pagesOf(spec)) { if (f.startsWith('/') || f.includes('..')) throw new Error(`${f}: keep the page beside the review.json`); if (!existsSync(join(base, f))) throw new Error(`no page ${f}`); out.add(f); }
   for (const f of setFiles(spec)) if (existsSync(join(base, f)) && statSync(join(base, f)).isFile()) out.add(f); // any name a camera or a person gave it
   return [...out];
@@ -243,15 +255,73 @@ export function captureCommand(spec, outRel, camera) {
 const histFile = (src, round) => join(dirname(resolve(src)), `review.r${round}.json`);
 const roundFile = (src, kind, round) => join(dirname(resolve(src)), `${kind}.r${round}.json`);
 
+// Freeze the files before the author replaces them for the next round.
+const maxMedia = 280e6;
+// Leave headroom for JSON, code and base64 expansion. Repeated archive assets are pooled.
+function mediaBudget(records, limit = maxMedia) {
+  const seen = new Set();
+  function count(v) {
+    if (typeof v === 'string' && v.length >= 512 && !seen.has(v)) {
+      seen.add(v);
+      limit -= Math.ceil(v.length * 0.75);
+    } else if (v && typeof v === 'object') Object.values(v).forEach(count);
+  }
+  count(records);
+  if (limit < 0) throw new Error('History is too large for one page. Reduce the media or start a new review and keep the latest complete page.');
+  return limit;
+}
+function captureRevision(src, raw, submissions) {
+  const base = dirname(resolve(src));
+  let spec = expandSweep(slashed(raw, base));
+  const previous = histFile(src, +spec.round - 1);
+  if (+spec.round > 1 && existsSync(previous)) spec = withHistory(spec, expandSweep(readJson(previous)));
+  spec = withRounds(withOthers(withModels(spec, src), src), src);
+  const { history, ...current } = spec;
+  const { outside } = lostFiles(current, base);
+  if (outside.length) throw new Error('Cannot save external media: ' + outside.slice(0, 5).join(', '));
+  const all = mediaBudget([current, submissions]);
+  const { pictures, beside } = picturesIn(filesOf(current, base, { requireMedia: true }), base, { each: all, all, clips: true });
+  if (beside.length) throw new Error('Cannot include ' + beside[0] + ' in history. Reduce the media before advancing.');
+  return revision(withChanged(current, base, []), pictures, submissions);
+}
+export function revisionsOf(src, spec) {
+  const rounds = [];
+  for (const { round } of spec.history || []) {
+    if (!Number.isInteger(round) || round < 1 || round >= spec.round) continue;
+    const saved = roundFile(src, 'snapshot', round);
+    try {
+      const r = existsSync(saved) ? readJson(saved) : captureRevision(src, readJson(histFile(src, round)), [feedbackDoc(readJson(roundFile(src, 'feedback', round)))]);
+      if (r.spec.review !== spec.review || +(r.spec.round || 1) !== round || r.feedback.some((d) => submissionProblem(r.spec, d))) throw new Error('wrong review, round or submission');
+      const reply = roundFile(src, 'reply', round);
+      if (existsSync(reply)) try { r.reply = readJson(reply); } catch { console.log('warn: could not load ' + reply); }
+      rounds.push(r);
+    } catch (e) { console.log(`warn: round ${round} has only a decision log: ${e.message}`); }
+  }
+  return rounds;
+}
+
 /** The decision log: one entry per earlier round, from review.r<K>.json, feedback.r<K>.json and reply.r<K>.json. */
-export function historyOf(src, upTo) {
+export function historyOf(src, upTo, review = readJson(src).review) {
   const out = [];
   for (let k = 1; k < upTo; k++) {
-    const f = roundFile(src, 'feedback', k);
-    if (!existsSync(f)) continue;
-    let fb, spec = {}, reply = {}, after = {};
-    try { fb = feedbackDoc(readJson(f)); } catch { continue; }
+    const f = roundFile(src, 'feedback', k), saved = roundFile(src, 'snapshot', k);
+    if (!existsSync(f) && !existsSync(saved)) continue;
+    let fb, spec, reply = {}, after = {};
+    try { fb = feedbackDoc(readJson(f)); } catch {}
     try { spec = expandSweep(readJson(histFile(src, k))); } catch {}
+    const expected = { review, round: k };
+    if (!fb?.options || submissionProblem(expected, fb)) fb = null;
+    if (!spec || spec.review !== review || +(spec.round || 1) !== k) spec = null;
+    if ((!fb || !spec) && existsSync(saved)) {
+      try {
+        const r = readJson(saved);
+        if (r.spec.review !== review || +(r.spec.round || 1) !== k || r.feedback.some((d) => submissionProblem(expected, d))) throw new Error('wrong review, round or submission');
+        spec = r.spec;
+        fb = r.feedback.length === 1 ? r.feedback[0] : mergeFeedback(r.feedback);
+      } catch (e) { console.log(`warn: ${saved}: ${e.message}`); }
+    }
+    if (!fb) continue;
+    spec ||= {};
     try { reply = readJson(roundFile(src, 'reply', k)); } catch {}
     try { after = k + 1 < upTo ? readJson(histFile(src, k + 1)) : readJson(src); } catch {}
     let next = {}; // round k+1's feedback: what the developer said about how round k's notes were closed
@@ -353,13 +423,14 @@ export function withModels(spec0, src) {
  * reviewer's own (read-only): what each picked, their stars, notes and marks. Only what the page shows is kept.
  */
 export function withOthers(spec, src) {
-  if (!Array.isArray(spec.others) || !spec.others.some((x) => typeof x === 'string')) return spec;
+  if (!Array.isArray(spec.others)) return spec;
   const base = dirname(resolve(src)), others = [];
   for (const x of spec.others) {
     let d = x;
     if (typeof x === 'string') try { d = feedbackDoc(readJson(join(base, x))); } catch (e) { console.log(`warn: ${x}: ${e.message}`); continue; }
+    if (!includedReviewer(spec, d)) continue;
     if (!d?.options || !d.reviewer) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: not a feedback file with a reviewer name`); continue; }
-    try { others.push(colleague(d)); } catch (e) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: ${badFile(d, e)}`); }
+    try { others.push(typeof x === 'string' ? colleague(d) : d); } catch (e) { console.log(`warn: ${typeof x === 'string' ? x : 'others'}: ${badFile(d, e)}`); }
   }
   return { ...spec, others };
 }
@@ -372,7 +443,10 @@ export function withRounds(spec, src) {
   if (!out.lastRound && existsSync(fbFile)) {
     let reply = {};
     try { reply = readJson(roundFile(src, 'reply', round - 1)); } catch {}
-    try { out.lastRound = lastRoundOf(readJson(fbFile), reply, round - 1); } catch (e) { console.log(`warn: ${fbFile}: ${e.message}`); }
+    try {
+      const d = feedbackDoc(readJson(fbFile));
+      if (!submissionProblem({ review: spec.review, round: round - 1 }, d)) out.lastRound = lastRoundOf(d, reply, round - 1);
+    } catch (e) { console.log(`warn: ${fbFile}: ${e.message}`); }
     if (!out.lastRound?.items.length) delete out.lastRound;
   }
   const cl = Array.isArray(out.checklist) ? out.checklist : out.checklist?.items; // what you answered on each check that failed
@@ -381,7 +455,9 @@ export function withRounds(spec, src) {
     const items = cl.map((x) => { const r = x?.was && x.id && !x.was.reply ? answer(x) : null; return r?.reply ? { ...x, was: { ...x.was, reply: { status: r.status, text: r.reply } } } : x; });
     out.checklist = Array.isArray(out.checklist) ? items : { ...out.checklist, items };
   }
-  if (!out.history) { const h = historyOf(src, round); if (h.length) out.history = h; }
+  const prior = Array.isArray(out.history) ? out.history : [];
+  const added = historyOf(src, round, spec.review).filter((x) => !prior.some((h) => +h.round === x.round));
+  if (added.length) out.history = [...prior, ...added].sort((a, b) => a.round - b.round);
   return out;
 }
 const readJson = (f) => JSON.parse(readText(f));
@@ -556,7 +632,8 @@ Other commands, each with --help: new, read, apply, next, merge, issues, wait, s
   read: `usage: node tools/review.mjs read <feedback.json | folder | several files> [--review review.json]
   What came back, short: the decision, their words, the values to write (now and theirs), the next command.`,
   next: `usage: node tools/review.mjs next <review.json> <feedback.json | folder | several files> [--applied]
-  Starts the next round in review.json: keeps the last one as review.r<n>.json, takes their changed values in, marks what is new,
+  Run before changing the files. Saves the layout, media and submissions in snapshot.r<n>.json for everyone with the next page.
+  Starts the next round in review.json, keeps the last one as review.r<n>.json, takes their changed values in, marks what is new,
   writes reply.r<n>.json with a place for your answer to each note, and lists what is left to do.
   --applied   the pick is in the project already, so it becomes the new Today`,
   apply: `usage: node tools/review.mjs apply <feedback.json | folder | several files> [--dry] [--skip name,name] [--review review.json] [--root folder]
@@ -639,14 +716,36 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   const args = process.argv.slice(3), applied = args.includes('--applied');
   const [src, ...fbFiles] = args.filter((a) => a !== '--applied');
   if (!src || !fbFiles.length ) { console.error(USAGE.next); process.exit(2); }
-  let spec, fb;
-  try { spec = readJson(src); const got = gathered(readDocs(fbFiles), { review: src }); fb = got.doc; if (got.files.length > 1) fbFiles.length = 0; } catch (e) { console.error('error: ' + e.message); process.exit(1); }
+  let spec, fb, submissions;
+  try {
+    spec = readJson(src);
+    const explicit = new Set(fbFiles.map((p) => resolve(p)));
+    const docs = readDocs(fbFiles).filter(({ file, doc }) => {
+      const problem = submissionProblem(spec, doc);
+      if (!problem) return true;
+      if (explicit.has(resolve(file))) throw new Error(file + ': ' + problem);
+      console.log('skipping ' + file + ': ' + problem);
+      return false;
+    });
+    if (!docs.length) throw new Error('No submitted feedback for this round.');
+    const got = gathered(docs, { review: src });
+    fb = got.doc;
+    submissions = got.submissions;
+    if (got.files.length > 1) fbFiles.length = 0;
+  } catch (e) { console.error('error: ' + e.message); process.exit(1); }
   if (fb.pasted) { console.error('error: this is only the text the page copies. The next round needs the file it saves (<review>-r<n>.feedback.json); without it, change review.json by hand: "round": 2, and "changes"'); process.exit(1); }
   const keep = histFile(src, spec.round || 1);
   if (existsSync(keep)) { console.error(`error: ${keep} exists: round ${spec.round || 1} was already moved on`); process.exit(1); }
   let made;
   try { made = nextRound(spec, fb, applied); } catch (e) { console.error(`error: ${args.filter((a) => a !== '--applied').slice(1).join(', ')}: ${badFile(feedbackDoc(fb), e)}`); process.exit(1); }
   const { spec: next, reply, todo } = made;
+  const saved = roundFile(src, 'snapshot', spec.round || 1);
+  try {
+    const record = captureRevision(src, spec, submissions);
+    mediaBudget([...revisionsOf(src, withRounds(spec, src)), record]);
+    writeFileSync(saved, JSON.stringify(record), { flag: 'wx' });
+  }
+  catch (e) { console.error(`error: could not save round ${spec.round || 1}: ${e.message}. The review has not advanced.`); process.exit(1); }
   copyFileSync(src, keep);
   writeFileSync(src, compactJson(next));
   // keep the feedback beside the round, for the next page's checklist and decision log
@@ -678,6 +777,8 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   const files = args.flatMap((a) => (existsSync(a) && statSync(a).isDirectory() ? readdirSync(a).filter((f) => /\.feedback\.json$/i.test(f)).sort().map((f) => join(a, f)) : [a]));
   let doc;
   const docs = files.map((f) => { try { return readJson(f); } catch (e) { console.error(`error: ${f}: ${e.message}`); return process.exit(1); } });
+  const draft = docs.findIndex((d) => unsent(feedbackDoc(d)));
+  if (draft >= 0) { console.error('error: ' + files[draft] + ' has unsent edits. Ask the reviewer to press Send or leave this file out.'); process.exit(1); }
   try { doc = mergeFeedback(docs, { expect }); } catch (e) {
     const bad = docs.findIndex((d) => { try { mergeFeedback([d]); return false; } catch { return true; } }); // which file it is
     console.error('error: ' + (bad >= 0 && docs.length > 1 ? `${files[bad]}: ${badFile(docs[bad], e)}. Leave it out to merge the others` : e.message)); process.exit(1);
@@ -785,7 +886,14 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   for (const w of warns) console.log('warn: ' + w);
   if (errors.length) { for (const e of errors) console.log('error: ' + e); process.exit(1); }
   mkdirSync(outDir, { recursive: true });
-  const base = dirname(resolve(src)), files = filesOf(spec, base), { pictures, beside } = picturesIn(files, base, one ? { each: 30e6, all: 30e6, clips: true } : {}), html = specToHtml(withChanged(spec, base, beside), 'inline', pictures);
+  const revisions = revisionsOf(src, spec);
+  const base = dirname(resolve(src)), files = filesOf(spec, base);
+  let budget;
+  try { budget = revisions.length ? mediaBudget(revisions, mediaBudget(spec)) : one ? 30e6 : null; }
+  catch (e) { console.error('error: ' + e.message); process.exit(1); }
+  const { pictures, beside } = picturesIn(files, base, budget != null ? { each: budget, all: budget, clips: true } : {});
+  if (revisions.length) console.log(`Includes ${revisions.length} earlier round(s) with all options and submitted feedback. Everyone with the page can read them.`);
+  const html = specToHtml(withChanged(spec, base, beside), 'inline', pictures, revisions);
   for (const f of files) { mkdirSync(dirname(join(outDir, f)), { recursive: true }); copyFileSync(join(base, f), join(outDir, f)); }
   writeFileSync(join(outDir, 'index.html'), html);
   const page = rel(join(outDir, 'index.html')), parts = info.parts.filter((x) => x !== 'page');

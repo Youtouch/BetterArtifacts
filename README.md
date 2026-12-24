@@ -4,11 +4,11 @@
 
 [![One creature, two looks. The line slides between fire and frost, two notes land on the picture, and Frost is picked](docs/pictures/hero.webp)](https://youtouch.github.io/BetterArtifacts/)
 
-A review page is one HTML file that shows your options next to each other: pictures, screens, clips, sounds, 3D models, working web
-pages, or something you can play. People compare them, draw on them, pick one, and send exact notes back. No account, no server,
-nothing to install, free and open source.
+Put a single draft or several versions on a review page. People can mark a spot on a picture, a frame in a clip or a line
+in a document. They can also compare sounds, turn a 3D model, try a working web page or play a game before they pick.
+The page maker runs in your browser and gives you one HTML file to share. It's free and open source. You don't need an account or anything installed.
 
-### [Try it right now](https://youtouch.github.io/BetterArtifacts/) · [Make a page from your own files](https://youtouch.github.io/BetterArtifacts/make/)
+**[Try the interactive demo](https://youtouch.github.io/BetterArtifacts/) · [Make a page from your own files](https://youtouch.github.io/BetterArtifacts/make/) · [Open a sample in the maker](https://youtouch.github.io/BetterArtifacts/make/#sample)**
 
 | [![Four summons rise at once: fire, ice and shadow](examples/emberwing/share.jpg)](https://youtouch.github.io/BetterArtifacts/examples/emberwing/) | [![A race with four ways a boost can feel](examples/sunward/share.jpg)](https://youtouch.github.io/BetterArtifacts/examples/sunward/) |
 |---|---|
@@ -18,7 +18,7 @@ nothing to install, free and open source.
 
 ## Who it is for
 
-| | Start with |
+| Who | Start with |
 |---|---|
 | **Artists and designers** with versions to show a client or friends | [Guide for artists](docs/GUIDE-ARTISTS.md) |
 | **Solo game developers** who have to decide alone | [Guide for solo developers](docs/GUIDE-SOLO-DEVS.md) |
@@ -27,43 +27,60 @@ nothing to install, free and open source.
 
 ## How it works
 
-**Working with audio?** [Play Vault 09](https://youtouch.github.io/BetterArtifacts/examples/vault-09/) with headphones. Can you hear the guard over the lock? Switch mixes with **2** and **3**, or drag the bolt strike. [Open Audio Desk](https://youtouch.github.io/BetterArtifacts/audio/) to mix your recordings, compare takes and collect timecoded notes. [Mixer and Wwise guide](docs/connect/audio.md).
+1. **Make a page.** Drop your files on the [page maker](https://youtouch.github.io/BetterArtifacts/make/), ask a question
+   and choose the [language for the buttons and hints](docs/LANGUAGES.md). Your files stay in the browser.
+2. **Share it.** Send the HTML file to someone on a computer. For phones and tablets, [share a link](docs/SHARE.md).
+3. **Collect feedback.** Reviewers can work offline. They press **Send feedback** and send you the `.feedback.json` file.
+   You can also [review together live](docs/SHARE.md#review-together-live) to point things out, reply and vote.
+4. **Start the next round.** Drop the feedback files back into the maker to see everyone's picks, answer notes and show
+   what changed. Keep the original HTML file handy if you switch browsers.
 
-1. **Put the options on a page.** Drop files on the [page maker](https://youtouch.github.io/BetterArtifacts/make/), which runs in
-   your browser and uploads nothing. Or let a coding agent build the page from your project.
-2. **Send it.** It is one file, for email, chat or your own web server ([on phones, send a link](docs/SHARE.md)), and its
-   buttons can be [in the reader's language](docs/LANGUAGES.md).
-3. **Review together.** [Invite teammates live](docs/SHARE.md#review-together-live) to point at a detail, reply on the
-   picture and vote. Or open the standalone file offline and send feedback later. The page counts everyone's picks.
-4. **Go again.** The next round answers each note, and shows what changed.
+Try [choosing photos from a set](https://youtouch.github.io/BetterArtifacts/make/#many-sample),
+[comparing documents](https://youtouch.github.io/BetterArtifacts/make/#doc-sample) or
+[reviewing screen changes](https://youtouch.github.io/BetterArtifacts/make/#screens-sample).
+[See all review tools](docs/FEATURES.md).
 
-On the page people can lay one option over another, stop on a frame, slow a clip to a tenth, hear sounds equally loud, turn a
-model, change values, and play. [Everything it can do](docs/FEATURES.md).
+**Working with audio?** [Try Vault 09](https://youtouch.github.io/BetterArtifacts/examples/vault-09/) with headphones.
+Can you hear the guard over the lock? Switch between mixes with **2** and **3**. [Open Audio Desk](https://youtouch.github.io/BetterArtifacts/audio/)
+to compare your own mixes and leave timed notes. [Mixer and Wwise guide](docs/connect/audio.md).
+
+## From the command line
+
+With Node.js 18 or newer, run this from the repository root to compare two of the included pictures.
+
+```sh
+node tools/show.mjs tools/front/fire.webp tools/front/frost.webp --out reviews/bird
+```
+
+Open `reviews/bird/index.html` in a browser. For your own review, pass 2 to 9 pictures, clips, sounds or models.
+The [build output](docs/PIPELINES.md) tells you when to send the whole folder because media files sit beside the HTML.
 
 ## With a coding agent
 
-Tell Claude Code, Codex, Cursor or any agent that can run Node:
+Try this prompt with Claude Code, Codex, Cursor or another agent that can run Node.js.
 
-> Read https://github.com/Youtouch/BetterArtifacts and make me a review page: what we have now next to three ideas.
+> Read https://github.com/Youtouch/BetterArtifacts and make me a review page comparing what we have now with three ideas. Ask me what to review. Show me the changes before applying my pick.
 
-It builds the page with live values from your project, you pick, and the pick goes back into your files once you say yes. It
-works with [Unity](docs/QUICKSTART-UNITY.md), [Unreal](docs/QUICKSTART-UNREAL.md), [Godot](docs/QUICKSTART-GODOT.md), and
+An agent can build a page from your project's values and apply the changes you approve. See the guides for
+[Unity](docs/QUICKSTART-UNITY.md), [Unreal](docs/QUICKSTART-UNREAL.md), [Godot](docs/QUICKSTART-GODOT.md), and
 [web projects or anything with values in JSON](docs/QUICKSTART-WEB.md).
 
-**If you are the agent:** [AGENTS.md](AGENTS.md) has the one command for each job, and that is mostly all you need. More, with skills, an MCP
-server and what jobs cost: [docs/WITH-AN-AGENT.md](docs/WITH-AN-AGENT.md).
+For the commands, see [AGENTS.md](AGENTS.md). The [agent guide](docs/WITH-AN-AGENT.md) covers skills, the MCP server and costs.
 
 ## Your work stays yours
 
-A page loads nothing and sends nothing by itself. It works offline, from a file, on your own hosting or as a Claude artifact, and keeps
-working if this project disappears. What a page can and can't reach: [docs/TRUST.md](docs/TRUST.md). The feedback is an
-[open format](spec/README.md), so other tools can read and write it.
+You can open a standalone review offline. Live review shares changes with connected reviewers, and embedded web pages may
+load external resources. [See what each tool can access](docs/TRUST.md).
+
+**Check the history before sharing.** Anyone who opens the page can see the earlier rounds it contains, including discarded
+options, names, attachments and submitted feedback. For a new audience, start a fresh review with just the files you want to share.
 
 ## More
 
 - [Examples, one by one](docs/EXAMPLES.md), or [all of them as a zip](https://github.com/Youtouch/BetterArtifacts/archive/refs/heads/gh-pages.zip)
 - [Many pictures in one review](docs/PICTURES.md): a shoot, an icon pack, every screen before and after
-- [Your apps](docs/connect/README.md): notes into Premiere, Figma, Blender, Photoshop, Jira, pull requests and about 30 more, and back
+- [Export feedback in your browser](https://youtouch.github.io/BetterArtifacts/connect/) or [check which apps support imports, exports and add-ons](docs/connect/README.md)
+- [Open feedback format](spec/README.md) for tools that read or write reviews
 - [Feedback, colleagues and trackers](docs/FEEDBACK.md), [ways to show a page](docs/PIPELINES.md)
 - [Releases](https://github.com/Youtouch/BetterArtifacts/releases) and [what changed](CHANGELOG.md)
 

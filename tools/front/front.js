@@ -40,7 +40,7 @@
       p = el('p'); p.append(el('b', '', picked), ' is the pick.'); b.append(p);
       said.forEach(function (n, i) { var q = el('p'); q.append(el('i', '', (i + 1) + '. On ' + n.on + ' (' + n.look + '): '), '\u201c' + n.text + '\u201d'); b.append(q); });
       if (!said.length) b.append(el('p', '', 'And every note, on the exact spot. Tap the picture to add one.'));
-      var r = el('div', 'row'), a = el('a', 'btn main', 'Try a full page'), m = el('a', 'btn', 'Make your own'); a.href = box.dataset.full; m.href = 'make/'; r.append(a, m); put(b, r);
+      var r = el('div', 'row'), a = el('a', 'btn main', 'Try a full page'), m = el('a', 'btn', 'Make your own'); a.href = box.dataset.full; m.href = 'make/index.html'; r.append(a, m); put(b, r);
     };
     var pin = function (p) {
       stop(); if (open >= 0 && notes[open] && !notes[open].text) { notes.splice(open, 1); all('.pin', pic)[open].remove(); }
@@ -70,7 +70,7 @@
   var drop = $('.dropin'), input = $('.make input');
   function hand(list) {
     list = [].slice.call(list || []); if (!list.length) return;
-    var gone = false, go = function (h) { if (gone) return; gone = true; location.href = 'make/' + h; }, put = function (files, no) {
+    var gone = false, go = function (h) { if (gone) return; gone = true; location.href = 'make/index.html' + h; }, put = function (files, no) {
       try { var r = indexedDB.open('betterartifacts-front', 1); r.onupgradeneeded = function () { r.result.createObjectStore('drop'); }; r.onerror = no;
         r.onsuccess = function () { try { var t = r.result.transaction('drop', 'readwrite'); t.objectStore('drop').put({ at: Date.now(), files: files }, 'files'); t.oncomplete = function () { go('#dropped'); }; t.onabort = no; } catch (_) { no(); } }; } catch (_) { no(); }
     };
@@ -82,7 +82,7 @@
   if (drop) {
     drop.addEventListener('click', function () { input.click(); }); input.addEventListener('change', function () { hand(input.files); });
     drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); }); drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
-    drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); var folder = [].slice.call(e.dataTransfer.items || []).some(function (i) { var n = i.webkitGetAsEntry && i.webkitGetAsEntry(); return n && n.isDirectory; }); if (folder) location.href = 'make/#folder'; else hand(e.dataTransfer.files); });
+    drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); var folder = [].slice.call(e.dataTransfer.items || []).some(function (i) { var n = i.webkitGetAsEntry && i.webkitGetAsEntry(); return n && n.isDirectory; }); if (folder) location.href = 'make/index.html#folder'; else hand(e.dataTransfer.files); });
     addEventListener('dragover', function (e) { e.preventDefault(); }); addEventListener('drop', function (e) { if (e.defaultPrevented) return; e.preventDefault(); hand(e.dataTransfer.files); });
   }
 

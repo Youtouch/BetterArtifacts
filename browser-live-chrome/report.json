@@ -1,0 +1,135 @@
+{
+ "browser": "chrome",
+ "version": "Chrome/159.0.8154.58",
+ "rows": [
+  {
+   "name": "two browsers join",
+   "ok": true
+  },
+  {
+   "name": "overall note crosses",
+   "ok": true
+  },
+  {
+   "name": "option note crosses",
+   "ok": true
+  },
+  {
+   "name": "mark crosses",
+   "ok": true
+  },
+  {
+   "name": "mark shows on the picture",
+   "ok": true
+  },
+  {
+   "name": "mark listed under Lou",
+   "ok": true
+  },
+  {
+   "name": "pick crosses",
+   "ok": true
+  },
+  {
+   "name": "stars cross",
+   "ok": true
+  },
+  {
+   "name": "decision crosses",
+   "ok": true
+  },
+  {
+   "name": "votes count Lou",
+   "ok": true
+  },
+  {
+   "name": "reply crosses",
+   "ok": true
+  },
+  {
+   "name": "reply shows under the mark",
+   "ok": true
+  },
+  {
+   "name": "reaction crosses",
+   "ok": true
+  },
+  {
+   "name": "assign crosses",
+   "ok": true
+  },
+  {
+   "name": "For me shows on Lou’s page",
+   "ok": true
+  },
+  {
+   "name": "resolve crosses",
+   "ok": true
+  },
+  {
+   "name": "Kim’s mark-free feedback still listed on Lou’s page",
+   "ok": true
+  },
+  {
+   "name": "private note stays on Lou’s page",
+   "ok": true
+  },
+  {
+   "name": "sixty drawings cross",
+   "ok": true
+  },
+  {
+   "name": "and go again",
+   "ok": true
+  },
+  {
+   "name": "who has answered counts Lou",
+   "ok": true
+  },
+  {
+   "name": "presenting reaches Lou",
+   "ok": true
+  },
+  {
+   "name": "presenter has a slider to move",
+   "ok": true
+  },
+  {
+   "name": "presenter’s tweak shows on Lou’s picture",
+   "ok": true
+  },
+  {
+   "name": "Lou’s own value is untouched",
+   "ok": true
+  },
+  {
+   "name": "presenter’s own version reaches Lou as a tab",
+   "ok": true
+  },
+  {
+   "name": "and is not in Lou’s feedback",
+   "ok": true
+  },
+  {
+   "name": "one name in two tabs is caught, with what to do",
+   "ok": true
+  },
+  {
+   "name": "two tabs join once the second has its own name",
+   "ok": true
+  },
+  {
+   "name": "a mark from the other tab crosses",
+   "ok": true
+  },
+  {
+   "name": "and is listed under Alex 2",
+   "ok": true
+  },
+  {
+   "name": "the first tab keeps its own name",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

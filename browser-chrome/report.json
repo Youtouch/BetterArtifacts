@@ -1,0 +1,1309 @@
+{
+  "browser": "chrome",
+  "version": "Chrome/159.0.8154.58",
+  "pages": [
+    {
+      "page": "gallery",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "gallery",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "boss-bar-rounds",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "boss-bar-rounds",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "camera-follow",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "camera-follow",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "chest-model",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "chest-model",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "coin-spin",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "coin-spin",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "color-grade",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "color-grade",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "cutscene-timing",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "cutscene-timing",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "damage-numbers",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "damage-numbers",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "dash-clips",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "dash-clips",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "emberwing",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "emberwing",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "gamepad-controls",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "gamepad-controls",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "health-bar",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "health-bar",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "hero-walk",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "hero-walk",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "hit-shake",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "hit-shake",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "impact-fx",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "impact-fx",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "item-icons",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "item-icons",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel-round2",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel-round2",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "level-layout",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "level-layout",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "locked-health-bar",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "locked-health-bar",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "lowlight",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "lowlight",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "menu-flow",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "menu-flow",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "music-loop",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "music-loop",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "npc-dialogue",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "npc-dialogue",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "pickup-sound",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "pickup-sound",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "post-look",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "post-look",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "prompt-text",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "prompt-text",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "review-session",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "review-session",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "scene-transition",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "scene-transition",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "slime-hop",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "slime-hop",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "sprite-palette",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "sprite-palette",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "sunward",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "sunward",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "tap-to-pay",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "tap-to-pay",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "team-review",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "team-review",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "torch-vfx",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "torch-vfx",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-hud",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-hud",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-inventory",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-inventory",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unreal-campfire",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unreal-campfire",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "vault-09",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "vault-09",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "weapon-balance",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "weapon-balance",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "web-checkout",
+      "size": "desktop",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "web-checkout",
+      "size": "phone",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "boss-bar-rounds",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "camera-follow",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "chest-model",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "coin-spin",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "color-grade",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "cutscene-timing",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "damage-numbers",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "dash-clips",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "emberwing",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "gamepad-controls",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "health-bar",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "hero-walk",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "hit-shake",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "impact-fx",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "item-icons",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "jump-feel-round2",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "level-layout",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "locked-health-bar",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "lowlight",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "menu-flow",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "music-loop",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "npc-dialogue",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "pickup-sound",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "post-look",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "prompt-text",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "review-session",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "scene-transition",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "slime-hop",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "sprite-palette",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "sunward",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "tap-to-pay",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "team-review",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "torch-vfx",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-hud",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-inventory",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unreal-campfire",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "vault-09",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "weapon-balance",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "web-checkout",
+      "size": "desktop, with the policy",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "unity-hud",
+      "size": "desktop",
+      "flow": "hand review",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW combat-hud r1: Combat HUD rework\nQ: How should the combat HUD be organized, and which color scheme fits the game?\nPICK c \"Corners\" | stars c=4/5\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: mouse, keyboard\nGUIDES action safe 93%, title safe 90%: the framing they had on while reviewing\n[c] \"Corners\"\n  note: \"Love the corners\"\n  values: accent #ff9d47→#00ff88\n  1. dislike circle center (0.41,0.47) \"too busy here\"\nAPPLY c: accent=#00ff88; panel=#1a120cb3; frame=#ff9d4755; text=#fbefe2; health=#e5533d; stamina=#e8c46a; margin=40; radius=18; border=1; blur=12; font=Georgia, 'Times New Roman', serif"
+    },
+    {
+      "page": "unity-hud",
+      "size": "desktop",
+      "flow": "review by keyboard",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW combat-hud r1: Combat HUD rework\nQ: How should the combat HUD be organized, and which color scheme fits the game?\nPICK b \"Arcade\" | stars b=4/5\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: keyboard\nGUIDES action safe 93%, title safe 90%: the framing they had on while reviewing\n[b] \"Arcade\"\n  note: \"Keep the corners\"\n  1. dislike pin center (0.52,0.53) \"Too crowded\"\nAPPLY b: accent=#ffb21c; panel=#14101fe6; frame=#000000ff; text=#ffffff; health=#ff3d57; stamina=#34d1ff; hud-scale=1.1; margin=28; radius=4; border=4; font=Impact, 'Arial Narrow', 'Haettenschweiler', sans-serif"
+    },
+    {
+      "page": "unity-hud",
+      "size": "phone",
+      "flow": "hand review by touch",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW combat-hud r1: Combat HUD rework\nQ: How should the combat HUD be organized, and which color scheme fits the game?\nPICK c \"Corners\" | stars c=4/5\nSETUP Chrome 159 on Linux; screen 390×844, window 390×844; 60 Hz display; input: touch, keyboard\nGUIDES action safe 93%, title safe 90%: the framing they had on while reviewing\n[c] \"Corners\"\n  note: \"Love the corners\"\n  values: accent #ff9d47→#00ff88\n  1. dislike circle center (0.39,0.39) \"too busy here\"\nAPPLY c: accent=#00ff88; panel=#1a120cb3; frame=#ff9d4755; text=#fbefe2; health=#e5533d; stamina=#e8c46a; margin=40; radius=18; border=1; blur=12; font=Georgia, 'Times New Roman', serif"
+    },
+    {
+      "page": "dash-clips",
+      "size": "desktop",
+      "flow": "timing",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW dash-clips r1: Dash feel, from recorded clips\nQ: Which dash should the player get? Scrub to the press, step frames, slow everything down, and mark the frame that feels wrong.\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 30 Hz display; input: mouse, keyboard\n[a] \"Snappy\"\n  timing they tried and want: cut 0.60-1.10 s (Press +0.10s); the loop goes from 2.00 to 1.50 s"
+    },
+    {
+      "page": "set-pages",
+      "size": "desktop",
+      "flow": "pages of a document",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW set-pages r1: Brochure v2\nQ: Is Brochure v2 ready?\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: mouse, keyboard\n[a] \"Brochure v2\"\n  1. dislike pin center, at 310,351 px \"too small to read\" [on page 3]"
+    },
+    {
+      "page": "set-pages",
+      "size": "phone",
+      "flow": "pages of a document",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW set-pages r1: Brochure v2\nQ: Is Brochure v2 ready?\nSETUP Chrome 159 on Linux; screen 390×844, window 390×844; 60 Hz display; input: mouse, keyboard\n[a] \"Brochure v2\"\n  1. dislike pin center, at 310,351 px \"too small to read\" [on page 3]"
+    },
+    {
+      "page": "set-outlines",
+      "size": "desktop",
+      "flow": "what changed",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW set-outlines r1: A new header color\nQ: Which of these changes are right?\nSET 4 changed pictures: 0 accepted, 3 rejected, 1 not decided\n  REJECTED account.png, cart.png, orders.png\n  NOT DECIDED news.png\n  what changed on account.png, cart.png, orders.png: 1 place, 7% of the picture, in px: 0,0 960x48\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: mouse, keyboard"
+    },
+    {
+      "page": "set-outlines",
+      "size": "phone",
+      "flow": "what changed",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW set-outlines r1: A new header color\nQ: Which of these changes are right?\nSET 4 changed pictures: 0 accepted, 3 rejected, 1 not decided\n  REJECTED account.png, cart.png, orders.png\n  NOT DECIDED news.png\n  what changed on account.png, cart.png, orders.png: 1 place, 7% of the picture, in px: 0,0 960x48\nSETUP Chrome 159 on Linux; screen 390×844, window 390×844; 60 Hz display; input: mouse"
+    },
+    {
+      "page": "set-choose",
+      "size": "desktop",
+      "flow": "set of pictures",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW set-choose r1: Lea and Tom, by the lake\nQ: Which 4 do you want to keep?\nSET 14 pictures: 2 kept, 1 maybe, 1 no, 10 not decided; up to 4 asked for\n  KEPT DSC_0001 (web).png, DSC_0002 (web).png\n  MAYBE DSC_0004 (web).png\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: mouse, keyboard\n[set] \"The pictures\"\n  1. dislike pin center, at 192,160 px \"this corner\" [on DSC_0001 (web).png]"
+    },
+    {
+      "page": "set-choose",
+      "size": "phone",
+      "flow": "set of pictures",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "set-changes",
+      "size": "desktop",
+      "flow": "set of pictures",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW set-changes r1: Screens after the theme change\nQ: Which of these changes are right?\nSET 4 changed pictures: 2 accepted, 1 rejected, 1 not decided\n  ACCEPTED account/login.png, shop/cart (phone).png\n  REJECTED shop/home.png\n  NOT DECIDED shop/wishlist.png\n  what changed on shop/home.png: 1 place, 3% of the picture, in px: 0,3271 960x183 (was 0,3271 960x83); what is below 3354 px moved down by 160 px\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: mouse, keyboard\n[a] \"After\"\n  1. dislike pin center, at 384,1531 px \"this corner\" [on shop/home.png]"
+    },
+    {
+      "page": "set-changes",
+      "size": "phone",
+      "flow": "set of pictures",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "checklist",
+      "size": "desktop",
+      "flow": "checklist",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW swim-poster r1: Swim week poster\nQ: Is the poster ready to go out?\nCHECKLIST 6 checks: 1 failed, 1 passed, 4 not answered\n  FAILED check#logo-2026-one \"The logo is the 2026 one\" (required): \"Still the one from 2025\"\n  NOT ANSWERED check#dates-weekdays-match-calendar \"Dates and weekdays match the calendar\" (required); check#no-spelling-mistakes \"No spelling mistakes\"; check#offer-says-who-for \"The offer says who it is for\" (for Legal); check#small-print-can-be \"The small print can be read from one metre\" (required) (for Legal)\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: keyboard, mouse"
+    },
+    {
+      "page": "checklist",
+      "size": "phone",
+      "flow": "checklist",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [
+        {
+          "kind": "cut off",
+          "where": "page",
+          "text": "LAKESIDE Summerswim week Saturday 12 to Sunday 20 ",
+          "detail": "the frame hides the bottom 153 px of the picture"
+        }
+      ],
+      "covered": [],
+      "digest": "REVIEW swim-poster r1: Swim week poster\nQ: Is the poster ready to go out?\nCHECKLIST 6 checks: 1 failed, 1 passed, 4 not answered\n  FAILED check#logo-2026-one \"The logo is the 2026 one\" (required)\n  NOT ANSWERED check#dates-weekdays-match-calendar \"Dates and weekdays match the calendar\" (required); check#no-spelling-mistakes \"No spelling mistakes\"; check#offer-says-who-for \"The offer says who it is for\" (for Legal); check#small-print-can-be \"The small print can be read from one metre\" (required) (for Legal)\nSETUP Chrome 159 on Linux; screen 390×844, window 390×844; 60 Hz display; input: mouse"
+    },
+    {
+      "page": "print",
+      "size": "desktop",
+      "flow": "print",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW lake-leaflet r1: Lake leaflet\nQ: Can it go to the printer?\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: mouse, keyboard\nPRINT 297 × 210 mm once cut, 3 mm bleed, 5 mm safe margin; places on it are from the top left corner of the cut page\n  LOW RESOLUTION inside.png: 909 × 648 px is 76 dpi at this size; 120 is asked for\n  NO BLEED card.png (3 mm is asked for)\n[set] \"The pictures\"\n  1. dislike pin middle-left, at 20 mm, 100 mm, 121,518 px \"move this in\" [on outside.png]"
+    },
+    {
+      "page": "print",
+      "size": "phone",
+      "flow": "print",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "print-flyer",
+      "size": "desktop",
+      "flow": "print",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "print-flyer",
+      "size": "phone",
+      "flow": "print",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "measure-pictures",
+      "size": "desktop",
+      "flow": "measuring",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW measure-pictures r1: The page as built\nQ: Does it match the design?\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: mouse, keyboard\n[a] \"Build\"\n  1. change measurement on [image--shot] \"make this 24\" [measured 40 px wide in the picture’s own pixels; today 24 px]\n  2. change pin [image--shot] \"darker\" [contrast 2.5:1 (#969ba5 on #f5f6fa), too low for text; today 9.6:1]"
+    },
+    {
+      "page": "measure-pictures",
+      "size": "phone",
+      "flow": "measuring",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW measure-pictures r1: The page as built\nQ: Does it match the design?\nSETUP Chrome 159 on Linux; screen 390×844, window 390×844; 60 Hz display; input: mouse, touch, keyboard\n[a] \"Build\"\n  1. change measurement on [image--shot] \"make this 24\" [measured 40 px wide in the picture’s own pixels; today 24 px]\n  2. change pin [image--shot] \"darker\" [contrast 2.5:1 (#969ba5 on #f5f6fa), too low for text; today 9.6:1]"
+    },
+    {
+      "page": "measure-layout",
+      "size": "desktop",
+      "flow": "measuring",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW measure-layout r1: Sign-in form\nQ: Is the spacing right?\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: mouse, keyboard\n[a] \"Build\"\n  1. change measurement on [panel] \"make this 16\" [measured 23 px between div.btn \"Continue\" and div.f \"Password\"; today 16 px]\n  2. change box around [panel] [contrast 2.6:1 (#9aa1ad on #ffffff), too low for 14 px text: needs 4.5:1 (p.hint \"We never share your address.\"); today 6.1:1]\n     on <p.hint \"We never share your address.\"> 364×20, 14px #9aa1ad on #ffffff"
+    },
+    {
+      "page": "measure-layout",
+      "size": "phone",
+      "flow": "measuring",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW measure-layout r1: Sign-in form\nQ: Is the spacing right?\nSETUP Chrome 159 on Linux; screen 390×844, window 390×844; 60 Hz display; input: mouse, touch, keyboard\n[a] \"Build\"\n  1. change measurement on [panel] \"make this 16\" [measured 23 px between div.btn \"Continue\" and div.f \"Password\"; today 16 px]\n  2. change box around [panel] [contrast 2.6:1 (#9aa1ad on #ffffff), too low for 14 px text: needs 4.5:1 (p.hint \"We never share your address.\"); today 6.1:1]\n     on <p.hint \"We never share your address.\"> 364×20, 14px #9aa1ad on #ffffff"
+    },
+    {
+      "page": "measure-beside",
+      "size": "desktop",
+      "flow": "measuring",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "closed": false
+    },
+    {
+      "page": "measure-beside",
+      "size": "phone",
+      "flow": "measuring",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "closed": false
+    },
+    {
+      "page": "widths-shop",
+      "size": "desktop",
+      "flow": "widths",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW widths-shop r1: Coffee shop front page\nQ: Which front page works at every size?\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: mouse, keyboard\n[a] \"Three wide\"\n  1. dislike pin [buy] \"bigger here\" [at 390 px, Phone, 202 px down]\n     on <span.btn \"Shop the beans\"> 155×44, 16px #ffffff on #0b7285, padding 10 18"
+    },
+    {
+      "page": "widths-shop",
+      "size": "phone",
+      "flow": "widths",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW widths-shop r1: Coffee shop front page\nQ: Which front page works at every size?\nSETUP Chrome 159 on Linux; screen 390×844, window 390×844; 60 Hz display; input: mouse, touch, keyboard\n[a] \"Three wide\"\n  1. dislike pin [buy] \"bigger here\" [at 390 px, Phone, 202 px down]\n     on <span.btn \"Shop the beans\"> 155×44, 16px #ffffff on #0b7285, padding 10 18"
+    },
+    {
+      "page": "widths-checkout",
+      "size": "desktop",
+      "flow": "widths",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "widths-checkout",
+      "size": "phone",
+      "flow": "widths",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "widths-live",
+      "size": "desktop",
+      "flow": "widths",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "widths-live",
+      "size": "phone",
+      "flow": "widths",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    },
+    {
+      "page": "words",
+      "size": "desktop",
+      "flow": "change words",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW plans r1: Plans page\nQ: Which page should we ship?\nSETUP Chrome 159 on Linux; screen 800×600, window 1280×800; 60 Hz display; input: mouse, keyboard\n[a] \"Loud\"\n  values: cta Buy now→Pay $24\n  1. change words [headline] \"Plans for evryone\" → \"Plans for everyone, and for every team\"\n     on <h1> Headline 828×48, 34px #1d2330 on #ffffff\n  2. change words [team] \"Learn more\" → \"See what is in it\" everywhere it says this (in \"Team 3 seats The one to get Learn more\") [the same note also on today \"Today\", b \"Green\"]\n     on <span.more> 91×19, 16px #c2255c on #ffffff\n  3. change words [plans] \"Try it\" → \"Give it a go\" (in \"Start small. Press Try it to see it work.\")\n     on <p b> 52×21, 18px #1d2330 on #ffffff\n  4. dislike pin [buy] \"bigger\"\n     on <[data-testid=\"buy-button\"] \"Pay $24\"> 132×49, 18px #ffffff on #c2255c, padding 12 26\nWHERE team=src/plans/Team.tsx#Team"
+    },
+    {
+      "page": "words",
+      "size": "phone",
+      "flow": "change words",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": [],
+      "digest": "REVIEW plans r1: Plans page\nQ: Which page should we ship?\nSETUP Chrome 159 on Linux; screen 390×844, window 390×844; 60 Hz display; input: mouse, touch, keyboard\n[a] \"Loud\"\n  values: cta Buy now→Pay $24\n  1. change words [headline] \"Plans for evryone\" → \"Plans for everyone, and for every team\"\n     on <h1> Headline 828×48, 34px #1d2330 on #ffffff\n  2. change words [team] \"Learn more\" → \"See what is in it\" everywhere it says this (in \"Team 3 seats The one to get Learn more\") [the same note also on today \"Today\", b \"Green\"]\n     on <span.more> 91×19, 16px #c2255c on #ffffff\n  3. change words [plans] \"Try it\" → \"Give it a go\" (in \"Start small. Press Try it to see it work.\")\n     on <p b> 52×21, 18px #1d2330 on #ffffff\n  4. dislike pin [buy] \"bigger\"\n     on <[data-testid=\"buy-button\"] \"Pay $24\"> 132×49, 18px #ffffff on #c2255c, padding 12 26\nWHERE team=src/plans/Team.tsx#Team"
+    },
+    {
+      "page": "note pictures",
+      "size": "desktop",
+      "flow": "pictures with notes",
+      "errors": [],
+      "audit": [],
+      "auditAfterTips": [],
+      "covered": []
+    }
+  ]
+}

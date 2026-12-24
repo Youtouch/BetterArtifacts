@@ -1,0 +1,34 @@
+## Live review, firefox (firefox/162.0)
+
+- ✓ two browsers join
+- ✓ overall note crosses
+- ✓ option note crosses
+- ✓ mark crosses
+- ✓ mark shows on the picture
+- ✓ mark listed under Lou
+- ✓ pick crosses
+- ✓ stars cross
+- ✓ decision crosses
+- ✓ votes count Lou
+- ✓ reply crosses
+- ✓ reply shows under the mark
+- ✓ reaction crosses
+- ✓ assign crosses
+- ✓ For me shows on Lou’s page
+- ✓ resolve crosses
+- ✓ Kim’s mark-free feedback still listed on Lou’s page
+- ✓ private note stays on Lou’s page
+- ✓ sixty drawings cross
+- ✓ and go again
+- ✓ who has answered counts Lou
+- ✓ presenting reaches Lou
+- ✓ presenter has a slider to move
+- ✓ presenter’s tweak shows on Lou’s picture
+- ✓ Lou’s own value is untouched
+- ✓ presenter’s own version reaches Lou as a tab
+- ✓ and is not in Lou’s feedback
+- ✓ one name in two tabs is caught, with what to do
+- ✓ two tabs join once the second has its own name
+- ✓ a mark from the other tab crosses
+- ✓ and is listed under Alex 2
+- ✓ the first tab keeps its own name

@@ -213,6 +213,9 @@ async function handReview() {
     await tap(page, '[data-view="single"]', row);
     await page.keyboard.press('4'); // the fourth tab: option c
     await wait(200);
+    // something far down the panel brought into sight: the panel scrolls, the page around it never does
+    const slid = await page.evaluate(() => { const l = document.querySelector('.rk-pbody').querySelectorAll('input, textarea, button'); l[l.length - 1].scrollIntoView({ block: 'center' }); return document.scrollingElement.scrollTop; });
+    if (slid) row.errors.push(`the whole page slid up by ${slid} px, the bar at the top is out of sight`);
     await tap(page, '[data-panel="tweak"]', row); // the page opens on Feedback
     await wait(150);
     // a tweak typed into the color box, like a person pasting a hex
@@ -228,8 +231,8 @@ async function handReview() {
     const x = box.x + box.width * 0.3, y = box.y + box.height * 0.3;
     await page.mouse.move(x, y); await page.mouse.down();
     await page.mouse.move(x + 80, y + 50, { steps: 8 }); await page.mouse.up();
-    await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
-    await page.type('.rk-pop:not([hidden]) input', 'too busy here');
+    await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 });
+    await page.type('.rk-pop:not([hidden]) textarea', 'too busy here');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
     // the circle adjusted: dragged by its edge, then made bigger by a corner, and still the same note
@@ -289,7 +292,7 @@ async function keyReview() {
     await to('.rk-tabs [role="tab"]'); await press('ArrowRight'); await at('.rk-tabs [data-opt="b"]', 'an arrow on the options');
     await to('.rk-tools [data-tool="pin"]'); await press('Enter', 'ArrowRight', 'ArrowDown'); await at('.rk-frame[data-opt="b"] .rk-vp', 'the arrows with Note in hand');
     await shot(page, `${d}-desktop-crosshair`);
-    await press('Enter'); await page.waitForFunction(() => document.activeElement?.matches('.rk-pop input'), { timeout: 3000 });
+    await press('Enter'); await page.waitForFunction(() => document.activeElement?.matches('.rk-pop textarea'), { timeout: 3000 });
     await page.keyboard.type('Too crowded'); await press('Enter'); await at('.rk-vp', 'naming the note');
     await press('h'); await to('[data-pick]'); await press(' ', 'ArrowDown', 'ArrowDown'); await at('[data-pick="b"]', 'picking');
     await to('[data-rate="b"]'); await press('ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight'); await at('[data-rate="b"][data-n="4"]', 'the stars');
@@ -431,8 +434,8 @@ async function phoneReview() {
       await page.mouse.move(x, y); await page.mouse.down();
       await page.mouse.move(x + 64, y + 40, { steps: 8 }); await page.mouse.up();
     }
-    await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
-    await page.focus('.rk-pop:not([hidden]) input');
+    await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 });
+    await page.focus('.rk-pop:not([hidden]) textarea');
     await page.keyboard.type('too busy here');
     await page.keyboard.press('Enter');
     await wait(200);
@@ -561,8 +564,8 @@ async function pagesReview(url, size) {
     await tap(page, '[data-tool="pin"]', row); await wait(150);
     const box = await (await page.$('.rk-frame:last-child .rk-vp')).boundingBox();
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.4);
-    await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
-    await page.type('.rk-pop:not([hidden]) input', 'too small to read');
+    await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 });
+    await page.type('.rk-pop:not([hidden]) textarea', 'too small to read');
     await page.keyboard.press('Enter'); await wait(200);
     row.digest = await S(() => window.ReviewKit.digest());
     want(/"too small to read" \[on page 3\]/.test(row.digest), 'the note does not say its page');
@@ -647,8 +650,8 @@ async function setReview(kind, url, size) {
       await page.keyboard.press('p');
       const box = await (await page.$('.rk-frame:last-child .rk-vp')).boundingBox();
       await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5);
-      await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
-      await page.type('.rk-pop:not([hidden]) input', 'this corner');
+      await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 });
+      await page.type('.rk-pop:not([hidden]) textarea', 'this corner');
       await page.keyboard.press('Enter');
       await wait(150);
       await page.keyboard.press('h');
@@ -691,7 +694,12 @@ async function checklistReview(url, size) {
     want(await S(() => JSON.stringify(Object.values(window.ReviewKit.state.checks).map((x) => x.v))) === '["fail","pass"]', `answers: ${await S(() => JSON.stringify(window.ReviewKit.state.checks))}`);
     await shot(page, `checklist-${size.name}-answered`);
     row.auditAfterTips.push(...((await audit(page)) || []));
+    if (size.mobile) {
+      await tap(page, '[data-tool="pin"]', row); await wait(200);
+      want(await S(() => document.querySelector('.rk').classList.contains('rk-ismarking')), 'Note did not enter marking mode');
+    }
     await tap(page, '.rk-top [data-act="send"]', row); await wait(400);
+    want(await S(() => getComputedStyle(document.querySelector('.rk-panel')).visibility === 'visible'), 'marking hid the checklist');
     want(await visible(page, '.rk-ckask'), 'Send did not ask about the open required checks');
     want(await S(() => { const a = document.querySelector('.rk-ckask').getBoundingClientRect(), b = document.querySelector('.rk-pbody').getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1; }), 'the question is out of sight');
     want(await shell() === 0, `the page moved by ${await shell()} px`);
@@ -737,8 +745,8 @@ async function printReview(url, size) {
       await page.keyboard.press('p');
       const r = await S(() => { const b = document.querySelector('.rk-setpic').getBoundingClientRect(); return { x: b.left, y: b.top, k: b.width / 303 }; });
       await page.mouse.click(r.x + 23 * r.k, r.y + 103 * r.k); // 20 mm, 100 mm on the cut page
-      await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
-      await page.type('.rk-pop:not([hidden]) input', 'move this in');
+      await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 });
+      await page.type('.rk-pop:not([hidden]) textarea', 'move this in');
       await page.keyboard.press('Enter'); await wait(150); await page.keyboard.press('h');
       row.digest = await S(() => window.ReviewKit.digest());
       const m = /at ([\d.]+) mm, ([\d.]+) mm.*"move this in"/.exec(row.digest);

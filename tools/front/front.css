@@ -79,4 +79,5 @@ h2{font-size:27px}.shows{grid-template-columns:1fr;gap:14px}.big,.big:nth-child(
 .make{margin-top:52px;border-radius:20px}.dropin{min-height:180px}.start,.ex,.apps{padding-top:56px}.apps ul{grid-template-columns:1fr}.apps li{padding:10px 0}.agent{margin-top:56px;padding:20px}.doors{grid-template-columns:1fr}.grid{gap:10px}.open{padding:0 10px 6px}.open img,.nopic{width:calc(100% + 20px);margin:0 -10px 10px}.open h3{font-size:15px}.open p{font-size:13.5px}.card details{padding:0 10px 10px}}
 @media (min-width:641px){.under{display:none}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.pin,.back{animation:none}.big{transition:none}}
-@media (max-width:380px){.top nav{gap:4px 14px}.top nav a{font-size:14px}}
+@media (max-width:380px){.top .in{gap:6px 12px}.top nav{gap:4px 12px}.top nav a{font-size:14px}}
+@media (max-width:350px){.top .in{gap:6px 10px}.top nav{gap:4px 10px}.top nav a{font-size:13px}.top .brand{font-size:14px;gap:7px}}

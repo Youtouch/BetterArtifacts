@@ -8,6 +8,16 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- Page makers can add review checklists, specify print sizes, and show web pages at phone, tablet and desktop widths. Failed checks carry into the next round.
+- Print a session summary and annotated pages together. On phones, the question stays visible when the feedback panel is closed. Long notes expand as you type.
+- Sixteen gallery examples have new artwork and updated credits.
+
+### Fixed
+- Switching views after sending feedback preserves its sent status. Changing the feedback still marks it as edited.
+- Narrow screens fit the front page and app connections. Measuring handles an option moving out of view.
+- The impact effect starts its trail at the angle where the swing begins, keeping gradient stops in range.
+
+### Revision history
 - Open earlier rounds from **History** in one review file. Switch between the original options and each
   submitted review, inspect marks and layouts, or save that person's feedback. The current draft stays in place.
 - The page maker and `review.mjs next` keep earlier media even when a file is replaced or an option is removed.

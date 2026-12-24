@@ -156,7 +156,7 @@ test('tweaks, marks, notes and ratings end up in the digest and feedback', { ski
   ptr(w, svg, 'pointerdown', 100, 100); ptr(w, svg, 'pointermove', 300, 260); ptr(w, svg, 'pointerup', 300, 260);
   const pop = d.querySelector('.rk-pop');
   assert.equal(pop.hidden, false, 'label popover opens');
-  pop.querySelector('input').value = 'too busy here';
+  pop.querySelector('textarea').value = 'too busy here';
   pop.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   key(w, 'a');
   ptr(w, svg, 'pointerdown', 1700, 900); ptr(w, svg, 'pointermove', 1700, 120); ptr(w, svg, 'pointerup', 1700, 120);
@@ -239,10 +239,11 @@ test('keyboard: a control keeps the focus when the page is drawn again, and arro
 test('keyboard: a label closed with the mouse releases focus for the next shortcut', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, errs } = await load(), st = w.ReviewKit.state;
   key(w, 'o');
-  const svg = d.querySelector('.rk-marks'), pop = d.querySelector('.rk-pop'), input = pop.querySelector('input');
+  const svg = d.querySelector('.rk-marks'), pop = d.querySelector('.rk-pop'), input = pop.querySelector('textarea');
   ptr(w, svg, 'pointerdown', 100, 100); ptr(w, svg, 'pointermove', 300, 260); ptr(w, svg, 'pointerup', 300, 260);
   await soon();
   assert.ok(d.activeElement === input);
+  assert.ok(input.getAttribute('aria-label')?.trim(), 'the focused note has an accessible name');
   input.value = 'too busy here';
   pop.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   assert.ok(pop.hidden);
@@ -260,14 +261,14 @@ test('keyboard: a mark is placed, named, moved and deleted without a mouse', { s
   assert.equal(d.activeElement.getAttribute('role'), 'application', 'a screen reader leaves the arrow keys to the page');
   assert.match(d.activeElement.getAttribute('aria-label'), /^Picture of Focused\. Arrow keys move the crosshair, Enter puts the note there$/);
   await soon(); assert.ok(d.querySelector('.rk-frame[data-opt="a"] .rk-aim'), 'the crosshair shows');
-  press(w, 'ArrowDown', { shiftKey: true }); press(w, 'Enter'); await soon(); on('.rk-pop input');
+  press(w, 'ArrowDown', { shiftKey: true }); press(w, 'Enter'); await soon(); on('.rk-pop textarea');
   assert.match(d.activeElement.getAttribute('aria-label'), /wrong here/);
   d.activeElement.value = 'Too small'; d.querySelector('.rk-pop').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); on('.rk-vp');
   const m = st.marks[0]; assert.deepEqual([m.kind, m.x, m.y, m.label], ['pin', 1920 / 2 + 8, 1080 / 2 + 48, 'Too small']);
   assert.match(d.querySelector('.rk-frame[data-opt="a"] .rk-marks').getAttribute('aria-label'), /^Note 1, Problem, pin.*: Too small$/, 'the picture says what is on it');
   // a box: Enter where it starts, Enter where it ends; Escape takes a started one back
   press(w, 'q'); press(w, 'Enter'); press(w, 'Escape'); assert.equal(st.marks.length, 1);
-  press(w, 'Enter'); press(w, 'ArrowRight', { shiftKey: true }); press(w, 'ArrowDown', { shiftKey: true }); press(w, 'Enter'); await soon(); on('.rk-pop input'); press(w, 'Escape'); on('.rk-vp');
+  press(w, 'Enter'); press(w, 'ArrowRight', { shiftKey: true }); press(w, 'ArrowDown', { shiftKey: true }); press(w, 'Enter'); await soon(); on('.rk-pop textarea'); press(w, 'Escape'); on('.rk-vp');
   assert.deepEqual([st.marks[1].kind, st.marks[1].w, st.marks[1].h], ['box', 48, 48]);
   // Adjust: Enter goes from mark to mark, the arrows move it
   press(w, 'z'); press(w, 'Enter'); press(w, 'ArrowRight'); assert.equal(st.marks[0].x, 1920 / 2 + 9);
@@ -422,7 +423,7 @@ test('round 2: timeline, frame steps, key moments, wipe, hold, help and the phon
   key(w, 'p');
   const svg = d.querySelector('.rk-marks');
   ptr(w, svg, 'pointerdown', 640, 330); ptr(w, svg, 'pointerup', 640, 330);
-  const inp = d.querySelector('.rk-pop input');
+  const inp = d.querySelector('.rk-pop textarea');
   inp.value = 'sparks die too fast';
   d.querySelector('.rk-pop').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   assert.match(w.ReviewKit.digest(), /@0\.62s \(Contact \+0\.07s\)/);
@@ -472,7 +473,14 @@ test('phone layout: one option at a time, swipe to change, bottom sheet opens fr
   touch('pointerdown', 300); touch('pointermove', 200); touch('pointerup', 150);
   assert.notEqual(d.querySelector('.rk-frame').dataset.opt, first, 'swipe moved to the next option');
   void P;
-  assert.match(d.querySelector('.rk-coach').textContent, /Swipe/);
+  const tips = d.querySelector('.rk-coach');
+  assert.match(tips.textContent, /Swipe/); assert.equal(tips.hidden, false);
+  assert.match(d.querySelector('.rk-peekq').textContent, /\w+.*\?/, 'the closed panel says the question');
+  d.querySelector('.rk-peekq').click(); assert.equal(root.dataset.sheet, 'half');
+  // a note on the picture: they have found their way, the tips go for good
+  d.querySelector('[data-tool="pin"]').click();
+  const svg = d.querySelector('.rk-marks'); ptr(w, svg, 'pointerdown', 200, 150); ptr(w, svg, 'pointerup', 200, 150);
+  assert.equal(w.ReviewKit.state.marks.length, 1); assert.equal(tips.hidden, true); assert.equal(w.localStorage.getItem('rk:coach:1'), '1');
   assert.deepEqual(errs, []);
 });
 
@@ -744,7 +752,7 @@ test('screens: a flow you click through, marks remember their screen, UI sounds 
   key(w, 'p');
   const svg = d.querySelector('.rk-marks');
   ptr(w, svg, 'pointerdown', 50, 50); ptr(w, svg, 'pointerup', 50, 50);
-  d.querySelector('.rk-pop input').value = 'Bars too thin';
+  d.querySelector('.rk-pop textarea').value = 'Bars too thin';
   d.querySelector('.rk-pop').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   assert.match(w.ReviewKit.digest(), /"Bars too thin".*\[on the settings screen\]/);
   key(w, 'h');
@@ -972,10 +980,19 @@ test('local server: the page saves feedback to files and shows the agent\'s repl
     assert.deepEqual(Object.keys(fb).slice(0, 8), ['kit', 'review', 'round', 'status', 'sentAt', 'updatedAt', 'pick', 'digest']);
     const st = JSON.parse(readFileSync(stateFile, 'utf8'));
     assert.equal(st.pick, 'b');
+    // only looking at another option edits nothing; a changed pick does
+    const status = async (want) => { for (let i = 0; i < 70; i++) { const x = JSON.parse(readFileSync(file, 'utf8')); if (x.updatedAt !== fb.updatedAt && x.status === want) return x; await new Promise((r) => setTimeout(r, 100)); } return JSON.parse(readFileSync(file, 'utf8')); };
+    d.querySelector('[data-view="grid"]').click();
+    await new Promise((r) => setTimeout(r, 4600));
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), fb);
+    assert.equal(JSON.parse(readFileSync(pjoin(db, 'state', 'unity-inventory-r1-local.json'), 'utf8')).view, 'grid', 'how they look at it is kept all the same');
     // a reload picks up where the developer left off
     const again = await load(specToHtml(s, 'review-kit.js'), (w) => { w.fetch = (u, o) => fetch(new URL(u, base), o); }, base + 'unity-inventory/');
     await until(() => again.w.ReviewKit.state.pick === 'b', 6000);
     assert.equal(again.w.ReviewKit.state.pick, 'b');
+    again.d.querySelector('[data-panel="feedback"]').click();
+    again.d.querySelector('[data-rate][data-n="4"]').click();
+    assert.equal((await status('sent-then-edited')).status, 'sent-then-edited');
     again.w.close();
     // the agent answers by writing a file; the page polls it
     await fetch(base + '__review/doc?path=agent/unity-inventory', { method: 'PUT', body: JSON.stringify({ round: 1, message: 'Going with the details pane.' }) });
@@ -2721,7 +2738,7 @@ test('printable summary: every option with its marks, the pick and notes, printe
   key(w, 'p');
   const svg = d.querySelector('.rk-frame[data-opt="a"] .rk-marks');
   ptr(w, svg, 'pointerdown', 300, 200); ptr(w, svg, 'pointerup', 300, 200);
-  const lab = d.querySelector('.rk-pop input, .rk-pop textarea');
+  const lab = d.querySelector('.rk-pop textarea');
   if (lab) { lab.value = 'too thin'; lab.dispatchEvent(new w.Event('input', { bubbles: true })); }
   key(w, 'Escape');
   w.ReviewKit.state.marks[0].label = 'too thin';
@@ -3695,8 +3712,8 @@ test('notes on a stretch of time: J notes the looped section, marks drawn while 
   key(w, 'j');
   const pop = d.querySelector('.rk-pop');
   assert.equal(pop.hidden, false, 'it asks for the note');
-  assert.match(pop.querySelector('input').placeholder, /over this stretch/);
-  pop.querySelector('input').value = 'the whole cut feels slow';
+  assert.match(pop.querySelector('textarea').placeholder, /over this stretch/);
+  pop.querySelector('textarea').value = 'the whole cut feels slow';
   pop.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   // a pin drawn while the section loops covers it too
   key(w, 'p');
@@ -3874,7 +3891,7 @@ test('save clip: a mark made after playing keeps the last seconds on screen, in 
   d.querySelector('.rk-frame[data-opt="a"] [data-control="play"]').click();
   w.ReviewKit.state.playing = true;
   key(w, 'ArrowRight');
-  await new Promise((r) => setTimeout(r, 1200)); // a slow machine still copies a few frames
+  await new Promise((r) => setTimeout(r, 2000)); // a slow machine still copies a few frames
   w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
   key(w, 'Escape');
   key(w, 'p');
@@ -4276,7 +4293,7 @@ test('text and box marks: write words on the picture, draw a box; an empty text 
   assert.equal(w.ReviewKit.state.tool, 'box', 'Q is the box');
   const svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
   ptr(w, svg, 'pointerdown', 200, 150); ptr(w, svg, 'pointermove', 420, 300); ptr(w, svg, 'pointerup', 420, 300);
-  const pop = d.querySelector('.rk-pop'), inp = pop.querySelector('input');
+  const pop = d.querySelector('.rk-pop'), inp = pop.querySelector('textarea');
   inp.value = 'tighten this'; pop.dispatchEvent(new w.Event('submit', { cancelable: true }));
   assert.ok(svg.querySelector('.rk-mark[data-kind="box"] rect'), 'a box drawn as a rectangle');
   d.querySelector('[data-tool="text"]').click();
@@ -4294,6 +4311,14 @@ test('text and box marks: write words on the picture, draw a box; an empty text 
   assert.match(fb.digest, /1\. dislike box around .* "tighten this"/);
   assert.match(fb.digest, /2\. dislike text written on .* "TOO SMALL"/);
   assert.deepEqual(formatCheck(JSON.parse(JSON.stringify(fb))).errors, []);
+  // a longer note: the box takes several lines, a pasted line break becomes a space, Enter saves and Shift + Enter doesn't
+  ptr(w, svg, 'pointerdown', 520, 420); ptr(w, svg, 'pointerup', 520, 420);
+  inp.value = 'one\n two'; inp.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(inp.value, 'one two');
+  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true }));
+  assert.equal(pop.hidden, false);
+  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  assert.equal(pop.hidden, true); assert.equal(w.ReviewKit.state.marks.at(-1).label, 'one two');
   assert.deepEqual(errs, []);
 });
 
@@ -4303,7 +4328,7 @@ test('adjust your marks: move, resize, turn, recolor, nudge and delete; the note
   const S = w.ReviewKit.state, svg = d.querySelector('.rk-frame[data-opt="b"] .rk-marks');
   const drag = (a, b, o = {}) => { for (const [t, p] of [['pointerdown', a], ['pointermove', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]], ['pointermove', b], ['pointerup', b]]) svg.dispatchEvent(new w.MouseEvent(t, { clientX: p[0], clientY: p[1], button: 0, bubbles: true, ...o })); };
   key(w, 'q'); drag([200, 150], [400, 250]);
-  const pop = d.querySelector('.rk-pop'); pop.querySelector('input').value = 'tighten this'; pop.dispatchEvent(new w.Event('submit', { cancelable: true }));
+  const pop = d.querySelector('.rk-pop'); pop.querySelector('textarea').value = 'tighten this'; pop.dispatchEvent(new w.Event('submit', { cancelable: true }));
   const at = () => { const m = S.marks[0]; return [m.x, m.y, m.w, m.h]; }, id = S.marks[0].id, from = at();
   key(w, 'z');
   assert.equal(S.tool, 'select');
@@ -4355,7 +4380,7 @@ test('undo with everything else: a version you picked, words still being typed, 
   assert.equal(S.images.length, 0); undo(); assert.equal(S.images[0].name, 'glow.png');
   // a note's words still in the box
   key(w, 'p');
-  const svg = d.querySelector('.rk-marks'), input = d.querySelector('.rk-pop input');
+  const svg = d.querySelector('.rk-marks'), input = d.querySelector('.rk-pop textarea');
   ptr(w, svg, 'pointerdown', 50, 50); ptr(w, svg, 'pointerup', 50, 50);
   input.value = 'half written';
   d.querySelector('[data-act="undo"]').click();
@@ -4964,7 +4989,7 @@ test('opening your own file can be undone whole, and words in the note box are k
   key(w, 'z', { ctrlKey: true });
   d.querySelector('[data-view="single"]').click(); key(w, '2'); key(w, 'p');
   const svg = d.querySelector('.rk-marks'); ptr(w, svg, 'pointerdown', 40, 40); ptr(w, svg, 'pointerup', 40, 40);
-  d.querySelector('.rk-pop input').value = 'never pressed Enter';
+  d.querySelector('.rk-pop textarea').value = 'never pressed Enter';
   w.dispatchEvent(new w.Event('pagehide'));
   assert.ok(JSON.parse(w.localStorage.getItem('rk:combat-hud:r1')).marks.some((m) => m.label === 'never pressed Enter'));
   assert.deepEqual(errs, []);
@@ -4974,6 +4999,48 @@ test('names in any script get files and drafts of their own', { skip: !JSDOM && 
   const keyOf = async (name) => { const p = await load(example, (w) => { w.localStorage.setItem('rk:reviewer', 'Alex'); w.sessionStorage.setItem('rk:reviewer', name); }); say(p, name); return [Object.keys(p.w.localStorage).find((k) => k.includes('@')), p.w.ReviewKit.saveFile()]; };
   const got = []; for (const n of ['さくら', 'Борис', '🦊', '🐸', 'José']) got.push(...await keyOf(n));
   assert.equal(new Set(got).size, 10, got.join(' ')); assert.ok(got.includes('combat-hud-r1-さくら.feedback.json')); assert.ok(got.includes('combat-hud-r1-josé.feedback.json'));
+});
+
+test('a db: changing the viewing width leaves a submission intact, opting out removes setup', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const docs = {};
+  const db = { doc: (path) => ({ get: async () => ({ exists: false }), set: async (data) => { docs[path] = JSON.parse(JSON.stringify(data)); }, onSnapshot() {} }) };
+  const use = (w) => { w.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u1' } : null) }; };
+  const sent = () => docs['feedback/shop-r1-u1'], state = () => docs['state/shop-r1-u1'];
+  const source = { review: 'shop', round: 1, title: 'Shop', question: 'Which?', view: 'single',
+    widths: [{ name: 'Phone', width: 390, height: 700 }, { name: 'Laptop', width: 1100, height: 700 }],
+    tokens: { cols: '2..4 =4' }, panels: [{ html: '<h1>Shop</h1>' }],
+    options: [{ id: 'today', label: 'Today' }, { id: 'a', label: 'Three', tokens: { cols: 3 } }] };
+  const { w, d, errs } = await load(specToHtml(source, 'review-kit.js'), use);
+  try {
+    d.querySelector('[data-panel="feedback"]').click();
+    d.querySelector('[data-rate][data-n="4"]').click();
+    d.querySelector('[data-act="send"]').click();
+    await until(() => sent()?.status === 'sent' && state()?.v);
+    const initial = sent();
+    assert.ok(initial.setup);
+    d.querySelector('[data-width="1100"]').click();
+    await until(() => state().width === 1100, 7500);
+    assert.equal(state().width, 1100);
+    assert.deepEqual(sent(), initial);
+    d.querySelector('[data-rate][data-n="2"]').click();
+    w.dispatchEvent(new w.Event('pagehide'));
+    await until(() => sent().options.today?.rating === 2);
+    assert.equal(sent().options.today.rating, 2);
+    w.dispatchEvent(new w.Event('pageshow'));
+    d.querySelector('[data-rate][data-n="4"]').click();
+    await until(() => sent().options.today?.rating === 4, 7500);
+    assert.equal(sent().options.today.rating, 4, 'restoring a rating must overwrite the pagehide save');
+    d.querySelector('[data-act="send"]').click();
+    await until(() => sent().status === 'sent');
+    assert.equal(sent().status, 'sent');
+    d.querySelector('[data-sendsetup]').click();
+    await until(() => state().sendSetup === false, 7500);
+    assert.equal(state().sendSetup, false);
+    assert.equal(sent().status, 'sent-then-edited');
+    assert.equal(sent().setup, undefined);
+    assert.doesNotMatch(sent().digest, /^SETUP /m);
+    assert.deepEqual(errs, []);
+  } finally { w.close(); }
 });
 
 test('a db: a change made during a save is saved, Send is not undone by a slow draft, and two browsers do not write over each other', { skip: !JSDOM && 'jsdom not installed' }, async () => {

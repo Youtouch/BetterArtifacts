@@ -12,7 +12,10 @@ export function feedbackIssues(doc, { all = false } = {}) {
   [doc] = withTeam([doc]); // what they settled, assigned or answered on their own notes
   const one = (s, n = 80) => { s = String(s).replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim(); return s.length > n ? cutAt(s, n - 1).trimEnd() + '…' : s; };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const kinds = { pin: 'pin', pen: 'stroke', loop: 'loop', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note', box: 'box', text: 'text written', measure: 'measurement', words: 'words' }, files = new Map((doc.set?.items || []).map((x) => [x.id, x.file || x.id]));
+  // what was done on the picture, as someone reading the issue would say it: "Problem: crossed out phase", "Change on score"
+  const means = { dislike: 'Problem', like: 'Keep', change: 'Change', idea: 'Idea' }, did = { pen: 'drawn on', loop: 'circled', circle: 'circled', cross: 'crossed out', arrow: 'arrow on', span: 'over', box: 'box around', text: 'text written on', measure: 'measured', words: 'words in' };
+  const deed = (m, on) => `${means[m.meaning] || 'Note'}${m.kind === 'pin' || !did[m.kind] ? ` on ${on}` : `: ${m.kind === 'arrow' && m.to ? `arrow from ${on} to ${m.to.part || m.to.region}` : `${did[m.kind]} ${on}`}`}`;
+  const pct = (v) => `${Math.round(v * 100)}%`, files = new Map((doc.set?.items || []).map((x) => [x.id, x.file || x.id]));
   const from = `From the review "${doc.title || doc.review}" (${doc.review}, round ${doc.round})`;
   const out = [];
   for (const [id, f] of Object.entries(doc.options)) {
@@ -23,11 +26,11 @@ export function feedbackIssues(doc, { all = false } = {}) {
       const pic = files.get(m.screen), also = [m.also?.options?.length ? `also on option ${m.also.options.map((o) => (doc.options[o]?.label ? `${o} "${doc.options[o].label}"` : o)).join(', ')}` : '', m.also?.times?.length ? `also at ${m.also.times.map((t) => `${t} s`).join(', ')}` : ''].filter(Boolean).join('; ');
       const on = m.kind === 'span' ? 'a stretch of the timeline' : m.model ? onModel(m.model) : m.on?.length ? m.on.join(', ') : pic || m.region || 'the picture';
       const place = (m.on || []).map((p) => where[p]).find(Boolean) || '';
-      const what = m.words ? (m.words.to ? `Say “${m.words.to}” instead of “${m.words.from}”` : `Take out “${m.words.from}”`) : m.label ? cap(m.label) : m.voice ? SPOKEN : `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}`;
+      const what = m.words ? (m.words.to ? `Say “${m.words.to}” instead of “${m.words.from}”` : `Take out “${m.words.from}”`) : m.label ? cap(m.label) : m.voice ? SPOKEN : deed(m, on);
       const by = m.by || doc.reviewer || '';
       const body = [
         `${from}, ${opt}.`,
-        `${cap(m.meaning || 'note')} ${kinds[m.kind] || m.kind} on ${on}${m.px ? ` at ${m.px.join(', ')} px` : m.at ? ` at (${m.at.join(', ')}) of the screen` : ''}${m.to ? `, pointing to ${m.to.part || m.to.region}` : ''}.`,
+        `${deed(m, on)}${m.px ? `, at ${m.px.join(', ')} px` : m.at ? `, ${pct(m.at[0])} across and ${pct(m.at[1])} down the picture` : ''}.`,
         m.words ? `Change the words: ${wordsWhat(m.words)}` : '',
         m.label ? `"${m.label}"${by ? ` (${by})` : ''}` : by ? `From ${by}.` : '',
         Array.isArray(m.print?.at) ? `On paper: ${m.print.at.map((v) => `${v} ${m.print.unit}`).join(', ')} from the top left corner of the cut page${m.print.size ? `, ${m.print.size.join(' × ')} ${m.print.unit}` : ''}.` : '',
@@ -46,7 +49,7 @@ export function feedbackIssues(doc, { all = false } = {}) {
         m.reactions?.['👍']?.length ? `Agreed by ${m.reactions['👍'].join(', ')}.` : '', m.reactions?.['👎']?.length ? `Disagreed: ${m.reactions['👎'].join(', ')}.` : '',
         `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`,
       ].filter(Boolean).join('\n');
-      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${pic ? pic : `${f.label || id}, ${on}`})`), body, assignee: m.assigned?.to || '', labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(m.pinned ? ['pinned'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by, ...(Array.isArray(m.span) ? { t: m.span[0], end: m.span[1] } : Number.isFinite(m.t) ? { t: m.t } : {}), meaning: m.meaning || 'note', said: [wordsWhat(m.words), m.label].filter(Boolean).join(': '), priority: m.priority || '', ...(typeof m.id === 'string' ? { mark: m.id } : {}) });
+      out.push({ ref: `${id}#${m.n}`, title: one(`${what} (${pic ? pic : m.label || m.voice || m.words ? `${f.label || id}, ${on}` : f.label || id})`), body, assignee: m.assigned?.to || '', labels: ['review', m.meaning || 'note', ...(m.resolved ? ['resolved'] : []), ...(m.pinned ? ['pinned'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])], option: id, part: on, where: place, by, ...(Array.isArray(m.span) ? { t: m.span[0], end: m.span[1] } : Number.isFinite(m.t) ? { t: m.t } : {}), meaning: m.meaning || 'note', said: [wordsWhat(m.words), m.label].filter(Boolean).join(': '), priority: m.priority || '', ...(typeof m.id === 'string' ? { mark: m.id } : {}) });
     }
     for (const x of retimesOf(f).map((r) => ({ by: doc.reviewer || '', ...r }))) out.push({ ref: `${id}#timing`, title: one(`Timing: ${x.edits.map(editWords).join('; ')} (${f.label || id})`), body: `${from}, the timing ${x.by || 'they'} tried on ${opt} and want${x.by ? 's' : ''}:\n${retimeWords(x)}`, labels: ['review', 'change', 'timing'], option: id, part: '', where: '', by: x.by, said: x.edits.map(editWords).join('; ') });
     let last = doc.reviewer || ''; // merged notes say who once, on the first line of each person's note

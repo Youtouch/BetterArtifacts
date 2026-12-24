@@ -93,12 +93,42 @@ const CLIENT = String.raw`(function () {
     }); });
   }
   function feedbackOf(n) { return answerOf(n).then(function (a) { return a && a.doc; }); }
+  // One document of every page you said something on: each page makes its own sheet, and they print one after another.
+  function sheetOf(n) {
+    var f = frames[n], away = f.hidden;
+    if (away) { f.classList.add('back'); f.hidden = false; } // it draws its pictures at its full size, out of sight
+    return new Promise(function (ok) {
+      var id = ++ask; waiting[id] = ok; ok.page = +n;
+      setTimeout(function () { f.contentWindow.postMessage({ type: 'ba-session:sheet', id: id }, '*'); }, away ? 300 : 0);
+      setTimeout(function () { if (waiting[id]) { delete waiting[id]; ok(null); } }, 20000);
+    }).then(function (x) { if (away && cur !== +n) { f.hidden = true; } f.classList.remove('back'); return x; });
+  }
+  async function sheets(got, who) {
+    var old = $('ba-sheet'); if (old) old.remove();
+    var all = document.createElement('div'), n = 0; all.id = 'ba-sheet';
+    all.innerHTML = '<section><p>Review summary' + (who ? ', from ' + esc(who) : '') + ', ' + esc(new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })) + '</p><h1>' + esc(title) + '</h1><ol>'
+      + pages.map(function (p, i) { return '<li><b>' + esc(p.title) + '</b>' + (p.question ? '<br>' + esc(p.question) : '') + '<br><span>' + esc(got[i] ? got[i].said || 'Feedback in' : 'Nothing said') + '</span></li>'; }).join('') + '</ol></section>';
+    for (var i = 0; i < pages.length; i++) {
+      if (!got[i]) continue;
+      var x = await sheetOf(pages[i].n);
+      if (!x || !x.html.trim()) throw Object.assign(new Error('Missing print sheet'), { missingPage: i + 1 });
+      var box = document.createElement('section'), css = document.createElement('style'), in_ = document.createElement('div'), sh = box.attachShadow({ mode: 'open' });
+      css.textContent = x.css.replace(/:root((?:\[[^\]]*\]|:not\([^)]*\))*)/g, function (m, a) { return a ? ':host(' + a + ')' : ':host'; }); in_.className = 'rk-print'; in_.innerHTML = x.html; // its styles stay its own
+      sh.append(css, in_); all.appendChild(box); n++;
+      var faces = x.css.match(/@font-face\s*\{[^}]*\}/g); // a font only counts for the whole page
+      if (faces) { var ff = document.createElement('style'); ff.textContent = faces.join('\n'); all.appendChild(ff); }
+    }
+    document.body.appendChild(all);
+    await Promise.race([Promise.all([].concat.apply([], [].map.call(all.querySelectorAll('section'), function (b) { return b.shadowRoot ? [].slice.call(b.shadowRoot.querySelectorAll('img')) : []; })).map(function (im) { return im.decode ? im.decode().catch(function () {}) : 0; })), new Promise(function (ok) { setTimeout(ok, 3000); })]);
+    return n;
+  }
   function saidSomething(doc) { return !!(doc && (doc.pick || doc.overall || doc.approval || (doc.checklist && doc.checklist.items.some(function (x) { return x.verdict || x.note; })) || Object.keys(doc.options || {}).length)); }
   addEventListener('message', function (e) {
     var d = e.data; if (!d || typeof d.type !== 'string') return;
     var from = 0; for (var k in frames) if (frames[k].contentWindow === e.source) from = +k;
     if (d.type === 'ba-session:feedback-is' && typeof d.id === 'number' && waiting[d.id] && waiting[d.id].page === from) // only the page that was asked can answer
       { var ok = waiting[d.id]; delete waiting[d.id]; return ok(d.doc ? { doc: d.doc, any: 'any' in d ? d.any : saidSomething(d.doc), said: d.said || '', plain: d.plain || '' } : null); }
+    if (d.type === 'ba-session:sheet-is' && typeof d.id === 'number' && waiting[d.id] && waiting[d.id].page === from) { var ok2 = waiting[d.id]; delete waiting[d.id]; return ok2(d.sheet && typeof d.sheet.html === 'string' && typeof d.sheet.css === 'string' ? d.sheet : null); }
     if (!from) return;
     if (d.type === 'ba-session:said') { var was = JSON.stringify(said[from] || 0), now = { any: !!d.any, said: String(d.said || ''), name: String(d.name || '') }; said[from] = now; if (handed && was !== '0' && was !== JSON.stringify(now)) stale = true; list(); }
     if (d.type === 'ba-session:next') open(Math.min(pages.length, from + 1));
@@ -166,6 +196,7 @@ const CLIENT = String.raw`(function () {
       + '<p>This file has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.</p>'
       + '<section><div><b>' + (copied ? 'Copied as text' : 'As text') + '</b><p>' + (copied ? (n === 1 ? 'Paste it' : n === 2 ? 'Both pages in one: paste it' : 'All ' + n + ' pages in one: paste it') + ' in the chat with your agent.' : 'This browser blocked copying. Press Copy, or select the text below.') + '</p><p>For a person, <button class="link" data-plain title="The same feedback in full sentences, with no codes or file paths">copy it in plain words</button> instead.</p></div><button class="btn' + (copied ? '' : ' primary') + '" data-copy>' + (copied ? 'Copy again' : 'Copy') + '</button></section>'
       + '<section><div><b>' + (saved ? 'Saved as one file' : 'As one file') + '</b><p>' + (saved ? '<code>' + esc(name) + '</code> is in your downloads, with every page in it.' : 'This page can\u2019t save files here.') + '</p></div><button class="btn" data-save>' + (saved ? 'Save again' : 'Save') + '</button></section>'
+      + '<section><div><b>On paper or as a PDF</b><p>Your pick, notes and marked pictures from ' + (n === 1 ? 'that page' : n === 2 ? 'both pages' : 'all ' + n + ' pages') + ', in one document.</p></div><button class="btn" data-print>Print</button></section>'
       + (who ? '' : '<label class="who"><span>Your name</span><input maxlength="40" placeholder="So they know whose it is" title="Add it, and the text is copied and the file saved again with your name"></label>')
       + rows(got)
       + '<details' + (copied ? '' : ' open') + '><summary>See the text</summary><pre>' + esc(out.digest) + '</pre></details>'
@@ -176,6 +207,16 @@ const CLIENT = String.raw`(function () {
     b.querySelector('[data-copy]').addEventListener('click', function () { again(out.digest, 'Copied.'); });
     b.querySelector('[data-plain]').addEventListener('click', function () { again(plain, 'Copied in plain words. Paste it in a mail, a message or a ticket.'); });
     b.querySelector('[data-save]').addEventListener('click', async function () { did.textContent = (await save(name, text)) ? 'Saved again.' : 'This page can\u2019t save files here.'; });
+    b.querySelector('[data-print]').addEventListener('click', async function (e) {
+      var bt = e.currentTarget, was = document.title; if (bt.disabled) return;
+      bt.disabled = true; did.textContent = 'Putting the pages together…';
+      try {
+        await sheets(got, who);
+        document.title = title + (who ? ', ' + who : ''); // the name a saved PDF gets
+        did.textContent = ''; window.print();
+      } catch (x) { did.textContent = x.missingPage ? 'Could not prepare page ' + x.missingPage + '. Open that page and try printing again.' : 'This page can\u2019t print here. On each page, Other ways has a summary to save.'; }
+      document.title = was; bt.disabled = false;
+    });
     var nm = b.querySelector('.who input');
     if (nm) nm.addEventListener('change', function () {
       var v = nm.value.trim(); if (!v) return;
@@ -289,6 +330,9 @@ main{position:relative;min-width:0;min-height:0}main iframe{position:absolute;in
 .who{display:flex;gap:12px;align-items:center;margin-top:12px}.who span{flex:none}.who input{flex:1;min-width:0;min-height:36px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--soft)}
 details{margin:10px 0}summary{cursor:pointer;font-size:13px;color:var(--mute)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:10px;border-radius:9px;max-height:280px;overflow:auto;margin:8px 0 0}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.card .did{color:var(--fg)}.did:empty{display:none}
+#ba-sheet{display:none}
+@media print{html,body{display:block;height:auto;background:#fff;color:#16181d;color-scheme:light}body:has(#ba-sheet)>:not(#ba-sheet){display:none!important}#ba-sheet{display:block;font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}#ba-sheet>section+section,#ba-sheet>style+section{break-before:page}#ba-sheet h1{display:block;max-width:none;font-size:25px;line-height:1.2;margin:2px 0 16px}#ba-sheet p,#ba-sheet span{color:#5d6573;margin:0}#ba-sheet ol{list-style:decimal;padding-left:22px;display:grid;gap:10px}}
+@page{margin:14mm 13mm}
 @media (max-width:1100px){#ba-say{display:none}}@media (max-width:1500px){#ba-say.hint{display:none}}@media (max-width:900px){h1{max-width:130px}}
 @media (pointer:coarse){.btn{min-height:40px}.x{width:40px;height:40px}.pages .btn{min-height:40px}}
 @media (max-width:760px){h1{display:none}.bar{gap:6px;padding:4px 8px}nav{display:contents}#ba-at{display:block}.btn{padding:7px 12px}

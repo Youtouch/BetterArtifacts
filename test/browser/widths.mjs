@@ -67,8 +67,8 @@ export async function widthReview(t, kind, url, size) {
       await t.tap(page, '[data-tool="pin"]', row); await t.wait(300);
       const b1 = await S(() => { const r = [...document.querySelectorAll('.rk-screen .btn')].at(-1).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
       if (size.mobile && t.browserName !== 'firefox') await page.touchscreen.tap(...b1); else await page.mouse.click(...b1);
-      await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 });
-      await page.type('.rk-pop:not([hidden]) input', 'bigger here'); await page.keyboard.press('Enter'); await t.wait(200);
+      await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 });
+      await page.type('.rk-pop:not([hidden]) textarea', 'bigger here'); await page.keyboard.press('Enter'); await t.wait(200);
       await t.tap(page, '[data-tool="look"]', row); await t.wait(200);
       await t.shot(page, name('note'));
       const marks = () => S(() => document.querySelectorAll('.rk-marks .rk-mark').length);

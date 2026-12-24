@@ -9,19 +9,21 @@
 /* The scene is shared by every option. Only the tokens differ. */
 .arena{position:absolute;inset:0}
 .arena canvas.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.target{position:absolute;left:520px;top:190px;width:240px;height:420px}
-.target svg{width:100%;height:100%;display:block;overflow:visible}
-.dmg{position:absolute;left:720px;top:250px;font:900 64px/1 Impact,'Arial Black',sans-serif;color:var(--number-color);
-  -webkit-text-stroke:3px #0009;paint-order:stroke;opacity:0;pointer-events:none;white-space:nowrap}
-.sound{position:absolute;left:40px;bottom:30px;width:520px;height:118px;border-radius:12px;background:#07090dcc;border:1px solid #ffffff1f;
-  color:#e8edf4;font:600 13px/1.2 system-ui,sans-serif;overflow:hidden}
-.sound header{position:absolute;left:14px;top:10px;right:14px;display:flex;gap:14px;align-items:center}
-.sound header b{font-size:14px;margin-right:auto}
-.sound header i{font-style:normal;display:flex;align-items:center;gap:5px;opacity:.85}
-.sound header i::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c)}
-.sound canvas{position:absolute;left:0;bottom:0;width:100%;height:84px}
-.caption{position:absolute;right:40px;bottom:34px;text-align:right;color:#e8edf4;font:600 14px/1.4 system-ui,sans-serif;opacity:.8}
-.caption small{display:block;font-weight:400;opacity:.8}
+.arena .light{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.arena .lit{display:none}
+.veil{position:absolute;inset:0;background:#05040a;opacity:0;pointer-events:none}
+.target{position:absolute;inset:0;transform-origin:50% 94%}
+.target img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dmg{position:absolute;left:800px;top:92px;font:italic 900 136px/1 "Hit number",Impact,"Arial Black",sans-serif;color:var(--number-color);
+  -webkit-text-stroke:14px #14080a;paint-order:stroke;opacity:0;pointer-events:none;white-space:nowrap;filter:drop-shadow(0 8px 0 #0008)}
+.sound{position:absolute;right:32px;bottom:28px;width:400px;height:136px;border-radius:14px;background:#08070bd9;box-shadow:inset 0 0 0 1px #ffffff24;
+  color:#f2ede6;font:600 20px/1.2 system-ui,sans-serif;overflow:hidden}
+.sound header{position:absolute;left:16px;top:10px;right:16px;display:flex;gap:16px;align-items:center}
+.sound header b{margin-right:auto}
+.sound header i{font-style:normal;display:flex;align-items:center;gap:6px;opacity:.9}
+.sound header i::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--c)}
+.sound canvas{position:absolute;left:0;bottom:0;width:100%;height:92px}
+@font-face{font-family:"Hit number";src:url(data:font/woff2;base64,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) format("woff2")} /* the digits of Kanit Black Italic, SIL Open Font License 1.1, Copyright 2020 The Kanit Project Authors */
 </style>
 </head>
 <body>
@@ -29,6 +31,7 @@
 <script type="application/json" id="rk-config">
 {
   "review": "sword-impact",
+  "theme": { "accent": "#ffae3d", "mode": "dark", "stage": "#0b0908" },
   "loop": 2.4,
   "moments": [{ "t": 0.39, "label": "Swing" }, { "t": 0.55, "label": "Contact" }],
   "round": 1,
@@ -96,43 +99,18 @@
 }
 </script>
 
-<template data-template="arena-bg">
-  <svg viewBox="0 0 1280 720" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <radialGradient id="torch" cx="0.5" cy="0.3" r="0.7"><stop offset="0" stop-color="#5a3a22"/><stop offset="0.55" stop-color="#1d1620"/><stop offset="1" stop-color="#0b0a10"/></radialGradient>
-      <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2430"/><stop offset="1" stop-color="#0e0c12"/></linearGradient>
-    </defs>
-    <rect width="1280" height="720" fill="url(#torch)"/>
-    <g fill="#ffffff08">
-      <rect x="80" y="60" width="140" height="70"/><rect x="230" y="60" width="140" height="70"/><rect x="155" y="140" width="140" height="70"/>
-      <rect x="910" y="80" width="140" height="70"/><rect x="1060" y="80" width="140" height="70"/><rect x="985" y="160" width="140" height="70"/>
-    </g>
-    <rect y="560" width="1280" height="160" fill="url(#floor)"/>
-    <path d="M0 560H1280" stroke="#ffffff14" stroke-width="2"/>
-    <ellipse cx="640" cy="606" rx="150" ry="18" fill="#0008"/>
-  </svg>
-</template>
+<template data-template="arena-bg"><img src="room.webp" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></template>
 
 <template data-template="fx">
   <div class="arena" data-part="scene" data-mount="impact">
-    <div class="target" data-part="target">
-      <svg viewBox="0 0 240 420" aria-hidden="true">
-        <g fill="#4b5263" stroke="#1a1d24" stroke-width="4" stroke-linejoin="round">
-          <rect x="112" y="300" width="16" height="116" fill="#5b4532"/>
-          <path d="M60 120q60-34 120 0l-8 170q-52 22-104 0z"/>
-          <path d="M60 120 30 140l12 90 26-10zM180 120l30 20-12 90-26-10z" fill="#3e4452"/>
-          <path d="M84 40a36 36 0 1 1 72 0v40q-36 18-72 0z" fill="#59606f"/>
-          <path d="M92 58h56" stroke-width="6"/>
-          <path d="M120 140v120M84 190h72" stroke="#2a2f3a" stroke-width="3"/>
-        </g>
-      </svg>
-    </div>
+    <div class="veil"></div>
+    <div class="target" data-part="target"><img src="dummy.webp" alt="A suit of armor on a training post"></div>
+    <img class="lit" src="lit.webp" alt=""><img class="lit" src="sword.webp" alt="">
     <div class="dmg" data-part="damage">248</div>
     <div class="sound" data-part="sound">
       <header><b>Sound</b><i style="--c:#ff9d47">thump</i><i style="--c:#6ff0ff">clang</i><i style="--c:#d0d4dc">grit</i></header>
-      <canvas width="1040" height="168"></canvas>
+      <canvas width="800" height="184"></canvas>
     </div>
-    <div class="caption">Heavy strike on armor<small>Plays every 2.4 s. Click once anywhere to turn sound on.</small></div>
   </div>
 </template>
 
@@ -142,7 +120,7 @@
    so all options stay in step, and the timeline, slow motion and frame steps work for free. */
 (function () {
   const REAL = 2.4, HIT = 0.55, SLOW = 0.35;         // one loop in real seconds; contact; slow-motion window in game seconds
-  const HX = 668, HY = 330, FLOOR = 600;             // contact point and floor, in stage px
+  const HX = 672, HY = 322, FLOOR = 662;             // contact point and floor, in stage px
 
   function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
   function hexRGB(h) { const n = parseInt(String(h).slice(1, 7), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; }
@@ -226,6 +204,23 @@
     el.appendChild(cv);
     const g = cv.getContext('2d');
     const target = el.querySelector('.target'), dmg = el.querySelector('.dmg'), snd = el.querySelector('.sound canvas');
+    const veil = el.querySelector('.veil'), [lit, blade] = el.querySelectorAll('.lit'), ready = (im) => im && im.complete && im.naturalWidth > 0;
+    dmg.before(cv); // the effect is behind the number and the sound strip
+    const lightCv = document.createElement('canvas'); // the light of the hit on the room: added to the picture, under the sword
+    lightCv.className = 'light'; lightCv.width = 640; lightCv.height = 360; cv.before(lightCv);
+    const lg = lightCv.getContext('2d');
+    // the room as the flash alone lights it (lit.webp, white light), in the color of the flash
+    const tint = document.createElement('canvas'); let tinted = '';
+    const flashed = (color) => {
+      if (!ready(lit)) return null;
+      if (tinted !== color) {
+        tint.width = 640; tint.height = 360; tinted = color;
+        const c = tint.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.drawImage(lit, 0, 0, 640, 360);
+        c.globalCompositeOperation = 'multiply'; c.fillStyle = color; c.fillRect(0, 0, 640, 360);
+        c.globalCompositeOperation = 'destination-in'; c.drawImage(lit, 0, 0, 640, 360); // only where light falls
+      }
+      return tint;
+    };
 
     function frame() {
       raf = requestAnimationFrame(frame);
@@ -238,23 +233,38 @@
     }
 
     function draw(gt, rt, T) {
-      const W = cv.width, H = cv.height, u = gt - HIT; // game seconds since contact
-      g.clearRect(0, 0, W, H);
+      const W = cv.width, H = cv.height, u = rt < HIT ? gt - HIT : Math.max(0.018, gt - HIT); // game seconds since contact; a hit-stop freezes on the flash, not before it
+      g.clearRect(0, 0, W, H); lg.clearRect(0, 0, 640, 360);
       // shake applies to the whole scene, as a camera would
       const sh = u > 0 && u < 0.4 ? t.shake * Math.exp(-u * 9) : 0;
       el.style.transform = sh ? `translate(${(Math.sin(u * 97) * sh).toFixed(1)}px,${(Math.cos(u * 131) * sh * 0.7).toFixed(1)}px)` : '';
-      // the swing: a bright arc that sweeps across the target just before contact
-      const sw = (gt - (HIT - 0.16)) / 0.16;
-      if (sw > 0 && (sw <= 1 || u < 0.08)) {
-        const a0 = -2.3, a1 = 0.35, head = a0 + (a1 - a0) * Math.min(1, sw), tail = Math.max(a0, head - 1.1), fade = u > 0 ? 1 - u / 0.08 : 1;
+      // the sword: raised, swung in 0.16 s, stopped by the armor, thrown back, raised again before the loop ends
+      const PX = 316, PY = 566, UP = -2.2, START = UP - 0.12, ON = -0.60, len = 470;
+      const sw = (gt - (HIT - 0.16)) / 0.16, back = u > 0 ? ON - 0.55 * (1 - Math.exp(-u * 7)) : ON, home = Math.min(1, Math.max(0, (u - 0.75) / 0.7));
+      const at = sw <= 0 ? UP - 0.12 * Math.max(0, Math.min(1, (gt - 0.1) / 0.25)) : u <= 0 ? START + (ON - START) * Math.min(1, sw) ** 1.7 : back + (UP - back) * home * home * (3 - 2 * home);
+      if (sw > 0 && u < 0.1) { // the trail of the blade: thin where it started, bright at the edge
+        const fade = u > 0 ? 1 - u / 0.1 : 1, from = Math.max(START, at - 1.5), N = 40, sweep = at - from;
+        const paint = (max) => {
+          const c = g.createConicGradient ? g.createConicGradient(from, PX, PY) : g.createLinearGradient(PX - len, 0, PX + len, 0);
+          for (let k = 0; k <= 1; k += 0.25) c.addColorStop(g.createConicGradient ? k * Math.min(1, sweep / (2 * Math.PI)) : k, rgba(t['core-color'], max * k * k * fade));
+          return c;
+        };
         g.save(); g.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 6; i++) {
-          g.beginPath(); g.arc(HX - 60, HY + 120, 230, tail + (head - tail) * (i / 6), head);
-          g.strokeStyle = rgba(t['core-color'], (0.08 + i * 0.05) * fade); g.lineWidth = 4 + i * 3; g.lineCap = 'round'; g.stroke();
-        }
+        g.beginPath(); g.arc(PX, PY, len, from, at);
+        for (let i = N; i >= 0; i--) { const a = from + sweep * (i / N), r = len - 230 * (i / N); g.lineTo(PX + Math.cos(a) * r, PY + Math.sin(a) * r); }
+        g.closePath(); g.fillStyle = paint(0.42); g.fill();
+        g.beginPath(); g.arc(PX, PY, len - 3, from, at); g.strokeStyle = paint(0.95); g.lineWidth = 5; g.stroke();
         g.restore();
       }
-      if (target) target.style.filter = u > 0 && u < 0.09 ? `brightness(${1 + t.flash * 2.5})` : '';
+      if (ready(blade)) {
+        const h = len * 1.232, w = h * blade.naturalWidth / blade.naturalHeight;
+        g.save(); g.translate(PX, PY); g.rotate(at + Math.PI / 2); g.drawImage(blade, -w / 2, -len * 1.0 - h * 0.012, w, h); g.restore();
+      }
+      // the armor rocks on its post, and is lit by the hit
+      if (target) {
+        target.style.transform = u > 0 ? `rotate(${((0.5 + t.shake * 0.17) * Math.exp(-u * 4.2) * Math.sin(u * 19)).toFixed(3)}deg)` : '';
+        target.style.filter = u > 0 && u < 0.09 ? `brightness(${1 + t.flash * 0.7})` : '';
+      }
       // damage number
       if (dmg) {
         const show = t.numbers !== 'none' && u > 0 && u < 1;
@@ -265,55 +275,72 @@
         }
       }
       if (snd) drawSound(snd, t, u > 0 ? rt - HIT : -1);
-      if (u <= 0) return;
+      if (u <= 0) { if (veil) veil.style.opacity = 0; return; }
 
+      const light = t.flash * Math.exp(-u * 13) * 1.5, glow = t.glow * Math.exp(-u * 4.5) * 0.8;
+      // the eye closes for a moment on a bright flash: the room drops back, and the armor stands out
+      if (veil) veil.style.opacity = Math.min(0.8, light * 1.1).toFixed(3);
+      lg.globalCompositeOperation = 'lighter';
+      for (const [k, color] of [[light, t['core-color']], [glow, t['spark-color']]]) {
+        const im = k > 0.02 && flashed(color);
+        for (let left = im ? k : 0; left > 0.02; left -= 1) { lg.globalAlpha = Math.min(1, left); lg.drawImage(im, 0, 0, 640, 360); }
+      }
+      lg.globalAlpha = 1;
       g.save(); g.globalCompositeOperation = 'lighter';
-      // flash
-      if (t.flash > 0 && u < 0.16) {
-        const k = 1 - u / 0.16, R = 60 + 260 * t.flash * (1 - k * k);
+      // flash: a hot core, a soft halo and long thin rays
+      if (t.flash > 0 && u < 0.2) {
+        const k = 1 - u / 0.2, R = 90 + 330 * t.flash * (1 - k * k * 0.6);
         const gr = g.createRadialGradient(HX, HY, 0, HX, HY, R);
-        gr.addColorStop(0, rgba(t['core-color'], t.flash * k)); gr.addColorStop(0.35, rgba(t['core-color'], t.flash * k * 0.4)); gr.addColorStop(1, rgba(t['core-color'], 0));
+        gr.addColorStop(0, rgba('#ffffff', Math.min(1, t.flash * 1.4) * k)); gr.addColorStop(0.12, rgba(t['core-color'], t.flash * k * 0.95)); gr.addColorStop(0.4, rgba(t['spark-color'], t.flash * k * 0.28)); gr.addColorStop(1, rgba(t['spark-color'], 0));
         g.fillStyle = gr; g.fillRect(HX - R, HY - R, R * 2, R * 2);
+        const r0 = rng(21);
+        for (let i = 0; i < 14; i++) {
+          const a = i * Math.PI / 7 + r0() * 0.4, l = (120 + 420 * r0()) * t.flash * (0.5 + 0.5 * (1 - k)), w = (5 + 9 * r0()) * k, c = Math.cos(a), s = Math.sin(a);
+          g.beginPath(); g.moveTo(HX - s * w, HY + c * w); g.lineTo(HX + c * l, HY + s * l); g.lineTo(HX + s * w, HY - c * w); g.closePath(); g.fillStyle = rgba(t['core-color'], 0.75 * k); g.fill();
+        }
       }
-      // shockwave ring
-      if (t.ring && u < 0.45) {
-        const k = u / 0.45, R = t['ring-size'] * ease(k);
-        g.beginPath(); g.ellipse(HX, HY, R, R * 0.8, 0, 0, Math.PI * 2);
-        g.strokeStyle = rgba(t['core-color'], (1 - k) * 0.9); g.lineWidth = 2 + 14 * (1 - k); g.stroke();
+      // shockwave ring: a bright edge with a soft light inside it
+      if (t.ring && u < 0.5) {
+        const k = u / 0.5, R = 20 + t['ring-size'] * 1.25 * ease(k), a = (1 - k) ** 1.4;
+        g.save(); g.translate(HX, HY); g.scale(1, 0.86);
+        const gr = g.createRadialGradient(0, 0, R * 0.55, 0, 0, R); gr.addColorStop(0, rgba(t['core-color'], 0)); gr.addColorStop(1, rgba(t['core-color'], 0.34 * a));
+        g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fillStyle = gr; g.fill();
+        g.strokeStyle = rgba(t['spark-color'], a * 0.5); g.lineWidth = 6 + 22 * (1 - k); g.stroke(); g.strokeStyle = rgba(t['core-color'], a); g.lineWidth = 2 + 6 * (1 - k); g.stroke();
+        g.restore();
       }
-      // sparks: launched in a cone pointing away from the blade, with drag and gravity
+      // sparks: launched in a cone away from the blade, with drag and gravity, white while hot, one bounce on the floor
       const r = rng(11), drag = 3.2, n = Math.round(t.sparks), spread = (t.spread * Math.PI) / 180, dir = -0.55;
-      const pos = (vx, vy, s) => { const e = (1 - Math.exp(-drag * s)) / drag; return [HX + vx * e, Math.min(FLOOR, HY + vy * e + 0.5 * t.gravity * s * s)]; };
+      const pos = (vx, vy, s) => { const e = (1 - Math.exp(-drag * s)) / drag; let y = HY + vy * e + 0.5 * t.gravity * s * s; if (y > FLOOR) y = FLOOR - Math.min(60, (y - FLOOR) * 0.35); return [HX + vx * e, y]; };
       g.lineCap = 'round';
       for (let i = 0; i < n; i++) {
-        const ang = dir + (r() - 0.5) * spread, sp = t['spark-speed'] * (0.35 + 0.65 * r()), life = t['spark-life'] * (0.5 + 0.5 * r());
+        const ang = dir + (r() + r() - 1) * spread * 0.62, sp = t['spark-speed'] * (0.25 + 1.0 * r() ** 0.8), life = t['spark-life'] * (0.55 + 0.75 * r());
         if (u > life) continue;
-        const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp, a = 1 - u / life;
-        const [x1, y1] = pos(vx, vy, u), [x0, y0] = pos(vx, vy, Math.max(0, u - 0.035));
-        if (t.glow > 0) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.strokeStyle = rgba(t['spark-color'], a * t.glow * 0.25); g.lineWidth = t['spark-size'] * 5; g.stroke(); }
-        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.strokeStyle = rgba(t['spark-color'], a); g.lineWidth = t['spark-size']; g.stroke();
+        const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp, a = (1 - u / life) ** 0.7, big = 0.6 + r() * 0.9;
+        const [x1, y1] = pos(vx, vy, u + 0.012), [x0, y0] = pos(vx, vy, Math.max(0, u - 0.03));
+        const line = (c, w) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+        if (t.glow > 0) line(rgba(t['spark-color'], a * (0.08 + t.glow * 0.2)), t['spark-size'] * 5 * big);
+        line(rgba(t['spark-color'], a), t['spark-size'] * 1.5 * big); line(rgba('#ffffff', a * a * 0.9), t['spark-size'] * 0.6 * big);
       }
       g.restore();
       // smoke and debris are drawn normally, not added as light
       if (t.smoke > 0) {
         const r2 = rng(5);
-        for (let i = 0; i < 14; i++) {
-          const ox = (r2() - 0.5) * 120, rise = 40 + r2() * 80, life = 0.9 + r2() * 0.6;
+        for (let i = 0; i < 22; i++) {
+          const ox = (r2() - 0.4) * 260, rise = 20 + r2() * 150, life = 0.8 + r2() * 0.9, sz = 0.6 + r2() * 0.7;
           if (u > life) continue;
-          const k = u / life, R = 20 + 70 * ease(k) * (0.6 + r2() * 0.6);
-          g.beginPath(); g.arc(HX + ox * (0.3 + k), HY + 30 - rise * k, R, 0, Math.PI * 2);
-          g.fillStyle = `rgba(120,112,104,${(t.smoke * 0.32 * (1 - k)).toFixed(3)})`; g.fill();
+          const k = u / life, R = 46 + 130 * ease(k) * sz, x = HX + ox * (0.25 + ease(k)), y = HY + 40 - rise * k, a = t.smoke * 0.34 * (1 - k) * Math.min(1, u * 18), warm = Math.max(0, 1 - u * 4);
+          const gr = g.createRadialGradient(x - R * 0.2, y - R * 0.25, 0, x, y, R), c = `${Math.round(138 + 90 * warm)},${Math.round(122 + 36 * warm)},${Math.round(108 - 20 * warm)}`;
+          gr.addColorStop(0, `rgba(${c},${a.toFixed(3)})`); gr.addColorStop(0.5, `rgba(${c},${(a * 0.55).toFixed(3)})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x - R, y - R, R * 2, R * 2);
         }
       }
       if (t.debris > 0) {
         const r3 = rng(9);
         for (let i = 0; i < Math.round(t.debris); i++) {
-          const ang = -0.9 + (r3() - 0.5) * 2.4, sp = 300 + r3() * 700, spin = (r3() - 0.5) * 30, sz = 4 + r3() * 8;
-          let x = HX + Math.cos(ang) * sp * u, y = HY + Math.sin(ang) * sp * u + 0.5 * 2200 * u * u;
-          if (y > FLOOR) y = FLOOR;
-          g.save(); g.translate(x, y); g.rotate(spin * Math.min(u, 0.6));
-          g.fillStyle = '#6b7080'; g.strokeStyle = '#1a1d24'; g.lineWidth = 1.5;
-          g.fillRect(-sz / 2, -sz / 3, sz, sz * 0.66); g.strokeRect(-sz / 2, -sz / 3, sz, sz * 0.66); g.restore();
+          const ang = -0.8 + (r3() - 0.5) * 2.2, sp = 260 + r3() * 760, spin = (r3() - 0.5) * 34, sz = 9 + r3() * 17, cut = 0.35 + r3() * 0.4;
+          const x = HX + Math.cos(ang) * sp * Math.min(u, 0.75), fall = HY + Math.sin(ang) * sp * u + 0.5 * 2200 * u * u, y = Math.min(FLOOR + 14 * r3(), fall), turn = spin * Math.min(u, 0.55), shine = 0.5 + 0.5 * Math.sin(turn * 2 + i);
+          g.save(); g.globalAlpha = Math.min(1, Math.max(0, (1.7 - u) * 3), Math.max(0, (u - 0.06) * 14)); g.translate(x, y); g.rotate(turn); g.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(turn * 1.3)));
+          g.beginPath(); g.moveTo(-sz, -sz * cut * 0.4); g.lineTo(-sz * 0.1, -sz * cut); g.lineTo(sz, -sz * 0.1); g.lineTo(sz * 0.2, sz * cut); g.closePath();
+          g.fillStyle = `rgb(${Math.round(70 + 150 * shine)},${Math.round(72 + 132 * shine)},${Math.round(84 + 110 * shine)})`; g.fill(); g.strokeStyle = '#120e12'; g.lineWidth = 2; g.stroke(); g.restore();
         }
       }
     }
@@ -329,7 +356,7 @@
         if (changedSound && ctx.sound()) { clearTimeout(audition); audition = setTimeout(() => playHit(t), 250); }
       },
       replay() { prev = 0; },
-      destroy() { cancelAnimationFrame(raf); clearTimeout(audition); cv.remove(); el.style.transform = ''; },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(audition); cv.remove(); lightCv.remove(); el.style.transform = ''; },
     };
   });
 })();

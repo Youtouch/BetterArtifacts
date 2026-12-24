@@ -3,11 +3,14 @@
   "review": "chest-model",
   "title": "Treasure chest model",
   "question": "Which chest should go in the dungeon? Look at the silhouette, the materials and the triangle count. Drag a model to turn every option at once.",
-  "search": "A 3D model review of a treasure chest built into the page: today's flat-lid box against an arched lid, a heavy iron-bound chest and a low-poly version, turning in sync, with triangle counts against today and wood, iron and gold colors to tweak.",
+  "search": "A 3D model review of a treasure chest built into the page: today's flat-lid box against an arched lid with planks and iron bands, a heavy boss chest edged in gold and a low-poly version, turning in sync, with triangle counts against today and wood, iron and gold colors to tweak.",
   "view": "grid",
   "loop": "auto",
   "columns": 1,
-  "stage": { "width": 1280, "height": 900 },
+  "stage": {
+    "width": 1280,
+    "height": 800
+  },
   "tokens": {
     "chest": "model @Chest ~Assets/Props/Chest/ChestLook.asset#chest"
   },
@@ -19,14 +22,72 @@
       "low-poly": "models/chest_lowpoly.obj"
     }
   },
-  "where": { "chest": "Assets/Props/Chest/Chest.prefab" },
+  "where": {
+    "chest": "Assets/Props/Chest/Chest.prefab"
+  },
   "panels": [
-    { "model": "chest", "part": "chest", "rows": 3 }
+    {
+      "model": "chest",
+      "part": "chest",
+      "rows": 3
+    }
   ],
   "options": [
-    { "id": "today", "label": "Today", "summary": "The placeholder box with a flat lid and two bands.", "tokens": { "chest-mesh": "flat" } },
-    { "id": "a", "label": "Arched", "summary": "The classic arched lid, bands over the top. Reads as a treasure chest from any angle.", "tokens": { "chest-mesh": "arched" } },
-    { "id": "b", "label": "Heavy", "summary": "Four bands, corner brackets, studs and feet: a boss-room chest. Costs the most triangles.", "tokens": { "chest-mesh": "heavy", "chest-color": "#8a5a32", "chest-color-2": "#4f5560", "chest-shine": 0.4 } },
-    { "id": "c", "label": "Low poly", "summary": "Five-sided lid, no lid bands: for far away and for phones.", "tokens": { "chest-mesh": "low-poly", "chest-color": "#c0894f" } }
-  ]
+    {
+      "id": "today",
+      "label": "Today",
+      "summary": "The placeholder box with a flat lid and two bands.",
+      "tokens": {
+        "chest-mesh": "flat",
+        "chest-color": "#9a6236",
+        "chest-color-2": "#5b6270",
+        "chest-color-3": "#e0a93a",
+        "chest-light": -24,
+        "chest-height": 38,
+        "chest-ambient": 0.3,
+        "chest-shine": 0.42,
+        "chest-spin": 24,
+        "chest-tilt": 20,
+        "chest-zoom": 1.3
+      }
+    },
+    {
+      "id": "a",
+      "label": "Arched",
+      "summary": "Planks all round, iron bands over an arched lid and a round gold lock. Reads as a treasure chest from any angle.",
+      "tokens": {
+        "chest-mesh": "arched",
+        "chest-color": "#b06a30",
+        "chest-color-2": "#4c5361",
+        "chest-color-3": "#f2b63a"
+      }
+    },
+    {
+      "id": "b",
+      "label": "Heavy",
+      "summary": "Edged in gold, four bands, nails, handles, feet and a shield of a lock: a boss-room chest. Costs the most triangles.",
+      "tokens": {
+        "chest-mesh": "heavy",
+        "chest-color": "#8c4524",
+        "chest-color-2": "#464c5b",
+        "chest-color-3": "#f7b733",
+        "chest-shine": 0.55
+      }
+    },
+    {
+      "id": "c",
+      "label": "Low poly",
+      "summary": "A five-sided lid, one gold trim and a gold lock, nothing else: for far away and for phones.",
+      "tokens": {
+        "chest-mesh": "low-poly",
+        "chest-color": "#cb8646",
+        "chest-color-3": "#f7bd45"
+      }
+    }
+  ],
+  "theme": {
+    "accent": "#e2a13a",
+    "mode": "dark"
+  },
+  "css": ".rk-panels{padding:0;background:#0b0a0e}.rk-p{border-radius:0;background:none}.rk-p-body{padding:0}.rk-model::before,.rk-model::after{content:'';position:absolute;inset:0;pointer-events:none}.rk-model::before{background:radial-gradient(46% 15% at 50% 80%,#ffb43c9c,#b2601a55 45%,transparent),radial-gradient(60% 62% at 50% 52%,#7a4a2066,transparent);mix-blend-mode:screen}.rk-model::after{background:radial-gradient(70% 78% at 50% 52%,transparent 42%,#08070bcc 100%)}.rk-model .rk-model-info{z-index:1;font-weight:600}"
 }

@@ -105,8 +105,8 @@ async function pin(p, text, x = 640, y = 380) {
   const st = await p.$(`.rk-frame[data-opt="${cur}"] .rk-stage`);
   const r = await st.boundingBox();
   await p.mouse.click(r.x + Math.min(r.width - 10, x - r.x + r.width / 4), r.y + r.height / 2);
-  await p.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 5000 });
-  await p.type('.rk-pop input', text);
+  await p.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 5000 });
+  await p.type('.rk-pop textarea', text);
   await p.keyboard.press('Enter');
   await wait(200);
   await p.keyboard.press('h');

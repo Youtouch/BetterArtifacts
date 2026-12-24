@@ -96,7 +96,7 @@ export async function wordsReview(file, size, t) {
       await t.shot(page, `words-${size.name}-point`);
     }
     if (touch) await page.touchscreen.tap(b.x, b.y); else await page.mouse.click(b.x, b.y);
-    await page.waitForSelector('.rk-pop:not(.rk-reword):not([hidden]) input', { timeout: 3000 });
+    await page.waitForSelector('.rk-pop:not(.rk-reword):not([hidden]) textarea', { timeout: 3000 });
     await t.wait(200); await t.shot(page, `words-${size.name}-note`);
     await page.keyboard.type('bigger'); await page.keyboard.press('Enter'); await t.wait(200);
     await t.tap(page, '[data-tool="look"]', row);

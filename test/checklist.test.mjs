@@ -85,6 +85,24 @@ async function open(file) {
   return { w, d, S: w.ReviewKit?.state, errs, type, key: (k, o = {}) => (d.activeElement || d.body).dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o })) };
 }
 
+test('a full phone checklist stays visible after marking in a wider window and returning', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { w, d, key, errs } = await open(checklistPage(tmp()));
+  let phone = true;
+  w.matchMedia = (q) => ({ matches: phone && q.includes('max-width: 760px') });
+  key('C', { shiftKey: true });
+  const root = d.querySelector('.rk');
+  assert.equal(root.dataset.sheet, 'full');
+  phone = false;
+  d.querySelector('[data-tool="pin"]').click();
+  assert.ok(root.classList.contains('rk-ismarking'));
+  phone = true;
+  d.querySelector('[data-act="send"]').click();
+  assert.ok(d.querySelector('.rk-ckask'));
+  assert.equal(root.dataset.sheet, 'full');
+  assert.equal(root.classList.contains('rk-ismarking'), false);
+  assert.deepEqual(errs, []);
+});
+
 test('on the page: answered by key and by press, a note on No, what is left, undo, and one question on Send', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { w, d, S, errs, type, key } = await open(checklistPage(tmp()));
   assert.deepEqual(errs, []);

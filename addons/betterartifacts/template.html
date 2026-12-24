@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="BetterArtifacts 0.31.0 (https://github.com/Youtouch/BetterArtifacts)">
+<meta name="generator" content="BetterArtifacts 0.32.0 (https://github.com/Youtouch/BetterArtifacts)">
 <title>RK-TITLE</title>
 <meta name="claude:search" content="A review page made from inside another app.">
 </head>
@@ -35,7 +35,7 @@
  */
 (function reviewKit() {
 'use strict';
-const VERSION = '0.31.0';
+const VERSION = '0.32.0';
 let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
 const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
@@ -2852,6 +2852,7 @@ const ICONS = {
   sliders: 'M4 7h9M17 7h3M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 17h3M11 17h9M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   back: 'M14 6l-6 6 6 6',
   down: 'M7 10l5 5 5-5',
+  up: 'M7 14l5-5 5 5',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7L11.5 6.8M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5',
   people: 'M9 5a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 9 5zM3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M15.5 5.4a3 3 0 0 1 0 5.6M17.5 14.4c2.2.6 3.5 2.5 3.5 5.1',
   help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.1.9-1.1 1.7M12 16.5h.01',
@@ -3705,7 +3706,7 @@ function flushDraft(closing) {
   if (caps.db && rev !== dbRev) { clearTimeout(dbTimer); saveDb('draft', null, closing); if (closing) dbTimer = setTimeout(() => saveDb('draft'), 4000); } // still here after all: the rest too
 }
 function flushNote() {
-  if (popMark) { const v = $('input', els.pop).value.trim(); if (v && v !== popMark.label) { popMark.label = v; changed(); } }
+  if (popMark) { const v = $('textarea', els.pop).value.trim(); if (v && v !== popMark.label) { popMark.label = v; changed(); } }
 }
 function bindKeeping() {
   addEventListener('storage', (e) => {
@@ -3915,6 +3916,7 @@ function buildShell() {
     </main>
     <aside class="rk-panel" aria-label="Your review">
       <button class="rk-grip" data-act="sheet" aria-label="Show or hide the panel" title="Show or hide the panel"><i></i></button>
+      <button class="rk-peekq" data-act="sheet" title="Pick one, rate them and write notes"><span></span>${ico('up')}</button>
       <div class="rk-phead"><div class="rk-seg rk-ptabs" role="tablist" aria-label="Panel">
         <button role="tab" id="rk-t-feedback" aria-controls="rk-pbody" data-panel="feedback" title="Pick an option, rate them and write notes">Feedback<span class="rk-count"></span></button><button role="tab" id="rk-t-tweak" aria-controls="rk-pbody" data-panel="tweak" title="Change the values of the option you see">Tweak</button><button role="tab" id="rk-t-history" aria-controls="rk-pbody" data-panel="history" title="Earlier rounds and what came of each note" hidden>History</button>
       </div><button class="rk-icon rk-fold" data-act="fold" aria-pressed="false" title="Hide the panel so the pictures get the whole width (F)" aria-label="Hide the panel">${ico('fold')}</button></div>
@@ -3967,7 +3969,7 @@ function buildShell() {
   <div class="rk-banner" hidden></div>
   <div class="rk-toast" aria-hidden="true"></div>
   <div class="rk-sr" data-say role="status" aria-live="polite"></div><div class="rk-sr" data-alert role="alert"></div>
-  <form class="rk-pop" aria-label="Say what the mark means" hidden><input maxlength="300" aria-label="What do you mean?" placeholder="What do you mean? Enter to save"><button type="button" class="rk-mic" aria-label="Dictate" title="Dictate" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button><button type="button" class="rk-chip rk-popwords" data-popwords hidden aria-label="Change the words"></button></form>
+  <form class="rk-pop" aria-label="Say what the mark means" hidden><textarea rows="1" maxlength="1000" aria-label="What do you mean?" placeholder="What do you mean? Enter to save"></textarea><button type="button" class="rk-mic" aria-label="Dictate" title="Dictate" hidden>${ico('mic')}</button><button type="button" class="rk-voicepop" data-voicepop hidden title="Record a voice note on this mark (up to a minute)" aria-label="Record a voice note">${ico('wave')}</button><button type="button" class="rk-voicepop" data-imgpop title="Add a reference picture (or paste one with Ctrl+V)" aria-label="Add a reference picture">${ico('image')}</button><button class="rk-btn">Add</button><button type="button" class="rk-chip rk-popwords" data-popwords hidden aria-label="Change the words"></button></form>
   <form class="rk-pop rk-reword" aria-label="Change words" hidden></form>
   <div class="rk-measure" aria-hidden="true"></div>
   <div class="rk-help" role="dialog" aria-modal="true" aria-label="How to review" hidden></div>
@@ -4024,6 +4026,7 @@ function buildShell() {
   els.q.textContent = cfg.question || '';
   els.q.title = cfg.question || '';
   els.ask.innerHTML = askHtml(); els.ask.title = cfg.question || '';
+  $('.rk-peekq span', els.root).innerHTML = cfg.question ? askHtml() : 'Pick one and say why';
   placeViews(); themeApply();
   els.title.title = cfg.title || '';
   root.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; }, true);
@@ -4070,7 +4073,8 @@ function buildShell() {
     toast('Backdrop set for this visit. View > Your own backdrop takes it away again.');
   });
   els.pop.addEventListener('submit', (e) => { e.preventDefault(); popCommit(); });
-  els.pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } else if (e.key === 'Tab') within(els.pop, e); });
+  els.pop.addEventListener('input', (e) => { const t = e.target; if (/\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' '); popFit(); });
+  els.pop.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && e.target.matches('textarea')) { e.preventDefault(); popCommit(); } else if (e.key === 'Escape') { e.stopPropagation(); popClose(true); } else if (e.key === 'Tab') within(els.pop, e); });
   bindWords();
   window.addEventListener('resize', () => { flyClose(); placeViews(); tabsRoom(); askRoom(); fitAll(); besideFit(); sheetApply(); foldApply(); transportRoom(); fitMoments(); });
   document.fonts?.ready?.then(() => { tabsRoom(); askRoom(); for (const x of $$('.rk-marks', els.stages)) x._drawn = null; fitAll(); });
@@ -4134,11 +4138,21 @@ function askRoom() {
   c.remove('rk-longask');
   if (els.ask.clientHeight && els.ask.scrollHeight > els.ask.clientHeight + 2) c.add('rk-longask');
 }
+// In a row that scrolls, the option you went to comes into sight; where you scrolled the row yourself, it stays.
+let tabSeen = null;
+function tabInSight() {
+  const box = els.tabs, b = tabSeen === S.cur || box.scrollWidth <= box.clientWidth + 1 ? null : $('[aria-selected=true]', box);
+  tabSeen = S.cur;
+  if (!b) return;
+  const a = b.getBoundingClientRect(), r = box.getBoundingClientRect(), pad = 28; // a piece of the next one shows there is more
+  if (a.left < r.left + pad) box.scrollLeft += a.left - r.left - pad; else if (a.right > r.right - pad) box.scrollLeft += a.right - r.right + pad;
+}
 // option tabs that don't fit beside the title move to a row of their own, so no name is cut to a stub
-function tabsRoom() {
+function tabsRoom() { tabsFit(); tabInSight(); }
+function tabsFit() {
   const top = els.tabs.parentElement;
   if (!top) return;
-  top.classList.remove('rk-tabrow', 'rk-tabdots');
+  top.classList.remove('rk-tabrow', 'rk-tabdots', 'rk-tabtight');
   if (innerWidth <= 760 || !top.clientWidth) return;
   const width = () => { top.classList.add('rk-tabmeasure'); const x = els.tabs.scrollWidth; top.classList.remove('rk-tabmeasure'); return x; };
   const need = width();
@@ -4148,7 +4162,7 @@ function tabsRoom() {
   if (need <= room) return;
   // "changed" and "new" shrink to a dot before the tabs take a row of their own
   top.classList.add('rk-tabdots');
-  if (width() > room) { top.classList.remove('rk-tabdots'); top.classList.add('rk-tabrow'); if (width() > els.tabs.clientWidth) top.classList.add('rk-tabdots'); }
+  if (width() > room) { top.classList.remove('rk-tabdots'); top.classList.add('rk-tabrow'); if (width() > els.tabs.clientWidth) top.classList.add('rk-tabdots'); if (width() > els.tabs.clientWidth) top.classList.add('rk-tabtight'); }
 }
 function transportRoom() {
   els.root.style.setProperty('--rk-tp', els.media.hidden ? '0px' : Math.round(els.media.getBoundingClientRect().height || 44) + 'px');
@@ -4203,7 +4217,7 @@ function gridFit() {
   const cs = getComputedStyle(el), gap = parseFloat(cs.columnGap) || 10, n = el.children.length;
   const w = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0), h = el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
   if (!(w > 0 && h > 0) || !n) return;
-  const head = 36, least = Math.min(w, narrow() ? w : 300);
+  const head = 36, least = Math.min(w, narrow() ? w : 300, narrow() ? w : Math.sqrt(50700 * W / H)); // a tall picture reads at less width: the same area as 300 × 169
   let best = null;
   for (let c = 1; c <= n; c++) {
     const rows = Math.ceil(n / c), cw = (w - gap * (c - 1)) / c, ch = (h - gap * (rows - 1)) / rows - head;
@@ -5178,7 +5192,9 @@ function fitAt(vp) {
   if (S.real && zoomable()) S.z.k = (realScale() || s0) / s0;
   const z = zoomable() ? S.z : { k: 1, x: 0, y: 0 }, s = s0 * z.k;
   const x = (w - W * s) / 2 + z.x, y = (h - H * s) / 2 + z.y;
+  const late = new Set(); // hundreds of notes: they grow with the picture while you zoom, and are drawn at their size when you stop
   for (const st of sts) {
+    if (S.marks.length > 200 && st.dataset.scale && +st.dataset.scale !== s && $('.rk-marks', st)?.firstChild) late.add(st);
     st.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
     st.dataset.scale = s;
     st.dataset.ox = x; st.dataset.oy = y;
@@ -5195,7 +5211,11 @@ function fitAt(vp) {
   const edge = $(':scope > .rk-edge', vp);
   if (edge) edge.style.left = `${Math.min(w - 14, x + W * s)}px`;
   vp.classList.toggle('rk-zoomed', z.k > 1.001);
-  for (const st of sts) if (!st.classList.contains('rk-under')) drawMarks(st);
+  for (const st of sts) {
+    if (st.classList.contains('rk-under')) continue;
+    clearTimeout(st._late);
+    if (late.has(st)) st._late = setTimeout(() => drawMarks(st), 90); else drawMarks(st);
+  }
 }
 
 /* ---------- media and mounts ---------- */
@@ -6171,7 +6191,7 @@ function addMark(o, st, m, e) {
   markOnWeb(st, m);
   markOnSound(st, m);
   markElement(st, m);
-  S.marks.push(m);
+  S.marks.push(m); tipsDone();
   drawMarks(st);
   renderPanel();
   changed();
@@ -6190,7 +6210,7 @@ function addSpanNote() {
   const sc = S.sect;
   const m = { kind: 'span', id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), opt: o.id, color: S.color, label: '', t: sc.a, span: [sc.a, sc.b] };
   if (S.screens.length > 1) m.screen = S.screen;
-  S.marks.push(m);
+  S.marks.push(m); tipsDone();
   if (!S.showMarks) { S.showMarks = true; renderTools(); }
   renderTop(); redrawAll(); renderPanel(); changed();
   const r = ($(`.rk-frame[data-opt="${cssEsc(o.id)}"] .rk-vp`, els.stages) || els.stages).getBoundingClientRect();
@@ -6412,6 +6432,12 @@ function fitWords(t, size, room, least = 8) { // the most of it that fits, with 
   while (lo < hi) { const n = (lo + hi + 1) >> 1; if (inkW(t.slice(0, n) + '…', size) <= room) lo = n; else hi = n - 1; }
   return (cutAt(t, lo) || t.slice(0, lo)).trimEnd() + '…';
 }
+// Words too long for one line on the picture go on in a second one, parted at a space.
+function twoLines(t, size, room) {
+  let a = '';
+  for (const w of t.split(' ')) { const next = a ? `${a} ${w}` : w; if (inkW(next, size) > room) break; a = next; }
+  return a && a.length < t.length ? [a, fitWords(t.slice(a.length + 1), size, room, 1)] : [fitWords(t, size, room, 1), ''];
+}
 // a note on a stretch of time: a line at the top of the picture, bright while the clock is inside its stretch
 function spanSvg(m, k, n, row = 0) {
   const on = clockless() || inSpan(m.span), c = esc(m.color), x = 14 * k, y = 14 * k + row * 34 * k, h = 28 * k;
@@ -6478,17 +6504,19 @@ function markSvg(m, k, n) {
   const gapL = (m.kind === 'pin' ? 32 : 16) * k;
   const roomR = W - lx - 20 * k, roomL = lx - gapL - 4 * k;
   const left = wide > roomR && roomL > roomR;
+  let line2 = '';
   const room = left ? roomL : roomR;
   if (room < 40 * k) ltext = rtext = ''; // a sliver of a picture: the number is there, the words are in the list
-  else if (wide > room) { ltext = fitWords(ltext, 14 * k, room, 1); rtext = fitWords(rtext, 12 * k, room, 1); }
+  else if (wide > room) { [ltext, line2] = twoLines(ltext, 14 * k, room); rtext = fitWords(rtext, 12 * k, room, 1); }
   const tx = left ? lx - gapL : lx + 16 * k, anchor = left ? ' text-anchor="end"' : '';
-  ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k);
-  const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(bidi(ltext, m.label))}</text>` : '';
-  const rtxt = rtext ? `<text x="${tx}" y="${ly + 22 * k}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}"${anchor}>${esc(bidi(rtext, rep))}</text>` : '';
+  const drop = line2 ? 17 * k : 0;
+  ly = clamp(ly, 14 * k, H - (rtext ? 26 : 8) * k - drop);
+  const lab = ltext ? `<text x="${tx}" y="${ly + 4 * k}" font-size="${14 * k}" class="rk-mlabel" stroke-width="${4 * k}"${anchor}>${esc(bidi(ltext, m.label))}${line2 ? `<tspan x="${tx}" dy="${drop}">${esc(bidi(line2, m.label))}</tspan>` : ''}</text>` : '';
+  const rtxt = rtext ? `<text x="${tx}" y="${ly + 22 * k + drop}" font-size="${12 * k}" class="rk-mreply" stroke-width="${4 * k}"${anchor}>${esc(bidi(rtext, rep))}</text>` : '';
   let pic = '';
   const im = m.images?.[0];
   if (im?.data && n && !isRef(im.data)) { // the first reference picture, small, under the note
-    const pw = 84 * k, ph = Math.min(84 * k, pw * (im.height / im.width || 1)), px = left ? tx - pw : tx, py = clamp(ly + (rtext ? 30 : 12) * k, 0, H - ph);
+    const pw = 84 * k, ph = Math.min(84 * k, pw * (im.height / im.width || 1)), px = left ? tx - pw : tx, py = clamp(ly + (rtext ? 30 : 12) * k + drop, 0, H - ph);
     pic = `<image class="rk-mref" href="${esc(im.data)}" x="${px}" y="${py}" width="${pw}" height="${ph}" preserveAspectRatio="xMidYMid meet"><title>${esc(im.name || 'Reference picture')}</title></image><rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="none" stroke="${c}" stroke-width="${2 * k}"/>`;
   }
   return `<g class="rk-mark" data-kind="${esc(m.kind)}" data-id="${esc(m.id || '')}">${shape}${tag}${lab}${rtxt}${pic}</g>`;
@@ -6507,7 +6535,7 @@ let popMark = null;
 function popOpen(m, x, y) {
   if (archived) return;
   popMark = m;
-  const f = els.pop, inp = $('input', f);
+  const f = els.pop, inp = $('textarea', f);
   inp.value = m.label || '';
   const vb = $('[data-voicepop]', f);
   if (vb) { vb.hidden = !canVoice(); vb.classList.toggle('rk-live', voiceRec?.target === m.id); }
@@ -6517,20 +6545,27 @@ function popOpen(m, x, y) {
   const u = m.kind === 'pin' && !m.label && pinWords(m), wb = $('[data-popwords]', f); // a note on words often wants other words
   if (wb) { wb.hidden = !u; wb[u ? 'removeAttribute' : 'setAttribute']('aria-label', 'Change the words'); wb.innerHTML = u ? `${ico('words')}<span>Change the words “${esc(short(u.base, 28))}”</span>` : ''; }
   f.hidden = false;
-  const r = f.getBoundingClientRect();
-  f.style.left = clamp(x + 12, 8, innerWidth - r.width - 8) + 'px';
-  f.style.top = clamp(y + 12, 8, innerHeight - r.height - 8) + 'px';
+  popAt = [x, y]; popFit();
   setTimeout(() => { if (popMark === m && !f.hidden) inp.focus(); }, 0);
+}
+// The box grows with a long note (six lines, then it scrolls) and stays on the screen while it does.
+let popAt = [0, 0];
+function popFit() {
+  const f = els.pop;
+  growText($('textarea', f));
+  const r = f.getBoundingClientRect();
+  f.style.left = clamp(popAt[0] + 12, 8, innerWidth - r.width - 8) + 'px';
+  f.style.top = clamp(popAt[1] + 12, 8, innerHeight - r.height - 8) + 'px';
 }
 function popCommit() {
   if (!popMark) return popClose();
-  const v = $('input', els.pop).value.trim();
+  const v = $('textarea', els.pop).value.trim();
   if (v !== popMark.label) { popMark.label = v; changed(); }
   popClose();
   redrawAll(); renderPanel();
 }
 function popClose(discard) {
-  const v = $('input', els.pop).value.trim();
+  const v = $('textarea', els.pop).value.trim();
   if (popMark && !discard && v && v !== popMark.label) { popMark.label = v; changed(); redrawAll(); renderPanel(); }
   const m = popMark, had = els.pop.contains(document.activeElement);
   if (had) document.activeElement.blur(); // WebKit can keep sending shortcuts to the hidden label input.
@@ -7390,7 +7425,7 @@ function measKeep() { // PageProof's Create comment: the measurement becomes a n
   if (o.id !== S.cur) selectOpt(o.id);
   addMark(o, measHome({ opt: o.id }) || st, { ...g, measure: r.doc }, { clientX: v.left + (one ? (l[0] + l[2]) / 2 : at ? at.x : b.x + b.w) * s, clientY: v.top + (one ? (l[1] + l[3]) / 2 : at ? at.y : b.y + b.h) * s });
   S.color = was;
-  $('input', els.pop).placeholder = r.doc.contrast || r.doc.color ? 'What should the color be? Enter to save' : 'What should it be? Enter to save';
+  $('textarea', els.pop).placeholder = r.doc.contrast || r.doc.color ? 'What should the color be? Enter to save' : 'What should it be? Enter to save';
   drawMeas();
 }
 async function measDropper() { // the browser's own dropper reads any pixel on screen, also where the page may not: it fills in the spot they pressed
@@ -7407,7 +7442,8 @@ function measKey(e) { // while measuring: true when the key was for it
   if (e.key === 'Enter' && S.meas && !e.target.closest?.('button')) { e.preventDefault(); measKeep(); return true; }
   if (e.key.startsWith('Arrow') && S.meas?.kind === 'line') { // the end drawn last, by one pixel of the picture
     e.preventDefault();
-    const st = measHome(S.meas), per = pictureAt(st, S.meas.b)?.per || 1, n = (e.shiftKey ? 10 : 1) / per, a = /Left|Right/.test(e.key) ? 'x' : 'y', b = { ...S.meas.b };
+    const st = measHome(S.meas); if (!st) return true; // its option is not on the page now
+    const per = pictureAt(st, S.meas.b)?.per || 1, n = (e.shiftKey ? 10 : 1) / per, a = /Left|Right/.test(e.key) ? 'x' : 'y', b = { ...S.meas.b };
     b[a] = clamp(b[a] + (/Left|Up/.test(e.key) ? -n : n), 0, a === 'x' ? W : H); delete b['s' + a];
     S.meas = { ...S.meas, b }; drawMeas(); return true;
   }
@@ -7460,9 +7496,9 @@ function foldApply() {
   }
   requestAnimationFrame(() => { askRoom(); fitAll(); transportRoom(); });
 }
-/* On phones the panel is a bottom sheet: a peek strip with the tabs, half height to tweak while watching
+/* On phones the panel is a bottom sheet: a peek strip with the question, which is in sight nowhere else then, half height to tweak while watching
    the stage above it, or full height to write. Drag the grip or tap it. */
-const SHEET_PEEK = 54;
+const SHEET_PEEK = 76;
 function sheetHeights() {
   const vh = window.visualViewport?.height || innerHeight;
   return { peek: SHEET_PEEK, half: Math.round(vh * 0.46), full: Math.max(200, Math.round(vh - 150)), fit: fitSheet(vh) ?? SHEET_PEEK };
@@ -7488,7 +7524,11 @@ function sheetApply(px) {
   els.root.style.setProperty('--rk-sheet', h + 'px');
   els.root.dataset.sheet = px != null ? 'drag' : S.sheet === 'fit' && h <= SHEET_PEEK ? 'peek' : S.sheet;
 }
-function setSheet(state) { S.sheet = state; sheetApply(); }
+function setSheet(state) {
+  // On phones the marking bar hides the panel, including any unanswered checks.
+  if (state !== 'peek' && narrow() && (MARKING.includes(S.tool) || S.tool === 'measure')) setTool('look');
+  S.sheet = state; sheetApply();
+}
 function bindSheet() {
   const grip = $('.rk-grip', els.root);
   let d = null;
@@ -7588,6 +7628,7 @@ function news() {
   const changedOpts = S.opts.filter((o) => hasChanges(o) || o.isNew);
   const items = Array.isArray(cfg.changes) ? cfg.changes.map(String) : [];
   if (blinded() || +cfg.round < 2 || (!items.length && !changedOpts.length) || tryLS(() => localStorage.getItem(nk))) return false;
+  if (narrow() && items.length) return false; // on a phone a card that stays above the panel takes half of it: the list is the first thing in the panel, open
   const named = (f) => changedOpts.filter(f).map((o) => esc(o.label)).join(' · '), some = changedOpts.length && !(items.length && changedOpts.length === S.opts.length); // every tab marked: nothing to point out
   els.coach.innerHTML = `<header><b>Round ${esc(cfg.round)}: here's what changed</b><button class="rk-btn" data-act="news-ok" title="Close this: the list stays in Feedback, folded">Got it</button></header>`
     + (items.length ? `<ul class="rk-changes">${items.slice(0, 6).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '')
@@ -7597,9 +7638,16 @@ function news() {
   renderPanel(); // the panel leaves out what the card says
   return true;
 }
+// On a phone the tips are two or three lines, so the question and its answers are in sight under them.
+const shortTips = (words, act = 'coach-ok') => `<p class="rk-tips">${words} <button class="rk-link" data-act="help" title="Every tool and gesture">All tools</button></p><button class="rk-x" data-act="${act}" title="Close this and start" aria-label="Close the tips">×</button>`;
+// Someone who put a note on a picture, or sends, has found their way: the tips go. A pick or a star leaves them, since the row under the finger would move.
+function tipsDone() {
+  if (els.coach.hidden || els.coach.dataset.news || !$('[data-act="coach-ok"]', els.coach)) return;
+  els.coach.hidden = true; tryLS(() => localStorage.setItem('rk:coach:1', '1'));
+}
 function coach() {
   if (blinded() && !tryLS(() => localStorage.getItem(KEY + ':blind-ok'))) {
-    els.coach.innerHTML = `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one is used today. Pick one in Feedback and the names show.</p>
+    els.coach.innerHTML = narrow() ? shortTips(`<b>${esc(S.opts.length)} options, names hidden.</b> Compare without knowing which is which. Pick one and the names show.`, 'blind-ok') : `<p><b>${esc(S.opts.length)} options, names hidden.</b> Compare them without knowing which is which, or which one is used today. Pick one in Feedback and the names show.</p>
     <div class="rk-btns"><button class="rk-btn" data-act="help" title="Every tool, gesture and shortcut">All tools and gestures</button><button class="rk-btn rk-primary" data-act="blind-ok" title="Close this and start">Got it</button></div>`;
     els.coach.hidden = false;
     return;
@@ -7608,7 +7656,7 @@ function coach() {
   const touch = coarse();
   if (cfg.set) {
     const n = cfg.set.items.length, w = setWords();
-    els.coach.innerHTML = `<header><b>${n} ${setNoun()}${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+    els.coach.innerHTML = narrow() ? shortTips(`<b>First time here?</b> Tap a ${setNoun()} to look at it and swipe for the next.${w.length ? ` Say ${w.map((x) => x[1]).join(' or ')} on each.` : ''} Then Send.`) : `<header><b>${n} ${setNoun()}${n === 1 ? '' : 's'}${cfg.set.ask === 'changes' ? ' that changed' : ''}</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       <li>${ico('grid')}<span><b>Look.</b> ${touch ? 'Tap one to look at it, swipe for the next.' : 'Click one to look at it. <kbd>←</kbd> <kbd>→</kbd> go on, <kbd>G</kbd> shows them all.'}</span></li>
       ${w.length ? `<li>${ico('tick')}<span><b>Say it on each.</b> ${w.map((x) => `${x[1]}${touch ? '' : ` <kbd>${x[2].toUpperCase()}</kbd>`}`).join(', ')}${cfg.set.limit ? `, up to ${cfg.set.limit} to keep` : ''}.</span></li>` : ''}
       <li>${ico('send')}<span><b>Point at things, then send.</b> Note pins a comment on a ${setNoun()}, Draw circles it.</span></li>
@@ -7617,7 +7665,7 @@ function coach() {
     return;
   }
   const n = Math.min(9, S.opts.length), base = esc(baseline().label);
-  els.coach.innerHTML = `<header><b>First time here?</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
+  els.coach.innerHTML = narrow() ? shortTips(`<b>First time here?</b> ${S.opts.length < 2 ? 'Tap Note to point at something,' : 'Swipe to compare, tap Note to point at something,'} ${S.opts.length < 2 ? 'say what you think' : 'pick one'}, then Send.`) : `<header><b>First time here?</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       ${S.opts.length < 2 ? '' : `<li>${ico('grid')}<span><b>Compare.</b> ${touch ? `Swipe the picture or tap the names above it. Press and hold to see ${base}.` : `Press <kbd>1</kbd> to <kbd>${n}</kbd>, or click a picture. Hold <kbd>Space</kbd> to see ${base}.`}</span></li>`}
       <li>${ico('pin')}<span><b>Point at things.</b> Note pins a comment on the picture, Draw circles it.</span></li>
       <li>${ico('send')}<span><b>${S.opts.length < 2 ? 'Say what you think, send.' : 'Pick one, say why, send.'}</b> ${caps.db ? 'It goes back to whoever made this page.' : byPerson() ? `Nothing is uploaded: you get a small file to give to ${esc(toWhom())}.` : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
@@ -7627,6 +7675,7 @@ function coach() {
 
 const growText = (t) => { t.style.height = ''; if (t.scrollHeight > t.offsetHeight) t.style.height = `${t.scrollHeight + 2}px`; };
 function renderPanel() {
+  if (!opt(S.cur)) S.cur = S.opts[0].id;
   const o = opt(S.cur);
   if (archived) {
     $('[data-panel="feedback"]', els.panel).setAttribute('aria-selected', 'true');
@@ -8096,7 +8145,7 @@ function feedbackPanel(o) {
   html += `<div class="rk-sec rk-markssec"><h4>On the ${cfg.set ? setNoun() : 'picture'}</h4>${markFilters(o)}`;
   if (ms.length && filtering() && !ms.some((m) => markShown(m))) html += `<p class="rk-hint">None of your marks here match the filter.</p>`;
   html += ms.length
-    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}" role="img" aria-label="${meaning(m.color)}" title="${meaning(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : m.width && cfg.widths && m.width !== S.width ? `<button class="rk-link" data-width="${m.width}" data-go="${esc(m.id)}" title="Made at ${esc(widthLabel(m.width))}: lay it out that wide">${m.width} px</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : m.measure ? esc(measShort(m.measure)) : m.web ? webLink('', m) : `<span title="${esc(m.kind)}">${meaning(m.color) || esc(m.kind)}</span>`}</span><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete ${m.private ? 'this private note' : `note ${no}`}" title="Take this mark off">×</button>${m.words ? `<p class="rk-words">${wordsHtml(m)}<button class="rk-chip" data-wedit="${esc(m.id)}" title="Type other words">Edit</button><button class="rk-chip" data-wold="${esc(m.id)}" aria-pressed="${S.asWas === m.id}" title="See the picture with the words as they were">Show the original</button></p>` : ''}<textarea data-mlabel="${esc(m.id)}" rows="1" placeholder="${m.words ? 'Say why, if it helps' : 'Add a note'}" aria-label="${esc(m.private ? 'Private note' : `Note ${no}`)}, ${meaning(m.color)} ${esc(m.kind)}" maxlength="300">${esc(m.label)}</textarea>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.measure ? `<p class="rk-where rk-measured">${ico('measure')}<span>${esc(measWords({ ...m.measure, options: Object.fromEntries(Object.entries(m.measure.options || {}).map(([k, v]) => [opt(k)?.label || k, v])) }))}</span></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
+    ? `<ol class="rk-marklist">${ms.map((m) => { if (!markShown(m)) return ''; const no = markNo(m), rep = m.private ? '' : replyFor(m, no); return `<li${m.private ? ' class="rk-priv"' : ` value="${no}"`}><i style="background:${esc(m.color)}" role="img" aria-label="${meaning(m.color)}" title="${meaning(m.color)}"></i><b title="${m.private ? 'Private: only on this page in this browser' : ''}">${m.private ? ico('lock') : no}</b><span>${cfg.set && m.screen ? `<button class="rk-link" data-item="${esc(m.screen)}" title="Go to ${esc(setItem(m.screen).label)}">${esc(setItem(m.screen).label)}</button>` : m.width && cfg.widths && m.width !== S.width ? `<button class="rk-link" data-width="${m.width}" data-go="${esc(m.id)}" title="Made at ${esc(widthLabel(m.width))}: lay it out that wide">${m.width} px</button>` : Array.isArray(m.span) ? `<button class="rk-link" data-loopspan="${esc(m.id)}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.t != null && !m.model ? `<button class="rk-link" data-seek="${m.t}" title="Go to this moment">${m.t}s</button>` : m.model ? modelLink('', m) : m.measure ? esc(measShort(m.measure)) : m.web ? webLink('', m) : `<span title="${esc(m.kind)}">${meaning(m.color) || esc(m.kind)}</span>`}</span><button class="rk-x" data-mdel="${esc(m.id)}" aria-label="Delete ${m.private ? 'this private note' : `note ${no}`}" title="Take this mark off">×</button>${m.words ? `<p class="rk-words">${wordsHtml(m)}<button class="rk-chip" data-wedit="${esc(m.id)}" title="Type other words">Edit</button><button class="rk-chip" data-wold="${esc(m.id)}" aria-pressed="${S.asWas === m.id}" title="See the picture with the words as they were">Show the original</button></p>` : ''}<textarea data-mlabel="${esc(m.id)}" rows="1" placeholder="${m.words ? 'Say why, if it helps' : 'Add a note'}" aria-label="${esc(m.private ? 'Private note' : `Note ${no}`)}, ${meaning(m.color)} ${esc(m.kind)}" maxlength="1000">${esc(m.label)}</textarea>${m.part && partSrc(opt(m.opt), m.part) ? `<p class="rk-where" title="Where this part lives in the game">${ico('pin')}<code>${esc(partSrc(opt(m.opt), m.part))}</code></p>` : ''}${m.measure ? `<p class="rk-where rk-measured">${ico('measure')}<span>${esc(measWords({ ...m.measure, options: Object.fromEntries(Object.entries(m.measure.options || {}).map(([k, v]) => [opt(k)?.label || k, v])) }))}</span></p>` : ''}${m.play ? `<p class="rk-played">${canReplay() ? `<button class="rk-chip" data-replay="${esc(m.id)}" title="Play these inputs again on every option">▶ Replay your input</button>` : ''}${clipFrames.has(m.id) && clipMime() ? `<button class="rk-chip" data-clip="${esc(m.id)}" ${clipBusy ? 'disabled' : ''} title="Save a video of what was on screen in those seconds, with the keys you held, as a file beside your feedback">${ico('film')}${clipBusy === m.id ? 'Making the clip…' : m.clipFile ? 'Save the clip again' : `Save clip (${clipSecs(m.id)} s)`}</button>` : ''}<span>${esc(playLine(m.play, 4))}</span>${m.clipFile ? `<small class="rk-clipname" title="Saved as a file: send it with your feedback">${esc(m.clipFile)}</small>` : ''}</p>` : ''}${markExtras(m)}${rep ? `<p class="rk-reply">${ico('reply')}<span>${esc(rep)}</span></p>` : ''}${m.private ? `<p class="rk-privnote">Private: only on this page in this browser. Not sent, not in your file, the summary or a live review.</p>` : threadHtml('', m)}</li>`; }).join('')}</ol>`
     : `<p class="rk-hint"><b>Note</b> pins a comment on the ${cfg.set ? setNoun() : 'picture'}. <b>Draw</b> circles, points or writes on it.${need.words ? ` <button class="rk-link" data-tool="words">Change words</button> types new ones right on the page.` : ''}</p>`;
   html += `</div><div class="rk-sec"><h4>Overall</h4><div class="rk-ta"><textarea data-note="*" rows="3" aria-label="Notes on the whole question" title="Notes on the whole question" placeholder="Anything about the whole question">${esc(S.overall)}</textarea>${micBtn('*')}</div>${overallRecordings()}</div>`;
   html += answeredSection();
@@ -8218,7 +8267,7 @@ function checkKey(e, k) { // true when the key was for the checklist: the focus 
 function checkGo(id) {
   S.panel = 'feedback';
   if (S.fold && !narrow()) setFold(false);
-  if (narrow() && els.root.dataset.sheet !== 'full') setSheet('full');
+  if (narrow()) setSheet('full');
   renderPanel();
   const b = $(ckBtn(id), els.pbody);
   b?.closest('details')?.setAttribute('open', '');
@@ -8941,6 +8990,8 @@ function onPanelInput(e) {
   } else if (t.dataset.mlabel) {
     const m = S.marks.find((x) => x.id === t.dataset.mlabel);
     if (m) { if (/\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' '); m.label = t.value; growText(t); redrawAll(); changed(); }
+  } else if (t.dataset.replyin != null) {
+    growText(t);
   } else if (t.dataset.actInput === 'rename') {
     o.label = t.value.trim() || o.label; renderTop(); changed();
   } else if (t.dataset.vtext) {
@@ -9052,7 +9103,7 @@ function onClick(e) {
   if ('check' in d && b.closest('.rk-menu')) { menuClose(byKey); return setCheck(d.check); }
   if (cfg.set && setClick(d, e)) return;
   if (d.guide && b.closest('.rk-menu')) return setGuide(d.guide, d.v);
-  if (d.opt && b.closest('.rk-tabs')) return selectOpt(d.opt);
+  if (d.opt && b.closest('.rk-tabs')) return goOpt(d.opt);
   if (d.view) { S.view = d.view; if (cfg.set) renderScreens(); renderTop(); renderStages(); changed(); return; }
   if (d.tool) return setTool(d.tool === 'measure' && measuring() ? 'look' : d.tool);
   if (d.width) { if (d.go) { const m = S.marks.find((x) => x.id === d.go); if (m) S.flashNote = noteKey('', m); setTimeout(() => { S.flashNote = null; redrawAll(); }, 2500); } return setWidth(+d.width); }
@@ -9072,7 +9123,7 @@ function onClick(e) {
   if (d.reset) { pushUndo(); o.tokens[d.reset] = o.base[d.reset]; updateTokensLive(o); tweakSync(o); changed(); return; }
   if (d.mix) return mixInto(o, d.mix, d.group);
   if (d.take) return takeValue(d.take, d.tk);
-  if (d.optVals) { selectOpt(d.optVals); if (!els.vals.hidden) keepPlace(els.vals, () => { els.vals.innerHTML = valsTable(); }); return; }
+  if (d.optVals) { goOpt(d.optVals); if (!els.vals.hidden) keepPlace(els.vals, () => { els.vals.innerHTML = valsTable(); }); return; }
   if (d.layAct && S.sel) return layoutAct(o, S.sel.part, d.layAct);
   if (d.selpart) { S.sel = { opt: o.id, part: d.selpart }; setTool('move'); return; }
   if (d.rate) return rate(d.rate, S.ratings[d.rate] === +d.n ? +d.n - 1 : +d.n);
@@ -9082,7 +9133,7 @@ function onClick(e) {
   if (d.ckshow) return checkShow(d.ckshow);
   if (d.act === 'check-go') { S.ckAsk = false; return checkGo(ckOpen().find((c) => c.required)?.id || cfg.checklist[0].id); }
   if (d.act === 'retest') { timingEnd(); return retestStart(); }
-  if (d.seeopt) { selectOpt(d.seeopt); return toPart('.rk-others'); }
+  if (d.seeopt) { goOpt(d.seeopt); return toPart('.rk-others'); }
   if (d.act === 'toteam') return toPart('.rk-others');
   if (d.act === 'tolast') return toPart('.rk-last');
   if (d.rcmpwith) { S.rcmpSel = { ...roundsDefault(), a: d.rcmpwith }; (S.folds ||= {}).rcmp = true; roundsStart(); return toPart('.rk-rcmp'); }
@@ -9214,6 +9265,11 @@ function rate(id, n) {
   if (n) S.ratings[id] = n; else delete S.ratings[id];
   renderPanel(); renderTop(); changed();
   if (byKey && had) $(`.rk-star[data-rate="${cssEsc(id)}"][data-n="${n || 1}"]`, els.pbody)?.focus();
+}
+// Gone to by its name or its number, an option further down All comes into sight. Pressed on its own picture nothing may move.
+function goOpt(id) {
+  selectOpt(id);
+  if (S.view === 'grid') $(`.rk-frame[data-opt="${cssEsc(id)}"]`, els.stages)?.scrollIntoView?.({ block: 'nearest', behavior: window.matchMedia?.('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 }
 function selectOpt(id) {
   if (!opt(id)) return;
@@ -9360,7 +9416,7 @@ function arrowsIn(t, e) {
   if (!box || t.tagName !== 'BUTTON') return false;
   const l = $$('button', box).filter(usable), to = l[end != null ? (end + l.length) % l.length : (l.indexOf(t) + step + l.length) % l.length];
   if (!to) return false;
-  if (box.matches('[role=tablist]')) { const d = to.dataset; to.focus(); if (d.opt) selectOpt(d.opt); else { S.panel = d.panel; renderPanel(); redrawAll(); } } else to.focus();
+  if (box.matches('[role=tablist]')) { const d = to.dataset; to.focus(); if (d.opt) goOpt(d.opt); else { S.panel = d.panel; renderPanel(); redrawAll(); } } else to.focus();
   return true;
 }
 let heldBy = null; // a Hold button held with Space or Enter
@@ -9444,7 +9500,7 @@ function bindKeys() {
     }
     if ((e.ctrlKey || e.metaKey || e.altKey) && !altGr) return;
     if (checkKey(e, k)) return;
-    if (/^[1-9]$/.test(key) && S.opts[+key - 1]) return selectOpt(S.opts[+key - 1].id);
+    if (/^[1-9]$/.test(key) && S.opts[+key - 1]) return goOpt(S.opts[+key - 1].id);
     if (e.key === ' ' && e.shiftKey && (isEdited(opt(S.cur)) || wordsFor(opt(S.cur)).length)) { e.preventDefault(); if (!e.repeat && !S.ownHold) ownHold(S.cur); return; }
     if (e.key === ' ' && !blinded() && (S.view === 'single' || S.view === 'side') && S.cur !== baseline().id) {
       e.preventDefault();
@@ -9548,6 +9604,7 @@ async function connect() {
       const data = snap.data();
       const saved = st?.exists ? st.data() : data.state; // pages before 0.8 kept the session inside the feedback
       lastSent = data.status !== 'draft' && data.sentAt ? data.sentAt : null;
+      if (data.status === 'sent') sentWords = saidIn(data);
       if (saved && saved.v === 1) {
         const local = parse(startText), had = tryLS(() => localStorage.getItem(draftKey() + ':db')), at = dbId(saved);
         dbSeen = clone(saved); dbAt = statePath(); dbTrail = [at];
@@ -9642,8 +9699,8 @@ function forAgent(doc) {
   delete more.state;
   return { kit, review, round, status, ...(sentAt ? { sentAt } : {}), updatedAt, ...(reviewer ? { reviewer } : {}), pick, digest: dg, ...(apply ? { apply } : {}), overall, title, question, stage, ...(blind ? { blind } : {}), ...more, options };
 }
-async function putFeedback(doc, closing) { // closing: the page may be going away
-  await withTimeout(caps.db.doc(docPath()).set(forAgent(doc), closing), 15000);
+async function putFeedback(doc, closing, same) { // closing: the page may be going away; same: nothing was said since Send, so what was sent stays as it is
+  if (!same) await withTimeout(caps.db.doc(docPath()).set(forAgent(doc), closing), 15000);
   if (closing) return;
   // the session is a convenience: if it can't be saved, the feedback still went through
   const st = { ...doc.state, trail: dbTrail.slice(-40) };
@@ -9672,6 +9729,10 @@ async function takeDb() {
   if (news) { showTaken(); rev++; keepDraft(); }
 }
 
+// What a feedback says, without when and on which screen: looking at another option after Send edits nothing.
+let sentWords = null;
+const saidIn = (d) => J({ ...d, kit: 0, format: 0, status: 0, updatedAt: 0, sentAt: 0, stage: cfg.widths ? 0 : d.stage, setup: !!d.setup, digest: 0, state: 0 });
+
 // One save at a time, in order: a slow draft can't land on top of what Send wrote, and a change made meanwhile is saved next.
 async function saveDb(status, sentAt, closing) {
   if (!caps.db) return false;
@@ -9686,11 +9747,13 @@ async function saveDb(status, sentAt, closing) {
     const at = rev, doc = feedback(status);
     if (sentAt) doc.sentAt = sentAt;
     else if (lastSent) { doc.status = 'sent-then-edited'; doc.sentAt = lastSent; }
-    await putFeedback(doc, closing);
+    const said = lastSent || sentAt ? saidIn(forAgent(doc)) : null, same = !sentAt && !!said && said === sentWords;
+    await putFeedback(doc, closing, same);
+    // A page hidden during an edit can be restored from the browser cache.
+    if (sentAt) { lastSent = sentAt; sentWords = said; } else if (!same) sentWords = null;
     if (closing) return true;
     dbRev = at;
     if (!DR.noDb) savedRev = Math.max(savedRev, at);
-    if (sentAt) lastSent = sentAt;
     return true;
   } catch (e) {
     console.warn('review kit: save failed', e);
@@ -9745,9 +9808,10 @@ async function send() {
   if (sessionAt()) return tellSession(sessionAt().n < sessionAt().of ? 'next' : 'send'); // the session sends every page at once
   if (!saidAnything() && !inSession() && Date.now() - emptyAsked > 15000) { // the first press on an untouched page says what is missing
     emptyAsked = Date.now();
-    S.panel = 'feedback'; if (S.fold && !narrow()) setFold(false); if (narrow() && els.root.dataset.sheet === 'peek') setSheet('half'); renderPanel();
+    S.panel = 'feedback'; if (S.fold && !narrow()) setFold(false); if (narrow()) setSheet(els.root.dataset.sheet === 'full' ? 'full' : 'half'); renderPanel();
     return toast('There is nothing to send yet. Pick one, rate it or leave a note first. To send it empty, press Send again.', 6000);
   }
+  tipsDone();
   if (!caps.db) {
     // No database here (a file, a static host, a pod): the feedback leaves as text to paste and as a file.
     const doc = feedback('sent');
@@ -10395,7 +10459,7 @@ function threadHtml(who, m) {
     const names = teamNames();
     h += `<div class="rk-tasg"><small>For</small>${names.map((n) => `<button class="rk-chip" data-assign="${esc(k)}" data-to="${esc(n)}" aria-pressed="${!!t.assigned && sameName(t.assigned.to, n)}">${esc(isMe(n) ? `${n} (you)` : n)}</button>`).join('')}<input class="rk-newtag" data-assignin="${esc(k)}" maxlength="40" placeholder="Name" aria-label="Someone else" title="Type a name and press Enter">${t.assigned ? `<button class="rk-link" data-assign="${esc(k)}" data-to="">Nobody</button>` : ''}</div>`;
   }
-  if (open) h += `<input class="rk-tin" data-replyin="${esc(k)}" maxlength="1000" placeholder="${esc(who ? `Reply to ${who}` : 'Add to your note')}, Enter to send" aria-label="${esc(who ? `Reply to ${who}'s note` : 'Reply under your note')}">`;
+  if (open) h += `<textarea class="rk-tin" rows="1" data-replyin="${esc(k)}" maxlength="1000" placeholder="${esc(who ? `Reply to ${who}` : 'Add to your note')}, Enter to send" aria-label="${esc(who ? `Reply to ${who}'s note` : 'Reply under your note')}"></textarea>`;
   const rx = Object.keys(REACTIONS).filter((x) => x === '👍' || x === '👎' || t.reactions[x] || S.reactOpen === k);
   const chip = (x) => { const by = t.reactions[x] || [], me = by.includes(''); return `<button class="rk-rx" data-react="${esc(k)}" data-rx="${esc(x)}" aria-pressed="${me}" aria-label="${esc(`${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}`)}" title="${esc(`${x} ${REACTIONS[x]}${by.length ? `: ${by.map((n) => n || 'you').join(', ')}` : ''}${me ? '. Tap to take yours back' : ''}`)}">${x}${by.length ? `<small>${by.length}</small>` : ''}</button>`; };
   h += `<p class="rk-tacts">${open ? '' : `<button class="rk-link" data-replyopen="${esc(k)}" title="${esc(who ? `Answer ${who}'s note: it goes in your feedback, so ${who} sees it when they open your file` : 'Write under your note: colleagues who open your file see it as a thread')}">${t.replies.length ? 'Reply' : who ? `Reply to ${esc(who)}` : 'Reply'}</button>`}<button class="rk-link${t.assigned ? ' rk-for' : ''}" data-assignopen="${esc(k)}" aria-expanded="${S.assignOpen === k}" title="${esc(t.assigned ? `For ${t.assigned.to}${t.assigned.by ? `, set by ${t.assigned.by}` : ''}. Change who it is for` : 'Say who should take this note. It goes in your feedback; nobody is notified, they find it under For me')}">${t.assigned ? `For ${esc(isMe(t.assigned.to) ? 'you' : t.assigned.to)}` : 'Assign'}</button><button class="rk-link" data-pin="${esc(k)}" aria-pressed="${!!t.pinned}" title="${t.pinned ? 'Unpin it' : 'Keep it in sight for the whole team: everyone who opens your file sees it pinned'}">${t.pinned ? 'Unpin' : 'Pin'}</button><button class="rk-link" data-resolve="${esc(k)}" aria-pressed="${!!t.resolved}" title="${t.resolved ? 'Open it again: it needs work after all' : 'Settled: dealt with, or no longer needed. Everyone who opens your file sees it resolved'}">${t.resolved ? 'Reopen' : 'Resolve'}</button>${canLink() ? `<button class="rk-link" data-notelink="${esc(k)}" title="Copy a link that opens this page at this note">Link</button>` : ''}<span class="rk-rxs">${rx.map(chip).join('')}${S.reactOpen === k ? '' : `<button class="rk-rx rk-rxmore" data-reactopen="${esc(k)}" aria-label="More reactions" title="More reactions: ${esc(Object.entries(REACTIONS).slice(2).map(([x, w]) => `${x} ${w}`).join(', '))}">+</button>`}</span></p>`;
@@ -10827,7 +10891,9 @@ function sessionAnswer() {
     });
   }
   addEventListener('message', (e) => {
-    if (e.source !== window.parent || e.data?.type !== 'ba-session:feedback') return;
+    if (e.source !== window.parent) return;
+    if (e.data?.type === 'ba-session:sheet') return sessionSheet().catch(() => null).then((sheet) => tellSession('sheet-is', { id: e.data.id, sheet }));
+    if (e.data?.type !== 'ba-session:feedback') return;
     let doc = null, more = {};
     try { doc = JSON.parse(JSON.stringify(feedback('draft'))); delete doc.state; more = { any: saidAnything(), said: recap(doc).join(', '), plain: plainText(doc) }; } catch {}
     window.parent.postMessage({ type: 'ba-session:feedback-is', id: e.data.id, doc, ...more }, '*');
@@ -11621,7 +11687,7 @@ let dictTarget = null;
 function setupDictation(d) {
   d.onFinal?.(({ text }) => {
     if (!dictTarget || !text) return;
-    if (dictTarget === 'pop') { const i = $('input', els.pop); i.value = (i.value ? i.value + ' ' : '') + text; return; }
+    if (dictTarget === 'pop') { const i = $('textarea', els.pop); i.value = (i.value ? i.value + ' ' : '') + text; popFit(); return; }
     const ta = $(`[data-note="${cssEsc(dictTarget)}"]`, els.pbody);
     const cur = dictTarget === '*' ? S.overall : S.notes[dictTarget] || '';
     const v = (cur ? cur.replace(/\s*$/, ' ') : '') + text;
@@ -12161,19 +12227,35 @@ function printFrame(v) {
     if (v.readyState >= 2) go(); else v.addEventListener('loadeddata', go, { once: true });
   });
 }
+// A picture or a clip still being read would print as an empty box: a promise to wait for, or null when all are there.
+function picturesRead(box) {
+  const wait = [...$$('img', box).filter((x) => !x.complete).map((x) => x.decode?.().catch(() => {})), ...$$('video', box).filter((v) => v.getAttribute('src')).map(printFrame)];
+  return wait.length ? Promise.race([Promise.all(wait), new Promise((ok) => setTimeout(ok, 2500))]) : null;
+}
 async function printSummary() {
   if (printing) return;
   printing = true;
-  const box = hiddenDrawings() ? await withAll(fillPrint) : fillPrint(), was = document.title;
-  const wait = [...$$('img', box).filter((x) => !x.complete).map((x) => x.decode?.().catch(() => {})), ...$$('video', box).filter((v) => v.getAttribute('src')).map(printFrame)];
-  // a picture or a clip still being read would print as an empty box
-  if (wait.length) await Promise.race([Promise.all(wait), new Promise((ok) => setTimeout(ok, 2500))]);
+  const box = hiddenDrawings() ? await withAll(fillPrint) : fillPrint(), was = document.title, wait = picturesRead(box);
+  if (wait) await wait;
   document.title = `${cfg.title}, round ${cfg.round}${reviewerName() ? `, ${reviewerName()}` : ''}`; // the name a saved PDF gets
   addEventListener('afterprint', () => { document.title = was; }, { once: true });
   try { window.print(); } catch { document.title = was; toast('This page can\'t print here. Save the summary as a page (in More) and print that.', 6000); }
   // some browsers come back from print() before they read the page
   const off = () => { printing = false; };
   addEventListener('afterprint', off, { once: true }); setTimeout(off, 1500);
+}
+// The same sheet for a session, which prints its pages' sheets as one document: with its styles, and clips as pictures.
+async function sessionSheet() {
+  if (printing) return null;
+  printing = true;
+  try {
+    const box = hiddenDrawings() ? await withAll(fillPrint) : fillPrint();
+    await picturesRead(box);
+    for (const v of $$('video', box)) { try { const i = new Image(); i.src = pixels(v, v.videoWidth || v.width, v.videoHeight || v.height); i.className = v.className; i.style.cssText = v.style.cssText; v.replaceWith(i); } catch {} }
+    const html = box.innerHTML, css = $$('style').map((x) => x.textContent).join('\n');
+    box.remove();
+    return { html, css };
+  } finally { printing = false; }
 }
 // The saved summary has no kit, so this keeps its pictures as wide as the window lets them be: a phone reads it too.
 const SUMMARY_FIT = `(function(){function fit(full){document.querySelectorAll('.pic').forEach(function(p){var d=p.dataset,w=full===true?+d.w:Math.min(innerWidth>600?+d.w:9999,p.parentElement.clientWidth);p.style.width=w+'px';p.style.height=Math.round(w*d.sh/d.sw)+'px';p.querySelector('.rk-stage').style.transform='scale('+w/d.sw+')'})}fit();addEventListener('resize',fit);addEventListener('beforeprint',function(){fit(true)});addEventListener('afterprint',fit)})()`;
@@ -12441,8 +12523,8 @@ function injectCSS() {
 html,body{margin:0;height:100%}
 body{background:var(--rk-bg);color:var(--rk-ink);font:14px/1.45 var(--rk-font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);overflow:hidden}
 template{display:none}
-.rk{display:grid;grid-template-rows:auto 1fr;height:100dvh}
-.rk,.rk-body{overflow:hidden;overflow:clip} /* clip: nothing inside can scroll the whole page out of place */
+.rk{position:relative;display:grid;grid-template-rows:auto 1fr;height:100dvh}
+.rk,.rk-body{overflow:hidden;overflow:clip} /* clip, and both position:relative: nothing inside, hidden text included, can scroll the whole page out of place */
 .rk *{box-sizing:border-box;min-width:0}
 :where(.rk button){font:inherit;color:inherit}
 .rk-i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -12498,6 +12580,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-tabs button>span{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis}
 .rk-tabs [aria-selected=true] .rk-badge{background:none;box-shadow:inset 0 0 0 1px currentColor;color:inherit}
 .rk-v-grid .rk-hold[data-holdwas] span{display:none}
+.rk-tabtight .rk-tabs kbd{display:none}.rk-tabtight .rk-tabs button{padding:6px 9px;flex:none}.rk-tabtight .rk-tabs button>span{max-width:22ch}
 .rk-tabdots .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
 .rk-tabs [aria-selected=true] kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.85}
 .rk-tabs small{font-size:10px;letter-spacing:-1px;color:light-dark(#b97f00,#f5b400)}
@@ -12513,7 +12596,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-ohead{display:flex;align-items:center;gap:8px}.rk-ohead span{flex:1;color:var(--rk-mute);font-size:13px}
 .rk-ohead i,.rk-omarks i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}
 .rk-omarks li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc-t);font-weight:600}.rk-priv{opacity:.92}.rk-priv>b svg{width:13px;height:13px;color:var(--rk-mute)}.rk-privnote{grid-column:2/-1;margin:0;font-size:11px;color:var(--rk-mute)}.rk-privbtn[aria-pressed=true]{border-color:var(--rk-ink);font-weight:600}.rk-privbtn svg{width:13px;height:13px;margin-right:4px;vertical-align:-2px}.rk-alist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.rk-alist li{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:13px;min-width:0}.rk-alist i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}.rk-alist b{max-width:calc(100% - 110px)}.rk-alist small{flex:1 1 84px;color:var(--rk-mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-apill{padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;background:var(--rk-soft)}.rk-apill.rk-apr-approved{color:#1f9d4c;background:color-mix(in srgb,#1f9d4c 14%,transparent)}.rk-apill.rk-apr-approved-with-changes{color:#c27c00;background:color-mix(in srgb,#c27c00 14%,transparent)}.rk-apill.rk-apr-changes-required{color:#e0352b;background:color-mix(in srgb,#e0352b 14%,transparent)}.rk-apill.rk-wait{color:var(--rk-mute);background:transparent;border:1px dashed var(--rk-line)}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{width:100%;font-size:12px!important;padding:4px 6px!important}.rk-omarks i{min-width:10px;width:10px;height:10px}
+.rk-thread{grid-column:2/-1;flex-basis:100%;display:grid;gap:3px;margin:0 0 2px;padding-left:8px;border-left:2px solid var(--rk-line);min-width:0}.rk-treply{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px;min-width:0}.rk-treply span{flex:1;min-width:0;overflow-wrap:anywhere}.rk-thread .rk-treply i{display:inline-grid;place-items:center;min-width:18px;width:18px;height:18px;border-radius:9px;background:var(--rk-soft);font-style:normal;font-size:11px;font-weight:600}.rk-treply .rk-x{margin-left:auto}.rk-at{color:var(--rk-acc-t);font-weight:600}.rk-priv{opacity:.92}.rk-priv>b svg{width:13px;height:13px;color:var(--rk-mute)}.rk-privnote{grid-column:2/-1;margin:0;font-size:11px;color:var(--rk-mute)}.rk-privbtn[aria-pressed=true]{border-color:var(--rk-ink);font-weight:600}.rk-privbtn svg{width:13px;height:13px;margin-right:4px;vertical-align:-2px}.rk-alist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.rk-alist li{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:13px;min-width:0}.rk-alist i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rk-soft);font-style:normal;font-size:12px;font-weight:600}.rk-alist b{max-width:calc(100% - 110px)}.rk-alist small{flex:1 1 84px;color:var(--rk-mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-apill{padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;background:var(--rk-soft)}.rk-apill.rk-apr-approved{color:#1f9d4c;background:color-mix(in srgb,#1f9d4c 14%,transparent)}.rk-apill.rk-apr-approved-with-changes{color:#c27c00;background:color-mix(in srgb,#c27c00 14%,transparent)}.rk-apill.rk-apr-changes-required{color:#e0352b;background:color-mix(in srgb,#e0352b 14%,transparent)}.rk-apill.rk-wait{color:var(--rk-mute);background:transparent;border:1px dashed var(--rk-line)}.rk-new{display:inline-block;padding:0 5px;border-radius:8px;background:var(--rk-acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;letter-spacing:.02em;vertical-align:1px}.rk-newline{margin:0 0 6px}.rk-thread.rk-hl{border-left-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 12%,transparent);border-radius:0 6px 6px 0}.rk-for{font-weight:600}.rk-tasg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.rk-tasg small{color:var(--rk-mute)}.rk-tasg .rk-chip[aria-pressed=true]{border-color:var(--rk-acc);font-weight:600}.rk-forme{margin:0 0 6px}.rk-rxs{display:inline-flex;gap:3px;flex-wrap:wrap}.rk-rx{border:1px solid var(--rk-line);background:var(--rk-bg);color:var(--rk-ink);border-radius:11px;min-height:22px;padding:0 6px;font-size:12px;line-height:20px;cursor:pointer}.rk-rx small{margin-left:3px;font-size:11px;color:var(--rk-mute)}.rk-rx[aria-pressed=true]{border-color:var(--rk-acc);background:color-mix(in srgb,var(--rk-acc) 16%,transparent)}.rk-rxmore{color:var(--rk-mute)}.rk-tres{margin:0;font-size:12px;color:var(--rk-mute)}.rk-mres{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--rk-mute)}.rk-tacts{margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}.rk-tin{display:block;width:100%;min-height:30px;font-size:13px!important;line-height:1.4;padding:5px 7px!important;resize:none;overflow:hidden;field-sizing:content}.rk-omarks i{min-width:10px;width:10px;height:10px}
 .rk-onote{margin:6px 0 0;font-size:13px}
 .rk-othermark{opacity:.6}.rk-resolved{opacity:.28}.rk-othermark.rk-resolved{opacity:.22}
 .rk-lastlist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
@@ -12855,7 +12938,7 @@ label.rk-row.rk-showlast{display:flex;flex-direction:row-reverse;justify-content
 .rk[data-fold] .rk-pbody{display:none}
 .rk[data-fold] .rk-coach{display:none}
 .rk-count{color:var(--rk-acc-t);font-weight:700}.rk-ptabs button{flex:1 1 auto;min-width:0;padding-left:4px;padding-right:4px;gap:4px}.rk-ptabs:has([data-panel=history]:not([hidden])) button{font-size:13px}
-.rk-pbody{flex:1 1 0;overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
+.rk-pbody{position:relative;flex:1 1 0;overflow-y:auto;padding:0 12px 20px;min-height:0;container-type:inline-size}
 .rk-sec{padding:14px 0;border-bottom:1px solid var(--rk-line)}.rk-sec:first-child{padding-top:6px}
 .rk-open-round{margin:6px 10px 0 0}
 .rk-revisions{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;margin:0;border:0;background:var(--rk-bg);color:var(--rk-ink)}
@@ -12970,7 +13053,7 @@ ${SUMMARY_CSS}
 .rk-pop{position:fixed;z-index:50;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:var(--rk-panel);border:1px solid var(--rk-line);border-radius:10px;box-shadow:0 8px 30px #0005;width:min(380px,90vw)}
 .rk-pop[hidden]{display:none}
 .rk-p-page .rk-p-body{padding:0}.rk-web{position:relative;height:100%;margin:0 auto;overflow:hidden;background:#fff}.rk-web iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:#fff;color-scheme:normal}.rk-web-info{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:#333;padding:16px;text-align:center}.rk-web-info[hidden]{display:none}
-.rk-pop input{flex:1 0 100%;font-size:16px!important}.rk-pop>:last-child{margin-left:auto}
+.rk-pop textarea{flex:1 0 100%;font-size:16px!important;line-height:1.4;max-height:calc(6lh + 18px);resize:none}.rk-pop>:last-child{margin-left:auto}
 .rk-pop .rk-mic{position:static}
 .rk-popwords{flex:1 0 100%;justify-content:flex-start;overflow:hidden}.rk-popwords svg{width:15px;height:15px;margin-right:6px;vertical-align:-3px;flex:none}
 .rk-reword{display:grid;gap:8px;padding:10px 12px 12px;width:min(360px,92vw)}.rk .rk-reword>:last-child{margin-left:0}.rk-reword p{margin:0}.rk-reword textarea{width:100%;resize:none;overflow:hidden;font-size:16px;line-height:1.35;max-height:40vh}
@@ -13042,7 +13125,7 @@ ${SUMMARY_CSS}
 .rk-wl{left:8px}.rk-wr{right:8px}
 .rk-under .rk-marks{display:none}
 .rk-over .rk-marks{z-index:12}
-.rk-grip{display:none}
+.rk-grip,.rk-peekq{display:none}
 .rk-picking .rk-vp{cursor:crosshair;box-shadow:inset 0 0 0 3px var(--rk-acc)}
 .rk-nudge{display:grid;grid-template-columns:repeat(3,40px) 12px 40px 40px;grid-template-rows:repeat(3,40px);gap:4px;margin:8px 0}
 .rk-nudge [data-nudge="0,-1"]{grid-area:1/2}.rk-nudge [data-nudge="-1,0"]{grid-area:2/1}.rk-nudge .rk-nstep{grid-area:2/2;font-size:11px}
@@ -13074,7 +13157,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
 .rk-audit ol{margin:6px 0 0;padding-left:18px}.rk-audit .rk-x{float:right}
 .rk-coach{flex:0 1 auto;overflow:auto;margin:0 12px 6px;padding:12px 14px;border-radius:12px;background:var(--rk-tint);font-size:13.5px}
 .rk-alone .rk-rate label{pointer-events:none}.rk-alone .rk-rate input[type=radio]{display:none}
-.rk-coach[hidden]{display:none}.rk-coach p{margin:0 0 8px}
+.rk-coach[hidden]{display:none}.rk-coach:has(>.rk-tips){display:flex;gap:4px;align-items:flex-start;padding:10px 4px 10px 14px;flex:none}.rk-coach .rk-tips{flex:1;margin:0;line-height:1.45}.rk-coach .rk-tips .rk-link{display:inline;padding:0;min-height:0}.rk-coach>.rk-x{flex:none;width:40px;height:40px;margin:-8px 0 0}.rk-coach p{margin:0 0 8px}
 .rk-coach header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px}.rk-coach header .rk-btn{min-height:32px;padding:4px 14px;flex:none}.rk-coach .rk-changes{margin-bottom:0}.rk-coach .rk-changes+p{margin:8px 0 0}
 .rk-first{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}.rk-first li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:9px;line-height:1.4}.rk-first .rk-i{margin-top:1px;color:var(--rk-acc-t)}
 .rk-inses .rk-send{display:none}.rk-nextp{font-weight:600;background:var(--rk-tint);border-color:transparent;color:var(--rk-acc-t)}
@@ -13094,7 +13177,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk{--rk-bar:calc(58px + env(safe-area-inset-bottom,0px));grid-template-rows:auto minmax(0,1fr)}
   claude-header.rk-top,.rk-top{gap:4px 6px;padding:5px 8px}
   .rk-title{flex:1 1 0}
-  .rk-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rk-title b{font-size:15px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
   .rk-title span{display:none} /* the question heads the Feedback tab */
   .rk-top .rk-tabs .rk-badge{width:8px;height:8px;padding:0;border-radius:50%;font-size:0;background:var(--rk-acc)}
   .rk-tabs{flex:1 1 100%;order:5;padding-bottom:2px}
@@ -13127,7 +13210,9 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-grip{display:grid;flex:none;place-items:center;height:22px;border:0;background:none;cursor:grab;touch-action:none;width:100%}
   .rk-grip i{width:44px;height:5px;border-radius:3px;background:var(--rk-line)}
   .rk-phead{margin:0 8px 6px}.rk-fold{display:none}
-  .rk[data-sheet=peek] .rk-pbody{visibility:hidden}
+  .rk[data-sheet=peek] .rk-pbody{visibility:hidden}.rk[data-sheet=peek] :is(.rk-phead,.rk-coach){display:none}.rk-ismarking .rk-panel{visibility:hidden}
+  .rk[data-sheet=peek] .rk-peekq{display:flex;align-items:center;gap:10px;flex:none;height:52px;margin-top:-4px;padding:0 16px 6px;border:0;background:none;text-align:start;font-size:14px;line-height:1.35}
+  .rk-peekq span{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.rk-peekq .rk-i{color:var(--rk-mute)}
   .rk-stages{padding:6px;gap:6px}.rk-widths>span{display:none}.rk-widths input{width:64px}
   .rk-v-side{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
   .rk-past .rk-v-side{grid-template-rows:repeat(2,minmax(112px,1fr));overflow:auto}
@@ -13166,7 +13251,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
 @media (max-width:760px) and (max-height:420px){
   body{overflow:auto}.rk,.rk .rk-body{display:block;height:auto}.rk .rk-body{padding-bottom:var(--rk-bar)}
   .rk .rk-main{padding-bottom:0}.rk .rk-main>.rk-stages{flex:none;overflow:visible;grid-template-rows:none;grid-auto-rows:calc(56vw + 40px)}.rk .rk-main>.rk-stages.rk-sheet{grid-auto-rows:auto}
-  .rk .rk-panel{position:static;height:auto;overflow:visible;box-shadow:none}.rk .rk-grip{display:none}.rk .rk-pbody{flex:none;visibility:visible!important;overflow:visible}
+  .rk .rk-panel{position:static;height:auto;overflow:visible;box-shadow:none}.rk .rk-panel :is(.rk-grip,.rk-peekq){display:none}.rk .rk-panel .rk-phead{display:flex}.rk.rk-ismarking .rk-panel{visibility:visible}.rk .rk-pbody{flex:none;visibility:visible!important;overflow:visible}
   .rk .rk-title b,.rk .rk-title span{white-space:normal}.rk .rk-toast{bottom:calc(var(--rk-bar) + 8px)}
 }
 @media (prefers-reduced-motion:reduce){.rk *:not(.rk-screen *),.rk *:not(.rk-screen *)::before,.rk *:not(.rk-screen *)::after{transition:none!important;animation:none!important}}

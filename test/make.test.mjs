@@ -89,7 +89,7 @@ test('look: a picture of a built page, one option, the size of a phone', { skip:
   const d = temp();
   assert.equal(run(d, 'tools/review.mjs', join(root, 'examples/health-bar/review.json'), 'page').code, 0);
   const r = run(d, 'tools/look.mjs', 'page');
-  assert.equal(r.code, 0, `${chrome}\n${r.out}`); assert.match(r.out, /picture: page\/look\.png \(1440x900\)/); assert.match(r.out, /no text cut off|to look at/);
+  assert.equal(r.code, 0, `${chrome}\n${r.out}`); assert.match(r.out, /picture: page[\\/]look\.png \(1440x900\)/); assert.match(r.out, /no text cut off|to look at/);
   const b = readFileSync(join(d, 'page/look.png')); assert.equal(b.readUInt32BE(16), 1440); assert.ok(b.length > 20000, `${b.length} bytes: an empty page`);
   const one = run(d, 'tools/look.mjs', 'page', '--option', 'a', '--phone'); assert.equal(one.code, 0, one.out); assert.ok(existsSync(join(d, 'page/look-a-phone.png')));
   assert.match(run(d, 'tools/look.mjs', 'page', '--option', 'zz').out, /no option "zz" \(it has today, a/);

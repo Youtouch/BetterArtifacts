@@ -1,7 +1,7 @@
 // The page maker's own page: drop files, name them, ask the question, get one HTML file to send; and drop that page with
 // the feedback it got to make the next round. Everything happens in the browser; nothing is uploaded.
 import { STARTS } from './starts.js';
-import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gather, kindsIn, kindOf, letterName, niceNames, notesOf, numbered, numbersIn, onPaper, pageHtml, pageName, readPage, reviewId, slug, specOf, startRound, typedAnswer, votesOf } from './page.js';
+import { KINDS, behindOf, byName, defaultQuestion, defaultTitle, fromPage, gather, kindsIn, kindOf, lastFileNumber, letterName, niceNames, notesOf, numbered, numbersIn, onPaper, pageHtml, pageName, readPage, reviewId, slug, filesNeeded, startRound, typedAnswer, votesOf } from './page.js';
 import { VERDICTS, notedPages, addDoc, addPics, countOf, pairs, picsOf, saidLine, saidOn, sayName, sideOf, withoutRoot } from './set.js';
 import { dataUrl, draft, dropped, isPage, isText, madeKey, pathOf, readItem, readPages, readSprites, shelf, size, sumOf, onePerPhoto, opened } from './files.js';
 import { RASTER } from './raster.js';
@@ -249,7 +249,7 @@ async function answers(pages, said) {
     const docs = [];
     for (const f of said) { let d; const text = await f.text(); try { d = JSON.parse(text); } catch { const l = readSaid(text); if (!l.length) throw new Error(`${f.name} is not a feedback file.`); docs.push(...l); continue; } docs.push(...(Array.isArray(d.pages) ? d.pages : [d])); }
     if (docs.length) {
-      if (!page && st?.last && docs.some((d) => String(d.review) === String(st.last.spec.review))) page = { ...st.last.source, docs: st.last.fbs, foreign: false };
+      if (!page && st?.last && docs.some((d) => String(d.review) === String(st.last.spec.review))) page = { ...st.last.source, docs: st.last.submissions || st.last.fbs, foreign: false };
       const about = docs.find((d) => d?.review && d.options), fits = page && about && madeKey(page.spec.review, page.spec.round) === madeKey(about.review, about.round);
       if (!pages.length && about && !fits) { // a page made here before: it is still in this browser
         const mine = await shelved(madeKey(about.review, about.round));
@@ -259,8 +259,8 @@ async function answers(pages, said) {
       if (!page) throw new Error('That is feedback. Drop the review page you sent as well (the .html file), so the two go together.');
       docs.forEach((d) => fitSaid(d, page.spec));
       gather(page.spec, docs);
-      const who = new Map([...page.docs, ...docs].map((d) => [String(d.reviewer || JSON.stringify(d)).toLowerCase(), d]));
-      page.docs = [...who.values()];
+      const unique = new Map([...page.docs, ...docs].map((d) => [JSON.stringify(d), d]));
+      page.docs = [...unique.values()];
       if (!page.foreign) shelf.say(madeKey(page.spec.review, page.spec.round), page.docs);
     }
     if (page.docs.length && !page.foreign) await openRound(); else { st = null; render(); scrollTo(0, 0); }
@@ -342,8 +342,8 @@ async function thumbs() {
 }
 async function openRound() {
   const r = startRound(page, page.docs);
-  st = r.st; files = r.files; start = null; seq = 0;
-  st.last.source = { spec: page.spec, files: page.files, name: page.name, html: page.html };
+  st = r.st; files = r.files; start = null; seq = lastFileNumber(st.round, files);
+  st.last.source = { spec: page.spec, files: page.files, name: page.name, html: page.html, revisions: page.revisions, css: page.css };
   await hydrate(files); await thumbs();
   page = null;
   st.sample = look(); // nothing of theirs to lose until they change something
@@ -352,23 +352,32 @@ async function openRound() {
 }
 async function editPage() { // the page itself, to change it before (or instead of) asking again
   const r = fromPage(page);
-  st = r.st; files = r.files; start = null; seq = 0; st.id = page.spec.review; st.again = true;
+  st = r.st; files = r.files; start = null; seq = lastFileNumber(st.round, files); st.id = page.spec.review; st.again = true;
   await hydrate(files); await thumbs();
   page = null;
   changed(true);
 }
 
 /* ---------- output ---------- */
-function filesNeeded() {
-  const spec = specOf(st), need = new Set(st.set ? picsOf(st.set).map((p) => p.file) : []);
-  for (const o of st.options) for (const x of [...o.items, ...(o.was || [])]) { if (x.file && x.kind !== 'frames') need.add(x.file); if (x.list) x.list.forEach((f) => need.add(f)); }
-  for (const e of st.last?.spec.history || []) for (const v of Object.values({ ...e.values, ...e.todayValues })) if (typeof v === 'string' && files[v]) need.add(v);
-  return { spec, need: [...need].filter((n) => files[n]) };
+function weight() {
+  const counted = new Set();
+  let bytes = KIT.length;
+  for (const n of filesNeeded(st, files)) {
+    const f = files[n];
+    bytes += (f.size || 0) * 1.34;
+    if (f.url) counted.add(f.url);
+  }
+  function count(v) {
+    if (v && typeof v === 'object') { for (const x of Object.values(v)) count(x); return; }
+    if (typeof v === 'string' && !counted.has(v)) { bytes += v.length; if (v.length >= 512) counted.add(v); }
+  }
+  count(st.revisions);
+  if (st.last) count([st.last.spec, st.last.pictures, st.last.submissions || st.last.fbs]);
+  return bytes;
 }
-const weight = () => filesNeeded().need.reduce((a, n) => a + (files[n].size || 0) * 1.34, KIT.length);
 async function filesFor(preview) {
   const out = {};
-  for (const n of filesNeeded().need) {
+  for (const n of filesNeeded(st, files)) {
     const f = files[n], inPage = /^(sounds|models|pages)\//.test(n);
     out[n] = { type: f.type, ...(f.text ? { text: f.text } : {}), url: preview && !inPage && location.protocol !== 'file:' ? (f.view ||= URL.createObjectURL(f.blob)) : f.url || (f.url = await dataUrl(f.blob)) };
   }
@@ -402,6 +411,7 @@ async function getPage() {
   busy(pass ? 'Making and locking the page' : 'Making the page');
   try {
     let html = await build();
+    if (html.length > 400e6) throw new Error('The review with its history is over 400 MB. Reduce the size of the new files.');
     if (pass) { await new Promise((r) => setTimeout(r, 30)); html = await lockInBrowser(html, pass); }
     const blob = new Blob([html], { type: 'text/html' }), name = pageName(st);
     saveAs(blob, name);
@@ -493,7 +503,7 @@ function startView() {
   draft.load().then((d) => {
     if (!d?.st || !(d.st.options?.length || d.st.set) || st || page) return;
     saved.hidden = false;
-    saved.append(h('span', { html: ico('back') }), h('p', h('b', d.st.title || defaultTitle(d.st)), ` ${/^\d+ .*s$/.test(d.st.title || defaultTitle(d.st)) ? 'are' : 'is'} still here from ${when(d.at)}.`), btn('', 'Go on with it', async () => { st = d.st; files = d.files; start = STARTS.find((s) => s.id === d.start) || null; seq = Object.keys(files).length + 100; for (const o of st.options) for (const x of o.items) if (/^blob:/.test(x.thumb || '')) x.thumb = ''; if (st.set) for (const x of [...st.set.pics, ...st.set.old]) x.thumb = ''; await thumbs(); changed(true); }, 'main'), btn('', 'Forget it', () => { draft.drop(); saved.hidden = true; }));
+    saved.append(h('span', { html: ico('back') }), h('p', h('b', d.st.title || defaultTitle(d.st)), ` ${/^\d+ .*s$/.test(d.st.title || defaultTitle(d.st)) ? 'are' : 'is'} still here from ${when(d.at)}.`), btn('', 'Go on with it', async () => { st = d.st; files = d.files; start = STARTS.find((s) => s.id === d.start) || null; seq = lastFileNumber(st.round, files); for (const o of st.options) for (const x of o.items) if (/^blob:/.test(x.thumb || '')) x.thumb = ''; if (st.set) for (const x of [...st.set.pics, ...st.set.old]) x.thumb = ''; await thumbs(); changed(true); }, 'main'), btn('', 'Forget it', () => { draft.drop(); saved.hidden = true; }));
   });
   const made = h('div.made', { hidden: true });
   shelf.list().then((all) => {
@@ -619,6 +629,7 @@ function workView() {
   return frame(left);
 }
 function frame(left) {
+  if (st.last || st.revisions?.length) left.prepend(h('p.hint', 'Everyone with this page can open earlier rounds, including removed options and submitted feedback.'));
   return [h('div.work', left, h('aside.pv', { 'aria-label': 'Preview' },
     h('div.pv-top', h('b', 'What they will see'), h('span', 'Go on, try it.'), btn('out', 'Open full size', openBig, 'quiet'), btn('x', '', () => { document.body.classList.remove('pv-open'); }, 'quiet pv-close', 'Close the preview')),
     h('div.pv-frame', h('p.pv-none', 'Your page shows here as soon as there is something in it.')))),

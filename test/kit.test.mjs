@@ -4,8 +4,8 @@ import { test as run, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { check } from '../tools/check.mjs';
 
 const require = createRequire(import.meta.url);
@@ -923,13 +923,14 @@ test('particle panels from JSON: block sets carry their asset path to every valu
   assert.equal(set.find((x) => x.token === 'sparks-color-end').src, '/Game/FX/Campfire/DA_Campfire.Sparks.colorEnd');
 });
 
-test('the Unreal bridge turns a pick into typed property writes (stand-in for the editor)', { skip: (() => { try { execFileSync('python3', ['--version']); return false; } catch { return 'python3 not installed'; } })() }, () => {
-  const out = execFileSync('python3', [fileURLToPath(new URL('./py/test_unreal_bridge.py', import.meta.url))], { encoding: 'utf8' });
+const python = process.platform === 'win32' ? 'python' : 'python3';
+test('the Unreal bridge turns a pick into typed property writes (stand-in for the editor)', { skip: (() => { try { execFileSync(python, ['--version']); return false; } catch { return 'python3 not installed'; } })() }, () => {
+  const out = execFileSync(python, [fileURLToPath(new URL('./py/test_unreal_bridge.py', import.meta.url))], { encoding: 'utf8' });
   assert.match(out, /unreal bridge logic ok/);
 });
 
-test('the Unreal inbox answers ping, export, capture and apply, and the digest APPLY line parses (stand-in)', { skip: (() => { try { execFileSync('python3', ['--version']); return false; } catch { return 'python3 not installed'; } })() }, () => {
-  const out = execFileSync('python3', [fileURLToPath(new URL('./py/test_unreal_inbox.py', import.meta.url))], { encoding: 'utf8' });
+test('the Unreal inbox answers ping, export, capture and apply, and the digest APPLY line parses (stand-in)', { skip: (() => { try { execFileSync(python, ['--version']); return false; } catch { return 'python3 not installed'; } })() }, () => {
+  const out = execFileSync(python, [fileURLToPath(new URL('./py/test_unreal_inbox.py', import.meta.url))], { encoding: 'utf8' });
   assert.match(out, /unreal inbox ok/);
 });
 
@@ -941,32 +942,39 @@ import { join as pjoin, dirname as pdirname } from 'node:path';
 test('local server: the page saves feedback to files and shows the agent\'s reply from a file', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const db = mkdtempSync(pjoin(tmpdir(), 'rk-db-'));
   const server = await startServer({ root: fileURLToPath(new URL('../examples', import.meta.url)), db, port: 0, log: () => {} });
-  const base = `http://localhost:${server.address().port}/`;
+  const base = `http://127.0.0.1:${server.address().port}/`;
   try {
     // the server refuses other sites and paths outside its two collections
     assert.equal((await fetch(base + '__review/doc?path=feedback/x', { method: 'PUT', body: '{}', headers: { origin: 'https://evil.test' } })).status, 403);
     assert.equal((await fetch(base + '__review/doc?path=../secrets')).status, 400);
     const s = spec('unity-inventory');
-    const { w, d, errs } = await load(specToHtml(s, 'review-kit.js'), (w) => { w.fetch = (u, o) => fetch(new URL(u, base), o); }, base + 'unity-inventory/');
+    let connected = false;
+    const { w, d, errs } = await load(specToHtml(s, 'review-kit.js'), (w) => {
+      w.fetch = (u, o) => {
+        if (decodeURIComponent(u).includes('path=agent/')) connected = true;
+        return fetch(new URL(u, base), o);
+      };
+    }, base + 'unity-inventory/');
     assert.deepEqual(errs, []);
-    await new Promise((r) => setTimeout(r, 300));
+    await until(() => connected, 6000);
+    assert.ok(connected);
     w.ReviewKit.state.pick = 'b';
     d.querySelector('[data-panel="feedback"]').click();
     d.querySelector('[data-act="send"]').click();
     const file = pjoin(db, 'feedback', 'unity-inventory-r1-local.json');
-    for (let i = 0; i < 30 && !exists(file); i++) await new Promise((r) => setTimeout(r, 100));
-    await new Promise((r) => setTimeout(r, 200));
+    const stateFile = pjoin(db, 'state', 'unity-inventory-r1-local.json');
+    await until(() => exists(file) && exists(stateFile), 6000);
     const fb = JSON.parse(readFileSync(file, 'utf8'));
     assert.equal(fb.status, 'sent');
     assert.equal(fb.apply.option, 'b');
     assert.match(fb.digest, /^APPLY b: /m);
     assert.equal(fb.state, undefined, 'the session is kept apart from what the agent reads');
     assert.deepEqual(Object.keys(fb).slice(0, 8), ['kit', 'review', 'round', 'status', 'sentAt', 'updatedAt', 'pick', 'digest']);
-    const st = JSON.parse(readFileSync(pjoin(db, 'state', 'unity-inventory-r1-local.json'), 'utf8'));
+    const st = JSON.parse(readFileSync(stateFile, 'utf8'));
     assert.equal(st.pick, 'b');
     // a reload picks up where the developer left off
     const again = await load(specToHtml(s, 'review-kit.js'), (w) => { w.fetch = (u, o) => fetch(new URL(u, base), o); }, base + 'unity-inventory/');
-    await until(() => again.w.ReviewKit.state.pick === 'b');
+    await until(() => again.w.ReviewKit.state.pick === 'b', 6000);
     assert.equal(again.w.ReviewKit.state.pick, 'b');
     again.w.close();
     // the agent answers by writing a file; the page polls it
@@ -3074,7 +3082,7 @@ test('the zip the page writes opens elsewhere', async () => {
   const blob = zipOf([{ name: '01-héro-note-1.png', data: Uint8Array.of(1, 2, 3) }, { name: 'feedback.txt', data: new TextEncoder().encode('REVIEW hero r1') }]);
   const file = pjoin(mkdtempSync(pjoin(tmpdir(), 'zip-')), 'a.zip');
   writeFileSync(file, Buffer.from(await blob.arrayBuffer()));
-  const out = execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-I', '-X', 'utf8', '-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip()); [print(n, z.read(n)) for n in z.namelist()]', file], { encoding: 'utf8' }).replaceAll('\r\n', '\n');
+  const out = execFileSync(python, ['-I', '-X', 'utf8', '-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip()); [print(n, z.read(n)) for n in z.namelist()]', file], { encoding: 'utf8' }).replace(/\r\n/g, '\n');
   assert.match(out, /^None\n01-héro-note-1\.png b'\\x01\\x02\\x03'\nfeedback\.txt b'REVIEW hero r1'/);
 });
 
@@ -3905,6 +3913,48 @@ test('save clip: no button where the browser can\'t record video', { skip: !JSDO
   assert.ok(d.querySelector('.rk-played'), 'the input is still there');
   assert.equal(d.querySelector('[data-clip]'), null);
   assert.deepEqual(errs, []);
+});
+
+test('picture history: round 5 still shows the pick and Today from round 2', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const P = await import('../maker/page.js');
+  const picture = (file) => ({ kind: 'picture', file, w: 800, h: 600 });
+  const url = (file) => 'data:image/png;base64,' + Buffer.from(file).toString('base64');
+  let st = { round: 1, title: 'Pictures', options: [{ now: true, label: 'Base' }, { label: 'Option' }] }, files = {}, html;
+  for (let round = 1; round <= 5; round++) {
+    st.options.forEach((o, i) => {
+      const file = `pictures/r${round}-${i}.png`;
+      files[file] = { type: 'image/png', url: url(file) };
+      o.items = [picture(file)];
+    });
+    const prepared = Object.fromEntries(P.filesNeeded(st, files).map((n) => [n, files[n]]));
+    html = P.pageHtml(st, prepared, { kit, generator: 'test' });
+    const page = P.readPage(html);
+    if (round < 5) ({ st, files } = P.startRound(page, [{ review: page.spec.review, round, pick: 'a', options: {} }]));
+  }
+  const { w, d, errs } = await load(html);
+  d.querySelector('[data-panel="history"]').click();
+  d.querySelector('[data-rcmpwith="r2"]').click();
+  const shown = () => [...d.querySelectorAll('.rk-frame .rk-p-img')].map((im) => im.src);
+  assert.deepEqual(shown(), [url('pictures/r2-1.png'), url('pictures/r5-1.png')]);
+  assert.match(d.querySelector('.rk-frame .rk-p-img').alt, /Round 2: Option/);
+  assert.doesNotMatch(d.querySelector('.rk-rcmp').textContent, /same values/);
+  const left = d.querySelector('[data-rcmp="a"]');
+  left.value = 'r2-today'; left.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.deepEqual(shown(), [url('pictures/r2-0.png'), url('pictures/r5-1.png')]);
+  key(w, 'Escape');
+  assert.equal(w.ReviewKit.state.rounds, null);
+  assert.deepEqual(errs, []);
+
+  // An old export can contain a name with no corresponding file. Never fetch it or substitute today's picture.
+  const { spec, files: saved } = P.readPage(html);
+  spec.history[1].values.shot = 'https://example.invalid/absent.png';
+  const { specToHtml } = await import('../tools/review.mjs');
+  const old = await load(specToHtml(spec, 'review-kit.js', saved));
+  old.d.querySelector('[data-panel="history"]').click();
+  old.d.querySelector('[data-rcmpwith="r2"]').click();
+  assert.match(old.d.querySelector('.rk-frame .rk-missing').textContent, /not saved/);
+  assert.equal(old.d.querySelector('.rk-frame[data-opt="@a"] img'), null);
+  assert.deepEqual(old.errs, []);
 });
 
 test('compare any two rounds: an earlier round\'s pick beside another round or this page\'s option, with what differs', { skip: !JSDOM && 'jsdom not installed' }, async () => {

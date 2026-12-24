@@ -204,6 +204,7 @@ test('a Trello board comes back: complete cards, a Done list, the last comment',
 
 test('from the command line: next, then the answers go into its reply file, and the page builds', () => {
   const dir = mkdtempSync(join(tmpdir(), 'trackers-')), src = join(root, 'examples/team-review'), run = (...a) => spawnSync(process.execPath, [cli, ...a], { encoding: 'utf8', cwd: dir });
+  cpSync(join(src, 'stills'), join(dir, 'stills'), { recursive: true });
   cpSync(join(src, 'review.json'), join(dir, 'review.json')); cpSync(join(src, 'feedback'), join(dir, 'feedback'), { recursive: true });
   const spec = JSON.parse(readFileSync(join(dir, 'review.json'), 'utf8')); delete spec.others; writeFileSync(join(dir, 'review.json'), JSON.stringify(spec));
   const n = trackerNotes(team);

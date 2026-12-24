@@ -2,7 +2,7 @@
 // script errors when opened from that folder as a file (no server), the way a colleague opens it after download.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync, mkdtempSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -40,6 +40,18 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
   execFileSync(process.execPath, [join(root, 'tools/site.mjs'), basename(out)], { cwd: dirname(out), stdio: 'pipe' }); // a relative name, as the gallery's workflow gives it
   const examples = readdirSync(join(root, 'examples')).filter((d) => existsSync(join(root, 'examples', d, 'index.html')) || existsSync(join(root, 'examples', d, 'review.json')));
   const gallery = readFileSync(join(out, 'index.html'), 'utf8');
+  // A downloaded gallery has no web server to turn a directory link into index.html.
+  const front = new JSDOM(gallery).window.document;
+  for (const link of front.querySelectorAll('a[href]')) {
+    const href = link.getAttribute('href');
+    if (href.startsWith('#')) assert.ok(front.getElementById(href.slice(1)), href);
+    else if (!href.startsWith('https://')) assert.ok(statSync(join(out, href.split('#')[0])).isFile(), href);
+  }
+  assert.equal(front.querySelector('a[href]').hash, '#main');
+  assert.equal(front.querySelector('main').id, 'main');
+  for (const door of front.querySelectorAll('.door')) {
+    assert.ok(door.querySelector('.go a:last-child').getAttribute('aria-label')?.includes(door.querySelector('h3').textContent));
+  }
   const mark = readFileSync(join(root, 'tools/front/mark.svg'), 'utf8').trim();
   for (const folder of ['', 'make', 'connect', 'audio', 'examples/vault-09', 'examples/locked-health-bar', 'examples/review-session']) {
     const page = readFileSync(join(out, folder, 'index.html'), 'utf8');

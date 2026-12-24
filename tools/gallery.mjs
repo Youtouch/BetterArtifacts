@@ -1,16 +1,16 @@
 // What the gallery's front page says about each example, and how they are grouped. tools/site.mjs draws the page.
 // The four ways in, by who someone is: what they get, where to start, and three examples close to their own work.
 export const DOORS = [
-  { icon: 'brush', who: 'Artists and designers', line: 'Drawings, logos, clips, sounds or models. Drop your versions and send one file; your client or your friends draw on it and pick.', go: ['make/', 'Make a page'], guide: 'docs/GUIDE-ARTISTS.md', see: ['lowlight', 'color-grade', 'pickup-sound'] },
-  { icon: 'pad', who: 'Solo game developers', line: 'Stop guessing alone. Put today next to three ideas, playing live, and choose with your eyes, your ears or your hands.', go: ['examples/sunward/', 'Play one'], guide: 'docs/GUIDE-SOLO-DEVS.md', see: ['sunward', 'jump-feel', 'impact-fx'] },
-  { icon: 'team', who: 'Game studios', line: 'Everyone notes on the same picture, votes are counted, and every round keeps its decision. Nothing is uploaded.', go: ['examples/team-review/', 'See a team review'], guide: 'docs/GUIDE-STUDIOS.md', see: ['emberwing', 'team-review', 'boss-bar-rounds'] },
-  { icon: 'screen', who: 'App and web teams', line: 'Compare screens or working mockups before anyone writes the final code. Notes come back exact enough for a colleague or a coding agent.', go: ['examples/tap-to-pay/', 'See a payment'], guide: 'docs/GUIDE-SOFTWARE-TEAMS.md', see: ['tap-to-pay', 'web-checkout', 'menu-flow'] },
+  { icon: 'brush', who: 'Artists and designers', line: 'Send a client one drawing for comments or a whole set to choose from. Their marks show you exactly where to make a change.', go: ['make/index.html', 'Make a page'], guide: 'docs/GUIDE-ARTISTS.md', see: ['lowlight', 'color-grade', 'pickup-sound'] },
+  { icon: 'pad', who: 'Solo game developers', line: 'Stop guessing alone. Put today next to three ideas, playing live, and choose with your eyes, your ears or your hands.', go: ['examples/sunward/index.html', 'Play one'], guide: 'docs/GUIDE-SOLO-DEVS.md', see: ['sunward', 'jump-feel', 'impact-fx'] },
+  { icon: 'team', who: 'Game studios', line: 'Compare notes and count votes from feedback files, or review together live. Open History to see earlier decisions.', go: ['examples/team-review/index.html', 'See a team review'], guide: 'docs/GUIDE-STUDIOS.md', see: ['emberwing', 'team-review', 'boss-bar-rounds'] },
+  { icon: 'screen', who: 'App and web teams', line: 'Compare screens or working mockups before anyone writes the final code. Notes come back exact enough for a colleague or a coding agent.', go: ['examples/tap-to-pay/index.html', 'See a payment'], guide: 'docs/GUIDE-SOFTWARE-TEAMS.md', see: ['tap-to-pay', 'web-checkout', 'menu-flow'] },
 ];
 // Where notes can go, on the front page. docs/connect/README.md says how each works and which were tried in the app itself.
 export const APPS = [
-  ['Drawing', 'Photoshop, Krita, Procreate, Clip Studio, Aseprite'],
-  ['3D and engines', 'Blender, Unity, Unreal, Godot'],
-  ['Video', 'Premiere Pro, DaVinci Resolve, Final Cut Pro, After Effects, Avid, Kdenlive'],
+  ['Art and design', 'Figma, Photoshop, Krita, Procreate, Clip Studio Paint, Aseprite'],
+  ['3D and engines', 'Blender, Maya, Unity, Unreal, Godot'],
+  ['Video', 'Premiere Pro, DaVinci Resolve, Final Cut Pro, After Effects, Nuke, Avid, Kdenlive'],
   ['Sound', 'Pro Tools, Logic, Reaper, Cubase, Audition'],
   ['Trackers', 'GitHub, Jira, Linear, GitLab, Trello, Asana, Notion'],
   ['Coding agents', 'Claude Code, Codex, Gemini CLI, Cursor, Copilot'],
@@ -101,7 +101,7 @@ export const TRY = {
   'sprite-palette': ['Readability checks', 'Press C for the readability checks: value, blur and color-blindness views show whether the hero still stands out from the world.'],
   'cutscene-timing': ['A timeline', 'A race intro from our own hover race: each shot on one timeline, with crossfades and how long each subtitle stays up. Press Play to watch the cut, or drag along the timeline. Sam\'s notes each cover a stretch of the cut: loop one with the section button, then press J to write your own note on that stretch.'],
   'level-layout': ['Tile maps and a route', 'Four cave layouts with the shortest route drawn and the enemies, keys and secrets counted. Press Play to send a walker along the route.'],
-  'health-bar': ['Health bar hits', 'Four health bars taking the same three hits and a heal. Drag the timeline to a hit to see what each one shows of the loss. In Tweak, Accept or reject each change goes through a proposal\'s changes one at a time.'],
+  'health-bar': ['Health bar hits', 'Four health bars taking the same three hits and a heal. Drag the timeline to a hit to see what each one shows of the loss. In Tweak, choose Go through each change to accept or reject the changes one at a time.'],
   'damage-numbers': ['Damage numbers', 'Four styles of damage number at four hits a second. Every fifth hit is critical. Pause on the timeline to read them, or slow it to a quarter.'],
   'gamepad-controls': ['Gamepad layout', 'Four button layouts for the same game. Switch the pad between Xbox, PlayStation and Switch; red marks a button with two jobs, and the line under each pad names pairs that need the same thumb. Try moving Attack in Tweak.'],
   'camera-follow': ['Camera follow', 'Four cameras on the same run. Watch the jumps and the stop; the dashed box is the dead zone and the corner map shows what each one frames.'],
@@ -113,7 +113,7 @@ export const TRY = {
   'npc-dialogue': ['Dialogue and translations', 'A short scene typed into four dialogue boxes. Press EN, FR, DE or JA on any box to switch them all: a language with a red line under it has lines too long for that box, and the strip under each box flags them line by line.'],
   'music-loop': ['Music made in the page', 'A four-bar loop played by the page itself. Press 1 to 4 to hear each mood, then change the key, chords, tempo or layers.'],
   'jump-feel-round2': ['What changed since last round', 'A sample second round: the tabs mark what changed, each setting shows last round\'s value, and holding a button shows last round\'s jump in place.'],
-  'unity-inventory': ['Values bound to a Unity asset', 'Screenshots from a Unity Game view, with each color and size tied to the UI theme asset, so a pick goes straight back into the project.'],
+  'unity-inventory': ['Values bound to a Unity asset', 'Screenshots from a Unity Game view, with each color and size tied to the UI theme asset, so you can apply the chosen values to the project.'],
   'unreal-campfire': ['Values bound to an Unreal asset', 'Flame, sparks and smoke you can tune, each value tied to the effect\'s data asset in the Unreal project.'],
   'web-checkout': ['Not only for games', 'A web shop checkout at desktop and phone width, with the number of fields and the time to fill it worked out live.'],
 };

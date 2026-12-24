@@ -6,20 +6,46 @@
 <title>Weapon balance review</title>
 <meta name="claude:search" content="A balance review for four shooter weapons (rifle, SMG, shotgun, sniper): damage, fire rate, magazine and reload as sliders, with damage per second, time to kill and sustained damage worked out live in a table and a time-to-kill chart, compared against today's numbers.">
 <style>
-.sheet{position:absolute;inset:0;padding:36px 44px;background:#12151b;color:#e6e9ef;font:16px system-ui,sans-serif;display:grid;grid-template-columns:1fr 380px;grid-template-rows:auto 1fr;gap:20px 36px}
-.sheet h1{grid-column:1 / -1;margin:0;font-size:26px;font-weight:700}
-.sheet h1 small{display:block;font-size:14px;font-weight:400;color:#9aa3b2;margin-top:4px}
-.tbl{align-self:start;font-size:17px}
-.chart{align-self:start;background:#1a1e26;border-radius:14px;padding:18px 20px}
-.chart h2{margin:0 0 14px;font-size:15px;color:#9aa3b2;font-weight:600}
-.bar{margin:0 0 14px}
-.bar b{display:flex;justify-content:space-between;font-weight:600;margin-bottom:5px}
-.bar b span{color:#9aa3b2;font-weight:400}
-.track{height:14px;border-radius:7px;background:#262c37;overflow:hidden}
-.track i{display:block;height:100%;border-radius:7px;background:var(--bar)}
-.target{margin-top:18px;padding-top:14px;border-top:1px solid #2b3039;color:#9aa3b2;font-size:14px}
-.badge{display:inline-block;margin-top:10px;padding:4px 10px;border-radius:999px;background:#e5534b22;color:#ff8a80;font-weight:600;font-size:13px}
-.note{grid-column:1;align-self:end;color:#9aa3b2;font-size:13px;margin:0}
+@font-face{font-family:'Barlow Condensed';font-weight:700;font-style:normal;src:url(data:font/woff2;base64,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) format('woff2')}
+.sheet{position:absolute;inset:0;overflow:hidden;color:#fff;font:700 24px/1 'Barlow Condensed',system-ui,sans-serif;background:radial-gradient(900px 420px at 78% -8%,#2b3a63 0,#0000 70%),radial-gradient(700px 500px at 0 110%,#3a1f2e 0,#0000 70%),#0a0c13}
+.sheet h1{position:absolute;left:30px;top:22px;margin:0;font-size:52px;line-height:1;text-transform:uppercase;letter-spacing:.01em}
+.sheet h1 span{color:#ffd166}
+.sheet h1 small{display:block;margin-top:8px;font-size:24px;color:#a9b4cc;text-transform:none;letter-spacing:.01em}
+.tbl{z-index:1;position:absolute;left:24px;top:98px;width:842px;overflow:visible!important}
+.tbl .rk-table,.tbl tbody,.tbl thead{display:block}
+.tbl tr{display:grid;grid-template-columns:336px 104px 104px 104px 88px 106px;align-items:center;position:relative}
+.tbl thead tr{height:52px;align-items:end;padding-bottom:8px;box-sizing:border-box}
+.tbl .rk-table th{padding:0 4px;border:0;opacity:1;font-size:23px;line-height:1;font-weight:700;color:#a9b4cc;text-align:center}
+.tbl th:first-child,.tbl th:nth-child(6){visibility:hidden}
+.tbl th:nth-child(6),.tbl td:nth-child(6){order:9;position:absolute!important}
+.tbl tbody tr{height:132px;margin-bottom:6px;border-radius:14px 0 0 14px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 62%,#10131d),color-mix(in srgb,var(--c) 24%,#10131d) 38%,#161a27 60%);box-shadow:inset 7px 0 0 var(--c)}
+.tbl .rk-table td{padding:0;border:0;font-family:inherit;font-size:46px;text-align:center;font-variant-numeric:tabular-nums}
+.tbl .rk-table small{display:block;margin:6px 0 0;font-size:25px;line-height:1}
+.tbl .rk-up{color:#4ff0a0}.tbl .rk-down{color:#ff8a7d}
+.tbl .rk-btrack{display:none}
+.tbl .rk-table .rk-barcell{min-width:0;width:auto}
+.tbl .rk-table td .rk-bcell{display:block;text-align:center;min-width:0;width:auto}
+.tbl .rk-table td *{font-family:inherit;min-width:0;text-align:center}
+.tbl .rk-bval,.tbl td>span{display:block}
+.tbl .rk-table td:first-child{align-self:stretch;position:relative;background:var(--g) center 34%/300px 104px no-repeat;filter:drop-shadow(0 6px 10px #000a)}
+.tbl td:first-child span{position:absolute;left:24px;bottom:9px;font-size:38px;line-height:1;text-transform:uppercase;letter-spacing:.02em;text-shadow:0 2px 8px #000,0 0 2px #000}
+.tbl .rk-table td:nth-child(6){left:1017px;top:33px;pointer-events:none}
+.tbl .rk-table td:nth-child(6) .rk-bval{display:none}
+.tbl .rk-table td:nth-child(6) small{margin:0;font-size:29px}
+.chart{position:absolute;left:866px;top:98px;width:390px}
+.chart h2{height:52px;margin:0;padding:0 0 8px 24px;box-sizing:border-box;display:flex;align-items:end;font-size:23px;line-height:1;color:#ffd166}
+.bar{position:relative;height:132px;margin:0 0 6px;border-radius:0 14px 14px 0;background:#161a27;padding:14px 22px 0 24px;box-sizing:border-box}
+.bar b{display:block;font-size:0}
+.bar b span{font-size:58px;line-height:1;font-variant-numeric:tabular-nums}
+.track{height:34px;margin-top:10px;border-radius:8px;background:#0008;box-shadow:inset 0 0 0 1px #fff2;overflow:hidden}
+.track i{display:block;height:100%;border-radius:8px;background:linear-gradient(#fff5,#fff0 45%),var(--bar);box-shadow:0 0 24px var(--bar)}
+.badge{position:absolute;left:36px;top:550px;height:34px;display:flex;align-items:center;font-size:27px;color:#4ff0a0;text-transform:uppercase;letter-spacing:.02em}
+.badge.close{top:412px}
+.first{position:absolute;right:20px;top:20px;padding:8px 14px 9px;border-radius:9px;background:#ffd166;color:#1d1503;font-size:27px;line-height:1;text-transform:uppercase}
+.tbl tbody tr:nth-child(1){--c:#39b7ff;--g:url('guns/rifle.webp')}
+.tbl tbody tr:nth-child(2){--c:#ff9a3c;--g:url('guns/smg.webp')}
+.tbl tbody tr:nth-child(3){--c:#ff4f45;--g:url('guns/shotgun.webp')}
+.tbl tbody tr:nth-child(4){--c:#a873ff;--g:url('guns/sniper.webp')}
 </style>
 </head>
 <body>
@@ -30,10 +56,11 @@
   "title": "Weapon balance",
   "question": "Which numbers make all four weapons worth picking, with the SMG no longer the best at every range?",
   "view": "single",
+  "theme": { "accent": "#ffd166", "mode": "dark", "stage": "#0a0c13" },
   "stage": { "width": 1280, "height": 720 },
   "tokens": {
     "enemy-hp": "50..400 =100 @Target :Enemy health ?Health of the target. Every time to kill is worked out against it",
-    "bar": "color =#5b8cff @Chart :Bar color ?Color of the bars in the chart",
+    "bar": "color =#ffb52e @Chart :Bar color ?Color of the bars in the chart",
     "rifle-dmg": "1..200 =30 @Rifle :Damage ?Damage per hit",
     "rifle-rate": "0.2..20/0.1 =7 @Rifle :Shots per second ?Shots per second while the trigger is held",
     "rifle-mag": "1..100 =30 @Rifle :Magazine ?Shots before a reload",
@@ -72,9 +99,9 @@
   },
   "options": [
     { "id": "today", "label": "Today", "summary": "The live numbers: the SMG kills fastest and has the best damage with reloads, so nobody picks the rifle." },
-    { "id": "a", "label": "Slower SMG", "summary": "SMG fires slower and reloads longer; the rifle gets a little more damage. The SMG stays best up close.",
+    { "id": "a", "label": "Slower SMG", "summary": "SMG fires slower and reloads longer; the rifle gets a little more damage and now kills fastest.",
       "tokens": { "smg-rate": 10, "smg-reload": 2.2, "rifle-dmg": 34 } },
-    { "id": "b", "label": "Tougher enemies", "summary": "Enemies get 150 health, which stretches every time to kill and rewards accuracy over spray.",
+    { "id": "b", "label": "Tougher enemies", "summary": "Enemies get 150 health: the rifle and the SMG need longer, and one sniper hit does it.",
       "tokens": { "enemy-hp": 150, "smg-dmg": 20, "sniper-dmg": 150 } },
     { "id": "c", "label": "Sniper one-shot", "summary": "Sniper kills in one hit but fires slower; shotgun reloads faster to own close range.",
       "tokens": { "sniper-dmg": 110, "sniper-rate": 0.6, "shotgun-reload": 2.6, "smg-rate": 11 } }
@@ -84,20 +111,17 @@
 
 <template data-template="sheet">
   <div class="sheet" data-part="sheet">
-    <h1>Weapons against a <span data-text="{enemy-hp}"></span> HP enemy<small>Every number follows the sliders. Arrows show the change from Today.</small></h1>
+    <h1>Four weapons, <span data-text="{enemy-hp} health"></span> to take down<small>Every number follows the sliders. Arrows show the change from Today.</small></h1>
     <div class="tbl" data-part="table" data-block="table" data-table="weapons"></div>
     <div class="chart" data-part="chart">
-      <h2>Time to kill (shorter bar is faster)</h2>
-      <div class="bar"><b>Rifle <span data-text="{fixed((ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate * 50)}%"></i></div></div>
-      <div class="bar"><b>SMG <span data-text="{fixed((ceil(enemy-hp / smg-dmg) - 1) / smg-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / smg-dmg) - 1) / smg-rate * 50)}%"></i></div></div>
-      <div class="bar"><b>Shotgun <span data-text="{fixed((ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate * 50)}%"></i></div></div>
-      <div class="bar"><b>Sniper <span data-text="{fixed((ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate * 50)}%"></i></div></div>
-      <div class="target">A full bar is 2 seconds.
-        <div class="badge" data-show="sniper-dmg >= enemy-hp">Sniper kills in one shot</div>
-        <div class="badge" data-show="shotgun-dmg >= enemy-hp">Shotgun kills in one shot up close</div>
-      </div>
+      <h2>Time to kill, shorter is faster</h2>
+      <div class="bar"><b>Rifle <span data-text="{fixed((ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate * 65)}%"></i></div><div class="first" data-show="(ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate <= (ceil(enemy-hp / smg-dmg) - 1) / smg-rate && (ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate <= (ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate && (ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate <= (ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate">Fastest</div></div>
+      <div class="bar"><b>SMG <span data-text="{fixed((ceil(enemy-hp / smg-dmg) - 1) / smg-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / smg-dmg) - 1) / smg-rate * 65)}%"></i></div><div class="first" data-show="(ceil(enemy-hp / smg-dmg) - 1) / smg-rate <= (ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate && (ceil(enemy-hp / smg-dmg) - 1) / smg-rate <= (ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate && (ceil(enemy-hp / smg-dmg) - 1) / smg-rate <= (ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate">Fastest</div></div>
+      <div class="bar"><b>Shotgun <span data-text="{fixed((ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate * 65)}%"></i></div><div class="first" data-show="(ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate <= (ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate && (ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate <= (ceil(enemy-hp / smg-dmg) - 1) / smg-rate && (ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate <= (ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate">Fastest</div></div>
+      <div class="bar"><b>Sniper <span data-text="{fixed((ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate, 2)} s"></span></b><div class="track"><i data-style="width: {min(100, (ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate * 65)}%"></i></div><div class="first" data-show="(ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate <= (ceil(enemy-hp / rifle-dmg) - 1) / rifle-rate && (ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate <= (ceil(enemy-hp / smg-dmg) - 1) / smg-rate && (ceil(enemy-hp / sniper-dmg) - 1) / sniper-rate <= (ceil(enemy-hp / shotgun-dmg) - 1) / shotgun-rate">Fastest</div></div>
+      <div class="badge" data-show="sniper-dmg >= enemy-hp">Kills in one shot</div>
+      <div class="badge close" data-show="shotgun-dmg >= enemy-hp">One shot up close</div>
     </div>
-    <p class="note">Time to kill counts from the first shot, with every shot hitting. Damage with reloads is the average over a full magazine and its reload.</p>
   </div>
 </template>
 

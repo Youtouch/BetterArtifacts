@@ -370,6 +370,11 @@ await step('there and back', async (row) => {
   const names = await page.evaluate(() => [...document.querySelectorAll('.opt .name')].map((x) => x.value));
   if (names.join() !== 'Big,Bold,Today') row.errors.push(`names: ${names}`);
   if (!/Save it from Photoshop/.test(await page.evaluate(() => document.querySelector('.bad')?.textContent || ''))) row.errors.push('a .psb gets no advice');
+  const labeled = await page.evaluate(() => ['textarea[rows="3"]', 'select#paper'].every((sel) => {
+    const control = document.querySelector('details ' + sel);
+    return control?.labels?.[0]?.textContent.trim();
+  }));
+  if (!labeled) row.errors.push('Checklist and paper size need labels');
   await type(page, '.q', 'Which potion reads best when it is small?');
   await type(page, '.two .field:nth-child(1) input', 'Potion icon');
   await type(page, '.two .field:nth-child(2) input', 'Mia');

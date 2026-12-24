@@ -46,7 +46,7 @@ export async function measureReview(t, kind, url, size) {
     else { await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move(...b, { steps: 8 }); if (name) { await t.wait(120); await t.shot(page, name); } await page.mouse.up(); }
     await t.wait(150);
   };
-  const keep = async (words) => { await t.tap(page, '[data-act="meas-keep"]', row); await page.waitForSelector('.rk-pop:not([hidden]) input', { timeout: 3000 }); await page.type('.rk-pop:not([hidden]) input', words); await page.keyboard.press('Enter'); await t.wait(200); };
+  const keep = async (words) => { await t.tap(page, '[data-act="meas-keep"]', row); await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 }); await page.type('.rk-pop:not([hidden]) textarea', words); await page.keyboard.press('Enter'); await t.wait(200); };
   try {
     await t.ready(page); await t.wait(800);
     for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await t.tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await t.wait(200); }

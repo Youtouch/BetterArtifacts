@@ -29,7 +29,7 @@ test('a measurement goes with its note into the merge, the issues and the next r
   assert.equal(m.options.a.marks.filter((x) => x.measure?.px === 23).length, 2);
   assert.match(m.digest, /change measurement on form \[measured 23 px between .*; today 16 px\] "make this 16" \(Sam\)/);
   const issue = feedbackIssues(doc)[0];
-  assert.match(issue.body, /Change measurement on form.*\n"make this 16".*\nMeasured 23 px between div\.f "Email" and div\.btn "Pay"; today 16 px\./);
+  assert.match(issue.body, /Change: measured form.*\n"make this 16".*\nMeasured 23 px between div\.f "Email" and div\.btn "Pay"; today 16 px\./);
   assert.match(lastRoundOf(doc).items[0].what, /change measurement on form \[measured 23 px between/);
 });
 
@@ -45,6 +45,13 @@ test('the page sends a kept measurement, shows a colleague’s, and leaves nothi
   assert.ok(d.querySelector('[data-act="meas-keep"]').disabled, 'nothing to keep yet');
   d.querySelector('[data-measmode="color"]').click();
   assert.match(d.querySelector('.rk-mread').textContent, /contrast/);
+  // the measured option is out of sight: an arrow key moves nothing and breaks nothing
+  S.view = 'single'; S.cur = 'a';
+  S.meas = { kind: 'line', opt: 'not-shown', a: { x: 10, y: 10 }, b: { x: 40, y: 10 } };
+  key('ArrowLeft');
+  assert.equal(S.meas.b.x, 40);
+  assert.deepEqual(errs, []);
+  S.meas = null;
   key('Escape');
   assert.equal(S.tool, 'look');
   assert.equal(S.marks.length, 0);

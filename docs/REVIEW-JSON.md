@@ -35,7 +35,7 @@ All: `skills/game-review-page/references/format.md`.
 - A block name is a whole set (`fire-rate`…): `particles` `motion` `sfx` `music` `dialogue` `sprite` `shake` `label` `transition` `camera` `popup` `meter`.
 
 **Options:** Today first, then `a` `b` `c`. Each starts from Today (or `"extends": "a"`):
-write what differs. `summary`: the idea and why, in a line.
+write what differs. `summary`: the idea and why.
 
 **Panels** (all take `title` `part` `span` `rows` `bg` `show`):
 `image`/`video` `"{shot}"` (+ `rate`) · `page` `"{mock}"` (live `.html`, + `width`) · `particles` `["fire"]` + `origin` · `motion` + `items` · `curve` · `sfx` `["hit"]` ·
@@ -44,14 +44,11 @@ a set's name for `music` `table` `sequence` `dialogue` (+ `script`) `sprite` (+ 
 `controls` `["jump"]` · `swatches` `["accent"]` · `text` `"{expr}"` · `html`. `table` `sequence` `map` `dialogue` read `"data"`.
 `{expr}`: tokens, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed contrast`.
 
-**A text to read and mark:** no `panels`, `tokens` or `options` but `"text": "docs/spec.md"`, or a list of files ([TEXT.md](TEXT.md)).
-**Many pictures:** no `panels` or `options` but `"set": { "folder": "shots", "limit": 15 }` (keep, maybe, no)
-or `{ "before": "old", "after": "new" }`: [PICTURES.md](PICTURES.md).
+No `panels` or `options`, but for **a text** `"text": "docs/spec.md"` ([TEXT.md](TEXT.md)); for **many pictures** `"set": { "folder": "shots", "limit": 15 }` (keep, maybe, no)
+or `{ "before": "old", "after": "new" }` ([PICTURES.md](PICTURES.md)).
 
-**Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` folds the developer's tweaks
-in, writes a reply skeleton and lists what is left.
-Change the options; say what in `changes`.
-Close each note in `reply.r1.json`: `done:`, `won't do:`, a question.
+**Round 2:** `node tools/review.mjs next review.json feedback.json [--applied]` folds their tweaks in, writes a reply skeleton, lists what's left.
+Change the options, say what in `changes`, close each note in `reply.r1.json`: `done:`, `won't do:`, a question.
 
 ## Feedback you get back
 

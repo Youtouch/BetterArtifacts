@@ -1,0 +1,7 @@
+=== 9000 chrome
+16 runs of 210 steps in chrome: no problems
+
+=== 9500 firefox
+15 runs of 210 steps in firefox: no problems
+
+exit 124

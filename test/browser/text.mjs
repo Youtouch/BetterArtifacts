@@ -90,8 +90,8 @@ export async function textReview(file, size, t) {
     await select('Leaves a short trail'); await act('insert'); await type('of light'); await page.keyboard.press('Enter'); await t.wait(250);
     await select('Playtesters asked'); await act('keep'); await t.wait(250);
     // a whole bullet: a tap on a phone, its line number with a mouse
-    const li = await S(() => { const e = [...document.querySelectorAll('.rk-doc [data-u]')].find((x) => x.textContent.startsWith('Does not cancel')); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(), d = document.querySelector('.rk-doc').getBoundingClientRect(); return { x: b.left + 40, y: b.top + b.height / 2, num: d.left + 38 }; });
-    if (touch) await page.touchscreen.tap(li.x, li.y); else await page.mouse.click(size.mobile ? li.x : li.num, li.y);
+    const li = await S(() => { const e = [...document.querySelectorAll('.rk-doc [data-u]')].find((x) => x.textContent.startsWith('Does not cancel')); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(), d = document.querySelector('.rk-doc').getBoundingClientRect(); return { x: b.left + 40, y: b.top + b.height / 2, num: d.left + (innerWidth < 700 ? 14 : 38) }; });
+    if (touch) await page.touchscreen.tap(li.x, li.y); else await page.mouse.click(li.num, li.y);
     await t.wait(350); await act('strike'); await t.wait(250);
     await t.tap(page, '[data-tresult="1"]', row); await t.wait(250);
     const read = await S(() => document.querySelector('.rk-doc').textContent);
